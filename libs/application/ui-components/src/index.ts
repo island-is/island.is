@@ -27,3 +27,10 @@ export type {
   SpiderChartProps,
   SpiderChartDataPoint,
 } from './components/SpiderChart/SpiderChart'
+export {
+  AnnualMultiRangeCalendar,
+  type AnnualMultiRangeCalendarLabels,
+  type AnnualMultiRangeCalendarProps,
+  getDateRanges,
+  type CalendarDateRange,
+} from './components/AnnualMultiRangeCalendar'
