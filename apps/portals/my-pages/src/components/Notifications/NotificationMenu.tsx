@@ -6,23 +6,27 @@ import {
   Hidden,
   Icon,
   ModalBase,
+  Stack,
   Text,
 } from '@island.is/island-ui/core'
 import { LinkResolver } from '@island.is/portals/my-pages/core'
 import {
   GetUserNotificationsOverviewQuery,
   InformationPaths,
+  NotificationLine,
 } from '@island.is/portals/my-pages/information'
 import { sharedMessages } from '@island.is/shared/translations'
 import { useLocale } from '@island.is/localization'
 import { theme } from '@island.is/island-ui/theme'
 import { useWindowSize } from 'react-use'
 import { m } from '@island.is/portals/my-pages/core'
-import NotificationLine from './NotificationLine'
+// import NotificationLine from './NotificationLine'
 import cn from 'classnames'
 import * as styles from './Notifications.css'
 import * as mStyles from '../Sidemenu/Sidemenu.css'
 import { CloseButton } from '../Button/CloseButton/CloseButton'
+// import NotificationLineV2 from './NotificationLineV2'
+// import { NotificationLine } from '@island.is/portals/my-pages/information'
 
 interface Props {
   closeNotificationMenu: () => void
@@ -98,14 +102,16 @@ const NotificationMenu = ({
             <Text variant="h4">{formatMessage(m.notifications)}</Text>
           </Box>
           <Box className={styles.navWrapper}>
-            {(data?.userNotificationsOverview?.data ?? []).map((item, i) => (
-              <NotificationLine
-                key={item.metadata.created ?? i}
-                id={item.id}
-                onClickCallback={onClose}
-                data={item}
-              />
-            ))}
+            <Stack space={1}>
+              {(data?.userNotificationsOverview?.data ?? []).map((item, i) => (
+                <NotificationLine
+                  key={item.metadata.created ?? i}
+                  id={item.id}
+                  onClickCallback={onClose}
+                  data={item}
+                />
+              ))}
+            </Stack>
             <Box
               paddingTop={3}
               paddingBottom={2}

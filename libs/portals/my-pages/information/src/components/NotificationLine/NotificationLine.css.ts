@@ -1,0 +1,93 @@
+import { theme } from '@island.is/island-ui/theme'
+import { style } from '@vanilla-extract/css'
+
+export const link = style({
+  overflow: 'hidden',
+})
+
+export const lineWrapper = style({
+  width: '100%',
+})
+
+export const unread = style({
+  backgroundColor: theme.color.blueberry100,
+})
+
+const severityStyle = (
+  borderColor: string,
+  lineColor: string,
+  backgroundColor?: string,
+) =>
+  style({
+    borderColor,
+    ...(backgroundColor ? { backgroundColor } : {}),
+    selectors: {
+      '&::before': {
+        content: '',
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
+        left: 0,
+        width: 4,
+        backgroundColor: lineColor,
+        borderTopLeftRadius: theme.border.radius.large,
+        borderBottomLeftRadius: theme.border.radius.large,
+      },
+    },
+  })
+
+export const lineSeverity = {
+  info: severityStyle(
+    theme.color.borderPrimary,
+    theme.color.feedbackInfoForeground,
+  ),
+  warning: severityStyle(
+    theme.color.feedbackWarningBorder,
+    theme.color.feedbackWarningForeground,
+  ),
+  error: severityStyle(
+    theme.color.feedbackErrorBorder,
+    theme.color.feedbackErrorForeground,
+    theme.color.feedbackErrorBackground,
+  ),
+}
+
+export const unreadV2 = style({
+  backgroundColor: theme.color.blueberry100,
+})
+
+export const tagWrapper = style({
+  alignSelf: 'flex-start',
+})
+
+export const informationSeparator = style({
+  marginLeft: 4,
+  marginRight: 4,
+})
+
+export const imgV2 = style({
+  height: 'auto',
+  width: 'auto',
+  display: 'flex',
+  maxHeight: 40,
+  maxWidth: 40,
+})
+
+export const avatarWrapper = style({
+  position: 'relative',
+  alignSelf: 'flex-start',
+  flexShrink: 0,
+})
+
+export const avatarRing = style({
+  position: 'absolute',
+  bottom: -6,
+  right: 0,
+  width: 24,
+  height: 24,
+})
+
+export const displayBody = style({
+  minWidth: 0,
+  overflowWrap: 'anywhere',
+})
