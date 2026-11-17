@@ -56,7 +56,7 @@ yarn dev services-form-system-api
 yarn dev portals-admin
 ```
 
-Open localhost:4200/stjornbord -> Log in as Gervimaður Færeyjar as 65° Arctic -> go to "Umsóknarsmiður" -> Create new form type -> Select Zendesk under "slóðir" -> Give the form type the status Published
+Open localhost:4200/stjornbord -> Log in as Gervimaður Færeyjar as 65° Arctic -> go to "Umsóknasmiður" -> Create new form type -> Select Zendesk under "slóðir" -> Give the form type the status Published
 
 ## Create / view form application
 
@@ -69,6 +69,21 @@ yarn dev form-system-web
 ```
 
 Open localhost:4242/form/<slug>
+
+## Zendesk routing
+
+Local environments (`name` unset or `local`) and dev deployments (`name=dev`)
+always send applications to the configured Zendesk sandbox, including applications
+for published forms. Stored production tenants and brand IDs are ignored there,
+even when `NODE_ENV=production`.
+
+## Application PDFs
+
+Application PDFs display the organization's stored `logo.is` in the top-right
+header on the first page only, regardless of the PDF language. Content starts below the
+header and footer positions are unchanged. Logos are loaded from Contentful as
+PNG images; organizations without an Icelandic logo produce PDFs without one.
+Logo download failures are logged and do not block user or X-Road PDF downloads.
 
 ## Code owners and maintainers
 
