@@ -13,6 +13,10 @@ export const unread = style({
   backgroundColor: theme.color.blueberry100,
 })
 
+export const read = style({
+  backgroundColor: theme.color.white,
+})
+
 const severityStyle = (
   borderColor: string,
   lineColor: string,
@@ -37,15 +41,15 @@ const severityStyle = (
   })
 
 export const lineSeverity = {
-  info: severityStyle(
+  Informative: severityStyle(
     theme.color.borderPrimary,
     theme.color.feedbackInfoForeground,
   ),
-  warning: severityStyle(
+  Important: severityStyle(
     theme.color.feedbackWarningBorder,
     theme.color.feedbackWarningForeground,
   ),
-  error: severityStyle(
+  Actionable: severityStyle(
     theme.color.feedbackErrorBorder,
     theme.color.feedbackErrorForeground,
     theme.color.feedbackErrorBackground,
@@ -62,6 +66,10 @@ export const tagWrapper = style({
 
 export const informationSeparator = style({
   marginLeft: 4,
+  marginRight: 4,
+})
+
+export const sourceIcon = style({
   marginRight: 4,
 })
 

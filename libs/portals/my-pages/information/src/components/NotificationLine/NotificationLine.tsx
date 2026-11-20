@@ -1,7 +1,9 @@
 import {
   NotificationMessage,
   NotificationMetadata,
+  NotificationPriorityType,
   NotificationSender,
+  NotificationCategory,
 } from '@island.is/api/schema'
 import { Box, Icon, Text, Tag } from '@island.is/island-ui/core'
 import type { IconMapIcon } from '@island.is/island-ui/core'
@@ -23,13 +25,12 @@ import format from 'date-fns/format'
 import differenceInCalendarDays from 'date-fns/differenceInCalendarDays'
 import isValid from 'date-fns/isValid'
 
-type NotificationSeverity = 'info' | 'warning' | 'error'
-type NotificationType = 'general' | 'document' | 'event'
+type NotificationType = 'general' | 'mail' | 'event'
 
 const notificationTypeIcons: Record<NotificationType, IconMapIcon | undefined> =
   {
     general: undefined,
-    document: 'document',
+    mail: 'mail',
     event: 'calendar',
   }
 
@@ -39,6 +40,7 @@ interface Props {
     metadata: NotificationMetadata
     message: Omit<NotificationMessage, 'body'>
     sender: NotificationSender
+    category: NotificationCategory
   }
   onClickCallback: () => void
   compact?: boolean
@@ -75,21 +77,22 @@ export const NotificationLine = ({
   //   : ''
   const date = data.metadata?.created ? getSmartDate(data.metadata.created) : ''
 
-  const sender = data.sender.name ? data.sender.name : data.sender.id
+  const sender = data.sender.title ? data.sender.title : data.sender.id
 
   const isRead = data.metadata?.read
 
-  const severity: NotificationSeverity = 'info'
-  const notificationType: NotificationType = 'document'
+  const priorityType =
+    data.metadata.priorityType ?? NotificationPriorityType.Informative
+  const notificationType: NotificationType = 'mail'
   const notificationIcon = notificationTypeIcons[notificationType]
 
   const getTag = () => {
-    switch (severity) {
-      case 'info':
+    switch (priorityType) {
+      case NotificationPriorityType.Informative:
         return <Tag variant="blue">Upplýsingar</Tag>
-      case 'warning':
+      case NotificationPriorityType.Important:
         return <Tag variant="warn">Mikilvægt</Tag>
-      case 'error':
+      case NotificationPriorityType.Actionable:
         return (
           <Tag variant="red" outlined>
             Krefst aðgerðar
@@ -117,16 +120,24 @@ export const NotificationLine = ({
           borderRadius="large"
           padding={2}
           width="full"
-          className={styles.lineSeverity[severity]}
+          className={cn(
+            styles.lineSeverity[priorityType],
+            priorityType !== NotificationPriorityType.Actionable &&
+              (isRead ? styles.read : styles.unread),
+          )}
         >
           <Box className={styles.avatarWrapper}>
             <AvatarImage
               img={data.sender?.logoUrl ?? COAT_OF_ARMS}
-              background={severity === 'error' ? 'red100' : 'white'}
+              background={
+                priorityType === NotificationPriorityType.Actionable
+                  ? 'white'
+                  : 'blue100'
+              }
               as="div"
               imageClass={styles.imgV2}
             />
-            {notificationIcon && (
+            {/* {notificationIcon && (
               <Box
                 className={styles.avatarRing}
                 background="blue100"
@@ -137,7 +148,7 @@ export const NotificationLine = ({
               >
                 <Icon icon={notificationIcon} color="blue400" size="small" />
               </Box>
-            )}
+            )} */}
           </Box>
 
           <Box
@@ -151,14 +162,27 @@ export const NotificationLine = ({
             {!compact && <Box className={styles.tagWrapper}>{getTag()}</Box>}
 
             {/* Information line */}
-            <Box display="flex" flexDirection="row">
-              {sender && (
+            <Box display="flex" flexDirection="row" alignItems="center">
+              {notificationIcon && (
+                <Icon
+                  icon={notificationIcon}
+                  color="blue400"
+                  size="small"
+                  type="outline"
+                  className={styles.sourceIcon}
+                />
+              )}
+              {data.sender.title && (
                 <>
-                  <Text variant={isMobile ? 'medium' : 'small'}>{sender}</Text>
+                  <Text variant={isMobile ? 'medium' : 'small'}>
+                    {data.sender.title}
+                  </Text>
                   <InformationLineSeparator isMobile={isMobile} />
                 </>
               )}
-              <Text variant={isMobile ? 'medium' : 'small'}>Flokkur</Text>
+              <Text variant={isMobile ? 'medium' : 'small'}>
+                {data.category.label}
+              </Text>
 
               <InformationLineSeparator isMobile={isMobile} />
               <Text variant={isMobile ? 'medium' : 'small'}>{date}</Text>
@@ -170,7 +194,7 @@ export const NotificationLine = ({
               justifyContent="spaceBetween"
             >
               <Text
-                fontWeight={isRead ? 'regular' : 'semiBold'}
+                fontWeight="semiBold"
                 variant={isMobile ? 'default' : 'medium'}
                 color="currentColor"
                 truncate
