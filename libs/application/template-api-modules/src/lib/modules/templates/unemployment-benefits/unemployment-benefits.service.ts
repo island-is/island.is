@@ -54,6 +54,8 @@ import { S3Service } from '@island.is/nest/aws'
 interface ExtendedUnemploymentApplicationDto
   extends GaldurDomainModelsApplicationsUnemploymentApplicationsUnemploymentApplicationDto {
   rskEmploymentInformation?: Array<GaldurApplicationRSKQueriesGetRSKEmployerListRskEmployer>
+  hasApplicationInLast4Weeks: boolean
+  sameMonthApplicantId: string | null
 }
 
 @Injectable()
@@ -94,8 +96,59 @@ export class UnemploymentBenefitsService extends BaseTemplateApiService {
     const extendedObject: ExtendedUnemploymentApplicationDto = {
       ...results.unemploymentApplication,
       rskEmploymentInformation: results.rskEmploymentHistory || [],
+      hasApplicationInLast4Weeks: results.hasApplicationInLast4Weeks ?? false,
+      sameMonthApplicantId: results.applicantId ?? null,
     }
     return extendedObject
+  }
+
+  async sendSameMonthNotification({
+    application,
+  }: TemplateApiModuleActionProps): Promise<void> {
+    const sameMonthNotificationError = () =>
+      new TemplateApiError(
+        {
+          title: errorMsgs.sameMonthNotificationErrorTitle,
+          summary: errorMsgs.sameMonthNotificationErrorSummary,
+        },
+        400,
+      )
+
+    const hasApplicationInLast4Weeks =
+      getValueViaPath<boolean>(
+        application.externalData,
+        'unemploymentApplication.data.hasApplicationInLast4Weeks',
+      ) === true
+    const applicantId = getValueViaPath<string>(
+      application.externalData,
+      'unemploymentApplication.data.sameMonthApplicantId',
+    )
+
+    if (!hasApplicationInLast4Weeks || !applicantId) {
+      this.logger.error(
+        '[VMST-Unemployment]: Same-month notification refused, applicant not flagged or applicantId missing',
+        { applicationId: application.id },
+      )
+      throw sameMonthNotificationError()
+    }
+
+    let response
+    try {
+      response =
+        await this.vmstUnemploymentClientService.createSameMonthApplicationNotification(
+          applicantId,
+        )
+    } catch {
+      throw sameMonthNotificationError()
+    }
+
+    if (!response.success) {
+      this.logger.error(
+        '[VMST-Unemployment]: Same-month notification returned success: false',
+        { applicationId: application.id },
+      )
+      throw sameMonthNotificationError()
+    }
   }
 
   async submitApplication({

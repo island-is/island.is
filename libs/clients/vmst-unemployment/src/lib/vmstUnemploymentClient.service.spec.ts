@@ -1,5 +1,6 @@
 import type { ConfigType } from '@island.is/nest/config'
 import { XRoadConfig } from '@island.is/nest/config'
+
 import { Configuration, UnemploymentApplicationApi } from '../../gen/fetch'
 import { VmstUnemploymentClientConfig } from './vmstUnemploymentClient.config'
 import { VmstUnemploymentClientService } from './vmstUnemploymentClient.service'

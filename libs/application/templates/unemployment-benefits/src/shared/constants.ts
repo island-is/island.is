@@ -2,6 +2,7 @@ import { DefaultEvents } from '@island.is/application/types'
 
 export enum ApiActions {
   submitApplication = 'submitApplication',
+  sendSameMonthNotification = 'sendSameMonthNotification',
 }
 
 export type Events = {
