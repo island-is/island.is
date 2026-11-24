@@ -1,11 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing'
-import { createApplication } from '@island.is/application/testing'
+
 import { errorMsgs } from '@island.is/application/templates/unemployment-benefits'
-import { createCurrentUser } from '@island.is/testing/fixtures'
-import { LOGGER_PROVIDER, logger } from '@island.is/logging'
+import { createApplication } from '@island.is/application/testing'
 import { VmstUnemploymentClientService } from '@island.is/clients/vmst-unemployment'
+import { logger, LOGGER_PROVIDER } from '@island.is/logging'
 import { S3Service } from '@island.is/nest/aws'
 import { TemplateApiError } from '@island.is/nest/problem'
+import { createCurrentUser } from '@island.is/testing/fixtures'
+
 import { sharedModuleConfig } from '../../shared'
 import { UnemploymentBenefitsService } from './unemployment-benefits.service'
 
