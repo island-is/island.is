@@ -8,7 +8,7 @@ import {
 import { Box, Icon, Text, Tag } from '@island.is/island-ui/core'
 import type { IconMapIcon } from '@island.is/island-ui/core'
 import { theme } from '@island.is/island-ui/theme'
-import { AvatarImage, LinkResolver } from '@island.is/portals/my-pages/core'
+import { LinkResolver } from '@island.is/portals/my-pages/core'
 // import {
 //   COAT_OF_ARMS,
 //   resolveLink,
@@ -17,7 +17,6 @@ import { AvatarImage, LinkResolver } from '@island.is/portals/my-pages/core'
 import cn from 'classnames'
 import { useWindowSize } from 'react-use'
 import * as styles from './NotificationLine.css'
-import { useLocale } from '@island.is/localization'
 import { COAT_OF_ARMS, resolveLink } from '../../utils/notificationLinkResolver'
 import { useMarkUserNotificationAsReadMutation } from '../../screens/Notifications/Notifications.generated'
 import { dateFormat } from '@island.is/shared/constants'
@@ -25,14 +24,10 @@ import format from 'date-fns/format'
 import differenceInCalendarDays from 'date-fns/differenceInCalendarDays'
 import isValid from 'date-fns/isValid'
 
-type NotificationType = 'general' | 'mail' | 'event'
-
-const notificationTypeIcons: Record<NotificationType, IconMapIcon | undefined> =
-  {
-    general: undefined,
-    mail: 'mail',
-    event: 'calendar',
-  }
+const notificationTypeIcons: Record<string, IconMapIcon | undefined> = {
+  EVENT: 'calendar',
+  MAIL: 'mail',
+}
 
 interface Props {
   id: number
@@ -53,7 +48,6 @@ export const NotificationLine = ({
   compact = false,
 }: Props) => {
   const { width } = useWindowSize()
-  const { formatDateFns } = useLocale()
 
   const [markAsRead] = useMarkUserNotificationAsReadMutation()
 
@@ -77,14 +71,12 @@ export const NotificationLine = ({
   //   : ''
   const date = data.metadata?.created ? getSmartDate(data.metadata.created) : ''
 
-  const sender = data.sender.title ? data.sender.title : data.sender.id
-
   const isRead = data.metadata?.read
 
   const priorityType =
     data.metadata.priorityType ?? NotificationPriorityType.Informative
-  const notificationType: NotificationType = 'mail'
-  const notificationIcon = notificationTypeIcons[notificationType]
+  const notificationIcon =
+    notificationTypeIcons[data.metadata.sourceType?.toUpperCase() ?? '']
 
   const getTag = () => {
     switch (priorityType) {
@@ -121,34 +113,20 @@ export const NotificationLine = ({
           padding={2}
           width="full"
           className={cn(
-            styles.lineSeverity[priorityType],
+            priorityType === NotificationPriorityType.Actionable && isRead
+              ? styles.lineSeverity.ActionableRead
+              : styles.lineSeverity[priorityType],
             priorityType !== NotificationPriorityType.Actionable &&
               (isRead ? styles.read : styles.unread),
           )}
         >
           <Box className={styles.avatarWrapper}>
-            <AvatarImage
-              img={data.sender?.logoUrl ?? COAT_OF_ARMS}
-              background={
-                priorityType === NotificationPriorityType.Actionable
-                  ? 'white'
-                  : 'blue100'
-              }
-              as="div"
-              imageClass={styles.imgV2}
+            <Box
+              component="img"
+              src={data.sender?.logoUrl ?? COAT_OF_ARMS}
+              alt=""
+              className={styles.imgV2}
             />
-            {/* {notificationIcon && (
-              <Box
-                className={styles.avatarRing}
-                background="blue100"
-                borderRadius="full"
-                display="flex"
-                alignItems="center"
-                justifyContent="center"
-              >
-                <Icon icon={notificationIcon} color="blue400" size="small" />
-              </Box>
-            )} */}
           </Box>
 
           <Box

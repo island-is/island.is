@@ -54,6 +54,11 @@ export const lineSeverity = {
     theme.color.feedbackErrorForeground,
     theme.color.feedbackErrorBackground,
   ),
+  ActionableRead: severityStyle(
+    theme.color.feedbackErrorBorder,
+    theme.color.feedbackErrorForeground,
+    theme.color.white,
+  ),
 }
 
 export const unreadV2 = style({
@@ -70,6 +75,8 @@ export const informationSeparator = style({
 })
 
 export const sourceIcon = style({
+  position: 'relative',
+  top: -2,
   marginRight: 4,
 })
 
@@ -85,6 +92,11 @@ export const avatarWrapper = style({
   position: 'relative',
   alignSelf: 'flex-start',
   flexShrink: 0,
+  width: 48,
+  height: 48,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
 })
 
 export const avatarRing = style({
