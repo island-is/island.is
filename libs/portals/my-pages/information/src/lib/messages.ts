@@ -560,6 +560,29 @@ export const mNotifications = defineMessages({
   },
 })
 
+export const mNotificationLine = defineMessages({
+  priorityInformative: {
+    id: 'sp.notification-line:priority-informative',
+    defaultMessage: 'Upplýsingar',
+  },
+  priorityImportant: {
+    id: 'sp.notification-line:priority-important',
+    defaultMessage: 'Mikilvægt',
+  },
+  priorityActionable: {
+    id: 'sp.notification-line:priority-actionable',
+    defaultMessage: 'Krefst aðgerðar',
+  },
+  today: {
+    id: 'sp.notification-line:today',
+    defaultMessage: 'Í dag',
+  },
+  yesterday: {
+    id: 'sp.notification-line:yesterday',
+    defaultMessage: 'Í gær',
+  },
+})
+
 export const emailsMsg = defineMessages({
   registerEmail: {
     id: 'sp.settings:register-email',

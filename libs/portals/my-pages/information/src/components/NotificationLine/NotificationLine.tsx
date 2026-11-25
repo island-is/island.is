@@ -8,6 +8,7 @@ import {
 import { Box, Icon, Text, Tag } from '@island.is/island-ui/core'
 import type { IconMapIcon } from '@island.is/island-ui/core'
 import { theme } from '@island.is/island-ui/theme'
+import { useLocale, useNamespaces } from '@island.is/localization'
 import { LinkResolver } from '@island.is/portals/my-pages/core'
 // import {
 //   COAT_OF_ARMS,
@@ -19,6 +20,7 @@ import { useWindowSize } from 'react-use'
 import * as styles from './NotificationLine.css'
 import { COAT_OF_ARMS, resolveLink } from '../../utils/notificationLinkResolver'
 import { useMarkUserNotificationAsReadMutation } from '../../screens/Notifications/Notifications.generated'
+import { mNotificationLine } from '../../lib/messages'
 import { dateFormat } from '@island.is/shared/constants'
 import format from 'date-fns/format'
 import differenceInCalendarDays from 'date-fns/differenceInCalendarDays'
@@ -47,19 +49,21 @@ export const NotificationLine = ({
   onClickCallback,
   compact = false,
 }: Props) => {
+  useNamespaces('sp.notification-line')
+  const { formatMessage } = useLocale()
   const { width } = useWindowSize()
 
   const [markAsRead] = useMarkUserNotificationAsReadMutation()
 
-  const getSmartDate = (date: string): string => {
+  const getRelativeDate = (date: string): string => {
     const targetDate = new Date(date)
 
     if (!isValid(targetDate)) return ''
 
     const daysAgo = differenceInCalendarDays(new Date(), targetDate)
 
-    if (daysAgo === 0) return 'Í dag'
-    if (daysAgo === 1) return 'Í gær'
+    if (daysAgo === 0) return formatMessage(mNotificationLine.today)
+    if (daysAgo === 1) return formatMessage(mNotificationLine.yesterday)
 
     return format(targetDate, dateFormat.is)
   }
@@ -69,7 +73,9 @@ export const NotificationLine = ({
   // const date = data.metadata?.created
   //   ? formatDateFns(new Date(data.metadata.created), 'd. MMM')
   //   : ''
-  const date = data.metadata?.created ? getSmartDate(data.metadata.created) : ''
+  const date = data.metadata?.created
+    ? getRelativeDate(data.metadata.created)
+    : ''
 
   const isRead = data.metadata?.read
 
@@ -81,13 +87,21 @@ export const NotificationLine = ({
   const getTag = () => {
     switch (priorityType) {
       case NotificationPriorityType.Informative:
-        return <Tag variant="blue">Upplýsingar</Tag>
+        return (
+          <Tag variant="blue">
+            {formatMessage(mNotificationLine.priorityInformative)}
+          </Tag>
+        )
       case NotificationPriorityType.Important:
-        return <Tag variant="warn">Mikilvægt</Tag>
+        return (
+          <Tag variant="warn">
+            {formatMessage(mNotificationLine.priorityImportant)}
+          </Tag>
+        )
       case NotificationPriorityType.Actionable:
         return (
           <Tag variant="red" outlined>
-            Krefst aðgerðar
+            {formatMessage(mNotificationLine.priorityActionable)}
           </Tag>
         )
       default:
