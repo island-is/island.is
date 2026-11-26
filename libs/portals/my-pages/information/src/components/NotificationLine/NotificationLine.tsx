@@ -22,12 +22,27 @@ import { COAT_OF_ARMS, resolveLink } from '../../utils/notificationLinkResolver'
 import { useMarkUserNotificationAsReadMutation } from '../../screens/Notifications/Notifications.generated'
 import { mNotificationLine } from '../../lib/messages'
 import { dateFormat } from '@island.is/shared/constants'
-import addHours from 'date-fns/addHours'
 import format from 'date-fns/format'
 import differenceInCalendarDays from 'date-fns/differenceInCalendarDays'
 import isValid from 'date-fns/isValid'
-import is from 'date-fns/locale/is'
 import parseISO from 'date-fns/parseISO'
+
+const deadlineTimeZone = 'Atlantic/Reykjavik'
+const deadlineCalendarDate = new Intl.DateTimeFormat('en', {
+  timeZone: deadlineTimeZone,
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+})
+
+const getDeadlineCalendarDay = (date: Date) => {
+  const parts = deadlineCalendarDate.formatToParts(date)
+  const part = (type: 'year' | 'month' | 'day') =>
+    Number(parts.find((part) => part.type === type)?.value)
+
+  // Count calendar days without using the browser's local midnight.
+  return Date.UTC(part('year'), part('month') - 1, part('day')) / 86_400_000
+}
 
 const notificationTypeIcons: Record<string, IconMapIcon | undefined> = {
   EVENT: 'calendar',
@@ -93,20 +108,23 @@ export const NotificationLine = ({
 
     const now = new Date()
     const expired = targetDate <= now
+    const days =
+      getDeadlineCalendarDay(targetDate) - getDeadlineCalendarDay(now)
 
-    if (!expired && targetDate < addHours(now, 24)) {
+    if (!expired && days === 0) {
       return formatMessage(mNotificationLine.deadlineToday)
     }
 
-    const date =
-      locale === 'is'
-        ? format(targetDate, 'd. MMMM', { locale: is })
-        : format(targetDate, 'MMMM d')
+    const date = new Intl.DateTimeFormat(locale === 'is' ? 'is-IS' : 'en-US', {
+      timeZone: deadlineTimeZone,
+      day: 'numeric',
+      month: 'long',
+    }).format(targetDate)
 
     return expired
       ? formatMessage(mNotificationLine.deadlineExpired, { date })
       : formatMessage(mNotificationLine.deadlineRemaining, {
-          days: differenceInCalendarDays(targetDate, now),
+          days,
           date,
         })
   }
