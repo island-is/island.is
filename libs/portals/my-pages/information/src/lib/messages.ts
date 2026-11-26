@@ -581,6 +581,19 @@ export const mNotificationLine = defineMessages({
     id: 'sp.notification-line:yesterday',
     defaultMessage: 'Í gær',
   },
+  deadlineRemaining: {
+    id: 'sp.notification-line:deadline-remaining',
+    defaultMessage:
+      'Frestur: {days, plural, one {# dagur} other {# dagar}} · til {date}',
+  },
+  deadlineExpired: {
+    id: 'sp.notification-line:deadline-expired',
+    defaultMessage: 'Frestur rann út {date}',
+  },
+  deadlineToday: {
+    id: 'sp.notification-line:deadline-today',
+    defaultMessage: 'Frestur rennur út í dag',
+  },
 })
 
 export const emailsMsg = defineMessages({

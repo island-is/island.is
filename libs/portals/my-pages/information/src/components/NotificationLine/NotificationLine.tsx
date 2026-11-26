@@ -22,9 +22,12 @@ import { COAT_OF_ARMS, resolveLink } from '../../utils/notificationLinkResolver'
 import { useMarkUserNotificationAsReadMutation } from '../../screens/Notifications/Notifications.generated'
 import { mNotificationLine } from '../../lib/messages'
 import { dateFormat } from '@island.is/shared/constants'
+import addHours from 'date-fns/addHours'
 import format from 'date-fns/format'
 import differenceInCalendarDays from 'date-fns/differenceInCalendarDays'
 import isValid from 'date-fns/isValid'
+import is from 'date-fns/locale/is'
+import parseISO from 'date-fns/parseISO'
 
 const notificationTypeIcons: Record<string, IconMapIcon | undefined> = {
   EVENT: 'calendar',
@@ -50,7 +53,7 @@ export const NotificationLine = ({
   compact = false,
 }: Props) => {
   useNamespaces('sp.notification-line')
-  const { formatMessage } = useLocale()
+  const { formatMessage, locale } = useLocale()
   const { width } = useWindowSize()
 
   const [markAsRead] = useMarkUserNotificationAsReadMutation()
@@ -83,6 +86,34 @@ export const NotificationLine = ({
     data.metadata.priorityType ?? NotificationPriorityType.Informative
   const notificationIcon =
     notificationTypeIcons[data.metadata.sourceType?.toUpperCase() ?? '']
+
+  const getDeadlineLabel = (value: string): string => {
+    const targetDate = parseISO(value)
+    if (!isValid(targetDate)) return ''
+
+    const now = new Date()
+    const expired = targetDate <= now
+
+    if (!expired && targetDate < addHours(now, 24)) {
+      return formatMessage(mNotificationLine.deadlineToday)
+    }
+
+    const date =
+      locale === 'is'
+        ? format(targetDate, 'd. MMMM', { locale: is })
+        : format(targetDate, 'MMMM d')
+
+    return expired
+      ? formatMessage(mNotificationLine.deadlineExpired, { date })
+      : formatMessage(mNotificationLine.deadlineRemaining, {
+          days: differenceInCalendarDays(targetDate, now),
+          date,
+        })
+  }
+
+  const deadline = data.metadata?.deadline
+    ? getDeadlineLabel(data.metadata.deadline)
+    : ''
 
   const getTag = () => {
     switch (priorityType) {
@@ -207,6 +238,15 @@ export const NotificationLine = ({
                   {data.message.displayBody}
                 </Text>
               </Box>
+            )}
+            {deadline && (
+              <Text
+                variant={isMobile ? 'medium' : 'small'}
+                color="red400"
+                fontWeight="semiBold"
+              >
+                {deadline}
+              </Text>
             )}
           </Box>
         </Box>
