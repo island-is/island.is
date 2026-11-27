@@ -1,0 +1,121 @@
+{
+  "applicationType": "HousingBenefits",
+  "name": "Eligible tenant",
+  "description": "Adult tenant on one valid indefinite rental agreement at Funafold 31, tax return filed last year. Works for any logged-in user ({{nationalId}} is filled in). Children custody is not mocked (real call).",
+  "actions": {
+    "UserProfile.userProfile": {
+      "success": true,
+      "response": {
+        "email": "mock.tenant@example.com",
+        "mobilePhoneNumber": "9999999"
+      }
+    },
+    "NationalRegistryV3.nationalRegistry": {
+      "success": true,
+      "response": {
+        "nationalId": "{{nationalId}}",
+        "age": 17,
+        "givenName": "Mock",
+        "familyName": "Tenant",
+        "fullName": "Mock Tenant",
+        "citizenship": {
+          "code": "IS",
+          "name": "Ísland"
+        },
+        "address": {
+          "streetAddress": "Funafold 31",
+          "postalCode": "112",
+          "locality": "Reykjavík",
+          "city": "Reykjavík",
+          "municipalityCode": "0000"
+        },
+        "genderCode": "1",
+        "maritalTitle": {
+          "code": "1",
+          "description": "Ógift/ur"
+        },
+        "birthDate": "1986-01-01T00:00:00.000Z"
+      }
+    },
+    "getRentalAgreements": {
+      "success": true,
+      "response": [
+        {
+          "dateFrom": "2025-08-01",
+          "indexType": "Ekki vísitölubundinn",
+          "baseAmount": 100000,
+          "contractId": 90001,
+          "contractRef": "00000000-0000-4000-8000-000000000001",
+          "contractType": "Ótímabundinn samningur",
+          "currencyCode": "ISK",
+          "receivedDate": "2025-07-10",
+          "contractParty": [
+            {
+              "name": "Mock Landlord",
+              "country": "IS",
+              "address1": "Einhver gata 1",
+              "kennitala": "0101302989",
+              "postalCode": 0,
+              "partyTypeName": "Leigusali",
+              "contractPartyId": 91001,
+              "partyTypeUseCode": "OWNER"
+            },
+            {
+              "name": "Mock Tenant",
+              "country": "IS",
+              "address1": "Funafold 31",
+              "kennitala": "{{nationalId}}",
+              "postalCode": 112,
+              "partyTypeName": "Leigjandi",
+              "contractPartyId": 91002,
+              "partyTypeUseCode": "TENANT"
+            }
+          ],
+          "lastChangedOn": "2025-07-10",
+          "signatureDate": "2025-07-10",
+          "contractStatus": "STATUSVALID",
+          "indexIntervalM": 104,
+          "contractProperty": [
+            {
+              "floor": "1",
+              "areaM2": 78.3,
+              "apartment": "1",
+              "noOfRooms": 3,
+              "postalCode": 112,
+              "propertyId": 2011202,
+              "municipality": "Reykjavíkurborg",
+              "appraisalUnitId": 2011202,
+              "contractPropertyId": 98001,
+              "streetAndHouseNumber": "Funafold 31"
+            }
+          ],
+          "indexTypeUseCode": "INDEXZERO",
+          "contractTypeUseCode": "INDEFINETEAGREEMENT"
+        }
+      ]
+    },
+    "getDomicileResidentsByRentalContracts": {
+      "success": true,
+      "response": {
+        "contracts": [
+          {
+            "contractId": "90001",
+            "residents": [
+              {
+                "nationalId": "{{nationalId}}",
+                "name": "Mock Tenant"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "getPersonalTaxReturn": {
+      "success": true,
+      "response": {
+        "handedInLastYear": true,
+        "handedInLastFiveYears": true
+      }
+    }
+  }
+}

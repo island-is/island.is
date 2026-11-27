@@ -1,0 +1,15 @@
+{
+  "applicationType": "HousingBenefits",
+  "name": "National registry lookup fails",
+  "description": "Example scenario: the national registry provider returns an error so you can see the prerequisite failure screen.",
+  "actions": {
+    "NationalRegistryV3.nationalRegistry": {
+      "success": false,
+      "error": {
+        "title": "Mocked failure",
+        "summary": "National registry is unavailable (mock scenario)",
+        "statusCode": 500
+      }
+    }
+  }
+}

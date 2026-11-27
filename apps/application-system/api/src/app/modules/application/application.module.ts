@@ -19,6 +19,7 @@ import { ApplicationApiCoreModule } from '@island.is/application/api/core'
 import { FeatureFlagModule } from '@island.is/nest/feature-flags'
 import { ApplicationValidationService } from './tools/applicationTemplateValidation.service'
 import { TemplateApiActionRunner } from './tools/templateApiActionRunner.service'
+import { ApplicationMockScenariosService } from './tools/applicationMockScenarios.service'
 import { ApplicationChargeModule } from './charge/application-charge.module'
 import {
   ApplicationFilesModule,
@@ -55,6 +56,7 @@ import { IdentityClientModule } from '@island.is/clients/identity'
     ApplicationAccessService,
     ApplicationValidationService,
     TemplateApiActionRunner,
+    ApplicationMockScenariosService,
     ApplicationActionService,
   ],
 })

@@ -193,3 +193,6 @@ charts/bootstrap
 .github/instructions/nx.instructions.md
 
 .claude/worktrees
+
+# Local application mock scenario selection (see libs/application/docs/mock-system)
+.application-mocks.local.json

@@ -1,0 +1,209 @@
+import { Injectable } from '@nestjs/common'
+import * as fs from 'fs'
+import * as path from 'path'
+import { z } from 'zod'
+import { PerformActionResult } from '@island.is/application/types'
+import { TemplateApiError } from '@island.is/nest/problem'
+import { isRunningOnEnvironment } from '@island.is/shared/utils'
+
+/**
+ * Local-only mock scenarios for template api actions.
+ * See libs/application/docs/mock-system/DECISIONS.md.
+ *
+ * - Scenario files: `**\/mocks/*.scenario.json` under libs/application/templates.
+ * - Selection: `.application-mocks.local.json` in the workspace root (git-ignored),
+ *   e.g. { "HousingBenefits": "no-rental-agreements" } (application type -> scenario id).
+ * - Both files are re-read when their mtime changes, so no restart is needed.
+ */
+
+const ActionMockSchema = z.union([
+  z.object({ success: z.literal(true), response: z.unknown() }),
+  z.object({
+    success: z.literal(false),
+    error: z.object({
+      title: z.string(),
+      summary: z.string(),
+      statusCode: z.number().int().default(500),
+    }),
+  }),
+])
+
+export const ScenarioSchema = z.object({
+  /** Unique id used in the selection file. Defaults to the file name. */
+  id: z.string().optional(),
+  applicationType: z.string(),
+  name: z.string(),
+  description: z.string().optional(),
+  /** Keyed by TemplateApi.actionId, e.g. "NationalRegistry.nationalRegistry" */
+  actions: z.record(ActionMockSchema),
+})
+
+export type MockScenario = z.infer<typeof ScenarioSchema> & { id: string }
+
+/**
+ * Placeholders usable inside string values of a scenario's `response`, so a
+ * scenario works for whichever user is logged in:
+ *   {{nationalId}}  national id of the user the action runs for
+ */
+export type MockVars = { nationalId?: string }
+
+const substitute = (value: unknown, vars: MockVars): unknown => {
+  if (typeof value === 'string') {
+    return value.replace(/\{\{nationalId\}\}/g, vars.nationalId ?? '')
+  }
+  if (Array.isArray(value)) return value.map((v) => substitute(v, vars))
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [k, substitute(v, vars)]),
+    )
+  }
+  return value
+}
+
+const SELECTION_FILE = '.application-mocks.local.json'
+const SCENARIO_SUFFIX = '.scenario.json'
+const TEMPLATES_DIR = path.join('libs', 'application', 'templates')
+
+@Injectable()
+export class ApplicationMockScenariosService {
+  private selection: Record<string, string> = {}
+  private selectionMtime = 0
+  private scenarios = new Map<string, MockScenario>()
+  private scenariosSignature = ''
+
+  /** Workspace root (nx runs the api from there). Overridable in tests. */
+  root = process.cwd()
+
+  /** Hard guard: only ever active when running locally. */
+  isEnabled(): boolean {
+    // `local` needs NODE_ENV=development, which nx serve may not set, so
+    // anything that is not a known deployed environment counts. The
+    // git-ignored selection file is the opt-in and is absent when deployed.
+    return !(['production', 'staging', 'dev'] as const).some((env) =>
+      isRunningOnEnvironment(env),
+    )
+  }
+
+  /**
+   * Returns a mocked result for the action, or undefined if no active
+   * scenario overrides it (the real action should then run).
+   */
+  getOverride(
+    applicationType: string,
+    actionId: string,
+    vars: MockVars = {},
+  ): PerformActionResult | undefined {
+    if (!this.isEnabled()) return undefined
+
+    this.refreshSelection()
+    const scenarioId = this.selection[applicationType]
+    if (!scenarioId) return undefined
+
+    this.refreshScenarios()
+    const scenario = this.scenarios.get(`${applicationType}:${scenarioId}`)
+    if (!scenario) {
+      this.warnOnce(
+        `${applicationType}:${scenarioId}`,
+        `No scenario "${scenarioId}" for ${applicationType}. Available: ${
+          this.listScenarios(applicationType)
+            .map((s) => s.id)
+            .join(', ') || 'none'
+        }`,
+      )
+      return undefined
+    }
+    const mock = scenario.actions[actionId]
+    if (!mock) return undefined
+    // eslint-disable-next-line no-console
+    console.log(
+      `[application-mocks] ${applicationType}/${scenarioId} mocks ${actionId}`,
+    )
+
+    if (mock.success) {
+      return {
+        success: true,
+        response: substitute(mock.response, vars),
+      }
+    }
+    return {
+      success: false,
+      error: new TemplateApiError(
+        { title: mock.error.title, summary: mock.error.summary },
+        mock.error.statusCode,
+      ),
+    }
+  }
+
+  private warned = new Set<string>()
+  private warnOnce(key: string, message: string) {
+    if (this.warned.has(key)) return
+    this.warned.add(key)
+    // eslint-disable-next-line no-console
+    console.warn(`[application-mocks] ${message}`)
+  }
+
+  listScenarios(applicationType?: string): MockScenario[] {
+    this.refreshScenarios()
+    return [...this.scenarios.values()].filter(
+      (s) => !applicationType || s.applicationType === applicationType,
+    )
+  }
+
+  private refreshSelection() {
+    const file = path.join(this.root, SELECTION_FILE)
+    try {
+      const mtime = fs.statSync(file).mtimeMs
+      if (mtime === this.selectionMtime) return
+      this.selectionMtime = mtime
+      this.selection = z
+        .record(z.string())
+        .parse(JSON.parse(fs.readFileSync(file, 'utf8')))
+    } catch {
+      this.selection = {}
+      this.selectionMtime = 0
+    }
+  }
+
+  private refreshScenarios() {
+    const files = this.findScenarioFiles(path.join(this.root, TEMPLATES_DIR))
+    const signature = files
+      .map((f) => `${f}:${fs.statSync(f).mtimeMs}`)
+      .join('|')
+    if (signature === this.scenariosSignature) return
+    this.scenariosSignature = signature
+    this.scenarios.clear()
+
+    for (const file of files) {
+      try {
+        const parsed = ScenarioSchema.parse(
+          JSON.parse(fs.readFileSync(file, 'utf8')),
+        )
+        const id = parsed.id ?? path.basename(file, SCENARIO_SUFFIX)
+        this.scenarios.set(`${parsed.applicationType}:${id}`, { ...parsed, id })
+      } catch (e) {
+        // eslint-disable-next-line no-console
+        console.warn(`[application-mocks] Invalid scenario ${file}:`, e)
+      }
+    }
+  }
+
+  private findScenarioFiles(dir: string): string[] {
+    const result: string[] = []
+    let entries: fs.Dirent[]
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return result
+    }
+    for (const entry of entries) {
+      if (entry.name === 'node_modules') continue
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) {
+        result.push(...this.findScenarioFiles(full))
+      } else if (entry.name.endsWith(SCENARIO_SUFFIX)) {
+        result.push(full)
+      }
+    }
+    return result
+  }
+}
