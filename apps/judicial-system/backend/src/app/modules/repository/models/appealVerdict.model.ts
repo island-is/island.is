@@ -13,6 +13,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
 
 import {
   HashAlgorithm,
+  InformationForDefendant,
   ServiceRequirement,
   VerdictAppealDecision,
   VerdictServiceStatus,
@@ -130,6 +131,10 @@ export class AppealVerdict extends Model {
   @Column({ type: DataType.DATE, allowNull: true })
   @ApiPropertyOptional({ type: Date })
   appealDate?: Date
+
+  @Column({ type: DataType.ARRAY(DataType.STRING), allowNull: true })
+  @ApiPropertyOptional({ enum: InformationForDefendant, isArray: true })
+  serviceInformationForDefendant?: InformationForDefendant[]
 
   @Column({ type: DataType.STRING, allowNull: true })
   @ApiPropertyOptional({ type: String })
