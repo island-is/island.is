@@ -12,8 +12,9 @@ The application goes to a dead end if the tax return has not been filed. There i
 ## Business rules
 
 - **Legal domicile must match the lease, unless an exemption applies.** Anyone whose legal domicile (lögheimili) is not at the rental address either updates it in Þjóðskrá and re-fetches, or applies for an exemption (studies, health, halfway house, work).
-- **The exemption applies to household members too.** The applicant chooses in the main form's legal domicile sub section (`legalDomicileOption`, `exemptionReason`). A household member chooses on their own wrong-home screen (`<kennitala>.wrongHome.legalDomicileOption`, `<kennitala>.wrongHome.exemptionReason`), and choosing the exemption lets them continue without a matching address.
-- **Each person's exemption is sent on their own entry.** On submit, every entry in `householdMembers` carries its own `exemptionNumber`. A reason is sent only while the exemption option is selected, so a value left over from switching options is ignored. A household member's exemption is also sent only while their legal domicile does not match the lease (their wrong-home section is shown); once it matches, an earlier exemption answer is ignored, and it is cleared (set to `''`) when the member continues from their personal information screen, so a stale exemption without a reason cannot block their submit. Buckets of removed household members are not validated.
+- **The exemption applies to household members too.** Each household member makes their own choice when their legal domicile does not match the lease, and choosing the exemption lets them continue without a matching address. An exemption requires a reason.
+- **An exemption only counts while the legal domicile does not match the lease.** If a person's legal domicile is updated to the rental address, an exemption they chose earlier no longer applies and is not sent.
+- **Each person's exemption is sent on their own entry.** On submit, every entry in `householdMembers` carries its own `exemptionNumber`.
 
 ## Gervimenn
 
