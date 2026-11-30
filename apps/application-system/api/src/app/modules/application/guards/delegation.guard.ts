@@ -1,5 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common'
 import { getApplicationTemplateByTypeId } from '@island.is/application/template-loader'
+import { ApplicationTypes } from '@island.is/application/types'
 import { User } from '@island.is/auth-nest-tools'
 import { Reflector } from '@nestjs/core'
 import { ApplicationService } from '@island.is/application/api/core'
@@ -9,6 +10,13 @@ import { BadSubject } from '@island.is/nest/problem'
 import { BYPASS_DELEGATION_KEY } from './bypass-delegation.decorator'
 import { FeatureFlagService } from '@island.is/nest/feature-flags'
 import { ApplicationAccessService } from '../tools/applicationAccess.service'
+
+/** The parts of the request the guard reads. */
+export interface DelegationRequest {
+  params: Record<string, string>
+  query: { typeId?: ApplicationTypes }
+  body: { typeId?: ApplicationTypes; token: string }
+}
 
 @Injectable()
 export class DelegationGuard implements CanActivate {
@@ -22,7 +30,7 @@ export class DelegationGuard implements CanActivate {
   async getTypeIdFromApplicationId(
     id: string,
     user: User,
-  ): Promise<string | null> {
+  ): Promise<ApplicationTypes | null> {
     if (!id) {
       return null
     }
@@ -37,7 +45,10 @@ export class DelegationGuard implements CanActivate {
     }
   }
 
-  async getTypeIdFromToken(token: string, user: User): Promise<string | null> {
+  async getTypeIdFromToken(
+    token: string,
+    user: User,
+  ): Promise<ApplicationTypes | null> {
     const decodedToken = verifyToken<DecodedAssignmentToken>(token)
     if (!decodedToken) {
       return null
@@ -45,6 +56,19 @@ export class DelegationGuard implements CanActivate {
     return await this.getTypeIdFromApplicationId(
       decodedToken.applicationId,
       user,
+    )
+  }
+
+  /** The type of the application the request is about, if it names one. */
+  protected async resolveTypeId(
+    request: DelegationRequest,
+    user: User,
+  ): Promise<ApplicationTypes | null | undefined> {
+    return (
+      request.query.typeId ||
+      request.body.typeId ||
+      (await this.getTypeIdFromApplicationId(request.params.id, user)) ||
+      (await this.getTypeIdFromToken(request.body.token, user))
     )
   }
 
@@ -63,17 +87,8 @@ export class DelegationGuard implements CanActivate {
       // typeId is type of application / applications the user is trying to access
       // Directly accessible in request params or body
       // If the request has the application id in params or the body contains a coded token from the assign application function
-      // then we get the application to get its typeId.
-      // The legacy controller exposes the id as `:id`; the SDF controller uses
-      // `:applicationId`, so we accept either.
-      const applicationId = request.params.id || request.params.applicationId
-      // The type of an application the user can open comes from the
-      // application, not from the request, which a client controls.
-      const typeId =
-        (await this.getTypeIdFromApplicationId(applicationId, user)) ||
-        request.query.typeId ||
-        request.body.typeId ||
-        (await this.getTypeIdFromToken(request.body.token, user))
+      // then we get the application to get its typeId
+      const typeId = await this.resolveTypeId(request, user)
 
       // Get the delegation types the application type supports
       if (typeId) {

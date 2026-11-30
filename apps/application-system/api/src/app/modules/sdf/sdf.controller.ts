@@ -34,9 +34,9 @@ import { SdfScreenService } from './sdf-screen.service'
 import { ExecuteActionDto, SdfActionType } from './dto/action.dto'
 import { ScreenDto, ValidateResponseDto } from './dto/screen.dto'
 import { createSdfProblem, SdfProblemDetailsDto } from './problem-details'
-import { DelegationGuard } from '../application/guards/delegation.guard'
+import { SdfDelegationGuard } from './sdf-delegation.guard'
 
-@UseGuards(IdsUserGuard, ScopesGuard, DelegationGuard)
+@UseGuards(IdsUserGuard, ScopesGuard, SdfDelegationGuard)
 @ApiTags('sdf')
 @ApiBearerAuth()
 @Controller('sdf')

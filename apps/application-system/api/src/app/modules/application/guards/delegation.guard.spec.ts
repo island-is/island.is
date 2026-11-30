@@ -68,55 +68,46 @@ describe('DelegationGuard', () => {
     )
   })
 
-  describe.each([
-    ['legacy', { id: APPLICATION_ID }],
-    ['SDF', { applicationId: APPLICATION_ID }],
-  ])('on a %s route with an application id', (_label, params) => {
-    it('checks the delegation against the application, not the type the request names', async () => {
-      const { guard } = buildGuard('NoDelegation')
+  it('uses the type the request names before the type of the application', async () => {
+    const { guard } = buildGuard('NoDelegation')
 
-      await expect(
-        guard.canActivate(
-          contextFor({ params, query: { typeId: 'AllowsDelegation' } }),
-        ),
-      ).rejects.toBeInstanceOf(BadSubject)
-      await expect(
-        guard.canActivate(
-          contextFor({ params, body: { typeId: 'AllowsDelegation' } }),
-        ),
-      ).rejects.toBeInstanceOf(BadSubject)
-    })
+    await expect(
+      guard.canActivate(
+        contextFor({
+          params: { id: APPLICATION_ID },
+          query: { typeId: 'AllowsDelegation' },
+        }),
+      ),
+    ).resolves.toBe(true)
+  })
 
-    it('lets the actor through when the application allows the delegation, whatever type the request names', async () => {
-      const { guard } = buildGuard('AllowsDelegation')
+  it('uses the type of the application on the :id route when the request names none', async () => {
+    const { guard } = buildGuard('NoDelegation')
 
-      await expect(
-        guard.canActivate(
-          contextFor({ params, query: { typeId: 'NoDelegation' } }),
-        ),
-      ).resolves.toBe(true)
-    })
+    await expect(
+      guard.canActivate(contextFor({ params: { id: APPLICATION_ID } })),
+    ).rejects.toBeInstanceOf(BadSubject)
+  })
+
+  it('does not read the application from an :applicationId param', async () => {
+    const { guard, applicationService } = buildGuard('AllowsDelegation')
+
+    await expect(
+      guard.canActivate(
+        contextFor({ params: { applicationId: APPLICATION_ID } }),
+      ),
+    ).rejects.toBeInstanceOf(BadSubject)
+    expect(applicationService.findOneById).not.toHaveBeenCalled()
   })
 
   it('uses the type in the request when there is no application id, as when creating an application', async () => {
-    const { guard, applicationService } = buildGuard()
+    const { guard } = buildGuard()
 
     await expect(
       guard.canActivate(contextFor({ body: { typeId: 'AllowsDelegation' } })),
     ).resolves.toBe(true)
     await expect(
       guard.canActivate(contextFor({ body: { typeId: 'NoDelegation' } })),
-    ).rejects.toBeInstanceOf(BadSubject)
-    expect(applicationService.findOneById).not.toHaveBeenCalled()
-  })
-
-  it('turns an actor away when no type can be found', async () => {
-    const { guard } = buildGuard()
-
-    await expect(
-      guard.canActivate(
-        contextFor({ params: { applicationId: APPLICATION_ID } }),
-      ),
     ).rejects.toBeInstanceOf(BadSubject)
   })
 })

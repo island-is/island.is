@@ -10,7 +10,7 @@ import { SdfController } from './sdf.controller'
 import { SdfLoggingContextMiddleware } from './sdf-logging-context.middleware'
 import { SdfScreenService } from './sdf-screen.service'
 import { I18nResolverService } from './i18n-resolver.service'
-import { DelegationGuard } from '../application/guards/delegation.guard'
+import { SdfDelegationGuard } from './sdf-delegation.guard'
 import { environment } from '../../../environments'
 
 @Module({
@@ -23,7 +23,7 @@ import { environment } from '../../../environments'
     AuthModule.register(environment.auth),
   ],
   controllers: [SdfController],
-  providers: [SdfScreenService, I18nResolverService, DelegationGuard],
+  providers: [SdfScreenService, I18nResolverService, SdfDelegationGuard],
 })
 export class SdfModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
