@@ -1,3 +1,4 @@
+import type { RolesRule } from '@island.is/judicial-system/auth'
 import {
   AppealCaseTransition,
   AppealCaseType,
@@ -11,7 +12,12 @@ import {
 
 import { AppealCase, AppealEventLog, Case, User } from '../../../repository'
 import {
+  courtOfAppealsAssistantTransitionRule,
+  courtOfAppealsJudgeTransitionRule,
+  courtOfAppealsRegistrarTransitionRule,
   defenderTransitionRule,
+  districtCourtJudgeTransitionRule,
+  districtCourtRegistrarTransitionRule,
   prosecutorRepresentativeTransitionRule,
   prosecutorTransitionRule,
   publicProsecutorStaffCreateRule,
@@ -35,6 +41,59 @@ const buildRequest = (
 // An APPEALED event on the appeal case - the appellant is now read from here.
 const appealed = (fields: Partial<AppealEventLog> = {}): AppealEventLog =>
   ({ eventType: AppealEventType.APPEALED, ...fields } as AppealEventLog)
+
+// RolesGuard rejects a transition the user's rule does not list, so the lists
+// are what decides who may confirm a verdict appeal.
+describe('AppealCaseController - transition rules for confirming a verdict appeal', () => {
+  const dtoFieldValues = (rule: RolesRule) =>
+    (rule as { dtoFieldValues?: string[] }).dtoFieldValues ?? []
+
+  it.each([
+    ['judge', courtOfAppealsJudgeTransitionRule],
+    ['registrar', courtOfAppealsRegistrarTransitionRule],
+    ['assistant', courtOfAppealsAssistantTransitionRule],
+  ])('should let a court of appeals %s confirm a verdict appeal', (_, rule) => {
+    expect(dtoFieldValues(rule)).toContain(
+      AppealCaseTransition.MARK_APPEAL_READY_TO_COMPLETE,
+    )
+  })
+
+  it.each([
+    ['prosecutor', prosecutorTransitionRule],
+    ['prosecutor representative', prosecutorRepresentativeTransitionRule],
+    ['defender', defenderTransitionRule],
+    ['district court judge', districtCourtJudgeTransitionRule],
+    ['district court registrar', districtCourtRegistrarTransitionRule],
+    ['public prosecutor staff', publicProsecutorStaffTransitionRule],
+  ])('should not let a %s confirm a verdict appeal', (_, rule) => {
+    expect(dtoFieldValues(rule)).not.toContain(
+      AppealCaseTransition.MARK_APPEAL_READY_TO_COMPLETE,
+    )
+  })
+})
+
+// The backend takes a confirmation back itself when the court changes what it
+// confirmed, so no rule lets a user ask for it.
+describe('AppealCaseController - transition rules for taking a confirmation back', () => {
+  const dtoFieldValues = (rule: RolesRule) =>
+    (rule as { dtoFieldValues?: string[] }).dtoFieldValues ?? []
+
+  it.each([
+    ['court of appeals judge', courtOfAppealsJudgeTransitionRule],
+    ['court of appeals registrar', courtOfAppealsRegistrarTransitionRule],
+    ['court of appeals assistant', courtOfAppealsAssistantTransitionRule],
+    ['prosecutor', prosecutorTransitionRule],
+    ['prosecutor representative', prosecutorRepresentativeTransitionRule],
+    ['defender', defenderTransitionRule],
+    ['district court judge', districtCourtJudgeTransitionRule],
+    ['district court registrar', districtCourtRegistrarTransitionRule],
+    ['public prosecutor staff', publicProsecutorStaffTransitionRule],
+  ])('should not let a %s take a confirmation back', (_, rule) => {
+    expect(dtoFieldValues(rule)).not.toContain(
+      AppealCaseTransition.UNMARK_APPEAL_READY_TO_COMPLETE,
+    )
+  })
+})
 
 describe('AppealCaseController - transition withdrawal rules', () => {
   describe('prosecution', () => {
@@ -314,8 +373,9 @@ describe('AppealCaseController - transition withdrawal rules', () => {
     })
   })
 
-  // The prosecution appeals a verdict per defendant, so it withdraws per
-  // defendant too - and only where its own appeal of that defendant stands.
+  // The prosecution's verdict appeal is the reviewer's review decision: it is
+  // withdrawn by changing the decision, never through the transition route,
+  // which would leave the decision standing at appeal with no appeal behind it.
   describe('prosecution on a verdict appeal', () => {
     const reviewer = {
       role: UserRole.PROSECUTOR,
@@ -327,31 +387,21 @@ describe('AppealCaseController - transition withdrawal rules', () => {
       appealEventLogs: events,
     })
 
-    it('allows withdrawing the prosecution appeal of the requested defendant', () => {
-      const request = buildRequest(
-        { type: CaseType.INDICTMENT },
-        verdictAppealCase([
-          appealed({ userRole: UserRole.PROSECUTOR, defendantId: 'd1' }),
-        ]),
-        reviewer,
-        { defendantId: 'd1' },
-      )
+    it.each([prosecutorTransitionRule, prosecutorRepresentativeTransitionRule])(
+      'denies withdrawing the prosecution appeal of the requested defendant',
+      (rule) => {
+        const request = buildRequest(
+          { type: CaseType.INDICTMENT },
+          verdictAppealCase([
+            appealed({ userRole: UserRole.PROSECUTOR, defendantId: 'd1' }),
+          ]),
+          reviewer,
+          { defendantId: 'd1' },
+        )
 
-      expect(prosecutorTransitionRule.canActivate?.(request)).toBe(true)
-    })
-
-    it('denies a defendant the prosecution did not appeal', () => {
-      const request = buildRequest(
-        { type: CaseType.INDICTMENT },
-        verdictAppealCase([
-          appealed({ userRole: UserRole.PROSECUTOR, defendantId: 'd1' }),
-        ]),
-        reviewer,
-        { defendantId: 'd2' },
-      )
-
-      expect(prosecutorTransitionRule.canActivate?.(request)).toBe(false)
-    })
+        expect(rule.canActivate?.(request)).toBe(false)
+      },
+    )
 
     it('denies withdrawing the defendant own appeal', () => {
       const request = buildRequest(
@@ -366,16 +416,84 @@ describe('AppealCaseController - transition withdrawal rules', () => {
       expect(prosecutorTransitionRule.canActivate?.(request)).toBe(false)
     })
 
-    it('denies a request that names no defendant', () => {
+    it('denies when both sides appealed the requested defendant', () => {
       const request = buildRequest(
         { type: CaseType.INDICTMENT },
         verdictAppealCase([
+          appealed({ userRole: UserRole.DEFENDER, defendantId: 'd1' }),
           appealed({ userRole: UserRole.PROSECUTOR, defendantId: 'd1' }),
         ]),
         reviewer,
+        { defendantId: 'd1' },
       )
 
       expect(prosecutorTransitionRule.canActivate?.(request)).toBe(false)
+    })
+  })
+
+  // Closing the route to the prosecution must not close it to the defence: a
+  // defender still withdraws the verdict appeal filed for their own client.
+  describe('defence on a verdict appeal', () => {
+    const nationalId = '0101010101'
+    const defender = { role: UserRole.DEFENDER, nationalId }
+    const theCase = {
+      type: CaseType.INDICTMENT,
+      defendants: [
+        {
+          id: 'd1',
+          isDefenderChoiceConfirmed: true,
+          defenderNationalId: nationalId,
+        },
+        {
+          id: 'd2',
+          isDefenderChoiceConfirmed: true,
+          defenderNationalId: '0202020202',
+        },
+      ],
+    } as Partial<Case>
+    const verdictAppealCase = (events: AppealEventLog[]) => ({
+      appealType: AppealCaseType.VERDICT,
+      appealEventLogs: events,
+    })
+
+    it('allows the defender to withdraw the appeal of their own client', () => {
+      const request = buildRequest(
+        theCase,
+        verdictAppealCase([
+          appealed({ userRole: UserRole.DEFENDER, defendantId: 'd1' }),
+        ]),
+        defender,
+        { defendantId: 'd1' },
+      )
+
+      expect(defenderTransitionRule.canActivate?.(request)).toBe(true)
+    })
+
+    it('allows it when the prosecution appealed the same defendant too', () => {
+      const request = buildRequest(
+        theCase,
+        verdictAppealCase([
+          appealed({ userRole: UserRole.DEFENDER, defendantId: 'd1' }),
+          appealed({ userRole: UserRole.PROSECUTOR, defendantId: 'd1' }),
+        ]),
+        defender,
+        { defendantId: 'd1' },
+      )
+
+      expect(defenderTransitionRule.canActivate?.(request)).toBe(true)
+    })
+
+    it('denies a defender when only another defendant appealed', () => {
+      const request = buildRequest(
+        theCase,
+        verdictAppealCase([
+          appealed({ userRole: UserRole.DEFENDER, defendantId: 'd2' }),
+        ]),
+        defender,
+        { defendantId: 'd2' },
+      )
+
+      expect(defenderTransitionRule.canActivate?.(request)).toBe(false)
     })
   })
 

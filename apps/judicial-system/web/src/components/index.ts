@@ -2,6 +2,7 @@ export { CourtCaseInfo, ProsecutorCaseInfo } from './CaseInfo/CaseInfo'
 export { default as AccordionListItem } from './AccordionListItem/AccordionListItem'
 export { default as BaseSelect } from './BaseSelect/BaseSelect'
 export { default as BlueBox } from './BlueBox/BlueBox'
+export { default as ExpandingList } from './Motion/ExpandingList'
 export { default as ExpandingSection } from './Motion/ExpandingSection'
 export { default as FadeSwap } from './Motion/FadeSwap'
 export { default as PopIn } from './Motion/PopIn'
@@ -39,6 +40,7 @@ export { default as DateTime } from './DateTime/DateTime'
 export { default as Decision } from './Decision/Decision'
 export { default as RequestCaseDefenderInfo } from './RequestCaseDefenderInfo/RequestCaseDefenderInfo'
 export { default as ErrorBoundary } from './ErrorBoundary/ErrorBoundary'
+export { default as ExplanationText } from './ExplanationText/ExplanationText'
 export {
   default as FeatureProvider,
   FeatureContext,
@@ -112,6 +114,7 @@ export { default as AllIndictmentCaseFiles } from './AllIndictmentCaseFiles/AllI
 export { default as AppealCaseFilesOverview } from './AppealCaseFilesOverview/AppealCaseFilesOverview'
 export { default as Conclusion } from './Conclusion/Conclusion'
 export { conclusion } from './Conclusion/Conclusion.strings'
+export { default as VerdictAppealConclusion } from './VerdictAppealConclusion/VerdictAppealConclusion'
 export { default as CaseResentExplanation } from './CaseResentExplanation/CaseResentExplanation'
 export { AlertBanner } from './AlertBanner'
 export { default as RulingDateLabel } from './DateLabel/RulingDateLabel'

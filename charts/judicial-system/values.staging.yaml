@@ -111,7 +111,7 @@ judicial-system-backend:
     AUDIT_TRAIL_GROUP_NAME: 'k8s/judicial-system/audit-log'
     AUDIT_TRAIL_REGION: 'eu-west-1'
     AUDIT_TRAIL_USE_GENERIC_LOGGER: 'false'
-    BLOCKED_API_INTEGRATION: 'COURT,POLICE_CASE, POLICE_DIGITAL_CASE_FILES'
+    BLOCKED_API_INTEGRATION: 'COURT,POLICE_CASE'
     CLIENT_URL: 'https://judicial-system.staging01.devland.is'
     DB_HOST: 'postgres-applications.internal'
     DB_NAME: 'judicial_system'
@@ -192,6 +192,13 @@ judicial-system-backend:
       SERVERSIDE_FEATURES_ON: ''
     secrets:
       DB_PASS: '/k8s/judicial-system/DB_PASSWORD'
+  lifecycle:
+    preStop:
+      exec:
+        command:
+          - '/bin/sh'
+          - '-c'
+          - 'sleep 10'
   namespace: 'judicial-system'
   podDisruptionBudget:
     minAvailable: '50%'
@@ -254,6 +261,7 @@ judicial-system-backend:
       eks.amazonaws.com/role-arn: 'arn:aws:iam::261174024191:role/judicial-system-backend'
     create: true
     name: 'judicial-system-backend'
+  terminationGracePeriodSeconds: 30
 judicial-system-digital-mailbox-api:
   enabled: true
   env:

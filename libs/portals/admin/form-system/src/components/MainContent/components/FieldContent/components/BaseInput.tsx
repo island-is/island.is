@@ -1,5 +1,5 @@
 import { FormSystemField } from '@island.is/api/schema'
-import { FieldTypesEnum } from '@island.is/form-system/enums'
+import { FamilyTypes, FieldTypesEnum } from '@island.is/form-system/enums'
 import { m } from '@island.is/form-system/ui'
 import {
   Accordion,
@@ -23,6 +23,7 @@ import { useIntl } from 'react-intl'
 import { SingleValue } from 'react-select'
 import { ControlContext } from '../../../../../context/ControlContext'
 import { NavbarSelectStatus } from '../../../../../lib/utils/interfaces'
+import { FieldTextInput } from './FieldTextInput'
 
 export const BaseInput = () => {
   const {
@@ -87,42 +88,6 @@ export const BaseInput = () => {
         a.label.localeCompare(b.label, 'is', { sensitivity: 'base' }),
       ) ?? []
 
-  const renderDescription = () => {
-    if (currentItem.fieldType === FieldTypesEnum.MESSAGE) {
-      return true
-    }
-    if (
-      currentItem.fieldType === FieldTypesEnum.TEXTBOX &&
-      currentItem.fieldSettings?.hasDescription
-    ) {
-      return true
-    }
-    return false
-  }
-
-  const listItemIds =
-    currentItem.list
-      ?.map((item) => item?.id)
-      .filter((id): id is string => Boolean(id)) ?? []
-
-  const isDependencyParent = (form.dependencies ?? []).some((dep) => {
-    const parent = dep?.parentProp
-    if (!parent) return false
-
-    if (currentItem.fieldType === FieldTypesEnum.CHECKBOX) {
-      return parent === currentItem.id
-    }
-
-    if (
-      currentItem.fieldType === FieldTypesEnum.RADIO_BUTTONS ||
-      currentItem.fieldType === FieldTypesEnum.DROPDOWN_LIST
-    ) {
-      return listItemIds.includes(parent)
-    }
-
-    return false
-  })
-
   return (
     <Stack space={2}>
       <Row>
@@ -136,7 +101,9 @@ export const BaseInput = () => {
             isSearchable
             value={defaultOption}
             isDisabled={
-              selectStatus === NavbarSelectStatus.NORMAL || isReadOnly
+              selectStatus === NavbarSelectStatus.NORMAL ||
+              selectStatus === NavbarSelectStatus.SUM_FIELDS ||
+              isReadOnly
             }
             onChange={(e: SingleValue<Option<string>>) => {
               controlDispatch({
@@ -211,90 +178,36 @@ export const BaseInput = () => {
           />
         </Column>
       </Row>
-      {/* Description  */}
-      {renderDescription() && (
-        <>
-          <Row>
-            <Column span="10/10">
-              <Input
-                label={formatMessage(m.description)}
-                name="description"
-                value={currentItem?.description?.is ?? ''}
-                textarea
-                backgroundColor="blue"
-                readOnly={isReadOnly}
-                onFocus={(e) => setFocus(e.target.value)}
-                onBlur={(e) => e.target.value !== focus && updateActiveItem()}
-                onChange={(e) =>
-                  controlDispatch({
-                    type: 'CHANGE_DESCRIPTION',
-                    payload: {
-                      lang: 'is',
-                      newValue: e.target.value,
-                    },
-                  })
-                }
-              />
-            </Column>
-          </Row>
-          <Row>
-            <Column span="10/10">
-              <Input
-                label={formatMessage(m.descriptionEnglish)}
-                name="description"
-                value={currentItem?.description?.en ?? ''}
-                textarea
-                backgroundColor="blue"
-                readOnly={isReadOnly}
-                onFocus={async (e) => {
-                  if (
-                    !currentItem?.description?.en &&
-                    currentItem?.description?.is !== ''
-                  ) {
-                    const translation = await getTranslation(
-                      currentItem?.description?.is ?? '',
-                    )
-                    controlDispatch({
-                      type: 'CHANGE_DESCRIPTION',
-                      payload: {
-                        lang: 'en',
-                        newValue: translation.translation,
-                      },
-                    })
-                  }
-                  setFocus(e.target.value)
-                }}
-                onBlur={(e) => e.target.value !== focus && updateActiveItem()}
-                onChange={(e) =>
-                  controlDispatch({
-                    type: 'CHANGE_DESCRIPTION',
-                    payload: {
-                      lang: 'en',
-                      newValue: e.target.value,
-                    },
-                  })
-                }
-              />
-            </Column>
-          </Row>
-        </>
+      {currentItem.fieldType !== FieldTypesEnum.APPLICANT && (
+        <FieldTextInput
+          key={`${currentItem.id}-informationText`}
+          property="informationText"
+          label={formatMessage(m.informationText)}
+          englishLabel={formatMessage(m.informationTextEnglish)}
+          withToggle={currentItem.fieldType !== FieldTypesEnum.MESSAGE}
+        />
       )}
+      <FieldTextInput
+        key={`${currentItem.id}-tooltip`}
+        property="tooltip"
+        label={formatMessage(m.tooltip)}
+        englishLabel={formatMessage(m.tooltipEnglish)}
+        withToggle
+      />
       {/* Required checkbox */}
       {screen?.isMulti &&
-        currentItem.fieldType !== FieldTypesEnum.ISK_SUMBOX &&
         currentItem.fieldType !== FieldTypesEnum.FILE &&
-        currentItem.fieldType !== FieldTypesEnum.PAYMENT_QUANTITY && (
+        currentItem.fieldType !== FieldTypesEnum.PAYMENT_QUANTITY &&
+        !(
+          currentItem.fieldType === FieldTypesEnum.FAMILY &&
+          currentItem.fieldSettings?.familyType === FamilyTypes.CHILD
+        ) && (
           <Row>
             <Column span="5/10">
               <Checkbox
                 label={formatMessage(m.isPartOfMulti)}
                 checked={currentItem.isPartOfMultiset ?? false}
-                disabled={isReadOnly || isDependencyParent}
-                tooltip={
-                  isDependencyParent
-                    ? 'Þetta stýrir tengingum og getur því ekki verið hluti af fjölmengi'
-                    : undefined
-                }
+                disabled={isReadOnly}
                 onChange={() =>
                   controlDispatch({
                     type: 'CHANGE_IS_PART_OF_MULTI',
@@ -311,7 +224,10 @@ export const BaseInput = () => {
         <Row>
           <Column span="10/10">
             <Checkbox
+              large
               label="Sækja bankareikning af Mínum síðum"
+              subLabel="ATH. Bankareikningsnúmer getur aðeins verið sótt af Mínum síðum
+              innskráðs einstaklings."
               checked={
                 currentItem.fieldSettings?.fetchBankAccountFromMyPages ?? true
               }

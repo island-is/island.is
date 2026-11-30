@@ -22,7 +22,7 @@ env:
   AUDIT_TRAIL_GROUP_NAME: 'k8s/judicial-system/audit-log'
   AUDIT_TRAIL_REGION: 'eu-west-1'
   AUDIT_TRAIL_USE_GENERIC_LOGGER: 'false'
-  BLOCKED_API_INTEGRATION: 'POLICE_DIGITAL_CASE_FILES'
+  BLOCKED_API_INTEGRATION: ''
   CLIENT_URL: 'https://rettarvorslugatt.island.is'
   DB_HOST: 'postgres-applications.internal'
   DB_NAME: 'judicial_system'
@@ -103,6 +103,13 @@ initContainer:
     SERVERSIDE_FEATURES_ON: 'driving-license-use-v1-endpoint-for-v2-comms'
   secrets:
     DB_PASS: '/k8s/judicial-system/DB_PASSWORD'
+lifecycle:
+  preStop:
+    exec:
+      command:
+        - '/bin/sh'
+        - '-c'
+        - 'sleep 10'
 namespace: 'judicial-system'
 podDisruptionBudget:
   minAvailable: '50%'
@@ -165,3 +172,4 @@ serviceAccount:
     eks.amazonaws.com/role-arn: 'arn:aws:iam::251502586493:role/judicial-system-backend'
   create: true
   name: 'judicial-system-backend'
+terminationGracePeriodSeconds: 60

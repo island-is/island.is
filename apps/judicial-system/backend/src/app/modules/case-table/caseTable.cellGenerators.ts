@@ -11,7 +11,9 @@ import {
 import {
   AppealCaseRulingDecision,
   AppealCaseState,
+  appealCourtSessionTypeNames,
   AppealEventType,
+  AppealRulingType,
   CaseDecision,
   CaseIndictmentRulingDecision,
   CaseState,
@@ -38,12 +40,20 @@ import {
   isRequestCase,
   isRestrictionCase,
   isSuccessfulServiceStatus,
+  isVerdictAppealConfirmed,
   PunishmentType,
   type User as TUser,
   VerdictInfo,
 } from '@island.is/judicial-system/types'
 
-import { standingVerdictAppellants } from '../appeal-case'
+import {
+  currentAppealCourtSession,
+  standingVerdictAppealEvents,
+  standingVerdictAppellants,
+  type VerdictAppealProgress,
+  verdictAppealProgress as getVerdictAppealProgress,
+  verdictAppellantSide,
+} from '../appeal-case'
 import { Case, DateLog, DefendantEventLog, EventLog } from '../repository'
 import {
   CaseTableCellValue,
@@ -551,6 +561,40 @@ const verdictAppealCaseNumber: CaseTableCellGenerator<StringGroupValue> = {
   },
 }
 
+// For a list whose rows are about whichever case-level appeal came last - see
+// presentLatestCaseAppealAsRowAppeal - so both have to be joined for the row
+// to choose between.
+const latestAppealCaseNumber: CaseTableCellGenerator<StringGroupValue> = {
+  ...caseNumber,
+  includes: {
+    ...caseNumber.includes,
+    verdictAppealCase: { attributes: ['appealCaseNumber'] },
+  },
+}
+
+// For a list that holds cases come back from the court of appeals beside cases
+// that never went there. The court of appeals' number is what tells them
+// apart, so it is shown for a completed verdict appeal and for nothing else -
+// see expandCasesWithDefendantsAfterVerdictAppeal, which reads the state
+// fetched here to decide whether the row gets the appeal at all.
+const caseNumberAfterVerdictAppeal: CaseTableCellGenerator<StringGroupValue> = {
+  ...caseNumber,
+  includes: {
+    court: { attributes: ['name'] },
+    defendants: { attributes: ['publicProsecutorIsRegisteredInPoliceSystem'] },
+    verdictAppealCase: { attributes: ['appealCaseNumber', 'appealState'] },
+  },
+  generate: (
+    c: CaseTableRowCase,
+    user: TUser,
+  ): CaseTableCell<StringGroupValue> =>
+    generateCaseNumber(
+      c,
+      user,
+      c.completedVerdictAppeal?.appealCaseNumber ?? '',
+    ),
+}
+
 const defendants: CaseTableCellGenerator<StringGroupValue> = {
   includes: {
     defendants: {
@@ -775,8 +819,9 @@ const verdictAppealAppellant: CaseTableCellGenerator<StringValue> = {
 
 // A verdict appeal is filed and then waits for the court of appeals to receive
 // it, so unlike a ruling appeal the court sees it before it is theirs - as
-// "Nýtt". Everything past receipt belongs to the court of appeals process,
-// which is not built yet, so nothing else is reachable today.
+// "Nýtt". The column belongs to the court's "Mál í vinnslu" list, which holds
+// only appeals in progress; a confirmed, completed or withdrawn appeal is in
+// "Afgreidd mál" and is described there by its result.
 const verdictAppealState: CaseTableCellGenerator<TagValue> = {
   includes: {
     verdictAppealCase: { attributes: ['appealState'] },
@@ -849,11 +894,15 @@ const verdictAppealCompletedDate: CaseTableCellGenerator<StringValue> = {
 }
 
 // The result values are the ones appealed rulings already use (owner,
-// 2026-09-17), plus the withdrawal, which ends the case without a ruling.
+// 2026-09-17), plus the withdrawal, which ends the case without a ruling. The
+// column is the court of appeals' own, so the result shows from the moment the
+// court confirms the appeal.
 const verdictAppealResult: CaseTableCellGenerator<TagValue> = {
   includes: {
     verdictAppealCase: {
-      attributes: ['appealState', 'appealRulingDecision'],
+      // The type is what tells a confirmed verdict appeal from a completed
+      // ruling appeal.
+      attributes: ['appealType', 'appealState', 'appealRulingDecision'],
     },
   },
   generate: (c: CaseTableRowCase): CaseTableCell<TagValue> => {
@@ -863,7 +912,7 @@ const verdictAppealResult: CaseTableCellGenerator<TagValue> = {
       return generateCell({ color: 'red', text: 'Afturkallað' }, 'Z')
     }
 
-    if (appealCase?.appealState !== AppealCaseState.COMPLETED) {
+    if (!appealCase || !isVerdictAppealConfirmed(appealCase)) {
       return generateCell()
     }
 
@@ -878,6 +927,300 @@ const verdictAppealResult: CaseTableCellGenerator<TagValue> = {
         text: getAppealResultTextByValue(appealCase.appealRulingDecision),
       },
       getAppealResultTextByValue(appealCase.appealRulingDecision),
+    )
+  },
+}
+
+// The court of appeals' list of confirmed appeals still to be completed.
+
+// The date the court recorded for the appeal's conclusion, without a time,
+// whatever time the stored value carries. The sort value is the full ISO
+// date-time: it sorts chronologically, and the page parses it to tell whether
+// the ruling date has come.
+const verdictAppealRulingDate: CaseTableCellGenerator<StringValue> = {
+  includes: { verdictAppealCase: { attributes: ['appealRulingDate'] } },
+  generate: (c: CaseTableRowCase): CaseTableCell<StringValue> => {
+    const rulingDate = c.appeal?.appealRulingDate
+
+    if (!rulingDate) {
+      return generateCell()
+    }
+
+    const date = new Date(rulingDate)
+    const dateValue = formatDate(date, 'd.M.yyyy')
+
+    if (!dateValue) {
+      return generateCell()
+    }
+
+    return generateCell({ str: dateValue }, date.toISOString())
+  },
+}
+
+// Whether the confirmed appeal concludes with a judgment or a ruling.
+const verdictAppealRulingType: CaseTableCellGenerator<TagValue> = {
+  includes: { verdictAppealCase: { attributes: ['appealRulingType'] } },
+  generate: (c: CaseTableRowCase): CaseTableCell<TagValue> => {
+    switch (c.appeal?.appealRulingType) {
+      case AppealRulingType.VERDICT:
+        return generateCell({ color: 'mint', text: 'Dómur staðfestur' }, 'A')
+      case AppealRulingType.RULING:
+        return generateCell(
+          { color: 'blueberry', text: 'Úrskurður staðfestur' },
+          'B',
+        )
+      default:
+        return generateCell()
+    }
+  },
+}
+
+// The public prosecution's list of appealed verdicts. One row per case, so the
+// appeals regarding each defendant are folded into one answer to "who appealed,
+// and when".
+//
+// Each side is read where it is recorded. The prosecution's appeal is the
+// reviewer's decision to appeal, filed the moment it is registered, so its date
+// is the appeal event's own. The defendant's appeal may be registered long
+// after the declaration arrived, so its filing date is the one typed in on the
+// verdict.
+//
+// A verdict appealed before appeal cases were kept has no events to read. It
+// is on the list all the same - the review decision or the verdict's appeal
+// date put it there - so those two answer for it: the decision is dated by the
+// review event that recorded it, the verdict carries its own date.
+const getVerdictAppealSummary = (
+  c: CaseTableRowCase,
+): { isProsecutionAppeal: boolean; appealDate?: Date } | undefined => {
+  const standingEvents = c.appeal ? standingVerdictAppealEvents(c.appeal) : []
+  const prosecutionDates: Date[] = []
+  const defenceDates: Date[] = []
+  let hasProsecutionAppeal = false
+  let hasDefenceAppeal = false
+
+  for (const defendant of c.defendants ?? []) {
+    const standingEvent = (side: 'PROSECUTION' | 'DEFENCE') =>
+      standingEvents.find(
+        (eventLog) =>
+          eventLog.defendantId === defendant.id &&
+          verdictAppellantSide(eventLog.userRole) === side,
+      )
+
+    const prosecutionEvent = standingEvent('PROSECUTION')
+    // The decision only answers where no event does. Once the prosecution's
+    // appeal regarding this defendant is on record, the record decides - a
+    // decision left at "appeal" must not bring a withdrawn appeal back.
+    const hasProsecutionAppealOnRecord = (c.appeal?.appealEventLogs ?? []).some(
+      (eventLog) =>
+        eventLog.defendantId === defendant.id &&
+        verdictAppellantSide(eventLog.userRole) === 'PROSECUTION' &&
+        (eventLog.eventType === AppealEventType.APPEALED ||
+          eventLog.eventType === AppealEventType.APPEAL_WITHDRAWN),
+    )
+    const isAppealedByReviewDecision =
+      !hasProsecutionAppealOnRecord &&
+      defendant.indictmentReviewDecision === IndictmentCaseReviewDecision.APPEAL
+
+    if (prosecutionEvent || isAppealedByReviewDecision) {
+      hasProsecutionAppeal = true
+
+      const prosecutionDate =
+        prosecutionEvent?.created ??
+        DefendantEventLog.getEventLogDateByEventType(
+          DefendantEventType.INDICTMENT_REVIEWED,
+          defendant.eventLogs,
+        )
+
+      if (prosecutionDate) {
+        prosecutionDates.push(prosecutionDate)
+      }
+    }
+
+    const defenceEvent = standingEvent('DEFENCE')
+    // Only the latest verdict is relevant
+    const verdictAppealDate = defendant.verdicts?.[0]?.appealDate
+
+    // Unlike the review decision, the verdict date needs no check against the
+    // record: withdrawing the defendant's appeal clears the date in the same
+    // transaction that writes the withdrawal, so a date that is there is a
+    // standing appeal. It is also what puts the case on this list, so a row
+    // that ignored it would be listed with nobody named.
+    if (defenceEvent || verdictAppealDate) {
+      hasDefenceAppeal = true
+
+      const defenceDate = verdictAppealDate ?? defenceEvent?.created
+
+      if (defenceDate) {
+        defenceDates.push(defenceDate)
+      }
+    }
+  }
+
+  if (!hasProsecutionAppeal && !hasDefenceAppeal) {
+    return undefined
+  }
+
+  const dates = [...prosecutionDates, ...defenceDates]
+
+  return {
+    isProsecutionAppeal: hasProsecutionAppeal,
+    // The verdict was appealed when the first appeal was filed, whoever filed
+    // it and regarding whichever defendant.
+    appealDate:
+      dates.length > 0
+        ? new Date(Math.min(...dates.map((date) => date.getTime())))
+        : undefined,
+  }
+}
+
+const verdictAppealSummaryIncludes: CaseIncludes = {
+  defendants: {
+    attributes: ['indictmentReviewDecision'],
+    includes: {
+      eventLogs: { attributes: ['created', 'eventType'] },
+      verdicts: { attributes: ['appealDate'] },
+    },
+  },
+  verdictAppealCase: {
+    attributes: [],
+    includes: {
+      appealEventLogs: {
+        attributes: ['eventType', 'defendantId', 'userRole', 'created'],
+      },
+    },
+  },
+}
+
+// The prosecutor at the public prosecutor's office assigned to argue the
+// appeal - not the district prosecutor who brought the case, nor the one who
+// read the verdict over.
+const appealProsecutor: CaseTableCellGenerator<StringValue> = {
+  includes: { appealProsecutor: { attributes: ['name'] } },
+  generate: (c: CaseTableRowCase): CaseTableCell<StringValue> => {
+    const name = c.appealProsecutor?.name
+
+    if (!name) {
+      return generateCell()
+    }
+
+    return generateCell({ str: name }, name)
+  },
+}
+
+// Both sides may appeal the same verdict, and the list has one row per case,
+// so the prosecution takes precedence when both have - as on the court of
+// appeals' own list.
+const verdictAppealAppellantTag: CaseTableCellGenerator<TagValue> = {
+  includes: verdictAppealSummaryIncludes,
+  generate: (c: CaseTableRowCase): CaseTableCell<TagValue> => {
+    const summary = getVerdictAppealSummary(c)
+
+    if (!summary) {
+      return generateCell()
+    }
+
+    return summary.isProsecutionAppeal
+      ? generateCell({ color: 'blue', text: 'Ákæruvald' }, 'A')
+      : generateCell({ color: 'rose', text: 'Ákærði' }, 'B')
+  },
+}
+
+const verdictAppealDate: CaseTableCellGenerator<StringValue> = {
+  includes: verdictAppealSummaryIncludes,
+  generate: (c: CaseTableRowCase): CaseTableCell<StringValue> =>
+    generateDate(getVerdictAppealSummary(c)?.appealDate),
+}
+
+const verdictAppealProgressTags: Record<
+  VerdictAppealProgress,
+  { tag: TagValue; sortValue: string }
+> = {
+  SENT: { tag: { color: 'purple', text: 'Sent' }, sortValue: 'A' },
+  RECEIVED: { tag: { color: 'blueberry', text: 'Móttekið' }, sortValue: 'B' },
+  STATEMENT_DEADLINES: {
+    tag: { color: 'blue', text: 'Frestir' },
+    sortValue: 'C',
+  },
+  SCHEDULED: { tag: { color: 'mint', text: 'Á dagskrá' }, sortValue: 'D' },
+  POSTPONED: { tag: { color: 'purple', text: 'Frestað' }, sortValue: 'E' },
+  UNDER_ADVISEMENT: {
+    tag: { color: 'mint', text: 'Dómtekið' },
+    sortValue: 'F',
+  },
+  COMPLETED: { tag: { color: 'darkerBlue', text: 'Lokið' }, sortValue: 'G' },
+}
+
+// How far the appeal has come: the status the court of appeals has recorded,
+// and until it has, what can be read off the appeal. A confirmed appeal stays
+// on "Dómtekið" until its outcome is released, and is "Lokið" once it is
+// completed. Empty until the appeal
+// has been sent to the court of appeals, for a withdrawn appeal, and for a
+// verdict appealed before appeal cases were kept.
+const verdictAppealProgress: CaseTableCellGenerator<TagValue> = {
+  includes: {
+    verdictAppealCase: {
+      attributes: ['appealState', 'verdictAppealStatus', 'appealCaseNumber'],
+      includes: {
+        sentAppealSummonses: { attributes: [] },
+        courtSessions: { attributes: ['sessionDate'] },
+        statementDeadlines: { attributes: ['deadline'] },
+      },
+    },
+  },
+  generate: (c: CaseTableRowCase): CaseTableCell<TagValue> => {
+    const progress = c.appeal
+      ? getVerdictAppealProgress(c.appeal, new Date())
+      : undefined
+
+    if (!progress) {
+      return generateCell()
+    }
+
+    const { tag, sortValue } = verdictAppealProgressTags[progress]
+
+    return generateCell(tag, sortValue)
+  },
+}
+
+// The session the court of appeals holds next - or held last, while the status
+// it has recorded says it is still calling sessions - and "Frestað" for an
+// appeal it has postponed.
+const verdictAppealCourtSession: CaseTableCellGenerator<StringGroupValue> = {
+  includes: {
+    verdictAppealCase: {
+      attributes: ['appealState', 'verdictAppealStatus'],
+      includes: {
+        courtSessions: { attributes: ['sessionType', 'sessionDate'] },
+      },
+    },
+  },
+  generate: (c: CaseTableRowCase): CaseTableCell<StringGroupValue> => {
+    const session = c.appeal
+      ? currentAppealCourtSession(c.appeal, new Date())
+      : undefined
+
+    if (session === 'POSTPONED') {
+      // Sorted after every dated session, as the district court's postponed
+      // cases are.
+      return generateCell({ strList: ['Frestað'] }, '999999999999')
+    }
+
+    const datePart = formatDate(session?.sessionDate, 'EEE d. MMMM yyyy')
+    const timePart = formatDate(session?.sessionDate, 'HH:mm')
+    const sortValue = formatDate(session?.sessionDate, 'yyyyMMddHHmm')
+
+    if (!session || !datePart || !timePart || !sortValue) {
+      return generateCell()
+    }
+
+    return generateCell(
+      {
+        strList: [
+          appealCourtSessionTypeNames[session.sessionType],
+          `${capitalize(datePart)} kl. ${timePart}`,
+        ],
+      },
+      sortValue,
     )
   },
 }
@@ -1448,9 +1791,18 @@ export const caseTableCellGenerators: Record<
   // a title of their own.
   districtCourtRulingDate: rulingDate,
   verdictAppealCaseNumber,
+  latestAppealCaseNumber,
+  caseNumberAfterVerdictAppeal,
   verdictAppealAppellant,
   verdictAppealState,
   verdictAppealHead,
   verdictAppealCompletedDate,
   verdictAppealResult,
+  verdictAppealRulingDate,
+  verdictAppealRulingType,
+  appealProsecutor,
+  verdictAppealAppellantTag,
+  verdictAppealDate,
+  verdictAppealProgress,
+  verdictAppealCourtSession,
 }

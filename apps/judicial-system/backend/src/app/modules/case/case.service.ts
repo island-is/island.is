@@ -82,7 +82,11 @@ import { CourtSessionService } from '../court-session'
 import { DefendantService } from '../defendant'
 import { EventService } from '../event'
 import { EventLogService } from '../event-log'
-import { FileService, PoliceDigitalCaseFileService } from '../file'
+import {
+  FileService,
+  isRulingOrderInConfirmedCourtSession,
+  PoliceDigitalCaseFileService,
+} from '../file'
 import { IndictmentCountService } from '../indictment-count'
 import {
   AppealCase,
@@ -408,20 +412,12 @@ export class CaseService {
     user: TUser,
   ): void {
     for (const defendant of theCase.defendants ?? []) {
-      queueMessagesAfterCommit(
-        {
-          type: MessageType.DELIVERY_TO_COURT_DEFENDANT,
-          user,
-          caseId: theCase.id,
-          elementId: defendant.id,
-        },
-        {
-          type: MessageType.DELIVERY_TO_COURT_REQUEST_DEFENDANT,
-          user,
-          caseId: theCase.id,
-          elementId: defendant.id,
-        },
-      )
+      queueMessagesAfterCommit({
+        type: MessageType.DELIVERY_TO_COURT_REQUEST_DEFENDANT,
+        user,
+        caseId: theCase.id,
+        elementId: defendant.id,
+      })
     }
   }
 
@@ -607,6 +603,7 @@ export class CaseService {
       CaseFileCategory.CIVIL_CLAIMANT_LEGAL_SPOKESPERSON_CASE_FILE,
       CaseFileCategory.CIVIL_CLAIMANT_SPOKESPERSON_CASE_FILE,
       CaseFileCategory.INDEPENDENT_DEFENDANT_CASE_FILE,
+      CaseFileCategory.COURT_CASE_FILE,
     ]
 
     for (const caseFile of theCase.caseFiles ?? []) {
@@ -854,6 +851,36 @@ export class CaseService {
     })
   }
 
+  // Mid-case ruling orders are not delivered to LÖKE on upload. Queue them when
+  // the case completes, but only those linked in a confirmed court session and
+  // with a document. Orally pronounced orders with no document yet, and rulings
+  // never linked to a confirmed session, are skipped. A later write-up goes
+  // through case correction and is delivered on the next completion.
+  private addMessagesForMidCaseRulingOrdersToPolice(
+    theCase: Case,
+    user: TUser,
+  ): void {
+    if (theCase.origin !== CaseOrigin.LOKE) {
+      return
+    }
+
+    for (const caseFile of theCase.caseFiles ?? []) {
+      if (
+        caseFile.category === CaseFileCategory.COURT_INDICTMENT_RULING_ORDER &&
+        caseFile.isKeyAccessible &&
+        caseFile.key &&
+        isRulingOrderInConfirmedCourtSession(caseFile.id, theCase.courtSessions)
+      ) {
+        queueMessagesAfterCommit({
+          type: MessageType.DELIVERY_TO_POLICE_CASE_FILE,
+          user,
+          caseId: theCase.id,
+          elementId: caseFile.id,
+        })
+      }
+    }
+  }
+
   private addMessagesForCompletedIndictmentCaseToQueue(
     updatedCase: Case,
     user: TUser,
@@ -915,6 +942,8 @@ export class CaseService {
           })
         }
       }
+
+      this.addMessagesForMidCaseRulingOrdersToPolice(updatedCase, user)
 
       if (updatedCase.withCourtSessions) {
         queueMessagesAfterCommit({
@@ -1140,6 +1169,8 @@ export class CaseService {
       } else if (isCompletedCase(updatedCase.state)) {
         if (isIndictment) {
           if (theCase.state === CaseState.WAITING_FOR_CANCELLATION) {
+            // Prosecutor cancellation voids the case; mid-case ruling orders are
+            // not delivered to LÖKE.
             this.addMessagesForIndictmentConclusionToQueue(updatedCase, user)
           } else {
             this.addMessagesForCompletedIndictmentCaseToQueue(updatedCase, user)
@@ -1414,8 +1445,13 @@ export class CaseService {
     return this.caseRepositoryService.findConnectedIndictmentCases(theCase)
   }
 
-  getCandidateMergeCases(theCase: Case): Promise<Case[]> {
-    return this.caseRepositoryService.findCandidateMergeCases(theCase)
+  getCandidateMergeCases(
+    theCase: Case,
+    transaction?: Transaction,
+  ): Promise<Case[]> {
+    return this.caseRepositoryService.findCandidateMergeCases(theCase, {
+      transaction,
+    })
   }
 
   async create(
@@ -1916,6 +1952,7 @@ export class CaseService {
           CaseFileCategory.INDEPENDENT_DEFENDANT_CASE_FILE,
           CaseFileCategory.CIVIL_CLAIMANT_LEGAL_SPOKESPERSON_CASE_FILE,
           CaseFileCategory.CIVIL_CLAIMANT_SPOKESPERSON_CASE_FILE,
+          CaseFileCategory.COURT_CASE_FILE,
           CaseFileCategory.CIVIL_CLAIM,
         ].includes(file.category),
     ) ?? []) {

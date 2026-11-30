@@ -6,6 +6,7 @@ import {
 } from '@island.is/api/schema'
 import {
   Action,
+  applyDependencyVisibility,
   ApplicationState,
   FieldTypeMapping,
   getInitialJsonForField,
@@ -42,7 +43,7 @@ export const initialState = {
 
 export const initialReducer = (state: ApplicationState): ApplicationState => {
   const application = initializeApplication(state.application)
-  const sections: FormSystemSection[] = updatePaymentSectionVisibility(
+  const visibility = applyDependencyVisibility(
     (application.sections ?? [])
       .filter((s): s is FormSystemSection => s != null)
       .sort(
@@ -50,6 +51,10 @@ export const initialReducer = (state: ApplicationState): ApplicationState => {
           (a.displayOrder ?? Number.MAX_SAFE_INTEGER) -
           (b.displayOrder ?? Number.MAX_SAFE_INTEGER),
       ),
+    application.dependencies ?? [],
+  )
+  const sections: FormSystemSection[] = updatePaymentSectionVisibility(
+    visibility.sections,
     application.hasPayment,
   )
   const screens = sections
@@ -69,6 +74,11 @@ export const initialReducer = (state: ApplicationState): ApplicationState => {
   const { currentSection, currentScreen } = getCurrentSectionAndScreen(sections)
   return {
     ...state,
+    application: {
+      ...application,
+      sections,
+      dependencies: visibility.dependencies,
+    },
     sections,
     screens,
     currentSection,
@@ -99,7 +109,7 @@ const getCurrentSectionAndScreen = (sections: FormSystemSection[]) => {
 
   let currentScreen = undefined
 
-  if (currentScreenIndex !== undefined) {
+  if (currentScreenIndex !== undefined && currentScreenIndex >= 0) {
     currentScreen = {
       index: currentScreenIndex,
       data: currentSection.data.screens?.[
@@ -133,12 +143,67 @@ const initializeApplication = (
   }
 }
 
+export const uploadNavigationReducer = <
+  T extends Pick<
+    ApplicationState,
+    'pendingUploads' | 'isNavigating' | 'submitted'
+  >,
+>(
+  state: T,
+  action: Action,
+): T => {
+  switch (action.type) {
+    case 'START_NAVIGATION':
+      if (
+        state.isNavigating ||
+        state.submitted ||
+        (state.pendingUploads ?? 0) > 0
+      ) {
+        return state
+      }
+      return { ...state, isNavigating: true }
+    case 'FINISH_NAVIGATION':
+      return { ...state, isNavigating: false }
+    case 'START_FILE_UPLOAD':
+      if (state.isNavigating || state.submitted) return state
+      return { ...state, pendingUploads: (state.pendingUploads ?? 0) + 1 }
+    case 'FINISH_FILE_UPLOAD':
+      return { ...state, pendingUploads: (state.pendingUploads ?? 0) - 1 }
+    case 'SUBMITTED':
+      return { ...state, submitted: action.payload.submitted }
+    default:
+      return state
+  }
+}
+
 export const applicationReducer = (
   state: ApplicationState,
   action: Action,
 ): ApplicationState => {
+  if (
+    (state.pendingUploads ?? 0) > 0 &&
+    ['INCREMENT', 'DECREMENT', 'INDEX_SCREEN'].includes(action.type)
+  ) {
+    return state
+  }
+
   switch (action.type) {
+    case 'START_NAVIGATION':
+    case 'FINISH_NAVIGATION':
+    case 'START_FILE_UPLOAD':
+    case 'FINISH_FILE_UPLOAD':
+      return uploadNavigationReducer(state, action)
+    case 'SET_FIELD_LOADING': {
+      const { id, loading } = action.payload
+      const loadingFieldIds = (state.loadingFieldIds ?? []).filter(
+        (fieldId) => fieldId !== id,
+      )
+      if (loading) loadingFieldIds.push(id)
+      return { ...state, loadingFieldIds }
+    }
     case 'INCREMENT': {
+      if (state.loadingFieldIds?.length) return state
+
       const { currentSectionData, currentScreenIndex } =
         getIncrementVariables(state)
       if (hasScreens(currentSectionData)) {
@@ -254,14 +319,19 @@ export const applicationReducer = (
         }),
       }
 
-      const updatedSections: FormSystemSection[] = state.sections.map(
-        (section) => ({
+      const visibility = applyDependencyVisibility(
+        state.sections.map((section) => ({
           ...section,
           screens: section.screens?.map((screen) => {
             if (!screen) return screen
             return screen.id === updatedScreen.id ? updatedScreen : screen
           }),
-        }),
+        })),
+        state.application.dependencies ?? [],
+      )
+      const updatedSections = updatePaymentSectionVisibility(
+        visibility.sections,
+        state.application.hasPayment,
       )
 
       const updatedCurrentSection =
@@ -283,10 +353,17 @@ export const applicationReducer = (
         application: {
           ...state.application,
           sections: updatedSections,
+          dependencies: visibility.dependencies,
         },
         currentSection: updatedCurrentSection,
         currentScreen: state.currentScreen
-          ? { ...state.currentScreen, data: updatedScreen }
+          ? {
+              ...state.currentScreen,
+              data:
+                updatedSections[state.currentSection.index]?.screens?.[
+                  state.currentScreen.index
+                ] ?? undefined,
+            }
           : state.currentScreen,
       }
     }
@@ -313,14 +390,19 @@ export const applicationReducer = (
         }),
       }
 
-      const updatedSections: FormSystemSection[] = state.sections.map(
-        (section) => ({
+      const visibility = applyDependencyVisibility(
+        state.sections.map((section) => ({
           ...section,
           screens: section.screens?.map((screen) => {
             if (!screen) return screen
             return screen.id === updatedScreen.id ? updatedScreen : screen
           }),
-        }),
+        })),
+        state.application.dependencies ?? [],
+      )
+      const updatedSections = updatePaymentSectionVisibility(
+        visibility.sections,
+        state.application.hasPayment,
       )
 
       const updatedCurrentSection =
@@ -346,10 +428,17 @@ export const applicationReducer = (
         application: {
           ...state.application,
           sections: updatedSections,
+          dependencies: visibility.dependencies,
         },
         currentSection: updatedCurrentSection,
         currentScreen: state.currentScreen
-          ? { ...state.currentScreen, data: updatedScreen }
+          ? {
+              ...state.currentScreen,
+              data:
+                updatedSections[state.currentSection.index]?.screens?.[
+                  state.currentScreen.index
+                ] ?? undefined,
+            }
           : state.currentScreen,
       }
     }

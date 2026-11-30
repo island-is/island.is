@@ -18,6 +18,8 @@ import {
 import { Dispatch, SetStateAction, useContext, useMemo, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { ControlContext } from '../../context/ControlContext'
+import { partiesStep } from '../../lib/utils/customSections'
+import { ApplicantLoginTabs } from './components/ApplicantLoginTabs/ApplicantLoginTabs'
 import { BaseSettings } from './components/BaseSettings/BaseSettings'
 import { Completed } from './components/Completed/Completed'
 import { FieldContent } from './components/FieldContent/FieldContent'
@@ -31,11 +33,18 @@ import { Deadline } from './components/Deadline/Deadline'
 import * as styles from './MainContent.css'
 
 interface Props {
+  onPreviewScreen: () => void
   openPreview: boolean
   setOpenPreview: Dispatch<SetStateAction<boolean>>
+  enforcePreviewRestrictions?: boolean
 }
 
-export const MainContent = ({ openPreview, setOpenPreview }: Props) => {
+export const MainContent = ({
+  onPreviewScreen,
+  openPreview,
+  setOpenPreview,
+  enforcePreviewRestrictions,
+}: Props) => {
   const {
     control,
     controlDispatch,
@@ -93,14 +102,17 @@ export const MainContent = ({ openPreview, setOpenPreview }: Props) => {
       ) : activeItem.type === 'Section' &&
         (activeItem.data as FormSystemSection).sectionType ===
           SectionTypes.PREMISES ? (
-        <Premises />
+        <Premises onPreview={onPreviewScreen} />
+      ) : activeItem.type === 'Section' &&
+        activeItem.data.id === partiesStep.id ? (
+        <ApplicantLoginTabs form={form} isReadOnly={isReadOnly} />
       ) : activeItem.type === 'Section' &&
         (activeItem.data as FormSystemSection).sectionType ===
           SectionTypes.PARTIES ? (
-        <RelevantParties />
+        <RelevantParties onPreview={onPreviewScreen} />
       ) : (activeItem.data as FormSystemSection).sectionType ===
         SectionTypes.COMPLETED ? (
-        <Completed />
+        <Completed onPreview={onPreviewScreen} />
       ) : activeItem.type === 'Section' &&
         (activeItem.data as FormSystemSection).id === 'Urls' ? (
         <Urls />
@@ -280,7 +292,7 @@ export const MainContent = ({ openPreview, setOpenPreview }: Props) => {
                             <ToggleSwitchCheckbox
                               className={styles.identifierToggle}
                               name="enableIdentifierEditing"
-                              label="Gera breytingu á identifier"
+                              label="Gera breytingu á identifier (má vera textastrengur)"
                               checked={identifierEditingEnabled}
                               disabled={isReadOnly}
                               onChange={setIdentifierEditingEnabled}
@@ -316,7 +328,12 @@ export const MainContent = ({ openPreview, setOpenPreview }: Props) => {
           )}
         </Stack>
       )}
-      {openPreview && <PreviewStepOrGroup setOpenPreview={setOpenPreview} />}
+      {openPreview && (
+        <PreviewStepOrGroup
+          setOpenPreview={setOpenPreview}
+          enforceRestrictions={enforcePreviewRestrictions}
+        />
+      )}
     </Box>
   )
 }

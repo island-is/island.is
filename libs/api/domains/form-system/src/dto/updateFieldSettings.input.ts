@@ -34,6 +34,9 @@ export class UpdateFieldSettingsInput {
   @Field(() => Int, { nullable: true })
   maxAmount?: number
 
+  @Field(() => [String], { nullable: true })
+  fieldsToSum?: string[] | null
+
   @Field(() => Int, { nullable: true })
   year?: number
 
@@ -88,8 +91,8 @@ export class UpdateFieldSettingsInput {
   @Field(() => String, { nullable: true })
   familyType?: string
 
-  @Field(() => Boolean, { nullable: true })
-  hasDescription?: boolean
+  @Field(() => LanguageTypeInput, { nullable: true })
+  subLabel?: LanguageTypeInput
 
   @Field(() => Boolean, { nullable: true })
   isAddressRequired?: boolean

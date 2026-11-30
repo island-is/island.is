@@ -18,8 +18,10 @@ import { User } from '@island.is/auth-nest-tools'
 import { AdminPortalScope } from '@island.is/auth/scopes'
 import { AssetTypes, FamilyTypes } from '@island.is/form-system/enums'
 import {
+  ApplicationStatus,
   FieldTypesEnum,
   FormStatus,
+  isApplicantDependencyParent,
   SectionTypes,
   UpdateFormError,
   UpdateFormResponse,
@@ -40,7 +42,6 @@ import {
 } from '../../dataTypes/certificationTypes/certificationType.model'
 import { Dependency } from '../../dataTypes/dependency.model'
 import { FieldSettingsFactory } from '../../dataTypes/fieldSettings/fieldSettings.factory'
-import { FieldSettings } from '../../dataTypes/fieldSettings/fieldSettings.model'
 import {
   FieldType,
   FieldTypes,
@@ -50,6 +51,7 @@ import { Option } from '../../dataTypes/option.model'
 import { ValueTypeFactory } from '../../dataTypes/valueTypes/valueType.factory'
 import { ValueType } from '../../dataTypes/valueTypes/valueType.model'
 import { Application } from '../applications/models/application.model'
+import { ApplicationEvent } from '../applications/models/applicationEvent.model'
 import { Value } from '../applications/models/value.model'
 import { FieldDto } from '../fields/models/dto/field.dto'
 import { Field } from '../fields/models/field.model'
@@ -63,7 +65,7 @@ import { ScreenDto } from '../screens/models/dto/screen.dto'
 import { Screen } from '../screens/models/screen.model'
 import { SectionDto } from '../sections/models/dto/section.dto'
 import { Section } from '../sections/models/section.model'
-import { FormDto } from './models/dto/form.dto'
+import { FormDto, FormListItemDto } from './models/dto/form.dto'
 import { FormResponseDto } from './models/dto/form.response.dto'
 import { UpdateFormDto } from './models/dto/updateForm.dto'
 import { CopyFormDto } from './models/dto/copyForm.dto'
@@ -79,6 +81,7 @@ import { FormDelegationDto } from './models/dto/formDelegation.dto'
 import { normalizeZendeskInstance } from '../../../utils/zendeskPartiesCustomFieldIds'
 import { ImportFormDto } from './models/dto/importForm.dto'
 import { formExportSchema } from './formExport.schema'
+import { getApplicationFiles } from '../../../utils/applicationFiles'
 
 const MAX_COPY_SLUG_RETRIES = 5
 
@@ -105,6 +108,8 @@ export class FormsService {
     @Inject(LOGGER_PROVIDER)
     private readonly logger: Logger,
     private readonly fileService: FileService,
+    @InjectModel(ApplicationEvent)
+    private readonly applicationEventModel: typeof ApplicationEvent,
   ) {}
 
   async findAll(user: User, nationalId: string): Promise<FormResponseDto> {
@@ -131,7 +136,19 @@ export class FormsService {
       } as Organization)
     }
 
+    const attributes: Array<keyof FormListItemDto> = [
+      'id',
+      'name',
+      'slug',
+      'modified',
+      'status',
+      'submissionServiceUrl',
+      'isInaccessible',
+      'lastModifiedBy',
+      'derivedFrom',
+    ]
     const forms = await this.formModel.findAll({
+      attributes,
       where: {
         organizationId: organization.id,
         status: { [Op.ne]: FormStatus.ARCHIVED },
@@ -139,55 +156,8 @@ export class FormsService {
       order: [['modified', 'DESC']],
     })
 
-    const keys = [
-      'id',
-      'name',
-      'slug',
-      'organizationNationalId',
-      'organizationDisplayName',
-      'invalidationDate',
-      'created',
-      'modified',
-      'zendeskInternal',
-      'useValidate',
-      'submissionServiceUrl',
-      'zendeskBrandId',
-      'isTranslated',
-      'hasPayment',
-      'beenPublished',
-      'status',
-      'draftDaysToLive',
-      'submissionDaysToLive',
-      'allowProceedOnValidationFail',
-      'isInaccessible',
-      'validateEligibility',
-      'enableApplicationPdfDownload',
-      'hasSummaryScreen',
-      'sectionInfo',
-      'lastModifiedBy',
-      'delegations',
-    ]
-
     const formResponseDto: FormResponseDto = {
-      forms: forms.map((form) => {
-        const dto = defaults(
-          pick(form, keys),
-          zipObject(keys, Array(keys.length).fill(null)),
-        ) as FormDto
-
-        if (dto.sectionInfo) {
-          const cs = dto.sectionInfo
-
-          cs.title ??= { is: '', en: '' }
-          cs.confirmationHeader ??= { is: '', en: '' }
-          cs.confirmationText ??= { is: '', en: '' }
-
-          cs.additionalInfo ??= []
-          cs.additionalPremises ??= []
-        }
-
-        return dto
-      }),
+      forms: forms.map((form) => pick(form, attributes)),
       organizationNationalIds: await this.organizationModel
         .findAll({
           attributes: ['nationalId'],
@@ -358,11 +328,14 @@ export class FormsService {
         if (updateFormDto.dependencies !== undefined) {
           const definition = await this.findById(id, transaction)
           const dependencyIds = this.getDependencyIds(definition)
+          const applicantParents =
+            this.getApplicantDependencyParents(definition)
           if (
-            !(updateFormDto.dependencies ?? []).every((dependency) =>
-              [dependency.parentProp, ...dependency.childProps].every((prop) =>
-                dependencyIds.has(prop),
-              ),
+            !(updateFormDto.dependencies ?? []).every(
+              ({ parentProp, childProps }) =>
+                (dependencyIds.has(parentProp) ||
+                  applicantParents.has(parentProp)) &&
+                childProps.every((prop) => dependencyIds.has(prop)),
             )
           ) {
             throw new BadRequestException(
@@ -540,7 +513,7 @@ export class FormsService {
 
     return JSON.stringify({
       format: 'island.is/form-system',
-      version: 1,
+      version: 2,
       form: form.toJSON(),
     })
   }
@@ -559,7 +532,9 @@ export class FormsService {
     try {
       parsed = formExportSchema.parse(JSON.parse(input.formJson))
     } catch {
-      throw new BadRequestException('Invalid or unsupported form export')
+      throw new BadRequestException(
+        'Invalid or unsupported form export. Generate a new export file and try again.',
+      )
     }
 
     const organization = await this.organizationModel.findOne({
@@ -620,11 +595,11 @@ export class FormsService {
         }
       }
     }
-    for (const dependency of source.dependencies ?? []) {
+    const applicantParents = this.getApplicantDependencyParents(source)
+    for (const { parentProp, childProps } of source.dependencies ?? []) {
       if (
-        ![dependency.parentProp, ...dependency.childProps].every((id) =>
-          ids.has(id),
-        )
+        (!ids.has(parentProp) && !applicantParents.has(parentProp)) ||
+        !childProps.every((id) => ids.has(id))
       ) {
         throw new BadRequestException(
           'Form export contains an invalid dependency',
@@ -854,6 +829,7 @@ export class FormsService {
     id: string,
     form: Form,
   ): Promise<FormResponseDto> {
+    const fileKeys: string[] = []
     await this.sequelize.transaction(async (transaction) => {
       try {
         const applications = await this.applicationModel.findAll({
@@ -870,7 +846,13 @@ export class FormsService {
         })
 
         for (const application of applications) {
-          await this.cleanupApplicationFiles(application, transaction)
+          fileKeys.push(
+            ...(await this.collectApplicationFiles(application, transaction)),
+          )
+          await this.applicationEventModel.destroy({
+            where: { applicationId: application.id },
+            transaction,
+          })
           await application.destroy({ transaction })
         }
 
@@ -885,14 +867,61 @@ export class FormsService {
       }
     })
 
+    await Promise.all(
+      fileKeys.map((key) => this.fileService.deleteFileFromStorage(key)),
+    )
+
     return new FormResponseDto()
   }
 
   async archiveForm(id: string, form: Form): Promise<FormResponseDto> {
-    const slug = form.slug
     let copyForm: Form | undefined
+    const fileKeys: string[] = []
 
     await this.sequelize.transaction(async (transaction) => {
+      await form.reload({ transaction, lock: Transaction.LOCK.UPDATE })
+      if (form.status !== FormStatus.PUBLISHED) {
+        throw new ConflictException(`Form with id '${id}' is not published`)
+      }
+
+      const revisions = await this.formModel.findAll({
+        where: {
+          derivedFrom: id,
+          status: FormStatus.PUBLISHED_BEING_CHANGED,
+        },
+        transaction,
+      })
+      for (const revision of revisions) {
+        const applications = await this.applicationModel.findAll({
+          where: { formId: revision.id },
+          include: [
+            {
+              model: Value,
+              as: 'values',
+              separate: true,
+              where: { fieldType: FieldTypesEnum.FILE },
+              required: false,
+            },
+          ],
+          transaction,
+          lock: Transaction.LOCK.UPDATE,
+        })
+        for (const application of applications) {
+          await this.applicationEventModel.destroy({
+            where: { applicationId: application.id },
+            transaction,
+          })
+          fileKeys.push(
+            ...(await this.collectApplicationFiles(application, transaction)),
+          )
+          await application.destroy({ transaction })
+        }
+        await revision.destroy({ transaction })
+      }
+
+      const slug = form.slug
+      fileKeys.push(...(await this.deleteDraftApplications(id, transaction)))
+
       form.status = FormStatus.ARCHIVED
       form.slug = `${form.slug}-archived-${Date.now()}`
       await form.save({ transaction })
@@ -906,6 +935,10 @@ export class FormsService {
         transaction,
       )
     })
+
+    await Promise.all(
+      fileKeys.map((key) => this.fileService.deleteFileFromStorage(key)),
+    )
 
     if (!copyForm) {
       throw new Error('Error copying form')
@@ -936,8 +969,23 @@ export class FormsService {
       throw new NotFoundException(`Form with id '${derivedFromId}' not found`)
     }
 
+    const fileKeys: string[] = []
     await this.sequelize.transaction(async (transaction) => {
       try {
+        await formToBeArchived.reload({
+          transaction,
+          lock: Transaction.LOCK.UPDATE,
+        })
+        if (formToBeArchived.status !== FormStatus.PUBLISHED) {
+          throw new ConflictException(
+            `Form with id '${derivedFromId}' is not published`,
+          )
+        }
+        await formToBePublished.reload({
+          transaction,
+          lock: Transaction.LOCK.UPDATE,
+        })
+
         const applications = await this.applicationModel.findAll({
           where: { formId: id },
           include: [
@@ -952,9 +1000,15 @@ export class FormsService {
         })
 
         for (const application of applications) {
-          await this.cleanupApplicationFiles(application, transaction)
+          fileKeys.push(
+            ...(await this.collectApplicationFiles(application, transaction)),
+          )
           await application.destroy({ transaction })
         }
+
+        fileKeys.push(
+          ...(await this.deleteDraftApplications(derivedFromId, transaction)),
+        )
 
         const slugToBeArchived = formToBeArchived.slug
         formToBeArchived.status = FormStatus.ARCHIVED
@@ -977,6 +1031,10 @@ export class FormsService {
       }
     })
 
+    await Promise.all(
+      fileKeys.map((key) => this.fileService.deleteFileFromStorage(key)),
+    )
+
     const formResponse = await this.buildFormResponse(formToBeArchived)
 
     if (!formResponse) {
@@ -990,13 +1048,21 @@ export class FormsService {
     id: string,
     form: Form,
   ): Promise<FormResponseDto> {
-    const copyForm = await this.copyForm(
-      id,
-      true,
-      form.isInaccessible,
-      `${form.slug}-i-breytingu`,
-      undefined,
-    )
+    const copyForm = await this.sequelize.transaction(async (transaction) => {
+      await form.reload({ transaction, lock: Transaction.LOCK.UPDATE })
+      if (form.status !== FormStatus.PUBLISHED) {
+        throw new ConflictException(`Form with id '${id}' is not published`)
+      }
+
+      return this.copyForm(
+        id,
+        true,
+        form.isInaccessible,
+        `${form.slug}-i-breytingu`,
+        undefined,
+        transaction,
+      )
+    })
     const formResponse = await this.buildFormResponse(copyForm)
 
     if (!formResponse) {
@@ -1030,44 +1096,52 @@ export class FormsService {
     return new FormResponseDto()
   }
 
-  private async cleanupApplicationFiles(
-    application: Application,
-    transaction?: Transaction,
-  ): Promise<void> {
-    for (const value of application.values ?? []) {
-      if (value.fieldType !== FieldTypesEnum.FILE) continue
+  private async deleteDraftApplications(
+    formId: string,
+    transaction: Transaction,
+  ): Promise<string[]> {
+    const fileKeys: string[] = []
+    const applications = await this.applicationModel.findAll({
+      where: { formId, status: ApplicationStatus.DRAFT },
+      include: [
+        {
+          model: Value,
+          as: 'values',
+          separate: true,
+          where: { fieldType: FieldTypesEnum.FILE },
+          required: false,
+        },
+      ],
+      transaction,
+      lock: Transaction.LOCK.UPDATE,
+    })
 
-      let parsed: unknown = value.json
-      if (typeof value.json === 'string') {
-        try {
-          parsed = JSON.parse(value.json)
-        } catch (error) {
-          this.logger.warn('Skipping file cleanup due to invalid value.json', {
-            valueId: value.id,
-            error,
-          })
-          continue
-        }
-      }
-
-      const rawS3Keys = (parsed as { s3Key?: unknown } | undefined)?.s3Key
-      const s3Keys: string[] = Array.isArray(rawS3Keys)
-        ? rawS3Keys.filter(
-            (k): k is string => typeof k === 'string' && k.length > 0,
-          )
-        : typeof rawS3Keys === 'string' && rawS3Keys.length > 0
-        ? [rawS3Keys]
-        : []
-
-      this.logger.debug(`Deleting s3Keys for value ${value.id}:`, s3Keys)
-
-      for (const key of s3Keys) {
-        await this.fileService.deleteFile(key, value.id, transaction)
-      }
+    for (const application of applications) {
+      await this.applicationEventModel.destroy({
+        where: { applicationId: application.id },
+        transaction,
+      })
+      fileKeys.push(
+        ...(await this.collectApplicationFiles(application, transaction)),
+      )
+      await application.destroy({ transaction })
     }
+    return fileKeys
+  }
+
+  private async collectApplicationFiles(
+    application: Application,
+    transaction: Transaction,
+  ): Promise<string[]> {
+    const files = getApplicationFiles(application, this.logger)
+    for (const { key, valueId } of files) {
+      await this.fileService.removeFileReference(key, valueId, transaction)
+    }
+    return files.map(({ key }) => key)
   }
 
   private async deleteApplications(id: string): Promise<FormResponseDto> {
+    const fileKeys: string[] = []
     try {
       await this.sequelize.transaction(async (transaction) => {
         const applications = await this.applicationModel.findAll({
@@ -1084,10 +1158,15 @@ export class FormsService {
         })
 
         for (const application of applications) {
-          await this.cleanupApplicationFiles(application, transaction)
+          fileKeys.push(
+            ...(await this.collectApplicationFiles(application, transaction)),
+          )
           await application.destroy({ transaction })
         }
       })
+      await Promise.all(
+        fileKeys.map((key) => this.fileService.deleteFileFromStorage(key)),
+      )
     } catch (error) {
       throw new InternalServerErrorException(
         `Unexpected error deleting applications for form '${id}'.`,
@@ -1257,9 +1336,8 @@ export class FormsService {
     const organizationFieldTypes = commonFieldTypes.concat(uncommonFieldTypes)
 
     organizationFieldTypes.map((fieldType) => {
-      ;(fieldType.fieldSettings = FieldSettingsFactory.getClass(
+      ;(fieldType.fieldSettings = FieldSettingsFactory.getDefaultSettings(
         fieldType.id,
-        new FieldSettings(),
       )),
         (fieldType.values = [
           {
@@ -1281,10 +1359,12 @@ export class FormsService {
       include: [OrganizationPermission],
     })
 
-    const uncommonListTypes = ListTypes.filter((listType) =>
-      organization?.organizationPermissions?.some(
-        (item) => item.permission === listType.id,
-      ),
+    const uncommonListTypes = ListTypes.filter(
+      (listType) =>
+        !listType.isCommon &&
+        organization?.organizationPermissions?.some(
+          (item) => item.permission === listType.id,
+        ),
     )
 
     const organizationListTypes = commonListTypes.concat(uncommonListTypes)
@@ -1309,6 +1389,7 @@ export class FormsService {
       'status',
       'draftDaysToLive',
       'submissionDaysToLive',
+      'derivedFrom',
       'allowProceedOnValidationFail',
       'isInaccessible',
       'validateEligibility',
@@ -1385,7 +1466,8 @@ export class FormsService {
       'created',
       'modified',
       'displayOrder',
-      'description',
+      'informationText',
+      'tooltip',
       'isHidden',
       'isPartOfMultiset',
       'fieldType',
@@ -1517,8 +1599,12 @@ export class FormsService {
 
   private filterValidDependencies(form: Form): Dependency[] {
     const dependencyIds = this.getDependencyIds(form)
+    const applicantParents = this.getApplicantDependencyParents(form)
     return (form.dependencies ?? [])
-      .filter((dependency) => dependencyIds.has(dependency.parentProp))
+      .filter(
+        ({ parentProp }) =>
+          dependencyIds.has(parentProp) || applicantParents.has(parentProp),
+      )
       .map((dependency) => ({
         ...dependency,
         childProps: dependency.childProps.filter((prop) =>
@@ -1526,6 +1612,23 @@ export class FormsService {
         ),
       }))
       .filter((dependency) => dependency.childProps.length > 0)
+  }
+
+  private getApplicantDependencyParents(form: Form): Set<string> {
+    return new Set(
+      form.sections
+        .filter((section) => section.sectionType === SectionTypes.PARTIES)
+        .flatMap((section) => section.screens ?? [])
+        .flatMap((screen) => screen.fields ?? [])
+        .flatMap((field) => {
+          const type = field.fieldSettings?.applicantType
+          return field.fieldType === FieldTypesEnum.APPLICANT &&
+            type &&
+            isApplicantDependencyParent(type)
+            ? [type]
+            : []
+        }),
+    )
   }
 
   private async cleanDependencies(form: Form): Promise<Form> {
@@ -1639,6 +1742,7 @@ export class FormsService {
     const sections: Section[] = []
     const screens: Screen[] = []
     const fields: Field[] = []
+    const currencyFieldIds = new Map<string, string>()
     const listItems: ListItem[] = []
     const formCertificationTypes: FormCertificationType[] = []
 
@@ -1663,6 +1767,9 @@ export class FormsService {
         for (const field of screen.fields) {
           const newField = field.toJSON()
           newField.id = uuidV4()
+          if (field.fieldType === FieldTypesEnum.ISK_NUMBERBOX) {
+            currencyFieldIds.set(field.id, newField.id)
+          }
           newField.identifier = field.identifier
           newField.screenId = newScreen.id
           newField.created = new Date()
@@ -1686,6 +1793,22 @@ export class FormsService {
             }
           }
         }
+      }
+    }
+    for (const field of fields) {
+      if (
+        field.fieldType !== FieldTypesEnum.ISK_SUMBOX ||
+        !field.fieldSettings?.fieldsToSum
+      ) {
+        continue
+      }
+
+      field.fieldSettings = {
+        ...field.fieldSettings,
+        fieldsToSum: field.fieldSettings.fieldsToSum.flatMap((fieldId) => {
+          const copiedFieldId = currencyFieldIds.get(fieldId)
+          return copiedFieldId ? [copiedFieldId] : []
+        }),
       }
     }
     newForm.dependencies = deps
@@ -1816,6 +1939,7 @@ export class FormsService {
     jsonSample.id = uuidV4()
     jsonSample.organizationNationalId = form.organizationNationalId ?? ''
     jsonSample.slug = form.slug ?? ''
+    jsonSample.formName = form.name
     jsonSample.isTest = true
     jsonSample.status = 'COMPLETED'
     jsonSample.submittedAt = new Date()
@@ -1839,7 +1963,8 @@ export class FormsService {
     const familyValueTypes =
       familyType === FamilyTypes.SPOUSE
         ? ['nationalId', 'name', 'maritalStatus']
-        : familyType === FamilyTypes.CHILD ||
+        : familyType === FamilyTypes.APPLICANT_INFO ||
+          familyType === FamilyTypes.CHILD ||
           familyType === FamilyTypes.NATIONAL_ID_ESTATE
         ? ['nationalId', 'name']
         : undefined

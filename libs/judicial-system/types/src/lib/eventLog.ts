@@ -44,6 +44,7 @@ export enum AppealEventType {
   APPEAL_WITHDRAWN = 'APPEAL_WITHDRAWN',
   APPEAL_SUMMONS_ISSUED = 'APPEAL_SUMMONS_ISSUED',
   APPEAL_SUMMONS_CONFIRMED = 'APPEAL_SUMMONS_CONFIRMED',
+  APPEAL_SUMMONS_SENT_TO_SERVICE = 'APPEAL_SUMMONS_SENT_TO_SERVICE',
   APPEAL_SUMMONS_SENT_TO_COURT_OF_APPEALS = 'APPEAL_SUMMONS_SENT_TO_COURT_OF_APPEALS',
   // The court of appeals settled who represents a party in the appeal.
   // Confirmed rather than appointed: a civil claimant's lawyer is confirmed
@@ -55,6 +56,9 @@ export enum AppealEventType {
   // extension, which the mails word differently.
   STATEMENT_DEADLINE_SET = 'STATEMENT_DEADLINE_SET',
   STATEMENT_DEADLINE_EXTENDED = 'STATEMENT_DEADLINE_EXTENDED',
+  // The court of appeals released the outcome of a verdict appeal, completing
+  // it. An act of the court that names no party.
+  APPEAL_COMPLETED = 'APPEAL_COMPLETED',
 }
 
 export const appealEventTypes = Object.values(AppealEventType)

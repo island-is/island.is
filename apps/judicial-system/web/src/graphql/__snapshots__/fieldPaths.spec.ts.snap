@@ -66,6 +66,7 @@ Array [
   "case.appealCase.appealedDate",
   "case.appealCase.appealedInCourt",
   "case.appealCase.appealedOutOfCourt",
+  "case.appealCase.caseName",
   "case.appealCase.civilClaimantStatementDates.civilClaimantId",
   "case.appealCase.civilClaimantStatementDates.statementDate",
   "case.appealCase.defendantStatementDate",
@@ -365,13 +366,19 @@ Array [
   "case.legalArguments",
   "case.legalBasis",
   "case.legalProvisions",
+  "case.mergeCase.civilClaimants.appealSpokespersonNationalId",
+  "case.mergeCase.civilClaimants.hasAppealSpokesperson",
   "case.mergeCase.civilClaimants.hasSpokesperson",
   "case.mergeCase.civilClaimants.id",
+  "case.mergeCase.civilClaimants.isAppealSpokespersonConfirmed",
   "case.mergeCase.civilClaimants.isSpokespersonConfirmed",
   "case.mergeCase.civilClaimants.spokespersonNationalId",
   "case.mergeCase.courtCaseNumber",
+  "case.mergeCase.defendants.appealDefenderNationalId",
   "case.mergeCase.defendants.defenderNationalId",
   "case.mergeCase.defendants.id",
+  "case.mergeCase.defendants.isAppealDefenderConfirmed",
+  "case.mergeCase.defendants.isAppealDefenderWaived",
   "case.mergeCase.defendants.isDefenderChoiceConfirmed",
   "case.mergeCase.id",
   "case.mergeCase.type",
@@ -394,8 +401,11 @@ Array [
   "case.mergedCases.caseFiles.submittedBy",
   "case.mergedCases.caseFiles.type",
   "case.mergedCases.caseFiles.userGeneratedFilename",
+  "case.mergedCases.civilClaimants.appealSpokespersonNationalId",
+  "case.mergedCases.civilClaimants.hasAppealSpokesperson",
   "case.mergedCases.civilClaimants.hasSpokesperson",
   "case.mergedCases.civilClaimants.id",
+  "case.mergedCases.civilClaimants.isAppealSpokespersonConfirmed",
   "case.mergedCases.civilClaimants.isSpokespersonConfirmed",
   "case.mergedCases.civilClaimants.spokespersonNationalId",
   "case.mergedCases.court.id",
@@ -423,6 +433,7 @@ Array [
   "case.mergedCases.courtSessions.isConfirmed",
   "case.mergedCases.courtSessions.startDate",
   "case.mergedCases.defendants.address",
+  "case.mergedCases.defendants.appealDefenderNationalId",
   "case.mergedCases.defendants.caseFilesSharedWithDefender",
   "case.mergedCases.defendants.citizenship",
   "case.mergedCases.defendants.defendantPlea",
@@ -435,6 +446,8 @@ Array [
   "case.mergedCases.defendants.id",
   "case.mergedCases.defendants.indictmentCancelledOrDismissedState.time",
   "case.mergedCases.defendants.indictmentCancelledOrDismissedState.type",
+  "case.mergedCases.defendants.isAppealDefenderConfirmed",
+  "case.mergedCases.defendants.isAppealDefenderWaived",
   "case.mergedCases.defendants.isDefenderChoiceConfirmed",
   "case.mergedCases.defendants.isSentToPrisonAdmin",
   "case.mergedCases.defendants.isVerdictAppealDeadlineExpired",
@@ -505,6 +518,7 @@ Array [
   "case.mergedCases.rulingOrderAppealCases.appealedDate",
   "case.mergedCases.rulingOrderAppealCases.appealedInCourt",
   "case.mergedCases.rulingOrderAppealCases.appealedOutOfCourt",
+  "case.mergedCases.rulingOrderAppealCases.caseName",
   "case.mergedCases.rulingOrderAppealCases.civilClaimantStatementDates.civilClaimantId",
   "case.mergedCases.rulingOrderAppealCases.civilClaimantStatementDates.statementDate",
   "case.mergedCases.rulingOrderAppealCases.defendantStatementDate",
@@ -526,6 +540,7 @@ Array [
   "case.notifications.type",
   "case.openedByDefender",
   "case.origin",
+  "case.originalAncestorId",
   "case.parentCase.caseFiles.civilClaimantId",
   "case.parentCase.caseFiles.created",
   "case.parentCase.caseFiles.defendantId",
@@ -598,6 +613,7 @@ Array [
   "case.rulingOrderAppealCases.appealedDate",
   "case.rulingOrderAppealCases.appealedInCourt",
   "case.rulingOrderAppealCases.appealedOutOfCourt",
+  "case.rulingOrderAppealCases.caseName",
   "case.rulingOrderAppealCases.civilClaimantStatementDates.civilClaimantId",
   "case.rulingOrderAppealCases.civilClaimantStatementDates.statementDate",
   "case.rulingOrderAppealCases.defendantStatementDate",
@@ -636,13 +652,20 @@ Array [
   "case.splitCases.caseFiles.submittedBy",
   "case.splitCases.caseFiles.type",
   "case.splitCases.caseFiles.userGeneratedFilename",
+  "case.splitCases.civilClaimants.appealSpokespersonNationalId",
+  "case.splitCases.civilClaimants.hasAppealSpokesperson",
+  "case.splitCases.civilClaimants.hasSpokesperson",
   "case.splitCases.civilClaimants.id",
+  "case.splitCases.civilClaimants.isAppealSpokespersonConfirmed",
   "case.splitCases.civilClaimants.isSpokespersonConfirmed",
   "case.splitCases.civilClaimants.spokespersonNationalId",
   "case.splitCases.courtCaseNumber",
   "case.splitCases.created",
+  "case.splitCases.defendants.appealDefenderNationalId",
   "case.splitCases.defendants.defenderNationalId",
   "case.splitCases.defendants.id",
+  "case.splitCases.defendants.isAppealDefenderConfirmed",
+  "case.splitCases.defendants.isAppealDefenderWaived",
   "case.splitCases.defendants.isDefenderChoiceConfirmed",
   "case.splitCases.defendants.name",
   "case.splitCases.defendants.subpoenas.caseId",
@@ -674,6 +697,8 @@ Array [
   "case.unfiledCourtDocuments.name",
   "case.unfiledCourtDocuments.submittedBy",
   "case.validToDate",
+  "case.verdictAppealCase.appealAssistant.id",
+  "case.verdictAppealCase.appealAssistant.name",
   "case.verdictAppealCase.appealCaseNumber",
   "case.verdictAppealCase.appealConclusion",
   "case.verdictAppealCase.appealEventLogs.appealOrigin",
@@ -691,6 +716,9 @@ Array [
   "case.verdictAppealCase.appealJudges.user.id",
   "case.verdictAppealCase.appealJudges.user.name",
   "case.verdictAppealCase.appealJudges.userId",
+  "case.verdictAppealCase.appealRulingDate",
+  "case.verdictAppealCase.appealRulingDecision",
+  "case.verdictAppealCase.appealRulingType",
   "case.verdictAppealCase.appealState",
   "case.verdictAppealCase.appealSummonses.confirmedDate",
   "case.verdictAppealCase.appealSummonses.created",
@@ -700,7 +728,17 @@ Array [
   "case.verdictAppealCase.appealSummonses.defendants.id",
   "case.verdictAppealCase.appealSummonses.id",
   "case.verdictAppealCase.appealSummonses.sentToCourtOfAppealsDate",
+  "case.verdictAppealCase.appealSummonses.services.civilClaimantId",
+  "case.verdictAppealCase.appealSummonses.services.comment",
+  "case.verdictAppealCase.appealSummonses.services.defendantId",
+  "case.verdictAppealCase.appealSummonses.services.externalPoliceDocumentId",
+  "case.verdictAppealCase.appealSummonses.services.id",
+  "case.verdictAppealCase.appealSummonses.services.sentToServiceDate",
+  "case.verdictAppealCase.appealSummonses.services.servedBy",
+  "case.verdictAppealCase.appealSummonses.services.serviceDate",
+  "case.verdictAppealCase.appealSummonses.services.serviceStatus",
   "case.verdictAppealCase.appealType",
+  "case.verdictAppealCase.caseName",
   "case.verdictAppealCase.courtSessions.courtRoom",
   "case.verdictAppealCase.courtSessions.created",
   "case.verdictAppealCase.courtSessions.id",
@@ -715,12 +753,23 @@ Array [
   "case.verdictAppealCase.sentAppealSummonses.defendants.id",
   "case.verdictAppealCase.sentAppealSummonses.id",
   "case.verdictAppealCase.sentAppealSummonses.sentToCourtOfAppealsDate",
+  "case.verdictAppealCase.sentAppealSummonses.services.civilClaimantId",
+  "case.verdictAppealCase.sentAppealSummonses.services.comment",
+  "case.verdictAppealCase.sentAppealSummonses.services.defendantId",
+  "case.verdictAppealCase.sentAppealSummonses.services.externalPoliceDocumentId",
+  "case.verdictAppealCase.sentAppealSummonses.services.id",
+  "case.verdictAppealCase.sentAppealSummonses.services.sentToServiceDate",
+  "case.verdictAppealCase.sentAppealSummonses.services.servedBy",
+  "case.verdictAppealCase.sentAppealSummonses.services.serviceDate",
+  "case.verdictAppealCase.sentAppealSummonses.services.serviceStatus",
   "case.verdictAppealCase.statementDeadlines.civilClaimantId",
   "case.verdictAppealCase.statementDeadlines.created",
   "case.verdictAppealCase.statementDeadlines.deadline",
   "case.verdictAppealCase.statementDeadlines.defendantId",
   "case.verdictAppealCase.statementDeadlines.id",
+  "case.verdictAppealCase.statementDeadlines.isExpired",
   "case.verdictAppealCase.statementDeadlines.modified",
+  "case.verdictAppealCase.verdictAppealStatus",
   "case.victims.hasLawyer",
   "case.victims.hasNationalId",
   "case.victims.id",
@@ -785,6 +834,13 @@ Array [
 exports[`GraphQL operations select these field paths CaseTableMembership 1`] = `
 Array [
   "caseTableMembership.caseTableTypes",
+]
+`;
+
+exports[`GraphQL operations select these field paths CompleteVerdictAppeals 1`] = `
+Array [
+  "completeVerdictAppeals.appealState",
+  "completeVerdictAppeals.id",
 ]
 `;
 
@@ -1111,6 +1167,24 @@ Array [
 ]
 `;
 
+exports[`GraphQL operations select these field paths ExtendCaseLifetime 1`] = `
+Array [
+  "extendCaseLifetime.archiveNotBefore",
+  "extendCaseLifetime.caseId",
+  "extendCaseLifetime.caseRestored",
+]
+`;
+
+exports[`GraphQL operations select these field paths FileAppealStatement 1`] = `
+Array [
+  "fileAppealStatement.civilClaimantId",
+  "fileAppealStatement.created",
+  "fileAppealStatement.defendantId",
+  "fileAppealStatement.eventType",
+  "fileAppealStatement.id",
+]
+`;
+
 exports[`GraphQL operations select these field paths FileCourtDocumentInCourtSession 1`] = `
 Array [
   "fileCourtDocumentInCourtSession.caseFileId",
@@ -1161,6 +1235,12 @@ Array [
 ]
 `;
 
+exports[`GraphQL operations select these field paths LimitedAccessAcceptVerdict 1`] = `
+Array [
+  "limitedAccessAcceptVerdict.defendantId",
+]
+`;
+
 exports[`GraphQL operations select these field paths LimitedAccessCase 1`] = `
 Array [
   "limitedAccessCase.appealCase.appealAssistant.id",
@@ -1186,6 +1266,7 @@ Array [
   "limitedAccessCase.appealCase.appealedDate",
   "limitedAccessCase.appealCase.appealedInCourt",
   "limitedAccessCase.appealCase.appealedOutOfCourt",
+  "limitedAccessCase.appealCase.caseName",
   "limitedAccessCase.appealCase.civilClaimantStatementDates.civilClaimantId",
   "limitedAccessCase.appealCase.civilClaimantStatementDates.statementDate",
   "limitedAccessCase.appealCase.defendantStatementDate",
@@ -1401,13 +1482,19 @@ Array [
   "limitedAccessCase.judge.name",
   "limitedAccessCase.judge.title",
   "limitedAccessCase.leadInvestigator",
+  "limitedAccessCase.mergeCase.civilClaimants.appealSpokespersonNationalId",
+  "limitedAccessCase.mergeCase.civilClaimants.hasAppealSpokesperson",
   "limitedAccessCase.mergeCase.civilClaimants.hasSpokesperson",
   "limitedAccessCase.mergeCase.civilClaimants.id",
+  "limitedAccessCase.mergeCase.civilClaimants.isAppealSpokespersonConfirmed",
   "limitedAccessCase.mergeCase.civilClaimants.isSpokespersonConfirmed",
   "limitedAccessCase.mergeCase.civilClaimants.spokespersonNationalId",
   "limitedAccessCase.mergeCase.courtCaseNumber",
+  "limitedAccessCase.mergeCase.defendants.appealDefenderNationalId",
   "limitedAccessCase.mergeCase.defendants.defenderNationalId",
   "limitedAccessCase.mergeCase.defendants.id",
+  "limitedAccessCase.mergeCase.defendants.isAppealDefenderConfirmed",
+  "limitedAccessCase.mergeCase.defendants.isAppealDefenderWaived",
   "limitedAccessCase.mergeCase.defendants.isDefenderChoiceConfirmed",
   "limitedAccessCase.mergeCase.id",
   "limitedAccessCase.mergeCase.type",
@@ -1429,8 +1516,11 @@ Array [
   "limitedAccessCase.mergedCases.caseFiles.submittedBy",
   "limitedAccessCase.mergedCases.caseFiles.type",
   "limitedAccessCase.mergedCases.caseFiles.userGeneratedFilename",
+  "limitedAccessCase.mergedCases.civilClaimants.appealSpokespersonNationalId",
+  "limitedAccessCase.mergedCases.civilClaimants.hasAppealSpokesperson",
   "limitedAccessCase.mergedCases.civilClaimants.hasSpokesperson",
   "limitedAccessCase.mergedCases.civilClaimants.id",
+  "limitedAccessCase.mergedCases.civilClaimants.isAppealSpokespersonConfirmed",
   "limitedAccessCase.mergedCases.civilClaimants.isSpokespersonConfirmed",
   "limitedAccessCase.mergedCases.civilClaimants.spokespersonNationalId",
   "limitedAccessCase.mergedCases.court.id",
@@ -1458,10 +1548,13 @@ Array [
   "limitedAccessCase.mergedCases.courtSessions.isConfirmed",
   "limitedAccessCase.mergedCases.courtSessions.ruling",
   "limitedAccessCase.mergedCases.courtSessions.startDate",
+  "limitedAccessCase.mergedCases.defendants.appealDefenderNationalId",
   "limitedAccessCase.mergedCases.defendants.defenderNationalId",
   "limitedAccessCase.mergedCases.defendants.id",
   "limitedAccessCase.mergedCases.defendants.indictmentCancelledOrDismissedState.time",
   "limitedAccessCase.mergedCases.defendants.indictmentCancelledOrDismissedState.type",
+  "limitedAccessCase.mergedCases.defendants.isAppealDefenderConfirmed",
+  "limitedAccessCase.mergedCases.defendants.isAppealDefenderWaived",
   "limitedAccessCase.mergedCases.defendants.isDefenderChoiceConfirmed",
   "limitedAccessCase.mergedCases.defendants.isSentToPrisonAdmin",
   "limitedAccessCase.mergedCases.defendants.policeCaseNumbers",
@@ -1509,6 +1602,7 @@ Array [
   "limitedAccessCase.mergedCases.rulingOrderAppealCases.appealedDate",
   "limitedAccessCase.mergedCases.rulingOrderAppealCases.appealedInCourt",
   "limitedAccessCase.mergedCases.rulingOrderAppealCases.appealedOutOfCourt",
+  "limitedAccessCase.mergedCases.rulingOrderAppealCases.caseName",
   "limitedAccessCase.mergedCases.rulingOrderAppealCases.civilClaimantStatementDates.civilClaimantId",
   "limitedAccessCase.mergedCases.rulingOrderAppealCases.civilClaimantStatementDates.statementDate",
   "limitedAccessCase.mergedCases.rulingOrderAppealCases.defendantStatementDate",
@@ -1529,6 +1623,7 @@ Array [
   "limitedAccessCase.notifications.recipients.success",
   "limitedAccessCase.notifications.type",
   "limitedAccessCase.origin",
+  "limitedAccessCase.originalAncestorId",
   "limitedAccessCase.parentCase.courtCaseNumber",
   "limitedAccessCase.parentCase.decision",
   "limitedAccessCase.parentCase.id",
@@ -1574,6 +1669,7 @@ Array [
   "limitedAccessCase.rulingOrderAppealCases.appealedDate",
   "limitedAccessCase.rulingOrderAppealCases.appealedInCourt",
   "limitedAccessCase.rulingOrderAppealCases.appealedOutOfCourt",
+  "limitedAccessCase.rulingOrderAppealCases.caseName",
   "limitedAccessCase.rulingOrderAppealCases.civilClaimantStatementDates.civilClaimantId",
   "limitedAccessCase.rulingOrderAppealCases.civilClaimantStatementDates.statementDate",
   "limitedAccessCase.rulingOrderAppealCases.defendantStatementDate",
@@ -1607,13 +1703,20 @@ Array [
   "limitedAccessCase.splitCases.caseFiles.submittedBy",
   "limitedAccessCase.splitCases.caseFiles.type",
   "limitedAccessCase.splitCases.caseFiles.userGeneratedFilename",
+  "limitedAccessCase.splitCases.civilClaimants.appealSpokespersonNationalId",
+  "limitedAccessCase.splitCases.civilClaimants.hasAppealSpokesperson",
+  "limitedAccessCase.splitCases.civilClaimants.hasSpokesperson",
   "limitedAccessCase.splitCases.civilClaimants.id",
+  "limitedAccessCase.splitCases.civilClaimants.isAppealSpokespersonConfirmed",
   "limitedAccessCase.splitCases.civilClaimants.isSpokespersonConfirmed",
   "limitedAccessCase.splitCases.civilClaimants.spokespersonNationalId",
   "limitedAccessCase.splitCases.courtCaseNumber",
   "limitedAccessCase.splitCases.created",
+  "limitedAccessCase.splitCases.defendants.appealDefenderNationalId",
   "limitedAccessCase.splitCases.defendants.defenderNationalId",
   "limitedAccessCase.splitCases.defendants.id",
+  "limitedAccessCase.splitCases.defendants.isAppealDefenderConfirmed",
+  "limitedAccessCase.splitCases.defendants.isAppealDefenderWaived",
   "limitedAccessCase.splitCases.defendants.isDefenderChoiceConfirmed",
   "limitedAccessCase.splitCases.defendants.name",
   "limitedAccessCase.splitCases.defendants.subpoenas.caseId",
@@ -1632,7 +1735,10 @@ Array [
   "limitedAccessCase.state",
   "limitedAccessCase.type",
   "limitedAccessCase.validToDate",
+  "limitedAccessCase.verdictAppealCase.appealCaseNumber",
+  "limitedAccessCase.verdictAppealCase.appealConclusion",
   "limitedAccessCase.verdictAppealCase.appealEventLogs.appealOrigin",
+  "limitedAccessCase.verdictAppealCase.appealEventLogs.civilClaimantId",
   "limitedAccessCase.verdictAppealCase.appealEventLogs.created",
   "limitedAccessCase.verdictAppealCase.appealEventLogs.defendantId",
   "limitedAccessCase.verdictAppealCase.appealEventLogs.eventType",
@@ -1641,14 +1747,25 @@ Array [
   "limitedAccessCase.verdictAppealCase.appealEventLogs.userName",
   "limitedAccessCase.verdictAppealCase.appealEventLogs.userRole",
   "limitedAccessCase.verdictAppealCase.appealEventLogs.userTitle",
+  "limitedAccessCase.verdictAppealCase.appealRulingDate",
+  "limitedAccessCase.verdictAppealCase.appealRulingDecision",
+  "limitedAccessCase.verdictAppealCase.appealRulingType",
   "limitedAccessCase.verdictAppealCase.appealState",
   "limitedAccessCase.verdictAppealCase.appealType",
+  "limitedAccessCase.verdictAppealCase.caseName",
   "limitedAccessCase.verdictAppealCase.courtSessions.courtRoom",
   "limitedAccessCase.verdictAppealCase.courtSessions.created",
   "limitedAccessCase.verdictAppealCase.courtSessions.id",
   "limitedAccessCase.verdictAppealCase.courtSessions.sessionDate",
   "limitedAccessCase.verdictAppealCase.courtSessions.sessionType",
   "limitedAccessCase.verdictAppealCase.id",
+  "limitedAccessCase.verdictAppealCase.statementDeadlines.civilClaimantId",
+  "limitedAccessCase.verdictAppealCase.statementDeadlines.created",
+  "limitedAccessCase.verdictAppealCase.statementDeadlines.deadline",
+  "limitedAccessCase.verdictAppealCase.statementDeadlines.defendantId",
+  "limitedAccessCase.verdictAppealCase.statementDeadlines.id",
+  "limitedAccessCase.verdictAppealCase.statementDeadlines.isExpired",
+  "limitedAccessCase.verdictAppealCase.statementDeadlines.modified",
   "limitedAccessCase.victims.hasLawyer",
   "limitedAccessCase.victims.hasNationalId",
   "limitedAccessCase.victims.id",
@@ -1972,6 +2089,21 @@ Array [
 ]
 `;
 
+exports[`GraphQL operations select these field paths SendAppealSummonsToService 1`] = `
+Array [
+  "sendAppealSummonsToService.id",
+  "sendAppealSummonsToService.services.civilClaimantId",
+  "sendAppealSummonsToService.services.comment",
+  "sendAppealSummonsToService.services.defendantId",
+  "sendAppealSummonsToService.services.externalPoliceDocumentId",
+  "sendAppealSummonsToService.services.id",
+  "sendAppealSummonsToService.services.sentToServiceDate",
+  "sendAppealSummonsToService.services.servedBy",
+  "sendAppealSummonsToService.services.serviceDate",
+  "sendAppealSummonsToService.services.serviceStatus",
+]
+`;
+
 exports[`GraphQL operations select these field paths SendNotification 1`] = `
 Array [
   "sendNotification.notificationSent",
@@ -2020,6 +2152,21 @@ Array [
 ]
 `;
 
+exports[`GraphQL operations select these field paths SyncAppealSummonsServiceStatuses 1`] = `
+Array [
+  "syncAppealSummonsServiceStatuses.id",
+  "syncAppealSummonsServiceStatuses.services.civilClaimantId",
+  "syncAppealSummonsServiceStatuses.services.comment",
+  "syncAppealSummonsServiceStatuses.services.defendantId",
+  "syncAppealSummonsServiceStatuses.services.externalPoliceDocumentId",
+  "syncAppealSummonsServiceStatuses.services.id",
+  "syncAppealSummonsServiceStatuses.services.sentToServiceDate",
+  "syncAppealSummonsServiceStatuses.services.servedBy",
+  "syncAppealSummonsServiceStatuses.services.serviceDate",
+  "syncAppealSummonsServiceStatuses.services.serviceStatus",
+]
+`;
+
 exports[`GraphQL operations select these field paths TransitionAppealCase 1`] = `
 Array [
   "transitionAppealCase.appealReceivedByCourtDate",
@@ -2052,8 +2199,10 @@ Array [
   "updateAppealCase.appealJudges.user.name",
   "updateAppealCase.appealJudges.userId",
   "updateAppealCase.appealReceivedByCourtDate",
+  "updateAppealCase.appealRulingDate",
   "updateAppealCase.appealRulingDecision",
   "updateAppealCase.appealRulingModifiedHistory",
+  "updateAppealCase.appealRulingType",
   "updateAppealCase.appealState",
   "updateAppealCase.appealValidToDate",
   "updateAppealCase.civilClaimantStatementDates.civilClaimantId",
@@ -2065,6 +2214,7 @@ Array [
   "updateAppealCase.isAppealCustodyIsolation",
   "updateAppealCase.prosecutorStatementDate",
   "updateAppealCase.requestAppealRulingNotToBePublished",
+  "updateAppealCase.verdictAppealStatus",
 ]
 `;
 

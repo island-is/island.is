@@ -1,9 +1,10 @@
 import { Base64 } from 'js-base64'
 import { Transaction } from 'sequelize'
-import { v4 as uuid } from 'uuid'
+import { v4 as uuid, validate as isUuid } from 'uuid'
 
 import {
   BadRequestException,
+  ForbiddenException,
   forwardRef,
   Inject,
   Injectable,
@@ -18,30 +19,43 @@ import type { ConfigType } from '@island.is/nest/config'
 import { stripPdfExtension } from '@island.is/judicial-system/formatters'
 import { MessageType } from '@island.is/judicial-system/message'
 import {
+  AppealCaseState,
+  AppealCaseTransition,
+  AppealCaseType,
   CaseFileCategory,
   CaseFileState,
   CaseOrigin,
   CaseState,
   CourtDocumentType,
   EventType,
+  findAppealStatementDeadline,
+  hasFiledAppealStatement,
+  indictmentAdditionalCaseFileCategories,
   isCompletedCase,
+  isDistrictCourtUser,
   isIndictmentCase,
   isRequestCase,
   isRulingOrderWithoutDocument,
+  isVerdictAppealConfirmed,
   type User,
 } from '@island.is/judicial-system/types'
 
 import { nowFactory } from '../../factories'
 import { createConfirmedPdf, getCaseFileHash } from '../../formatters'
 import { hasConfirmableCaseFileCategories } from '../../formatters/confirmation/confirmedPdf'
-import { queueMessagesAfterCommit } from '../../middleware'
-import { findAppealCaseOfCaseFile } from '../appeal-case'
+import { queueMessagesAfterCommit, registerAfterCommit } from '../../middleware'
+import {
+  findAppealCaseOfCaseFile,
+  isVerdictAppealOver,
+  transitionAppealCase,
+} from '../appeal-case'
 import { AwsS3Service } from '../aws-s3'
 import { InternalCaseService } from '../case/internalCase.service'
 import { CourtDocumentFolder, CourtService } from '../court'
 import { PoliceDocumentType } from '../police'
 import {
   AppealCase,
+  AppealCaseRepositoryService,
   Case,
   CaseFile,
   CaseFileRepositoryService,
@@ -53,6 +67,7 @@ import { AttachRulingOrderDocumentDto } from './dto/attachRulingOrderDocument.dt
 import { CreateFileDto } from './dto/createFile.dto'
 import { CreatePresignedPostDto } from './dto/createPresignedPost.dto'
 import { UpdateFileDto } from './dto/updateFile.dto'
+import { canUserAccessCaseFileCategory } from './guards/caseFileCategory'
 import { DeleteFileResponse } from './models/deleteFile.response'
 import { DeliverResponse } from './models/deliver.response'
 import { PresignedPost } from './models/presignedPost.model'
@@ -60,7 +75,10 @@ import { SignedUrl } from './models/signedUrl.model'
 import { UploadFileToCourtResponse } from './models/uploadFileToCourt.response'
 import { fileModuleConfig } from './file.config'
 
-interface CreateFile extends CreateFileDto {
+// Party ids are stamped by the defendant / civil-claimant create routes, not
+// by CreateFileDto (the case-level body). Callers and specs that pass a
+// party-scoped create use this shape.
+export interface CreateFile extends CreateFileDto {
   defendantId?: string
   civilClaimantId?: string
 }
@@ -69,6 +87,11 @@ interface CreateFile extends CreateFileDto {
 // <uuid>/<uuid>/<filename>
 // As uuid-s have length 36, the filename starts at position 82 in the key.
 const NAME_BEGINS_INDEX = 74
+const UUID_LENGTH = 36
+
+// There is one court of appeals, and no judge or institution is recorded on a
+// verdict appeal's conclusion to read its name from.
+const COURT_OF_APPEALS_NAME = 'Landsréttur'
 
 @Injectable()
 export class FileService {
@@ -79,6 +102,7 @@ export class FileService {
     private readonly awsS3Service: AwsS3Service,
     private readonly caseFileRepositoryService: CaseFileRepositoryService,
     private readonly courtDocumentRepositoryService: CourtDocumentRepositoryService,
+    private readonly appealCaseRepositoryService: AppealCaseRepositoryService,
     @Inject(forwardRef(() => InternalCaseService))
     private readonly internalCaseService: InternalCaseService,
     @Inject(fileModuleConfig.KEY)
@@ -107,6 +131,39 @@ export class FileService {
     }
 
     return numberOfAffectedRows > 0
+  }
+
+  // The key of a file being registered names an object the client has just
+  // uploaded for this case: the case id, a uuid of its own and the file name
+  // (see createPresignedPost). A key belongs to the one file it was issued
+  // for, so a key that a live case file already holds is refused.
+  private async verifyKeyForNewCaseFile(
+    theCase: Case,
+    key: string,
+    transaction: Transaction,
+  ): Promise<void> {
+    const prefix = `${theCase.id}/`
+    const uploadId = key.slice(prefix.length, prefix.length + UUID_LENGTH)
+    const fileName = key.slice(prefix.length + UUID_LENGTH + 1)
+
+    if (
+      !key.startsWith(prefix) ||
+      !isUuid(uploadId) ||
+      key[prefix.length + UUID_LENGTH] !== '/' ||
+      fileName.length === 0
+    ) {
+      throw new BadRequestException(
+        `${key} is not a valid key for case ${theCase.id}`,
+      )
+    }
+
+    if (
+      await this.caseFileRepositoryService.existsLiveByKey(key, { transaction })
+    ) {
+      throw new BadRequestException(
+        `${key} already belongs to a case file and cannot be registered again`,
+      )
+    }
   }
 
   private async tryDeleteFileFromS3(
@@ -143,6 +200,7 @@ export class FileService {
       case CaseFileCategory.INDEPENDENT_DEFENDANT_CASE_FILE:
       case CaseFileCategory.CIVIL_CLAIMANT_LEGAL_SPOKESPERSON_CASE_FILE:
       case CaseFileCategory.CIVIL_CLAIMANT_SPOKESPERSON_CASE_FILE:
+      case CaseFileCategory.COURT_CASE_FILE:
       case CaseFileCategory.CRIMINAL_RECORD:
       case CaseFileCategory.COST_BREAKDOWN:
       case CaseFileCategory.CIVIL_CLAIM:
@@ -172,6 +230,11 @@ export class FileService {
     if (!hasConfirmableCaseFileCategories(file.category)) {
       return undefined
     }
+
+    if (file.category === CaseFileCategory.VERDICT_APPEAL_RULING) {
+      return this.confirmVerdictAppealRuling(theCase, file, pdf)
+    }
+
     const hasRulingDateConfirmation =
       theCase.rulingDate &&
       (file.category === CaseFileCategory.RULING ||
@@ -237,6 +300,128 @@ export class FileService {
       })
   }
 
+  // The court of appeals' judgment or ruling on a verdict appeal is confirmed
+  // by the court as a whole, dated the day it concluded the appeal: no judge
+  // confirms it in the system, so the stamp carries the court and that date.
+  // It is stamped once the court has confirmed the appeal.
+  private async confirmVerdictAppealRuling(
+    theCase: Case,
+    file: CaseFile,
+    pdf: Buffer,
+  ): Promise<string | undefined> {
+    const verdictAppealCase = theCase.verdictAppealCase
+
+    if (
+      !isVerdictAppealConfirmed(verdictAppealCase) ||
+      !verdictAppealCase?.appealRulingDate
+    ) {
+      return undefined
+    }
+
+    try {
+      const confirmedPdf = await createConfirmedPdf(
+        {
+          actor: '',
+          institution: COURT_OF_APPEALS_NAME,
+          date: verdictAppealCase.appealRulingDate,
+        },
+        pdf,
+        CaseFileCategory.VERDICT_APPEAL_RULING,
+      )
+
+      const { hash, hashAlgorithm, binaryPdf } = getCaseFileHash(confirmedPdf)
+
+      // A hash that is not stored only means the document is stamped again
+      // the next time it is opened, so the stamped document is still returned
+      try {
+        await this.caseFileRepositoryService.updateById(file.id, {
+          hash,
+          hashAlgorithm,
+        })
+      } catch (reason) {
+        this.logger.error(
+          `Failed to store the hash of the confirmed verdict appeal ruling for case ${theCase.id}`,
+          { reason },
+        )
+      }
+
+      return binaryPdf
+    } catch (reason) {
+      this.logger.error(
+        `Failed to create confirmed verdict appeal ruling for case ${theCase.id}`,
+        { reason },
+      )
+
+      return undefined
+    }
+  }
+
+  // The confirmed copy of the court of appeals' judgment or ruling carries the
+  // date of its conclusion. Without a hash the copy is not trusted, so the
+  // next read stamps the document again with the date now on record.
+  async invalidateVerdictAppealRulingConfirmation(
+    caseId: string,
+    transaction: Transaction,
+  ): Promise<void> {
+    await this.caseFileRepositoryService.clearHashesForCaseAndCategory(
+      caseId,
+      CaseFileCategory.VERDICT_APPEAL_RULING,
+      { transaction },
+    )
+  }
+
+  // The verdict appeal whose confirmation a new or removed file of this
+  // category takes back: one the court of appeals has confirmed but whose
+  // outcome is not yet released.
+  private confirmedVerdictAppealOfRuling(
+    theCase: Case,
+    category?: CaseFileCategory | null,
+  ): AppealCase | undefined {
+    const verdictAppealCase = theCase.verdictAppealCase
+
+    if (
+      category !== CaseFileCategory.VERDICT_APPEAL_RULING ||
+      verdictAppealCase?.appealType !== AppealCaseType.VERDICT ||
+      verdictAppealCase.appealState !== AppealCaseState.READY_TO_COMPLETE
+    ) {
+      return undefined
+    }
+
+    return verdictAppealCase
+  }
+
+  // The court of appeals confirmed a verdict appeal with the ruling document
+  // it had then, so a new or removed one has the appeal confirmed again. The
+  // appeal goes back to APPEALED with everything recorded kept, and the
+  // stamped copy of the ruling is no longer trusted. Nothing is announced:
+  // the outcome was never released.
+  private async takeVerdictAppealConfirmationBack(
+    theCase: Case,
+    verdictAppealCase: AppealCase,
+    transaction: Transaction,
+  ): Promise<void> {
+    const { appealCaseUpdate } = transitionAppealCase(
+      AppealCaseTransition.UNMARK_APPEAL_READY_TO_COMPLETE,
+      theCase,
+      verdictAppealCase,
+    )
+
+    this.logger.debug(
+      `Taking back the confirmation of verdict appeal ${verdictAppealCase.id} of case ${theCase.id}`,
+    )
+
+    await this.appealCaseRepositoryService.update(
+      verdictAppealCase.id,
+      appealCaseUpdate,
+      { transaction },
+    )
+
+    await this.invalidateVerdictAppealRulingConfirmation(
+      theCase.id,
+      transaction,
+    )
+  }
+
   private shouldGetConfirmedDocument = (file: CaseFile, theCase: Case) => {
     // Only case files in indictment cases can be confirmed
     if (!isIndictmentCase(theCase.type)) {
@@ -255,6 +440,15 @@ export class FileService {
     if (
       file.category === CaseFileCategory.COURT_INDICTMENT_RULING_ORDER &&
       file.submissionDate
+    ) {
+      return true
+    }
+
+    // The court of appeals' judgment or ruling on a verdict appeal is
+    // confirmed once the court has confirmed the appeal
+    if (
+      file.category === CaseFileCategory.VERDICT_APPEAL_RULING &&
+      isVerdictAppealConfirmed(theCase.verdictAppealCase)
     ) {
       return true
     }
@@ -385,15 +579,122 @@ export class FileService {
   ): Promise<CaseFile> {
     const { key, rulingFileId } = createFile
 
-    const regExp = new RegExp(`^${theCase.id}/.{36}/(.*)$`)
-
-    if (!regExp.test(key)) {
-      throw new BadRequestException(
-        `${key} is not a valid key for case ${theCase.id}`,
+    if (
+      createFile.category === CaseFileCategory.COURT_CASE_FILE &&
+      !isDistrictCourtUser(user)
+    ) {
+      throw new ForbiddenException(
+        'Only district court users can create court case files',
       )
     }
 
+    if (!canUserAccessCaseFileCategory(user, createFile.category)) {
+      throw new ForbiddenException(
+        'Only court of appeals users can create a verdict appeal ruling',
+      )
+    }
+
+    if (
+      createFile.category === CaseFileCategory.VERDICT_APPEAL_RULING &&
+      !theCase.verdictAppealCase
+    ) {
+      throw new BadRequestException(
+        `Case ${theCase.id} has no verdict appeal to rule on`,
+      )
+    }
+
+    // Once its outcome has been released, the court's document is part of it.
+    if (
+      createFile.category === CaseFileCategory.VERDICT_APPEAL_RULING &&
+      theCase.verdictAppealCase?.appealState === AppealCaseState.COMPLETED
+    ) {
+      throw new ForbiddenException(
+        `The verdict appeal of case ${theCase.id} has been completed and its ruling can no longer be replaced`,
+      )
+    }
+
+    await this.verifyKeyForNewCaseFile(theCase, key, transaction)
+
+    const isVerdictAppealStatementCategory =
+      createFile.category !== undefined &&
+      [
+        CaseFileCategory.DEFENDANT_VERDICT_APPEAL_STATEMENT,
+        CaseFileCategory.DEFENDANT_VERDICT_APPEAL_STATEMENT_CASE_FILE,
+        CaseFileCategory.PROSECUTOR_VERDICT_APPEAL_STATEMENT,
+        CaseFileCategory.PROSECUTOR_VERDICT_APPEAL_STATEMENT_CASE_FILE,
+      ].includes(createFile.category)
+
+    // Verdict-appeal statements only belong on an open verdict appeal. The
+    // overview CTA already hides once the appeal is over, the party has filed,
+    // or the deadline has passed; enforce the same here so a direct upload
+    // cannot bypass it.
+    if (isVerdictAppealStatementCategory) {
+      const verdictAppealCase = theCase.verdictAppealCase
+
+      if (!verdictAppealCase || isVerdictAppealOver(verdictAppealCase)) {
+        throw new BadRequestException(
+          `Cannot upload a verdict appeal statement when the verdict appeal of case ${theCase.id} is missing, completed, or withdrawn`,
+        )
+      }
+
+      const isDefenceStatementCategory =
+        createFile.category ===
+          CaseFileCategory.DEFENDANT_VERDICT_APPEAL_STATEMENT ||
+        createFile.category ===
+          CaseFileCategory.DEFENDANT_VERDICT_APPEAL_STATEMENT_CASE_FILE
+
+      const hasDefendantId = Boolean(createFile.defendantId)
+      const hasCivilClaimantId = Boolean(createFile.civilClaimantId)
+
+      // Defence categories are party-scoped; prosecution categories are not.
+      // Without this, an unscoped defence upload matches the prosecution
+      // deadline row and never satisfies a party's APPEAL_STATEMENT_SENT.
+      if (isDefenceStatementCategory) {
+        if (hasDefendantId === hasCivilClaimantId) {
+          throw new BadRequestException(
+            `Verdict appeal defence statement files for case ${theCase.id} require exactly one of defendantId or civilClaimantId`,
+          )
+        }
+      } else if (hasDefendantId || hasCivilClaimantId) {
+        throw new BadRequestException(
+          `Verdict appeal prosecution statement files for case ${theCase.id} must not name a defendant or civil claimant`,
+        )
+      }
+
+      const party = {
+        defendantId: createFile.defendantId,
+        civilClaimantId: createFile.civilClaimantId,
+      }
+
+      if (hasFiledAppealStatement(verdictAppealCase.appealEventLogs, party)) {
+        throw new BadRequestException(
+          `Cannot upload a verdict appeal statement after case ${theCase.id} party has already filed`,
+        )
+      }
+
+      const statementDeadline = findAppealStatementDeadline(
+        verdictAppealCase.statementDeadlines,
+        party,
+      )
+
+      // An expired deadline still allows upload — late filing is accepted; only
+      // a missing deadline blocks (the court has not opened the statement window).
+      if (!statementDeadline?.deadline) {
+        throw new BadRequestException(
+          `Cannot upload a verdict appeal statement when the statement deadline for case ${theCase.id} is missing`,
+        )
+      }
+    }
+
     if (rulingFileId) {
+      // Verdict-appeal statements are case-level files. A rulingFileId would
+      // bind them to the ruling-order appeal for deletion locks and delivery.
+      if (isVerdictAppealStatementCategory) {
+        throw new BadRequestException(
+          `Verdict appeal file ${createFile.key} cannot reference a ruling order`,
+        )
+      }
+
       const rulingFile = theCase.caseFiles?.find((f) => f.id === rulingFileId)
       if (!rulingFile) {
         throw new BadRequestException(
@@ -418,6 +719,19 @@ export class FileService {
       user,
       transaction,
     )
+
+    const confirmedVerdictAppeal = this.confirmedVerdictAppealOfRuling(
+      theCase,
+      file.category,
+    )
+
+    if (confirmedVerdictAppeal) {
+      await this.takeVerdictAppealConfirmationBack(
+        theCase,
+        confirmedVerdictAppeal,
+        transaction,
+      )
+    }
 
     if (
       theCase.appealCase?.appealCaseNumber &&
@@ -453,9 +767,13 @@ export class FileService {
     return file
   }
 
-  // Files of an indictment case are delivered to the police and the courts as
-  // they arrive. Also used when a ruling order pronounced orally is written up,
-  // which is the first moment that file has a document to deliver.
+  // Additional case files of an indictment case are delivered to the police
+  // and the courts as they arrive. Mid-case ruling orders are delivered to the
+  // courts here too, but never to the police from this path — LÖKE gets them
+  // on case completion when they are linked in a confirmed court session (see
+  // addMessagesForMidCaseRulingOrdersToPolice). Also used when a ruling order
+  // pronounced orally is written up, which is the first moment that file has a
+  // document to deliver to the courts.
   private addMessagesForIndictmentCaseFileDeliveryToQueue(
     theCase: Case,
     file: CaseFile,
@@ -465,18 +783,20 @@ export class FileService {
       !isIndictmentCase(theCase.type) ||
       !file.category ||
       ![
-        CaseFileCategory.PROSECUTOR_CASE_FILE,
-        CaseFileCategory.DEFENDANT_CASE_FILE,
-        CaseFileCategory.INDEPENDENT_DEFENDANT_CASE_FILE,
-        CaseFileCategory.CIVIL_CLAIMANT_LEGAL_SPOKESPERSON_CASE_FILE,
-        CaseFileCategory.CIVIL_CLAIMANT_SPOKESPERSON_CASE_FILE,
+        ...indictmentAdditionalCaseFileCategories,
         CaseFileCategory.COURT_INDICTMENT_RULING_ORDER,
       ].includes(file.category)
     ) {
       return
     }
 
-    if (theCase.origin === CaseOrigin.LOKE) {
+    // Mid-case ruling orders wait for case completion before going to LÖKE.
+    // Write-ups after completion go through case correction and are delivered
+    // when the case is completed again, not from here.
+    if (
+      theCase.origin === CaseOrigin.LOKE &&
+      file.category !== CaseFileCategory.COURT_INDICTMENT_RULING_ORDER
+    ) {
       queueMessagesAfterCommit({
         type: MessageType.DELIVERY_TO_POLICE_CASE_FILE,
         user,
@@ -569,13 +889,7 @@ export class FileService {
       [CaseState.SUBMITTED, CaseState.RECEIVED].includes(theCase.state) &&
       theCase.withCourtSessions &&
       file.category &&
-      [
-        CaseFileCategory.PROSECUTOR_CASE_FILE,
-        CaseFileCategory.DEFENDANT_CASE_FILE,
-        CaseFileCategory.INDEPENDENT_DEFENDANT_CASE_FILE,
-        CaseFileCategory.CIVIL_CLAIMANT_LEGAL_SPOKESPERSON_CASE_FILE,
-        CaseFileCategory.CIVIL_CLAIMANT_SPOKESPERSON_CASE_FILE,
-      ].includes(file.category)
+      indictmentAdditionalCaseFileCategories.includes(file.category)
     ) {
       await this.courtDocumentRepositoryService.create(
         theCase.id,
@@ -679,11 +993,58 @@ export class FileService {
     file: CaseFile,
     transaction?: Transaction,
   ): Promise<DeleteFileResponse> {
+    const confirmedVerdictAppeal = this.confirmedVerdictAppealOfRuling(
+      theCase,
+      file.category,
+    )
+
+    // The confirmation is taken back in the same transaction as the file is
+    // deleted in, or the appeal could stay confirmed without its document.
+    if (confirmedVerdictAppeal && !transaction) {
+      throw new InternalServerErrorException(
+        `File ${file.id} of case ${theCase.id} is the ruling of a confirmed verdict appeal and can only be deleted in a transaction`,
+      )
+    }
+
     const success = await this.deleteFileFromDatabase(file.id, transaction)
 
-    if (success && isRequestCase(theCase.type)) {
-      // Fire and forget, no need to wait for the result
-      this.tryDeleteFileFromS3(theCase, file)
+    if (success && confirmedVerdictAppeal && transaction) {
+      await this.takeVerdictAppealConfirmationBack(
+        theCase,
+        confirmedVerdictAppeal,
+        transaction,
+      )
+    }
+
+    if (!success || !isRequestCase(theCase.type)) {
+      return { success }
+    }
+
+    // The object is only removed with the last case file that points at it.
+    // Read after the delete above and in the same transaction, so the file
+    // being deleted no longer counts.
+    const isObjectStillInUse =
+      await this.caseFileRepositoryService.existsLiveByKey(file.key, {
+        transaction,
+      })
+
+    if (!isObjectStillInUse) {
+      if (transaction) {
+        // Delete only once the request's work is durable, so a rolled-back
+        // delete cannot leave a live case file whose object S3 has already
+        // removed. Not transaction.afterCommit: Sequelize runs those hooks
+        // even when the COMMIT itself fails. Still fire and forget: the
+        // callback starts the delete and does not wait for it, as the
+        // interceptor awaits its callbacks before the response is sent.
+        // Nothing is left to reject either, tryDeleteFileFromS3 catches and
+        // logs every failure.
+        registerAfterCommit(async () => {
+          this.tryDeleteFileFromS3(theCase, file)
+        })
+      } else {
+        // Fire and forget, no need to wait for the result
+        this.tryDeleteFileFromS3(theCase, file)
+      }
     }
 
     return { success }
@@ -694,6 +1055,14 @@ export class FileService {
     file: CaseFile,
     user: User,
   ): Promise<UploadFileToCourtResponse> {
+    // The destination is the district court's own system, which the court of
+    // appeals' judgment or ruling on a verdict appeal must not reach.
+    if (file.category === CaseFileCategory.VERDICT_APPEAL_RULING) {
+      throw new ForbiddenException(
+        `File ${file.id} of case ${theCase.id} is a verdict appeal ruling and is not uploaded to court`,
+      )
+    }
+
     if (file.state === CaseFileState.STORED_IN_COURT) {
       return { success: true }
     }
@@ -804,13 +1173,7 @@ export class FileService {
 
     const { key, size, type, userGeneratedFilename } = attachDocument
 
-    const regExp = new RegExp(`^${theCase.id}/.{36}/(.*)$`)
-
-    if (!regExp.test(key)) {
-      throw new BadRequestException(
-        `${key} is not a valid key for case ${theCase.id}`,
-      )
-    }
+    await this.verifyKeyForNewCaseFile(theCase, key, transaction)
 
     // Two uploads racing each other both pass the check above, each holding its
     // own copy of a ruling that had no document when it was read. The update is
@@ -839,8 +1202,10 @@ export class FileService {
 
     const updatedCaseFile = updatedCaseFiles[0]
 
-    // The ruling finally has a document to deliver, which is what createCaseFile
-    // would have queued had the ruling arrived as an upload in the first place.
+    // The ruling finally has a document to deliver to the court (police delivery
+    // waits for case completion when the ruling is linked in a confirmed court
+    // session), which is what createCaseFile would have queued had the ruling
+    // arrived as an upload in the first place.
     this.addMessagesForIndictmentCaseFileDeliveryToQueue(
       theCase,
       updatedCaseFile,
