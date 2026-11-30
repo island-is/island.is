@@ -31,7 +31,13 @@ jest.mock('@island.is/portals/my-pages/core', () => ({
     noData: { id: 'no-data' },
     noDataFoundDetail: { id: 'no-data-detail' },
   },
-  IntroWrapper: ({ title, children }: { title: string; children: ReactNode }) => (
+  IntroWrapper: ({
+    title,
+    children,
+  }: {
+    title: string
+    children: ReactNode
+  }) => (
     <main>
       <h1>{title}</h1>
       {children}
@@ -74,9 +80,7 @@ jest.mock('../../components/VerdictInfoLines/VerdictInfoLines', () => ({
       <p data-testid="form-decision">{appealDecision ?? 'none'}</p>
       <button
         type="button"
-        onClick={() =>
-          onFormSubmit({ 'Afstaða til dóms': 'ACCEPT' })
-        }
+        onClick={() => onFormSubmit({ 'Afstaða til dóms': 'ACCEPT' })}
       >
         submit-accept
       </button>
@@ -209,11 +213,13 @@ describe('CourtOfAppealsVerdict', () => {
       },
     ])
 
-    fireEvent.click(await screen.findByRole('button', { name: 'submit-accept' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'submit-accept' }),
+    )
 
     await waitFor(() => expect(result).toHaveBeenCalledTimes(1))
-    expect(
-      (await screen.findByTestId('decision-line')).textContent,
-    ).toContain('Ég uni dómi')
+    expect((await screen.findByTestId('decision-line')).textContent).toContain(
+      'Ég uni dómi',
+    )
   })
 })

@@ -1,4 +1,7 @@
-query GetAppealSummons($input: LawAndOrderAppealSummonsInput!, $locale: String!) {
+query GetAppealSummons(
+  $input: LawAndOrderAppealSummonsInput!
+  $locale: String!
+) {
   lawAndOrderAppealSummons(input: $input, locale: $locale) {
     cacheId
     caseId

@@ -390,10 +390,6 @@ export const messages = defineMessages({
     id: 'sp.law-and-order:drivers-deprivations-column-date-to',
     defaultMessage: 'Gildir til',
   },
-  appealSummons: {
-    id: 'sp.law-and-order:appeal-summons',
-    defaultMessage: 'Áfrýjunarstefna',
-  },
   chooseLegalRepresentativeTitle: {
     id: 'sp.law-and-order:choose-legal-representative-title',
     defaultMessage: 'Val á réttargæslumanni',

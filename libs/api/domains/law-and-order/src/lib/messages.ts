@@ -170,20 +170,20 @@ export const m = defineMessages({
   },
   appealSummonsWaiveDefender: {
     id: 'api.law-and-order:appeal-summons-waive-defender',
-    defaultMessage: 'Ég óska ekki eftir verjanda.',
+    defaultMessage: 'Ég óska ekki eftir verjanda',
   },
   appealSummonsChooseDefender: {
     id: 'api.law-and-order:appeal-summons-choose-defender',
     defaultMessage:
-      'Ég óska þess að valinn lögmaður verði skipaður verjandi minn.',
+      'Ég óska þess að valinn lögmaður verði skipaður verjandi minn',
   },
   appealSummonsWaiveLegalRepresentative: {
     id: 'api.law-and-order:appeal-summons-waive-legal-representative',
-    defaultMessage: 'Ég óska ekki eftir réttargæslumanni.',
+    defaultMessage: 'Ég óska ekki eftir réttargæslumanni',
   },
   appealSummonsChooseLegalRepresentative: {
     id: 'api.law-and-order:appeal-summons-choose-legal-representative',
     defaultMessage:
-      'Ég óska þess að valinn lögmaður verði skipaður réttargæslumaður minn.',
+      'Ég óska þess að valinn lögmaður verði skipaður réttargæslumaður minn',
   },
 })

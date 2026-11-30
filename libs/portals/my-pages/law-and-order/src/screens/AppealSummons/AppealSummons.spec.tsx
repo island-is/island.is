@@ -24,6 +24,10 @@ jest.mock('@island.is/localization', () => ({
 jest.mock('@island.is/portals/my-pages/core', () => ({
   DOMSMALARADUNEYTID_SLUG: 'domsmalaraduneytid',
   m: {
+    appealSummons: {
+      id: 'service.portal:appeal-summons',
+      defaultMessage: 'Áfrýjunarstefna',
+    },
     domsmalaraduneytidTooltip: { id: 'tooltip' },
     noData: { id: 'no-data' },
     noDataFoundDetail: { id: 'no-data-detail' },
@@ -190,7 +194,7 @@ describe('AppealSummons', () => {
         role: LawAndOrderAppealSummonsRole.CIVIL_CLAIMANT,
         hasChosen: true,
         choice: LawAndOrderAppealSummonsChoice.WAIVE,
-        chosenLawyer: 'Ég óska ekki eftir réttargæslumanni.',
+        chosenLawyer: 'Ég óska ekki eftir réttargæslumanni',
         canEditChoice: true,
       }),
     )

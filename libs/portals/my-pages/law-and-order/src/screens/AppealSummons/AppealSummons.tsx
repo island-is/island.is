@@ -48,7 +48,7 @@ const AppealSummons = () => {
   return (
     <IntroWrapper
       loading={loading}
-      title={formatMessage(messages.appealSummons)}
+      title={formatMessage(m.appealSummons)}
       intro={summons?.description ?? ''}
       serviceProvider={{
         slug: DOMSMALARADUNEYTID_SLUG,

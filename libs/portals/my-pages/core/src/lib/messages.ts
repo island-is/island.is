@@ -2159,6 +2159,10 @@ export const m = defineMessages({
     id: 'service.portal:subpoena',
     defaultMessage: 'Fyrirkall',
   },
+  appealSummons: {
+    id: 'service.portal:appeal-summons',
+    defaultMessage: 'Áfrýjunarstefna',
+  },
   driversPoints: {
     id: 'service.portal:drivers-points',
     defaultMessage: 'Punktastaða',

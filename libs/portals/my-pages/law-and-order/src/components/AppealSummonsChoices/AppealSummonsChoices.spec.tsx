@@ -40,13 +40,13 @@ jest.mock('@island.is/shared/form-fields', () => ({
 
 const labels = {
   [LawAndOrderAppealSummonsRole.DEFENDANT]: {
-    WAIVE: 'Ég óska ekki eftir verjanda.',
-    CHOOSE: 'Ég óska þess að valinn lögmaður verði skipaður verjandi minn.',
+    WAIVE: 'Ég óska ekki eftir verjanda',
+    CHOOSE: 'Ég óska þess að valinn lögmaður verði skipaður verjandi minn',
   },
   [LawAndOrderAppealSummonsRole.CIVIL_CLAIMANT]: {
-    WAIVE: 'Ég óska ekki eftir réttargæslumanni.',
+    WAIVE: 'Ég óska ekki eftir réttargæslumanni',
     CHOOSE:
-      'Ég óska þess að valinn lögmaður verði skipaður réttargæslumaður minn.',
+      'Ég óska þess að valinn lögmaður verði skipaður réttargæslumaður minn',
   },
 }
 
@@ -200,6 +200,43 @@ describe('AppealSummonsChoices', () => {
 
     expect(await screen.findByText('Vinsamlegast veljið verjanda')).toBeTruthy()
     expect(result).not.toHaveBeenCalled()
+  })
+
+  it('asks a civil claimant to choose a legal representative before submitting CHOOSE', async () => {
+    const { mock, result } = postMock(LawAndOrderAppealSummonsChoice.CHOOSE)
+    renderChoices({ role: LawAndOrderAppealSummonsRole.CIVIL_CLAIMANT }, [
+      lawyersMock(LawAndOrderAppealSummonsRole.CIVIL_CLAIMANT),
+      mock,
+    ])
+
+    await screen.findByLabelText(civilClaimant.CHOOSE)
+    fireEvent.click(radio(civilClaimant.CHOOSE))
+    fireEvent.click(screen.getByRole('button', { name: 'Staðfesta' }))
+
+    expect(
+      await screen.findByText('Vinsamlegast veljið réttargæslumann'),
+    ).toBeTruthy()
+    expect(result).not.toHaveBeenCalled()
+  })
+
+  it('submits CHOOSE with the selected lawyer for a civil claimant', async () => {
+    const { mock, result } = postMock(
+      LawAndOrderAppealSummonsChoice.CHOOSE,
+      '1111111119',
+    )
+    renderChoices({ role: LawAndOrderAppealSummonsRole.CIVIL_CLAIMANT }, [
+      lawyersMock(LawAndOrderAppealSummonsRole.CIVIL_CLAIMANT),
+      mock,
+    ])
+
+    await screen.findByLabelText(civilClaimant.CHOOSE)
+    fireEvent.click(radio(civilClaimant.CHOOSE))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Listi af réttargæslumönnum' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Staðfesta' }))
+
+    await waitFor(() => expect(result).toHaveBeenCalledTimes(1))
   })
 
   it('submits CHOOSE with the selected lawyer', async () => {

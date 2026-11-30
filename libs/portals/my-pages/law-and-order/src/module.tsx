@@ -9,7 +9,6 @@ import { Features } from '@island.is/react/feature-flags'
 import { LawAndOrderPaths } from './lib/paths'
 import PoliceCaseDetail from './screens/PoliceCaseDetail/PoliceCaseDetail'
 import PoliceCases from './screens/PoliceCases/PoliceCases'
-import { messages } from './lib/messages'
 import Verdict from './screens/Verdict/Verdict'
 
 const CourtCases = lazy(() => import('./screens/CourtCases/CourtCases'))
@@ -104,7 +103,7 @@ export const lawAndOrderModule: PortalModule = {
       element: <DriversDeprivations />,
     },
     {
-      name: messages.appealSummons,
+      name: m.appealSummons,
       path: LawAndOrderPaths.AppealSummonsDetail,
       key: Features.isLawAndOrderCourtOfAppealsEnabled,
       enabled: userInfo.scopes.includes(ApiScope.lawAndOrder),
