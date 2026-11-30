@@ -391,9 +391,13 @@ export class ApplicationsService {
     return form.slug
   }
 
-  async submit(id: string, user?: User): Promise<SubmitApplicationResponseDto> {
+  async submit(
+    id: string,
+    user?: User,
+    locale?: Locale,
+  ): Promise<SubmitApplicationResponseDto> {
     return this.sequelize.transaction((transaction) =>
-      this.submitLocked(id, user, transaction),
+      this.submitLocked(id, user, transaction, locale),
     )
   }
 
@@ -401,6 +405,7 @@ export class ApplicationsService {
     id: string,
     user: User | undefined,
     transaction: Transaction,
+    locale: Locale = 'is',
   ): Promise<SubmitApplicationResponseDto> {
     const application = await this.applicationModel.findByPk(id, {
       transaction,
@@ -485,6 +490,15 @@ export class ApplicationsService {
           )
         }
         paymentIsValid = true
+        const definition = payment.definition
+        if (
+          !user &&
+          definition &&
+          'locale' in definition &&
+          (definition.locale === 'is' || definition.locale === 'en')
+        ) {
+          locale = definition.locale
+        }
       }
     }
 
@@ -532,6 +546,7 @@ export class ApplicationsService {
       applicationDto,
       zendeskInstance,
       zendeskBrandId,
+      locale,
     )
 
     if (success) {

@@ -5,12 +5,18 @@ import { FormProvider, useForm } from 'react-hook-form'
 import { NumberInput } from './NumberInput'
 import { hasFieldValueError } from '../../../lib/hasFieldValueError'
 
+let mockLang = 'is'
+
 jest.mock('@island.is/localization', () => ({
   useLocale: () => ({
-    lang: 'is',
+    lang: mockLang,
     formatMessage: ({ id }: { id: string }) => id,
   }),
 }))
+
+afterEach(() => {
+  mockLang = 'is'
+})
 
 jest.mock('@island.is/island-ui/core', () => ({
   Box: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -19,7 +25,9 @@ jest.mock('@island.is/island-ui/core', () => ({
     ...props
   }: {
     errorMessage?: string
+    inputMode?: React.InputHTMLAttributes<HTMLInputElement>['inputMode']
     name: string
+    type: string
     value: number | string
     onChange: React.ChangeEventHandler<HTMLInputElement>
     onBlur: React.FocusEventHandler<HTMLInputElement>
@@ -31,7 +39,8 @@ jest.mock('@island.is/island-ui/core', () => ({
         value={props.value}
         onChange={props.onChange}
         onBlur={props.onBlur}
-        type="number"
+        inputMode={props.inputMode}
+        type={props.type}
       />
       {errorMessage && <span role="alert">{errorMessage}</span>}
     </>
@@ -85,6 +94,12 @@ it.each<{
   { value: '1234', settings: { maxLength: 3 } },
   { value: '-123', settings: { minLength: 3, maxLength: 3 } },
   { value: '12.3', settings: { isDecimal: true, minLength: 3, maxLength: 3 } },
+  { value: '12,3', settings: { isDecimal: true, minLength: 3, maxLength: 3 } },
+  {
+    value: '12,3',
+    settings: { isDecimal: true, maxValue: 12.2 },
+    error: 'max-value',
+  },
   {
     value: '12.34',
     settings: { isDecimal: true, maxLength: 3 },
@@ -98,7 +113,7 @@ it.each<{
   render(<NumberInput item={{ ...item, fieldSettings: settings }} />, {
     wrapper: Wrapper,
   })
-  const input = screen.getByRole('spinbutton')
+  const input = screen.getByRole(settings.isDecimal ? 'textbox' : 'spinbutton')
   fireEvent.change(input, { target: { value } })
   fireEvent.blur(input)
 
@@ -114,7 +129,8 @@ it.each<{
 it.each([
   { accepted: '123', rejected: '1234', isDecimal: false },
   { accepted: '-123', rejected: '-1234', isDecimal: false },
-  { accepted: '12.3', rejected: '12.34', isDecimal: true },
+  { accepted: '12,3', rejected: '12,34', isDecimal: true },
+  { accepted: '12,3', rejected: '12,3.', isDecimal: true },
   { accepted: '', rejected: '123456', isDecimal: false },
 ])(
   'rejects $rejected without updating the value',
@@ -127,7 +143,9 @@ it.each([
       />,
       { wrapper: Wrapper },
     )
-    const input = screen.getByRole('spinbutton') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>(
+      isDecimal ? 'textbox' : 'spinbutton',
+    )
     await act(async () => {
       fireEvent.change(input, { target: { value: accepted } })
     })
@@ -146,6 +164,50 @@ it.each([
       fireEvent.change(input, { target: { value: '' } })
     })
     expect(input.value).toBe('')
+  },
+)
+
+it.each([
+  { locale: 'is', typed: '.', displayed: ',' },
+  { locale: 'en', typed: ',', displayed: '.' },
+])(
+  'displays the $locale decimal separator while storing a numeric value',
+  async ({ locale, typed, displayed }) => {
+    mockLang = locale
+    const dispatch = jest.fn()
+    render(
+      <NumberInput
+        item={{
+          ...item,
+          fieldSettings: { isDecimal: true },
+          values: [{ json: { number: 1234.5 } }],
+        }}
+        dispatch={dispatch}
+      />,
+      { wrapper: Wrapper },
+    )
+    const input = screen.getByRole<HTMLInputElement>('textbox')
+    expect(input.inputMode).toBe('decimal')
+    expect(input.value).toBe(`1234${displayed}5`)
+
+    await act(async () => {
+      fireEvent.change(input, { target: { value: `-0${typed}` } })
+    })
+    expect(input.value).toBe(`-0${displayed}`)
+
+    await act(async () => {
+      fireEvent.change(input, { target: { value: `-0${typed}50` } })
+    })
+    expect(input.value).toBe(`-0${displayed}50`)
+
+    await act(async () => {
+      fireEvent.blur(input)
+    })
+    expect(input.value).toBe(`-0${displayed}50`)
+    expect(dispatch).toHaveBeenLastCalledWith({
+      type: 'SET_NUMBER',
+      payload: { id: item.id, value: -0.5, valueIndex: 0 },
+    })
   },
 )
 

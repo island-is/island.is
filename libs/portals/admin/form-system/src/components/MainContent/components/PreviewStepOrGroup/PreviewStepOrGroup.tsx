@@ -64,6 +64,11 @@ const GET_PREVIEW_TRANSLATIONS = gql`
   }
 `
 
+const numberFormatLocaleData = {
+  is: () => import('@formatjs/intl-numberformat/locale-data/is'),
+  en: () => import('@formatjs/intl-numberformat/locale-data/en'),
+}
+
 export const PreviewStepOrGroup = (props: Props) => {
   const portalLocale = useContext(LocaleContext)
   const [lang, setLang] = useState<Locale>('is')
@@ -80,6 +85,20 @@ export const PreviewStepOrGroup = (props: Props) => {
     data?.getTranslations ??
     (lang === portalLocale.lang ? portalLocale.messages : {})
 
+  const changeLanguage = async (locale: Locale) => {
+    try {
+      if (Intl.NumberFormat.supportedLocalesOf(locale).length === 0) {
+        await numberFormatLocaleData[locale]()
+      }
+      setLang(locale)
+    } catch (error) {
+      console.error(
+        `Could not load preview number formats for ${locale}`,
+        error,
+      )
+    }
+  }
+
   return (
     <LocaleContext.Provider
       value={{
@@ -87,7 +106,7 @@ export const PreviewStepOrGroup = (props: Props) => {
         lang,
         messages,
         loadingMessages: loading,
-        changeLanguage: setLang,
+        changeLanguage,
       }}
     >
       <IntlProvider locale={lang} defaultLocale="is" messages={messages}>
