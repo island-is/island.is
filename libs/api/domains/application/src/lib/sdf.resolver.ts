@@ -5,7 +5,7 @@ import {
   ScopesGuard,
 } from '@island.is/auth-nest-tools'
 import type { Locale } from '@island.is/shared/types'
-import { UseGuards } from '@nestjs/common'
+import { BadRequestException, UseGuards } from '@nestjs/common'
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql'
 
 import { SdfService } from './sdf.service'
@@ -18,6 +18,27 @@ import {
   SdfExecuteActionInput,
 } from './sdf.model'
 import type { ScreenDto } from '../../gen/fetch'
+
+// The answers arrive as a JSON string, and only an object is a set of answers.
+const parseAnswers = (
+  answers: string | null | undefined,
+): Record<string, unknown> | undefined => {
+  if (!answers) {
+    return undefined
+  }
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(answers)
+  } catch {
+    throw new BadRequestException('answers must be valid JSON')
+  }
+
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new BadRequestException('answers must be a JSON object')
+  }
+  return parsed as Record<string, unknown>
+}
 
 const mapRestScreenToGql = (dto: ScreenDto): SdfScreen => {
   return {
@@ -104,9 +125,7 @@ export class SdfResolver {
     locale: Locale = 'is',
     @CurrentUser() user: User,
   ): Promise<SdfScreen> {
-    const answers: Record<string, unknown> | undefined = input.answers
-      ? JSON.parse(input.answers)
-      : undefined
+    const answers = parseAnswers(input.answers)
 
     const dto = await this.sdfService.executeAction(
       input.applicationId,
@@ -135,9 +154,7 @@ export class SdfResolver {
     locale: Locale = 'is',
     @CurrentUser() user: User,
   ): Promise<SdfValidateResult> {
-    const answers: Record<string, unknown> | undefined = input.answers
-      ? JSON.parse(input.answers)
-      : undefined
+    const answers = parseAnswers(input.answers)
 
     const result = await this.sdfService.validate(
       input.applicationId,
