@@ -1,22 +1,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useIsFocused, useNavigation } from '@react-navigation/native'
-import * as Crypto from 'expo-crypto'
 import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
 
 import { useFeatureFlag } from '@/components/providers/feature-flag-provider'
 import { useAuthStore } from '@/stores/auth-store'
 
-// Who has seen it, as hashes of their kennitala. Its own key: a logout
-// clears the preferences, and this has to outlast it.
+// Who has seen it, by their `sub`, which says nothing about who they are. Its
+// own key: a logout clears the preferences, and this has to outlast it.
 const SEEN_KEY = 'health_intro_seen'
 
 // Lets anything else this screen opens as it appears go first, e.g. the
 // update wall or a link the person tapped.
 const HEALTH_INTRO_DELAY_MS = 500
-
-const hashOf = (nationalId: string) =>
-  Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, nationalId)
 
 // A failed read throws: not knowing who has seen it isn't nobody having seen
 // it, and saving over it would forget them.
@@ -30,10 +26,10 @@ async function readSeen(): Promise<string[]> {
   }
 }
 
-async function markSeen(nationalId: string) {
-  const [seen, hash] = await Promise.all([readSeen(), hashOf(nationalId)])
-  if (!seen.includes(hash)) {
-    await AsyncStorage.setItem(SEEN_KEY, JSON.stringify([...seen, hash]))
+async function markSeen(sub: string) {
+  const seen = await readSeen()
+  if (!seen.includes(sub)) {
+    await AsyncStorage.setItem(SEEN_KEY, JSON.stringify([...seen, sub]))
   }
 }
 
@@ -49,9 +45,8 @@ export function useHealthIntro() {
     ({ authorizeResult, lockScreenActivatedAt }) =>
       !!authorizeResult && lockScreenActivatedAt === undefined,
   )
-  const nationalId = useAuthStore(
-    ({ nativeUser, userInfo }) =>
-      nativeUser?.nationalId ?? userInfo?.nationalId,
+  const sub = useAuthStore(
+    ({ nativeUser, userInfo }) => nativeUser?.sub ?? userInfo?.sub,
   )
   // Unknown until read: then it waits.
   const [isSeen, setIsSeen] = useState<boolean>()
@@ -75,14 +70,14 @@ export function useHealthIntro() {
 
   useEffect(() => {
     setIsSeen(undefined)
-    if (!nationalId) {
+    if (!sub) {
       return
     }
     let isCurrent = true
-    void Promise.all([readSeen(), hashOf(nationalId)])
-      .then(([seen, hash]) => {
+    void readSeen()
+      .then((seen) => {
         if (isCurrent) {
-          setIsSeen(seen.includes(hash))
+          setIsSeen(seen.includes(sub))
         }
       })
       .catch(() => {
@@ -91,13 +86,13 @@ export function useHealthIntro() {
     return () => {
       isCurrent = false
     }
-  }, [nationalId])
+  }, [sub])
 
   useEffect(() => {
     if (
       !isFocused ||
       !isUnlocked ||
-      !nationalId ||
+      !sub ||
       isSeen !== false ||
       !isHealthEnabled
     ) {
@@ -108,11 +103,11 @@ export function useHealthIntro() {
         return
       }
       setIsSeen(true)
-      void markSeen(nationalId).catch((error) =>
+      void markSeen(sub).catch((error) =>
         console.warn('Could not save that the health intro was seen', error),
       )
       router.push('/health-intro')
     }, HEALTH_INTRO_DELAY_MS)
     return () => clearTimeout(timer)
-  }, [isFocused, isUnlocked, nationalId, isSeen, isHealthEnabled, navigation])
+  }, [isFocused, isUnlocked, sub, isSeen, isHealthEnabled, navigation])
 }
