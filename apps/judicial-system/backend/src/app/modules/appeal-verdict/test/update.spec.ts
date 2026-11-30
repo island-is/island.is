@@ -27,8 +27,8 @@ import {
   AppealVerdictRepositoryService,
   Case,
 } from '../../repository'
-import { UpdateAppealVerdictDto } from '../dto/updateAppealVerdict.dto'
 import { AppealVerdictController } from '../appealVerdict.controller'
+import { UpdateAppealVerdictDto } from '../dto/updateAppealVerdict.dto'
 
 jest.mock('../../../middleware/queueMessagesAfterCommit')
 
