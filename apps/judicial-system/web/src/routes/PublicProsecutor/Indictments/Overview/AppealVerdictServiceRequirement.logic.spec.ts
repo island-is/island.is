@@ -1,10 +1,10 @@
-import {
-  ServiceRequirement,
-  VerdictServiceStatus,
-} from '@island.is/judicial-system-web/src/graphql/schema'
 import type {
   AppealVerdict,
   Defendant,
+} from '@island.is/judicial-system-web/src/graphql/schema'
+import {
+  ServiceRequirement,
+  VerdictServiceStatus,
 } from '@island.is/judicial-system-web/src/graphql/schema'
 
 import {

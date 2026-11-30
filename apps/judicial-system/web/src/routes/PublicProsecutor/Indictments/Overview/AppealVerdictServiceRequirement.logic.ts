@@ -11,6 +11,7 @@ import {
   ServiceRequirement,
   VerdictServiceStatus,
 } from '@island.is/judicial-system-web/src/graphql/schema'
+
 import { getStandingAppealSummonsDefendants } from '../AppealSummons/AppealSummons.logic'
 
 // One Landsréttur verdict row per defendant.

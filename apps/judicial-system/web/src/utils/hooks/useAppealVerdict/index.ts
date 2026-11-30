@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 
-import { UpdateAppealVerdictInput } from '@island.is/judicial-system-web/src/graphql/schema'
+import type { UpdateAppealVerdictInput } from '@island.is/judicial-system-web/src/graphql/schema'
 import { toast } from '@island.is/judicial-system-web/src/utils/toast'
 
 import { useSendAppealVerdictToServiceMutation } from './sendAppealVerdictToService.generated'
