@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { ButtonHTMLAttributes, ReactNode } from 'react'
+import { ButtonHTMLAttributes, ReactNode, useContext } from 'react'
+import { ControlContext } from '../../../context/ControlContext'
+import { partiesStep } from '../../../lib/utils/customSections'
 import { MainContentColumn } from './MainColumns'
 
 jest.mock('./MainColumn.css', () => ({}))
@@ -34,6 +36,7 @@ jest.mock('@island.is/form-system/ui', () => ({
   m: {
     preview: { defaultMessage: 'Skoða skjá' },
     previewWithRestrictions: { defaultMessage: 'Skoða með tengingum' },
+    delete: { defaultMessage: 'Eyða' },
   },
 }))
 jest.mock('@island.is/island-ui/core', () => {
@@ -54,7 +57,9 @@ jest.mock('@island.is/island-ui/core', () => {
     ),
   }
 })
-jest.mock('./DeleteButton', () => ({ DeleteButton: () => null }))
+jest.mock('./DeleteButton', () => ({
+  DeleteButton: ({ label }: { label: string }) => <button>{label}</button>,
+}))
 jest.mock('../../MainContent/MainContent', () => ({
   MainContent: ({
     openPreview,
@@ -65,6 +70,9 @@ jest.mock('../../MainContent/MainContent', () => ({
     enforcePreviewRestrictions: boolean
     onPreviewScreen: () => void
   }) => {
+    const { useContext } = jest.requireActual('react')
+    const { ControlContext } = jest.requireMock('../../../context/ControlContext')
+    const { inSettings } = useContext(ControlContext)
     const { Premises } = jest.requireActual(
       '../../MainContent/components/Premises/Premises',
     )
@@ -72,9 +80,9 @@ jest.mock('../../MainContent/MainContent', () => ({
       <div role="dialog" data-restricted={enforcePreviewRestrictions}>
         Gagnaöflun
       </div>
-    ) : (
+    ) : inSettings ? (
       <Premises onPreview={onPreviewScreen} />
-    )
+    ) : null
   },
 }))
 
@@ -105,4 +113,30 @@ it('only offers the unrestricted data-collection preview in read-only settings',
     'false',
   )
   expect(screen.queryByRole('button', { name: 'Skoða skjá' })).toBeNull()
+})
+
+it('offers only the restricted preview for the pinned Aðilar step', () => {
+  const EditablePartiesStep = () => {
+    const context = useContext(ControlContext)
+    return (
+      <ControlContext.Provider
+        value={{
+          ...context,
+          inSettings: false,
+          control: {
+            ...context.control,
+            isReadOnly: false,
+            activeItem: { type: 'Section', data: partiesStep },
+          },
+        }}
+      >
+        <MainContentColumn />
+      </ControlContext.Provider>
+    )
+  }
+  render(<EditablePartiesStep />)
+  expect(screen.queryByRole('button', { name: 'Eyða' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Skoða skjá' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Skoða með tengingum' }))
+  expect(screen.getByRole('dialog').getAttribute('data-restricted')).toBe('true')
 })

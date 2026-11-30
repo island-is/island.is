@@ -18,6 +18,8 @@ import {
 import { Dispatch, SetStateAction, useContext, useMemo, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { ControlContext } from '../../context/ControlContext'
+import { partiesStep } from '../../lib/utils/customSections'
+import { ApplicantLoginTabs } from './components/ApplicantLoginTabs/ApplicantLoginTabs'
 import { BaseSettings } from './components/BaseSettings/BaseSettings'
 import { Completed } from './components/Completed/Completed'
 import { FieldContent } from './components/FieldContent/FieldContent'
@@ -101,6 +103,9 @@ export const MainContent = ({
         (activeItem.data as FormSystemSection).sectionType ===
           SectionTypes.PREMISES ? (
         <Premises onPreview={onPreviewScreen} />
+      ) : activeItem.type === 'Section' &&
+        activeItem.data.id === partiesStep.id ? (
+        <ApplicantLoginTabs fields={form.fields} isReadOnly={isReadOnly} />
       ) : activeItem.type === 'Section' &&
         (activeItem.data as FormSystemSection).sectionType ===
           SectionTypes.PARTIES ? (

@@ -52,6 +52,14 @@ export const FormProvider: React.FC<{
   const [selectStatus, setSelectStatus] = useState<NavbarSelectStatus>(
     NavbarSelectStatus.OFF,
   )
+  const [
+    applicantDependencyParent,
+    setApplicantDependencyParent,
+  ] = useState<string>()
+  const [
+    selectedApplicantDependencyParent,
+    setSelectedApplicantDependencyParent,
+  ] = useState<string>()
   const [openComponents, setOpenComponents] = useState<OpenComponents>({
     sections: [],
     screens: [],
@@ -201,6 +209,10 @@ export const FormProvider: React.FC<{
       updateDnD: updateDragAndDrop,
       selectStatus,
       setSelectStatus,
+      applicantDependencyParent,
+      setApplicantDependencyParent,
+      selectedApplicantDependencyParent,
+      setSelectedApplicantDependencyParent,
       setInListBuilder,
       inListBuilder,
       formUpdate,
@@ -218,6 +230,8 @@ export const FormProvider: React.FC<{
       inListBuilder,
       selectStatus,
       selectedUrls,
+      applicantDependencyParent,
+      selectedApplicantDependencyParent,
       openComponents,
       organizationDelegations,
       setOrganizationDelegations,
