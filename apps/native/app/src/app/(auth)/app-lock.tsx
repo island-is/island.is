@@ -8,6 +8,7 @@ import {
   BackHandler,
   Image,
   InteractionManager,
+  NativeEventSubscription,
   Platform,
   View,
 } from 'react-native'
@@ -84,11 +85,35 @@ export default function AppLockScreen() {
     }
   }
 
-  const unlockApp = () => {
+  // An unlock waiting for the app to be in front or away.
+  const pendingUnlock = useRef<NativeEventSubscription | undefined>(undefined)
+  useEffect(() => () => pendingUnlock.current?.remove(), [])
+
+  const unlockApp = (by?: 'biometrics' | 'electronicId') => {
+    const state = AppState.currentState
+    // A biometric unlock finishes as its own prompt closes. iOS still says
+    // inactive then, for a second or two, with the person right there.
+    const isInFront =
+      state === 'active' || (state === 'inactive' && by === 'biometrics')
+    // Otherwise inactive, e.g. under Control Center or the app switcher:
+    // where the app goes next decides. Back in front opens it, away keeps the
+    // lock. Opening now would hold off the lock as the app leaves.
+    if (!isInFront && state === 'inactive') {
+      pendingUnlock.current?.remove()
+      pendingUnlock.current = AppState.addEventListener('change', (state) => {
+        if (state === 'inactive') {
+          return
+        }
+        pendingUnlock.current?.remove()
+        pendingUnlock.current = undefined
+        unlockApp()
+      })
+      return
+    }
     // Approved while the app is away, e.g. in Auðkennisappið: the lock stays,
     // with the grace period starting now. Coming back soon opens the app,
     // coming back later asks again.
-    if (AppState.currentState === 'background') {
+    if (!isInFront) {
       authStore.setState({
         lockScreenActivatedAt: Date.now(),
         biometricAutoPromptedForCurrentLock: false,

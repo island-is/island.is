@@ -41,7 +41,8 @@ export function useNativeUnlock({
   onUnlocked,
   onAppLoginGone,
 }: {
-  onUnlocked(): void
+  /** `by`: biometric unlocks finish as their prompt closes. */
+  onUnlocked(by: 'biometrics' | 'electronicId'): void
   /** The person has to log in again. */
   onAppLoginGone(): void
 }) {
@@ -153,7 +154,7 @@ export function useNativeUnlock({
       }
       authStore.getState().unlockNative(tokens)
       setStatus('idle')
-      onUnlocked()
+      onUnlocked('biometrics')
     } catch (error) {
       if (!isCurrent()) {
         return
@@ -217,13 +218,13 @@ export function useNativeUnlock({
       }
       authStore.getState().unlockNative(tokens)
       setStatus('idle')
-      // Approved while the app is away: the lock stays until it's back, so
-      // the code goes now. In front, it stays up as the lock closes.
-      if (AppState.currentState === 'background') {
+      // Approved while the app isn't in front: the lock stays until it's
+      // back, so the code goes now. In front, it stays up as the lock closes.
+      if (AppState.currentState !== 'active') {
         electronicId.close()
       }
       // Closes the lock along with the sheet on top of it.
-      onUnlocked()
+      onUnlocked('electronicId')
     } catch (error) {
       if (!isCurrent()) {
         return
