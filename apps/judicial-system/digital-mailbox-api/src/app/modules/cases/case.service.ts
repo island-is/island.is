@@ -338,7 +338,7 @@ export class CaseService {
     ) {
       await this.patchCivilClaimantCounsel(caseId, nationalId, {
         hasAppealSpokesperson: !waived,
-        appealSpokespersonIsLawyer: waived ? null : true,
+        appealSpokespersonIsLawyer: waived ? null : false,
         appealSpokespersonNationalId: waived
           ? null
           : counselAssignment.defenderNationalId,
