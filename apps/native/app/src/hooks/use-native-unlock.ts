@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Alert, AppState } from 'react-native'
 
-import { getDeviceKeyErrorCode } from '../../modules/device-keys'
+import {
+  getDeviceKeyErrorCode,
+  isBiometricKeyInvalidated,
+} from '../../modules/device-keys'
 import type { ElectronicIdError } from '@/components/device-bound-auth/device-lock'
 import {
   getIasClient,
   getIasErrorCode,
   isAppLoginRemoved,
-  isBiometricKeyInvalidated,
   isTooManyElectronicIdRequests,
 } from '@/lib/ias'
 import { getSystemIntl } from '@/components/providers/locale-provider'

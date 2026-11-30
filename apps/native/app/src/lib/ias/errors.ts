@@ -1,4 +1,4 @@
-import type { DeviceKeyErrorCode } from '../../../modules/device-keys'
+import { getSystemErrorCode } from '../../../modules/device-keys'
 
 /**
  * IAS puts some reasons at the start of `error_description` (on /connect/*)
@@ -135,20 +135,8 @@ export class DeviceAttestationError extends Error {
       }`,
     )
     this.name = 'DeviceAttestationError'
-    this.detail = systemErrorCode(cause)
+    this.detail = getSystemErrorCode(cause)
   }
-}
-
-/**
- * The system error code the device keys module puts in brackets at the end
- * of its message, e.g. "OSStatus -25293". IAS takes it in attestation error
- * reports as long as it's a code: letters, digits, space and `.-_:`, at most
- * 60 characters, never a message.
- */
-function systemErrorCode(error: unknown): string | undefined {
-  const message = error instanceof Error ? error.message : ''
-  const codes = message.match(/\[[A-Za-z0-9 ._:-]{1,60}\]/g)
-  return codes?.[codes.length - 1].slice(1, -1)
 }
 
 /**
@@ -179,13 +167,4 @@ export function isAppAttestUnavailable(error: unknown) {
  */
 export function isTooManyElectronicIdRequests(error: unknown) {
   return getIasErrorCode(error) === 'too_many_requests'
-}
-
-/**
- * The enrolled biometrics changed, so the biometric key can never sign
- * again. The client deletes it: biometrics are off until enabled again.
- */
-export function isBiometricKeyInvalidated(error: unknown) {
-  const code: DeviceKeyErrorCode = 'ERR_DEVICE_KEY_INVALIDATED'
-  return (error as { code?: unknown } | null)?.code === code
 }

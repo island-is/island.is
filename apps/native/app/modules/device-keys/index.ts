@@ -120,6 +120,26 @@ export function getDeviceKeyErrorCode(
     : undefined
 }
 
+/**
+ * The enrolled biometrics changed, so the biometric key can never sign
+ * again. The IAS client deletes it: biometrics are off until enabled again.
+ */
+export function isBiometricKeyInvalidated(error: unknown) {
+  return getDeviceKeyErrorCode(error) === 'ERR_DEVICE_KEY_INVALIDATED'
+}
+
+/**
+ * The system error code this module puts in brackets at the end of its
+ * messages, e.g. "OSStatus -25293". IAS takes it in attestation error
+ * reports as long as it's a code: letters, digits, space and `.-_:`, at most
+ * 60 characters, never a message.
+ */
+export function getSystemErrorCode(error: unknown): string | undefined {
+  const message = error instanceof Error ? error.message : ''
+  const codes = message.match(/\[[A-Za-z0-9 ._:-]{1,60}\]/g)
+  return codes?.[codes.length - 1].slice(1, -1)
+}
+
 export function isDeviceKeysAvailable(): boolean {
   return DeviceKeys !== null
 }

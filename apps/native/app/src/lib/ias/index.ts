@@ -6,7 +6,6 @@ export {
   IasError,
   isAppAttestUnavailable,
   isAppLoginRemoved,
-  isBiometricKeyInvalidated,
   isDeviceNotAttested,
   isTooManyElectronicIdRequests,
 } from './errors'

@@ -2,6 +2,7 @@ import type {
   DeviceKey,
   DeviceKeyErrorCode,
 } from '../../../modules/device-keys'
+import { isBiometricKeyInvalidated } from '../../../modules/device-keys'
 import type { AttestationFailureReason } from './errors'
 import {
   AttestationLostError,
@@ -11,7 +12,6 @@ import {
   isAppAttestUnavailable,
   isAppLoginRemoved,
   isAttestationChallengeUnknown,
-  isBiometricKeyInvalidated,
 } from './errors'
 import { attestationPop, deviceKeyAssertion, dpopProof } from './jwt'
 import { isNetworkError } from '../../utils/errors'
