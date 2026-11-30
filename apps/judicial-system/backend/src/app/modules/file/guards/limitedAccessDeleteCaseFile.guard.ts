@@ -9,6 +9,7 @@ import {
   CaseFileCategory,
   isCompletedCase,
   isDefenceUser,
+  isDefenderOfRequestCaseDefendant,
   isIndictmentCase,
   isRequestCase,
   User,
@@ -58,10 +59,7 @@ export class LimitedAccessDeleteCaseFileGuard implements CanActivate {
       // defenders on the case. No civil claimants in request cases.
       return (
         isCompletedCase(theCase.state) &&
-        Defendant.isDefenderOfRequestCaseDefendant(
-          user.nationalId,
-          theCase.defendants,
-        ) &&
+        isDefenderOfRequestCaseDefendant(user.nationalId, theCase.defendants) &&
         [
           CaseFileCategory.DEFENDANT_APPEAL_BRIEF,
           CaseFileCategory.DEFENDANT_APPEAL_BRIEF_CASE_FILE,

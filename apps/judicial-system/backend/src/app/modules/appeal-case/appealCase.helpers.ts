@@ -8,6 +8,7 @@ import {
   getAppealJudgeUserIds,
   isCourtOfAppealsUser,
   isDefenceUser,
+  isDefenderOfRequestCaseDefendant,
   isIndictmentCase,
   isProsecutionUser,
   isRequestCase,
@@ -937,10 +938,7 @@ export const userIsAppellant = (
     // defender registered on a defendant of the case.
     return (
       defenceAppealed &&
-      Defendant.isDefenderOfRequestCaseDefendant(
-        user.nationalId,
-        theCase.defendants,
-      )
+      isDefenderOfRequestCaseDefendant(user.nationalId, theCase.defendants)
     )
   }
 

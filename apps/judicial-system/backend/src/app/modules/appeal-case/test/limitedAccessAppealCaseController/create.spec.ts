@@ -243,7 +243,7 @@ describe('LimitedAccessAppealCaseController - Create', () => {
 
   describe('defence user appeals a request case that cannot be appealed', () => {
     describe.each([
-      ['is not completed', { state: CaseState.RECEIVED, rulingDate: null }],
+      ['is not completed', { state: CaseState.RECEIVED }],
       ['has no ruling date', { rulingDate: null }],
       ['was completed without a ruling', { isCompletedWithoutRuling: true }],
       [

@@ -36,6 +36,7 @@ import {
   IndictmentCaseNotificationType,
   isCompletedCase,
   isDefenceUser,
+  isDefenderOfRequestCaseDefendant,
   isIndictmentCase,
   isProsecutionUser,
   isPublicProsecutionOfficeUser,
@@ -641,10 +642,7 @@ export class AppealCaseService {
   private isRequestCaseDefender(theCase: Case, user: User): boolean {
     return (
       isDefenceUser(user) &&
-      Defendant.isDefenderOfRequestCaseDefendant(
-        user.nationalId,
-        theCase.defendants,
-      )
+      isDefenderOfRequestCaseDefendant(user.nationalId, theCase.defendants)
     )
   }
 

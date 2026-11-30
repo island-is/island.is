@@ -10,12 +10,13 @@ import {
   CaseFileCategory,
   isCompletedCase,
   isDefenceUser,
+  isDefenderOfRequestCaseDefendant,
   isIndictmentCase,
   isRequestCase,
   User,
 } from '@island.is/judicial-system/types'
 
-import { Case, Defendant } from '../../repository'
+import { Case } from '../../repository'
 
 @Injectable()
 export class LimitedAccessCreateCaseFileGuard implements CanActivate {
@@ -54,10 +55,7 @@ export class LimitedAccessCreateCaseFileGuard implements CanActivate {
       // defenders on the case. No civil claimants in request cases.
       return (
         isCompletedCase(theCase.state) &&
-        Defendant.isDefenderOfRequestCaseDefendant(
-          user.nationalId,
-          theCase.defendants,
-        ) &&
+        isDefenderOfRequestCaseDefendant(user.nationalId, theCase.defendants) &&
         [
           CaseFileCategory.DEFENDANT_APPEAL_BRIEF,
           CaseFileCategory.DEFENDANT_APPEAL_BRIEF_CASE_FILE,

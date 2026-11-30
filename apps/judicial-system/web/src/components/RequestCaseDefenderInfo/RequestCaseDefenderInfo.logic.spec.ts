@@ -9,7 +9,6 @@ import {
   getDefendantRequestSharingUpdate,
   getRequestCaseDefenderNames,
   getRequestSharedWithDefenderForNationalId,
-  isDefenderOfRequestCaseDefendant,
   isRequestSharingDecidedForAllDefenders,
 } from './RequestCaseDefenderInfo.logic'
 
@@ -277,28 +276,6 @@ describe('RequestCaseDefenderInfo.logic', () => {
           hasArraignmentDate: true,
         }),
       ).toBe(true)
-    })
-  })
-
-  describe('isDefenderOfRequestCaseDefendant', () => {
-    const defendants = [
-      { id: 'a', defenderNationalId: '111' },
-      { id: 'b', defenderNationalId: '222' },
-    ]
-
-    test('is true for the defender of any defendant', () => {
-      expect(isDefenderOfRequestCaseDefendant(defendants, '222')).toBe(true)
-    })
-
-    test('is false for a user who defends no defendant', () => {
-      expect(isDefenderOfRequestCaseDefendant(defendants, '333')).toBe(false)
-    })
-
-    test('is false without a national id or defendants', () => {
-      expect(isDefenderOfRequestCaseDefendant([{ id: 'a' }], undefined)).toBe(
-        false,
-      )
-      expect(isDefenderOfRequestCaseDefendant(undefined, '111')).toBe(false)
     })
   })
 })
