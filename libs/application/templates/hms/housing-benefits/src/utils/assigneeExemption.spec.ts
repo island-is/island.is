@@ -1,5 +1,7 @@
 import { BffUser } from '@island.is/shared/types'
+import { Application, Field, MultiField } from '@island.is/application/types'
 import { dataSchema } from '../lib/dataSchema'
+import { personalInformationSection } from '../forms/assigneeApprovalState/assigneeDraftForm/personalInformationSection'
 import * as m from '../lib/messages'
 import {
   canAssigneeProceed,
@@ -229,6 +231,80 @@ describe('household member legal domicile exemption', () => {
       const items = assigneeAddressMatchOverviewItems({}, {}, MEMBER_ID)
       expect(items).toHaveLength(1)
       expect(items[0].keyText).toBe(m.assigneeDraftOverview.addressMatchStatus)
+    })
+  })
+
+  describe('clearing a stale exemption once the address matches', () => {
+    const multiField = personalInformationSection.children[0] as MultiField
+    const resolveId = (field: Field) =>
+      typeof field.id === 'function'
+        ? (field.id as (a: Application, u: BffUser) => string)(
+            {} as Application,
+            user,
+          )
+        : field.id
+    const clearingFields = multiField.children.filter((field) =>
+      [
+        `${MEMBER_ID}.wrongHome.legalDomicileOption`,
+        `${MEMBER_ID}.wrongHome.exemptionReason`,
+      ].includes(resolveId(field)),
+    )
+    const lease = {
+      getRentalAgreements: {
+        status: 'success',
+        data: [
+          {
+            contractId: 1,
+            contractProperty: [
+              { streetAndHouseNumber: 'Funafold 31', postalCode: 112 },
+            ],
+          },
+        ],
+      },
+    }
+    const registry = (streetAddress: string, postalCode: string) => ({
+      [`${MEMBER_ID}_assigneeNationalRegistry`]: {
+        status: 'success',
+        data: { address: { streetAddress, postalCode } },
+      },
+    })
+    const answers = { rentalAgreement: { answer: '1' } }
+    const runCondition = (field: Field, externalData: unknown) =>
+      (
+        field.condition as (
+          a: unknown,
+          e: unknown,
+          u: BffUser | null,
+        ) => boolean
+      )(answers, externalData, user)
+
+    it('has hidden inputs that reset the member exemption answers to empty', () => {
+      expect(clearingFields).toHaveLength(2)
+      clearingFields.forEach((field) => {
+        expect(field.type).toBe('HIDDEN_INPUT')
+        expect((field as { defaultValue?: unknown }).defaultValue).toBe('')
+      })
+    })
+
+    it('clears only when the member address matches the lease', () => {
+      clearingFields.forEach((field) => {
+        expect(
+          runCondition(field, { ...lease, ...registry('Funafold 31', '112') }),
+        ).toBe(true)
+        expect(
+          runCondition(field, { ...lease, ...registry('Önnur gata 1', '101') }),
+        ).toBe(false)
+      })
+    })
+
+    it('the cleared values pass validation', () => {
+      const result = dataSchema.safeParse(
+        withWrongHome({ legalDomicileOption: '', exemptionReason: '' }),
+      )
+      const issue = result.success
+        ? undefined
+        : result.error.issues.find((i) => i.path[0] === MEMBER_ID)
+      expect(issue).toBeUndefined()
     })
   })
 })
