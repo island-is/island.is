@@ -21,6 +21,7 @@ import {
   JAFNRETTISSTOFA_SLUG,
   m as coreMessages,
 } from '@island.is/portals/my-pages/core'
+import { Problem } from '@island.is/react-spa/shared'
 
 import { StepButtons } from '../../components/StepButtons/StepButtons'
 import { StepHeading } from '../../components/StepHeading/StepHeading'
@@ -58,8 +59,12 @@ const CreateApiKey = () => {
   const [issuedKey, setIssuedKey] = useState<string | null>(null)
   const [showTypeError, setShowTypeError] = useState(false)
   const keyInputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null)
-  const { data: companyData, loading: companyLoading } =
-    useDirectorateOfEqualityCompanyQuery()
+  const {
+    data: companyData,
+    loading: companyLoading,
+    error: companyError,
+  } = useDirectorateOfEqualityCompanyQuery()
+  const companyFailed = !!companyError && !companyData
   const isServiceProvider =
     !!companyData?.directorateOfEqualityCompany?.serviceProviderApprovedAt
 
@@ -128,141 +133,147 @@ const CreateApiKey = () => {
         tooltip: formatMessage(coreMessages.equalityTooltip),
       }}
     >
-      <Box marginTop={2}>
-        <StepHeading
-          id="create-api-key-step"
-          step={step}
-          total={TOTAL_STEPS}
-          title={formatMessage(
-            issuedKey ? messages.keyReadyTitle : messages.createKeyFormTitle,
-          )}
-        />
-        <GridRow marginTop={3}>
-          <GridColumn span={['12/12', '12/12', '12/12', '9/12']}>
-            {issuedKey ? (
-              <>
-                <Box id={KEY_WARNING_ID}>
-                  <AlertMessage
-                    type="warning"
-                    message={formatMessage(messages.keyCreatedWarning)}
-                  />
-                </Box>
-                <Box marginTop={2}>
-                  <Input
-                    ref={keyInputRef}
-                    name="issued-api-key"
-                    aria-describedby={KEY_WARNING_ID}
-                    label={formatMessage(messages.keyValue)}
-                    value={issuedKey}
-                    readOnly
-                    size="sm"
-                  />
-                </Box>
-              </>
-            ) : (
-              <>
-                <Input
-                  name="api-key-label"
-                  label={formatMessage(messages.keyLabel)}
-                  placeholder={formatMessage(
-                    messages.keyLabelPlaceholderCompany,
-                  )}
-                  value={label}
-                  onChange={(event) => setLabel(event.target.value)}
-                  backgroundColor="blue"
-                  size="sm"
-                  maxLength={100}
-                />
-                {isServiceProvider && (
-                  <Box marginTop={3}>
-                    <Select
-                      name="api-key-type"
-                      label={formatMessage(messages.keyType)}
-                      placeholder={formatMessage(messages.keyTypePlaceholder)}
-                      options={typeOptions}
-                      value={
-                        typeOptions.find((option) => option.value === type) ??
-                        null
-                      }
-                      onChange={(option) => {
-                        if (!option) return
-                        setType(option.value)
-                        setShowTypeError(false)
-                      }}
-                      backgroundColor="blue"
-                      size="sm"
-                      required
-                      hasError={showTypeError}
-                      errorMessage={
-                        showTypeError
-                          ? formatMessage(messages.keyTypeError)
-                          : undefined
-                      }
+      {companyFailed && !issuedKey ? (
+        <Box marginTop={2}>
+          <Problem error={companyError} noBorder={false} />
+        </Box>
+      ) : (
+        <Box marginTop={2}>
+          <StepHeading
+            id="create-api-key-step"
+            step={step}
+            total={TOTAL_STEPS}
+            title={formatMessage(
+              issuedKey ? messages.keyReadyTitle : messages.createKeyFormTitle,
+            )}
+          />
+          <GridRow marginTop={3}>
+            <GridColumn span={['12/12', '12/12', '12/12', '9/12']}>
+              {issuedKey ? (
+                <>
+                  <Box id={KEY_WARNING_ID}>
+                    <AlertMessage
+                      type="warning"
+                      message={formatMessage(messages.keyCreatedWarning)}
                     />
                   </Box>
-                )}
-                <Box marginTop={3}>
-                  <Select
-                    name="api-key-validity"
-                    label={formatMessage(messages.validity)}
-                    options={validityOptions}
-                    value={validityOptions.find(
-                      (option) => option.value === validity,
+                  <Box marginTop={2}>
+                    <Input
+                      ref={keyInputRef}
+                      name="issued-api-key"
+                      aria-describedby={KEY_WARNING_ID}
+                      label={formatMessage(messages.keyValue)}
+                      value={issuedKey}
+                      readOnly
+                      size="sm"
+                    />
+                  </Box>
+                </>
+              ) : (
+                <>
+                  <Input
+                    name="api-key-label"
+                    label={formatMessage(messages.keyLabel)}
+                    placeholder={formatMessage(
+                      messages.keyLabelPlaceholderCompany,
                     )}
-                    onChange={(option) => option && setValidity(option.value)}
+                    value={label}
+                    onChange={(event) => setLabel(event.target.value)}
                     backgroundColor="blue"
                     size="sm"
+                    maxLength={100}
                   />
-                </Box>
-              </>
-            )}
-          </GridColumn>
-        </GridRow>
-        <StepButtons
-          back={
-            issuedKey ? (
-              <Button variant="ghost" size="small" onClick={backToList}>
-                {formatMessage(coreMessages.close)}
-              </Button>
-            ) : (
-              <Button
-                variant="ghost"
-                size="small"
-                preTextIcon="arrowBack"
-                disabled={issuing}
-                onClick={backToList}
-              >
-                {formatMessage(coreMessages.goBack)}
-              </Button>
-            )
-          }
-          forward={
-            issuedKey ? (
-              <Button
-                size="small"
-                icon="copy"
-                iconType="outline"
-                onClick={() =>
-                  copyToClipboard(issuedKey)
-                    ? toast.success(formatMessage(messages.copyKeySuccess))
-                    : toast.error(formatMessage(messages.copyKeyError))
-                }
-              >
-                {formatMessage(messages.copyKey)}
-              </Button>
-            ) : (
-              <Button
-                size="small"
-                loading={issuing}
-                disabled={issuing || companyLoading}
-                onClick={handleIssue}
-              >
-                {formatMessage(coreMessages.forward)}
-              </Button>
-            )
-          }
-        />
-      </Box>
+                  {isServiceProvider && (
+                    <Box marginTop={3}>
+                      <Select
+                        name="api-key-type"
+                        label={formatMessage(messages.keyType)}
+                        placeholder={formatMessage(messages.keyTypePlaceholder)}
+                        options={typeOptions}
+                        value={
+                          typeOptions.find((option) => option.value === type) ??
+                          null
+                        }
+                        onChange={(option) => {
+                          if (!option) return
+                          setType(option.value)
+                          setShowTypeError(false)
+                        }}
+                        backgroundColor="blue"
+                        size="sm"
+                        required
+                        hasError={showTypeError}
+                        errorMessage={
+                          showTypeError
+                            ? formatMessage(messages.keyTypeError)
+                            : undefined
+                        }
+                      />
+                    </Box>
+                  )}
+                  <Box marginTop={3}>
+                    <Select
+                      name="api-key-validity"
+                      label={formatMessage(messages.validity)}
+                      options={validityOptions}
+                      value={validityOptions.find(
+                        (option) => option.value === validity,
+                      )}
+                      onChange={(option) => option && setValidity(option.value)}
+                      backgroundColor="blue"
+                      size="sm"
+                    />
+                  </Box>
+                </>
+              )}
+            </GridColumn>
+          </GridRow>
+          <StepButtons
+            back={
+              issuedKey ? (
+                <Button variant="ghost" size="small" onClick={backToList}>
+                  {formatMessage(coreMessages.close)}
+                </Button>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="small"
+                  preTextIcon="arrowBack"
+                  disabled={issuing}
+                  onClick={backToList}
+                >
+                  {formatMessage(coreMessages.goBack)}
+                </Button>
+              )
+            }
+            forward={
+              issuedKey ? (
+                <Button
+                  size="small"
+                  icon="copy"
+                  iconType="outline"
+                  onClick={() =>
+                    copyToClipboard(issuedKey)
+                      ? toast.success(formatMessage(messages.copyKeySuccess))
+                      : toast.error(formatMessage(messages.copyKeyError))
+                  }
+                >
+                  {formatMessage(messages.copyKey)}
+                </Button>
+              ) : (
+                <Button
+                  size="small"
+                  loading={issuing}
+                  disabled={issuing || companyLoading}
+                  onClick={handleIssue}
+                >
+                  {formatMessage(coreMessages.forward)}
+                </Button>
+              )
+            }
+          />
+        </Box>
+      )}
     </IntroWrapper>
   )
 }
