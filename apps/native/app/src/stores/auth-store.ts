@@ -30,7 +30,7 @@ import { app } from '../lib/firebase'
 import { setAuthStoreRef } from './auth-store-ref'
 import { create, useStore } from 'zustand'
 import { clearAllStorages } from './mmkv'
-import { NetworkError, TimeoutError } from '../utils/errors'
+import { fetchWithTimeout, withTimeout } from '../utils/with-timeout'
 import { router } from 'expo-router'
 
 // Where older versions kept the browser login's tokens.
@@ -153,25 +153,15 @@ export const authStore = create<AuthStore>((set, get) => ({
     // A login waits for this with no way to cancel it, so it has a limit. As
     // a TimeoutError, not an AbortError, it fails the login rather than
     // looking like the person cancelled it.
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), USER_INFO_TIMEOUT_MS)
-    let res: Response
-    try {
-      res = await fetch(`${issuer.replace(/\/$/, '')}/connect/userinfo`, {
+    const res = await fetchWithTimeout(
+      `${issuer.replace(/\/$/, '')}/connect/userinfo`,
+      {
         headers: {
           Authorization: `Bearer ${get().authorizeResult?.accessToken}`,
         },
-        signal: controller.signal,
-      })
-    } catch (error) {
-      if (controller.signal.aborted) {
-        throw new TimeoutError("Userinfo didn't answer in time")
-      }
-      // No answer came, e.g. without a connection.
-      throw new NetworkError("Couldn't reach userinfo", error)
-    } finally {
-      clearTimeout(timer)
-    }
+        timeoutMs: USER_INFO_TIMEOUT_MS,
+      },
+    )
 
     if (res.status === 401) {
       // Attempt to refresh the access token
@@ -539,10 +529,7 @@ async function endAppLogin(refreshToken?: string) {
   const ending = getIasClient()
     .logout(refreshToken)
     .catch((e) => console.log('Failed to end the app login', e))
-  await Promise.race([
-    ending,
-    new Promise((resolve) => setTimeout(resolve, END_APP_LOGIN_WAIT_MS)),
-  ])
+  await withTimeout(ending, END_APP_LOGIN_WAIT_MS).catch(() => undefined)
 }
 
 async function forceLogout(): Promise<void> {

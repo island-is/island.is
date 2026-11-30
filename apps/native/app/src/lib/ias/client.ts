@@ -14,8 +14,9 @@ import {
   isBiometricKeyInvalidated,
 } from './errors'
 import { attestationPop, deviceKeyAssertion, dpopProof } from './jwt'
-import { isNetworkError, NetworkError, TimeoutError } from '../../utils/errors'
+import { isNetworkError } from '../../utils/errors'
 import { sleep } from '../../utils/sleep'
+import { fetchWithTimeout } from '../../utils/with-timeout'
 import { deduplicatePromise } from '../../utils/deduplicatePromise'
 import type {
   AttestationEvidence,
@@ -93,53 +94,6 @@ const APP_ATTEST_RETRY_DELAYS_MS = [2_000, 4_000]
 // How long a request to IAS may take before it counts as failed: without a
 // limit a stalled connection waits forever on Android.
 const REQUEST_TIMEOUT_MS = 15_000
-
-/**
- * fetch, failing with a TimeoutError when IAS doesn't answer in time, and a
- * NetworkError when the request doesn't reach it. The caller's own `signal`
- * still cancels it, as an AbortError.
- */
-async function fetchWithTimeout(
-  url: string,
-  init: Omit<RequestInit, 'signal'>,
-  signal?: AbortSignal,
-): Promise<Response> {
-  const controller = new AbortController()
-  const abort = () => controller.abort()
-  if (signal?.aborted) {
-    controller.abort()
-  } else {
-    signal?.addEventListener('abort', abort)
-  }
-  let timedOut = false
-  const timer = setTimeout(() => {
-    timedOut = true
-    controller.abort()
-  }, REQUEST_TIMEOUT_MS)
-  try {
-    return await fetch(url, { ...init, signal: controller.signal })
-  } catch (error) {
-    if (timedOut) {
-      throw new TimeoutError(
-        `IAS didn't answer in ${REQUEST_TIMEOUT_MS / 1000} s: ${url}`,
-      )
-    }
-    if (signal?.aborted) {
-      throw error
-    }
-    // An answer, even an error status, resolves: fetch rejects only when
-    // none came, e.g. without a connection.
-    throw new NetworkError(
-      `Couldn't reach IAS (${
-        error instanceof Error ? error.message : String(error)
-      }): ${url}`,
-      error,
-    )
-  } finally {
-    clearTimeout(timer)
-    signal?.removeEventListener('abort', abort)
-  }
-}
 
 const encodeForm = (values: Record<string, string>) =>
   Object.entries(values)
@@ -452,11 +406,13 @@ export function createIasClient(options: IasClientOptions): IasClient {
       body = JSON.stringify(json)
     }
 
-    const response = await fetchWithTimeout(
-      url,
-      { method, headers, body },
+    const response = await fetchWithTimeout(url, {
+      method,
+      headers,
+      body,
       signal,
-    )
+      timeoutMs: REQUEST_TIMEOUT_MS,
+    })
     nonces.challenge =
       response.headers.get('OAuth-Client-Attestation-Challenge') ??
       nonces.challenge
