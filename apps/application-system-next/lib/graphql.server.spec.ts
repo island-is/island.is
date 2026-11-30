@@ -6,14 +6,13 @@
 // environment so that is the real situation, rather than a jsdom `window` that
 // has been removed.
 import { fetchScreen } from './graphql'
-import type { ForwardAuthHeaders } from './graphql'
 
 describe('graphql SDF server-side fetches', () => {
   afterEach(() => {
     jest.restoreAllMocks()
   })
 
-  it('uses the local bff service directly for server-side screen fetches in local development', async () => {
+  it('sends server-side screen fetches to the internal API, with no credentials', async () => {
     const fetchMock = jest.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -51,19 +50,16 @@ describe('graphql SDF server-side fetches', () => {
       }
     ).fetch = fetchMock as typeof fetch
 
-    const headers: ForwardAuthHeaders = {
-      cookie: 'sid=123',
-      authorization: undefined,
-      host: 'localhost:4250',
-      protocol: 'http',
-    }
-    await fetchScreen('app-1', undefined, 'is', headers)
+    await fetchScreen('app-1', undefined, 'is')
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:3010/bff/api/graphql?op=ApplicationSdfScreen',
+      expect.stringMatching(/\/api\/graphql\?op=ApplicationSdfScreen$/),
       expect.objectContaining({
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
       }),
     )
+    // Not the browser's path through the BFF.
+    expect(fetchMock.mock.calls[0][0]).not.toContain('/bff/')
   })
 })

@@ -5,7 +5,6 @@ import {
   GET_SCREEN_QUERY,
   EXECUTE_ACTION_MUTATION,
   normalizeAliasedComponentValues,
-  buildGraphqlHeaders,
   extractOperationResult,
   executeAction,
   fetchScreen,
@@ -77,19 +76,6 @@ describe('graphql SDF queries', () => {
     expect(normalized[1]).toMatchObject({
       __typename: 'SdfKeyValueField',
       value: 'Value',
-    })
-  })
-
-  it('forwards auth headers when provided', () => {
-    expect(
-      buildGraphqlHeaders({
-        cookie: 'sid=123',
-        authorization: 'Bearer token',
-      }),
-    ).toEqual({
-      'Content-Type': 'application/json',
-      cookie: 'sid=123',
-      authorization: 'Bearer token',
     })
   })
 

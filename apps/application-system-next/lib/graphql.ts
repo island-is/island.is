@@ -12,16 +12,6 @@ const SERVER_GRAPHQL_ENDPOINT = process.env.INTERNAL_API_URL
   : 'http://localhost:4444/api/graphql'
 
 const CLIENT_GRAPHQL_ENDPOINT = '/bff/api/graphql'
-const LOCAL_BFF_GRAPHQL_ENDPOINT = process.env.BFF_PROXY_TARGET
-  ? `${process.env.BFF_PROXY_TARGET}${CLIENT_GRAPHQL_ENDPOINT}`
-  : 'http://localhost:3010/bff/api/graphql'
-
-export interface ForwardAuthHeaders {
-  cookie?: string
-  authorization?: string
-  host?: string
-  protocol?: string
-}
 
 export class GraphqlHttpError extends Error {
   status: number
@@ -874,49 +864,12 @@ export const normalizeAliasedComponentValues = (
   })
 }
 
-export const buildGraphqlHeaders = (
-  forwardedHeaders?: ForwardAuthHeaders,
-): Record<string, string> => {
-  return {
-    'Content-Type': 'application/json',
-    ...(forwardedHeaders?.cookie ? { cookie: forwardedHeaders.cookie } : {}),
-    ...(forwardedHeaders?.authorization
-      ? { authorization: forwardedHeaders.authorization }
-      : {}),
-  }
-}
+const GRAPHQL_HEADERS = { 'Content-Type': 'application/json' }
 
-const getServerGraphqlEndpoint = (
-  forwardedHeaders?: ForwardAuthHeaders,
-): string => {
-  if (!forwardedHeaders?.host) {
-    return SERVER_GRAPHQL_ENDPOINT
-  }
-
-  if (
-    forwardedHeaders.host.startsWith('localhost') ||
-    forwardedHeaders.host.startsWith('127.0.0.1')
-  ) {
-    return LOCAL_BFF_GRAPHQL_ENDPOINT
-  }
-
-  const protocol =
-    forwardedHeaders.protocol ??
-    (forwardedHeaders.host.startsWith('localhost') ||
-    forwardedHeaders.host.startsWith('127.0.0.1')
-      ? 'http'
-      : 'https')
-
-  return `${protocol}://${forwardedHeaders.host}${CLIENT_GRAPHQL_ENDPOINT}`
-}
-
-const getGraphqlEndpoint = (
-  operationName: string,
-  forwardedHeaders?: ForwardAuthHeaders,
-): string => {
+const getGraphqlEndpoint = (operationName: string): string => {
   const baseEndpoint =
     typeof window === 'undefined'
-      ? getServerGraphqlEndpoint(forwardedHeaders)
+      ? SERVER_GRAPHQL_ENDPOINT
       : CLIENT_GRAPHQL_ENDPOINT
 
   return `${baseEndpoint}?op=${operationName}`
@@ -1001,23 +954,19 @@ export const fetchScreen = async (
   applicationId: string,
   screen?: string,
   locale = 'is',
-  forwardedHeaders?: ForwardAuthHeaders,
 ): Promise<SdfScreen> => {
-  const res = await fetch(
-    getGraphqlEndpoint('ApplicationSdfScreen', forwardedHeaders),
-    {
-      method: 'POST',
-      headers: buildGraphqlHeaders(forwardedHeaders),
-      body: JSON.stringify({
-        query: GET_SCREEN_QUERY,
-        variables: {
-          input: { applicationId, screen },
-          locale,
-        },
-      }),
-      cache: 'no-store',
-    },
-  )
+  const res = await fetch(getGraphqlEndpoint('ApplicationSdfScreen'), {
+    method: 'POST',
+    headers: GRAPHQL_HEADERS,
+    body: JSON.stringify({
+      query: GET_SCREEN_QUERY,
+      variables: {
+        input: { applicationId, screen },
+        locale,
+      },
+    }),
+    cache: 'no-store',
+  })
 
   const json = await parseGraphqlResponse(res)
   throwIfHttpError(res, json)
@@ -1070,7 +1019,7 @@ export const validateAction = async (
 ): Promise<SdfValidateResult> => {
   const res = await fetch(getGraphqlEndpoint('ApplicationSdfValidate'), {
     method: 'POST',
-    headers: buildGraphqlHeaders(),
+    headers: GRAPHQL_HEADERS,
     body: JSON.stringify({
       query: VALIDATE_MUTATION,
       variables: {
@@ -1118,7 +1067,7 @@ export const executeAction = async (
 ): Promise<SdfScreen> => {
   const res = await fetch(getGraphqlEndpoint('ApplicationSdfAction'), {
     method: 'POST',
-    headers: buildGraphqlHeaders(),
+    headers: GRAPHQL_HEADERS,
     body: JSON.stringify({
       query: EXECUTE_ACTION_MUTATION,
       variables: {
