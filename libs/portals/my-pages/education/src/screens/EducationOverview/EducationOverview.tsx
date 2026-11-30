@@ -24,6 +24,7 @@ import { EducationPaths } from '../../lib/paths'
 import * as styles from '../PrimarySchool/PrimarySchoolOverview/keyInfo/edit/editForm.css'
 import { KeyInfoSection } from '../PrimarySchool/PrimarySchoolOverview/keyInfo/KeyInfoSection'
 import { SectionError } from '../PrimarySchool/PrimarySchoolOverview/keyInfo/SectionError'
+import { EducationHistory } from './EducationHistory'
 import { toE164, useOwnContact } from './useOwnContact'
 
 export const EducationOverview = () => {
@@ -130,6 +131,7 @@ export const EducationOverview = () => {
       }}
     >
       {renderContent()}
+      <EducationHistory />
     </IntroWrapper>
   )
 }

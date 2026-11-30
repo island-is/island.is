@@ -1,0 +1,63 @@
+query EducationHistoryPrimarySchool {
+  educationExamFamilyOverviews {
+    isChild
+    organizationType
+    organizationName
+    yearInterval
+    familyIndex
+  }
+}
+
+query EducationHistorySecondarySchool {
+  innaDiplomas {
+    items {
+      diplomaId
+      diplomaDate
+      diplomaName
+      diplomaLongName
+      organisation
+      organisationShort
+    }
+  }
+}
+
+query EducationHistoryUniversity($input: UniversityCareersStudentInfoInput!) {
+  universityCareersStudentTrackHistory(input: $input) {
+    transcripts {
+      trackNumber
+      graduationDate
+      institution {
+        id
+        displayName
+      }
+      school
+      faculty
+      studyProgram
+      degree
+      level
+    }
+    errors {
+      institution {
+        id
+        displayName
+      }
+      error
+    }
+  }
+}
+
+query EducationHistoryDrivingSchool {
+  drivingLicenseBookUserBook {
+    book {
+      licenseCategory
+      createdOn
+      statusName
+      drivingSchoolExams {
+        examDate
+        schoolName
+        schoolTypeName
+        status
+      }
+    }
+  }
+}
