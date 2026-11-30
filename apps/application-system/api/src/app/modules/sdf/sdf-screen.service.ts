@@ -46,6 +46,7 @@ import {
 import type { User } from '@island.is/auth-nest-tools'
 import type { BffUser, Locale } from '@island.is/shared/types'
 import { FeatureFlagService } from '@island.is/nest/feature-flags'
+import { AuditService } from '@island.is/nest/audit'
 
 import { ApplicationActionService } from '../application/application-action.service'
 import { ApplicationAccessService } from '../application/tools/applicationAccess.service'
@@ -189,6 +190,7 @@ export class SdfScreenService {
     private readonly featureFlagService: FeatureFlagService,
     private readonly applicationActionService: ApplicationActionService,
     private readonly applicationValidationService: ApplicationValidationService,
+    private readonly auditService: AuditService,
   ) {
     this.logger = logger.child({ context: 'SdfScreenService' })
   }
@@ -656,6 +658,17 @@ export class SdfScreenService {
                 : 'Template API failed during REFETCH',
             )
           }
+          // Nothing is saved, but the APIs ran on the user's behalf. The
+          // answers, which can hold what the user searched for, are left out.
+          this.auditService.audit({
+            auth: user,
+            action: 'refetch',
+            resources: applicationId,
+            meta: {
+              actions: apisToRun.map((api) => api.actionId),
+              screen: claimedScreenId,
+            },
+          })
           const updatedApplication = toApplicationSnapshot(
             result.updatedApplication,
           )
@@ -880,7 +893,7 @@ export class SdfScreenService {
     user: User,
     claimedScreenId: string,
   ): Promise<ScreenDto> {
-    // A pruned application is read-only, as in legacy `update`.
+    // A pruned application is read-only, so its answers cannot be saved.
     const application = await this.requireApplicationForUser(
       applicationId,
       user,
@@ -1014,10 +1027,22 @@ export class SdfScreenService {
           )) ?? workingScreens
       }
 
+      const changedFields = this.changedFieldKeys(
+        application,
+        mergedAnswers,
+        writableAnswers,
+        currentScreen,
+      )
       await this.applicationService.update(applicationId, {
         answers: stripEmptyFormValue(mergedAnswers),
         applicantActors,
       })
+      this.auditAnswersUpdate(
+        user,
+        applicationId,
+        changedFields,
+        claimedScreenId,
+      )
 
       return this.getScreen(
         applicationId,
@@ -1247,6 +1272,14 @@ export class SdfScreenService {
           : 'Failed to fetch external data',
       )
     }
+
+    // Records which data providers ran and stored their results.
+    this.auditService.audit({
+      auth: user,
+      action: 'updateExternalData',
+      resources: application.id,
+      meta: { providers: templateApis.map((api) => api.actionId) },
+    })
     return true
   }
 
@@ -1299,6 +1332,47 @@ export class SdfScreenService {
     }
 
     return errors
+  }
+
+  // Records which answers were saved, by key. Nothing is recorded when no
+  // answer changed.
+  private auditAnswersUpdate(
+    user: User,
+    applicationId: string,
+    fields: string[],
+    screen: string,
+  ): void {
+    if (fields.length === 0) {
+      return
+    }
+    this.auditService.audit({
+      auth: user,
+      action: 'update',
+      resources: applicationId,
+      meta: { fields, screen },
+    })
+  }
+
+  // The answers a save changes: the ones the client sent and the defaults seeded
+  // for the screen, that differ from the stored answers. Keys only, for audit.
+  private changedFieldKeys(
+    application: ApplicationWithAttachments,
+    mergedAnswers: FormValue,
+    writableAnswers: Record<string, unknown>,
+    currentScreen: FormScreen,
+  ): string[] {
+    const keys = new Set([
+      ...Object.keys(writableAnswers),
+      ...this.screenFieldIds(currentScreen),
+    ])
+    const saved: Record<string, unknown> = {}
+    for (const key of keys) {
+      const value = getValueViaPath(mergedAnswers, key)
+      if (value !== undefined) {
+        saved[key] = value
+      }
+    }
+    return changedAnswerKeys(application.answers ?? {}, saved)
   }
 
   // The ids of the fields whose answers belong to the screen.
@@ -1410,7 +1484,7 @@ export class SdfScreenService {
     user: User,
     claimedScreenId: string,
   ): Promise<ScreenDto> {
-    // A pruned application is read-only, as in legacy `submitApplication`.
+    // A pruned application is read-only, so it cannot be submitted.
     let application = await this.requireApplicationForUser(
       applicationId,
       user,
@@ -1526,6 +1600,13 @@ export class SdfScreenService {
         return screen
       }
 
+      const changedFields = this.changedFieldKeys(
+        application,
+        submitMergedAnswers,
+        writableAnswers,
+        currentScreen,
+      )
+
       // The rest of the form is checked too. The answers on this screen are
       // valid, so they are saved before the user is sent to the first screen
       // that is not.
@@ -1546,6 +1627,8 @@ export class SdfScreenService {
           writableAnswers,
           submitMergedAnswers,
           user,
+          changedFields,
+          claimedScreenId,
         )
         const screen = await this.getScreen(
           applicationId,
@@ -1576,6 +1659,8 @@ export class SdfScreenService {
         writableAnswers,
         submitMergedAnswers,
         user,
+        changedFields,
+        claimedScreenId,
       )
       if (savedAnswers || ranDataProviders) {
         application = await this.requireApplicationForUser(applicationId, user)
@@ -1640,6 +1725,19 @@ export class SdfScreenService {
         )
       }
 
+      // Records the state change. The answers were audited when they were
+      // saved above.
+      this.auditService.audit({
+        auth: user,
+        action: 'submitApplication',
+        resources: applicationId,
+        meta: {
+          event,
+          before: checkedState,
+          after: result.application.state,
+        },
+      })
+
       // The new state may have a different form, so no screen is asked for.
       return this.getScreen(applicationId, undefined, locale, user)
     })
@@ -1653,6 +1751,8 @@ export class SdfScreenService {
     writableAnswers: Record<string, unknown>,
     mergedAnswers: FormValue,
     user: User,
+    changedFields: string[],
+    screen: string,
   ): Promise<boolean> {
     const hasAnswers = Object.keys(writableAnswers).length > 0
     const actorToRecord = isNewActor(application, user)
@@ -1668,6 +1768,7 @@ export class SdfScreenService {
         applicantActors: [...application.applicantActors, actorToRecord],
       }),
     })
+    this.auditAnswersUpdate(user, applicationId, changedFields, screen)
     return true
   }
 

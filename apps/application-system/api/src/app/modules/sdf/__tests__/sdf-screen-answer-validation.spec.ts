@@ -143,9 +143,11 @@ const buildService = (application: ApplicationWithAttachments) => {
   const applicationService = { update: jest.fn() }
   const applicationActionService = {
     performActionOnApplication: jest.fn(),
-    changeState: jest
-      .fn()
-      .mockResolvedValue({ hasError: false, hasChanged: true }),
+    changeState: jest.fn().mockResolvedValue({
+      hasError: false,
+      hasChanged: true,
+      application: { state: 'draft' },
+    }),
   }
   const service = new SdfScreenService(
     logger as never,
@@ -158,6 +160,7 @@ const buildService = (application: ApplicationWithAttachments) => {
     applicationActionService as never,
     // Allows every event; the event check has its own tests.
     { validateIncomingEvent: jest.fn() } as never,
+    { audit: jest.fn() } as never,
   )
   const user = { nationalId: application.applicant } as never
   return { service, applicationService, applicationActionService, user, logger }

@@ -130,6 +130,7 @@ const buildService = (application: ApplicationWithAttachments) => {
     {} as never,
     applicationActionService as never,
     {} as never,
+    { audit: jest.fn() } as never,
   )
   return { service, applicationService, applicationActionService }
 }

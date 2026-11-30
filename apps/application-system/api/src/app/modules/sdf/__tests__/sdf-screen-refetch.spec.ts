@@ -301,6 +301,7 @@ describe('SdfScreenService handleRefetch', () => {
       {},
       applicationActionService,
       {},
+      { audit: jest.fn() } as never,
     )
 
     await service.handleRefetch(
@@ -382,6 +383,7 @@ describe('SdfScreenService handleRefetch', () => {
       {},
       applicationActionService,
       {},
+      { audit: jest.fn() } as never,
     )
 
     await expect(
@@ -456,6 +458,7 @@ describe('SdfScreenService handleRefetch', () => {
       {},
       applicationActionService,
       {},
+      { audit: jest.fn() } as never,
     )
 
     const screen = await service.handleRefetch(
@@ -522,6 +525,7 @@ describe('SdfScreenService handleRefetch', () => {
         performEphemeralActionOnApplication: jest.fn(),
       },
       {},
+      { audit: jest.fn() } as never,
     )
 
     const screen = await service.getScreen(application.id, 'page1', 'is', {
@@ -583,6 +587,7 @@ describe('SdfScreenService handleRefetch', () => {
         performEphemeralActionOnApplication: jest.fn(),
       },
       {},
+      { audit: jest.fn() } as never,
     )
 
     const result = await service.validateFields(

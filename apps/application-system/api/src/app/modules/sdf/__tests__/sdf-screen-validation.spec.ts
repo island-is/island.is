@@ -168,6 +168,7 @@ const buildService = (
     applicationActionService as never,
     // Allows every event; the event check has its own tests.
     { validateIncomingEvent: jest.fn() } as never,
+    { audit: jest.fn() } as never,
   )
 
 describe('SdfScreenService validation gates', () => {
@@ -182,9 +183,11 @@ describe('SdfScreenService validation gates', () => {
     const applicationService = { update: jest.fn() }
     const applicationActionService = {
       performActionOnApplication: jest.fn(),
-      changeState: jest
-        .fn()
-        .mockResolvedValue({ hasError: false, hasChanged: true }),
+      changeState: jest.fn().mockResolvedValue({
+        hasError: false,
+        hasChanged: true,
+        application: { state: 'draft' },
+      }),
     }
     const service = buildService(
       application,
@@ -217,9 +220,11 @@ describe('SdfScreenService validation gates', () => {
     const applicationService = { update: jest.fn() }
     const applicationActionService = {
       performActionOnApplication: jest.fn(),
-      changeState: jest
-        .fn()
-        .mockResolvedValue({ hasError: false, hasChanged: true }),
+      changeState: jest.fn().mockResolvedValue({
+        hasError: false,
+        hasChanged: true,
+        application: { state: 'draft' },
+      }),
     }
     const service = buildService(
       application,
@@ -288,6 +293,7 @@ describe('SdfScreenService validation gates', () => {
         hasError: false,
         hasChanged: false,
         hasMatchedTransition: true,
+        application: { state: 'draft' },
       }),
     }
     const service = buildService(

@@ -68,6 +68,7 @@ const buildService = () =>
     {} as never,
     {} as never,
     {} as never,
+    { audit: jest.fn() } as never,
   )
 
 describe('SdfScreenService filterDataByRole', () => {
@@ -312,6 +313,7 @@ describe('SdfScreenService getScreen — role filtering holds at the render laye
       {} as never,
       { performActionOnApplication: jest.fn() } as never,
       {} as never,
+      { audit: jest.fn() } as never,
     )
 
     const screen = await service.getScreen(application.id, undefined, 'is', {
@@ -442,6 +444,7 @@ describe('SdfScreenService — texts and display values are built from what the 
       {} as never,
       { performActionOnApplication: jest.fn() } as never,
       {} as never,
+      { audit: jest.fn() } as never,
     )
 
     // Every application a resolver was made for.

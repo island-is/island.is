@@ -81,6 +81,7 @@ const buildService = (
     {} as never,
     applicationActionService as never,
     {} as never,
+    { audit: jest.fn() } as never,
   )
 
 // The template below gives the role an `api: [restrictedApi]` entry —

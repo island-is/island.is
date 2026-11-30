@@ -27,6 +27,7 @@ import {
 } from '@island.is/auth-nest-tools'
 import type { User } from '@island.is/auth-nest-tools'
 import { ApplicationScope } from '@island.is/auth/scopes'
+import { Audit } from '@island.is/nest/audit'
 import type { Locale } from '@island.is/shared/types'
 
 import { SdfScreenService } from './sdf-screen.service'
@@ -63,6 +64,8 @@ export class SdfController {
     description: 'Invalid screen request.',
     type: SdfProblemDetailsDto,
   })
+  // Records that the application was read.
+  @Audit<ScreenDto>({ resources: (screen) => screen.applicationId })
   async getScreen(
     @Param('applicationId', new ParseUUIDPipe()) applicationId: string,
     @Query('screen') screen?: string,

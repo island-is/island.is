@@ -623,6 +623,7 @@ const buildController = (
     {} as never,
     applicationActionService as never,
     applicationValidationService,
+    { audit: jest.fn() } as never,
   )
   return {
     controller: new SdfController(service),
@@ -633,7 +634,11 @@ const buildController = (
   }
 }
 
-const transitioned = { hasError: false, hasChanged: true }
+const transitioned = {
+  hasError: false,
+  hasChanged: true,
+  application: { state: 'draft' },
+}
 
 const EVENT_NOT_HANDLED =
   'https://island.is/problems/application-system/sdf/event-not-handled'
