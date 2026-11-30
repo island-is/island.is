@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import omit from 'lodash/omit'
 
 import {
+  AlertMessage,
   Box,
   Breadcrumbs,
   Button,
@@ -156,6 +157,18 @@ const RegulationsHome: Screen<RegulationsHomeProps> = (props) => {
                             'Nýjustu reglugerðirnar',
                           )}
                         </Text>
+                      ) : regulations.searchUnavailable ? (
+                        <AlertMessage
+                          type="warning"
+                          title={txt(
+                            'searchUnavailableTitle',
+                            'Leitin er ekki aðgengileg',
+                          )}
+                          message={txt(
+                            'searchUnavailableMessage',
+                            'Ekki tókst að leita í reglugerðasafninu í augnablikinu. Vinsamlegast reyndu aftur síðar.',
+                          )}
+                        />
                       ) : totalItems === 0 ? (
                         <p>
                           <strong>{txt('searchResultCountZero')}</strong>
