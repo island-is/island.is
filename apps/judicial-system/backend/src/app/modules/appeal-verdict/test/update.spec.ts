@@ -214,6 +214,34 @@ describe('AppealVerdictController - Update', () => {
     )
   })
 
+  it('clears sentToServiceDate when correcting away from REQUIRED', async () => {
+    const existing = {
+      id: appealVerdictId,
+      defendantId,
+      serviceRequirement: ServiceRequirement.REQUIRED,
+      sentToServiceDate: new Date('2026-06-10'),
+    } as AppealVerdict
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
+    ).mockResolvedValue(existing)
+    ;(mockAppealVerdictRepositoryService.update as jest.Mock).mockResolvedValue(
+      existing,
+    )
+
+    await update({ serviceRequirement: ServiceRequirement.NOT_REQUIRED })
+
+    expect(mockAppealVerdictRepositoryService.update).toHaveBeenCalledWith(
+      appealVerdictId,
+      {
+        serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+        appealDecision: null,
+        serviceInformationForDefendant: null,
+        sentToServiceDate: null,
+      },
+      { transaction },
+    )
+  })
+
   it('rejects update when externalPoliceDocumentId is set', async () => {
     ;(
       mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock

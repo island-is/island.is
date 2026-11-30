@@ -236,6 +236,13 @@ export class AppealVerdictService {
         ? null
         : dto.serviceInformationForDefendant
 
+    // Leiðrétta away from REQUIRED must clear the send stamp so a queued
+    // delivery that later no-ops (see deliver) cannot leave the UI locked.
+    const clearSentToServiceDate =
+      dto.serviceRequirement !== undefined &&
+      dto.serviceRequirement !== ServiceRequirement.REQUIRED &&
+      existing?.sentToServiceDate
+
     const data = {
       ...(dto.serviceRequirement !== undefined && {
         serviceRequirement: dto.serviceRequirement,
@@ -244,6 +251,7 @@ export class AppealVerdictService {
       ...(serviceInformationForDefendant !== undefined && {
         serviceInformationForDefendant,
       }),
+      ...(clearSentToServiceDate && { sentToServiceDate: null }),
     }
 
     return existing
@@ -284,6 +292,13 @@ export class AppealVerdictService {
     }
 
     if (locked.externalPoliceDocumentId) {
+      return { delivered: true }
+    }
+
+    // Staff may leiðrétta after confirm queues delivery but before LOKE
+    // accepts the document. Drain the message without sending when the
+    // decision is no longer REQUIRED.
+    if (locked.serviceRequirement !== ServiceRequirement.REQUIRED) {
       return { delivered: true }
     }
 
