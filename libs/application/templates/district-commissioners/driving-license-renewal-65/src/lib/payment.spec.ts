@@ -5,7 +5,7 @@ import { getChargeItems, getTotalPrice } from './payment'
 const byPost = { delivery: { deliveryMethod: Pickup.POST } }
 const atDistrict = { delivery: { deliveryMethod: Pickup.DISTRICT } }
 
-const catalog = ({
+const catalog = {
   payment: {
     data: [
       { chargeItemCode: CHARGE_ITEM_CODES.RENEWAL_65, priceAmount: 8000 },
@@ -15,7 +15,7 @@ const catalog = ({
     date: new Date(),
     status: 'success',
   },
-} as unknown) as ExternalData
+} as unknown as ExternalData
 
 describe('getChargeItems', () => {
   it('charges the renewal and the delivery fee when sent by post', () => {

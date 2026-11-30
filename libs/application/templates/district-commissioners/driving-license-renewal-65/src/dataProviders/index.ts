@@ -32,8 +32,8 @@ export const SyslumadurPaymentCatalogApi = PaymentCatalogApi.configure({
 // (the shared payment module refuses both in production). Unlike the
 // driving-license template, it returns this template's own charge codes so
 // the overview shows a total. The prices are placeholders, not Sýslumenn's.
-export const MockableSyslumadurPaymentCatalogApi = MockablePaymentCatalogApi.configure(
-  {
+export const MockableSyslumadurPaymentCatalogApi =
+  MockablePaymentCatalogApi.configure({
     params: {
       organizationId: InstitutionNationalIds.SYSLUMENN,
       mockPaymentCatalog: [
@@ -54,5 +54,4 @@ export const MockableSyslumadurPaymentCatalogApi = MockablePaymentCatalogApi.con
       ],
     },
     externalDataId: 'payment',
-  },
-)
+  })

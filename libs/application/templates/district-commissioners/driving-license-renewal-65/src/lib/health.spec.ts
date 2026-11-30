@@ -12,13 +12,13 @@ import {
 } from './health'
 
 const withRemarks = (codes: string[]) =>
-  (({
+  ({
     currentLicense: {
       data: { remarks: codes.map((code) => ({ code })) },
       date: new Date(),
       status: 'success',
     },
-  } as unknown) as ExternalData)
+  } as unknown as ExternalData)
 
 describe('renewal type', () => {
   it('picks exactly one branch', () => {
@@ -162,13 +162,13 @@ describe('75 and over', () => {
 
   it('reads the registry age when fake data is off', () => {
     const registry = (age: number) =>
-      (({
+      ({
         nationalRegistry: {
           data: { age },
           date: new Date(),
           status: 'success',
         },
-      } as unknown) as ExternalData)
+      } as unknown as ExternalData)
 
     expect(mustRenewWithHealthCertificate({}, registry(76))).toBe(true)
     expect(mustRenewWithHealthCertificate({}, registry(70))).toBe(false)
@@ -178,13 +178,13 @@ describe('75 and over', () => {
 describe('hasGlassesRemark with incomplete registry data', () => {
   it('skips a remark without a code', () => {
     expect(
-      hasGlassesRemark(({
+      hasGlassesRemark({
         currentLicense: {
           data: { remarks: [{ code: null }, { code: '01.06' }] },
           date: new Date(),
           status: 'success',
         },
-      } as unknown) as Parameters<typeof hasGlassesRemark>[0]),
+      } as unknown as Parameters<typeof hasGlassesRemark>[0]),
     ).toBe(true)
   })
 })

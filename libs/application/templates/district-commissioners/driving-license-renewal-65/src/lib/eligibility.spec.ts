@@ -48,7 +48,7 @@ describe('eligibility', () => {
   it('handles categories without a code from the registry', () => {
     const data = externalData({
       categories: [
-        { nr: (null as unknown) as string, validToCode: 9 },
+        { nr: null as unknown as string, validToCode: 9 },
         { nr: 'B', validToCode: 9 },
       ],
     })
