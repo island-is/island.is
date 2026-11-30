@@ -69,9 +69,9 @@ Before keeping a finding, read its cited lines yourself and try to disprove it:
 
 Drop what fails. Keep a plausible finding you can't confirm, phrased as a question. Merge duplicates.
 
-## 5. Draft the comments
+## 5. Report
 
-Write each finding as the comment the developer would post, following `references/comment-style.md`: short, starting with `Should`/`Consider`/a question, no framework explanations, no pasted fixes. Then print:
+The developer has to understand and agree with a finding before posting it, so explain it to them first, then give the comment. The two have different readers: the explanation is for the developer and may give background; the comment is for the PR author, who knows the code, so it follows `references/comment-style.md` (short, starts with `Should`/`Consider`/a question, no framework explanations, no pasted fixes).
 
 ```
 ## Review: <PR #N and title | branch | working tree>
@@ -80,27 +80,32 @@ Write each finding as the comment the developer would post, following `reference
 <1–2 sentences: what the change does and whether it's ready.>
 <If application-system code changed: "Run /application-review for the libs/application part.">
 
-### Comments to post
+### Findings
 
-**`path/to/file.ts:42`** · should
-> Should not fetch these unless the feature flag is on.
+#### 1. <plain-words headline> · should
+`path/to/file.ts:42`
+- **What happens:** <what the code does now, and what it did before when the change alters behaviour. Name the caller or data path involved.>
+- **What's wrong:** <the consequence: who or what is affected, when, how often. Say if it's a question rather than a bug, and why.>
+- **Suggested comment:**
+  > Should not fetch these unless the feature flag is on.
 
-**`path/to/other.ts:10`** · consider
-> ~Consider using `utils/deduplicatePromise.ts`, which already does this.
+#### 2. <headline> · consider
+…
 
 ### Summary comment
-> <one or two lines, in the same style>
+> <one or two lines, in the same style as the comments>
 
-### For you, not the PR
-- <context the developer needs to judge a comment: the trace you followed, why you're unsure, what you couldn't check>
+### Checked and fine
+- <one line each: what you checked and found clean, so the developer knows it was looked at>
 
 ### Agent-file safety
 - <only when that pass ran; "No issues" otherwise>
 ```
 
-- Order comments by severity, `should` first.
-- "For you, not the PR" holds reasoning that would be lecturing in a comment. Keep the comments themselves clean.
-- A clean change gets a one-line summary comment and nothing else. Don't invent findings to fill the template.
+- Order findings by severity, `should` first.
+- **What happens** and **What's wrong** are one or two sentences each, in plain words. Use the real names from the code, but explain any domain term the developer may not know (e.g. "an actor profile is a delegate's notification settings for one company").
+- Keep the suggested comment free of that explanation: if the comment only makes sense with the background, shorten the background into the comment's question rather than pasting it in.
+- A clean change gets a one-line summary comment and the checked list, nothing else. Don't invent findings to fill the template.
 - Delete any `review-N` branch you fetched.
 
 ## Posting (only with `--comment`)
