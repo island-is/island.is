@@ -1,6 +1,7 @@
 import {
   FamilyTypes,
   FieldTypesEnum,
+  formatFormNumber,
   SectionTypes,
 } from '@island.is/form-system/shared'
 import type { Locale } from '@island.is/shared/types'
@@ -128,6 +129,10 @@ const formatValue = (
   }
 
   if (fieldType === FieldTypesEnum.BANK_ACCOUNT && value === '--') return ''
+
+  if (fieldType === FieldTypesEnum.NUMBERBOX && typeof value === 'number') {
+    return formatFormNumber(value, locale)
+  }
 
   if (
     fieldType === FieldTypesEnum.DROPDOWN_LIST ||
