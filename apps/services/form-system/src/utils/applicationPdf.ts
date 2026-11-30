@@ -1,9 +1,14 @@
-import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/shared'
+import {
+  FamilyTypes,
+  FieldTypesEnum,
+  SectionTypes,
+} from '@island.is/form-system/shared'
 import type { Locale } from '@island.is/shared/types'
 import PDFDocument from 'pdfkit'
 import sanitizeHtml from 'sanitize-html'
 import { getLanguageTypeForValueTypeAttribute } from '../app/dataTypes/valueTypes/valueType.helper'
 import { ApplicationDto } from '../app/modules/applications/models/dto/application.dto'
+import { getApplicationFieldGroups } from './applicationFieldGroups'
 
 const colors = {
   ink: '#00003C',
@@ -203,15 +208,19 @@ type ValueLine = { prefix: string; text: string }
 const fieldLines = (
   field: {
     fieldType: string
-    fieldSettings?: { isAddressRequired?: boolean }
+    fieldSettings?: { isAddressRequired?: boolean; familyType?: string }
     values?: Array<{ json?: unknown }>
   },
   locale: Locale,
 ): ValueLine[] => {
   const values = field.values ?? []
+  const isChild =
+    field.fieldType === FieldTypesEnum.CHILD ||
+    (field.fieldType === FieldTypesEnum.FAMILY &&
+      field.fieldSettings?.familyType === FamilyTypes.CHILD)
 
-  return values.flatMap((value, index) => {
-    const prefix = values.length > 1 ? `${index + 1}. ` : ''
+  const valueLines = values.map((value, index): ValueLine[] => {
+    const prefix = !isChild && values.length > 1 ? `${index + 1}. ` : ''
     const json = value?.json
     if (field.fieldType === FieldTypesEnum.FILE) {
       return fileNames(json).map((fileName, lineIndex) => ({
@@ -268,6 +277,12 @@ const fieldLines = (
         : [{ prefix: itemPrefix, text: formatted }]
     })
   })
+
+  return valueLines
+    .filter((lines) => lines.length > 0)
+    .flatMap((lines, index) =>
+      isChild && index > 0 ? [{ prefix: '', text: '' }, ...lines] : lines,
+    )
 }
 
 const drawValue = (
@@ -407,6 +422,7 @@ const drawField = (
     fieldType: string
     fieldSettings?: {
       isAddressRequired?: boolean
+      familyType?: string
       subLabel?: { is?: string; en?: string }
     }
     values?: Array<{ json?: unknown }>
@@ -609,15 +625,29 @@ export const buildApplicationPdf = (
         if (screen.isHidden) continue
         drawScreenHeading(document, textFor(screen.name, locale))
 
-        for (const field of screen.fields ?? []) {
-          if (field.isHidden) continue
-
-          drawField(
-            document,
-            field,
-            section.sectionType !== SectionTypes.PARTIES,
-            locale,
-          )
+        for (const group of getApplicationFieldGroups(
+          screen,
+          application.dependencies,
+        )) {
+          if (group.number !== undefined) {
+            ensureSpace(document, screenContentReservation)
+            document
+              .fillColor(colors.ink)
+              .font('Helvetica-Bold')
+              .fontSize(11)
+              .text(`${group.number}.`, pageMargin + fieldIndent, document.y, {
+                width: contentWidth - fieldIndent,
+              })
+            document.y += 8
+          }
+          for (const field of group.fields) {
+            drawField(
+              document,
+              field,
+              section.sectionType !== SectionTypes.PARTIES,
+              locale,
+            )
+          }
         }
       }
     }
