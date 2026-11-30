@@ -178,13 +178,11 @@ export const Input = (
   // @ts-ignore make web strict
   props: InputProps<OptionType<string>, false, GroupBase<OptionType<string>>>,
 ) => {
-  const { ariaError, size = 'md' } = props.selectProps
+  const { ariaError } = props.selectProps
   return (
     <components.Input
       className={styles.inputContainer}
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore make web strict
-      inputClassName={cn(styles.input, styles.singleValueSizes[size])}
+      inputClassName={styles.input}
       {...props}
       {...ariaError}
       data-testid={props?.selectProps?.dataTestId}
@@ -240,5 +238,11 @@ export const customStyles = (): StylesConfig<
   valueContainer: (provided) => ({
     ...provided,
     flex: 'none',
+  }),
+  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+  // @ts-ignore make web strict
+  menu: (provided) => ({
+    ...provided,
+    left: 0,
   }),
 })

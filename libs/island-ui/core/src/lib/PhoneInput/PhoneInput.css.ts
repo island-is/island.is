@@ -42,6 +42,10 @@ export const inlineLabel = style({
 export const countryCell = style({
   gridColumn: '1',
   gridRow: '2',
+  display: 'flex',
+  flexDirection: 'column',
+  justifyContent: 'center',
+  height: 0,
 })
 
 export const divider = style({
