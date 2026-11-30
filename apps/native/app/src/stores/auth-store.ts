@@ -12,7 +12,12 @@ import { getApolloClientAsync } from '../graphql/client-instance'
 import { didPreferencesLoad, preferencesStore } from './preferences-store'
 import { notificationsStore } from './notifications-store'
 import { getFeatureFlagValue } from '../lib/feature-flag-client'
-import { getIasClient, isAppLoginRemoved, isNativeLogin } from '../lib/ias'
+import {
+  getIasClient,
+  getIasErrorCode,
+  isAppLoginRemoved,
+  isNativeLogin,
+} from '../lib/ias'
 import type { IasTokens } from '../lib/ias'
 import {
   DeletePasskeyDocument,
@@ -30,9 +35,7 @@ import { router } from 'expo-router'
 // Where older versions kept the browser login's tokens.
 const KEYCHAIN_AUTH_KEY = `@islandis_${bundleId}`
 const KEYCHAIN_NATIVE_USER_KEY = `@islandis_${bundleId}_native`
-const INVALID_REFRESH_TOKEN_ERROR = 'invalid_grant'
 const USER_INFO_TIMEOUT_MS = 15_000
-const UNAUTHORIZED_USER_INFO = 'Got 401 when fetching user info'
 
 interface UserInfo {
   sub: string
@@ -116,16 +119,9 @@ const clearPasskey = async (userNationalId?: string) => {
   }
 }
 
-// IasError's code is invalid_grant too when IAS refuses a native login's
-// refresh token or no longer has its app login.
-const isLogoutError = (e: Error & { code?: string }) => {
-  return (
-    e.code === INVALID_REFRESH_TOKEN_ERROR ||
-    e.message === INVALID_REFRESH_TOKEN_ERROR ||
-    e.message === UNAUTHORIZED_USER_INFO ||
-    isAppLoginRemoved(e)
-  )
-}
+// IAS refused the refresh token, or no longer has the app login.
+const isLogoutError = (error: unknown) =>
+  getIasErrorCode(error) === 'invalid_grant' || isAppLoginRemoved(error)
 
 export const authStore = create<AuthStore>((set, get) => ({
   authorizeResult: undefined,
@@ -188,7 +184,7 @@ export const authStore = create<AuthStore>((set, get) => ({
         // Retry the userInfo call
         return get().fetchUserInfo(true)
       }
-      throw new Error(UNAUTHORIZED_USER_INFO)
+      throw new Error('Got 401 when fetching user info')
     } else if (res.status === 200) {
       const userInfo = await res.json()
       set({ userInfo })
@@ -219,7 +215,7 @@ export const authStore = create<AuthStore>((set, get) => ({
       if (isSuperseded()) {
         throw e
       }
-      if (!skipLogout && isLogoutError(e as Error & { code?: string })) {
+      if (!skipLogout && isLogoutError(e)) {
         Alert.alert(
           intl.formatMessage({ id: 'login.expiredTitle' }),
           intl.formatMessage({ id: 'login.expiredMessage' }),
