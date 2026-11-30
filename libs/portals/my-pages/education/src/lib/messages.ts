@@ -271,7 +271,8 @@ export const primarySchoolKeyInfoMessages = defineMessages({
     defaultMessage: 'Engar upplýsingar um tungumálaumhverfi eru skráðar.',
   },
   languageProfileEmptyDescription: {
-    id: 'sp.education-primary-school:key-info-language-profile-empty-description',
+    id:
+      'sp.education-primary-school:key-info-language-profile-empty-description',
     defaultMessage: 'Þú getur skráð upplýsingarnar með því að smella á Breyta.',
   },
   healthProfileEmpty: {
@@ -521,5 +522,20 @@ export const educationOverviewMessages = defineMessages({
     id: 'sp.education-overview:register-button',
     defaultMessage: 'Skrá upplýsingar',
     description: 'Button that opens the contact information edit screen',
+  },
+  historyEmpty: {
+    id: 'sp.education-overview:history-empty',
+    defaultMessage: 'Engar upplýsingar um námsferil fundust.',
+    description: 'Shown when no school level has education history',
+  },
+  historyMore: {
+    id: 'sp.education-overview:history-more',
+    defaultMessage: 'og {count} til viðbótar',
+    description: 'Appended to a school level card when it has more items',
+  },
+  historyDriving: {
+    id: 'sp.education-overview:history-driving',
+    defaultMessage: 'Flokkur {category}, frá {date}',
+    description: 'Driving lessons card: licence category and start date',
   },
 })
