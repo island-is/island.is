@@ -15,8 +15,11 @@ import { getApplicationTemplateByTypeId } from '../index'
  * static string. A function-valued id could carry personal data into the URL.
  *
  * Each form is compiled with an empty application and feature flags at their
- * defaults, so only the screens shown by default are checked for empty and
- * duplicate ids. Function-valued ids are looked for in the whole form tree.
+ * defaults. The compiled list also holds the screens that the conditions hide
+ * for that application, so they are checked too: a form that gives two pages
+ * the same id under mutually exclusive conditions fails. A form that a feature
+ * flag changes is only checked as it is with the flags at their defaults.
+ * Function-valued ids are looked for in the whole form tree.
  */
 
 jest.setTimeout(120000)
@@ -71,7 +74,7 @@ describe('SDF screen ids', () => {
   })
 
   describe.each(sdfTypeIds)('%s', (typeId) => {
-    it('gives every shown screen a non-empty, unique, static id in every state and role', async () => {
+    it('gives every screen a non-empty, unique, static id in every state and role', async () => {
       const template = await getApplicationTemplateByTypeId(typeId)
       const problems: string[] = []
 
