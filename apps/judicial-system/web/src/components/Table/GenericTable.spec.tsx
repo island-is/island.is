@@ -347,10 +347,19 @@ describe('GenericTable', () => {
         const rowElement = await screen.findByRole('button', {
           name: 'Opna mál R-123/2021',
         })
-        fireEvent.keyDown(rowElement, { key: 'Enter', repeat: true })
-        fireEvent.keyDown(rowElement, { key: ' ', repeat: true })
+        // fireEvent returns false when the default action was cancelled
+        const enterNotCancelled = fireEvent.keyDown(rowElement, {
+          key: 'Enter',
+          repeat: true,
+        })
+        const spaceNotCancelled = fireEvent.keyDown(rowElement, {
+          key: ' ',
+          repeat: true,
+        })
 
         expect(onClick).not.toHaveBeenCalled()
+        expect(enterNotCancelled).toBe(false)
+        expect(spaceNotCancelled).toBe(false)
       })
     },
   )
