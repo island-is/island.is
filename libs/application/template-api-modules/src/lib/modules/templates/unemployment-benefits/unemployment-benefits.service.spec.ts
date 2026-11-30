@@ -1,6 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing'
 
-import { errorMsgs } from '@island.is/application/templates/unemployment-benefits'
+import {
+  errorMsgs,
+  States,
+} from '@island.is/application/templates/unemployment-benefits'
 import { createApplication } from '@island.is/application/testing'
 import { VmstUnemploymentClientService } from '@island.is/clients/vmst-unemployment'
 import { logger, LOGGER_PROVIDER } from '@island.is/logging'
@@ -100,6 +103,7 @@ describe('UnemploymentBenefitsService', () => {
   describe('sendSameMonthNotification', () => {
     const makeApplication = (data: Record<string, unknown>) =>
       createApplication({
+        state: States.SAME_MONTH_CONFIRMED,
         externalData: {
           unemploymentApplication: {
             data,
@@ -199,6 +203,24 @@ describe('UnemploymentBenefitsService', () => {
       expect(errorSpy).toHaveBeenCalledWith(
         '[VMST-Unemployment]: Same-month notification returned success: false',
         { applicationId: application.id },
+      )
+    })
+
+    it('refuses without calling VMST outside the same-month confirmed state', async () => {
+      const application = createApplication({
+        state: States.DRAFT,
+        externalData: makeApplication(flagged).externalData,
+      })
+      const errorSpy = jest.spyOn(logger, 'error')
+
+      const error = await run(application).catch((e: unknown) => e)
+
+      expect(error).toBeInstanceOf(TemplateApiError)
+      expect(error).toMatchObject(sameMonthError)
+      expect(createSameMonthApplicationNotification).not.toHaveBeenCalled()
+      expect(errorSpy).toHaveBeenCalledWith(
+        '[VMST-Unemployment]: Same-month notification refused, application not in the same-month confirmed state',
+        { applicationId: application.id, state: States.DRAFT },
       )
     })
   })

@@ -46,6 +46,7 @@ import {
   EmploymentStatusIds,
   EducationHistoryInAnswers,
   ReasonsForJobSearchInAnswers,
+  States,
 } from '@island.is/application/templates/unemployment-benefits'
 import type { Logger } from '@island.is/logging'
 import { TemplateApiError } from '@island.is/nest/problem'
@@ -113,6 +114,14 @@ export class UnemploymentBenefitsService extends BaseTemplateApiService {
         },
         400,
       )
+
+    if (application.state !== States.SAME_MONTH_CONFIRMED) {
+      this.logger.error(
+        '[VMST-Unemployment]: Same-month notification refused, application not in the same-month confirmed state',
+        { applicationId: application.id, state: application.state },
+      )
+      throw sameMonthNotificationError()
+    }
 
     const hasApplicationInLast4Weeks =
       getValueViaPath<boolean>(

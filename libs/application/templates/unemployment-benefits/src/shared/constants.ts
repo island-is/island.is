@@ -15,6 +15,8 @@ export enum States {
   COMPLETED = 'completed',
   PAYMENT = 'payment',
   REVIEW = 'review',
+  SAME_MONTH_CHECK = 'sameMonthCheck',
+  SAME_MONTH_CONFIRMED = 'sameMonthConfirmed',
 }
 
 export enum Roles {
