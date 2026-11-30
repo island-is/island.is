@@ -31,10 +31,22 @@ import {
 // to a reviewer. The court of appeals verdict is not assigned: it goes to the
 // prosecutor who argued the appeal, from the moment the court completes the
 // verdict appeal, which is when it releases the outcome.
-const isReviewedByUser = (user: User) => ({ indictment_reviewer_id: user.id })
+//
+// Each asks that its column is set before comparing it. The reviewed list
+// negates these, and a comparison with a column that is null is neither true
+// nor false: negated it is still neither, and the case would be dropped from a
+// list it belongs on. A verdict appeal with no appeal prosecutor assigned is
+// enough to get there. With the null check first the comparison is false.
+const isReviewedByUser = (user: User) => ({
+  [Op.and]: [
+    { indictment_reviewer_id: { [Op.not]: null } },
+    { indictment_reviewer_id: user.id },
+  ],
+})
 
 const isReturnedToUser = (user: User) => ({
   [Op.and]: [
+    { appeal_prosecutor_id: { [Op.not]: null } },
     { appeal_prosecutor_id: user.id },
     buildHasCompletedVerdictAppealCondition(true),
   ],

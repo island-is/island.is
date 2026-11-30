@@ -204,6 +204,11 @@ describe('public prosecution office lists after a verdict appeal', () => {
       expect(sql).toContain(
         `("defendants"."is_sent_to_prison_admin" IS NOT true AND "defendants"."is_closed_without_enforcement" IS NOT true AND (( ${completedVerdictAppeal} AND "defendants"."appeal_verdict_review_decision" = 'ACCEPT') OR ("defendants"."indictment_review_decision" = 'ACCEPT' AND `,
       )
+      // The district court rule keeps everything it asked before it became
+      // one of two: a judgment, inside its appeal window.
+      expect(sql).toContain(
+        `>= ((date_trunc('day', NOW() AT TIME ZONE 'UTC') - INTERVAL '28 days') AT TIME ZONE 'UTC')) AND verdict.created = ( SELECT MAX(v2.created) FROM verdict v2 WHERE v2.defendant_id = "defendants".id ) )) AND "Case"."indictment_ruling_decision" = 'RULING')))) WHERE`,
+      )
     })
 
     it('shows the case number that carries the court of appeals number', () => {

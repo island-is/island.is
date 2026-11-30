@@ -68,8 +68,13 @@ describe('public prosecution review lists', () => {
     return sql.slice(start + marker.length, -2)
   }
 
-  const isReviewer = `"Case"."indictment_reviewer_id" = 'public_prosecutor_id'`
-  const isReturned = `("Case"."appeal_prosecutor_id" = 'public_prosecutor_id' AND EXISTS ( SELECT 1 FROM "appeal_case" ac WHERE ac."case_id" = "Case"."id" AND ac."appeal_type" = 'VERDICT' AND ac."appeal_state" = 'COMPLETED' ) )`
+  // Each claim on the case checks that its column is set before comparing it
+  // with the user. The reviewed list negates these terms, and a comparison
+  // with a null column is null, which stays null when negated and drops the
+  // row: a case whose appeal never had a prosecutor assigned would vanish from
+  // its reviewer's lists. Pinned here because nothing else would notice.
+  const isReviewer = `("Case"."indictment_reviewer_id" IS NOT NULL AND "Case"."indictment_reviewer_id" = 'public_prosecutor_id')`
+  const isReturned = `("Case"."appeal_prosecutor_id" IS NOT NULL AND "Case"."appeal_prosecutor_id" = 'public_prosecutor_id' AND EXISTS ( SELECT 1 FROM "appeal_case" ac WHERE ac."case_id" = "Case"."id" AND ac."appeal_type" = 'VERDICT' AND ac."appeal_state" = 'COMPLETED' ) )`
   const undecided = (column: string) =>
     `EXISTS ( SELECT 1 FROM defendant WHERE defendant.case_id = "Case".id AND defendant.${column} IS NULL `
 
