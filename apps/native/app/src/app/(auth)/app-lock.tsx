@@ -93,6 +93,8 @@ export default function AppLockScreen() {
         lockScreenActivatedAt: Date.now(),
         biometricAutoPromptedForCurrentLock: false,
       })
+      // Not locked any more: until the check on return decides, the splash.
+      setIsLocked(false)
       return
     }
     // The user just authenticated, so the device is unlocked — refresh the canary.
@@ -271,16 +273,9 @@ export default function AppLockScreen() {
         if (nextAppState === 'background') {
           authStore.setState({ biometricAutoPromptedForCurrentLock: false })
         }
-        // iOS: the splash again while away, for the app switcher, but not
-        // under the biometric prompt it opened itself. Android takes the
-        // app switcher's picture before this, and shows it first when the
-        // app is opened again: the lock would flicker.
-        if (
-          Platform.OS === 'ios' &&
-          nativeUnlockRef.current.status !== 'prompting'
-        ) {
-          setIsLocked(false)
-        }
+        // Once locked, the lock stays up while away: also under the SIM
+        // prompt, in Auðkennisappið and under Control Center, where the
+        // person compares the electronic ID code.
       }
     })
 
