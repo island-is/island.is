@@ -22,7 +22,6 @@ const config = {
   scope: 'openid @island.is/auth/step-up',
   requiredAcr: 'eidas-loa-high',
   allowFakeLogin: false,
-  exemptClients: ['@island.is/app'],
   maxAgeInSeconds: 600,
 }
 
@@ -105,12 +104,11 @@ describe('MedicineDelegationStepUpService', () => {
       expect(await service.isRequired(user)).toBe(false)
     })
 
-    it('is not required from the native app, whatever the flag says', async () => {
-      const { service, flags } = setup()
+    it('is required from the native app too', async () => {
+      const { service } = setup()
       const appUser = { ...user, client: '@island.is/app' } as User
 
-      expect(await service.isRequired(appUser)).toBe(false)
-      expect(flags.getValue).not.toHaveBeenCalled()
+      expect(await service.isRequired(appUser)).toBe(true)
     })
   })
 

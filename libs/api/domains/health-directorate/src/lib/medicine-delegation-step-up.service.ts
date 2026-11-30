@@ -65,9 +65,6 @@ export class MedicineDelegationStepUpService {
   ) {}
 
   async isRequired(user: User): Promise<boolean> {
-    if (this.config.exemptClients.includes(user.client)) {
-      return false
-    }
     // For the person at the keyboard, as the identity server's own flag is.
     return this.featureFlagService.getValue(
       Features.isHealthMedicineDelegationStepUpEnabled,
