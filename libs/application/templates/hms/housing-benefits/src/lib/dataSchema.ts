@@ -8,7 +8,7 @@ import { parsePhoneNumberFromString } from 'libphonenumber-js'
 import { z } from 'zod'
 import * as kennitala from 'kennitala'
 import * as m from './messages'
-import { LegalDomicileOption } from '../utils/constants'
+import { EXEMPTION_REASONS, LegalDomicileOption } from '../utils/constants'
 
 const isValidPhoneNumber = (phoneNumber: string) => {
   const phone = parsePhoneNumberFromString(phoneNumber, 'IS')
@@ -24,7 +24,7 @@ const confirmReadSchema = z.object({
 
 const fileSchema = z.object({ key: z.string(), name: z.string() })
 
-const exemptionReasons = ['studies', 'health', 'housing', 'work'] as const
+const exemptionReasons = EXEMPTION_REASONS
 
 const bankAccountSchema = z.object({
   bankNumber: z.string().optional(),
@@ -241,6 +241,58 @@ export const dataSchema = baseSchema
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['exemptionReason'],
+        params: m.draftMessages.exemptionSection.validationReasonRequired,
+      })
+    }
+  })
+  .superRefine((data, ctx) => {
+    // Household members answer under their own kennitala bucket. When a member chose to
+    // apply for a legal domicile exemption, they must also pick a reason.
+    //
+    // Removing a household member only marks their repeater row isRemoved; their bucket
+    // stays. Their form is no longer shown, so nobody can supply a missing reason: skip
+    // buckets that belong only to removed rows. A kennitala that an active row also uses
+    // (re-added after removal) is still validated.
+    const rows = Array.isArray(data.householdMembersTableRepeater)
+      ? data.householdMembersTableRepeater
+      : []
+    const toKey = (nationalId?: string) => {
+      const trimmed = nationalId?.trim()
+      return trimmed && kennitala.isValid(trimmed)
+        ? kennitala.sanitize(trimmed)
+        : undefined
+    }
+    const activeIds = new Set<string>()
+    const removedIds = new Set<string>()
+    for (const row of rows) {
+      const id = toKey(row.nationalIdWithName?.nationalId)
+      if (!id) continue
+      if ((row as { isRemoved?: boolean }).isRemoved) removedIds.add(id)
+      else activeIds.add(id)
+    }
+
+    for (const [key, bucket] of Object.entries(
+      data as Record<string, unknown>,
+    )) {
+      if (!kennitala.isValid(key)) continue
+      if (removedIds.has(key) && !activeIds.has(key)) continue
+      if (!bucket || typeof bucket !== 'object') continue
+      const wrongHome = (bucket as { wrongHome?: unknown }).wrongHome
+      if (!wrongHome || typeof wrongHome !== 'object') continue
+      const { legalDomicileOption, exemptionReason } = wrongHome as {
+        legalDomicileOption?: unknown
+        exemptionReason?: unknown
+      }
+      if (legalDomicileOption !== LegalDomicileOption.EXEMPTION) continue
+      if (
+        typeof exemptionReason === 'string' &&
+        (exemptionReasons as readonly string[]).includes(exemptionReason)
+      ) {
+        continue
+      }
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [key, 'wrongHome', 'exemptionReason'],
         params: m.draftMessages.exemptionSection.validationReasonRequired,
       })
     }

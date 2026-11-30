@@ -22,7 +22,7 @@ import {
   nationalIdPreface,
   shouldShowAssigneeUmgengnissamningurScreen,
 } from '../../../utils/assigneeUtils'
-import { doesAssigneeAddressMatchRentalContract } from '../../../utils/rentalAgreementUtils'
+import { canAssigneeProceed } from '../../../utils/conditions'
 import {
   formatIcelandicNameList,
   getNonCustodyMinorsMissingCustodyAgreementNames,
@@ -31,7 +31,7 @@ import {
 
 export const accessAgreementSection = buildSection({
   condition: (answers, externalData, user) =>
-    doesAssigneeAddressMatchRentalContract(answers, externalData, user) &&
+    canAssigneeProceed(answers, externalData, user) &&
     shouldShowAssigneeUmgengnissamningurScreen(answers, externalData, user),
   id: 'assigneeAccessAgreementSection',
   title: m.draftMessages.accessAgreementSection.title,
