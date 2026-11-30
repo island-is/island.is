@@ -25,8 +25,17 @@ modules, and the done state verifies the payment (`VerifyPaymentApi`).
   `lib/health.ts`.
 - **Charge:** `AY113`, plus `AY145` when sent by post. The mock catalog's
   prices are placeholders.
+- **Before payment:** the guard on PAYMENT out of draft
+  (`lib/readyForPayment.ts`) re-checks eligibility, contact details, the
+  selected photo, the renewal branch and its answers, the health certificate
+  when one is needed, and delivery. The overview hides the pay button and
+  says what is missing until the same check passes.
 - **Temporary:** the fake data screen (`fakeDataSubSection.ts`) must be
-  removed before this ships.
+  removed before this ships. Until then, as in the driving-license template,
+  the screen is shown only when the `applicationTemplateDrivingLicenseAllowFakeData`
+  feature flag is on (`lib/getApplicationFeatureFlags.ts`; the flag is shared
+  with that template). The flag only hides the screen: the schema and the
+  guards still honour `fakeData` in the answers.
 
 ## Running unit tests
 

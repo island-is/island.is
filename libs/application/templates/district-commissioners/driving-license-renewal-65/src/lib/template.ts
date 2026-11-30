@@ -16,6 +16,7 @@ import {
 } from '@island.is/application/types'
 import { buildPaymentState } from '@island.is/application/utils'
 import { CodeOwners } from '@island.is/shared/constants'
+import { FeatureFlagClient } from '@island.is/feature-flags'
 import {
   CurrentLicenseApi,
   JurisdictionApi,
@@ -31,6 +32,11 @@ import { dataSchema } from './dataSchema'
 import { isEligible } from './eligibility'
 import { m } from './messages'
 import { getChargeItems } from './payment'
+import { isReadyForPayment } from './readyForPayment'
+import {
+  DrivingLicenseRenewal65FeatureFlags,
+  getApplicationFeatureFlags,
+} from './getApplicationFeatureFlags'
 
 const configuration =
   ApplicationConfigurations[ApplicationTypes.DRIVING_LICENSE_RENEWAL_65]
@@ -65,10 +71,20 @@ const template: ApplicationTemplate<
           roles: [
             {
               id: Roles.APPLICANT,
-              formLoader: () =>
-                import('../forms/prerequisites').then(
-                  (module) => module.Prerequisites,
-                ),
+              // Same as the driving-license template: the fake data screen is
+              // shown only when its feature flag is on.
+              formLoader: async ({ featureFlagClient }) => {
+                const featureFlags = await getApplicationFeatureFlags(
+                  featureFlagClient as FeatureFlagClient,
+                )
+                const { getForm } = await import('../forms/prerequisites')
+                return getForm({
+                  allowFakeData:
+                    featureFlags[
+                      DrivingLicenseRenewal65FeatureFlags.ALLOW_FAKE
+                    ],
+                })
+              },
               actions: [
                 {
                   event: DefaultEvents.SUBMIT,
@@ -145,7 +161,13 @@ const template: ApplicationTemplate<
           },
         },
         on: {
-          [DefaultEvents.PAYMENT]: { target: States.PAYMENT },
+          // Each save is validated alone, so re-check the whole draft on the
+          // server before the payment state creates the charge.
+          [DefaultEvents.PAYMENT]: {
+            target: States.PAYMENT,
+            cond: ({ application }: ApplicationContext) =>
+              isReadyForPayment(application.answers, application.externalData),
+          },
         },
       },
       // Same as the driving-license template: the shared payment state creates
@@ -158,7 +180,7 @@ const template: ApplicationTemplate<
       }),
       [States.DONE]: {
         meta: {
-          name: 'Done',
+          name: m.applicationName.defaultMessage,
           status: 'completed',
           progress: 1,
           lifecycle: DefaultStateLifeCycle,

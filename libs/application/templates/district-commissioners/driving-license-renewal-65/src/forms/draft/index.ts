@@ -33,6 +33,10 @@ import {
   needsHealthCertificate,
 } from '../../lib/health'
 import { getTotalPrice } from '../../lib/payment'
+import {
+  hasHealthCertificateIfNeeded,
+  isReadyForPayment,
+} from '../../lib/readyForPayment'
 
 interface NationalRegistryAddress {
   streetAddress?: string
@@ -287,11 +291,30 @@ const overviewSubSection = buildSubSection({
           alertType: 'info',
           message: m.overviewPrototypeNotice,
         }),
+        // The upload screens let Continue through without a file, so say
+        // here what is missing. The server guard on PAYMENT enforces it.
+        buildAlertMessageField({
+          id: 'healthCertificateMissing',
+          alertType: 'error',
+          message: m.healthCertificateRequired,
+          condition: (answers, externalData) =>
+            !hasHealthCertificateIfNeeded(answers, externalData),
+        }),
+        buildAlertMessageField({
+          id: 'applicationNotReady',
+          alertType: 'error',
+          message: m.overviewNotReady,
+          condition: (answers, externalData) =>
+            hasHealthCertificateIfNeeded(answers, externalData) &&
+            !isReadyForPayment(answers, externalData),
+        }),
         buildSubmitField({
           id: 'submit',
           placement: 'footer',
           title: m.orderLicense,
           refetchApplicationAfterSubmit: true,
+          condition: (answers, externalData) =>
+            isReadyForPayment(answers, externalData),
           actions: [
             {
               event: DefaultEvents.PAYMENT,

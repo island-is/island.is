@@ -54,8 +54,11 @@ export const HealthDeclaration: FC<React.PropsWithChildren<Props>> = ({
     )
   }
 
-  // Without this, an applicant who answers "yes", uploads, then switches to
-  // "no" keeps an orphaned file in the form that reappears if they flip back.
+  // Clears the upload in the client form only. Once the upload is hidden it
+  // is not sent, so a stored file stays on the server: that is harmless,
+  // since it is only read through needsHealthCertificate (lib/health.ts).
+  // It cannot be cleared there with `[]`, which the schema rejects so that a
+  // shown upload cannot be saved empty.
   const clearHealthCertificateIfNotNeeded = (value: string) => {
     const formValues = getValues()
     const currentAnswers = {

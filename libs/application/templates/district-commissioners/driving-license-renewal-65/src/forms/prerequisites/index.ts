@@ -101,37 +101,46 @@ const eligibilitySubSection = buildSubSection({
   ],
 })
 
-export const Prerequisites: Form = buildForm({
-  id: 'DrivingLicenseRenewal65Prerequisites',
-  logo: DistrictCommissionersLogo,
-  mode: FormModes.NOT_STARTED,
-  renderLastScreenButton: true,
-  children: [
-    buildSection({
-      id: 'prerequisites',
-      title: m.prerequisitesSection,
-      children: [
-        // TEMPORARY: remove fakeDataSubSection before this template ships.
-        fakeDataSubSection,
-        externalDataSubSection,
-        digitalLicenseSubSection,
-        eligibilitySubSection,
-      ],
-    }),
-    buildSection({
-      id: 'information',
-      title: m.informationSection,
-      children: [],
-    }),
-    buildSection({
-      id: 'payment',
-      title: m.paymentSection,
-      children: [],
-    }),
-    buildSection({
-      id: 'confirmation',
-      title: m.confirmationSection,
-      children: [],
-    }),
-  ],
-})
+interface PrerequisitesFormConfig {
+  allowFakeData?: boolean
+}
+
+// Built per request, as in the driving-license template's getForm: the
+// formLoader passes in the feature flags.
+export const getForm = ({
+  allowFakeData = false,
+}: PrerequisitesFormConfig): Form =>
+  buildForm({
+    id: 'DrivingLicenseRenewal65Prerequisites',
+    logo: DistrictCommissionersLogo,
+    mode: FormModes.NOT_STARTED,
+    renderLastScreenButton: true,
+    children: [
+      buildSection({
+        id: 'prerequisites',
+        title: m.prerequisitesSection,
+        children: [
+          // TEMPORARY: remove fakeDataSubSection before this template ships.
+          ...(allowFakeData ? [fakeDataSubSection] : []),
+          externalDataSubSection,
+          digitalLicenseSubSection,
+          eligibilitySubSection,
+        ],
+      }),
+      buildSection({
+        id: 'information',
+        title: m.informationSection,
+        children: [],
+      }),
+      buildSection({
+        id: 'payment',
+        title: m.paymentSection,
+        children: [],
+      }),
+      buildSection({
+        id: 'confirmation',
+        title: m.confirmationSection,
+        children: [],
+      }),
+    ],
+  })

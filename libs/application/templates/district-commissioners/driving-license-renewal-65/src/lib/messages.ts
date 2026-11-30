@@ -536,6 +536,13 @@ export const m = defineMessages({
     defaultMessage: 'Frumgerð: umsóknin er ekki send til RLS.',
     description: 'Prototype notice',
   },
+  overviewNotReady: {
+    id: 'dlr65.application:overview.notReady',
+    defaultMessage:
+      'Það vantar upplýsingar í umsóknina. Farðu til baka og fylltu út öll skref áður en þú greiðir.',
+    description:
+      'Overview: the application is incomplete, so payment is hidden',
+  },
 
   // Done
   doneTitle: {
