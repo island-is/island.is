@@ -67,10 +67,12 @@ export class DelegationGuard implements CanActivate {
       // The legacy controller exposes the id as `:id`; the SDF controller uses
       // `:applicationId`, so we accept either.
       const applicationId = request.params.id || request.params.applicationId
+      // The type of an application the user can open comes from the
+      // application, not from the request, which a client controls.
       const typeId =
+        (await this.getTypeIdFromApplicationId(applicationId, user)) ||
         request.query.typeId ||
         request.body.typeId ||
-        (await this.getTypeIdFromApplicationId(applicationId, user)) ||
         (await this.getTypeIdFromToken(request.body.token, user))
 
       // Get the delegation types the application type supports
