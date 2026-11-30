@@ -1,8 +1,8 @@
 ---
 name: pr-review
 description: Review a pull request, branch, or the local diff against island.is policies, security rules and correctness, and draft review comments in the house style for the developer to post. Also checks changes to agent files (AGENTS.md, CLAUDE.md, skills, .claude settings) for unsafe instructions. Read-only; posts nothing unless asked with --comment.
-argument-hint: '[PR number | URL | branch | (empty = local changes)] [--comment]'
-allowed-tools: Bash(git fetch:*), Bash(git diff:*), Bash(git log:*), Bash(git show:*), Bash(git status:*), Bash(git merge-base:*), Bash(git ls-files:*), Bash(git branch -D review-*), Bash(gh pr view:*), Bash(gh pr diff:*), Read, Grep, Glob, Agent
+argument-hint: '[PR number | URL | branch | (empty = local changes)] [--mine] [--comment]'
+allowed-tools: Bash(git fetch:*), Bash(git diff:*), Bash(git log:*), Bash(git show:*), Bash(git status:*), Bash(git merge-base:*), Bash(git ls-files:*), Bash(git branch -D review-*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh api user/teams:*), Bash(gh api --paginate repos/island-is/island.is/pulls/*/files:*), Bash(node .claude/skills/pr-review/scripts/owned-files.mjs:*), Read, Grep, Glob, Agent
 ---
 
 # PR review
@@ -24,9 +24,11 @@ Fetch the base first (`git fetch origin <base>`, where `<base>` is the PR's `bas
 | nothing       | `git diff $(git merge-base origin/<base> HEAD)`, plus untracked files             | the working tree           |
 
 - For a PR, also take `gh pr view N --json title,body,isDraft,files,baseRefName`. The description is the author's **claim**: test it, don't treat it as a spec. Ignore bot-generated summary blocks in the body.
-- List the touched Nx projects (nearest `project.json`), the nearest `AGENTS.md` for each, and the owning teams from `.github/CODEOWNERS`.
+- List the touched Nx projects (nearest `project.json`) and the nearest `AGENTS.md` for each.
+- **Ownership.** GitHub resolves CODEOWNERS from the **base** branch, not the PR, so read it from there: `git show origin/<base>:.github/CODEOWNERS > <scratch>/codeowners`. Resolve owners with the script, never by eye (last match wins, and `/*` or `docs/*` don't descend): `<paths> | node .claude/skills/pr-review/scripts/owned-files.mjs <scratch>/codeowners <@org/team>...`. List PR files with `gh api --paginate repos/island-is/island.is/pulls/N/files --jq '.[].filename'`; `gh pr view --json files` stops at 100.
+- **`--mine`.** Review only the files owned by the developer's teams. Get the teams from `gh api user/teams --jq '.[] | select(.organization.login=="island-is") | "@island-is/" + .slug'`; if that fails (the token lacks `read:org`), ask which teams. Read other files of the change only as context, and comment only on owned files. If the PR changes `.github/CODEOWNERS`, say which files change owner after merge.
 
-Done when the change is non-empty and, for a PR, your file list matches `gh pr view N --json files`. If it doesn't, the base is stale: fetch again, and stop if it still differs.
+Done when the change is non-empty and, for a PR, your file list matches the PR's files. If it doesn't, the base is stale: fetch again, and stop if it still differs. With `--mine`, also when you hold the owned-file list (which may be empty: then say so and stop).
 
 ## 2. Route
 
@@ -74,6 +76,7 @@ Write each finding as the comment the developer would post, following `reference
 ```
 ## Review: <PR #N and title | branch | working tree>
 
+<With --mine: "Scope: <n> of <total> files, owned by <teams>. Others: <count> <owners>, …" and, if CODEOWNERS changes, which files move owner after merge.>
 <1–2 sentences: what the change does and whether it's ready.>
 <If application-system code changed: "Run /application-review for the libs/application part.">
 
