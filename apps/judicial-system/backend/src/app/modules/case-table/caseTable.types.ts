@@ -383,6 +383,11 @@ const expandCaseWithDefendants = (c: Case): CaseTableRowCase[] => {
 export const expandCasesWithDefendants = (cs: Case[]): CaseTableRowCase[] =>
   cs.flatMap(expandCaseWithDefendants)
 
+const getCompletedVerdictAppeal = (c: Case): AppealCase | undefined =>
+  c.verdictAppealCase?.appealState === AppealCaseState.COMPLETED
+    ? c.verdictAppealCase.toJSON()
+    : undefined
+
 /**
  * One row per defendant, each carrying the case's verdict appeal if the court
  * of appeals has completed it.
@@ -397,16 +402,26 @@ export const expandCasesWithDefendantsAfterVerdictAppeal = (
   cs: Case[],
 ): CaseTableRowCase[] =>
   cs.flatMap((c) => {
-    const completedVerdictAppeal =
-      c.verdictAppealCase?.appealState === AppealCaseState.COMPLETED
-        ? c.verdictAppealCase.toJSON()
-        : undefined
+    const completedVerdictAppeal = getCompletedVerdictAppeal(c)
 
     return expandCaseWithDefendants(c).map((row) => ({
       ...row,
       completedVerdictAppeal,
     }))
   })
+
+/**
+ * The same for a list with one row per case: the row carries the case's
+ * verdict appeal if the court of appeals has completed it, and is otherwise
+ * the row any other list would build.
+ */
+export const presentCasesAfterVerdictAppeal = (
+  cs: Case[],
+): CaseTableRowCase[] =>
+  cs.map((c) => ({
+    ...toRow(c),
+    completedVerdictAppeal: getCompletedVerdictAppeal(c),
+  }))
 
 /**
  * Presents the verdict appeal as the case's appeal.

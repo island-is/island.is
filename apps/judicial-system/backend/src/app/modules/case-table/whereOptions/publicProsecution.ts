@@ -7,11 +7,14 @@ import {
 
 import {
   CaseWhereOptions,
+  presentCasesAfterVerdictAppeal,
   presentVerdictAppealAsRowAppeal,
 } from '../caseTable.types'
 import { publicProsecutionIndictmentsAccessWhereOptions } from './access'
 import {
   buildHasAppealedVerdictCondition,
+  buildHasCompletedVerdictAppealCondition,
+  buildHasDefendantWithNullAppealVerdictReviewDecisionCondition,
   buildHasDefendantWithNullReviewDecisionCondition,
 } from './conditions'
 
@@ -19,11 +22,41 @@ import {
 // Specific for prosecutors at the public prosecutor office
 
 // These two lists are this user's own review work, so they narrow the access
-// options back to the cases assigned to them. The access options are wider than
-// that on purpose - they also carry every appealed verdict, whoever reviewed it
-// - and without this restriction an appealed case the user never touched would
-// surface as one of their cases to review.
+// options back to the cases that are theirs to review. The access options are
+// wider than that on purpose - they also carry every appealed verdict, whoever
+// reviewed it - and without this restriction an appealed case the user never
+// touched would surface as one of their cases to review.
+//
+// A case can be theirs to review twice. The district court verdict is assigned
+// to a reviewer. The court of appeals verdict is not assigned: it goes to the
+// prosecutor who argued the appeal, from the moment the court completes the
+// verdict appeal, which is when it releases the outcome.
 const isReviewedByUser = (user: User) => ({ indictment_reviewer_id: user.id })
+
+const isReturnedToUser = (user: User) => ({
+  [Op.and]: [
+    { appeal_prosecutor_id: user.id },
+    buildHasCompletedVerdictAppealCondition(true),
+  ],
+})
+
+// Either verdict still has a defendant this user has not decided on.
+const isInReviewByUser = (user: User) => ({
+  [Op.or]: [
+    {
+      [Op.and]: [
+        isReviewedByUser(user),
+        buildHasDefendantWithNullReviewDecisionCondition(true),
+      ],
+    },
+    {
+      [Op.and]: [
+        isReturnedToUser(user),
+        buildHasDefendantWithNullAppealVerdictReviewDecisionCondition(true),
+      ],
+    },
+  ],
+})
 
 export const publicProsecutionIndictmentsInReviewWhereOptions = (
   user: User,
@@ -31,22 +64,45 @@ export const publicProsecutionIndictmentsInReviewWhereOptions = (
   where: {
     [Op.and]: [
       publicProsecutionIndictmentsAccessWhereOptions(user),
-      isReviewedByUser(user),
-      buildHasDefendantWithNullReviewDecisionCondition(true),
+      isInReviewByUser(user),
     ],
   },
+  displayCases: presentCasesAfterVerdictAppeal,
 })
 
+// A review this user has finished, of either verdict - unless the case is back
+// with them for the other one. The reviewer of the district court verdict who
+// goes on to argue the appeal has the case here until the court of appeals
+// completes the appeal, on the review list while they decide on its verdict,
+// and here again after. Never on both at once.
 export const publicProsecutionIndictmentsReviewedWhereOptions = (
   user: User,
 ): CaseWhereOptions => ({
   where: {
     [Op.and]: [
       publicProsecutionIndictmentsAccessWhereOptions(user),
-      isReviewedByUser(user),
-      buildHasDefendantWithNullReviewDecisionCondition(false),
+      {
+        [Op.or]: [
+          {
+            [Op.and]: [
+              isReviewedByUser(user),
+              buildHasDefendantWithNullReviewDecisionCondition(false),
+            ],
+          },
+          {
+            [Op.and]: [
+              isReturnedToUser(user),
+              buildHasDefendantWithNullAppealVerdictReviewDecisionCondition(
+                false,
+              ),
+            ],
+          },
+        ],
+      },
+      { [Op.not]: isInReviewByUser(user) },
     ],
   },
+  displayCases: presentCasesAfterVerdictAppeal,
 })
 
 // Which of the cases this user can reach are the appealed ones. The access
