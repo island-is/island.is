@@ -1,6 +1,7 @@
 import cloneDeep from 'lodash/cloneDeep'
 import get from 'lodash/get'
 import isEqual from 'lodash/isEqual'
+import isPlainObject from 'lodash/isPlainObject'
 import set from 'lodash/set'
 import type { ZodIssue } from 'zod'
 
@@ -34,12 +35,13 @@ export const owningId = (path: string, ids: string[]): string | undefined =>
 
 /**
  * The issues of the schema that belong to the fields `fieldIds`: those at a
- * field or inside it. Zod does not look inside an object that is missing, so
- * it reports one issue at the missing parent (`applicant`) instead of one per
- * field (`applicant.phone`). For such a parent the answers are checked again
- * with the object present and empty, which gives the issues of its fields.
- * A parent that the schema allows to be missing has no issue, so is not filled
- * in.
+ * field or inside it. Zod does not look inside an object that is missing or is
+ * not an object, so it reports one issue at the parent (`applicant`) instead
+ * of one per field (`applicant.phone`). For such a parent the answers are
+ * checked again with an empty object in its place, which gives the issues of
+ * its fields. A parent that the schema allows to be missing has no issue, so
+ * is not filled in. An issue about a parent that is an object, such as a check
+ * across its fields, is left out: its fields can be on other screens.
  */
 export const zodIssuesForFields = (
   schema: AnswerSchema,
@@ -62,7 +64,7 @@ export const zodIssuesForFields = (
 
     const isMissingParentOfAField =
       issue.path.length > 0 &&
-      get(answers, issue.path) === undefined &&
+      !isPlainObject(get(answers, issue.path)) &&
       fieldIds.some((id) => id.startsWith(`${path}.`))
     if (isMissingParentOfAField && depth < MAX_PARENT_DEPTH) {
       const withParent = cloneDeep(answers)
@@ -92,15 +94,16 @@ export const changedAnswerKeys = (
     return !(isEqual(after, before) || (after === '' && before === undefined))
   })
 
-/** The keys that are not a field of the screen, nor inside or around one. */
+/**
+ * The keys that are not a field of the screen or inside one. A key that holds
+ * a parent object of a field (`applicant` for `applicant.name`) is outside: it
+ * replaces everything stored under it, so it is not only the screen's answer.
+ */
 export const keysOutsideFields = (
   keys: string[],
   fieldIds: string[],
 ): string[] =>
-  keys.filter(
-    (key) =>
-      !fieldIds.some((id) => isAtOrBelow(key, id) || isAtOrBelow(id, key)),
-  )
+  keys.filter((key) => !fieldIds.some((id) => isAtOrBelow(key, id)))
 
 /** The keys that at least one of the issue paths is at or below. */
 export const keysWithIssues = (paths: string[], keys: string[]): string[] =>

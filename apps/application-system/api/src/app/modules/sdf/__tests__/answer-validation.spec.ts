@@ -92,6 +92,29 @@ describe('zodIssuesForFields', () => {
     expect(pathsOf(issues)).toEqual(['optionalGroup.note'])
   })
 
+  it('reports the fields inside a parent that is null or not an object', () => {
+    for (const parent of [null, 'junk', 5, []]) {
+      const issues = zodIssuesForFields(schema, { applicant: parent }, [
+        'applicant.name',
+        'applicant.phone',
+      ])
+
+      expect(pathsOf(issues)).toEqual(['applicant.name', 'applicant.phone'])
+    }
+  })
+
+  it('leaves out an issue about an object whose fields can be on other screens', () => {
+    const checked = z.object({
+      group: z
+        .object({ name: z.string(), phone: z.string().optional() })
+        .refine((value) => !!value.phone, { message: 'phone needed' }),
+    })
+
+    expect(
+      zodIssuesForFields(checked, { group: { name: 'n' } }, ['group.name']),
+    ).toEqual([])
+  })
+
   it('reports a problem inside an array item against the array field', () => {
     const issues = zodIssuesForFields(schema, { files: [{ name: 1 }] }, [
       'files',
@@ -137,13 +160,13 @@ describe('changedAnswerKeys', () => {
 })
 
 describe('keysOutsideFields', () => {
-  it('keeps the keys that are not a field of the screen, or inside or around one', () => {
+  it('keeps the keys that are not a field of the screen or inside one, including a parent of a field', () => {
     expect(
       keysOutsideFields(
         ['applicant.name', 'applicant', 'files.0', 'other'],
         ['applicant.name', 'files'],
       ),
-    ).toEqual(['other'])
+    ).toEqual(['applicant', 'other'])
   })
 })
 

@@ -246,6 +246,87 @@ describe('SdfScreenService answer validation', () => {
     })
   })
 
+  describe('a key that holds a parent object of a field (NEXT_PAGE)', () => {
+    it.each([
+      ['a string', 'junk'],
+      ['null', null],
+      ['a number', 5],
+    ])('refuses %s, and saves nothing', async (_label, value) => {
+      const application = createApplication()
+      const { service, applicationService, user } = buildService(application)
+
+      await expect(
+        service.persistAnswersAndAdvance(
+          application.id,
+          { applicant: value },
+          'is',
+          user,
+          'page1',
+        ),
+      ).rejects.toMatchObject({
+        response: {
+          type: INVALID_ANSWERS,
+          detail: expect.stringContaining('applicant'),
+        },
+      })
+
+      expect(applicationService.update).not.toHaveBeenCalled()
+    })
+
+    it('refuses an object that leaves out a field the schema requires', async () => {
+      const application = createApplication()
+      const { service, applicationService, user } = buildService(application)
+
+      await expect(
+        service.persistAnswersAndAdvance(
+          application.id,
+          { applicant: { name: 'Jón' } },
+          'is',
+          user,
+          'page1',
+        ),
+      ).rejects.toMatchObject({ response: { type: INVALID_ANSWERS } })
+
+      expect(applicationService.update).not.toHaveBeenCalled()
+    })
+
+    it('accepts an object the schema accepts', async () => {
+      const application = createApplication()
+      const { service, applicationService, user } = buildService(application)
+
+      await service.persistAnswersAndAdvance(
+        application.id,
+        { applicant: { name: 'Jón', phone: '1' } },
+        'is',
+        user,
+        'page1',
+      )
+
+      expect(applicationService.update).toHaveBeenCalledWith(
+        application.id,
+        expect.objectContaining({
+          answers: { applicant: { name: 'Jón', phone: '1' } },
+        }),
+      )
+    })
+
+    it('reports the fields on the screen when the stored parent is null', async () => {
+      const application = createApplication({ applicant: null })
+      const { service, user } = buildService(application)
+
+      const screen = await service.persistAnswersAndAdvance(
+        application.id,
+        {},
+        'is',
+        user,
+        'page1',
+      )
+
+      expect(screen.page.id).toBe('page1')
+      expect(errorIds(screen)).toEqual(['applicant.name', 'applicant.phone'])
+    })
+  })
+
   describe('VALIDATE', () => {
     it('reports the requested fields inside an object that is missing', async () => {
       const application = createApplication()
