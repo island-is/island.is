@@ -90,8 +90,8 @@ export const courtOfAppealsCasesCompletedWhereOptions =
 // A verdict appeal enters these lists only once an appeal summons has been
 // sent to the court. The access options cannot be relied on for that: they
 // admit a case, and a case the court reaches through a ruling appeal passes
-// them while its verdict appeal is still being prepared. So both lists ask for
-// the sent summons themselves.
+// them while its verdict appeal is still being prepared. So all three lists ask
+// for the sent summons themselves.
 //
 // In progress from the court's point of view means the appeal has not been
 // disposed of: sent to the court and waiting to be received, or received and
