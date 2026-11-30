@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/shared'
+import {
+  FieldTypesEnum,
+  isApplicantDependencyParent,
+  SectionTypes,
+} from '@island.is/form-system/shared'
 
 const language = z
   .object({ is: z.string(), en: z.string().optional() })
@@ -48,7 +52,10 @@ export const formExportSchema = z.object({
     dependencies: z
       .array(
         z.object({
-          parentProp: z.string().uuid(),
+          parentProp: z
+            .string()
+            .uuid()
+            .or(z.string().refine(isApplicantDependencyParent)),
           childProps: z.array(z.string().uuid()),
           isSelected: z.boolean(),
         }),

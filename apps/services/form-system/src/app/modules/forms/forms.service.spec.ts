@@ -1,5 +1,6 @@
 import { FamilyTypes } from '@island.is/form-system/enums'
 import {
+  ApplicantTypesEnum,
   ApplicationStatus,
   FieldTypesEnum,
   FormStatus,
@@ -1184,7 +1185,7 @@ describe('FormsService update draft steps', () => {
 })
 
 describe('FormsService dependency updates', () => {
-  const setup = () => {
+  const setup = (applicantType?: string) => {
     const user = { nationalId: 'owner', scope: [] } as unknown as User
     const form = {
       id: 'form-id',
@@ -1200,6 +1201,26 @@ describe('FormsService dependency updates', () => {
             },
           ],
         },
+        ...(applicantType
+          ? [
+              {
+                id: 'parties',
+                sectionType: SectionTypes.PARTIES,
+                screens: [
+                  {
+                    id: 'applicant-screen',
+                    fields: [
+                      {
+                        id: 'applicant-field',
+                        fieldType: FieldTypesEnum.APPLICANT,
+                        fieldSettings: { applicantType },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ]
+          : []),
       ],
     }
     const transaction = { id: 'transaction' }
@@ -1210,6 +1231,27 @@ describe('FormsService dependency updates', () => {
     }) as FormsService
     return { service, form, user, transaction }
   }
+
+  it('only accepts applicant parents configured in the form', async () => {
+    const { service, form, user, transaction } = setup(
+      ApplicantTypesEnum.INDIVIDUAL,
+    )
+    const dependency = { childProps: ['field-id'], isSelected: false }
+    await expect(
+      service.update(user, form.id, {
+        dependencies: [
+          { ...dependency, parentProp: ApplicantTypesEnum.LEGAL_GUARDIAN },
+        ],
+      }),
+    ).rejects.toThrow('do not belong to this form')
+    await service.update(user, form.id, {
+      dependencies: [
+        { ...dependency, parentProp: ApplicantTypesEnum.INDIVIDUAL },
+      ],
+    })
+    expect(form.save).toHaveBeenCalledTimes(1)
+    expect(form.save).toHaveBeenCalledWith({ transaction })
+  })
 
   it.each(['parent', 'child'])(
     'rejects a stale or foreign %s reference without saving',

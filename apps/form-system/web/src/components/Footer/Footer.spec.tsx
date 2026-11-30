@@ -45,7 +45,10 @@ jest.mock('@island.is/form-system/ui', () => ({
   },
 }))
 jest.mock('@island.is/localization', () => ({
-  useLocale: () => ({ formatMessage: (message: string) => message }),
+  useLocale: () => ({
+    formatMessage: (message: string) => message,
+    lang: 'en',
+  }),
 }))
 jest.mock('../../utils/payment', () => ({
   getPaymentFlow: jest.fn(),
@@ -160,7 +163,7 @@ it.each(['save', 'submission'])(
     if (phase === 'submission') {
       expect(submitApplication).toHaveBeenCalledTimes(1)
       expect(submitApplication).toHaveBeenCalledWith({
-        variables: { input: { id: 'application' } },
+        variables: { input: { id: 'application', locale: 'en' } },
       })
       await expect(submitApplication.mock.results[0].value).rejects.toThrow(
         'Request failed',
