@@ -38,7 +38,9 @@ export const FieldSettingsFragment = gql`
     applicantType
     assetType
     familyType
-    hasDescription
+    subLabel {
+      ...LanguageFields
+    }
     isAddressRequired
     isPhoneRequired
     isEmailRequired

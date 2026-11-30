@@ -1,4 +1,4 @@
-import { Op } from 'sequelize'
+import { Op, Transaction } from 'sequelize'
 import { v4 as uuid } from 'uuid'
 
 import {
@@ -22,6 +22,7 @@ import {
   archivableCaseWhere,
   defendantIndictmentCaseInclude,
   defendantIndictmentCaseListInclude,
+  getCivilClaimantIndictmentCaseInclude,
   indictmentReviewCaseInclude,
   verdictAppealDeadlineCaseInclude,
 } from '../types/caseRepository.types'
@@ -77,14 +78,44 @@ describe('CaseRepositoryService - internal case reads', () => {
       result = await caseRepositoryService.findNextCaseToArchive(transaction)
     })
 
-    it('should read one archivable case in the callers transaction', () => {
+    it('should pick an archivable case in the callers transaction', () => {
       expect(findOneOptions()).toEqual({
+        attributes: ['id'],
         where: archivableCaseWhere,
+        transaction,
+      })
+    })
+
+    it('should lock the case and check that it is still archivable before reading it', () => {
+      expect(mockCaseModel.findOne.mock.calls[1][0]).toEqual({
+        attributes: ['id'],
+        where: { [Op.and]: [{ id: theCase.id }, archivableCaseWhere] },
+        lock: Transaction.LOCK.UPDATE,
+        transaction,
+      })
+      expect(mockCaseModel.findOne.mock.calls[2][0]).toEqual({
+        where: { id: theCase.id },
         include: archivableCaseInclude,
         order: archivableCaseOrder,
         transaction,
       })
       expect(result).toBe(theCase)
+    })
+
+    it('should pick another case when the first stopped being archivable', async () => {
+      const otherCase = { id: uuid() } as Case
+      mockCaseModel.findOne.mockReset()
+      mockCaseModel.findOne
+        .mockResolvedValueOnce(theCase)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(otherCase)
+        .mockResolvedValueOnce(otherCase)
+        .mockResolvedValueOnce(otherCase)
+
+      result = await caseRepositoryService.findNextCaseToArchive(transaction)
+
+      expect(mockCaseModel.findOne).toHaveBeenCalledTimes(5)
+      expect(result).toBe(otherCase)
     })
 
     it('should only consider cases that are not archived yet', () => {
@@ -133,6 +164,49 @@ describe('CaseRepositoryService - internal case reads', () => {
         expect(result).toBeNull()
         expect(mockResolvePoliceCaseNumbersForCases).not.toHaveBeenCalled()
       })
+    })
+  })
+
+  describe('findWithArchiveGraphByIdForUpdate', () => {
+    const transaction = {} as never
+    const caseId = uuid()
+
+    it('should lock the case row and then read the archive graph in archive order', async () => {
+      const result =
+        await caseRepositoryService.findWithArchiveGraphByIdForUpdate(
+          caseId,
+          transaction,
+        )
+
+      expect(mockCaseModel.findOne).toHaveBeenCalledTimes(2)
+      expect(mockCaseModel.findOne.mock.calls[0][0]).toEqual({
+        attributes: ['id'],
+        where: { id: caseId },
+        lock: Transaction.LOCK.UPDATE,
+        transaction,
+      })
+      // Archived and deleted cases are read too - the caller decides
+      expect(mockCaseModel.findOne.mock.calls[1][0]).toEqual({
+        where: { id: caseId },
+        include: archivableCaseInclude,
+        order: archivableCaseOrder,
+        transaction,
+      })
+      expect(result).toBe(theCase)
+    })
+
+    it('should resolve nothing for a case that does not exist', async () => {
+      mockCaseModel.findOne.mockReset()
+      mockCaseModel.findOne.mockResolvedValue(null)
+
+      const result =
+        await caseRepositoryService.findWithArchiveGraphByIdForUpdate(
+          caseId,
+          transaction,
+        )
+
+      expect(mockCaseModel.findOne).toHaveBeenCalledTimes(1)
+      expect(result).toBeNull()
     })
   })
 
@@ -326,6 +400,64 @@ describe('CaseRepositoryService - internal case reads', () => {
         expect.objectContaining({
           separate: true,
           order: [['created', 'DESC']],
+        }),
+      )
+    })
+
+    it('should not resolve police case numbers it did not read', () => {
+      expect(mockResolvePoliceCaseNumbersForCases).not.toHaveBeenCalled()
+    })
+
+    it('should not load civil claimants on the defendant mailbox include', () => {
+      expect(
+        included(defendantIndictmentCaseInclude, 'civilClaimants'),
+      ).toBeUndefined()
+    })
+  })
+
+  describe('findIndictmentCaseByIdAndCivilClaimantNationalId', () => {
+    const caseId = uuid()
+    const nationalId = '012345-6789'
+    let result: Case | null
+
+    beforeEach(async () => {
+      result =
+        await caseRepositoryService.findIndictmentCaseByIdAndCivilClaimantNationalId(
+          caseId,
+          nationalId,
+        )
+    })
+
+    it('should read one live indictment case for that civil claimant', () => {
+      expect(findOneOptions().where).toEqual({
+        id: caseId,
+        type: CaseType.INDICTMENT,
+        state: { [Op.not]: CaseState.DELETED },
+        isArchived: false,
+        '$civilClaimants.national_id$': '0123456789',
+      })
+      expect(findOneOptions().include).toEqual(
+        getCivilClaimantIndictmentCaseInclude(nationalId),
+      )
+      expect(findOneOptions().attributes).toEqual([
+        'courtCaseNumber',
+        'id',
+        'state',
+        'indictmentRulingDecision',
+        'rulingDate',
+        'ruling',
+      ])
+      expect(result).toBe(theCase)
+    })
+
+    it('should scope civil claimants by national id and omit defendants', () => {
+      const include = findOneOptions().include as { as?: string }[]
+
+      expect(included(include, 'defendants')).toBeUndefined()
+      expect(included(include, 'civilClaimants')).toEqual(
+        expect.objectContaining({
+          required: true,
+          where: { national_id: '0123456789' },
         }),
       )
     })

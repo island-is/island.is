@@ -1,6 +1,8 @@
 import { Sequelize } from 'sequelize-typescript'
 
 import {
+  AppealCaseState,
+  AppealCaseType,
   DefendantEventType,
   EventType,
   IndictmentCaseReviewDecision,
@@ -158,5 +160,70 @@ export const buildHasAppealedVerdictCondition = () =>
               )
           )
         )
+    )
+  `)
+
+// National ids are embedded in raw SQL literals, so reduce them to digits only
+// to rule out SQL injection. National ids are stored dash-free in the
+// database, so this also normalizes the comparison value.
+export const sanitizeNationalId = (nationalId?: string): string =>
+  nationalId?.replace(/\D/g, '') ?? ''
+
+// The person with this national id holds the case at the court of appeals:
+// confirmed there as the appeal defender of a defendant or the appeal
+// spokesperson of a civil claimant. One of the ways into the defence access
+// options, and the membership rule of the defence list of appealed verdicts -
+// shared so the two cannot drift apart.
+//
+// Correlated to "Case".id rather than expressed as a where on a defendants
+// include, so the predicate survives the subSELECT that a LIMIT forces and
+// leaves the defendants a list shows unfiltered.
+export const buildIsConfirmedVerdictAppealAdvocateCondition = (
+  nationalId?: string,
+) => {
+  const sanitizedNationalId = sanitizeNationalId(nationalId)
+
+  return Sequelize.literal(`
+    (
+      EXISTS (
+        SELECT 1
+        FROM defendant
+        WHERE defendant.case_id = "Case".id
+          AND defendant.appeal_defender_national_id = '${sanitizedNationalId}'
+          AND defendant.is_appeal_defender_confirmed = true
+          AND defendant.is_appeal_defender_waived IS DISTINCT FROM true
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM civil_claimant
+        WHERE civil_claimant.case_id = "Case".id
+          AND civil_claimant.appeal_spokesperson_national_id = '${sanitizedNationalId}'
+          AND civil_claimant.is_appeal_spokesperson_confirmed = true
+          AND civil_claimant.has_appeal_spokesperson IS DISTINCT FROM false
+      )
+    )
+  `)
+}
+
+// The court of appeals has completed the verdict appeal of this case. Completed
+// is the state in which the outcome is out: the court confirms a verdict appeal
+// first and completes it when it releases the outcome, so from here on the
+// public prosecution has a court of appeals verdict to work with.
+//
+// A withdrawn appeal is not a completed one. An appeal of a ruling (appeal
+// type RULING) is kept out by the appeal type; a verdict appeal the court
+// concludes with a ruling rather than a judgment is admitted like any other.
+//
+// Correlated to "Case".id, so it can be asked from a where on the case and
+// from a where on a defendants include alike, and survives the subSELECT that
+// a LIMIT forces.
+export const buildHasCompletedVerdictAppealCondition = (exists: boolean) =>
+  Sequelize.literal(`
+    ${exists ? '' : 'NOT'} EXISTS (
+      SELECT 1
+      FROM "appeal_case" ac
+      WHERE ac."case_id" = "Case"."id"
+        AND ac."appeal_type" = '${AppealCaseType.VERDICT}'
+        AND ac."appeal_state" = '${AppealCaseState.COMPLETED}'
     )
   `)
