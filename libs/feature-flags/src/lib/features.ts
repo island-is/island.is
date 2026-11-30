@@ -34,7 +34,6 @@ export enum Features {
   pensionSupplementEnabled = 'isPensionSupplementEnabled',
   fireCompensationAppraisalEnabled = 'isFireCompensationAppraisalEnabled',
   fireCompensationAppraisalSdfRollout = 'isFireCompensationAppraisalSdfRolloutEnabled',
-  ExemptionForTransportation = 'isExemptionForTransportationEnabled',
   TerminateRentalAgreementEnabled = 'isterminaterentalagreementsenabled',
   fundingGovernmentProjectsEnabled = 'isFundingGovernmentProjectsEnabled',
   estateReviewEnabled = 'isEstateReviewEnabled',
