@@ -141,9 +141,11 @@ const buildService = (
   const audit = jest.fn()
   const applicationService = { update: jest.fn() }
   const applicationActionService = {
-    performActionOnApplication: jest
-      .fn()
-      .mockResolvedValue({ hasError: false }),
+    performActionOnApplication: jest.fn().mockResolvedValue({
+      hasError: false,
+      performed: [provider.actionId],
+      updatedApplication: application,
+    }),
     performEphemeralActionOnApplication: jest
       .fn()
       .mockResolvedValue({ hasError: false, updatedApplication: application }),
@@ -249,18 +251,51 @@ describe('SdfScreenService audit', () => {
       })
     })
 
-    it('records no data provider that failed', async () => {
+    it('records a data provider that failed, as run and as failed, and still fails the request', async () => {
       const application = createApplication({ name: 'Jón' })
       const { service, audit, applicationActionService, user } =
         buildService(application)
       applicationActionService.performActionOnApplication.mockResolvedValue({
         hasError: true,
         error: 'failed',
+        performed: [provider.actionId],
+        updatedApplication: {
+          ...application,
+          externalData: {
+            [provider.externalDataId]: { status: 'failure' },
+          },
+        },
       })
 
       await expect(
         service.persistAnswersAndAdvance(application.id, {}, 'is', user, 'edp'),
-      ).rejects.toThrow()
+      ).rejects.toThrow('failed')
+
+      expect(audit).toHaveBeenCalledWith({
+        auth: user,
+        action: 'updateExternalData',
+        resources: application.id,
+        meta: { providers: [provider.actionId], failed: [provider.actionId] },
+      })
+    })
+
+    it('records nothing when no data provider ran', async () => {
+      const application = createApplication({ name: 'Jón' })
+      const { service, audit, applicationActionService, user } =
+        buildService(application)
+      applicationActionService.performActionOnApplication.mockResolvedValue({
+        hasError: false,
+        performed: [],
+        updatedApplication: application,
+      })
+
+      await service.persistAnswersAndAdvance(
+        application.id,
+        {},
+        'is',
+        user,
+        'edp',
+      )
 
       expect(audit).not.toHaveBeenCalled()
     })

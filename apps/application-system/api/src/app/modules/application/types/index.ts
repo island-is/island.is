@@ -28,6 +28,9 @@ export interface TemplateAPIModuleActionResult {
   updatedApplication: Application
   hasError: boolean
   error?: ProviderErrorReason | StaticText
+  // The action ids of the template APIs that ran: those the event triggers.
+  // Only set by `performActionOnApplication`.
+  performed?: string[]
 }
 
 export interface ChargeResult {

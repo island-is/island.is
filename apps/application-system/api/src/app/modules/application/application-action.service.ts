@@ -59,8 +59,11 @@ export class ApplicationActionService {
       return {
         updatedApplication: application,
         hasError: false,
+        performed: [],
       }
     }
+
+    const performed = apis.map((api) => api.actionId)
 
     this.logger.info(
       `Performing actions ${apis
@@ -95,6 +98,7 @@ export class ApplicationActionService {
           updatedApplication,
           hasError: true,
           error: result.reason,
+          performed,
         }
       }
     }
@@ -106,6 +110,7 @@ export class ApplicationActionService {
     return {
       updatedApplication,
       hasError: false,
+      performed,
     }
   }
 

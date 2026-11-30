@@ -1265,6 +1265,30 @@ export class SdfScreenService {
         locale,
         'SUBMIT',
       )
+    // The results, a failure included, are stored before an error is reported,
+    // so the providers that ran are recorded whether or not the run failed.
+    const performed = result.performed ?? []
+    if (performed.length > 0) {
+      const failed = templateApis
+        .filter((api) => performed.includes(api.actionId))
+        .filter(
+          (api) =>
+            result.updatedApplication.externalData[
+              api.resolveExternalDataId(
+                result.updatedApplication,
+                user.nationalId,
+              )
+            ]?.status === 'failure',
+        )
+        .map((api) => api.actionId)
+      this.auditService.audit({
+        auth: user,
+        action: 'updateExternalData',
+        resources: application.id,
+        meta: { providers: performed, ...(failed.length > 0 && { failed }) },
+      })
+    }
+
     if (result.hasError) {
       throw new Error(
         typeof result.error === 'string'
@@ -1272,14 +1296,6 @@ export class SdfScreenService {
           : 'Failed to fetch external data',
       )
     }
-
-    // Records which data providers ran and stored their results.
-    this.auditService.audit({
-      auth: user,
-      action: 'updateExternalData',
-      resources: application.id,
-      meta: { providers: templateApis.map((api) => api.actionId) },
-    })
     return true
   }
 
