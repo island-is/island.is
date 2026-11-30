@@ -11,9 +11,7 @@ const CLIENT_IDS = ['@island.is/native-app', '@island.is/island.dev-appid']
 
 const addToExistingClients = async (queryInterface: QueryInterface) => {
   for (const clientId of CLIENT_IDS) {
-    const [
-      clients,
-    ] = await queryInterface.sequelize.query(
+    const [clients] = await queryInterface.sequelize.query(
       'select 1 from client where client_id = :clientId',
       { replacements: { clientId } },
     )
