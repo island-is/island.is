@@ -11,9 +11,7 @@ import {
   DEFENDER_INDICTMENT_CASE_STATEMENT_ROUTE,
   getStandardUserDashboardRoute,
 } from '@island.is/judicial-system/consts'
-import {
-  formatDate,
-} from '@island.is/judicial-system/formatters'
+import { formatDate } from '@island.is/judicial-system/formatters'
 import {
   Feature,
   hasFiledAppealStatement,
