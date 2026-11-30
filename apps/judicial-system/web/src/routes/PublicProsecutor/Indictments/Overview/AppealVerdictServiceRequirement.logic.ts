@@ -1,3 +1,6 @@
+import { TIME_FORMAT } from '@island.is/judicial-system/consts'
+import { formatDate } from '@island.is/judicial-system/formatters'
+import { isSuccessfulVerdictServiceStatus } from '@island.is/judicial-system/types'
 import type { WorkingCase } from '@island.is/judicial-system-web/src/components'
 import type {
   AppealVerdict,
@@ -6,6 +9,7 @@ import type {
 import {
   AppealCaseState,
   ServiceRequirement,
+  VerdictServiceStatus,
 } from '@island.is/judicial-system-web/src/graphql/schema'
 import { getStandingAppealSummonsDefendants } from '../AppealSummons/AppealSummons.logic'
 
@@ -94,3 +98,89 @@ export const mergeAppealVerdict = (
       : defendant,
   ),
 })
+
+// Rows handed to the police whose delivery status has not come back yet.
+export const hasAppealVerdictAwaitingServiceStatus = (
+  defendants: Pick<Defendant, 'appealVerdicts'>[] | null | undefined,
+): boolean =>
+  (defendants ?? []).some((defendant) => {
+    const appealVerdict = getAppealVerdict(defendant)
+
+    return Boolean(
+      appealVerdict?.externalPoliceDocumentId && !appealVerdict.serviceStatus,
+    )
+  })
+
+export type AppealVerdictServiceBanner = {
+  key: string
+  title: string
+  message: string
+  type: 'info' | 'success' | 'error'
+}
+
+const formatDateAndTime = (date: string): string =>
+  `${formatDate(date)} kl. ${formatDate(date, TIME_FORMAT)}`
+
+// One banner per defendant whose Landsréttur verdict is being served, showing
+// whether it is still in the service process, has been served or failed.
+export const getAppealVerdictServiceBanners = (
+  defendants: Pick<Defendant, 'id' | 'name' | 'appealVerdicts'>[],
+): AppealVerdictServiceBanner[] => {
+  const banners: AppealVerdictServiceBanner[] = []
+
+  for (const defendant of defendants) {
+    const appealVerdict = getAppealVerdict(defendant)
+
+    if (
+      appealVerdict?.serviceRequirement !== ServiceRequirement.REQUIRED ||
+      !(
+        appealVerdict.externalPoliceDocumentId ||
+        appealVerdict.sentToServiceDate
+      )
+    ) {
+      continue
+    }
+
+    const suffix = defendant.name ? ` - ${defendant.name}` : ''
+    const key = `${defendant.id}_appeal_verdict_service_banner`
+
+    if (appealVerdict.serviceStatus === VerdictServiceStatus.FAILED) {
+      banners.push({
+        key,
+        type: 'error',
+        title: `Birting dóms Landsréttar mistókst${suffix}`,
+        message: appealVerdict.comment?.trim()
+          ? appealVerdict.comment
+          : 'Ekki tókst að birta dóminn',
+      })
+    } else if (isSuccessfulVerdictServiceStatus(appealVerdict.serviceStatus)) {
+      const isLegalPaper =
+        appealVerdict.serviceStatus === VerdictServiceStatus.LEGAL_PAPER
+      const servedAt = appealVerdict.serviceDate
+        ? isLegalPaper
+          ? formatDate(appealVerdict.serviceDate)
+          : formatDateAndTime(appealVerdict.serviceDate)
+        : undefined
+
+      banners.push({
+        key,
+        type: 'success',
+        title: isLegalPaper
+          ? `Dómur Landsréttar birtur í Lögbirtingablaðinu${suffix}`
+          : `Dómur Landsréttar birtur${suffix}`,
+        message: servedAt ? `Birt ${servedAt}` : 'Birt',
+      })
+    } else if (appealVerdict.sentToServiceDate) {
+      banners.push({
+        key,
+        type: 'info',
+        title: `Dómur Landsréttar í birtingarferli${suffix}`,
+        message: `Dómur fór í birtingu ${formatDateAndTime(
+          appealVerdict.sentToServiceDate,
+        )}`,
+      })
+    }
+  }
+
+  return banners
+}

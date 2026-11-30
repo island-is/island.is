@@ -1,10 +1,16 @@
+import type { MockedResponse } from '@apollo/client/testing'
 import { MockedProvider } from '@apollo/client/testing'
 import { render, screen, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { useState } from 'react'
 
 import { formatDate } from '@island.is/judicial-system/formatters'
 import { Feature } from '@island.is/judicial-system/types'
 import type { WorkingCase } from '@island.is/judicial-system-web/src/components'
-import { FeatureContext } from '@island.is/judicial-system-web/src/components'
+import {
+  FeatureContext,
+  FormContext,
+} from '@island.is/judicial-system-web/src/components'
 import {
   AppealCaseState,
   AppealCourtSessionType,
@@ -15,7 +21,9 @@ import {
   CaseType,
   ServiceRequirement,
   UserRole,
+  VerdictServiceStatus,
 } from '@island.is/judicial-system-web/src/graphql/schema'
+import { SyncAppealVerdictServiceStatusesDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/syncAppealVerdictServiceStatuses.generated'
 import {
   mockCase,
   mockCaseTableMembershipQuery,
@@ -39,6 +47,35 @@ jest.mock('next/router', () => ({
 }))
 
 window.scrollTo = jest.fn()
+
+// Keeps the working case in state so merges done through setWorkingCase show
+// up in the rendered page, unlike the static wrapper in the shared helpers.
+const StatefulFormContext = ({
+  theCase,
+  children,
+}: {
+  theCase: WorkingCase
+  children: ReactNode
+}) => {
+  const [workingCase, setWorkingCase] = useState(theCase)
+
+  return (
+    <FormContext.Provider
+      value={{
+        workingCase,
+        setWorkingCase,
+        isLoadingWorkingCase: false,
+        caseNotFound: false,
+        isCaseUpToDate: true,
+        refreshCase: jest.fn(),
+        getCase: jest.fn(),
+        isCreating: false,
+      }}
+    >
+      {children}
+    </FormContext.Provider>
+  )
+}
 
 describe('PublicProsecutor Overview', () => {
   it('should not render a verdict timeline card for a defendant whose indictment was cancelled or dismissed (completed for some)', async () => {
@@ -276,25 +313,28 @@ describe('PublicProsecutor Overview', () => {
       theCase,
       features = [Feature.INDICTMENT_APPEAL],
       userRole = UserRole.PUBLIC_PROSECUTOR_STAFF,
+      extraMocks = [],
     }: {
       theCase: WorkingCase
       features?: Feature[]
       userRole?: UserRole
+      extraMocks?: MockedResponse[]
     }) =>
       render(
         <MockedProvider
           mocks={[
             ...mockCaseTableMembershipQuery('test_id'),
             ...mockProsecutorSelectionUsersQuery,
+            ...extraMocks,
           ]}
           addTypename={false}
         >
           <FeatureContext.Provider value={{ features, isLoading: false }}>
             <UserContextWrapper userRole={userRole}>
               <IntlProviderWrapper>
-                <FormContextWrapper theCase={theCase}>
+                <StatefulFormContext theCase={theCase}>
                   <Overview />
-                </FormContextWrapper>
+                </StatefulFormContext>
               </IntlProviderWrapper>
             </UserContextWrapper>
           </FeatureContext.Provider>
@@ -374,6 +414,78 @@ describe('PublicProsecutor Overview', () => {
 
       expect(
         await screen.findByRole('button', { name: 'Leiðrétta ákvörðun' }),
+      ).toBeInTheDocument()
+    })
+
+    it('tells staff when service of the verdict failed', async () => {
+      renderOverview({
+        theCase: completedCase([
+          {
+            id: 'appeal_verdict_id',
+            defendantId: 'defendant_id',
+            serviceRequirement: ServiceRequirement.REQUIRED,
+            sentToServiceDate: '2026-08-17T10:00:00.000Z',
+            externalPoliceDocumentId: 'police_document_id',
+            serviceStatus: VerdictServiceStatus.FAILED,
+          },
+        ]),
+      })
+
+      expect(
+        await screen.findByText(
+          'Birting dóms Landsréttar mistókst - Jón Sigurður Jónsson',
+        ),
+      ).toBeInTheDocument()
+    })
+
+    it('quietly syncs the service status and shows the served banner', async () => {
+      const syncedAppealVerdict = {
+        id: 'appeal_verdict_id',
+        caseId: 'test_id',
+        defendantId: 'defendant_id',
+        serviceRequirement: ServiceRequirement.REQUIRED,
+        serviceStatus: VerdictServiceStatus.ELECTRONICALLY,
+        serviceDate: '2026-08-18T10:00:00.000Z',
+        sentToServiceDate: '2026-08-17T10:00:00.000Z',
+        externalPoliceDocumentId: 'police_document_id',
+        appealDecision: null,
+        serviceInformationForDefendant: null,
+        servedBy: null,
+        comment: null,
+      }
+
+      renderOverview({
+        theCase: completedCase([
+          {
+            id: 'appeal_verdict_id',
+            defendantId: 'defendant_id',
+            serviceRequirement: ServiceRequirement.REQUIRED,
+            sentToServiceDate: '2026-08-17T10:00:00.000Z',
+            externalPoliceDocumentId: 'police_document_id',
+          },
+        ]),
+        extraMocks: [
+          {
+            request: {
+              query: SyncAppealVerdictServiceStatusesDocument,
+              variables: { input: { caseId: 'test_id' } },
+            },
+            result: {
+              data: { syncAppealVerdictServiceStatuses: [syncedAppealVerdict] },
+            },
+          },
+        ],
+      })
+
+      expect(
+        await screen.findByText(
+          'Dómur Landsréttar í birtingarferli - Jón Sigurður Jónsson',
+        ),
+      ).toBeInTheDocument()
+      expect(
+        await screen.findByText(
+          'Dómur Landsréttar birtur - Jón Sigurður Jónsson',
+        ),
       ).toBeInTheDocument()
     })
 

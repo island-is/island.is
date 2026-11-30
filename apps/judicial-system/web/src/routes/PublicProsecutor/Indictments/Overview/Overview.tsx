@@ -16,6 +16,7 @@ import {
   canDefendantAppealVerdict,
   Feature,
   isPublicProsecutionOfficeUser,
+  isPublicProsecutionUser,
   isRulingOrDismissalCase,
 } from '@island.is/judicial-system/types'
 import { core, titles } from '@island.is/judicial-system-web/messages'
@@ -66,6 +67,8 @@ import {
   areAllAppealVerdictsDecided,
   getAppealVerdictDefendantIdsToServe,
   getAppealVerdictDefendants,
+  getAppealVerdictServiceBanners,
+  hasAppealVerdictAwaitingServiceStatus,
   hasAppealVerdictBeenSent,
   isAppealVerdictDecisionVisible,
   isAppealVerdictWithPolice,
@@ -84,8 +87,11 @@ export const Overview = () => {
   const { formatMessage: fm } = useIntl()
   const { updateCase } = useCase()
   const { syncAppealSummonsServiceStatuses } = useAppealSummons()
-  const { sendAppealVerdictToService, isSendingAppealVerdictToService } =
-    useAppealVerdict()
+  const {
+    sendAppealVerdictToService,
+    syncAppealVerdictServiceStatuses,
+    isSendingAppealVerdictToService,
+  } = useAppealVerdict()
   const { workingCase, setWorkingCase, isLoadingWorkingCase, caseNotFound } =
     useContext(FormContext)
 
@@ -164,6 +170,45 @@ export const Overview = () => {
           },
         }
       })
+    }
+
+    void sync()
+
+    return () => {
+      cancelled = true
+    }
+    // Sync once after the case query settles; later merges must not re-trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workingCase.id, isLoadingWorkingCase])
+
+  // Quietly refresh the delivery status of Landsréttur verdicts the police are
+  // still serving. The hook swallows failures, so nothing is shown on error.
+  useEffect(() => {
+    if (
+      isLoadingWorkingCase ||
+      !hasAppealVerdictAwaitingServiceStatus(workingCase.defendants)
+    ) {
+      return
+    }
+
+    let cancelled = false
+
+    const sync = async () => {
+      const syncedAppealVerdicts = await syncAppealVerdictServiceStatuses(
+        workingCase.id,
+      )
+
+      if (cancelled || !syncedAppealVerdicts?.length) {
+        return
+      }
+
+      setWorkingCase((previous) =>
+        syncedAppealVerdicts.reduce(
+          (updated, appealVerdict) =>
+            mergeAppealVerdict(updated, appealVerdict),
+          previous,
+        ),
+      )
     }
 
     void sync()
@@ -328,6 +373,11 @@ export const Overview = () => {
 
   const appealSummonsServiceBanners =
     getAppealSummonsServiceBanners(workingCase)
+  // Defenders are not shown the Landsréttur verdict service banners yet.
+  const appealVerdictServiceBanners =
+    isPublicProsecutionOfficeUser(user) || isPublicProsecutionUser(user)
+      ? getAppealVerdictServiceBanners(appealVerdictDefendants)
+      : []
 
   return (
     <PageLayout
@@ -354,6 +404,14 @@ export const Overview = () => {
         <div className={stack({ gap: 5 })}>
           <div className={stack({ gap: 2 })}>
             {appealSummonsServiceBanners.map((banner) => (
+              <AlertMessage
+                key={banner.key}
+                type={banner.type}
+                title={banner.title}
+                message={banner.message}
+              />
+            ))}
+            {appealVerdictServiceBanners.map((banner) => (
               <AlertMessage
                 key={banner.key}
                 type={banner.type}

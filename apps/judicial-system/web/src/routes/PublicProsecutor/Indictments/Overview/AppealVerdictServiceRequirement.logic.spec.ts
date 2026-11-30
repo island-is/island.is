@@ -1,0 +1,141 @@
+import {
+  ServiceRequirement,
+  VerdictServiceStatus,
+} from '@island.is/judicial-system-web/src/graphql/schema'
+import type {
+  AppealVerdict,
+  Defendant,
+} from '@island.is/judicial-system-web/src/graphql/schema'
+
+import {
+  getAppealVerdictServiceBanners,
+  hasAppealVerdictAwaitingServiceStatus,
+} from './AppealVerdictServiceRequirement.logic'
+
+const makeDefendant = (
+  appealVerdict?: Partial<AppealVerdict>,
+): Pick<Defendant, 'id' | 'name' | 'appealVerdicts'> => ({
+  id: 'defendant-id',
+  name: 'Jón Jónsson',
+  appealVerdicts: appealVerdict
+    ? [{ id: 'verdict-id', ...appealVerdict }]
+    : undefined,
+})
+
+describe('getAppealVerdictServiceBanners', () => {
+  it('returns nothing when the verdict has not been sent', () => {
+    expect(
+      getAppealVerdictServiceBanners([
+        makeDefendant({ serviceRequirement: ServiceRequirement.REQUIRED }),
+        makeDefendant(),
+      ]),
+    ).toEqual([])
+  })
+
+  it('returns nothing when service is not required', () => {
+    expect(
+      getAppealVerdictServiceBanners([
+        makeDefendant({
+          serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+          externalPoliceDocumentId: 'doc',
+          sentToServiceDate: '2026-06-01T10:00:00.000Z',
+        }),
+      ]),
+    ).toEqual([])
+  })
+
+  it('shows an info banner while the verdict is in the service process', () => {
+    const banners = getAppealVerdictServiceBanners([
+      makeDefendant({
+        serviceRequirement: ServiceRequirement.REQUIRED,
+        externalPoliceDocumentId: 'doc',
+        sentToServiceDate: '2026-06-01T10:00:00.000Z',
+      }),
+    ])
+
+    expect(banners).toHaveLength(1)
+    expect(banners[0]).toMatchObject({
+      type: 'info',
+      title: 'Dómur Landsréttar í birtingarferli - Jón Jónsson',
+    })
+    expect(banners[0].message).toContain('Dómur fór í birtingu 01.06.2026')
+  })
+
+  it('shows a success banner when the verdict has been served', () => {
+    const banners = getAppealVerdictServiceBanners([
+      makeDefendant({
+        serviceRequirement: ServiceRequirement.REQUIRED,
+        externalPoliceDocumentId: 'doc',
+        sentToServiceDate: '2026-06-01T10:00:00.000Z',
+        serviceStatus: VerdictServiceStatus.ELECTRONICALLY,
+        serviceDate: '2026-06-02T10:00:00.000Z',
+      }),
+    ])
+
+    expect(banners).toHaveLength(1)
+    expect(banners[0]).toMatchObject({
+      type: 'success',
+      title: 'Dómur Landsréttar birtur - Jón Jónsson',
+    })
+    expect(banners[0].message).toContain('Birt 02.06.2026')
+  })
+
+  it('shows the legal paper wording for publication in the Lögbirtingablað', () => {
+    const [banner] = getAppealVerdictServiceBanners([
+      makeDefendant({
+        serviceRequirement: ServiceRequirement.REQUIRED,
+        externalPoliceDocumentId: 'doc',
+        serviceStatus: VerdictServiceStatus.LEGAL_PAPER,
+        serviceDate: '2026-06-02T10:00:00.000Z',
+      }),
+    ])
+
+    expect(banner).toMatchObject({
+      type: 'success',
+      title: 'Dómur Landsréttar birtur í Lögbirtingablaðinu - Jón Jónsson',
+      message: 'Birt 02.06.2026',
+    })
+  })
+
+  it('shows an error banner with the comment when service failed', () => {
+    const [banner] = getAppealVerdictServiceBanners([
+      makeDefendant({
+        serviceRequirement: ServiceRequirement.REQUIRED,
+        externalPoliceDocumentId: 'doc',
+        sentToServiceDate: '2026-06-01T10:00:00.000Z',
+        serviceStatus: VerdictServiceStatus.FAILED,
+        comment: 'Fannst ekki',
+      }),
+    ])
+
+    expect(banner).toMatchObject({
+      type: 'error',
+      title: 'Birting dóms Landsréttar mistókst - Jón Jónsson',
+      message: 'Fannst ekki',
+    })
+  })
+})
+
+describe('hasAppealVerdictAwaitingServiceStatus', () => {
+  it('is true when the police hold the document and no status is known', () => {
+    expect(
+      hasAppealVerdictAwaitingServiceStatus([
+        makeDefendant({ externalPoliceDocumentId: 'doc' }),
+      ]),
+    ).toBe(true)
+  })
+
+  it('is false when a status is known, nothing was sent or no defendants exist', () => {
+    expect(
+      hasAppealVerdictAwaitingServiceStatus([
+        makeDefendant({
+          externalPoliceDocumentId: 'doc',
+          serviceStatus: VerdictServiceStatus.IN_PERSON,
+        }),
+        makeDefendant({ serviceRequirement: ServiceRequirement.REQUIRED }),
+        makeDefendant(),
+      ]),
+    ).toBe(false)
+    expect(hasAppealVerdictAwaitingServiceStatus(undefined)).toBe(false)
+  })
+})
