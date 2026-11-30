@@ -38,13 +38,13 @@ describe('applyAppealVerdictUpdate', () => {
       serviceRequirement: ServiceRequirement.REQUIRED,
     })
 
-    expect(getAppealVerdict(updated.defendants?.[0] as Defendant)).toMatchObject(
-      {
-        defendantId: 'defendant-id',
-        serviceRequirement: ServiceRequirement.REQUIRED,
-        appealDecision: null,
-      },
-    )
+    expect(
+      getAppealVerdict(updated.defendants?.[0] as Defendant),
+    ).toMatchObject({
+      defendantId: 'defendant-id',
+      serviceRequirement: ServiceRequirement.REQUIRED,
+      appealDecision: null,
+    })
   })
 
   it('keeps information checkboxes when only that field is patched', () => {
@@ -61,9 +61,7 @@ describe('applyAppealVerdictUpdate', () => {
 
     const updated = applyAppealVerdictUpdate(withRequired, {
       defendantId: 'defendant-id',
-      serviceInformationForDefendant: [
-        InformationForDefendant.FINES_AND_COSTS,
-      ],
+      serviceInformationForDefendant: [InformationForDefendant.FINES_AND_COSTS],
     })
 
     expect(
