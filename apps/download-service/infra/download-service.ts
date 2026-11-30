@@ -1,7 +1,8 @@
-import { ServiceBuilder, ref, service } from '../../../infra/src/dsl/dsl'
+import { ref, service, ServiceBuilder } from '../../../infra/src/dsl/dsl'
 import {
   Base,
   Client,
+  DirectorateOfEquality,
   DistrictCommissionersLicenses,
   DistrictCommissionersPCard,
   Education,
@@ -10,6 +11,7 @@ import {
   HealthInsurance,
   MmsPrimarySchool,
   RentalService,
+  RskKilometerFee,
   UniversityCareers,
   Vehicles,
   VMSTUnemployment,
@@ -75,6 +77,7 @@ export const serviceSetup = (services: {
       HealthDirectorateHealthService,
       HealthInsurance,
       Vehicles,
+      RskKilometerFee,
       UniversityCareers,
       WorkMachines,
       Education,
@@ -83,6 +86,7 @@ export const serviceSetup = (services: {
       RentalService,
       MmsPrimarySchool,
       VMSTUnemployment,
+      DirectorateOfEquality,
     )
     .ingress({
       primary: {

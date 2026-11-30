@@ -94,8 +94,8 @@ export class FieldSettings {
   @Field(() => String, { nullable: true })
   familyType?: string
 
-  @Field(() => Boolean, { nullable: true })
-  hasDescription?: boolean
+  @Field(() => LanguageType, { nullable: true })
+  subLabel?: LanguageType
 
   @Field(() => Boolean, { nullable: true })
   isAddressRequired?: boolean

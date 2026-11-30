@@ -18,9 +18,9 @@ import {
   CaseTitleInfoAndTags,
   Conclusion,
   conclusion,
+  ExplanationText,
   FormContentContainer,
   FormContext,
-  MarkdownWrapper,
   PageHeader,
   PageLayout,
   PdfButton,
@@ -113,9 +113,9 @@ export const CaseOverview = () => {
                     },
                   )}
                   message={
-                    <MarkdownWrapper
-                      markdown={workingCase.caseModifiedExplanation}
-                      textProps={{ variant: 'small' }}
+                    <ExplanationText
+                      explanation={workingCase.caseModifiedExplanation}
+                      variant="small"
                     />
                   }
                 />
@@ -249,17 +249,18 @@ export const CaseOverview = () => {
                         <Text>{strings.unsignedRuling}</Text>
                       )}
                     </PdfButton>
-                    <Box marginTop={7}>
-                      <ZipButton
-                        caseId={workingCase.id}
-                        courtCaseNumber={workingCase.courtCaseNumber}
-                      />
-                    </Box>
                   </>
                 )}
               </Box>
             </Box>
           )}
+          <Box marginBottom={10}>
+            <ZipButton
+              caseId={workingCase.id}
+              courtCaseNumber={workingCase.courtCaseNumber}
+              policeCaseNumbers={workingCase.policeCaseNumbers}
+            />
+          </Box>
         </FormContentContainer>
         {appealModals}
       </PageLayout>

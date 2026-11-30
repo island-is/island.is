@@ -701,6 +701,12 @@ export interface SubmitField extends BaseField {
     | ((event?: string) => boolean)
   readonly renderLongErrors?: boolean
   formatLongErrorMessage?: (message: string) => string
+  /**
+   * When the submit actions are placed in the footer, the footer sticks to the
+   * bottom of the viewport while the screen content is taller than the viewport.
+   * Enabled by default, set to false to opt out.
+   */
+  readonly stickyFooter?: boolean
 }
 
 export interface DividerField extends BaseField {
@@ -1140,7 +1146,7 @@ export interface InteractiveTableField extends BaseField {
   header:
     | InteractiveTableHeaderCell[]
     | ((application: Application) => InteractiveTableHeaderCell[])
-  rows: StaticText[][] | ((application: Application) => StaticText[][])
+  rows: MaybeWithApplicationAndFieldAndLocale<StaticText[][]>
   titleVariant?: TitleVariants
   selectable?: boolean
   inputColumn?: {
@@ -1366,6 +1372,7 @@ export interface OverviewField extends BaseField {
     userNationalId: string,
     apolloClient: ApolloClient<object>,
     locale: Locale,
+    application?: Application,
   ) => Promise<KeyValueItem[]>
   attachments?: (
     answers: FormValue,

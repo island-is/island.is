@@ -412,20 +412,12 @@ export class CaseService {
     user: TUser,
   ): void {
     for (const defendant of theCase.defendants ?? []) {
-      queueMessagesAfterCommit(
-        {
-          type: MessageType.DELIVERY_TO_COURT_DEFENDANT,
-          user,
-          caseId: theCase.id,
-          elementId: defendant.id,
-        },
-        {
-          type: MessageType.DELIVERY_TO_COURT_REQUEST_DEFENDANT,
-          user,
-          caseId: theCase.id,
-          elementId: defendant.id,
-        },
-      )
+      queueMessagesAfterCommit({
+        type: MessageType.DELIVERY_TO_COURT_REQUEST_DEFENDANT,
+        user,
+        caseId: theCase.id,
+        elementId: defendant.id,
+      })
     }
   }
 
@@ -1453,8 +1445,13 @@ export class CaseService {
     return this.caseRepositoryService.findConnectedIndictmentCases(theCase)
   }
 
-  getCandidateMergeCases(theCase: Case): Promise<Case[]> {
-    return this.caseRepositoryService.findCandidateMergeCases(theCase)
+  getCandidateMergeCases(
+    theCase: Case,
+    transaction?: Transaction,
+  ): Promise<Case[]> {
+    return this.caseRepositoryService.findCandidateMergeCases(theCase, {
+      transaction,
+    })
   }
 
   async create(
