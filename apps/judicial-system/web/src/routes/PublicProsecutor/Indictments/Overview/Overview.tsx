@@ -41,6 +41,7 @@ import {
   VerdictTimelineCard,
 } from '@island.is/judicial-system-web/src/components'
 import { getAppealSummonsServiceBanners } from '@island.is/judicial-system-web/src/components/VerdictAppealFiles/VerdictAppealFiles.logic'
+import type { FormFooterAction } from '@island.is/judicial-system-web/src/components/FormFooter/FormFooter'
 import VerdictStatusAlert from '@island.is/judicial-system-web/src/components/VerdictStatusAlert/VerdictStatusAlert'
 import {
   AppealCaseState,
@@ -55,10 +56,22 @@ import {
 } from '@island.is/judicial-system-web/src/routes/PublicProsecutor/components/utils'
 import {
   useAppealSummons,
+  useAppealVerdict,
   useCase,
 } from '@island.is/judicial-system-web/src/utils/hooks'
 import { stack } from '@island.is/judicial-system-web/src/utils/styles/recipes.css'
 
+import AppealVerdictServiceRequirement from './AppealVerdictServiceRequirement'
+import {
+  areAllAppealVerdictsDecided,
+  getAppealVerdictDefendantIdsToServe,
+  getAppealVerdictDefendants,
+  hasAppealVerdictBeenSent,
+  isAppealVerdictDecisionVisible,
+  isAppealVerdictWithPolice,
+  mergeAppealVerdict,
+} from './AppealVerdictServiceRequirement.logic'
+import { strings as appealVerdictStrings } from './AppealVerdictServiceRequirement.strings'
 import { AppealProsecutorSelector } from './AppealProsecutorSelector'
 import { IndictmentReviewerSelector } from './IndictmentReviewerSelector'
 import { getPublicProsecutorOverviewAssignMode } from './Overview.logic'
@@ -71,6 +84,8 @@ export const Overview = () => {
   const { formatMessage: fm } = useIntl()
   const { updateCase } = useCase()
   const { syncAppealSummonsServiceStatuses } = useAppealSummons()
+  const { sendAppealVerdictToService, isSendingAppealVerdictToService } =
+    useAppealVerdict()
   const { workingCase, setWorkingCase, isLoadingWorkingCase, caseNotFound } =
     useContext(FormContext)
 
@@ -82,6 +97,15 @@ export const Overview = () => {
   const [confirmationModal, setConfirmationModal] = useState<
     ModalId | undefined
   >()
+
+  const [
+    isAppealVerdictDecisionConfirmed,
+    setIsAppealVerdictDecisionConfirmed,
+  ] = useState(false)
+  const [isCorrectingAppealVerdict, setIsCorrectingAppealVerdict] =
+    useState(false)
+  const [isAppealVerdictModalVisible, setIsAppealVerdictModalVisible] =
+    useState(false)
 
   const assignMode = isPublicProsecutionOfficeUser(user)
     ? getPublicProsecutorOverviewAssignMode(workingCase)
@@ -177,6 +201,75 @@ export const Overview = () => {
     }
 
     setConfirmationModal(APPEAL_PROSECUTOR_ASSIGNED)
+  }
+
+  const isStaff = isPublicProsecutionOfficeUser(user)
+  const showAppealVerdictDecision =
+    features.includes(Feature.INDICTMENT_APPEAL) &&
+    isAppealVerdictDecisionVisible(workingCase)
+  const appealVerdictDefendants = getAppealVerdictDefendants(workingCase)
+  const allAppealVerdictsDecided = areAllAppealVerdictsDecided(
+    appealVerdictDefendants,
+  )
+  // Decisions lock after staff confirm them, and stay locked on a later visit
+  // once a verdict has been sent to service. Correcting unlocks them until the
+  // police hold the document.
+  const isAppealVerdictDecisionLocked =
+    allAppealVerdictsDecided &&
+    !isCorrectingAppealVerdict &&
+    (isAppealVerdictDecisionConfirmed ||
+      hasAppealVerdictBeenSent(appealVerdictDefendants))
+  const canCorrectAppealVerdictDecision =
+    isAppealVerdictDecisionLocked &&
+    !appealVerdictDefendants.some(isAppealVerdictWithPolice)
+  const appealVerdictIdsToServe = getAppealVerdictDefendantIdsToServe(
+    appealVerdictDefendants,
+  )
+
+  const confirmAppealVerdictDecision = async () => {
+    if (appealVerdictIdsToServe.length > 0) {
+      const sentAppealVerdicts = await sendAppealVerdictToService(
+        workingCase.id,
+        appealVerdictIdsToServe,
+      )
+
+      if (!sentAppealVerdicts) {
+        return
+      }
+
+      setWorkingCase((previous) =>
+        sentAppealVerdicts.reduce(
+          (updated, appealVerdict) =>
+            mergeAppealVerdict(updated, appealVerdict),
+          previous,
+        ),
+      )
+    }
+
+    setIsAppealVerdictDecisionConfirmed(true)
+    setIsCorrectingAppealVerdict(false)
+    setIsAppealVerdictModalVisible(false)
+  }
+
+  const appealVerdictFooterActions: FormFooterAction[] = []
+
+  if (showAppealVerdictDecision && isStaff) {
+    if (canCorrectAppealVerdictDecision) {
+      appealVerdictFooterActions.push({
+        text: appealVerdictStrings.correctDecision,
+        onClick: () => setIsCorrectingAppealVerdict(true),
+        variant: 'ghost',
+        testId: 'correctAppealVerdictDecisionButton',
+      })
+    } else if (!isAppealVerdictDecisionLocked) {
+      appealVerdictFooterActions.push({
+        text: appealVerdictStrings.confirmDecision,
+        icon: 'checkmark',
+        onClick: () => setIsAppealVerdictModalVisible(true),
+        disabled: !allAppealVerdictsDecided,
+        testId: 'confirmAppealVerdictDecisionButton',
+      })
+    }
   }
 
   const handleNavigationTo = useCallback(
@@ -301,6 +394,20 @@ export const Overview = () => {
                 conclusionText={workingCase.appealCase?.appealConclusion}
               />
             )}
+          {workingCase.verdictAppealCase?.appealState ===
+            AppealCaseState.COMPLETED &&
+            workingCase.verdictAppealCase.appealConclusion && (
+              <Conclusion
+                title="Dómsorð Landsréttar"
+                conclusionText={workingCase.verdictAppealCase.appealConclusion}
+              />
+            )}
+          {showAppealVerdictDecision && appealVerdictDefendants.length > 0 && (
+            <AppealVerdictServiceRequirement
+              defendants={appealVerdictDefendants}
+              disabled={!isStaff || isAppealVerdictDecisionLocked}
+            />
+          )}
           {features.includes(Feature.INDICTMENT_APPEAL) && (
             <VerdictAppealFiles />
           )}
@@ -326,8 +433,9 @@ export const Overview = () => {
       <FormContentContainer isFooter>
         <FormFooter
           previousUrl={getStandardUserDashboardRoute(user)}
-          actions={
-            assignMode === 'none'
+          actions={[
+            ...appealVerdictFooterActions,
+            ...(assignMode === 'none'
               ? []
               : [
                   {
@@ -335,7 +443,7 @@ export const Overview = () => {
                       id: core.continue,
                       defaultMessage: core.continue,
                     }),
-                    icon: 'arrowForward',
+                    icon: 'arrowForward' as const,
                     onClick:
                       assignMode === 'appealProsecutor'
                         ? assignAppealProsecutor
@@ -353,10 +461,33 @@ export const Overview = () => {
                     loading: isLoadingWorkingCase,
                     testId: 'continueButton',
                   },
-                ]
-          }
+                ]),
+          ]}
         />
       </FormContentContainer>
+      {isAppealVerdictModalVisible && (
+        <Modal
+          title={appealVerdictStrings.confirmModalTitle}
+          text={
+            appealVerdictIdsToServe.length > 0
+              ? appealVerdictStrings.confirmModalTextRequired
+              : appealVerdictStrings.confirmModalTextNotRequired
+          }
+          buttons={[
+            {
+              text: appealVerdictStrings.cancel,
+              onClick: () => setIsAppealVerdictModalVisible(false),
+              variant: 'ghost',
+            },
+            {
+              text: appealVerdictStrings.confirm,
+              icon: 'checkmark',
+              isLoading: isSendingAppealVerdictToService,
+              onClick: confirmAppealVerdictDecision,
+            },
+          ]}
+        />
+      )}
       {isReviewerAssignedModal(confirmationModal) && (
         <Modal
           title={strings.reviewerAssignedModalTitle}

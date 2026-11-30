@@ -8,10 +8,12 @@ import { FeatureContext } from '@island.is/judicial-system-web/src/components'
 import {
   AppealCaseState,
   AppealCourtSessionType,
+  AppealEventType,
   CaseFileCategory,
   CaseIndictmentRulingDecision,
   CaseState,
   CaseType,
+  ServiceRequirement,
   UserRole,
 } from '@island.is/judicial-system-web/src/graphql/schema'
 import {
@@ -234,6 +236,192 @@ describe('PublicProsecutor Overview', () => {
         screen.getByText(formatDate(preparatoryHearing, 'PPPp') ?? ''),
       ).toBeInTheDocument()
       expect(screen.getByText('Dómsalur 102')).toBeInTheDocument()
+    })
+  })
+
+  describe('the Landsréttur verdict service decision', () => {
+    const completedCase = (
+      appealVerdicts: NonNullable<
+        NonNullable<WorkingCase['defendants']>[number]['appealVerdicts']
+      > = [],
+    ): WorkingCase => ({
+      ...mockCase(CaseType.INDICTMENT),
+      state: CaseState.COMPLETED,
+      indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
+      defendants: [
+        {
+          id: 'defendant_id',
+          name: 'Jón Sigurður Jónsson',
+          nationalId: '0000000000',
+          appealVerdicts,
+        },
+      ],
+      verdictAppealCase: {
+        id: 'verdict_appeal_case_id',
+        appealState: AppealCaseState.COMPLETED,
+        appealConclusion: 'Hinn áfrýjaði dómur skal vera óraskaður.',
+        appealEventLogs: [
+          {
+            id: 'appealed_event_id',
+            eventType: AppealEventType.APPEALED,
+            userRole: UserRole.DEFENDER,
+            defendantId: 'defendant_id',
+            created: '2026-08-16T13:34:00.000Z',
+          },
+        ],
+      },
+    })
+
+    const renderOverview = ({
+      theCase,
+      features = [Feature.INDICTMENT_APPEAL],
+      userRole = UserRole.PUBLIC_PROSECUTOR_STAFF,
+    }: {
+      theCase: WorkingCase
+      features?: Feature[]
+      userRole?: UserRole
+    }) =>
+      render(
+        <MockedProvider
+          mocks={[
+            ...mockCaseTableMembershipQuery('test_id'),
+            ...mockProsecutorSelectionUsersQuery,
+          ]}
+          addTypename={false}
+        >
+          <FeatureContext.Provider value={{ features, isLoading: false }}>
+            <UserContextWrapper userRole={userRole}>
+              <IntlProviderWrapper>
+                <FormContextWrapper theCase={theCase}>
+                  <Overview />
+                </FormContextWrapper>
+              </IntlProviderWrapper>
+            </UserContextWrapper>
+          </FeatureContext.Provider>
+        </MockedProvider>,
+      )
+
+    it('lets staff choose how the Landsréttur verdict is served', async () => {
+      renderOverview({ theCase: completedCase() })
+
+      expect(
+        await screen.findByText(/Birta skal dómfellda dóminn/),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByText('Dómfelldi var viðstaddur dómsuppkvaðningu'),
+      ).toBeInTheDocument()
+      expect(screen.getByText('Birting dóms ekki þörf')).toBeInTheDocument()
+      expect(screen.getByText('Dómsorð Landsréttar')).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Staðfesta ákvörðun' }),
+      ).toBeDisabled()
+    })
+
+    it('shows the information checkboxes when service is required', async () => {
+      renderOverview({
+        theCase: completedCase([
+          {
+            id: 'appeal_verdict_id',
+            defendantId: 'defendant_id',
+            serviceRequirement: ServiceRequirement.REQUIRED,
+          },
+        ]),
+      })
+
+      expect(
+        await screen.findByText('Upplýsingagjöf til dómfellda'),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Staðfesta ákvörðun' }),
+      ).toBeEnabled()
+    })
+
+    it('does not offer correcting once the verdict is with the police', async () => {
+      renderOverview({
+        theCase: completedCase([
+          {
+            id: 'appeal_verdict_id',
+            defendantId: 'defendant_id',
+            serviceRequirement: ServiceRequirement.REQUIRED,
+            sentToServiceDate: '2026-08-17T10:00:00.000Z',
+            externalPoliceDocumentId: 'police_document_id',
+          },
+        ]),
+      })
+
+      expect(
+        await screen.findByText(/Birta skal dómfellda dóminn/),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Staðfesta ákvörðun' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Leiðrétta ákvörðun' }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('offers correcting a decision that is not yet with the police', async () => {
+      renderOverview({
+        theCase: completedCase([
+          {
+            id: 'appeal_verdict_id',
+            defendantId: 'defendant_id',
+            serviceRequirement: ServiceRequirement.REQUIRED,
+            sentToServiceDate: '2026-08-17T10:00:00.000Z',
+          },
+        ]),
+      })
+
+      expect(
+        await screen.findByRole('button', { name: 'Leiðrétta ákvörðun' }),
+      ).toBeInTheDocument()
+    })
+
+    it('stays away while the feature is hidden', async () => {
+      renderOverview({ theCase: completedCase(), features: [] })
+
+      expect(await screen.findAllByTestId('verdictTimelineCard')).toHaveLength(
+        1,
+      )
+      expect(
+        screen.queryByText(/Birta skal dómfellda dóminn/),
+      ).not.toBeInTheDocument()
+    })
+
+    it('stays away until the Landsréttur appeal is completed', async () => {
+      const theCase = completedCase()
+
+      renderOverview({
+        theCase: {
+          ...theCase,
+          verdictAppealCase: {
+            ...theCase.verdictAppealCase,
+            id: 'verdict_appeal_case_id',
+            appealState: AppealCaseState.RECEIVED,
+          },
+        },
+      })
+
+      expect(await screen.findAllByTestId('verdictTimelineCard')).toHaveLength(
+        1,
+      )
+      expect(
+        screen.queryByText(/Birta skal dómfellda dóminn/),
+      ).not.toBeInTheDocument()
+    })
+
+    it('does not let users outside the public prosecution office edit', async () => {
+      renderOverview({
+        theCase: completedCase(),
+        userRole: UserRole.PROSECUTOR,
+      })
+
+      expect(
+        await screen.findByText(/Birta skal dómfellda dóminn/),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Staðfesta ákvörðun' }),
+      ).not.toBeInTheDocument()
     })
   })
 })
