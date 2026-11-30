@@ -36,6 +36,7 @@ import {
   CaseRepositoryService,
 } from '../repository'
 import { PoliceUpdateAppealVerdictDto } from './dto/policeUpdateAppealVerdict.dto'
+import { UpdateAppealVerdictDto } from './dto/updateAppealVerdict.dto'
 import { DeliverResponse } from './models/deliver.response'
 
 @Injectable()
@@ -174,6 +175,92 @@ export class AppealVerdictService {
     }
 
     return created
+  }
+
+  // Staff record the service decision before the verdict is sent. Not-required
+  // outcomes never go to LOKE, so this persists the row without queuing a
+  // delivery; sendToService stays the only path that hands a verdict to police.
+  async update(
+    theCase: Case,
+    defendantId: string,
+    dto: UpdateAppealVerdictDto,
+    _user: User,
+    transaction: Transaction,
+  ): Promise<AppealVerdict> {
+    const appealCase = theCase.verdictAppealCase
+
+    if (!appealCase) {
+      throw new BadRequestException(
+        `Case ${theCase.id} has no verdict appeal case`,
+      )
+    }
+
+    if (appealCase.appealState !== AppealCaseState.COMPLETED) {
+      throw new BadRequestException(
+        `Verdict appeal case ${appealCase.id} must be completed before the COA verdict service decision can be updated`,
+      )
+    }
+
+    const isStandingAppellant = standingVerdictAppellants(appealCase).some(
+      (appellant) => appellant.defendantId === defendantId,
+    )
+
+    if (!isStandingAppellant) {
+      throw new BadRequestException(
+        `Defendant ${defendantId} is not a party to verdict appeal case ${appealCase.id}`,
+      )
+    }
+
+    const existing =
+      await this.appealVerdictRepositoryService.findByDefendantId(defendantId, {
+        transaction,
+      })
+
+    // Once LOKE has the document the police own the row.
+    if (existing?.externalPoliceDocumentId) {
+      throw new BadRequestException(
+        `Appeal verdict for defendant ${defendantId} has already been sent to service and can no longer be updated`,
+      )
+    }
+
+    const serviceRequirement =
+      dto.serviceRequirement ?? existing?.serviceRequirement ?? undefined
+
+    // An appeal decision only applies when the verdict needs no service, and
+    // information for the defendant only applies when it is served.
+    const appealDecision =
+      serviceRequirement &&
+      serviceRequirement !== ServiceRequirement.NOT_APPLICABLE
+        ? null
+        : dto.appealDecision
+    const serviceInformationForDefendant =
+      serviceRequirement && serviceRequirement !== ServiceRequirement.REQUIRED
+        ? null
+        : dto.serviceInformationForDefendant
+
+    const data = {
+      ...(dto.serviceRequirement !== undefined && {
+        serviceRequirement: dto.serviceRequirement,
+      }),
+      ...(appealDecision !== undefined && { appealDecision }),
+      ...(serviceInformationForDefendant !== undefined && {
+        serviceInformationForDefendant,
+      }),
+    }
+
+    return existing
+      ? this.appealVerdictRepositoryService.update(existing.id, data, {
+          transaction,
+        })
+      : this.appealVerdictRepositoryService.create(
+          {
+            caseId: theCase.id,
+            appealCaseId: appealCase.id,
+            defendantId,
+            ...data,
+          },
+          { transaction },
+        )
   }
 
   async deliverAppealVerdictToNationalCommissionersOffice({

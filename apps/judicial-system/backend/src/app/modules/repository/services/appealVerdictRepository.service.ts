@@ -11,6 +11,7 @@ import { type Logger, LOGGER_PROVIDER } from '@island.is/logging'
 
 import {
   HashAlgorithm,
+  InformationForDefendant,
   ServiceRequirement,
   VerdictAppealDecision,
   VerdictServiceStatus,
@@ -24,6 +25,8 @@ export type CreateAppealVerdict = {
   defendantId: string
   serviceRequirement?: ServiceRequirement
   sentToServiceDate?: Date
+  appealDecision?: VerdictAppealDecision | null
+  serviceInformationForDefendant?: InformationForDefendant[] | null
 }
 
 export type UpdateAppealVerdict = {
@@ -36,8 +39,9 @@ export type UpdateAppealVerdict = {
   comment?: string
   hash?: string
   hashAlgorithm?: HashAlgorithm
-  appealDecision?: VerdictAppealDecision
+  appealDecision?: VerdictAppealDecision | null
   appealDate?: Date | null
+  serviceInformationForDefendant?: InformationForDefendant[] | null
   deliveredToDefenderNationalId?: string
 }
 
