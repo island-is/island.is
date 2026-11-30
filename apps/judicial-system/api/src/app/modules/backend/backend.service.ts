@@ -23,6 +23,7 @@ import {
   DeleteAppealCourtSessionResponse,
 } from '../appeal-case'
 import { AppealSummons } from '../appeal-summons'
+import { AppealVerdict } from '../appeal-verdict'
 import {
   Case,
   CaseLifetimeResponse,
@@ -811,6 +812,28 @@ export class BackendService {
 
   syncAppealSummonsServiceStatuses(caseId: string): Promise<AppealSummons[]> {
     return this.post(`case/${caseId}/appealSummons/syncServiceStatuses`, {})
+  }
+
+  updateAppealVerdict(
+    caseId: string,
+    defendantId: string,
+    updateAppealVerdict: unknown,
+  ): Promise<AppealVerdict> {
+    return this.patch(
+      `case/${caseId}/appealVerdict/defendant/${defendantId}`,
+      updateAppealVerdict,
+    )
+  }
+
+  sendAppealVerdictToService(
+    caseId: string,
+    body: { defendantIds: string[] },
+  ): Promise<AppealVerdict[]> {
+    return this.post(`case/${caseId}/appealVerdict/sendToService`, body)
+  }
+
+  syncAppealVerdictServiceStatuses(caseId: string): Promise<AppealVerdict[]> {
+    return this.post(`case/${caseId}/appealVerdict/syncServiceStatuses`, {})
   }
 
   createVerdicts(caseId: string, createVerdicts: unknown): Promise<Verdict[]> {

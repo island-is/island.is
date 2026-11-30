@@ -1,0 +1,133 @@
+import { ForbiddenException, Inject, UseGuards } from '@nestjs/common'
+import { Args, Mutation, Parent, ResolveField, Resolver } from '@nestjs/graphql'
+
+import type { Logger } from '@island.is/logging'
+import { LOGGER_PROVIDER } from '@island.is/logging'
+
+import {
+  AuditedAction,
+  AuditTrailService,
+} from '@island.is/judicial-system/audit-trail'
+import {
+  CurrentGraphQlUser,
+  JwtGraphQlAuthUserGuard,
+} from '@island.is/judicial-system/auth'
+import {
+  Feature,
+  isPublicProsecutionOfficeUser,
+  isPublicProsecutionUser,
+  type User,
+} from '@island.is/judicial-system/types'
+
+import { BackendService } from '../backend'
+import { Defendant } from '../defendant'
+import { FeatureService } from '../feature/feature.service'
+import {
+  SendAppealVerdictToServiceInput,
+  SyncAppealVerdictServiceStatusesInput,
+  UpdateAppealVerdictInput,
+} from './dto/appealVerdict.input'
+import { AppealVerdict } from './models/appealVerdict.model'
+
+@UseGuards(JwtGraphQlAuthUserGuard)
+@Resolver(() => AppealVerdict)
+export class AppealVerdictResolver {
+  constructor(
+    private readonly auditTrailService: AuditTrailService,
+    @Inject(LOGGER_PROVIDER)
+    private readonly logger: Logger,
+    private readonly backendService: BackendService,
+    private readonly featureService: FeatureService,
+  ) {}
+
+  private assertVerdictAppealsAvailable() {
+    if (this.featureService.isHidden(Feature.INDICTMENT_APPEAL)) {
+      throw new ForbiddenException('Indictment appeals are not available')
+    }
+  }
+
+  @Mutation(() => AppealVerdict)
+  updateAppealVerdict(
+    @Args('input', { type: () => UpdateAppealVerdictInput })
+    input: UpdateAppealVerdictInput,
+    @CurrentGraphQlUser() user: User,
+  ): Promise<AppealVerdict> {
+    this.assertVerdictAppealsAvailable()
+
+    const { caseId, defendantId, ...update } = input
+
+    this.logger.debug(
+      `Updating appeal verdict of defendant ${defendantId} of case ${caseId}`,
+    )
+
+    return this.auditTrailService.audit(
+      user.id,
+      AuditedAction.UPDATE_APPEAL_VERDICT_SERVICE_DECISION,
+      this.backendService.updateAppealVerdict(caseId, defendantId, update),
+      caseId,
+    )
+  }
+
+  @Mutation(() => [AppealVerdict])
+  sendAppealVerdictToService(
+    @Args('input', { type: () => SendAppealVerdictToServiceInput })
+    input: SendAppealVerdictToServiceInput,
+    @CurrentGraphQlUser() user: User,
+  ): Promise<AppealVerdict[]> {
+    this.assertVerdictAppealsAvailable()
+
+    this.logger.debug(
+      `Sending appeal verdicts of case ${input.caseId} to service`,
+    )
+
+    return this.auditTrailService.audit(
+      user.id,
+      AuditedAction.SEND_APPEAL_VERDICT_TO_SERVICE,
+      this.backendService.sendAppealVerdictToService(input.caseId, {
+        defendantIds: input.defendantIds,
+      }),
+      input.caseId,
+    )
+  }
+
+  @Mutation(() => [AppealVerdict])
+  syncAppealVerdictServiceStatuses(
+    @Args('input', { type: () => SyncAppealVerdictServiceStatusesInput })
+    input: SyncAppealVerdictServiceStatusesInput,
+    @CurrentGraphQlUser() user: User,
+  ): Promise<AppealVerdict[]> {
+    this.assertVerdictAppealsAvailable()
+
+    this.logger.debug(
+      `Syncing appeal verdict service statuses for case ${input.caseId}`,
+    )
+
+    return this.auditTrailService.audit(
+      user.id,
+      AuditedAction.SYNC_APPEAL_VERDICT_SERVICE_STATUSES,
+      this.backendService.syncAppealVerdictServiceStatuses(input.caseId),
+      input.caseId,
+    )
+  }
+}
+
+@UseGuards(JwtGraphQlAuthUserGuard)
+@Resolver(() => Defendant)
+export class DefendantAppealVerdictResolver {
+  constructor(private readonly featureService: FeatureService) {}
+
+  @ResolveField('appealVerdicts', () => [AppealVerdict], { nullable: true })
+  appealVerdicts(
+    @Parent() defendant: Defendant,
+    @CurrentGraphQlUser() user: User,
+  ): AppealVerdict[] {
+    if (
+      this.featureService.isHidden(Feature.INDICTMENT_APPEAL) ||
+      !(isPublicProsecutionOfficeUser(user) || isPublicProsecutionUser(user))
+    ) {
+      return []
+    }
+
+    return defendant.appealVerdicts ?? []
+  }
+}
