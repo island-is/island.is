@@ -236,6 +236,17 @@ Array [
   "case.defendants.appealDefenderName",
   "case.defendants.appealDefenderNationalId",
   "case.defendants.appealDefenderPhoneNumber",
+  "case.defendants.appealVerdicts.appealDecision",
+  "case.defendants.appealVerdicts.comment",
+  "case.defendants.appealVerdicts.defendantId",
+  "case.defendants.appealVerdicts.externalPoliceDocumentId",
+  "case.defendants.appealVerdicts.id",
+  "case.defendants.appealVerdicts.sentToServiceDate",
+  "case.defendants.appealVerdicts.servedBy",
+  "case.defendants.appealVerdicts.serviceDate",
+  "case.defendants.appealVerdicts.serviceInformationForDefendant",
+  "case.defendants.appealVerdicts.serviceRequirement",
+  "case.defendants.appealVerdicts.serviceStatus",
   "case.defendants.caseFilesSharedWithDefender",
   "case.defendants.citizenship",
   "case.defendants.closedWithoutEnforcementDate",
@@ -1382,6 +1393,17 @@ Array [
   "limitedAccessCase.defendants.appealDefenderName",
   "limitedAccessCase.defendants.appealDefenderNationalId",
   "limitedAccessCase.defendants.appealDefenderPhoneNumber",
+  "limitedAccessCase.defendants.appealVerdicts.appealDecision",
+  "limitedAccessCase.defendants.appealVerdicts.comment",
+  "limitedAccessCase.defendants.appealVerdicts.defendantId",
+  "limitedAccessCase.defendants.appealVerdicts.externalPoliceDocumentId",
+  "limitedAccessCase.defendants.appealVerdicts.id",
+  "limitedAccessCase.defendants.appealVerdicts.sentToServiceDate",
+  "limitedAccessCase.defendants.appealVerdicts.servedBy",
+  "limitedAccessCase.defendants.appealVerdicts.serviceDate",
+  "limitedAccessCase.defendants.appealVerdicts.serviceInformationForDefendant",
+  "limitedAccessCase.defendants.appealVerdicts.serviceRequirement",
+  "limitedAccessCase.defendants.appealVerdicts.serviceStatus",
   "limitedAccessCase.defendants.caseFilesSharedWithDefender",
   "limitedAccessCase.defendants.citizenship",
   "limitedAccessCase.defendants.defendantPlea",
@@ -2096,6 +2118,23 @@ Array [
 ]
 `;
 
+exports[`GraphQL operations select these field paths SendAppealVerdictToService 1`] = `
+Array [
+  "sendAppealVerdictToService.appealDecision",
+  "sendAppealVerdictToService.caseId",
+  "sendAppealVerdictToService.comment",
+  "sendAppealVerdictToService.defendantId",
+  "sendAppealVerdictToService.externalPoliceDocumentId",
+  "sendAppealVerdictToService.id",
+  "sendAppealVerdictToService.sentToServiceDate",
+  "sendAppealVerdictToService.servedBy",
+  "sendAppealVerdictToService.serviceDate",
+  "sendAppealVerdictToService.serviceInformationForDefendant",
+  "sendAppealVerdictToService.serviceRequirement",
+  "sendAppealVerdictToService.serviceStatus",
+]
+`;
+
 exports[`GraphQL operations select these field paths SendNotification 1`] = `
 Array [
   "sendNotification.notificationSent",
@@ -2156,6 +2195,23 @@ Array [
   "syncAppealSummonsServiceStatuses.services.servedBy",
   "syncAppealSummonsServiceStatuses.services.serviceDate",
   "syncAppealSummonsServiceStatuses.services.serviceStatus",
+]
+`;
+
+exports[`GraphQL operations select these field paths SyncAppealVerdictServiceStatuses 1`] = `
+Array [
+  "syncAppealVerdictServiceStatuses.appealDecision",
+  "syncAppealVerdictServiceStatuses.caseId",
+  "syncAppealVerdictServiceStatuses.comment",
+  "syncAppealVerdictServiceStatuses.defendantId",
+  "syncAppealVerdictServiceStatuses.externalPoliceDocumentId",
+  "syncAppealVerdictServiceStatuses.id",
+  "syncAppealVerdictServiceStatuses.sentToServiceDate",
+  "syncAppealVerdictServiceStatuses.servedBy",
+  "syncAppealVerdictServiceStatuses.serviceDate",
+  "syncAppealVerdictServiceStatuses.serviceInformationForDefendant",
+  "syncAppealVerdictServiceStatuses.serviceRequirement",
+  "syncAppealVerdictServiceStatuses.serviceStatus",
 ]
 `;
 
@@ -2229,6 +2285,23 @@ Array [
   "updateAppealSummons.defendants.id",
   "updateAppealSummons.id",
   "updateAppealSummons.sentToCourtOfAppealsDate",
+]
+`;
+
+exports[`GraphQL operations select these field paths UpdateAppealVerdict 1`] = `
+Array [
+  "updateAppealVerdict.appealDecision",
+  "updateAppealVerdict.caseId",
+  "updateAppealVerdict.comment",
+  "updateAppealVerdict.defendantId",
+  "updateAppealVerdict.externalPoliceDocumentId",
+  "updateAppealVerdict.id",
+  "updateAppealVerdict.sentToServiceDate",
+  "updateAppealVerdict.servedBy",
+  "updateAppealVerdict.serviceDate",
+  "updateAppealVerdict.serviceInformationForDefendant",
+  "updateAppealVerdict.serviceRequirement",
+  "updateAppealVerdict.serviceStatus",
 ]
 `;
 

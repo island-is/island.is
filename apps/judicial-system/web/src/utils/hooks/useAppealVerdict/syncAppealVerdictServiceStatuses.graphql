@@ -1,0 +1,18 @@
+mutation SyncAppealVerdictServiceStatuses(
+  $input: SyncAppealVerdictServiceStatusesInput!
+) {
+  syncAppealVerdictServiceStatuses(input: $input) {
+    id
+    caseId
+    defendantId
+    serviceRequirement
+    serviceStatus
+    serviceDate
+    sentToServiceDate
+    externalPoliceDocumentId
+    appealDecision
+    serviceInformationForDefendant
+    servedBy
+    comment
+  }
+}
