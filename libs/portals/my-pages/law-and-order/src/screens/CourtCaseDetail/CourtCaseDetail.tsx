@@ -6,6 +6,7 @@ import {
   LinkButton,
   m,
 } from '@island.is/portals/my-pages/core'
+import { Features, useFeatureFlag } from '@island.is/react/feature-flags'
 import { Problem } from '@island.is/react-spa/shared'
 import { useParams } from 'react-router-dom'
 import InfoLines from '../../components/VerdictInfoLines/VerdictInfoLines'
@@ -22,6 +23,10 @@ const CourtCaseDetail = () => {
   const { formatMessage, lang } = useLocale()
 
   const { id } = useParams() as UseParams
+  const { value: isCourtOfAppealsEnabled } = useFeatureFlag(
+    Features.isLawAndOrderCourtOfAppealsEnabled,
+    false,
+  )
   const { data, error, loading } = useGetCourtCaseQuery({
     variables: {
       input: {
@@ -89,6 +94,18 @@ const CourtCaseDetail = () => {
             />
           </Box>
         )}
+        {isCourtOfAppealsEnabled &&
+          courtCase?.data?.hasAppealSummonsBeenServed && (
+            <Box paddingRight={2} marginBottom={[1]}>
+              <LinkButton
+                to={LawAndOrderPaths.AppealSummonsDetail.replace(':id', id)}
+                text={formatMessage(messages.seeAppealSummons)}
+                icon="receipt"
+                variant="utility"
+                size="default"
+              />
+            </Box>
+          )}
       </Box>
       {error && !loading && <Problem error={error} noBorder={false} />}
       {!error && courtCase && courtCase?.data?.groups && (

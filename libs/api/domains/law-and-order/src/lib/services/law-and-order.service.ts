@@ -101,6 +101,8 @@ export class LawAndOrderService {
         hasSubpoenaBeenServed: hasSubpoenaBeenServed,
         hasVerdict: hasVerdict,
         hasVerdictBeenServed: hasVerdictBeenServed,
+        hasAppealSummons: singleCase?.data.hasAppealSummons,
+        hasAppealSummonsBeenServed: singleCase?.data.hasAppealSummonsBeenServed,
         caseNumberTitle: singleCase?.data.caseNumber,
         groups: (singleCase?.data.groups ?? []).map((group, groupIndex) => {
           return {

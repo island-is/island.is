@@ -31,6 +31,12 @@ export class Data {
   @Field({ nullable: true })
   hasVerdict?: boolean
 
+  @Field({ nullable: true })
+  hasAppealSummons?: boolean
+
+  @Field({ nullable: true })
+  hasAppealSummonsBeenServed?: boolean
+
   @Field(() => [Group], { nullable: true })
   groups?: Array<Group>
 }

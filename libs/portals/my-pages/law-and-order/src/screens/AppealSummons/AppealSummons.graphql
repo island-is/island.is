@@ -1,0 +1,52 @@
+query GetAppealSummons($input: LawAndOrderAppealSummonsInput!, $locale: String!) {
+  lawAndOrderAppealSummons(input: $input, locale: $locale) {
+    cacheId
+    caseId
+    role
+    hasBeenServed
+    hasChosen
+    choice
+    defaultChoice
+    chosenLawyer
+    canEditChoice
+    courtContactInfo
+    confirmation
+    description
+    information
+    groups {
+      ...CourtCaseGroupsFragment
+    }
+  }
+}
+
+query GetCourtOfAppealsLawyers(
+  $input: LawAndOrderCourtOfAppealsLawyersInput!
+  $locale: String!
+) {
+  lawAndOrderCourtOfAppealsLawyers(input: $input, locale: $locale) {
+    lawyers {
+      title
+      nationalId
+    }
+    choices {
+      cacheId
+      id
+      label
+    }
+  }
+}
+
+mutation PostAppealSummonsChoice(
+  $input: LawAndOrderAppealSummonsChoiceInput!
+  $locale: String!
+) {
+  lawAndOrderAppealSummonsChoicePost(input: $input, locale: $locale) {
+    cacheId
+    caseId
+    hasChosen
+    choice
+    chosenLawyer
+    canEditChoice
+    confirmation
+  }
+}

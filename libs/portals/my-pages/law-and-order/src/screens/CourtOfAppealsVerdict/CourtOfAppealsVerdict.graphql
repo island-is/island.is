@@ -1,0 +1,28 @@
+query GetCourtOfAppealsVerdict(
+  $input: LawAndOrderVerdictInput!
+  $locale: String!
+) {
+  lawAndOrderCourtOfAppealsVerdict(input: $input, locale: $locale) {
+    cacheId
+    caseId
+    title
+    subtitle
+    appealDecision
+    canAppeal
+    groups {
+      ...CourtCaseGroupsFragment
+    }
+  }
+}
+
+mutation SubmitCourtOfAppealsVerdictAppealDecision(
+  $input: LawAndOrderAppealDecisionInput!
+  $locale: String!
+) {
+  lawAndOrderCourtOfAppealsVerdictPost(input: $input, locale: $locale) {
+    cacheId
+    caseId
+    canAppeal
+    appealDecision
+  }
+}

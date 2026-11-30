@@ -12,6 +12,8 @@ query GetCourtCase($input: LawAndOrderCourtCaseInput!, $locale: String!) {
       hasSubpoenaBeenServed
       hasVerdictBeenServed
       hasVerdict
+      hasAppealSummons
+      hasAppealSummonsBeenServed
       caseNumberTitle
       groups {
         ...CourtCaseGroupsFragment
