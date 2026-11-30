@@ -44,11 +44,7 @@ describe('restoreAppealVerdict', () => {
       ],
     } as WorkingCase
 
-    const restored = restoreAppealVerdict(
-      workingCase,
-      'defendant-id',
-      previous,
-    )
+    const restored = restoreAppealVerdict(workingCase, 'defendant-id', previous)
 
     expect(
       getAppealVerdict(restored.defendants?.[0] as Defendant),
