@@ -11,7 +11,10 @@ import {
   DEFENDER_INDICTMENT_CASE_STATEMENT_ROUTE,
   getStandardUserDashboardRoute,
 } from '@island.is/judicial-system/consts'
-import { formatDate } from '@island.is/judicial-system/formatters'
+import {
+  formatDate,
+  normalizeAndFormatNationalId,
+} from '@island.is/judicial-system/formatters'
 import {
   Feature,
   hasFiledAppealStatement,
@@ -145,7 +148,18 @@ const IndictmentOverview: FC = () => {
   const latestDate = workingCase.courtDate ?? workingCase.arraignmentDate
 
   const caseIsClosed = isCompletedCase(workingCase.state)
-  const isDefendantDefender = isCaseDefendantDefender(user, workingCase)
+  const normalizedUserNationalId = normalizeAndFormatNationalId(user?.nationalId)
+  const isAppealDefender = Boolean(
+    workingCase.defendants?.some(
+      (defendant) =>
+        defendant.isAppealDefenderConfirmed &&
+        !defendant.isAppealDefenderWaived &&
+        defendant.appealDefenderNationalId &&
+        normalizedUserNationalId.includes(defendant.appealDefenderNationalId),
+    ),
+  )
+  const isDefendantDefender =
+    isCaseDefendantDefender(user, workingCase) || isAppealDefender
   // Verdict service / stance details belong to defendants only.
   const canSeeDefendantVerdictServiceInfo = isDefendantDefender
 
@@ -382,6 +396,7 @@ const IndictmentOverview: FC = () => {
                 )}
                 {workingCase.defendants?.map(
                   (defendant) =>
+                    canSeeDefendantVerdictServiceInfo &&
                     defendant.verdict && (
                       <VerdictStatusAlert
                         key={`${defendant.id}${defendant.verdict.id}`}

@@ -645,6 +645,7 @@ describe('Defender IndictmentOverview', () => {
           ? [
               {
                 ...ownClient,
+                defenderNationalId: '9999999999',
                 isAppealDefenderConfirmed: true,
                 appealDefenderNationalId: defenderNationalId,
               },
