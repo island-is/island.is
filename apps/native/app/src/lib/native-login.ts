@@ -7,10 +7,10 @@ import {
   IasError,
   isAppAttestUnavailable,
   isDeviceNotAttested,
-  isIasUnreachable,
   isTooManyElectronicIdRequests,
 } from '@/lib/ias'
 import type { CibaRequest } from '@/lib/ias'
+import { isNetworkError } from '@/utils/errors'
 
 /** IAS's SMS codes for a login on a new device */
 export const SMS_CODE_LENGTH = 3
@@ -105,7 +105,7 @@ export function toLoginError(error: unknown): LoginError {
   if (isDeviceNotAttested(error)) {
     return 'unsupportedDevice'
   }
-  if (isIasUnreachable(error)) {
+  if (isNetworkError(error)) {
     return 'noConnection'
   }
   return 'failed'

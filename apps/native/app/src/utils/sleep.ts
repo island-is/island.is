@@ -1,18 +1,15 @@
-export function abortError() {
-  const error = new Error('Aborted')
-  error.name = 'AbortError'
-  return error
-}
+import { AbortError } from './errors'
 
+/** Waits `ms`, or fails with an AbortError when `signal` aborts first. */
 export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
-      reject(abortError())
+      reject(new AbortError())
       return
     }
     const onAbort = () => {
       clearTimeout(timer)
-      reject(abortError())
+      reject(new AbortError())
     }
     const timer = setTimeout(() => {
       signal?.removeEventListener('abort', onAbort)

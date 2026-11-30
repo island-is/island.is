@@ -12,10 +12,10 @@ import {
   isAppLoginRemoved,
   isAttestationChallengeUnknown,
   isBiometricKeyInvalidated,
-  isIasUnreachable,
 } from './errors'
 import { attestationPop, deviceKeyAssertion, dpopProof } from './jwt'
-import { sleep } from './sleep'
+import { isNetworkError, NetworkError, TimeoutError } from '../../utils/errors'
+import { sleep } from '../../utils/sleep'
 import { deduplicatePromise } from '../../utils/deduplicatePromise'
 import type {
   AttestationEvidence,
@@ -120,11 +120,8 @@ async function fetchWithTimeout(
     return await fetch(url, { ...init, signal: controller.signal })
   } catch (error) {
     if (timedOut) {
-      throw Object.assign(
-        new Error(
-          `IAS didn't answer in ${REQUEST_TIMEOUT_MS / 1000} s: ${url}`,
-        ),
-        { name: 'TimeoutError' },
+      throw new TimeoutError(
+        `IAS didn't answer in ${REQUEST_TIMEOUT_MS / 1000} s: ${url}`,
       )
     }
     if (signal?.aborted) {
@@ -132,13 +129,11 @@ async function fetchWithTimeout(
     }
     // An answer, even an error status, resolves: fetch rejects only when
     // none came, e.g. without a connection.
-    throw Object.assign(
-      new Error(
-        `Couldn't reach IAS (${
-          error instanceof Error ? error.message : String(error)
-        }): ${url}`,
-      ),
-      { name: 'NetworkError', cause: error },
+    throw new NetworkError(
+      `Couldn't reach IAS (${
+        error instanceof Error ? error.message : String(error)
+      }): ${url}`,
+      error,
     )
   } finally {
     clearTimeout(timer)
@@ -636,7 +631,7 @@ export function createIasClient(options: IasClientOptions): IasClient {
           )
         } catch (error) {
           const code = getIasErrorCode(error)
-          if (isIasUnreachable(error)) {
+          if (isNetworkError(error)) {
             unreachable = error
             continue
           }

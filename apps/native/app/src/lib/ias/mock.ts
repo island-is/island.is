@@ -1,5 +1,5 @@
 import { IasError } from './errors'
-import { sleep } from './sleep'
+import { sleep } from '../../utils/sleep'
 import type { IasClient, IasTokens } from './types'
 
 export interface MockIasClientOptions {

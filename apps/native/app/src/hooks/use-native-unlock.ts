@@ -9,12 +9,12 @@ import {
   getIasErrorCode,
   isAppLoginRemoved,
   isBiometricKeyInvalidated,
-  isIasUnreachable,
   isTooManyElectronicIdRequests,
 } from '@/lib/ias'
 import { getSystemIntl } from '@/components/providers/locale-provider'
 import { authStore } from '@/stores/auth-store'
-import { isCancelled, useElectronicIdUnlock } from './use-electronic-id-unlock'
+import { isCancelled, isNetworkError } from '@/utils/errors'
+import { useElectronicIdUnlock } from './use-electronic-id-unlock'
 
 export type NativeUnlockStatus =
   | 'idle'
@@ -185,7 +185,7 @@ export function useNativeUnlock({
         }
         return
       }
-      if (isIasUnreachable(error)) {
+      if (isNetworkError(error)) {
         setIsUnreachable(true)
         setStatus('idle')
         return
@@ -230,7 +230,7 @@ export function useNativeUnlock({
         onAppLoginGone()
         return
       }
-      if (isIasUnreachable(error)) {
+      if (isNetworkError(error)) {
         setIsUnreachable(true)
       } else if (!isCancelled(error)) {
         console.warn('Electronic ID unlock failed', error)

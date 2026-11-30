@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { BackHandler } from 'react-native'
 
 import { ElectronicIdConfirmation } from '@/components/device-bound-auth/electronic-id-confirmation'
-import { isCancelled } from '@/hooks/use-electronic-id-unlock'
+import { isCancelled } from '@/utils/errors'
 import { getIasClient } from '@/lib/ias'
 import {
   nativeLoginStore,

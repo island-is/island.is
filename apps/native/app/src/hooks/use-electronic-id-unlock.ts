@@ -1,16 +1,13 @@
 import { router } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 
-import { abortError, getIasClient } from '@/lib/ias'
+import { getIasClient } from '@/lib/ias'
 import type { IasTokens } from '@/lib/ias'
 import {
   electronicIdStore,
   ElectronicIdPurpose,
 } from '@/stores/electronic-id-store'
-
-/** cancel() rejects the unlock with this. */
-export const isCancelled = (error: unknown) =>
-  error instanceof Error && error.name === 'AbortError'
+import { AbortError, isCancelled } from '@/utils/errors'
 
 /** Closes the electronic ID sheet, if it's open. */
 export function closeElectronicIdSheet() {
@@ -53,7 +50,7 @@ export function useElectronicIdUnlock(
       // Cancelled, or the caller's screen left, before IAS answered: no code
       // to show, and no sheet.
       if (controller.signal.aborted) {
-        throw abortError()
+        throw new AbortError()
       }
       if (inline) {
         setVerificationCode(request.verificationCode)

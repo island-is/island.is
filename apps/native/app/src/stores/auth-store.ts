@@ -30,6 +30,7 @@ import { app } from '../lib/firebase'
 import { setAuthStoreRef } from './auth-store-ref'
 import { create, useStore } from 'zustand'
 import { clearAllStorages } from './mmkv'
+import { NetworkError, TimeoutError } from '../utils/errors'
 import { router } from 'expo-router'
 
 // Where older versions kept the browser login's tokens.
@@ -164,15 +165,10 @@ export const authStore = create<AuthStore>((set, get) => ({
       })
     } catch (error) {
       if (controller.signal.aborted) {
-        throw Object.assign(new Error("Userinfo didn't answer in time"), {
-          name: 'TimeoutError',
-        })
+        throw new TimeoutError("Userinfo didn't answer in time")
       }
       // No answer came, e.g. without a connection.
-      throw Object.assign(new Error("Couldn't reach userinfo"), {
-        name: 'NetworkError',
-        cause: error,
-      })
+      throw new NetworkError("Couldn't reach userinfo", error)
     } finally {
       clearTimeout(timer)
     }

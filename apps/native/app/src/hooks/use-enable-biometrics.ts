@@ -13,7 +13,8 @@ import {
 import { useUiStore } from '@/stores/ui-store'
 import { isStrongBiometricsEnrolledAsync } from '@/utils/biometrics'
 import { useBiometricType } from './use-biometric-type'
-import { isCancelled, useElectronicIdUnlock } from './use-electronic-id-unlock'
+import { isCancelled } from '@/utils/errors'
+import { useElectronicIdUnlock } from './use-electronic-id-unlock'
 
 // Straight to adding a fingerprint where the phone has that screen (Android
 // 11 and later), else its security settings.
