@@ -653,10 +653,7 @@ export class DefendantService {
       update.appealVerdictReviewDecision !==
         (defendant.appealVerdictReviewDecision ?? null)
     ) {
-      if (
-        !theCase.appealProsecutorId ||
-        theCase.appealProsecutorId !== user.id
-      ) {
+      if (theCase.appealProsecutorId !== user.id) {
         throw new ForbiddenException(
           'Only the appeal prosecutor can review the court of appeals verdict',
         )

@@ -47,6 +47,9 @@ describe('DefendantController - Update reviews the court of appeals verdict', ()
   let mockDefendantRepositoryService: DefendantRepositoryService
   let mockDefendantEventLogRepositoryService: DefendantEventLogRepositoryService
   let transaction: Transaction
+  let controller: Awaited<
+    ReturnType<typeof createTestingDefendantModule>
+  >['defendantController']
   let update: (
     defendantUpdate: Partial<Defendant>,
     options?: {
@@ -64,6 +67,7 @@ describe('DefendantController - Update reviews the court of appeals verdict', ()
       defendantController,
     } = await createTestingDefendantModule()
 
+    controller = defendantController
     mockDefendantRepositoryService = defendantRepositoryService
     mockDefendantEventLogRepositoryService = defendantEventLogRepositoryService
 
@@ -206,12 +210,101 @@ describe('DefendantController - Update reviews the court of appeals verdict', ()
     await expect(
       update(
         { appealVerdictReviewDecision: AppealVerdictReviewDecision.ACCEPT },
+        { caseOverrides: { appealProsecutorId: undefined } },
+      ),
+    ).rejects.toThrow(ForbiddenException)
+  })
+
+  // Taking a decision back is a change like any other, so it is the appeal
+  // prosecutor's alone. It is not a review, and is not recorded as one.
+  it('lets the appeal prosecutor clear the decision without recording a review', async () => {
+    await update(
+      { appealVerdictReviewDecision: null } as unknown as Partial<Defendant>,
+      {
+        existing: {
+          appealVerdictReviewDecision: AppealVerdictReviewDecision.ACCEPT,
+        },
+      },
+    )
+
+    expect(mockDefendantRepositoryService.update).toHaveBeenCalledWith(
+      caseId,
+      defendantId,
+      { appealVerdictReviewDecision: null },
+      { transaction },
+    )
+    expect(
+      mockDefendantEventLogRepositoryService.createWithUser,
+    ).not.toHaveBeenCalled()
+  })
+
+  it('refuses another prosecutor clearing the decision', async () => {
+    await expect(
+      update(
+        { appealVerdictReviewDecision: null } as unknown as Partial<Defendant>,
         {
-          caseOverrides: { appealProsecutorId: undefined },
-          user: { ...appealProsecutor, id: undefined } as unknown as User,
+          existing: {
+            appealVerdictReviewDecision: AppealVerdictReviewDecision.ACCEPT,
+          },
+          user: { ...appealProsecutor, id: uuid() } as User,
         },
       ),
     ).rejects.toThrow(ForbiddenException)
+
+    expect(mockDefendantRepositoryService.update).not.toHaveBeenCalled()
+  })
+
+  // No decision reads back as undefined, and a client clears with null. The
+  // two are the same absence, so sending null over nothing changes nothing.
+  it('lets anyone send null when there is no decision', async () => {
+    await update(
+      { appealVerdictReviewDecision: null } as unknown as Partial<Defendant>,
+      {
+        user: {
+          ...appealProsecutor,
+          id: uuid(),
+          role: UserRole.PUBLIC_PROSECUTOR_STAFF,
+        } as User,
+      },
+    )
+
+    expect(mockDefendantRepositoryService.update).toHaveBeenCalled()
+    expect(
+      mockDefendantEventLogRepositoryService.createWithUser,
+    ).not.toHaveBeenCalled()
+  })
+
+  // The bulk route admits every prosecutor of the public prosecution and
+  // reaches the same check by updating one defendant at a time.
+  it('refuses the decision from another prosecutor on the bulk route', async () => {
+    await expect(
+      runInRequestContext(() =>
+        controller.updateMany(
+          caseId,
+          { ...appealProsecutor, id: uuid() } as User,
+          {
+            id: caseId,
+            type: CaseType.INDICTMENT,
+            appealProsecutorId,
+            verdictAppealCase: {
+              id: uuid(),
+              appealState: AppealCaseState.COMPLETED,
+            } as AppealCase,
+            defendants: [defendant],
+          } as Case,
+          {
+            defendants: [
+              {
+                defendantId,
+                appealVerdictReviewDecision: AppealVerdictReviewDecision.ACCEPT,
+              },
+            ],
+          },
+        ),
+      ),
+    ).rejects.toThrow(ForbiddenException)
+
+    expect(mockDefendantRepositoryService.update).not.toHaveBeenCalled()
   })
 
   // A client that sends the defendant back as it read it has decided nothing:
