@@ -110,30 +110,32 @@ describe('AppealVerdictController - Send to service', () => {
     ;(queueMessagesAfterCommit as jest.Mock).mockClear()
   })
 
-  it('creates an appeal verdict row and queues CreateDocument delivery', async () => {
-    const created = {
+  it('marks a decided REQUIRED appeal verdict as sent and queues CreateDocument delivery', async () => {
+    const decided = {
       id: appealVerdictId,
       caseId,
       appealCaseId,
       defendantId,
       serviceRequirement: ServiceRequirement.REQUIRED,
-      sentToServiceDate: expect.any(Date),
+    } as AppealVerdict
+    const updated = {
+      ...decided,
+      sentToServiceDate: new Date('2026-06-10'),
     } as AppealVerdict
 
     ;(
       mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
-    ).mockResolvedValue(null)
-    ;(mockAppealVerdictRepositoryService.create as jest.Mock).mockResolvedValue(
-      created,
+    ).mockResolvedValue(decided)
+    ;(mockAppealVerdictRepositoryService.update as jest.Mock).mockResolvedValue(
+      updated,
     )
 
     const result = await sendToService(theCase, [defendantId])
 
-    expect(mockAppealVerdictRepositoryService.create).toHaveBeenCalledWith(
+    expect(mockAppealVerdictRepositoryService.create).not.toHaveBeenCalled()
+    expect(mockAppealVerdictRepositoryService.update).toHaveBeenCalledWith(
+      appealVerdictId,
       {
-        caseId,
-        appealCaseId,
-        defendantId,
         serviceRequirement: ServiceRequirement.REQUIRED,
         sentToServiceDate: expect.any(Date),
       },
@@ -145,7 +147,98 @@ describe('AppealVerdictController - Send to service', () => {
       caseId,
       elementId: appealVerdictId,
     })
-    expect(result).toEqual([created])
+    expect(result).toEqual([updated])
+  })
+
+  it('rejects when no service decision has been recorded for the defendant', async () => {
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
+    ).mockResolvedValue(null)
+
+    await expect(sendToService(theCase, [defendantId])).rejects.toBeInstanceOf(
+      BadRequestException,
+    )
+    expect(mockAppealVerdictRepositoryService.create).not.toHaveBeenCalled()
+    expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
+  })
+
+  it('rejects when a row exists without a service requirement', async () => {
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
+    ).mockResolvedValue({ id: appealVerdictId, defendantId } as AppealVerdict)
+
+    await expect(sendToService(theCase, [defendantId])).rejects.toBeInstanceOf(
+      BadRequestException,
+    )
+    expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+    expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
+  })
+
+  it.each([ServiceRequirement.NOT_REQUIRED, ServiceRequirement.NOT_APPLICABLE])(
+    'does not send a defendant decided %s',
+    async (serviceRequirement) => {
+      ;(
+        mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
+      ).mockResolvedValue({
+        id: appealVerdictId,
+        defendantId,
+        serviceRequirement,
+      } as AppealVerdict)
+
+      await expect(
+        sendToService(theCase, [defendantId]),
+      ).rejects.toBeInstanceOf(BadRequestException)
+      expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+      expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
+    },
+  )
+
+  it('queues nothing when any requested defendant is not decided REQUIRED', async () => {
+    const secondDefendantId = uuid()
+    const caseWithTwo = {
+      ...theCase,
+      defendants: [
+        ...(theCase.defendants ?? []),
+        { id: secondDefendantId, nationalId: '1111111111' },
+      ],
+      verdictAppealCase: {
+        ...theCase.verdictAppealCase,
+        appealEventLogs: [
+          ...(theCase.verdictAppealCase?.appealEventLogs ?? []),
+          {
+            defendantId: secondDefendantId,
+            eventType: AppealEventType.APPEALED,
+            created: new Date('2026-01-01'),
+            userRole: UserRole.DEFENDER,
+          },
+        ],
+      },
+    } as Case
+
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
+    ).mockImplementation((id: string) =>
+      Promise.resolve(
+        id === defendantId
+          ? ({
+              id: appealVerdictId,
+              defendantId,
+              serviceRequirement: ServiceRequirement.REQUIRED,
+            } as AppealVerdict)
+          : ({
+              id: uuid(),
+              defendantId: id,
+              serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+            } as AppealVerdict),
+      ),
+    )
+    ;(mockAppealVerdictRepositoryService.update as jest.Mock).mockResolvedValue(
+      { id: appealVerdictId } as AppealVerdict,
+    )
+
+    await expect(
+      sendToService(caseWithTwo, [defendantId, secondDefendantId]),
+    ).rejects.toBeInstanceOf(BadRequestException)
   })
 
   it('rejects when the appeal verdict was already delivered to police', async () => {
@@ -154,6 +247,7 @@ describe('AppealVerdictController - Send to service', () => {
     ).mockResolvedValue({
       id: appealVerdictId,
       defendantId,
+      serviceRequirement: ServiceRequirement.REQUIRED,
       sentToServiceDate: new Date('2026-06-01'),
       externalPoliceDocumentId: uuid(),
     } as AppealVerdict)
@@ -170,6 +264,7 @@ describe('AppealVerdictController - Send to service', () => {
       caseId,
       appealCaseId,
       defendantId,
+      serviceRequirement: ServiceRequirement.REQUIRED,
       sentToServiceDate: new Date('2026-06-01'),
     } as AppealVerdict
     const updated = {

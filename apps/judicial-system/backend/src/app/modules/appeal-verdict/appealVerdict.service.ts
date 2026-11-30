@@ -144,25 +144,23 @@ export class AppealVerdictService {
         )
       }
 
-      const ready = existing
-        ? await this.appealVerdictRepositoryService.update(
-            existing.id,
-            {
-              serviceRequirement: ServiceRequirement.REQUIRED,
-              sentToServiceDate,
-            },
-            { transaction },
-          )
-        : await this.appealVerdictRepositoryService.create(
-            {
-              caseId: theCase.id,
-              appealCaseId: appealCase.id,
-              defendantId,
-              serviceRequirement: ServiceRequirement.REQUIRED,
-              sentToServiceDate,
-            },
-            { transaction },
-          )
+      // Only a verdict that staff explicitly decided to serve goes to LOKE.
+      // Confirming must not turn a missing or not-required decision into a
+      // delivery.
+      if (existing?.serviceRequirement !== ServiceRequirement.REQUIRED) {
+        throw new BadRequestException(
+          `Service of the COA verdict must be set to required for defendant ${defendantId} before it can be sent to service`,
+        )
+      }
+
+      const ready = await this.appealVerdictRepositoryService.update(
+        existing.id,
+        {
+          serviceRequirement: ServiceRequirement.REQUIRED,
+          sentToServiceDate,
+        },
+        { transaction },
+      )
 
       created.push(ready)
 
