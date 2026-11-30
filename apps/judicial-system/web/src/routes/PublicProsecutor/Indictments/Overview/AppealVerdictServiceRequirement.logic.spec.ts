@@ -14,6 +14,7 @@ import {
   getAppealVerdict,
   getAppealVerdictServiceBanners,
   hasAppealVerdictAwaitingServiceStatus,
+  restoreAppealVerdict,
 } from './AppealVerdictServiceRequirement.logic'
 
 const makeDefendant = (
@@ -24,6 +25,60 @@ const makeDefendant = (
   appealVerdicts: appealVerdict
     ? [{ id: 'verdict-id', ...appealVerdict }]
     : undefined,
+})
+
+describe('restoreAppealVerdict', () => {
+  it('puts the previous row back after a failed optimistic save', () => {
+    const previous: AppealVerdict = {
+      id: 'verdict-id',
+      defendantId: 'defendant-id',
+      serviceRequirement: ServiceRequirement.REQUIRED,
+    }
+    const workingCase = {
+      id: 'case-id',
+      defendants: [
+        makeDefendant({
+          id: 'verdict-id',
+          serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+        }),
+      ],
+    } as WorkingCase
+
+    const restored = restoreAppealVerdict(
+      workingCase,
+      'defendant-id',
+      previous,
+    )
+
+    expect(
+      getAppealVerdict(restored.defendants?.[0] as Defendant),
+    ).toMatchObject({
+      id: 'verdict-id',
+      serviceRequirement: ServiceRequirement.REQUIRED,
+    })
+  })
+
+  it('clears the row when there was no previous verdict', () => {
+    const workingCase = {
+      id: 'case-id',
+      defendants: [
+        makeDefendant({
+          id: 'verdict-id',
+          serviceRequirement: ServiceRequirement.REQUIRED,
+        }),
+      ],
+    } as WorkingCase
+
+    const restored = restoreAppealVerdict(
+      workingCase,
+      'defendant-id',
+      undefined,
+    )
+
+    expect(
+      getAppealVerdict(restored.defendants?.[0] as Defendant),
+    ).toBeUndefined()
+  })
 })
 
 describe('applyAppealVerdictUpdate', () => {

@@ -100,6 +100,24 @@ export const mergeAppealVerdict = (
   ),
 })
 
+// Restores a defendant's appeal-verdict row after a failed optimistic save
+// (or clears it when there was no prior row).
+export const restoreAppealVerdict = (
+  workingCase: WorkingCase,
+  defendantId: string,
+  previous: AppealVerdict | undefined,
+): WorkingCase => ({
+  ...workingCase,
+  defendants: workingCase.defendants?.map((defendant) =>
+    defendant.id === defendantId
+      ? {
+          ...defendant,
+          appealVerdicts: previous ? [previous] : undefined,
+        }
+      : defendant,
+  ),
+})
+
 // Optimistic UI patch, mirroring district-court verdict updates: apply the
 // change locally first so radios/checkboxes do not flash disabled while the
 // request is in flight. Clears fields the backend would clear for the chosen

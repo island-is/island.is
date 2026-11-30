@@ -28,15 +28,21 @@ import {
   getAppealVerdict,
   isAppealVerdictWithPolice,
   mergeAppealVerdict,
+  restoreAppealVerdict,
 } from './AppealVerdictServiceRequirement.logic'
 import { strings } from './AppealVerdictServiceRequirement.strings'
+
+type UpdateAppealVerdictResult =
+  | { kind: 'ok'; appealVerdict: AppealVerdict }
+  | { kind: 'fail' }
+  | { kind: 'stale' }
 
 interface Props {
   defendants: Defendant[]
   disabled: boolean
   updateAppealVerdict: (
     input: UpdateAppealVerdictInput,
-  ) => Promise<AppealVerdict | undefined>
+  ) => Promise<UpdateAppealVerdictResult>
 }
 
 const AppealVerdictServiceRequirement: FC<Props> = ({
@@ -46,24 +52,39 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
 }) => {
   const { workingCase, setWorkingCase } = useContext(FormContext)
 
-  // Same pattern as district-court DefendantServiceRequirement: patch the
-  // working case immediately, then persist. Controls stay enabled so the list
-  // does not flash grey while the request is in flight.
-  const save = (
+  // Optimistic like district-court verdict updates, but saves for one defendant
+  // are serialized by the hook so the last choice wins on screen and in the DB.
+  // A failed save restores that defendant's prior row.
+  const save = async (
     input: Omit<UpdateAppealVerdictInput, 'caseId'> & { defendantId: string },
   ) => {
-    setWorkingCase((previous) => applyAppealVerdictUpdate(previous, input))
+    let previous: AppealVerdict | undefined
 
-    void updateAppealVerdict({
+    setWorkingCase((current) => {
+      const defendant = current.defendants?.find(
+        (row) => row.id === input.defendantId,
+      )
+      previous = getAppealVerdict(defendant ?? { id: input.defendantId })
+      return applyAppealVerdictUpdate(current, input)
+    })
+
+    const result = await updateAppealVerdict({
       caseId: workingCase.id,
       ...input,
-    }).then((appealVerdict) => {
-      if (appealVerdict) {
-        setWorkingCase((previous) =>
-          mergeAppealVerdict(previous, appealVerdict),
-        )
-      }
     })
+
+    if (result.kind === 'ok') {
+      setWorkingCase((current) =>
+        mergeAppealVerdict(current, result.appealVerdict),
+      )
+      return
+    }
+
+    if (result.kind === 'fail') {
+      setWorkingCase((current) =>
+        restoreAppealVerdict(current, input.defendantId, previous),
+      )
+    }
   }
 
   const informationCheckboxes = Array.from(
@@ -103,12 +124,12 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
                     serviceRequirement === ServiceRequirement.NOT_APPLICABLE
                   }
                   disabled={isDisabled}
-                  onChange={() =>
-                    save({
+                  onChange={() => {
+                    void save({
                       defendantId: defendant.id,
                       serviceRequirement: ServiceRequirement.NOT_APPLICABLE,
                     })
-                  }
+                  }}
                   large
                   backgroundColor="white"
                   label={strings.notApplicable}
@@ -118,12 +139,12 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
                   name={radioName}
                   checked={serviceRequirement === ServiceRequirement.REQUIRED}
                   disabled={isDisabled}
-                  onChange={() =>
-                    save({
+                  onChange={() => {
+                    void save({
                       defendantId: defendant.id,
                       serviceRequirement: ServiceRequirement.REQUIRED,
                     })
-                  }
+                  }}
                   large
                   backgroundColor="white"
                   label={strings.required}
@@ -135,12 +156,12 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
                     serviceRequirement === ServiceRequirement.NOT_REQUIRED
                   }
                   disabled={isDisabled}
-                  onChange={() =>
-                    save({
+                  onChange={() => {
+                    void save({
                       defendantId: defendant.id,
                       serviceRequirement: ServiceRequirement.NOT_REQUIRED,
                     })
-                  }
+                  }}
                   large
                   backgroundColor="white"
                   label={strings.notRequired}
@@ -165,12 +186,12 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
                         name={`defendant-${defendant.id}-appeal-verdict-decision`}
                         checked={appealVerdict?.appealDecision === decision}
                         disabled={isDisabled}
-                        onChange={() =>
-                          save({
+                        onChange={() => {
+                          void save({
                             defendantId: defendant.id,
                             appealDecision: decision,
                           })
-                        }
+                        }}
                         large
                         backgroundColor="white"
                         label={getDefendantVerdictAppealDecisionLabel(decision)}
@@ -201,15 +222,16 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
                         info: checkbox.info,
                         checked: selected.includes(checkbox.value),
                         disabled: isDisabled,
-                        onChange: (checked: boolean) =>
-                          save({
+                        onChange: (checked: boolean) => {
+                          void save({
                             defendantId: defendant.id,
                             serviceInformationForDefendant: checked
                               ? [...selected, checkbox.value]
                               : selected.filter(
                                   (item) => item !== checkbox.value,
                                 ),
-                          }),
+                          })
+                        },
                       }
                     })}
                   />

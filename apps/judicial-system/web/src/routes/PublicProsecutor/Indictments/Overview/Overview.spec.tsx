@@ -401,7 +401,9 @@ describe('PublicProsecutor Overview', () => {
       renderOverview({ theCase: completedCase() })
 
       expect(
-        await screen.findByText(/Birta skal dómfellda dóminn/),
+        await screen.findByRole('radio', {
+          name: 'Birta skal dómfellda dóminn',
+        }),
       ).toBeInTheDocument()
       expect(
         screen.getByText('Dómfelldi var viðstaddur dómsuppkvaðningu'),
@@ -446,7 +448,9 @@ describe('PublicProsecutor Overview', () => {
       })
 
       expect(
-        await screen.findByText(/Birta skal dómfellda dóminn/),
+        await screen.findByRole('radio', {
+          name: 'Birta skal dómfellda dóminn',
+        }),
       ).toBeInTheDocument()
       expect(
         screen.queryByRole('button', { name: 'Staðfesta ákvörðun' }),
@@ -612,7 +616,9 @@ describe('PublicProsecutor Overview', () => {
         1,
       )
       expect(
-        screen.queryByText(/Birta skal dómfellda dóminn/),
+        screen.queryByRole('radio', {
+          name: 'Birta skal dómfellda dóminn',
+        }),
       ).not.toBeInTheDocument()
     })
 
@@ -634,7 +640,9 @@ describe('PublicProsecutor Overview', () => {
         1,
       )
       expect(
-        screen.queryByText(/Birta skal dómfellda dóminn/),
+        screen.queryByRole('radio', {
+          name: 'Birta skal dómfellda dóminn',
+        }),
       ).not.toBeInTheDocument()
     })
 
@@ -645,7 +653,9 @@ describe('PublicProsecutor Overview', () => {
       })
 
       expect(
-        await screen.findByText(/Birta skal dómfellda dóminn/),
+        await screen.findByRole('radio', {
+          name: 'Birta skal dómfellda dóminn',
+        }),
       ).toBeInTheDocument()
       expect(
         screen.queryByRole('button', { name: 'Staðfesta ákvörðun' }),
