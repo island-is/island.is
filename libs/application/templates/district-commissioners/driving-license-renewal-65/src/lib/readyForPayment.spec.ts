@@ -8,7 +8,7 @@ import {
 } from './readyForPayment'
 
 const externalData = (age = 70): ExternalData =>
-  (({
+  ({
     nationalRegistry: { data: { age }, date: new Date(), status: 'success' },
     currentLicense: {
       data: {
@@ -32,7 +32,7 @@ const externalData = (age = 70): ExternalData =>
       date: new Date(),
       status: 'success',
     },
-  } as unknown) as ExternalData)
+  } as unknown as ExternalData)
 
 const allNo = Object.fromEntries(
   healthDeclarationQuestions.map((question) => [question, NO]),
