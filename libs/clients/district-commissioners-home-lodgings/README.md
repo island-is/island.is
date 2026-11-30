@@ -8,9 +8,10 @@ authenticated user.
   yfirliti”) on the `IslandMinarSidur`
   X-Road service (`XROAD_DISTRICT_COMMISSIONERS_P_CARD_PATH`, e.g.
   `IS-DEV/GOV/10016/Syslumenn-Protected/IslandMinarSidur`).
-- **Auth:** token exchange of the user's token. Sýslumenn have no dedicated
-  home lodging scope, so the client uses `@syslumenn.is/staediskort` like the
-  other `IslandMinarSidur` clients.
+- **Auth:** token exchange of the user's token for
+  `@syslumenn.is/heimagisting`, seeded in
+  `libs/auth-api-lib/seeders/data/scope-syslumenn-heimagisting.ts` and granted
+  to `@island.is/clients/application-system`.
 
 ## OpenAPI document
 

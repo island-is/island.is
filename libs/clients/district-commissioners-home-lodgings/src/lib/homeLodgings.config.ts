@@ -13,12 +13,12 @@ export const DistrictCommissionersHomeLodgingsClientConfig = defineConfig<
   name: 'DistrictCommissionersHomeLodgingsClient',
   schema,
   load: (env) => ({
+    // Path to Sýslumenn's IslandMinarSidur service, shared with the P-card and
+    // licenses clients despite its name.
     xRoadServicePath: env.required(
       'XROAD_DISTRICT_COMMISSIONERS_P_CARD_PATH',
       'IS-DEV/GOV/10016/Syslumenn-Protected/IslandMinarSidur',
     ),
-    // Sýslumenn have no dedicated home lodging scope; the IslandMinarSidur
-    // service accepts any token exchanged for one of its scopes.
-    scope: [DistrictCommissionersScope.pCardScope],
+    scope: [DistrictCommissionersScope.homeLodgingsScope],
   }),
 })

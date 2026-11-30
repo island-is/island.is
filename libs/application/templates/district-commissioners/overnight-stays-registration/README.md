@@ -177,10 +177,11 @@ Settled product choices. Record who decided and when for each one.
   empty night between two guests is not reported.
 - **No stays means nothing is sent.** A year declared as having no overnight
   stays reports no nights or rental income, whatever remains in the answers.
-- **Borrowed scope.** Sýslumenn have no home lodging scope, so the client
-  exchanges the applicant's token for `@syslumenn.is/staediskort`. The
-  application-system IDS client must be granted that scope in every
-  environment.
+- **Dedicated scope.** The client exchanges the applicant's token for
+  `@syslumenn.is/heimagisting`, a scope for Sýslumenn's home lodging service.
+  It is seeded in `scope-syslumenn-heimagisting.ts` and granted to the
+  application-system IDS client, instead of borrowing the parking card scope
+  `@syslumenn.is/staediskort`.
 - **A submitted report cannot be deleted** on island.is (see State flow).
 
 ## Registration in the application system
