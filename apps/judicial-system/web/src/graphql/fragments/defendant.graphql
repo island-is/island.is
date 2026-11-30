@@ -34,6 +34,7 @@ fragment DefendantFields on Defendant {
   isAlternativeService
   alternativeServiceDescription
   indictmentReviewDecision
+  appealVerdictReviewDecision
   policeCaseNumbers
   indictmentCancelledOrDismissedState {
     type

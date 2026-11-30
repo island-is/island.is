@@ -13,6 +13,7 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
 
 import {
+  AppealVerdictReviewDecision,
   DefendantPlea,
   DefenderChoice,
   Gender,
@@ -324,6 +325,17 @@ export class Defendant extends Model {
   })
   @ApiPropertyOptional({ enum: IndictmentCaseReviewDecision })
   indictmentReviewDecision?: IndictmentCaseReviewDecision
+
+  // The public prosecution's decision on the court of appeals verdict, taken
+  // by the prosecutor who argued the appeal once the court has released its
+  // outcome. One per defendant, whoever appealed.
+  @Column({
+    type: DataType.ENUM,
+    allowNull: true,
+    values: Object.values(AppealVerdictReviewDecision),
+  })
+  @ApiPropertyOptional({ enum: AppealVerdictReviewDecision })
+  appealVerdictReviewDecision?: AppealVerdictReviewDecision
 
   @Column({ type: DataType.BOOLEAN, allowNull: true })
   @ApiPropertyOptional({ type: Boolean })

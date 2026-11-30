@@ -1,6 +1,7 @@
 import { Field, ID, ObjectType, registerEnumType } from '@nestjs/graphql'
 
 import {
+  AppealVerdictReviewDecision,
   CaseIndictmentRulingDecision,
   DefendantPlea,
   DefenderChoice,
@@ -22,6 +23,9 @@ registerEnumType(SubpoenaType, { name: 'SubpoenaType' })
 registerEnumType(PunishmentType, { name: 'PunishmentType' })
 registerEnumType(IndictmentCaseReviewDecision, {
   name: 'IndictmentCaseReviewDecision',
+})
+registerEnumType(AppealVerdictReviewDecision, {
+  name: 'AppealVerdictReviewDecision',
 })
 registerEnumType(RequestSharedWithDefender, {
   name: 'RequestSharedWithDefender',
@@ -165,6 +169,9 @@ export class Defendant {
 
   @Field(() => IndictmentCaseReviewDecision, { nullable: true })
   readonly indictmentReviewDecision?: IndictmentCaseReviewDecision
+
+  @Field(() => AppealVerdictReviewDecision, { nullable: true })
+  readonly appealVerdictReviewDecision?: AppealVerdictReviewDecision
 
   @Field(() => Boolean, { nullable: true })
   readonly isDrivingLicenseSuspended?: boolean

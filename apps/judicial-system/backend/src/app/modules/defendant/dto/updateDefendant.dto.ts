@@ -11,6 +11,7 @@ import {
 import { ApiPropertyOptional } from '@nestjs/swagger'
 
 import {
+  AppealVerdictReviewDecision,
   DefendantPlea,
   DefenderChoice,
   Gender,
@@ -205,6 +206,11 @@ export class UpdateDefendantDto {
   @IsEnum(IndictmentCaseReviewDecision)
   @ApiPropertyOptional({ enum: IndictmentCaseReviewDecision })
   readonly indictmentReviewDecision?: IndictmentCaseReviewDecision
+
+  @IsOptional()
+  @IsEnum(AppealVerdictReviewDecision)
+  @ApiPropertyOptional({ enum: AppealVerdictReviewDecision })
+  readonly appealVerdictReviewDecision?: AppealVerdictReviewDecision
 
   // Whether a changed review decision should also file or withdraw the
   // prosecution's verdict appeal. Set by the API, which reads the

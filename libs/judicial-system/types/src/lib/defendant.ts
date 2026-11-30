@@ -44,6 +44,16 @@ export enum IndictmentCaseReviewDecision {
   ACCEPT = 'ACCEPT',
 }
 
+// The public prosecution's decision on a court of appeals verdict: to let it
+// stand, or to ask the supreme court for leave to appeal it. The counterpart
+// of IndictmentCaseReviewDecision one instance up - a separate type because
+// the choice is a different one, a verdict of the court of appeals cannot be
+// appealed without leave.
+export enum AppealVerdictReviewDecision {
+  REQUEST_LEAVE_TO_APPEAL = 'REQUEST_LEAVE_TO_APPEAL',
+  ACCEPT = 'ACCEPT',
+}
+
 export enum PunishmentType {
   IMPRISONMENT = 'IMPRISONMENT',
   PROBATION = 'PROBATION',
