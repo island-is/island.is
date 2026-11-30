@@ -6,6 +6,11 @@ import {
   DistrictCommissionersLicensesClientModule,
 } from '@island.is/clients/district-commissioners-licenses'
 import {
+  DirectorateOfEqualityClientConfig,
+  DirectorateOfEqualityClientModule,
+} from '@island.is/clients/directorate-of-equality'
+import {
+  DocumentsClientModule,
   DocumentClientConfig,
   DocumentsClientModule,
 } from '@island.is/clients/documents'
@@ -21,6 +26,26 @@ import {
   HmsRentalAgreementClientConfig,
   HmsRentalAgreementClientModule,
 } from '@island.is/clients/hms-rental-agreement'
+  FeatureFlagConfig,
+  FeatureFlagModule,
+} from '@island.is/nest/feature-flags'
+import { ProblemModule } from '@island.is/nest/problem'
+
+import { DirectorateOfEqualityController } from './modules/directorate-of-equality/directorate-of-equality.controller'
+import { DocumentController } from './modules/documents/document.controller'
+import { DocumentsInfraController } from './modules/infra/documentsInfra.controller'
+import { FinanceDocumentController } from './modules/finance-documents/document.controller'
+import { environment } from '../environments'
+import { VehicleController } from './modules/vehicles-documents/vehicle-document.controller'
+import { EducationController } from './modules/education-documents/education-document.controller'
+import { EducationDocumentsConfig } from './modules/education-documents/education-document.config'
+import { RegulationDocumentsController } from './modules/regulation-documents/regulation-documents.controller'
+import { WorkMachinesController } from './modules/work-machines-documents/work-machines-documents.controller'
+import { HealthPaymentsOverviewController } from './modules/health/payment-overview-documents.controller'
+import { HealthConversationsAttachmentController } from './modules/health/conversations-attachment.controller'
+import { OccupationalLicensesController } from './modules/occupational-licenses/occupational-license.controller'
+import { MMSClientModule, MMSClientConfig } from '@island.is/clients/mms'
+
 import {
   RightsPortalClientConfig,
   RightsPortalClientModule,
@@ -103,6 +128,7 @@ import { WorkMachinesController } from './modules/work-machines-documents/work-m
     OccupationalLicensesController,
     RentalAgreementsController,
     VmstAttachmentController,
+    DirectorateOfEqualityController,
   ],
   imports: [
     AuditModule.forRoot(environment.audit),
@@ -124,6 +150,7 @@ import { WorkMachinesController } from './modules/work-machines-documents/work-m
     HmsRentalAgreementClientModule,
     PrimarySchoolClientModule,
     VmstUnemploymentClientModule,
+    DirectorateOfEqualityClientModule,
     ConfigModule.forRoot({
       isGlobal: true,
       load: [
@@ -151,6 +178,7 @@ import { WorkMachinesController } from './modules/work-machines-documents/work-m
         PrimarySchoolClientConfig,
         VmstUnemploymentClientConfig,
         EducationDocumentsConfig,
+        DirectorateOfEqualityClientConfig,
       ],
     }),
   ],

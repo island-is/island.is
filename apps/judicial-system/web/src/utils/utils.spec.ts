@@ -14,6 +14,7 @@ import type {
 import {
   AppealCaseState,
   AppealDecisionPartyRole,
+  AppealEventType,
   CaseAppealDecision,
   CaseFileCategory,
   CaseType,
@@ -29,10 +30,12 @@ import {
   applyAppealCaseUpdate,
   applyMergedCaseEntries,
   canSkipArraignmentSummons,
+  createCaseResentExplanation,
   getAppealActorText,
   getDefaultDefendantGender,
   getDefenceUserMatchingPartyIds,
   getDefenceUserPartyIds,
+  getVerdictAppealStatementParty,
   hasAcceptedRulingOrderInCourt,
   hasSentNotification,
   isAppealFileCategoryVisible,
@@ -2169,6 +2172,145 @@ describe('getDefenceUserPartyIds', () => {
   })
 })
 
+describe('getVerdictAppealStatementParty', () => {
+  const defender = {
+    role: UserRole.DEFENDER,
+    nationalId: '0101302989',
+  } as User
+
+  const twoConfirmedDefendants = {
+    type: CaseType.INDICTMENT,
+    defendants: [
+      {
+        id: 'earlier_id',
+        isAppealDefenderConfirmed: true,
+        appealDefenderNationalId: '0101302989',
+      },
+      {
+        id: 'later_id',
+        isAppealDefenderConfirmed: true,
+        appealDefenderNationalId: '0101302989',
+      },
+    ],
+  }
+
+  it('selects the confirmed party with the earliest open deadline', () => {
+    expect(
+      getVerdictAppealStatementParty(
+        {
+          ...twoConfirmedDefendants,
+          verdictAppealCase: {
+            statementDeadlines: [
+              {
+                defendantId: 'earlier_id',
+                deadline: '2026-01-10',
+                isExpired: false,
+              },
+              {
+                defendantId: 'later_id',
+                deadline: '2026-01-20',
+                isExpired: false,
+              },
+            ],
+          },
+        } as WorkingCase,
+        defender,
+      ),
+    ).toEqual({ defendantId: 'earlier_id' })
+  })
+
+  it('skips a party that has already filed and selects the next open deadline', () => {
+    expect(
+      getVerdictAppealStatementParty(
+        {
+          ...twoConfirmedDefendants,
+          verdictAppealCase: {
+            statementDeadlines: [
+              {
+                defendantId: 'earlier_id',
+                deadline: '2026-01-10',
+                isExpired: false,
+              },
+              {
+                defendantId: 'later_id',
+                deadline: '2026-01-20',
+                isExpired: false,
+              },
+            ],
+            appealEventLogs: [
+              {
+                eventType: AppealEventType.APPEAL_STATEMENT_SENT,
+                defendantId: 'earlier_id',
+              },
+            ],
+          },
+        } as WorkingCase,
+        defender,
+      ),
+    ).toEqual({ defendantId: 'later_id' })
+  })
+
+  it('still selects a party whose deadline has expired', () => {
+    expect(
+      getVerdictAppealStatementParty(
+        {
+          ...twoConfirmedDefendants,
+          verdictAppealCase: {
+            statementDeadlines: [
+              {
+                defendantId: 'earlier_id',
+                deadline: '2026-01-10',
+                isExpired: true,
+              },
+              {
+                defendantId: 'later_id',
+                deadline: '2026-01-20',
+                isExpired: false,
+              },
+            ],
+          },
+        } as WorkingCase,
+        defender,
+      ),
+    ).toEqual({ defendantId: 'earlier_id' })
+  })
+
+  it('returns undefined when every confirmed party is ineligible', () => {
+    expect(
+      getVerdictAppealStatementParty(
+        {
+          ...twoConfirmedDefendants,
+          verdictAppealCase: {
+            statementDeadlines: [
+              {
+                defendantId: 'earlier_id',
+                deadline: '2026-01-10',
+                isExpired: true,
+              },
+              {
+                defendantId: 'later_id',
+                deadline: '2026-01-20',
+                isExpired: false,
+              },
+            ],
+            appealEventLogs: [
+              {
+                eventType: AppealEventType.APPEAL_STATEMENT_SENT,
+                defendantId: 'earlier_id',
+              },
+              {
+                eventType: AppealEventType.APPEAL_STATEMENT_SENT,
+                defendantId: 'later_id',
+              },
+            ],
+          },
+        } as WorkingCase,
+        defender,
+      ),
+    ).toBeUndefined()
+  })
+})
+
 describe('isMatchingAppealCaseFile', () => {
   const defender = {
     role: UserRole.DEFENDER,
@@ -2226,5 +2368,32 @@ describe('isMatchingAppealCaseFile', () => {
         defender,
       ),
     ).toBe(false)
+  })
+})
+
+describe('createCaseResentExplanation', () => {
+  const now = new Date('2022-06-13T13:37:00Z')
+
+  beforeEach(() => jest.useFakeTimers().setSystemTime(now))
+  afterEach(() => jest.useRealTimers())
+
+  it('starts the explanation with when the case was resent', () => {
+    const res = createCaseResentExplanation({} as WorkingCase, 'Wrong date')
+
+    expect(res).toBe(`Krafa endursend ${formatDate(now, 'PPPp')} - Wrong date`)
+  })
+
+  it('puts a new explanation two lines below the earlier ones', () => {
+    const res = createCaseResentExplanation(
+      { caseResentExplanation: 'Earlier explanation' } as WorkingCase,
+      'Wrong date',
+    )
+
+    expect(res).toBe(
+      `Earlier explanation\n\nKrafa endursend ${formatDate(
+        now,
+        'PPPp',
+      )} - Wrong date`,
+    )
   })
 })

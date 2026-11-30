@@ -4,6 +4,7 @@ import {
   AppealCaseRulingDecision,
   AppealCaseState,
   AppealCaseType,
+  AppealRulingType,
   UserRole,
   VerdictAppealStatus,
 } from '@island.is/judicial-system/types'
@@ -18,6 +19,7 @@ import { AppealStatementDeadline } from './appealStatementDeadline.response'
 registerEnumType(AppealCaseState, { name: 'AppealCaseState' })
 registerEnumType(AppealCaseType, { name: 'AppealCaseType' })
 registerEnumType(AppealCaseRulingDecision, { name: 'AppealCaseRulingDecision' })
+registerEnumType(AppealRulingType, { name: 'AppealRulingType' })
 registerEnumType(VerdictAppealStatus, { name: 'VerdictAppealStatus' })
 
 @ObjectType()
@@ -82,10 +84,18 @@ export class AppealCase {
   readonly appealCaseNumber?: string
 
   @Field(() => String, { nullable: true })
+  readonly caseName?: string
+
+  @Field(() => String, { nullable: true })
   readonly appealReceivedByCourtDate?: string
 
   @Field(() => String, { nullable: true })
   readonly appealRulingDate?: string
+
+  // When the court of appeals released the outcome of a verdict appeal,
+  // completing it. Null for a ruling appeal.
+  @Field(() => String, { nullable: true })
+  readonly appealCompletedDate?: string
 
   @Field(() => String, { nullable: true })
   readonly prosecutorStatementDate?: string
@@ -108,6 +118,10 @@ export class AppealCase {
 
   @Field(() => AppealCaseRulingDecision, { nullable: true })
   readonly appealRulingDecision?: AppealCaseRulingDecision
+
+  // Set on a verdict appeal only: a judgment (VERDICT) or a ruling (RULING).
+  @Field(() => AppealRulingType, { nullable: true })
+  readonly appealRulingType?: AppealRulingType
 
   @Field(() => String, { nullable: true })
   readonly appealConclusion?: string

@@ -4,6 +4,7 @@ import { Field, ID, InputType } from '@nestjs/graphql'
 
 import {
   AppealCaseRulingDecision,
+  AppealRulingType,
   UserRole,
   VerdictAppealStatus,
 } from '@island.is/judicial-system/types'
@@ -22,6 +23,11 @@ export class UpdateAppealCaseInput {
   @IsOptional()
   @Field(() => String, { nullable: true })
   readonly appealCaseNumber?: string
+
+  @Allow()
+  @IsOptional()
+  @Field(() => String, { nullable: true })
+  readonly caseName?: string
 
   @Allow()
   @IsOptional()
@@ -47,6 +53,11 @@ export class UpdateAppealCaseInput {
 
   @Allow()
   @IsOptional()
+  @Field(() => AppealRulingType, { nullable: true })
+  readonly appealRulingType?: AppealRulingType
+
+  @Allow()
+  @IsOptional()
   @IsEnum(VerdictAppealStatus)
   @Field(() => VerdictAppealStatus, { nullable: true })
   readonly verdictAppealStatus?: VerdictAppealStatus
@@ -55,6 +66,11 @@ export class UpdateAppealCaseInput {
   @IsOptional()
   @Field(() => String, { nullable: true })
   readonly appealRulingModifiedHistory?: string
+
+  @Allow()
+  @IsOptional()
+  @Field(() => String, { nullable: true })
+  readonly appealRulingDate?: string
 
   @Allow()
   @IsOptional()

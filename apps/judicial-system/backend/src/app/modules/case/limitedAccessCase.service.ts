@@ -11,12 +11,15 @@ import type { User as TUser } from '@island.is/judicial-system/types'
 import {
   CaseFileCategory,
   hasGeneratedCourtRecordPdf,
+  isCompletedCase,
   isDefenceUser,
   isIndictmentCase,
   isRequestCase,
   isRulingOrderWithoutDocument,
 } from '@island.is/judicial-system/types'
 
+import { AppealAppointmentLetterService } from '../appeal-case/appealAppointmentLetter.service'
+import { isRequestSharedWithDefender } from '../defendant'
 import {
   canLimitedAccessUserViewCaseFile,
   FileService,
@@ -31,6 +34,7 @@ import {
   CaseFile,
   CaseRepositoryService,
   CivilClaimant,
+  DateLog,
   Defendant,
 } from '../repository'
 import { PdfService } from './pdf.service'
@@ -49,6 +53,7 @@ export class LimitedAccessCaseService {
     private readonly pdfService: PdfService,
     private readonly fileService: FileService,
     private readonly caseRepositoryService: CaseRepositoryService,
+    private readonly appealAppointmentLetterService: AppealAppointmentLetterService,
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
   ) {}
 
@@ -132,6 +137,7 @@ export class LimitedAccessCaseService {
               file.id,
               accessCase.courtSessions,
             ),
+          appealEventLogs: accessCase.verdictAppealCase?.appealEventLogs,
         })
       ) {
         accessible.push({ file, owningCase })
@@ -261,6 +267,29 @@ export class LimitedAccessCaseService {
     }
   }
 
+  private async tryAddAppealAppointmentLetterToFilesToZip(
+    theCase: Case,
+    party: { defendant?: Defendant; civilClaimant?: CivilClaimant },
+    filesToZip: { data: Buffer; name: string }[] = [],
+  ) {
+    try {
+      const file = await this.appealAppointmentLetterService.getPdf(
+        theCase,
+        party,
+      )
+
+      if (file) {
+        filesToZip.push(file)
+      }
+    } catch (error) {
+      const partyId = party.defendant?.id ?? party.civilClaimant?.id
+      this.logger.warn(
+        `Could not generate appeal appointment letter for party ${partyId} of case ${theCase.id}`,
+        { error },
+      )
+    }
+  }
+
   private async tryAddCaseFileFromS3ToFilesToZip(
     theCase: Case,
     file: CaseFile,
@@ -311,28 +340,48 @@ export class LimitedAccessCaseService {
       )
     }
 
+    // The zip is available while the case is still open, so each generated
+    // document is held to the same condition as its own download: the request
+    // follows the prosecutor's sharing choice, and the court record and ruling
+    // are drafts until the case is completed.
     if (isRequestCase(theCase.type)) {
-      promises.push(
-        this.tryAddGeneratedPdfToFilesToZip(
-          this.pdfService.getRequestPdf(theCase),
-          'Krafa.pdf',
-          filesToZip,
-        ),
-        this.tryAddGeneratedPdfToFilesToZip(
-          this.pdfService.getCourtRecordPdf(theCase, user),
-          'Þingbók.pdf',
-          filesToZip,
-        ),
-      )
-
-      if (!theCase.isCompletedWithoutRuling) {
+      if (
+        isRequestSharedWithDefender({
+          state: theCase.state,
+          defendants: theCase.defendants,
+          nationalId: user.nationalId,
+          hasArraignmentDate: Boolean(
+            DateLog.arraignmentDate(theCase.dateLogs),
+          ),
+        })
+      ) {
         promises.push(
           this.tryAddGeneratedPdfToFilesToZip(
-            this.pdfService.getRulingPdf(theCase),
-            'Úrskurður.pdf',
+            this.pdfService.getRequestPdf(theCase),
+            'Krafa.pdf',
             filesToZip,
           ),
         )
+      }
+
+      if (isCompletedCase(theCase.state)) {
+        promises.push(
+          this.tryAddGeneratedPdfToFilesToZip(
+            this.pdfService.getCourtRecordPdf(theCase, user),
+            'Þingbók.pdf',
+            filesToZip,
+          ),
+        )
+
+        if (!theCase.isCompletedWithoutRuling) {
+          promises.push(
+            this.tryAddGeneratedPdfToFilesToZip(
+              this.pdfService.getRulingPdf(theCase),
+              'Úrskurður.pdf',
+              filesToZip,
+            ),
+          )
+        }
       }
     }
 
@@ -450,6 +499,52 @@ export class LimitedAccessCaseService {
             filesToZip,
           ),
         )
+      }
+    }
+
+    // Outside the indictment case-file gate: a district defender without
+    // shared case files can still download their appointment letter alone,
+    // so the zip should include it too. Same party predicates as the
+    // limited-access appointment-letter route.
+    if (isIndictmentCase(theCase.type)) {
+      for (const defendant of theCase.defendants ?? []) {
+        if (
+          Defendant.isConfirmedDefenderOfDefendant(user.nationalId, [
+            defendant,
+          ]) ||
+          Defendant.isConfirmedAppealDefenderOfDefendant(user.nationalId, [
+            defendant,
+          ])
+        ) {
+          promises.push(
+            this.tryAddAppealAppointmentLetterToFilesToZip(
+              theCase,
+              { defendant },
+              filesToZip,
+            ),
+          )
+        }
+      }
+
+      for (const civilClaimant of theCase.civilClaimants ?? []) {
+        if (
+          CivilClaimant.isConfirmedSpokespersonOfCivilClaimant(
+            user.nationalId,
+            [civilClaimant],
+          ) ||
+          CivilClaimant.isConfirmedAppealSpokespersonOfCivilClaimant(
+            user.nationalId,
+            [civilClaimant],
+          )
+        ) {
+          promises.push(
+            this.tryAddAppealAppointmentLetterToFilesToZip(
+              theCase,
+              { civilClaimant },
+              filesToZip,
+            ),
+          )
+        }
       }
     }
 

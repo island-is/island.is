@@ -21,6 +21,7 @@ import {
 import { core, titles } from '@island.is/judicial-system-web/messages'
 import {
   AllIndictmentCaseFiles,
+  AppealCourtSessionScheduledCard,
   AppealRulingModifiedAlert,
   Conclusion,
   CourtCaseInfo,
@@ -36,6 +37,7 @@ import {
   PageTitle,
   RulingModifiedAlert,
   UserContext,
+  VerdictAppealConclusion,
   VerdictAppealFiles,
   VerdictTimelineCard,
 } from '@island.is/judicial-system-web/src/components'
@@ -272,6 +274,9 @@ export const Overview = () => {
           {verdictTimelineCards}
           <AppealRulingModifiedAlert />
           <RulingModifiedAlert />
+          <AppealCourtSessionScheduledCard
+            verdictAppealCase={workingCase.verdictAppealCase}
+          />
           <Box component="section">
             <InfoCardClosedIndictment displaySentToPrisonAdminDate={false} />
           </Box>
@@ -297,6 +302,7 @@ export const Overview = () => {
                 conclusionText={workingCase.appealCase?.appealConclusion}
               />
             )}
+          <VerdictAppealConclusion />
           {features.includes(Feature.INDICTMENT_APPEAL) && (
             <VerdictAppealFiles />
           )}
