@@ -12,7 +12,7 @@ import { isRunningOnEnvironment } from '@island.is/shared/utils'
  * See libs/application/docs/mock-system/DECISIONS.md.
  *
  * - Scenario files: `**\/mocks/*.scenario.json` under libs/application/templates.
- * - Selection: a JSON file outside the repo (default /tmp/island-application-mocks.json,
+ * - Selection: a git-ignored JSON file (default <repo root>/tmp/application-mocks.json,
  *   override with APPLICATION_MOCKS_FILE), e.g. { "HousingBenefits": "no-registry-data" }
  *   (application type -> scenario id). Remove an entry (or the file) to call the real services.
  * - Both files are re-read when their mtime changes, so no restart is needed.
@@ -64,10 +64,7 @@ const substitute = (value: unknown, vars: MockVars): unknown => {
 
 const defaultSelectionFile = () =>
   process.env.APPLICATION_MOCKS_FILE ??
-  path.join(
-    fs.existsSync('/tmp') ? '/tmp' : os.tmpdir(),
-    'island-application-mocks.json',
-  )
+  path.join(process.cwd(), 'tmp', 'application-mocks.json')
 const SCENARIO_SUFFIX = '.scenario.json'
 const TEMPLATES_DIR = path.join('libs', 'application', 'templates')
 

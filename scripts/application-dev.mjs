@@ -11,12 +11,11 @@
 //   node scripts/application-dev.mjs mock clear [<applicationType>]   (no type = clear all)
 //   node scripts/application-dev.mjs mock show
 //
-// Selection file: APPLICATION_MOCKS_FILE (default /tmp/island-application-mocks.json)
+// Selection file: APPLICATION_MOCKS_FILE (default <repo root>/tmp/application-mocks.json)
 // API url: APPLICATION_API_URL (default http://localhost:3333)
 // See libs/application/docs/mock-system/DECISIONS.md
 
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 
 const base = process.env.APPLICATION_API_URL ?? 'http://localhost:3333'
@@ -32,10 +31,7 @@ const usage = () => {
 // ---- mock scenario selection ----
 const selectionFile =
   process.env.APPLICATION_MOCKS_FILE ??
-  path.join(
-    fs.existsSync('/tmp') ? '/tmp' : os.tmpdir(),
-    'island-application-mocks.json',
-  )
+  path.resolve(import.meta.dirname, '..', 'tmp', 'application-mocks.json')
 
 const readSelection = () => {
   try {
@@ -48,6 +44,7 @@ const readSelection = () => {
 }
 
 const writeSelection = (sel) => {
+  fs.mkdirSync(path.dirname(selectionFile), { recursive: true })
   fs.writeFileSync(selectionFile, JSON.stringify(sel, null, 2) + '\n')
 }
 

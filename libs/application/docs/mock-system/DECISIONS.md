@@ -19,7 +19,7 @@ Three distinct pain points:
 A **scenario** is a `*.scenario.json` file next to the template that owns the provider (`libs/application/templates/<x>/mocks/`). It holds overrides keyed by `actionId` (`namespace.action`, e.g. `NationalRegistryV3.nationalRegistry`, or just `getRentalAgreements` when the template action has no namespace), each a success (`response`) or failure (`error`).
 
 - **Hook:** `TemplateApiActionRunner.callAction`. If the active scenario for the application type has an entry for the action, that result is returned and the real call is skipped (replace mode). Actions not in the scenario run for real.
-- **Selection:** a JSON file **outside the repo**: `/tmp/island-application-mocks.json` (override with `APPLICATION_MOCKS_FILE`). Maps application type to scenario id, e.g. `{ "HousingBenefits": "eligible-tenant" }`. Remove the entry (or the file) to call the real services. The API logs the file path the first time it is used.
+- **Selection:** a JSON file in the **git-ignored `tmp/` folder at the repo root**: `tmp/application-mocks.json` (override with `APPLICATION_MOCKS_FILE`). Maps application type to scenario id, e.g. `{ "HousingBenefits": "eligible-tenant" }`. Remove the entry (or the file) to call the real services. The API logs the file path the first time it is used.
 - **Hot reload:** scenario files and the selection file are re-read when their mtime changes. No restart needed (a restart is needed once after the code itself changes).
 - **Placeholder:** `{{nationalId}}` in string values of a `response` is replaced with the national id the action runs for, so a scenario works for any logged-in Gervimaður.
 - **Validation:** scenario file shape is checked with zod. Invalid files log a warning and are ignored. A selected scenario id that does not exist logs a warning with the available ids.
@@ -27,7 +27,7 @@ A **scenario** is a `*.scenario.json` file next to the template that owns the pr
 - **Examples:** `libs/application/templates/hms/housing-benefits/mocks/` (`no-registry-data`: registry failure; `eligible-tenant`: user profile, registry, rental agreement, domicile residents, tax return).
 - **Code:** `apps/application-system/api/src/app/modules/application/tools/applicationMockScenarios.service.ts` (+ spec).
 
-How to use: `node scripts/application-dev.mjs mock set HousingBenefits eligible-tenant`, then start an application of that type. Or edit `/tmp/island-application-mocks.json` by hand: `{ "HousingBenefits": "eligible-tenant" }`.
+How to use: `node scripts/application-dev.mjs mock set HousingBenefits eligible-tenant`, then start an application of that type. Or edit `tmp/application-mocks.json` by hand: `{ "HousingBenefits": "eligible-tenant" }`.
 
 CLI (edits the selection file directly, no API needed; `set` validates that the scenario exists):
 - `mock list`: all scenarios, active ones marked `*`
@@ -114,4 +114,3 @@ Blockers that the act-as tool works around: no fake login for institution ids; D
 - Mocks and dev tools must be impossible to enable in production (hard guard, not only UI hiding).
 - Prod snapshots (#2): personal data may only go into solutions approved for it (Origo AI policy STE-0002 and GDPR). Pseudonymized is not necessarily anonymous. Sanitize before the data reaches any tool.
 - A scenario can contradict itself (e.g. `age` vs `birthDate`) and nothing checks it.
-- `/tmp` is world-writable on shared Linux machines; the selection file only picks scenario ids that exist in the repo, so the risk is low, but keep it in mind.
