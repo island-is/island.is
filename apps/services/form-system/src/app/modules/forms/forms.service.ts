@@ -328,9 +328,8 @@ export class FormsService {
         if (updateFormDto.dependencies !== undefined) {
           const definition = await this.findById(id, transaction)
           const dependencyIds = this.getDependencyIds(definition)
-          const applicantParents = this.getApplicantDependencyParents(
-            definition,
-          )
+          const applicantParents =
+            this.getApplicantDependencyParents(definition)
           if (
             !(updateFormDto.dependencies ?? []).every(
               ({ parentProp, childProps }) =>

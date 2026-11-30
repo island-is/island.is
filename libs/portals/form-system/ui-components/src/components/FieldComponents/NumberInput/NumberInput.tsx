@@ -14,7 +14,8 @@ interface Props {
   valueIndex?: number
 }
 
-const decimalInputPattern = /^[+-]?(?:(?:\d+[.,]?\d*|[.,]\d+)(?:[eE][+-]?\d*)?|[.,]?)$/
+const decimalInputPattern =
+  /^[+-]?(?:(?:\d+[.,]?\d*|[.,]\d+)(?:[eE][+-]?\d*)?|[.,]?)$/
 
 export const NumberInput = ({ item, dispatch, valueIndex = 0 }: Props) => {
   const { fieldSettings } = item

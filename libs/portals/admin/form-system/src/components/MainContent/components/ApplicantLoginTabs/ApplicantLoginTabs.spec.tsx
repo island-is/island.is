@@ -67,14 +67,10 @@ const applicantField = (applicantType: string): FormSystemField => ({
 const renderTabs = (fields: FormSystemField[]) => {
   const Editor = () => {
     const context = useContext(ControlContext)
-    const [
-      applicantDependencyParent,
-      setApplicantDependencyParent,
-    ] = useState<string>()
-    const [
-      selectedParent,
-      setSelectedApplicantDependencyParent,
-    ] = useState<string>()
+    const [applicantDependencyParent, setApplicantDependencyParent] =
+      useState<string>()
+    const [selectedParent, setSelectedApplicantDependencyParent] =
+      useState<string>()
     return (
       <ControlContext.Provider
         value={{

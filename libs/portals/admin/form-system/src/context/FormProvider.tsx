@@ -52,10 +52,8 @@ export const FormProvider: React.FC<{
   const [selectStatus, setSelectStatus] = useState<NavbarSelectStatus>(
     NavbarSelectStatus.OFF,
   )
-  const [
-    applicantDependencyParent,
-    setApplicantDependencyParent,
-  ] = useState<string>()
+  const [applicantDependencyParent, setApplicantDependencyParent] =
+    useState<string>()
   const [
     selectedApplicantDependencyParent,
     setSelectedApplicantDependencyParent,

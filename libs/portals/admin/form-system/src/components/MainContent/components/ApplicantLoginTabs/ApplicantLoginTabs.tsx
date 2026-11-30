@@ -44,8 +44,9 @@ export const ApplicantLoginTabs = ({
     loop: true,
   })
 
-  const selectedParent = options.find((option) => option.id === tab.selectedId)
-    ?.parentProp
+  const selectedParent = options.find(
+    (option) => option.id === tab.selectedId,
+  )?.parentProp
   const connecting =
     !!selectedParent && applicantDependencyParent === selectedParent
 
@@ -60,9 +61,10 @@ export const ApplicantLoginTabs = ({
     }
   }, [applicantDependencyParent, connecting, setApplicantDependencyParent])
 
-  useEffect(() => () => setApplicantDependencyParent(undefined), [
-    setApplicantDependencyParent,
-  ])
+  useEffect(
+    () => () => setApplicantDependencyParent(undefined),
+    [setApplicantDependencyParent],
+  )
 
   if (!options.length) return null
 

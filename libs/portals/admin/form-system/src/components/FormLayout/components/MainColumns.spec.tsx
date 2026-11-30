@@ -71,7 +71,9 @@ jest.mock('../../MainContent/MainContent', () => ({
     onPreviewScreen: () => void
   }) => {
     const { useContext } = jest.requireActual('react')
-    const { ControlContext } = jest.requireMock('../../../context/ControlContext')
+    const { ControlContext } = jest.requireMock(
+      '../../../context/ControlContext',
+    )
     const { inSettings } = useContext(ControlContext)
     const { Premises } = jest.requireActual(
       '../../MainContent/components/Premises/Premises',
@@ -138,5 +140,7 @@ it('offers only the restricted preview for the pinned Aðilar step', () => {
   expect(screen.queryByRole('button', { name: 'Eyða' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Skoða skjá' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Skoða með tengingum' }))
-  expect(screen.getByRole('dialog').getAttribute('data-restricted')).toBe('true')
+  expect(screen.getByRole('dialog').getAttribute('data-restricted')).toBe(
+    'true',
+  )
 })
