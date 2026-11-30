@@ -166,12 +166,16 @@ const GenericTable = <Cell,>({
               onKeyDown: (evt: KeyboardEvent<HTMLTableRowElement>) => {
                 // Keydowns from inside the row, such as on its menu button or
                 // the menu's items, bubble up here and are not the row's own.
-                // A held key repeats, and must not open row after row.
-                if (evt.target !== evt.currentTarget || evt.repeat) {
+                // A held key repeats, and must not open row after row, but its
+                // default is still cancelled so that a held Space does not
+                // scroll the page.
+                if (evt.target !== evt.currentTarget) {
                   return
                 }
 
-                onEnterOrSpace(() => !r.isDisabled && r.onClick())(evt)
+                onEnterOrSpace(
+                  () => !evt.repeat && !r.isDisabled && r.onClick(),
+                )(evt)
               },
             }
 
