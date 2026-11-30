@@ -62,6 +62,19 @@ export const getRequestSharedWithDefenderForNationalId = (
   )
 }
 
+// The defence of a request case is its defendants' defenders. A victim's
+// lawyer also reaches the case as a defence user, without being one of them.
+export const isDefenderOfRequestCaseDefendant = (
+  defendants: DefendantWithDefender[] | null | undefined,
+  nationalId?: string | null,
+): boolean =>
+  Boolean(
+    nationalId &&
+      defendants?.some(
+        (defendant) => defendant.defenderNationalId === nationalId,
+      ),
+  )
+
 export const canDefenderViewRequest = ({
   defendants,
   nationalId,

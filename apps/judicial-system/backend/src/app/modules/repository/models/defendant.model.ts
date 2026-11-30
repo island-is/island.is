@@ -34,6 +34,21 @@ import { Verdict } from './verdict.model'
   timestamps: true,
 })
 export class Defendant extends Model {
+  // Request cases have no defender confirmation: the defender registered on a
+  // defendant is that defendant's defender. The defence of a request case acts
+  // collectively, so this is asked of the case's defendants as a whole.
+  static isDefenderOfRequestCaseDefendant(
+    defenderNationalId: string,
+    defendants?: Defendant[],
+  ) {
+    return Boolean(
+      defenderNationalId &&
+        defendants?.some(
+          (defendant) => defendant.defenderNationalId === defenderNationalId,
+        ),
+    )
+  }
+
   static isConfirmedDefenderOfDefendant(
     defenderNationalId: string,
     defendants?: Defendant[],

@@ -937,10 +937,9 @@ export const userIsAppellant = (
     // defender registered on a defendant of the case.
     return (
       defenceAppealed &&
-      Boolean(
-        theCase.defendants?.some(
-          (defendant) => defendant.defenderNationalId === user.nationalId,
-        ),
+      Defendant.isDefenderOfRequestCaseDefendant(
+        user.nationalId,
+        theCase.defendants,
       )
     )
   }

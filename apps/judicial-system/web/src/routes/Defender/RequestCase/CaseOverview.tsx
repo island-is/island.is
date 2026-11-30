@@ -31,7 +31,10 @@ import {
 } from '@island.is/judicial-system-web/src/components'
 import InfoCard from '@island.is/judicial-system-web/src/components/InfoCard/InfoCard'
 import useInfoCardItems from '@island.is/judicial-system-web/src/components/InfoCard/useInfoCardItems'
-import { canDefenderViewRequest } from '@island.is/judicial-system-web/src/components/RequestCaseDefenderInfo/RequestCaseDefenderInfo.logic'
+import {
+  canDefenderViewRequest,
+  isDefenderOfRequestCaseDefendant,
+} from '@island.is/judicial-system-web/src/components/RequestCaseDefenderInfo/RequestCaseDefenderInfo.logic'
 import { CaseState } from '@island.is/judicial-system-web/src/graphql/schema'
 import { useAppealCaseBanner } from '@island.is/judicial-system-web/src/utils/hooks'
 import { stack } from '@island.is/judicial-system-web/src/utils/styles/recipes.css'
@@ -44,7 +47,16 @@ export const CaseOverview = () => {
   const { user } = useContext(UserContext)
 
   const { formatMessage } = useIntl()
-  const { appealBanner, appealModals } = useAppealCaseBanner()
+  // Only a defender of a defendant takes part in an appeal of the ruling.
+  // Other defence users with access to the case see its status, not its
+  // actions.
+  const isDefender = isDefenderOfRequestCaseDefendant(
+    workingCase.defendants,
+    user?.nationalId,
+  )
+  const { appealBanner, appealModals } = useAppealCaseBanner({
+    hideActions: !isDefender,
+  })
   const {
     defendants,
     policeCaseNumbers,
@@ -63,7 +75,8 @@ export const CaseOverview = () => {
 
   const shouldDisplayAppealBanner =
     isCompletedCase(workingCase.state) &&
-    (workingCase.canDefenderAppeal || workingCase.hasBeenAppealed)
+    ((isDefender && workingCase.canDefenderAppeal) ||
+      workingCase.hasBeenAppealed)
 
   const shouldDisplayDocuments = canDefenderViewRequest({
     defendants: workingCase.defendants,

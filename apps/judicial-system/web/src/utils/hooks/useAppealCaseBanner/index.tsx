@@ -73,7 +73,12 @@ export const getAppealDecision = (
   }
 }
 
-const useAppealCaseBanner = () => {
+// hideActions leaves the appeal's status in the banner and drops what the user
+// could do about it, for a user who has access to the case without being a
+// party to the appeal.
+const useAppealCaseBanner = ({
+  hideActions = false,
+}: { hideActions?: boolean } = {}) => {
   const { user } = useContext(UserContext)
   const { workingCase, isLoadingWorkingCase, setWorkingCase, refreshCase } =
     useContext(FormContext)
@@ -278,7 +283,7 @@ const useAppealCaseBanner = () => {
   const appealBanner =
     isLoadingWorkingCase || (!title && !description) ? null : (
       <AlertBanner variant="warning" title={title} description={description}>
-        {child}
+        {hideActions ? null : child}
       </AlertBanner>
     )
 

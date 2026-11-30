@@ -2,18 +2,22 @@ import { Transaction } from 'sequelize'
 import { Sequelize } from 'sequelize-typescript'
 import { v4 as uuid } from 'uuid'
 
-import { ForbiddenException } from '@nestjs/common'
+import { ConflictException, ForbiddenException } from '@nestjs/common'
 
 import { MessageType } from '@island.is/judicial-system/message'
 import {
   AppealCaseNotificationType,
   AppealCaseState,
   AppealCaseType,
+  AppealDecisionPartyRole,
   AppealEventType,
   AppealOrigin,
+  CaseAppealDecision,
   CaseFileCategory,
   CaseFileState,
+  CaseState,
   CaseType,
+  RequestSharedWhen,
   User,
   UserRole,
 } from '@island.is/judicial-system/types'
@@ -60,6 +64,38 @@ describe('LimitedAccessAppealCaseController - Create', () => {
   } as User
 
   const createdAppealCase = { id: appealCaseId, caseId } as AppealCase
+
+  const caseLevelDecision = (
+    partyRole: AppealDecisionPartyRole,
+    decision: CaseAppealDecision,
+  ) => ({ rulingFileId: null, partyRole, decision })
+
+  // A request case whose ruling either side may still appeal: completed with
+  // a ruling, not appealed, and both sides postponed their decision in court.
+  // The user defends one of its two defendants.
+  const appealableRequestCase = (overrides: Record<string, unknown> = {}) =>
+    ({
+      id: caseId,
+      type: CaseType.CUSTODY,
+      state: CaseState.ACCEPTED,
+      rulingDate: new Date(),
+      caseFiles: [],
+      defendants: [
+        { id: uuid(), defenderNationalId: '2222222222' },
+        { id: uuid(), defenderNationalId },
+      ],
+      appealDecisions: [
+        caseLevelDecision(
+          AppealDecisionPartyRole.PROSECUTOR,
+          CaseAppealDecision.POSTPONE,
+        ),
+        caseLevelDecision(
+          AppealDecisionPartyRole.DEFENDANT,
+          CaseAppealDecision.POSTPONE,
+        ),
+      ],
+      ...overrides,
+    } as unknown as Case)
 
   const now = new Date('2024-01-15T10:00:00Z')
 
@@ -132,13 +168,7 @@ describe('LimitedAccessAppealCaseController - Create', () => {
   })
 
   describe('defence user appeals a restriction case', () => {
-    const defendantId = uuid()
-    const theCase = {
-      id: caseId,
-      type: CaseType.CUSTODY,
-      caseFiles: [],
-      defendants: [{ id: defendantId }],
-    } as unknown as Case
+    const theCase = appealableRequestCase()
     let then: Then
 
     beforeEach(async () => {
@@ -208,6 +238,122 @@ describe('LimitedAccessAppealCaseController - Create', () => {
           body: { type: AppealCaseNotificationType.APPEAL_TO_COURT_OF_APPEALS },
         }),
       )
+    })
+  })
+
+  describe('defence user appeals a request case that cannot be appealed', () => {
+    describe.each([
+      ['is not completed', { state: CaseState.RECEIVED, rulingDate: null }],
+      ['has no ruling date', { rulingDate: null }],
+      ['was completed without a ruling', { isCompletedWithoutRuling: true }],
+      [
+        'the defence accepted the ruling of in court',
+        {
+          appealDecisions: [
+            caseLevelDecision(
+              AppealDecisionPartyRole.PROSECUTOR,
+              CaseAppealDecision.POSTPONE,
+            ),
+            caseLevelDecision(
+              AppealDecisionPartyRole.DEFENDANT,
+              CaseAppealDecision.ACCEPT,
+            ),
+          ],
+        },
+      ],
+      [
+        'has no defendant the user defends',
+        { defendants: [{ id: uuid(), defenderNationalId: '2222222222' }] },
+      ],
+      [
+        'has the user as the lawyer of a victim, not as a defender',
+        {
+          defendants: [{ id: uuid(), defenderNationalId: '2222222222' }],
+          victims: [
+            {
+              id: uuid(),
+              lawyerNationalId: defenderNationalId,
+              lawyerAccessToRequest: RequestSharedWhen.READY_FOR_COURT,
+            },
+          ],
+        },
+      ],
+    ])('because the case %s', (_, overrides) => {
+      let then: Then
+
+      beforeEach(async () => {
+        then = await givenWhenThen(appealableRequestCase(overrides))
+      })
+
+      it('should refuse the appeal and create nothing', () => {
+        expect(then.error).toBeInstanceOf(ForbiddenException)
+        expect(mockAppealCaseRepositoryService.create).not.toHaveBeenCalled()
+        expect(
+          mockAppealEventLogRepositoryService.create,
+        ).not.toHaveBeenCalled()
+        expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
+        expect(transactionContext?.afterCommit).toHaveLength(0)
+      })
+    })
+
+    describe.each(Object.values(AppealCaseState))(
+      'because it already has an appeal in state %s',
+      (appealState) => {
+        let then: Then
+
+        beforeEach(async () => {
+          then = await givenWhenThen(
+            appealableRequestCase({ appealCase: { id: uuid(), appealState } }),
+          )
+        })
+
+        it('should answer with a conflict and create nothing', () => {
+          expect(then.error).toBeInstanceOf(ConflictException)
+          expect(mockAppealCaseRepositoryService.create).not.toHaveBeenCalled()
+          expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
+        })
+      },
+    )
+  })
+
+  describe('defence user appeals a request case after the appeal deadline', () => {
+    let then: Then
+
+    beforeEach(async () => {
+      then = await givenWhenThen(
+        appealableRequestCase({ rulingDate: new Date('2020-01-01T12:00:00Z') }),
+      )
+    })
+
+    it('should create the appeal case', () => {
+      expect(then.error).toBeUndefined()
+      expect(mockAppealCaseRepositoryService.create).toHaveBeenCalled()
+    })
+  })
+
+  describe('defence user appeals a request case the prosecution accepted the ruling of in court', () => {
+    let then: Then
+
+    beforeEach(async () => {
+      then = await givenWhenThen(
+        appealableRequestCase({
+          appealDecisions: [
+            caseLevelDecision(
+              AppealDecisionPartyRole.PROSECUTOR,
+              CaseAppealDecision.ACCEPT,
+            ),
+            caseLevelDecision(
+              AppealDecisionPartyRole.DEFENDANT,
+              CaseAppealDecision.NOT_APPLICABLE,
+            ),
+          ],
+        }),
+      )
+    })
+
+    it('should create the appeal case', () => {
+      expect(then.error).toBeUndefined()
+      expect(mockAppealCaseRepositoryService.create).toHaveBeenCalled()
     })
   })
 

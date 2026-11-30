@@ -2,7 +2,7 @@ import { Transaction } from 'sequelize'
 import { Sequelize } from 'sequelize-typescript'
 import { v4 as uuid } from 'uuid'
 
-import { ForbiddenException } from '@nestjs/common'
+import { ConflictException, ForbiddenException } from '@nestjs/common'
 
 import { MessageType } from '@island.is/judicial-system/message'
 import {
@@ -16,6 +16,7 @@ import {
   CaseFileCategory,
   CaseFileState,
   CaseIndictmentRulingDecision,
+  CaseState,
   CaseType,
   InstitutionType,
   User,
@@ -74,6 +75,33 @@ describe('AppealCaseController - Create', () => {
   } as User
 
   const createdAppealCase = { id: appealCaseId, caseId } as AppealCase
+
+  const caseLevelDecision = (
+    partyRole: AppealDecisionPartyRole,
+    decision: CaseAppealDecision,
+  ) => ({ rulingFileId: null, partyRole, decision })
+
+  // A request case whose ruling either side may still appeal: completed with
+  // a ruling, not appealed, and both sides postponed their decision in court.
+  const appealableRequestCase = (overrides: Record<string, unknown> = {}) =>
+    ({
+      id: caseId,
+      type: CaseType.CUSTODY,
+      state: CaseState.ACCEPTED,
+      rulingDate: new Date(),
+      caseFiles: [],
+      appealDecisions: [
+        caseLevelDecision(
+          AppealDecisionPartyRole.PROSECUTOR,
+          CaseAppealDecision.POSTPONE,
+        ),
+        caseLevelDecision(
+          AppealDecisionPartyRole.DEFENDANT,
+          CaseAppealDecision.POSTPONE,
+        ),
+      ],
+      ...overrides,
+    } as unknown as Case)
 
   const now = new Date('2024-01-15T10:00:00Z')
 
@@ -148,11 +176,7 @@ describe('AppealCaseController - Create', () => {
   })
 
   describe('prosecution user appeals a restriction case', () => {
-    const theCase = {
-      id: caseId,
-      type: CaseType.CUSTODY,
-      caseFiles: [],
-    } as unknown as Case
+    const theCase = appealableRequestCase()
     let then: Then
 
     beforeEach(async () => {
@@ -382,44 +406,122 @@ describe('AppealCaseController - Create', () => {
     })
   })
 
-  describe('prosecution user appeals a restriction case already appealed in court', () => {
-    const theCase = {
-      id: caseId,
-      type: CaseType.CUSTODY,
-      caseFiles: [
+  describe('prosecution user appeals a request case that cannot be appealed', () => {
+    describe.each([
+      ['is not completed', { state: CaseState.RECEIVED, rulingDate: null }],
+      ['has no ruling date', { rulingDate: null }],
+      ['was completed without a ruling', { isCompletedWithoutRuling: true }],
+      [
+        'the prosecution accepted the ruling of in court',
         {
-          id: uuid(),
-          state: CaseFileState.STORED_IN_RVG,
-          isKeyAccessible: true,
-          category: CaseFileCategory.PROSECUTOR_APPEAL_BRIEF,
+          appealDecisions: [
+            caseLevelDecision(
+              AppealDecisionPartyRole.PROSECUTOR,
+              CaseAppealDecision.ACCEPT,
+            ),
+            caseLevelDecision(
+              AppealDecisionPartyRole.DEFENDANT,
+              CaseAppealDecision.POSTPONE,
+            ),
+          ],
         },
       ],
-      appealDecisions: [
+      [
+        'the prosecution has no decision on in court',
         {
-          rulingFileId: null,
-          partyRole: AppealDecisionPartyRole.PROSECUTOR,
-          decision: CaseAppealDecision.APPEAL,
+          appealDecisions: [
+            caseLevelDecision(
+              AppealDecisionPartyRole.DEFENDANT,
+              CaseAppealDecision.POSTPONE,
+            ),
+          ],
         },
       ],
-    } as unknown as Case
+    ])('because the case %s', (_, overrides) => {
+      let then: Then
+
+      beforeEach(async () => {
+        then = await givenWhenThen(appealableRequestCase(overrides), prosecutor)
+      })
+
+      it('should refuse the appeal and create nothing', () => {
+        expect(then.error).toBeInstanceOf(ForbiddenException)
+        expect(mockAppealCaseRepositoryService.create).not.toHaveBeenCalled()
+        expect(
+          mockAppealEventLogRepositoryService.create,
+        ).not.toHaveBeenCalled()
+        expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
+        expect(transactionContext?.afterCommit).toHaveLength(0)
+      })
+    })
+
+    describe.each(Object.values(AppealCaseState))(
+      'because it already has an appeal in state %s',
+      (appealState) => {
+        let then: Then
+
+        beforeEach(async () => {
+          then = await givenWhenThen(
+            appealableRequestCase({ appealCase: { id: uuid(), appealState } }),
+            prosecutor,
+          )
+        })
+
+        it('should answer with a conflict and create nothing', () => {
+          expect(then.error).toBeInstanceOf(ConflictException)
+          expect(mockAppealCaseRepositoryService.create).not.toHaveBeenCalled()
+          expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
+        })
+      },
+    )
+  })
+
+  describe('prosecution user appeals a request case after the appeal deadline', () => {
     let then: Then
 
     beforeEach(async () => {
-      then = await givenWhenThen(theCase, prosecutor)
+      then = await givenWhenThen(
+        appealableRequestCase({ rulingDate: new Date('2020-01-01T12:00:00Z') }),
+        prosecutor,
+      )
     })
 
-    it('should create the appeal case but queue no messages', () => {
+    it('should create the appeal case', () => {
       expect(then.error).toBeUndefined()
       expect(mockAppealCaseRepositoryService.create).toHaveBeenCalled()
-      expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('prosecution user appeals a request case the prosecution had no decision to make on in court', () => {
+    let then: Then
+
+    beforeEach(async () => {
+      then = await givenWhenThen(
+        appealableRequestCase({
+          appealDecisions: [
+            caseLevelDecision(
+              AppealDecisionPartyRole.PROSECUTOR,
+              CaseAppealDecision.NOT_APPLICABLE,
+            ),
+            caseLevelDecision(
+              AppealDecisionPartyRole.DEFENDANT,
+              CaseAppealDecision.ACCEPT,
+            ),
+          ],
+        }),
+        prosecutor,
+      )
+    })
+
+    it('should create the appeal case', () => {
+      expect(then.error).toBeUndefined()
+      expect(mockAppealCaseRepositoryService.create).toHaveBeenCalled()
     })
   })
 
   describe('appeal brief case files are delivered to court', () => {
     const rvgFileId = uuid()
-    const theCase = {
-      id: caseId,
-      type: CaseType.CUSTODY,
+    const theCase = appealableRequestCase({
       caseFiles: [
         {
           id: rvgFileId,
@@ -428,7 +530,7 @@ describe('AppealCaseController - Create', () => {
           category: CaseFileCategory.PROSECUTOR_APPEAL_BRIEF,
         },
       ],
-    } as unknown as Case
+    })
 
     beforeEach(async () => {
       await givenWhenThen(theCase, prosecutor)
