@@ -43,6 +43,7 @@ export enum Features {
   isFjarskiptastofaSelfAssessmentEnabled = 'isFjarskiptastofaSelfAssessmentEnabled',
   isConfirmJobOrIncomeEnabled = 'isConfirmJobOrIncomeEnabled',
   parentalLeaveV2 = 'isParentalLeaveV2Enabled',
+  drivingLicenseRenewal65 = 'applicationTemplateDrivingLicense65Renewal',
 
   // Application System Delegations active
   applicationSystemDelegations = 'applicationSystemDelegations',

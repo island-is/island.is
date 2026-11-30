@@ -16,7 +16,7 @@ import {
 } from '@island.is/application/types'
 import { buildPaymentState } from '@island.is/application/utils'
 import { CodeOwners } from '@island.is/shared/constants'
-import { FeatureFlagClient } from '@island.is/feature-flags'
+import { FeatureFlagClient, Features } from '@island.is/feature-flags'
 import {
   CurrentLicenseApi,
   JurisdictionApi,
@@ -58,6 +58,8 @@ const template: ApplicationTemplate<
   codeOwner: CodeOwners.Juni,
   institution: m.institutionName,
   translationNamespaces: configuration.translation,
+  // The whole application is hidden unless this flag is on.
+  featureFlag: Features.drivingLicenseRenewal65,
   dataSchema,
   stateMachineConfig: {
     initial: States.PREREQUISITES,

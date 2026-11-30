@@ -3,6 +3,10 @@
 Prototype: a stand-alone Ísland.is application for renewing a full B driving
 licence at 65 or older, for Sýslumenn.
 
+The whole application is behind the `applicationTemplateDrivingLicense65Renewal`
+feature flag (`Features.drivingLicenseRenewal65`): with it off, the
+application cannot be opened.
+
 prerequisites → draft → payment → done. There is no submission to RLS and no
 template API module of its own: registry lookups and payment run in shared
 modules, and the done state verifies the payment (`VerifyPaymentApi`).
