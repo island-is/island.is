@@ -71,6 +71,7 @@ export enum Features {
   isServicePortalUnemploymentBenefitsPageEnabled = 'isServicePortalUnemploymentBenefitsPageEnabled',
   isServicePortalActivationAllowancePageEnabled = 'isServicePortalActivationAllowancePageEnabled',
   isServicePortalEqualityPageEnabled = 'isServicePortalEqualityPageEnabled',
+  isServicePortalEqualityServiceProviderEnabled = 'isServicePortalEqualityServiceProviderEnabled',
   isServicePortalHealthOldPregnanciesPageEnabled = 'isServicePortalHealthOldPregnanciesPageEnabled',
 
   // Health Aid and Nutrition Renewal feature enabled
@@ -100,6 +101,9 @@ export enum Features {
 
   //Is vehicle bulk mileage graph enabled?
   isServicePortalVehicleBulkMileageSubdataPageEnabled = 'isServicePortalVehicleBulkMileageSubdataPageEnabled',
+
+  //Is vehicle mileage fee (kílómetragjald) tab enabled?
+  isServicePortalVehicleMileageFeePageEnabled = 'isServicePortalVehicleMileageFeePageEnabled',
 
   //Enable sailors page
   isServicePortalSailorsPageEnabled = 'isServicePortalSailorsPageEnabled',
