@@ -1,5 +1,8 @@
 import { ApolloError } from '@apollo/client'
-import { Box, Stack, Text } from '@island.is/island-ui/core'
+import { AlertMessage, Box, Stack, Text } from '@island.is/island-ui/core'
+import { useLocale } from '@island.is/localization'
+import { CardLoader, m as coreMessages } from '@island.is/portals/my-pages/core'
+import { isDefined } from '@island.is/shared/utils'
 import { ReactNode } from 'react'
 import { useEducationHistory } from './useEducationHistory'
 
@@ -17,7 +20,7 @@ const Section = ({ title, loading, error, empty, children }: SectionProps) => (
       {title}
     </Text>
     {loading ? (
-      <Text>Loading…</Text>
+      <CardLoader />
     ) : error ? (
       <Text color="red600">Error: {error.message}</Text>
     ) : empty ? (
@@ -29,12 +32,18 @@ const Section = ({ title, loading, error, empty, children }: SectionProps) => (
 )
 
 export const EducationHistory = () => {
+  const { formatMessage } = useLocale()
   const {
     primarySchool,
     secondarySchool,
     university,
     drivingSchool,
   } = useEducationHistory()
+
+  const failedInstitutions = university.institutionErrors
+    .map((item) => item.institution.displayName)
+    .filter(isDefined)
+    .join(', ')
 
   return (
     <Box marginTop={8}>
@@ -73,15 +82,19 @@ export const EducationHistory = () => {
             university.institutionErrors.length === 0
           }
         >
+          {university.institutionErrors.length > 0 && (
+            <AlertMessage
+              type="warning"
+              title={formatMessage(coreMessages.couldNotFetchAllItems)}
+              message={formatMessage(coreMessages.couldNotFetchAllItemsDetail, {
+                arg: failedInstitutions,
+              })}
+            />
+          )}
           {university.items.map((item) => (
             <Text key={`${item.institution.id}-${item.trackNumber}`}>
               {item.institution.displayName} · {item.degree} ·{' '}
               {item.studyProgram} · {item.graduationDate}
-            </Text>
-          ))}
-          {university.institutionErrors.map((item) => (
-            <Text key={item.institution.id} color="red600">
-              {item.institution.displayName}: {item.error}
             </Text>
           ))}
         </Section>
