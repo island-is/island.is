@@ -1,4 +1,4 @@
-import type { FC} from 'react';
+import type { FC } from 'react'
 import { useContext } from 'react'
 
 import { Box, RadioButton } from '@island.is/island-ui/core'
@@ -14,7 +14,9 @@ import RadioGroup from '@island.is/judicial-system-web/src/components/RadioGroup
 import type {
   AppealVerdict,
   Defendant,
-  InformationForDefendant,  UpdateAppealVerdictInput} from '@island.is/judicial-system-web/src/graphql/schema'
+  InformationForDefendant,
+  UpdateAppealVerdictInput,
+} from '@island.is/judicial-system-web/src/graphql/schema'
 import {
   ServiceRequirement,
   VerdictAppealDecision,
