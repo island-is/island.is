@@ -155,8 +155,7 @@ const IndictmentOverview: FC = () => {
     !caseIsClosed &&
     workingCase.indictmentDecision !==
       IndictmentDecision.POSTPONING_UNTIL_VERDICT &&
-    (isDefendantDefender ||
-      isCaseCivilClaimantSpokesperson(user, workingCase))
+    (isDefendantDefender || isCaseCivilClaimantSpokesperson(user, workingCase))
 
   // Defence users get the same verdict service and appeal information the
   // public prosecution office has, but only on a case that ended in a verdict -
@@ -185,9 +184,7 @@ const IndictmentOverview: FC = () => {
 
   const showVerdictStatusAlerts =
     canSeeDefendantVerdictServiceInfo &&
-    Boolean(
-      workingCase.defendants?.some((defendant) => defendant.verdict),
-    )
+    Boolean(workingCase.defendants?.some((defendant) => defendant.verdict))
 
   const showServiceNotices =
     !caseIsClosed &&
@@ -466,7 +463,9 @@ const IndictmentOverview: FC = () => {
             <Box component="section">
               {caseIsClosed ? (
                 <InfoCardClosedIndictment
-                  displaySentToPrisonAdminDate={canSeeDefendantVerdictServiceInfo}
+                  displaySentToPrisonAdminDate={
+                    canSeeDefendantVerdictServiceInfo
+                  }
                 />
               ) : (
                 <InfoCardActiveIndictment displayVerdictViewDate />
