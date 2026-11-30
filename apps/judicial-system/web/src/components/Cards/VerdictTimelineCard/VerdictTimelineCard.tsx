@@ -25,6 +25,7 @@ import { FeatureContext } from '@island.is/judicial-system-web/src/components/Fe
 import { FormContext } from '@island.is/judicial-system-web/src/components/FormProvider/FormProvider'
 import { getAppealExpirationInfo } from '@island.is/judicial-system-web/src/components/InfoCard/DefendantInfo/DefendantInfo.logic'
 import Modal from '@island.is/judicial-system-web/src/components/Modals/Modal/Modal'
+import PopIn from '@island.is/judicial-system-web/src/components/Motion/PopIn'
 import SectionHeading from '@island.is/judicial-system-web/src/components/SectionHeading/SectionHeading'
 import { UserContext } from '@island.is/judicial-system-web/src/components/UserProvider/UserProvider'
 import VerdictAppealDecisionChoice from '@island.is/judicial-system-web/src/components/VerdictAppealDecisionChoice/VerdictAppealDecisionChoice'
@@ -415,18 +416,13 @@ const VerdictTimelineCard: FC<Props> = (props) => {
               heading="h4"
               marginBottom={0}
             />
-            <AnimatePresence>
-              {defendant.publicProsecutorIsRegisteredInPoliceSystem && (
-                <motion.span
-                  style={{ display: 'flex' }}
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 4 }}
-                >
-                  <Icon icon="checkmark" color="blue400" size="medium" />
-                </motion.span>
+            <PopIn
+              show={Boolean(
+                defendant.publicProsecutorIsRegisteredInPoliceSystem,
               )}
-            </AnimatePresence>
+            >
+              <Icon icon="checkmark" color="blue400" size="medium" />
+            </PopIn>
           </Box>
         }
         menuLabel={`Valmynd fyrir ${defendant.name}`}
