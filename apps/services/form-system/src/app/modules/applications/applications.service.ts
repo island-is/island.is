@@ -369,9 +369,9 @@ export class ApplicationsService {
     }
 
     if (updateApplicationDto.dependencies) {
-      const applicantDependencies = (
-        application.dependencies ?? []
-      ).filter(({ parentProp }) => isApplicantDependencyParent(parentProp))
+      const applicantDependencies = (application.dependencies ?? []).filter(
+        ({ parentProp }) => isApplicantDependencyParent(parentProp),
+      )
       application.dependencies = [
         ...updateApplicationDto.dependencies.filter(
           ({ parentProp }) => !isApplicantDependencyParent(parentProp),
@@ -1288,20 +1288,21 @@ export class ApplicationsService {
           childProps.includes(id),
         ),
       )
-    const sections = applicantDependencies.length && submittedSections
-      ? submittedSections.map((section) => ({
-          ...section,
-          isHidden: section.isHidden || hiddenForLogin(section.id),
-          screens: section.screens?.map((screen) => ({
-            ...screen,
-            isHidden: screen.isHidden || hiddenForLogin(screen.id),
-            fields: screen.fields?.map((field) => ({
-              ...field,
-              isHidden: field.isHidden || hiddenForLogin(field.id),
+    const sections =
+      applicantDependencies.length && submittedSections
+        ? submittedSections.map((section) => ({
+            ...section,
+            isHidden: section.isHidden || hiddenForLogin(section.id),
+            screens: section.screens?.map((screen) => ({
+              ...screen,
+              isHidden: screen.isHidden || hiddenForLogin(screen.id),
+              fields: screen.fields?.map((field) => ({
+                ...field,
+                isHidden: field.isHidden || hiddenForLogin(field.id),
+              })),
             })),
-          })),
-        }))
-      : submittedSections
+          }))
+        : submittedSections
     const currentSection = this.getCurrentSection(sections, currentSectionId)
     const currentScreen = this.getCurrentScreen(currentSection, currentScreenId)
 

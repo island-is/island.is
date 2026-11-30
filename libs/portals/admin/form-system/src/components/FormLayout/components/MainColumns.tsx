@@ -64,7 +64,8 @@ export const MainContentColumn = () => {
             sectionType === (activeItem.data as FormSystemSection).sectionType,
         )))
   const showRestrictedPreview =
-    showPreview || (type === 'Section' && activeItem.data?.id === partiesStep.id)
+    showPreview ||
+    (type === 'Section' && activeItem.data?.id === partiesStep.id)
   const showDelete =
     !isReadOnly &&
     !inSettings &&

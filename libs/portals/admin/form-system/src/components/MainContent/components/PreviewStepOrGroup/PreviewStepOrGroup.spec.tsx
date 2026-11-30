@@ -37,9 +37,8 @@ jest.mock('./components/PreviewViewport', () => ({
 }))
 jest.mock('@apollo/client/react', () => ({ useQuery: () => ({}) }))
 jest.mock('@island.is/localization', () => {
-  const { createContext, useContext } = jest.requireActual<
-    typeof import('react')
-  >('react')
+  const { createContext, useContext } =
+    jest.requireActual<typeof import('react')>('react')
   const LocaleContext = createContext({
     loadedNamespaces: [],
     lang: 'is',
@@ -228,9 +227,10 @@ jest.mock('../Preview/Preview', () => {
     }) => {
       const { control } = useFormContext()
       if (data.fieldType === 'NUMBERBOX') {
-        const { Preview } = jest.requireActual<
-          typeof import('../Preview/Preview')
-        >('../Preview/Preview')
+        const { Preview } =
+          jest.requireActual<typeof import('../Preview/Preview')>(
+            '../Preview/Preview',
+          )
         return <Preview data={data} dispatch={dispatch} screenOrSection />
       }
       if (data.fieldType === 'CHECKBOX') {
@@ -548,9 +548,10 @@ const checkPreviewDecimalLocale = async () => {
   expect(input).toHaveProperty('value', '1234,56789')
 
   fireEvent.click(screen.getByText('EN', { selector: 'button' }))
-  expect(
-    await screen.findByRole('textbox', { name: 'Number' }),
-  ).toHaveProperty('value', '1234.56789')
+  expect(await screen.findByRole('textbox', { name: 'Number' })).toHaveProperty(
+    'value',
+    '1234.56789',
+  )
 
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
   await screen.findByRole('button', { name: 'Edit first screen' })
