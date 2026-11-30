@@ -177,6 +177,20 @@ const VerdictTimelineCard: FC<Props> = (props) => {
     [verdict?.serviceRequirement],
   )
 
+  // Landsréttur birtingarákvörðun on the same top card once staff have decided
+  // (ticket: ákvörðunin sést á spjaldinu efst). Appended, never replaces the
+  // district-court verdict line.
+  const appealVerdict = defendant.appealVerdicts?.[0]
+  const appealVerdictServiceRequirementText = useMemo(() => {
+    const requirement = appealVerdict?.serviceRequirement
+    if (!requirement) {
+      return null
+    }
+
+    const text = getServiceRequirementText(requirement)
+    return text ? `Dómur Landsréttar: ${text}` : null
+  }, [appealVerdict?.serviceRequirement])
+
   const textItems = useMemo(() => {
     const items: VerdictTimelineItem[] = []
 
@@ -187,6 +201,10 @@ const VerdictTimelineCard: FC<Props> = (props) => {
     }
 
     pushIf(!!serviceRequirementText, serviceRequirementText)
+    pushIf(
+      !!appealVerdictServiceRequirementText,
+      appealVerdictServiceRequirementText,
+    )
 
     if (isFine) {
       items.push({
@@ -297,6 +315,7 @@ const VerdictTimelineCard: FC<Props> = (props) => {
     formatMessage,
     isFine,
     isServiceRequired,
+    appealVerdictServiceRequirementText,
     serviceRequirementText,
     verdict,
     workingCase.verdictAppealCase,

@@ -123,8 +123,12 @@ export const applyAppealVerdictUpdate = (
     const serviceRequirement =
       update.serviceRequirement ?? current?.serviceRequirement
 
+    // Optimistic rows may not have a server id yet; mergeAppealVerdict replaces
+    // this stub once updateAppealVerdict returns.
     const next: AppealVerdict = {
-      ...(current ?? { defendantId: defendant.id }),
+      id: current?.id ?? `optimistic-${defendant.id}`,
+      defendantId: defendant.id,
+      ...(current ?? {}),
       ...(update.serviceRequirement !== undefined && {
         serviceRequirement: update.serviceRequirement,
       }),
