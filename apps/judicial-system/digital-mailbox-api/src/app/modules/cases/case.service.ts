@@ -305,22 +305,10 @@ export class CaseService {
         )
       }
 
-      const res = await fetch(
+      const res = await this.makeRequest(
         `${this.config.backendUrl}/api/lawyer-registry/${counselAssignment.defenderNationalId}`,
-        withTraceContext({
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-            authorization: `Bearer ${this.config.secretToken}`,
-          },
-        }),
+        'GET',
       )
-
-      if (!res.ok) {
-        throw new NotFoundException(
-          'Selected lawyer was not found in the lawyer registry',
-        )
-      }
 
       chosenLawyer = await res.json()
 
