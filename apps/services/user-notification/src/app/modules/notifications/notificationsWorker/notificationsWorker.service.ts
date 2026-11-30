@@ -268,8 +268,6 @@ export class NotificationsWorkerService {
       return
     }
 
-    // Blocked categories are the actor profile's own, and the feature flag is
-    // evaluated for the delegate (the recipient).
     const includeBlockedCategories = await this.shouldIncludeBlockedCategories({
       nationalId: args.recipient,
       senderId: args.senderId,
@@ -277,38 +275,17 @@ export class NotificationsWorkerService {
       messageId,
     })
 
-    let actorProfile: ActorProfileDto | undefined
-    if (includeBlockedCategories) {
-      try {
-        actorProfile =
-          await this.userProfileApi.userProfileControllerGetActorProfile({
-            xParamToNationalId: args.recipient,
-            xParamFromNationalId: args.onBehalfOf.nationalId,
-            include: [ActorProfileInclude.NotificationSettings],
-          })
-      } catch {
-        // Fail open: blocked categories are optional, so retry without them
-        // rather than dropping the notification.
-        this.logger.warn(
-          'Failed to fetch actor profile with notification settings, retrying without',
-          { messageId },
-        )
-        actorProfile =
-          await this.userProfileApi.userProfileControllerGetActorProfile({
-            xParamToNationalId: args.recipient,
-            xParamFromNationalId: args.onBehalfOf.nationalId,
-          })
-      }
-    } else {
-      actorProfile =
-        await this.userProfileApi.userProfileControllerGetActorProfile({
-          xParamToNationalId: args.recipient,
-          xParamFromNationalId: args.onBehalfOf.nationalId,
-        })
-    }
+    const actorProfile =
+      await this.userProfileApi.userProfileControllerGetActorProfile({
+        xParamToNationalId: args.recipient,
+        xParamFromNationalId: args.onBehalfOf.nationalId,
+        include: includeBlockedCategories
+          ? [ActorProfileInclude.NotificationSettings]
+          : [],
+      })
 
     if (!actorProfile) {
-      this.logger.info('No actor profile found for user', { messageId })
+      this.logger.warn('No actor profile found for user', { messageId })
       return
     }
 
@@ -531,34 +508,16 @@ export class NotificationsWorkerService {
           messageId,
         })
 
-      if (includeBlockedCategories) {
-        try {
-          userProfile =
-            await this.userProfileApi.userProfileControllerFindUserProfile({
-              xParamNationalId: nationalId,
-              include: [UserProfileInclude.NotificationSettings],
-            })
-        } catch {
-          // Fail open: blocked categories are optional, so retry with the
-          // plain profile rather than dropping the notification.
-          this.logger.warn(
-            'Failed to fetch user profile with notification settings, retrying without',
-            { messageId },
-          )
-          userProfile =
-            await this.userProfileApi.userProfileControllerFindUserProfile({
-              xParamNationalId: nationalId,
-            })
-        }
-      } else {
-        userProfile =
-          await this.userProfileApi.userProfileControllerFindUserProfile({
-            xParamNationalId: nationalId,
-          })
-      }
+      const userProfile =
+        await this.userProfileApi.userProfileControllerFindUserProfile({
+          xParamNationalId: nationalId,
+          include: includeBlockedCategories
+            ? [UserProfileInclude.NotificationSettings]
+            : [],
+        })
 
       if (!userProfile) {
-        this.logger.info('No user profile found for user', { messageId })
+        this.logger.warn('No user profile found for user', { messageId })
         return
       }
 
