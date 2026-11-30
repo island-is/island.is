@@ -136,13 +136,14 @@ const renderOverview = (
   features: Feature[] = [],
   mocks: MockedResponse[] = [],
   link?: ApolloLink,
+  nationalId = defenderNationalId,
 ) =>
   render(
     <MockedProvider mocks={mocks} addTypename={false} link={link}>
       <FeatureContext.Provider value={{ features, isLoading: false }}>
         <UserContextWrapper
           userRole={UserRole.DEFENDER}
-          nationalId={defenderNationalId}
+          nationalId={nationalId}
         >
           <IntlProviderWrapper>
             <FormContextWrapper theCase={theCase}>
@@ -426,6 +427,77 @@ describe('Defender IndictmentOverview', () => {
     expect(screen.queryAllByTestId('defenderVerdictTimelineCard')).toHaveLength(
       0,
     )
+  })
+
+  it('hides defendant verdict service details from non-defendant defence users', async () => {
+    const spokespersonNationalId = '3333333333'
+    const theCase = completedCase(CaseIndictmentRulingDecision.RULING)
+    const defendants =
+      theCase.defendants?.map((defendant) => ({
+        ...defendant,
+        defenderNationalId: '9999999999',
+      })) ?? []
+
+    renderOverview(
+      {
+        ...theCase,
+        defendants,
+        civilClaimants: [
+          {
+            id: 'civil_claimant_id',
+            name: 'Kröfuhafi',
+            hasSpokesperson: true,
+            spokespersonIsLawyer: true,
+            spokespersonNationalId,
+          },
+        ],
+      },
+      [],
+      [],
+      undefined,
+      spokespersonNationalId,
+    )
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Máli lokið' }),
+    ).toBeInTheDocument()
+    expect(screen.queryAllByTestId('defenderVerdictTimelineCard')).toHaveLength(
+      0,
+    )
+    expect(screen.queryByText(/Sent til fullnustu/)).not.toBeInTheDocument()
+  })
+
+  it('still shows defendant verdict service details when the user is both a spokesperson and a defendant defender', async () => {
+    const spokespersonNationalId = defenderNationalId
+    const theCase = completedCase(CaseIndictmentRulingDecision.RULING)
+
+    renderOverview(
+      {
+        ...theCase,
+        civilClaimants: [
+          {
+            id: 'civil_claimant_id',
+            name: 'Kröfuhafi',
+            hasSpokesperson: true,
+            spokespersonIsLawyer: true,
+            spokespersonNationalId,
+          },
+        ],
+      },
+      [],
+      [],
+      undefined,
+      spokespersonNationalId,
+    )
+
+    const timelineCards = await screen.findAllByTestId(
+      'defenderVerdictTimelineCard',
+    )
+
+    expect(timelineCards).toHaveLength(2)
+    expect(
+      within(timelineCards[0]).getByText('• Dómur birtur 01.06.2026'),
+    ).toBeInTheDocument()
   })
 
   it('hides Ákæra birt once the case is completed', async () => {

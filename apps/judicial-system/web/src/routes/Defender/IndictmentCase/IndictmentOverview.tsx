@@ -145,6 +145,9 @@ const IndictmentOverview: FC = () => {
   const latestDate = workingCase.courtDate ?? workingCase.arraignmentDate
 
   const caseIsClosed = isCompletedCase(workingCase.state)
+  const isDefendantDefender = isCaseDefendantDefender(user, workingCase)
+  // Verdict service / stance details belong to defendants only.
+  const canSeeDefendantVerdictServiceInfo = isDefendantDefender
 
   const displayGeneratedPDFs = shouldDisplayGeneratedPdfFiles(workingCase, user)
 
@@ -152,7 +155,7 @@ const IndictmentOverview: FC = () => {
     !caseIsClosed &&
     workingCase.indictmentDecision !==
       IndictmentDecision.POSTPONING_UNTIL_VERDICT &&
-    (isCaseDefendantDefender(user, workingCase) ||
+    (isDefendantDefender ||
       isCaseCivilClaimantSpokesperson(user, workingCase))
 
   // Defence users get the same verdict service and appeal information the
@@ -180,9 +183,11 @@ const IndictmentOverview: FC = () => {
   const showReopenNotice =
     Boolean(workingCase.reopenReason) && !isCompletedCase(workingCase.state)
 
-  const showVerdictStatusAlerts = Boolean(
-    workingCase.defendants?.some((defendant) => defendant.verdict),
-  )
+  const showVerdictStatusAlerts =
+    canSeeDefendantVerdictServiceInfo &&
+    Boolean(
+      workingCase.defendants?.some((defendant) => defendant.verdict),
+    )
 
   const showServiceNotices =
     !caseIsClosed &&
@@ -201,6 +206,10 @@ const IndictmentOverview: FC = () => {
   const shouldShowDefenderVerdictTimelineCard = (
     defendant: Defendant,
   ): boolean => {
+    if (!canSeeDefendantVerdictServiceInfo) {
+      return false
+    }
+
     if (!defendant.verdict) {
       return false
     }
@@ -456,7 +465,9 @@ const IndictmentOverview: FC = () => {
             />
             <Box component="section">
               {caseIsClosed ? (
-                <InfoCardClosedIndictment />
+                <InfoCardClosedIndictment
+                  displaySentToPrisonAdminDate={canSeeDefendantVerdictServiceInfo}
+                />
               ) : (
                 <InfoCardActiveIndictment displayVerdictViewDate />
               )}
