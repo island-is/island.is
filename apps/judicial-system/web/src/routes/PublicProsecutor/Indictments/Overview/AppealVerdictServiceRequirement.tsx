@@ -24,6 +24,7 @@ import {
 import { stack } from '@island.is/judicial-system-web/src/utils/styles/recipes.css'
 
 import {
+  applyAppealVerdictUpdate,
   getAppealVerdict,
   isAppealVerdictWithPolice,
   mergeAppealVerdict,
@@ -33,7 +34,6 @@ import { strings } from './AppealVerdictServiceRequirement.strings'
 interface Props {
   defendants: Defendant[]
   disabled: boolean
-  isUpdatingAppealVerdict: boolean
   updateAppealVerdict: (
     input: UpdateAppealVerdictInput,
   ) => Promise<AppealVerdict | undefined>
@@ -42,22 +42,28 @@ interface Props {
 const AppealVerdictServiceRequirement: FC<Props> = ({
   defendants,
   disabled,
-  isUpdatingAppealVerdict,
   updateAppealVerdict,
 }) => {
   const { workingCase, setWorkingCase } = useContext(FormContext)
 
-  const save = async (
+  // Same pattern as district-court DefendantServiceRequirement: patch the
+  // working case immediately, then persist. Controls stay enabled so the list
+  // does not flash grey while the request is in flight.
+  const save = (
     input: Omit<UpdateAppealVerdictInput, 'caseId'> & { defendantId: string },
   ) => {
-    const appealVerdict = await updateAppealVerdict({
+    setWorkingCase((previous) => applyAppealVerdictUpdate(previous, input))
+
+    void updateAppealVerdict({
       caseId: workingCase.id,
       ...input,
+    }).then((appealVerdict) => {
+      if (appealVerdict) {
+        setWorkingCase((previous) =>
+          mergeAppealVerdict(previous, appealVerdict),
+        )
+      }
     })
-
-    if (appealVerdict) {
-      setWorkingCase((previous) => mergeAppealVerdict(previous, appealVerdict))
-    }
   }
 
   const informationCheckboxes = Array.from(
@@ -75,10 +81,7 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
         {defendants.map((defendant) => {
           const appealVerdict = getAppealVerdict(defendant)
           const serviceRequirement = appealVerdict?.serviceRequirement
-          const isDisabled =
-            disabled ||
-            isAppealVerdictWithPolice(defendant) ||
-            isUpdatingAppealVerdict
+          const isDisabled = disabled || isAppealVerdictWithPolice(defendant)
           const radioName = `defendant-${defendant.id}-appeal-verdict-service-requirement`
 
           return (
@@ -191,7 +194,9 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
                         appealVerdict?.serviceInformationForDefendant ?? []
 
                       return {
-                        id: `${appealVerdict?.id}-${checkbox.value}`,
+                        // Defendant id stays stable across create; appealVerdict.id
+                        // appears later and would remount the checkboxes.
+                        id: `${defendant.id}-${checkbox.value}`,
                         title: checkbox.title,
                         info: checkbox.info,
                         checked: selected.includes(checkbox.value),

@@ -22,10 +22,8 @@ const useAppealVerdict = () => {
   const updateAppealVerdict = useCallback(
     async (input: UpdateAppealVerdictInput) => {
       try {
-        if (isUpdatingAppealVerdict) {
-          return undefined
-        }
-
+        // Do not block concurrent radio/checkbox saves; the UI updates
+        // optimistically like district-court verdict service decisions.
         const { data, errors } = await updateAppealVerdictMutation({
           variables: { input },
         })
@@ -40,7 +38,7 @@ const useAppealVerdict = () => {
         return undefined
       }
     },
-    [updateAppealVerdictMutation, isUpdatingAppealVerdict],
+    [updateAppealVerdictMutation],
   )
 
   const sendAppealVerdictToService = useCallback(

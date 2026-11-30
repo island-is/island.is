@@ -1,13 +1,17 @@
+import type { WorkingCase } from '@island.is/judicial-system-web/src/components'
 import type {
   AppealVerdict,
   Defendant,
 } from '@island.is/judicial-system-web/src/graphql/schema'
 import {
+  InformationForDefendant,
   ServiceRequirement,
   VerdictServiceStatus,
 } from '@island.is/judicial-system-web/src/graphql/schema'
 
 import {
+  applyAppealVerdictUpdate,
+  getAppealVerdict,
   getAppealVerdictServiceBanners,
   hasAppealVerdictAwaitingServiceStatus,
 } from './AppealVerdictServiceRequirement.logic'
@@ -20,6 +24,53 @@ const makeDefendant = (
   appealVerdicts: appealVerdict
     ? [{ id: 'verdict-id', ...appealVerdict }]
     : undefined,
+})
+
+describe('applyAppealVerdictUpdate', () => {
+  const workingCase = {
+    id: 'case-id',
+    defendants: [makeDefendant()],
+  } as WorkingCase
+
+  it('optimistically sets serviceRequirement before the server responds', () => {
+    const updated = applyAppealVerdictUpdate(workingCase, {
+      defendantId: 'defendant-id',
+      serviceRequirement: ServiceRequirement.REQUIRED,
+    })
+
+    expect(getAppealVerdict(updated.defendants?.[0] as Defendant)).toMatchObject(
+      {
+        defendantId: 'defendant-id',
+        serviceRequirement: ServiceRequirement.REQUIRED,
+        appealDecision: null,
+      },
+    )
+  })
+
+  it('keeps information checkboxes when only that field is patched', () => {
+    const withRequired = {
+      ...workingCase,
+      defendants: [
+        makeDefendant({
+          id: 'verdict-id',
+          serviceRequirement: ServiceRequirement.REQUIRED,
+          serviceInformationForDefendant: [],
+        }),
+      ],
+    } as WorkingCase
+
+    const updated = applyAppealVerdictUpdate(withRequired, {
+      defendantId: 'defendant-id',
+      serviceInformationForDefendant: [
+        InformationForDefendant.FINES_AND_COSTS,
+      ],
+    })
+
+    expect(
+      getAppealVerdict(updated.defendants?.[0] as Defendant)
+        ?.serviceInformationForDefendant,
+    ).toEqual([InformationForDefendant.FINES_AND_COSTS])
+  })
 })
 
 describe('getAppealVerdictServiceBanners', () => {

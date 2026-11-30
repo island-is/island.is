@@ -100,6 +100,60 @@ export const mergeAppealVerdict = (
   ),
 })
 
+// Optimistic UI patch, mirroring district-court verdict updates: apply the
+// change locally first so radios/checkboxes do not flash disabled while the
+// request is in flight. Clears fields the backend would clear for the chosen
+// serviceRequirement.
+export const applyAppealVerdictUpdate = (
+  workingCase: WorkingCase,
+  update: {
+    defendantId: string
+    serviceRequirement?: AppealVerdict['serviceRequirement']
+    appealDecision?: AppealVerdict['appealDecision']
+    serviceInformationForDefendant?: AppealVerdict['serviceInformationForDefendant']
+  },
+): WorkingCase => ({
+  ...workingCase,
+  defendants: workingCase.defendants?.map((defendant) => {
+    if (defendant.id !== update.defendantId) {
+      return defendant
+    }
+
+    const current = getAppealVerdict(defendant)
+    const serviceRequirement =
+      update.serviceRequirement ?? current?.serviceRequirement
+
+    const next: AppealVerdict = {
+      ...(current ?? { defendantId: defendant.id }),
+      ...(update.serviceRequirement !== undefined && {
+        serviceRequirement: update.serviceRequirement,
+      }),
+      ...(update.appealDecision !== undefined && {
+        appealDecision: update.appealDecision,
+      }),
+      ...(update.serviceInformationForDefendant !== undefined && {
+        serviceInformationForDefendant: update.serviceInformationForDefendant,
+      }),
+    }
+
+    if (
+      serviceRequirement &&
+      serviceRequirement !== ServiceRequirement.NOT_APPLICABLE
+    ) {
+      next.appealDecision = null
+    }
+
+    if (
+      serviceRequirement &&
+      serviceRequirement !== ServiceRequirement.REQUIRED
+    ) {
+      next.serviceInformationForDefendant = null
+    }
+
+    return { ...defendant, appealVerdicts: [next] }
+  }),
+})
+
 // Rows handed to the police whose delivery status has not come back yet.
 export const hasAppealVerdictAwaitingServiceStatus = (
   defendants: Pick<Defendant, 'appealVerdicts'>[] | null | undefined,

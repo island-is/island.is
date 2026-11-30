@@ -470,18 +470,6 @@ export const Overview = () => {
               />
             )}
           <VerdictAppealConclusion />
-          {showAppealVerdictDecision && appealVerdictDefendants.length > 0 && (
-            <AppealVerdictServiceRequirement
-              defendants={appealVerdictDefendants}
-              disabled={
-                !isStaff ||
-                isAppealVerdictDecisionLocked ||
-                isSendingAppealVerdictToService
-              }
-              isUpdatingAppealVerdict={isUpdatingAppealVerdict}
-              updateAppealVerdict={updateAppealVerdict}
-            />
-          )}
           {features.includes(Feature.INDICTMENT_APPEAL) && (
             <VerdictAppealFiles />
           )}
@@ -502,6 +490,17 @@ export const Overview = () => {
               />
             )}
           </Box>
+          {showAppealVerdictDecision && appealVerdictDefendants.length > 0 && (
+            <AppealVerdictServiceRequirement
+              defendants={appealVerdictDefendants}
+              disabled={
+                !isStaff ||
+                isAppealVerdictDecisionLocked ||
+                isSendingAppealVerdictToService
+              }
+              updateAppealVerdict={updateAppealVerdict}
+            />
+          )}
         </div>
       </FormContentContainer>
       <FormContentContainer isFooter>
