@@ -135,22 +135,36 @@ const EXEMPTION_REASON_TO_EXEMPTION_TYPE: Record<string, ExemptionType> = {
 }
 
 /**
- * The legal domicile section is only shown to the applicant (when their legal domicile
- * does not match the lease), so this is only ever set on the applicant's entry.
- * Returns undefined when the applicant did not choose to apply for an exemption.
+ * Maps a legal domicile exemption choice to the HMS exemption type. `basePath` is '' for the
+ * applicant (root-level answers) or '<kennitala>.wrongHome.' for a household member.
+ * Returns undefined unless the exemption option is selected, so a stale reason left
+ * behind after switching options is never sent.
  */
-export const getApplicantExemptionNumber = (
+const getExemptionNumber = (
   answers: ApplicationWithAttachments['answers'],
+  basePath: string,
 ): ExemptionType | undefined => {
   const exemptionRequested =
-    getValueViaPath<string>(answers, 'legalDomicileOption') ===
+    getValueViaPath<string>(answers, `${basePath}legalDomicileOption`) ===
     LegalDomicileOption.EXEMPTION
   if (!exemptionRequested) {
     return undefined
   }
-  const reason = getValueViaPath<string>(answers, 'exemptionReason')
+  const reason = getValueViaPath<string>(answers, `${basePath}exemptionReason`)
   return reason ? EXEMPTION_REASON_TO_EXEMPTION_TYPE[reason] : undefined
 }
+
+/** The applicant's exemption, chosen in the main form's legal domicile sub section. */
+export const getApplicantExemptionNumber = (
+  answers: ApplicationWithAttachments['answers'],
+): ExemptionType | undefined => getExemptionNumber(answers, '')
+
+/** A household member's exemption, chosen on their own wrong-home screen. */
+export const getAssigneeExemptionNumber = (
+  answers: ApplicationWithAttachments['answers'],
+  nationalId: string,
+): ExemptionType | undefined =>
+  getExemptionNumber(answers, `${normalizeNationalId(nationalId)}.wrongHome.`)
 
 const addUploadedFiles = (
   files: UploadedFile[] | undefined,
@@ -222,6 +236,7 @@ const getAssigneeHouseholdMemberFieldsFromAnswers = (
   | 'acceptedPrivacyPolicy'
   | 'assetDeclaration'
   | 'incomeDeclaration'
+  | 'exemptionNumber'
 > => {
   const normalizedId = normalizeNationalId(nationalId)
   const email = getValueViaPath<string>(
@@ -258,6 +273,7 @@ const getAssigneeHouseholdMemberFieldsFromAnswers = (
     answers,
     `${normalizedId}.incomeDeclarationTextField`,
   )?.trim()
+  const exemptionNumber = getAssigneeExemptionNumber(answers, nationalId)
   return {
     ...(email ? { email } : {}),
     ...(phoneNumber ? { phoneNumber } : {}),
@@ -270,6 +286,7 @@ const getAssigneeHouseholdMemberFieldsFromAnswers = (
     acceptedPrivacyPolicy: true,
     ...(assetDeclaration ? { assetDeclaration } : {}),
     ...(incomeDeclaration ? { incomeDeclaration } : {}),
+    ...(exemptionNumber ? { exemptionNumber } : {}),
   }
 }
 

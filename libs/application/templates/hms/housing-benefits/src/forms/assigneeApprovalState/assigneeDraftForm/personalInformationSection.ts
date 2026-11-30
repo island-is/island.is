@@ -12,13 +12,13 @@ import {
   getAssigneeNationalRegistryData,
   getAssigneeUserProfileData,
 } from '../../../utils/assigneeUtils'
-import { doesAssigneeAddressMatchRentalContract } from '../../../utils/rentalAgreementUtils'
+import { canAssigneeProceed } from '../../../utils/conditions'
 
 const labels = applicantInformationMessages.labels
 
 export const personalInformationSection = buildSection({
   condition: (answers, externalData, user) =>
-    doesAssigneeAddressMatchRentalContract(answers, externalData, user),
+    canAssigneeProceed(answers, externalData, user),
   id: 'personalInformationSection',
   title: m.assigneeDraft.title,
   children: [

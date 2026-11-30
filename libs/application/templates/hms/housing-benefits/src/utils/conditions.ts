@@ -10,7 +10,10 @@ import {
   doesAddressMatchRentalContract,
   doesAssigneeAddressMatchRentalContract,
 } from './rentalAgreementUtils'
-import { isNationalRegistryRefetchSelected } from './utils'
+import {
+  isAssigneeExemptionRequested,
+  isNationalRegistryRefetchSelected,
+} from './utils'
 
 /**
  * Shown when the applicant's legal domicile does not match the selected lease. Stays visible
@@ -30,6 +33,7 @@ export const shouldShowRefetchNationalRegistrySection = (
   user: BffUser | null,
 ) => {
   if (!user) return false
+  if (isAssigneeExemptionRequested(answers, user)) return false
   const prefix = getNationalIdPrefix(user)
   const checked = getValueViaPath<string[]>(
     answers,
@@ -44,6 +48,18 @@ export const shouldShowRefetchNationalRegistrySection = (
   )
   return isCheckboxChecked && !addressMatches
 }
+
+/**
+ * A household member may continue past the wrong-home screen when their legal domicile
+ * matches the lease, or when they apply for a legal domicile exemption instead.
+ */
+export const canAssigneeProceed = (
+  answers: FormValue,
+  externalData: ExternalData,
+  user: BffUser | null,
+) =>
+  doesAssigneeAddressMatchRentalContract(answers, externalData, user) ||
+  isAssigneeExemptionRequested(answers, user)
 
 export const assigneeUseMock = (
   answers: FormValue,

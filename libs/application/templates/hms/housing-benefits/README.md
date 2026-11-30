@@ -9,6 +9,12 @@ Orignal applicant has to finally submit the application to HMS where it's proces
 
 The application goes to a dead end if the tax return has not been filed. There is also a no-contract state but you can get out of it if you apply for an exemption
 
+## Business rules
+
+- **Legal domicile must match the lease, unless an exemption applies.** Anyone whose legal domicile (lögheimili) is not at the rental address either updates it in Þjóðskrá and re-fetches, or applies for an exemption (studies, health, halfway house, work).
+- **The exemption applies to household members too.** The applicant chooses in the main form's legal domicile sub section (`legalDomicileOption`, `exemptionReason`). A household member chooses on their own wrong-home screen (`<kennitala>.wrongHome.legalDomicileOption`, `<kennitala>.wrongHome.exemptionReason`), and choosing the exemption lets them continue without a matching address.
+- **Each person's exemption is sent on their own entry.** On submit, every entry in `householdMembers` carries its own `exemptionNumber`. A reason is sent only while the exemption option is selected, so a value left over from switching options is ignored.
+
 ## Gervimenn
 
 You can use any gervimaður that has a lögheimili in Iceland, Eðvarð (130-1479) for example. Rental agreements have to be mocked, or contact HMS to create a dev rental agreement.

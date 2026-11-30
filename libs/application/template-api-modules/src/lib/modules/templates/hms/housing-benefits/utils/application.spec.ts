@@ -4,6 +4,7 @@ import {
   collectApplicationFileEntries,
   getApplicantAddressForSubmission,
   getApplicantExemptionNumber,
+  getAssigneeExemptionNumber,
   mapApplicationToHousingBenefitsModel,
 } from './application'
 
@@ -159,7 +160,7 @@ describe('getApplicantExemptionNumber', () => {
 })
 
 describe('mapApplicationToHousingBenefitsModel exemptionNumber', () => {
-  it('sets exemptionNumber only on the applicant entry', () => {
+  it("does not copy the applicant's exemption to household members", () => {
     const model = mapApplicationToHousingBenefitsModel(
       createApplication({
         legalDomicileOption: 'exemption',
@@ -181,6 +182,70 @@ describe('mapApplicationToHousingBenefitsModel exemptionNumber', () => {
     const model = mapApplicationToHousingBenefitsModel(createApplication())
 
     expect(model.householdMembers?.[0].exemptionNumber).toBeUndefined()
+  })
+
+  it("sets a household member's own exemption on their entry", () => {
+    const model = mapApplicationToHousingBenefitsModel(
+      createApplication({
+        householdMembersTableRepeater: [
+          { nationalIdWithName: { nationalId: MEMBER_ID, name: 'Member' } },
+        ],
+        [MEMBER_ID]: {
+          wrongHome: {
+            legalDomicileOption: 'exemption',
+            exemptionReason: 'studies',
+          },
+        },
+      }),
+    )
+
+    const [applicant, member] = model.householdMembers ?? []
+    expect(applicant.exemptionNumber).toBeUndefined()
+    expect(member.kennitala).toBe(MEMBER_ID)
+    expect(member.exemptionNumber).toBe(ExemptionType.Education)
+  })
+})
+
+describe('getAssigneeExemptionNumber', () => {
+  it('maps the member reason when the exemption option is selected', () => {
+    expect(
+      getAssigneeExemptionNumber(
+        {
+          [MEMBER_ID]: {
+            wrongHome: {
+              legalDomicileOption: 'exemption',
+              exemptionReason: 'health',
+            },
+          },
+        },
+        '010130-4929',
+      ),
+    ).toBe(ExemptionType.Illness)
+  })
+
+  it('returns undefined when a reason is left over but the national registry option is selected', () => {
+    expect(
+      getAssigneeExemptionNumber(
+        {
+          [MEMBER_ID]: {
+            wrongHome: {
+              legalDomicileOption: 'nationalRegistry',
+              exemptionReason: 'health',
+            },
+          },
+        },
+        MEMBER_ID,
+      ),
+    ).toBeUndefined()
+  })
+
+  it("ignores the applicant's root-level exemption", () => {
+    expect(
+      getAssigneeExemptionNumber(
+        { legalDomicileOption: 'exemption', exemptionReason: 'work' },
+        MEMBER_ID,
+      ),
+    ).toBeUndefined()
   })
 })
 

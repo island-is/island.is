@@ -27,7 +27,12 @@ import {
   getSelectedContract,
   getSelectedLandlordForPayment,
 } from './rentalAgreementUtils'
-import { isExemptionRequested } from './utils'
+import {
+  getAssigneeExemptionReason,
+  isAssigneeExemptionRequested,
+  isExemptionRequested,
+} from './utils'
+import { getExemptionReasonLabel } from './exemptionOptions'
 
 const formatBankAccount = (
   bankAccount:
@@ -162,21 +167,11 @@ export const exemptionSectionOverviewItems = (
     ]
   }
 
-  const reasonLabels: Record<
-    string,
-    typeof m.draftMessages.exemptionSection['checkboxLabelStudies']
-  > = {
-    studies: m.draftMessages.exemptionSection.checkboxLabelStudies,
-    health: m.draftMessages.exemptionSection.checkboxLabelHealth,
-    housing: m.draftMessages.exemptionSection.checkboxLabelHousing,
-    work: m.draftMessages.exemptionSection.checkboxLabelWork,
-  }
-
   const items: Array<KeyValueItem> = [
     {
       width: 'full',
       keyText: m.draftMessages.overviewSection.exemptionReason,
-      valueText: reasonLabels[exemptionReason] ?? exemptionReason,
+      valueText: getExemptionReasonLabel(exemptionReason),
     },
   ]
 
@@ -1130,6 +1125,22 @@ export const assigneeAddressMatchOverviewItems = (
     externalData,
     userNationalId,
   )
+
+  if (!matches && isAssigneeExemptionRequested(answers, userNationalId)) {
+    const reason = getAssigneeExemptionReason(answers, userNationalId)
+    return [
+      {
+        width: 'full',
+        keyText: m.assigneeDraftOverview.addressMatchStatus,
+        valueText: m.assigneeDraftOverview.no,
+      },
+      {
+        width: 'full',
+        keyText: m.draftMessages.overviewSection.exemptionReason,
+        valueText: reason ? getExemptionReasonLabel(reason) : '',
+      },
+    ]
+  }
 
   return [
     {
