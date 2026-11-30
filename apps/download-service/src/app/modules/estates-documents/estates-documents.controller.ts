@@ -93,9 +93,9 @@ export class EstatesDocumentsController {
       })
 
       const buffer = Buffer.from(document.documentContentBase64, 'base64')
-      const fileName = document.fileName
-        ? document.fileName.replace(/[^\w.-]/g, '_')
-        : `danarbu-skjal-${documentId}.pdf`
+      const fileName = (
+        document.fileName || `danarbu-skjal-${documentId}.pdf`
+      ).replace(/[^\w.-]/g, '_')
 
       return new StreamableFile(buffer, {
         type: 'application/pdf',
