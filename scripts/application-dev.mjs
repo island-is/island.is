@@ -5,17 +5,134 @@
 //   node scripts/application-dev.mjs actors <applicationId>
 //   node scripts/application-dev.mjs send <applicationId> <EVENT> [--as <nationalId>]
 //
+// Mock scenario selection (edits the selection file directly, no API needed):
+//   node scripts/application-dev.mjs mock list
+//   node scripts/application-dev.mjs mock set <applicationType> <scenarioId>
+//   node scripts/application-dev.mjs mock clear [<applicationType>]   (no type = clear all)
+//   node scripts/application-dev.mjs mock show
+//
+// Selection file: APPLICATION_MOCKS_FILE (default /tmp/island-application-mocks.json)
 // API url: APPLICATION_API_URL (default http://localhost:3333)
 // See libs/application/docs/mock-system/DECISIONS.md
+
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 
 const base = process.env.APPLICATION_API_URL ?? 'http://localhost:3333'
 const [command, id, ...rest] = process.argv.slice(2)
 
 const usage = () => {
   console.error(
-    'Usage:\n  application-dev.mjs actors <applicationId>\n  application-dev.mjs send <applicationId> <EVENT> [--as <nationalId>]',
+    'Usage:\n  application-dev.mjs actors <applicationId>\n  application-dev.mjs send <applicationId> <EVENT> [--as <nationalId>]\n  application-dev.mjs mock list|show\n  application-dev.mjs mock set <applicationType> <scenarioId>\n  application-dev.mjs mock clear [<applicationType>]',
   )
   process.exit(1)
+}
+
+// ---- mock scenario selection ----
+const selectionFile =
+  process.env.APPLICATION_MOCKS_FILE ??
+  path.join(
+    fs.existsSync('/tmp') ? '/tmp' : os.tmpdir(),
+    'island-application-mocks.json',
+  )
+
+const readSelection = () => {
+  try {
+    return JSON.parse(fs.readFileSync(selectionFile, 'utf8'))
+  } catch (e) {
+    if (e.code === 'ENOENT') return {}
+    console.error(`Could not read ${selectionFile}: ${e.message}`)
+    process.exit(1)
+  }
+}
+
+const writeSelection = (sel) => {
+  fs.writeFileSync(selectionFile, JSON.stringify(sel, null, 2) + '\n')
+}
+
+const findScenarios = () => {
+  const root = path.resolve(
+    import.meta.dirname,
+    '../libs/application/templates',
+  )
+  const out = []
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === 'node_modules') continue
+      const full = path.join(dir, e.name)
+      if (e.isDirectory()) walk(full)
+      else if (e.name.endsWith('.scenario.json')) {
+        try {
+          const j = JSON.parse(fs.readFileSync(full, 'utf8'))
+          out.push({
+            applicationType: j.applicationType,
+            id: j.id ?? path.basename(e.name, '.scenario.json'),
+            name: j.name,
+          })
+        } catch {
+          // invalid scenario files are reported by the API itself
+        }
+      }
+    }
+  }
+  walk(root)
+  return out
+}
+
+const runMock = () => {
+  const [sub, type, scenario] = [id, ...rest]
+  const sel = readSelection()
+  if (sub === 'list') {
+    const all = findScenarios()
+    if (!all.length) return console.log('No scenarios found.')
+    for (const s of all) {
+      const active = sel[s.applicationType] === s.id ? '*' : ' '
+      console.log(`${active} ${s.applicationType} ${s.id}  - ${s.name ?? ''}`)
+    }
+    return console.log('\n* = active')
+  }
+  if (sub === 'show') {
+    console.log(`File: ${selectionFile}`)
+    const entries = Object.entries(sel)
+    if (!entries.length)
+      return console.log('No active scenarios (real services are called).')
+    for (const [t, s] of entries) console.log(`  ${t}: ${s}`)
+    return
+  }
+  if (sub === 'set') {
+    if (!type || !scenario) usage()
+    const all = findScenarios().filter((s) => s.applicationType === type)
+    if (!all.some((s) => s.id === scenario)) {
+      console.error(
+        all.length
+          ? `No scenario "${scenario}" for ${type}. Available: ${all
+              .map((s) => s.id)
+              .join(', ')}`
+          : `No scenarios found for application type "${type}". Run "mock list".`,
+      )
+      process.exit(1)
+    }
+    sel[type] = scenario
+    writeSelection(sel)
+    return console.log(`${type} -> ${scenario}  (${selectionFile})`)
+  }
+  if (sub === 'clear') {
+    if (type) {
+      if (!(type in sel)) return console.log(`${type} had no active scenario.`)
+      delete sel[type]
+      writeSelection(sel)
+      return console.log(`Cleared ${type}. Real services are called again.`)
+    }
+    writeSelection({})
+    return console.log('Cleared all. Real services are called again.')
+  }
+  usage()
+}
+
+if (command === 'mock') {
+  runMock()
+  process.exit(0)
 }
 
 const call = async (path, init) => {

@@ -27,7 +27,13 @@ A **scenario** is a `*.scenario.json` file next to the template that owns the pr
 - **Examples:** `libs/application/templates/hms/housing-benefits/mocks/` (`no-registry-data`: registry failure; `eligible-tenant`: user profile, registry, rental agreement, domicile residents, tax return).
 - **Code:** `apps/application-system/api/src/app/modules/application/tools/applicationMockScenarios.service.ts` (+ spec).
 
-How to use: put `{ "HousingBenefits": "eligible-tenant" }` in `/tmp/island-application-mocks.json`, start an application of that type.
+How to use: `node scripts/application-dev.mjs mock set HousingBenefits eligible-tenant`, then start an application of that type. Or edit `/tmp/island-application-mocks.json` by hand: `{ "HousingBenefits": "eligible-tenant" }`.
+
+CLI (edits the selection file directly, no API needed; `set` validates that the scenario exists):
+- `mock list`: all scenarios, active ones marked `*`
+- `mock set <applicationType> <scenarioId>`
+- `mock clear [<applicationType>]`: remove the selection (all types if none given); the scenario files are untouched
+- `mock show`: file path and active selections
 
 ### 3. Act as another party (commit `6db66298cf`)
 
