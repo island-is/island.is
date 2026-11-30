@@ -13,7 +13,9 @@ import {
 } from './lib/paths'
 
 const Status = lazy(() => import('./screens/Status/Status'))
-const EqualityPlans = lazy(() => import('./screens/EqualityPlans/EqualityPlans'))
+const EqualityPlans = lazy(() =>
+  import('./screens/EqualityPlans/EqualityPlans'),
+)
 const EqualityPlanDetail = lazy(() =>
   import('./screens/EqualityPlanDetail/EqualityPlanDetail'),
 )
@@ -87,18 +89,21 @@ export const directorateOfEqualityModule: PortalModule = {
       {
         name: m.equalityServiceProviders,
         path: DirectorateOfEqualityPaths.ServiceProviders,
+        key: Features.isServicePortalEqualityServiceProviderEnabled,
         ...access(),
         element: <ServiceProviders />,
       },
       {
         name: m.equalityGrantServiceProvider,
         path: DirectorateOfEqualityPaths.GrantServiceProvider,
+        key: Features.isServicePortalEqualityServiceProviderEnabled,
         ...access(),
         element: <GrantServiceProvider />,
       },
       {
         name: m.equalityServiceProvider,
         path: DirectorateOfEqualityPaths.ServiceProviderDetail,
+        key: Features.isServicePortalEqualityServiceProviderEnabled,
         ...access(),
         element: <ServiceProviderDetail />,
       },
@@ -148,7 +153,9 @@ export const directorateOfEqualityModule: PortalModule = {
         name: m.equalityReport,
         path: LegacyDirectorateOfEqualityPaths.ReportDetail,
         ...access(ApiScope.directorateOfEqualitySalary),
-        element: <RedirectWithId to={DirectorateOfEqualityPaths.ReportDetail} />,
+        element: (
+          <RedirectWithId to={DirectorateOfEqualityPaths.ReportDetail} />
+        ),
       },
     ]
   },

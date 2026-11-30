@@ -113,56 +113,57 @@ export const SubmissionsList = ({
       </Text>
       <Stack space={2}>
         {items.map((item) => {
-        const heading = getHeading(item)
-        const statusTag = getStatusTag(item.status, formatMessage)
-        const canOpenApplication =
-          item.status === DirectorateOfEqualitySubmissionStatus.IN_REVIEW &&
-          item.submittedVia === DirectorateOfEqualitySubmissionChannel.ISLAND_IS
+          const heading = getHeading(item)
+          const statusTag = getStatusTag(item.status, formatMessage)
+          const canOpenApplication =
+            item.status === DirectorateOfEqualitySubmissionStatus.IN_REVIEW &&
+            item.submittedVia ===
+              DirectorateOfEqualitySubmissionChannel.ISLAND_IS
 
-        return (
-          <ActionCard
-            key={item.id}
-            heading={heading}
-            text={
-              item.submittedAt
-                ? formatMessage(messages.submittedOn, {
-                    date: formatDate(item.submittedAt),
-                  })
-                : undefined
-            }
-            tag={statusTag ? { ...statusTag, outlined: true } : undefined}
-            cta={
-              canOpenApplication
-                ? {
-                    label: formatMessage(messages.openApplication),
-                    variant: 'text',
-                    size: 'small',
-                    ariaLabel: formatMessage(
-                      messages.openApplicationAriaLabel,
-                      { title: heading },
-                    ),
-                    url: `${document.location.origin}/umsoknir/${
-                      isPlan
-                        ? EQUALITY_PLAN_APPLICATION_SLUG
-                        : SALARY_REPORT_APPLICATION_SLUG
-                    }/${encodeURIComponent(item.id)}`,
-                  }
-                : {
-                    label: formatMessage(coreMessages.view),
-                    variant: 'text',
-                    size: 'small',
-                    ariaLabel: formatMessage(messages.viewAriaLabel, {
-                      title: heading,
-                    }),
-                    icon: 'arrowForward',
-                    url: (isPlan
-                      ? DirectorateOfEqualityPaths.PlanDetail
-                      : DirectorateOfEqualityPaths.ReportDetail
-                    ).replace(':id', encodeURIComponent(item.id)),
-                  }
-            }
-          />
-        )
+          return (
+            <ActionCard
+              key={item.id}
+              heading={heading}
+              text={
+                item.submittedAt
+                  ? formatMessage(messages.submittedOn, {
+                      date: formatDate(item.submittedAt),
+                    })
+                  : undefined
+              }
+              tag={statusTag ? { ...statusTag, outlined: true } : undefined}
+              cta={
+                canOpenApplication
+                  ? {
+                      label: formatMessage(messages.openApplication),
+                      variant: 'text',
+                      size: 'small',
+                      ariaLabel: formatMessage(
+                        messages.openApplicationAriaLabel,
+                        { title: heading },
+                      ),
+                      url: `${document.location.origin}/umsoknir/${
+                        isPlan
+                          ? EQUALITY_PLAN_APPLICATION_SLUG
+                          : SALARY_REPORT_APPLICATION_SLUG
+                      }/${encodeURIComponent(item.id)}`,
+                    }
+                  : {
+                      label: formatMessage(coreMessages.view),
+                      variant: 'text',
+                      size: 'small',
+                      ariaLabel: formatMessage(messages.viewAriaLabel, {
+                        title: heading,
+                      }),
+                      icon: 'arrowForward',
+                      url: (isPlan
+                        ? DirectorateOfEqualityPaths.PlanDetail
+                        : DirectorateOfEqualityPaths.ReportDetail
+                      ).replace(':id', encodeURIComponent(item.id)),
+                    }
+              }
+            />
+          )
         })}
       </Stack>
     </>

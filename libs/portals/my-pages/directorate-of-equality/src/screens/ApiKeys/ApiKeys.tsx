@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { ReactNode, useState } from 'react'
 
 import {
   DirectorateOfEqualityApiKey,
@@ -15,6 +15,7 @@ import {
   LinkButton,
   m as coreMessages,
 } from '@island.is/portals/my-pages/core'
+import { Features, useFeatureFlag } from '@island.is/react/feature-flags'
 import { Problem } from '@island.is/react-spa/shared'
 
 import { PageIntro } from '../../components/PageIntro/PageIntro'
@@ -30,7 +31,13 @@ const ApiKeys = () => {
   useNamespaces(NAMESPACE)
   const { formatMessage } = useLocale()
   const [showInactive, setShowInactive] = useState(false)
-  const { data, loading, error } = useDirectorateOfEqualityApiKeysQuery()
+  const { value: isServiceProviderEnabled } = useFeatureFlag(
+    Features.isServicePortalEqualityServiceProviderEnabled,
+    false,
+  )
+  const { data, loading, error } = useDirectorateOfEqualityApiKeysQuery({
+    fetchPolicy: 'network-only',
+  })
   const items = data?.directorateOfEqualityApiKeys?.items ?? []
   const now = new Date()
   const active = items.filter(
@@ -84,11 +91,21 @@ const ApiKeys = () => {
         <PageIntro
           intro={
             <>
-              {formatMessage(messages.apiKeysPageIntro)}{' '}
-              <InlineLink to={DirectorateOfEqualityPaths.ServiceProviders}>
-                {formatMessage(messages.apiKeysPageIntroLink)}
-              </InlineLink>
-              .
+              {formatMessage(messages.apiKeysPageIntro)}
+              {isServiceProviderEnabled && (
+                <>
+                  {' '}
+                  {formatMessage(messages.apiKeysPageIntroServiceProvider, {
+                    link: (chunks: ReactNode) => (
+                      <InlineLink
+                        to={DirectorateOfEqualityPaths.ServiceProviders}
+                      >
+                        {chunks}
+                      </InlineLink>
+                    ),
+                  })}
+                </>
+              )}
             </>
           }
           action={

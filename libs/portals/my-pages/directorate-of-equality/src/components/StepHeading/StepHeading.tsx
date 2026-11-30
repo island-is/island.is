@@ -29,15 +29,17 @@ export const StepHeading = ({
   }, [step])
 
   return (
-    <>
-      <Text variant="eyebrow" color="foregroundBrandSecondary">
-        {formatMessage(messages.stepCounter, { current: step, total })}
-      </Text>
-      <Box ref={headingRef} component="h2" id={id} marginTop={1} tabIndex={-1}>
+    <Box ref={headingRef} component="h2" tabIndex={-1}>
+      <Box component="span" display="block">
+        <Text variant="eyebrow" as="span" color="foregroundBrandSecondary">
+          {formatMessage(messages.stepCounter, { current: step, total })}
+        </Text>
+      </Box>
+      <Box component="span" display="block" id={id} marginTop={1}>
         <Text variant="h5" as="span">
           {title}
         </Text>
       </Box>
-    </>
+    </Box>
   )
 }

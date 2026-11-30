@@ -41,8 +41,9 @@ const ServiceProviderDetail = () => {
   const triggerRef = useRef<HTMLElement | null>(null)
   const [revokeProvider, { loading: revoking }] =
     useDirectorateOfEqualityRevokeServiceProviderMutation({
-      refetchQueries: [{ query: DirectorateOfEqualityServiceProvidersDocument }],
-      awaitRefetchQueries: true,
+      refetchQueries: [
+        { query: DirectorateOfEqualityServiceProvidersDocument },
+      ],
       onCompleted: (result) => {
         if (!result.revokeDirectorateOfEqualityServiceProvider.success) {
           toast.error(formatMessage(messages.mutationError))

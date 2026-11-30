@@ -21,7 +21,9 @@ const ServiceProviders = () => {
   useNamespaces(NAMESPACE)
   const { formatMessage } = useLocale()
   const { data, loading, error } =
-    useDirectorateOfEqualityServiceProvidersQuery()
+    useDirectorateOfEqualityServiceProvidersQuery({
+      fetchPolicy: 'network-only',
+    })
   const providers = data?.directorateOfEqualityServiceProviders?.items ?? []
 
   return (

@@ -59,7 +59,6 @@ const GrantServiceProvider = () => {
       refetchQueries: [
         { query: DirectorateOfEqualityServiceProvidersDocument },
       ],
-      awaitRefetchQueries: true,
       onCompleted: (result) => {
         if (!result.grantDirectorateOfEqualityServiceProvider.success) {
           toast.error(formatMessage(messages.mutationError))
@@ -114,55 +113,57 @@ const GrantServiceProvider = () => {
         {step === 2 && (
           <GridRow marginTop={3}>
             <GridColumn span={['12/12', '12/12', '12/12', '9/12']}>
-            {loading && <SkeletonLoader height={72} repeat={2} space={2} />}
-            {!loading && error && <Problem error={error} noBorder={false} />}
-            {!loading && !error && providers.length === 0 && (
-              <Text>{formatMessage(messages.noAvailableServiceProviders)}</Text>
-            )}
-            {!loading && !error && providers.length > 0 && (
-              <div
-                role="radiogroup"
-                aria-labelledby={HEADING_ID}
-                aria-invalid={showError || undefined}
-                aria-describedby={
-                  showError ? 'grant-service-provider-error' : undefined
-                }
-              >
-                <Stack space={2}>
-                  {providers.map((provider) => (
-                    <RadioButton
-                      key={provider.id}
-                      id={`grant-service-provider-${provider.id}`}
-                      name="grant-service-provider"
-                      value={provider.id}
-                      label={provider.name}
-                      subLabel={formatMessage(messages.nationalIdLine, {
-                        nationalId: formatNationalId(provider.nationalId),
-                      })}
-                      checked={selected === provider.id}
-                      onChange={() => {
-                        setSelected(provider.id)
-                        setShowError(false)
-                      }}
-                      large
-                      backgroundColor="blue"
-                    />
-                  ))}
-                </Stack>
-              </div>
-            )}
-            <div role="alert">
-              {showError && (
-                <Box marginTop={1}>
-                  <InputError
-                    id="grant-service-provider-error"
-                    errorMessage={formatMessage(
-                      messages.selectServiceProviderError,
-                    )}
-                  />
-                </Box>
+              {loading && <SkeletonLoader height={72} repeat={2} space={2} />}
+              {!loading && error && <Problem error={error} noBorder={false} />}
+              {!loading && !error && providers.length === 0 && (
+                <Text>
+                  {formatMessage(messages.noAvailableServiceProviders)}
+                </Text>
               )}
-            </div>
+              {!loading && !error && providers.length > 0 && (
+                <div
+                  role="radiogroup"
+                  aria-labelledby={HEADING_ID}
+                  aria-invalid={showError || undefined}
+                  aria-describedby={
+                    showError ? 'grant-service-provider-error' : undefined
+                  }
+                >
+                  <Stack space={2}>
+                    {providers.map((provider) => (
+                      <RadioButton
+                        key={provider.id}
+                        id={`grant-service-provider-${provider.id}`}
+                        name="grant-service-provider"
+                        value={provider.id}
+                        label={provider.name}
+                        subLabel={formatMessage(messages.nationalIdLine, {
+                          nationalId: formatNationalId(provider.nationalId),
+                        })}
+                        checked={selected === provider.id}
+                        onChange={() => {
+                          setSelected(provider.id)
+                          setShowError(false)
+                        }}
+                        large
+                        backgroundColor="blue"
+                      />
+                    ))}
+                  </Stack>
+                </div>
+              )}
+              <div role="alert">
+                {showError && (
+                  <Box marginTop={1}>
+                    <InputError
+                      id="grant-service-provider-error"
+                      errorMessage={formatMessage(
+                        messages.selectServiceProviderError,
+                      )}
+                    />
+                  </Box>
+                )}
+              </div>
             </GridColumn>
           </GridRow>
         )}

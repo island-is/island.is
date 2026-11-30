@@ -38,6 +38,7 @@ import { DirectorateOfEqualityApiKeysDocument } from '../ApiKeys/ApiKeys.generat
 import { useDirectorateOfEqualityIssueApiKeyMutation } from './CreateApiKey.generated'
 
 const TOTAL_STEPS = 2
+const KEY_WARNING_ID = 'create-api-key-warning'
 
 const VALIDITY_LABELS: Record<Validity, MessageDescriptor> = {
   [NO_EXPIRY]: messages.validityNone,
@@ -55,8 +56,10 @@ const CreateApiKey = () => {
   const [validity, setValidity] = useState<Validity>(DEFAULT_VALIDITY)
   const [type, setType] = useState<DirectorateOfEqualityApiKeyType | null>(null)
   const [issuedKey, setIssuedKey] = useState<string | null>(null)
+  const [showTypeError, setShowTypeError] = useState(false)
   const keyInputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null)
-  const { data: companyData } = useDirectorateOfEqualityCompanyQuery()
+  const { data: companyData, loading: companyLoading } =
+    useDirectorateOfEqualityCompanyQuery()
   const isServiceProvider =
     !!companyData?.directorateOfEqualityCompany?.serviceProviderApprovedAt
 
@@ -94,8 +97,12 @@ const CreateApiKey = () => {
 
   const isFormValid = !isServiceProvider || !!type
 
-  const handleIssue = () =>
-    issueKey({
+  const handleIssue = () => {
+    if (!isFormValid) {
+      setShowTypeError(true)
+      return
+    }
+    return issueKey({
       variables: {
         input: {
           label: label.trim() || null,
@@ -107,6 +114,7 @@ const CreateApiKey = () => {
         },
       },
     })
+  }
 
   const step = issuedKey ? 2 : 1
 
@@ -133,14 +141,17 @@ const CreateApiKey = () => {
           <GridColumn span={['12/12', '12/12', '12/12', '9/12']}>
             {issuedKey ? (
               <>
-                <AlertMessage
-                  type="warning"
-                  message={formatMessage(messages.keyCreatedWarning)}
-                />
+                <Box id={KEY_WARNING_ID}>
+                  <AlertMessage
+                    type="warning"
+                    message={formatMessage(messages.keyCreatedWarning)}
+                  />
+                </Box>
                 <Box marginTop={2}>
                   <Input
                     ref={keyInputRef}
                     name="issued-api-key"
+                    aria-describedby={KEY_WARNING_ID}
                     label={formatMessage(messages.keyValue)}
                     value={issuedKey}
                     readOnly
@@ -173,9 +184,20 @@ const CreateApiKey = () => {
                         typeOptions.find((option) => option.value === type) ??
                         null
                       }
-                      onChange={(option) => option && setType(option.value)}
+                      onChange={(option) => {
+                        if (!option) return
+                        setType(option.value)
+                        setShowTypeError(false)
+                      }}
                       backgroundColor="blue"
                       size="sm"
+                      required
+                      hasError={showTypeError}
+                      errorMessage={
+                        showTypeError
+                          ? formatMessage(messages.keyTypeError)
+                          : undefined
+                      }
                     />
                   </Box>
                 )}
@@ -232,7 +254,7 @@ const CreateApiKey = () => {
               <Button
                 size="small"
                 loading={issuing}
-                disabled={issuing || !isFormValid}
+                disabled={issuing || companyLoading}
                 onClick={handleIssue}
               >
                 {formatMessage(coreMessages.forward)}

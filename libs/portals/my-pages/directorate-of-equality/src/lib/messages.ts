@@ -58,11 +58,12 @@ export const messages = defineMessages({
   apiKeysPageIntro: {
     id: 'sp.directorate-of-equality:api-keys-page-intro',
     defaultMessage:
-      'Aðgangslykill gerir hugbúnaði kleift að senda inn gögn sem heyra undir skýrslugjöf til þjónustu- og gagnakerfis Jafnréttisstofu í gegnum vefþjónustu. Ef notað er launakerfi af lista Jafnréttisstofu þarf ekki lykil og hægt er að veita því',
+      'Aðgangslykill gerir hugbúnaði kleift að senda inn gögn sem heyra undir skýrslugjöf til þjónustu- og gagnakerfis Jafnréttisstofu í gegnum vefþjónustu.',
   },
-  apiKeysPageIntroLink: {
-    id: 'sp.directorate-of-equality:api-keys-page-intro-link',
-    defaultMessage: 'heimild frekar',
+  apiKeysPageIntroServiceProvider: {
+    id: 'sp.directorate-of-equality:api-keys-page-intro-service-provider',
+    defaultMessage:
+      'Ef notað er launakerfi af lista Jafnréttisstofu þarf ekki lykil og hægt er að veita því <link>heimild frekar</link>.',
   },
   newApiKey: {
     id: 'sp.directorate-of-equality:new-api-key',
@@ -599,7 +600,8 @@ export const messages = defineMessages({
   },
   grantNoticeRead: {
     id: 'sp.directorate-of-equality:grant-notice-read',
-    defaultMessage: 'lesa skýrslur fyrirtækisins og athugasemdir Jafnréttisstofu,',
+    defaultMessage:
+      'lesa skýrslur fyrirtækisins og athugasemdir Jafnréttisstofu,',
   },
   grantNoticeScoring: {
     id: 'sp.directorate-of-equality:grant-notice-scoring',
@@ -636,6 +638,10 @@ export const messages = defineMessages({
   keyType: {
     id: 'sp.directorate-of-equality:key-type',
     defaultMessage: 'Tegund lykils',
+  },
+  keyTypeError: {
+    id: 'sp.directorate-of-equality:key-type-error',
+    defaultMessage: 'Veldu tegund lykils',
   },
   keyTypePlaceholder: {
     id: 'sp.directorate-of-equality:key-type-placeholder',

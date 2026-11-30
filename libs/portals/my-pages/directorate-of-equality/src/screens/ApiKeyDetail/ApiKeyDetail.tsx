@@ -45,7 +45,6 @@ const ApiKeyDetail = () => {
   const [revokeKey, { loading: revoking }] =
     useDirectorateOfEqualityRevokeApiKeyMutation({
       refetchQueries: [{ query: DirectorateOfEqualityApiKeysDocument }],
-      awaitRefetchQueries: true,
       onCompleted: (result) => {
         if (!result.revokeDirectorateOfEqualityApiKey.success) {
           toast.error(formatMessage(messages.mutationError))
@@ -93,7 +92,9 @@ const ApiKeyDetail = () => {
           />
           <InfoLine
             label={coreMessages.status}
-            content={state ? getApiKeyTag(state, formatMessage).label : undefined}
+            content={
+              state ? getApiKeyTag(state, formatMessage).label : undefined
+            }
             loading={loading}
             button={
               state === 'active'
@@ -104,8 +105,7 @@ const ApiKeyDetail = () => {
                     label: messages.deleteApiKey,
                     action: () => {
                       if (!apiKey) return
-                      triggerRef.current =
-                        document.activeElement as HTMLElement
+                      triggerRef.current = document.activeElement as HTMLElement
                       setRevokeTarget({ apiKey, title })
                     },
                   }
