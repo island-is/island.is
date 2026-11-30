@@ -326,6 +326,14 @@ export const m = defineMessages({
     id: 'admin-portal.application-system:translationSaveFailed',
     defaultMessage: 'Ekki tókst að vista. {detail}',
   },
+  translationSaveNoData: {
+    id: 'admin-portal.application-system:translationSaveNoData',
+    defaultMessage: 'Engin gögn komu til baka frá vefþjónustu.',
+  },
+  translationSaveAccessForbidden: {
+    id: 'admin-portal.application-system:translationSaveAccessForbidden',
+    defaultMessage: 'Þú hefur ekki aðgang að því að breyta þessum þýðingum.',
+  },
   translationValidationErrors: {
     id: 'admin-portal.application-system:translationValidationErrors',
     defaultMessage: 'Villumeldingar',

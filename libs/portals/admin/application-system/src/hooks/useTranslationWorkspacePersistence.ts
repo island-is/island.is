@@ -16,7 +16,10 @@ import type {
   GoogleTranslateItem,
   PersistedByKey,
 } from '../utils/translationWorkspaceEditing'
-import { getTranslationSaveErrorDetail } from '../utils/translationWorkspaceErrors'
+import {
+  getTranslationSaveErrorDetail,
+  isTranslationAccessForbiddenError,
+} from '../utils/translationWorkspaceErrors'
 import { useTranslationPublishActor } from './useTranslationPublishActor'
 
 type UseTranslationWorkspacePersistenceArgs = {
@@ -151,12 +154,15 @@ export const useTranslationWorkspacePersistence = ({
 
       toast.error(
         formatMessage(m.translationSaveFailed, {
-          detail: 'Engin gögn komu til baka frá vefþjónustu.',
+          detail: formatMessage(m.translationSaveNoData),
         }),
       )
       return false
     } catch (err) {
-      const detail = getTranslationSaveErrorDetail(err)
+      const detail =
+        err instanceof Error && isTranslationAccessForbiddenError(err)
+          ? formatMessage(m.translationSaveAccessForbidden)
+          : getTranslationSaveErrorDetail(err)
       console.error('bulkUpdateApplicationTranslations failed', err)
       toast.error(formatMessage(m.translationSaveFailed, { detail }))
       return false
