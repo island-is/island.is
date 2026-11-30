@@ -1,5 +1,7 @@
+import addDays from 'date-fns/addDays'
 import { MockedProvider } from '@apollo/client/testing'
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 import { formatDate } from '@island.is/judicial-system/formatters'
 import { Feature } from '@island.is/judicial-system/types'
@@ -8,11 +10,15 @@ import { FeatureContext } from '@island.is/judicial-system-web/src/components'
 import {
   AppealCaseState,
   AppealCourtSessionType,
+  AppealEventType,
   CaseFileCategory,
   CaseIndictmentRulingDecision,
   CaseState,
   CaseType,
+  ServiceRequirement,
   UserRole,
+  VerdictAppealDecision,
+  VerdictServiceStatus,
 } from '@island.is/judicial-system-web/src/graphql/schema'
 import {
   mockCase,
@@ -287,6 +293,284 @@ describe('PublicProsecutor Overview', () => {
       await screen.findAllByTestId('verdictTimelineCard')
       expect(screen.queryByText('Dómsorð Landsréttar')).not.toBeInTheDocument()
       expect(screen.queryByText(conclusion)).not.toBeInTheDocument()
+    })
+  })
+
+  describe('once the court of appeals has ruled', () => {
+    const serviceDate = addDays(new Date(), -40).toISOString()
+    const appealRulingDate = new Date().toISOString()
+
+    const servedVerdict = (defendantId: string) => ({
+      id: `${defendantId}_verdict`,
+      caseId: 'test_id',
+      defendantId,
+      serviceRequirement: ServiceRequirement.REQUIRED,
+      serviceStatus: VerdictServiceStatus.IN_PERSON,
+      serviceDate,
+      appealDecision: VerdictAppealDecision.POSTPONE,
+    })
+
+    const theCase = ({
+      appealState = AppealCaseState.COMPLETED,
+      isRegisteredInPoliceSystem = false,
+    }: {
+      appealState?: AppealCaseState
+      isRegisteredInPoliceSystem?: boolean
+    } = {}): WorkingCase => ({
+      ...mockCase(CaseType.INDICTMENT),
+      state: CaseState.COMPLETED,
+      indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
+      defendants: [
+        {
+          id: 'appellant_id',
+          name: 'Ari Prófsson',
+          verdict: servedVerdict('appellant_id'),
+          publicProsecutorIsRegisteredInPoliceSystem:
+            isRegisteredInPoliceSystem,
+        },
+        {
+          id: 'co_defendant_id',
+          name: 'Bára Prófsdóttir',
+          verdict: servedVerdict('co_defendant_id'),
+        },
+      ],
+      verdictAppealCase: {
+        id: 'verdict_appeal_case_id',
+        appealState,
+        appealRulingDate,
+        appealEventLogs: [
+          {
+            id: 'appealed_event_id',
+            created: addDays(new Date(), -30).toISOString(),
+            eventType: AppealEventType.APPEALED,
+            defendantId: 'appellant_id',
+            userRole: UserRole.DEFENDER,
+          },
+        ],
+        appealSummonses: [
+          {
+            id: 'summons_id',
+            services: [
+              {
+                id: 'summons_service_id',
+                defendantId: 'appellant_id',
+                serviceStatus: VerdictServiceStatus.IN_PERSON,
+                serviceDate,
+              },
+            ],
+          },
+        ],
+      },
+    })
+
+    const renderOverview = (
+      workingCase: WorkingCase,
+      features: Feature[] = [Feature.INDICTMENT_APPEAL],
+    ) =>
+      render(
+        <MockedProvider
+          mocks={[
+            ...mockCaseTableMembershipQuery('test_id'),
+            ...mockProsecutorSelectionUsersQuery,
+          ]}
+          addTypename={false}
+        >
+          <FeatureContext.Provider value={{ features, isLoading: false }}>
+            <UserContextWrapper userRole={UserRole.PUBLIC_PROSECUTOR_STAFF}>
+              <IntlProviderWrapper>
+                <FormContextWrapper theCase={workingCase}>
+                  <Overview />
+                </FormContextWrapper>
+              </IntlProviderWrapper>
+            </UserContextWrapper>
+          </FeatureContext.Provider>
+        </MockedProvider>,
+      )
+
+    const districtCardOf = async (name: string) => {
+      const cards = await screen.findAllByTestId('verdictTimelineCard')
+      const card = cards.find((candidate) =>
+        within(candidate).queryByText(name),
+      )
+
+      if (!card) {
+        throw new Error(`No district court card for ${name}`)
+      }
+
+      return card
+    }
+
+    const expectOldView = async () => {
+      expect(
+        await screen.findByText('Áfrýjunarstefna birt – Ari Prófsson'),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByText('Dómur birtur - Ari Prófsson'),
+      ).toBeInTheDocument()
+      expect(screen.queryByText('Dómur Landsréttar')).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('courtOfAppealsVerdictCard'),
+      ).not.toBeInTheDocument()
+      expect(screen.getAllByTestId('verdictTimelineCard')).toHaveLength(2)
+      expect(
+        screen.queryByRole('button', {
+          name: 'Sýna dóm héraðsdóms fyrir Ari Prófsson',
+        }),
+      ).not.toBeInTheDocument()
+    }
+
+    it('drops the summons banners and the district banner of the appellant', async () => {
+      renderOverview(theCase())
+
+      await screen.findByTestId('courtOfAppealsVerdictCard')
+      expect(
+        screen.queryByText('Áfrýjunarstefna birt – Ari Prófsson'),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByText('Dómur birtur - Ari Prófsson'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('shows the court of appeals verdict with the prosecution appeal deadline', async () => {
+      renderOverview(theCase())
+
+      const card = await screen.findByTestId('courtOfAppealsVerdictCard')
+
+      expect(within(card).getByText('Ari Prófsson')).toBeInTheDocument()
+      expect(within(card).getByText('Dómur Landsréttar')).toBeInTheDocument()
+      expect(
+        within(card).getByText(
+          `• Áfrýjunarfrestur ákæruvalds: ${formatDate(
+            addDays(new Date(appealRulingDate), 28),
+          )}`,
+        ),
+      ).toBeInTheDocument()
+    })
+
+    it('offers the enforcement actions and none about the district verdict', async () => {
+      renderOverview(theCase())
+
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Valmynd fyrir Ari Prófsson',
+        }),
+      )
+
+      expect(await screen.findByText('Skráð í LÖKE')).toBeInTheDocument()
+      expect(screen.getByText('Ljúka máli án fullnustu')).toBeInTheDocument()
+      expect(screen.getByText('Skrá áfrýjunarleyfi')).toBeInTheDocument()
+      expect(screen.queryByText('Skrá sýknudóm')).not.toBeInTheDocument()
+      expect(screen.queryByText('Senda til fullnustu')).not.toBeInTheDocument()
+      expect(
+        screen.queryByText('Skrá áfrýjun dómfellda'),
+      ).not.toBeInTheDocument()
+      expect(screen.queryByText('Afturkalla áfrýjun')).not.toBeInTheDocument()
+    })
+
+    it('marks the verdict registered in LÖKE', async () => {
+      renderOverview(theCase({ isRegisteredInPoliceSystem: true }))
+
+      const card = await screen.findByTestId('courtOfAppealsVerdictCard')
+
+      expect(
+        within(card).getByTestId('registeredInPoliceSystemCheckmark'),
+      ).toBeInTheDocument()
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Valmynd fyrir Ari Prófsson' }),
+      )
+
+      expect(await screen.findByText('Afskrá í LÖKE')).toBeInTheDocument()
+    })
+
+    it('leaves the checkmark out until the verdict is registered in LÖKE', async () => {
+      renderOverview(theCase())
+
+      const card = await screen.findByTestId('courtOfAppealsVerdictCard')
+
+      expect(
+        within(card).queryByTestId('registeredInPoliceSystemCheckmark'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('shows the district court verdict of the appellant collapsed, read only', async () => {
+      renderOverview(theCase())
+
+      const card = await districtCardOf('Ari Prófsson')
+      const toggle = within(card).getByRole('button', {
+        name: 'Sýna dóm héraðsdóms fyrir Ari Prófsson',
+      })
+
+      expect(within(card).getByText('Dómur héraðsdóms')).toBeInTheDocument()
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(
+        within(card).queryByText(`• Dómur birtur ${formatDate(serviceDate)}`),
+      ).not.toBeInTheDocument()
+      expect(
+        within(card).queryByRole('button', { name: /Valmynd/ }),
+      ).not.toBeInTheDocument()
+
+      await userEvent.click(toggle)
+
+      expect(
+        await within(card).findByText(
+          `• Dómur birtur ${formatDate(serviceDate)}`,
+        ),
+      ).toBeInTheDocument()
+      expect(
+        within(card).getByText('• Afstaða dómfellda: Tekur áfrýjunarfrest'),
+      ).toBeInTheDocument()
+      expect(
+        within(card).getByRole('button', {
+          name: 'Fela dóm héraðsdóms fyrir Ari Prófsson',
+        }),
+      ).toHaveAttribute('aria-expanded', 'true')
+      expect(
+        within(card).queryByText('Afstaða dómfellda til dóms'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('puts the court of appeals verdict above the district court verdict', async () => {
+      renderOverview(theCase())
+
+      const appealsCard = await screen.findByTestId('courtOfAppealsVerdictCard')
+      const districtCard = await districtCardOf('Ari Prófsson')
+
+      expect(
+        appealsCard.compareDocumentPosition(districtCard) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    })
+
+    it('keeps the district card and banner of a co-defendant who did not appeal', async () => {
+      renderOverview(theCase())
+
+      const card = await districtCardOf('Bára Prófsdóttir')
+
+      expect(screen.getAllByTestId('courtOfAppealsVerdictCard')).toHaveLength(1)
+      expect(within(card).getByText('Dómur')).toBeInTheDocument()
+      expect(
+        within(card).getByRole('button', {
+          name: 'Valmynd fyrir Bára Prófsdóttir',
+        }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByText('Dómur birtur - Bára Prófsdóttir'),
+      ).toBeInTheDocument()
+    })
+
+    it('shows the old view before the ruling is released', async () => {
+      renderOverview(
+        theCase({ appealState: AppealCaseState.READY_TO_COMPLETE }),
+      )
+
+      await expectOldView()
+    })
+
+    it('shows the old view while the feature is hidden', async () => {
+      renderOverview(theCase(), [])
+
+      await expectOldView()
     })
   })
 })

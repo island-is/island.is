@@ -1918,7 +1918,41 @@ export class AppealCaseService {
       transaction,
     )
 
+    await this.resetAppellantsPoliceSystemRegistration(
+      theCase,
+      appealCase,
+      transaction,
+    )
+
     return { caseUpdate, appealCaseUpdate, appealCase: updatedAppealCase }
+  }
+
+  // The public prosecutor's office registered the district court's verdict in
+  // LÖKE for each defendant. Once the court of appeals releases its verdict,
+  // the office has to register that one as well, so the registration is
+  // cleared for every defendant whose appeal stood - on either side, but
+  // once per defendant. Defendants who did not appeal keep theirs.
+  private async resetAppellantsPoliceSystemRegistration(
+    theCase: Case,
+    appealCase: AppealCase,
+    transaction: Transaction,
+  ): Promise<void> {
+    const defendantIds = [
+      ...new Set(
+        standingVerdictAppellants(appealCase).map(
+          (appellant) => appellant.defendantId,
+        ),
+      ),
+    ]
+
+    for (const defendantId of defendantIds) {
+      await this.defendantRepositoryService.update(
+        theCase.id,
+        defendantId,
+        { publicProsecutorIsRegisteredInPoliceSystem: null },
+        { transaction },
+      )
+    }
   }
 
   // The court of appeals completes many confirmed verdict appeals at once.

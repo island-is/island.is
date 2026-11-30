@@ -429,6 +429,12 @@ const useInfoCardItems = (
     values: [targetAppealCase?.appealAssistant?.name],
   }
 
+  const appealProsecutor: Item = {
+    id: 'appeal-prosecutor-item',
+    title: 'Saksóknari',
+    values: [workingCase.appealProsecutor?.name],
+  }
+
   const appealJudges: Item = {
     id: 'appeal-judges-item',
     title: core.appealJudgesHeading,
@@ -640,6 +646,7 @@ const useInfoCardItems = (
     mergedCaseCourt,
     appealCaseNumber,
     appealAssistant,
+    appealProsecutor,
     appealJudges,
     appealRulingDecision,
     appealRulingDate,
