@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import * as fs from 'fs'
+import * as os from 'os'
 import * as path from 'path'
 import { z } from 'zod'
 import { PerformActionResult } from '@island.is/application/types'
@@ -11,8 +12,9 @@ import { isRunningOnEnvironment } from '@island.is/shared/utils'
  * See libs/application/docs/mock-system/DECISIONS.md.
  *
  * - Scenario files: `**\/mocks/*.scenario.json` under libs/application/templates.
- * - Selection: `.application-mocks.local.json` in the workspace root (git-ignored),
- *   e.g. { "HousingBenefits": "no-rental-agreements" } (application type -> scenario id).
+ * - Selection: a JSON file outside the repo (default /tmp/island-application-mocks.json,
+ *   override with APPLICATION_MOCKS_FILE), e.g. { "HousingBenefits": "no-registry-data" }
+ *   (application type -> scenario id). Remove an entry (or the file) to call the real services.
  * - Both files are re-read when their mtime changes, so no restart is needed.
  */
 
@@ -60,7 +62,12 @@ const substitute = (value: unknown, vars: MockVars): unknown => {
   return value
 }
 
-const SELECTION_FILE = '.application-mocks.local.json'
+const defaultSelectionFile = () =>
+  process.env.APPLICATION_MOCKS_FILE ??
+  path.join(
+    fs.existsSync('/tmp') ? '/tmp' : os.tmpdir(),
+    'island-application-mocks.json',
+  )
 const SCENARIO_SUFFIX = '.scenario.json'
 const TEMPLATES_DIR = path.join('libs', 'application', 'templates')
 
@@ -73,6 +80,9 @@ export class ApplicationMockScenariosService {
 
   /** Workspace root (nx runs the api from there). Overridable in tests. */
   root = process.cwd()
+  /** Where the active scenarios are chosen. Overridable in tests. */
+  selectionFile = defaultSelectionFile()
+  private loggedSelectionFile = false
 
   /** Hard guard: only ever active when running locally. */
   isEnabled(): boolean {
@@ -95,6 +105,12 @@ export class ApplicationMockScenariosService {
   ): PerformActionResult | undefined {
     if (!this.isEnabled()) return undefined
 
+    if (!this.loggedSelectionFile) {
+      this.loggedSelectionFile = true
+      console.log(
+        `[application-mocks] Reading active scenarios from ${this.selectionFile}`,
+      )
+    }
     this.refreshSelection()
     const scenarioId = this.selection[applicationType]
     if (!scenarioId) return undefined
@@ -114,7 +130,6 @@ export class ApplicationMockScenariosService {
     }
     const mock = scenario.actions[actionId]
     if (!mock) return undefined
-    // eslint-disable-next-line no-console
     console.log(
       `[application-mocks] ${applicationType}/${scenarioId} mocks ${actionId}`,
     )
@@ -138,7 +153,6 @@ export class ApplicationMockScenariosService {
   private warnOnce(key: string, message: string) {
     if (this.warned.has(key)) return
     this.warned.add(key)
-    // eslint-disable-next-line no-console
     console.warn(`[application-mocks] ${message}`)
   }
 
@@ -150,7 +164,7 @@ export class ApplicationMockScenariosService {
   }
 
   private refreshSelection() {
-    const file = path.join(this.root, SELECTION_FILE)
+    const file = this.selectionFile
     try {
       const mtime = fs.statSync(file).mtimeMs
       if (mtime === this.selectionMtime) return
@@ -181,7 +195,6 @@ export class ApplicationMockScenariosService {
         const id = parsed.id ?? path.basename(file, SCENARIO_SUFFIX)
         this.scenarios.set(`${parsed.applicationType}:${id}`, { ...parsed, id })
       } catch (e) {
-        // eslint-disable-next-line no-console
         console.warn(`[application-mocks] Invalid scenario ${file}:`, e)
       }
     }

@@ -24,14 +24,12 @@ describe('ApplicationMockScenariosService', () => {
     )
     service = new ApplicationMockScenariosService()
     service.root = root
+    service.selectionFile = path.join(root, 'selection.json')
     jest.spyOn(service, 'isEnabled').mockReturnValue(true)
   })
 
   const select = (value: unknown) =>
-    fs.writeFileSync(
-      path.join(root, '.application-mocks.local.json'),
-      JSON.stringify(value),
-    )
+    fs.writeFileSync(service.selectionFile, JSON.stringify(value))
 
   it('returns nothing without a selection', () => {
     expect(service.getOverride('T', 'A.a')).toBeUndefined()
@@ -80,7 +78,7 @@ describe('ApplicationMockScenariosService', () => {
     expect(service.getOverride('T', 'A.a')).toBeDefined()
     select({})
     fs.utimesSync(
-      path.join(root, '.application-mocks.local.json'),
+      service.selectionFile,
       new Date(),
       new Date(Date.now() + 5000),
     )
