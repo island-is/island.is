@@ -500,10 +500,17 @@ export const handleScheduledNotifications = async (
           typeof arg.message === 'function'
             ? arg.message(application)
             : arg.message
+        const values = typeof message === 'string' ? undefined : message.values
 
         return [
-          { key: `${arg.key}Is`, value: translation.formatMessageIs(message) },
-          { key: `${arg.key}En`, value: translation.formatMessageEn(message) },
+          {
+            key: `${arg.key}Is`,
+            value: translation.formatMessageIs(message, values),
+          },
+          {
+            key: `${arg.key}En`,
+            value: translation.formatMessageEn(message, values),
+          },
         ]
       })
 

@@ -40,30 +40,49 @@ describe('housing benefits scheduled notifications', () => {
   describe('getApplicantReminderScheduledNotifications', () => {
     it('should remind 5 days after entering the state and 5 days before pruning', () => {
       const configs = getApplicantReminderScheduledNotifications(
-        createHousingBenefitsApplication(),
+        createHousingBenefitsApplication({
+          externalData: {
+            nationalRegistry: {
+              data: {
+                address: {
+                  streetAddress: 'Prófunargata 1',
+                  postalCode: '101',
+                  locality: 'Reykjavík',
+                },
+              },
+            },
+          } as unknown as Application['externalData'],
+        }),
       )
 
       expect(configs).toHaveLength(2)
       expect(configs[0]).toMatchObject({
-        template: 'HNIPP.AS.HMS.HB.PRUNE.REMINDER',
+        template: 'HNIPP.AS.PRUNE.REMINDER',
         date: FIVE_DAYS_LATER,
         includeApplicationLink: true,
       })
-      expect(getArg(configs[0], 'daysRemaining')).toEqual({
-        key: 'daysRemaining',
+      expect(getArg(configs[0], 'daysBeforePrune')).toEqual({
+        key: 'daysBeforePrune',
         value: '40',
       })
-      expect(getArg(configs[0], 'expiryDate')).toEqual({
-        key: 'expiryDate',
-        value: '2026-11-30T10:00:00.000Z',
+      expect(getArg(configs[0], 'pruneDateIs')).toEqual({
+        key: 'pruneDateIs',
+        value: '30.11.2026 kl. 10:00',
+      })
+      expect(getArg(configs[0], 'pruneDateEn')).toEqual({
+        key: 'pruneDateEn',
+        value: '30/11/2026 at 10:00 AM',
+      })
+      expect(getArg(configs[0], 'reason')).toMatchObject({
+        message: { values: { address: 'Prófunargata 1, 101 Reykjavík' } },
       })
       expect(configs[1]).toMatchObject({
-        template: 'HNIPP.AS.HMS.HB.PRUNE.REMINDER',
+        template: 'HNIPP.AS.PRUNE.REMINDER',
         date: new Date('2026-11-25T10:00:00.000Z'),
         includeApplicationLink: true,
       })
-      expect(getArg(configs[1], 'daysRemaining')).toEqual({
-        key: 'daysRemaining',
+      expect(getArg(configs[1], 'daysBeforePrune')).toEqual({
+        key: 'daysBeforePrune',
         value: '5',
       })
     })
@@ -79,8 +98,8 @@ describe('housing benefits scheduled notifications', () => {
         FIVE_DAYS_LATER,
         new Date('2026-11-10T10:00:00.000Z'),
       ])
-      expect(getArg(configs[0], 'daysRemaining')).toEqual({
-        key: 'daysRemaining',
+      expect(getArg(configs[0], 'daysBeforePrune')).toEqual({
+        key: 'daysBeforePrune',
         value: '25',
       })
     })
@@ -96,8 +115,8 @@ describe('housing benefits scheduled notifications', () => {
       expect(configs[0]).toMatchObject({
         date: new Date('2026-10-18T10:00:00.000Z'),
       })
-      expect(getArg(configs[0], 'daysRemaining')).toEqual({
-        key: 'daysRemaining',
+      expect(getArg(configs[0], 'daysBeforePrune')).toEqual({
+        key: 'daysBeforePrune',
         value: '5',
       })
     })
