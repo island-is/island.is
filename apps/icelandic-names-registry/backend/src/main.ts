@@ -1,3 +1,4 @@
+// throwaway OIDC helm-config test, do not merge
 import { bootstrap } from '@island.is/infra-nest-server'
 
 import { AppModule } from './app/app.module'
