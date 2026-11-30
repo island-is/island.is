@@ -1652,7 +1652,7 @@ describe('multiple births questions on the select-child screen', () => {
   // They must not be asked for a child that already has an application: the
   // answer is prefilled from VMST for the leave being changed and asking again
   // could contradict it.
-  const screen = SelectChildSubSection.children[0] as unknown as {
+  const screen = (SelectChildSubSection.children[0] as unknown) as {
     children: {
       id: string
       condition?: (a: FormValue, e: ExternalData) => boolean
@@ -1798,12 +1798,10 @@ describe('no-children-found prerequisites', () => {
     section: { condition?: unknown },
     answers: FormValue,
   ): boolean =>
-    (
-      section.condition as (
-        answers: FormValue,
-        externalData: ExternalData,
-      ) => boolean
-    )(answers, externalData)
+    (section.condition as (
+      answers: FormValue,
+      externalData: ExternalData,
+    ) => boolean)(answers, externalData)
 
   it('should come after child selection, which is where "Ný umsókn" is picked', () => {
     // The shell only moves forward through the form's order. Before child
@@ -1898,56 +1896,101 @@ describe('no-children-found prerequisites', () => {
     }
   })
 
-  it('should start a change from the gathered data with one submit', () => {
-    // No custom field that submits on mount: the answers that make this a
-    // change go only with the screen's own submit.
+  describe('starting a change from the child selection screen', () => {
+    // The change starts from the selection screen itself, with no confirmation
+    // screen of its own: the answers that make it a change go only with that
+    // screen's submit.
     const screen = SelectChildSubSection.children.find(
-      ({ id }) => id === 'startChangeApplicationScreen',
+      ({ id }) => id === 'selectedChildScreen',
     ) as MultiField
-    const answersOf = (application: Application) =>
-      Object.fromEntries(
-        screen.children
-          .filter(({ type }) => type === FieldTypes.HIDDEN_INPUT)
-          .map((field) => {
-            const { defaultValue } = field as {
-              defaultValue?: unknown | ((application: Application) => unknown)
-            }
-            return [
-              field.id,
-              typeof defaultValue === 'function'
-                ? defaultValue(application)
-                : defaultValue,
-            ]
-          }),
-      )
+
+    const childWithLeave = {
+      hasRights: true,
+      remainingDays: 180,
+      parentalRelation: ParentalRelations.primary,
+      expectedDateOfBirth: '2027-03-04',
+      vmstApplicationId: 'previous-leave',
+    }
+    const childWithoutLeave = {
+      hasRights: true,
+      remainingDays: 180,
+      parentalRelation: ParentalRelations.primary,
+      expectedDateOfBirth: '2027-08-11',
+    }
+
     const application = buildApplication({
-      answers: { selectedChild: '0' },
+      answers: {},
       externalData: {
         children: {
-          data: {
-            children: [
-              {
-                hasRights: true,
-                remainingDays: 180,
-                parentalRelation: ParentalRelations.primary,
-                expectedDateOfBirth: '2027-03-04',
-                vmstApplicationId: 'previous-leave',
-              },
-            ],
-          },
+          data: { children: [childWithLeave, childWithoutLeave] },
           date: new Date(),
           status: 'success',
         },
       },
     })
 
-    expect(answersOf(application)).toEqual({
-      applicationAction: ApplicationAction.CHANGE,
-      initialQuery: 'previous-leave',
+    // Resolved from the child being picked, not from the saved answers: on this
+    // screen the selection has not been saved yet.
+    const answersFor = (selectedChild: string) =>
+      Object.fromEntries(
+        screen.children
+          .filter(
+            ({ type }) => type === FieldTypes.HIDDEN_INPUT_WITH_WATCHED_VALUE,
+          )
+          .filter(({ id }) =>
+            ['applicationAction', 'initialQuery'].includes(id),
+          )
+          .map((field) => {
+            const { valueModifier } = field as {
+              valueModifier?: (
+                value: unknown,
+                application: Application,
+              ) => unknown
+            }
+            return [field.id, valueModifier?.(selectedChild, application)]
+          }),
+      )
+
+    const submit = screen.children.find(
+      ({ type }) => type === FieldTypes.SUBMIT,
+    ) as Field
+
+    it('makes the application a change of the leave of the child picked', () => {
+      expect(answersFor('0')).toEqual({
+        applicationAction: ApplicationAction.CHANGE,
+        initialQuery: 'previous-leave',
+      })
     })
-    expect(screen.children.some(({ type }) => type === FieldTypes.SUBMIT)).toBe(
-      true,
-    )
+
+    it('writes neither answer for a child without a leave', () => {
+      expect(answersFor('1')).toEqual({
+        applicationAction: '',
+        initialQuery: '',
+      })
+    })
+
+    it('submits from the selection screen for a child with a leave', () => {
+      expect(submit).toBeDefined()
+      expect(
+        submit.condition?.(
+          { selectedChild: '0' },
+          application.externalData,
+          null,
+        ),
+      ).toBe(true)
+    })
+
+    // Otherwise the footer would submit instead of continuing to the
+    // application type screen.
+    it('does not submit from the selection screen for any other child', () => {
+      expect(
+        submit.condition?.(
+          { selectedChild: '1' },
+          application.externalData,
+          null,
+        ),
+      ).toBe(false)
+    })
   })
 
   it('should clear a started change when another child is picked', () => {
@@ -1978,7 +2021,7 @@ describe('no-children-found prerequisites', () => {
     expect(
       validateAnswers({
         dataSchema,
-        answers: {
+        answers: ({
           noChildrenFound: { typeOfApplication: 'birth' },
           noPrimaryParent: {
             questionOne: undefined,
@@ -1989,7 +2032,7 @@ describe('no-children-found prerequisites', () => {
             birthDate: undefined,
             adoptionDate: undefined,
           },
-        } as unknown as FormValue,
+        } as unknown) as FormValue,
         formatMessage: (message) => String(message),
         currentScreenFields,
       }),
@@ -2229,7 +2272,7 @@ describe('getApplicationExternalData', () => {
 
   it('should map VMST application information to follow-up answers', () => {
     const application = buildApplication({
-      externalData: {
+      externalData: ({
         VMSTApplicationInformation: {
           data: {
             email: 'applicant@island.is',
@@ -2283,7 +2326,7 @@ describe('getApplicationExternalData', () => {
           status: 'success',
           date: new Date(),
         },
-      } as unknown as ExternalData,
+      } as unknown) as ExternalData,
     })
 
     expect(getVMSTApplicationAnswers(application.externalData)).toMatchObject({
@@ -2351,7 +2394,7 @@ describe('getApplicationExternalData', () => {
 
   it('should not build a change baseline from null VMST data on first-time applications', () => {
     const application = buildApplication({
-      externalData: {
+      externalData: ({
         VMSTApplicationInformation: {
           data: null,
           status: 'success',
@@ -2372,7 +2415,7 @@ describe('getApplicationExternalData', () => {
           status: 'success',
           date: new Date(),
         },
-      } as unknown as ExternalData,
+      } as unknown) as ExternalData,
     })
 
     expect(getVMSTApplicationAnswers(application.externalData)).toEqual({})
@@ -2381,7 +2424,7 @@ describe('getApplicationExternalData', () => {
 
   it('should ignore failed VMST provider object payloads on mock applications', () => {
     const application = buildApplication({
-      externalData: {
+      externalData: ({
         VMSTApplicationInformation: {
           data: null,
           status: 'success',
@@ -2415,7 +2458,7 @@ describe('getApplicationExternalData', () => {
           status: 'success',
           date: new Date(),
         },
-      } as unknown as ExternalData,
+      } as unknown) as ExternalData,
     })
 
     expect(getVMSTApplicationAnswers(application.externalData)).toEqual({})
@@ -2498,13 +2541,13 @@ describe('getApplicationExternalData', () => {
     'should read %s, a parent both employed and self-employed, as a parental leave with employers',
     (rightsUnit) => {
       const application = buildApplication({
-        externalData: {
+        externalData: ({
           VMSTApplicationInformation: {
             data: { applicationRights: [{ rightsUnit, days: '180' }] },
             status: 'success',
             date: new Date(),
           },
-        } as unknown as ExternalData,
+        } as unknown) as ExternalData,
       })
 
       expect(getVMSTApplicationAnswers(application.externalData)).toMatchObject(
@@ -2518,7 +2561,7 @@ describe('getApplicationExternalData', () => {
 
   it('should pick the first phone number from a semicolon-separated VMST list', () => {
     const application = buildApplication({
-      externalData: {
+      externalData: ({
         VMSTApplicationInformation: {
           data: {
             email: 'applicant@island.is',
@@ -2527,7 +2570,7 @@ describe('getApplicationExternalData', () => {
           status: 'success',
           date: new Date(),
         },
-      } as unknown as ExternalData,
+      } as unknown) as ExternalData,
     })
 
     expect(getVMSTApplicationAnswers(application.externalData)).toMatchObject({
@@ -2539,7 +2582,7 @@ describe('getApplicationExternalData', () => {
 
   it('should prefill what only the VMST parental-leaves list returns', () => {
     const application = buildApplication({
-      externalData: {
+      externalData: ({
         VMSTApplicationInformation: {
           data: {
             otherParentId: '0101307789',
@@ -2555,7 +2598,7 @@ describe('getApplicationExternalData', () => {
           status: 'success',
           date: new Date(),
         },
-      } as unknown as ExternalData,
+      } as unknown) as ExternalData,
     })
 
     expect(getVMSTApplicationAnswers(application.externalData)).toMatchObject({
@@ -3107,31 +3150,31 @@ describe('getApplicationExternalData applicationFundId', () => {
   // compare against '' — the other-parent filter in ChildrenService among them —
   // so a null quietly defeated them.
   it('should be an empty string, not null, when nothing has reached VMST', () => {
-    const { applicationFundId } = getApplicationExternalData({
+    const { applicationFundId } = getApplicationExternalData(({
       navId: { data: null, date: new Date(), status: 'success' },
       sendApplication: { data: null, date: new Date(), status: 'success' },
-    } as unknown as ExternalData)
+    } as unknown) as ExternalData)
 
     expect(applicationFundId).toBe('')
   })
 
   it('should be an empty string when no provider has run at all', () => {
     const { applicationFundId } = getApplicationExternalData(
-      {} as unknown as ExternalData,
+      ({} as unknown) as ExternalData,
     )
 
     expect(applicationFundId).toBe('')
   })
 
   it('should take the fund id from sendApplication once the application is sent', () => {
-    const { applicationFundId } = getApplicationExternalData({
+    const { applicationFundId } = getApplicationExternalData(({
       navId: { data: null, date: new Date(), status: 'success' },
       sendApplication: {
         data: { id: '2017-05140' },
         date: new Date(),
         status: 'success',
       },
-    } as unknown as ExternalData)
+    } as unknown) as ExternalData)
 
     expect(applicationFundId).toBe('2017-05140')
   })
@@ -3460,7 +3503,7 @@ describe('transferring days in a change application', () => {
         },
         ...answers,
       },
-      externalData: {
+      externalData: ({
         children: {
           data: {
             children: [
@@ -3481,7 +3524,7 @@ describe('transferring days in a change application', () => {
           date: new Date(),
           status: 'success',
         },
-      } as unknown as ExternalData,
+      } as unknown) as ExternalData,
     })
 
   it('should read the days requested or given off the rights VMST holds', () => {
