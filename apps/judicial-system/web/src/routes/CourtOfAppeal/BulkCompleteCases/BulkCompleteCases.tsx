@@ -23,7 +23,11 @@ import { useCompleteVerdictAppealsMutation } from '@island.is/judicial-system-we
 import { stack } from '@island.is/judicial-system-web/src/utils/styles/recipes.css'
 
 import BulkCompleteCaseLists from './BulkCompleteCaseLists'
-import { getAppealCaseIds, getTableRoute } from './BulkCompleteCases.logic'
+import {
+  getAppealCaseIds,
+  getTableRoute,
+  withoutAppeals,
+} from './BulkCompleteCases.logic'
 
 const BulkCompleteCases: FC = () => {
   const router = useRouter()
@@ -60,8 +64,16 @@ const BulkCompleteCases: FC = () => {
     }
   }, [data])
 
+  // The appeals completed here. They leave the list even when the reload
+  // after completing them fails, so that they cannot be staged again.
+  const [completedAppealCaseIds, setCompletedAppealCaseIds] = useState<
+    string[]
+  >([])
+
   const table = type && caseTables[type]
-  const rows = data?.caseTable.rows ?? loadedRows
+  const loadedOrLastRows = data?.caseTable.rows ?? loadedRows
+  const rows =
+    loadedOrLastRows && withoutAppeals(loadedOrLastRows, completedAppealCaseIds)
 
   // A failed reload is not reported: whether or not the appeals were
   // completed is what the lists report.
@@ -79,17 +91,20 @@ const BulkCompleteCases: FC = () => {
   // elsewhere fails every try until it has left the list.
   const completeCases = async (stagedRows: CaseTableRow[]): Promise<void> => {
     let isCompleted = false
+    const appealCaseIds = getAppealCaseIds(stagedRows)
 
     try {
       const { data: completed, errors } = await completeVerdictAppealsMutation({
-        variables: {
-          input: { appealCaseIds: getAppealCaseIds(stagedRows) },
-        },
+        variables: { input: { appealCaseIds } },
       })
 
       isCompleted =
         (!errors || errors.length === 0) &&
         Boolean(completed?.completeVerdictAppeals)
+
+      if (isCompleted) {
+        setCompletedAppealCaseIds((ids) => [...ids, ...appealCaseIds])
+      }
     } finally {
       await reloadRows()
     }

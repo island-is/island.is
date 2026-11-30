@@ -380,6 +380,32 @@ describe('BulkCompleteCases', () => {
     },
   )
 
+  it('takes the completed appeals off the lists when the reload after completing them fails', async () => {
+    mockCompleteVerdictAppeals.mockResolvedValue({
+      data: {
+        completeVerdictAppeals: [
+          { id: 'case-a-appeal', appealState: 'COMPLETED' },
+        ],
+      },
+    })
+    mockRefetch.mockRejectedValue(new Error('Reload failed'))
+    renderPage()
+    await user.click(screen.getByLabelText('Velja mál til að ljúka'))
+    await user.click(
+      screen.getByRole('button', { name: stageLabel('S-1/2026, Jón Jónsson') }),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Ljúka málum' }))
+    await user.click(screen.getByRole('button', { name: 'Já, ljúka máli' }))
+    await user.click(await screen.findByRole('button', { name: 'Loka' }))
+
+    await waitFor(() =>
+      expect(screen.queryByText('S-1/2026')).not.toBeInTheDocument(),
+    )
+    expect(screen.getByText('S-2/2026')).toBeInTheDocument()
+    expect(mockToastError).not.toHaveBeenCalled()
+  })
+
   it('reloads the list and still reports the failure when the reload fails too', async () => {
     mockCompleteVerdictAppeals.mockRejectedValue(new Error('Network error'))
     mockRefetch.mockRejectedValue(new Error('Reload failed'))

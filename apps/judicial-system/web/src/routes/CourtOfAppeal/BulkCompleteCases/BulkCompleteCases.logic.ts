@@ -106,6 +106,13 @@ export const stageCase = (
 export const getAppealCaseIds = (rows: CaseTableRow[]): string[] =>
   rows.flatMap((r) => (r.appealCaseId ? [r.appealCaseId] : []))
 
+/** The rows less those whose appeal is one of the given ones. */
+export const withoutAppeals = (
+  rows: CaseTableRow[],
+  appealCaseIds: string[],
+): CaseTableRow[] =>
+  rows.filter((r) => !r.appealCaseId || !appealCaseIds.includes(r.appealCaseId))
+
 export const unstageCase = (stagedIds: string[], rowId: string): string[] =>
   stagedIds.filter((id) => id !== rowId)
 

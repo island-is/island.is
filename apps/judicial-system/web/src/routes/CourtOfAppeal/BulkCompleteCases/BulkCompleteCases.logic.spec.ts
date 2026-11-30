@@ -39,6 +39,7 @@ import {
   RULING_DATE_COLUMN_INDEX,
   stageCase,
   unstageCase,
+  withoutAppeals,
 } from './BulkCompleteCases.logic'
 
 const row = (caseId: string, cells: CaseTableCell[]): CaseTableRow => ({
@@ -170,6 +171,22 @@ describe('getAppealCaseIds', () => {
 
   it('leaves out a row without an appeal case', () => {
     expect(getAppealCaseIds([caseRow('a', 'S-1/2026')])).toEqual([])
+  })
+})
+
+describe('withoutAppeals', () => {
+  it('drops the rows of the given appeals and keeps the rest in order', () => {
+    const a = appealRow('a', 'a-appeal')
+    const b = appealRow('b', 'b-appeal')
+    const c = appealRow('c', 'c-appeal')
+
+    expect(withoutAppeals([a, b, c], ['b-appeal'])).toEqual([a, c])
+  })
+
+  it('keeps a row without an appeal case', () => {
+    const row = caseRow('a', 'S-1/2026')
+
+    expect(withoutAppeals([row], ['a-appeal'])).toEqual([row])
   })
 })
 
