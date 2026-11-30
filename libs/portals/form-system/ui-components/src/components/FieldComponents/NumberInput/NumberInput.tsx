@@ -2,7 +2,7 @@ import { FormSystemField } from '@island.is/api/schema'
 import { formatFormNumber } from '@island.is/form-system/shared'
 import { Box, Input } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
-import { Dispatch, useEffect, useState } from 'react'
+import { Dispatch, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Controller, useFormContext } from 'react-hook-form'
 import { Action } from '../../../lib'
 import { getValue } from '../../../lib/getValue'
@@ -26,6 +26,12 @@ export const NumberInput = ({ item, dispatch, valueIndex = 0 }: Props) => {
     raw: string
     value: number | ''
   }>()
+  const pendingSelection = useRef<{
+    input: HTMLInputElement | HTMLTextAreaElement
+    start: number
+    end: number
+    direction: HTMLInputElement['selectionDirection']
+  } | null>(null)
 
   const defaultNumberValue: number | '' = (() => {
     const v = getValue(item, 'number', valueIndex)
@@ -43,6 +49,21 @@ export const NumberInput = ({ item, dispatch, valueIndex = 0 }: Props) => {
   const minValue = fieldSettings?.minValue ?? Number.MIN_SAFE_INTEGER
   const maxValue = fieldSettings?.maxValue ?? Number.MAX_SAFE_INTEGER
   const fieldName = `${item.id}.${valueIndex}`
+
+  useLayoutEffect(() => {
+    const selection = pendingSelection.current
+    pendingSelection.current = null
+    if (
+      selection &&
+      selection.input === selection.input.ownerDocument.activeElement
+    ) {
+      selection.input.setSelectionRange(
+        selection.start,
+        selection.end,
+        selection.direction ?? undefined,
+      )
+    }
+  }, [decimalDraft])
 
   useEffect(() => {
     const { isDirty, isTouched } = getFieldState(fieldName)
@@ -145,6 +166,31 @@ export const NumberInput = ({ item, dispatch, valueIndex = 0 }: Props) => {
                 raw === '' || !Number.isFinite(parsed) ? '' : parsed
 
               if (isDecimal) {
+                const input = e.target
+                const {
+                  selectionStart,
+                  selectionEnd,
+                  selectionDirection,
+                } = input
+                const separatorIndex = raw.search(/[.,]/)
+                if (
+                  decimalSeparator &&
+                  separatorIndex !== -1 &&
+                  raw[separatorIndex] !== decimalSeparator &&
+                  selectionStart !== null &&
+                  selectionEnd !== null
+                ) {
+                  const adjust = (position: number) =>
+                    position > separatorIndex
+                      ? position + decimalSeparator.length - 1
+                      : position
+                  pendingSelection.current = {
+                    input,
+                    start: adjust(selectionStart),
+                    end: adjust(selectionEnd),
+                    direction: selectionDirection,
+                  }
+                }
                 // Preserve intermediate edits while the form stores a number.
                 setDecimalDraft({
                   fieldName: field.name,

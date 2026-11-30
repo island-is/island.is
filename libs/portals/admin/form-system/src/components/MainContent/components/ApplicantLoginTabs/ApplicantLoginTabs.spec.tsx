@@ -2,6 +2,7 @@ import { FormSystemField } from '@island.is/api/schema'
 import {
   ApplicantTypesEnum,
   FieldTypesEnum,
+  SectionTypes,
 } from '@island.is/form-system/enums'
 import { FocusableBox, ToggleSwitchCheckbox } from '@island.is/island-ui/core'
 import { fireEvent, render, screen, within } from '@testing-library/react'
@@ -84,7 +85,19 @@ const renderTabs = (fields: FormSystemField[]) => {
           setSelectedApplicantDependencyParent,
         }}
       >
-        <ApplicantLoginTabs fields={fields} />
+        <ApplicantLoginTabs
+          form={{
+            fields,
+            screens: [
+              { id: 'parties', sectionId: 'applicants' },
+              { id: 'input', sectionId: 'questions' },
+            ],
+            sections: [
+              { id: 'applicants', sectionType: SectionTypes.PARTIES },
+              { id: 'questions', sectionType: SectionTypes.INPUT },
+            ],
+          }}
+        />
         <output aria-label="Connection mode">
           {applicantDependencyParent}
         </output>
@@ -102,10 +115,10 @@ const renderTabs = (fields: FormSystemField[]) => {
 it('shows only enabled login options in a vertical list and groups paired roles', () => {
   renderTabs([
     applicantField(ApplicantTypesEnum.INDIVIDUAL),
+    applicantField(ApplicantTypesEnum.INDIVIDUAL_GIVING_DELEGATION),
     applicantField(
       ApplicantTypesEnum.INDIVIDUAL_WITH_DELEGATION_FROM_INDIVIDUAL,
     ),
-    applicantField(ApplicantTypesEnum.INDIVIDUAL_GIVING_DELEGATION),
   ])
   const tabList = screen.getByRole('tablist', { name: 'Aðilar' })
   expect(tabList.style.flexDirection).toBe('column')
@@ -122,6 +135,25 @@ it('shows only enabled login options in a vertical list and groups paired roles'
   expect(
     tabs.getByRole('tab', { name: 'Individual delegation', selected: true }),
   ).toBeTruthy()
+  expect(
+    screen.getByRole('status', { name: 'Selected login' }).textContent,
+  ).toBe(ApplicantTypesEnum.INDIVIDUAL_WITH_DELEGATION_FROM_INDIVIDUAL)
+})
+
+it('connects the group member in PARTIES when the preferred member is outside PARTIES', () => {
+  renderTabs([
+    {
+      ...applicantField(
+        ApplicantTypesEnum.INDIVIDUAL_WITH_DELEGATION_FROM_INDIVIDUAL,
+      ),
+      screenId: 'input',
+    },
+    applicantField(ApplicantTypesEnum.INDIVIDUAL_GIVING_DELEGATION),
+  ])
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Tengja' }))
+  expect(
+    screen.getByRole('status', { name: 'Connection mode' }).textContent,
+  ).toBe(ApplicantTypesEnum.INDIVIDUAL_GIVING_DELEGATION)
 })
 
 it('shows a tab even when only one login option is enabled', () => {
@@ -132,8 +164,14 @@ it('shows a tab even when only one login option is enabled', () => {
   ).toBeTruthy()
 })
 
-it('does not show tabs when no login option is enabled', () => {
-  renderTabs([])
+it('does not show a tab for a matching type outside PARTIES or on a non-applicant field', () => {
+  renderTabs([
+    { ...applicantField(ApplicantTypesEnum.INDIVIDUAL), screenId: 'input' },
+    {
+      ...applicantField(ApplicantTypesEnum.INDIVIDUAL_GIVING_DELEGATION),
+      fieldType: FieldTypesEnum.TEXTBOX,
+    },
+  ])
   expect(screen.queryByRole('tablist')).toBeNull()
 })
 

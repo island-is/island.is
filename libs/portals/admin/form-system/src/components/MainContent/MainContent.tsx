@@ -105,7 +105,7 @@ export const MainContent = ({
         <Premises onPreview={onPreviewScreen} />
       ) : activeItem.type === 'Section' &&
         activeItem.data.id === partiesStep.id ? (
-        <ApplicantLoginTabs fields={form.fields} isReadOnly={isReadOnly} />
+        <ApplicantLoginTabs form={form} isReadOnly={isReadOnly} />
       ) : activeItem.type === 'Section' &&
         (activeItem.data as FormSystemSection).sectionType ===
           SectionTypes.PARTIES ? (

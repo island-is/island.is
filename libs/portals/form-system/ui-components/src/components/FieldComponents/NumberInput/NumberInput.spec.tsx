@@ -211,6 +211,36 @@ it.each([
   },
 )
 
+it.each([
+  { locale: 'is', typed: '.', displayed: ',' },
+  { locale: 'en', typed: ',', displayed: '.' },
+])(
+  'keeps the caret after a normalized separator in $locale',
+  async ({ locale, typed, displayed }) => {
+    mockLang = locale
+    render(
+      <NumberInput
+        item={{
+          ...item,
+          fieldSettings: { isDecimal: true },
+          values: [{ json: { number: 1234 } }],
+        }}
+      />,
+      { wrapper: Wrapper },
+    )
+    const input = screen.getByRole<HTMLInputElement>('textbox')
+    input.focus()
+    await act(async () => {
+      fireEvent.change(input, {
+        target: { value: `12${typed}34`, selectionStart: 3, selectionEnd: 3 },
+      })
+    })
+
+    expect(input.value).toBe(`12${displayed}34`)
+    expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3])
+  },
+)
+
 it('revalidates the entered number when preview length settings change', async () => {
   const { rerender } = render(<NumberInput item={item} />, {
     wrapper: Wrapper,
