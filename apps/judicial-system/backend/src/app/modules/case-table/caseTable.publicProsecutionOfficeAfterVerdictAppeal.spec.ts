@@ -1,6 +1,8 @@
 import type { User } from '@island.is/judicial-system/types'
 import {
   AppealCaseState,
+  AppealRulingType,
+  CaseIndictmentRulingDecision,
   caseTables,
   CaseTableType,
   InstitutionType,
@@ -129,6 +131,10 @@ describe('public prosecution office lists after a verdict appeal', () => {
       expect(sql).toContain('"verdictAppealCase"."appeal_case_number"')
       // The row decides from the state whether the appeal is completed.
       expect(sql).toContain('"verdictAppealCase"."appeal_state"')
+      // What the type, deadline and prosecutor columns read once it is.
+      expect(sql).toContain('"verdictAppealCase"."appeal_ruling_type"')
+      expect(sql).toContain('"verdictAppealCase"."appeal_ruling_date"')
+      expect(sql).toContain('AS "appealProsecutor"')
     })
 
     it('shows the case number that carries the court of appeals number', () => {
@@ -167,7 +173,10 @@ describe('public prosecution office lists after a verdict appeal', () => {
   })
 
   describe('rows', () => {
-    const caseWith = (verdictAppealCase?: Record<string, unknown>) => {
+    const caseWith = (
+      verdictAppealCase?: Record<string, unknown>,
+      overrides: Record<string, unknown> = {},
+    ) => {
       const defendants = [
         { id: 'defendant_1', eventLogs: [] },
         { id: 'defendant_2', eventLogs: [] },
@@ -177,8 +186,13 @@ describe('public prosecution office lists after a verdict appeal', () => {
         courtCaseNumber: 'S-222/2021',
         policeCaseNumbers: ['007-2020-56798'],
         court: { name: 'Héraðsdómur Reykjavíkur' },
+        rulingDate: new Date('2026-03-02T12:00:00Z'),
+        indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
+        indictmentReviewer: { name: 'District Reviewer' },
+        appealProsecutor: { name: 'Appeal Prosecutor' },
         defendants,
         verdictAppealCase,
+        ...overrides,
       }
 
       return {
@@ -263,6 +277,119 @@ describe('public prosecution office lists after a verdict appeal', () => {
               strList: ['', 'HDR: S-222/2021', '007-2020-56798'],
             }),
           )
+        }
+      },
+    )
+
+    // Type, service, prosecutor and deadline, in the order the list shows them.
+    const appealAwareCells = (row: CaseTableRowCase) => {
+      const value = (
+        key:
+          | 'rulingTypeAfterVerdictAppeal'
+          | 'subpoenaServiceStateAfterVerdictAppeal'
+          | 'indictmentReviewerAfterVerdictAppeal'
+          | 'indictmentAppealDeadlineAfterVerdictAppeal',
+      ) =>
+        caseTableCellGenerators[key].generate(row, officeUser).value as
+          | { text?: string; str?: string }
+          | undefined
+
+      return [
+        value('rulingTypeAfterVerdictAppeal')?.text,
+        value('subpoenaServiceStateAfterVerdictAppeal')?.text,
+        value('indictmentReviewerAfterVerdictAppeal')?.str,
+        value('indictmentAppealDeadlineAfterVerdictAppeal')?.str,
+      ]
+    }
+
+    // The deadline is the appeal window counted from the date the court of
+    // appeals recorded for its conclusion, not from the district court's.
+    it.each([
+      [AppealRulingType.VERDICT, 'Dómur'],
+      [AppealRulingType.RULING, 'Úrskurður'],
+    ])(
+      'answers type, service, prosecutor and deadline from a completed verdict appeal concluded with %s',
+      (appealRulingType, expectedType) => {
+        const rows = inReviewRows(
+          caseWith({
+            id: 'verdict_appeal_id',
+            appealCaseNumber: '555/2026',
+            appealState: AppealCaseState.COMPLETED,
+            appealRulingType,
+            appealRulingDate: new Date('2026-11-02T12:00:00Z'),
+          }),
+        )
+
+        expect(rows).toHaveLength(2)
+
+        for (const row of rows) {
+          expect(appealAwareCells(row)).toEqual([
+            expectedType,
+            undefined,
+            'Appeal Prosecutor',
+            '30.11.2026',
+          ])
+        }
+      },
+    )
+
+    it('leaves the deadline empty for a completed verdict appeal without a recorded date', () => {
+      const [row] = inReviewRows(
+        caseWith({
+          id: 'verdict_appeal_id',
+          appealState: AppealCaseState.COMPLETED,
+          appealRulingType: AppealRulingType.VERDICT,
+        }),
+      )
+
+      expect(appealAwareCells(row)[3]).toBeUndefined()
+    })
+
+    // Nobody arguing the appeal is not a reason to name the prosecutor who
+    // read the district court verdict over: the row is not theirs.
+    it('names no prosecutor for a completed verdict appeal without an appeal prosecutor', () => {
+      const rows = inReviewRows(
+        caseWith(
+          {
+            id: 'verdict_appeal_id',
+            appealState: AppealCaseState.COMPLETED,
+            appealRulingType: AppealRulingType.VERDICT,
+          },
+          { appealProsecutor: undefined },
+        ),
+      )
+
+      expect(rows).toHaveLength(2)
+
+      for (const row of rows) {
+        expect(appealAwareCells(row)[2]).toBeUndefined()
+      }
+    })
+
+    // The appeal has everything a completed one has, bar the state: the
+    // columns must go on answering for the district court round.
+    it.each([AppealCaseState.READY_TO_COMPLETE, AppealCaseState.WITHDRAWN])(
+      'answers from the district court round for an appeal in state %s',
+      (appealState) => {
+        const rows = inReviewRows(
+          caseWith({
+            id: 'verdict_appeal_id',
+            appealCaseNumber: '555/2026',
+            appealState,
+            appealRulingType: AppealRulingType.RULING,
+            appealRulingDate: new Date('2026-11-02T12:00:00Z'),
+          }),
+        )
+
+        expect(rows).toHaveLength(2)
+
+        for (const row of rows) {
+          expect(appealAwareCells(row)).toEqual([
+            'Dómur',
+            'Frestur liðinn',
+            'District Reviewer',
+            '30.3.2026',
+          ])
         }
       },
     )
