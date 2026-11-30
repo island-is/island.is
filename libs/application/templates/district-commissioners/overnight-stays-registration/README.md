@@ -14,9 +14,9 @@ The application was generated with `yarn generate-application-template district-
 
 `prerequisites` → `draft` → `completed`
 
-1. **prerequisites** – the applicant approves data from Þjóðskrá, the user profile and Sýslumenn (home lodgings).
+1. **prerequisites** – the applicant approves data from Þjóðskrá, the user profile and Sýslumenn (home lodgings). The step fails when Sýslumenn have no home lodging on record for the applicant (see “No lodgings” below).
 2. **draft** – the applicant selects a home lodging and year, records nights, prices and comments, then reviews the submission.
-3. **completed** – the confirmation screen after the submission to Sýslumenn succeeds.
+3. **completed** – the confirmation screen after the submission to Sýslumenn succeeds. The application cannot be deleted in this state (`delete: false`): the report is already with Sýslumenn and cannot be withdrawn, so deleting would only remove the applicant's receipt.
 
 ## Backend contract
 
@@ -64,9 +64,14 @@ Sýslumenn's shape: `year` and `month` as strings, each URL with
 `active: hasActiveAdvertisement`, and date ranges as UTC midnight timestamps.
 
 The action fails with a `TemplateApiError` when the request fails (500), or when
-Sýslumenn return an `error` or no receipt `id` (400, showing Sýslumenn's error
-when there is one). On success it returns Sýslumenn's `id` and `submittedAt`
-with an empty `errors` list.
+Sýslumenn return an `error` or no receipt `id` (400). Sýslumenn's `error` text is
+logged and never shown to the applicant, since it is neither controlled nor
+translated. On success it returns Sýslumenn's `id` and `submittedAt` with an
+empty `errors` list.
+
+Every `TemplateApiError` uses a message descriptor from `errorMessages` in
+`src/lib/messages.ts` (exported from the library), so the errors are translated
+and editable in Contentful like the rest of the form.
 
 ## Answer shape
 
@@ -76,7 +81,7 @@ The answers are defined in `src/lib/dataSchema.ts`. The non-obvious parts:
 | ------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `year`                    | `string`                           | Optional in the schema. The year select's `required: true` makes the form require it, and `submitApplication` rejects a year the selected lodging does not list.                                                                                                                                     |
 | `homeLodgingId`           | `string`                           | The selected registration number, e.g. `HG00016707`. Written by `HomeLodgingPicker` and persisted through a hidden input (see below).                                                                                                                                                                |
-| `noOvernightStays`        | `string[]`                         | Checkbox answers are arrays, so "no stays" is `['true']`. Use `hasNoOvernightStays()` from `src/utils/homeLodgings.ts` instead of reading it directly. When set, the Tímabil and Verð sub sections are skipped.                                                                                      |
+| `noOvernightStays`        | `string[]`                         | Checkbox answers are arrays, so "no stays" is `['true']`. Use `hasNoOvernightStays()` from `src/utils/homeLodgings.ts` instead of reading it directly. When set, the Tímabil and Verð sub sections are skipped, and ticking it resets `pricing` (see “No overnight stays” below).                    |
 | `visits`                  | `{ from: string; to: string }[]`   | One entry per visit, from the check-in day to the checkout day (ISO dates, `from < to`). The checkout day is not a night. Visits are stored separately, so two guests on consecutive days stay two visits. Read them with `getVisits()`.                                                             |
 | `noActiveAdvertisement`   | `string[]`                         | Checkbox answers are arrays, so "no active link" is `['true']`. Use `hasActiveAdvertisement()` from `src/utils/homeLodgings.ts` instead of reading it directly.                                                                                                                                      |
 | `advertisements`          | `{ url: string }[]`                | One object per "Hlekkur á gistingu" row, produced by `buildFieldsRepeaterField`. The field is optional so that `clearOnChange` on the checkbox can drop it entirely; when present, every row must contain an `http(s)` URL. Use `getAdvertisementUrls()` to read the trimmed, non empty URLs.        |
@@ -143,20 +148,40 @@ registers a native `<input>`, which is meant for string values.
   sub sections are skipped and `buildSubmissionPayload()` sends no nights or
   rental income, even if dates or amounts from an earlier edit remain in the
   answers. The overview hides the month grid and totals under the same
-  condition.
+  condition. Ticking the checkbox also resets `pricing` in the form state
+  (`setOnChange`), because the Verð screen registers its amount inputs as soon
+  as it is shown: blank amounts left there would otherwise fail validation on
+  submit while the screen is skipped.
 - **Amounts** are whole krónur. Zero is allowed, negative amounts are rejected,
   and every month or visit shown on the Verð screen needs an amount.
-- **No lodgings:** a 404 from Sýslumenn is treated as an empty list, so the
-  prerequisites step succeeds and the year select has no options.
+- **No lodgings:** a 404 from Sýslumenn is treated as an empty list, and
+  `getHomeLodgings` then fails the prerequisites step with a 400
+  (`errorMessages.noHomeLodgingsTitle` / `noHomeLodgingsSummary`), so an
+  applicant without a home lodging cannot start the application.
+- **Nothing left to report:** the prerequisites step also fails with a 400
+  when the lodgings list no year at all (`noReportingYears*`), or when every
+  listed year is already returned (`allYearsReturned*`). Otherwise the
+  applicant would reach a year select with no open option and be stuck.
 
-## Known issues (work in progress)
+## Decisions
 
-- **Production gate.** The template has no `featureFlag` or
-  `readyForProduction: false`, so it is available in production once merged.
-- **Payload format not confirmed.** The swagger types `month` and `year` as
-  free strings and the dates as date-times. The client sends `"1"`–`"12"`,
-  `"2024"` and UTC midnight timestamps; this has not been confirmed with
-  Sýslumenn.
+Settled product choices. Record who decided and when for each one.
+
+- **Whole krónur.** Amounts are stored and sent as whole krónur. The inputs use
+  `decimalScale={0}` with `thousandSeparator`, so a dot can only be thousand
+  grouping and values such as `10.500` parse unambiguously.
+- **Per-visit amounts are split by nights.** A visit crossing a month boundary
+  keeps one amount, split between the months in proportion to its nights, with
+  any rounding remainder on the first month (`splitVisitAmountByMonth()`).
+- **Visits are not merged.** Visits on consecutive days stay separate, so an
+  empty night between two guests is not reported.
+- **No stays means nothing is sent.** A year declared as having no overnight
+  stays reports no nights or rental income, whatever remains in the answers.
+- **Borrowed scope.** Sýslumenn have no home lodging scope, so the client
+  exchanges the applicant's token for `@syslumenn.is/staediskort`. The
+  application-system IDS client must be granted that scope in every
+  environment.
+- **A submitted report cannot be deleted** on island.is (see State flow).
 
 ## Registration in the application system
 
@@ -167,21 +192,6 @@ These steps (from `libs/application/templates/examples/README.md`) are already d
 - [x] Application type and configuration (slug + translation namespace) added to `libs/application/types/src/lib/ApplicationTypes.ts`
 - [x] Institution added to `libs/application/types/src/lib/InstitutionMapper.ts`
 - [x] Template loader added to `libs/application/template-loader/src/lib/templateLoaders.ts`
-
-## What is left to do
-
-- [x] Replace the placeholder forms with the Heimagisting, Tímabil, Verð, Athugasemdir, Yfirlit and Staðfesting flow
-- [x] Validate the current form answers in `src/lib/dataSchema.ts`
-- [x] Add Þjóðskrá, user-profile and home-lodging data providers
-- [x] Show the selected registration, monthly totals and comments on the overview screen
-- [x] Replace the mocked GET template API action with the real Sýslumenn client
-- [x] Replace the mocked POST (`Skila inn yfirliti`) with `POST /api/IslandISHeimagistingar`
-- [ ] Confirm the POST payload format (`month`, `year`, dates) with Sýslumenn and test a submission in IS-DEV
-- [ ] Add a payment state if the registration has a fee
-- [ ] Extract the strings to Contentful with `yarn nx run application-templates-district-commissioners-overnight-stays-registration:extract-strings`
-- [ ] Decide on a production gate: add a `featureFlag` (from `Features` in `@island.is/feature-flags`) or `readyForProduction: false`
-- [ ] Ask Sýslumenn whether the night of 31 December must be reportable
-- [x] List the gervimenn that can be used to test the application (see Backend contract)
 
 ## Running locally
 

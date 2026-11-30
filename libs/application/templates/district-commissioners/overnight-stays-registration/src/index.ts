@@ -11,9 +11,11 @@ export type {
   OvernightStaySubmission,
   OvernightStaySubmissionResponse,
 } from './lib/types'
+export { errorMessages } from './lib/messages'
 export {
   buildSubmissionPayload,
   getHomeLodgingYear,
+  getReportingYears,
 } from './utils/homeLodgings'
 
 export default template

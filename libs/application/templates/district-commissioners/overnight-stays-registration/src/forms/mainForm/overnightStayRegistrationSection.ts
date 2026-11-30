@@ -10,6 +10,7 @@ import {
 import { FormValue } from '@island.is/application/types'
 import { applicationMessages as m } from '../../lib/messages'
 import { hasNoOvernightStays } from '../../utils/homeLodgings'
+import { EMPTY_PRICING } from '../../utils/constants'
 
 const hasOvernightStays = (answers: FormValue) => !hasNoOvernightStays(answers)
 
@@ -39,6 +40,13 @@ export const overnightStayRegistrationSection = buildSection({
               large: false,
               backgroundColor: 'white',
               marginBottom: 3,
+              // The Verð screen registers its amount inputs as soon as it is
+              // shown, so blank amounts would stay in the form state and fail
+              // validation on submit even though the screen is now skipped.
+              setOnChange: async (optionValue) =>
+                Array.isArray(optionValue) && optionValue.includes('true')
+                  ? [{ key: 'pricing', value: EMPTY_PRICING }]
+                  : [],
               options: [
                 {
                   value: 'true',

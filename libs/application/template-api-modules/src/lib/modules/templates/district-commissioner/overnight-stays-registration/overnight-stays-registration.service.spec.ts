@@ -4,6 +4,8 @@ import { createCurrentUser } from '@island.is/testing/fixtures'
 import type { DistrictCommissionersHomeLodgingsService } from '@island.is/clients/district-commissioners-home-lodgings'
 import type { Logger } from '@island.is/logging'
 import { TemplateApiError } from '@island.is/nest/problem'
+import { errorMessages } from '@island.is/application/templates/district-commissioners/overnight-stays-registration'
+import type { MessageDescriptor } from 'react-intl'
 
 import type { TemplateApiModuleActionProps } from '../../../../types'
 import { OvernightStaysRegistrationService } from './overnight-stays-registration.service'
@@ -57,7 +59,7 @@ const createActionProps = (year = '2024'): TemplateApiModuleActionProps => ({
 const expectTemplateApiError = async (
   promise: Promise<unknown>,
   status: number,
-  summary?: string,
+  summary?: MessageDescriptor,
 ) => {
   const error = await promise.catch((e: unknown) => e)
   expect(error).toBeInstanceOf(TemplateApiError)
@@ -65,7 +67,7 @@ const expectTemplateApiError = async (
   if (summary) {
     expect(error).toMatchObject({
       problem: {
-        errorReason: { title: 'Ekki tókst að skila yfirliti', summary },
+        errorReason: { title: errorMessages.submissionFailedTitle, summary },
       },
     })
   }
@@ -96,6 +98,48 @@ describe('OvernightStaysRegistrationService', () => {
       await expect(
         service.getHomeLodgings({ auth } as TemplateApiModuleActionProps),
       ).rejects.toBeInstanceOf(TemplateApiError)
+    })
+
+    it('throws when no lodging lists a year to report', async () => {
+      mockHomeLodgingsService.getHomeLodgings.mockResolvedValue([
+        { ...homeLodging, years: [] },
+      ])
+
+      const error = await service
+        .getHomeLodgings({ auth } as TemplateApiModuleActionProps)
+        .catch((e: unknown) => e)
+
+      expect(error).toBeInstanceOf(TemplateApiError)
+      expect(error).toMatchObject({
+        problem: {
+          status: 400,
+          errorReason: { title: errorMessages.noReportingYearsTitle },
+        },
+      })
+    })
+
+    it('throws when every year has already been returned', async () => {
+      mockHomeLodgingsService.getHomeLodgings.mockResolvedValue([
+        {
+          ...homeLodging,
+          years: [
+            { year: 2024, returned: true },
+            { year: 2023, returned: true },
+          ],
+        },
+      ])
+
+      const error = await service
+        .getHomeLodgings({ auth } as TemplateApiModuleActionProps)
+        .catch((e: unknown) => e)
+
+      expect(error).toBeInstanceOf(TemplateApiError)
+      expect(error).toMatchObject({
+        problem: {
+          status: 400,
+          errorReason: { title: errorMessages.allYearsReturnedTitle },
+        },
+      })
     })
   })
 
@@ -144,7 +188,7 @@ describe('OvernightStaysRegistrationService', () => {
       ).not.toHaveBeenCalled()
     })
 
-    it('surfaces the error returned by Sýslumenn', async () => {
+    it('logs the error returned by Sýslumenn and shows a generic message', async () => {
       mockHomeLodgingsService.submitOvernightStays.mockResolvedValue({
         error: 'Ári hefur þegar verið skilað',
       })
@@ -152,7 +196,11 @@ describe('OvernightStaysRegistrationService', () => {
       await expectTemplateApiError(
         service.submitApplication(createActionProps()),
         400,
-        'Ári hefur þegar verið skilað',
+        errorMessages.submissionRejectedSummary,
+      )
+      expect(mockLogger.warn).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ error: 'Ári hefur þegar verið skilað' }),
       )
     })
 

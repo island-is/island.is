@@ -33,12 +33,20 @@ import * as styles from './styles.css'
 type PricingMethod = 'monthly' | 'perVisit'
 
 export const Pricing: FC<FieldBaseProps> = () => {
-  const { formatMessage } = useLocale()
-  const { clearErrors, formState, setError, unregister, watch, setValue } =
-    useFormContext()
+  const { formatMessage, formatList } = useLocale()
+  const {
+    clearErrors,
+    formState,
+    setError,
+    unregister,
+    watch,
+    setValue,
+  } = useFormContext()
   const { errors } = formState
-  const [pendingPricingMethod, setPendingPricingMethod] =
-    useState<PricingMethod>('monthly')
+  const [
+    pendingPricingMethod,
+    setPendingPricingMethod,
+  ] = useState<PricingMethod>('monthly')
   const [pricingModalVisible, setPricingModalVisible] = useState(false)
   const selectedVisits = getVisits({ visits: watch('visits') })
   const nightsByMonth = getNightsByMonth(selectedVisits)
@@ -48,6 +56,7 @@ export const Pricing: FC<FieldBaseProps> = () => {
     noOvernightStays: watch('noOvernightStays'),
   })
   const year = Number(watch('year')) || new Date().getFullYear()
+  const currency = formatMessage(m.pricingCurrency)
 
   const selectedMonths = monthMessages.flatMap((monthMessage, monthIndex) => {
     const numberOfNights = nightsByMonth.get(monthIndex) ?? 0
@@ -299,9 +308,10 @@ export const Pricing: FC<FieldBaseProps> = () => {
                 {formatMessage(m.pricingNoticePeriods, {
                   periods: (
                     <Text as="span" variant="small" fontWeight="semiBold">
-                      {monthBoundaryPairs
-                        .map(({ label }) => label)
-                        .join(' og ')}
+                      {formatList(
+                        monthBoundaryPairs.map(({ label }) => label),
+                        { type: 'conjunction' },
+                      )}
                     </Text>
                   ),
                 })}
@@ -395,11 +405,11 @@ export const Pricing: FC<FieldBaseProps> = () => {
                     name={`pricing.monthlyAmounts.month${monthIndex}`}
                     label={formatMessage(m.pricingAmountLabel)}
                     backgroundColor="blue"
-                    placeholder="kr."
+                    placeholder={currency}
                     type="number"
                     thousandSeparator
                     decimalScale={0}
-                    suffix=" kr."
+                    suffix={` ${currency}`}
                     rightAlign
                     size="sm"
                     required
@@ -442,11 +452,11 @@ export const Pricing: FC<FieldBaseProps> = () => {
                       name={`pricing.perVisitAmounts.${rangeKey}`}
                       label={formatMessage(m.pricingAmountLabel)}
                       backgroundColor="blue"
-                      placeholder="kr."
+                      placeholder={currency}
                       type="number"
                       thousandSeparator
                       decimalScale={0}
-                      suffix=" kr."
+                      suffix={` ${currency}`}
                       allowNegative={false}
                       rightAlign
                       size="sm"

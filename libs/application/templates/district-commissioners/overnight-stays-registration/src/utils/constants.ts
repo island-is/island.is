@@ -15,3 +15,9 @@ export enum States {
 export enum Roles {
   APPLICANT = 'applicant',
 }
+
+export const EMPTY_PRICING = {
+  method: 'monthly',
+  monthlyAmounts: {},
+  perVisitAmounts: {},
+}

@@ -17,6 +17,7 @@ import {
   getReportingYears,
   hasActiveAdvertisement,
 } from '../../utils/homeLodgings'
+import { EMPTY_PRICING } from '../../utils/constants'
 
 export const homeLodgingSection = buildSection({
   id: 'firstSection',
@@ -49,11 +50,7 @@ export const homeLodgingSection = buildSection({
             },
             {
               key: 'pricing',
-              value: {
-                method: 'monthly',
-                monthlyAmounts: {},
-                perVisitAmounts: {},
-              },
+              value: EMPTY_PRICING,
             },
           ],
           options: ({ externalData }: Application) =>

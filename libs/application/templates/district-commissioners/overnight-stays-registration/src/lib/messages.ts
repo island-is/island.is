@@ -229,6 +229,12 @@ export const applicationMessages = defineMessages({
     defaultMessage: 'Upphæð',
     description: 'Label for a rental income amount',
   },
+  pricingCurrency: {
+    id: 'osr.application:pricingCurrency',
+    defaultMessage: 'kr.',
+    description:
+      'Currency shown as the placeholder and suffix of a rental income amount',
+  },
   pricingAmountRequired: {
     id: 'osr.application:pricingAmountRequired',
     defaultMessage: 'Skrá þarf leigutekjur.',
@@ -485,23 +491,6 @@ export const applicationMessages = defineMessages({
       'Við sendum þér tilkynningu í tölvupósti um skilaboð á Mínum síðum ef þörf er á frekari gögnum eða þegar umsókn þín hefur verið afgreidd.',
     description: 'Completion alert message',
   },
-  completionNextStepsTitle: {
-    id: 'osr.application:completionNextStepsTitle',
-    defaultMessage: 'Hvað gerist næst?',
-    description: 'Next steps expandable heading',
-  },
-  completionNextStepsIntro: {
-    id: 'osr.application:completionNextStepsIntro',
-    defaultMessage:
-      'Sýslumaður fer yfir skráninguna og hefur samband ef frekari upplýsingar vantar.',
-    description: 'Next steps introduction',
-  },
-  completionNextStepsDescription: {
-    id: 'osr.application:completionNextStepsDescription',
-    defaultMessage:
-      '- Skráningin er yfirfarin.\n- Þú færð tilkynningu á Mínum síðum þegar afgreiðslu er lokið.',
-    description: 'Next steps list',
-  },
   completionHelpTitle: {
     id: 'osr.application:completionHelpTitle',
     defaultMessage: 'Er eitthvað óljóst?',
@@ -672,6 +661,81 @@ export const applicationMessages = defineMessages({
     id: 'osr.application:overviewTitle',
     defaultMessage: 'Yfirlit',
     description: 'Overview title',
+  },
+})
+
+export const errorMessages = defineMessages({
+  homeLodgingsFetchFailedTitle: {
+    id: 'osr.application:error.homeLodgingsFetchFailedTitle',
+    defaultMessage: 'Ekki tókst að sækja heimagistingar',
+    description: 'Title shown when home lodgings could not be fetched',
+  },
+  homeLodgingsFetchFailedSummary: {
+    id: 'osr.application:error.homeLodgingsFetchFailedSummary',
+    defaultMessage:
+      'Villa kom upp við að sækja heimagistingar frá Sýslumönnum. Vinsamlegast reyndu aftur síðar.',
+    description: 'Summary shown when home lodgings could not be fetched',
+  },
+  noHomeLodgingsTitle: {
+    id: 'osr.application:error.noHomeLodgingsTitle',
+    defaultMessage: 'Engin heimagisting skráð',
+    description: 'Title shown when the applicant has no home lodging',
+  },
+  noHomeLodgingsSummary: {
+    id: 'osr.application:error.noHomeLodgingsSummary',
+    defaultMessage:
+      'Engin heimagisting er skráð á þína kennitölu hjá Sýslumönnum, því er ekki hægt að skila yfirliti.',
+    description: 'Summary shown when the applicant has no home lodging',
+  },
+  allYearsReturnedTitle: {
+    id: 'osr.application:error.allYearsReturnedTitle',
+    defaultMessage: 'Öllum yfirlitum hefur verið skilað',
+    description:
+      'Title shown when every year the applicant must report has been submitted',
+  },
+  allYearsReturnedSummary: {
+    id: 'osr.application:error.allYearsReturnedSummary',
+    defaultMessage:
+      'Yfirliti fyrir allar heimagistingar þínar hefur þegar verið skilað fyrir þau ár sem krafist er.',
+    description:
+      'Summary shown when every year the applicant must report has been submitted',
+  },
+  noReportingYearsTitle: {
+    id: 'osr.application:error.noReportingYearsTitle',
+    defaultMessage: 'Ekkert yfirlit til að skila',
+    description:
+      'Title shown when the applicant has home lodgings but no year to report',
+  },
+  noReportingYearsSummary: {
+    id: 'osr.application:error.noReportingYearsSummary',
+    defaultMessage:
+      'Engin ár bíða skila fyrir heimagistingu þína hjá Sýslumönnum.',
+    description:
+      'Summary shown when the applicant has home lodgings but no year to report',
+  },
+  submissionFailedTitle: {
+    id: 'osr.application:error.submissionFailedTitle',
+    defaultMessage: 'Ekki tókst að skila yfirliti',
+    description: 'Title shown when the overnight stays could not be submitted',
+  },
+  submissionNotAllowedSummary: {
+    id: 'osr.application:error.submissionNotAllowedSummary',
+    defaultMessage:
+      'Heimagisting fannst ekki, árið er þegar skilað eða skráningin er ekki lengur virk.',
+    description:
+      'Summary shown when the lodging or year can no longer be submitted',
+  },
+  submissionFailedSummary: {
+    id: 'osr.application:error.submissionFailedSummary',
+    defaultMessage:
+      'Villa kom upp við að skila yfirliti til Sýslumanna. Vinsamlegast reyndu aftur síðar.',
+    description: 'Summary shown when the request to Sýslumenn fails',
+  },
+  submissionRejectedSummary: {
+    id: 'osr.application:error.submissionRejectedSummary',
+    defaultMessage:
+      'Sýslumenn tóku ekki við yfirlitinu. Vinsamlegast reyndu aftur síðar.',
+    description: 'Summary shown when Sýslumenn reject the submission',
   },
 })
 

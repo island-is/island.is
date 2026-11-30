@@ -68,10 +68,13 @@ const pricingSchema = z.preprocess(
 
 export const dataSchema = z.object({
   approveExternalData: z.boolean().refine((v) => v),
-  year: z.string().min(1, m.yearRequired.defaultMessage).optional(),
+  year: z
+    .string()
+    .refine((v) => v.length > 0, { params: m.yearRequired })
+    .optional(),
   homeLodgingId: z
     .string()
-    .min(1, m.homeLodgingSchemaRequired.defaultMessage)
+    .refine((v) => v.length > 0, { params: m.homeLodgingSchemaRequired })
     .optional(),
   applicant: z
     .object({

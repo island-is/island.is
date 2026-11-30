@@ -114,7 +114,9 @@ const template: ApplicationTemplate<
                   Promise.resolve(module.completedForm),
                 ),
               read: 'all',
-              delete: true,
+              // The report is already with Sýslumenn and cannot be withdrawn,
+              // so deleting would only remove the applicant's receipt.
+              delete: false,
             },
           ],
         },

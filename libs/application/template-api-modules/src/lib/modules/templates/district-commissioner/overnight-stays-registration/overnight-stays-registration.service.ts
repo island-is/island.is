@@ -2,7 +2,9 @@ import { Inject, Injectable } from '@nestjs/common'
 import { ApplicationTypes } from '@island.is/application/types'
 import {
   buildSubmissionPayload,
+  errorMessages,
   getHomeLodgingYear,
+  getReportingYears,
   HomeLodging,
   OvernightStaySubmissionResponse,
 } from '@island.is/application/templates/district-commissioners/overnight-stays-registration'
@@ -41,9 +43,8 @@ export class OvernightStaysRegistrationService extends BaseTemplateApiService {
       })
       throw new TemplateApiError(
         {
-          title: 'Ekki tókst að sækja heimagistingar',
-          summary:
-            'Villa kom upp við að sækja heimagistingar frá Sýslumönnum. Vinsamlegast reyndu aftur síðar.',
+          title: errorMessages.homeLodgingsFetchFailedTitle,
+          summary: errorMessages.homeLodgingsFetchFailedSummary,
         },
         500,
       )
@@ -58,9 +59,33 @@ export class OvernightStaysRegistrationService extends BaseTemplateApiService {
     if (homeLodgings.length === 0) {
       throw new TemplateApiError(
         {
-          title: 'Engin heimagisting skráð',
-          summary:
-            'Engin heimagisting er skráð á þína kennitölu hjá Sýslumönnum, því er ekki hægt að skila yfirliti.',
+          title: errorMessages.noHomeLodgingsTitle,
+          summary: errorMessages.noHomeLodgingsSummary,
+        },
+        400,
+      )
+    }
+
+    // The year select only offers years listed by a lodging and disables the
+    // ones already returned, so without an open year the applicant would get
+    // past this step and be stuck on a select with nothing to choose.
+    const reportingYears = getReportingYears(homeLodgings)
+
+    if (reportingYears.length === 0) {
+      throw new TemplateApiError(
+        {
+          title: errorMessages.noReportingYearsTitle,
+          summary: errorMessages.noReportingYearsSummary,
+        },
+        400,
+      )
+    }
+
+    if (reportingYears.every(({ allReturned }) => allReturned)) {
+      throw new TemplateApiError(
+        {
+          title: errorMessages.allYearsReturnedTitle,
+          summary: errorMessages.allYearsReturnedSummary,
         },
         400,
       )
@@ -83,9 +108,8 @@ export class OvernightStaysRegistrationService extends BaseTemplateApiService {
     if (!reportingYear || reportingYear.returned) {
       throw new TemplateApiError(
         {
-          title: 'Ekki tókst að skila yfirliti',
-          summary:
-            'Heimagisting fannst ekki, árið er þegar skilað eða skráningin er ekki lengur virk.',
+          title: errorMessages.submissionFailedTitle,
+          summary: errorMessages.submissionNotAllowedSummary,
         },
         400,
       )
@@ -100,9 +124,8 @@ export class OvernightStaysRegistrationService extends BaseTemplateApiService {
         })
         throw new TemplateApiError(
           {
-            title: 'Ekki tókst að skila yfirliti',
-            summary:
-              'Villa kom upp við að skila yfirliti til Sýslumanna. Vinsamlegast reyndu aftur síðar.',
+            title: errorMessages.submissionFailedTitle,
+            summary: errorMessages.submissionFailedSummary,
           },
           500,
         )
@@ -115,10 +138,10 @@ export class OvernightStaysRegistrationService extends BaseTemplateApiService {
       })
       throw new TemplateApiError(
         {
-          title: 'Ekki tókst að skila yfirliti',
-          summary:
-            response.error ??
-            'Sýslumenn tóku ekki við yfirlitinu. Vinsamlegast reyndu aftur síðar.',
+          title: errorMessages.submissionFailedTitle,
+          // Sýslumenn's own error text is logged above, not shown to the
+          // applicant, since it is neither controlled nor translated.
+          summary: errorMessages.submissionRejectedSummary,
         },
         400,
       )
