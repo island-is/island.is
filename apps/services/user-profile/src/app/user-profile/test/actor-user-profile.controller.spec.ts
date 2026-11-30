@@ -800,6 +800,7 @@ describe('GET v2/actor/actor-profiles', () => {
     })
     await actorProfileModel.destroy({
       truncate: true,
+      cascade: true,
     })
   })
 
@@ -871,6 +872,7 @@ describe('GET v2/actor/actor-profiles', () => {
       emailNotifications: false,
       emailsId: email1.id,
       onlyActionablePriorityNotifications: false,
+      blockedCategories: [],
     })
     // Should default to true because we don't have a record for this delegation
     expect(res.body.data[1]).toStrictEqual({
@@ -879,6 +881,7 @@ describe('GET v2/actor/actor-profiles', () => {
       email: null,
       emailVerified: false,
       onlyActionablePriorityNotifications: false,
+      blockedCategories: [],
     })
 
     expect(
@@ -1005,6 +1008,7 @@ describe('GET v2/actor/actor-profiles', () => {
       email: email1.email,
       emailVerified: email1.emailStatus === DataStatus.VERIFIED,
       onlyActionablePriorityNotifications: false,
+      blockedCategories: [],
     })
     expect(res.body.data[1]).toStrictEqual({
       fromNationalId: testNationalId2,
@@ -1013,6 +1017,7 @@ describe('GET v2/actor/actor-profiles', () => {
       email: email2.email,
       emailVerified: email2.emailStatus === DataStatus.VERIFIED,
       onlyActionablePriorityNotifications: false,
+      blockedCategories: [],
     })
   })
 
@@ -1096,6 +1101,54 @@ describe('GET v2/actor/actor-profiles', () => {
       scopes: notificationScopes.join(','),
       direction: 'incoming',
     })
+  })
+
+  it('should return the blocked categories of each actor profile', async () => {
+    const fromNationalId1 = createNationalId('person')
+    const fromNationalId2 = createNationalId('company')
+    const senderId = createNationalId('company')
+
+    jest
+      .spyOn(delegationsApi, 'delegationsControllerGetDelegationRecords')
+      .mockResolvedValue({
+        data: [fromNationalId1, fromNationalId2].map((fromNationalId) => ({
+          toNationalId: testUserProfile.nationalId,
+          fromNationalId,
+          subjectId: null,
+          type: 'delegation',
+          customDelegationScopes: null,
+        })),
+        pageInfo: {
+          hasNextPage: false,
+          hasPreviousPage: false,
+          startCursor: '',
+          endCursor: '',
+        },
+        totalCount: 2,
+      })
+
+    const actorProfile = await fixtureFactory.createActorProfile({
+      toNationalId: testUserProfile.nationalId,
+      fromNationalId: fromNationalId1,
+      emailNotifications: true,
+    })
+    await fixtureFactory.createActorBlockedNotification({
+      actorProfileId: actorProfile.id,
+      senderId,
+    })
+
+    const res = await server.get('/v2/actor/actor-profiles')
+
+    expect(res.status).toEqual(200)
+    expect(res.body.data[0].blockedCategories).toEqual([
+      {
+        key: `${senderId}-almennt`,
+        senderId,
+        category: 'almennt',
+        categoryLabel: { is: 'Almennt', en: 'General' },
+      },
+    ])
+    expect(res.body.data[1].blockedCategories).toEqual([])
   })
 })
 

@@ -4,6 +4,7 @@ import { Op } from 'sequelize'
 import { Sequelize } from 'sequelize-typescript'
 
 import {
+  BlockedCategoryDto,
   CategoryLabelDto,
   UpdateNotificationCategoryDto,
 } from './dto/blocked-category.dto'
@@ -20,6 +21,20 @@ import { normalizeKennitala } from './utils/normalize-kennitala'
 
 export const toCategoryKey = (senderId: string, category: string): string =>
   `${senderId}-${category}`
+
+const toBlockedCategoryDto = ({
+  senderId,
+  category,
+  categoryLabel,
+}: Pick<
+  BlockedNotification,
+  'senderId' | 'category' | 'categoryLabel'
+>): BlockedCategoryDto => ({
+  key: toCategoryKey(senderId, category),
+  senderId,
+  category,
+  categoryLabel,
+})
 
 @Injectable()
 export class NotificationSettingsService {
@@ -47,14 +62,7 @@ export class NotificationSettingsService {
 
     return {
       nationalId,
-      blockedCategories: blockedNotifications.map(
-        ({ senderId, category, categoryLabel }) => ({
-          key: toCategoryKey(senderId, category),
-          senderId,
-          category,
-          categoryLabel,
-        }),
-      ),
+      blockedCategories: blockedNotifications.map(toBlockedCategoryDto),
     }
   }
 
@@ -135,17 +143,50 @@ export class NotificationSettingsService {
 
     return {
       fromNationalId,
-      blockedCategories: blockedNotifications.map(
-        ({ senderId, category, categoryLabel }) => ({
-          key: toCategoryKey(senderId, category),
-          senderId,
-          category,
-          categoryLabel,
-        }),
-      ),
+      blockedCategories: blockedNotifications.map(toBlockedCategoryDto),
       onlyActionablePriorityNotifications:
         actorProfile.onlyActionablePriorityNotifications,
     }
+  }
+
+  /**
+   * Finds the blocked categories of all the user's actor profiles, keyed by
+   * the national id of the user that granted the delegation.
+   */
+  async findAllActorBlockedCategories(
+    toNationalId: string,
+  ): Promise<Map<string, BlockedCategoryDto[]>> {
+    const blockedNotifications =
+      await this.actorBlockedNotificationModel.findAll({
+        attributes: ['senderId', 'category', 'categoryLabel'],
+        include: [
+          {
+            model: ActorProfile,
+            as: 'actorProfile',
+            where: { toNationalId },
+            attributes: ['fromNationalId'],
+            required: true,
+          },
+        ],
+        order: [
+          ['created', 'ASC'],
+          ['senderId', 'ASC'],
+          ['category', 'ASC'],
+        ],
+      })
+
+    const byFromNationalId = new Map<string, BlockedCategoryDto[]>()
+    for (const blockedNotification of blockedNotifications) {
+      const fromNationalId = blockedNotification.actorProfile?.fromNationalId
+      if (!fromNationalId) {
+        continue
+      }
+      const blockedCategories = byFromNationalId.get(fromNationalId) ?? []
+      blockedCategories.push(toBlockedCategoryDto(blockedNotification))
+      byFromNationalId.set(fromNationalId, blockedCategories)
+    }
+
+    return byFromNationalId
   }
 
   /**

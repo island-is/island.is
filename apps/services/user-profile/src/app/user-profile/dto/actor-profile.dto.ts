@@ -146,6 +146,25 @@ export class PaginatedActorProfileDto {
   totalCount!: number
 }
 
+export class ActorProfileWithNotificationSettingsDto extends MeActorProfileDto {
+  @ApiProperty({
+    type: [BlockedCategoryDto],
+    description: 'Sender categories blocked for this actor profile',
+  })
+  blockedCategories!: BlockedCategoryDto[]
+}
+
+export class PaginatedActorProfileWithNotificationSettingsDto {
+  @ApiProperty({ type: [ActorProfileWithNotificationSettingsDto] })
+  data!: ActorProfileWithNotificationSettingsDto[]
+
+  @ApiProperty()
+  pageInfo!: PageInfoDto
+
+  @ApiProperty()
+  totalCount!: number
+}
+
 export class ActorLocale {
   @IsString()
   @ApiProperty()

@@ -34,7 +34,7 @@ import {
 import {
   ActorProfileDetailsDto,
   MeActorProfileDto,
-  PaginatedActorProfileDto,
+  PaginatedActorProfileWithNotificationSettingsDto,
   PatchActorProfileDto,
 } from './dto/actor-profile.dto'
 import { CreateVerificationDto } from './dto/create-verification.dto'
@@ -139,12 +139,34 @@ export class ActorUserProfileController {
 
   @Get('/actor-profiles')
   @Documentation({
-    description: 'Get details for all actor profiles for the current user.',
-    response: { status: 200, type: PaginatedActorProfileDto },
+    description:
+      'Get details for all actor profiles for the current user, including the sender categories blocked for each of them.',
+    response: {
+      status: 200,
+      type: PaginatedActorProfileWithNotificationSettingsDto,
+    },
   })
   getActorProfiles(
     @CurrentUser() user: User,
-  ): Promise<PaginatedActorProfileDto> {
+  ): Promise<PaginatedActorProfileWithNotificationSettingsDto> {
+    const findActorProfiles = async () => {
+      const [actorProfiles, blockedCategories] = await Promise.all([
+        this.userProfileService.getActorProfiles(user.nationalId),
+        this.notificationSettingsService.findAllActorBlockedCategories(
+          user.nationalId,
+        ),
+      ])
+
+      return {
+        ...actorProfiles,
+        data: actorProfiles.data.map((actorProfile) => ({
+          ...actorProfile,
+          blockedCategories:
+            blockedCategories.get(actorProfile.fromNationalId) ?? [],
+        })),
+      }
+    }
+
     return this.auditService.auditPromise(
       {
         auth: user,
@@ -152,7 +174,7 @@ export class ActorUserProfileController {
         action: 'getActorProfiles',
         resources: user.nationalId,
       },
-      this.userProfileService.getActorProfiles(user.nationalId),
+      findActorProfiles(),
     )
   }
 

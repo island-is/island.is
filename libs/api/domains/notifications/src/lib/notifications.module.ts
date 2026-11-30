@@ -26,6 +26,6 @@ import { NotificationSettingsService } from './notificationSettings.service'
     NotificationSettingsResolver,
     NotificationSettingsService,
   ],
-  exports: [],
+  exports: [NotificationSettingsService],
 })
 export class NotificationsModule {}

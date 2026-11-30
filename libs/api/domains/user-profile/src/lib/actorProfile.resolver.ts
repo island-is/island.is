@@ -14,6 +14,15 @@ import {
   type User,
 } from '@island.is/auth-nest-tools'
 import { IdentityClientService } from '@island.is/clients/identity'
+import {
+  type ActorProfileWithBlockedCategories,
+  NotificationSettings,
+  NotificationSettingsService,
+} from '@island.is/api/domains/notifications'
+import { OrganizationTitleByNationalIdLoader } from '@island.is/cms'
+import type { OrganizationTitleByNationalIdDataLoader } from '@island.is/cms'
+import { Loader } from '@island.is/nest/dataloader'
+import type { Locale } from '@island.is/shared/types'
 
 import { ActorProfile, ActorProfileResponse } from './dto/actorProfile'
 import { ActorProfileDetails } from './dto/actorProfileDetails'
@@ -30,6 +39,7 @@ export class ActorProfileResolver {
   constructor(
     private readonly userProfileService: UserProfileService,
     private identityService: IdentityClientService,
+    private readonly notificationSettingsService: NotificationSettingsService,
   ) {}
 
   @Query(() => ActorProfileResponse, { name: 'userProfileActorProfiles' })
@@ -95,5 +105,23 @@ export class ActorProfileResolver {
     return this.identityService
       .getIdentity(actorProfile.fromNationalId)
       .then((identity) => identity?.name ?? null)
+  }
+
+  @ResolveField('notificationSettings', () => NotificationSettings)
+  notificationSettings(
+    // GET v2/actor/actor-profiles includes the blocked categories
+    @Parent() actorProfile: ActorProfileWithBlockedCategories,
+    @CurrentUser() user: User,
+    @Loader(OrganizationTitleByNationalIdLoader)
+    titleLoader: OrganizationTitleByNationalIdDataLoader,
+    @Args('locale', { type: () => String, nullable: true })
+    locale: Locale = 'is',
+  ): Promise<NotificationSettings> {
+    return this.notificationSettingsService.getActorProfileNotificationSettings(
+      user,
+      actorProfile,
+      locale,
+      titleLoader,
+    )
   }
 }
