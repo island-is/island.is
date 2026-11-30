@@ -182,10 +182,12 @@ export const Overview = () => {
   }, [workingCase.id, isLoadingWorkingCase])
 
   // Quietly refresh the delivery status of Landsréttur verdicts the police are
-  // still serving. The hook swallows failures, so nothing is shown on error.
+  // still serving. Staff-only on the backend; skip for other viewers so we do
+  // not fire a swallowed 403 on every load. The hook swallows other failures.
   useEffect(() => {
     if (
       isLoadingWorkingCase ||
+      !isPublicProsecutionOfficeUser(user) ||
       !hasAppealVerdictAwaitingServiceStatus(workingCase.defendants)
     ) {
       return
@@ -264,9 +266,13 @@ export const Overview = () => {
     !isCorrectingAppealVerdict &&
     (isAppealVerdictDecisionConfirmed ||
       hasAppealVerdictBeenSent(appealVerdictDefendants))
+  // Offer leiðrétta while any defendant is still correctable. Radios for
+  // defendants already with the police stay disabled per row.
   const canCorrectAppealVerdictDecision =
     isAppealVerdictDecisionLocked &&
-    !appealVerdictDefendants.some(isAppealVerdictWithPolice)
+    appealVerdictDefendants.some(
+      (defendant) => !isAppealVerdictWithPolice(defendant),
+    )
   const appealVerdictIdsToServe = getAppealVerdictDefendantIdsToServe(
     appealVerdictDefendants,
   )

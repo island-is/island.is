@@ -108,6 +108,18 @@ export class AppealVerdictRepositoryService {
     })
   }
 
+  // Locks the row so update cannot race with deliver writing the police id.
+  async findByDefendantIdForUpdate(
+    defendantId: string,
+    options: { transaction: Transaction },
+  ): Promise<AppealVerdict | null> {
+    return this.appealVerdictModel.findOne({
+      where: { defendantId },
+      transaction: options.transaction,
+      lock: options.transaction.LOCK.UPDATE,
+    })
+  }
+
   async create(
     data: CreateAppealVerdict,
     options: { transaction: Transaction },

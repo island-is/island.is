@@ -104,7 +104,7 @@ describe('AppealVerdictController - Update', () => {
     mockTransaction.mockResolvedValue(transaction)
     ;(queueMessagesAfterCommit as jest.Mock).mockClear()
     ;(
-      mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
     ).mockResolvedValue(null)
   })
 
@@ -139,7 +139,7 @@ describe('AppealVerdictController - Update', () => {
   it('keeps appealDecision for NOT_APPLICABLE and clears service information', async () => {
     const existing = { id: appealVerdictId, defendantId } as AppealVerdict
     ;(
-      mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
     ).mockResolvedValue(existing)
     ;(mockAppealVerdictRepositoryService.update as jest.Mock).mockResolvedValue(
       existing,
@@ -168,7 +168,7 @@ describe('AppealVerdictController - Update', () => {
   it('keeps service information and clears appealDecision for REQUIRED', async () => {
     const existing = { id: appealVerdictId, defendantId } as AppealVerdict
     ;(
-      mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
     ).mockResolvedValue(existing)
     ;(mockAppealVerdictRepositoryService.update as jest.Mock).mockResolvedValue(
       existing,
@@ -199,7 +199,7 @@ describe('AppealVerdictController - Update', () => {
   it('only writes the fields that were supplied when no service requirement is given', async () => {
     const existing = { id: appealVerdictId, defendantId } as AppealVerdict
     ;(
-      mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
     ).mockResolvedValue(existing)
     ;(mockAppealVerdictRepositoryService.update as jest.Mock).mockResolvedValue(
       existing,
@@ -222,7 +222,7 @@ describe('AppealVerdictController - Update', () => {
       sentToServiceDate: new Date('2026-06-10'),
     } as AppealVerdict
     ;(
-      mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
     ).mockResolvedValue(existing)
     ;(mockAppealVerdictRepositoryService.update as jest.Mock).mockResolvedValue(
       existing,
@@ -244,7 +244,7 @@ describe('AppealVerdictController - Update', () => {
 
   it('rejects update when externalPoliceDocumentId is set', async () => {
     ;(
-      mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
     ).mockResolvedValue({
       id: appealVerdictId,
       defendantId,

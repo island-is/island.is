@@ -39,7 +39,7 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
   disabled,
 }) => {
   const { workingCase, setWorkingCase } = useContext(FormContext)
-  const { updateAppealVerdict } = useAppealVerdict()
+  const { updateAppealVerdict, isUpdatingAppealVerdict } = useAppealVerdict()
 
   const save = async (
     input: Omit<UpdateAppealVerdictInput, 'caseId'> & { defendantId: string },
@@ -69,7 +69,10 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
         {defendants.map((defendant) => {
           const appealVerdict = getAppealVerdict(defendant)
           const serviceRequirement = appealVerdict?.serviceRequirement
-          const isDisabled = disabled || isAppealVerdictWithPolice(defendant)
+          const isDisabled =
+            disabled ||
+            isAppealVerdictWithPolice(defendant) ||
+            isUpdatingAppealVerdict
           const radioName = `defendant-${defendant.id}-appeal-verdict-service-requirement`
 
           return (

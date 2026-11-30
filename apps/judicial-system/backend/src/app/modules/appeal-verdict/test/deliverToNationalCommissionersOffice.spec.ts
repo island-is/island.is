@@ -254,6 +254,27 @@ describe('InternalAppealVerdictController - Deliver appeal verdict to national c
     })
   })
 
+  describe('sentToServiceDate was cleared after leiðrétta', () => {
+    let then: Then
+
+    beforeEach(async () => {
+      mockAppealVerdictRepositoryService.findByIdForUpdate.mockResolvedValue({
+        ...appealVerdict,
+        serviceRequirement: ServiceRequirement.REQUIRED,
+        sentToServiceDate: null,
+      })
+
+      then = await givenWhenThen()
+    })
+
+    it('drains a stale queued delivery without calling police', () => {
+      expect(mockPoliceService.createDocument).not.toHaveBeenCalled()
+      expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+      expect(then.result).toEqual({ delivered: true })
+      expect(transaction.commit).toHaveBeenCalled()
+    })
+  })
+
   describe('verdict appeal is not completed', () => {
     let then: Then
 

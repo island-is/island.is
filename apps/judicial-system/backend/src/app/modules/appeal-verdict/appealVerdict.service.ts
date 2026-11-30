@@ -130,7 +130,7 @@ export class AppealVerdictService {
       }
 
       const existing =
-        await this.appealVerdictRepositoryService.findByDefendantId(
+        await this.appealVerdictRepositoryService.findByDefendantIdForUpdate(
           defendantId,
           { transaction },
         )
@@ -209,10 +209,13 @@ export class AppealVerdictService {
       )
     }
 
+    // Lock before reading externalPoliceDocumentId so a concurrent deliver
+    // that just wrote the police id cannot be overwritten by this update.
     const existing =
-      await this.appealVerdictRepositoryService.findByDefendantId(defendantId, {
-        transaction,
-      })
+      await this.appealVerdictRepositoryService.findByDefendantIdForUpdate(
+        defendantId,
+        { transaction },
+      )
 
     // Once LOKE has the document the police own the row.
     if (existing?.externalPoliceDocumentId) {
@@ -296,9 +299,16 @@ export class AppealVerdictService {
     }
 
     // Staff may leiðrétta after confirm queues delivery but before LOKE
-    // accepts the document. Drain the message without sending when the
-    // decision is no longer REQUIRED.
-    if (locked.serviceRequirement !== ServiceRequirement.REQUIRED) {
+    // accepts the document. Drain without sending when the decision is no
+    // longer a confirmed REQUIRED send (requirement changed, or the send
+    // stamp was cleared and the row is only a draft again).
+    if (
+      locked.serviceRequirement !== ServiceRequirement.REQUIRED ||
+      !locked.sentToServiceDate
+    ) {
+      this.logger.info(
+        `Skipping COA verdict delivery for appeal verdict ${locked.id}: serviceRequirement=${locked.serviceRequirement}, sentToServiceDate=${locked.sentToServiceDate}`,
+      )
       return { delivered: true }
     }
 
@@ -351,9 +361,7 @@ export class AppealVerdictService {
         theCase.verdictAppealCase?.appealCaseNumber ?? theCase.courtCaseNumber
       const documentName = `Dómur Landsréttar í máli ${appealCaseNumber}`
 
-      const orderByDate = new Date(
-        locked.sentToServiceDate ?? rulingFile.created,
-      )
+      const orderByDate = new Date(locked.sentToServiceDate)
       orderByDate.setMonth(orderByDate.getMonth() + 2)
 
       const originalAncestorCaseId =

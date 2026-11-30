@@ -1,6 +1,7 @@
 import type { MockedResponse } from '@apollo/client/testing'
 import { MockedProvider } from '@apollo/client/testing'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
@@ -23,7 +24,9 @@ import {
   UserRole,
   VerdictServiceStatus,
 } from '@island.is/judicial-system-web/src/graphql/schema'
+import { SendAppealVerdictToServiceDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/sendAppealVerdictToService.generated'
 import { SyncAppealVerdictServiceStatusesDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/syncAppealVerdictServiceStatuses.generated'
+import { UpdateAppealVerdictDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/updateAppealVerdict.generated'
 import {
   mockCase,
   mockCaseTableMembershipQuery,
@@ -400,6 +403,64 @@ describe('PublicProsecutor Overview', () => {
       ).not.toBeInTheDocument()
     })
 
+    it('still offers correcting for defendants who are not yet with the police', async () => {
+      const theCase = completedCase()
+      theCase.defendants = [
+        {
+          id: 'defendant_with_police',
+          name: 'Already With Police',
+          nationalId: '0000000001',
+          appealVerdicts: [
+            {
+              id: 'appeal_verdict_police',
+              defendantId: 'defendant_with_police',
+              serviceRequirement: ServiceRequirement.REQUIRED,
+              sentToServiceDate: '2026-08-17T10:00:00.000Z',
+              externalPoliceDocumentId: 'police_document_id',
+            },
+          ],
+        },
+        {
+          id: 'defendant_correctable',
+          name: 'Still Correctable',
+          nationalId: '0000000002',
+          appealVerdicts: [
+            {
+              id: 'appeal_verdict_correctable',
+              defendantId: 'defendant_correctable',
+              serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+              sentToServiceDate: '2026-08-17T10:00:00.000Z',
+            },
+          ],
+        },
+      ]
+      theCase.verdictAppealCase = {
+        ...theCase.verdictAppealCase!,
+        appealEventLogs: [
+          {
+            id: 'appealed_event_police',
+            eventType: AppealEventType.APPEALED,
+            userRole: UserRole.DEFENDER,
+            defendantId: 'defendant_with_police',
+            created: '2026-08-16T13:34:00.000Z',
+          },
+          {
+            id: 'appealed_event_correctable',
+            eventType: AppealEventType.APPEALED,
+            userRole: UserRole.DEFENDER,
+            defendantId: 'defendant_correctable',
+            created: '2026-08-16T13:35:00.000Z',
+          },
+        ],
+      }
+
+      renderOverview({ theCase })
+
+      expect(
+        await screen.findByRole('button', { name: 'Leiðrétta ákvörðun' }),
+      ).toBeInTheDocument()
+    })
+
     it('offers correcting a decision that is not yet with the police', async () => {
       renderOverview({
         theCase: completedCase([
@@ -533,6 +594,182 @@ describe('PublicProsecutor Overview', () => {
       ).toBeInTheDocument()
       expect(
         screen.queryByRole('button', { name: 'Staðfesta ákvörðun' }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('saves a radio choice and confirms a REQUIRED send', async () => {
+      const user = userEvent.setup()
+      const updatedAppealVerdict = {
+        id: 'appeal_verdict_id',
+        caseId: 'test_id',
+        defendantId: 'defendant_id',
+        serviceRequirement: ServiceRequirement.REQUIRED,
+        serviceStatus: null,
+        serviceDate: null,
+        sentToServiceDate: null,
+        externalPoliceDocumentId: null,
+        appealDecision: null,
+        serviceInformationForDefendant: null,
+        servedBy: null,
+        comment: null,
+      }
+      const sentAppealVerdict = {
+        ...updatedAppealVerdict,
+        sentToServiceDate: '2026-08-17T10:00:00.000Z',
+      }
+
+      renderOverview({
+        theCase: completedCase(),
+        extraMocks: [
+          {
+            request: {
+              query: UpdateAppealVerdictDocument,
+              variables: {
+                input: {
+                  caseId: 'test_id',
+                  defendantId: 'defendant_id',
+                  serviceRequirement: ServiceRequirement.REQUIRED,
+                },
+              },
+            },
+            result: { data: { updateAppealVerdict: updatedAppealVerdict } },
+          },
+          {
+            request: {
+              query: SendAppealVerdictToServiceDocument,
+              variables: {
+                input: {
+                  caseId: 'test_id',
+                  defendantIds: ['defendant_id'],
+                },
+              },
+            },
+            result: {
+              data: { sendAppealVerdictToService: [sentAppealVerdict] },
+            },
+          },
+        ],
+      })
+
+      await user.click(
+        await screen.findByRole('radio', {
+          name: 'Birta skal dómfellda dóminn',
+        }),
+      )
+
+      expect(
+        await screen.findByRole('button', { name: 'Staðfesta ákvörðun' }),
+      ).toBeEnabled()
+
+      await user.click(
+        screen.getByRole('button', { name: 'Staðfesta ákvörðun' }),
+      )
+      await user.click(await screen.findByRole('button', { name: 'Staðfesta' }))
+
+      expect(
+        await screen.findByRole('button', { name: 'Leiðrétta ákvörðun' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Staðfesta ákvörðun' }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('unlocks radios with leiðrétta so staff can change the decision', async () => {
+      const user = userEvent.setup()
+      const correctedAppealVerdict = {
+        id: 'appeal_verdict_id',
+        caseId: 'test_id',
+        defendantId: 'defendant_id',
+        serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+        serviceStatus: null,
+        serviceDate: null,
+        sentToServiceDate: null,
+        externalPoliceDocumentId: null,
+        appealDecision: null,
+        serviceInformationForDefendant: null,
+        servedBy: null,
+        comment: null,
+      }
+
+      renderOverview({
+        theCase: completedCase([
+          {
+            id: 'appeal_verdict_id',
+            defendantId: 'defendant_id',
+            serviceRequirement: ServiceRequirement.REQUIRED,
+            sentToServiceDate: '2026-08-17T10:00:00.000Z',
+          },
+        ]),
+        extraMocks: [
+          {
+            request: {
+              query: UpdateAppealVerdictDocument,
+              variables: {
+                input: {
+                  caseId: 'test_id',
+                  defendantId: 'defendant_id',
+                  serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+                },
+              },
+            },
+            result: { data: { updateAppealVerdict: correctedAppealVerdict } },
+          },
+        ],
+      })
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Leiðrétta ákvörðun' }),
+      )
+
+      const notRequiredRadio = screen.getByRole('radio', {
+        name: 'Birting dóms ekki þörf',
+      })
+      expect(notRequiredRadio).toBeEnabled()
+
+      await user.click(notRequiredRadio)
+
+      await waitFor(() => {
+        expect(notRequiredRadio).toBeChecked()
+      })
+    })
+
+    it('keeps the decision unlocked when sending to service fails', async () => {
+      const user = userEvent.setup()
+
+      renderOverview({
+        theCase: completedCase([
+          {
+            id: 'appeal_verdict_id',
+            defendantId: 'defendant_id',
+            serviceRequirement: ServiceRequirement.REQUIRED,
+          },
+        ]),
+        extraMocks: [
+          {
+            request: {
+              query: SendAppealVerdictToServiceDocument,
+              variables: {
+                input: {
+                  caseId: 'test_id',
+                  defendantIds: ['defendant_id'],
+                },
+              },
+            },
+            error: new Error('send failed'),
+          },
+        ],
+      })
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Staðfesta ákvörðun' }),
+      )
+      await user.click(await screen.findByRole('button', { name: 'Staðfesta' }))
+
+      expect(
+        await screen.findByRole('button', { name: 'Staðfesta ákvörðun' }),
+      ).toBeEnabled()
+      expect(
+        screen.queryByRole('button', { name: 'Leiðrétta ákvörðun' }),
       ).not.toBeInTheDocument()
     })
   })

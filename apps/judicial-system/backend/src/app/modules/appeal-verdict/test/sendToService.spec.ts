@@ -124,7 +124,7 @@ describe('AppealVerdictController - Send to service', () => {
     } as AppealVerdict
 
     ;(
-      mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
     ).mockResolvedValue(decided)
     ;(mockAppealVerdictRepositoryService.update as jest.Mock).mockResolvedValue(
       updated,
@@ -152,7 +152,7 @@ describe('AppealVerdictController - Send to service', () => {
 
   it('rejects when no service decision has been recorded for the defendant', async () => {
     ;(
-      mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
     ).mockResolvedValue(null)
 
     await expect(sendToService(theCase, [defendantId])).rejects.toBeInstanceOf(
@@ -164,7 +164,7 @@ describe('AppealVerdictController - Send to service', () => {
 
   it('rejects when a row exists without a service requirement', async () => {
     ;(
-      mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
     ).mockResolvedValue({ id: appealVerdictId, defendantId } as AppealVerdict)
 
     await expect(sendToService(theCase, [defendantId])).rejects.toBeInstanceOf(
@@ -178,7 +178,7 @@ describe('AppealVerdictController - Send to service', () => {
     'does not send a defendant decided %s',
     async (serviceRequirement) => {
       ;(
-        mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
+        mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
       ).mockResolvedValue({
         id: appealVerdictId,
         defendantId,
@@ -216,7 +216,7 @@ describe('AppealVerdictController - Send to service', () => {
     } as Case
 
     ;(
-      mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
     ).mockImplementation((id: string) =>
       Promise.resolve(
         id === defendantId
@@ -243,7 +243,7 @@ describe('AppealVerdictController - Send to service', () => {
 
   it('rejects when the appeal verdict was already delivered to police', async () => {
     ;(
-      mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
     ).mockResolvedValue({
       id: appealVerdictId,
       defendantId,
@@ -273,7 +273,7 @@ describe('AppealVerdictController - Send to service', () => {
     } as AppealVerdict
 
     ;(
-      mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
     ).mockResolvedValue(existing)
     ;(mockAppealVerdictRepositoryService.update as jest.Mock).mockResolvedValue(
       updated,
