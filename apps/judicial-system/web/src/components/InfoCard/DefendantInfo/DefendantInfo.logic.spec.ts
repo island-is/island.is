@@ -163,10 +163,10 @@ describe('DefendantInfo', () => {
     test('should return closed without enforcement tag for public prosecution users, even when a verdict exists', () => {
       const tag = getDefendantTagConfig({
         verdict: {
-          isAcquittedByPublicProsecutionOffice: true,
           defendantHasRequestedAppeal: true,
           isDefaultJudgement: true,
         },
+        isAcquittedByPublicProsecutionOffice: true,
         isPublicProsecutionOffice: true,
         isClosedWithoutEnforcement: true,
       })
@@ -191,10 +191,10 @@ describe('DefendantInfo', () => {
     test('should return acquitted tag for public prosecution users', () => {
       const tag = getDefendantTagConfig({
         verdict: {
-          isAcquittedByPublicProsecutionOffice: true,
           defendantHasRequestedAppeal: true,
           isDefaultJudgement: true,
         },
+        isAcquittedByPublicProsecutionOffice: true,
         isPublicProsecutionOffice: true,
       })
 
@@ -205,13 +205,27 @@ describe('DefendantInfo', () => {
       })
     })
 
+    test('should not return acquitted tag when there is no verdict', () => {
+      const tag = getDefendantTagConfig({
+        verdict: null,
+        isAcquittedByPublicProsecutionOffice: true,
+        isPublicProsecutionOffice: true,
+        indictmentRulingDecision: CaseIndictmentRulingDecision.DISMISSAL,
+      })
+
+      expect(tag).toStrictEqual({
+        label: 'Frávísun',
+        variant: 'blue',
+      })
+    })
+
     test('should return appeal requested tag for public prosecution users', () => {
       const tag = getDefendantTagConfig({
         verdict: {
-          isAcquittedByPublicProsecutionOffice: false,
           defendantHasRequestedAppeal: true,
           isDefaultJudgement: true,
         },
+        isAcquittedByPublicProsecutionOffice: false,
         isPublicProsecutionOffice: true,
       })
 
@@ -225,10 +239,10 @@ describe('DefendantInfo', () => {
     test('should return default judgement tag for non-public prosecution users', () => {
       const tag = getDefendantTagConfig({
         verdict: {
-          isAcquittedByPublicProsecutionOffice: true,
           defendantHasRequestedAppeal: true,
           isDefaultJudgement: true,
         },
+        isAcquittedByPublicProsecutionOffice: true,
         isPublicProsecutionOffice: false,
       })
 
@@ -242,10 +256,10 @@ describe('DefendantInfo', () => {
     test('should return verdict tag when verdict exists and no prior verdict statuses match', () => {
       const tag = getDefendantTagConfig({
         verdict: {
-          isAcquittedByPublicProsecutionOffice: false,
           defendantHasRequestedAppeal: false,
           isDefaultJudgement: false,
         },
+        isAcquittedByPublicProsecutionOffice: false,
         isPublicProsecutionOffice: false,
       })
 

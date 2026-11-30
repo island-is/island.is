@@ -181,7 +181,6 @@ describe('VerdictService - update', () => {
         defendantId,
         verdictId,
         {
-          isAcquittedByPublicProsecutionOffice: null,
           defendantHasRequestedAppeal: null,
           serviceRequirement: null,
           isDefaultJudgement: null,

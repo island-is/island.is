@@ -66,8 +66,5 @@ export class Verdict {
   isDefaultJudgement?: boolean
 
   @Field(() => Boolean, { nullable: true })
-  isAcquittedByPublicProsecutionOffice?: boolean
-
-  @Field(() => Boolean, { nullable: true })
   defendantHasRequestedAppeal?: boolean
 }

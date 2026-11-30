@@ -28,7 +28,6 @@ interface UpdateVerdict {
   appealDate?: Date | null
   serviceInformationForDefendant?: InformationForDefendant[]
   isDefaultJudgement?: boolean | null
-  isAcquittedByPublicProsecutionOffice?: boolean | null
   defendantHasRequestedAppeal?: boolean | null
   hash?: string
   hashAlgorithm?: HashAlgorithm

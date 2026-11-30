@@ -60,10 +60,5 @@ export class UpdateVerdictDto {
   @IsOptional()
   @IsBoolean()
   @ApiPropertyOptional({ type: Boolean })
-  isAcquittedByPublicProsecutionOffice?: boolean
-
-  @IsOptional()
-  @IsBoolean()
-  @ApiPropertyOptional({ type: Boolean })
   defendantHasRequestedAppeal?: boolean
 }

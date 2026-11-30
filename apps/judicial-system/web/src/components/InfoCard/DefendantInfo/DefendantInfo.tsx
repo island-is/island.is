@@ -155,6 +155,8 @@ export const DefendantInfo: FC<DefendantInfoProps> = (props) => {
     isPublicProsecutionOffice: isPublicProsecutionOfficeUser(user),
     indictmentRulingDecision,
     isClosedWithoutEnforcement: defendant.isClosedWithoutEnforcement,
+    isAcquittedByPublicProsecutionOffice:
+      defendant.isAcquittedByPublicProsecutionOffice,
   })
 
   return (

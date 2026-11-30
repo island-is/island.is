@@ -113,7 +113,7 @@ export const publicProsecutionOfficeIndictmentsReviewedWhereOptions =
                         FROM verdict
                         WHERE verdict.defendant_id = "defendants".id
                           AND verdict.service_requirement = '${ServiceRequirement.NOT_REQUIRED}'
-                          AND verdict.is_acquitted_by_public_prosecution_office IS NOT TRUE
+                          AND "defendants".is_acquitted_by_public_prosecution_office IS NOT TRUE
                           AND verdict.defendant_has_requested_appeal IS NOT TRUE
                           AND verdict.appeal_date IS NULL
                           AND verdict.created = (
@@ -130,7 +130,7 @@ export const publicProsecutionOfficeIndictmentsReviewedWhereOptions =
                     FROM verdict
                     WHERE verdict.defendant_id = "defendants".id
                       AND verdict.service_requirement IN ('${ServiceRequirement.REQUIRED}', '${ServiceRequirement.NOT_APPLICABLE}')
-                      AND verdict.is_acquitted_by_public_prosecution_office IS NOT TRUE
+                      AND "defendants".is_acquitted_by_public_prosecution_office IS NOT TRUE
                       AND verdict.defendant_has_requested_appeal IS NOT TRUE
                       AND verdict.appeal_date IS NULL
                       AND (verdict.service_date IS NULL OR verdict.service_date >= ${APPEAL_WINDOW_CUTOFF})
@@ -185,7 +185,7 @@ export const publicProsecutionOfficeIndictmentsAppealPeriodExpiredWhereOptions =
                         FROM verdict
                         WHERE verdict.defendant_id = "defendants".id
                           AND verdict.service_requirement = '${ServiceRequirement.NOT_REQUIRED}'
-                          AND verdict.is_acquitted_by_public_prosecution_office IS NOT TRUE
+                          AND "defendants".is_acquitted_by_public_prosecution_office IS NOT TRUE
                           AND verdict.defendant_has_requested_appeal IS NOT TRUE
                           AND verdict.appeal_date IS NULL
                           AND verdict.created = (
@@ -202,7 +202,7 @@ export const publicProsecutionOfficeIndictmentsAppealPeriodExpiredWhereOptions =
                     FROM verdict
                     WHERE verdict.defendant_id = "defendants".id
                       AND verdict.service_requirement IN ('${ServiceRequirement.REQUIRED}', '${ServiceRequirement.NOT_APPLICABLE}')
-                      AND verdict.is_acquitted_by_public_prosecution_office IS NOT TRUE
+                      AND "defendants".is_acquitted_by_public_prosecution_office IS NOT TRUE
                       AND verdict.defendant_has_requested_appeal IS NOT TRUE
                       AND verdict.appeal_date IS NULL
                       AND verdict.service_date < ${APPEAL_WINDOW_CUTOFF}
@@ -314,7 +314,7 @@ export const publicProsecutionOfficeIndictmentsAcquittedWhereOptions =
               SELECT 1
               FROM verdict
               WHERE verdict.defendant_id = defendants.id
-                AND verdict.is_acquitted_by_public_prosecution_office = TRUE
+                AND defendants.is_acquitted_by_public_prosecution_office = TRUE
                 AND verdict.appeal_date IS NULL
                 AND verdict.created = (
                     SELECT MAX(v2.created)

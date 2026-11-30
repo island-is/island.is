@@ -20,6 +20,7 @@ query Case($input: CaseQueryInput!) {
       isClosedWithoutEnforcement
       closedWithoutEnforcementDate
       publicProsecutorIsRegisteredInPoliceSystem
+      isAcquittedByPublicProsecutionOffice
       isDrivingLicenseSuspended
       subpoenas {
         ...SubpoenaFields
@@ -42,7 +43,6 @@ query Case($input: CaseQueryInput!) {
         deliveredToDefenderNationalId
         servedBy
         isDefaultJudgement
-        isAcquittedByPublicProsecutionOffice
         defendantHasRequestedAppeal
       }
       connectedCases {

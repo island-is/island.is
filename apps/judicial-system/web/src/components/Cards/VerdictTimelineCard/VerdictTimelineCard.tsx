@@ -479,7 +479,7 @@ const VerdictTimelineCard: FC<Props> = (props) => {
                 },
               ]
             : []),
-          ...(!verdict?.isAcquittedByPublicProsecutionOffice &&
+          ...(!defendant.isAcquittedByPublicProsecutionOffice &&
           !verdict?.defendantHasRequestedAppeal &&
           !defendant.isSentToPrisonAdmin &&
           !defendant.isClosedWithoutEnforcement &&
@@ -532,17 +532,17 @@ const VerdictTimelineCard: FC<Props> = (props) => {
             ? [
                 {
                   title: `${
-                    verdict?.isAcquittedByPublicProsecutionOffice
+                    defendant.isAcquittedByPublicProsecutionOffice
                       ? 'Afskrá'
                       : 'Skrá'
                   } sýknudóm`,
                   onClick: () => {
-                    setAndSendVerdictToServer(
+                    setAndSendDefendantToServer(
                       {
                         caseId: workingCase.id,
                         defendantId: defendant.id,
                         isAcquittedByPublicProsecutionOffice:
-                          !verdict?.isAcquittedByPublicProsecutionOffice,
+                          !defendant.isAcquittedByPublicProsecutionOffice,
                       },
                       setWorkingCase,
                     )
@@ -551,7 +551,7 @@ const VerdictTimelineCard: FC<Props> = (props) => {
               ]
             : []),
           ...(Boolean(verdict) &&
-          !verdict?.isAcquittedByPublicProsecutionOffice &&
+          !defendant.isAcquittedByPublicProsecutionOffice &&
           !defendant.isClosedWithoutEnforcement
             ? [
                 {

@@ -180,5 +180,10 @@ export class UpdateDefendantInput {
   @Allow()
   @IsOptional()
   @Field(() => Boolean, { nullable: true })
+  readonly isAcquittedByPublicProsecutionOffice?: boolean
+
+  @Allow()
+  @IsOptional()
+  @Field(() => Boolean, { nullable: true })
   readonly isClosedWithoutEnforcement?: boolean
 }

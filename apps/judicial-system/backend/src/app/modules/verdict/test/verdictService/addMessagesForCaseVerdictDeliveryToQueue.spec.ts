@@ -81,7 +81,6 @@ describe('VerdictService - addMessagesForCaseVerdictDeliveryToQueue', () => {
         isDefaultJudgement: false,
         appealDate: undefined,
         defendantHasRequestedAppeal: undefined,
-        isAcquittedByPublicProsecutionOffice: undefined,
       },
       { transaction },
     )
@@ -129,9 +128,9 @@ describe('VerdictService - addMessagesForCaseVerdictDeliveryToQueue', () => {
 
   // Everything that asks what became of a judgment reads the defendant's latest
   // verdict - the appealed case lists and the read access that goes with them,
-  // "Áfrýjunarleyfi", "Sýknudómar". A replacement that dropped these would
-  // therefore read as if nothing had been recorded, silently, while the appeal,
-  // the leave request and the acquittal all still stand.
+  // and "Áfrýjunarleyfi". A replacement that dropped these would therefore read
+  // as if nothing had been recorded, silently, while the appeal and the leave
+  // request still stand.
   it('carries the office record of the judgment onto the replacement verdict', async () => {
     const appealDate = new Date('2026-02-03')
     const existingVerdict = {
@@ -143,7 +142,6 @@ describe('VerdictService - addMessagesForCaseVerdictDeliveryToQueue', () => {
       isDefaultJudgement: false,
       appealDate,
       defendantHasRequestedAppeal: true,
-      isAcquittedByPublicProsecutionOffice: true,
     } as unknown as Verdict
 
     const theCase = {
@@ -163,7 +161,6 @@ describe('VerdictService - addMessagesForCaseVerdictDeliveryToQueue', () => {
       expect.objectContaining({
         appealDate,
         defendantHasRequestedAppeal: true,
-        isAcquittedByPublicProsecutionOffice: true,
       }),
       { transaction },
     )

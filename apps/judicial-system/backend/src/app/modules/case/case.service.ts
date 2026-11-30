@@ -2228,6 +2228,7 @@ export class CaseService {
               isClosedWithoutEnforcement: false,
               indictmentReviewDecision: null,
               publicProsecutorIsRegisteredInPoliceSystem: null,
+              isAcquittedByPublicProsecutionOffice: null,
               isDrivingLicenseSuspended: null,
             },
             transaction,

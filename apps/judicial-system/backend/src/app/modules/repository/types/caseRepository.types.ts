@@ -1940,6 +1940,7 @@ export interface UpdateDefendant {
   alternativeServiceDescription?: string
   indictmentReviewDecision?: IndictmentCaseReviewDecision | null
   publicProsecutorIsRegisteredInPoliceSystem?: boolean | null
+  isAcquittedByPublicProsecutionOffice?: boolean | null
   isDrivingLicenseSuspended?: boolean | null
   isClosedWithoutEnforcement?: boolean
 }

@@ -229,5 +229,10 @@ export class UpdateDefendantDto {
   @IsOptional()
   @IsBoolean()
   @ApiPropertyOptional({ type: Boolean })
+  readonly isAcquittedByPublicProsecutionOffice?: boolean
+
+  @IsOptional()
+  @IsBoolean()
+  @ApiPropertyOptional({ type: Boolean })
   readonly isClosedWithoutEnforcement?: boolean
 }

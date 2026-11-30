@@ -27,7 +27,6 @@ type VerdictTagKey =
   | 'closedWithoutEnforcement'
 
 type DefendantVerdictTagInput = {
-  isAcquittedByPublicProsecutionOffice?: boolean | null
   defendantHasRequestedAppeal?: boolean | null
   isDefaultJudgement?: boolean | null
 }
@@ -135,11 +134,13 @@ export const getDefendantTagConfig = ({
   isPublicProsecutionOffice,
   indictmentRulingDecision,
   isClosedWithoutEnforcement,
+  isAcquittedByPublicProsecutionOffice,
 }: {
   verdict?: DefendantVerdictTagInput | null
   isPublicProsecutionOffice: boolean
   indictmentRulingDecision?: CaseIndictmentRulingDecision | null
   isClosedWithoutEnforcement?: boolean | null
+  isAcquittedByPublicProsecutionOffice?: boolean | null
 }): DefendantTagConfig | null => {
   if (isClosedWithoutEnforcement && isPublicProsecutionOffice) {
     return {
@@ -150,10 +151,7 @@ export const getDefendantTagConfig = ({
   }
 
   if (verdict) {
-    if (
-      verdict.isAcquittedByPublicProsecutionOffice &&
-      isPublicProsecutionOffice
-    ) {
+    if (isAcquittedByPublicProsecutionOffice && isPublicProsecutionOffice) {
       return {
         key: 'acquitted',
         label: 'Sýknudómur',

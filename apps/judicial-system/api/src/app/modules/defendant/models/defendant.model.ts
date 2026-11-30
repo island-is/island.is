@@ -173,6 +173,9 @@ export class Defendant {
   readonly publicProsecutorIsRegisteredInPoliceSystem?: boolean
 
   @Field(() => Boolean, { nullable: true })
+  readonly isAcquittedByPublicProsecutionOffice?: boolean
+
+  @Field(() => Boolean, { nullable: true })
   readonly isClosedWithoutEnforcement?: boolean
 
   @Field(() => String, { nullable: true })

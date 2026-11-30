@@ -1392,14 +1392,9 @@ const rulingType: CaseTableCellGenerator<TagValue> = {
   attributes: ['indictmentRulingDecision'],
   includes: {
     defendants: {
-      attributes: [],
+      attributes: ['isAcquittedByPublicProsecutionOffice'],
       includes: {
-        verdicts: {
-          attributes: [
-            'isDefaultJudgement',
-            'isAcquittedByPublicProsecutionOffice',
-          ],
-        },
+        verdicts: { attributes: ['isDefaultJudgement'] },
       },
     },
   },
@@ -1413,7 +1408,7 @@ const rulingType: CaseTableCellGenerator<TagValue> = {
       case CaseIndictmentRulingDecision.RULING: {
         if (
           isPublicProsecutionOfficeUser(user) &&
-          c.defendants?.[0]?.verdicts?.[0]?.isAcquittedByPublicProsecutionOffice
+          c.defendants?.[0]?.isAcquittedByPublicProsecutionOffice
         ) {
           return generateCell(
             { color: 'mint', text: 'Sýknudómur' },

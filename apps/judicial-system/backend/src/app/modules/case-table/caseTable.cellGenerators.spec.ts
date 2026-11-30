@@ -9,6 +9,7 @@ import {
   CaseState,
   DefendantEventType,
   IndictmentCaseReviewDecision,
+  InstitutionType,
   type User,
   UserRole,
   VerdictAppealStatus,
@@ -57,6 +58,57 @@ describe('indictment ruling decision cell generators', () => {
       )
 
     expect(cell.value).toBeUndefined()
+  })
+})
+
+describe('ruling type cell generator', () => {
+  const publicProsecutionOfficeUser = {
+    role: UserRole.PUBLIC_PROSECUTOR_STAFF,
+    institution: { type: InstitutionType.PUBLIC_PROSECUTORS_OFFICE },
+  } as User
+  const prosecutor = { role: UserRole.PROSECUTOR } as User
+
+  const ruling = (isAcquittedByPublicProsecutionOffice?: boolean) =>
+    ({
+      indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
+      defendants: [{ isAcquittedByPublicProsecutionOffice, verdicts: [{}] }],
+    } as unknown as CaseTableRowCase)
+
+  it('reads the acquittal from the defendant', () => {
+    expect(caseTableCellGenerators.rulingType.includes).toEqual({
+      defendants: {
+        attributes: ['isAcquittedByPublicProsecutionOffice'],
+        includes: { verdicts: { attributes: ['isDefaultJudgement'] } },
+      },
+    })
+  })
+
+  it('shows an acquittal to the public prosecution office', () => {
+    const cell = caseTableCellGenerators.rulingType.generate(
+      ruling(true),
+      publicProsecutionOfficeUser,
+    )
+
+    expect(cell.value).toEqual({ color: 'mint', text: 'Sýknudómur' })
+    expect(cell.sortValue).toBe('Sýknudómur')
+  })
+
+  it('shows a plain ruling to the public prosecution office when the defendant is not acquitted', () => {
+    const cell = caseTableCellGenerators.rulingType.generate(
+      ruling(false),
+      publicProsecutionOfficeUser,
+    )
+
+    expect(cell.value).toEqual({ color: 'darkerBlue', text: 'Dómur' })
+  })
+
+  it('does not show an acquittal to other users', () => {
+    const cell = caseTableCellGenerators.rulingType.generate(
+      ruling(true),
+      prosecutor,
+    )
+
+    expect(cell.value).toEqual({ color: 'darkerBlue', text: 'Dómur' })
   })
 })
 

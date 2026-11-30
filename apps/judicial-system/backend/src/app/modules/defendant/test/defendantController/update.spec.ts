@@ -139,6 +139,29 @@ describe('DefendantController - Update', () => {
     })
   })
 
+  describe('public prosecution office acquittal registered', () => {
+    const defendantUpdate = { isAcquittedByPublicProsecutionOffice: true }
+    const updatedDefendant = { ...defendant, ...defendantUpdate }
+    let then: Then
+
+    beforeEach(async () => {
+      const mockUpdate = mockDefendantRepositoryService.update as jest.Mock
+      mockUpdate.mockResolvedValueOnce(updatedDefendant)
+
+      then = await givenWhenThen(defendantUpdate, CaseType.INDICTMENT, uuid())
+    })
+
+    it('should store the acquittal on the defendant', () => {
+      expect(mockDefendantRepositoryService.update).toHaveBeenCalledWith(
+        caseId,
+        defendantId,
+        defendantUpdate,
+        { transaction },
+      )
+      expect(then.result).toBe(updatedDefendant)
+    })
+  })
+
   describe('defendant updated after case is delivered to court', () => {
     const defendantUpdate = { name: 'John Doe' }
     const updatedDefendant = { ...defendant, ...defendantUpdate }

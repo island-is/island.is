@@ -1945,6 +1945,7 @@ describe('CaseController - Update', () => {
         isClosedWithoutEnforcement: false,
         indictmentReviewDecision: null,
         publicProsecutorIsRegisteredInPoliceSystem: null,
+        isAcquittedByPublicProsecutionOffice: null,
         isDrivingLicenseSuspended: null,
       }
       expect(mockDefendantService.updateDatabaseDefendant).toHaveBeenCalledWith(
