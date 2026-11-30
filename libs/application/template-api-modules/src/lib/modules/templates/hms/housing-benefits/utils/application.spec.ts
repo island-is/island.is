@@ -1,4 +1,7 @@
-import { ApplicationWithAttachments } from '@island.is/application/types'
+import {
+  ApplicationWithAttachments,
+  FormValue,
+} from '@island.is/application/types'
 import { ExemptionType } from '@island.is/clients/hms-housing-benefits'
 import {
   collectApplicationFileEntries,
@@ -207,33 +210,67 @@ describe('mapApplicationToHousingBenefitsModel exemptionNumber', () => {
 })
 
 describe('getAssigneeExemptionNumber', () => {
-  it('maps the member reason when the exemption option is selected', () => {
+  const lease = {
+    getRentalAgreements: {
+      status: 'success',
+      data: [
+        {
+          contractId: 1,
+          contractProperty: [
+            { streetAndHouseNumber: 'Funafold 31', postalCode: 112 },
+          ],
+        },
+      ],
+    },
+  }
+  const memberRegistry = (streetAddress: string, postalCode: string) => ({
+    [`${MEMBER_ID}_assigneeNationalRegistry`]: {
+      status: 'success',
+      data: { address: { streetAddress, postalCode } },
+    },
+  })
+  const withMember = (
+    wrongHome: FormValue,
+    externalData: Record<string, unknown> = {},
+  ) => ({
+    answers: { rentalAgreement: { answer: '1' }, [MEMBER_ID]: { wrongHome } },
+    externalData: externalData as ApplicationWithAttachments['externalData'],
+  })
+
+  it('maps the member reason when the exemption option is selected and the address mismatches', () => {
     expect(
       getAssigneeExemptionNumber(
-        {
-          [MEMBER_ID]: {
-            wrongHome: {
-              legalDomicileOption: 'exemption',
-              exemptionReason: 'health',
-            },
-          },
-        },
+        withMember(
+          { legalDomicileOption: 'exemption', exemptionReason: 'health' },
+          { ...lease, ...memberRegistry('Önnur gata 1', '101') },
+        ),
         '010130-4929',
       ),
     ).toBe(ExemptionType.Illness)
   })
 
+  it('returns undefined when the member address now matches the lease (wrong-home section hidden)', () => {
+    expect(
+      getAssigneeExemptionNumber(
+        withMember(
+          { legalDomicileOption: 'exemption', exemptionReason: 'health' },
+          { ...lease, ...memberRegistry('Funafold 31', '112') },
+        ),
+        MEMBER_ID,
+      ),
+    ).toBeUndefined()
+  })
+
   it('returns undefined when a reason is left over but the national registry option is selected', () => {
     expect(
       getAssigneeExemptionNumber(
-        {
-          [MEMBER_ID]: {
-            wrongHome: {
-              legalDomicileOption: 'nationalRegistry',
-              exemptionReason: 'health',
-            },
+        withMember(
+          {
+            legalDomicileOption: 'nationalRegistry',
+            exemptionReason: 'health',
           },
-        },
+          { ...lease, ...memberRegistry('Önnur gata 1', '101') },
+        ),
         MEMBER_ID,
       ),
     ).toBeUndefined()
@@ -242,7 +279,13 @@ describe('getAssigneeExemptionNumber', () => {
   it("ignores the applicant's root-level exemption", () => {
     expect(
       getAssigneeExemptionNumber(
-        { legalDomicileOption: 'exemption', exemptionReason: 'work' },
+        {
+          answers: {
+            legalDomicileOption: 'exemption',
+            exemptionReason: 'work',
+          },
+          externalData: {},
+        },
         MEMBER_ID,
       ),
     ).toBeUndefined()

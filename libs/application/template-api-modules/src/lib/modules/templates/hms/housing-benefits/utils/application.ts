@@ -11,6 +11,7 @@ import {
 } from '@island.is/clients/hms-housing-benefits'
 import {
   getCompletedAssigneeNationalIdSet,
+  getAssigneeSubmittableExemptionReason,
   getRejectedAssigneeNationalIdsFromAnswers,
   LegalDomicileOption,
 } from '@island.is/application/templates/hms/housing-benefits'
@@ -159,12 +160,22 @@ export const getApplicantExemptionNumber = (
   answers: ApplicationWithAttachments['answers'],
 ): ExemptionType | undefined => getExemptionNumber(answers, '')
 
-/** A household member's exemption, chosen on their own wrong-home screen. */
+/**
+ * A household member's exemption, chosen on their own wrong-home screen. Only sent while that
+ * screen applies (their legal domicile does not match the lease); once it matches, an earlier
+ * exemption answer is an abandoned branch and is not sent.
+ */
 export const getAssigneeExemptionNumber = (
-  answers: ApplicationWithAttachments['answers'],
+  application: Pick<ApplicationWithAttachments, 'answers' | 'externalData'>,
   nationalId: string,
-): ExemptionType | undefined =>
-  getExemptionNumber(answers, `${normalizeNationalId(nationalId)}.wrongHome.`)
+): ExemptionType | undefined => {
+  const reason = getAssigneeSubmittableExemptionReason(
+    application.answers,
+    application.externalData,
+    normalizeNationalId(nationalId),
+  )
+  return reason ? EXEMPTION_REASON_TO_EXEMPTION_TYPE[reason] : undefined
+}
 
 const addUploadedFiles = (
   files: UploadedFile[] | undefined,
@@ -223,7 +234,7 @@ const getOptionalDescription = (
 }
 
 const getAssigneeHouseholdMemberFieldsFromAnswers = (
-  answers: ApplicationWithAttachments['answers'],
+  application: Pick<ApplicationWithAttachments, 'answers' | 'externalData'>,
   nationalId: string,
 ): Pick<
   HouseholdMember,
@@ -238,6 +249,7 @@ const getAssigneeHouseholdMemberFieldsFromAnswers = (
   | 'incomeDeclaration'
   | 'exemptionNumber'
 > => {
+  const { answers } = application
   const normalizedId = normalizeNationalId(nationalId)
   const email = getValueViaPath<string>(
     answers,
@@ -273,7 +285,7 @@ const getAssigneeHouseholdMemberFieldsFromAnswers = (
     answers,
     `${normalizedId}.incomeDeclarationTextField`,
   )?.trim()
-  const exemptionNumber = getAssigneeExemptionNumber(answers, nationalId)
+  const exemptionNumber = getAssigneeExemptionNumber(application, nationalId)
   return {
     ...(email ? { email } : {}),
     ...(phoneNumber ? { phoneNumber } : {}),
@@ -334,7 +346,7 @@ const getHouseholdMembersForSubmission = (
     seen.add(key)
     members.push({
       kennitala: key,
-      ...getAssigneeHouseholdMemberFieldsFromAnswers(application.answers, id),
+      ...getAssigneeHouseholdMemberFieldsFromAnswers(application, id),
     })
   }
 

@@ -11,6 +11,7 @@ import {
   doesAssigneeAddressMatchRentalContract,
 } from './rentalAgreementUtils'
 import {
+  getAssigneeExemptionReason,
   isAssigneeExemptionRequested,
   isNationalRegistryRefetchSelected,
 } from './utils'
@@ -60,6 +61,23 @@ export const canAssigneeProceed = (
 ) =>
   doesAssigneeAddressMatchRentalContract(answers, externalData, user) ||
   isAssigneeExemptionRequested(answers, user)
+
+/**
+ * The household member's exemption reason, but only while their wrong-home section is
+ * shown (their legal domicile does not match the lease). Once the address matches, the
+ * section is hidden and any exemption answered earlier is an abandoned branch: it must not
+ * be shown in overviews or sent to HMS. Used by both the template and the submit mapper.
+ */
+export const getAssigneeSubmittableExemptionReason = (
+  answers: FormValue,
+  externalData: ExternalData,
+  nationalId: string,
+): string | undefined => {
+  if (!isAssigneeExemptionRequested(answers, nationalId)) return undefined
+  if (doesAssigneeAddressMatchRentalContract(answers, externalData, nationalId))
+    return undefined
+  return getAssigneeExemptionReason(answers, nationalId)
+}
 
 export const assigneeUseMock = (
   answers: FormValue,

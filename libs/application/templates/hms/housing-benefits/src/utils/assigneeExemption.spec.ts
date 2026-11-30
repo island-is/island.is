@@ -3,6 +3,7 @@ import { dataSchema } from '../lib/dataSchema'
 import * as m from '../lib/messages'
 import {
   canAssigneeProceed,
+  getAssigneeSubmittableExemptionReason,
   shouldShowRefetchNationalRegistrySection,
 } from './conditions'
 import { assigneeAddressMatchOverviewItems } from './getOverviewItems'
@@ -125,6 +126,81 @@ describe('household member legal domicile exemption', () => {
     it('does not require a reason when the member chose the national registry option', () => {
       expect(
         reasonIssue(withWrongHome({ legalDomicileOption: 'nationalRegistry' })),
+      ).toBeUndefined()
+    })
+
+    const removedRow = {
+      nationalIdWithName: { nationalId: '010130-4929', name: 'Member' },
+      isRemoved: true,
+    }
+    const activeRow = {
+      nationalIdWithName: { nationalId: MEMBER_ID, name: 'Member' },
+    }
+
+    it('skips the bucket of a removed household member', () => {
+      expect(
+        reasonIssue({
+          ...withWrongHome({ legalDomicileOption: 'exemption' }),
+          householdMembersTableRepeater: [removedRow],
+        }),
+      ).toBeUndefined()
+    })
+
+    it('still validates a member who was removed and then re-added', () => {
+      expect(
+        reasonIssue({
+          ...withWrongHome({ legalDomicileOption: 'exemption' }),
+          householdMembersTableRepeater: [removedRow, activeRow],
+        }),
+      ).toBeDefined()
+    })
+  })
+
+  describe('getAssigneeSubmittableExemptionReason', () => {
+    const lease = {
+      getRentalAgreements: {
+        status: 'success',
+        data: [
+          {
+            contractId: 1,
+            contractProperty: [
+              { streetAndHouseNumber: 'Funafold 31', postalCode: 112 },
+            ],
+          },
+        ],
+      },
+    }
+    const registry = (streetAddress: string, postalCode: string) => ({
+      [`${MEMBER_ID}_assigneeNationalRegistry`]: {
+        status: 'success',
+        data: { address: { streetAddress, postalCode } },
+      },
+    })
+    const answers = {
+      rentalAgreement: { answer: '1' },
+      ...withWrongHome({
+        legalDomicileOption: 'exemption',
+        exemptionReason: 'work',
+      }),
+    }
+
+    it('returns the reason while the member address does not match the lease', () => {
+      expect(
+        getAssigneeSubmittableExemptionReason(
+          answers,
+          { ...lease, ...registry('Önnur gata 1', '101') } as never,
+          MEMBER_ID,
+        ),
+      ).toBe('work')
+    })
+
+    it('drops the reason once the address matches and the wrong-home section is hidden', () => {
+      expect(
+        getAssigneeSubmittableExemptionReason(
+          answers,
+          { ...lease, ...registry('Funafold 31', '112') } as never,
+          MEMBER_ID,
+        ),
       ).toBeUndefined()
     })
   })

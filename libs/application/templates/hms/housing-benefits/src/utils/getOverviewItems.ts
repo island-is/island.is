@@ -27,11 +27,8 @@ import {
   getSelectedContract,
   getSelectedLandlordForPayment,
 } from './rentalAgreementUtils'
-import {
-  getAssigneeExemptionReason,
-  isAssigneeExemptionRequested,
-  isExemptionRequested,
-} from './utils'
+import { isExemptionRequested } from './utils'
+import { getAssigneeSubmittableExemptionReason } from './conditions'
 import { getExemptionReasonLabel } from './exemptionOptions'
 
 const formatBankAccount = (
@@ -1126,8 +1123,13 @@ export const assigneeAddressMatchOverviewItems = (
     userNationalId,
   )
 
-  if (!matches && isAssigneeExemptionRequested(answers, userNationalId)) {
-    const reason = getAssigneeExemptionReason(answers, userNationalId)
+  // Same rule as the submit mapper: an exemption only counts while the address mismatches.
+  const reason = getAssigneeSubmittableExemptionReason(
+    answers,
+    externalData,
+    userNationalId,
+  )
+  if (reason) {
     return [
       {
         width: 'full',
@@ -1137,7 +1139,7 @@ export const assigneeAddressMatchOverviewItems = (
       {
         width: 'full',
         keyText: m.draftMessages.overviewSection.exemptionReason,
-        valueText: reason ? getExemptionReasonLabel(reason) : '',
+        valueText: getExemptionReasonLabel(reason),
       },
     ]
   }
