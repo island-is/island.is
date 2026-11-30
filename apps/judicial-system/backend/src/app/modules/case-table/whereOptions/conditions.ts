@@ -79,7 +79,9 @@ export const buildEventLogOrderCondition = (
 // verdict, and the court of appeals verdict if the case went there. Each
 // review ends in a decision per defendant, in a column of its own.
 const buildHasDefendantWithNullDecisionCondition = (
-  decisionColumn: 'indictment_review_decision' | 'appeal_verdict_review_decision',
+  decisionColumn:
+    | 'indictment_review_decision'
+    | 'appeal_verdict_review_decision',
   exists: boolean,
 ) =>
   Sequelize.literal(`

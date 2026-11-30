@@ -260,14 +260,17 @@ describe('public prosecution office lists after a verdict appeal', () => {
     CaseTableType.PUBLIC_PROSECUTION_OFFICE_INDICTMENTS_IN_REVIEW,
     CaseTableType.PUBLIC_PROSECUTION_OFFICE_INDICTMENTS_REVIEWED,
     CaseTableType.PUBLIC_PROSECUTION_OFFICE_INDICTMENTS_REQUESTED_APPEAL,
-  ])('asks %s for the decision only of a completed verdict appeal', async (tableType) => {
-    const sql = await membershipSql(tableType)
+  ])(
+    'asks %s for the decision only of a completed verdict appeal',
+    async (tableType) => {
+      const sql = await membershipSql(tableType)
 
-    expect(sql.split('"appeal_verdict_review_decision"')).toHaveLength(2)
-    expect(sql).toContain(
-      `( ${completedVerdictAppeal} AND "defendants"."appeal_verdict_review_decision"`,
-    )
-  })
+      expect(sql.split('"appeal_verdict_review_decision"')).toHaveLength(2)
+      expect(sql).toContain(
+        `( ${completedVerdictAppeal} AND "defendants"."appeal_verdict_review_decision"`,
+      )
+    },
+  )
 
   // The other lists say nothing about a completed verdict appeal. The list of
   // new cases needs no rule: a returning case already has a reviewer. For the

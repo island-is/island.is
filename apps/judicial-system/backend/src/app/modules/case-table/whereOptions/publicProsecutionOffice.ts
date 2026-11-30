@@ -103,8 +103,7 @@ const districtCourtVerdictIsWithinAppealWindow = {
   [Op.and]: [
     { indictment_review_decision: IndictmentCaseReviewDecision.ACCEPT },
     {
-      '$Case.indictment_ruling_decision$':
-        CaseIndictmentRulingDecision.RULING,
+      '$Case.indictment_ruling_decision$': CaseIndictmentRulingDecision.RULING,
       [Op.or]: [
         {
           [Op.and]: [

@@ -81,7 +81,11 @@ describe('public prosecution review lists', () => {
         ),
       )
 
-      expect(terms.startsWith(`((${isReviewer} AND ${undecided('indictment_review_decision')}`)).toBe(true)
+      expect(
+        terms.startsWith(
+          `((${isReviewer} AND ${undecided('indictment_review_decision')}`,
+        ),
+      ).toBe(true)
       expect(terms).toContain(
         ` OR (${isReturned} AND ${undecided('appeal_verdict_review_decision')}`,
       )
@@ -110,9 +114,15 @@ describe('public prosecution review lists', () => {
         ),
       )
 
-      expect(terms.startsWith(`((${isReviewer} AND NOT ${undecided('indictment_review_decision')}`)).toBe(true)
+      expect(
+        terms.startsWith(
+          `((${isReviewer} AND NOT ${undecided('indictment_review_decision')}`,
+        ),
+      ).toBe(true)
       expect(terms).toContain(
-        ` OR (${isReturned} AND NOT ${undecided('appeal_verdict_review_decision')}`,
+        ` OR (${isReturned} AND NOT ${undecided(
+          'appeal_verdict_review_decision',
+        )}`,
       )
     })
 
@@ -162,9 +172,10 @@ describe('public prosecution review lists', () => {
         caseTableWhereOptions[tableType](user).displayCases,
       ).map(
         (row) =>
-          caseTableCellGenerators[
-            caseTables[tableType].columnKeys[0]
-          ].generate(row, user).value,
+          caseTableCellGenerators[caseTables[tableType].columnKeys[0]].generate(
+            row,
+            user,
+          ).value,
       )
 
     const lists = [
