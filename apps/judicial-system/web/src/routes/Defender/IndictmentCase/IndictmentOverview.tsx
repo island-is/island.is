@@ -13,7 +13,6 @@ import {
 } from '@island.is/judicial-system/consts'
 import {
   formatDate,
-  normalizeAndFormatNationalId,
 } from '@island.is/judicial-system/formatters'
 import {
   Feature,
@@ -80,6 +79,7 @@ import type { VerdictAppealAction } from './verdictAppealActions.logic'
 import {
   canDefenderFileVerdictStatementOf,
   getVerdictAppealActions,
+  isConfirmedAppealDefenderOf,
   isVerdictAppealOpen,
 } from './verdictAppealActions.logic'
 
@@ -146,22 +146,8 @@ const IndictmentOverview: FC = () => {
   const [acceptingVerdictFor, setAcceptingVerdictFor] = useState<Defendant>()
   const caseHasBeenReceivedByCourt = workingCase.state === CaseState.RECEIVED
   const latestDate = workingCase.courtDate ?? workingCase.arraignmentDate
-
   const caseIsClosed = isCompletedCase(workingCase.state)
-  const normalizedUserNationalId = normalizeAndFormatNationalId(
-    user?.nationalId,
-  )
-  const isAppealDefender = Boolean(
-    workingCase.defendants?.some(
-      (defendant) =>
-        defendant.isAppealDefenderConfirmed &&
-        !defendant.isAppealDefenderWaived &&
-        defendant.appealDefenderNationalId &&
-        normalizedUserNationalId.includes(defendant.appealDefenderNationalId),
-    ),
-  )
-  const isDefendantDefender =
-    isCaseDefendantDefender(user, workingCase) || isAppealDefender
+  const isDefendantDefender = isCaseDefendantDefender(user, workingCase)
   // Verdict service / stance details belong to defendants only.
   const canSeeDefendantVerdictServiceInfo = isDefendantDefender
 
@@ -219,26 +205,39 @@ const IndictmentOverview: FC = () => {
   const shouldShowDefenderVerdictTimelineCard = (
     defendant: Defendant,
   ): boolean => {
-    if (!canSeeDefendantVerdictServiceInfo) {
-      return false
-    }
-
     if (!defendant.verdict) {
       return false
     }
 
-    if (hasVerdictServiceDecision(defendant.verdict)) {
+    const canFileVerdictStatement = canDefenderFileVerdictStatementOf(
+      workingCase,
+      defendant,
+      user,
+    )
+    const isAppealDefenderOfDefendant = isConfirmedAppealDefenderOf(
+      user,
+      defendant,
+    )
+
+    if (
+      canSeeDefendantVerdictServiceInfo &&
+      hasVerdictServiceDecision(defendant.verdict)
+    ) {
       return true
     }
 
     // Statement CTA / filed status without a service decision — keep the card
     // after filing so "Greinargerð send" remains visible.
-    if (canDefenderFileVerdictStatementOf(workingCase, defendant, user)) {
+    if (canFileVerdictStatement) {
       return true
     }
 
     const appeal = workingCase.verdictAppealCase
     if (!isVerdictAppealOpen(appeal)) {
+      return false
+    }
+
+    if (!isAppealDefenderOfDefendant) {
       return false
     }
 
@@ -416,7 +415,16 @@ const IndictmentOverview: FC = () => {
                           dataTestId="defenderVerdictTimelineCard"
                         >
                           <DefenderVerdictTimelineCard
-                            defendant={defendant}
+                            defendant={
+                              canSeeDefendantVerdictServiceInfo
+                                ? defendant
+                                : {
+                                    ...defendant,
+                                    verdict: defendant.verdict
+                                      ? { id: defendant.verdict.id }
+                                      : undefined,
+                                  }
+                            }
                             verdictAppealCase={workingCase.verdictAppealCase}
                             contextMenuItems={getVerdictTimelineMenuItems(
                               defendant,

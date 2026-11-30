@@ -464,6 +464,7 @@ describe('Defender IndictmentOverview', () => {
     expect(screen.queryAllByTestId('defenderVerdictTimelineCard')).toHaveLength(
       0,
     )
+    expect(screen.queryByText(/^Dómur birtur - /)).not.toBeInTheDocument()
     expect(screen.queryByText(/Sent til fullnustu/)).not.toBeInTheDocument()
   })
 
@@ -657,9 +658,19 @@ describe('Defender IndictmentOverview', () => {
       const timelineCards = await screen.findAllByTestId(
         'defenderVerdictTimelineCard',
       )
+      expect(timelineCards).toHaveLength(1)
+      const menuButton = menuButtonOf(timelineCards[0])
+
+      if (!menuButton) {
+        throw new Error('The card has no menu')
+      }
+
+      await userEvent.click(menuButton)
 
       expect(menuButtonOf(timelineCards[0])).toBeInTheDocument()
-      expect(menuButtonOf(timelineCards[1])).not.toBeInTheDocument()
+      expect(await screen.findByText('Senda greinargerð')).toBeInTheDocument()
+      expect(screen.queryByText('Áfrýja dómi')).not.toBeInTheDocument()
+      expect(screen.queryByText('Una dómi')).not.toBeInTheDocument()
       expect(screen.queryByText('Dómur áfrýjaður')).not.toBeInTheDocument()
     })
 
