@@ -38,9 +38,9 @@ export const estatesMessages = defineMessages({
     id: 'sp.estates:status-finished',
     defaultMessage: 'Lokið',
   },
-  view: {
-    id: 'sp.estates:view',
-    defaultMessage: 'Skoða',
+  stepNotCompleted: {
+    id: 'sp.estates:step-not-completed',
+    defaultMessage: 'Ekki lokið',
   },
   resultCount: {
     id: 'sp.estates:result-count',
@@ -51,7 +51,6 @@ export const estatesMessages = defineMessages({
     defaultMessage: 'Engin dánarbú fundust',
   },
 
-  // Detail screen
   basicInfoTitle: {
     id: 'sp.estates:basic-info-title',
     defaultMessage: 'Grunnupplýsingar dánarbús',
@@ -102,7 +101,6 @@ export const estatesMessages = defineMessages({
     defaultMessage: 'Opna skjöl',
   },
 
-  // Files screen
   filesIntro: {
     id: 'sp.estates:files-intro',
     defaultMessage:

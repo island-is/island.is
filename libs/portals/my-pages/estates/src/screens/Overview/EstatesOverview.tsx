@@ -151,10 +151,8 @@ export const EstatesOverview = () => {
                 outlined: true,
               }}
               cta={{
-                label: formatMessage(em.view),
-                ariaLabel: `${formatMessage(em.view)}: ${
-                  estate.nameOfDeceased
-                }`,
+                label: formatMessage(m.view),
+                ariaLabel: `${formatMessage(m.view)}: ${estate.nameOfDeceased}`,
                 variant: 'text',
                 icon: 'arrowForward',
                 onClick: () =>

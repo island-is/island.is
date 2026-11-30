@@ -79,18 +79,7 @@ query EstateDetail($input: EstatesCaseInput!) {
       }
     }
     documents {
-      name
-      documentTypeDescription
-      documentDate
-      availability
-      islandIsDocumentId
-      downloadServiceUrl
-      requestAction {
-        type
-        label
-        url
-        method
-      }
+      ...EstateDocumentFragment
     }
   }
 }

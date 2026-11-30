@@ -9,7 +9,7 @@ import {
   ScopesGuard,
   type User,
 } from '@island.is/auth-nest-tools'
-import { Audit } from '@island.is/nest/audit'
+import { Audit, AuditService } from '@island.is/nest/audit'
 import { CodeOwner } from '@island.is/nest/core'
 import {
   FeatureFlag,
@@ -32,7 +32,10 @@ import { EstatesDomainService } from './estates.service'
 @Audit({ namespace: '@island.is/api/estates' })
 @Resolver(() => Estate)
 export class EstatesResolver {
-  constructor(private readonly estatesService: EstatesDomainService) {}
+  constructor(
+    private readonly estatesService: EstatesDomainService,
+    private readonly auditService: AuditService,
+  ) {}
 
   @Query(() => EstatesCollection, {
     name: 'estates',
@@ -47,15 +50,22 @@ export class EstatesResolver {
     name: 'estate',
     nullable: true,
   })
-  @Audit()
-  async estate(
+  estate(
     @CurrentUser() user: User,
     @Args('input') input: CaseInput,
   ): Promise<EstateCase | null> {
-    return this.estatesService.getEstateCase(
-      user,
-      input.caseId,
-      input.locale ?? LocaleEnum.Is,
+    return this.auditService.auditPromise<EstateCase | null>(
+      {
+        auth: user,
+        namespace: '@island.is/api/estates',
+        action: 'estate',
+        resources: input.caseId,
+      },
+      this.estatesService.getEstateCase(
+        user,
+        input.caseId,
+        input.locale ?? LocaleEnum.Is,
+      ),
     )
   }
 }

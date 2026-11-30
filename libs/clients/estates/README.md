@@ -4,7 +4,7 @@ NestJS client library for the Syslumenn (District Commissioners) `islandisestate
 
 ## Overview
 
-This client exposes estate-related endpoints from the Syslumenn X-Road service. It follows the same provider/module pattern as `@island.is/clients/district-commissioners-licenses`.
+This client exposes estate-related endpoints from the Syslumenn X-Road service. It uses the hey-api generated client (`gen/fetch`), configured with `client.setConfig` and a `createEnhancedFetch` token-exchange fetch.
 
 ## Prerequisites
 
@@ -14,11 +14,11 @@ This client exposes estate-related endpoints from the Syslumenn X-Road service. 
 
 ## X-Road Path
 
-| Environment | Path |
-|-------------|------|
-| dev | `IS-DEV/GOV/10016/Syslumenn-Protected/IslandMinarSidur` |
-| staging | `IS-TEST/GOV/10016/Syslumenn-Protected/IslandMinarSidur` |
-| prod | `IS/GOV/5512201410/Syslumenn-Protected/IslandMinarSidur` |
+| Environment | Path                                                     |
+| ----------- | -------------------------------------------------------- |
+| dev         | `IS-DEV/GOV/10016/Syslumenn-Protected/IslandMinarSidur`  |
+| staging     | `IS-TEST/GOV/10016/Syslumenn-Protected/IslandMinarSidur` |
+| prod        | `IS/GOV/5512201410/Syslumenn-Protected/IslandMinarSidur` |
 
 ## Generating the API client
 
@@ -32,7 +32,7 @@ nx run clients-estates:codegen/backend-client
 
 ## Usage
 
-Import `EstatesClientModule` in your NestJS domain module and inject `EstatesService`:
+Import `EstatesClientModule` in your NestJS domain module and inject `EstatesClientService`:
 
 ```typescript
 import { EstatesClientModule } from '@island.is/clients/estates'
@@ -47,11 +47,11 @@ Register `EstatesClientConfig` in `apps/api/src/app/app.module.ts` under `Config
 
 ## Configuration
 
-| Env var | Default (dev) |
-|---------|--------------|
+| Env var              | Default (dev)                                           |
+| -------------------- | ------------------------------------------------------- |
 | `XROAD_ESTATES_PATH` | `IS-DEV/GOV/10016/Syslumenn-Protected/IslandMinarSidur` |
 
 ## Notes
 
-- The `gen/fetch/` directory contains stub files. Run the codegen steps above once the X-Road proxy is available to replace them with real generated code.
-- The scope placeholder uses `DistrictCommissionersScope.dcLicensesScope` — update once an estates-specific OAuth scope is defined by the API team.
+- `gen/fetch/` is generated from `src/clientConfig.json` by `codegen/backend-client` — don't edit it by hand.
+- Token exchange requests `DistrictCommissionersScope.estatesScope` (`@syslumenn.is/danarbu`).

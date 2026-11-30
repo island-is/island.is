@@ -79,10 +79,7 @@ export const mapToEstatesCase = (
       title: resolveText(d.title, locale),
       name: mapFieldValue(d.name, locale),
       nationalId: mapFieldValue(d.sid, locale),
-      dateOfDeath:
-        d.dateOfDeath?.value instanceof Date
-          ? mapFieldValue(d.dateOfDeath, locale)
-          : undefined,
+      dateOfDeath: mapFieldValue(d.dateOfDeath, locale),
     }
   })()
 
@@ -99,7 +96,7 @@ export const mapToEstatesCase = (
     const m = c.estateManager
     if (!m?.name) return undefined
     return {
-      name: m.name ?? undefined,
+      name: m.name,
     }
   })()
 
@@ -116,20 +113,18 @@ export const mapToEstatesCase = (
           isOpen: c.status.isOpen,
         }
       : undefined,
-    nextSteps: c.nextSteps
-      ?.map((s) => ({
-        code: s.code ?? undefined,
-        description: resolveText(s.description, locale),
-        detailedDescription: resolveText(s.detailedDescription, locale),
-        stepStatus: s.stepStatus
-          ? {
-              code: s.stepStatus.code ?? undefined,
-              text: resolveText(s.stepStatus.text, locale),
-            }
-          : undefined,
-        action: mapAction(s.action, locale),
-      }))
-      .filter(isDefined),
+    nextSteps: c.nextSteps?.map((s) => ({
+      code: s.code ?? undefined,
+      description: resolveText(s.description, locale),
+      detailedDescription: resolveText(s.detailedDescription, locale),
+      stepStatus: s.stepStatus
+        ? {
+            code: s.stepStatus.code ?? undefined,
+            text: resolveText(s.stepStatus.text, locale),
+          }
+        : undefined,
+      action: mapAction(s.action, locale),
+    })),
     deadline: c.deadline
       ? {
           description: resolveText(c.deadline.description, locale),
@@ -144,31 +139,27 @@ export const mapToEstatesCase = (
     progress: c.progress
       ? {
           title: resolveText(c.progress.title, locale),
-          steps: c.progress.steps
-            ?.map((s) => ({
-              order: s.order ?? undefined,
-              code: s.code ?? undefined,
-              state: s.state ?? undefined,
-              completedDate: toCompletedDate(s.completedDate),
-              description: resolveText(s.description, locale),
-              information: resolveText(s.information, locale),
-              action: mapAction(s.action, locale),
-            }))
-            .filter(isDefined),
+          steps: c.progress.steps?.map((s) => ({
+            order: s.order ?? undefined,
+            code: s.code ?? undefined,
+            state: s.state ?? undefined,
+            completedDate: toCompletedDate(s.completedDate),
+            description: resolveText(s.description, locale),
+            information: resolveText(s.information, locale),
+            action: mapAction(s.action, locale),
+          })),
         }
       : undefined,
-    inheritors: c.inheritors
-      ?.map((i) => ({
-        name: i.person?.name ?? undefined,
-        nationalId: i.person?.sid ?? undefined,
-        relation: i.relation
-          ? {
-              code: i.relation.code ?? undefined,
-              text: resolveText(i.relation.text, locale),
-            }
-          : undefined,
-      }))
-      .filter(isDefined),
+    inheritors: c.inheritors?.map((i) => ({
+      name: i.person?.name ?? undefined,
+      nationalId: i.person?.sid ?? undefined,
+      relation: i.relation
+        ? {
+            code: i.relation.code ?? undefined,
+            text: resolveText(i.relation.text, locale),
+          }
+        : undefined,
+    })),
     documents: c.documents
       ?.map((d) => ({
         name: d.name ?? undefined,
@@ -181,7 +172,6 @@ export const mapToEstatesCase = (
           : undefined,
         requestAction: mapAction(d.requestAction, locale),
       }))
-      .filter(isDefined)
       .sort(
         (a, b) =>
           (b.documentDate?.getTime() ?? 0) - (a.documentDate?.getTime() ?? 0),

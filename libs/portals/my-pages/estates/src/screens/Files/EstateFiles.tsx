@@ -4,7 +4,6 @@ import { useDebounce } from 'react-use'
 
 import { LocaleEnum } from '@island.is/api/schema'
 import {
-  ActionCard,
   Box,
   GridColumn,
   GridRow,
@@ -15,7 +14,6 @@ import {
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   CardLoader,
-  formatDateOnly,
   IntroWrapper,
   LinkButton,
   m,
@@ -24,6 +22,7 @@ import {
 } from '@island.is/portals/my-pages/core'
 import { Problem } from '@island.is/react-spa/shared'
 
+import { EstateDocumentCard } from '../../components/EstateDocumentCard/EstateDocumentCard'
 import { estatesMessages as em } from '../../lib/messages'
 import { useEstateFilesQuery } from './EstateFiles.generated'
 
@@ -132,59 +131,13 @@ export const EstateFiles = () => {
 
       {!loading && !error && filtered.length > 0 && (
         <Stack space={3}>
-          {filtered.map((doc, i) => {
-            const downloadUrl = doc.downloadServiceUrl
-            const url = doc.requestAction?.url
-            const label = doc.requestAction?.label ?? ''
-            return (
-              <ActionCard
-                key={doc.islandIsDocumentId ?? i}
-                heading={doc.name ?? ''}
-                text={
-                  doc.documentDate
-                    ? formatDateOnly(doc.documentDate)
-                    : undefined
-                }
-                tag={
-                  doc.availability
-                    ? // TODO: map availability to tag variant once the values are known (Vantar red, Beðið yellow, Móttekið mint)
-                      {
-                        label: doc.availability,
-                        variant: 'blue',
-                        outlined: true,
-                      }
-                    : undefined
-                }
-                cta={
-                  downloadUrl
-                    ? {
-                        label: formatMessage(m.view),
-                        ariaLabel: doc.name
-                          ? `${formatMessage(m.view)}: ${doc.name}`
-                          : formatMessage(m.view),
-                        variant: 'text',
-                        icon: 'copy',
-                        iconType: 'outline',
-                        onClick: () =>
-                          setActivePdf({
-                            url: downloadUrl,
-                            title: doc.name ?? undefined,
-                          }),
-                      }
-                    : url
-                    ? {
-                        label,
-                        ariaLabel: doc.name ? `${label}: ${doc.name}` : label,
-                        variant: 'text',
-                        icon: 'arrowForward',
-                        onClick: () =>
-                          window.open(url, '_blank', 'noopener,noreferrer'),
-                      }
-                    : undefined
-                }
-              />
-            )
-          })}
+          {filtered.map((doc, i) => (
+            <EstateDocumentCard
+              key={doc.islandIsDocumentId ?? i}
+              document={doc}
+              onView={setActivePdf}
+            />
+          ))}
         </Stack>
       )}
 

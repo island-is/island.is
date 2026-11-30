@@ -87,10 +87,38 @@ describe('EstatesDocumentsController — getEstateDocumentPdf', () => {
     expect(res.status).toBe(200)
     expect(res.headers['content-type']).toContain('application/pdf')
     expect(res.headers['content-disposition']).toContain(
-      `danarbu-skjal-${DOCUMENT_ID}.pdf`,
+      'filename="erfdaskra.pdf"',
     )
     expect(res.headers['content-disposition']).not.toContain('1234567890')
     expect(res.headers['x-content-type-options']).toBe('nosniff')
+  })
+
+  it('falls back to a document-id file name when the upstream file name is null', async () => {
+    fakeEstatesClient.getDocument.mockResolvedValue({
+      fileName: null,
+      documentContentBase64: Buffer.from('%PDF-1.4 fake').toString('base64'),
+    })
+
+    const res = await post()
+
+    expect(res.status).toBe(200)
+    expect(res.headers['content-disposition']).toContain(
+      `danarbu-skjal-${DOCUMENT_ID}.pdf`,
+    )
+  })
+
+  it('sanitises the upstream file name in the content-disposition header', async () => {
+    fakeEstatesClient.getDocument.mockResolvedValue({
+      fileName: 'Erfðaskrá 1.pdf',
+      documentContentBase64: Buffer.from('%PDF-1.4 fake').toString('base64'),
+    })
+
+    const res = await post()
+
+    expect(res.status).toBe(200)
+    expect(res.headers['content-disposition']).toContain(
+      'filename="Erf_askr__1.pdf"',
+    )
   })
 
   it('maps a null document to a 404 problem+json response, without auditing', async () => {

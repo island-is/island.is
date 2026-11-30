@@ -4,7 +4,6 @@ import { useParams } from 'react-router-dom'
 import { LocaleEnum } from '@island.is/api/schema'
 import {
   AccordionItem,
-  ActionCard,
   AlertMessage,
   Box,
   FormStepperThemes,
@@ -16,6 +15,7 @@ import {
   Table as T,
   Tag,
   Text,
+  VisuallyHidden,
 } from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
@@ -29,6 +29,7 @@ import {
 } from '@island.is/portals/my-pages/core'
 import { Problem } from '@island.is/react-spa/shared'
 
+import { EstateDocumentCard } from '../../components/EstateDocumentCard/EstateDocumentCard'
 import { estatesMessages as em } from '../../lib/messages'
 import { EstatesPaths } from '../../lib/paths'
 import { useEstateDetailQuery } from './EstateDetail.generated'
@@ -115,7 +116,6 @@ export const EstateDetail = () => {
 
       {estate && (
         <>
-          {/* Section 1 — Grunnupplýsingar */}
           <Text as="h2" variant="eyebrow" color="purple400" marginBottom={2}>
             {formatMessage(em.basicInfoTitle)}
           </Text>
@@ -187,7 +187,6 @@ export const EstateDetail = () => {
             </Box>
           </Box>
 
-          {/* Section 2 — Næstu skref + Frestur */}
           {(!!estate.nextSteps?.length || !!estate.deadline) && (
             <Box marginBottom={4}>
               <GridRow>
@@ -223,14 +222,15 @@ export const EstateDetail = () => {
                             {estate.nextSteps[0].stepStatus.text}
                           </Tag>
                         )}
-                        {estate.nextSteps[0].action?.url && (
-                          <LinkButton
-                            to={estate.nextSteps[0].action.url}
-                            text={estate.nextSteps[0].action.label ?? ''}
-                            icon="arrowForward"
-                            variant="text"
-                          />
-                        )}
+                        {estate.nextSteps[0].action?.url &&
+                          estate.nextSteps[0].action.label && (
+                            <LinkButton
+                              to={estate.nextSteps[0].action.url}
+                              text={estate.nextSteps[0].action.label}
+                              icon="arrowForward"
+                              variant="text"
+                            />
+                          )}
                       </Box>
                     </Box>
                   </GridColumn>
@@ -273,17 +273,18 @@ export const EstateDetail = () => {
             </Box>
           )}
 
-          {/* Section 3 — Framvinda skipta */}
           {!!estate.progress?.steps?.length && (
             <>
-              <Text
-                as="h2"
-                variant="eyebrow"
-                color="purple400"
-                marginBottom={2}
-              >
-                {estate.progress?.title}
-              </Text>
+              {estate.progress.title && (
+                <Text
+                  as="h2"
+                  variant="eyebrow"
+                  color="purple400"
+                  marginBottom={2}
+                >
+                  {estate.progress.title}
+                </Text>
+              )}
               <Box
                 border="standard"
                 borderRadius="large"
@@ -295,7 +296,40 @@ export const EstateDetail = () => {
                     const isComplete = step.completedDate != null
                     const title = step.description ?? ''
                     const date = formatDate(step.completedDate)
-                    const hasDetail = !!(step.information || step.action?.url)
+                    const action =
+                      step.action?.url && step.action.label
+                        ? step.action
+                        : undefined
+                    const hasDetail = !!(step.information || action)
+                    const status = formatMessage(
+                      isComplete ? em.statusFinished : em.stepNotCompleted,
+                    )
+                    const detail = step.information ? (
+                      <AlertMessage
+                        type="info"
+                        message={step.information}
+                        action={
+                          action?.url && action.label ? (
+                            <LinkButton
+                              to={action.url}
+                              text={action.label}
+                              variant="text"
+                              icon="open"
+                            />
+                          ) : undefined
+                        }
+                      />
+                    ) : (
+                      action?.url &&
+                      action.label && (
+                        <LinkButton
+                          to={action.url}
+                          text={action.label}
+                          variant="text"
+                          icon="open"
+                        />
+                      )
+                    )
 
                     return (
                       <HistorySection
@@ -307,46 +341,25 @@ export const EstateDetail = () => {
                         isComplete={isComplete}
                         isLast={i === (estate.progress?.steps?.length ?? 0) - 1}
                         customSection={
-                          hasDetail ? (
+                          title && hasDetail ? (
                             <AccordionItem
                               id={`timeline-step-${i}`}
                               label={
                                 <Text fontWeight="semiBold" as="span">
-                                  {title}
+                                  {title}{' '}
+                                  <VisuallyHidden>{status}</VisuallyHidden>
                                 </Text>
                               }
                               iconVariant="small"
                             >
-                              {step.information ? (
-                                <AlertMessage
-                                  type="info"
-                                  message={step.information}
-                                  action={
-                                    step.action?.url ? (
-                                      <LinkButton
-                                        to={step.action.url}
-                                        text={step.action.label ?? ''}
-                                        variant="text"
-                                        icon="open"
-                                      />
-                                    ) : undefined
-                                  }
-                                />
-                              ) : (
-                                step.action?.url && (
-                                  <LinkButton
-                                    to={step.action.url}
-                                    text={step.action.label ?? ''}
-                                    variant="text"
-                                    icon="open"
-                                  />
-                                )
-                              )}
+                              {detail}
                             </AccordionItem>
-                          ) : (
-                            <Text fontWeight="semiBold" lineHeight="lg">
-                              {title}
+                          ) : title ? (
+                            <Text as="h3" fontWeight="semiBold" lineHeight="lg">
+                              {title} <VisuallyHidden>{status}</VisuallyHidden>
                             </Text>
+                          ) : (
+                            <Box>{detail}</Box>
                           )
                         }
                       />
@@ -357,7 +370,6 @@ export const EstateDetail = () => {
             </>
           )}
 
-          {/* Section 4 — Erfingjar */}
           {!!estate.inheritors?.length && (
             <>
               <Text
@@ -393,7 +405,6 @@ export const EstateDetail = () => {
             </>
           )}
 
-          {/* Section 5 — Skjöl preview */}
           {latestDocuments.length > 0 && (
             <>
               <Text
@@ -406,61 +417,13 @@ export const EstateDetail = () => {
               </Text>
               <Box border="standard" borderRadius="large" padding={3}>
                 <Stack space={2}>
-                  {latestDocuments.map((doc, i) => {
-                    const downloadUrl = doc.downloadServiceUrl
-                    const url = doc.requestAction?.url
-                    const label = doc.requestAction?.label ?? ''
-                    return (
-                      <ActionCard
-                        key={doc.islandIsDocumentId ?? i}
-                        heading={doc.name ?? ''}
-                        text={formatDate(doc.documentDate)}
-                        tag={
-                          doc.availability
-                            ? // TODO: map availability to tag variant once the values are known (Vantar red, Beðið yellow, Móttekið mint)
-                              {
-                                label: doc.availability,
-                                variant: 'blue',
-                                outlined: true,
-                              }
-                            : undefined
-                        }
-                        cta={
-                          downloadUrl
-                            ? {
-                                label: formatMessage(m.view),
-                                ariaLabel: doc.name
-                                  ? `${formatMessage(m.view)}: ${doc.name}`
-                                  : formatMessage(m.view),
-                                variant: 'text',
-                                icon: 'copy',
-                                iconType: 'outline',
-                                onClick: () =>
-                                  setActivePdf({
-                                    url: downloadUrl,
-                                    title: doc.name ?? undefined,
-                                  }),
-                              }
-                            : url
-                            ? {
-                                label,
-                                ariaLabel: doc.name
-                                  ? `${label}: ${doc.name}`
-                                  : label,
-                                variant: 'text',
-                                icon: 'arrowForward',
-                                onClick: () =>
-                                  window.open(
-                                    url,
-                                    '_blank',
-                                    'noopener,noreferrer',
-                                  ),
-                              }
-                            : undefined
-                        }
-                      />
-                    )
-                  })}
+                  {latestDocuments.map((doc, i) => (
+                    <EstateDocumentCard
+                      key={doc.islandIsDocumentId ?? i}
+                      document={doc}
+                      onView={setActivePdf}
+                    />
+                  ))}
                 </Stack>
                 <Box marginTop={3} display="flex" justifyContent="center">
                   <LinkButton
