@@ -597,14 +597,14 @@ describe('LimitedAccessCaseService - getAllFilesZip', () => {
         id: 'defendant-1',
         isAppealDefenderConfirmed: true,
         appealDefenderNationalId: defenderNationalId,
-        appealDefenderName: 'Þórður Már Jónsson',
+        appealDefenderName: 'Defender Name',
       })
       const theCase = makeIndictmentCase({
         defendants: [representedDefendant],
       })
       const letterPdf = {
         data: Buffer.from('skipunarbréf'),
-        name: 'Skipunarbréf Þórður Már Jónsson - Defendant.pdf',
+        name: 'Skipunarbréf Defender Name - Defendant.pdf',
       }
       ;(
         mockAppealAppointmentLetterService.getPdf as jest.Mock
