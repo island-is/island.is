@@ -6,6 +6,7 @@ import {
   IsEnum,
   IsOptional,
   IsUUID,
+  ValidateIf,
 } from 'class-validator'
 
 import { Field, ID, InputType } from '@nestjs/graphql'
@@ -29,7 +30,7 @@ export class UpdateAppealVerdictInput {
   readonly defendantId!: string
 
   @Allow()
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsEnum(ServiceRequirement)
   @Field(() => ServiceRequirement, { nullable: true })
   readonly serviceRequirement?: ServiceRequirement

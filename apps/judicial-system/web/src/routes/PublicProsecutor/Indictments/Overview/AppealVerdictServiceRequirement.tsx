@@ -1,4 +1,5 @@
-import { FC, useContext } from 'react'
+import type { FC} from 'react';
+import { useContext } from 'react'
 
 import { Box, RadioButton } from '@island.is/island-ui/core'
 import { getDefendantVerdictAppealDecisionLabel } from '@island.is/judicial-system/formatters'
@@ -11,15 +12,13 @@ import {
 } from '@island.is/judicial-system-web/src/components'
 import RadioGroup from '@island.is/judicial-system-web/src/components/RadioGroup/RadioGroup'
 import type {
+  AppealVerdict,
   Defendant,
-  UpdateAppealVerdictInput,
-} from '@island.is/judicial-system-web/src/graphql/schema'
+  InformationForDefendant,  UpdateAppealVerdictInput} from '@island.is/judicial-system-web/src/graphql/schema'
 import {
-  InformationForDefendant,
   ServiceRequirement,
   VerdictAppealDecision,
 } from '@island.is/judicial-system-web/src/graphql/schema'
-import { useAppealVerdict } from '@island.is/judicial-system-web/src/utils/hooks'
 import { stack } from '@island.is/judicial-system-web/src/utils/styles/recipes.css'
 
 import {
@@ -32,14 +31,19 @@ import { strings } from './AppealVerdictServiceRequirement.strings'
 interface Props {
   defendants: Defendant[]
   disabled: boolean
+  isUpdatingAppealVerdict: boolean
+  updateAppealVerdict: (
+    input: UpdateAppealVerdictInput,
+  ) => Promise<AppealVerdict | undefined>
 }
 
 const AppealVerdictServiceRequirement: FC<Props> = ({
   defendants,
   disabled,
+  isUpdatingAppealVerdict,
+  updateAppealVerdict,
 }) => {
   const { workingCase, setWorkingCase } = useContext(FormContext)
-  const { updateAppealVerdict, isUpdatingAppealVerdict } = useAppealVerdict()
 
   const save = async (
     input: Omit<UpdateAppealVerdictInput, 'caseId'> & { defendantId: string },

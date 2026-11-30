@@ -42,8 +42,8 @@ import {
   VerdictAppealFiles,
   VerdictTimelineCard,
 } from '@island.is/judicial-system-web/src/components'
-import { getAppealSummonsServiceBanners } from '@island.is/judicial-system-web/src/components/VerdictAppealFiles/VerdictAppealFiles.logic'
 import type { FormFooterAction } from '@island.is/judicial-system-web/src/components/FormFooter/FormFooter'
+import { getAppealSummonsServiceBanners } from '@island.is/judicial-system-web/src/components/VerdictAppealFiles/VerdictAppealFiles.logic'
 import VerdictStatusAlert from '@island.is/judicial-system-web/src/components/VerdictStatusAlert/VerdictStatusAlert'
 import {
   AppealCaseState,
@@ -63,6 +63,7 @@ import {
 } from '@island.is/judicial-system-web/src/utils/hooks'
 import { stack } from '@island.is/judicial-system-web/src/utils/styles/recipes.css'
 
+import { AppealProsecutorSelector } from './AppealProsecutorSelector'
 import AppealVerdictServiceRequirement from './AppealVerdictServiceRequirement'
 import {
   areAllAppealVerdictsDecided,
@@ -75,10 +76,9 @@ import {
   isAppealVerdictWithPolice,
   mergeAppealVerdict,
 } from './AppealVerdictServiceRequirement.logic'
-import { strings as appealVerdictStrings } from './AppealVerdictServiceRequirement.strings'
-import { AppealProsecutorSelector } from './AppealProsecutorSelector'
 import { IndictmentReviewerSelector } from './IndictmentReviewerSelector'
 import { getPublicProsecutorOverviewAssignMode } from './Overview.logic'
+import { strings as appealVerdictStrings } from './AppealVerdictServiceRequirement.strings'
 import { strings } from './Overview.strings'
 
 export const Overview = () => {
@@ -89,8 +89,10 @@ export const Overview = () => {
   const { updateCase } = useCase()
   const { syncAppealSummonsServiceStatuses } = useAppealSummons()
   const {
+    updateAppealVerdict,
     sendAppealVerdictToService,
     syncAppealVerdictServiceStatuses,
+    isUpdatingAppealVerdict,
     isSendingAppealVerdictToService,
   } = useAppealVerdict()
   const { workingCase, setWorkingCase, isLoadingWorkingCase, caseNotFound } =
@@ -279,6 +281,11 @@ export const Overview = () => {
   )
 
   const confirmAppealVerdictDecision = async () => {
+    // Do not lock a stale decision while a radio save is still in flight.
+    if (isUpdatingAppealVerdict || isSendingAppealVerdictToService) {
+      return
+    }
+
     if (appealVerdictIdsToServe.length > 0) {
       const sentAppealVerdicts = await sendAppealVerdictToService(
         workingCase.id,
@@ -318,7 +325,10 @@ export const Overview = () => {
         text: appealVerdictStrings.confirmDecision,
         icon: 'checkmark',
         onClick: () => setIsAppealVerdictModalVisible(true),
-        disabled: !allAppealVerdictsDecided,
+        disabled:
+          !allAppealVerdictsDecided ||
+          isUpdatingAppealVerdict ||
+          isSendingAppealVerdictToService,
         testId: 'confirmAppealVerdictDecisionButton',
       })
     }
@@ -463,7 +473,13 @@ export const Overview = () => {
           {showAppealVerdictDecision && appealVerdictDefendants.length > 0 && (
             <AppealVerdictServiceRequirement
               defendants={appealVerdictDefendants}
-              disabled={!isStaff || isAppealVerdictDecisionLocked}
+              disabled={
+                !isStaff ||
+                isAppealVerdictDecisionLocked ||
+                isSendingAppealVerdictToService
+              }
+              isUpdatingAppealVerdict={isUpdatingAppealVerdict}
+              updateAppealVerdict={updateAppealVerdict}
             />
           )}
           {features.includes(Feature.INDICTMENT_APPEAL) && (
@@ -540,7 +556,8 @@ export const Overview = () => {
             {
               text: appealVerdictStrings.confirm,
               icon: 'checkmark',
-              isLoading: isSendingAppealVerdictToService,
+              isLoading:
+                isSendingAppealVerdictToService || isUpdatingAppealVerdict,
               onClick: confirmAppealVerdictDecision,
             },
           ]}
