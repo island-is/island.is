@@ -1408,7 +1408,8 @@ const rulingType: CaseTableCellGenerator<TagValue> = {
       case CaseIndictmentRulingDecision.RULING: {
         if (
           isPublicProsecutionOfficeUser(user) &&
-          c.defendants?.[0]?.isAcquittedByPublicProsecutionOffice
+          c.defendants?.[0]?.isAcquittedByPublicProsecutionOffice &&
+          c.defendants[0].verdicts?.[0]
         ) {
           return generateCell(
             { color: 'mint', text: 'Sýknudómur' },

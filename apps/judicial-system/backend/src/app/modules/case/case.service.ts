@@ -2463,8 +2463,8 @@ export class CaseService {
 
     if (theCase.defendants && (hasNewDecision || hasNewRulingDecision)) {
       await Promise.all(
-        theCase.defendants.flatMap((defendant) =>
-          pipe(
+        theCase.defendants.flatMap((defendant) => [
+          ...pipe(
             defendant.verdicts ?? [],
             filterMap((verdict) => {
               if (verdict) {
@@ -2476,7 +2476,13 @@ export class CaseService {
               return option.none
             }),
           ),
-        ),
+          this.defendantService.updateDatabaseDefendant(
+            theCase.id,
+            defendant.id,
+            { isAcquittedByPublicProsecutionOffice: null },
+            transaction,
+          ),
+        ]),
       )
     }
 

@@ -2418,6 +2418,74 @@ describe('CaseController - Update', () => {
 
   describe.each([
     {
+      description: 'indictment decision changed away from completing',
+      originalDecisions: {
+        indictmentDecision: IndictmentDecision.COMPLETING,
+      },
+      caseToUpdate: {
+        indictmentDecision: IndictmentDecision.POSTPONING,
+      } as UpdateCaseDto,
+    },
+    {
+      description: 'indictment ruling decision changed away from ruling',
+      originalDecisions: {
+        indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
+      },
+      caseToUpdate: {
+        indictmentRulingDecision: CaseIndictmentRulingDecision.DISMISSAL,
+      } as UpdateCaseDto,
+    },
+  ])('$description', ({ originalDecisions, caseToUpdate }) => {
+    const verdict1 = { id: uuid() } as Verdict
+    const verdict2 = { id: uuid() } as Verdict
+    const indictmentCase = {
+      ...theCase,
+      type: CaseType.INDICTMENT,
+      state: CaseState.RECEIVED,
+      ...originalDecisions,
+      defendants: [
+        { id: defendantId1, verdicts: [verdict1] },
+        { id: defendantId2, verdicts: [verdict2] },
+      ],
+    } as Case
+
+    beforeEach(async () => {
+      ;(
+        mockDefendantService.updateDatabaseDefendant as jest.Mock
+      ).mockResolvedValue({})
+
+      await givenWhenThen(caseId, user, indictmentCase, caseToUpdate)
+    })
+
+    it('should delete each verdict', () => {
+      expect(mockVerdictService.deleteVerdict).toHaveBeenCalledWith(
+        verdict1,
+        transaction,
+      )
+      expect(mockVerdictService.deleteVerdict).toHaveBeenCalledWith(
+        verdict2,
+        transaction,
+      )
+    })
+
+    it('should clear the acquittal flag on each defendant', () => {
+      expect(mockDefendantService.updateDatabaseDefendant).toHaveBeenCalledWith(
+        caseId,
+        defendantId1,
+        { isAcquittedByPublicProsecutionOffice: null },
+        transaction,
+      )
+      expect(mockDefendantService.updateDatabaseDefendant).toHaveBeenCalledWith(
+        caseId,
+        defendantId2,
+        { isAcquittedByPublicProsecutionOffice: null },
+        transaction,
+      )
+    })
+  })
+
+  describe.each([
+    {
       role: 'judge',
       userRole: UserRole.DISTRICT_COURT_JUDGE,
       notificationType:

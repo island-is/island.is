@@ -102,6 +102,18 @@ describe('ruling type cell generator', () => {
     expect(cell.value).toEqual({ color: 'darkerBlue', text: 'Dómur' })
   })
 
+  it('does not show an acquittal when the defendant has no verdict', () => {
+    const cell = caseTableCellGenerators.rulingType.generate(
+      {
+        indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
+        defendants: [{ isAcquittedByPublicProsecutionOffice: true }],
+      } as unknown as CaseTableRowCase,
+      publicProsecutionOfficeUser,
+    )
+
+    expect(cell.value).toEqual({ color: 'darkerBlue', text: 'Dómur' })
+  })
+
   it('does not show an acquittal to other users', () => {
     const cell = caseTableCellGenerators.rulingType.generate(
       ruling(true),
