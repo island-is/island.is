@@ -148,7 +148,9 @@ const IndictmentOverview: FC = () => {
   const latestDate = workingCase.courtDate ?? workingCase.arraignmentDate
 
   const caseIsClosed = isCompletedCase(workingCase.state)
-  const normalizedUserNationalId = normalizeAndFormatNationalId(user?.nationalId)
+  const normalizedUserNationalId = normalizeAndFormatNationalId(
+    user?.nationalId,
+  )
   const isAppealDefender = Boolean(
     workingCase.defendants?.some(
       (defendant) =>
