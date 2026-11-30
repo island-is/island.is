@@ -11,6 +11,7 @@ import type { User } from '@island.is/auth-nest-tools'
 import {
   CONTENTFUL_TOKEN_REJECTED_ERROR,
   CONTENTFUL_UNAVAILABLE_ERROR,
+  TRANSLATION_WRITES_DISABLED_ERROR,
   isOwnedTranslationMessageId,
 } from '@island.is/application/utils'
 import { logger } from '@island.is/logging'
@@ -114,9 +115,7 @@ export class ApplicationTranslationService {
       user,
     )
     if (readOnly) {
-      throw new ServiceUnavailableException(
-        'Lokað er fyrir breytingar á textastrengjum umsókna.',
-      )
+      throw new ServiceUnavailableException(TRANSLATION_WRITES_DISABLED_ERROR)
     }
   }
 

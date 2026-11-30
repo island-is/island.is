@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
+  AlertMessage,
   Box,
   Text,
   Table as T,
@@ -66,16 +67,15 @@ const Translations = () => {
     )
   }
 
-  const listError = error ?? sharedError
-  if (listError) {
-    const detail = getTranslationSaveErrorDetail(listError)
-    const isForbidden = isTranslationAccessForbiddenError(listError)
+  if (error) {
+    const detail = getTranslationSaveErrorDetail(error)
+    const isForbidden = isTranslationAccessForbiddenError(error)
     return (
       <Box marginTop={3}>
         <Text color="red600">
           {isForbidden
             ? formatMessage(m.translationsAccessForbidden)
-            : detail || listError.message}
+            : detail || error.message}
         </Text>
       </Box>
     )
@@ -94,6 +94,15 @@ const Translations = () => {
           {formatMessage(m.translations)}
         </Text>
       </Box>
+
+      {sharedError && (
+        <Box marginBottom={5}>
+          <AlertMessage
+            type="warning"
+            message={formatMessage(m.sharedTranslationSpacesLoadFailed)}
+          />
+        </Box>
+      )}
 
       {sharedNamespaces.length > 0 && (
         <Box marginBottom={5}>

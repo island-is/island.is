@@ -16,7 +16,10 @@ import {
   useGetApplicationTranslationsQuery,
 } from '../../queries/translations.generated'
 import type { MessageDescriptor } from '../../types/translationWorkspace'
-import { isTranslationAccessForbiddenError } from '../../utils/translationWorkspaceErrors'
+import {
+  isTranslationAccessForbiddenError,
+  splitTranslationsForbiddenError,
+} from '../../utils/translationWorkspaceErrors'
 import {
   buildPersistedByKey,
   filterMessageDescriptorsBySearch,
@@ -124,14 +127,9 @@ export const SharedNamespaceTranslationWorkspace = () => {
     [messageDescriptors, searchValue],
   )
 
-  const translationsForbidden = Boolean(
-    translationsError && isTranslationAccessForbiddenError(translationsError),
-  )
-  const loadError =
-    error ?? (translationsForbidden ? translationsError : undefined)
-  const translationsLoadError = translationsForbidden
-    ? undefined
-    : translationsError
+  const { forbiddenError, otherError: translationsLoadError } =
+    splitTranslationsForbiddenError(translationsError)
+  const loadError = error ?? forbiddenError
 
   const isWorkspaceReady =
     Boolean(introspection) &&

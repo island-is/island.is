@@ -13,6 +13,8 @@ export const CONTENTFUL_TOKEN_REJECTED_ERROR =
   'Contentful rejected the management access token'
 export const CONTENTFUL_UNAVAILABLE_ERROR =
   'Unable to read translations from Contentful'
+export const TRANSLATION_WRITES_DISABLED_ERROR =
+  'Changes to application translations are disabled'
 
 export interface SharedTranslationNamespaceInfo {
   namespace: string

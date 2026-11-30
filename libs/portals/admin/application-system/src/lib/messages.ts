@@ -271,12 +271,17 @@ export const m = defineMessages({
   translationsContentfulTokenRejected: {
     id: 'admin-portal.application-system:translationsContentfulTokenRejected',
     defaultMessage:
-      'Ekki tókst að ná sambandi við Contentful. Aðgangslykill kann að vera ógiltur, hafðu samband við Stafrænt Ísland fyrir aðstoð.',
+      'Contentful hafnaði aðgangslyklinum. Hafðu samband við Stafrænt Ísland.',
   },
   translationsContentfulUnavailable: {
     id: 'admin-portal.application-system:translationsContentfulUnavailable',
     defaultMessage:
       'Ekki tókst að ná sambandi við Contentful, reyndu aftur síðar.',
+  },
+  translationsLoadFailedFallback: {
+    id: 'admin-portal.application-system:translationsLoadFailedFallback',
+    defaultMessage:
+      'Ekki er hægt að breyta textastrengjum að svo stöddu, reyndu aftur síðar.',
   },
   translationWorkspacePanelOpen: {
     id: 'admin-portal.application-system:translationWorkspacePanelOpen',
@@ -333,6 +338,15 @@ export const m = defineMessages({
   translationSaveAccessForbidden: {
     id: 'admin-portal.application-system:translationSaveAccessForbidden',
     defaultMessage: 'Þú hefur ekki aðgang að því að breyta þessum þýðingum.',
+  },
+  translationWritesDisabled: {
+    id: 'admin-portal.application-system:translationWritesDisabled',
+    defaultMessage: 'Lokað er fyrir breytingar á textastrengjum umsókna.',
+  },
+  sharedTranslationSpacesLoadFailed: {
+    id: 'admin-portal.application-system:sharedTranslationSpacesLoadFailed',
+    defaultMessage:
+      'Ekki tókst að sækja sameiginleg þýðingasvæði, reyndu aftur síðar.',
   },
   translationValidationErrors: {
     id: 'admin-portal.application-system:translationValidationErrors',

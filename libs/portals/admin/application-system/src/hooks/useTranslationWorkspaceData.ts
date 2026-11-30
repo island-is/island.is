@@ -12,7 +12,7 @@ import {
 } from '../utils/translationWorkspaceEditing'
 import {
   isNamespaceNotExtractedError,
-  isTranslationAccessForbiddenError,
+  splitTranslationsForbiddenError,
 } from '../utils/translationWorkspaceErrors'
 import { useTemplateCustomFields } from './useTemplateCustomFields'
 
@@ -76,17 +76,12 @@ export const useTranslationWorkspaceData = (typeId: string | undefined) => {
     loading ||
     customFieldsLoading ||
     Boolean(introspection && translationsLoading)
-  const translationsForbidden = Boolean(
-    translationsError && isTranslationAccessForbiddenError(translationsError),
-  )
-  const loadError =
-    error ??
-    (translationsForbidden ? translationsError : undefined) ??
-    customFieldsError
-  const translationsLoadError =
-    translationsNotExtracted || translationsForbidden
-      ? undefined
-      : translationsError
+  const { forbiddenError, otherError } =
+    splitTranslationsForbiddenError(translationsError)
+  const loadError = error ?? forbiddenError ?? customFieldsError
+  const translationsLoadError = translationsNotExtracted
+    ? undefined
+    : otherError
 
   return {
     introspection,

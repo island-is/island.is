@@ -66,7 +66,7 @@ export const TranslationWorkspaceTranslationsWarning = ({
     ? formatMessage(m.translationsContentfulTokenRejected)
     : detail.includes(CONTENTFUL_UNAVAILABLE_ERROR)
     ? formatMessage(m.translationsContentfulUnavailable)
-    : detail
+    : formatMessage(m.translationsLoadFailedFallback)
 
   return (
     <AlertMessage

@@ -16,10 +16,7 @@ import type {
   GoogleTranslateItem,
   PersistedByKey,
 } from '../utils/translationWorkspaceEditing'
-import {
-  getTranslationSaveErrorDetail,
-  isTranslationAccessForbiddenError,
-} from '../utils/translationWorkspaceErrors'
+import { getTranslationWriteErrorDetail } from '../utils/translationWorkspaceErrors'
 import { useTranslationPublishActor } from './useTranslationPublishActor'
 
 type UseTranslationWorkspacePersistenceArgs = {
@@ -159,10 +156,7 @@ export const useTranslationWorkspacePersistence = ({
       )
       return false
     } catch (err) {
-      const detail =
-        err instanceof Error && isTranslationAccessForbiddenError(err)
-          ? formatMessage(m.translationSaveAccessForbidden)
-          : getTranslationSaveErrorDetail(err)
+      const detail = getTranslationWriteErrorDetail(err, formatMessage)
       console.error('bulkUpdateApplicationTranslations failed', err)
       toast.error(formatMessage(m.translationSaveFailed, { detail }))
       return false
@@ -223,7 +217,7 @@ export const useTranslationWorkspacePersistence = ({
       await refetchTranslations()
       toast.success(formatMessage(m.translationPublishSuccess))
     } catch (err) {
-      const detail = err instanceof Error ? err.message : 'Unknown error'
+      const detail = getTranslationWriteErrorDetail(err, formatMessage)
       console.error('publishApplicationTranslations failed', err)
       toast.error(formatMessage(m.translationPublishFailed, { detail }))
     } finally {
