@@ -16,6 +16,7 @@ import {
 } from './errors'
 import { attestationPop, deviceKeyAssertion, dpopProof } from './jwt'
 import { sleep } from './sleep'
+import { deduplicatePromise } from '../../utils/deduplicatePromise'
 import type {
   AttestationEvidence,
   CibaRequest,
@@ -172,17 +173,6 @@ function evidenceFailureReason(
   }
 }
 
-/** The in-flight promise while one runs, so concurrent callers share it. */
-function shared<T>(run: () => Promise<T>): () => Promise<T> {
-  let current: Promise<T> | null = null
-  return () => {
-    current ??= run().finally(() => {
-      current = null
-    })
-    return current
-  }
-}
-
 export function createIasClient(options: IasClientOptions): IasClient {
   const { clientId, device, storage } = options
   const issuer = options.issuer.replace(/\/+$/, '')
@@ -262,7 +252,7 @@ export function createIasClient(options: IasClientOptions): IasClient {
    * when Apple's service is down. When the phone still can't attest, IAS is
    * told why.
    */
-  const attestNewInstall = shared(async (): Promise<StoredAttestation> => {
+  const attestNewInstall = deduplicatePromise(async () => {
     let challengeRenewed = false
     let appAttestRetries = 0
     for (;;) {
@@ -364,7 +354,7 @@ export function createIasClient(options: IasClientOptions): IasClient {
   }
 
   /** Same install key, no new evidence. Needs an app login. */
-  const renew = shared(async () => {
+  const renew = deduplicatePromise(async () => {
     const key = requireInstallKey()
     const response = await send('POST', '/app/attestation/renew', {
       attested: true,
