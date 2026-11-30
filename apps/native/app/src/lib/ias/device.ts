@@ -10,9 +10,7 @@ import {
   signWithInstallKey,
 } from '../../../modules/device-keys'
 import type { IasDevice } from './types'
-
-const base64ToBase64url = (base64: string) =>
-  base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+import { base64ToBase64url } from '../../utils/base64url'
 
 /** The IAS client's keys, on the device-keys native module. */
 export const deviceKeysIasDevice: IasDevice = {

@@ -1,18 +1,11 @@
 import type { DevicePublicJwk } from '../../../modules/device-keys'
+import { bytesToBase64url } from '../../utils/base64url'
 
 /** Signs the UTF-8 bytes of `data`: ES256, base64url r||s. */
 export type Sign = (data: string) => Promise<string>
 
-export function base64url(bytes: Uint8Array): string {
-  let binary = ''
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte)
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
-
 const encodeJson = (value: unknown) =>
-  base64url(new TextEncoder().encode(JSON.stringify(value)))
+  bytesToBase64url(new TextEncoder().encode(JSON.stringify(value)))
 
 export const now = () => Math.floor(Date.now() / 1000)
 
