@@ -168,11 +168,8 @@ export const NumberInput = ({ item, dispatch, valueIndex = 0 }: Props) => {
 
               if (isDecimal) {
                 const input = e.target
-                const {
-                  selectionStart,
-                  selectionEnd,
-                  selectionDirection,
-                } = input
+                const { selectionStart, selectionEnd, selectionDirection } =
+                  input
                 const separatorIndex = raw.search(/[.,]/)
                 if (
                   decimalSeparator &&
