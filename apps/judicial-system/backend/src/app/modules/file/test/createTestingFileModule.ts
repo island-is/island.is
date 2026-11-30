@@ -17,6 +17,7 @@ import { AwsS3Service } from '../../aws-s3'
 import { CaseService } from '../../case'
 import { CourtService } from '../../court'
 import {
+  AppealCaseRepositoryService,
   CaseFileRepositoryService,
   CourtDocumentRepositoryService,
 } from '../../repository'
@@ -64,6 +65,7 @@ export const createTestingFileModule = async () => {
         provide: CaseFileRepositoryService,
         useValue: {
           findLiveByIdAndCase: jest.fn(),
+          existsLiveByKey: jest.fn().mockResolvedValue(false),
           findByCaseAndPoliceFileId: jest.fn(),
           getNextOrderWithinChapterForUpdate: jest.fn().mockResolvedValue(null),
           create: jest.fn(),
@@ -73,6 +75,10 @@ export const createTestingFileModule = async () => {
           resetStoredInCourtFilesForCase: jest.fn(),
           clearHashesForCaseAndCategory: jest.fn(),
         },
+      },
+      {
+        provide: AppealCaseRepositoryService,
+        useValue: { update: jest.fn() },
       },
       FileService,
       { provide: Sequelize, useValue: { transaction: jest.fn() } },
@@ -94,6 +100,9 @@ export const createTestingFileModule = async () => {
   const caseFileRepositoryService = fileModule.get<CaseFileRepositoryService>(
     CaseFileRepositoryService,
   )
+
+  const appealCaseRepositoryService =
+    fileModule.get<AppealCaseRepositoryService>(AppealCaseRepositoryService)
 
   const courtDocumentRepositoryService =
     fileModule.get<CourtDocumentRepositoryService>(
@@ -137,6 +146,7 @@ export const createTestingFileModule = async () => {
     awsS3Service,
     courtService,
     caseFileRepositoryService,
+    appealCaseRepositoryService,
     courtDocumentRepositoryService,
     fileConfig,
     fileService,
