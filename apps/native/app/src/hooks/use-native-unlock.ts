@@ -60,10 +60,36 @@ export function useNativeUnlock({
   // Where electronic ID leaves the lock when it doesn't open the app.
   const statusAfterElectronicId = () =>
     isLockedOut.current ? 'lockedOut' : 'idle'
-  // A native key read: once, and again after an unlock may have changed it.
+  // A native key read: when the lock opens, each time the app comes back,
+  // before each prompt, and after an unlock may have changed it.
   const [isBiometricsEnabled, setIsBiometricsEnabled] = useState(() =>
     ias.isBiometricsEnabled(),
   )
+  // What the lock offers now. The lock opens as the app leaves, so this can
+  // be from long before it's used.
+  const offersBiometrics = useRef(isBiometricsEnabled)
+  const setOffersBiometrics = (enabled: boolean) => {
+    offersBiometrics.current = enabled
+    setIsBiometricsEnabled(enabled)
+  }
+
+  // Biometrics the lock offered can be gone by the time they're used, though
+  // nothing in the app turned them off: then the lock stops offering them,
+  // says why, and it's reported.
+  const checkBiometrics = () => {
+    if (ias.isBiometricsEnabled()) {
+      return true
+    }
+    if (offersBiometrics.current) {
+      console.error('The biometric key the lock offered is gone')
+      Alert.alert(
+        intl.formatMessage({ id: 'biometrics.enrollmentChanged.title' }),
+        intl.formatMessage({ id: 'biometrics.unavailable.message' }),
+      )
+    }
+    setOffersBiometrics(false)
+    return false
+  }
   // The auto-prompt and a tap can come together.
   const isUnlockingWithBiometrics = useRef(false)
   // Logging out from the lock while an unlock is out leaves nothing to open,
@@ -89,6 +115,10 @@ export function useNativeUnlock({
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         endLockout()
+        // An attempt that's out sorts out its own key, and says so.
+        if (!isUnlockingWithBiometrics.current) {
+          checkBiometrics()
+        }
       }
     })
     return () => {
@@ -100,8 +130,8 @@ export function useNativeUnlock({
   const unlockWithBiometrics = async () => {
     if (
       isUnlockingWithBiometrics.current ||
-      !ias.isBiometricsEnabled() ||
-      electronicId.isPending()
+      electronicId.isPending() ||
+      !checkBiometrics()
     ) {
       return
     }
@@ -165,8 +195,8 @@ export function useNativeUnlock({
       setStatus('failed')
     } finally {
       isUnlockingWithBiometrics.current = false
-      // An invalidated key is gone now.
-      setIsBiometricsEnabled(ias.isBiometricsEnabled())
+      // An invalidated key is gone now, and the person was told.
+      setOffersBiometrics(ias.isBiometricsEnabled())
     }
   }
 

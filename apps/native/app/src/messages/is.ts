@@ -126,6 +126,8 @@ export const is = {
   'biometrics.enrollmentChanged.title': 'Slökkt á lífkennum',
   'biometrics.enrollmentChanged.message':
     'Lífkennin sem skráð eru í tækinu hafa breyst. Opnaðu appið með rafrænum skilríkjum og kveiktu aftur á lífkennum í stillingum.',
+  'biometrics.unavailable.message':
+    'Ekki er lengur hægt að opna appið með lífkennum. Opnaðu það með rafrænum skilríkjum og kveiktu aftur á lífkennum í stillingum.',
   'onboarding.privacy.title': 'Persónuvernd',
   'onboarding.privacy.body':
     'Hægt er að kynna sér stefnu Stafræns Íslands um meðferð persónuupplýsinga á Ísland.is',
