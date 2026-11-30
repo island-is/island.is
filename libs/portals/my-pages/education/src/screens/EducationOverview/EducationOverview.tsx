@@ -18,6 +18,7 @@ import {
 import { Problem } from '@island.is/react-spa/shared'
 import { sharedMessages } from '@island.is/shared/translations'
 import { ReactNode } from 'react'
+import { MessageDescriptor } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
 import { educationOverviewMessages as om } from '../../lib/messages'
 import { EducationPaths } from '../../lib/paths'
@@ -34,7 +35,7 @@ export const EducationOverview = () => {
 
   const goToEdit = () => navigate(EducationPaths.EducationOverviewContactEdit)
 
-  const withEdit = (input: ReactNode) => (
+  const withEdit = (input: ReactNode, editLabel: MessageDescriptor) => (
     <Box
       display="flex"
       flexDirection={['column', 'column', 'column', 'row']}
@@ -44,7 +45,13 @@ export const EducationOverview = () => {
       <Box className={styles.contactField}>{input}</Box>
       {hasContact && (
         <Box className={styles.contactEdit}>
-          <Button variant="text" icon="pencil" size="small" onClick={goToEdit}>
+          <Button
+            variant="text"
+            icon="pencil"
+            size="small"
+            onClick={goToEdit}
+            aria-label={formatMessage(editLabel)}
+          >
             {formatMessage(sharedMessages.edit)}
           </Button>
         </Box>
@@ -99,6 +106,7 @@ export const EducationOverview = () => {
                 value={phone ?? ''}
                 readOnly
               />,
+              om.editPhone,
             )}
             {withEdit(
               <Input
@@ -109,6 +117,7 @@ export const EducationOverview = () => {
                 value={contact.email ?? ''}
                 readOnly
               />,
+              om.editEmail,
             )}
           </Stack>
         </Box>
