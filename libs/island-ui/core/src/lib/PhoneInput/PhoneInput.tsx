@@ -239,8 +239,7 @@ export const PhoneInput = forwardRef(
             </label>
           )}
           <Box
-            display="flex"
-            alignItems="center"
+            position="relative"
             background={containerBackground as UseBoxStylesProps['background']}
             className={cn(styles.container, styles.containerSizes[size], {
               [styles.hasError]: hasError,
@@ -252,168 +251,163 @@ export const PhoneInput = forwardRef(
               [styles.menuOpen]: isMenuOpen,
             })}
           >
-            <Box flexGrow={1}>
-              {size !== 'xs' && label && (
-                <label
-                  htmlFor={id}
-                  className={cn(
-                    styles.label({
-                      readOnly,
-                      labelDisabledEmpty: disabled && !value && !defaultValue,
-                    }),
-                    styles.labelSizes[size],
-                  )}
-                >
-                  {label}
-                  {required && (
-                    <span aria-hidden="true" className={styles.isRequiredStar}>
-                      {' '}
-                      *
-                    </span>
-                  )}
-                  {tooltip && (
-                    <Box marginLeft={1} display="inlineBlock">
-                      <Tooltip text={tooltip} />
-                    </Box>
-                  )}
-                </label>
-              )}
-              <Box display="flex">
-                <CountryCodeSelect
-                  id={selectId}
-                  name={selectId}
-                  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-                  // @ts-ignore make web strict
-                  onChange={(option) => {
-                    if (option) {
-                      const newCc = option.value
-                      setSelectedCountryCode(option)
-                      onFormatValueChange?.(value?.replace(cc, newCc))
-                      if (inputRef.current) {
-                        inputRef.current.focus()
-                      }
+            {size !== 'xs' && label && (
+              <label
+                htmlFor={id}
+                className={cn(
+                  styles.label({
+                    readOnly,
+                    labelDisabledEmpty: disabled && !value && !defaultValue,
+                  }),
+                  styles.labelSizes[size],
+                  styles.inlineLabel,
+                )}
+              >
+                {label}
+                {required && (
+                  <span aria-hidden="true" className={styles.isRequiredStar}>
+                    {' '}
+                    *
+                  </span>
+                )}
+                {tooltip && (
+                  <Box marginLeft={1} display="inlineBlock">
+                    <Tooltip text={tooltip} />
+                  </Box>
+                )}
+              </label>
+            )}
+            <div className={styles.countryCell}>
+              <CountryCodeSelect
+                id={selectId}
+                name={selectId}
+                // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+                // @ts-ignore make web strict
+                onChange={(option) => {
+                  if (option) {
+                    const newCc = option.value
+                    setSelectedCountryCode(option)
+                    onFormatValueChange?.(value?.replace(cc, newCc))
+                    if (inputRef.current) {
+                      inputRef.current.focus()
                     }
-                  }}
-                  value={selectedCountryCode}
-                  defaultValue={countryCodes.find(
-                    (x) => x.value === defaultCountryCode,
-                  )}
-                  options={countryCodes}
-                  isDisabled={disabled || readOnly || disableDropdown}
-                  backgroundColor={backgroundColor}
-                  inputHasLabel={!!label}
-                  size={size}
-                  onFocus={() => setHasFocus(true)}
-                  onBlur={() => setHasFocus(false)}
-                  onMenuOpen={() => setIsMenuOpen(true)}
-                  onMenuClose={() => setIsMenuOpen(false)}
-                  dataTestId={`country-code-test-${id}`}
-                />
-                <NumberFormat
-                  className={cn(
-                    styles.input({
-                      xs: size === 'xs',
-                    }),
-                    resolveResponsiveProp(
-                      backgroundColor,
-                      styles.inputBackgroundXs,
-                      styles.inputBackgroundSm,
-                      styles.inputBackgroundMd,
-                      styles.inputBackgroundLg,
-                      styles.inputBackgroundXl,
-                    ),
-                    styles.inputSize[size],
-                    styles.inputNoPaddingRight,
-                    {
-                      [styles.inputDisabled]:
-                        disabled || readOnly || disableDropdown,
-                    },
-                  )}
-                  id={id}
-                  name={name}
-                  type="tel"
-                  disabled={disabled}
-                  getInputRef={mergedRefs}
-                  placeholder={placeholder}
-                  onInput={handleInputChange}
-                  value={value?.replace(cc, '')}
-                  defaultValue={getDefaultValue(
-                    defaultValue,
-                    defaultCountryCode,
-                  )}
-                  readOnly={readOnly}
-                  format={
-                    countryCodeList.find(
-                      (x) => x.dial_code === cc && !!x.format,
-                    )?.format
                   }
-                  onValueChange={({ value }) => {
-                    // Don't prefix value with country code it it's empty.
-                    value
-                      ? onFormatValueChange?.(cc + value)
-                      : onFormatValueChange?.(value)
-                  }}
-                  onFocus={(e: React.FocusEvent<HTMLInputElement>) => {
-                    setHasFocus(true)
-                    if (onFocus) {
-                      onFocus(e)
-                    }
-                  }}
-                  onClick={(e: React.MouseEvent<HTMLInputElement>) => {
-                    if (onClick) {
-                      onClick(e)
-                    }
-                  }}
-                  onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
-                    if (onKeyDown) {
-                      onKeyDown(e)
-                    }
-                  }}
-                  onBlur={(e: React.FocusEvent<HTMLInputElement>) => {
-                    setHasFocus(false)
-                    if (onBlur) {
-                      onBlur(e)
-                    }
-                  }}
-                  {...(ariaError as AriaError)}
-                  {...inputProps}
-                  {...(required && { 'aria-required': true })}
+                }}
+                value={selectedCountryCode}
+                defaultValue={countryCodes.find(
+                  (x) => x.value === defaultCountryCode,
+                )}
+                options={countryCodes}
+                isDisabled={disabled || readOnly || disableDropdown}
+                backgroundColor={backgroundColor}
+                size={size}
+                onFocus={() => setHasFocus(true)}
+                onBlur={() => setHasFocus(false)}
+                onMenuOpen={() => setIsMenuOpen(true)}
+                onMenuClose={() => setIsMenuOpen(false)}
+                dataTestId={`country-code-test-${id}`}
+              />
+            </div>
+            <span className={styles.divider} aria-hidden="true" />
+            <NumberFormat
+              className={cn(
+                styles.input,
+                resolveResponsiveProp(
+                  backgroundColor,
+                  styles.inputBackgroundXs,
+                  styles.inputBackgroundSm,
+                  styles.inputBackgroundMd,
+                  styles.inputBackgroundLg,
+                  styles.inputBackgroundXl,
+                ),
+                styles.inputSize[size],
+                styles.inputNoPaddingRight,
+              )}
+              id={id}
+              name={name}
+              type="tel"
+              disabled={disabled}
+              getInputRef={mergedRefs}
+              placeholder={placeholder}
+              onInput={handleInputChange}
+              value={value?.replace(cc, '')}
+              defaultValue={getDefaultValue(
+                defaultValue,
+                defaultCountryCode,
+              )}
+              readOnly={readOnly}
+              format={
+                countryCodeList.find(
+                  (x) => x.dial_code === cc && !!x.format,
+                )?.format
+              }
+              onValueChange={({ value }) => {
+                // Don't prefix value with country code it it's empty.
+                value
+                  ? onFormatValueChange?.(cc + value)
+                  : onFormatValueChange?.(value)
+              }}
+              onFocus={(e: React.FocusEvent<HTMLInputElement>) => {
+                setHasFocus(true)
+                if (onFocus) {
+                  onFocus(e)
+                }
+              }}
+              onClick={(e: React.MouseEvent<HTMLInputElement>) => {
+                if (onClick) {
+                  onClick(e)
+                }
+              }}
+              onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+                if (onKeyDown) {
+                  onKeyDown(e)
+                }
+              }}
+              onBlur={(e: React.FocusEvent<HTMLInputElement>) => {
+                setHasFocus(false)
+                if (onBlur) {
+                  onBlur(e)
+                }
+              }}
+              {...(ariaError as AriaError)}
+              {...inputProps}
+              {...(required && { 'aria-required': true })}
+            />
+            <div className={styles.trailing}>
+              {loading && (
+                <Box
+                  className={styles.spinner}
+                  flexShrink={0}
+                  borderRadius="full"
                 />
-              </Box>
-            </Box>
-            {loading && (
-              <Box
-                className={styles.spinner}
-                flexShrink={0}
-                borderRadius="full"
-              />
-            )}
-            {!loading && hasError && (
-              <Icon
-                icon="warning"
-                skipPlaceholderSize
-                className={cn(
-                  styles.icon({
-                    size,
-                  }),
-                  styles.iconError,
-                )}
-                ariaHidden
-              />
-            )}
-            {icon && !(!loading && hasError) && (
-              <Icon
-                icon={icon.name}
-                type={icon.type}
-                ariaHidden
-                className={cn(
-                  styles.icon({
-                    size,
-                    noLabel: !label,
-                  }),
-                )}
-              />
-            )}
+              )}
+              {!loading && hasError && (
+                <Icon
+                  icon="warning"
+                  skipPlaceholderSize
+                  className={cn(
+                    styles.icon({
+                      size,
+                    }),
+                    styles.iconError,
+                  )}
+                  ariaHidden
+                />
+              )}
+              {icon && !(!loading && hasError) && (
+                <Icon
+                  icon={icon.name}
+                  type={icon.type}
+                  ariaHidden
+                  className={cn(
+                    styles.icon({
+                      size,
+                      noLabel: !label,
+                    }),
+                  )}
+                />
+              )}
+            </div>
           </Box>
         </Box>
         {hasError && errorMessage && (

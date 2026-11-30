@@ -67,19 +67,12 @@ export const IndicatorsContainer = (
     GroupBase<OptionType<string>>
   >,
 ) => {
-  const {
-    icon,
-    size = 'md',
-    isDisabled = false,
-    inputHasLabel,
-  } = props.selectProps
+  const { icon, isDisabled = false } = props.selectProps
 
   return (
     <components.IndicatorsContainer
       className={cn(styles.indicatorsContainer, {
         [styles.dontRotateIconOnOpen]: icon !== 'chevronDown',
-        [styles.indicatorsContainerExtraSmall]: size === 'xs',
-        [styles.indicatorContainerWithLabel]: inputHasLabel,
         [styles.indicatorsContainerDisabled]: isDisabled,
       })}
       {...props}
@@ -147,17 +140,8 @@ export const ValueContainer = (
     GroupBase<OptionType<string>>
   >,
 ) => {
-  const { inputHasLabel, size } = props.selectProps
   return (
-    <components.ValueContainer
-      className={cn({
-        [styles.valueContainer({
-          size,
-        })]: !!inputHasLabel,
-        [styles.valueContainerSmall]: size === 'sm',
-      })}
-      {...props}
-    >
+    <components.ValueContainer className={styles.valueContainer} {...props}>
       {props.children}
     </components.ValueContainer>
   )
@@ -194,11 +178,13 @@ export const Input = (
   // @ts-ignore make web strict
   props: InputProps<OptionType<string>, false, GroupBase<OptionType<string>>>,
 ) => {
-  const { ariaError } = props.selectProps
+  const { ariaError, size = 'md' } = props.selectProps
   return (
     <components.Input
       className={styles.inputContainer}
-      inputClassName={styles.input}
+      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+      // @ts-ignore make web strict
+      inputClassName={cn(styles.input, styles.singleValueSizes[size])}
       {...props}
       {...ariaError}
       data-testid={props?.selectProps?.dataTestId}
@@ -212,12 +198,12 @@ export const Control = (
   // @ts-ignore make web strict
   props: ControlProps<OptionType<string>, false, GroupBase<OptionType<string>>>,
 ) => {
-  const { size = 'md', inputHasLabel } = props.selectProps
+  const { size = 'md' } = props.selectProps
   return (
     <components.Control
       className={cn(styles.container, {
         [styles.hasError]: props.selectProps.hasError,
-        [styles.containerXS]: size === 'xs' && !!inputHasLabel,
+        [styles.containerXS]: size === 'xs',
       })}
       {...props}
     >
@@ -237,18 +223,22 @@ export const customStyles = (): StylesConfig<
   // @ts-ignore make web strict
   container: (provided) => ({
     ...provided,
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: '100%',
-    height: '100%',
+    position: 'static',
   }),
   // eslint-disable-next-line @typescript-eslint/ban-ts-comment
   // @ts-ignore make web strict
   control: (provided, state) => ({
     ...provided,
     background: 'transparent',
-    width: '140px',
+    minHeight: 0,
+    justifyContent: 'flex-start',
+    flexWrap: 'nowrap',
     opacity: state.isDisabled ? '0.5' : '1',
+  }),
+  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+  // @ts-ignore make web strict
+  valueContainer: (provided) => ({
+    ...provided,
+    flex: 'none',
   }),
 })

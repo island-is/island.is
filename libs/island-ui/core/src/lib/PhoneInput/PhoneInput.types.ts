@@ -27,7 +27,6 @@ type PropsFromSelectProps<Value> = Pick<
 
 export type CountryCodeSelectProps = PropsFromSelectProps<string> & {
   inputHasFocus?: boolean
-  inputHasLabel?: boolean
   onFocus?(): void
   onBlur?(): void
   onMenuOpen?(): void
