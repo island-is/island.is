@@ -254,13 +254,18 @@ export class AppealVerdictService {
       ...(serviceInformationForDefendant !== undefined && {
         serviceInformationForDefendant,
       }),
-      ...(clearSentToServiceDate && { sentToServiceDate: null }),
     }
 
+    // sentToServiceDate: null is update-only (CreateAppealVerdict rejects null).
     return existing
-      ? this.appealVerdictRepositoryService.update(existing.id, data, {
-          transaction,
-        })
+      ? this.appealVerdictRepositoryService.update(
+          existing.id,
+          {
+            ...data,
+            ...(clearSentToServiceDate && { sentToServiceDate: null }),
+          },
+          { transaction },
+        )
       : this.appealVerdictRepositoryService.create(
           {
             caseId: theCase.id,

@@ -1,9 +1,9 @@
+import type { ReactNode } from 'react'
+import { useState } from 'react'
 import type { MockedResponse } from '@apollo/client/testing'
 import { MockedProvider } from '@apollo/client/testing'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ReactNode } from 'react'
-import { useState } from 'react'
 
 import { formatDate } from '@island.is/judicial-system/formatters'
 import { Feature } from '@island.is/judicial-system/types'
@@ -488,7 +488,9 @@ describe('PublicProsecutor Overview', () => {
         },
       ]
       theCase.verdictAppealCase = {
-        ...theCase.verdictAppealCase!,
+        id: 'verdict_appeal_case_id',
+        appealState: AppealCaseState.COMPLETED,
+        appealConclusion: 'Hinn áfrýjaði dómur skal vera óraskaður.',
         appealEventLogs: [
           {
             id: 'appealed_event_police',
