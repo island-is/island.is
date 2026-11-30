@@ -71,6 +71,7 @@ export enum Features {
   isServicePortalUnemploymentBenefitsPageEnabled = 'isServicePortalUnemploymentBenefitsPageEnabled',
   isServicePortalActivationAllowancePageEnabled = 'isServicePortalActivationAllowancePageEnabled',
   isServicePortalEqualityPageEnabled = 'isServicePortalEqualityPageEnabled',
+  isServicePortalEqualityServiceProviderEnabled = 'isServicePortalEqualityServiceProviderEnabled',
   isServicePortalHealthOldPregnanciesPageEnabled = 'isServicePortalHealthOldPregnanciesPageEnabled',
 
   // Health Aid and Nutrition Renewal feature enabled
