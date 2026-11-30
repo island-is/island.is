@@ -25,6 +25,7 @@ import {
 import { AppealSummons } from '../appeal-summons'
 import {
   Case,
+  CaseLifetimeResponse,
   RequestSignatureResponse,
   SendNotificationResponse,
   SignatureConfirmationResponse,
@@ -232,6 +233,13 @@ export class BackendService {
     return this.put(`user/${userId}`, updateUser)
   }
 
+  extendCaseLifetime(
+    caseId: string,
+    days: number,
+  ): Promise<CaseLifetimeResponse> {
+    return this.patch(`case/${caseId}/lifetime`, { days })
+  }
+
   getMessageSuspensions(): Promise<MessageSuspension[]> {
     return this.get('message-suspension')
   }
@@ -432,6 +440,10 @@ export class BackendService {
       `case/${caseId}/appealCase/${appealCaseId}/state`,
       transitionAppealCase,
     )
+  }
+
+  completeVerdictAppeals(appealCaseIds: string[]): Promise<AppealCase[]> {
+    return this.post('appealCases/complete', { appealCaseIds })
   }
 
   createAppealEventLog(

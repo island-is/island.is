@@ -1,5 +1,5 @@
 import { FormSystemField } from '@island.is/api/schema'
-import { FieldTypesEnum } from '@island.is/form-system/enums'
+import { FamilyTypes, FieldTypesEnum } from '@island.is/form-system/enums'
 import { m } from '@island.is/form-system/ui'
 import {
   Accordion,
@@ -87,29 +87,6 @@ export const BaseInput = () => {
       .sort((a, b) =>
         a.label.localeCompare(b.label, 'is', { sensitivity: 'base' }),
       ) ?? []
-
-  const listItemIds =
-    currentItem.list
-      ?.map((item) => item?.id)
-      .filter((id): id is string => Boolean(id)) ?? []
-
-  const isDependencyParent = (form.dependencies ?? []).some((dep) => {
-    const parent = dep?.parentProp
-    if (!parent) return false
-
-    if (currentItem.fieldType === FieldTypesEnum.CHECKBOX) {
-      return parent === currentItem.id
-    }
-
-    if (
-      currentItem.fieldType === FieldTypesEnum.RADIO_BUTTONS ||
-      currentItem.fieldType === FieldTypesEnum.DROPDOWN_LIST
-    ) {
-      return listItemIds.includes(parent)
-    }
-
-    return false
-  })
 
   return (
     <Stack space={2}>
@@ -220,18 +197,17 @@ export const BaseInput = () => {
       {/* Required checkbox */}
       {screen?.isMulti &&
         currentItem.fieldType !== FieldTypesEnum.FILE &&
-        currentItem.fieldType !== FieldTypesEnum.PAYMENT_QUANTITY && (
+        currentItem.fieldType !== FieldTypesEnum.PAYMENT_QUANTITY &&
+        !(
+          currentItem.fieldType === FieldTypesEnum.FAMILY &&
+          currentItem.fieldSettings?.familyType === FamilyTypes.CHILD
+        ) && (
           <Row>
             <Column span="5/10">
               <Checkbox
                 label={formatMessage(m.isPartOfMulti)}
                 checked={currentItem.isPartOfMultiset ?? false}
-                disabled={isReadOnly || isDependencyParent}
-                tooltip={
-                  isDependencyParent
-                    ? 'Þetta stýrir tengingum og getur því ekki verið hluti af fjölmengi'
-                    : undefined
-                }
+                disabled={isReadOnly}
                 onChange={() =>
                   controlDispatch({
                     type: 'CHANGE_IS_PART_OF_MULTI',

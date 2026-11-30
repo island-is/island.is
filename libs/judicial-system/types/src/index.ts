@@ -97,12 +97,14 @@ export {
   VerdictAppealStatus,
   APPEAL_JUDGE_COUNT,
   MAX_APPEAL_JUDGE_COUNT,
+  MAX_COMPLETED_VERDICT_APPEALS,
   getOrderedAppealJudges,
   getAppealJudges,
   getPresidingAppealJudge,
   getAppealJudgeUserIds,
   hasAllAppealJudges,
   isSameAppealBench,
+  isVerdictAppealConfirmed,
 } from './lib/appealCase'
 export type {
   AppealCorrectionLock,
@@ -143,6 +145,7 @@ export {
   getAppealFileDeletionLockReason,
   isAppealFileDeletionLocked,
   isRulingOrderWithoutDocument,
+  isStoredVerdictAppealRulingPdf,
   PoliceFileTypeCode,
 } from './lib/file'
 export type { AppealFileDeletionLockReason } from './lib/file'

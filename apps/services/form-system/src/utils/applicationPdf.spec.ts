@@ -1,4 +1,8 @@
-import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/shared'
+import {
+  FamilyTypes,
+  FieldTypesEnum,
+  SectionTypes,
+} from '@island.is/form-system/shared'
 import PDFDocument from 'pdfkit'
 import { ApplicationDto } from '../app/modules/applications/models/dto/application.dto'
 import { buildApplicationPdf } from './applicationPdf'
@@ -17,6 +21,169 @@ describe('buildApplicationPdf layout', () => {
         screens: [Object.assign(new ScreenDto(), { fields })],
       }),
     ],
+  })
+
+  it.each([1, 2])(
+    'renders %s multiset groups in summary order with one number per group',
+    async (itemCount) => {
+      const text = jest.spyOn(PDFDocument.prototype, 'text')
+      const field = (name: string, values: string[], repeated = false) =>
+        Object.assign(new FieldDto(), {
+          id: name,
+          name: { is: name },
+          fieldType: FieldTypesEnum.TEXTBOX,
+          isPartOfMultiset: repeated,
+          values: values.map((text) => ({ json: { text } })),
+        })
+      const firstAnswers = Array.from(
+        { length: itemCount },
+        (_, index) => `First answer ${index + 1}`,
+      )
+      const secondAnswers = Array.from(
+        { length: itemCount },
+        (_, index) => `Second answer ${index + 1}`,
+      )
+      const application = applicationWithFields([
+        Object.assign(new FieldDto(), {
+          fieldType: FieldTypesEnum.MESSAGE,
+          isPartOfMultiset: true,
+          informationText: { is: 'Original message content' },
+          values: Array.from({ length: 3 }, () => ({ json: {} })),
+        }),
+        field('Before', ['Before answer']),
+        field('First field', firstAnswers, true),
+        field('Standalone field', ['Only once']),
+        field('Second field', secondAnswers, true),
+        field('After', ['After answer']),
+      ])
+      const screen = application.sections?.[0]?.screens?.[0]
+      if (!screen) throw new Error('Missing screen fixture')
+      screen.isMulti = true
+
+      await buildApplicationPdf(application)
+
+      const expected = [
+        'Before',
+        'Before answer',
+        ...firstAnswers.flatMap((answer, index) => [
+          ...(itemCount > 1 ? [`${index + 1}.`] : []),
+          'First field',
+          answer,
+          'Second field',
+          secondAnswers[index],
+        ]),
+        'Standalone field',
+        'Only once',
+        'After',
+        'After answer',
+      ]
+      const relevant = new Set(expected)
+      expect(
+        text.mock.calls
+          .map(([value]) => value)
+          .filter(
+            (value) =>
+              typeof value === 'string' &&
+              (relevant.has(value) || /^\d+\.\s*$/.test(value)),
+          ),
+      ).toEqual(expected)
+      expect(
+        text.mock.calls.filter(
+          ([value]) => value === 'Original message content',
+        ),
+      ).toHaveLength(1)
+      expect(text.mock.calls.map(([value]) => value)).not.toContain('1. ')
+    },
+  )
+
+  it('omits hidden dependent multiset answers from the PDF', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    const application = applicationWithFields([
+      Object.assign(new FieldDto(), {
+        id: 'parent',
+        fieldType: FieldTypesEnum.CHECKBOX,
+        isPartOfMultiset: true,
+        values: [
+          { json: { checkboxValue: false } },
+          { json: { checkboxValue: true } },
+        ],
+      }),
+      Object.assign(new FieldDto(), {
+        id: 'child',
+        name: { is: 'Answers' },
+        fieldType: FieldTypesEnum.TEXTBOX,
+        isPartOfMultiset: true,
+        values: [
+          { json: { text: 'Hidden answer' } },
+          { json: { text: 'Visible answer' } },
+        ],
+      }),
+    ])
+    const screen = application.sections?.[0]?.screens?.[0]
+    if (!screen) throw new Error('Missing screen fixture')
+    screen.isMulti = true
+    application.dependencies = [
+      { parentProp: 'parent', childProps: ['child'], isSelected: true },
+    ]
+
+    await buildApplicationPdf(application)
+    const content = text.mock.calls.map(([value]) => value)
+    expect(content).toContain('Visible answer')
+    expect(content).not.toContain('Hidden answer')
+  })
+
+  it.each([FieldTypesEnum.FAMILY, FieldTypesEnum.CHILD])(
+    'separates children with a blank line and no numbering for %s fields',
+    async (fieldType) => {
+      const text = jest.spyOn(PDFDocument.prototype, 'text')
+      const height = jest.spyOn(PDFDocument.prototype, 'heightOfString')
+      await buildApplicationPdf(
+        applicationWithFields([
+          Object.assign(new FieldDto(), {
+            name: { is: 'Children' },
+            fieldType,
+            fieldSettings: { familyType: FamilyTypes.CHILD },
+            values: [
+              { json: {} },
+              { json: { name: 'First child', nationalId: '0101232989' } },
+              { json: {} },
+              { json: { name: 'Second child', nationalId: '0101212989' } },
+              { json: {} },
+            ],
+          }),
+        ]),
+      )
+
+      const expected =
+        'Nafn: First child\nKennitala: 0101232989\n\nNafn: Second child\nKennitala: 0101212989'
+      expect(text.mock.calls.map(([value]) => value)).toContain(expected)
+      expect(height.mock.calls.map(([value]) => value)).toContain(expected)
+      expect(
+        text.mock.calls.some(
+          ([value]) => typeof value === 'string' && /^\d+\. /.test(value),
+        ),
+      ).toBe(false)
+    },
+  )
+
+  it('keeps numbering for repeated values in other fields', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    await buildApplicationPdf(
+      applicationWithFields([
+        Object.assign(new FieldDto(), {
+          name: { is: 'Answers' },
+          fieldType: FieldTypesEnum.TEXTBOX,
+          values: [
+            { json: { text: 'First answer' } },
+            { json: { text: 'Second answer' } },
+          ],
+        }),
+      ]),
+    )
+
+    expect(text.mock.calls.map(([value]) => value)).toEqual(
+      expect.arrayContaining(['1. ', 'First answer', '2. ', 'Second answer']),
+    )
   })
 
   it.each(['', ' \n ', undefined])(
