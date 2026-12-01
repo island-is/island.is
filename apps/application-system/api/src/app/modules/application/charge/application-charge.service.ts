@@ -123,11 +123,16 @@ export class ApplicationChargeService {
     applicationId: string,
     paymentFlowId: string,
   ) {
-    await this.refundPaymentFlowIfPaid(paymentFlowId)
+    const refunded = await this.refundPaymentFlowIfPaid(paymentFlowId)
     try {
       await this.deletePaymentFlow(paymentFlowId)
     } catch (error) {
+      // After a refund, AlreadyPaid means the payments service restored the
+      // fulfillment because its cleanup failed. The money was returned, so
+      // refunding again could pay it back twice. The payments worker handles
+      // that cleanup.
       if (
+        refunded ||
         getErrorMessage(error) !== PaymentServiceCode.PaymentFlowAlreadyPaid
       ) {
         throw error
@@ -143,7 +148,10 @@ export class ApplicationChargeService {
     this.logger.info(`Deleted payment flow for application ${applicationId}`)
   }
 
-  private async refundPaymentFlowIfPaid(paymentFlowId: string) {
+  /** Returns whether a refund was made. */
+  private async refundPaymentFlowIfPaid(
+    paymentFlowId: string,
+  ): Promise<boolean> {
     try {
       await this.paymentsApi.refundControllerRefund({
         refundPaymentInput: {
@@ -151,14 +159,16 @@ export class ApplicationChargeService {
           reasonForRefund: 'Charge deleted',
         },
       })
+      return true
     } catch (error) {
       // Not eligible means nothing was paid, so there is nothing to refund
       if (
-        getErrorMessage(error) !==
+        getErrorMessage(error) ===
         PaymentServiceCode.PaymentFlowNotEligibleToBeRefunded
       ) {
-        throw error
+        return false
       }
+      throw error
     }
   }
 

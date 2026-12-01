@@ -156,6 +156,20 @@ describe('ApplicationChargeService', () => {
       ).toHaveBeenCalledTimes(2)
     })
 
+    it('does not refund twice when the flow still reads as paid after its refund', async () => {
+      mockPaymentsApi.refundControllerRefund.mockResolvedValue({
+        success: true,
+      })
+      mockPaymentsApi.paymentFlowControllerDeletePaymentFlow.mockRejectedValue(
+        await problem(PaymentServiceCode.PaymentFlowAlreadyPaid),
+      )
+
+      await expect(service.deleteCharge(application)).rejects.toBeInstanceOf(
+        FetchError,
+      )
+      expect(mockPaymentsApi.refundControllerRefund).toHaveBeenCalledTimes(1)
+    })
+
     it('throws when a payment made during deletion can not be refunded', async () => {
       mockPaymentsApi.refundControllerRefund
         .mockRejectedValueOnce(
