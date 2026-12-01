@@ -15,6 +15,8 @@ import {
 } from '@island.is/auth-nest-tools'
 import { IdentityClientService } from '@island.is/clients/identity'
 import {
+  ActorCategoriesLoader,
+  type ActorCategoriesDataLoader,
   type ActorProfileWithBlockedCategories,
   NOTIFICATIONS_AUDIT_NAMESPACE,
   NotificationSettings,
@@ -116,6 +118,8 @@ export class ActorProfileResolver {
     @CurrentUser() user: User,
     @Loader(OrganizationTitleByNationalIdLoader)
     titleLoader: OrganizationTitleByNationalIdDataLoader,
+    @Loader(ActorCategoriesLoader)
+    actorCategoriesLoader: ActorCategoriesDataLoader,
     @Args('locale', { type: () => String, nullable: true })
     locale: Locale = 'is',
   ): Promise<NotificationSettings> {
@@ -131,6 +135,7 @@ export class ActorProfileResolver {
         actorProfile,
         locale,
         titleLoader,
+        actorCategoriesLoader,
       ),
     )
   }

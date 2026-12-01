@@ -3,6 +3,7 @@ import { UserNotificationApi } from '@island.is/clients/user-notification'
 import { V2ActorApi, V2MeApi } from '@island.is/clients/user-profile'
 import type { OrganizationTitleByNationalIdDataLoader } from '@island.is/cms'
 import type { Locale } from '@island.is/shared/types'
+import type { ActorCategoriesDataLoader } from './actorCategories.loader'
 import { BadRequestException, Injectable } from '@nestjs/common'
 import {
   NotificationCategoryInput,
@@ -227,14 +228,16 @@ export class NotificationSettingsService {
 
   /**
    * Notification settings of an actor profile that was already fetched, so
-   * only the received categories need to be looked up. When the profile came
-   * without its settings, they are loaded rather than treated as unblocked.
+   * only the received categories need to be looked up, batched across the
+   * profiles in the request. When the profile came without its settings, they
+   * are loaded rather than treated as unblocked.
    */
   async getActorProfileNotificationSettings(
     user: User,
     actorProfile: ActorProfileWithBlockedCategories,
     locale: Locale,
     titleLoader: OrganizationTitleByNationalIdDataLoader,
+    actorCategoriesLoader: ActorCategoriesDataLoader,
   ): Promise<NotificationSettings> {
     if (
       !actorProfile.blockedCategories ||
@@ -248,11 +251,9 @@ export class NotificationSettingsService {
       )
     }
 
-    const { categories } = await this.userNotificationsWAuth(
-      user,
-    ).meNotificationsControllerFindActorCategories({
-      xParamFromNationalId: actorProfile.fromNationalId,
-    })
+    const categories = await actorCategoriesLoader.load(
+      actorProfile.fromNationalId,
+    )
     return this.toNotificationSettings(
       this.mergeCategorySettings(categories, actorProfile.blockedCategories),
       locale,

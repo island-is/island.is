@@ -338,6 +338,7 @@ describe('MeNotificationsController - GET /v1/me/notifications/actor-categories'
         templateId,
         scope: DocumentsScope.main,
         args: [],
+        wasSent: true,
       })),
     )
     // Only the health notification was received by the delegate
@@ -359,6 +360,56 @@ describe('MeNotificationsController - GET /v1/me/notifications/actor-categories'
           senderId,
           category: 'heilbrigdismal',
           categoryLabel: { is: 'Heilbrigðismál', en: 'Health' },
+        },
+      ],
+    })
+  })
+
+  it('should return the received categories per principal in bulk', async () => {
+    const otherPrincipalNationalId = createNationalId('person')
+    await userNotificationSenderModel.create({
+      recipient: otherPrincipalNationalId,
+      senderId,
+      templateId: 'HNIPP.TAXES',
+      category: 'skattar',
+      priorityType: 'Informative',
+    })
+    const notification = await notificationModel.create({
+      messageId: randomUUID(),
+      recipient: otherPrincipalNationalId,
+      senderId,
+      templateId: 'HNIPP.TAXES',
+      scope: DocumentsScope.main,
+      args: [],
+      wasSent: true,
+    })
+    await actorNotificationModel.create({
+      messageId: randomUUID(),
+      userNotificationId: notification.id,
+      recipient: delegate.nationalId,
+    })
+
+    const res = await server
+      .post('/v1/me/notifications/actor-categories/bulk')
+      .send({
+        fromNationalIds: [principalNationalId, otherPrincipalNationalId],
+      })
+
+    // The CMS mock returns the health label for every request
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({
+      principals: [
+        {
+          fromNationalId: principalNationalId,
+          categories: [
+            expect.objectContaining({ senderId, category: 'heilbrigdismal' }),
+          ],
+        },
+        {
+          fromNationalId: otherPrincipalNationalId,
+          categories: [
+            expect.objectContaining({ senderId, category: 'skattar' }),
+          ],
         },
       ],
     })

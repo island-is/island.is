@@ -13,6 +13,7 @@ import { NotificationsAdminResolver } from './notificationsAdmin.resolver'
 import { NotificationsAdminService } from './notificationsAdmin.service'
 import { NotificationSettingsResolver } from './notificationSettings.resolver'
 import { NotificationSettingsService } from './notificationSettings.service'
+import { ActorCategoriesLoader } from './actorCategories.loader'
 
 @Module({
   imports: [UserNotificationClientModule, UserProfileClientModule],
@@ -25,7 +26,8 @@ import { NotificationSettingsService } from './notificationSettings.service'
     NotificationsAdminService,
     NotificationSettingsResolver,
     NotificationSettingsService,
+    ActorCategoriesLoader,
   ],
-  exports: [NotificationSettingsService],
+  exports: [NotificationSettingsService, ActorCategoriesLoader],
 })
 export class NotificationsModule {}

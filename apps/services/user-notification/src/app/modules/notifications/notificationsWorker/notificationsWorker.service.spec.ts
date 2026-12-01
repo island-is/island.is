@@ -19,6 +19,7 @@ import {
   BlockedCategoryDto,
   UserProfileDto,
   UserProfileControllerFindUserProfileIncludeEnum as UserProfileInclude,
+  UserProfileControllerGetActorProfileIncludeEnum as ActorProfileInclude,
   V2UsersApi,
 } from '@island.is/clients/user-profile'
 import { AuthDelegationType } from '@island.is/shared/types'
@@ -1115,7 +1116,7 @@ describe('NotificationsWorkerService', () => {
             // This override persists for later tests, so it must keep
             // honouring what the actor profile preference tests toggle
             onlyActionablePriorityNotifications: mockActorOnlyActionable,
-            ...(include?.includes(UserProfileInclude.NotificationSettings)
+            ...(include?.includes(ActorProfileInclude.NotificationSettings)
               ? { blockedCategories: mockActorBlockedCategories }
               : {}),
           } as ActorProfileDto)

@@ -10,6 +10,7 @@ import {
   Controller,
   HttpStatus,
   Post,
+  HttpCode,
 } from '@nestjs/common'
 import { ApiSecurity, ApiTags } from '@nestjs/swagger'
 import { isValid as isValidKennitala } from 'kennitala'
@@ -33,6 +34,8 @@ import {
   UnreadNotificationsCountDto,
   UnseenNotificationsCountDto,
   NotificationCategoriesDto,
+  FindActorCategoriesBulkDto,
+  ActorCategoriesBulkDto,
 } from './dto/notification.dto'
 import { Documentation } from '@island.is/nest/swagger'
 
@@ -122,6 +125,29 @@ export class MeNotificationsController {
     return this.notificationService.findActorCategories(
       user.nationalId,
       fromNationalId,
+    )
+  }
+
+  // POST so the national ids stay out of URLs and access logs
+  @Post('/actor-categories/bulk')
+  @HttpCode(HttpStatus.OK)
+  @Documentation({
+    summary:
+      'Returns the categories the current user has received as a delegate, for each of the given principals',
+    response: { status: HttpStatus.OK, type: ActorCategoriesBulkDto },
+  })
+  findActorCategoriesBulk(
+    @CurrentUser() user: User,
+    @Body() { fromNationalIds }: FindActorCategoriesBulkDto,
+  ): Promise<ActorCategoriesBulkDto> {
+    const invalid = fromNationalIds.find((id) => !isValidKennitala(id))
+    if (invalid !== undefined) {
+      throw new BadRequestException('Invalid national id in fromNationalIds')
+    }
+
+    return this.notificationService.findActorCategoriesBulk(
+      user.nationalId,
+      fromNationalIds,
     )
   }
 
