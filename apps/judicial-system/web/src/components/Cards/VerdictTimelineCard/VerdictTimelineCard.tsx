@@ -469,7 +469,11 @@ const VerdictTimelineCard: FC<Props> = (props) => {
             onClick={() => setIsExpanded((previous) => !previous)}
           />
         </Box>
+        {/* The body animates items that appear after its first render. Keyed
+            on the toggle it starts over, so the history opens and closes at
+            once. */}
         <VerdictTimelineBody
+          key={isExpanded ? 'expanded' : 'collapsed'}
           eyebrow="Dómur héraðsdóms"
           items={isExpanded ? textItems : []}
         />
