@@ -1,6 +1,7 @@
 import {
   Body,
   BadRequestException,
+  ForbiddenException,
   Get,
   Headers,
   Param,
@@ -38,6 +39,19 @@ import {
   ActorCategoriesBulkDto,
 } from './dto/notification.dto'
 import { Documentation } from '@island.is/nest/swagger'
+
+/**
+ * Actor categories are what the current user received as a delegate, so they
+ * are only available in the delegate's personal session. In a delegated
+ * session the current user is the principal, not the delegate.
+ */
+const assertPersonalSession = (user: User) => {
+  if (user.actor) {
+    throw new ForbiddenException(
+      'Actor categories are only available in a personal session',
+    )
+  }
+}
 
 @UseGuards(IdsUserGuard, ScopesGuard)
 @Scopes(...notificationScopes)
@@ -118,6 +132,7 @@ export class MeNotificationsController {
     @CurrentUser() user: User,
     @Headers('X-Param-From-National-Id') fromNationalId: string,
   ): Promise<NotificationCategoriesDto> {
+    assertPersonalSession(user)
     if (!isValidKennitala(fromNationalId)) {
       throw new BadRequestException('Invalid X-Param-From-National-Id header')
     }
@@ -140,6 +155,7 @@ export class MeNotificationsController {
     @CurrentUser() user: User,
     @Body() { fromNationalIds }: FindActorCategoriesBulkDto,
   ): Promise<ActorCategoriesBulkDto> {
+    assertPersonalSession(user)
     const invalid = fromNationalIds.find((id) => !isValidKennitala(id))
     if (invalid !== undefined) {
       throw new BadRequestException('Invalid national id in fromNationalIds')

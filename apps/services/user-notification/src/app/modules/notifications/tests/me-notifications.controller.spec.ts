@@ -16,6 +16,7 @@ import {
 import { AppModule } from '../../../app.module'
 import { SequelizeConfigService } from '../../../sequelizeConfig.service'
 import { DocumentsScope } from '@island.is/auth/scopes'
+import { AuthDelegationType } from '@island.is/shared/types'
 import { CmsService } from '@island.is/clients/cms'
 import { randomUUID } from 'crypto'
 import { UserNotificationSender } from '../user-notification-sender.model'
@@ -413,5 +414,43 @@ describe('MeNotificationsController - GET /v1/me/notifications/actor-categories'
         },
       ],
     })
+  })
+})
+
+describe('MeNotificationsController - actor categories in a delegated session', () => {
+  let app: TestApp
+  let server: request.SuperTest<request.Test>
+
+  beforeAll(async () => {
+    app = await setupApp({
+      AppModule,
+      SequelizeConfigService,
+      user: createCurrentUser({
+        nationalId: createNationalId('person'),
+        scope: [DocumentsScope.main],
+        delegationType: AuthDelegationType.ProcurationHolder,
+      }),
+    })
+    server = request(app.getHttpServer())
+  })
+
+  afterAll(async () => {
+    await app.cleanUp()
+  })
+
+  it('should return 403 for both actor categories endpoints', async () => {
+    const fromNationalId = createNationalId('person')
+
+    const [single, bulk] = await Promise.all([
+      server
+        .get('/v1/me/notifications/actor-categories')
+        .set('X-Param-From-National-Id', fromNationalId),
+      server
+        .post('/v1/me/notifications/actor-categories/bulk')
+        .send({ fromNationalIds: [fromNationalId] }),
+    ])
+
+    expect(single.status).toBe(403)
+    expect(bulk.status).toBe(403)
   })
 })
