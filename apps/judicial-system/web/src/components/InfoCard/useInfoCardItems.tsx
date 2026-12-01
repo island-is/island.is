@@ -443,6 +443,13 @@ const useInfoCardItems = (
     ],
   }
 
+  // The prosecutor who argued the verdict appeal before the court of appeals
+  const appealProsecutor: Item = {
+    id: 'appeal-prosecutor-item',
+    title: 'Saksóknari',
+    values: [workingCase.appealProsecutor?.name],
+  }
+
   const appealRulingDecision: Item = {
     id: 'appeal-ruling-decision-item',
     title: 'Lyktir',
@@ -641,6 +648,7 @@ const useInfoCardItems = (
     appealCaseNumber,
     appealAssistant,
     appealJudges,
+    appealProsecutor,
     appealRulingDecision,
     appealRulingDate,
     indictmentReviewer,

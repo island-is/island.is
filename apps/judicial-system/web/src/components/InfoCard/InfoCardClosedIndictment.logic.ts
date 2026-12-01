@@ -34,6 +34,20 @@ export const shouldShowVerdictAppealOutcome = (
   )
 
 /**
+ * Whether the Court of Appeals section names the prosecutor who argued the
+ * appeal. Only for a verdict appeal: the appeal prosecutor is assigned to the
+ * case for that proceeding, and a ruling appeal on the same case has none.
+ */
+export const shouldShowAppealProsecutor = (
+  workingCase: Pick<WorkingCase, 'appealProsecutor'>,
+  appealCase: Pick<AppealCase, 'appealType'> | undefined | null,
+): boolean =>
+  Boolean(
+    appealCase?.appealType === AppealCaseType.VERDICT &&
+      workingCase.appealProsecutor?.name,
+  )
+
+/**
  * The appeal the card's Court of Appeals section describes. An appeal passed
  * in by the page wins, null meaning there is none. Otherwise the appeal named
  * by `appealCaseId` in the query string, and with none named, the case level

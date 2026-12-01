@@ -17,6 +17,7 @@ import { isNonEmptyArray } from '@island.is/judicial-system-web/src/utils/arrayH
 import InfoCard from './InfoCard'
 import {
   resolveClosedIndictmentAppealCase,
+  shouldShowAppealProsecutor,
   shouldShowVerdictAppealOutcome,
 } from './InfoCardClosedIndictment.logic'
 import useInfoCardItems from './useInfoCardItems'
@@ -67,6 +68,7 @@ const InfoCardClosedIndictment: FC<Props> = (props) => {
     appealCaseNumber,
     appealAssistant,
     appealJudges,
+    appealProsecutor,
     appealRulingDecision,
     appealRulingDate,
     linkedCaseSections,
@@ -131,6 +133,9 @@ const InfoCardClosedIndictment: FC<Props> = (props) => {
                   ...(appealAssistant ? [appealAssistant] : []),
                   ...(hasAllAppealJudges(targetAppealCase)
                     ? [appealJudges]
+                    : []),
+                  ...(shouldShowAppealProsecutor(workingCase, targetAppealCase)
+                    ? [appealProsecutor]
                     : []),
                   ...(shouldShowVerdictAppealOutcome(targetAppealCase, user)
                     ? [

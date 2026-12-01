@@ -10,6 +10,7 @@ import {
 
 import {
   resolveClosedIndictmentAppealCase,
+  shouldShowAppealProsecutor,
   shouldShowVerdictAppealOutcome,
 } from './InfoCardClosedIndictment.logic'
 
@@ -256,5 +257,45 @@ describe('resolveClosedIndictmentAppealCase', () => {
         prosecutor,
       ),
     ).toBeUndefined()
+  })
+})
+
+describe('shouldShowAppealProsecutor', () => {
+  const withAppealProsecutor = { appealProsecutor: { id: 'id', name: 'Name' } }
+
+  it('names the appeal prosecutor of a verdict appeal', () => {
+    expect(
+      shouldShowAppealProsecutor(withAppealProsecutor, {
+        appealType: AppealCaseType.VERDICT,
+      }),
+    ).toBe(true)
+  })
+
+  // The appeal prosecutor is assigned for the verdict appeal. A ruling appeal
+  // on the same case was not theirs to argue.
+  it('does not name them for a ruling appeal', () => {
+    expect(
+      shouldShowAppealProsecutor(withAppealProsecutor, {
+        appealType: AppealCaseType.RULING,
+      }),
+    ).toBe(false)
+  })
+
+  it.each([undefined, null, { id: 'id' }])(
+    'shows nothing when the appeal prosecutor is %j',
+    (appealProsecutor) => {
+      expect(
+        shouldShowAppealProsecutor(
+          { appealProsecutor },
+          { appealType: AppealCaseType.VERDICT },
+        ),
+      ).toBe(false)
+    },
+  )
+
+  it('shows nothing without an appeal', () => {
+    expect(shouldShowAppealProsecutor(withAppealProsecutor, undefined)).toBe(
+      false,
+    )
   })
 })
