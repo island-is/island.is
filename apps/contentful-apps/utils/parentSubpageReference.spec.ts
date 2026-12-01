@@ -44,7 +44,7 @@ const createCma = (subpage: EntryProps, publishedFields?: KeyValueMap) => {
       publish: jest.fn().mockResolvedValue({}),
       getMany: jest
         .fn()
-        .mockResolvedValue({ items: [{ sys: { id: SUBPAGE_ID } }] }),
+        .mockResolvedValue({ items: [{ sys: { id: SUBPAGE_ID } }], total: 1 }),
     },
     snapshot: {
       getManyForEntry: jest.fn().mockResolvedValue({
@@ -206,6 +206,29 @@ describe('syncPublishedParentReference', () => {
       syncPublishedParentReference(client, SUBPAGE_ID, PARENT_ID, PARENT_ID),
     ).resolves.toEqual({ status: 'publishFailed', title: 'Þjónusta' })
   })
+  it('does not publish when the unpublished update may be a tag change', async () => {
+    // The fields match the published version, so the unpublished update wasn't the reference
+    const { cma, client } = createCma(entry(fields(), { version: 3 }), fields())
+
+    await expect(
+      syncPublishedParentReference(client, SUBPAGE_ID, PARENT_ID, PARENT_ID),
+    ).resolves.toEqual({ status: 'notLive', title: 'Þjónusta' })
+
+    expect(cma.entry.publish).not.toHaveBeenCalled()
+  })
+
+  it('does not publish when there is more than one unpublished update', async () => {
+    const { cma, client } = createCma(
+      entry(fields(PARENT_ID), { version: 4 }),
+      fields(),
+    )
+
+    await expect(
+      syncPublishedParentReference(client, SUBPAGE_ID, PARENT_ID, PARENT_ID),
+    ).resolves.toEqual({ status: 'notLive', title: 'Þjónusta' })
+
+    expect(cma.entry.publish).not.toHaveBeenCalled()
+  })
 })
 
 describe('getSubpageIdsReferencingParent', () => {
@@ -221,5 +244,18 @@ describe('getSubpageIdsReferencingParent', () => {
       [`fields.${PARENT_REFERENCE_FIELD_ID}.sys.id`]: PARENT_ID,
       'sys.archivedVersion[exists]': false,
     })
+  })
+
+  it('collects every page of results', async () => {
+    const { cma, client } = createCma(entry(fields()))
+    cma.entry.getMany
+      .mockResolvedValueOnce({ items: [{ sys: { id: 'a' } }], total: 2 })
+      .mockResolvedValueOnce({ items: [{ sys: { id: 'b' } }], total: 2 })
+
+    await expect(
+      getSubpageIdsReferencingParent(client, PARENT_ID),
+    ).resolves.toEqual(['a', 'b'])
+
+    expect(cma.entry.getMany.mock.calls[1][0].query.skip).toBe(1)
   })
 })
