@@ -1,26 +1,6 @@
 import { dataSchema } from './dataSchema'
-import { getAdvertisementUrls, hasActiveAdvertisement } from '../utils'
 
 describe('dataSchema', () => {
-  it('supports persisted advertisement answers from before the repeater migration', () => {
-    const answers = {
-      noActiveAdvertisement: false,
-      advertisementUrls: [' https://example.com/listing '],
-    }
-
-    expect(hasActiveAdvertisement(answers)).toBe(true)
-    expect(getAdvertisementUrls(answers)).toEqual([
-      'https://example.com/listing',
-    ])
-    expect(
-      hasActiveAdvertisement({
-        ...answers,
-        noActiveAdvertisement: true,
-      }),
-    ).toBe(false)
-    expect(dataSchema.partial().safeParse(answers).success).toBe(true)
-  })
-
   it('accepts cleared advertisements when no active advertisement is selected', () => {
     expect(
       dataSchema.partial().safeParse({

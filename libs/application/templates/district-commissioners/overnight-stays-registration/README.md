@@ -183,6 +183,13 @@ registers a native `<input>`, which is meant for string values.
   submit while the screen is skipped.
 - **Amounts** are whole krónur. Zero is allowed, negative amounts are rejected,
   and every month or visit shown on the Verð screen needs an amount.
+- **Switching the pricing method** replaces the other method's amounts. They
+  are emptied with `''` per key (`clearAmounts()`), not set to `{}`: answers
+  deep-merge on the server, so `{}` would bring them back after a reload, and
+  the pre-fill notice would offer to convert amounts that no longer apply.
+  Converting per-visit amounts to monthly totals is blocked while some visits
+  have no amount or a negative one; from monthly mode the per-visit inputs are
+  then shown, so the errors on them are visible.
 - **No lodgings:** a 404 from Sýslumenn is treated as an empty list, and
   `getHomeLodgings` then fails the prerequisites step with a 400
   (`errorMessages.noHomeLodgingsTitle` / `noHomeLodgingsSummary`), so an
@@ -209,8 +216,7 @@ Settled product choices. Record who decided and when for each one.
 - **Dedicated scope.** The client exchanges the applicant's token for
   `@syslumenn.is/heimagisting`, a scope for Sýslumenn's home lodging service.
   It is seeded in `scope-syslumenn-heimagisting.ts` and granted to the
-  application-system IDS client, instead of borrowing the parking card scope
-  `@syslumenn.is/staediskort`.
+  application-system IDS client.
 - **Advertisement links without parameters.** Sýslumenn limit the length of
   the URLs they store, so everything from the first `?` or `#` is cut off
   (`stripUrlParameters()`), and links that differed only in their parameters

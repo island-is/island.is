@@ -1,4 +1,8 @@
-import { getAdvertisementUrls, stripUrlParameters } from './answers'
+import {
+  getAdvertisementUrls,
+  hasActiveAdvertisement,
+  stripUrlParameters,
+} from './answers'
 
 describe('answers', () => {
   it('keeps only the page of an advertisement URL', () => {
@@ -29,5 +33,13 @@ describe('answers', () => {
       'https://www.airbnb.com/rooms/12345',
       'https://www.booking.com/hotel/is/gisting.html',
     ])
+  })
+
+  it('reads whether the lodging has an active advertisement', () => {
+    expect(hasActiveAdvertisement({})).toBe(true)
+    expect(hasActiveAdvertisement({ noActiveAdvertisement: [] })).toBe(true)
+    expect(hasActiveAdvertisement({ noActiveAdvertisement: ['true'] })).toBe(
+      false,
+    )
   })
 })
