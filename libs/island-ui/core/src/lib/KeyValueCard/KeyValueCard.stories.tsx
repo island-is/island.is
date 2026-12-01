@@ -74,6 +74,28 @@ export const UnevenColumns = () => (
   />
 )
 
+const longLabelColumns = [
+  [
+    { label: 'Skylda að skila inn jafnréttisáætlun', value: 'Já' },
+    { label: 'Næstu skil jafnréttisáætlunar', value: '31.08.2029' },
+  ],
+  [
+    { label: 'Skylda til skýrslugjafar', value: 'Já' },
+    { label: 'Næsta skýrslugjöf', value: '11.09.2029' },
+  ],
+]
+
+export const LongLabelsAtContainerWidths = () => (
+  <div style={{ display: 'grid', gap: 32 }}>
+    {[440, 560, 760].map((width) => (
+      <div key={width} style={{ width }}>
+        <p style={{ marginBottom: 8 }}>{width}px</p>
+        <KeyValueCard img={placeholderImage} columns={longLabelColumns} />
+      </div>
+    ))}
+  </div>
+)
+
 export const Loading = () => (
   <KeyValueCard
     loading
