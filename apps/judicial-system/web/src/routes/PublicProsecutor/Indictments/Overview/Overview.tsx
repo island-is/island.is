@@ -1,5 +1,6 @@
 import { type JSX, useCallback, useContext, useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
+import cn from 'classnames'
 import { useRouter } from 'next/router'
 
 import type { Option } from '@island.is/island-ui/core'
@@ -75,6 +76,7 @@ import { IndictmentReviewerSelector } from './IndictmentReviewerSelector'
 import { getPublicProsecutorOverviewAssignMode } from './Overview.logic'
 import { strings as appealVerdictStrings } from './AppealVerdictServiceRequirement.strings'
 import { strings } from './Overview.strings'
+import * as styles from './Overview.css'
 
 export const Overview = () => {
   const { user } = useContext(UserContext)
@@ -435,13 +437,6 @@ export const Overview = () => {
       ? getAppealVerdictServiceBanners(appealVerdictDefendants)
       : []
 
-  // An empty banner group would still take a slot in the page's stack and
-  // leave a gap above the first card.
-  const hasBanners =
-    appealSummonsServiceBanners.length > 0 ||
-    appealVerdictServiceBanners.length > 0 ||
-    verdictStatusAlerts.length > 0
-
   return (
     <PageLayout
       workingCase={workingCase}
@@ -465,27 +460,25 @@ export const Overview = () => {
         <PageTitle>{strings.title}</PageTitle>
         <CourtCaseInfo workingCase={workingCase} />
         <div className={stack({ gap: 5 })}>
-          {hasBanners && (
-            <div className={stack({ gap: 2 })}>
-              {appealSummonsServiceBanners.map((banner) => (
-                <AlertMessage
-                  key={banner.key}
-                  type={banner.type}
-                  title={banner.title}
-                  message={banner.message}
-                />
-              ))}
-              {appealVerdictServiceBanners.map((banner) => (
-                <AlertMessage
-                  key={banner.key}
-                  type={banner.type}
-                  title={banner.title}
-                  message={banner.message}
-                />
-              ))}
-              {verdictStatusAlerts}
-            </div>
-          )}
+          <div className={cn(stack({ gap: 2 }), styles.banners)}>
+            {appealSummonsServiceBanners.map((banner) => (
+              <AlertMessage
+                key={banner.key}
+                type={banner.type}
+                title={banner.title}
+                message={banner.message}
+              />
+            ))}
+            {appealVerdictServiceBanners.map((banner) => (
+              <AlertMessage
+                key={banner.key}
+                type={banner.type}
+                title={banner.title}
+                message={banner.message}
+              />
+            ))}
+            {verdictStatusAlerts}
+          </div>
           {verdictTimelineCards}
           <AppealRulingModifiedAlert />
           <RulingModifiedAlert />
