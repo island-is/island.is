@@ -677,8 +677,44 @@ describe('public prosecution appealed verdict cell generators', () => {
       ])
     })
 
+    // The appeal waits for the public prosecution to send it, and sorts ahead
+    // of the ones that have gone.
+    it('tags an appeal that has not been sent as new, with no session', () => {
+      const fields = { appeal: { appealState: AppealCaseState.APPEALED } }
+      const cell = caseTableCellGenerators.verdictAppealProgress.generate(
+        row(fields),
+        user,
+      )
+      const sent = caseTableCellGenerators.verdictAppealProgress.generate(
+        row({ appeal: { sentAppealSummonses: [{ id: 'summons' }] } }),
+        user,
+      )
+
+      expect(cell.value).toEqual({ color: 'purple', text: 'Nýtt' })
+      expect((cell.sortValue as string) < (sent.sortValue as string)).toBe(true)
+      expect(
+        caseTableCellGenerators.verdictAppealCourtSession.generate(
+          row(fields),
+          user,
+        ).value,
+      ).toBeUndefined()
+    })
+
+    // The defence reads the same column on its own list of verdict appeals.
+    it('tags an appeal that has not been sent as new for the defence too', () => {
+      expect(
+        caseTableCellGenerators.verdictAppealProgress.generate(
+          row({ appeal: { appealState: AppealCaseState.APPEALED } }),
+          { role: UserRole.DEFENDER } as User,
+        ).value,
+      ).toEqual({ color: 'purple', text: 'Nýtt' })
+    })
+
     it.each([
-      ['an appeal that has not been sent', { appeal: {} }],
+      [
+        'a withdrawn appeal',
+        { appeal: { appealState: AppealCaseState.WITHDRAWN } },
+      ],
       ['a verdict with no appeal case', { appeal: null }],
     ])('shows no progress and no session for %s', (_, fields) => {
       expect(

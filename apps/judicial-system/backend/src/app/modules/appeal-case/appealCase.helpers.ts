@@ -242,15 +242,16 @@ export const standingVerdictAppealEvents = (
 // How far a verdict appeal has come, as the public prosecution follows it. The
 // stages are read off what each step leaves behind rather than stored, and the
 // furthest one reached wins:
+//   - NEW: the verdict is appealed and nothing has gone to the court of
+//     appeals yet;
 //   - SENT: an appeal summons has gone to the court of appeals;
 //   - RECEIVED: the court of appeals has given the appeal a case number;
 //   - STATEMENT_DEADLINES: a party has a statement deadline still running;
 //   - SCHEDULED: the court of appeals has called a session that is yet to be
 //     held.
-// An appeal that has not been sent has no stage yet, and neither does one that
-// was withdrawn, since none of these describes it.
+// An appeal that was withdrawn has no stage, since none of these describes it.
 //
-// Those four are read off what has happened to the appeal, and are what a list
+// Those five are read off what has happened to the appeal, and are what a list
 // shows until the court of appeals records a status of its own. Once it has,
 // the recorded status decides the stage instead, and adds the three only the
 // court can say:
@@ -264,6 +265,7 @@ export const standingVerdictAppealEvents = (
 // it keeps the appeal under advisement, which is where an appeal stands before
 // it is finished.
 export type VerdictAppealProgress =
+  | 'NEW'
   | 'SENT'
   | 'RECEIVED'
   | 'STATEMENT_DEADLINES'
@@ -466,7 +468,7 @@ export const verdictAppealProgress = (
     return 'SENT'
   }
 
-  return undefined
+  return 'NEW'
 }
 
 export const hasStandingVerdictAppeal = (

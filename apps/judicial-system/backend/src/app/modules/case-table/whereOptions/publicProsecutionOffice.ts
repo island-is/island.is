@@ -11,6 +11,7 @@ import {
   CaseWhereOptions,
   expandCasesWithDefendants,
   expandCasesWithDefendantsAfterVerdictAppeal,
+  expandCasesWithDefendantsUnderVerdictAppeal,
 } from '../caseTable.types'
 import { publicProsecutionOfficeIndictmentsAccessWhereOptions } from './access'
 import { buildHasCompletedVerdictAppealCondition } from './conditions'
@@ -297,7 +298,7 @@ export const publicProsecutionOfficeIndictmentsAppealedWhereOptions =
         buildHasCompletedVerdictAppealCondition(false),
       ],
     },
-    displayCases: expandCasesWithDefendants,
+    displayCases: expandCasesWithDefendantsUnderVerdictAppeal,
   })
 
 export const publicProsecutionOfficeIndictmentsAcquittedWhereOptions =

@@ -156,6 +156,60 @@ describe('public prosecution office lists after a verdict appeal', () => {
     )
   })
 
+  // While the verdict is under appeal the office's appealed list follows the
+  // appeal: the court of appeals' number in the case number cell, and how far
+  // the appeal has come. The rows stay about the case, one per defendant.
+  describe('the appealed list', () => {
+    it('joins the verdict appeal on the row query, not on membership', async () => {
+      expect(
+        await membershipSql(
+          CaseTableType.PUBLIC_PROSECUTION_OFFICE_INDICTMENTS_APPEALED,
+        ),
+      ).not.toContain('"verdictAppealCase"')
+
+      const sql = await rowSql(
+        CaseTableType.PUBLIC_PROSECUTION_OFFICE_INDICTMENTS_APPEALED,
+      )
+
+      expect(sql).toContain(
+        `LEFT OUTER JOIN "appeal_case" AS "verdictAppealCase" ON "Case"."id" = "verdictAppealCase"."case_id" AND "verdictAppealCase"."appeal_type" = 'VERDICT'`,
+      )
+      expect(sql).toContain('"verdictAppealCase"."appeal_case_number"')
+      // What the progress is read off.
+      expect(sql).toContain('"verdictAppealCase"."appeal_state"')
+      expect(sql).toContain('"verdictAppealCase"."verdict_appeal_status"')
+
+      // The rest of it is loaded beside the row query, each by its own.
+      const [include] = getAllIncludes(
+        {},
+        caseTables[CaseTableType.PUBLIC_PROSECUTION_OFFICE_INDICTMENTS_APPEALED]
+          .columnKeys,
+        officeUser,
+      )
+      const verdictAppealInclude = (
+        include as { as?: string; include?: { as?: string }[] }[]
+      ).find((node) => node.as === 'verdictAppealCase')
+
+      expect(
+        verdictAppealInclude?.include?.map((node) => node.as).sort(),
+      ).toEqual(['courtSessions', 'sentAppealSummonses', 'statementDeadlines'])
+    })
+
+    it('shows the type and the progress between the defendant and the review decision', () => {
+      expect(
+        caseTables[CaseTableType.PUBLIC_PROSECUTION_OFFICE_INDICTMENTS_APPEALED]
+          .columnKeys,
+      ).toEqual([
+        'caseNumberUnderVerdictAppeal',
+        'defendants',
+        'rulingType',
+        'verdictAppealProgressUnderVerdictAppeal',
+        'indictmentReviewDecision',
+        'subpoenaServiceState',
+      ])
+    })
+  })
+
   // The other lists say nothing about a completed verdict appeal. The list of
   // new cases needs no rule: a returning case already has a reviewer. For the
   // rest, what moves a court of appeals verdict through them is not recorded
@@ -393,6 +447,84 @@ describe('public prosecution office lists after a verdict appeal', () => {
         }
       },
     )
+
+    const appealedRows = (theCase: repository.Case) =>
+      toDisplayCases(
+        [theCase],
+        caseTableWhereOptions[
+          CaseTableType.PUBLIC_PROSECUTION_OFFICE_INDICTMENTS_APPEALED
+        ](officeUser).displayCases,
+      )
+
+    // Number and progress, as the appealed list shows them.
+    const appealedCells = (row: CaseTableRowCase) => [
+      (
+        caseTableCellGenerators.caseNumberUnderVerdictAppeal.generate(
+          row,
+          officeUser,
+        ).value as { strList: string[] }
+      ).strList[0],
+      (
+        caseTableCellGenerators.verdictAppealProgressUnderVerdictAppeal.generate(
+          row,
+          officeUser,
+        ).value as { text?: string } | undefined
+      )?.text,
+    ]
+
+    it.each([
+      ['not sent', {}, '', 'Nýtt'],
+      ['sent', { sentAppealSummonses: [{ id: 'summons' }] }, '', 'Sent'],
+      ['received', { appealCaseNumber: '555/2026' }, '555/2026', 'Móttekið'],
+      [
+        'withdrawn',
+        {
+          appealState: AppealCaseState.WITHDRAWN,
+          appealCaseNumber: '555/2026',
+        },
+        '555/2026',
+        undefined,
+      ],
+    ])(
+      'gives every defendant on the appealed list the number and progress of an appeal %s',
+      (_, appeal, expectedNumber, expectedProgress) => {
+        const rows = appealedRows(
+          caseWith({
+            id: 'verdict_appeal_id',
+            appealState: AppealCaseState.APPEALED,
+            ...appeal,
+          }),
+        )
+
+        expect(rows.map((row) => row.defendants?.map((d) => d.id))).toEqual([
+          ['defendant_1'],
+          ['defendant_2'],
+        ])
+
+        for (const row of rows) {
+          expect(appealedCells(row)).toEqual([expectedNumber, expectedProgress])
+          // The row is about the case, not the appeal - see above.
+          expect(row.appeal).toBeUndefined()
+        }
+      },
+    )
+
+    // A fine appealed as a ruling, or a verdict appealed before appeal cases
+    // were kept: there is no verdict appeal to follow, and "Nýtt" would claim
+    // one is waiting to be sent.
+    it('shows no number and no progress on the appealed list for a case without a verdict appeal', () => {
+      const rows = appealedRows(
+        caseWith(undefined, {
+          indictmentRulingDecision: CaseIndictmentRulingDecision.FINE,
+        }),
+      )
+
+      expect(rows).toHaveLength(2)
+
+      for (const row of rows) {
+        expect(appealedCells(row)).toEqual(['', undefined])
+      }
+    })
 
     it('answers from the district court round for a case without a verdict appeal', () => {
       const rows = inReviewRows(caseWith())

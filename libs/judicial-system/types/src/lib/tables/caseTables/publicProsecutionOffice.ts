@@ -70,9 +70,10 @@ export const publicProsecutionOfficeIndictmentsSentToPrisonAdmin: CaseTable = {
 
 const publicProsecutionOfficeIndictmentsAppealedColumnKeys: CaseTableColumnKey[] =
   [
-    'caseNumber',
+    'caseNumberUnderVerdictAppeal',
     'defendants',
     'rulingType',
+    'verdictAppealProgressUnderVerdictAppeal',
     'indictmentReviewDecision',
     'subpoenaServiceState',
   ]

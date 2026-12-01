@@ -200,6 +200,9 @@ export type CaseTableRowCase = Omit<
   // row is about the case again, not about the appeal, so it opens and acts as
   // any other row of its list does - the appeal is only there to be read.
   completedVerdictAppeal?: AppealCase | null
+  // The case's verdict appeal, on a list of cases whose verdict is under
+  // appeal. Beside `appeal` for the same reason: the row is about the case.
+  verdictAppeal?: AppealCase | null
 }
 
 export type CaseWhereOptions = {
@@ -405,6 +408,22 @@ export const expandCasesWithDefendantsAfterVerdictAppeal = (
     return expandCaseWithDefendants(c).map((row) => ({
       ...row,
       completedVerdictAppeal,
+    }))
+  })
+
+/**
+ * One row per defendant, each carrying the case's verdict appeal if it has
+ * one, whatever its state.
+ */
+export const expandCasesWithDefendantsUnderVerdictAppeal = (
+  cs: Case[],
+): CaseTableRowCase[] =>
+  cs.flatMap((c) => {
+    const verdictAppeal = c.verdictAppealCase?.toJSON()
+
+    return expandCaseWithDefendants(c).map((row) => ({
+      ...row,
+      verdictAppeal,
     }))
   })
 
