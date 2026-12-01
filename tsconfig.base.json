@@ -66,6 +66,9 @@
       "@island.is/api/domains/customs-general": [
         "libs/api/domains/customs-general/src/index.ts"
       ],
+      "@island.is/api/domains/directorate-of-equality": [
+        "libs/api/domains/directorate-of-equality/src/index.ts"
+      ],
       "@island.is/api/domains/directorate-of-equality-application": [
         "libs/api/domains/directorate-of-equality-application/src/index.ts"
       ],
@@ -101,6 +104,9 @@
       ],
       "@island.is/api/domains/energy-funds": [
         "libs/api/domains/energy-funds/src/index.ts"
+      ],
+      "@island.is/api/domains/estates": [
+        "libs/api/domains/estates/src/index.ts"
       ],
       "@island.is/api/domains/farmers": [
         "libs/api/domains/farmers/src/index.ts"
@@ -582,14 +588,14 @@
       "@island.is/application/templates/parental-leave": [
         "libs/application/templates/parental-leave/src/index.ts"
       ],
-      "@island.is/application/templates/parental-leave/messages": [
-        "libs/application/templates/parental-leave/src/lib/messages.ts"
-      ],
       "@island.is/application/templates/parental-leave-v2": [
         "libs/application/templates/parental-leave-v2/src/index.ts"
       ],
       "@island.is/application/templates/parental-leave-v2/messages": [
         "libs/application/templates/parental-leave-v2/src/lib/messages.ts"
+      ],
+      "@island.is/application/templates/parental-leave/messages": [
+        "libs/application/templates/parental-leave/src/lib/messages.ts"
       ],
       "@island.is/application/templates/passport": [
         "libs/application/templates/passport/src/index.ts"
@@ -847,6 +853,7 @@
       "@island.is/clients/energy-funds": [
         "libs/clients/energy-funds/src/index.ts"
       ],
+      "@island.is/clients/estates": ["libs/clients/estates/src/index.ts"],
       "@island.is/clients/farmers": ["libs/clients/farmers/src/index.ts"],
       "@island.is/clients/finance": ["libs/clients/finance/src/index.ts"],
       "@island.is/clients/finance-v2": ["libs/clients/finance-v2/src/index.ts"],
@@ -991,6 +998,9 @@
       ],
       "@island.is/clients/rsk/customs/general": [
         "libs/clients/rsk/customs/general/src/index.ts"
+      ],
+      "@island.is/clients/rsk/kilometer-fee": [
+        "libs/clients/rsk/kilometer-fee/src/index.ts"
       ],
       "@island.is/clients/rsk/personal-tax-return": [
         "libs/clients/rsk/personal-tax-return/src/index.ts"
@@ -1175,6 +1185,7 @@
         "libs/island-ui/contentful/src/index.ts"
       ],
       "@island.is/island-ui/core": ["libs/island-ui/core/src/index.ts"],
+      "@island.is/island-ui/core/charts": ["libs/island-ui/core/src/charts.ts"],
       "@island.is/island-ui/core/types": ["libs/island-ui/core/types.ts"],
       "@island.is/island-ui/theme": ["libs/island-ui/theme/src/index.ts"],
       "@island.is/island-ui/utils": ["libs/island-ui/utils/src/index.ts"],
@@ -1287,6 +1298,9 @@
       "@island.is/portals/my-pages/core/messages": [
         "libs/portals/my-pages/core/src/lib/messages.ts"
       ],
+      "@island.is/portals/my-pages/directorate-of-equality": [
+        "libs/portals/my-pages/directorate-of-equality/src/index.ts"
+      ],
       "@island.is/portals/my-pages/documents": [
         "libs/portals/my-pages/documents/src/index.ts"
       ],
@@ -1310,6 +1324,9 @@
       ],
       "@island.is/portals/my-pages/eligibility": [
         "libs/portals/my-pages/eligibility/src/index.ts"
+      ],
+      "@island.is/portals/my-pages/estates": [
+        "libs/portals/my-pages/estates/src/index.ts"
       ],
       "@island.is/portals/my-pages/finance": [
         "libs/portals/my-pages/finance/src/index.ts"

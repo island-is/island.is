@@ -279,6 +279,37 @@ export interface IAnnualReportChapter
   }
 }
 
+export interface IApplicationSettingsTypeFields {
+  /** Internal Title */
+  internalTitle?: string | undefined
+
+  /** Application Type */
+  applicationType: string
+
+  /** Alert Banner */
+  alertBanner?: IAlertBanner | undefined
+}
+
+/** Per application type settings for the application system (island.is/umsoknir) */
+
+export interface IApplicationSettingsType
+  extends Entry<IApplicationSettingsTypeFields> {
+  sys: {
+    id: string
+    type: string
+    createdAt: string
+    updatedAt: string
+    locale: string
+    contentType: {
+      sys: {
+        id: 'applicationSettingsType'
+        linkType: 'ContentType'
+        type: 'Link'
+      }
+    }
+  }
+}
+
 export interface IAppUriFields {
   /** URI */
   uri: string
@@ -2334,6 +2365,9 @@ export interface IGrantFields {
 
   /** Type tag */
   grantTypeTag?: IGenericTag | undefined
+
+  /** Type tags */
+  grantTypeTags?: IGenericTag[] | undefined
 }
 
 /** Grant is a part of "Styrkjatorg". */
@@ -2376,6 +2410,21 @@ export interface IGrantCardsListFields {
 
   /** Always display results as cards */
   grantCardsAlwaysDisplayResultsAsCards?: boolean | undefined
+
+  /** Show search input */
+  grantCardsListShowSearchInput?: boolean | undefined
+
+  /** Search input placeholder */
+  grantCardsListSearchInputPlaceholder?: string | undefined
+
+  /** Filter tags */
+  grantCardsListFilterTags?: IGenericTag[] | undefined
+
+  /** Alphabetically order filter tags */
+  grantCardsListAlphabeticallyOrderFilterTags?: boolean | undefined
+
+  /** Show pagination */
+  grantCardsListShowPagination?: boolean | undefined
 }
 
 export interface IGrantCardsList extends Entry<IGrantCardsListFields> {
@@ -5897,6 +5946,7 @@ export type CONTENT_TYPE =
   | 'anchorPageList'
   | 'annualReport'
   | 'annualReportChapter'
+  | 'applicationSettingsType'
   | 'appUri'
   | 'article'
   | 'articleCategory'

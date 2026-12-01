@@ -1,12 +1,15 @@
 import { User } from '@island.is/auth-nest-tools'
 import {
   ApplicantTypesEnum,
+  applyApplicantDependencySelections,
   ApplicationEvents,
   ApplicationStatus,
   AssetTypes,
   FamilyTypes,
   FieldTypesEnum,
   FormStatus,
+  isApplicantDependencyParent,
+  isDependencyTargetVisible,
   ListTypesEnum,
   NotificationCommands,
   SectionTypes,
@@ -71,6 +74,8 @@ import { Payment } from '../payment/payment.model'
 import { buildApplicationPdf } from '../../../utils/applicationPdf'
 import { getOrganizationLogoUrl } from '../../../utils/organizationLogo'
 import { ApplicationPdfResponseDto } from './models/dto/applicationPdf.response.dto'
+import { FileService } from '../file/file.service'
+import { getApplicationFiles } from '../../../utils/applicationFiles'
 
 @Injectable()
 export class ApplicationsService {
@@ -94,6 +99,7 @@ export class ApplicationsService {
     private readonly serviceManager: ServiceManager,
     private readonly notifyService: NotifyService,
     private readonly sequelize: Sequelize,
+    private readonly fileService: FileService,
   ) {}
 
   private isFakeUserAllowed(form: Form, user: User | null): boolean {
@@ -179,7 +185,9 @@ export class ApplicationsService {
             formId: form.id,
             organizationId: form.organizationId,
             isTest: lockedForm.status !== FormStatus.PUBLISHED,
-            dependencies: form.dependencies,
+            dependencies:
+              form.dependencies &&
+              applyApplicantDependencySelections(form.dependencies, loginTypes),
             status: ApplicationStatus.DRAFT,
             nationalId,
             actorNationalId,
@@ -361,7 +369,18 @@ export class ApplicationsService {
     }
 
     if (updateApplicationDto.dependencies) {
-      application.dependencies = updateApplicationDto.dependencies
+      const applicantDependencies = (application.dependencies ?? []).filter(
+        ({ parentProp }) => isApplicantDependencyParent(parentProp),
+      )
+      application.dependencies = [
+        ...updateApplicationDto.dependencies.filter(
+          ({ parentProp }) => !isApplicantDependencyParent(parentProp),
+        ),
+        ...applyApplicantDependencySelections(
+          applicantDependencies,
+          loginTypes,
+        ),
+      ]
     }
 
     await application.save()
@@ -388,9 +407,13 @@ export class ApplicationsService {
     return form.slug
   }
 
-  async submit(id: string, user?: User): Promise<SubmitApplicationResponseDto> {
+  async submit(
+    id: string,
+    user?: User,
+    locale?: Locale,
+  ): Promise<SubmitApplicationResponseDto> {
     return this.sequelize.transaction((transaction) =>
-      this.submitLocked(id, user, transaction),
+      this.submitLocked(id, user, transaction, locale),
     )
   }
 
@@ -398,6 +421,7 @@ export class ApplicationsService {
     id: string,
     user: User | undefined,
     transaction: Transaction,
+    locale: Locale = 'is',
   ): Promise<SubmitApplicationResponseDto> {
     const application = await this.applicationModel.findByPk(id, {
       transaction,
@@ -482,6 +506,15 @@ export class ApplicationsService {
           )
         }
         paymentIsValid = true
+        const definition = payment.definition
+        if (
+          !user &&
+          definition &&
+          'locale' in definition &&
+          (definition.locale === 'is' || definition.locale === 'en')
+        ) {
+          locale = definition.locale
+        }
       }
     }
 
@@ -529,6 +562,7 @@ export class ApplicationsService {
       applicationDto,
       zendeskInstance,
       zendeskBrandId,
+      locale,
     )
 
     if (success) {
@@ -680,9 +714,10 @@ export class ApplicationsService {
       }
 
       const allowedLoginTypes = await this.getAllowedLoginTypes(form)
+      const loginTypes = user ? await this.getLoginTypes(user) : undefined
       if (user) {
-        const loginTypes = await this.getLoginTypes(user)
         if (
+          !loginTypes ||
           !this.isLoginAllowed(loginTypes, allowedLoginTypes) ||
           !this.doesUserMatchApplication(application, user)
         ) {
@@ -702,6 +737,7 @@ export class ApplicationsService {
       const applicationDto = this.applicationMapper.mapFormToApplicationDto(
         form,
         application,
+        loginTypes,
       )
 
       applicationDto.organizationName = form.organizationDisplayName
@@ -1070,6 +1106,7 @@ export class ApplicationsService {
                     {
                       model: Value,
                       as: 'values',
+                      required: false,
                       where: {
                         applicationId: applicationId,
                       },
@@ -1127,6 +1164,17 @@ export class ApplicationsService {
       throw new NotFoundException(
         `Form with slug '${slug}' not found for application '${applicationId}'`,
       )
+    }
+
+    for (const section of form.sections ?? []) {
+      for (const screen of section.screens ?? []) {
+        screen.fields = screen.fields?.filter(
+          (field) =>
+            (field.values?.length ?? 0) > 0 ||
+            (field.fieldType === FieldTypesEnum.FAMILY &&
+              field.fieldSettings?.familyType === FamilyTypes.CHILD),
+        )
+      }
     }
 
     return form
@@ -1192,10 +1240,8 @@ export class ApplicationsService {
       applicationId,
       screenId: currentScreenId = '',
       sectionId: currentSectionId = '',
-      sections,
+      sections: submittedSections,
     } = submitScreenDto
-    const currentSection = this.getCurrentSection(sections, currentSectionId)
-    const currentScreen = this.getCurrentScreen(currentSection, currentScreenId)
 
     const application = await this.applicationModel.findByPk(applicationId, {
       include: [{ model: Value, as: 'values' }],
@@ -1229,6 +1275,36 @@ export class ApplicationsService {
         `User does not have permission to save screen for application '${applicationId}'`,
       )
     }
+
+    const applicantDependencies = applyApplicantDependencySelections(
+      (application.dependencies ?? []).filter(({ parentProp }) =>
+        isApplicantDependencyParent(parentProp),
+      ),
+      loginTypes,
+    )
+    const hiddenForLogin = (id: string) =>
+      !isDependencyTargetVisible(
+        applicantDependencies.filter(({ childProps }) =>
+          childProps.includes(id),
+        ),
+      )
+    const sections =
+      applicantDependencies.length && submittedSections
+        ? submittedSections.map((section) => ({
+            ...section,
+            isHidden: section.isHidden || hiddenForLogin(section.id),
+            screens: section.screens?.map((screen) => ({
+              ...screen,
+              isHidden: screen.isHidden || hiddenForLogin(screen.id),
+              fields: screen.fields?.map((field) => ({
+                ...field,
+                isHidden: field.isHidden || hiddenForLogin(field.id),
+              })),
+            })),
+          }))
+        : submittedSections
+    const currentSection = this.getCurrentSection(sections, currentSectionId)
+    const currentScreen = this.getCurrentScreen(currentSection, currentScreenId)
 
     let completedArray = application.completed || []
     let draftFinishedSteps = application.draftFinishedSteps || 0
@@ -1368,7 +1444,11 @@ export class ApplicationsService {
           (filteredScreenDto.fields ?? [])
             .filter((field) => field.fieldType !== FieldTypesEnum.FILE)
             .map(async (field) => {
-              if (field.isPartOfMultiset) {
+              if (
+                field.isPartOfMultiset ||
+                (field.fieldType === FieldTypesEnum.FAMILY &&
+                  field.fieldSettings?.familyType === FamilyTypes.CHILD)
+              ) {
                 await this.valueModel.destroy({
                   where: {
                     fieldId: field.id,
@@ -1425,34 +1505,41 @@ export class ApplicationsService {
   }
 
   async deleteApplication(id: string, user: User): Promise<void> {
-    const application = await this.applicationModel.findByPk(id, {
-      include: [{ model: Value, as: 'values' }],
-    })
+    const fileKeys = await this.sequelize.transaction(async (transaction) => {
+      const application = await this.applicationModel.findByPk(id, {
+        include: [{ model: Value, as: 'values', separate: true }],
+        transaction,
+        lock: Transaction.LOCK.UPDATE,
+      })
 
-    if (!application) {
-      throw new NotFoundException(`Application with id '${id}' not found`)
-    }
+      if (!application) {
+        throw new NotFoundException(`Application with id '${id}' not found`)
+      }
 
-    const form = await this.formModel.findByPk(application.formId)
+      const form = await this.formModel.findByPk(application.formId, {
+        transaction,
+      })
 
-    if (!form) {
-      throw new NotFoundException(
-        `Form with id '${application.formId}' not found`,
+      if (!form) {
+        throw new NotFoundException(
+          `Form with id '${application.formId}' not found`,
+        )
+      }
+
+      const loginTypes = await this.getLoginTypes(user)
+      const hasRequiredDelegation = this.hasDelegation(user, form.delegations)
+      if (
+        !this.doesUserMatchApplication(application, user) ||
+        !hasRequiredDelegation
+      ) {
+        throw new ForbiddenException(
+          `User does not have permission to delete application '${id}'`,
+        )
+      }
+
+      const keys = getApplicationFiles(application, this.logger).map(
+        ({ key }) => key,
       )
-    }
-
-    const loginTypes = await this.getLoginTypes(user)
-    const hasRequiredDelegation = this.hasDelegation(user, form.delegations)
-    if (
-      !this.doesUserMatchApplication(application, user) ||
-      !hasRequiredDelegation
-    ) {
-      throw new ForbiddenException(
-        `User does not have permission to delete application '${id}'`,
-      )
-    }
-
-    await this.sequelize.transaction(async (transaction) => {
       await this.applicationEventModel.destroy({
         where: { applicationId: id },
         transaction,
@@ -1464,7 +1551,12 @@ export class ApplicationsService {
       })
 
       await application.destroy({ transaction })
+      return keys
     })
+
+    await Promise.all(
+      fileKeys.map((key) => this.fileService.deleteFileFromStorage(key)),
+    )
   }
 
   async getDataFromUrl(
@@ -1645,6 +1737,7 @@ export class ApplicationsService {
       notificationDto.fields =
         this.applicationMapper.mapScreenToApplicationJsonFields(
           notificationDto.screenDto,
+          application.dependencies,
         )
       notificationDto.screenDto = undefined
     }

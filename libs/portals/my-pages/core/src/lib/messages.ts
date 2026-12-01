@@ -982,13 +982,17 @@ export const m = defineMessages({
     id: 'service.portal:company-settings-navigation',
     defaultMessage: 'Stillingar fyrirtækis',
   },
-  mySettingsInformation: {
-    id: 'service.portal:my-settings-information',
-    defaultMessage: 'Upplýsingar',
+  mySettingsPersonalInformation: {
+    id: 'service.portal:my-settings-personal-information',
+    defaultMessage: 'Persónuupplýsingar',
   },
   mySettingsNotifications: {
     id: 'service.portal:my-settings-notifications',
     defaultMessage: 'Tilkynningar',
+  },
+  mySettingsActorNotifications: {
+    id: 'service.portal:my-settings-actor-notifications',
+    defaultMessage: 'Tilkynningar umboða',
   },
   lists: {
     id: 'service.portal:lists',
@@ -1809,6 +1813,31 @@ export const m = defineMessages({
     defaultMessage:
       'Atvinnuvegaráðuneytið hefur umsjón með gögnum um jarðabók.',
   },
+  estates: {
+    id: 'service.portal:estates',
+    defaultMessage: 'Dánarbú',
+  },
+  myEstates: {
+    id: 'service.portal:my-estates',
+    defaultMessage: 'Mín dánarbú',
+  },
+  myEstatesIntro: {
+    id: 'service.portal:my-estates-intro',
+    defaultMessage:
+      'Hér getur þú skoðað upplýsingar um dánarbú sem þú hefur aðgengi að hjá Sýslumanni.',
+  },
+  estatesDetail: {
+    id: 'service.portal:estates-detail',
+    defaultMessage: 'Dánarbú',
+  },
+  estatesFiles: {
+    id: 'service.portal:estates-files',
+    defaultMessage: 'Skjöl',
+  },
+  estatesTooltip: {
+    id: 'service.portal:estates-tooltip',
+    defaultMessage: 'Sýslumaður hefur umsjón með gögnum um dánarbú.',
+  },
   financeTooltip: {
     id: 'service.portal:finance-tooltip',
     defaultMessage: 'Fjársýslan hefur umsjón með gögnum um fjármál.',
@@ -2339,6 +2368,63 @@ export const m = defineMessages({
   unemploymentHasConfirmedJobSearch: {
     id: 'service.portal:unemployment-has-confirmed-job-search',
     defaultMessage: 'Atvinnuleit þín er staðfest fyrir þetta tímabil',
+  },
+  equality: {
+    id: 'service.portal:equality',
+    defaultMessage: 'Jafnrétti í vinnu',
+  },
+  equalityDescription: {
+    id: 'service.portal:equality-description',
+    defaultMessage: 'Jafnréttisáætlanir, skýrslur og veflykill fyrirtækisins',
+  },
+  equalityPlans: {
+    id: 'service.portal:equality-plans',
+    defaultMessage: 'Jafnréttisáætlanir',
+  },
+  equalityPlan: {
+    id: 'service.portal:equality-plan',
+    defaultMessage: 'Jafnréttisáætlun',
+  },
+  equalityReport: {
+    id: 'service.portal:equality-report',
+    defaultMessage: 'Skýrslugjöf',
+  },
+  equalityTooltip: {
+    id: 'service.portal:equality-tooltip',
+    defaultMessage:
+      'Jafnréttisstofa hefur umsjón með gögnum um jafnréttisáætlanir og skýrslugjafir fyrirtækisins.',
+  },
+  equalityApiKeys: {
+    id: 'service.portal:equality-api-keys',
+    defaultMessage: 'Aðgangslyklar',
+  },
+  equalityServiceProvider: {
+    id: 'service.portal:equality-service-provider',
+    defaultMessage: 'Heimild',
+  },
+  equalityApiKey: {
+    id: 'service.portal:equality-api-key',
+    defaultMessage: 'Aðgangslykill',
+  },
+  equalityMyStatus: {
+    id: 'service.portal:equality-my-status',
+    defaultMessage: 'Mín staða',
+  },
+  equalityReportsList: {
+    id: 'service.portal:equality-reports-list',
+    defaultMessage: 'Skýrslur',
+  },
+  equalityServiceProviders: {
+    id: 'service.portal:equality-service-providers',
+    defaultMessage: 'Heimildir',
+  },
+  equalityGrantServiceProvider: {
+    id: 'service.portal:equality-grant-service-provider',
+    defaultMessage: 'Veita heimild',
+  },
+  equalityCreateApiKey: {
+    id: 'service.portal:equality-create-api-key',
+    defaultMessage: 'Búa til aðgangslykil',
   },
 })
 
