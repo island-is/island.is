@@ -176,6 +176,11 @@ export class NationalRegistryV3ApplicationsClientService {
       kennitala: nationalId,
     })
 
+    // A 204 No Content (no marital/cohabitation record) is mapped to null in apiConfig
+    if (!res) {
+      return null
+    }
+
     if (res.sambud?.sambud) {
       return formatCohabitationDtoV3FromSam(res.sambud, res.hjuskapur)
     } else if (
