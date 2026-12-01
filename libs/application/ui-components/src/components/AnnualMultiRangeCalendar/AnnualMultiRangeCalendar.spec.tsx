@@ -144,4 +144,55 @@ describe('AnnualMultiRangeCalendar', () => {
       screen.getByRole('button', { name: '2 January 2026' }),
     )
   })
+
+  it('lets the consumer control and complete a pending range', () => {
+    const ControlledHarness = () => {
+      const [ranges, setRanges] = useState<CalendarDateRange[]>([])
+      const [pendingStart, setPendingStart] = useState<string | null>(null)
+
+      return (
+        <>
+          <output data-testid="pending">{pendingStart ?? ''}</output>
+          <output data-testid="ranges">
+            {ranges.map(({ from, to }) => `${from}/${to}`).join(',')}
+          </output>
+          <button
+            type="button"
+            onClick={() => {
+              if (pendingStart) {
+                setRanges([{ from: pendingStart, to: '2027-01-01' }])
+              }
+              setPendingStart(null)
+            }}
+          >
+            Finish
+          </button>
+          <AnnualMultiRangeCalendar
+            id="controlled-calendar"
+            year={2026}
+            ranges={ranges}
+            onChange={setRanges}
+            labels={labels}
+            pendingStart={pendingStart}
+            onPendingStartChange={setPendingStart}
+          />
+        </>
+      )
+    }
+
+    render(<ControlledHarness />)
+
+    clickDay('28 December 2026')
+    expect(screen.getByTestId('pending').textContent).toBe('2026-12-28')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
+    expect(screen.getByTestId('pending').textContent).toBe('')
+    expect(screen.getByTestId('ranges').textContent).toBe(
+      '2026-12-28/2027-01-01',
+    )
+
+    // The pending range was closed, so the next click starts a new one.
+    clickDay('2 January 2026')
+    expect(screen.getByTestId('pending').textContent).toBe('2026-01-02')
+  })
 })

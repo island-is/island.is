@@ -13,6 +13,7 @@ import { useLocale } from '@island.is/localization'
 import { Controller, useFormContext } from 'react-hook-form'
 import { applicationMessages as m, monthMessages } from '../lib/messages'
 import { PricingMethod } from '../lib/types'
+import { coversNewYearsEve } from '../utils'
 import { PricingMethodModal } from './PricingMethodModal'
 import { MonthlyAmountRows, PerVisitAmountRows } from './PricingRows'
 import { usePricingState } from './usePricingState'
@@ -40,6 +41,11 @@ export const Pricing: FC<FieldBaseProps> = () => {
     changePricingMethod,
     convertVisitsToMonthlyAmounts,
   } = usePricingState()
+  const hasMonthBoundaries = monthBoundaryPairs.length > 0
+  const includesNewYearsEve = coversNewYearsEve(selectedVisits, year)
+  const newYearsEveNotice = includesNewYearsEve
+    ? formatMessage(m.pricingNewYearsEveNotice, { year, nextYear: year + 1 })
+    : null
 
   const monthBoundaryLabels = monthBoundaryPairs.map(([from, to]) =>
     [from, to]
@@ -113,28 +119,34 @@ export const Pricing: FC<FieldBaseProps> = () => {
           </GridRow>
         )}
       />
-      {pricingMethod === 'monthly' && monthBoundaryPairs.length > 0 && (
-        <Box marginBottom={4}>
-          <AlertMessage
-            type="warning"
-            title={formatMessage(m.pricingNoticeTitle)}
-            message={
-              <Text variant="small">
-                {formatMessage(m.pricingNoticeMessage)}{' '}
-                {formatMessage(m.pricingNoticePeriods, {
-                  periods: (
-                    <Text as="span" variant="small" fontWeight="semiBold">
-                      {formatList(monthBoundaryLabels, {
-                        type: 'conjunction',
-                      })}
-                    </Text>
-                  ),
-                })}
-              </Text>
-            }
-          />
-        </Box>
-      )}
+      {pricingMethod === 'monthly' &&
+        (hasMonthBoundaries || includesNewYearsEve) && (
+          <Box marginBottom={4}>
+            <AlertMessage
+              type="warning"
+              title={formatMessage(m.pricingNoticeTitle)}
+              message={
+                <Text variant="small">
+                  {hasMonthBoundaries && (
+                    <>
+                      {formatMessage(m.pricingNoticeMessage)}{' '}
+                      {formatMessage(m.pricingNoticePeriods, {
+                        periods: (
+                          <Text as="span" variant="small" fontWeight="semiBold">
+                            {formatList(monthBoundaryLabels, {
+                              type: 'conjunction',
+                            })}
+                          </Text>
+                        ),
+                      })}{' '}
+                    </>
+                  )}
+                  {newYearsEveNotice}
+                </Text>
+              }
+            />
+          </Box>
+        )}
       {pricingMethod === 'monthly' && hasPerVisitAmounts && (
         <Box marginBottom={4}>
           <AlertMessage
@@ -160,19 +172,23 @@ export const Pricing: FC<FieldBaseProps> = () => {
           />
         </Box>
       )}
-      {pricingMethod === 'perVisit' && monthBoundaryPairs.length > 0 && (
-        <Box marginBottom={4}>
-          <AlertMessage
-            type="info"
-            title={formatMessage(m.pricingNoticeTitle)}
-            message={
-              <Text variant="small">
-                {formatMessage(m.pricingPerVisitSplitMessage)}
-              </Text>
-            }
-          />
-        </Box>
-      )}
+      {pricingMethod === 'perVisit' &&
+        (hasMonthBoundaries || includesNewYearsEve) && (
+          <Box marginBottom={4}>
+            <AlertMessage
+              type="warning"
+              title={formatMessage(m.pricingNoticeTitle)}
+              message={
+                <Text variant="small">
+                  {hasMonthBoundaries && (
+                    <>{formatMessage(m.pricingPerVisitSplitMessage)} </>
+                  )}
+                  {newYearsEveNotice}
+                </Text>
+              }
+            />
+          </Box>
+        )}
       <Box className={styles.pricingRows}>
         {pricingMethod === 'monthly' ? (
           <MonthlyAmountRows

@@ -229,6 +229,19 @@ export const applicationMessages = defineMessages({
     defaultMessage: 'Upphæð',
     description: 'Label for a rental income amount',
   },
+  pricingNewYearsEveNotice: {
+    id: 'osr.application:pricingNewYearsEveNotice',
+    defaultMessage:
+      'Nóttin til 1. janúar {nextYear} er talin með í desember {year}.',
+    description:
+      'Added to the "Vinsamlegast athugaðu" notice on the pricing screen when a stay includes the night to 1 January',
+  },
+  pricingIncludesNewYearsEve: {
+    id: 'osr.application:pricingIncludesNewYearsEve',
+    defaultMessage: '(með nóttinni til 1. jan.)',
+    description:
+      'Next to the "Tímabil" label of a per-visit period that ends on 31 December: the night of 31 December is included',
+  },
   pricingCurrency: {
     id: 'osr.application:pricingCurrency',
     defaultMessage: 'kr.',
@@ -304,6 +317,12 @@ export const applicationMessages = defineMessages({
     defaultMessage:
       'Smelltu á komudag og svo á brottfarardag til að velja dvöl. Brottfarardagurinn telst ekki gistinótt. Ný dvöl getur hafist sama dag og önnur lýkur. Smelltu á dag innan dvalar til að fjarlægja hana.',
     description: 'Instructions for selecting date ranges',
+  },
+  newYearsEveLabel: {
+    id: 'osr.application:newYearsEveLabel',
+    defaultMessage: 'Gestur gisti nóttina til 1. janúar {nextYear}',
+    description:
+      'Checkbox below the calendar: the stay includes the night of 31 December, with checkout on 1 January',
   },
   calendarRequired: {
     id: 'osr.application:calendarRequired',

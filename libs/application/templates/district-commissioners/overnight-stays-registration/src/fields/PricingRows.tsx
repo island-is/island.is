@@ -13,18 +13,23 @@ import { useLocale } from '@island.is/localization'
 import { FieldErrors } from 'react-hook-form'
 import { applicationMessages as m, monthMessages } from '../lib/messages'
 import { OvernightStayDateRange } from '../lib/types'
-import { formatDateRange, getDateRangeKey } from '../utils'
+import { getDateRangeKey, getVisitPeriod } from '../utils'
 import * as styles from './styles.css'
 
 type Amounts = Record<string, string | number>
 
-const PeriodCell: FC<{ value: string }> = ({ value }) => {
+/**
+ * A read-only period. `note` goes on the label line, so the period itself stays
+ * on one line and the cell keeps the height of the amount input next to it.
+ */
+const PeriodCell: FC<{ value: string; note?: string }> = ({ value, note }) => {
   const { formatMessage } = useLocale()
 
   return (
     <Box className={styles.readOnlyInput}>
       <Text variant="eyebrow" color="blue400">
         {formatMessage(m.pricingPeriodLabel)}
+        {note && ` ${note}`}
       </Text>
       <Box display="flex" alignItems="center" justifyContent="spaceBetween">
         <Text variant="medium" fontWeight="semiBold">
@@ -127,12 +132,20 @@ export const PerVisitAmountRows: FC<PerVisitAmountRowsProps> = ({
     <>
       {visits.map((range) => {
         const rangeKey = getDateRangeKey(range)
+        const { period, includesNewYearsEve } = getVisitPeriod(range)
         const name = `pricing.perVisitAmounts.${rangeKey}`
 
         return (
           <GridRow key={rangeKey} rowGap={2}>
             <GridColumn span={['12/12', '6/12']}>
-              <PeriodCell value={formatDateRange(range)} />
+              <PeriodCell
+                value={period}
+                note={
+                  includesNewYearsEve
+                    ? formatMessage(m.pricingIncludesNewYearsEve)
+                    : undefined
+                }
+              />
             </GridColumn>
             <GridColumn span={['12/12', '6/12']}>
               <InputController

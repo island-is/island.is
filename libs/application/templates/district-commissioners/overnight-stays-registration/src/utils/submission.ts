@@ -50,11 +50,21 @@ export const buildSubmissionPayload = (
     }
 
     const dateRanges = visits.flatMap((visit) => {
-      const part = getVisitPartInMonth(visit, monthIndex)
+      const monthPart = getVisitPartInMonth(visit, monthIndex)
 
-      if (!part) {
+      if (!monthPart) {
         return []
       }
+
+      // A stay through the night of 31 December checks out on 1 January,
+      // which is outside the reporting year. It is sent ending on 31
+      // December; `numberOfNights` still counts that night.
+      const part = monthPart.to.endsWith('-01-01')
+        ? {
+            ...monthPart,
+            to: `${Number(monthPart.to.slice(0, 4)) - 1}-12-31`,
+          }
+        : monthPart
 
       if (pricingMethod === 'monthly') {
         return [part]

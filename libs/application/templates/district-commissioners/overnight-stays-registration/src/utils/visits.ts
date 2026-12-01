@@ -117,6 +117,28 @@ export const formatDateRange = ({
 }
 
 /**
+ * Returns a visit's period for display. A visit ending on 1 January is the one
+ * that includes the night of 31 December; the applicant never picks that
+ * checkout day (the calendar shows only the reporting year), so its period
+ * ends on 31 December instead and `includesNewYearsEve` says to state that the
+ * night is included. Every other visit shows its check-in and checkout days.
+ */
+export const getVisitPeriod = (
+  visit: OvernightStayDateRange,
+): { period: string; includesNewYearsEve: boolean } => {
+  const includesNewYearsEve = visit.to.endsWith('-01-01')
+
+  return {
+    period: formatDateRange(
+      includesNewYearsEve
+        ? { from: visit.from, to: `${Number(visit.to.slice(0, 4)) - 1}-12-31` }
+        : visit,
+    ),
+    includesNewYearsEve,
+  }
+}
+
+/**
  * Returns the months (zero-based) that have at least one night, with their
  * number of nights, in calendar order.
  */
@@ -152,4 +174,56 @@ export const getMonthBoundaryPairs = (
   }
 
   return [...pairs.values()]
+}
+
+const getNewYearsEve = (year: number) => `${year}-12-31`
+const getNewYearsDay = (year: number) => `${year + 1}-01-01`
+
+/**
+ * Whether a visit covers the night of 31 December, that is, ends on 1 January
+ * of the next year.
+ */
+export const coversNewYearsEve = (
+  visits: OvernightStayDateRange[],
+  year: number,
+): boolean => visits.some(({ to }) => to === getNewYearsDay(year))
+
+/**
+ * Adds or removes the night of 31 December. The calendar shows only the
+ * reporting year, so no stay can be picked to end on 1 January; the applicant
+ * ticks a checkbox instead.
+ *
+ * There is never more than one guest a night, so a visit ending on 31 December
+ * is the same stay and is extended to 1 January; otherwise a one-night visit
+ * from 31 December is added. Removing the night undoes either.
+ */
+export const setNewYearsEveNight = (
+  visits: OvernightStayDateRange[],
+  year: number,
+  included: boolean,
+): OvernightStayDateRange[] => {
+  const newYearsEve = getNewYearsEve(year)
+  const newYearsDay = getNewYearsDay(year)
+
+  if (!included) {
+    return visits.flatMap((visit) => {
+      if (visit.to !== newYearsDay) {
+        return [visit]
+      }
+
+      return visit.from === newYearsEve ? [] : [{ ...visit, to: newYearsEve }]
+    })
+  }
+
+  if (coversNewYearsEve(visits, year)) {
+    return visits
+  }
+
+  const continuingVisit = visits.find(({ to }) => to === newYearsEve)
+
+  return continuingVisit
+    ? visits.map((visit) =>
+        visit === continuingVisit ? { ...visit, to: newYearsDay } : visit,
+      )
+    : [...visits, { from: newYearsEve, to: newYearsDay }]
 }

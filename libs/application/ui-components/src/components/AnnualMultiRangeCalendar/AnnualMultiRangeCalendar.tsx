@@ -1,4 +1,11 @@
-import React, { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import React, {
+  ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import getDay from 'date-fns/getDay'
 import getDaysInMonth from 'date-fns/getDaysInMonth'
 import parseISO from 'date-fns/parseISO'
@@ -39,6 +46,13 @@ export interface AnnualMultiRangeCalendarProps {
   onChange: (ranges: CalendarDateRange[]) => void
   labels: AnnualMultiRangeCalendarLabels
   error?: string
+  /**
+   * The start day of a range that is being picked, for consumers that complete
+   * or cancel it themselves. Pass it with `onPendingStartChange` to control
+   * it; leave it out and the calendar keeps it internally.
+   */
+  pendingStart?: string | null
+  onPendingStartChange?: (date: string | null) => void
 }
 
 export const AnnualMultiRangeCalendar = ({
@@ -48,8 +62,29 @@ export const AnnualMultiRangeCalendar = ({
   onChange,
   labels,
   error,
+  pendingStart,
+  onPendingStartChange,
 }: AnnualMultiRangeCalendarProps) => {
-  const [rangeStart, setRangeStart] = useState<string | null>(null)
+  const [internalRangeStart, setInternalRangeStart] = useState<string | null>(
+    null,
+  )
+  const isRangeStartControlled = pendingStart !== undefined
+  const rangeStart = isRangeStartControlled ? pendingStart : internalRangeStart
+  // Kept in a ref so that `setRangeStart` stays stable when a consumer passes
+  // a new callback on every render.
+  const onPendingStartChangeRef = useRef(onPendingStartChange)
+  useEffect(() => {
+    onPendingStartChangeRef.current = onPendingStartChange
+  })
+  const setRangeStart = useCallback(
+    (date: string | null) => {
+      if (!isRangeStartControlled) {
+        setInternalRangeStart(date)
+      }
+      onPendingStartChangeRef.current?.(date)
+    },
+    [isRangeStartControlled],
+  )
   const [hoveredDate, setHoveredDate] = useState<string | null>(null)
   const [focusedDate, setFocusedDate] = useState(
     ranges[0]?.from ?? formatDateId(new Date(year, 0, 1)),
@@ -74,7 +109,7 @@ export const AnnualMultiRangeCalendar = ({
     setRangeStart(null)
     setHoveredDate(null)
     setAnnouncement('')
-  }, [year])
+  }, [setRangeStart, year])
 
   const preview = useMemo(
     () => (rangeStart && hoveredDate ? toRange(rangeStart, hoveredDate) : null),

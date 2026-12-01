@@ -56,7 +56,11 @@ export const mapHomeLodgingDto = (
 export interface HomeLodgingSubmissionDateRangeDto {
   /** ISO date (`YYYY-MM-DD`) of the check-in day. */
   from: string
-  /** ISO date (`YYYY-MM-DD`) of the checkout day, which is not a night. */
+  /**
+   * ISO date (`YYYY-MM-DD`) of the checkout day, which is not a night. The one
+   * exception is a December range through the night of 31 December: it ends on
+   * 31 December, which is then a night, so the range stays within the year.
+   */
   to: string
   amount?: number
 }

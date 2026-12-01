@@ -1,8 +1,11 @@
 import {
+  coversNewYearsEve,
   getMonthBoundaryPairs,
+  getVisitPeriod,
   getMonthsWithNights,
   getNumberOfNights,
   getVisits,
+  setNewYearsEveNight,
 } from './visits'
 
 describe('visits', () => {
@@ -92,5 +95,65 @@ describe('visits', () => {
       [5, 6],
       [6, 7],
     ])
+  })
+
+  describe('the night of 31 December', () => {
+    const july = { from: '2026-07-01', to: '2026-07-03' }
+
+    it('extends a stay that ends on 31 December to 1 January', () => {
+      const visits = [july, { from: '2026-12-29', to: '2026-12-31' }]
+      const result = setNewYearsEveNight(visits, 2026, true)
+
+      expect(result).toEqual([july, { from: '2026-12-29', to: '2027-01-01' }])
+      expect(coversNewYearsEve(result, 2026)).toBe(true)
+      expect(getNumberOfNights(result)).toBe(5)
+    })
+
+    it('adds a one-night stay when no stay ends on 31 December', () => {
+      expect(setNewYearsEveNight([july], 2026, true)).toEqual([
+        july,
+        { from: '2026-12-31', to: '2027-01-01' },
+      ])
+    })
+
+    it('does nothing when the night is already included', () => {
+      const visits = [{ from: '2026-12-31', to: '2027-01-01' }]
+
+      expect(setNewYearsEveNight(visits, 2026, true)).toBe(visits)
+    })
+
+    it('undoes either change when the night is removed', () => {
+      expect(
+        setNewYearsEveNight(
+          [july, { from: '2026-12-29', to: '2027-01-01' }],
+          2026,
+          false,
+        ),
+      ).toEqual([july, { from: '2026-12-29', to: '2026-12-31' }])
+      expect(
+        setNewYearsEveNight(
+          [july, { from: '2026-12-31', to: '2027-01-01' }],
+          2026,
+          false,
+        ),
+      ).toEqual([july])
+    })
+
+    it('counts the night of 31 December in December', () => {
+      expect(
+        getMonthsWithNights([{ from: '2026-12-31', to: '2027-01-01' }]),
+      ).toEqual([{ monthIndex: 11, numberOfNights: 1 }])
+    })
+  })
+
+  it('shows a stay through the night of 31 December to its last night', () => {
+    expect(getVisitPeriod({ from: '2026-12-28', to: '2027-01-01' })).toEqual({
+      period: '28.12.2026 - 31.12.2026',
+      includesNewYearsEve: true,
+    })
+    expect(getVisitPeriod({ from: '2026-07-01', to: '2026-07-03' })).toEqual({
+      period: '01.07.2026 - 03.07.2026',
+      includesNewYearsEve: false,
+    })
   })
 })

@@ -109,6 +109,52 @@ describe('submission', () => {
     expect(buildSubmissionPayload(application).nights).toEqual([])
   })
 
+  it('reports the night of 31 December in December', () => {
+    const application = createApplication({
+      answers: {
+        homeLodgingId: 'HG00016707',
+        year: '2026',
+        visits: [{ from: '2026-12-30', to: '2027-01-01' }],
+        pricing: { method: 'monthly', monthlyAmounts: { month11: '40000' } },
+        noActiveAdvertisement: ['true'],
+      },
+    })
+
+    expect(buildSubmissionPayload(application).nights).toEqual([
+      {
+        month: 12,
+        // Sent ending on 31 December; the night of 31 December still counts.
+        dateRanges: [{ from: '2026-12-30', to: '2026-12-31' }],
+        numberOfNights: 2,
+        rentalIncome: 40000,
+      },
+    ])
+  })
+
+  it('sends a one-night stay on 31 December as 31.12 to 31.12', () => {
+    const application = createApplication({
+      answers: {
+        homeLodgingId: 'HG00016707',
+        year: '2026',
+        visits: [{ from: '2026-12-31', to: '2027-01-01' }],
+        pricing: {
+          method: 'perVisit',
+          perVisitAmounts: { '2026-12-31_2027-01-01': '15000' },
+        },
+        noActiveAdvertisement: ['true'],
+      },
+    })
+
+    expect(buildSubmissionPayload(application).nights).toEqual([
+      {
+        month: 12,
+        dateRanges: [{ from: '2026-12-31', to: '2026-12-31', amount: 15000 }],
+        numberOfNights: 1,
+        rentalIncome: 15000,
+      },
+    ])
+  })
+
   describe('getSubmissionIssue', () => {
     const answers = (values: Record<string, unknown>) => ({
       year: '2026',

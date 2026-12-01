@@ -1,8 +1,9 @@
-import { FC, useEffect, useMemo } from 'react'
+import { FC, useEffect, useMemo, useState } from 'react'
 import {
   AnnualMultiRangeCalendar,
   AnnualMultiRangeCalendarLabels,
 } from '@island.is/application/ui-components/annual-multi-range-calendar'
+import { Box, Checkbox } from '@island.is/island-ui/core'
 import { FieldBaseProps } from '@island.is/application/types'
 import { useLocale } from '@island.is/localization'
 import { useFormContext } from 'react-hook-form'
@@ -11,7 +12,9 @@ import {
   monthMessages,
   weekdayMessages,
 } from '../lib/messages'
-import { getNumberOfNights, getVisits } from '../utils'
+import { coversNewYearsEve, getNumberOfNights, getVisits } from '../utils'
+import { OvernightStayDateRange } from '../lib/types'
+import { getVisitsForNewYearsEve } from './newYearsEve'
 
 export const OvernightStayCalendar: FC<FieldBaseProps> = ({
   error,
@@ -26,6 +29,11 @@ export const OvernightStayCalendar: FC<FieldBaseProps> = ({
     [watchedVisits],
   )
   const numberOfNights = useMemo(() => getNumberOfNights(visits), [visits])
+  // The start day of a stay being picked in the calendar, so the checkbox can
+  // finish it on 1 January instead of leaving it open.
+  const [pendingStart, setPendingStart] = useState<string | null>(null)
+  const updateVisits = (ranges: OvernightStayDateRange[]) =>
+    setValue('visits', ranges, { shouldDirty: true, shouldValidate: true })
 
   useEffect(() => {
     if (!setBeforeSubmitCallback) {
@@ -87,18 +95,37 @@ export const OvernightStayCalendar: FC<FieldBaseProps> = ({
   )
 
   return (
-    <AnnualMultiRangeCalendar
-      id="overnight-stay-calendar"
-      year={year}
-      ranges={visits}
-      onChange={(ranges) =>
-        setValue('visits', ranges, {
-          shouldDirty: true,
-          shouldValidate: true,
-        })
-      }
-      labels={labels}
-      error={error}
-    />
+    <>
+      <AnnualMultiRangeCalendar
+        id="overnight-stay-calendar"
+        year={year}
+        ranges={visits}
+        onChange={updateVisits}
+        labels={labels}
+        error={error}
+        pendingStart={pendingStart}
+        onPendingStartChange={setPendingStart}
+      />
+      {/* The calendar shows only the reporting year, so the night of 31
+          December, whose checkout is 1 January, is added with a checkbox. */}
+      <Box marginTop={3}>
+        <Checkbox
+          id="overnight-stay-new-years-eve"
+          label={formatMessage(m.newYearsEveLabel, { nextYear: year + 1 })}
+          checked={coversNewYearsEve(visits, year)}
+          onChange={(event) => {
+            updateVisits(
+              getVisitsForNewYearsEve({
+                visits,
+                year,
+                included: event.target.checked,
+                pendingStart,
+              }),
+            )
+            setPendingStart(null)
+          }}
+        />
+      </Box>
+    </>
   )
 }

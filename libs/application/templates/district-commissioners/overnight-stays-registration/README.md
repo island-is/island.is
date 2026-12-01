@@ -141,16 +141,38 @@ registers a native `<input>`, which is meant for string values.
 - **Payload date ranges:** each month's `dateRanges` holds the part of every
   visit in that month, and `to` is always the checkout day. A visit continuing
   into the next month ends on the first day of that month, so the nights of a
-  range are always `to - from` (`getVisitPartInMonth()`).
+  range are `to - from` (`getVisitPartInMonth()`). The one exception is a
+  December range through the night of 31 December: it is sent ending on 31
+  December, not 1 January, and has one night more than `to - from` (see "The
+  night of 31 December" below).
 - **Changing the year** clears `visits` and resets `pricing` through
   `setOnChange` on the year select. The cleared `visits` are saved with the
   Heimagisting screen (see `PersistAnswer` above). Answers are deep-merged on
   save, so monthly amounts of the previous year are kept and prefill the Verð
   screen for months that have nights again; per-visit amounts are keyed by
   dates and are not reused.
-- **The night of 31 December cannot be reported**, because the calendar only
-  shows the selected year and the checkout day would be 1 January. Sýslumenn
-  will be asked whether this matters.
+- **The night of 31 December:** the calendar shows only the reporting year, so
+  no stay can be picked to end on 1 January. A checkbox below the calendar
+  ("Gestur gisti nóttina til 1. janúar") adds that night instead
+  (`setNewYearsEveNight()`). There is never more than one guest a night, so a
+  visit ending on 31 December is extended to 1 January; otherwise a one-night
+  visit from 31 December is added. If a stay's start day has been picked in the
+  calendar but not its end, ticking the box finishes that stay on 1 January
+  instead (`getVisitsForNewYearsEve()`; the calendar's open range is
+  controlled through `pendingStart`). Unticking undoes either, and the box is
+  ticked whenever a visit ends on 1 January (`coversNewYearsEve()`).
+  - On the Verð screen such a visit is shown to its last night,
+    "28.12.2026 - 31.12.2026", with "(með nóttinni til 1. jan.)" after the
+    "Tímabil" label (`getVisitPeriod()`), and the "Vinsamlegast athugaðu"
+    notice says the night counts in December.
+  - The answers keep 1 January as the checkout, but `buildSubmissionPayload()`
+    sends that December range ending on 31 December, so no date outside the
+    reporting year reaches Sýslumenn; `numberOfNights` still counts the night
+    of 31 December (a one-night stay is sent as 31.12 to 31.12 with 1 night).
+  - Nights from 1 January belong in the next year's report, where the stay is
+    entered from 1 January. Only 1 January may be the checkout:
+    `getVisitNightsByMonth()` counts nights by month index only, so a later
+    checkout would add January nights to the wrong year.
 - **No overnight stays:** when `noOvernightStays` is set, the Tímabil and Verð
   sub sections are skipped and `buildSubmissionPayload()` sends no nights or
   rental income, even if dates or amounts from an earlier edit remain in the
@@ -194,6 +216,17 @@ Settled product choices. Record who decided and when for each one.
   (`stripUrlParameters()`), and links that differed only in their parameters
   are sent once. The overview shows the links as they are sent.
 - **A submitted report cannot be deleted** on island.is (see State flow).
+- **The night of 31 December** (decided 1. desember 2026; the payload format
+  at Sýslumenn's request). See the rule of the same name under Form rules.
+  - It is added with a checkbox below the calendar, since there is never more
+    than one guest a night.
+  - It is sent to Sýslumenn in a December range ending on 31 December, with the
+    night counted in `numberOfNights`; a stay of only that night is sent as
+    31.12 to 31.12 with 1 night.
+  - Ticking the box while a stay's start day is picked in the calendar
+    finishes that stay on 1 January, wherever in the year it started.
+  - Changing a stay with the box changes its per-visit key, so an amount
+    already entered for that stay is cleared and entered again.
 
 ## Registration in the application system
 

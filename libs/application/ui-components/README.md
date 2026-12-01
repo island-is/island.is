@@ -26,6 +26,11 @@ range that overlaps an existing one is merged with it. Clicking a day inside a
 range removes it; clicking the last day of a range starts a new range on it.
 Clicking the start day again cancels a pending range.
 
+The start day of a range being picked is kept inside the calendar. A consumer
+that needs to complete or cancel it from outside, for example from a checkbox
+next to the calendar, passes `pendingStart` and `onPendingStartChange` to
+control it.
+
 The component owns range previews, range removal, keyboard navigation,
 accessible announcements and month-boundary styling. Application templates
 remain responsible for validation and persistence.
