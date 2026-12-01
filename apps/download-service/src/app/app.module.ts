@@ -14,6 +14,10 @@ import {
   DocumentsClientModule,
 } from '@island.is/clients/documents'
 import {
+  EstatesClientConfig,
+  EstatesClientModule,
+} from '@island.is/clients/estates'
+import {
   FinanceClientConfig,
   FinanceClientModule,
 } from '@island.is/clients/finance'
@@ -84,6 +88,7 @@ import { DirectorateOfEqualityController } from './modules/directorate-of-equali
 import { DocumentController } from './modules/documents/document.controller'
 import { EducationDocumentsConfig } from './modules/education-documents/education-document.config'
 import { EducationController } from './modules/education-documents/education-document.controller'
+import { EstatesDocumentsController } from './modules/estates-documents/estates-documents.controller'
 import { FinanceDocumentController } from './modules/finance-documents/document.controller'
 import { HealthConversationsAttachmentController } from './modules/health/conversations-attachment.controller'
 import { HealthPaymentsOverviewController } from './modules/health/payment-overview-documents.controller'
@@ -108,6 +113,7 @@ import { WorkMachinesController } from './modules/work-machines-documents/work-m
     OccupationalLicensesController,
     RentalAgreementsController,
     VmstAttachmentController,
+    EstatesDocumentsController,
     DirectorateOfEqualityController,
   ],
   imports: [
@@ -130,6 +136,7 @@ import { WorkMachinesController } from './modules/work-machines-documents/work-m
     HmsRentalAgreementClientModule,
     PrimarySchoolClientModule,
     VmstUnemploymentClientModule,
+    EstatesClientModule,
     DirectorateOfEqualityClientModule,
     ConfigModule.forRoot({
       isGlobal: true,
@@ -158,6 +165,7 @@ import { WorkMachinesController } from './modules/work-machines-documents/work-m
         PrimarySchoolClientConfig,
         VmstUnemploymentClientConfig,
         EducationDocumentsConfig,
+        EstatesClientConfig,
         DirectorateOfEqualityClientConfig,
       ],
     }),
