@@ -96,9 +96,8 @@ globalStyle(`${expandedTable} > div::-webkit-scrollbar`, {
 })
 
 globalStyle(`${tableWrapper} ${expandedTable} table`, {
-  tableLayout: 'auto',
+  tableLayout: 'fixed',
   width: '100%',
-  minWidth: TABLE_MIN_WIDTH,
 })
 
 const expandedCell = {

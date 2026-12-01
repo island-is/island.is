@@ -16,7 +16,7 @@ export const floatingShadow = style({
 export const grid = style({
   display: 'grid',
   gridTemplateColumns:
-    'minmax(var(--sticky-footer-label-min-width, 0px), auto) auto',
+    'minmax(min(var(--sticky-footer-label-min-width, 0px), 50%), auto) auto',
   justifyContent: 'start',
   alignItems: 'start',
   paddingTop: theme.spacing[1],

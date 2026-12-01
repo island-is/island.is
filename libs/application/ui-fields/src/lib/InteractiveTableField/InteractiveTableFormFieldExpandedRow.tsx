@@ -103,12 +103,9 @@ export const InteractiveTableFormFieldExpandedRow: FC<Props> = ({
             borderTopWidth={rowIndex > 0 ? 'standard' : undefined}
             borderColor="blue200"
           >
-            {columnIndexes
-              .filter(
-                (cellIndex) =>
-                  !isLinkColumn(table.header[cellIndex]) || !!row[cellIndex],
-              )
-              .map((cellIndex) => (
+            {columnIndexes.map((cellIndex) => {
+              const value = renderCell(row, cellIndex)
+              return value ? (
                 <Fragment key={`expanded-row-${rowIndex}-cell-${cellIndex}`}>
                   <dt>
                     <Text as="span" variant="medium" fontWeight="semiBold">
@@ -117,11 +114,12 @@ export const InteractiveTableFormFieldExpandedRow: FC<Props> = ({
                   </dt>
                   <dd>
                     <Text as="span" variant="medium">
-                      {renderCell(row, cellIndex)}
+                      {value}
                     </Text>
                   </dd>
                 </Fragment>
-              ))}
+              ) : null
+            })}
           </Box>
         ))}
       {hasTable && !mobile && (
