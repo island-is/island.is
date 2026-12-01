@@ -11,7 +11,10 @@ import {
   DEFENDER_INDICTMENT_CASE_STATEMENT_ROUTE,
   getStandardUserDashboardRoute,
 } from '@island.is/judicial-system/consts'
-import { formatDate } from '@island.is/judicial-system/formatters'
+import {
+  formatDate,
+  normalizeAndFormatNationalId,
+} from '@island.is/judicial-system/formatters'
 import {
   Feature,
   hasFiledAppealStatement,
@@ -145,9 +148,13 @@ const IndictmentOverview: FC = () => {
   const caseHasBeenReceivedByCourt = workingCase.state === CaseState.RECEIVED
   const latestDate = workingCase.courtDate ?? workingCase.arraignmentDate
   const caseIsClosed = isCompletedCase(workingCase.state)
-  const isDefendantDefender = isCaseDefendantDefender(user, workingCase)
-  // Verdict service / stance details belong to defendants only.
-  const canSeeDefendantVerdictServiceInfo = isDefendantDefender
+  const normalizedUserNationalId = normalizeAndFormatNationalId(user?.nationalId)
+  const canSeeDefendantVerdictServiceInfo = (defendant: Defendant): boolean =>
+    Boolean(
+      defendant.defenderNationalId &&
+        normalizedUserNationalId.includes(defendant.defenderNationalId),
+    ) ||
+    isConfirmedAppealDefenderOf(user, defendant)
 
   const displayGeneratedPDFs = shouldDisplayGeneratedPdfFiles(workingCase, user)
 
@@ -155,7 +162,8 @@ const IndictmentOverview: FC = () => {
     !caseIsClosed &&
     workingCase.indictmentDecision !==
       IndictmentDecision.POSTPONING_UNTIL_VERDICT &&
-    (isDefendantDefender || isCaseCivilClaimantSpokesperson(user, workingCase))
+    (isCaseDefendantDefender(user, workingCase) ||
+      isCaseCivilClaimantSpokesperson(user, workingCase))
 
   // Defence users get the same verdict service and appeal information the
   // public prosecution office has, but only on a case that ended in a verdict -
@@ -182,9 +190,12 @@ const IndictmentOverview: FC = () => {
   const showReopenNotice =
     Boolean(workingCase.reopenReason) && !isCompletedCase(workingCase.state)
 
-  const showVerdictStatusAlerts =
-    canSeeDefendantVerdictServiceInfo &&
-    Boolean(workingCase.defendants?.some((defendant) => defendant.verdict))
+  const showVerdictStatusAlerts = Boolean(
+    workingCase.defendants?.some(
+      (defendant) =>
+        canSeeDefendantVerdictServiceInfo(defendant) && defendant.verdict,
+    ),
+  )
 
   const showServiceNotices =
     !caseIsClosed &&
@@ -218,7 +229,7 @@ const IndictmentOverview: FC = () => {
     )
 
     if (
-      canSeeDefendantVerdictServiceInfo &&
+      canSeeDefendantVerdictServiceInfo(defendant) &&
       hasVerdictServiceDecision(defendant.verdict)
     ) {
       return true
@@ -395,7 +406,7 @@ const IndictmentOverview: FC = () => {
                 )}
                 {workingCase.defendants?.map(
                   (defendant) =>
-                    canSeeDefendantVerdictServiceInfo &&
+                    canSeeDefendantVerdictServiceInfo(defendant) &&
                     defendant.verdict && (
                       <VerdictStatusAlert
                         key={`${defendant.id}${defendant.verdict.id}`}
@@ -413,16 +424,7 @@ const IndictmentOverview: FC = () => {
                           dataTestId="defenderVerdictTimelineCard"
                         >
                           <DefenderVerdictTimelineCard
-                            defendant={
-                              canSeeDefendantVerdictServiceInfo
-                                ? defendant
-                                : {
-                                    ...defendant,
-                                    verdict: defendant.verdict
-                                      ? { id: defendant.verdict.id }
-                                      : undefined,
-                                  }
-                            }
+                            defendant={defendant}
                             verdictAppealCase={workingCase.verdictAppealCase}
                             contextMenuItems={getVerdictTimelineMenuItems(
                               defendant,
@@ -487,7 +489,11 @@ const IndictmentOverview: FC = () => {
               {caseIsClosed ? (
                 <InfoCardClosedIndictment
                   displaySentToPrisonAdminDate={
-                    canSeeDefendantVerdictServiceInfo
+                    Boolean(
+                      workingCase.defendants?.some((defendant) =>
+                        canSeeDefendantVerdictServiceInfo(defendant),
+                      ),
+                    )
                   }
                 />
               ) : (

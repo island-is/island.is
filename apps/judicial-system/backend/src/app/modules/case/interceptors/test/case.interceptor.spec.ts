@@ -124,6 +124,153 @@ describe('transformDefendants - indictmentCancelledOrDismissedState', () => {
   })
 })
 
+describe('CaseInterceptor - defence verdict detail visibility', () => {
+  const mockRequest = jest.fn()
+  const mockHandle = jest.fn()
+
+  const makeDefendantWithVerdict = (fields: {
+    id: string
+    defenderNationalId: string
+    isDefenderChoiceConfirmed?: boolean
+    isAppealDefenderConfirmed?: boolean
+    appealDefenderNationalId?: string
+  }) => ({
+    ...fields,
+    isDefenderChoiceConfirmed: fields.isDefenderChoiceConfirmed ?? true,
+    isAppealDefenderConfirmed: fields.isAppealDefenderConfirmed ?? false,
+    appealDefenderNationalId: fields.appealDefenderNationalId,
+    toJSON: () => ({
+      id: fields.id,
+      defenderNationalId: fields.defenderNationalId,
+      isDefenderChoiceConfirmed: fields.isDefenderChoiceConfirmed ?? true,
+      isAppealDefenderConfirmed: fields.isAppealDefenderConfirmed ?? false,
+      appealDefenderNationalId: fields.appealDefenderNationalId,
+    }),
+    eventLogs: [
+      {
+        eventType: DefendantEventType.SENT_TO_PRISON_ADMIN,
+        created: new Date('2026-06-03T10:00:00.000Z'),
+      },
+    ],
+    verdicts: [{ id: `${fields.id}_verdict`, toJSON: () => ({ id: `${fields.id}_verdict` }) }],
+    isSentToPrisonAdmin: true,
+    isClosedWithoutEnforcement: false,
+    policeCaseNumbers: [],
+    connectedCases: [],
+  })
+
+  const makeIndictment = (
+    defendants: ReturnType<typeof makeDefendantWithVerdict>[],
+  ) => ({
+    ...makeCase(defendants, CaseType.INDICTMENT),
+    indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
+    rulingDate: new Date('2026-06-01T00:00:00.000Z'),
+  })
+
+  beforeEach(() => {
+    mockRequest.mockReset()
+    mockHandle.mockReset()
+  })
+
+  it('keeps verdict details only for defendants represented by the district defender', async () => {
+    const ownDefendant = makeDefendantWithVerdict({
+      id: 'own_defendant',
+      defenderNationalId: nationalId,
+    })
+    const otherDefendant = makeDefendantWithVerdict({
+      id: 'other_defendant',
+      defenderNationalId: otherNationalId,
+    })
+    const theCase = makeIndictment([ownDefendant, otherDefendant])
+
+    mockRequest.mockImplementationOnce(() => ({
+      user: { currentUser: { role: UserRole.DEFENDER, nationalId } },
+    }))
+    mockHandle.mockReturnValueOnce(of(theCase))
+
+    const interceptor = new CaseInterceptor({
+      findOriginalAncestorId: (c: { id?: string }) => Promise.resolve(c.id),
+    } as unknown as CaseRepositoryService)
+
+    const result = (await firstValueFrom(
+      interceptor.intercept(
+        {
+          switchToHttp: () => ({ getRequest: mockRequest }),
+        } as unknown as ExecutionContext,
+        { handle: mockHandle } as unknown as CallHandler,
+      ),
+    )) as {
+      defendants: {
+        id: string
+        verdict?: { id: string }
+        sentToPrisonAdminDate?: string
+      }[]
+    }
+
+    expect(result.defendants.find((d) => d.id === 'own_defendant')?.verdict).toEqual(
+      expect.objectContaining({ id: 'own_defendant_verdict' }),
+    )
+    expect(
+      result.defendants.find((d) => d.id === 'own_defendant')
+        ?.sentToPrisonAdminDate,
+    ).toBeDefined()
+
+    expect(
+      result.defendants.find((d) => d.id === 'other_defendant')?.verdict,
+    ).toBeUndefined()
+    expect(
+      result.defendants.find((d) => d.id === 'other_defendant')
+        ?.sentToPrisonAdminDate,
+    ).toBeUndefined()
+  })
+
+  it('keeps verdict details for a confirmed appeal defender of that defendant', async () => {
+    const ownDefendant = makeDefendantWithVerdict({
+      id: 'own_defendant',
+      defenderNationalId: otherNationalId,
+      isAppealDefenderConfirmed: true,
+      appealDefenderNationalId: nationalId,
+    })
+    const otherDefendant = makeDefendantWithVerdict({
+      id: 'other_defendant',
+      defenderNationalId: otherNationalId,
+      isAppealDefenderConfirmed: true,
+      appealDefenderNationalId: otherNationalId,
+    })
+    const theCase = makeIndictment([ownDefendant, otherDefendant])
+
+    mockRequest.mockImplementationOnce(() => ({
+      user: { currentUser: { role: UserRole.DEFENDER, nationalId } },
+    }))
+    mockHandle.mockReturnValueOnce(of(theCase))
+
+    const interceptor = new CaseInterceptor({
+      findOriginalAncestorId: (c: { id?: string }) => Promise.resolve(c.id),
+    } as unknown as CaseRepositoryService)
+
+    const result = (await firstValueFrom(
+      interceptor.intercept(
+        {
+          switchToHttp: () => ({ getRequest: mockRequest }),
+        } as unknown as ExecutionContext,
+        { handle: mockHandle } as unknown as CallHandler,
+      ),
+    )) as {
+      defendants: {
+        id: string
+        verdict?: { id: string }
+      }[]
+    }
+
+    expect(result.defendants.find((d) => d.id === 'own_defendant')?.verdict).toEqual(
+      expect.objectContaining({ id: 'own_defendant_verdict' }),
+    )
+    expect(
+      result.defendants.find((d) => d.id === 'other_defendant')?.verdict,
+    ).toBeUndefined()
+  })
+})
+
 describe('CaseInterceptor - getDefenceUserDefendants', () => {
   const mockRequest = jest.fn()
   const mockHandle = jest.fn()

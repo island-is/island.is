@@ -20,6 +20,7 @@ import {
   ServiceRequirement,
   ServiceStatus,
   UserRole,
+  VerdictServiceStatus,
   VerdictAppealDecision,
 } from '@island.is/judicial-system-web/src/graphql/schema'
 import { LimitedAccessAcceptVerdictDocument } from '@island.is/judicial-system-web/src/utils/hooks/useVerdict/limitedAccessAcceptVerdict.generated'
@@ -160,28 +161,20 @@ const menuButtonOf = (card: HTMLElement) =>
   within(card).queryByRole('button', { name: /Valmynd fyrir birtingu dóms/ })
 
 describe('Defender IndictmentOverview', () => {
-  // The verdict information is read only, so it is shown for every defendant on
-  // the case - the same way InfoCardClosedIndictment lists them all - not only
-  // for the defendants this defender represents.
-  it('renders a verdict timeline card for every defendant on the case', async () => {
+  // Verdict details are shown only for defendants this defender represents.
+  it('renders a verdict timeline card only for defendants this defender represents', async () => {
     renderOverview(completedCase(CaseIndictmentRulingDecision.RULING))
 
     const timelineCards = await screen.findAllByTestId(
       'defenderVerdictTimelineCard',
     )
 
-    expect(timelineCards).toHaveLength(2)
+    expect(timelineCards).toHaveLength(1)
     expect(
       within(timelineCards[0]).getByText('Eigin sakborningur'),
     ).toBeInTheDocument()
     expect(
       within(timelineCards[0]).getByText('• Dómur birtur 01.06.2026'),
-    ).toBeInTheDocument()
-    expect(
-      within(timelineCards[1]).getByText('Annar sakborningur'),
-    ).toBeInTheDocument()
-    expect(
-      within(timelineCards[1]).getByText('• Dómfelldi unir'),
     ).toBeInTheDocument()
   })
 
@@ -199,8 +192,8 @@ describe('Defender IndictmentOverview', () => {
       'defenderVerdictTimelineCard',
     )
 
+    expect(timelineCards).toHaveLength(1)
     expect(menuButtonOf(timelineCards[0])).toBeInTheDocument()
-    expect(menuButtonOf(timelineCards[1])).not.toBeInTheDocument()
   })
 
   it('offers no appeal action while the feature is hidden', async () => {
@@ -389,21 +382,16 @@ describe('Defender IndictmentOverview', () => {
 
   // The card would have nothing to say until the public prosecution office has
   // decided whether the verdict must be served, so it stays away per defendant.
-  it('renders no verdict timeline card for a defendant whose verdict service is undecided', async () => {
+  it('renders no verdict timeline card when the represented defendant verdict service is undecided', async () => {
     renderOverview(
       completedCase(CaseIndictmentRulingDecision.RULING, {
         ownClientServiceUndecided: true,
       }),
     )
 
-    const timelineCards = await screen.findAllByTestId(
-      'defenderVerdictTimelineCard',
+    expect(screen.queryAllByTestId('defenderVerdictTimelineCard')).toHaveLength(
+      0,
     )
-
-    expect(timelineCards).toHaveLength(1)
-    expect(
-      within(timelineCards[0]).getByText('Annar sakborningur'),
-    ).toBeInTheDocument()
   })
 
   it('renders no verdict timeline card when the case did not end in a verdict', async () => {
@@ -436,6 +424,13 @@ describe('Defender IndictmentOverview', () => {
       theCase.defendants?.map((defendant) => ({
         ...defendant,
         defenderNationalId: '9999999999',
+        sentToPrisonAdminDate: '2026-06-03T13:31:00.000Z',
+        verdict: defendant.verdict
+          ? {
+              ...defendant.verdict,
+              serviceStatus: VerdictServiceStatus.NOT_APPLICABLE,
+            }
+          : undefined,
       })) ?? []
 
     renderOverview(
@@ -475,6 +470,17 @@ describe('Defender IndictmentOverview', () => {
     renderOverview(
       {
         ...theCase,
+        defendants:
+          theCase.defendants?.map((defendant) => ({
+            ...defendant,
+            sentToPrisonAdminDate: '2026-06-03T13:31:00.000Z',
+            verdict: defendant.verdict
+              ? {
+                  ...defendant.verdict,
+                  serviceStatus: VerdictServiceStatus.NOT_APPLICABLE,
+                }
+              : undefined,
+          })) ?? [],
         civilClaimants: [
           {
             id: 'civil_claimant_id',
@@ -495,7 +501,11 @@ describe('Defender IndictmentOverview', () => {
       'defenderVerdictTimelineCard',
     )
 
-    expect(timelineCards).toHaveLength(2)
+    expect(timelineCards).toHaveLength(1)
+    expect(
+      screen.getByText(/^Dómur birtur - Eigin sakborningur$/),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText(/Sent til fullnustu/).length).toBeGreaterThan(0)
     expect(
       within(timelineCards[0]).getByText('• Dómur birtur 01.06.2026'),
     ).toBeInTheDocument()

@@ -705,6 +705,53 @@ const getDefenceUserVerdictAppealPartyIds = (
   return { defendantIds, civilClaimantIds }
 }
 
+const getDefenceUserRepresentedDefendantIds = (
+  theCase: Case,
+  nationalId: string,
+): Set<string> => {
+  const defendantIds = new Set<string>()
+
+  if (!isIndictmentCase(theCase.type)) {
+    return defendantIds
+  }
+
+  for (const defendant of theCase.defendants ?? []) {
+    const isDistrictDefender = defendant.defenderNationalId === nationalId
+    const isAppealDefender = Defendant.isConfirmedAppealDefenderOfDefendant(
+      nationalId,
+      [defendant],
+    )
+
+    if (defendant.id && (isDistrictDefender || isAppealDefender)) {
+      defendantIds.add(defendant.id)
+    }
+  }
+
+  return defendantIds
+}
+
+const stripDefendantVerdictDetailsForDefenceUser = (
+  defendants: ReturnType<typeof transformDefendants>,
+  representedDefendantIds: Set<string>,
+) =>
+  defendants?.map((defendant) => {
+    if (!defendant.id) {
+      return defendant
+    }
+
+    if (representedDefendantIds.has(defendant.id)) {
+      return defendant
+    }
+
+    return {
+      ...defendant,
+      verdict: undefined,
+      verdictAppealDeadline: undefined,
+      isVerdictAppealDeadlineExpired: undefined,
+      sentToPrisonAdminDate: undefined,
+    }
+  })
+
 const isVerdictAppealPartyRow = (
   row: { defendantId?: string | null; civilClaimantId?: string | null },
   partyIds: { defendantIds: Set<string>; civilClaimantIds: Set<string> },
@@ -1035,6 +1082,33 @@ const transformCase = (
     isDefence && user
       ? getDefenceUserVerdictAppealPartyIds(theCase, user.nationalId)
       : undefined
+  const defenceRepresentedDefendantIds =
+    isDefence && user
+      ? getDefenceUserRepresentedDefendantIds(theCase, user.nationalId)
+      : undefined
+  const defendantsWithDefenceVerdictVisibility =
+    isDefence &&
+    isIndictmentCase(theCase.type) &&
+    defenceRepresentedDefendantIds
+      ? stripDefendantVerdictDetailsForDefenceUser(
+          transformDefendants({
+            defendants: transformedDefendants,
+            indictmentRulingDecision: theCase.indictmentRulingDecision,
+            // Same effective ruling date the case level uses, so defendant
+            // deadlines never fall back to a ruling date the user is not
+            // presented with.
+            rulingDate: stateOverride.rulingDate ?? theCase.rulingDate,
+          }),
+          defenceRepresentedDefendantIds,
+        )
+      : transformDefendants({
+          defendants: transformedDefendants,
+          indictmentRulingDecision: theCase.indictmentRulingDecision,
+          // Same effective ruling date the case level uses, so defendant
+          // deadlines never fall back to a ruling date the user is not
+          // presented with.
+          rulingDate: stateOverride.rulingDate ?? theCase.rulingDate,
+        })
 
   return {
     ...theCase.toJSON(),
@@ -1063,13 +1137,7 @@ const transformCase = (
     ...appealCaseOverride,
     ...rulingOrderAppealCasesOverride,
     ...verdictAppealCaseOverride,
-    defendants: transformDefendants({
-      defendants: transformedDefendants,
-      indictmentRulingDecision: theCase.indictmentRulingDecision,
-      // Same effective ruling date the case level uses, so defendant deadlines
-      // never fall back to a ruling date the user is not presented with.
-      rulingDate: stateOverride.rulingDate ?? theCase.rulingDate,
-    }),
+    defendants: defendantsWithDefenceVerdictVisibility,
     civilClaimants: transformCivilClaimants({
       civilClaimants: theCase.civilClaimants,
     }),
