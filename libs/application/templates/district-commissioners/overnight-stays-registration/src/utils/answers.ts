@@ -21,7 +21,19 @@ export const hasActiveAdvertisement = (answers: FormValue): boolean => {
   )
 }
 
-/** Returns trimmed, non-empty advertisement URLs from current or legacy answers. */
+/**
+ * Returns the URL up to its query string or fragment, so only the page itself
+ * is kept. Tracking and search parameters make links long, and Sýslumenn limit
+ * the length of the URLs they store.
+ */
+export const stripUrlParameters = (value: string): string =>
+  value.trim().split(/[?#]/)[0]
+
+/**
+ * Returns the advertisement URLs from current or legacy answers, without query
+ * string or fragment, skipping empty ones and duplicates that differed only in
+ * their parameters.
+ */
 export const getAdvertisementUrls = (answers: FormValue): string[] => {
   const advertisements = getValueViaPath<Array<{ url?: string }>>(
     answers,
@@ -31,5 +43,7 @@ export const getAdvertisementUrls = (answers: FormValue): string[] => {
     ? advertisements.map((advertisement) => advertisement?.url ?? '')
     : getValueViaPath<string[]>(answers, 'advertisementUrls') ?? []
 
-  return urls.map((url) => url.trim()).filter((url) => url.length > 0)
+  return [
+    ...new Set(urls.map(stripUrlParameters).filter((url) => url.length > 0)),
+  ]
 }
