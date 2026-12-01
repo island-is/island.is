@@ -23,12 +23,12 @@ describe('AnnualMultiRangeCalendar utils', () => {
   it('keeps ranges that are next to or touching each other apart', () => {
     const first = { from: '2026-07-01', to: '2026-07-03' }
 
-    expect(
-      addRange([first], { from: '2026-07-04', to: '2026-07-06' }),
-    ).toEqual([first, { from: '2026-07-04', to: '2026-07-06' }])
-    expect(
-      addRange([first], { from: '2026-07-03', to: '2026-07-06' }),
-    ).toEqual([first, { from: '2026-07-03', to: '2026-07-06' }])
+    expect(addRange([first], { from: '2026-07-04', to: '2026-07-06' })).toEqual(
+      [first, { from: '2026-07-04', to: '2026-07-06' }],
+    )
+    expect(addRange([first], { from: '2026-07-03', to: '2026-07-06' })).toEqual(
+      [first, { from: '2026-07-03', to: '2026-07-06' }],
+    )
   })
 
   it('never returns overlapping ranges, even from overlapping input', () => {

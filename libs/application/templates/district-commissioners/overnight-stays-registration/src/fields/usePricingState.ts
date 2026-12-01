@@ -26,13 +26,8 @@ const hasPositiveAmount = (amounts: Amounts) =>
  */
 export const usePricingState = () => {
   const { formatMessage } = useLocale()
-  const {
-    clearErrors,
-    setError,
-    setValue,
-    unregister,
-    watch,
-  } = useFormContext()
+  const { clearErrors, setError, setValue, unregister, watch } =
+    useFormContext()
 
   const selectedVisits = getVisits({ visits: watch('visits') })
   const selectedMonths = getMonthsWithNights(selectedVisits)

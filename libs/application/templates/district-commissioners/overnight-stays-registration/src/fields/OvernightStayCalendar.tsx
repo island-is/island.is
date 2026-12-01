@@ -21,9 +21,10 @@ export const OvernightStayCalendar: FC<FieldBaseProps> = ({
   const { setError, setValue, watch } = useFormContext()
   const year = Number(watch('year')) || new Date().getFullYear()
   const watchedVisits = watch('visits')
-  const visits = useMemo(() => getVisits({ visits: watchedVisits }), [
-    watchedVisits,
-  ])
+  const visits = useMemo(
+    () => getVisits({ visits: watchedVisits }),
+    [watchedVisits],
+  )
   const numberOfNights = useMemo(() => getNumberOfNights(visits), [visits])
 
   useEffect(() => {

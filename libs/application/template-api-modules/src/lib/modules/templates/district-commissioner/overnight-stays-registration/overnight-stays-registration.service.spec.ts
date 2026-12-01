@@ -84,8 +84,8 @@ describe('OvernightStaysRegistrationService', () => {
     jest.clearAllMocks()
     mockHomeLodgingsService.getHomeLodgings.mockResolvedValue([homeLodging])
     service = new OvernightStaysRegistrationService(
-      (mockLogger as unknown) as Logger,
-      (mockHomeLodgingsService as unknown) as DistrictCommissionersHomeLodgingsService,
+      mockLogger as unknown as Logger,
+      mockHomeLodgingsService as unknown as DistrictCommissionersHomeLodgingsService,
     )
   })
 
