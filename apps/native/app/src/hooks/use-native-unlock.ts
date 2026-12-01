@@ -204,7 +204,8 @@ export function useNativeUnlock({
   }
 
   const unlockWithElectronicId = async () => {
-    if (electronicId.isPending()) {
+    // One unlock at a time: each replaces the tokens.
+    if (electronicId.isPending() || isUnlockingWithBiometrics.current) {
       return
     }
     const isCurrent = watchSession()

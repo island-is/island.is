@@ -42,6 +42,7 @@ export function useElectronicIdUnlock(
   const unlock = async (): Promise<IasTokens> => {
     const controller = new AbortController()
     controllerRef.current = controller
+    const cancel = () => controller.abort()
     try {
       const ias = getIasClient()
       const request = await ias.startElectronicIdUnlock(
@@ -60,7 +61,7 @@ export function useElectronicIdUnlock(
           purpose,
           requestId,
           verificationCode: request.verificationCode,
-          cancel: () => controller.abort(),
+          cancel,
           sheetRequestId: requestId,
         })
         router.push('/electronic-id')
@@ -76,7 +77,10 @@ export function useElectronicIdUnlock(
       throw error
     } finally {
       controllerRef.current = undefined
-      electronicIdStore.setState({ cancel: undefined })
+      // Not another attempt's: an inline one can end while a sheet's is out.
+      if (electronicIdStore.getState().cancel === cancel) {
+        electronicIdStore.setState({ cancel: undefined })
+      }
     }
   }
 
