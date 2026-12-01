@@ -47,6 +47,11 @@ describe('FileController - Get case file signed url', () => {
 
     mockAwsS3Service = awsS3Service
     mockCaseFileRepositoryService = caseFileRepositoryService
+    ;(mockAwsS3Service.objectExists as jest.Mock).mockReset()
+    ;(mockAwsS3Service.getSignedUrl as jest.Mock).mockReset()
+    ;(
+      mockAwsS3Service.getConfirmedIndictmentCaseSignedUrl as jest.Mock
+    ).mockReset()
 
     givenWhenThen = async (
       caseId: string,
@@ -331,9 +336,7 @@ describe('FileController - Get case file signed url', () => {
       beforeEach(async () => {
         const mockGetConfirmedSignedUrl =
           mockAwsS3Service.getConfirmedIndictmentCaseSignedUrl as jest.Mock
-        mockGetConfirmedSignedUrl.mockImplementationOnce(() =>
-          Promise.resolve(url),
-        )
+        mockGetConfirmedSignedUrl.mockResolvedValue(url)
 
         then = await givenWhenThen(caseId, theCase, fileId, renamedFile)
       })
