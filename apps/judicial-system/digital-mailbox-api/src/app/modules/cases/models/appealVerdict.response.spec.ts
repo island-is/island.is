@@ -142,6 +142,26 @@ describe('AppealVerdictResponse.fromInternalCaseResponse', () => {
     expect(group(response, 'Afstaða til dóms')).toBeUndefined()
   })
 
+  it('does not offer radios when service is required but no service date exists yet', () => {
+    const response = AppealVerdictResponse.fromInternalCaseResponse(
+      baseCase(
+        {
+          serviceRequirement: ServiceRequirement.REQUIRED,
+          serviceDate: undefined,
+        },
+        new Date(),
+      ),
+      nationalId,
+      'is',
+    )
+
+    expect(group(response, 'Afstaða til dóms')).toBeUndefined()
+    expect(group(response, 'Niðurstaða dóms')?.items).toContainEqual({
+      label: 'Áfrýjunarfrestur til og með',
+      value: 'Ekki skráð',
+    })
+  })
+
   it('renders the Supreme Court instructions in the requested language', () => {
     const response = AppealVerdictResponse.fromInternalCaseResponse(
       baseCase(),

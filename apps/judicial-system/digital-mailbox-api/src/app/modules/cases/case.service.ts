@@ -26,6 +26,7 @@ import {
   AppealSummonsRecipientRole,
   AppealSummonsResponse,
 } from './models/appealSummons.response'
+import { getAppealVerdictAvailabilityError } from './models/appealVerdict.availability'
 import { AppealVerdictResponse } from './models/appealVerdict.response'
 import { CaseResponse } from './models/case.response'
 import { CasesResponse } from './models/cases.response'
@@ -428,26 +429,14 @@ export class CaseService {
   }
 
   // The appeal verdict only exists in the mailbox once it has been handed to
-  // the police for service, and it carries nothing to show before the Court of
-  // Appeals has ruled.
   private assertAppealVerdictAvailable(
     caseData: InternalCaseResponse,
     nationalId: string,
   ) {
-    const defendant =
-      caseData.defendants?.find((def) => def.nationalId === nationalId) ||
-      caseData.defendants?.[0]
+    const error = getAppealVerdictAvailabilityError(caseData, nationalId)
 
-    if (!defendant?.appealVerdict?.externalPoliceDocumentId) {
-      throw new NotFoundException(
-        `Appeal verdict is not available for case ${caseData.id}`,
-      )
-    }
-
-    if (!caseData.verdictAppealCase?.appealRulingDate) {
-      throw new NotFoundException(
-        `Appeal verdict has not been issued for case ${caseData.id}`,
-      )
+    if (error) {
+      throw new NotFoundException(error)
     }
   }
 

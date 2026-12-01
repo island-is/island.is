@@ -696,3 +696,25 @@ export const informationForDefendantMap: Map<
     },
   ],
 ])
+
+// District-court verdicts can reopen absentee judgements and appeal to
+// Landsréttur; Court of Appeals verdicts can seek leave to the Supreme Court.
+// Keep these sets next to the map so both UIs filter from one source of truth.
+export const districtCourtOnlyInformationForDefendant: ReadonlySet<InformationForDefendant> =
+  new Set([
+    InformationForDefendant.INSTRUCTIONS_ON_REOPENING_OUT_OF_COURT_CASES,
+    InformationForDefendant.INFORMATION_ON_APPEAL_TO_COURT_OF_APPEALS,
+  ])
+
+export const courtOfAppealsOnlyInformationForDefendant: ReadonlySet<InformationForDefendant> =
+  new Set([InformationForDefendant.INFORMATION_ON_APPEAL_TO_SUPREME_COURT])
+
+export const getDistrictCourtInformationForDefendantEntries = () =>
+  Array.from(informationForDefendantMap.entries()).filter(
+    ([value]) => !courtOfAppealsOnlyInformationForDefendant.has(value),
+  )
+
+export const getCourtOfAppealsInformationForDefendantEntries = () =>
+  Array.from(informationForDefendantMap.entries()).filter(
+    ([value]) => !districtCourtOnlyInformationForDefendant.has(value),
+  )

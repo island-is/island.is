@@ -60,7 +60,12 @@ export class AppealVerdictResponse {
     const isAppealDeadlineExpired =
       appealDeadlineResult?.isDeadlineExpired ?? false
 
-    const canBeAppealed = Boolean(appealVerdict)
+    // Radios only when a deadline can be computed; otherwise PATCH would
+    // reject for a missing service/ruling date while the UI still offered a choice.
+    const canChooseAppealDecision =
+      Boolean(appealVerdict) && Boolean(baseDate) && !isAppealDeadlineExpired
+    const canShowRecordedAppealDecision =
+      Boolean(appealVerdict) && Boolean(baseDate) && isAppealDeadlineExpired
 
     const rulingInstructionsItems = getRulingInstructionItems(
       appealVerdict?.serviceInformationForDefendant ?? [],
@@ -83,7 +88,7 @@ export class AppealVerdictResponse {
             ],
             [t.court, t.courtOfAppeals],
             [t.caseNumber, appealCase?.appealCaseNumber || t.notAvailable],
-            ...(canBeAppealed
+            ...(appealVerdict
               ? [
                   [
                     t.appealDeadline,
@@ -93,7 +98,7 @@ export class AppealVerdictResponse {
                   ],
                 ]
               : []),
-            ...(canBeAppealed && isAppealDeadlineExpired
+            ...(canShowRecordedAppealDecision
               ? [
                   [
                     t.appealDecision,
@@ -115,7 +120,7 @@ export class AppealVerdictResponse {
             },
           ],
         },
-        ...(canBeAppealed && !isAppealDeadlineExpired
+        ...(canChooseAppealDecision
           ? [
               {
                 label: t.appealDecision,

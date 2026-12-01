@@ -1,4 +1,63 @@
-import { canDefendantAppealVerdict, ServiceRequirement } from './verdict'
+import {
+  canDefendantAppealVerdict,
+  courtOfAppealsOnlyInformationForDefendant,
+  districtCourtOnlyInformationForDefendant,
+  getCourtOfAppealsInformationForDefendantEntries,
+  getDistrictCourtInformationForDefendantEntries,
+  InformationForDefendant,
+  informationForDefendantMap,
+  ServiceRequirement,
+} from './verdict'
+
+describe('information for defendant court filters', () => {
+  it('keeps district and Court of Appeals exclusive blocks disjoint', () => {
+    for (const value of districtCourtOnlyInformationForDefendant) {
+      expect(courtOfAppealsOnlyInformationForDefendant.has(value)).toBe(false)
+    }
+  })
+
+  it('covers every map entry in exactly one of the two UI lists', () => {
+    const district = new Set(
+      getDistrictCourtInformationForDefendantEntries().map(([value]) => value),
+    )
+    const courtOfAppeals = new Set(
+      getCourtOfAppealsInformationForDefendantEntries().map(([value]) => value),
+    )
+
+    for (const value of informationForDefendantMap.keys()) {
+      const inDistrict = district.has(value)
+      const inCourtOfAppeals = courtOfAppeals.has(value)
+
+      expect(inDistrict || inCourtOfAppeals).toBe(true)
+      expect(inDistrict && inCourtOfAppeals).toBe(
+        !districtCourtOnlyInformationForDefendant.has(value) &&
+          !courtOfAppealsOnlyInformationForDefendant.has(value),
+      )
+    }
+  })
+
+  it('hides Supreme Court instructions from the district-court list', () => {
+    expect(
+      getDistrictCourtInformationForDefendantEntries().map(([value]) => value),
+    ).not.toContain(InformationForDefendant.INFORMATION_ON_APPEAL_TO_SUPREME_COURT)
+  })
+
+  it('hides district-only blocks from the Court of Appeals list', () => {
+    const values = getCourtOfAppealsInformationForDefendantEntries().map(
+      ([value]) => value,
+    )
+
+    expect(values).not.toContain(
+      InformationForDefendant.INSTRUCTIONS_ON_REOPENING_OUT_OF_COURT_CASES,
+    )
+    expect(values).not.toContain(
+      InformationForDefendant.INFORMATION_ON_APPEAL_TO_COURT_OF_APPEALS,
+    )
+    expect(values).toContain(
+      InformationForDefendant.INFORMATION_ON_APPEAL_TO_SUPREME_COURT,
+    )
+  })
+})
 
 describe('canDefendantAppealVerdict', () => {
   it('should not allow an appeal when there is no verdict', () => {

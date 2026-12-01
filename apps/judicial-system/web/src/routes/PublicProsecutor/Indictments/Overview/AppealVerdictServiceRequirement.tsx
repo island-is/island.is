@@ -3,10 +3,7 @@ import { useContext } from 'react'
 
 import { Box, RadioButton } from '@island.is/island-ui/core'
 import { getDefendantVerdictAppealDecisionLabel } from '@island.is/judicial-system/formatters'
-import {
-  InformationForDefendant as InformationForDefendantEnum,
-  informationForDefendantMap,
-} from '@island.is/judicial-system/types'
+import { getCourtOfAppealsInformationForDefendantEntries } from '@island.is/judicial-system/types'
 import {
   BlueBox,
   CheckboxList,
@@ -47,13 +44,6 @@ interface Props {
     input: UpdateAppealVerdictInput,
   ) => Promise<UpdateAppealVerdictResult>
 }
-
-// A Court of Appeals verdict is neither reopened as an absentee judgement nor
-// appealed to the Court of Appeals, so those two instruction blocks do not apply.
-const districtCourtOnlyInformation: InformationForDefendantEnum[] = [
-  InformationForDefendantEnum.INSTRUCTIONS_ON_REOPENING_OUT_OF_COURT_CASES,
-  InformationForDefendantEnum.INFORMATION_ON_APPEAL_TO_COURT_OF_APPEALS,
-]
 
 const AppealVerdictServiceRequirement: FC<Props> = ({
   defendants,
@@ -97,13 +87,14 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
     }
   }
 
-  const informationCheckboxes = Array.from(informationForDefendantMap.entries())
-    .filter(([value]) => !districtCourtOnlyInformation.includes(value))
-    .map(([value, { label, detail }]) => ({
-      value,
-      title: label.is,
-      info: detail,
-    }))
+  const informationCheckboxes =
+    getCourtOfAppealsInformationForDefendantEntries().map(
+      ([value, { label, detail }]) => ({
+        value,
+        title: label.is,
+        info: detail,
+      }),
+    )
 
   return (
     <Box component="section">
