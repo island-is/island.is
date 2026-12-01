@@ -51,7 +51,6 @@ export const columnDivided = style({
     [sideBySide]: {
       borderTop: 'none',
       paddingTop: 0,
-      borderLeft: `1px solid ${theme.color.blue200}`,
       paddingLeft: theme.spacing[3],
     },
   },
@@ -65,6 +64,25 @@ export const item = style({
       display: 'grid',
       gridTemplateRows: 'subgrid',
       gridRow: 'span 2',
+    },
+  },
+})
+
+export const itemDivided = style({
+  position: 'relative',
+  '@container': {
+    [sideBySide]: {
+      selectors: {
+        '&::before': {
+          content: '""',
+          position: 'absolute',
+          top: theme.spacing[1],
+          bottom: theme.spacing[1],
+          left: -theme.spacing[3],
+          width: 1,
+          backgroundColor: theme.color.blue200,
+        },
+      },
     },
   },
 })

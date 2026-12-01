@@ -1,6 +1,7 @@
 import React from 'react'
+import type { StoryObj } from '@storybook/react-webpack5'
 
-import { KeyValueCard } from './KeyValueCard'
+import { KeyValueCard, type KeyValueCardItem } from './KeyValueCard'
 
 export default {
   title: 'Cards/KeyValueCard',
@@ -95,6 +96,40 @@ export const LongLabelsAtContainerWidths = () => (
     ))}
   </div>
 )
+
+interface PlaygroundArgs {
+  leftColumn: KeyValueCardItem[]
+  rightColumn: KeyValueCardItem[]
+  cardWidth: number
+  showImage: boolean
+  loading: boolean
+}
+
+export const Playground: StoryObj<PlaygroundArgs> = {
+  args: {
+    leftColumn: longLabelColumns[0],
+    rightColumn: longLabelColumns[1],
+    cardWidth: 560,
+    showImage: true,
+    loading: false,
+  },
+  argTypes: {
+    leftColumn: { control: 'object' },
+    rightColumn: { control: 'object' },
+    cardWidth: { control: { type: 'range', min: 280, max: 1200, step: 10 } },
+    showImage: { control: 'boolean' },
+    loading: { control: 'boolean' },
+  },
+  render: ({ leftColumn, rightColumn, cardWidth, showImage, loading }) => (
+    <div style={{ width: cardWidth, maxWidth: '100%' }}>
+      <KeyValueCard
+        img={showImage ? placeholderImage : undefined}
+        loading={loading}
+        columns={[leftColumn, rightColumn].filter((column) => column.length)}
+      />
+    </div>
+  ),
+}
 
 export const Loading = () => (
   <KeyValueCard

@@ -46,7 +46,12 @@ export const KeyValueCard = ({
             style={{ gridRow: `span ${rowSpan}` }}
           >
             {items.map((item, itemIndex) => (
-              <div key={`${item.label}-${itemIndex}`} className={styles.item}>
+              <div
+                key={`${item.label}-${itemIndex}`}
+                className={cn(styles.item, {
+                  [styles.itemDivided]: columnIndex > 0,
+                })}
+              >
                 <dt>
                   <Text as="span" variant="medium">
                     {item.label}
