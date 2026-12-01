@@ -11,7 +11,7 @@ import { useSyncAppealVerdictServiceStatusesMutation } from './syncAppealVerdict
 import { useUpdateAppealVerdictMutation } from './updateAppealVerdict.generated'
 
 type UpdateAppealVerdictResult =
-  | { kind: 'ok'; appealVerdict: AppealVerdict }
+  | { kind: 'ok'; appealVerdict: AppealVerdict; superseded?: boolean }
   | { kind: 'fail' }
   | { kind: 'stale' }
 
@@ -46,16 +46,29 @@ const useAppealVerdict = () => {
             variables: { input },
           })
 
-          if (latestUpdateSeqRef.current.get(defendantId) !== seq) {
-            return { kind: 'stale' }
-          }
+          const isLatest =
+            latestUpdateSeqRef.current.get(defendantId) === seq
 
           if (data?.updateAppealVerdict && !errors) {
-            return { kind: 'ok', appealVerdict: data.updateAppealVerdict }
+            // A successful write still confirms the server row even when a
+            // newer click superseded this response for the working case UI.
+            return {
+              kind: 'ok',
+              appealVerdict: data.updateAppealVerdict,
+              ...(!isLatest && { superseded: true }),
+            }
+          }
+
+          if (!isLatest) {
+            return { kind: 'stale' }
           }
 
           return { kind: 'fail' }
         } catch {
+          if (latestUpdateSeqRef.current.get(defendantId) !== seq) {
+            return { kind: 'stale' }
+          }
+
           toast.error('Upp kom villa við að vista birtingarákvörðun')
           return { kind: 'fail' }
         } finally {
