@@ -113,8 +113,8 @@ describe('public prosecution office lists after a verdict appeal', () => {
     })
 
     // The membership query says everything it needs with the correlated
-    // condition; the join belongs to the column that reads the appeal.
-    it('joins the verdict appeal for the case number column only', async () => {
+    // condition; the join belongs to the columns that read the appeal.
+    it('joins the verdict appeal on the row query, not on membership', async () => {
       expect(
         await membershipSql(
           CaseTableType.PUBLIC_PROSECUTION_OFFICE_INDICTMENTS_IN_REVIEW,
@@ -394,7 +394,7 @@ describe('public prosecution office lists after a verdict appeal', () => {
       },
     )
 
-    it('shows no court of appeals number for a case without a verdict appeal', () => {
+    it('answers from the district court round for a case without a verdict appeal', () => {
       const rows = inReviewRows(caseWith())
 
       expect(rows).toHaveLength(2)
@@ -405,6 +405,12 @@ describe('public prosecution office lists after a verdict appeal', () => {
             strList: ['', 'HDR: S-222/2021', '007-2020-56798'],
           }),
         )
+        expect(appealAwareCells(row)).toEqual([
+          'Dómur',
+          'Frestur liðinn',
+          'District Reviewer',
+          '30.3.2026',
+        ])
       }
     })
   })

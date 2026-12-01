@@ -572,8 +572,8 @@ const latestAppealCaseNumber: CaseTableCellGenerator<StringGroupValue> = {
   },
 }
 
-// For a list that holds cases come back from the court of appeals beside cases
-// that never went there. The court of appeals' number is what tells them
+// For a list that holds cases that come back from the court of appeals beside
+// cases that never went there. The court of appeals' number is what tells them
 // apart, so it is shown for a completed verdict appeal and for nothing else -
 // see expandCasesWithDefendantsAfterVerdictAppeal, which reads the state
 // fetched here to decide whether the row gets the appeal at all.
@@ -1754,8 +1754,8 @@ const indictmentReviewDecision: CaseTableCellGenerator<TagGroupValue> = {
   },
 }
 
-// The four columns below belong to a list that holds cases come back from the
-// court of appeals beside cases that never went there - see
+// The four columns below belong to a list that holds cases that come back from
+// the court of appeals beside cases that never went there - see
 // caseNumberAfterVerdictAppeal. A row that carries a completed verdict appeal
 // is about the court of appeals' conclusion, so these columns answer from the
 // appeal; every other row answers as the column it stands in for.
@@ -1846,7 +1846,7 @@ const indictmentAppealDeadlineAfterVerdictAppeal: CaseTableCellGenerator<StringV
       }
 
       const { deadlineDate } = getIndictmentAppealDeadline({
-        baseDate: appealRulingDate,
+        baseDate: new Date(appealRulingDate),
         isFine: false,
       })
 
