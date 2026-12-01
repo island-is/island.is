@@ -2488,7 +2488,9 @@ export class CaseService {
       )
 
       // The appeal verdict rows are kept, but an acquittal recorded against
-      // the verdicts just deleted must not survive on them.
+      // the verdicts just deleted must not survive on them. This is a
+      // safeguard: a case with a completed verdict appeal only gets here after
+      // being reopened, and reopening has already cleared the record.
       await this.appealVerdictRepositoryService.clearAcquittalForCase(
         theCase.id,
         { transaction },

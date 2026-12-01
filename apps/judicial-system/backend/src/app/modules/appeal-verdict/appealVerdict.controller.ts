@@ -133,7 +133,7 @@ export class AppealVerdictController {
   @ApiOkResponse({
     type: AppealVerdict,
     description:
-      'Records whether the court of appeals verdict acquitted the defendant',
+      'Records whether the court of appeals verdict acquitted the defendant. The body is empty when no acquittal was recorded and there is none to remove',
   })
   async updateAcquittal(
     @Param('caseId') caseId: string,
@@ -141,7 +141,7 @@ export class AppealVerdictController {
     @CurrentCase() theCase: Case,
     @CurrentHttpUser() user: User,
     @Body() dto: UpdateAppealVerdictAcquittalDto,
-  ): Promise<AppealVerdict> {
+  ): Promise<AppealVerdict | null> {
     this.logger.debug(
       `Updating the COA verdict acquittal of defendant ${defendantId} of case ${caseId}`,
     )

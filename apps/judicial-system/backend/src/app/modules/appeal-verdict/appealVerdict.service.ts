@@ -182,7 +182,7 @@ export class AppealVerdictService {
     defendantId: string,
     isAcquittedByPublicProsecutionOffice: boolean,
     transaction: Transaction,
-  ): Promise<AppealVerdict> {
+  ): Promise<AppealVerdict | null> {
     const appealCase = theCase.verdictAppealCase
 
     if (!appealCase) {
@@ -217,6 +217,12 @@ export class AppealVerdictService {
         { isAcquittedByPublicProsecutionOffice },
         { transaction },
       )
+    }
+
+    // No row means no acquittal is recorded, which is what the caller asks
+    // for. Creating one would leave a row with nothing on it.
+    if (!isAcquittedByPublicProsecutionOffice) {
+      return null
     }
 
     return this.appealVerdictRepositoryService.create(

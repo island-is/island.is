@@ -188,6 +188,21 @@ describe('AppealVerdictController - Update acquittal', () => {
     expect(result).toBe(created)
   })
 
+  it('creates no row when there is no acquittal to remove', async () => {
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValue(null)
+
+    const result = await updateAcquittal(theCase, defendantId, false)
+
+    expect(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate,
+    ).toHaveBeenCalledWith(defendantId, { transaction })
+    expect(mockAppealVerdictRepositoryService.create).not.toHaveBeenCalled()
+    expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+    expect(result).toBeNull()
+  })
+
   it('updates the existing appeal verdict row', async () => {
     const existing = {
       id: appealVerdictId,
