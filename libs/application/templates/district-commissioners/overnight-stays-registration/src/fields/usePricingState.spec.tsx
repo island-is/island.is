@@ -94,9 +94,11 @@ describe('usePricingState', () => {
     act(() => result.current.changePricingMethod('perVisit'))
 
     expect(form().getValues('pricing.method')).toBe('perVisit')
-    expect(form().getValues('pricing.monthlyAmounts')).toEqual({})
+    // Emptied, not `{}`, so that saving replaces the stored amounts.
+    expect(form().getValues('pricing.monthlyAmounts')).toEqual({ month6: '' })
     expect(form().getValues('pricing.perVisitAmounts')).toEqual({})
     expect(result.current.pricingMethod).toBe('perVisit')
+    expect(result.current.hasMonthlyAmounts).toBe(false)
   })
 
   it('converts per-visit amounts to monthly amounts split by nights', () => {
@@ -116,7 +118,11 @@ describe('usePricingState', () => {
       month6: '2000',
       month7: '1000',
     })
-    expect(form().getValues('pricing.perVisitAmounts')).toEqual({})
+    expect(form().getValues('pricing.perVisitAmounts')).toEqual({
+      [visitKey]: '',
+    })
+    // Nothing is left to convert, so the pre-fill notice goes away.
+    expect(result.current.hasPerVisitAmounts).toBe(false)
   })
 
   it('does not convert while a per-visit amount is negative', () => {
@@ -163,5 +169,30 @@ describe('usePricingState', () => {
     act(() => result.current.changePricingMethod('monthly'))
 
     expect(form().getValues('pricing.method')).toBe('monthly')
+  })
+
+  it('shows the per-visit inputs when a conversion from monthly is blocked', () => {
+    const other = { from: '2026-07-20', to: '2026-07-22' }
+    // Per-visit amounts left over in monthly mode, with a visit added since.
+    const { result, form } = setup({
+      visits: [visit, other],
+      pricing: {
+        method: 'monthly',
+        monthlyAmounts: { month6: '1000' },
+        perVisitAmounts: { [visitKey]: '3000' },
+      },
+    })
+
+    expect(result.current.hasPerVisitAmounts).toBe(true)
+
+    act(() => result.current.convertVisitsToMonthlyAmounts())
+
+    expect(form().getValues('pricing.method')).toBe('perVisit')
+    expect(form().getValues('pricing.perVisitAmounts')).toEqual({
+      [visitKey]: '3000',
+    })
+    expect(form().getValues('pricing.monthlyAmounts')).toEqual({
+      month6: '1000',
+    })
   })
 })

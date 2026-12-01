@@ -4,6 +4,7 @@ import { useLocale } from '@island.is/localization'
 import { applicationMessages as m } from '../lib/messages'
 import { PricingMethod } from '../lib/types'
 import {
+  clearAmounts,
   getBlankPerVisitAmountKeys,
   getMonthBoundaryPairs,
   getMonthlyAmountsFromVisits,
@@ -84,6 +85,13 @@ export const usePricingState = () => {
     })
 
     if (negativeAmountKeys.length > 0 || blankAmountKeys.length > 0) {
+      // In monthly mode, such as from the pre-fill notice, the per-visit
+      // inputs are not on screen. Show them, so the errors below are seen
+      // instead of the conversion silently doing nothing.
+      if (pricingMethod === 'monthly') {
+        setField('pricing.method', 'perVisit')
+      }
+
       negativeAmountKeys.forEach((key) => {
         setError(`pricing.perVisitAmounts.${key}`, {
           type: 'manual',
@@ -113,15 +121,20 @@ export const usePricingState = () => {
       ]),
     )
 
-    setField('pricing.monthlyAmounts', convertedAmountValues)
-    setField('pricing.perVisitAmounts', {})
+    // Emptied rather than `{}`: answers deep-merge on the server, so `{}`
+    // would bring the replaced amounts back after a reload.
+    setField('pricing.monthlyAmounts', {
+      ...clearAmounts(monthlyAmounts),
+      ...convertedAmountValues,
+    })
+    setField('pricing.perVisitAmounts', clearAmounts(perVisitAmounts))
     setField('pricing.method', 'monthly')
     clearPricingErrors()
   }
 
   const startPerVisitAmounts = () => {
-    setField('pricing.monthlyAmounts', {})
-    setField('pricing.perVisitAmounts', {})
+    setField('pricing.monthlyAmounts', clearAmounts(monthlyAmounts))
+    setField('pricing.perVisitAmounts', clearAmounts(perVisitAmounts))
     setField('pricing.method', 'perVisit')
     clearPricingErrors()
   }

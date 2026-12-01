@@ -1,5 +1,6 @@
 import { createApplication } from '@island.is/application/testing'
 import {
+  clearAmounts,
   getBlankPerVisitAmountKeys,
   getMonthlyAmountsFromVisits,
   getNegativePerVisitAmountKeys,
@@ -191,5 +192,13 @@ describe('pricing', () => {
     expect(
       getBlankPerVisitAmountKeys({ perVisitAmounts: {}, visitRanges }),
     ).toEqual([])
+  })
+
+  it('empties every amount so that saving replaces the stored ones', () => {
+    expect(clearAmounts({ month6: '1000', month7: 0 })).toEqual({
+      month6: '',
+      month7: '',
+    })
+    expect(clearAmounts({})).toEqual({})
   })
 })

@@ -188,3 +188,14 @@ export const getBlankPerVisitAmountKeys = ({
 
   return blankKeys.length < keys.length ? blankKeys : []
 }
+
+/**
+ * Returns the amounts with every value emptied. Answers deep-merge on the
+ * server, so saving `{}` would keep the stored amounts; an empty string per
+ * key replaces them. The schema ignores the inactive pricing method's map, so
+ * the empty values never fail validation there.
+ */
+export const clearAmounts = (
+  amounts: Record<string, string | number>,
+): Record<string, string> =>
+  Object.fromEntries(Object.keys(amounts).map((key) => [key, '']))
