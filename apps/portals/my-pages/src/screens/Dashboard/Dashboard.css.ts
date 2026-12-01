@@ -1,19 +1,34 @@
 import { theme, themeUtils } from '@island.is/island-ui/theme'
-import { style, styleVariants, globalStyle } from '@vanilla-extract/css'
+import { globalStyle, style } from '@vanilla-extract/css'
 
-export const badge = styleVariants({
-  active: {
-    position: 'absolute',
-    top: 34,
-    left: 67,
-    height: theme.spacing[1],
-    width: theme.spacing[1],
-    borderRadius: '50%',
-    backgroundColor: theme.color.red400,
+globalStyle('body.my-pages-hero-bg', {
+  backgroundColor: '#F2F7FF',
+})
+
+globalStyle('body.my-pages-hero-bg main', {
+  vars: {
+    '--my-pages-hero-blue-height': '298px',
   },
-  inactive: {
-    display: 'none',
+  backgroundColor: 'white',
+  backgroundImage:
+    'linear-gradient(to bottom, #F2F7FF 0, #F2F7FF var(--my-pages-hero-blue-height), white var(--my-pages-hero-blue-height), white 100%)',
+  backgroundRepeat: 'no-repeat',
+  '@media': {
+    [`screen and (min-width: ${theme.breakpoints.md}px)`]: {
+      vars: { '--my-pages-hero-blue-height': '319px' },
+    },
+    [`screen and (min-width: ${theme.breakpoints.lg}px)`]: {
+      vars: { '--my-pages-hero-blue-height': '344px' },
+    },
   },
+})
+
+export const whiteSection = style({
+  backgroundColor: 'white',
+  marginLeft: 'calc(50% - 50vw)',
+  marginRight: 'calc(50% - 50vw)',
+  paddingLeft: 'calc(50vw - 50%)',
+  paddingRight: 'calc(50vw - 50%)',
 })
 
 export const lock = style({
@@ -21,21 +36,6 @@ export const lock = style({
   zIndex: 1,
   top: theme.spacing[2],
   right: theme.spacing[3],
-})
-
-export const mailIcon = style({
-  minWidth: 30,
-  width: 40,
-  height: 40,
-  ...themeUtils.responsiveStyle({
-    md: {
-      minWidth: 40,
-    },
-  }),
-})
-
-export const mailLink = style({
-  display: 'inline-block',
 })
 
 export const svgOutline = style({})
