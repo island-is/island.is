@@ -28,8 +28,6 @@ export const buildHistoryItems = (
     const pendingRowComplete =
       application.status !== ApplicationStatus.IN_PROGRESS
     historyItems.push({
-      // Without a history entry there is no real timestamp for this row, so we
-      // fall back to today's date only rather than showing a made up time.
       date: lastHistoryDate
         ? format(new Date(lastHistoryDate), dateFormats.dateTimeFormat)
         : format(new Date(), dateFormats.dateOnlyFormat),
