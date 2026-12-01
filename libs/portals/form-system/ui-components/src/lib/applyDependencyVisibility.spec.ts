@@ -1,5 +1,7 @@
 import { FormSystemField, FormSystemSection } from '@island.is/api/schema'
 import {
+  ApplicantTypesEnum,
+  applyApplicantDependencySelections,
   FieldTypesEnum,
   getHiddenMultisetFieldIds,
   SectionTypes,
@@ -30,6 +32,48 @@ const sectionsFor = (fields: FormSystemField[]): FormSystemSection[] => [
 ]
 
 describe('multiset dependencies', () => {
+  it('requires both a matching login and a selected checkbox in the same row', () => {
+    const sections = sectionsFor([
+      field('parent', FieldTypesEnum.CHECKBOX, {
+        values: [
+          { json: { checkboxValue: false } },
+          { json: { checkboxValue: true } },
+        ],
+      }),
+      field('child', FieldTypesEnum.TEXTBOX),
+    ])
+    const rules = [
+      { parentProp: 'parent', childProps: ['child'], isSelected: false },
+      {
+        parentProp: ApplicantTypesEnum.INDIVIDUAL,
+        childProps: ['child'],
+        isSelected: false,
+      },
+      {
+        parentProp: ApplicantTypesEnum.LEGAL_GUARDIAN,
+        childProps: ['child'],
+        isSelected: false,
+      },
+    ]
+    const run = (loginType: string) =>
+      applyDependencyVisibility(
+        sections,
+        applyApplicantDependencySelections(rules, [loginType]),
+      )
+
+    const allowed = run(ApplicantTypesEnum.LEGAL_GUARDIAN)
+    const screen = allowed.sections[0].screens?.[0] ?? {}
+    expect(screen.fields?.[1]?.isHidden).toBe(false)
+    expect(getHiddenMultisetFieldIds(screen, allowed.dependencies, 0)).toEqual(
+      new Set(['child']),
+    )
+    expect(getHiddenMultisetFieldIds(screen, allowed.dependencies, 1)).toEqual(
+      new Set(),
+    )
+    const denied = run(ApplicantTypesEnum.INDIVIDUAL_WITH_PROCURATION)
+    expect(denied.sections[0].screens?.[0]?.fields?.[1]?.isHidden).toBe(true)
+  })
+
   it('uses the matching row locally and any selected row for standalone and other-screen dependents', () => {
     const sections = sectionsFor([
       field('parent', FieldTypesEnum.CHECKBOX, {

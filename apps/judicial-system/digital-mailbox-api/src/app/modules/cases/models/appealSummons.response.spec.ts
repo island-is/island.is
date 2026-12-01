@@ -130,7 +130,9 @@ describe('AppealSummonsResponse.fromInternalCaseResponse', () => {
       label: 'Einkaréttarkröfuhafi',
       value: 'Kröfuhafi',
     })
-    expect(response?.data.appealSummonsInfoText).toContain('réttargæslumann')
+    expect(response?.data.appealSummonsInfoText).toContain(
+      'tekið til meðferðar fyrir Landsrétti',
+    )
   })
 
   it('exposes a waived counsel choice for a defendant', () => {
@@ -290,6 +292,8 @@ describe('AppealSummonsResponse.fromInternalCaseResponse', () => {
     )
 
     expect(response?.data.title).toBe('Appeal summons')
-    expect(response?.data.appealSummonsInfoText).toContain('appeal summons')
+    expect(response?.data.appealSummonsInfoText).toContain(
+      'heard by the Court of Appeal',
+    )
   })
 })

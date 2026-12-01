@@ -12,6 +12,7 @@ import cn from 'classnames'
 import { useContext, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { ControlContext } from '../../../context/ControlContext'
+import { partiesStep } from '../../../lib/utils/customSections'
 import { MainContent } from '../../MainContent/MainContent'
 import { DeleteButton } from './DeleteButton'
 import * as styles from './MainColumn.css'
@@ -62,6 +63,9 @@ export const MainContentColumn = () => {
           (sectionType) =>
             sectionType === (activeItem.data as FormSystemSection).sectionType,
         )))
+  const showRestrictedPreview =
+    showPreview ||
+    (type === 'Section' && activeItem.data?.id === partiesStep.id)
   const showDelete =
     !isReadOnly &&
     !inSettings &&
@@ -131,7 +135,7 @@ export const MainContentColumn = () => {
 
   return (
     <Box className={cn(styles.mainColumn)} padding={2}>
-      {!openPreview && (showPreview || showDelete) && (
+      {!openPreview && (showRestrictedPreview || showDelete) && (
         <Box
           display="flex"
           justifyContent="spaceBetween"
@@ -140,25 +144,21 @@ export const MainContentColumn = () => {
         >
           <Box display="flex" flexWrap="wrap" columnGap={2} rowGap={1}>
             {showPreview && (
-              <>
-                <Button
-                  variant="ghost"
-                  size="small"
-                  onClick={openScreenPreview}
-                >
-                  {formatMessage(m.preview)}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="small"
-                  onClick={() => {
-                    setEnforcePreviewRestrictions(true)
-                    setOpenPreview(true)
-                  }}
-                >
-                  {formatMessage(m.previewWithRestrictions)}
-                </Button>
-              </>
+              <Button variant="ghost" size="small" onClick={openScreenPreview}>
+                {formatMessage(m.preview)}
+              </Button>
+            )}
+            {showRestrictedPreview && (
+              <Button
+                variant="ghost"
+                size="small"
+                onClick={() => {
+                  setEnforcePreviewRestrictions(true)
+                  setOpenPreview(true)
+                }}
+              >
+                {formatMessage(m.previewWithRestrictions)}
+              </Button>
             )}
           </Box>
           {showDelete &&

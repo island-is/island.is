@@ -21,6 +21,7 @@ import {
   ApplicationStatus,
   FieldTypesEnum,
   FormStatus,
+  isApplicantDependencyParent,
   SectionTypes,
   UpdateFormError,
   UpdateFormResponse,
@@ -327,11 +328,14 @@ export class FormsService {
         if (updateFormDto.dependencies !== undefined) {
           const definition = await this.findById(id, transaction)
           const dependencyIds = this.getDependencyIds(definition)
+          const applicantParents =
+            this.getApplicantDependencyParents(definition)
           if (
-            !(updateFormDto.dependencies ?? []).every((dependency) =>
-              [dependency.parentProp, ...dependency.childProps].every((prop) =>
-                dependencyIds.has(prop),
-              ),
+            !(updateFormDto.dependencies ?? []).every(
+              ({ parentProp, childProps }) =>
+                (dependencyIds.has(parentProp) ||
+                  applicantParents.has(parentProp)) &&
+                childProps.every((prop) => dependencyIds.has(prop)),
             )
           ) {
             throw new BadRequestException(
@@ -591,11 +595,11 @@ export class FormsService {
         }
       }
     }
-    for (const dependency of source.dependencies ?? []) {
+    const applicantParents = this.getApplicantDependencyParents(source)
+    for (const { parentProp, childProps } of source.dependencies ?? []) {
       if (
-        ![dependency.parentProp, ...dependency.childProps].every((id) =>
-          ids.has(id),
-        )
+        (!ids.has(parentProp) && !applicantParents.has(parentProp)) ||
+        !childProps.every((id) => ids.has(id))
       ) {
         throw new BadRequestException(
           'Form export contains an invalid dependency',
@@ -1595,8 +1599,12 @@ export class FormsService {
 
   private filterValidDependencies(form: Form): Dependency[] {
     const dependencyIds = this.getDependencyIds(form)
+    const applicantParents = this.getApplicantDependencyParents(form)
     return (form.dependencies ?? [])
-      .filter((dependency) => dependencyIds.has(dependency.parentProp))
+      .filter(
+        ({ parentProp }) =>
+          dependencyIds.has(parentProp) || applicantParents.has(parentProp),
+      )
       .map((dependency) => ({
         ...dependency,
         childProps: dependency.childProps.filter((prop) =>
@@ -1604,6 +1612,23 @@ export class FormsService {
         ),
       }))
       .filter((dependency) => dependency.childProps.length > 0)
+  }
+
+  private getApplicantDependencyParents(form: Form): Set<string> {
+    return new Set(
+      form.sections
+        .filter((section) => section.sectionType === SectionTypes.PARTIES)
+        .flatMap((section) => section.screens ?? [])
+        .flatMap((screen) => screen.fields ?? [])
+        .flatMap((field) => {
+          const type = field.fieldSettings?.applicantType
+          return field.fieldType === FieldTypesEnum.APPLICANT &&
+            type &&
+            isApplicantDependencyParent(type)
+            ? [type]
+            : []
+        }),
+    )
   }
 
   private async cleanDependencies(form: Form): Promise<Form> {
