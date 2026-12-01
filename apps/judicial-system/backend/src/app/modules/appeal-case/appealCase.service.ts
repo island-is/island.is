@@ -52,7 +52,6 @@ import {
 import { nowFactory } from '../../factories'
 import { queueMessagesAfterCommit } from '../../middleware'
 import { canUserAccessCase } from '../case/filters/case.filter'
-import { getRequestCaseLevelAppealInfo } from '../case/interceptors/case.interceptor'
 import { FileService } from '../file'
 import {
   AppealCase,
@@ -83,6 +82,7 @@ import {
   changedLockedCompletedVerdictAppealFields,
   changesConfirmedVerdictAppealOutcome,
   findUserRulingOrderAppealDecision,
+  getRequestCaseLevelAppealInfo,
   hasStandingVerdictAppeal,
   isInCourtRulingOrderAppeal,
   isVerdictAppealOver,
