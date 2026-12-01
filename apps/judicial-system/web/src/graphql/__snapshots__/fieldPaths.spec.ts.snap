@@ -236,6 +236,8 @@ Array [
   "case.defendants.appealDefenderName",
   "case.defendants.appealDefenderNationalId",
   "case.defendants.appealDefenderPhoneNumber",
+  "case.defendants.appealVerdicts.id",
+  "case.defendants.appealVerdicts.isAcquittedByPublicProsecutionOffice",
   "case.defendants.caseFilesSharedWithDefender",
   "case.defendants.citizenship",
   "case.defendants.closedWithoutEnforcementDate",
@@ -2237,6 +2239,14 @@ Array [
   "updateAppealSummons.defendants.id",
   "updateAppealSummons.id",
   "updateAppealSummons.sentToCourtOfAppealsDate",
+]
+`;
+
+exports[`GraphQL operations select these field paths UpdateAppealVerdictAcquittal 1`] = `
+Array [
+  "updateAppealVerdictAcquittal.defendantId",
+  "updateAppealVerdictAcquittal.id",
+  "updateAppealVerdictAcquittal.isAcquittedByPublicProsecutionOffice",
 ]
 `;
 

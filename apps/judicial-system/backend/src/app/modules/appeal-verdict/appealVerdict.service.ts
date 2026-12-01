@@ -17,6 +17,7 @@ import {
   CaseFileCategory,
   DocumentDeliveryReceiverType,
   DocumentDeliverySupplementCode,
+  isStandingVerdictAppellant,
   isVerdictInfoChanged,
   PoliceFileTypeCode,
   ServiceRequirement,
@@ -174,6 +175,59 @@ export class AppealVerdictService {
     }
 
     return created
+  }
+
+  async updateAcquittal(
+    theCase: Case,
+    defendantId: string,
+    isAcquittedByPublicProsecutionOffice: boolean,
+    transaction: Transaction,
+  ): Promise<AppealVerdict> {
+    const appealCase = theCase.verdictAppealCase
+
+    if (!appealCase) {
+      throw new BadRequestException(
+        `Case ${theCase.id} has no verdict appeal case`,
+      )
+    }
+
+    if (appealCase.appealState !== AppealCaseState.COMPLETED) {
+      throw new BadRequestException(
+        `Verdict appeal case ${appealCase.id} must be completed before an acquittal can be recorded on the COA verdict`,
+      )
+    }
+
+    // The court of appeals verdict counts only for the defendants party to the
+    // appeal; the others keep the district court verdict and its record.
+    if (!isStandingVerdictAppellant(appealCase.appealEventLogs, defendantId)) {
+      throw new BadRequestException(
+        `Defendant ${defendantId} is not a party to verdict appeal case ${appealCase.id}`,
+      )
+    }
+
+    const existing =
+      await this.appealVerdictRepositoryService.findByDefendantIdForUpdate(
+        defendantId,
+        { transaction },
+      )
+
+    if (existing) {
+      return this.appealVerdictRepositoryService.update(
+        existing.id,
+        { isAcquittedByPublicProsecutionOffice },
+        { transaction },
+      )
+    }
+
+    return this.appealVerdictRepositoryService.create(
+      {
+        caseId: theCase.id,
+        appealCaseId: appealCase.id,
+        defendantId,
+        isAcquittedByPublicProsecutionOffice,
+      },
+      { transaction },
+    )
   }
 
   async deliverAppealVerdictToNationalCommissionersOffice({

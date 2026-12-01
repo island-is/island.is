@@ -1,0 +1,9 @@
+mutation UpdateAppealVerdictAcquittal(
+  $input: UpdateAppealVerdictAcquittalInput!
+) {
+  updateAppealVerdictAcquittal(input: $input) {
+    id
+    defendantId
+    isAcquittedByPublicProsecutionOffice
+  }
+}

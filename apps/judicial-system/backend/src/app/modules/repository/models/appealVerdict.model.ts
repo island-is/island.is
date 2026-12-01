@@ -134,4 +134,11 @@ export class AppealVerdict extends Model {
   @Column({ type: DataType.STRING, allowNull: true })
   @ApiPropertyOptional({ type: String })
   deliveredToDefenderNationalId?: string
+
+  // The public prosecution office's record that the court of appeals verdict
+  // acquitted the defendant. Separate from the district court verdict's flag:
+  // once the appeal is completed for the defendant, this verdict counts.
+  @Column({ type: DataType.BOOLEAN, allowNull: true })
+  @ApiPropertyOptional({ type: Boolean })
+  isAcquittedByPublicProsecutionOffice?: boolean
 }

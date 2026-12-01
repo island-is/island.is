@@ -57,6 +57,7 @@ import VerdictTimelineBody from './VerdictTimelineBody'
 import {
   canRegisterVerdictAppeal,
   canWithdrawVerdictAppeal,
+  isAcquittedByPublicProsecutionOffice,
   isAfterVerdictAppealDeadline,
   withAppealDefender,
 } from './VerdictTimelineCard.logic'
@@ -112,6 +113,11 @@ const VerdictTimelineCard: FC<Props> = (props) => {
 
   const isFine =
     workingCase.indictmentRulingDecision === CaseIndictmentRulingDecision.FINE
+
+  const isAcquitted = isAcquittedByPublicProsecutionOffice(
+    workingCase,
+    defendant,
+  )
 
   const isServiceRequired =
     verdict?.serviceRequirement === ServiceRequirement.REQUIRED
@@ -489,7 +495,7 @@ const VerdictTimelineCard: FC<Props> = (props) => {
                 },
               ]
             : []),
-          ...(!verdict?.isAcquittedByPublicProsecutionOffice &&
+          ...(!isAcquitted &&
           !verdict?.defendantHasRequestedAppeal &&
           !defendant.isSentToPrisonAdmin &&
           !defendant.isClosedWithoutEnforcement &&
@@ -513,31 +519,8 @@ const VerdictTimelineCard: FC<Props> = (props) => {
           ...(enforcementActions.closeWithoutEnforcement
             ? [enforcementActions.closeWithoutEnforcement]
             : []),
-          ...(Boolean(verdict) &&
-          !isFine &&
-          !defendant.isSentToPrisonAdmin &&
-          !defendant.isClosedWithoutEnforcement &&
-          !verdict?.defendantHasRequestedAppeal
-            ? [
-                {
-                  title: `${
-                    verdict?.isAcquittedByPublicProsecutionOffice
-                      ? 'Afskrá'
-                      : 'Skrá'
-                  } sýknudóm`,
-                  onClick: () => {
-                    setAndSendVerdictToServer(
-                      {
-                        caseId: workingCase.id,
-                        defendantId: defendant.id,
-                        isAcquittedByPublicProsecutionOffice:
-                          !verdict?.isAcquittedByPublicProsecutionOffice,
-                      },
-                      setWorkingCase,
-                    )
-                  },
-                },
-              ]
+          ...(enforcementActions.acquittal
+            ? [enforcementActions.acquittal]
             : []),
           ...(enforcementActions.appealPermission
             ? [enforcementActions.appealPermission]

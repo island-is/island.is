@@ -354,6 +354,7 @@ describe('PublicProsecutor Overview', () => {
               {
                 id: 'summons_service_id',
                 defendantId: 'appellant_id',
+                sentToServiceDate: serviceDate,
                 serviceStatus: VerdictServiceStatus.IN_PERSON,
                 serviceDate,
               },
@@ -458,13 +459,71 @@ describe('PublicProsecutor Overview', () => {
 
       expect(await screen.findByText('Skráð í LÖKE')).toBeInTheDocument()
       expect(screen.getByText('Ljúka máli án fullnustu')).toBeInTheDocument()
+      expect(screen.getByText('Skrá sýknudóm')).toBeInTheDocument()
       expect(screen.getByText('Skrá áfrýjunarleyfi')).toBeInTheDocument()
-      expect(screen.queryByText('Skrá sýknudóm')).not.toBeInTheDocument()
       expect(screen.queryByText('Senda til fullnustu')).not.toBeInTheDocument()
       expect(
         screen.queryByText('Skrá áfrýjun dómfellda'),
       ).not.toBeInTheDocument()
       expect(screen.queryByText('Afturkalla áfrýjun')).not.toBeInTheDocument()
+    })
+
+    const withAppellant = (
+      workingCase: WorkingCase,
+      update: (
+        appellant: NonNullable<WorkingCase['defendants']>[number],
+      ) => NonNullable<WorkingCase['defendants']>[number],
+    ): WorkingCase => ({
+      ...workingCase,
+      defendants: workingCase.defendants?.map((defendant) =>
+        defendant.id === 'appellant_id' ? update(defendant) : defendant,
+      ),
+    })
+
+    it('offers to remove an acquittal registered on the court of appeals verdict', async () => {
+      renderOverview(
+        withAppellant(theCase(), (appellant) => ({
+          ...appellant,
+          appealVerdicts: [
+            {
+              id: 'appeal_verdict_id',
+              defendantId: 'appellant_id',
+              isAcquittedByPublicProsecutionOffice: true,
+            },
+          ],
+        })),
+      )
+
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Valmynd fyrir Ari Prófsson',
+        }),
+      )
+
+      expect(await screen.findByText('Afskrá sýknudóm')).toBeInTheDocument()
+      expect(screen.queryByText('Skrá áfrýjunarleyfi')).not.toBeInTheDocument()
+    })
+
+    it('ignores an acquittal registered on the district court verdict', async () => {
+      renderOverview(
+        withAppellant(theCase(), (appellant) => ({
+          ...appellant,
+          verdict: {
+            ...appellant.verdict,
+            id: appellant.verdict?.id ?? 'verdict_id',
+            isAcquittedByPublicProsecutionOffice: true,
+          },
+        })),
+      )
+
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Valmynd fyrir Ari Prófsson',
+        }),
+      )
+
+      expect(await screen.findByText('Skrá sýknudóm')).toBeInTheDocument()
+      expect(screen.getByText('Skrá áfrýjunarleyfi')).toBeInTheDocument()
     })
 
     it('marks the verdict registered in LÖKE', async () => {

@@ -5,9 +5,20 @@ import { core } from '@island.is/judicial-system-web/messages'
 import type { ContextMenuItem } from '@island.is/judicial-system-web/src/components/ContextMenu/ContextMenu'
 import { FormContext } from '@island.is/judicial-system-web/src/components/FormProvider/FormProvider'
 import Modal from '@island.is/judicial-system-web/src/components/Modals/Modal/Modal'
-import type { Defendant } from '@island.is/judicial-system-web/src/graphql/schema'
-import { useDefendants } from '@island.is/judicial-system-web/src/utils/hooks'
+import {
+  CaseIndictmentRulingDecision,
+  type Defendant,
+} from '@island.is/judicial-system-web/src/graphql/schema'
+import {
+  useAppealVerdict,
+  useDefendants,
+} from '@island.is/judicial-system-web/src/utils/hooks'
 import useVerdict from '@island.is/judicial-system-web/src/utils/hooks/useVerdict'
+
+import {
+  isAcquittedByPublicProsecutionOffice,
+  isAppealVerdictInEffectForDefendant,
+} from './VerdictTimelineCard.logic'
 
 type EnforcementModal =
   | 'REVOKE_SEND_TO_PRISON_ADMIN'
@@ -18,6 +29,7 @@ interface VerdictEnforcementActions {
   // Each of these is undefined when it does not apply to the defendant.
   revokeSendToPrisonAdmin?: ContextMenuItem
   closeWithoutEnforcement?: ContextMenuItem
+  acquittal?: ContextMenuItem
   appealPermission?: ContextMenuItem
   // The confirmation modals the items above open. Render it beside the card.
   modal: ReactNode
@@ -27,8 +39,8 @@ interface VerdictEnforcementActions {
  * The menu items the public prosecution office uses to keep track of a
  * defendant's verdict once it is in force, shared by the district court and
  * Court of Appeals verdict cards: registering it in LÖKE, closing the case
- * without enforcement, revoking it from the prison administration and
- * registering a request for leave to appeal.
+ * without enforcement, revoking it from the prison administration,
+ * registering an acquittal and registering a request for leave to appeal.
  */
 const useVerdictEnforcementActions = (
   defendant: Defendant,
@@ -38,6 +50,15 @@ const useVerdictEnforcementActions = (
   const { setAndSendDefendantToServer, updateDefendant, isUpdatingDefendant } =
     useDefendants()
   const { setAndSendVerdictToServer } = useVerdict()
+  const { setAndSendAppealVerdictAcquittalToServer } = useAppealVerdict()
+
+  const isFine =
+    workingCase.indictmentRulingDecision === CaseIndictmentRulingDecision.FINE
+
+  const isAcquitted = isAcquittedByPublicProsecutionOffice(
+    workingCase,
+    defendant,
+  )
 
   const [modalVisible, setModalVisible] = useState<EnforcementModal>()
 
@@ -74,10 +95,35 @@ const useVerdictEnforcementActions = (
         }
       : undefined
 
-  const appealPermission: ContextMenuItem | undefined =
+  // The acquittal is recorded on the verdict that counts for the defendant: the
+  // Court of Appeals verdict once it is in effect, else the district court one.
+  const acquittal: ContextMenuItem | undefined =
     Boolean(verdict) &&
-    !verdict?.isAcquittedByPublicProsecutionOffice &&
-    !defendant.isClosedWithoutEnforcement
+    !isFine &&
+    !defendant.isSentToPrisonAdmin &&
+    !defendant.isClosedWithoutEnforcement &&
+    !verdict?.defendantHasRequestedAppeal
+      ? {
+          title: `${isAcquitted ? 'Afskrá' : 'Skrá'} sýknudóm`,
+          onClick: () => {
+            const update = {
+              caseId: workingCase.id,
+              defendantId: defendant.id,
+              isAcquittedByPublicProsecutionOffice: !isAcquitted,
+            }
+
+            if (isAppealVerdictInEffectForDefendant(workingCase, defendant)) {
+              setAndSendAppealVerdictAcquittalToServer(update, setWorkingCase)
+              return
+            }
+
+            setAndSendVerdictToServer(update, setWorkingCase)
+          },
+        }
+      : undefined
+
+  const appealPermission: ContextMenuItem | undefined =
+    Boolean(verdict) && !isAcquitted && !defendant.isClosedWithoutEnforcement
       ? {
           title: `${
             verdict?.defendantHasRequestedAppeal ? 'Afskrá' : 'Skrá'
@@ -182,6 +228,7 @@ const useVerdictEnforcementActions = (
     registerInPoliceSystem,
     revokeSendToPrisonAdmin,
     closeWithoutEnforcement,
+    acquittal,
     appealPermission,
     modal,
   }
