@@ -22,10 +22,8 @@ export const Pricing: FC<FieldBaseProps> = () => {
   const { formatMessage, formatList } = useLocale()
   const { formState } = useFormContext()
   const { errors } = formState
-  const [
-    pendingPricingMethod,
-    setPendingPricingMethod,
-  ] = useState<PricingMethod>('monthly')
+  const [pendingPricingMethod, setPendingPricingMethod] =
+    useState<PricingMethod>('monthly')
   const [pricingModalVisible, setPricingModalVisible] = useState(false)
   const {
     year,
