@@ -7,7 +7,12 @@ import {
   PaymentModuleConfig,
 } from '@island.is/application/api/payment'
 import { PaymentsApi } from '@island.is/clients/payments'
-import { ApplicationTypes } from '@island.is/application/types'
+import { FetchError } from '@island.is/clients/middlewares'
+import {
+  ApplicationStatus,
+  ApplicationTypes,
+} from '@island.is/application/types'
+import { PaymentServiceCode } from '@island.is/shared/constants'
 import { createApplication } from '@island.is/application/testing'
 import { ApplicationChargeService } from './application-charge.service'
 
@@ -15,6 +20,12 @@ describe('ApplicationChargeService', () => {
   let service: ApplicationChargeService
   let mockPaymentService: {
     findPaymentsByApplicationIds: jest.Mock
+    findPaymentByApplicationId: jest.Mock
+  }
+
+  const mockPaymentsApi = {
+    refundControllerRefund: jest.fn(),
+    paymentFlowControllerDeletePaymentFlow: jest.fn(),
   }
 
   const mockLogger = {
@@ -33,6 +44,7 @@ describe('ApplicationChargeService', () => {
 
     mockPaymentService = {
       findPaymentsByApplicationIds: jest.fn(),
+      findPaymentByApplicationId: jest.fn(),
     }
 
     const module: TestingModule = await Test.createTestingModule({
@@ -40,7 +52,7 @@ describe('ApplicationChargeService', () => {
         ApplicationChargeService,
         { provide: LOGGER_PROVIDER, useValue: mockLogger },
         { provide: PaymentService, useValue: mockPaymentService },
-        { provide: PaymentsApi, useValue: {} },
+        { provide: PaymentsApi, useValue: mockPaymentsApi },
         { provide: PaymentModuleConfig.KEY, useValue: mockConfig },
       ],
     }).compile()
@@ -49,7 +61,93 @@ describe('ApplicationChargeService', () => {
   })
 
   afterEach(() => {
-    jest.clearAllMocks()
+    jest.resetAllMocks()
+  })
+
+  describe('deleteCharge', () => {
+    const paymentFlowId = 'payment-flow-id'
+    const application = {
+      id: 'application-id',
+      typeId: ApplicationTypes.EXAMPLE_PAYMENT,
+      state: 'payment',
+      status: ApplicationStatus.IN_PROGRESS,
+    }
+
+    const problem = (detail: string) =>
+      FetchError.buildMock(
+        {
+          status: 400,
+          headers: { 'content-type': 'application/problem+json' },
+        },
+        JSON.stringify({ status: 400, detail }),
+      )
+
+    beforeEach(() => {
+      const definition = JSON.stringify({
+        paymentUrl: `https://island.is/greida/${paymentFlowId}`,
+      })
+      mockPaymentService.findPaymentByApplicationId.mockResolvedValue({
+        application_id: application.id,
+        fulfilled: false,
+        request_id: paymentFlowId,
+        definition,
+        dataValues: { definition },
+      })
+    })
+
+    it('deletes an unpaid payment flow so it can no longer be paid', async () => {
+      mockPaymentsApi.refundControllerRefund.mockRejectedValue(
+        await problem(PaymentServiceCode.PaymentFlowNotEligibleToBeRefunded),
+      )
+
+      await service.deleteCharge(application)
+
+      expect(
+        mockPaymentsApi.paymentFlowControllerDeletePaymentFlow,
+      ).toHaveBeenCalledWith({ id: paymentFlowId })
+    })
+
+    it('accepts an unpaid payment flow that was already deleted', async () => {
+      mockPaymentsApi.refundControllerRefund.mockRejectedValue(
+        await problem(PaymentServiceCode.PaymentFlowNotEligibleToBeRefunded),
+      )
+      mockPaymentsApi.paymentFlowControllerDeletePaymentFlow.mockRejectedValue(
+        await problem(PaymentServiceCode.PaymentFlowNotFound),
+      )
+
+      await expect(service.deleteCharge(application)).resolves.toBeUndefined()
+    })
+
+    it('throws when the flow was paid after the refund check, so the application is not pruned', async () => {
+      mockPaymentsApi.refundControllerRefund.mockRejectedValue(
+        await problem(PaymentServiceCode.PaymentFlowNotEligibleToBeRefunded),
+      )
+      mockPaymentsApi.paymentFlowControllerDeletePaymentFlow.mockRejectedValue(
+        await problem(PaymentServiceCode.PaymentFlowAlreadyPaid),
+      )
+
+      await expect(service.deleteCharge(application)).rejects.toBeInstanceOf(
+        FetchError,
+      )
+    })
+
+    it('does not delete the payment flow when the refund succeeds', async () => {
+      mockPaymentsApi.refundControllerRefund.mockResolvedValue({
+        success: true,
+      })
+
+      await service.deleteCharge(application)
+
+      expect(mockPaymentsApi.refundControllerRefund).toHaveBeenCalledWith({
+        refundPaymentInput: {
+          paymentFlowId,
+          reasonForRefund: 'Charge deleted',
+        },
+      })
+      expect(
+        mockPaymentsApi.paymentFlowControllerDeletePaymentFlow,
+      ).not.toHaveBeenCalled()
+    })
   })
 
   describe('getApplicationLink', () => {

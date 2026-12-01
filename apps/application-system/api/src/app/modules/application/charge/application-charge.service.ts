@@ -16,6 +16,11 @@ import { ApplicationStatus } from '@island.is/application/types'
 import { getSlugFromType } from '@island.is/application/core'
 import { ConfigType } from '@nestjs/config'
 
+const getErrorMessage = (error: Error): string | undefined =>
+  error instanceof FetchError && error.problem
+    ? error.problem.detail
+    : error.message
+
 @Injectable()
 export class ApplicationChargeService {
   constructor(
@@ -102,17 +107,12 @@ export class ApplicationChargeService {
             },
           })
         } catch (error) {
-          let errorMessage = error.message
-          if (error instanceof FetchError && error.problem) {
-            errorMessage = error.problem?.detail
-          }
           if (
-            errorMessage ===
+            getErrorMessage(error) ===
             PaymentServiceCode.PaymentFlowNotEligibleToBeRefunded
           ) {
-            this.logger.warn(
-              `Failed to delete charge for application ${application.id}. Problem: ${errorMessage}. Error was not rethrown.`,
-            )
+            // Nothing was paid, so there is nothing to refund
+            await this.deleteUnpaidPaymentFlow(application.id, requestId)
           } else {
             throw error
           }
@@ -126,6 +126,36 @@ export class ApplicationChargeService {
         error,
       )
 
+      throw error
+    }
+  }
+
+  /**
+   * An unpaid payment flow stays payable until it is deleted. Without this, a
+   * user can still pay through its link after the application was pruned or
+   * deleted, and the payment then reaches no application.
+   */
+  private async deleteUnpaidPaymentFlow(
+    applicationId: string,
+    paymentFlowId: string,
+  ) {
+    try {
+      await this.paymentsApi.paymentFlowControllerDeletePaymentFlow({
+        id: paymentFlowId,
+      })
+      this.logger.info(
+        `Deleted unpaid payment flow for application ${applicationId}`,
+      )
+    } catch (error) {
+      if (getErrorMessage(error) === PaymentServiceCode.PaymentFlowNotFound) {
+        this.logger.info(
+          `Payment flow for application ${applicationId} was already deleted`,
+        )
+        return
+      }
+      // Includes PaymentFlowAlreadyPaid: the user paid after the refund check.
+      // Rethrowing keeps the application from being pruned in this run, so a
+      // later run refunds the payment instead.
       throw error
     }
   }
