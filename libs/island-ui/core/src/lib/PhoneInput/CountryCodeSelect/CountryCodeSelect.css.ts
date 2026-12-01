@@ -2,6 +2,8 @@ import { style, globalStyle, styleVariants } from '@vanilla-extract/css'
 import { theme, themeUtils } from '@island.is/island-ui/theme'
 import * as inputMixins from '../../Input/Input.mixins'
 import { wrapMedia } from '../../../utils/wrapMedia'
+import merge from 'lodash/merge'
+import omit from 'lodash/omit'
 
 export const wrapper = style({}, 'wrapper')
 export const wrapperColor = styleVariants(
@@ -68,8 +70,6 @@ export const containerDisabled = style({
 })
 export const container = style({}, 'container')
 
-export const containerXS = style({}, 'container')
-
 export const containerSizes = styleVariants(inputMixins.containerSizes)
 
 globalStyle(`${wrapper} .country-code-select__control${container}`, {
@@ -77,34 +77,9 @@ globalStyle(`${wrapper} .country-code-select__control${container}`, {
   backgroundColor: 'transparent',
   boxShadow: 'inset 0 0 0 1px transparent',
   width: '100%',
-  minWidth: '120px',
   borderBottomRightRadius: 0,
   borderTopRightRadius: 0,
   border: 0,
-  ...themeUtils.responsiveStyle({
-    xl: {
-      minWidth: '140px',
-    },
-  }),
-})
-globalStyle(
-  `${wrapper} .country-code-select__control--is-disabled${container}`,
-  {
-    minWidth: '110px',
-    ...themeUtils.responsiveStyle({
-      xl: {
-        minWidth: '110px',
-      },
-    }),
-  },
-)
-globalStyle(`${wrapper} .country-code-select__control${containerXS}`, {
-  minWidth: '120px',
-  ...themeUtils.responsiveStyle({
-    xl: {
-      minWidth: '120px',
-    },
-  }),
 })
 
 globalStyle(
@@ -134,21 +109,6 @@ globalStyle(`${wrapper}  .country-code-select__menu-list`, {
 export const icon = style({
   width: theme.spacing[3],
   height: theme.spacing[3],
-  ...themeUtils.responsiveStyle({
-    md: {
-      width: theme.spacing[4],
-      height: theme.spacing[4],
-    },
-  }),
-})
-
-export const iconExtraSmall = style({
-  ...themeUtils.responsiveStyle({
-    md: {
-      width: theme.spacing[3],
-      height: theme.spacing[3],
-    },
-  }),
 })
 
 export const label = style({
@@ -166,13 +126,13 @@ export const labelSizes = styleVariants({
   md: inputMixins.labelSizes.md,
 })
 export const singleValue = style(
-  {
+  merge({}, inputMixins.input, {
     marginLeft: 0,
     marginRight: 0,
     paddingRight: 0,
-    ...inputMixins.input,
     color: theme.color.dark400,
-  },
+    ...themeUtils.responsiveStyle({ md: { paddingRight: 0 } }),
+  }),
   'singleValue',
 )
 
@@ -180,7 +140,13 @@ export const singleValueSizes = styleVariants(
   {
     xs: wrapMedia(inputMixins.inputSizes.xs, `${wrapper} &`),
     sm: wrapMedia(inputMixins.inputSizes.sm, `${wrapper} &`),
-    md: wrapMedia(inputMixins.inputSizes.md, `${wrapper} &`),
+    md: wrapMedia(
+      {
+        ...omit(inputMixins.inputSizes.md, 'padding'),
+        paddingLeft: theme.spacing[2],
+      },
+      `${wrapper} &`,
+    ),
   },
   'singleValue',
 )
@@ -191,7 +157,7 @@ export const indicatorsContainer = style(
       [`${wrapper} &`]: {
         display: 'flex',
         alignItems: 'center',
-        paddingRight: theme.spacing[1],
+        paddingLeft: theme.spacing[1],
         transition: 'transform .2s',
       },
     },

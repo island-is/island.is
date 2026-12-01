@@ -89,7 +89,7 @@ export const DropdownIndicator = (
     GroupBase<OptionType<string>>
   >,
 ) => {
-  const { icon = 'chevronDown', hasError, size = 'md' } = props.selectProps
+  const { icon = 'chevronDown', hasError } = props.selectProps
 
   return (
     <components.DropdownIndicator
@@ -100,9 +100,7 @@ export const DropdownIndicator = (
         icon={icon}
         size="large"
         color={hasError ? 'red600' : 'blue400'}
-        className={cn(styles.icon, {
-          [styles.iconExtraSmall]: size === 'xs',
-        })}
+        className={styles.icon}
       />
     </components.DropdownIndicator>
   )
@@ -196,12 +194,10 @@ export const Control = (
   // @ts-ignore make web strict
   props: ControlProps<OptionType<string>, false, GroupBase<OptionType<string>>>,
 ) => {
-  const { size = 'md' } = props.selectProps
   return (
     <components.Control
       className={cn(styles.container, {
         [styles.hasError]: props.selectProps.hasError,
-        [styles.containerXS]: size === 'xs',
       })}
       {...props}
     >
