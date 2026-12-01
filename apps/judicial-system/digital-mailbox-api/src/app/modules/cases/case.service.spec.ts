@@ -95,9 +95,9 @@ describe('CaseService.getCase', () => {
       json: async () => ({}),
     } as Response)
 
-    await expect(service.getCase('case-id', '1111111111', 'is')).rejects.toThrow(
-      /Access denied|Forbidden|403/,
-    )
+    await expect(
+      service.getCase('case-id', '1111111111', 'is'),
+    ).rejects.toThrow(/Access denied|Forbidden|403/)
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
@@ -117,8 +117,8 @@ describe('CaseService.getCase', () => {
         json: async () => ({}),
       } as Response)
 
-    await expect(service.getCase('case-id', '1111111111', 'is')).rejects.toThrow(
-      NotFoundException,
-    )
+    await expect(
+      service.getCase('case-id', '1111111111', 'is'),
+    ).rejects.toThrow(NotFoundException)
   })
 })
