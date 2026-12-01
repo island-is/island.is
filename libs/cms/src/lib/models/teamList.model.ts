@@ -61,6 +61,16 @@ export const mapTeamList = ({
     teamMember.tagGroups = tagGroups
   }
 
+  // The web builds the filter groups in the order their tags first appear,
+  // so sort the tags by the team list's filter group order (stable sort)
+  const filterGroupOrder = new Map(
+    (fields.filterGroups ?? []).map((group, index) => [group?.sys?.id, index]),
+  )
+  const getFilterGroupIndex = (tag: GenericTag) =>
+    filterGroupOrder.get(tag.genericTagGroup?.id ?? '') ??
+    Number.MAX_SAFE_INTEGER
+  filterTags.sort((a, b) => getFilterGroupIndex(a) - getFilterGroupIndex(b))
+
   const mapOrderBy = (orderBy?: ITeamListFields['orderBy']) => {
     if (orderBy === GetTeamMembersInputOrderBy.Manual) {
       return GetTeamMembersInputOrderBy.Manual
