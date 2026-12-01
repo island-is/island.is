@@ -1,0 +1,17 @@
+mutation UpdateAppealVerdict($input: UpdateAppealVerdictInput!) {
+  updateAppealVerdict(input: $input) {
+    id
+    caseId
+    defendantId
+    serviceRequirement
+    serviceStatus
+    serviceDate
+    sentToServiceDate
+    externalPoliceDocumentId
+    appealDecision
+    serviceInformationForDefendant
+    servedBy
+    comment
+    isAcquittedByPublicProsecutionOffice
+  }
+}

@@ -18,6 +18,7 @@ import {
   CaseState,
   CaseType,
   InstitutionType,
+  ServiceRequirement,
   UserRole,
 } from '@island.is/judicial-system-web/src/graphql/schema'
 import {
@@ -197,6 +198,27 @@ describe('VerdictTimelineCard', () => {
 
     expect(await screen.findByText(name)).toBeInTheDocument()
     expect(await screen.findByText('Dómur')).toBeInTheDocument()
+  })
+
+  it('shows the Landsréttur service decision on the card when set', async () => {
+    const defendant = {
+      ...mockDefendant,
+      appealVerdicts: [
+        {
+          id: 'appeal_verdict_id',
+          defendantId: mockDefendant.id,
+          serviceRequirement: ServiceRequirement.REQUIRED,
+        },
+      ],
+    } as Defendant
+
+    renderComponent(defendant)
+
+    expect(
+      await screen.findByText(
+        '• Dómur Landsréttar: Birta skal dómfellda dóminn',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('shows appeal and service date pickers when conditions are met', async () => {

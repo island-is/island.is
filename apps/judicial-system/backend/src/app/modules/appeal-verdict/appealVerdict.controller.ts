@@ -41,6 +41,7 @@ import { DefendantExistsGuard } from '../defendant'
 import { AppealVerdict, Case } from '../repository'
 import { SendAppealVerdictToServiceDto } from './dto/sendAppealVerdictToService.dto'
 import { UpdateAppealVerdictAcquittalDto } from './dto/updateAppealVerdictAcquittal.dto'
+import { UpdateAppealVerdictDto } from './dto/updateAppealVerdict.dto'
 import { AppealVerdictService } from './appealVerdict.service'
 
 @Controller('api/case/:caseId/appealVerdict')
@@ -82,6 +83,45 @@ export class AppealVerdictController {
       this.appealVerdictService.sendToService(
         theCase,
         dto.defendantIds,
+        user,
+        transaction,
+      ),
+      caseId,
+    )
+  }
+
+  @UseGuards(
+    CaseExistsForUpdateGuard,
+    new CaseTypeGuard(indictmentCases),
+    CaseWriteGuard,
+  )
+  @RolesRules(publicProsecutorStaffRule)
+  @Patch('defendant/:defendantId')
+  @ApiOkResponse({
+    type: AppealVerdict,
+    description:
+      'Updates the COA verdict service decision for a defendant before it is sent',
+  })
+  async update(
+    @Param('caseId') caseId: string,
+    @Param('defendantId') defendantId: string,
+    @CurrentCase() theCase: Case,
+    @CurrentHttpUser() user: User,
+    @Body() dto: UpdateAppealVerdictDto,
+  ): Promise<AppealVerdict> {
+    this.logger.debug(
+      `Updating COA verdict service decision of defendant ${defendantId} of case ${caseId}`,
+    )
+
+    const transaction = await getOrCreateTransaction(this.sequelize)
+
+    return this.auditTrailService.audit(
+      user.id,
+      AuditedAction.UPDATE_APPEAL_VERDICT_SERVICE_DECISION,
+      this.appealVerdictService.update(
+        theCase,
+        defendantId,
+        dto,
         user,
         transaction,
       ),

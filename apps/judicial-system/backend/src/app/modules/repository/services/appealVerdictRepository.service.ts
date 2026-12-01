@@ -11,6 +11,7 @@ import { type Logger, LOGGER_PROVIDER } from '@island.is/logging'
 
 import {
   HashAlgorithm,
+  InformationForDefendant,
   ServiceRequirement,
   VerdictAppealDecision,
   VerdictServiceStatus,
@@ -25,6 +26,8 @@ export type CreateAppealVerdict = {
   serviceRequirement?: ServiceRequirement
   sentToServiceDate?: Date
   isAcquittedByPublicProsecutionOffice?: boolean
+  appealDecision?: VerdictAppealDecision | null
+  serviceInformationForDefendant?: InformationForDefendant[] | null
 }
 
 export type UpdateAppealVerdict = {
@@ -37,8 +40,9 @@ export type UpdateAppealVerdict = {
   comment?: string
   hash?: string
   hashAlgorithm?: HashAlgorithm
-  appealDecision?: VerdictAppealDecision
+  appealDecision?: VerdictAppealDecision | null
   appealDate?: Date | null
+  serviceInformationForDefendant?: InformationForDefendant[] | null
   deliveredToDefenderNationalId?: string
   isAcquittedByPublicProsecutionOffice?: boolean | null
 }
@@ -109,6 +113,7 @@ export class AppealVerdictRepositoryService {
     })
   }
 
+  // Locks the row so update cannot race with deliver writing the police id.
   async findByDefendantIdForUpdate(
     defendantId: string,
     options: { transaction: Transaction },

@@ -814,6 +814,28 @@ export class BackendService {
     return this.post(`case/${caseId}/appealSummons/syncServiceStatuses`, {})
   }
 
+  updateAppealVerdict(
+    caseId: string,
+    defendantId: string,
+    updateAppealVerdict: unknown,
+  ): Promise<AppealVerdict> {
+    return this.patch(
+      `case/${caseId}/appealVerdict/defendant/${defendantId}`,
+      updateAppealVerdict,
+    )
+  }
+
+  sendAppealVerdictToService(
+    caseId: string,
+    body: { defendantIds: string[] },
+  ): Promise<AppealVerdict[]> {
+    return this.post(`case/${caseId}/appealVerdict/sendToService`, body)
+  }
+
+  syncAppealVerdictServiceStatuses(caseId: string): Promise<AppealVerdict[]> {
+    return this.post(`case/${caseId}/appealVerdict/syncServiceStatuses`, {})
+  }
+
   createVerdicts(caseId: string, createVerdicts: unknown): Promise<Verdict[]> {
     return this.post(`case/${caseId}/verdicts`, createVerdicts)
   }

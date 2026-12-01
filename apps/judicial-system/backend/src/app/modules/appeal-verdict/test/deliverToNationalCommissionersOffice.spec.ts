@@ -6,6 +6,7 @@ import {
   CaseFileCategory,
   HashAlgorithm,
   PoliceFileTypeCode,
+  ServiceRequirement,
 } from '@island.is/judicial-system/types'
 
 import { createTestingAppealVerdictModule } from './createTestingAppealVerdictModule'
@@ -55,6 +56,7 @@ describe('InternalAppealVerdictController - Deliver appeal verdict to national c
     caseId,
     appealCaseId,
     defendantId,
+    serviceRequirement: ServiceRequirement.REQUIRED,
     sentToServiceDate: new Date(2026, 2, 16),
   } as AppealVerdict
 
@@ -225,6 +227,47 @@ describe('InternalAppealVerdictController - Deliver appeal verdict to national c
     })
 
     it('skips CreateDocument when the police document id is already set', () => {
+      expect(mockPoliceService.createDocument).not.toHaveBeenCalled()
+      expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+      expect(then.result).toEqual({ delivered: true })
+      expect(transaction.commit).toHaveBeenCalled()
+    })
+  })
+
+  describe('service requirement is no longer REQUIRED', () => {
+    let then: Then
+
+    beforeEach(async () => {
+      mockAppealVerdictRepositoryService.findByIdForUpdate.mockResolvedValue({
+        ...appealVerdict,
+        serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+      })
+
+      then = await givenWhenThen()
+    })
+
+    it('drains the delivery message without calling police', () => {
+      expect(mockPoliceService.createDocument).not.toHaveBeenCalled()
+      expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+      expect(then.result).toEqual({ delivered: true })
+      expect(transaction.commit).toHaveBeenCalled()
+    })
+  })
+
+  describe('sentToServiceDate was cleared after leiðrétta', () => {
+    let then: Then
+
+    beforeEach(async () => {
+      mockAppealVerdictRepositoryService.findByIdForUpdate.mockResolvedValue({
+        ...appealVerdict,
+        serviceRequirement: ServiceRequirement.REQUIRED,
+        sentToServiceDate: null,
+      })
+
+      then = await givenWhenThen()
+    })
+
+    it('drains a stale queued delivery without calling police', () => {
       expect(mockPoliceService.createDocument).not.toHaveBeenCalled()
       expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
       expect(then.result).toEqual({ delivered: true })

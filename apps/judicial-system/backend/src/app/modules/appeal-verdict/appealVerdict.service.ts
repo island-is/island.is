@@ -37,6 +37,7 @@ import {
   CaseRepositoryService,
 } from '../repository'
 import { PoliceUpdateAppealVerdictDto } from './dto/policeUpdateAppealVerdict.dto'
+import { UpdateAppealVerdictDto } from './dto/updateAppealVerdict.dto'
 import { DeliverResponse } from './models/deliver.response'
 
 @Injectable()
@@ -130,7 +131,7 @@ export class AppealVerdictService {
       }
 
       const existing =
-        await this.appealVerdictRepositoryService.findByDefendantId(
+        await this.appealVerdictRepositoryService.findByDefendantIdForUpdate(
           defendantId,
           { transaction },
         )
@@ -144,25 +145,23 @@ export class AppealVerdictService {
         )
       }
 
-      const ready = existing
-        ? await this.appealVerdictRepositoryService.update(
-            existing.id,
-            {
-              serviceRequirement: ServiceRequirement.REQUIRED,
-              sentToServiceDate,
-            },
-            { transaction },
-          )
-        : await this.appealVerdictRepositoryService.create(
-            {
-              caseId: theCase.id,
-              appealCaseId: appealCase.id,
-              defendantId,
-              serviceRequirement: ServiceRequirement.REQUIRED,
-              sentToServiceDate,
-            },
-            { transaction },
-          )
+      // Only a verdict that staff explicitly decided to serve goes to LOKE.
+      // Confirming must not turn a missing or not-required decision into a
+      // delivery.
+      if (existing?.serviceRequirement !== ServiceRequirement.REQUIRED) {
+        throw new BadRequestException(
+          `Service of the COA verdict must be set to required for defendant ${defendantId} before it can be sent to service`,
+        )
+      }
+
+      const ready = await this.appealVerdictRepositoryService.update(
+        existing.id,
+        {
+          serviceRequirement: ServiceRequirement.REQUIRED,
+          sentToServiceDate,
+        },
+        { transaction },
+      )
 
       created.push(ready)
 
@@ -177,6 +176,9 @@ export class AppealVerdictService {
     return created
   }
 
+  // Records whether the court of appeals verdict acquitted the defendant. The
+  // record is independent of the verdict's service, so it may create the row
+  // before a service decision exists and stays writable after it is sent.
   async updateAcquittal(
     theCase: Case,
     defendantId: string,
@@ -230,6 +232,108 @@ export class AppealVerdictService {
     )
   }
 
+  // Staff record the service decision before the verdict is sent. Not-required
+  // outcomes never go to LOKE, so this persists the row without queuing a
+  // delivery; sendToService stays the only path that hands a verdict to police.
+  async update(
+    theCase: Case,
+    defendantId: string,
+    dto: UpdateAppealVerdictDto,
+    _user: User,
+    transaction: Transaction,
+  ): Promise<AppealVerdict> {
+    const appealCase = theCase.verdictAppealCase
+
+    if (!appealCase) {
+      throw new BadRequestException(
+        `Case ${theCase.id} has no verdict appeal case`,
+      )
+    }
+
+    if (appealCase.appealState !== AppealCaseState.COMPLETED) {
+      throw new BadRequestException(
+        `Verdict appeal case ${appealCase.id} must be completed before the COA verdict service decision can be updated`,
+      )
+    }
+
+    const isStandingAppellant = standingVerdictAppellants(appealCase).some(
+      (appellant) => appellant.defendantId === defendantId,
+    )
+
+    if (!isStandingAppellant) {
+      throw new BadRequestException(
+        `Defendant ${defendantId} is not a party to verdict appeal case ${appealCase.id}`,
+      )
+    }
+
+    // Lock before reading externalPoliceDocumentId so a concurrent deliver
+    // that just wrote the police id cannot be overwritten by this update.
+    const existing =
+      await this.appealVerdictRepositoryService.findByDefendantIdForUpdate(
+        defendantId,
+        { transaction },
+      )
+
+    // Once LOKE has the document the police own the row.
+    if (existing?.externalPoliceDocumentId) {
+      throw new BadRequestException(
+        `Appeal verdict for defendant ${defendantId} has already been sent to service and can no longer be updated`,
+      )
+    }
+
+    const serviceRequirement =
+      dto.serviceRequirement ?? existing?.serviceRequirement ?? undefined
+
+    // An appeal decision only applies when the verdict needs no service, and
+    // information for the defendant only applies when it is served.
+    const appealDecision =
+      serviceRequirement &&
+      serviceRequirement !== ServiceRequirement.NOT_APPLICABLE
+        ? null
+        : dto.appealDecision
+    const serviceInformationForDefendant =
+      serviceRequirement && serviceRequirement !== ServiceRequirement.REQUIRED
+        ? null
+        : dto.serviceInformationForDefendant
+
+    // Leiðrétta away from REQUIRED must clear the send stamp so a queued
+    // delivery that later no-ops (see deliver) cannot leave the UI locked.
+    const clearSentToServiceDate =
+      dto.serviceRequirement !== undefined &&
+      dto.serviceRequirement !== ServiceRequirement.REQUIRED &&
+      existing?.sentToServiceDate
+
+    const data = {
+      ...(dto.serviceRequirement !== undefined && {
+        serviceRequirement: dto.serviceRequirement,
+      }),
+      ...(appealDecision !== undefined && { appealDecision }),
+      ...(serviceInformationForDefendant !== undefined && {
+        serviceInformationForDefendant,
+      }),
+    }
+
+    // sentToServiceDate: null is update-only (CreateAppealVerdict rejects null).
+    return existing
+      ? this.appealVerdictRepositoryService.update(
+          existing.id,
+          {
+            ...data,
+            ...(clearSentToServiceDate && { sentToServiceDate: null }),
+          },
+          { transaction },
+        )
+      : this.appealVerdictRepositoryService.create(
+          {
+            caseId: theCase.id,
+            appealCaseId: appealCase.id,
+            defendantId,
+            ...data,
+          },
+          { transaction },
+        )
+  }
+
   async deliverAppealVerdictToNationalCommissionersOffice({
     theCase,
     appealVerdict,
@@ -253,6 +357,20 @@ export class AppealVerdictService {
     }
 
     if (locked.externalPoliceDocumentId) {
+      return { delivered: true }
+    }
+
+    // Staff may leiðrétta after confirm queues delivery but before LOKE
+    // accepts the document. Drain without sending when the decision is no
+    // longer a confirmed REQUIRED send (requirement changed, or the send
+    // stamp was cleared and the row is only a draft again).
+    if (
+      locked.serviceRequirement !== ServiceRequirement.REQUIRED ||
+      !locked.sentToServiceDate
+    ) {
+      this.logger.info(
+        `Skipping COA verdict delivery for appeal verdict ${locked.id}: serviceRequirement=${locked.serviceRequirement}, sentToServiceDate=${locked.sentToServiceDate}`,
+      )
       return { delivered: true }
     }
 
@@ -305,9 +423,7 @@ export class AppealVerdictService {
         theCase.verdictAppealCase?.appealCaseNumber ?? theCase.courtCaseNumber
       const documentName = `Dómur Landsréttar í máli ${appealCaseNumber}`
 
-      const orderByDate = new Date(
-        locked.sentToServiceDate ?? rulingFile.created,
-      )
+      const orderByDate = new Date(locked.sentToServiceDate)
       orderByDate.setMonth(orderByDate.getMonth() + 2)
 
       const originalAncestorCaseId =

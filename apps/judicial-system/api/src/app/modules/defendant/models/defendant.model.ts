@@ -11,7 +11,7 @@ import {
   SubpoenaType,
 } from '@island.is/judicial-system/types'
 
-import { AppealVerdict } from '../../appeal-verdict'
+import { AppealVerdict } from '../../appeal-verdict/models/appealVerdict.model'
 import { Case } from '../../case'
 import { Subpoena } from '../../subpoena'
 import { Verdict } from '../../verdict'

@@ -40,6 +40,21 @@ describe('AppealVerdictController - sendToService roles', () => {
   ])
 })
 
+describe('AppealVerdictController - update guards', () => {
+  verifyGuards(
+    AppealVerdictController,
+    'update',
+    [CaseExistsForUpdateGuard, CaseTypeGuard, CaseWriteGuard],
+    indictmentCaseType,
+  )
+})
+
+describe('AppealVerdictController - update roles', () => {
+  verifyRolesRules(AppealVerdictController, 'update', [
+    publicProsecutorStaffRule,
+  ])
+})
+
 // Sync opens its own transaction after LOKE polls: no case lock.
 describe('AppealVerdictController - syncServiceStatuses guards', () => {
   verifyGuards(

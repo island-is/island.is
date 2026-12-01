@@ -1,8 +1,13 @@
 import { Module } from '@nestjs/common'
 
-import { AppealVerdictResolver } from './appealVerdict.resolver'
+import { FeatureModule } from '../feature/feature.module'
+import {
+  AppealVerdictResolver,
+  DefendantAppealVerdictResolver,
+} from './appealVerdict.resolver'
 
 @Module({
-  providers: [AppealVerdictResolver],
+  imports: [FeatureModule],
+  providers: [AppealVerdictResolver, DefendantAppealVerdictResolver],
 })
 export class AppealVerdictModule {}
