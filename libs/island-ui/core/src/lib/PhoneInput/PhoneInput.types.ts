@@ -23,6 +23,7 @@ type PropsFromSelectProps<Value> = Pick<
   | 'ariaError'
   | 'isClearable'
   | 'dataTestId'
+  | 'hasError'
 >
 
 export type CountryCodeSelectProps = PropsFromSelectProps<string> & {

@@ -196,9 +196,7 @@ export const Control = (
 ) => {
   return (
     <components.Control
-      className={cn(styles.container, {
-        [styles.hasError]: props.selectProps.hasError,
-      })}
+      className={styles.container}
       {...props}
     >
       {props.children}

@@ -140,11 +140,14 @@ export const singleValue = style(
 export const singleValueSizes = styleVariants(
   {
     xs: wrapMedia(inputMixins.inputSizes.xs, `${wrapper} &`),
-    sm: wrapMedia(inputMixins.inputSizes.sm, `${wrapper} &`),
+    sm: wrapMedia(
+      { ...inputMixins.inputSizes.sm, paddingLeft: theme.spacing[1] },
+      `${wrapper} &`,
+    ),
     md: wrapMedia(
       {
         ...omit(inputMixins.inputSizes.md, 'padding'),
-        paddingLeft: theme.spacing[2],
+        paddingLeft: theme.spacing[1],
       },
       `${wrapper} &`,
     ),

@@ -47,6 +47,7 @@ export const containerNoLabelMd = style({
 export const inlineLabel = style({
   gridColumn: '1',
   gridRow: '1',
+  paddingLeft: theme.spacing[1],
   paddingRight: theme.spacing[1],
 })
 
@@ -73,9 +74,10 @@ export const divider = style({
 
 export const trailing = style({
   gridColumn: '3',
-  gridRow: '1 / span 2',
+  gridRow: '2',
   display: 'flex',
   alignItems: 'center',
+  height: 0,
 })
 
 export const input = style({

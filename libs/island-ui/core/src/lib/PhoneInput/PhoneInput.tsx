@@ -307,6 +307,7 @@ export const PhoneInput = forwardRef(
                 onMenuOpen={() => setIsMenuOpen(true)}
                 onMenuClose={() => setIsMenuOpen(false)}
                 dataTestId={`country-code-test-${id}`}
+                hasError={hasError}
               />
             </div>
             <span className={styles.divider} aria-hidden="true" />
