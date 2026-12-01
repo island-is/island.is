@@ -335,15 +335,11 @@ export const PhoneInput = forwardRef(
               placeholder={placeholder}
               onInput={handleInputChange}
               value={value?.replace(cc, '')}
-              defaultValue={getDefaultValue(
-                defaultValue,
-                defaultCountryCode,
-              )}
+              defaultValue={getDefaultValue(defaultValue, defaultCountryCode)}
               readOnly={readOnly}
               format={
-                countryCodeList.find(
-                  (x) => x.dial_code === cc && !!x.format,
-                )?.format
+                countryCodeList.find((x) => x.dial_code === cc && !!x.format)
+                  ?.format
               }
               onValueChange={({ value }) => {
                 // Don't prefix value with country code it it's empty.

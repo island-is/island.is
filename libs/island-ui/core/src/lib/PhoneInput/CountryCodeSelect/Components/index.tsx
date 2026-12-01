@@ -195,10 +195,7 @@ export const Control = (
   props: ControlProps<OptionType<string>, false, GroupBase<OptionType<string>>>,
 ) => {
   return (
-    <components.Control
-      className={styles.container}
-      {...props}
-    >
+    <components.Control className={styles.container} {...props}>
       {props.children}
     </components.Control>
   )
