@@ -12,13 +12,31 @@ const prosecutorsOffice = {
 } as Institution
 const prosecutor = { name: 'Sigríður Saksóknari' } as User
 
+const DEFENDANT_NATIONAL_ID = '0000000000'
+const CLAIMANT_NATIONAL_ID = '1111111111'
+
+const defendantCase = (): InternalCaseResponse => ({
+  id: 'case-id',
+  courtCaseNumber: 'S-1234/2026',
+  defendants: [
+    {
+      id: 'defendant-id',
+      nationalId: DEFENDANT_NATIONAL_ID,
+      name: 'Gervimaður',
+    },
+  ],
+  court,
+  prosecutorsOffice,
+  prosecutor,
+})
+
 const claimantCase = (): InternalCaseResponse => ({
   id: 'case-id',
   courtCaseNumber: 'S-1234/2026',
   civilClaimants: [
     {
       id: 'claimant-id',
-      nationalId: '1111111111',
+      nationalId: CLAIMANT_NATIONAL_ID,
       name: 'Kröfuhafi',
     },
   ],
@@ -57,6 +75,28 @@ describe('CaseService.getCase', () => {
     jest.clearAllMocks()
   })
 
+  it('returns the defendant case without falling back when the defendant read succeeds', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => defendantCase(),
+    } as Response)
+
+    const response = await service.getCase(
+      'case-id',
+      DEFENDANT_NATIONAL_ID,
+      'is',
+    )
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledWith(
+      `http://backend.test/api/internal/case/indictment/case-id/defendant/${DEFENDANT_NATIONAL_ID}`,
+      expect.objectContaining({ method: 'GET' }),
+    )
+    expect(response.caseId).toBe('case-id')
+    expect(response.data.groups[0]?.label).toBe('Varnaraðili')
+  })
+
   it('falls back to the civil-claimant case read when the defendant read is not found', async () => {
     fetchMock
       .mockResolvedValueOnce({
@@ -71,16 +111,20 @@ describe('CaseService.getCase', () => {
         json: async () => claimantCase(),
       } as Response)
 
-    const response = await service.getCase('case-id', '1111111111', 'is')
+    const response = await service.getCase(
+      'case-id',
+      CLAIMANT_NATIONAL_ID,
+      'is',
+    )
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      'http://backend.test/api/internal/case/indictment/case-id/defendant/1111111111',
+      `http://backend.test/api/internal/case/indictment/case-id/defendant/${CLAIMANT_NATIONAL_ID}`,
       expect.objectContaining({ method: 'GET' }),
     )
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      'http://backend.test/api/internal/case/indictment/case-id/civilClaimant/1111111111',
+      `http://backend.test/api/internal/case/indictment/case-id/civilClaimant/${CLAIMANT_NATIONAL_ID}`,
       expect.objectContaining({ method: 'GET' }),
     )
     expect(response.caseId).toBe('case-id')
@@ -96,7 +140,7 @@ describe('CaseService.getCase', () => {
     } as Response)
 
     await expect(
-      service.getCase('case-id', '1111111111', 'is'),
+      service.getCase('case-id', CLAIMANT_NATIONAL_ID, 'is'),
     ).rejects.toThrow(/Access denied|Forbidden|403/)
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -118,7 +162,7 @@ describe('CaseService.getCase', () => {
       } as Response)
 
     await expect(
-      service.getCase('case-id', '1111111111', 'is'),
+      service.getCase('case-id', CLAIMANT_NATIONAL_ID, 'is'),
     ).rejects.toThrow(NotFoundException)
   })
 })

@@ -1,6 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger'
 
-import { formatDate } from '@island.is/judicial-system/formatters'
+import {
+  formatDate,
+  normalizeAndFormatNationalId,
+} from '@island.is/judicial-system/formatters'
 import {
   DateType,
   isSuccessfulServiceStatus,
@@ -35,6 +38,9 @@ class IndictmentCaseData {
   groups!: Groups[]
 }
 
+type Defendant = NonNullable<InternalCaseResponse['defendants']>[number]
+type CivilClaimant = NonNullable<InternalCaseResponse['civilClaimants']>[number]
+
 export class CaseResponse {
   @ApiProperty({ type: String })
   caseId!: string
@@ -44,23 +50,40 @@ export class CaseResponse {
 
   static fromInternalCaseResponse(
     internalCase: InternalCaseResponse,
+    nationalId: string,
     lang?: string,
   ): CaseResponse {
-    // Civil-claimant mailbox reads omit defendants; prefer that branch so we
-    // never treat a co-party's summons as the claimant's own.
-    if ((internalCase.civilClaimants?.length ?? 0) > 0) {
-      return CaseResponse.fromCivilClaimant(internalCase, lang)
+    const nationalIds = normalizeAndFormatNationalId(nationalId)
+
+    const defendant = (internalCase.defendants ?? []).find(
+      (item) => item.nationalId && nationalIds.includes(item.nationalId),
+    )
+    if (defendant) {
+      return CaseResponse.fromDefendant(internalCase, defendant, lang)
     }
 
-    return CaseResponse.fromDefendant(internalCase, lang)
+    const civilClaimant = (internalCase.civilClaimants ?? []).find(
+      (item) => item.nationalId && nationalIds.includes(item.nationalId),
+    )
+    if (civilClaimant) {
+      return CaseResponse.fromCivilClaimant(internalCase, civilClaimant, lang)
+    }
+
+    // Party not listed on the payload (e.g. incomplete fixture): keep the
+    // defendant-shaped response so information groups still render.
+    return CaseResponse.fromDefendant(
+      internalCase,
+      internalCase.defendants?.[0] ?? {},
+      lang,
+    )
   }
 
   private static fromDefendant(
     internalCase: InternalCaseResponse,
+    defendant: Defendant,
     lang?: string,
   ): CaseResponse {
     const t = getTranslations(lang)
-    const defendant = internalCase.defendants?.[0] ?? {}
     const subpoenaDateLog = internalCase.dateLogs?.find(
       (dateLog) => dateLog.dateType === DateType.ARRAIGNMENT_DATE,
     )
@@ -133,10 +156,10 @@ export class CaseResponse {
 
   private static fromCivilClaimant(
     internalCase: InternalCaseResponse,
+    civilClaimant: CivilClaimant,
     lang?: string,
   ): CaseResponse {
     const t = getTranslations(lang)
-    const civilClaimant = internalCase.civilClaimants?.[0] ?? {}
 
     const latestAppealSummonsService =
       CaseResponse.latestMailboxAppealSummonsService(

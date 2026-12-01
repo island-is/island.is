@@ -14,6 +14,9 @@ const prosecutorsOffice = {
 } as Institution
 const prosecutor = { name: 'Sigríður Saksóknari' } as User
 
+const DEFENDANT_NATIONAL_ID = '0000000000'
+const CLAIMANT_NATIONAL_ID = '1111111111'
+
 const internalCase = (judge: User | null): InternalCaseResponse => ({
   id: 'case-id',
   courtCaseNumber: 'S-1234/2026',
@@ -37,6 +40,7 @@ describe('CaseResponse.fromInternalCaseResponse', () => {
 
     const response = CaseResponse.fromInternalCaseResponse(
       internalCase(judge),
+      DEFENDANT_NATIONAL_ID,
       'is',
     )
 
@@ -54,6 +58,7 @@ describe('CaseResponse.fromInternalCaseResponse', () => {
 
     const response = CaseResponse.fromInternalCaseResponse(
       internalCase(judge),
+      DEFENDANT_NATIONAL_ID,
       'is',
     )
 
@@ -66,6 +71,7 @@ describe('CaseResponse.fromInternalCaseResponse', () => {
   it('marks the judge as not registered when the case has none', () => {
     const response = CaseResponse.fromInternalCaseResponse(
       internalCase(null),
+      DEFENDANT_NATIONAL_ID,
       'is',
     )
 
@@ -82,7 +88,7 @@ describe('CaseResponse.fromInternalCaseResponse', () => {
         defendants: [
           {
             id: 'defendant-id',
-            nationalId: '0000000000',
+            nationalId: DEFENDANT_NATIONAL_ID,
             name: 'Gervimaður',
           },
         ],
@@ -107,6 +113,7 @@ describe('CaseResponse.fromInternalCaseResponse', () => {
           ],
         },
       },
+      DEFENDANT_NATIONAL_ID,
       'is',
     )
 
@@ -122,7 +129,7 @@ describe('CaseResponse.fromInternalCaseResponse', () => {
         defendants: [
           {
             id: 'defendant-id',
-            nationalId: '0000000000',
+            nationalId: DEFENDANT_NATIONAL_ID,
             name: 'Gervimaður',
           },
         ],
@@ -147,6 +154,7 @@ describe('CaseResponse.fromInternalCaseResponse', () => {
           ],
         },
       },
+      DEFENDANT_NATIONAL_ID,
       'is',
     )
 
@@ -161,7 +169,7 @@ describe('CaseResponse.fromInternalCaseResponse', () => {
         civilClaimants: [
           {
             id: 'claimant-id',
-            nationalId: '1111111111',
+            nationalId: CLAIMANT_NATIONAL_ID,
             name: 'Kröfuhafi',
             appealSpokespersonName: 'Lögmaður Nafn',
             appealSpokespersonEmail: 'lawyer@example.com',
@@ -189,6 +197,7 @@ describe('CaseResponse.fromInternalCaseResponse', () => {
           ],
         },
       },
+      CLAIMANT_NATIONAL_ID,
       'is',
     )
 
@@ -219,7 +228,7 @@ describe('CaseResponse.fromInternalCaseResponse', () => {
         civilClaimants: [
           {
             id: 'claimant-id',
-            nationalId: '1111111111',
+            nationalId: CLAIMANT_NATIONAL_ID,
             name: 'Kröfuhafi',
           },
         ],
@@ -244,10 +253,101 @@ describe('CaseResponse.fromInternalCaseResponse', () => {
           ],
         },
       },
+      CLAIMANT_NATIONAL_ID,
       'is',
     )
 
     expect(response.data.hasAppealSummons).toBe(false)
     expect(response.data.hasAppealSummonsBeenServed).toBe(false)
+  })
+
+  it('selects the civil claimant by national id when both parties are present', () => {
+    const response = CaseResponse.fromInternalCaseResponse(
+      {
+        ...internalCase(null),
+        defendants: [
+          {
+            id: 'defendant-id',
+            nationalId: DEFENDANT_NATIONAL_ID,
+            name: 'Gervimaður',
+          },
+        ],
+        civilClaimants: [
+          {
+            id: 'claimant-id',
+            nationalId: CLAIMANT_NATIONAL_ID,
+            name: 'Kröfuhafi',
+          },
+        ],
+        verdictAppealCase: {
+          id: 'appeal-case-id',
+          appealCaseNumber: '1/2026',
+          appealSummonses: [
+            {
+              id: 'summons-id',
+              created: new Date('2026-01-01'),
+              services: [
+                {
+                  id: 'defendant-service-id',
+                  created: new Date('2026-01-02'),
+                  defendantId: 'defendant-id',
+                  sentToServiceDate: new Date('2026-01-02'),
+                  externalPoliceDocumentId: 'police-doc-defendant',
+                  serviceStatus: VerdictServiceStatus.ELECTRONICALLY,
+                },
+                {
+                  id: 'claimant-service-id',
+                  created: new Date('2026-01-03'),
+                  civilClaimantId: 'claimant-id',
+                  sentToServiceDate: new Date('2026-01-03'),
+                  externalPoliceDocumentId: 'police-doc-claimant',
+                  serviceStatus: VerdictServiceStatus.ELECTRONICALLY,
+                },
+              ],
+            },
+          ],
+        },
+      },
+      CLAIMANT_NATIONAL_ID,
+      'is',
+    )
+
+    expect(response.data.groups[0]?.label).toBe('Einkaréttarkröfuhafi')
+    expect(response.data.groups[0]?.items).toContainEqual({
+      label: 'Nafn',
+      value: 'Kröfuhafi',
+    })
+    expect(response.data.hasAppealSummons).toBe(true)
+    expect(response.data.hasAppealSummonsBeenServed).toBe(true)
+  })
+
+  it('prefers the defendant when the national id matches a defendant', () => {
+    const response = CaseResponse.fromInternalCaseResponse(
+      {
+        ...internalCase(null),
+        defendants: [
+          {
+            id: 'defendant-id',
+            nationalId: DEFENDANT_NATIONAL_ID,
+            name: 'Gervimaður',
+          },
+        ],
+        civilClaimants: [
+          {
+            id: 'claimant-id',
+            nationalId: CLAIMANT_NATIONAL_ID,
+            name: 'Kröfuhafi',
+          },
+        ],
+      },
+      DEFENDANT_NATIONAL_ID,
+      'is',
+    )
+
+    expect(response.data.groups[0]?.label).toBe('Varnaraðili')
+    expect(response.data.groups[0]?.items).toContainEqual({
+      label: 'Nafn',
+      value: 'Gervimaður',
+    })
   })
 })

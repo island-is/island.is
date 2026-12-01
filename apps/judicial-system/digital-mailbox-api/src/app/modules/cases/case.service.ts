@@ -170,7 +170,7 @@ export class CaseService {
     lang?: string,
   ): Promise<CaseResponse> {
     const response = await this.fetchCaseForMailboxParty(caseId, nationalId)
-    return CaseResponse.fromInternalCaseResponse(response, lang)
+    return CaseResponse.fromInternalCaseResponse(response, nationalId, lang)
   }
 
   private async getSubpoenaInfo(
