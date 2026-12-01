@@ -39,7 +39,9 @@ describe('information for defendant court filters', () => {
   it('hides Supreme Court instructions from the district-court list', () => {
     expect(
       getDistrictCourtInformationForDefendantEntries().map(([value]) => value),
-    ).not.toContain(InformationForDefendant.INFORMATION_ON_APPEAL_TO_SUPREME_COURT)
+    ).not.toContain(
+      InformationForDefendant.INFORMATION_ON_APPEAL_TO_SUPREME_COURT,
+    )
   })
 
   it('hides district-only blocks from the Court of Appeals list', () => {
