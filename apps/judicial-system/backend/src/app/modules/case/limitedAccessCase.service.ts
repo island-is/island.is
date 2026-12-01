@@ -219,13 +219,15 @@ export class LimitedAccessCaseService {
   private withUniqueZipEntryNames(
     files: { data: Buffer; name: string }[],
   ): { data: Buffer; name: string }[] {
+    // Case-insensitive keys: Windows/macOS treat Gagn.pdf and gagn.pdf as one file.
     const used = new Set<string>()
+    const uniquenessKey = (n: string) => n.normalize('NFC').toLowerCase()
 
     return files.map((file) => {
       // Sanitize before uniqueness so suffixes apply to the final entry name.
       let name = sanitizeZipEntryName(file.name)
 
-      if (used.has(name)) {
+      if (used.has(uniquenessKey(name))) {
         const extensionMatch = /\.[^.]+$/.exec(name)
         const extension = extensionMatch?.[0] ?? ''
         const stem = extension ? name.slice(0, -extension.length) : name
@@ -234,10 +236,10 @@ export class LimitedAccessCaseService {
         do {
           name = `${stem} (${suffix})${extension}`
           suffix += 1
-        } while (used.has(name))
+        } while (used.has(uniquenessKey(name)))
       }
 
-      used.add(name)
+      used.add(uniquenessKey(name))
 
       return { ...file, name }
     })

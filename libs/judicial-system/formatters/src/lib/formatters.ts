@@ -87,6 +87,7 @@ export const caseFileDownloadName = (
 /**
  * Keep a zip entry as a single path segment so unzip cannot write outside the
  * extraction directory via `/`, `\` or `..` in a renamed display name.
+ * Also replace characters Windows does not allow in file names.
  */
 export const sanitizeZipEntryName = (name: string): string => {
   const flattened = name
@@ -95,19 +96,28 @@ export const sanitizeZipEntryName = (name: string): string => {
     .filter((segment) => segment !== '' && segment !== '.' && segment !== '..')
     .join('_')
 
-  return flattened || 'file'
+  const cleaned = flattened
+    .replace(/[<>:"|?*\x00-\x1F]/g, '_')
+    .replace(/[. ]+$/, '')
+
+  return cleaned || 'file'
 }
+
+const NON_PRINTABLE_ASCII = /[^\x20-\x7E]/g
+const BACKSLASH = /\\/g
+const DOUBLE_QUOTE = /"/g
+const RFC_8187_UNSAFE = /['()*]/g
 
 /** S3 ResponseContentDisposition value so Save-as uses the display filename. */
 export const buildInlineContentDisposition = (filename: string): string => {
   // Quoted-string fallback: escape \ then " so \" cannot end the token early.
   const fallback = filename
-    .replace(/[^\x20-\x7E]/g, '_')
-    .replace(/\\/g, '\\\\')
-    .replace(/"/g, '\\"')
+    .replace(NON_PRINTABLE_ASCII, '_')
+    .replace(BACKSLASH, '\\\\')
+    .replace(DOUBLE_QUOTE, '\\"')
   // RFC 8187 attr-char excludes ' ( ) *; encodeURIComponent leaves them.
   const encoded = encodeURIComponent(filename).replace(
-    /['()*]/g,
+    RFC_8187_UNSAFE,
     (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
   )
 

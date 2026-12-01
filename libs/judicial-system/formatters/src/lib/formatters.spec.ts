@@ -72,6 +72,14 @@ describe('sanitizeZipEntryName', () => {
     expect(sanitizeZipEntryName('a\\b.pdf')).toBe('a_b.pdf')
   })
 
+  it('replaces Windows-illegal characters and trailing dots/spaces', () => {
+    expect(sanitizeZipEntryName('Skýrsla kl. 12:30')).toBe(
+      'Skýrsla kl. 12_30',
+    )
+    expect(sanitizeZipEntryName('a?b*c.pdf')).toBe('a_b_c.pdf')
+    expect(sanitizeZipEntryName('report. ')).toBe('report')
+  })
+
   it('falls back when the name is only traversal', () => {
     expect(sanitizeZipEntryName('../..')).toBe('file')
   })

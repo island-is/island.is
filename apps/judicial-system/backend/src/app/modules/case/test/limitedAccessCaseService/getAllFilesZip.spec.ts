@@ -480,6 +480,31 @@ describe('LimitedAccessCaseService - getAllFilesZip', () => {
       )
     })
 
+    it('should disambiguate case-insensitive duplicate display names in the zip', async () => {
+      const first = makeAccessibleFile({
+        name: 'one.pdf',
+        userGeneratedFilename: 'Gagn',
+        category: CaseFileCategory.PROSECUTOR_CASE_FILE,
+      })
+      const second = makeAccessibleFile({
+        name: 'two.pdf',
+        userGeneratedFilename: 'gagn',
+        category: CaseFileCategory.CASE_FILE,
+      })
+      const theCase = makeIndictmentCase({
+        caseFiles: [first, second],
+      })
+
+      await limitedAccessCaseService.getAllFilesZip(theCase, user, transaction)
+
+      expect(zipFilesSpy).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          { data: pdfBuffer, name: 'Gagn.pdf' },
+          { data: pdfBuffer, name: 'gagn (2).pdf' },
+        ]),
+      )
+    })
+
     it('should sanitize path traversal out of zip entry names before uniqueness', async () => {
       const traversalName = makeAccessibleFile({
         name: 'stored.pdf',
