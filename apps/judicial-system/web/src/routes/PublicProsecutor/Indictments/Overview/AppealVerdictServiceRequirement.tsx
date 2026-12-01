@@ -47,9 +47,7 @@ interface Props {
     defendantId: string,
     appealVerdict: AppealVerdict | undefined,
   ) => void
-  getConfirmedAppealVerdict: (
-    defendantId: string,
-  ) => AppealVerdict | undefined
+  getConfirmedAppealVerdict: (defendantId: string) => AppealVerdict | undefined
 }
 
 const isOptimisticAppealVerdictId = (id?: string | null) =>
@@ -74,9 +72,7 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
       const defendant = current.defendants?.find(
         (row) => row.id === input.defendantId,
       )
-      const currentVerdict = defendant
-        ? getAppealVerdict(defendant)
-        : undefined
+      const currentVerdict = defendant ? getAppealVerdict(defendant) : undefined
 
       seedConfirmedAppealVerdict(
         input.defendantId,

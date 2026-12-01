@@ -143,7 +143,9 @@ const useAppealVerdict = () => {
         })
 
         if (data?.sendAppealVerdictToService && !errors) {
-          data.sendAppealVerdictToService.forEach(rememberConfirmedAppealVerdict)
+          data.sendAppealVerdictToService.forEach(
+            rememberConfirmedAppealVerdict,
+          )
 
           return data.sendAppealVerdictToService
         }
