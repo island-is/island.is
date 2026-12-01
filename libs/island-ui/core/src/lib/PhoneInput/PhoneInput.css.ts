@@ -33,6 +33,17 @@ export const container = style({
 
 export const containerSizes = styleVariants(inputMixins.containerSizes)
 
+export const containerNoLabelMd = style({
+  paddingTop: 12,
+  paddingBottom: 12,
+  ...themeUtils.responsiveStyle({
+    md: {
+      paddingTop: 11,
+      paddingBottom: 11,
+    },
+  }),
+})
+
 export const inlineLabel = style({
   gridColumn: '1',
   gridRow: '1',

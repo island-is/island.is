@@ -246,6 +246,7 @@ export const PhoneInput = forwardRef(
               [styles.hasFocus]: hasFocus,
               [styles.fixedFocusState]: fixedFocusState,
               [styles.noLabel]: !label,
+              [styles.containerNoLabelMd]: !label && size === 'md',
               [styles.containerDisabled]: disabled,
               [styles.readOnly]: readOnly,
               [styles.menuOpen]: isMenuOpen,

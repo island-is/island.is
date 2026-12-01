@@ -77,6 +77,7 @@ globalStyle(`${wrapper} .country-code-select__control${container}`, {
   backgroundColor: 'transparent',
   boxShadow: 'inset 0 0 0 1px transparent',
   width: '100%',
+  paddingRight: theme.spacing[2],
   borderBottomRightRadius: 0,
   borderTopRightRadius: 0,
   border: 0,
