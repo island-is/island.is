@@ -123,28 +123,34 @@ export class ApplicationChargeService {
     applicationId: string,
     paymentFlowId: string,
   ) {
-    const refunded = await this.refundPaymentFlowIfPaid(paymentFlowId)
-    try {
-      await this.deletePaymentFlow(paymentFlowId)
-    } catch (error) {
-      // After a refund, AlreadyPaid means the payments service restored the
-      // fulfillment because its cleanup failed. The money was returned, so
-      // refunding again could pay it back twice. The payments worker handles
-      // that cleanup.
-      if (
-        refunded ||
-        getErrorMessage(error) !== PaymentServiceCode.PaymentFlowAlreadyPaid
-      ) {
-        throw error
-      }
+    let refunded = await this.refundPaymentFlowIfPaid(paymentFlowId)
+
+    if (!refunded && !(await this.tryDeletePaymentFlow(paymentFlowId))) {
       // Paid after the refund check, while the application is being pruned or
       // deleted. Nothing can receive this payment any more, so refund it now.
       this.logger.warn(
         `Payment flow for application ${applicationId} was paid during deletion, refunding it`,
       )
-      await this.refundPaymentFlowIfPaid(paymentFlowId)
-      await this.deletePaymentFlow(paymentFlowId)
+      refunded = await this.refundPaymentFlowIfPaid(paymentFlowId)
+      if (!refunded) {
+        throw new Error(
+          `Payment flow for application ${applicationId} reads as paid but was not refunded`,
+        )
+      }
     }
+
+    if (refunded && !(await this.tryDeletePaymentFlow(paymentFlowId))) {
+      // The refund went through, but services-payments restored the
+      // fulfillment because its cleanup failed ("Refund succeeded but cleanup
+      // failed"), so the flow still reads as paid. Don't throw: the caller
+      // would retry, and its refund check would pass again and could pay the
+      // money back twice.
+      this.logger.error(
+        `Payment flow for application ${applicationId} was refunded but still reads as paid, so it was not deleted. Delete it once services-payments has cleaned it up.`,
+      )
+      return
+    }
+
     this.logger.info(`Deleted payment flow for application ${applicationId}`)
   }
 
@@ -172,16 +178,23 @@ export class ApplicationChargeService {
     }
   }
 
-  private async deletePaymentFlow(paymentFlowId: string) {
+  /** Deletes the payment flow. Returns false when it reads as paid. */
+  private async tryDeletePaymentFlow(paymentFlowId: string): Promise<boolean> {
     try {
       await this.paymentsApi.paymentFlowControllerDeletePaymentFlow({
         id: paymentFlowId,
       })
+      return true
     } catch (error) {
+      const message = getErrorMessage(error)
       // Already deleted, so there is nothing left to pay
-      if (getErrorMessage(error) !== PaymentServiceCode.PaymentFlowNotFound) {
-        throw error
+      if (message === PaymentServiceCode.PaymentFlowNotFound) {
+        return true
       }
+      if (message === PaymentServiceCode.PaymentFlowAlreadyPaid) {
+        return false
+      }
+      throw error
     }
   }
 
