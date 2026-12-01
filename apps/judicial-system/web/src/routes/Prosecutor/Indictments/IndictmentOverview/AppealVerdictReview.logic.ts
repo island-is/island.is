@@ -62,8 +62,7 @@ export const getChangedAppealVerdictReviewDecisions = (
     (defendant) =>
       defendant.appealVerdictReviewDecision !== undefined &&
       defendant.appealVerdictReviewDecision !== null &&
-      defendant.appealVerdictReviewDecision !==
-        originalDecisions[defendant.id],
+      defendant.appealVerdictReviewDecision !== originalDecisions[defendant.id],
   )
 
 export const isAppealVerdictReviewMissing = (defendants: Defendant[]) =>
