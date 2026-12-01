@@ -40,8 +40,8 @@ import {
 import { DefendantExistsGuard } from '../defendant'
 import { AppealVerdict, Case } from '../repository'
 import { SendAppealVerdictToServiceDto } from './dto/sendAppealVerdictToService.dto'
-import { UpdateAppealVerdictAcquittalDto } from './dto/updateAppealVerdictAcquittal.dto'
 import { UpdateAppealVerdictDto } from './dto/updateAppealVerdict.dto'
+import { UpdateAppealVerdictAcquittalDto } from './dto/updateAppealVerdictAcquittal.dto'
 import { AppealVerdictService } from './appealVerdict.service'
 
 @Controller('api/case/:caseId/appealVerdict')
