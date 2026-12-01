@@ -20,8 +20,8 @@ import {
   ServiceRequirement,
   ServiceStatus,
   UserRole,
-  VerdictServiceStatus,
   VerdictAppealDecision,
+  VerdictServiceStatus,
 } from '@island.is/judicial-system-web/src/graphql/schema'
 import { LimitedAccessAcceptVerdictDocument } from '@island.is/judicial-system-web/src/utils/hooks/useVerdict/limitedAccessAcceptVerdict.generated'
 import { mockCase } from '@island.is/judicial-system-web/src/utils/mocks'
