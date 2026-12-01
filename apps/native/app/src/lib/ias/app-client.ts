@@ -34,6 +34,24 @@ export function isNativeLogin(tokens: { tokenType?: string } | undefined) {
   return tokens?.tokenType === 'DPoP'
 }
 
+/**
+ * The phone's model as people know it, e.g. "iPhone 16 Pro". Android has no
+ * such names, so its maker goes in front unless the model says it already:
+ * "Samsung SM-S918B". Not the name the person gave the phone, which can be
+ * theirs.
+ */
+function getDeviceName() {
+  const model = Device.modelName
+  const maker = Device.manufacturer
+  if (!model || Platform.OS !== 'android' || !maker) {
+    return model ?? undefined
+  }
+  if (model.toLowerCase().startsWith(maker.toLowerCase())) {
+    return model
+  }
+  return `${maker.charAt(0).toUpperCase()}${maker.slice(1)} ${model}`
+}
+
 let current: { key: string; client: IasClient } | undefined
 
 /** The client for the selected environment. */
@@ -59,6 +77,7 @@ export function getIasClient(): IasClient {
                   (Platform.OS === 'ios' ? Device.modelId : Device.modelName) ??
                   undefined,
               },
+              deviceName: getDeviceName(),
               device: deviceKeysIasDevice,
               storage: keychainStorage,
             }),

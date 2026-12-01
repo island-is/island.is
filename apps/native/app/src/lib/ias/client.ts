@@ -37,6 +37,11 @@ export interface IasClientOptions {
    * logs and counts them, to see which devices fail attestation.
    */
   deviceDetails?: DeviceDetails
+  /**
+   * The phone's model as people know it, e.g. iPhone 16 Pro, sent with a
+   * login: IAS shows it with the app login in the person's list of them.
+   */
+  deviceName?: string
   device: IasDevice
   storage: IasStorage
 }
@@ -521,8 +526,14 @@ export function createIasClient(options: IasClientOptions): IasClient {
     {
       smsCode,
       purpose,
+      deviceName,
       allowNewKey,
-    }: { smsCode?: string; purpose?: string; allowNewKey: boolean },
+    }: {
+      smsCode?: string
+      purpose?: string
+      deviceName?: string
+      allowNewKey: boolean
+    },
   ): Promise<CibaRequest> {
     const response = await request<CibaResponse>('POST', '/connect/ciba', {
       attested: true,
@@ -533,6 +544,7 @@ export function createIasClient(options: IasClientOptions): IasClient {
         scope,
         ...(smsCode ? { sms_code: smsCode } : {}),
         ...(purpose ? { purpose } : {}),
+        ...(deviceName ? { device_name: deviceName } : {}),
       },
     })
     return {
@@ -562,7 +574,11 @@ export function createIasClient(options: IasClientOptions): IasClient {
 
     async startLogin(loginHint, { smsCode } = {}) {
       await loggingOut
-      return startCiba(loginHint, { smsCode, allowNewKey: true })
+      return startCiba(loginHint, {
+        smsCode,
+        deviceName: options.deviceName,
+        allowNewKey: true,
+      })
     },
 
     startElectronicIdUnlock({ purpose } = {}) {
