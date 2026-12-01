@@ -92,6 +92,8 @@ export const Overview = () => {
     updateAppealVerdict,
     sendAppealVerdictToService,
     syncAppealVerdictServiceStatuses,
+    seedConfirmedAppealVerdict,
+    getConfirmedAppealVerdict,
     isUpdatingAppealVerdict,
     isSendingAppealVerdictToService,
   } = useAppealVerdict()
@@ -499,6 +501,8 @@ export const Overview = () => {
                 isSendingAppealVerdictToService
               }
               updateAppealVerdict={updateAppealVerdict}
+              seedConfirmedAppealVerdict={seedConfirmedAppealVerdict}
+              getConfirmedAppealVerdict={getConfirmedAppealVerdict}
             />
           )}
         </div>

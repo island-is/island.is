@@ -31,6 +31,44 @@ const useAppealVerdict = () => {
   const updateQueuesRef = useRef(new Map<string, Promise<void>>())
   const latestUpdateSeqRef = useRef(new Map<string, number>())
   const [pendingUpdateCount, setPendingUpdateCount] = useState(0)
+  // Last server-confirmed row per defendant across update/send/sync. Failed
+  // optimistic saves restore this so delivery fields from send/status sync are
+  // not dropped.
+  const confirmedAppealVerdictByDefendantIdRef = useRef(
+    new Map<string, AppealVerdict | undefined>(),
+  )
+
+  const rememberConfirmedAppealVerdict = useCallback(
+    (appealVerdict: AppealVerdict) => {
+      if (!appealVerdict.defendantId) {
+        return
+      }
+
+      confirmedAppealVerdictByDefendantIdRef.current.set(
+        appealVerdict.defendantId,
+        appealVerdict,
+      )
+    },
+    [],
+  )
+
+  const seedConfirmedAppealVerdict = useCallback(
+    (defendantId: string, appealVerdict: AppealVerdict | undefined) => {
+      if (confirmedAppealVerdictByDefendantIdRef.current.has(defendantId)) {
+        return
+      }
+
+      confirmedAppealVerdictByDefendantIdRef.current.set(
+        defendantId,
+        appealVerdict,
+      )
+    },
+    [],
+  )
+
+  const getConfirmedAppealVerdict = useCallback((defendantId: string) => {
+    return confirmedAppealVerdictByDefendantIdRef.current.get(defendantId)
+  }, [])
 
   const updateAppealVerdict = useCallback(
     (input: UpdateAppealVerdictInput): Promise<UpdateAppealVerdictResult> => {
@@ -51,6 +89,8 @@ const useAppealVerdict = () => {
           if (data?.updateAppealVerdict && !errors) {
             // A successful write still confirms the server row even when a
             // newer click superseded this response for the working case UI.
+            rememberConfirmedAppealVerdict(data.updateAppealVerdict)
+
             return {
               kind: 'ok',
               appealVerdict: data.updateAppealVerdict,
@@ -88,7 +128,7 @@ const useAppealVerdict = () => {
 
       return next
     },
-    [updateAppealVerdictMutation],
+    [rememberConfirmedAppealVerdict, updateAppealVerdictMutation],
   )
 
   const sendAppealVerdictToService = useCallback(
@@ -103,6 +143,8 @@ const useAppealVerdict = () => {
         })
 
         if (data?.sendAppealVerdictToService && !errors) {
+          data.sendAppealVerdictToService.forEach(rememberConfirmedAppealVerdict)
+
           return data.sendAppealVerdictToService
         }
 
@@ -112,7 +154,11 @@ const useAppealVerdict = () => {
         return undefined
       }
     },
-    [sendAppealVerdictToServiceMutation, isSendingAppealVerdictToService],
+    [
+      isSendingAppealVerdictToService,
+      rememberConfirmedAppealVerdict,
+      sendAppealVerdictToServiceMutation,
+    ],
   )
 
   // Called in the background (e.g. when an overview loads), so failures are
@@ -129,6 +175,10 @@ const useAppealVerdict = () => {
         )
 
         if (data?.syncAppealVerdictServiceStatuses && !errors) {
+          data.syncAppealVerdictServiceStatuses.forEach(
+            rememberConfirmedAppealVerdict,
+          )
+
           return data.syncAppealVerdictServiceStatuses
         }
 
@@ -138,8 +188,9 @@ const useAppealVerdict = () => {
       }
     },
     [
-      syncAppealVerdictServiceStatusesMutation,
       isSyncingAppealVerdictServiceStatuses,
+      rememberConfirmedAppealVerdict,
+      syncAppealVerdictServiceStatusesMutation,
     ],
   )
 
@@ -147,6 +198,8 @@ const useAppealVerdict = () => {
     updateAppealVerdict,
     sendAppealVerdictToService,
     syncAppealVerdictServiceStatuses,
+    seedConfirmedAppealVerdict,
+    getConfirmedAppealVerdict,
     isUpdatingAppealVerdict: pendingUpdateCount > 0,
     isSendingAppealVerdictToService,
     isSyncingAppealVerdictServiceStatuses,

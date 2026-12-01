@@ -1,5 +1,5 @@
 import type { FC } from 'react'
-import { useContext, useRef } from 'react'
+import { useContext } from 'react'
 
 import { Box, RadioButton } from '@island.is/island-ui/core'
 import { getDefendantVerdictAppealDecisionLabel } from '@island.is/judicial-system/formatters'
@@ -43,6 +43,13 @@ interface Props {
   updateAppealVerdict: (
     input: UpdateAppealVerdictInput,
   ) => Promise<UpdateAppealVerdictResult>
+  seedConfirmedAppealVerdict: (
+    defendantId: string,
+    appealVerdict: AppealVerdict | undefined,
+  ) => void
+  getConfirmedAppealVerdict: (
+    defendantId: string,
+  ) => AppealVerdict | undefined
 }
 
 const isOptimisticAppealVerdictId = (id?: string | null) =>
@@ -52,38 +59,31 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
   defendants,
   disabled,
   updateAppealVerdict,
+  seedConfirmedAppealVerdict,
+  getConfirmedAppealVerdict,
 }) => {
   const { workingCase, setWorkingCase } = useContext(FormContext)
-  // Last server-confirmed row per defendant. Failure restores this — never an
-  // optimistic in-flight snapshot — so overlapping clicks cannot leave a
-  // decision on screen that the backend never stored.
-  const confirmedAppealVerdictByDefendantIdRef = useRef(
-    new Map<string, AppealVerdict | undefined>(),
-  )
 
   // Optimistic like district-court verdict updates, but saves for one defendant
   // are serialized by the hook so the last choice wins on screen and in the DB.
+  // Failure restores the hook's last server-confirmed row (update/send/sync).
   const save = async (
     input: Omit<UpdateAppealVerdictInput, 'caseId'> & { defendantId: string },
   ) => {
     setWorkingCase((current) => {
-      if (
-        !confirmedAppealVerdictByDefendantIdRef.current.has(input.defendantId)
-      ) {
-        const defendant = current.defendants?.find(
-          (row) => row.id === input.defendantId,
-        )
-        const currentVerdict = defendant
-          ? getAppealVerdict(defendant)
-          : undefined
+      const defendant = current.defendants?.find(
+        (row) => row.id === input.defendantId,
+      )
+      const currentVerdict = defendant
+        ? getAppealVerdict(defendant)
+        : undefined
 
-        confirmedAppealVerdictByDefendantIdRef.current.set(
-          input.defendantId,
-          isOptimisticAppealVerdictId(currentVerdict?.id)
-            ? undefined
-            : currentVerdict,
-        )
-      }
+      seedConfirmedAppealVerdict(
+        input.defendantId,
+        isOptimisticAppealVerdictId(currentVerdict?.id)
+          ? undefined
+          : currentVerdict,
+      )
 
       return applyAppealVerdictUpdate(current, input)
     })
@@ -94,11 +94,6 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
     })
 
     if (result.kind === 'ok') {
-      confirmedAppealVerdictByDefendantIdRef.current.set(
-        input.defendantId,
-        result.appealVerdict,
-      )
-
       if (!result.superseded) {
         setWorkingCase((current) =>
           mergeAppealVerdict(current, result.appealVerdict),
@@ -109,12 +104,12 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
     }
 
     if (result.kind === 'fail') {
-      const confirmed = confirmedAppealVerdictByDefendantIdRef.current.get(
-        input.defendantId,
-      )
-
       setWorkingCase((current) =>
-        restoreAppealVerdict(current, input.defendantId, confirmed),
+        restoreAppealVerdict(
+          current,
+          input.defendantId,
+          getConfirmedAppealVerdict(input.defendantId),
+        ),
       )
     }
   }
