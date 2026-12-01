@@ -220,6 +220,7 @@ export const PhoneInput = forwardRef(
                 styles.label({
                   readOnly,
                   labelDisabledEmpty: disabled && !value && !defaultValue,
+                  hasError,
                 }),
                 styles.labelSizes[size],
               )}
@@ -259,6 +260,7 @@ export const PhoneInput = forwardRef(
                   styles.label({
                     readOnly,
                     labelDisabledEmpty: disabled && !value && !defaultValue,
+                    hasError,
                   }),
                   styles.labelSizes[size],
                   styles.inlineLabel,

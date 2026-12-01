@@ -157,6 +157,9 @@ export const label = recipe({
     labelDisabledEmpty: {
       true: inputMixins.labelDisabledEmptyInput,
     },
+    hasError: {
+      true: inputMixins.labelErrorState,
+    },
   },
 })
 
