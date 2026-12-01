@@ -31,6 +31,7 @@ import {
   IndictmentCaseReviewDecision,
   IndictmentDecision,
   IndictmentSubtypeMap,
+  isAppealVerdictInEffect,
   isCourtOfAppealsUser,
   isDefenceUser,
   isDistrictCourtUser,
@@ -1388,6 +1389,22 @@ const indictmentArraignmentDate: CaseTableCellGenerator<StringGroupValue> = {
   },
 }
 
+// The public prosecution office's record of an acquittal is kept on the
+// verdict that counts for the defendant: the court of appeals verdict once the
+// verdict appeal is completed and the defendant is party to it, the district
+// court verdict otherwise. With no court of appeals verdict recorded yet, the
+// defendant is not acquitted.
+const isAcquittedByPublicProsecutionOffice = (
+  c: CaseTableRowCase,
+  defendant: NonNullable<CaseTableRowCase['defendants']>[number],
+): boolean =>
+  isAppealVerdictInEffect(c.completedVerdictAppeal, defendant.id)
+    ? Boolean(
+        defendant.appealVerdicts?.[0]?.isAcquittedByPublicProsecutionOffice,
+      )
+    : // Only the latest verdict is relevant
+      Boolean(defendant.verdicts?.[0]?.isAcquittedByPublicProsecutionOffice)
+
 const rulingType: CaseTableCellGenerator<TagValue> = {
   attributes: ['indictmentRulingDecision'],
   includes: {
@@ -1400,6 +1417,17 @@ const rulingType: CaseTableCellGenerator<TagValue> = {
             'isAcquittedByPublicProsecutionOffice',
           ],
         },
+        appealVerdicts: {
+          attributes: ['isAcquittedByPublicProsecutionOffice'],
+        },
+      },
+    },
+    verdictAppealCase: {
+      attributes: ['appealState'],
+      includes: {
+        appealEventLogs: {
+          attributes: ['eventType', 'defendantId', 'userRole', 'created'],
+        },
       },
     },
   },
@@ -1411,9 +1439,12 @@ const rulingType: CaseTableCellGenerator<TagValue> = {
           'Viðurlagaákvörðun',
         )
       case CaseIndictmentRulingDecision.RULING: {
+        const defendant = c.defendants?.[0]
+
         if (
           isPublicProsecutionOfficeUser(user) &&
-          c.defendants?.[0]?.verdicts?.[0]?.isAcquittedByPublicProsecutionOffice
+          defendant &&
+          isAcquittedByPublicProsecutionOffice(c, defendant)
         ) {
           return generateCell(
             { color: 'mint', text: 'Sýknudómur' },

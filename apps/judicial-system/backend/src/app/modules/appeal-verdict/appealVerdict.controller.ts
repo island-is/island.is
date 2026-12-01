@@ -5,6 +5,7 @@ import {
   Controller,
   Inject,
   Param,
+  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common'
@@ -29,14 +30,17 @@ import { indictmentCases, type User } from '@island.is/judicial-system/types'
 import { publicProsecutorStaffRule } from '../../guards'
 import { getOrCreateTransaction } from '../../middleware'
 import {
+  CaseCompletedGuard,
   CaseExistsForUpdateGuard,
   CaseExistsGuard,
   CaseTypeGuard,
   CaseWriteGuard,
   CurrentCase,
 } from '../case'
+import { DefendantExistsGuard } from '../defendant'
 import { AppealVerdict, Case } from '../repository'
 import { SendAppealVerdictToServiceDto } from './dto/sendAppealVerdictToService.dto'
+import { UpdateAppealVerdictAcquittalDto } from './dto/updateAppealVerdictAcquittal.dto'
 import { AppealVerdictService } from './appealVerdict.service'
 
 @Controller('api/case/:caseId/appealVerdict')
@@ -110,6 +114,48 @@ export class AppealVerdictController {
       AuditedAction.SYNC_APPEAL_VERDICT_SERVICE_STATUSES,
       this.appealVerdictService.syncServiceStatusesForCase(theCase, user, () =>
         getOrCreateTransaction(this.sequelize),
+      ),
+      caseId,
+    )
+  }
+
+  // Records whether the court of appeals verdict acquitted the defendant. Only
+  // the public prosecution office keeps this record.
+  @UseGuards(
+    CaseExistsForUpdateGuard,
+    new CaseTypeGuard(indictmentCases),
+    CaseWriteGuard,
+    DefendantExistsGuard,
+    CaseCompletedGuard,
+  )
+  @RolesRules(publicProsecutorStaffRule)
+  @Patch('defendant/:defendantId/acquittal')
+  @ApiOkResponse({
+    type: AppealVerdict,
+    description:
+      'Records whether the court of appeals verdict acquitted the defendant',
+  })
+  async updateAcquittal(
+    @Param('caseId') caseId: string,
+    @Param('defendantId') defendantId: string,
+    @CurrentCase() theCase: Case,
+    @CurrentHttpUser() user: User,
+    @Body() dto: UpdateAppealVerdictAcquittalDto,
+  ): Promise<AppealVerdict> {
+    this.logger.debug(
+      `Updating the COA verdict acquittal of defendant ${defendantId} of case ${caseId}`,
+    )
+
+    const transaction = await getOrCreateTransaction(this.sequelize)
+
+    return this.auditTrailService.audit(
+      user.id,
+      AuditedAction.UPDATE_APPEAL_VERDICT_ACQUITTAL,
+      this.appealVerdictService.updateAcquittal(
+        theCase,
+        defendantId,
+        dto.isAcquittedByPublicProsecutionOffice,
+        transaction,
       ),
       caseId,
     )

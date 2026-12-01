@@ -37,6 +37,7 @@ import {
 import {
   formatDateForServer,
   useAppealCase,
+  useAppealVerdict,
   useDefendants,
 } from '@island.is/judicial-system-web/src/utils/hooks'
 import useVerdict from '@island.is/judicial-system-web/src/utils/hooks/useVerdict'
@@ -53,7 +54,9 @@ import VerdictTimelineBody from './VerdictTimelineBody'
 import {
   canRegisterVerdictAppeal,
   canWithdrawVerdictAppeal,
+  isAcquittedByPublicProsecutionOffice,
   isAfterVerdictAppealDeadline,
+  isAppealVerdictInEffectForDefendant,
   withAppealDefender,
 } from './VerdictTimelineCard.logic'
 import { strings } from './VerdictTimelineCard.strings'
@@ -92,6 +95,7 @@ const VerdictTimelineCard: FC<Props> = (props) => {
   const { setAndSendDefendantToServer, updateDefendant, isUpdatingDefendant } =
     useDefendants()
   const { setAndSendVerdictToServer } = useVerdict()
+  const { setAndSendAppealVerdictAcquittalToServer } = useAppealVerdict()
   const { transitionAppealCase, isTransitioningAppealCase } = useAppealCase()
 
   const [modalVisible, setModalVisible] = useState<VisibleModal>()
@@ -111,6 +115,11 @@ const VerdictTimelineCard: FC<Props> = (props) => {
 
   const isFine =
     workingCase.indictmentRulingDecision === CaseIndictmentRulingDecision.FINE
+
+  const isAcquitted = isAcquittedByPublicProsecutionOffice(
+    workingCase,
+    defendant,
+  )
 
   const isServiceRequired =
     verdict?.serviceRequirement === ServiceRequirement.REQUIRED
@@ -479,7 +488,7 @@ const VerdictTimelineCard: FC<Props> = (props) => {
                 },
               ]
             : []),
-          ...(!verdict?.isAcquittedByPublicProsecutionOffice &&
+          ...(!isAcquitted &&
           !verdict?.defendantHasRequestedAppeal &&
           !defendant.isSentToPrisonAdmin &&
           !defendant.isClosedWithoutEnforcement &&
@@ -531,27 +540,34 @@ const VerdictTimelineCard: FC<Props> = (props) => {
           !verdict?.defendantHasRequestedAppeal
             ? [
                 {
-                  title: `${
-                    verdict?.isAcquittedByPublicProsecutionOffice
-                      ? 'Afskrá'
-                      : 'Skrá'
-                  } sýknudóm`,
+                  title: `${isAcquitted ? 'Afskrá' : 'Skrá'} sýknudóm`,
                   onClick: () => {
-                    setAndSendVerdictToServer(
-                      {
-                        caseId: workingCase.id,
-                        defendantId: defendant.id,
-                        isAcquittedByPublicProsecutionOffice:
-                          !verdict?.isAcquittedByPublicProsecutionOffice,
-                      },
-                      setWorkingCase,
-                    )
+                    const update = {
+                      caseId: workingCase.id,
+                      defendantId: defendant.id,
+                      isAcquittedByPublicProsecutionOffice: !isAcquitted,
+                    }
+
+                    if (
+                      isAppealVerdictInEffectForDefendant(
+                        workingCase,
+                        defendant,
+                      )
+                    ) {
+                      setAndSendAppealVerdictAcquittalToServer(
+                        update,
+                        setWorkingCase,
+                      )
+                      return
+                    }
+
+                    setAndSendVerdictToServer(update, setWorkingCase)
                   },
                 },
               ]
             : []),
           ...(Boolean(verdict) &&
-          !verdict?.isAcquittedByPublicProsecutionOffice &&
+          !isAcquitted &&
           !defendant.isClosedWithoutEnforcement
             ? [
                 {

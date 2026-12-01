@@ -28,6 +28,7 @@ import {
   AppealCaseRepositoryService,
   AppealDecisionRepositoryService,
   AppealEventLogRepositoryService,
+  AppealVerdictRepositoryService,
   Case,
   CaseArchiveRepositoryService,
   CaseDefendantPoliceCaseNumberRepositoryService,
@@ -84,6 +85,7 @@ jest.mock('../../verdict/verdict.service')
 jest.mock('../../repository/services/appealCaseRepository.service')
 jest.mock('../../repository/services/appealDecisionRepository.service')
 jest.mock('../../repository/services/appealEventLogRepository.service')
+jest.mock('../../repository/services/appealVerdictRepository.service')
 jest.mock('../../repository/services/caseRepository.service')
 jest.mock('../../repository/services/caseArchiveRepository.service')
 jest.mock(
@@ -134,6 +136,7 @@ export const createTestingCaseModule = async () => {
       AppealCaseRepositoryService,
       AppealDecisionRepositoryService,
       AppealEventLogRepositoryService,
+      AppealVerdictRepositoryService,
       CaseRepositoryService,
       CaseArchiveRepositoryService,
       CaseDefendantPoliceCaseNumberRepositoryService,
@@ -217,6 +220,11 @@ export const createTestingCaseModule = async () => {
   const appealEventLogRepositoryService =
     caseModule.get<AppealEventLogRepositoryService>(
       AppealEventLogRepositoryService,
+    )
+
+  const appealVerdictRepositoryService =
+    caseModule.get<AppealVerdictRepositoryService>(
+      AppealVerdictRepositoryService,
     )
 
   const caseRepositoryService = caseModule.get<CaseRepositoryService>(
@@ -342,6 +350,7 @@ export const createTestingCaseModule = async () => {
     appealCaseRepositoryService,
     appealDecisionRepositoryService,
     appealEventLogRepositoryService,
+    appealVerdictRepositoryService,
     eventLogService,
     eventService,
     courtService,

@@ -101,6 +101,16 @@ jest.mock('../../../utils/hooks/useAppealCase', () => ({
   }),
 }))
 
+const mockSetAndSendAppealVerdictAcquittalToServer = jest.fn()
+
+jest.mock('../../../utils/hooks/useAppealVerdict', () => ({
+  __esModule: true,
+  default: () => ({
+    setAndSendAppealVerdictAcquittalToServer:
+      mockSetAndSendAppealVerdictAcquittalToServer,
+  }),
+}))
+
 const mockPush = jest.fn()
 
 jest.mock('next/router', () => ({
@@ -795,6 +805,105 @@ describe('VerdictTimelineCard', () => {
           ),
         ),
       ).not.toBeInTheDocument()
+    })
+  })
+
+  describe('recording an acquittal', () => {
+    const appellantDefendant = (
+      districtAcquitted: boolean,
+      appealAcquitted?: boolean,
+    ) =>
+      ({
+        ...mockDefendant,
+        verdict: {
+          id: 'verdict_id',
+          isAcquittedByPublicProsecutionOffice: districtAcquitted,
+        },
+        appealVerdicts:
+          appealAcquitted === undefined
+            ? []
+            : [
+                {
+                  id: 'appeal_verdict_id',
+                  isAcquittedByPublicProsecutionOffice: appealAcquitted,
+                },
+              ],
+      } as Defendant)
+
+    const completedAppeal = {
+      verdictAppealCase: {
+        id: 'verdict_appeal_case_id',
+        appealState: AppealCaseState.COMPLETED,
+        appealEventLogs: [
+          {
+            id: 'appealed',
+            created: '2026-09-01T10:00:00.000Z',
+            eventType: AppealEventType.APPEALED,
+            defendantId: mockDefendant.id,
+            userRole: UserRole.DEFENDER,
+          },
+        ],
+      },
+    }
+
+    const openMenu = async () =>
+      userEvent.click(
+        await screen.findByRole('button', { name: `Valmynd fyrir ${name}` }),
+      )
+
+    it('reads and writes the district court verdict without a completed appeal', async () => {
+      renderComponent(appellantDefendant(true))
+
+      await openMenu()
+
+      expect(await screen.findByText('Afskrá sýknudóm')).toBeInTheDocument()
+      expect(screen.queryByText('Senda til fullnustu')).not.toBeInTheDocument()
+
+      await userEvent.click(screen.getByText('Afskrá sýknudóm'))
+
+      expect(
+        mockSetAndSendAppealVerdictAcquittalToServer,
+      ).not.toHaveBeenCalled()
+    })
+
+    it('reads the court of appeals verdict once it counts', async () => {
+      renderComponent(
+        appellantDefendant(true, false),
+        CaseIndictmentRulingDecision.RULING,
+        true,
+        { caseOverrides: completedAppeal },
+      )
+
+      await openMenu()
+
+      expect(await screen.findByText('Skrá sýknudóm')).toBeInTheDocument()
+      expect(screen.queryByText('Afskrá sýknudóm')).not.toBeInTheDocument()
+      expect(await screen.findByText('Skrá áfrýjunarleyfi')).toBeInTheDocument()
+    })
+
+    it('writes the court of appeals verdict once it counts', async () => {
+      renderComponent(
+        appellantDefendant(false, true),
+        CaseIndictmentRulingDecision.RULING,
+        true,
+        { caseOverrides: completedAppeal },
+      )
+
+      await openMenu()
+
+      expect(await screen.findByText('Afskrá sýknudóm')).toBeInTheDocument()
+      expect(screen.queryByText('Skrá áfrýjunarleyfi')).not.toBeInTheDocument()
+
+      await userEvent.click(screen.getByText('Afskrá sýknudóm'))
+
+      expect(mockSetAndSendAppealVerdictAcquittalToServer).toHaveBeenCalledWith(
+        {
+          caseId: mockCase(CaseType.INDICTMENT).id,
+          defendantId: mockDefendant.id,
+          isAcquittedByPublicProsecutionOffice: false,
+        },
+        expect.any(Function),
+      )
     })
   })
 })

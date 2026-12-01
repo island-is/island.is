@@ -127,6 +127,17 @@ export type {
   AppealStatementParty,
 } from './lib/appealStatementDeadline'
 
+export {
+  getStandingVerdictAppealEvents,
+  getVerdictAppellantSide,
+  isAppealVerdictInEffect,
+  isStandingVerdictAppellant,
+} from './lib/verdictAppellant'
+export type {
+  VerdictAppealEvent,
+  VerdictAppellantSide,
+} from './lib/verdictAppellant'
+
 export { DateType, dateTypes } from './lib/dateLog'
 
 export { StringType, stringTypes } from './lib/caseString'

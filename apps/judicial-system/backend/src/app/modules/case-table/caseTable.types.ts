@@ -12,6 +12,7 @@ import {
   AppealEventLog,
   AppealStatementDeadline,
   AppealSummons,
+  AppealVerdict,
   Case,
   CaseFile,
   CivilClaimant,
@@ -132,6 +133,7 @@ export const subModelMap: {
   rulingFile: ModelDef<typeof CaseFile>
   subpoenas: ModelDef<typeof Subpoena>
   verdicts: ModelDef<typeof Verdict>
+  appealVerdicts: ModelDef<typeof AppealVerdict>
 } = {
   appealJudges: {
     model: AppealCaseJudge,
@@ -146,6 +148,7 @@ export const subModelMap: {
   rulingFile: { model: CaseFile, separate: false },
   subpoenas: { model: Subpoena, separate: false, order: [['created', 'DESC']] },
   verdicts: { model: Verdict, separate: false, order: [['created', 'DESC']] },
+  appealVerdicts: { model: AppealVerdict, separate: false },
 }
 
 export const subSubModelMap: {
@@ -195,10 +198,11 @@ export type CaseTableRowCase = Omit<
   // only so that a bare case can still stand in for a row where nothing reads
   // the appeal.
   appealSource?: RowAppealSource
-  // The verdict appeal the court of appeals has completed, on a list that
-  // holds cases come back from it. Beside `appeal` rather than in it: such a
-  // row is about the case again, not about the appeal, so it opens and acts as
-  // any other row of its list does - the appeal is only there to be read.
+  // The verdict appeal the court of appeals has completed, wherever a column
+  // fetched the verdict appeal and its state. Beside `appeal` rather than in
+  // it: such a row is about the case again, not about the appeal, so it opens
+  // and acts as any other row of its list does - the appeal is only there to be
+  // read.
   completedVerdictAppeal?: AppealCase | null
 }
 
@@ -237,6 +241,10 @@ const toRow = (
     ...rest,
     appeal: json[appealFrom],
     appealSource: appealFrom,
+    completedVerdictAppeal:
+      json.verdictAppealCase?.appealState === AppealCaseState.COMPLETED
+        ? json.verdictAppealCase
+        : undefined,
   } as CaseTableRowCase
 }
 

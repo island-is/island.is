@@ -45,6 +45,10 @@ query Case($input: CaseQueryInput!) {
         isAcquittedByPublicProsecutionOffice
         defendantHasRequestedAppeal
       }
+      appealVerdicts {
+        id
+        isAcquittedByPublicProsecutionOffice
+      }
       connectedCases {
         id
         courtCaseNumber

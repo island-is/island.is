@@ -1,5 +1,6 @@
 import {
   canDefendantAppealVerdict,
+  isAppealVerdictInEffect,
   isCompletedCase,
   isPublicProsecutionOfficeUser,
 } from '@island.is/judicial-system/types'
@@ -74,3 +75,26 @@ export const withAppealDefender = (
   appealDefenderName?: string | null,
 ): string =>
   appealDefenderName ? `${text} (${appealDefenderName} verjandi)` : text
+
+// Whether the court of appeals verdict, rather than the district court verdict,
+// counts for the defendant: the verdict appeal is completed and the defendant
+// is party to it. A co-defendant who did not appeal, and was not appealed
+// against, keeps the district court verdict.
+export const isAppealVerdictInEffectForDefendant = (
+  workingCase: Pick<WorkingCase, 'verdictAppealCase'>,
+  defendant: Pick<Defendant, 'id'>,
+): boolean =>
+  isAppealVerdictInEffect(workingCase.verdictAppealCase, defendant.id)
+
+// The public prosecution office's record of an acquittal on the verdict that
+// counts for the defendant. With no court of appeals verdict recorded yet where
+// that verdict counts, the defendant is not acquitted.
+export const isAcquittedByPublicProsecutionOffice = (
+  workingCase: Pick<WorkingCase, 'verdictAppealCase'>,
+  defendant: Pick<Defendant, 'id' | 'verdict' | 'appealVerdicts'>,
+): boolean =>
+  isAppealVerdictInEffectForDefendant(workingCase, defendant)
+    ? Boolean(
+        defendant.appealVerdicts?.[0]?.isAcquittedByPublicProsecutionOffice,
+      )
+    : Boolean(defendant.verdict?.isAcquittedByPublicProsecutionOffice)
