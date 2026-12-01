@@ -94,6 +94,7 @@ import {
   AppealDecision,
   AppealDecisionRepositoryService,
   AppealEventLogRepositoryService,
+  AppealVerdictRepositoryService,
   Case,
   CaseRepositoryService,
   CaseStringRepositoryService,
@@ -183,6 +184,7 @@ export class CaseService {
     private readonly appealCaseRepositoryService: AppealCaseRepositoryService,
     private readonly appealDecisionRepositoryService: AppealDecisionRepositoryService,
     private readonly appealEventLogRepositoryService: AppealEventLogRepositoryService,
+    private readonly appealVerdictRepositoryService: AppealVerdictRepositoryService,
     private readonly defendantEventLogRepositoryService: DefendantEventLogRepositoryService,
     private readonly caseCloningService: CaseCloningService,
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
@@ -2237,6 +2239,13 @@ export class CaseService {
           ),
         ]),
       )
+
+      // A reopened case is reviewed afresh, so the office's record of an
+      // acquittal on the court of appeals verdict does not carry over.
+      await this.appealVerdictRepositoryService.clearAcquittalForCase(
+        theCase.id,
+        { transaction },
+      )
     }
 
     // Keep transient defendant event log decisions out of the case persistence
@@ -2476,6 +2485,13 @@ export class CaseService {
             }),
           ),
         ),
+      )
+
+      // The appeal verdict rows are kept, but an acquittal recorded against
+      // the verdicts just deleted must not survive on them.
+      await this.appealVerdictRepositoryService.clearAcquittalForCase(
+        theCase.id,
+        { transaction },
       )
     }
 

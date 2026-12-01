@@ -203,6 +203,47 @@ describe('AppealVerdictController - Send to service', () => {
     expect(result).toEqual([updated])
   })
 
+  it('sends a row that so far only records an acquittal', async () => {
+    const existing = {
+      id: appealVerdictId,
+      caseId,
+      appealCaseId,
+      defendantId,
+      isAcquittedByPublicProsecutionOffice: true,
+    } as AppealVerdict
+    const updated = {
+      ...existing,
+      serviceRequirement: ServiceRequirement.REQUIRED,
+      sentToServiceDate: new Date(),
+    } as AppealVerdict
+
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantId as jest.Mock
+    ).mockResolvedValue(existing)
+    ;(mockAppealVerdictRepositoryService.update as jest.Mock).mockResolvedValue(
+      updated,
+    )
+
+    const result = await sendToService(theCase, [defendantId])
+
+    expect(mockAppealVerdictRepositoryService.create).not.toHaveBeenCalled()
+    expect(mockAppealVerdictRepositoryService.update).toHaveBeenCalledWith(
+      appealVerdictId,
+      {
+        serviceRequirement: ServiceRequirement.REQUIRED,
+        sentToServiceDate: expect.any(Date),
+      },
+      { transaction },
+    )
+    expect(queueMessagesAfterCommit).toHaveBeenCalledWith({
+      type: MessageType.DELIVERY_TO_NATIONAL_COMMISSIONERS_OFFICE_APPEAL_VERDICT,
+      user,
+      caseId,
+      elementId: appealVerdictId,
+    })
+    expect(result).toEqual([updated])
+  })
+
   it('rejects when the COA ruling file is missing', async () => {
     const caseWithoutRuling = {
       ...theCase,
