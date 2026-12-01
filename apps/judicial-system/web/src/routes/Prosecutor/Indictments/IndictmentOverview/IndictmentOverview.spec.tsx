@@ -18,6 +18,7 @@ import { FeatureContext } from '@island.is/judicial-system-web/src/components/Fe
 import type { User } from '@island.is/judicial-system-web/src/graphql/schema'
 import {
   AppealCaseState,
+  AppealCaseType,
   AppealCourtSessionType,
   AppealEventType,
   AppealVerdictReviewDecision,
@@ -762,11 +763,16 @@ describe('Prosecutor IndictmentOverview', () => {
           container.querySelector(acceptOf('undecided_defendant_id')),
         ).toBeInTheDocument(),
       )
+      // By label, so a radio that lost its label would not pass for one.
       expect(
-        container.querySelector(requestOf('undecided_defendant_id')),
-      ).toBeInTheDocument()
+        screen.getByLabelText('Áfrýjunarleyfi til Hæstaréttar', {
+          selector: requestOf('undecided_defendant_id'),
+        }),
+      ).not.toBeChecked()
       expect(
-        container.querySelector(acceptOf('decided_defendant_id')),
+        screen.getByLabelText('Una dómi Landsréttar', {
+          selector: acceptOf('decided_defendant_id'),
+        }),
       ).toBeChecked()
       expect(
         container.querySelector(acceptOf('dismissed_defendant_id')),
@@ -935,6 +941,35 @@ describe('Prosecutor IndictmentOverview', () => {
       expect(
         await screen.findByRole('button', { name: 'Breyta ákvörðun' }),
       ).toBeDisabled()
+    })
+
+    // A case can carry a ruling appeal as well: a dismissal repealed on
+    // appeal goes back to the district court and may end in a judgment that
+    // is appealed in turn. The card must describe the verdict appeal then.
+    it('describes the verdict appeal on the info card when the case also has a ruling appeal', async () => {
+      renderCase(
+        returnedCase({
+          appealCase: {
+            id: 'ruling_appeal_case_id',
+            appealType: AppealCaseType.RULING,
+            appealState: AppealCaseState.COMPLETED,
+            appealCaseNumber: '111/2025',
+          },
+          verdictAppealCase: {
+            id: 'verdict_appeal_case_id',
+            appealType: AppealCaseType.VERDICT,
+            appealState: AppealCaseState.COMPLETED,
+            appealCaseNumber: '555/2026',
+            appealRulingDate,
+            appealEventLogs: [],
+          },
+        }),
+      )
+
+      expect(await screen.findByText('555/2026')).toBeInTheDocument()
+      expect(screen.queryByText('111/2025')).not.toBeInTheDocument()
+      expect(screen.getByText('Saksóknari')).toBeInTheDocument()
+      expect(screen.getByText('Appeal Prosecutor')).toBeInTheDocument()
     })
 
     it('offers to change a review that was already finished', async () => {

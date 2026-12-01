@@ -342,6 +342,15 @@ const IndictmentOverview: FC = () => {
             <Box component="section">
               {caseIsClosed ? (
                 <InfoCardClosedIndictment
+                  // The card describes one appeal, and left to choose it takes
+                  // a ruling appeal on the case before the verdict appeal. The
+                  // page is about the verdict appeal while its verdict is
+                  // being decided on.
+                  appealCase={
+                    isReviewingAppealVerdict
+                      ? workingCase.verdictAppealCase
+                      : undefined
+                  }
                   displayAppealExpirationInfo={
                     // The defendant's deadline on the district court verdict
                     // is part of the round that steps aside.
