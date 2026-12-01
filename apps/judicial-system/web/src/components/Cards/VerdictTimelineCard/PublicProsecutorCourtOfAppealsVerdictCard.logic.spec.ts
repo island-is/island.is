@@ -77,9 +77,10 @@ describe('isCourtOfAppealsVerdictReadyForEnforcement', () => {
       }),
     ],
     [
-      'a defendant present at the ruling',
+      'a defendant present at the ruling who has taken a stance',
       withAppealVerdict({
         serviceRequirement: ServiceRequirement.NOT_APPLICABLE,
+        appealDecision: VerdictAppealDecision.POSTPONE,
       }),
     ],
   ])('is true for %s', (_, defendant) => {
@@ -88,6 +89,12 @@ describe('isCourtOfAppealsVerdictReadyForEnforcement', () => {
 
   it.each([
     ['no service decision', {}],
+    [
+      'a defendant present at the ruling without a stance',
+      withAppealVerdict({
+        serviceRequirement: ServiceRequirement.NOT_APPLICABLE,
+      }),
+    ],
     [
       'a verdict still being served',
       withAppealVerdict({ serviceRequirement: ServiceRequirement.REQUIRED }),

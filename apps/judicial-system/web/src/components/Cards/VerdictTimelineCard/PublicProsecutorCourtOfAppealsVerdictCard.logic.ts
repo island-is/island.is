@@ -26,19 +26,25 @@ export const isCourtOfAppealsVerdictServed = (
 
 /**
  * Whether the Court of Appeals' verdict is ready to go to the prison
- * administration: it has been served on the defendant, or the office decided
- * that it needs no service.
+ * administration: it has been served on the defendant, the office decided
+ * that it needs no service, or the defendant was present at the ruling and
+ * has taken a stance on it.
  */
 export const isCourtOfAppealsVerdictReadyForEnforcement = (
   defendant: Pick<Defendant, 'appealVerdicts'>,
 ): boolean => {
-  const serviceRequirement = defendant.appealVerdicts?.[0]?.serviceRequirement
+  const appealVerdict = defendant.appealVerdicts?.[0]
 
-  return (
-    isCourtOfAppealsVerdictServed(defendant) ||
-    serviceRequirement === ServiceRequirement.NOT_REQUIRED ||
-    serviceRequirement === ServiceRequirement.NOT_APPLICABLE
-  )
+  switch (appealVerdict?.serviceRequirement) {
+    case ServiceRequirement.REQUIRED:
+      return isCourtOfAppealsVerdictServed(defendant)
+    case ServiceRequirement.NOT_REQUIRED:
+      return true
+    case ServiceRequirement.NOT_APPLICABLE:
+      return Boolean(appealVerdict.appealDecision)
+    default:
+      return false
+  }
 }
 
 /**

@@ -29,6 +29,7 @@ import {
 import { SendAppealVerdictToServiceDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/sendAppealVerdictToService.generated'
 import { SyncAppealVerdictServiceStatusesDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/syncAppealVerdictServiceStatuses.generated'
 import { UpdateAppealVerdictDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/updateAppealVerdict.generated'
+import { UpdateAppealVerdictAcquittalDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/updateAppealVerdictAcquittal.generated'
 import {
   mockCase,
   mockCaseTableMembershipQuery,
@@ -911,21 +912,23 @@ describe('PublicProsecutor Overview', () => {
     const renderOverview = (
       workingCase: WorkingCase,
       features: Feature[] = [Feature.INDICTMENT_APPEAL],
+      extraMocks: MockedResponse[] = [],
     ) =>
       render(
         <MockedProvider
           mocks={[
             ...mockCaseTableMembershipQuery('test_id'),
             ...mockProsecutorSelectionUsersQuery,
+            ...extraMocks,
           ]}
           addTypename={false}
         >
           <FeatureContext.Provider value={{ features, isLoading: false }}>
             <UserContextWrapper userRole={UserRole.PUBLIC_PROSECUTOR_STAFF}>
               <IntlProviderWrapper>
-                <FormContextWrapper theCase={workingCase}>
+                <StatefulFormContext theCase={workingCase}>
                   <Overview />
-                </FormContextWrapper>
+                </StatefulFormContext>
               </IntlProviderWrapper>
             </UserContextWrapper>
           </FeatureContext.Provider>
@@ -1109,6 +1112,39 @@ describe('PublicProsecutor Overview', () => {
 
       expect(await screen.findByText('Afskrá sýknudóm')).toBeInTheDocument()
       expect(screen.queryByText('Senda til fullnustu')).not.toBeInTheDocument()
+    })
+
+    it('registers an acquittal on the court of appeals verdict', async () => {
+      renderOverview(theCase(), undefined, [
+        {
+          request: {
+            query: UpdateAppealVerdictAcquittalDocument,
+            variables: {
+              input: {
+                caseId: 'test_id',
+                defendantId: 'appellant_id',
+                isAcquittedByPublicProsecutionOffice: true,
+              },
+            },
+          },
+          result: {
+            data: {
+              updateAppealVerdictAcquittal: {
+                id: 'appeal_verdict_id',
+                defendantId: 'appellant_id',
+                isAcquittedByPublicProsecutionOffice: true,
+              },
+            },
+          },
+        },
+        ...mockCaseTableMembershipQuery('test_id'),
+      ])
+
+      await openAppellantMenu()
+      await userEvent.click(await screen.findByText('Skrá sýknudóm'))
+      await openAppellantMenu()
+
+      expect(await screen.findByText('Afskrá sýknudóm')).toBeInTheDocument()
     })
 
     it('offers to remove an acquittal registered on the court of appeals verdict', async () => {

@@ -117,6 +117,8 @@ export class AppealVerdictResolver {
     input: UpdateAppealVerdictAcquittalInput,
     @CurrentGraphQlUser() user: User,
   ): Promise<AppealVerdict> {
+    this.assertVerdictAppealsAvailable()
+
     this.logger.debug(
       `Updating the COA verdict acquittal of defendant ${input.defendantId} of case ${input.caseId}`,
     )
