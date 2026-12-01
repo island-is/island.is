@@ -6,7 +6,6 @@ export const up = compose(
     displayName: 'Dánarbú',
     description: 'Veitir aðgang að upplýsingum um dánarbú notanda',
     addToClients: ['@island.is/web'],
-    addToResource: '@island.is',
   }),
   createScope({
     name: '@syslumenn.is/danarbu',
@@ -16,6 +15,5 @@ export const up = compose(
       '@island.is/clients/api',
       '@island.is/clients/download-service',
     ],
-    addToResource: '@syslumenn.is',
   }),
 )
