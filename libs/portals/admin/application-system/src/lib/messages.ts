@@ -271,7 +271,7 @@ export const m = defineMessages({
   translationsContentfulTokenRejected: {
     id: 'admin-portal.application-system:translationsContentfulTokenRejected',
     defaultMessage:
-      'Contentful hafnaði aðgangslyklinum. Hafðu samband við Stafrænt Ísland.',
+      'Aðgangslykill að Contentful kann að vera ógildur. Hafðu samband við Stafrænt Ísland.',
   },
   translationsContentfulUnavailable: {
     id: 'admin-portal.application-system:translationsContentfulUnavailable',
