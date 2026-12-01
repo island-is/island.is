@@ -722,7 +722,9 @@ export class DefendantService {
           defendant?.defenderNationalId !== update.defenderNationalId))
 
     // Citizen CoA wish (requestedAppealDefender*): lock once a wish exists or
-    // the court has already confirmed settled appeal counsel.
+    // the court has already confirmed settled appeal counsel. Settled
+    // appealDefender* / waive are not on the internal DTO — only the court
+    // update path writes those.
     const appealWishUpdateRequested =
       update.requestedAppealDefenderChoice !== undefined ||
       update.requestedAppealDefenderNationalId !== undefined ||
@@ -732,23 +734,6 @@ export class DefendantService {
       Boolean(defendant.requestedAppealDefenderChoice)
 
     if (appealWishUpdateRequested && appealWishLocked) {
-      throw new ForbiddenException(
-        'Appeal defender choice can no longer be changed',
-      )
-    }
-
-    const appealCounselUpdateRequested =
-      update.isAppealDefenderWaived !== undefined ||
-      update.appealDefenderNationalId !== undefined ||
-      update.appealDefenderName !== undefined ||
-      update.appealDefenderEmail !== undefined ||
-      update.appealDefenderPhoneNumber !== undefined
-    const appealCounselLocked =
-      Boolean(defendant.isAppealDefenderConfirmed) ||
-      Boolean(defendant.isAppealDefenderWaived) ||
-      Boolean(defendant.appealDefenderNationalId)
-
-    if (appealCounselUpdateRequested && appealCounselLocked) {
       throw new ForbiddenException(
         'Appeal defender choice can no longer be changed',
       )

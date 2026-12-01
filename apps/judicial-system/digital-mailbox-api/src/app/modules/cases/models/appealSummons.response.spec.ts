@@ -262,6 +262,31 @@ describe('AppealSummonsResponse.fromInternalCaseResponse', () => {
     })
   })
 
+  it('keeps counsel editable when only settled appeal defender fields are set', () => {
+    const internalCase = baseCase()
+    const defendant = internalCase.defendants?.[0]
+    if (!defendant) {
+      throw new Error('expected defendant in fixture')
+    }
+    defendant.appealDefenderName = 'Court Defender'
+    defendant.appealDefenderNationalId = '3333333333'
+    defendant.isAppealDefenderWaived = false
+
+    const response = AppealSummonsResponse.fromInternalCaseResponse(
+      internalCase,
+      '0000000000',
+      'is',
+    )
+
+    expect(response?.data.hasChosenCounsel).toBe(false)
+    expect(response?.counselInfo).toEqual({
+      defenderChoice: undefined,
+      defenderName: undefined,
+      canEdit: true,
+      courtContactInfo: undefined,
+    })
+  })
+
   it('infers a waived spokesperson when hasAppealSpokesperson is false', () => {
     const internalCase = baseCase()
     // Civil-claimant mailbox payload has no defendants.
