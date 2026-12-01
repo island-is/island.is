@@ -322,19 +322,22 @@ describe('FileController - Get case file signed url', () => {
         name: 'kkslsls.pdf',
         userGeneratedFilename: 'Gagn',
       } as CaseFile
-      // Mirror the completed-appeal setup: do not stack another objectExists
-      // once on top of the describe beforeEach (that exhausted the mock in CI).
+      // Reset shared AwsS3 automocks: under the full backend suite, leftover
+      // once/implementations from other file-module specs can leave this call
+      // resolving to undefined and return { url: undefined } with no error.
+      const mockObjectExists = mockAwsS3Service.objectExists as jest.Mock
+      mockObjectExists.mockReset()
+      mockObjectExists.mockResolvedValue(true)
       const mockGetConfirmedSignedUrl =
         mockAwsS3Service.getConfirmedIndictmentCaseSignedUrl as jest.Mock
-      mockGetConfirmedSignedUrl.mockResolvedValueOnce(url)
+      mockGetConfirmedSignedUrl.mockReset()
+      mockGetConfirmedSignedUrl.mockResolvedValue(url)
 
       const then = await givenWhenThen(caseId, theCase, fileId, renamedFile)
 
       expect(then.error).toBeUndefined()
       expect(then.result).toEqual({ url })
-      expect(
-        mockAwsS3Service.getConfirmedIndictmentCaseSignedUrl,
-      ).toHaveBeenCalledWith(
+      expect(mockGetConfirmedSignedUrl).toHaveBeenCalledWith(
         CaseType.INDICTMENT,
         key,
         true,
