@@ -254,7 +254,7 @@ export const NotificationLine = ({
             {deadline && (
               <Text
                 variant={isMobile ? 'medium' : 'small'}
-                color="red400"
+                color="red600"
                 fontWeight="semiBold"
               >
                 {deadline}
