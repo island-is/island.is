@@ -1,4 +1,4 @@
-import { Application } from '@island.is/application/types'
+import { Application, FormValue } from '@island.is/application/types'
 import { getValueViaPath } from '@island.is/application/core'
 import { OvernightStaySubmission, PricingMethod } from '../lib/types'
 import {
@@ -94,4 +94,39 @@ export const buildSubmissionPayload = (
     nights,
     comments: getValueViaPath<string>(answers, 'comments') || undefined,
   }
+}
+
+export type SubmissionIssue = 'noVisits' | 'visitsOutsideYear'
+
+/**
+ * Returns what keeps the answers from being submitted, or `undefined`. The
+ * form blocks both cases, but a submit must not trust the client, and the
+ * schema cannot check them because it validates one request's keys at a time.
+ *
+ * A year with no stays must be declared explicitly. Otherwise every visit has
+ * to lie within the reporting year; 1 January of the next year is allowed as a
+ * checkout day, since the night of 31 December ends there.
+ */
+export const getSubmissionIssue = (
+  answers: FormValue,
+): SubmissionIssue | undefined => {
+  if (hasNoOvernightStays(answers)) {
+    return undefined
+  }
+
+  const visits = getVisits(answers)
+
+  if (visits.length === 0) {
+    return 'noVisits'
+  }
+
+  const year = Number(getValueViaPath<string>(answers, 'year'))
+  const firstDay = `${year}-01-01`
+  const lastCheckoutDay = `${year + 1}-01-01`
+
+  return visits.every(
+    ({ from, to }) => from >= firstDay && to <= lastCheckoutDay,
+  )
+    ? undefined
+    : 'visitsOutsideYear'
 }

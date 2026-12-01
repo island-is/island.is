@@ -134,4 +134,34 @@ describe('usePricingState', () => {
       [visitKey]: '-5',
     })
   })
+
+  it('does not convert while some visits have an amount and others do not', () => {
+    const other = { from: '2026-07-20', to: '2026-07-22' }
+    const { result, form } = setup({
+      visits: [visit, other],
+      pricing: {
+        method: 'perVisit',
+        perVisitAmounts: { [visitKey]: '3000' },
+      },
+    })
+
+    act(() => result.current.convertVisitsToMonthlyAmounts())
+
+    expect(form().getValues('pricing.method')).toBe('perVisit')
+    expect(form().getValues('pricing.perVisitAmounts')).toEqual({
+      [visitKey]: '3000',
+    })
+  })
+
+  it('switches to monthly pricing when no visit has an amount yet', () => {
+    const other = { from: '2026-07-20', to: '2026-07-22' }
+    const { result, form } = setup({
+      visits: [visit, other],
+      pricing: { method: 'perVisit', perVisitAmounts: {} },
+    })
+
+    act(() => result.current.changePricingMethod('monthly'))
+
+    expect(form().getValues('pricing.method')).toBe('monthly')
+  })
 })

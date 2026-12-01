@@ -1,5 +1,5 @@
 import { createApplication } from '@island.is/application/testing'
-import { buildSubmissionPayload } from './submission'
+import { buildSubmissionPayload, getSubmissionIssue } from './submission'
 import { getDateRangeKey } from './visits'
 
 describe('submission', () => {
@@ -107,5 +107,54 @@ describe('submission', () => {
     })
 
     expect(buildSubmissionPayload(application).nights).toEqual([])
+  })
+
+  describe('getSubmissionIssue', () => {
+    const answers = (values: Record<string, unknown>) => ({
+      year: '2026',
+      ...values,
+    })
+
+    it('accepts visits that lie within the reporting year', () => {
+      expect(
+        getSubmissionIssue(
+          answers({ visits: [{ from: '2026-07-30', to: '2026-08-02' }] }),
+        ),
+      ).toBeUndefined()
+    })
+
+    it('allows 1 January of the next year as the last checkout day', () => {
+      expect(
+        getSubmissionIssue(
+          answers({ visits: [{ from: '2026-12-30', to: '2027-01-01' }] }),
+        ),
+      ).toBeUndefined()
+      expect(
+        getSubmissionIssue(
+          answers({ visits: [{ from: '2026-12-30', to: '2027-01-02' }] }),
+        ),
+      ).toBe('visitsOutsideYear')
+    })
+
+    it('rejects a visit from another year', () => {
+      expect(
+        getSubmissionIssue(
+          answers({
+            visits: [
+              { from: '2026-07-01', to: '2026-07-02' },
+              { from: '2025-06-01', to: '2025-06-02' },
+            ],
+          }),
+        ),
+      ).toBe('visitsOutsideYear')
+    })
+
+    it('requires visits unless no overnight stays were declared', () => {
+      expect(getSubmissionIssue(answers({ visits: [] }))).toBe('noVisits')
+      expect(getSubmissionIssue(answers({}))).toBe('noVisits')
+      expect(
+        getSubmissionIssue(answers({ visits: [], noOvernightStays: ['true'] })),
+      ).toBeUndefined()
+    })
   })
 })

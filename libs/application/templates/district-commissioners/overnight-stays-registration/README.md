@@ -56,12 +56,19 @@ Gervimaður Færeyja (`0101302399`, phone `010-2399` on the dev identity server)
 has one home lodging in IS-DEV, `HG00016707` (Gervistaðir) for 2024.
 
 `submitApplication` validates the selected lodging and year against freshly
-fetched data and then sends the payload from `buildSubmissionPayload()` to
+fetched data, checks the visits with `getSubmissionIssue()` (see below) and
+then sends the payload from `buildSubmissionPayload()` to
 `POST /api/IslandISHeimagistingar` (“Skila inn yfirliti”). The payload
 contains the selected registration and year, advertisement URLs, monthly date
 ranges, number of nights, rental income and comments. The client converts it to
 Sýslumenn's shape: `year` and `month` as strings, each URL with
 `active: hasActiveAdvertisement`, and date ranges as UTC midnight timestamps.
+
+`getSubmissionIssue()` repeats what the form already blocks, because the
+answers come from the client and the schema validates one request's keys at a
+time: unless `noOvernightStays` is declared there must be at least one visit,
+and every visit must lie within the reporting year (1 January of the next year
+is allowed as the last checkout day). Otherwise the action fails with a 400.
 
 The action fails with a `TemplateApiError` when the request fails (500), or when
 Sýslumenn return an `error` or no receipt `id` (400). Sýslumenn's `error` text is

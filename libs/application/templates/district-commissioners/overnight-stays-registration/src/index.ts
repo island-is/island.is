@@ -16,6 +16,7 @@ export {
   buildSubmissionPayload,
   getHomeLodgingYear,
   getReportingYears,
+  getSubmissionIssue,
 } from './utils'
 
 export default template

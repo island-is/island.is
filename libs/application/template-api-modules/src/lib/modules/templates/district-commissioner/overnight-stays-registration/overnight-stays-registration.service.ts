@@ -5,6 +5,7 @@ import {
   errorMessages,
   getHomeLodgingYear,
   getReportingYears,
+  getSubmissionIssue,
   HomeLodging,
   OvernightStaySubmissionResponse,
 } from '@island.is/application/templates/district-commissioners/overnight-stays-registration'
@@ -110,6 +111,22 @@ export class OvernightStaysRegistrationService extends BaseTemplateApiService {
         {
           title: errorMessages.submissionFailedTitle,
           summary: errorMessages.submissionNotAllowedSummary,
+        },
+        400,
+      )
+    }
+
+    // The form blocks these, but the answers come from the client.
+    const submissionIssue = getSubmissionIssue(application.answers)
+
+    if (submissionIssue) {
+      throw new TemplateApiError(
+        {
+          title: errorMessages.submissionFailedTitle,
+          summary:
+            submissionIssue === 'noVisits'
+              ? errorMessages.noVisitsSummary
+              : errorMessages.visitsOutsideYearSummary,
         },
         400,
       )

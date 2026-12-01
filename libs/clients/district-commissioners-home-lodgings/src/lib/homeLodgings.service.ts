@@ -34,15 +34,6 @@ export class DistrictCommissionersHomeLodgingsService {
       return []
     }
 
-    // Debug level only: the response contains addresses, so it must not be
-    // logged in production where the level defaults to info. The body is read
-    // before the generated client drops fields that are not in the spec.
-    this.logger.debug(
-      `Raw IslandISHeimagistingar response: ${await response.raw
-        .clone()
-        .text()}`,
-    )
-
     const homeLodgings = await response.value()
     return homeLodgings.map(mapHomeLodgingDto).filter(isDefined)
   }

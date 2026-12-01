@@ -4,6 +4,7 @@ import { useLocale } from '@island.is/localization'
 import { applicationMessages as m } from '../lib/messages'
 import { PricingMethod } from '../lib/types'
 import {
+  getBlankPerVisitAmountKeys,
   getMonthBoundaryPairs,
   getMonthlyAmountsFromVisits,
   getMonthsWithNights,
@@ -82,11 +83,22 @@ export const usePricingState = () => {
       visitRanges: selectedVisits,
     })
 
-    if (negativeAmountKeys.length > 0) {
+    const blankAmountKeys = getBlankPerVisitAmountKeys({
+      perVisitAmounts,
+      visitRanges: selectedVisits,
+    })
+
+    if (negativeAmountKeys.length > 0 || blankAmountKeys.length > 0) {
       negativeAmountKeys.forEach((key) => {
         setError(`pricing.perVisitAmounts.${key}`, {
           type: 'manual',
           message: formatMessage(m.pricingAmountInvalid),
+        })
+      })
+      blankAmountKeys.forEach((key) => {
+        setError(`pricing.perVisitAmounts.${key}`, {
+          type: 'manual',
+          message: formatMessage(m.pricingAmountRequired),
         })
       })
       return

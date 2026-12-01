@@ -166,3 +166,25 @@ export const getStaleAmountKeys = ({
       .map((key) => `pricing.perVisitAmounts.${key}`),
   ]
 }
+
+const isBlankAmount = (value: string | number | undefined) =>
+  value === undefined || (typeof value === 'string' && value.trim() === '')
+
+/**
+ * Returns the selected visit keys that have no amount, but only when at least
+ * one other visit has one. Converting such a mix would silently drop the
+ * blank visits from the monthly totals; when no visit has an amount there is
+ * nothing to lose.
+ */
+export const getBlankPerVisitAmountKeys = ({
+  perVisitAmounts,
+  visitRanges,
+}: {
+  perVisitAmounts: Record<string, string | number>
+  visitRanges: OvernightStayDateRange[]
+}): string[] => {
+  const keys = visitRanges.map(getDateRangeKey)
+  const blankKeys = keys.filter((key) => isBlankAmount(perVisitAmounts[key]))
+
+  return blankKeys.length < keys.length ? blankKeys : []
+}

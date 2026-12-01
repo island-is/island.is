@@ -725,6 +725,19 @@ export const errorMessages = defineMessages({
     description:
       'Summary shown when the lodging or year can no longer be submitted',
   },
+  noVisitsSummary: {
+    id: 'osr.application:error.noVisitsSummary',
+    defaultMessage:
+      'Engar gistinætur eru skráðar. Veldu gistinætur eða merktu við að engar gistinætur hafi verið á árinu.',
+    description:
+      'Summary shown when nothing is reported and no stays were declared',
+  },
+  visitsOutsideYearSummary: {
+    id: 'osr.application:error.visitsOutsideYearSummary',
+    defaultMessage:
+      'Gistinætur eru utan þess árs sem yfirlitið nær til. Veldu árið og gistinæturnar aftur.',
+    description: 'Summary shown when a visit lies outside the reporting year',
+  },
   submissionFailedSummary: {
     id: 'osr.application:error.submissionFailedSummary',
     defaultMessage:

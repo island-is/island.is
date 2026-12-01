@@ -1,5 +1,6 @@
 import { createApplication } from '@island.is/application/testing'
 import {
+  getBlankPerVisitAmountKeys,
   getMonthlyAmountsFromVisits,
   getNegativePerVisitAmountKeys,
   getStaleAmountKeys,
@@ -154,5 +155,41 @@ describe('pricing', () => {
         visits: [],
       }),
     ).toEqual(['pricing.monthlyAmounts.month6'])
+  })
+
+  it('finds visits without an amount only when another visit has one', () => {
+    const first = { from: '2026-07-10', to: '2026-07-12' }
+    const second = { from: '2026-07-20', to: '2026-07-22' }
+    const visitRanges = [first, second]
+
+    expect(
+      getBlankPerVisitAmountKeys({
+        perVisitAmounts: { [getDateRangeKey(first)]: '1000' },
+        visitRanges,
+      }),
+    ).toEqual([getDateRangeKey(second)])
+    expect(
+      getBlankPerVisitAmountKeys({
+        perVisitAmounts: {
+          [getDateRangeKey(first)]: '1000',
+          [getDateRangeKey(second)]: '  ',
+        },
+        visitRanges,
+      }),
+    ).toEqual([getDateRangeKey(second)])
+    // A zero is an amount the applicant entered, not a blank.
+    expect(
+      getBlankPerVisitAmountKeys({
+        perVisitAmounts: {
+          [getDateRangeKey(first)]: '0',
+          [getDateRangeKey(second)]: '1000',
+        },
+        visitRanges,
+      }),
+    ).toEqual([])
+    // Nothing entered at all: nothing would be lost by converting.
+    expect(
+      getBlankPerVisitAmountKeys({ perVisitAmounts: {}, visitRanges }),
+    ).toEqual([])
   })
 })

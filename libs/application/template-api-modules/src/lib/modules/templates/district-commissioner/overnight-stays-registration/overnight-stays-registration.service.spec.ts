@@ -37,7 +37,10 @@ const auth = createCurrentUser({
   scope: ['@island.is/applications:write'],
 })
 
-const createActionProps = (year = '2024'): TemplateApiModuleActionProps => ({
+const createActionProps = (
+  year = '2024',
+  answers: Record<string, unknown> = {},
+): TemplateApiModuleActionProps => ({
   application: createApplication({
     typeId: ApplicationTypes.OVERNIGHT_STAYS_REGISTRATION,
     answers: {
@@ -50,6 +53,7 @@ const createActionProps = (year = '2024'): TemplateApiModuleActionProps => ({
         monthlyAmounts: { month6: '20000' },
       },
       comments: 'Athugasemd',
+      ...answers,
     },
   }),
   auth,
@@ -186,6 +190,43 @@ describe('OvernightStaysRegistrationService', () => {
       expect(
         mockHomeLodgingsService.submitOvernightStays,
       ).not.toHaveBeenCalled()
+    })
+
+    it('does not submit visits outside the reporting year', async () => {
+      await expectTemplateApiError(
+        service.submitApplication(
+          createActionProps('2024', {
+            visits: [{ from: '2023-07-30', to: '2023-08-01' }],
+          }),
+        ),
+        400,
+        errorMessages.visitsOutsideYearSummary,
+      )
+      expect(
+        mockHomeLodgingsService.submitOvernightStays,
+      ).not.toHaveBeenCalled()
+    })
+
+    it('does not submit without visits unless no stays were declared', async () => {
+      await expectTemplateApiError(
+        service.submitApplication(createActionProps('2024', { visits: [] })),
+        400,
+        errorMessages.noVisitsSummary,
+      )
+      expect(
+        mockHomeLodgingsService.submitOvernightStays,
+      ).not.toHaveBeenCalled()
+
+      mockHomeLodgingsService.submitOvernightStays.mockResolvedValue({
+        id: 'receipt-2',
+        submittedAt: '2026-11-26T10:00:00.000Z',
+      })
+
+      await expect(
+        service.submitApplication(
+          createActionProps('2024', { visits: [], noOvernightStays: ['true'] }),
+        ),
+      ).resolves.toMatchObject({ id: 'receipt-2' })
     })
 
     it('logs the error returned by Sýslumenn and shows a generic message', async () => {

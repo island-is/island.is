@@ -44,29 +44,32 @@ const rangesOverlap = (first: CalendarDateRange, second: CalendarDateRange) =>
   first.from < second.to && second.from < first.to
 
 /**
- * Adds a range and merges it with every range it overlaps. Ranges that only
- * touch, where one ends on the day the next starts, are kept apart.
+ * Adds a range and merges it with every range it overlaps, directly or through
+ * other overlapping ranges, so the result never contains overlaps even when
+ * `ranges` already did. Ranges that only touch, where one ends on the day the
+ * next starts, are kept apart.
  */
 export const addRange = (
   ranges: readonly CalendarDateRange[],
   range: CalendarDateRange,
-): CalendarDateRange[] => {
-  let merged = range
-  const separate: CalendarDateRange[] = []
+): CalendarDateRange[] =>
+  sortRanges([...ranges, range]).reduce<CalendarDateRange[]>(
+    (result, current) => {
+      const last = result[result.length - 1]
 
-  for (const existing of ranges) {
-    if (rangesOverlap(existing, merged)) {
-      merged = {
-        from: existing.from < merged.from ? existing.from : merged.from,
-        to: existing.to > merged.to ? existing.to : merged.to,
+      if (last && rangesOverlap(last, current)) {
+        result[result.length - 1] = {
+          from: last.from,
+          to: last.to > current.to ? last.to : current.to,
+        }
+      } else {
+        result.push(current)
       }
-    } else {
-      separate.push(existing)
-    }
-  }
 
-  return sortRanges([...separate, merged])
-}
+      return result
+    },
+    [],
+  )
 
 export const sortRanges = (
   ranges: readonly CalendarDateRange[],
