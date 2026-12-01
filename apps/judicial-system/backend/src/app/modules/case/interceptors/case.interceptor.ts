@@ -757,7 +757,7 @@ const stripDefendantVerdictDetailsForDefenceUser = (
       openedByPrisonAdminDate: undefined,
       closedWithoutEnforcementDate: undefined,
       eventLogs: defendant.eventLogs?.filter(
-        (eventLog) =>
+        (eventLog: { eventType: DefendantEventType }) =>
           !DEFENDANT_VERDICT_SERVICE_EVENT_TYPES.has(eventLog.eventType),
       ),
     }
