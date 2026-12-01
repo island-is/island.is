@@ -64,6 +64,10 @@ export const SharedNamespaceTranslationWorkspace = () => {
     skip: !namespace || !introspection,
   })
 
+  const { forbiddenError, otherError: translationsLoadError } =
+    splitTranslationsForbiddenError(translationsError)
+  const loadError = error ?? forbiddenError
+
   const translationRows = translationsData?.applicationTranslations
 
   const persistedByKey = useMemo(
@@ -110,6 +114,7 @@ export const SharedNamespaceTranslationWorkspace = () => {
     editedValues,
     persistedByKey,
     hasUnsavedChanges,
+    translationsLoadFailed: Boolean(translationsLoadError),
     clearEditedValues,
     clearSavedEditedValues,
     refetchTranslations,
@@ -126,10 +131,6 @@ export const SharedNamespaceTranslationWorkspace = () => {
     () => filterMessageDescriptorsBySearch(messageDescriptors, searchValue),
     [messageDescriptors, searchValue],
   )
-
-  const { forbiddenError, otherError: translationsLoadError } =
-    splitTranslationsForbiddenError(translationsError)
-  const loadError = error ?? forbiddenError
 
   const isWorkspaceReady =
     Boolean(introspection) &&

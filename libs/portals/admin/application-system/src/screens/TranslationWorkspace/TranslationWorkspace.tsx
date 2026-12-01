@@ -97,6 +97,7 @@ export const TranslationWorkspace = () => {
     editedValues,
     persistedByKey,
     hasUnsavedChanges,
+    translationsLoadFailed: Boolean(translationsLoadError),
     clearEditedValues,
     clearSavedEditedValues,
     refetchTranslations,

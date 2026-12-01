@@ -24,6 +24,7 @@ type UseTranslationWorkspacePersistenceArgs = {
   editedValues: EditedTranslations
   persistedByKey: PersistedByKey
   hasUnsavedChanges: boolean
+  translationsLoadFailed: boolean
   clearEditedValues: () => void
   clearSavedEditedValues: (
     saved: Array<{
@@ -43,6 +44,7 @@ export const useTranslationWorkspacePersistence = ({
   editedValues,
   persistedByKey,
   hasUnsavedChanges,
+  translationsLoadFailed,
   clearEditedValues,
   clearSavedEditedValues,
   refetchTranslations,
@@ -133,6 +135,15 @@ export const useTranslationWorkspacePersistence = ({
 
     if (translationsToSave.length === 0) return true
 
+    if (translationsLoadFailed) {
+      toast.error(
+        formatMessage(m.translationSaveFailed, {
+          detail: formatMessage(m.translationSaveBlockedLoadFailed),
+        }),
+      )
+      return false
+    }
+
     setSaving(true)
     try {
       const { data: mutationData } = await bulkUpdate({
@@ -143,7 +154,9 @@ export const useTranslationWorkspacePersistence = ({
         mutationData?.bulkUpdateApplicationTranslations &&
         mutationData.bulkUpdateApplicationTranslations.length > 0
       ) {
-        await refetchTranslations()
+        await refetchTranslations().catch((err) =>
+          console.error('refetch after save failed', err),
+        )
         clearSavedEditedValues(translationsToSave)
         toast.success(formatMessage(m.translationSave))
         return true
@@ -167,6 +180,7 @@ export const useTranslationWorkspacePersistence = ({
     editedValues,
     persistedByKey,
     namespace,
+    translationsLoadFailed,
     formatMessage,
     bulkUpdate,
     refetchTranslations,

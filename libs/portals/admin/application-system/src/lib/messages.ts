@@ -336,6 +336,11 @@ export const m = defineMessages({
     id: 'admin-portal.application-system:translationSaveFailed',
     defaultMessage: 'Ekki tókst að vista. {detail}',
   },
+  translationSaveBlockedLoadFailed: {
+    id: 'admin-portal.application-system:translationSaveBlockedLoadFailed',
+    defaultMessage:
+      'Vistaðir textastrengir voru ekki sóttir og því er ekki hægt að vista breytingar.',
+  },
   translationSaveNoData: {
     id: 'admin-portal.application-system:translationSaveNoData',
     defaultMessage: 'Engin gögn komu til baka frá vefþjónustu.',
