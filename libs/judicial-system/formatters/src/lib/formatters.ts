@@ -84,10 +84,43 @@ export const caseFileDownloadName = (
   return `${display}${extension}`
 }
 
+// Built without a regex-literal \x00-\x1F range so eslint no-control-regex passes.
+const WINDOWS_ILLEGAL_FILENAME_CHARS = new RegExp(
+  `[<>:"|?*${String.fromCharCode(0)}-${String.fromCharCode(31)}]`,
+  'g',
+)
+
+// Windows reserves these basenames in every directory (with or without extension).
+const WINDOWS_RESERVED_DEVICE_NAMES = new Set([
+  'CON',
+  'PRN',
+  'AUX',
+  'NUL',
+  'COM1',
+  'COM2',
+  'COM3',
+  'COM4',
+  'COM5',
+  'COM6',
+  'COM7',
+  'COM8',
+  'COM9',
+  'LPT1',
+  'LPT2',
+  'LPT3',
+  'LPT4',
+  'LPT5',
+  'LPT6',
+  'LPT7',
+  'LPT8',
+  'LPT9',
+])
+
 /**
  * Keep a zip entry as a single path segment so unzip cannot write outside the
  * extraction directory via `/`, `\` or `..` in a renamed display name.
- * Also replace characters Windows does not allow in file names.
+ * Also replace characters Windows does not allow in file names, and avoid
+ * reserved device basenames that Windows cannot extract (CON, LPT1, …).
  */
 export const sanitizeZipEntryName = (name: string): string => {
   const flattened = name
@@ -97,10 +130,22 @@ export const sanitizeZipEntryName = (name: string): string => {
     .join('_')
 
   const cleaned = flattened
-    .replace(/[<>:"|?*\x00-\x1F]/g, '_')
+    .replace(WINDOWS_ILLEGAL_FILENAME_CHARS, '_')
     .replace(/[. ]+$/, '')
 
-  return cleaned || 'file'
+  if (!cleaned) {
+    return 'file'
+  }
+
+  const extensionMatch = /\.[^.]+$/.exec(cleaned)
+  const extension = extensionMatch?.[0] ?? ''
+  const stem = extension ? cleaned.slice(0, -extension.length) : cleaned
+
+  if (WINDOWS_RESERVED_DEVICE_NAMES.has(stem.toUpperCase())) {
+    return `_${cleaned}`
+  }
+
+  return cleaned
 }
 
 const NON_PRINTABLE_ASCII = /[^\x20-\x7E]/g

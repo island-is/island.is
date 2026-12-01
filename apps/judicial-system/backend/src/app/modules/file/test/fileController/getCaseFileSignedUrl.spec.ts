@@ -322,14 +322,16 @@ describe('FileController - Get case file signed url', () => {
         name: 'kkslsls.pdf',
         userGeneratedFilename: 'Gagn',
       } as CaseFile
-      const mockObjectExists = mockAwsS3Service.objectExists as jest.Mock
-      mockObjectExists.mockResolvedValueOnce(true)
+      // Mirror the completed-appeal setup: do not stack another objectExists
+      // once on top of the describe beforeEach (that exhausted the mock in CI).
       const mockGetConfirmedSignedUrl =
         mockAwsS3Service.getConfirmedIndictmentCaseSignedUrl as jest.Mock
       mockGetConfirmedSignedUrl.mockResolvedValueOnce(url)
 
-      await givenWhenThen(caseId, theCase, fileId, renamedFile)
+      const then = await givenWhenThen(caseId, theCase, fileId, renamedFile)
 
+      expect(then.error).toBeUndefined()
+      expect(then.result).toEqual({ url })
       expect(
         mockAwsS3Service.getConfirmedIndictmentCaseSignedUrl,
       ).toHaveBeenCalledWith(

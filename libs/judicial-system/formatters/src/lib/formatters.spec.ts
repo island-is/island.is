@@ -81,6 +81,12 @@ describe('sanitizeZipEntryName', () => {
   it('falls back when the name is only traversal', () => {
     expect(sanitizeZipEntryName('../..')).toBe('file')
   })
+
+  it('prefixes Windows reserved device basenames', () => {
+    expect(sanitizeZipEntryName('CON')).toBe('_CON')
+    expect(sanitizeZipEntryName('con.pdf')).toBe('_con.pdf')
+    expect(sanitizeZipEntryName('LPT1.txt')).toBe('_LPT1.txt')
+  })
 })
 
 describe('buildInlineContentDisposition', () => {
