@@ -103,7 +103,58 @@ describe('NationalRegistryV3ApplicationsClientService', () => {
 
       await expect(
         service.getCohabitationInfo(user.nationalId, user),
-      ).rejects.toBeDefined()
+      ).rejects.toMatchObject({ status: 500 })
+    })
+  })
+
+  describe('204 No Content from other endpoints', () => {
+    const childId = '1111111119'
+
+    beforeEach(() => {
+      fetchApi.mockResolvedValue(new Response(null, { status: 204 }))
+    })
+
+    it.each<[string, () => Promise<unknown>, unknown]>([
+      ['getMyCustodians', () => service.getMyCustodians(user), []],
+      ['getCustodyChildren', () => service.getCustodyChildren(user), []],
+      ['getLegalParents', () => service.getLegalParents(user), []],
+      [
+        'getChildResidenceParent',
+        () => service.getChildResidenceParent(user, childId),
+        [],
+      ],
+      [
+        'getChildDomicileParent',
+        () => service.getChildDomicileParent(user, childId),
+        [],
+      ],
+      [
+        'getOtherCustodyParents',
+        () => service.getOtherCustodyParents(user, childId),
+        [],
+      ],
+      [
+        'getCohabitants',
+        () => service.getCohabitants(user.nationalId, user),
+        [],
+      ],
+      [
+        'getCohabitantsDetailed',
+        () => service.getCohabitantsDetailed(user.nationalId, user),
+        null,
+      ],
+      [
+        'getIndividual',
+        () => service.getIndividual(user.nationalId, user),
+        null,
+      ],
+      [
+        'getCitizenship',
+        () => service.getCitizenship(user.nationalId, user),
+        null,
+      ],
+    ])('%s returns an empty result', async (_name, call, expected) => {
+      await expect(call()).resolves.toEqual(expected)
     })
   })
 })
