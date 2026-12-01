@@ -730,6 +730,11 @@ const getDefenceUserRepresentedDefendantIds = (
   return defendantIds
 }
 
+const DEFENDANT_VERDICT_SERVICE_EVENT_TYPES = new Set<DefendantEventType>([
+  DefendantEventType.VERDICT_SERVICE_CERTIFICATE_DELIVERED_TO_POLICE,
+  DefendantEventType.VERDICT_DELIVERED_TO_NATIONAL_COMMISSIONERS_OFFICE,
+])
+
 const stripDefendantVerdictDetailsForDefenceUser = (
   defendants: ReturnType<typeof transformDefendants>,
   representedDefendantIds: Set<string>,
@@ -749,6 +754,12 @@ const stripDefendantVerdictDetailsForDefenceUser = (
       verdictAppealDeadline: undefined,
       isVerdictAppealDeadlineExpired: undefined,
       sentToPrisonAdminDate: undefined,
+      openedByPrisonAdminDate: undefined,
+      closedWithoutEnforcementDate: undefined,
+      eventLogs: defendant.eventLogs?.filter(
+        (eventLog) =>
+          !DEFENDANT_VERDICT_SERVICE_EVENT_TYPES.has(eventLog.eventType),
+      ),
     }
   })
 

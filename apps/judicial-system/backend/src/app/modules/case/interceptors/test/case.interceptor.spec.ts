@@ -145,11 +145,53 @@ describe('CaseInterceptor - defence verdict detail visibility', () => {
       isDefenderChoiceConfirmed: fields.isDefenderChoiceConfirmed ?? true,
       isAppealDefenderConfirmed: fields.isAppealDefenderConfirmed ?? false,
       appealDefenderNationalId: fields.appealDefenderNationalId,
+      eventLogs: [
+        {
+          eventType: DefendantEventType.SENT_TO_PRISON_ADMIN,
+          created: new Date('2026-06-03T10:00:00.000Z'),
+        },
+        {
+          eventType: DefendantEventType.OPENED_BY_PRISON_ADMIN,
+          created: new Date('2026-06-04T10:00:00.000Z'),
+        },
+        {
+          eventType: DefendantEventType.CLOSED_WITHOUT_ENFORCEMENT,
+          created: new Date('2026-06-05T10:00:00.000Z'),
+        },
+        {
+          eventType:
+            DefendantEventType.VERDICT_SERVICE_CERTIFICATE_DELIVERED_TO_POLICE,
+          created: new Date('2026-06-06T10:00:00.000Z'),
+        },
+        {
+          eventType:
+            DefendantEventType.VERDICT_DELIVERED_TO_NATIONAL_COMMISSIONERS_OFFICE,
+          created: new Date('2026-06-07T10:00:00.000Z'),
+        },
+      ],
     }),
     eventLogs: [
       {
         eventType: DefendantEventType.SENT_TO_PRISON_ADMIN,
         created: new Date('2026-06-03T10:00:00.000Z'),
+      },
+      {
+        eventType: DefendantEventType.OPENED_BY_PRISON_ADMIN,
+        created: new Date('2026-06-04T10:00:00.000Z'),
+      },
+      {
+        eventType: DefendantEventType.CLOSED_WITHOUT_ENFORCEMENT,
+        created: new Date('2026-06-05T10:00:00.000Z'),
+      },
+      {
+        eventType:
+          DefendantEventType.VERDICT_SERVICE_CERTIFICATE_DELIVERED_TO_POLICE,
+        created: new Date('2026-06-06T10:00:00.000Z'),
+      },
+      {
+        eventType:
+          DefendantEventType.VERDICT_DELIVERED_TO_NATIONAL_COMMISSIONERS_OFFICE,
+        created: new Date('2026-06-07T10:00:00.000Z'),
       },
     ],
     verdicts: [
@@ -159,7 +201,7 @@ describe('CaseInterceptor - defence verdict detail visibility', () => {
       },
     ],
     isSentToPrisonAdmin: true,
-    isClosedWithoutEnforcement: false,
+    isClosedWithoutEnforcement: true,
     policeCaseNumbers: [],
     connectedCases: [],
   })
@@ -208,25 +250,38 @@ describe('CaseInterceptor - defence verdict detail visibility', () => {
       defendants: {
         id: string
         verdict?: { id: string }
-        sentToPrisonAdminDate?: string
+        sentToPrisonAdminDate?: Date
+        openedByPrisonAdminDate?: Date
+        closedWithoutEnforcementDate?: Date
+        eventLogs?: { eventType: DefendantEventType }[]
       }[]
     }
 
-    expect(
-      result.defendants.find((d) => d.id === 'own_defendant')?.verdict,
-    ).toEqual(expect.objectContaining({ id: 'own_defendant_verdict' }))
-    expect(
-      result.defendants.find((d) => d.id === 'own_defendant')
-        ?.sentToPrisonAdminDate,
-    ).toBeDefined()
+    const own = result.defendants.find((d) => d.id === 'own_defendant')
+    const other = result.defendants.find((d) => d.id === 'other_defendant')
 
-    expect(
-      result.defendants.find((d) => d.id === 'other_defendant')?.verdict,
-    ).toBeUndefined()
-    expect(
-      result.defendants.find((d) => d.id === 'other_defendant')
-        ?.sentToPrisonAdminDate,
-    ).toBeUndefined()
+    expect(own?.verdict).toEqual(
+      expect.objectContaining({ id: 'own_defendant_verdict' }),
+    )
+    expect(own?.sentToPrisonAdminDate).toBeDefined()
+    expect(own?.openedByPrisonAdminDate).toBeDefined()
+    expect(own?.closedWithoutEnforcementDate).toBeDefined()
+    expect(own?.eventLogs?.map((log) => log.eventType)).toEqual(
+      expect.arrayContaining([
+        DefendantEventType.VERDICT_SERVICE_CERTIFICATE_DELIVERED_TO_POLICE,
+        DefendantEventType.VERDICT_DELIVERED_TO_NATIONAL_COMMISSIONERS_OFFICE,
+      ]),
+    )
+
+    expect(other?.verdict).toBeUndefined()
+    expect(other?.sentToPrisonAdminDate).toBeUndefined()
+    expect(other?.openedByPrisonAdminDate).toBeUndefined()
+    expect(other?.closedWithoutEnforcementDate).toBeUndefined()
+    expect(other?.eventLogs?.map((log) => log.eventType)).toEqual([
+      DefendantEventType.SENT_TO_PRISON_ADMIN,
+      DefendantEventType.OPENED_BY_PRISON_ADMIN,
+      DefendantEventType.CLOSED_WITHOUT_ENFORCEMENT,
+    ])
   })
 
   it('keeps verdict details for a confirmed appeal defender of that defendant', async () => {
