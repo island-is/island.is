@@ -10,11 +10,6 @@ import type { IconMapIcon } from '@island.is/island-ui/core'
 import { theme } from '@island.is/island-ui/theme'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import { LinkResolver } from '@island.is/portals/my-pages/core'
-// import {
-//   COAT_OF_ARMS,
-//   resolveLink,
-//   useMarkUserNotificationAsReadMutation,
-// } from '@island.is/portals/my-pages/information'
 import cn from 'classnames'
 import { useWindowSize } from 'react-use'
 import * as styles from './NotificationLine.css'
@@ -57,8 +52,9 @@ interface Props {
     sender: NotificationSender
     category: NotificationCategory
   }
-  onClickCallback: () => void
+  onClickCallback?: () => void
   compact?: boolean
+  fallbackHref?: string
 }
 
 export const NotificationLine = ({
@@ -66,6 +62,7 @@ export const NotificationLine = ({
   data,
   onClickCallback,
   compact = false,
+  fallbackHref = '',
 }: Props) => {
   useNamespaces('sp.notification-line')
   const { formatMessage, locale } = useLocale()
@@ -88,9 +85,6 @@ export const NotificationLine = ({
 
   const isMobile = width < theme.breakpoints.md
 
-  // const date = data.metadata?.created
-  //   ? formatDateFns(new Date(data.metadata.created), 'd. MMM')
-  //   : ''
   const date = data.metadata?.created
     ? getRelativeDate(data.metadata.created)
     : ''
@@ -162,10 +156,10 @@ export const NotificationLine = ({
     <Box className={styles.lineWrapper}>
       <LinkResolver
         className={styles.link}
-        href={resolveLink(data.message?.link)}
+        href={resolveLink(data.message?.link) || fallbackHref}
         callback={() => {
           markAsRead({ variables: { id } })
-          onClickCallback()
+          onClickCallback?.()
         }}
       >
         <Box

@@ -9,6 +9,7 @@ import { useLocale, useNamespaces } from '@island.is/localization'
 import { AvatarImage, LinkResolver, m } from '@island.is/portals/my-pages/core'
 import { RequestDelegationButton } from '@island.is/portals/core'
 import { useUserInfo } from '@island.is/react-spa/bff'
+import { Features, useFeatureFlag } from '@island.is/react/feature-flags'
 import { Problem } from '@island.is/react-spa/shared'
 import {
   hasNotificationScopes,
@@ -71,6 +72,10 @@ export const NotificationsBox = ({
 }: Props) => {
   useNamespaces('sp.information-notifications')
   const { formatMessage, lang } = useLocale()
+  const { value: isNewNotificationLineEnabled } = useFeatureFlag(
+    Features.isServicePortalNewNotificationLineEnabled,
+    false,
+  )
   const userInfo = useUserInfo()
   const hasDelegationAccess = hasNotificationScopes(userInfo?.scopes)
 
@@ -83,8 +88,6 @@ export const NotificationsBox = ({
     },
     skip: !hasDelegationAccess,
   })
-
-  console.log('has delegation access', hasDelegationAccess)
 
   const notifications = data?.userNotificationsOverview?.data ?? []
 
@@ -191,102 +194,97 @@ export const NotificationsBox = ({
           <Problem type="no_data" size="small" noBorder />
         )}
 
-      {!loading && hasDelegationAccess && !error && (
-        <Stack space={1}>
-          {notifications.map((item) => (
-            <NotificationLine
-              key={item.metadata.created ?? i}
-              id={item.id}
-              onClickCallback={handleNotificationClick}
-              data={item}
-              compact
-            />
-          ))}
-        </Stack>
+      {!loading &&
+        hasDelegationAccess &&
+        !error &&
+        isNewNotificationLineEnabled && (
+          <Stack space={1}>
+            {notifications.map((item) => (
+              <NotificationLine
+                key={item.notificationId}
+                id={item.id}
+                data={item}
+                compact
+                fallbackHref={InformationPaths.Notifications}
+              />
+            ))}
+          </Stack>
+        )}
 
-        // {!loading &&
-        //   hasDelegationAccess &&
-        //   !error &&
-        //   notifications.map((item) => (
-        // {
-        //   const href =
-        //     resolveLink(item.message.link) || InformationPaths.Notifications
+      {!loading &&
+        hasDelegationAccess &&
+        !error &&
+        !isNewNotificationLineEnabled &&
+        notifications.map((item) => {
+          const href =
+            resolveLink(item.message.link) || InformationPaths.Notifications
 
-        //   const unread = !item.metadata.read
-        //   const content = (
-        //     <Box
-        //       display="flex"
-        //       alignItems="center"
-        //       columnGap={2}
-        //       paddingY={2}
-        //       paddingLeft={[1, 1, 2]}
-        //       paddingRight={2}
-        //       borderTopWidth="standard"
-        //       borderColor="blue200"
-        //       className={unread ? styles.unreadRow : undefined}
-        //     >
-        //       <AvatarImage
-        //         img={item.sender?.logoUrl ?? COAT_OF_ARMS}
-        //         background={unread ? 'white' : 'blue100'}
-        //         imageClass={styles.notificationSenderLogoImage}
-        //         as="div"
-        //       />
-        //       <Box flexGrow={1} overflow="hidden">
-        //         <Text>Ble</Text>
-        //         <Box
-        //           display="flex"
-        //           justifyContent="spaceBetween"
-        //           alignItems="center"
-        //           columnGap={2}
-        //         >
-        //           <Box overflow="hidden">
-        //             <Text variant="medium" truncate>
-        //               {item.message.title}
-        //             </Text>
-        //           </Box>
-        //           {item.metadata.created && (
-        //             <Box flexShrink={0}>
-        //               <Text variant="medium" color="dark400">
-        //                 {new Date(item.metadata.created).toLocaleDateString(
-        //                   lang,
-        //                   { day: '2-digit', month: '2-digit', year: 'numeric' },
-        //                 )}
-        //               </Text>
-        //             </Box>
-        //           )}
-        //         </Box>
-        //         {item.message.displayBody && (
-        //           <Text
-        //             color="blue400"
-        //             fontWeight={unread ? 'medium' : 'regular'}
-        //             truncate
-        //           >
-        //             {item.message.displayBody}
-        //           </Text>
-        //         )}
-        //       </Box>
-        //     </Box>
-        //   )
+          const unread = !item.metadata.read
+          const content = (
+            <Box
+              display="flex"
+              alignItems="center"
+              columnGap={2}
+              paddingY={2}
+              paddingLeft={[1, 1, 2]}
+              paddingRight={2}
+              borderTopWidth="standard"
+              borderColor="blue200"
+              className={unread ? styles.unreadRow : undefined}
+            >
+              <AvatarImage
+                img={item.sender?.logoUrl ?? COAT_OF_ARMS}
+                background={unread ? 'white' : 'blue100'}
+                imageClass={styles.notificationSenderLogoImage}
+                as="div"
+              />
+              <Box flexGrow={1} overflow="hidden">
+                <Box
+                  display="flex"
+                  justifyContent="spaceBetween"
+                  alignItems="center"
+                  columnGap={2}
+                >
+                  <Box overflow="hidden">
+                    <Text variant="medium" truncate>
+                      {item.message.title}
+                    </Text>
+                  </Box>
+                  {item.metadata.created && (
+                    <Box flexShrink={0}>
+                      <Text variant="medium" color="dark400">
+                        {new Date(item.metadata.created).toLocaleDateString(
+                          lang,
+                          { day: '2-digit', month: '2-digit', year: 'numeric' },
+                        )}
+                      </Text>
+                    </Box>
+                  )}
+                </Box>
+                {item.message.displayBody && (
+                  <Text
+                    color="blue400"
+                    fontWeight={unread ? 'medium' : 'regular'}
+                    truncate
+                  >
+                    {item.message.displayBody}
+                  </Text>
+                )}
+              </Box>
+            </Box>
+          )
 
-        //   return (
-        //     <LinkResolver
-        //       key={item.notificationId}
-        //       href={href}
-        //       className={styles.notificationLink}
-        //       callback={() => handleNotificationClick(item.id)}
-        //     >
-        //       {content}
-        //     </LinkResolver>
-        //   )
-        // }
-        //   <NotificationLineThin
-        //     key={item.metadata.created ?? i}
-        //     id={item.id}
-        //     onClickCallback={handleNotificationClick}
-        //     data={item}
-        //   />
-        // )
-      )}
+          return (
+            <LinkResolver
+              key={item.notificationId}
+              href={href}
+              className={styles.notificationLink}
+              callback={() => handleNotificationClick(item.id)}
+            >
+              {content}
+            </LinkResolver>
+          )
+        })}
     </Box>
   )
 }

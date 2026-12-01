@@ -28,13 +28,18 @@ import { mInformationNotifications } from '../../lib/messages'
 import { InformationPaths } from '../../lib/paths'
 import { COAT_OF_ARMS, resolveLink } from '../../utils/notificationLinkResolver'
 import { useUserInfo } from '@island.is/react-spa/bff'
-import { NotificationLine } from '@/components/NotificationLine/NotificationLine'
+import { Features, useFeatureFlag } from '@island.is/react/feature-flags'
+import { NotificationLine } from '../../components/NotificationLine/NotificationLine'
 
 const DEFAULT_PAGE_SIZE = 5
 
 const UserNotifications = () => {
   useNamespaces('sp.information-notifications')
   const { formatMessage, lang } = useLocale()
+  const { value: isNewNotificationLineEnabled } = useFeatureFlag(
+    Features.isServicePortalNewNotificationLineEnabled,
+    false,
+  )
   const [loadingMore, setLoadingMore] = useState(false)
   const userInfo = useUserInfo()
   const isCompany = userInfo.profile?.subjectType === 'legalEntity'
@@ -151,44 +156,39 @@ const UserNotifications = () => {
         )}
 
         {!loading &&
-          data?.userNotifications?.data.map((item) => (
-            //TODO: Replace with Island UI Card when it supports images
-            // <ActionCard
-            //   heading={item.message.title}
-            //   text={item.message.displayBody}
-            //   backgroundColor={item.metadata.read ? undefined : 'blueberry'}
-            //   cta={{
-            //     label: formatMessage(m.seeDetails),
-            //     variant: 'text',
-            //     url: resolveLink(item.message.link),
-            //     hide: !item.message.link.url,
-            //     callback: () =>
-            //       postMarkAsRead({
-            //         variables: {
-            //           id: item.id,
-            //         },
-            //       }),
-            //   }}
-            //   image={{
-            //     type: 'circle',
-            //     url: item.sender?.logoUrl ?? COAT_OF_ARMS,
-            //     active: !item.metadata.read,
-            //   }}
-            //   key={item.notificationId}
-            // />
-            <NotificationLine
-              key={item.metadata.created}
-              id={item.id}
-              onClickCallback={() =>
-                postMarkAsRead({
-                  variables: {
-                    id: item.id,
-                  },
-                })
-              }
-              data={item}
-            />
-          ))}
+          data?.userNotifications?.data.map((item) =>
+            isNewNotificationLineEnabled ? (
+              <NotificationLine
+                key={item.notificationId}
+                id={item.id}
+                data={item}
+              />
+            ) : (
+              <ActionCard
+                heading={item.message.title}
+                text={item.message.displayBody}
+                backgroundColor={item.metadata.read ? undefined : 'blueberry'}
+                cta={{
+                  label: formatMessage(m.seeDetails),
+                  variant: 'text',
+                  url: resolveLink(item.message.link),
+                  hide: !item.message.link.url,
+                  callback: () =>
+                    postMarkAsRead({
+                      variables: {
+                        id: item.id,
+                      },
+                    }),
+                }}
+                image={{
+                  type: 'circle',
+                  url: item.sender?.logoUrl ?? COAT_OF_ARMS,
+                  active: !item.metadata.read,
+                }}
+                key={item.notificationId}
+              />
+            ),
+          )}
         {loadingMore && <CardLoader />}
         {data?.userNotifications?.pageInfo.hasNextPage ? (
           <Box
