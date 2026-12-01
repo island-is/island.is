@@ -22,8 +22,8 @@ import {
 } from '@/app/+native-intent'
 import {
   authStore,
-  clearLockScreenSuppression,
-  suppressLockScreen,
+  clearInactiveHold,
+  holdLockOnInactive,
   useAuthStore,
 } from '@/stores/auth-store'
 import { APP_LOCK_TIMEOUT_MS } from '@/constants/auth'
@@ -128,10 +128,12 @@ export default function AppLockScreen() {
       lockScreenActivatedAt: undefined,
       biometricAutoPromptedForCurrentLock: false,
     })
-    // Suppress lock re-arming during the dismiss + replay: iOS fires a
-    // transient active→inactive that the auth layout would otherwise treat as
-    // backgrounding and re-push the lock. Re-armed once it settles.
-    suppressLockScreen()
+    // Hold off re-locking during the dismiss + replay: iOS fires a transient
+    // active→inactive that the auth layout would otherwise treat as leaving
+    // and re-push the lock. Going to the background still locks: the unlock
+    // can land as the person leaves, e.g. from the app switcher. Lifted once
+    // it settles.
+    holdLockOnInactive()
 
     // With a pending link, clear the lock AND any open modal so the replay
     // lands on the tabs base — leaving a stale modal on top breaks its own
@@ -146,7 +148,7 @@ export default function AppLockScreen() {
     InteractionManager.runAfterInteractions(() => {
       void consumePendingDeepLink(openBrowser)
       // Buffer the clear past the replayed screen's present animation.
-      setTimeout(() => clearLockScreenSuppression(), 600)
+      setTimeout(() => clearInactiveHold(), 600)
     })
   }
 

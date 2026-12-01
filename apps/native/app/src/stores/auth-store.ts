@@ -68,8 +68,8 @@ interface AuthStore {
   // can dedupe them.
   lockScreenPushPending: boolean
   lockScreenSuppressedUntil: number | undefined
-  // While a system dialog the app asked for is up (see whileSystemDialog).
-  systemDialogUntil: number | undefined
+  // While iOS's inactive doesn't put up the lock (see holdLockOnInactive).
+  inactiveHeldUntil: number | undefined
   // Auto-prompt biometrics at most once per lock session (loop guard).
   biometricAutoPromptedForCurrentLock: boolean
   /**
@@ -132,7 +132,7 @@ export const authStore = create<AuthStore>((set, get) => ({
   lockScreenComponentId: undefined,
   lockScreenPushPending: false,
   lockScreenSuppressedUntil: undefined,
-  systemDialogUntil: undefined,
+  inactiveHeldUntil: undefined,
   biometricAutoPromptedForCurrentLock: false,
   session: 0,
   isCogitoAuth: false,
@@ -364,24 +364,36 @@ export function clearLockScreenSuppression() {
 }
 
 /**
+ * Holds off the lock for iOS's inactive only, with the app still in front,
+ * e.g. as the lock closes. Unlike suppressLockScreen(), going to the
+ * background still locks the app. Call `clearInactiveHold()` when it ends.
+ */
+export function holdLockOnInactive() {
+  authStore.setState({
+    inactiveHeldUntil: Date.now() + LOCK_SCREEN_SUPPRESS_MAX_MS,
+  })
+}
+
+export function clearInactiveHold() {
+  authStore.setState({ inactiveHeldUntil: undefined })
+}
+
+export function isInactiveHeld() {
+  const until = authStore.getState().inactiveHeldUntil
+  return until != null && Date.now() < until
+}
+
+/**
  * Shows a system dialog the app asked for, such as a permission prompt. iOS
- * makes the app inactive while it's up, which would put up the lock. Unlike
- * suppressLockScreen(), going to the background still locks the app.
+ * makes the app inactive while it's up, which would put up the lock.
  */
 export async function whileSystemDialog<T>(show: () => Promise<T>) {
-  authStore.setState({
-    systemDialogUntil: Date.now() + LOCK_SCREEN_SUPPRESS_MAX_MS,
-  })
+  holdLockOnInactive()
   try {
     return await show()
   } finally {
-    authStore.setState({ systemDialogUntil: undefined })
+    clearInactiveHold()
   }
-}
-
-export function isSystemDialogShowing() {
-  const until = authStore.getState().systemDialogUntil
-  return until != null && Date.now() < until
 }
 
 /**
