@@ -270,6 +270,9 @@ Array [
   "case.defendants.publicProsecutorIsRegisteredInPoliceSystem",
   "case.defendants.punishmentType",
   "case.defendants.requestSharedWithDefender",
+  "case.defendants.requestedAppealDefenderChoice",
+  "case.defendants.requestedAppealDefenderName",
+  "case.defendants.requestedAppealDefenderNationalId",
   "case.defendants.requestedDefenderChoice",
   "case.defendants.requestedDefenderName",
   "case.defendants.requestedDefenderNationalId",
@@ -716,6 +719,7 @@ Array [
   "case.verdictAppealCase.appealJudges.user.id",
   "case.verdictAppealCase.appealJudges.user.name",
   "case.verdictAppealCase.appealJudges.userId",
+  "case.verdictAppealCase.appealRulingDate",
   "case.verdictAppealCase.appealRulingDecision",
   "case.verdictAppealCase.appealRulingType",
   "case.verdictAppealCase.appealState",
@@ -833,6 +837,13 @@ Array [
 exports[`GraphQL operations select these field paths CaseTableMembership 1`] = `
 Array [
   "caseTableMembership.caseTableTypes",
+]
+`;
+
+exports[`GraphQL operations select these field paths CompleteVerdictAppeals 1`] = `
+Array [
+  "completeVerdictAppeals.appealState",
+  "completeVerdictAppeals.id",
 ]
 `;
 
@@ -1159,6 +1170,14 @@ Array [
 ]
 `;
 
+exports[`GraphQL operations select these field paths ExtendCaseLifetime 1`] = `
+Array [
+  "extendCaseLifetime.archiveNotBefore",
+  "extendCaseLifetime.caseId",
+  "extendCaseLifetime.caseRestored",
+]
+`;
+
 exports[`GraphQL operations select these field paths FileAppealStatement 1`] = `
 Array [
   "fileAppealStatement.civilClaimantId",
@@ -1400,6 +1419,9 @@ Array [
   "limitedAccessCase.defendants.policeCaseNumbers",
   "limitedAccessCase.defendants.punishmentType",
   "limitedAccessCase.defendants.requestSharedWithDefender",
+  "limitedAccessCase.defendants.requestedAppealDefenderChoice",
+  "limitedAccessCase.defendants.requestedAppealDefenderName",
+  "limitedAccessCase.defendants.requestedAppealDefenderNationalId",
   "limitedAccessCase.defendants.requestedDefenderChoice",
   "limitedAccessCase.defendants.requestedDefenderName",
   "limitedAccessCase.defendants.requestedDefenderNationalId",
@@ -1733,6 +1755,7 @@ Array [
   "limitedAccessCase.verdictAppealCase.appealEventLogs.userTitle",
   "limitedAccessCase.verdictAppealCase.appealRulingDate",
   "limitedAccessCase.verdictAppealCase.appealRulingDecision",
+  "limitedAccessCase.verdictAppealCase.appealRulingType",
   "limitedAccessCase.verdictAppealCase.appealState",
   "limitedAccessCase.verdictAppealCase.appealType",
   "limitedAccessCase.verdictAppealCase.caseName",
@@ -2182,6 +2205,7 @@ Array [
   "updateAppealCase.appealJudges.user.name",
   "updateAppealCase.appealJudges.userId",
   "updateAppealCase.appealReceivedByCourtDate",
+  "updateAppealCase.appealRulingDate",
   "updateAppealCase.appealRulingDecision",
   "updateAppealCase.appealRulingModifiedHistory",
   "updateAppealCase.appealRulingType",

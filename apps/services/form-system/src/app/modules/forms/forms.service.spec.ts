@@ -1,5 +1,6 @@
 import { FamilyTypes } from '@island.is/form-system/enums'
 import {
+  ApplicantTypesEnum,
   ApplicationStatus,
   FieldTypesEnum,
   FormStatus,
@@ -57,30 +58,67 @@ describe('FormsService list permissions', () => {
   })
 })
 
+it('provides default FILE settings in the field-type options', async () => {
+  const service = Object.assign(Object.create(FormsService.prototype), {
+    organizationModel: {
+      findByPk: jest.fn().mockResolvedValue(null),
+    },
+  }) as FormsService
+
+  const fieldTypes = await service['getFieldTypes']('organization')
+
+  expect(
+    fieldTypes.find((fieldType) => fieldType.id === FieldTypesEnum.FILE)
+      ?.fieldSettings,
+  ).toMatchObject({
+    maxFiles: 1,
+    fileTypes: '.pdf',
+    fileMaxSize: 10485760,
+  })
+})
+
 describe('FormsService form list', () => {
-  it('includes the original form ID for derived revisions', async () => {
+  it('selects and returns only list metadata, including the original form ID for revisions', async () => {
     const user = { nationalId: 'owner', scope: [] } as unknown as User
+    const listItem = {
+      id: 'revision',
+      name: { is: 'Form', en: 'Form' },
+      slug: 'form-i-breytingu',
+      modified: new Date('2026-11-26T09:00:00Z'),
+      status: FormStatus.PUBLISHED_BEING_CHANGED,
+      submissionServiceUrl: 'zendesk',
+      isInaccessible: false,
+      lastModifiedBy: 'Editor',
+      derivedFrom: 'original-form',
+    }
+    const findAll = jest.fn().mockResolvedValue([
+      {
+        ...listItem,
+        sectionInfo: { confirmationText: { is: 'Large confirmation text' } },
+        dependencies: [{ parentProp: 'field' }],
+        delegations: ['delegation'],
+        zendeskBrandId: 'brand',
+      },
+    ])
     const service = Object.assign(Object.create(FormsService.prototype), {
       organizationModel: {
         findOne: jest.fn().mockResolvedValue({ id: 'organization' }),
         findAll: jest.fn().mockResolvedValue([]),
       },
       formModel: {
-        findAll: jest.fn().mockResolvedValue([
-          {
-            id: 'revision',
-            derivedFrom: 'original-form',
-            status: FormStatus.PUBLISHED_BEING_CHANGED,
-          },
-        ]),
+        findAll,
       },
     }) as FormsService
 
     const result = await service.findAll(user, user.nationalId)
 
-    expect(result.forms).toEqual([
-      expect.objectContaining({ id: 'revision', derivedFrom: 'original-form' }),
-    ])
+    expect(result.forms).toEqual([listItem])
+    expect(findAll).toHaveBeenCalledWith(
+      expect.objectContaining({
+        attributes: Object.keys(listItem),
+        order: [['modified', 'DESC']],
+      }),
+    )
   })
 })
 
@@ -1147,7 +1185,7 @@ describe('FormsService update draft steps', () => {
 })
 
 describe('FormsService dependency updates', () => {
-  const setup = () => {
+  const setup = (applicantType?: string) => {
     const user = { nationalId: 'owner', scope: [] } as unknown as User
     const form = {
       id: 'form-id',
@@ -1163,6 +1201,26 @@ describe('FormsService dependency updates', () => {
             },
           ],
         },
+        ...(applicantType
+          ? [
+              {
+                id: 'parties',
+                sectionType: SectionTypes.PARTIES,
+                screens: [
+                  {
+                    id: 'applicant-screen',
+                    fields: [
+                      {
+                        id: 'applicant-field',
+                        fieldType: FieldTypesEnum.APPLICANT,
+                        fieldSettings: { applicantType },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ]
+          : []),
       ],
     }
     const transaction = { id: 'transaction' }
@@ -1173,6 +1231,27 @@ describe('FormsService dependency updates', () => {
     }) as FormsService
     return { service, form, user, transaction }
   }
+
+  it('only accepts applicant parents configured in the form', async () => {
+    const { service, form, user, transaction } = setup(
+      ApplicantTypesEnum.INDIVIDUAL,
+    )
+    const dependency = { childProps: ['field-id'], isSelected: false }
+    await expect(
+      service.update(user, form.id, {
+        dependencies: [
+          { ...dependency, parentProp: ApplicantTypesEnum.LEGAL_GUARDIAN },
+        ],
+      }),
+    ).rejects.toThrow('do not belong to this form')
+    await service.update(user, form.id, {
+      dependencies: [
+        { ...dependency, parentProp: ApplicantTypesEnum.INDIVIDUAL },
+      ],
+    })
+    expect(form.save).toHaveBeenCalledTimes(1)
+    expect(form.save).toHaveBeenCalledWith({ transaction })
+  })
 
   it.each(['parent', 'child'])(
     'rejects a stale or foreign %s reference without saving',
@@ -1907,8 +1986,21 @@ describe('FormsService export', () => {
 
 describe('FormsService JSON sample', () => {
   const service = Object.create(FormsService.prototype) as {
-    mapFormToJsonSample: (form: Form) => ApplicationJsonDto
+    mapFormToJsonSample: (form: Partial<Form>) => ApplicationJsonDto
   }
+
+  it('includes the localized form name in the sample JSON', () => {
+    const form = {
+      name: { is: 'Heiti eyðublaðs', en: 'Form name' },
+      sections: [],
+    }
+
+    const sample = service.mapFormToJsonSample(form)
+
+    expect(JSON.parse(JSON.stringify(sample))).toMatchObject({
+      formName: { is: 'Heiti eyðublaðs', en: 'Form name' },
+    })
+  })
 
   it.each([
     [FamilyTypes.APPLICANT_INFO, ['nationalId', 'name']],
