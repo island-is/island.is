@@ -7,10 +7,12 @@ import {
 import {
   ApplicantTypesEnum,
   FieldTypesEnum,
+  formatFormNumber,
   getHiddenMultisetFieldIds,
   SectionTypes,
 } from '@island.is/form-system/shared'
 import { AssetTypes } from '@island.is/form-system/enums'
+import type { Locale } from '@island.is/shared/types'
 import { getLanguageTypeForValueTypeAttribute } from '../../dataTypes/valueTypes/valueType.helper'
 import { CustomField } from './models/zendeskCustomField.dto'
 import { environment } from '../../../environments'
@@ -57,6 +59,7 @@ export class ZendeskService {
     applicationDto: ApplicationDto,
     storedInstance?: string,
     storedBrandId?: string,
+    locale: Locale = 'is',
   ): Promise<boolean> {
     let zendeskUser = 'stafraentisland@gmail.com'
     let zendeskBrandId: string | undefined = undefined
@@ -104,12 +107,15 @@ export class ZendeskService {
     const credentials = Buffer.from(`${username}:${apiKey}`).toString('base64')
 
     const { name, email } = this.getNameAndEmail(applicationDto)
-    const { body: initialBody, attachmentKeys } =
-      this.constructBody(applicationDto)
+    const { body: initialBody, attachmentKeys } = this.constructBody(
+      applicationDto,
+      locale,
+    )
 
     const customFields = this.getCustomFields(
       applicationDto,
       supportedZendeskInstance,
+      locale,
     )
     const subject = applicationDto.formName?.is ?? 'No subject'
     const isInternal = applicationDto.zendeskInternal === true
@@ -422,7 +428,10 @@ export class ZendeskService {
       .replace(/'/g, '&#039;')
   }
 
-  private constructBody(applicationDto: ApplicationDto): {
+  private constructBody(
+    applicationDto: ApplicationDto,
+    locale: Locale,
+  ): {
     body: string
     attachmentKeys: string[]
   } {
@@ -645,7 +654,7 @@ export class ZendeskService {
                     continue
                   }
 
-                  const val = this.formatValue(raw, field.fieldType)
+                  const val = this.formatValue(raw, field.fieldType, locale)
                   if (
                     (field.fieldType === FieldTypesEnum.APPLICANT ||
                       isMultiAttribute) &&
@@ -732,6 +741,7 @@ export class ZendeskService {
   private getCustomFields(
     applicationDto: ApplicationDto,
     zendeskInstance: Instance,
+    locale: Locale,
   ): CustomField[] {
     const customFields: CustomField[] = []
 
@@ -805,7 +815,7 @@ export class ZendeskService {
                     return undefined
                   }
 
-                  let value = this.formatValue(rawVal, field.fieldType)
+                  let value = this.formatValue(rawVal, field.fieldType, locale)
 
                   if (!value) {
                     return undefined
@@ -875,7 +885,11 @@ export class ZendeskService {
   }
 
   // eslint-disable-next-line
-  private formatValue(val: any, fieldType: string): string {
+  private formatValue(val: any, fieldType: string, locale: Locale): string {
+    if (fieldType === FieldTypesEnum.NUMBERBOX && typeof val === 'number') {
+      return formatFormNumber(val, locale)
+    }
+
     if (fieldType === FieldTypesEnum.CHECKBOX) {
       if (val === true) {
         return this.CHECKBOX_TRUE

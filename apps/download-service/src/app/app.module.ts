@@ -2,6 +2,10 @@ import { Module } from '@nestjs/common'
 
 import { AuthModule } from '@island.is/auth-nest-tools'
 import {
+  DistrictCommissionersLicensesClientConfig,
+  DistrictCommissionersLicensesClientModule,
+} from '@island.is/clients/district-commissioners-licenses'
+import {
   DirectorateOfEqualityClientConfig,
   DirectorateOfEqualityClientModule,
 } from '@island.is/clients/directorate-of-equality'
@@ -46,6 +50,10 @@ import {
   RegulationsAdminClientConfig,
   RegulationsAdminClientModule,
 } from '@island.is/clients/regulations-admin'
+import {
+  RskKilometerFeeClientConfig,
+  RskKilometerFeeClientModule,
+} from '@island.is/clients/rsk/kilometer-fee'
 import {
   AgriculturalUniversityOfIcelandCareerClientConfig,
   BifrostUniversityCareerClientConfig,
@@ -118,6 +126,7 @@ import { WorkMachinesController } from './modules/work-machines-documents/work-m
     DocumentsClientModule,
     FinanceClientModule,
     VehiclesClientModule,
+    RskKilometerFeeClientModule,
     RegulationsAdminClientModule,
     RegulationsClientModule,
     WorkMachinesClientModule,
@@ -140,6 +149,7 @@ import { WorkMachinesController } from './modules/work-machines-documents/work-m
         IdsClientConfig,
         XRoadConfig,
         VehiclesClientConfig,
+        RskKilometerFeeClientConfig,
         UniversityOfIcelandCareerClientConfig,
         AgriculturalUniversityOfIcelandCareerClientConfig,
         UniversityOfAkureyriCareerClientConfig,

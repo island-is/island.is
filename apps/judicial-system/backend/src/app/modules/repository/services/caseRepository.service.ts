@@ -40,6 +40,7 @@ import {
   caseStatisticsInclude,
   defendantIndictmentCaseInclude,
   defendantIndictmentCaseListInclude,
+  getCivilClaimantIndictmentCaseInclude,
   getLimitedAccessCaseInclude,
   indictmentCaseEventExportInclude,
   indictmentReviewCaseInclude,
@@ -658,6 +659,56 @@ export class CaseRepositoryService {
     }
   }
 
+  // Same digital-mailbox case shape as for a defendant, but keyed by a civil
+  // claimant national id so appeal-summons service for claimants can be read.
+  async findIndictmentCaseByIdAndCivilClaimantNationalId(
+    caseId: string,
+    civilClaimantNationalId: string,
+  ): Promise<Case | null> {
+    try {
+      this.logger.debug(
+        `Finding indictment case ${caseId} for a civil claimant`,
+      )
+
+      const result = await this.caseModel.findOne({
+        where: {
+          id: caseId,
+          type: CaseType.INDICTMENT,
+          state: { [Op.not]: CaseState.DELETED },
+          isArchived: false,
+          '$civilClaimants.national_id$': civilClaimantNationalId.replace(
+            /-/g,
+            '',
+          ),
+        },
+        include: getCivilClaimantIndictmentCaseInclude(civilClaimantNationalId),
+        attributes: [
+          'courtCaseNumber',
+          'id',
+          'state',
+          'indictmentRulingDecision',
+          'rulingDate',
+          'ruling',
+        ],
+      })
+
+      this.logger.debug(
+        `Indictment case ${caseId} ${
+          result ? 'found' : 'not found'
+        } for civil claimant`,
+      )
+
+      return result
+    } catch (error) {
+      this.logger.error(
+        `Error finding indictment case ${caseId} for a civil claimant:`,
+        { error },
+      )
+
+      throw error
+    }
+  }
+
   // The indictment cases assigned to one reviewer whose ruling landed inside a
   // period, with the defendants no one has decided on yet. The caller derives
   // the period from the appeal deadline it is chasing.
@@ -867,7 +918,10 @@ export class CaseRepositoryService {
    * one defendant is not enough, so the join is grouped per case and counted
    * against the number of defendants this case has.
    */
-  async findCandidateMergeCases(theCase: Case): Promise<Case[]> {
+  async findCandidateMergeCases(
+    theCase: Case,
+    options?: { transaction?: Transaction },
+  ): Promise<Case[]> {
     const defendantMatch = this.defendantMatch(theCase)
 
     if (!defendantMatch) {
@@ -904,6 +958,7 @@ export class CaseRepositoryService {
         having: literal(
           `COUNT(DISTINCT "defendants"."id") = ${theCase.defendants?.length}`,
         ),
+        transaction: options?.transaction,
       })
 
       this.logger.debug(

@@ -9,6 +9,7 @@ import {
   SectionTypes,
 } from '@island.is/form-system/enums'
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -35,24 +36,33 @@ jest.mock('./components/PreviewViewport', () => ({
   ),
 }))
 jest.mock('@apollo/client/react', () => ({ useQuery: () => ({}) }))
-jest.mock('@island.is/localization', () => ({
-  LocaleContext: jest.requireActual('react').createContext({
+jest.mock('@island.is/localization', () => {
+  const { createContext, useContext } =
+    jest.requireActual<typeof import('react')>('react')
+  const LocaleContext = createContext({
     loadedNamespaces: [],
     lang: 'is',
     messages: {},
-  }),
-  useLocale: () => ({
-    lang: 'is',
-    formatMessage: (message: { defaultMessage: string }) =>
-      message.defaultMessage,
     changeLanguage: jest.fn(),
-  }),
-}))
+  })
+  return {
+    LocaleContext,
+    useLocale: () => ({
+      ...useContext(LocaleContext),
+      formatMessage: (message?: { defaultMessage: string }) =>
+        message?.defaultMessage,
+    }),
+  }
+})
 jest.mock('react-intl', () => ({
   ...jest.requireActual('react-intl'),
   IntlProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
 }))
 jest.mock('@island.is/form-system/ui', () => ({
+  FieldInformation: () => null,
+  NumberInput: jest.requireActual(
+    '../../../../../../../form-system/ui-components/src/components/FieldComponents/NumberInput/NumberInput',
+  ).NumberInput,
   applyDependencyVisibility: jest.requireActual(
     '../../../../../../../form-system/ui-components/src/lib/applyDependencyVisibility',
   ).applyDependencyVisibility,
@@ -115,6 +125,21 @@ jest.mock('@island.is/island-ui/core', () => {
     ),
     Hidden: Container,
     Icon: () => null,
+    Input: ({
+      label,
+      type,
+      value,
+      onChange,
+      onBlur,
+    }: InputHTMLAttributes<HTMLInputElement> & { label: string }) => (
+      <input
+        aria-label={label}
+        type={type}
+        value={value}
+        onChange={onChange}
+        onBlur={onBlur}
+      />
+    ),
     RadioButton: ({
       label,
       ...props
@@ -201,6 +226,13 @@ jest.mock('../Preview/Preview', () => {
       dispatch: (action: unknown) => void
     }) => {
       const { control } = useFormContext()
+      if (data.fieldType === 'NUMBERBOX') {
+        const { Preview } =
+          jest.requireActual<typeof import('../Preview/Preview')>(
+            '../Preview/Preview',
+          )
+        return <Preview data={data} dispatch={dispatch} screenOrSection />
+      }
       if (data.fieldType === 'CHECKBOX') {
         return (
           <input
@@ -472,6 +504,66 @@ it('keeps ordinary preview at the selected screen and does not block invalid fie
     expect(screen.getByText('Conditional screen')).toBeTruthy(),
   )
 })
+
+it('loads the decimal format when switching preview languages and preserves the answer', async () => {
+  const nativeNumberFormat = Intl.NumberFormat
+  const nativeToLocaleString = Number.prototype.toLocaleString
+  jest.requireActual('@formatjs/intl-numberformat/polyfill-force')
+  jest.requireActual('@formatjs/intl-numberformat/locale-data/is')
+  try {
+    expect(Intl.NumberFormat.supportedLocalesOf('en')).toEqual([])
+    await checkPreviewDecimalLocale()
+  } finally {
+    Intl.NumberFormat = nativeNumberFormat
+    Number.prototype.toLocaleString = nativeToLocaleString
+  }
+})
+
+const checkPreviewDecimalLocale = async () => {
+  renderPreview(false, undefined, {
+    ...form,
+    sections: [
+      { id: 'input', sectionType: SectionTypes.INPUT },
+      { id: 'summary', sectionType: SectionTypes.SUMMARY },
+    ],
+    screens: [{ id: 'last', sectionId: 'input' }],
+    fields: [
+      {
+        id: 'decimal',
+        screenId: 'last',
+        name: { is: 'Tala', en: 'Number' },
+        fieldType: FieldTypesEnum.NUMBERBOX,
+        fieldSettings: { isDecimal: true },
+        isRequired: false,
+        isPartOfMultiset: false,
+      },
+    ],
+  })
+
+  const input = screen.getByRole('textbox', { name: 'Tala' })
+  await act(async () => {
+    fireEvent.change(input, { target: { value: '1234.56789' } })
+    fireEvent.blur(input)
+  })
+  expect(input).toHaveProperty('value', '1234,56789')
+
+  fireEvent.click(screen.getByText('EN', { selector: 'button' }))
+  expect(await screen.findByRole('textbox', { name: 'Number' })).toHaveProperty(
+    'value',
+    '1234.56789',
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  await screen.findByRole('button', { name: 'Edit first screen' })
+  fireEvent.click(screen.getByText('IS', { selector: 'button' }))
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+  })
+  expect(screen.getByRole('textbox', { name: 'Tala' })).toHaveProperty(
+    'value',
+    '1234,56789',
+  )
+}
 
 it.each([false, true, undefined])(
   'preserves optional rule failures in summary with bypass=%s and clears them after correction',

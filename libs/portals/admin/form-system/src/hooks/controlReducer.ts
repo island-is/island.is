@@ -664,6 +664,14 @@ export const controlReducer = (
           form: {
             ...form,
             fields: newFields,
+            dependencies:
+              removedField?.fieldType === FieldTypesEnum.APPLICANT
+                ? form.dependencies?.filter(
+                    (dependency) =>
+                      dependency?.parentProp !==
+                      removedField.fieldSettings?.applicantType,
+                  )
+                : form.dependencies,
           },
         }
       }
