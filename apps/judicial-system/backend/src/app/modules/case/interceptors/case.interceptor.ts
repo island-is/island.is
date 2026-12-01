@@ -539,8 +539,11 @@ export const transformDefendants = ({
 }) => {
   return defendants?.map((defendant) => {
     // Only the latest verdict is relevant
-    const { verdicts } = defendant
+    const { verdicts, appealVerdicts } = defendant
     const verdict = verdicts?.[0]
+    // Only the latest appeal verdict is relevant. The list stays on the
+    // defendant as well: staff views read appealVerdicts directly.
+    const appealVerdict = appealVerdicts?.[0]
     const isServiceRequired =
       verdict?.serviceRequirement === ServiceRequirement.REQUIRED
     const isFine =
@@ -591,6 +594,7 @@ export const transformDefendants = ({
             },
           }
         : {}),
+      ...(appealVerdict ? { appealVerdict: appealVerdict.toJSON() } : {}),
       verdicts: undefined,
       verdictAppealDeadline: appealDeadline,
       isVerdictAppealDeadlineExpired: isAppealDeadlineExpired,

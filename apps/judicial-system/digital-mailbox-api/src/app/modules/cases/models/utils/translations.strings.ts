@@ -19,6 +19,7 @@ type Translations = {
     civilClaimant: string
     completed: string
     court: string
+    courtOfAppeals: string
     courtCaseNumber: string
     courtCeremony: string
     courtContactInfo: string
@@ -78,6 +79,7 @@ const translations: Translations = {
     civilClaimant: 'Civil claimant',
     completed: 'Completed',
     court: 'Court',
+    courtOfAppeals: 'Landsréttur Court',
     courtCaseNumber: 'Case number',
     courtCeremony: 'Court ceremony',
     courtContactInfo:
@@ -136,6 +138,7 @@ const translations: Translations = {
     civilClaimant: 'Einkaréttarkröfuhafi',
     completed: 'Lokið',
     court: 'Dómstóll',
+    courtOfAppeals: 'Landsréttur',
     courtCaseNumber: 'Málsnúmer héraðsdóms',
     courtCeremony: 'Dómsathöfn',
     courtContactInfo:

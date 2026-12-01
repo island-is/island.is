@@ -26,6 +26,7 @@ import {
   AppealSummonsRecipientRole,
   AppealSummonsResponse,
 } from './models/appealSummons.response'
+import { AppealVerdictResponse } from './models/appealVerdict.response'
 import { CaseResponse } from './models/case.response'
 import { CasesResponse } from './models/cases.response'
 import { InternalCaseResponse } from './models/internal/internalCase.response'
@@ -152,6 +153,38 @@ export class CaseService {
       'digital-mailbox-api',
       AuditedAction.GET_VERDICT,
       this.getVerdictInfo(caseId, nationalId, lang),
+      nationalId,
+    )
+  }
+
+  async getAppealVerdict(
+    caseId: string,
+    nationalId: string,
+    lang?: string,
+  ): Promise<AppealVerdictResponse> {
+    return this.auditTrailService.audit(
+      'digital-mailbox-api',
+      AuditedAction.GET_APPEAL_VERDICT,
+      this.getAppealVerdictInfo(caseId, nationalId, lang),
+      nationalId,
+    )
+  }
+
+  async updateAppealVerdictAppeal(
+    caseId: string,
+    nationalId: string,
+    appealVerdictAppeal: UpdateVerdictAppealDecisionDto,
+    lang?: string,
+  ): Promise<AppealVerdictResponse> {
+    return this.auditTrailService.audit(
+      'digital-mailbox-api',
+      AuditedAction.UPDATE_APPEAL_VERDICT_APPEAL_DECISION,
+      this.updateAppealVerdictAppealDecisionInfo(
+        caseId,
+        nationalId,
+        appealVerdictAppeal,
+        lang,
+      ),
       nationalId,
     )
   }
@@ -394,6 +427,67 @@ export class CaseService {
     )
   }
 
+  // The appeal verdict only exists in the mailbox once it has been handed to
+  // the police for service, and it carries nothing to show before the Court of
+  // Appeals has ruled.
+  private assertAppealVerdictAvailable(
+    caseData: InternalCaseResponse,
+    nationalId: string,
+  ) {
+    const defendant =
+      caseData.defendants?.find((def) => def.nationalId === nationalId) ||
+      caseData.defendants?.[0]
+
+    if (!defendant?.appealVerdict?.externalPoliceDocumentId) {
+      throw new NotFoundException(
+        `Appeal verdict is not available for case ${caseData.id}`,
+      )
+    }
+
+    if (!caseData.verdictAppealCase?.appealRulingDate) {
+      throw new NotFoundException(
+        `Appeal verdict has not been issued for case ${caseData.id}`,
+      )
+    }
+  }
+
+  private async getAppealVerdictInfo(
+    caseId: string,
+    nationalId: string,
+    lang?: string,
+  ): Promise<AppealVerdictResponse> {
+    const caseData = await this.fetchCase(caseId, nationalId)
+
+    this.assertAppealVerdictAvailable(caseData, nationalId)
+
+    return AppealVerdictResponse.fromInternalCaseResponse(
+      caseData,
+      nationalId,
+      lang,
+    )
+  }
+
+  private async updateAppealVerdictAppealDecisionInfo(
+    caseId: string,
+    nationalId: string,
+    appealVerdictAppeal: UpdateVerdictAppealDecisionDto,
+    lang?: string,
+  ): Promise<AppealVerdictResponse> {
+    // A defendant can only decide on an appeal verdict they can see.
+    this.assertAppealVerdictAvailable(
+      await this.fetchCase(caseId, nationalId),
+      nationalId,
+    )
+
+    await this.patchAppealVerdictAppeal(caseId, nationalId, appealVerdictAppeal)
+    const updatedCase = await this.fetchCase(caseId, nationalId)
+    return AppealVerdictResponse.fromInternalCaseResponse(
+      updatedCase,
+      nationalId,
+      lang,
+    )
+  }
+
   private async fetchCases(
     nationalId: string,
   ): Promise<InternalCasesResponse[]> {
@@ -476,6 +570,18 @@ export class CaseService {
       `${this.config.backendUrl}/api/internal/case/${caseId}/defendant/${nationalId}/verdict-appeal`,
       'PATCH',
       { appealDecision: verdictAppeal.verdictAppealDecision },
+    )
+  }
+
+  private async patchAppealVerdictAppeal(
+    caseId: string,
+    nationalId: string,
+    appealVerdictAppeal: UpdateVerdictAppealDecisionDto,
+  ): Promise<void> {
+    await this.makeRequest(
+      `${this.config.backendUrl}/api/internal/case/${caseId}/defendant/${nationalId}/appeal-verdict-appeal`,
+      'PATCH',
+      { appealDecision: appealVerdictAppeal.verdictAppealDecision },
     )
   }
 

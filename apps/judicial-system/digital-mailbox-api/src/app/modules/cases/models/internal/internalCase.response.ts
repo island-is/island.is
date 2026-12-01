@@ -57,6 +57,7 @@ interface Defendant {
   requestedDefenderName?: string
   subpoenaType?: SubpoenaType
   verdict?: Verdict
+  appealVerdict?: AppealVerdict
   appealDefenderName?: string
   appealDefenderNationalId?: string
   appealDefenderEmail?: string
@@ -109,9 +110,23 @@ interface Verdict {
   defendantHasRequestedAppeal?: boolean
 }
 
+interface AppealVerdict {
+  id: string
+  created: Date
+  externalPoliceDocumentId?: string
+  serviceStatus?: VerdictServiceStatus
+  serviceRequirement?: ServiceRequirement
+  serviceDate?: Date
+  appealDecision?: VerdictAppealDecision
+  serviceInformationForDefendant?: InformationForDefendant[]
+  appealDate?: Date
+}
+
 interface VerdictAppealCase {
   id?: string
   appealCaseNumber?: string
+  appealRulingDate?: Date
+  appealConclusion?: string
   appealSummonses?: AppealSummons[]
 }
 

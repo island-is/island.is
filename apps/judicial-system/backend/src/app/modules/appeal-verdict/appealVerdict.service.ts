@@ -35,6 +35,7 @@ import {
   Case,
   CaseRepositoryService,
 } from '../repository'
+import { InternalUpdateAppealVerdictDto } from './dto/internalUpdateAppealVerdict.dto'
 import { PoliceUpdateAppealVerdictDto } from './dto/policeUpdateAppealVerdict.dto'
 import { UpdateAppealVerdictDto } from './dto/updateAppealVerdict.dto'
 import { DeliverResponse } from './models/deliver.response'
@@ -476,6 +477,21 @@ export class AppealVerdictService {
         deliveredToDefenderNationalId: update.deliveredToDefenderNationalId,
         appealDecision: update.appealDecision,
       },
+      { transaction },
+    )
+  }
+
+  // The defendant's own decision from the app. Unlike update, which staff use
+  // before the verdict is sent, this stays open after the police hold the
+  // document and writes nothing but the appeal decision.
+  async updateAppealDecision(
+    appealVerdict: AppealVerdict,
+    update: InternalUpdateAppealVerdictDto,
+    transaction: Transaction,
+  ): Promise<AppealVerdict> {
+    return this.appealVerdictRepositoryService.update(
+      appealVerdict.id,
+      { appealDecision: update.appealDecision },
       { transaction },
     )
   }

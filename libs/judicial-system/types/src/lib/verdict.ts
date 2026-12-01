@@ -47,6 +47,7 @@ export const canDefendantAppealVerdict = (
 export enum InformationForDefendant {
   INSTRUCTIONS_ON_REOPENING_OUT_OF_COURT_CASES = 'INSTRUCTIONS_ON_REOPENING_OUT_OF_COURT_CASES',
   INFORMATION_ON_APPEAL_TO_COURT_OF_APPEALS = 'INFORMATION_ON_APPEAL_TO_COURT_OF_APPEALS',
+  INFORMATION_ON_APPEAL_TO_SUPREME_COURT = 'INFORMATION_ON_APPEAL_TO_SUPREME_COURT',
   CONDITIONAL_SENTENCE_AND_BREACH_OF_PROBATION_TRANSLATION = 'CONDITIONAL_SENTENCE_AND_BREACH_OF_PROBATION_TRANSLATION',
   DRIVING_RIGHTS_REVOKED_TRANSLATION = 'DRIVING_RIGHTS_REVOKED_TRANSLATION',
   ALTERNATIVE_FINES_TRANSLATION = 'ALTERNATIVE_FINES_TRANSLATION',
@@ -202,6 +203,88 @@ const INFORMATION_ON_APPEAL_TO_COURT_OF_APPEALS_DESCRIPTION_EN = `
         rel="noopener noreferrer"
       >
         Further information on appeals to the Supreme Court of Iceland
+      </a>
+    </p>
+  </div>
+`
+
+const INFORMATION_ON_APPEAL_TO_SUPREME_COURT_DESCRIPTION = `
+  <div>
+    <p>
+      Í áfrýjun felst að leitað er endurskoðunar æðri dómstóls á dómi.
+      Dómum Landsréttar verður aðeins áfrýjað til Hæstaréttar með
+      sérstöku leyfi Hæstaréttar. Einstaklingur sem sakfelldur hefur
+      verið fyrir Landsrétti getur óskað eftir leyfi til að áfrýja
+      landsréttardómi, en slíkt leyfi er aðeins veitt ef áfrýjun lýtur
+      að atriði sem hefur verulega almenna þýðingu eða ef mjög mikilvægt
+      er af öðrum ástæðum að fá úrlausn Hæstaréttar, svo sem ef
+      málsmeðferð hefur verið stórlega ábótavant eða dómur Landsréttar
+      er bersýnilega rangur.
+    </p>
+    <p>
+      Umsókn um leyfi til að áfrýja dómi Landsréttar til Hæstaréttar
+      ásamt skriflegri tilkynningu um áfrýjun verður að berast
+      <b>ríkissaksóknara</b> innan <b>fjögurra vikna</b> frá því að
+      dómur Landsréttar var birtur þér eða hann var kveðinn upp hafi
+      birtingar ekki verið þörf. Í umsókninni þarf að rökstyðja ítarlega
+      hvernig skilyrðum fyrir leyfi sé fullnægt og tilgreina dómkröfur
+      ásamt ósk um skipun verjanda. Hafir hvorki þú né ríkissaksóknari
+      óskað eftir leyfi til áfrýjunar innan þess tíma er litið svo á að
+      Landsréttardómi sé unað af beggja hálfu. Þrátt fyrir það getur
+      Hæstiréttur orðið við umsókn um áfrýjunarleyfi sem berst næstu
+      <b>þrjá mánuði</b> eftir lok frestsins, enda sé dráttur nægilega
+      réttlættur.
+    </p>
+    <p>
+      <a
+        href="https://island.is/ferill-sakamala-i-rettarkerfinu"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Nánari upplýsingar um áfrýjun sakamála til Hæstaréttar
+      </a>
+    </p>
+  </div>
+`
+
+const INFORMATION_ON_APPEAL_TO_SUPREME_COURT_DESCRIPTION_EN = `
+  <div>
+    <p>
+      An appeal is a request for a higher court to review a judgment.
+      A judgment of the Landsréttur Court (the Court of Appeals) can
+      only be appealed to the Supreme Court if the Supreme Court grants
+      leave (permission) to appeal. An individual who has been convicted
+      by the Landsréttur Court may apply for leave to appeal. Leave is
+      only granted if the appeal concerns a matter of significant
+      general importance, or if there are other reasons why it is very
+      important to obtain a ruling from the Supreme Court, for example
+      if the proceedings were seriously flawed or the judgment of the
+      Landsréttur Court is clearly wrong.
+    </p>
+    <p>
+      An application for leave to appeal a judgment of the Landsréttur
+      Court to the Supreme Court, together with a written notice of
+      appeal, must be received by the <b>Director of Public
+      Prosecutions</b> within <b>four weeks</b> of the date on which the
+      judgment was served on you or, if service was not required, the
+      date on which it was delivered. The application must explain in
+      detail how the conditions for leave are met, state your claims
+      (the outcome you are asking the Supreme Court for) and include a
+      request to have defence counsel appointed. If neither you nor the
+      Director of Public Prosecutions has applied for leave to appeal
+      within that time, both parties are considered to have accepted the
+      judgment of the Landsréttur Court. However, the Supreme Court may
+      still grant an application for leave to appeal that is received
+      within <b>three months</b> after the end of that period, provided
+      that the delay is sufficiently justified.
+    </p>
+    <p>
+      <a
+        href="https://island.is/en/process-of-criminal-cases-in-the-icelandic-justice-system"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Further information on appealing criminal cases to the Supreme Court of Iceland
       </a>
     </p>
   </div>
@@ -516,6 +599,21 @@ export const informationForDefendantMap: Map<
       description: {
         is: INFORMATION_ON_APPEAL_TO_COURT_OF_APPEALS_DESCRIPTION,
         en: INFORMATION_ON_APPEAL_TO_COURT_OF_APPEALS_DESCRIPTION_EN,
+      },
+    },
+  ],
+  [
+    InformationForDefendant.INFORMATION_ON_APPEAL_TO_SUPREME_COURT,
+    {
+      label: {
+        is: 'Upplýsingar um áfrýjun til Hæstaréttar og áfrýjunarfresti',
+        en: 'Information about appeals to the Supreme Court of Iceland and appeal deadlines',
+      },
+      detail:
+        'Dómum Landsréttar verður aðeins áfrýjað til Hæstaréttar með sérstöku leyfi Hæstaréttar.',
+      description: {
+        is: INFORMATION_ON_APPEAL_TO_SUPREME_COURT_DESCRIPTION,
+        en: INFORMATION_ON_APPEAL_TO_SUPREME_COURT_DESCRIPTION_EN,
       },
     },
   ],

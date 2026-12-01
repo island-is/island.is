@@ -29,19 +29,25 @@ import { indictmentCases } from '@island.is/judicial-system/types'
 
 import { getOrCreateTransaction } from '../../middleware'
 import {
+  CaseCompletedGuard,
   CaseExistsForUpdateGuard,
   CaseExistsGuard,
   CaseTypeGuard,
   CurrentCase,
 } from '../case'
-import { AppealVerdict, Case } from '../repository'
+import { CurrentDefendant } from '../defendant'
+import { DefendantNationalIdExistsGuard } from '../defendant/guards/defendantNationalIdExists.guard'
+import { AppealVerdict, Case, Defendant } from '../repository'
 import { DeliverDto } from './dto/deliver.dto'
+import { InternalUpdateAppealVerdictDto } from './dto/internalUpdateAppealVerdict.dto'
 import { PoliceUpdateAppealVerdictDto } from './dto/policeUpdateAppealVerdict.dto'
 import { CurrentAppealVerdict } from './guards/appealVerdict.decorator'
 import { AppealVerdictExistsGuard } from './guards/appealVerdictExists.guard'
+import { DefendantAppealVerdictExistsGuard } from './guards/appealVerdictFromDefendantExists.guard'
 import { AppealVerdictOnCaseGuard } from './guards/appealVerdictOnCase.guard'
 import { ExternalPoliceAppealVerdictExistsGuard } from './guards/externalPoliceAppealVerdictExists.guard'
 import { DeliverResponse } from './models/deliver.response'
+import { validateAppealVerdictAppealUpdate } from './appealVerdict.helpers'
 import { AppealVerdictService } from './appealVerdict.service'
 
 @Controller('api/internal')
@@ -146,6 +152,50 @@ export class InternalAppealVerdictController {
     return this.appealVerdictService.updatePoliceDelivery(
       appealVerdict,
       update,
+      transaction,
+    )
+  }
+
+  // The appeal decision is validated against the Court of Appeals ruling date
+  // and written to the appeal verdict the guards found on the defendant, so
+  // the case is read under FOR UPDATE and the guards after the read all
+  // decide from that locked row.
+  @UseGuards(
+    CaseExistsForUpdateGuard,
+    new CaseTypeGuard(indictmentCases),
+    CaseCompletedGuard,
+    DefendantNationalIdExistsGuard,
+    DefendantAppealVerdictExistsGuard,
+  )
+  @Patch('/case/:caseId/defendant/:defendantNationalId/appeal-verdict-appeal')
+  @ApiOkResponse({
+    type: AppealVerdict,
+    description: 'Updates defendant COA verdict appeal decision',
+  })
+  async updateAppealVerdictAppeal(
+    @Param('caseId') caseId: string,
+    @Param('defendantNationalId') _: string,
+    @CurrentCase() theCase: Case,
+    @CurrentDefendant() defendant: Defendant,
+    @CurrentAppealVerdict() appealVerdict: AppealVerdict,
+    @Body() appealVerdictAppeal: InternalUpdateAppealVerdictDto,
+  ): Promise<AppealVerdict> {
+    this.logger.debug(
+      `Updating appeal verdict appeal for defendant ${defendant.id} in case ${caseId}`,
+    )
+
+    validateAppealVerdictAppealUpdate({
+      caseId: theCase.id,
+      appealRulingDate: theCase.verdictAppealCase?.appealRulingDate,
+      appealVerdict,
+    })
+
+    // The transaction CaseExistsForUpdateGuard opened - see updateAppealVerdict.
+    const transaction = await getOrCreateTransaction(this.sequelize)
+
+    return this.appealVerdictService.updateAppealDecision(
+      appealVerdict,
+      appealVerdictAppeal,
       transaction,
     )
   }

@@ -1,4 +1,9 @@
-import { Institution, User, UserRole } from '@island.is/judicial-system/types'
+import {
+  Institution,
+  User,
+  UserRole,
+  VerdictServiceStatus,
+} from '@island.is/judicial-system/types'
 
 import { InternalCaseResponse } from './internal/internalCase.response'
 import { CaseResponse } from './case.response'
@@ -67,6 +72,69 @@ describe('CaseResponse.fromInternalCaseResponse', () => {
     expect(informationItems(response)).toContainEqual({
       label: 'Dómari',
       value: 'Ekki skráð',
+    })
+  })
+
+  describe('appeal verdict', () => {
+    const caseWithAppealVerdict = (
+      appealVerdict?: NonNullable<
+        InternalCaseResponse['defendants']
+      >[number]['appealVerdict'],
+    ): InternalCaseResponse => ({
+      ...internalCase(null),
+      defendants: [{ id: 'defendant-id', appealVerdict }],
+    })
+
+    it('is available once the police hold the document', () => {
+      const response = CaseResponse.fromInternalCaseResponse(
+        caseWithAppealVerdict({
+          id: 'appeal-verdict-id',
+          created: new Date(),
+          externalPoliceDocumentId: 'police-doc-id',
+          serviceStatus: VerdictServiceStatus.ELECTRONICALLY,
+        }),
+        'is',
+      )
+
+      expect(response.data.hasAppealVerdict).toBe(true)
+      expect(response.data.hasAppealVerdictBeenServed).toBe(true)
+    })
+
+    it('is not available before the police hold the document', () => {
+      const response = CaseResponse.fromInternalCaseResponse(
+        caseWithAppealVerdict({
+          id: 'appeal-verdict-id',
+          created: new Date(),
+          serviceStatus: VerdictServiceStatus.ELECTRONICALLY,
+        }),
+        'is',
+      )
+
+      expect(response.data.hasAppealVerdict).toBe(false)
+      expect(response.data.hasAppealVerdictBeenServed).toBe(false)
+    })
+
+    it('has not been served until the service status is successful', () => {
+      const response = CaseResponse.fromInternalCaseResponse(
+        caseWithAppealVerdict({
+          id: 'appeal-verdict-id',
+          created: new Date(),
+          externalPoliceDocumentId: 'police-doc-id',
+        }),
+        'is',
+      )
+
+      expect(response.data.hasAppealVerdict).toBe(true)
+      expect(response.data.hasAppealVerdictBeenServed).toBe(false)
+    })
+
+    it('is not available when the defendant has none', () => {
+      const response = CaseResponse.fromInternalCaseResponse(
+        caseWithAppealVerdict(),
+        'is',
+      )
+
+      expect(response.data.hasAppealVerdict).toBe(false)
     })
   })
 })
