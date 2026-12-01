@@ -435,6 +435,13 @@ export const Overview = () => {
       ? getAppealVerdictServiceBanners(appealVerdictDefendants)
       : []
 
+  // An empty banner group would still take a slot in the page's stack and
+  // leave a gap above the first card.
+  const hasBanners =
+    appealSummonsServiceBanners.length > 0 ||
+    appealVerdictServiceBanners.length > 0 ||
+    verdictStatusAlerts.length > 0
+
   return (
     <PageLayout
       workingCase={workingCase}
@@ -458,25 +465,27 @@ export const Overview = () => {
         <PageTitle>{strings.title}</PageTitle>
         <CourtCaseInfo workingCase={workingCase} />
         <div className={stack({ gap: 5 })}>
-          <div className={stack({ gap: 2 })}>
-            {appealSummonsServiceBanners.map((banner) => (
-              <AlertMessage
-                key={banner.key}
-                type={banner.type}
-                title={banner.title}
-                message={banner.message}
-              />
-            ))}
-            {appealVerdictServiceBanners.map((banner) => (
-              <AlertMessage
-                key={banner.key}
-                type={banner.type}
-                title={banner.title}
-                message={banner.message}
-              />
-            ))}
-            {verdictStatusAlerts}
-          </div>
+          {hasBanners && (
+            <div className={stack({ gap: 2 })}>
+              {appealSummonsServiceBanners.map((banner) => (
+                <AlertMessage
+                  key={banner.key}
+                  type={banner.type}
+                  title={banner.title}
+                  message={banner.message}
+                />
+              ))}
+              {appealVerdictServiceBanners.map((banner) => (
+                <AlertMessage
+                  key={banner.key}
+                  type={banner.type}
+                  title={banner.title}
+                  message={banner.message}
+                />
+              ))}
+              {verdictStatusAlerts}
+            </div>
+          )}
           {verdictTimelineCards}
           <AppealRulingModifiedAlert />
           <RulingModifiedAlert />
