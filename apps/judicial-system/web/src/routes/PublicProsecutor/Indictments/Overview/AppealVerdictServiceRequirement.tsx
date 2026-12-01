@@ -64,7 +64,7 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
       const defendant = current.defendants?.find(
         (row) => row.id === input.defendantId,
       )
-      previous = getAppealVerdict(defendant ?? { id: input.defendantId })
+      previous = defendant ? getAppealVerdict(defendant) : undefined
       return applyAppealVerdictUpdate(current, input)
     })
 
