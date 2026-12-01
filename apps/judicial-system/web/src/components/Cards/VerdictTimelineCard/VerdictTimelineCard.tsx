@@ -28,6 +28,7 @@ import { FormContext } from '@island.is/judicial-system-web/src/components/FormP
 import IconButton from '@island.is/judicial-system-web/src/components/IconButton/IconButton'
 import { getAppealExpirationInfo } from '@island.is/judicial-system-web/src/components/InfoCard/DefendantInfo/DefendantInfo.logic'
 import Modal from '@island.is/judicial-system-web/src/components/Modals/Modal/Modal'
+import ExpandingSection from '@island.is/judicial-system-web/src/components/Motion/ExpandingSection'
 import SectionHeading from '@island.is/judicial-system-web/src/components/SectionHeading/SectionHeading'
 import { UserContext } from '@island.is/judicial-system-web/src/components/UserProvider/UserProvider'
 import VerdictAppealDecisionChoice from '@island.is/judicial-system-web/src/components/VerdictAppealDecisionChoice/VerdictAppealDecisionChoice'
@@ -469,14 +470,15 @@ const VerdictTimelineCard: FC<Props> = (props) => {
             onClick={() => setIsExpanded((previous) => !previous)}
           />
         </Box>
-        {/* The body animates items that appear after its first render. Keyed
-            on the toggle it starts over, so the history opens and closes at
-            once. */}
-        <VerdictTimelineBody
-          key={isExpanded ? 'expanded' : 'collapsed'}
-          eyebrow="Dómur héraðsdóms"
-          items={isExpanded ? textItems : []}
-        />
+        <VerdictTimelineBody eyebrow="Dómur héraðsdóms" items={[]} />
+        {/* The history fades in as the card grows. Its bullets are mounted
+            with the block, so they do not slide in one by one as bullets
+            added to an open card do. */}
+        <ExpandingSection show={isExpanded}>
+          <Box paddingTop={2}>
+            <VerdictTimelineBody items={textItems} />
+          </Box>
+        </ExpandingSection>
       </BlueBox>
     )
   }
