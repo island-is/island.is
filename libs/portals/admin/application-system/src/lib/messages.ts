@@ -281,7 +281,12 @@ export const m = defineMessages({
   translationsLoadFailedFallback: {
     id: 'admin-portal.application-system:translationsLoadFailedFallback',
     defaultMessage:
-      'Ekki er hægt að breyta textastrengjum að svo stöddu, reyndu aftur síðar.',
+      'Reitirnir sýna sjálfgefna texta og vistun breytinga kann að vera óvirk.',
+  },
+  translationsNamespaceNotExtracted: {
+    id: 'admin-portal.application-system:translationsNamespaceNotExtracted',
+    defaultMessage:
+      'Þetta þýðingasvæði hefur ekki verið sett upp í Contentful. Hafðu samband við Stafrænt Ísland.',
   },
   translationWorkspacePanelOpen: {
     id: 'admin-portal.application-system:translationWorkspacePanelOpen',

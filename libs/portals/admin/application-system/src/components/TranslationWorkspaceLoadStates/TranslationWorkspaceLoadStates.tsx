@@ -12,7 +12,10 @@ import {
 } from '@island.is/application/utils'
 import { useLocale } from '@island.is/localization'
 import { m } from '../../lib/messages'
-import { getTranslationLoadErrorDetail } from '../../utils/translationWorkspaceErrors'
+import {
+  getTranslationLoadErrorDetail,
+  isNamespaceNotExtractedError,
+} from '../../utils/translationWorkspaceErrors'
 
 export const TranslationWorkspaceLoading = () => (
   <GridContainer>
@@ -62,7 +65,9 @@ export const TranslationWorkspaceTranslationsWarning = ({
   const { formatMessage } = useLocale()
   const detail = getTranslationLoadErrorDetail(error)
 
-  const message = detail.includes(CONTENTFUL_TOKEN_REJECTED_ERROR)
+  const message = isNamespaceNotExtractedError(error)
+    ? formatMessage(m.translationsNamespaceNotExtracted)
+    : detail.includes(CONTENTFUL_TOKEN_REJECTED_ERROR)
     ? formatMessage(m.translationsContentfulTokenRejected)
     : detail.includes(CONTENTFUL_UNAVAILABLE_ERROR)
     ? formatMessage(m.translationsContentfulUnavailable)
