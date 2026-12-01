@@ -6,6 +6,8 @@ import {
   type AppealStatementParty,
   CaseAppealDecision,
   getAppealJudgeUserIds,
+  getStandingVerdictAppealEvents,
+  getVerdictAppellantSide,
   isCourtOfAppealsUser,
   isDefenceUser,
   isIndictmentCase,
@@ -17,6 +19,7 @@ import {
   UserRole,
   verdictAppealFileCategories,
   VerdictAppealStatus,
+  type VerdictAppellantSide,
 } from '@island.is/judicial-system/types'
 
 import {
@@ -203,12 +206,10 @@ export const resolveDefenceParties = (
   return parties
 }
 
-// A verdict appeal has two sides. The defence side is a defendant appealing -
-// through their defender in the system, or registered by the public
-// prosecution office on a letter; the prosecution side is the public
-// prosecution reviewer appealing the verdict regarding that defendant. Both are
-// per defendant, and they are independent: either or both may stand.
-export type VerdictAppellantSide = 'DEFENCE' | 'PROSECUTION'
+// The two sides of a verdict appeal and how the standing appellants are read
+// from the appeal event log live in the shared types lib, so the web applies
+// the same rule. These wrap them for the backend models.
+export type { VerdictAppellantSide }
 
 export interface VerdictAppellant {
   defendantId: string
@@ -217,8 +218,7 @@ export interface VerdictAppellant {
 
 export const verdictAppellantSide = (
   userRole: UserRole,
-): VerdictAppellantSide =>
-  prosecutionRoles.includes(userRole) ? 'PROSECUTION' : 'DEFENCE'
+): VerdictAppellantSide => getVerdictAppellantSide(userRole)
 
 // The appellants of a verdict appeal that currently stand, read from the appeal
 // event log: for each (defendant, side) the latest APPEALED / APPEAL_WITHDRAWN
@@ -236,32 +236,8 @@ export const standingVerdictAppellants = (
 // more than who appealed - the event's timestamp is when the prosecution filed.
 export const standingVerdictAppealEvents = (
   appealCase: Pick<AppealCase, 'appealEventLogs'>,
-): AppealEventLog[] => {
-  const latestByAppellant = new Map<string, AppealEventLog>()
-
-  for (const eventLog of appealCase.appealEventLogs ?? []) {
-    if (
-      !eventLog.defendantId ||
-      (eventLog.eventType !== AppealEventType.APPEALED &&
-        eventLog.eventType !== AppealEventType.APPEAL_WITHDRAWN)
-    ) {
-      continue
-    }
-
-    const key = `${eventLog.defendantId}:${verdictAppellantSide(
-      eventLog.userRole,
-    )}`
-    const latest = latestByAppellant.get(key)
-
-    if (!latest || eventLog.created > latest.created) {
-      latestByAppellant.set(key, eventLog)
-    }
-  }
-
-  return Array.from(latestByAppellant.values()).filter(
-    (eventLog) => eventLog.eventType === AppealEventType.APPEALED,
-  )
-}
+): AppealEventLog[] =>
+  getStandingVerdictAppealEvents(appealCase.appealEventLogs)
 
 // How far a verdict appeal has come, as the public prosecution follows it. The
 // stages are read off what each step leaves behind rather than stored, and the
