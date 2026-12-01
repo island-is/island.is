@@ -44,7 +44,8 @@ const FeatureFlagContext = createContext<FeatureFlagClient>({
 export const FeatureFlagProvider: FC<React.PropsWithChildren<{}>> = ({
   children,
 }) => {
-  const { authorizeResult, nativeUser } = useAuthStore()
+  const authorizeResult = useAuthStore((s) => s.authorizeResult)
+  const nativeUser = useAuthStore((s) => s.nativeUser)
   // Also while locked, without tokens: a lock isn't a logout, so the flags
   // and what they show stay. A query waits for the unlock.
   const isAuthenticated = !!authorizeResult || !!nativeUser

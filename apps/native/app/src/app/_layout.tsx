@@ -92,7 +92,8 @@ export default function RootLayout() {
         //    lock on cold start. Past grace forces an unlock (biometrics or
         //    electronic ID) rather than auto-unlock. Post-login mounts don't
         //    hit this path so the stamp stays undefined → no lock right after
-        //    login. Onboarding only follows a login, so a restart skips it.
+        //    login. Onboarding left part way resumes from the tabs after the
+        //    unlock.
         if (isAuthenticated) {
           if (isAppLockEnabled()) {
             authStore.setState({
