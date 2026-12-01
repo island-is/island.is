@@ -34,7 +34,8 @@ export const AppealVerdictReviewDecision: FC<Props> = ({
         <RadioButton
           key={decision}
           id={`appeal-verdict-review-${decision}-${defendant.id}`}
-          name={`appeal-verdict-review-${decision}-${defendant.id}`}
+          // One name for the pair, so the two are one radio group.
+          name={`appeal-verdict-review-${defendant.id}`}
           label={getAppealVerdictReviewDecisionLabel(decision)}
           value={decision}
           checked={defendant.appealVerdictReviewDecision === decision}

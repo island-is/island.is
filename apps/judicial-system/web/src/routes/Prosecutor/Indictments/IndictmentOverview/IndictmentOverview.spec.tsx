@@ -865,6 +865,78 @@ describe('Prosecutor IndictmentOverview', () => {
       expect(mockPush).not.toHaveBeenCalled()
     })
 
+    // The page can stay mounted while the case changes, as when going back
+    // and forth in history. The decisions one case loaded with must not pass
+    // for the next one's, or its saved decisions would read as changes.
+    it('does not measure a case against the decisions of the one before it', async () => {
+      const decidedCase = returnedCase({
+        id: 'another_case_id',
+        defendants: [
+          {
+            id: 'undecided_defendant_id',
+            name: 'Undecided Defendant',
+            appealVerdictReviewDecision: AppealVerdictReviewDecision.ACCEPT,
+          },
+        ],
+      })
+
+      const SwitchingFormContext: FC<PropsWithChildren> = ({ children }) => {
+        const [workingCase, setWorkingCase] = useState<WorkingCase>(
+          returnedCase(),
+        )
+
+        return (
+          <FormContext.Provider
+            value={{
+              workingCase,
+              setWorkingCase,
+              isLoadingWorkingCase: false,
+              caseNotFound: false,
+              isCaseUpToDate: true,
+              refreshCase: jest.fn(),
+              getCase: jest.fn(),
+              isCreating: false,
+            }}
+          >
+            <button onClick={() => setWorkingCase(decidedCase)}>
+              switch case
+            </button>
+            {children}
+          </FormContext.Provider>
+        )
+      }
+
+      render(
+        <MockedProvider
+          mocks={[
+            ...mockCaseTableMembershipQuery('test_id'),
+            ...mockCaseTableMembershipQuery('another_case_id'),
+          ]}
+          addTypename={false}
+        >
+          <FeatureContext.Provider
+            value={{ features: [Feature.INDICTMENT_APPEAL], isLoading: false }}
+          >
+            <UserContext.Provider value={{ user: appealProsecutorUser }}>
+              <IntlProviderWrapper>
+                <SwitchingFormContext>
+                  <IndictmentOverview />
+                  <div id="modal" />
+                </SwitchingFormContext>
+              </IntlProviderWrapper>
+            </UserContext.Provider>
+          </FeatureContext.Provider>
+        </MockedProvider>,
+      )
+
+      await screen.findByRole('button', { name: 'Ljúka yfirlestri' })
+      await userEvent.click(screen.getByRole('button', { name: 'switch case' }))
+
+      expect(
+        await screen.findByRole('button', { name: 'Breyta ákvörðun' }),
+      ).toBeDisabled()
+    })
+
     it('offers to change a review that was already finished', async () => {
       renderCase(
         returnedCase({

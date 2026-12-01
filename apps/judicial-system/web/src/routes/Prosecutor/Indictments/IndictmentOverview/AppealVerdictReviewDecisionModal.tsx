@@ -73,8 +73,11 @@ export const AppealVerdictReviewDecisionModal: FC<Props> = ({
       }
       buttons={[
         { text: 'Til baka', onClick: onClose, variant: 'ghost' },
-        { text: 'Staðfesta', onClick: handleConfirm, isLoading: isSaving },
+        { text: 'Staðfesta', onClick: handleConfirm },
       ]}
+      // Nothing closes the modal while the save is on its way: closing does
+      // not cancel it, and it would still leave the page once it landed.
+      loading={isSaving}
       onClose={onClose}
     />
   )

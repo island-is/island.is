@@ -139,22 +139,34 @@ const IndictmentOverview: FC = () => {
   const defendantsRequiringAppealVerdictReview =
     getDefendantsRequiringAppealVerdictReview(workingCase.defendants)
 
-  const [
-    originalAppealVerdictReviewDecisions,
-    setOriginalAppealVerdictReviewDecisions,
-  ] = useState<AppealVerdictReviewDecisions>()
-
   // The decisions the page loaded with, kept to tell which of them change.
+  // Kept with the case they belong to: the page can stay mounted while the
+  // case changes, and another case's decisions must not pass for this one's.
+  const [
+    loadedAppealVerdictReviewDecisions,
+    setLoadedAppealVerdictReviewDecisions,
+  ] = useState<{ caseId: string; decisions: AppealVerdictReviewDecisions }>()
+
+  const originalAppealVerdictReviewDecisions =
+    loadedAppealVerdictReviewDecisions?.caseId === workingCase.id
+      ? loadedAppealVerdictReviewDecisions.decisions
+      : undefined
+
   useEffect(() => {
     if (
       !originalAppealVerdictReviewDecisions &&
       workingCase.defendants?.length
     ) {
-      setOriginalAppealVerdictReviewDecisions(
-        getAppealVerdictReviewDecisions(workingCase.defendants),
-      )
+      setLoadedAppealVerdictReviewDecisions({
+        caseId: workingCase.id,
+        decisions: getAppealVerdictReviewDecisions(workingCase.defendants),
+      })
     }
-  }, [originalAppealVerdictReviewDecisions, workingCase.defendants])
+  }, [
+    originalAppealVerdictReviewDecisions,
+    workingCase.defendants,
+    workingCase.id,
+  ])
 
   // Confirming saves only the decisions that changed since the page loaded.
   const changedAppealVerdictReviewDecisions =
