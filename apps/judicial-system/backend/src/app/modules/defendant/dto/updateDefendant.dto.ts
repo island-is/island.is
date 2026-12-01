@@ -132,6 +132,9 @@ export class UpdateDefendantDto {
    * appeal arriving by letter; the court of appeals may replace them, waive
    * counsel, and confirms whoever stands at the end.
    *
+   * Citizen CoA wish (requestedAppealDefender*) is written only via the
+   * mailbox internal update path, not through this court/staff DTO.
+   *
    * Separate from the district court fields above and never written back to
    * them: who defended at the district court is a fact about that proceeding.
    **********/
