@@ -112,8 +112,15 @@ export class ActorProfileResolver {
       .then((identity) => identity?.name ?? null)
   }
 
-  @ResolveField('notificationSettings', () => NotificationSettings)
-  notificationSettings(
+  /**
+   * Only available in the delegate's personal session. In a delegated session
+   * the actor-categories endpoints reject the request, so return null rather
+   * than failing the whole actor profile.
+   */
+  @ResolveField('notificationSettings', () => NotificationSettings, {
+    nullable: true,
+  })
+  async notificationSettings(
     @Parent() actorProfile: ActorProfileWithBlockedCategories,
     @CurrentUser() user: User,
     @Loader(OrganizationTitleByNationalIdLoader)
@@ -122,7 +129,11 @@ export class ActorProfileResolver {
     actorCategoriesLoader: ActorCategoriesDataLoader,
     @Args('locale', { type: () => String, nullable: true })
     locale: Locale = 'is',
-  ): Promise<NotificationSettings> {
+  ): Promise<NotificationSettings | null> {
+    if (user.actor) {
+      return null
+    }
+
     return this.auditService.auditPromise(
       {
         auth: user,
