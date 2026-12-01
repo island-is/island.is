@@ -270,6 +270,9 @@ Array [
   "case.defendants.publicProsecutorIsRegisteredInPoliceSystem",
   "case.defendants.punishmentType",
   "case.defendants.requestSharedWithDefender",
+  "case.defendants.requestedAppealDefenderChoice",
+  "case.defendants.requestedAppealDefenderName",
+  "case.defendants.requestedAppealDefenderNationalId",
   "case.defendants.requestedDefenderChoice",
   "case.defendants.requestedDefenderName",
   "case.defendants.requestedDefenderNationalId",
@@ -834,6 +837,13 @@ Array [
 exports[`GraphQL operations select these field paths CaseTableMembership 1`] = `
 Array [
   "caseTableMembership.caseTableTypes",
+]
+`;
+
+exports[`GraphQL operations select these field paths CompleteVerdictAppeals 1`] = `
+Array [
+  "completeVerdictAppeals.appealState",
+  "completeVerdictAppeals.id",
 ]
 `;
 
@@ -1409,6 +1419,9 @@ Array [
   "limitedAccessCase.defendants.policeCaseNumbers",
   "limitedAccessCase.defendants.punishmentType",
   "limitedAccessCase.defendants.requestSharedWithDefender",
+  "limitedAccessCase.defendants.requestedAppealDefenderChoice",
+  "limitedAccessCase.defendants.requestedAppealDefenderName",
+  "limitedAccessCase.defendants.requestedAppealDefenderNationalId",
   "limitedAccessCase.defendants.requestedDefenderChoice",
   "limitedAccessCase.defendants.requestedDefenderName",
   "limitedAccessCase.defendants.requestedDefenderNationalId",
