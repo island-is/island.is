@@ -1,0 +1,135 @@
+import { OvernightStayDateRange } from '../lib/types'
+import { getDateRangeKey, getVisitNightsByMonth } from './visits'
+
+/**
+ * Converts a currency answer to a finite numeric amount.
+ *
+ * Rental income is registered in whole krónur: both amount inputs use
+ * `decimalScale={0}`, so an answer is always an integer numeric string
+ * ("175000"). A dot can therefore only be Icelandic thousand grouping, which
+ * keeps formatted values such as "175.000 kr." unambiguous.
+ */
+export const parseAmount = (value: string | number | undefined): number => {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : 0
+  }
+
+  if (!value) {
+    return 0
+  }
+
+  return Number(value.replace(/[^\d-]/g, '')) || 0
+}
+
+/**
+ * Distributes a visit amount across the months it spans, proportionally to the
+ * number of nights in each month. The rounding remainder is added to the first
+ * month so the monthly shares always add back up to the entered amount.
+ */
+export const splitVisitAmountByMonth = (
+  range: OvernightStayDateRange,
+  amount: number,
+): Map<number, number> => {
+  const nightsByMonth = getVisitNightsByMonth(range)
+  const monthIndices = [...nightsByMonth.keys()].sort(
+    (first, second) => first - second,
+  )
+  const totalNights = monthIndices.reduce(
+    (total, monthIndex) => total + (nightsByMonth.get(monthIndex) ?? 0),
+    0,
+  )
+  const shares = new Map<number, number>()
+
+  if (totalNights === 0) {
+    return shares
+  }
+
+  const allocated = monthIndices.reduce((total, monthIndex) => {
+    const share = Math.floor(
+      (amount * (nightsByMonth.get(monthIndex) ?? 0)) / totalNights,
+    )
+    shares.set(monthIndex, share)
+
+    return total + share
+  }, 0)
+
+  const firstMonthIndex = monthIndices[0]
+  shares.set(
+    firstMonthIndex,
+    (shares.get(firstMonthIndex) ?? 0) + (amount - allocated),
+  )
+
+  return shares
+}
+
+/**
+ * Returns the rental income attributed to a month. Per-visit amounts covering
+ * more than one month are split proportionally by nights, matching the split
+ * applicants are asked to make by hand when entering monthly totals.
+ */
+export const getMonthlyRentalIncome = ({
+  monthIndex,
+  pricingMethod,
+  monthlyAmounts,
+  perVisitAmounts,
+  visitRanges,
+}: {
+  monthIndex: number
+  pricingMethod: 'monthly' | 'perVisit'
+  monthlyAmounts: Record<string, string | number>
+  perVisitAmounts: Record<string, string | number>
+  visitRanges: OvernightStayDateRange[]
+}): number =>
+  pricingMethod === 'monthly'
+    ? parseAmount(monthlyAmounts[`month${monthIndex}`])
+    : visitRanges.reduce((total, range) => {
+        const amount = parseAmount(perVisitAmounts[getDateRangeKey(range)])
+
+        return (
+          total +
+          (amount
+            ? splitVisitAmountByMonth(range, amount).get(monthIndex) ?? 0
+            : 0)
+        )
+      }, 0)
+
+/**
+ * Folds per-visit amounts down into monthly totals so they can prefill the
+ * monthly inputs. The fold is deliberately one-way: monthly totals carry no
+ * information about the individual visits behind them.
+ */
+export const getMonthlyAmountsFromVisits = ({
+  perVisitAmounts,
+  visitRanges,
+}: {
+  perVisitAmounts: Record<string, string | number>
+  visitRanges: OvernightStayDateRange[]
+}): Record<string, number> =>
+  visitRanges.reduce<Record<string, number>>((monthlyAmounts, range) => {
+    const amount = parseAmount(perVisitAmounts[getDateRangeKey(range)])
+
+    if (!amount) {
+      return monthlyAmounts
+    }
+
+    splitVisitAmountByMonth(range, amount).forEach((share, monthIndex) => {
+      const key = `month${monthIndex}`
+      monthlyAmounts[key] = (monthlyAmounts[key] ?? 0) + share
+    })
+
+    return monthlyAmounts
+  }, {})
+
+/** Returns the selected visit keys whose rental income is negative. */
+export const getNegativePerVisitAmountKeys = ({
+  perVisitAmounts,
+  visitRanges,
+}: {
+  perVisitAmounts: Record<string, string | number>
+  visitRanges: OvernightStayDateRange[]
+}): string[] =>
+  visitRanges.flatMap((range) => {
+    const key = getDateRangeKey(range)
+
+    return parseAmount(perVisitAmounts[key]) < 0 ? [key] : []
+  })

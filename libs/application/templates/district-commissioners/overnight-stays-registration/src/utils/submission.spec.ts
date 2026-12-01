@@ -1,0 +1,111 @@
+import { createApplication } from '@island.is/application/testing'
+import { buildSubmissionPayload } from './submission'
+import { getDateRangeKey } from './visits'
+
+describe('submission', () => {
+  it('submits the active advertisement choice explicitly', () => {
+    const activeAdvertisement = createApplication({
+      answers: {
+        noActiveAdvertisement: [],
+        advertisements: [],
+      },
+    })
+    const noActiveAdvertisement = createApplication({
+      answers: {
+        noActiveAdvertisement: ['true'],
+        advertisements: [],
+      },
+    })
+
+    expect(
+      buildSubmissionPayload(activeAdvertisement).hasActiveAdvertisement,
+    ).toBe(true)
+    expect(
+      buildSubmissionPayload(noActiveAdvertisement).hasActiveAdvertisement,
+    ).toBe(false)
+  })
+
+  it('sends visits on consecutive days as separate date ranges', () => {
+    const firstVisit = { from: '2026-07-01', to: '2026-07-03' }
+    const secondVisit = { from: '2026-07-04', to: '2026-07-06' }
+    const application = createApplication({
+      answers: {
+        year: '2026',
+        homeLodgingId: 'HG-00004822',
+        visits: [firstVisit, secondVisit],
+        pricing: {
+          method: 'perVisit',
+          monthlyAmounts: {},
+          perVisitAmounts: {
+            [getDateRangeKey(firstVisit)]: '20000',
+            [getDateRangeKey(secondVisit)]: '0',
+          },
+        },
+      },
+    })
+
+    expect(buildSubmissionPayload(application).nights).toEqual([
+      {
+        month: 7,
+        dateRanges: [
+          { ...firstVisit, amount: 20000 },
+          { ...secondVisit, amount: 0 },
+        ],
+        numberOfNights: 4,
+        rentalIncome: 20000,
+      },
+    ])
+  })
+
+  it('maps per-visit amounts to separate ranges in the same month', () => {
+    const firstVisit = { from: '2026-08-01', to: '2026-08-02' }
+    const secondVisit = { from: '2026-08-10', to: '2026-08-11' }
+    const application = createApplication({
+      answers: {
+        year: '2026',
+        homeLodgingId: 'HG-00004822',
+        visits: [firstVisit, secondVisit],
+        pricing: {
+          method: 'perVisit',
+          monthlyAmounts: {},
+          perVisitAmounts: {
+            [getDateRangeKey(firstVisit)]: '100.000 kr.',
+            [getDateRangeKey(secondVisit)]: '150.000 kr.',
+          },
+        },
+      },
+    })
+
+    expect(buildSubmissionPayload(application).nights).toEqual([
+      {
+        month: 8,
+        dateRanges: [
+          { ...firstVisit, amount: 100000 },
+          { ...secondVisit, amount: 150000 },
+        ],
+        numberOfNights: 2,
+        rentalIncome: 250000,
+      },
+    ])
+  })
+
+  it('reports no nights when the applicant declared no overnight stays', () => {
+    // The calendar and pricing screens are only hidden by `condition`, so an
+    // earlier edit can leave dates and amounts behind in the answers.
+    const application = createApplication({
+      answers: {
+        year: '2026',
+        homeLodgingId: 'HG-00004822',
+        noOvernightStays: ['true'],
+        visits: [{ from: '2026-08-01', to: '2026-08-02' }],
+        pricing: {
+          method: 'monthly',
+          monthlyAmounts: { month7: '175000' },
+          perVisitAmounts: {},
+        },
+      },
+    })
+
+    expect(buildSubmissionPayload(application).nights).toEqual([])
+  })
+})

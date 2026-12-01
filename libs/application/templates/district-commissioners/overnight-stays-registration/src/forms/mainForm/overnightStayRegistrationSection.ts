@@ -9,7 +9,7 @@ import {
 } from '@island.is/application/core'
 import { FormValue } from '@island.is/application/types'
 import { applicationMessages as m } from '../../lib/messages'
-import { hasNoOvernightStays } from '../../utils/homeLodgings'
+import { hasNoOvernightStays } from '../../utils'
 import { EMPTY_PRICING } from '../../utils/constants'
 
 const hasOvernightStays = (answers: FormValue) => !hasNoOvernightStays(answers)

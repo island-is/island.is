@@ -5,7 +5,7 @@ import { buildRadioField } from '@island.is/application/core'
 
 import { useFormContext } from 'react-hook-form'
 import { applicationMessages as m } from '../lib/messages'
-import { getHomeLodgings, getHomeLodgingsForYear } from '../utils/homeLodgings'
+import { getHomeLodgings, getHomeLodgingsForYear } from '../utils'
 
 export const HomeLodgingPicker: FC<FieldBaseProps> = ({
   application,

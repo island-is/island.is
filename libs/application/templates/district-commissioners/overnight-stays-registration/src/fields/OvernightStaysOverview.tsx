@@ -13,7 +13,7 @@ import {
   getSelectedHomeLodging,
   getVisits,
   hasNoOvernightStays,
-} from '../utils/homeLodgings'
+} from '../utils'
 import * as styles from './styles.css'
 
 const currencyFormatter = new Intl.NumberFormat('is-IS', {

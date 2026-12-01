@@ -27,7 +27,7 @@ import {
   getVisits,
   hasNoOvernightStays,
   parseAmount,
-} from '../utils/homeLodgings'
+} from '../utils'
 import * as styles from './styles.css'
 
 type PricingMethod = 'monthly' | 'perVisit'

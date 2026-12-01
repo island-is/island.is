@@ -1,0 +1,35 @@
+import { FormValue } from '@island.is/application/types'
+import { getValueViaPath } from '@island.is/application/core'
+
+/** Returns whether the applicant selected that there were no overnight stays. */
+export const hasNoOvernightStays = (answers: FormValue): boolean =>
+  (getValueViaPath<string[]>(answers, 'noOvernightStays') ?? []).includes(
+    'true',
+  )
+
+/** Returns whether the applicant has an active advertisement for the lodging. */
+export const hasActiveAdvertisement = (answers: FormValue): boolean => {
+  const noActiveAdvertisement = getValueViaPath<boolean | string[]>(
+    answers,
+    'noActiveAdvertisement',
+  )
+
+  return !(
+    noActiveAdvertisement === true ||
+    (Array.isArray(noActiveAdvertisement) &&
+      noActiveAdvertisement.includes('true'))
+  )
+}
+
+/** Returns trimmed, non-empty advertisement URLs from current or legacy answers. */
+export const getAdvertisementUrls = (answers: FormValue): string[] => {
+  const advertisements = getValueViaPath<Array<{ url?: string }>>(
+    answers,
+    'advertisements',
+  )
+  const urls = Array.isArray(advertisements)
+    ? advertisements.map((advertisement) => advertisement?.url ?? '')
+    : getValueViaPath<string[]>(answers, 'advertisementUrls') ?? []
+
+  return urls.map((url) => url.trim()).filter((url) => url.length > 0)
+}

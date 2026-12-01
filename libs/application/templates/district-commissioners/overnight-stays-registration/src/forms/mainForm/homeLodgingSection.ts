@@ -16,7 +16,7 @@ import {
   getHomeLodgings,
   getReportingYears,
   hasActiveAdvertisement,
-} from '../../utils/homeLodgings'
+} from '../../utils'
 import { EMPTY_PRICING } from '../../utils/constants'
 
 export const homeLodgingSection = buildSection({

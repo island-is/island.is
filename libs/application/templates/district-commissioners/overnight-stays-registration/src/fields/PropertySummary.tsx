@@ -4,7 +4,7 @@ import { getValueViaPath } from '@island.is/application/core'
 import { FieldBaseProps } from '@island.is/application/types'
 import { useLocale } from '@island.is/localization'
 import { applicationMessages as m } from '../lib/messages'
-import { getSelectedHomeLodging } from '../utils/homeLodgings'
+import { getSelectedHomeLodging } from '../utils'
 
 export const PropertySummary: FC<FieldBaseProps> = ({ application }) => {
   const { formatMessage } = useLocale()
