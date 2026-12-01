@@ -2,6 +2,7 @@ import type { User } from '@island.is/auth-nest-tools'
 import { CurrentUser, IdsUserGuard } from '@island.is/auth-nest-tools'
 import type { Locale } from '@island.is/shared/types'
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -195,13 +196,18 @@ export class ApplicationsController {
     description: 'Submit application',
   })
   @ApiParam({ name: 'id', type: String })
+  @ApiQuery({ name: 'locale', type: String, required: false })
   @Post('submit/:id')
   async submit(
     @Param('id') id: string,
     @CurrentUser()
     user: User,
+    @Query('locale') locale?: string,
   ): Promise<SubmitApplicationResponseDto> {
-    return await this.applicationsService.submit(id, user)
+    if (locale !== undefined && locale !== 'is' && locale !== 'en') {
+      throw new BadRequestException('Unsupported application locale')
+    }
+    return await this.applicationsService.submit(id, user, locale)
   }
 
   @ApiOperation({ summary: 'Delete an application by id' })

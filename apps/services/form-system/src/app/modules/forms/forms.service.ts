@@ -21,6 +21,7 @@ import {
   ApplicationStatus,
   FieldTypesEnum,
   FormStatus,
+  isApplicantDependencyParent,
   SectionTypes,
   UpdateFormError,
   UpdateFormResponse,
@@ -41,7 +42,6 @@ import {
 } from '../../dataTypes/certificationTypes/certificationType.model'
 import { Dependency } from '../../dataTypes/dependency.model'
 import { FieldSettingsFactory } from '../../dataTypes/fieldSettings/fieldSettings.factory'
-import { FieldSettings } from '../../dataTypes/fieldSettings/fieldSettings.model'
 import {
   FieldType,
   FieldTypes,
@@ -65,7 +65,7 @@ import { ScreenDto } from '../screens/models/dto/screen.dto'
 import { Screen } from '../screens/models/screen.model'
 import { SectionDto } from '../sections/models/dto/section.dto'
 import { Section } from '../sections/models/section.model'
-import { FormDto } from './models/dto/form.dto'
+import { FormDto, FormListItemDto } from './models/dto/form.dto'
 import { FormResponseDto } from './models/dto/form.response.dto'
 import { UpdateFormDto } from './models/dto/updateForm.dto'
 import { CopyFormDto } from './models/dto/copyForm.dto'
@@ -136,7 +136,19 @@ export class FormsService {
       } as Organization)
     }
 
+    const attributes: Array<keyof FormListItemDto> = [
+      'id',
+      'name',
+      'slug',
+      'modified',
+      'status',
+      'submissionServiceUrl',
+      'isInaccessible',
+      'lastModifiedBy',
+      'derivedFrom',
+    ]
     const forms = await this.formModel.findAll({
+      attributes,
       where: {
         organizationId: organization.id,
         status: { [Op.ne]: FormStatus.ARCHIVED },
@@ -144,56 +156,8 @@ export class FormsService {
       order: [['modified', 'DESC']],
     })
 
-    const keys = [
-      'id',
-      'name',
-      'slug',
-      'organizationNationalId',
-      'organizationDisplayName',
-      'invalidationDate',
-      'created',
-      'modified',
-      'zendeskInternal',
-      'useValidate',
-      'submissionServiceUrl',
-      'zendeskBrandId',
-      'isTranslated',
-      'hasPayment',
-      'beenPublished',
-      'status',
-      'draftDaysToLive',
-      'submissionDaysToLive',
-      'derivedFrom',
-      'allowProceedOnValidationFail',
-      'isInaccessible',
-      'validateEligibility',
-      'enableApplicationPdfDownload',
-      'hasSummaryScreen',
-      'sectionInfo',
-      'lastModifiedBy',
-      'delegations',
-    ]
-
     const formResponseDto: FormResponseDto = {
-      forms: forms.map((form) => {
-        const dto = defaults(
-          pick(form, keys),
-          zipObject(keys, Array(keys.length).fill(null)),
-        ) as FormDto
-
-        if (dto.sectionInfo) {
-          const cs = dto.sectionInfo
-
-          cs.title ??= { is: '', en: '' }
-          cs.confirmationHeader ??= { is: '', en: '' }
-          cs.confirmationText ??= { is: '', en: '' }
-
-          cs.additionalInfo ??= []
-          cs.additionalPremises ??= []
-        }
-
-        return dto
-      }),
+      forms: forms.map((form) => pick(form, attributes)),
       organizationNationalIds: await this.organizationModel
         .findAll({
           attributes: ['nationalId'],
@@ -364,11 +328,14 @@ export class FormsService {
         if (updateFormDto.dependencies !== undefined) {
           const definition = await this.findById(id, transaction)
           const dependencyIds = this.getDependencyIds(definition)
+          const applicantParents =
+            this.getApplicantDependencyParents(definition)
           if (
-            !(updateFormDto.dependencies ?? []).every((dependency) =>
-              [dependency.parentProp, ...dependency.childProps].every((prop) =>
-                dependencyIds.has(prop),
-              ),
+            !(updateFormDto.dependencies ?? []).every(
+              ({ parentProp, childProps }) =>
+                (dependencyIds.has(parentProp) ||
+                  applicantParents.has(parentProp)) &&
+                childProps.every((prop) => dependencyIds.has(prop)),
             )
           ) {
             throw new BadRequestException(
@@ -628,11 +595,11 @@ export class FormsService {
         }
       }
     }
-    for (const dependency of source.dependencies ?? []) {
+    const applicantParents = this.getApplicantDependencyParents(source)
+    for (const { parentProp, childProps } of source.dependencies ?? []) {
       if (
-        ![dependency.parentProp, ...dependency.childProps].every((id) =>
-          ids.has(id),
-        )
+        (!ids.has(parentProp) && !applicantParents.has(parentProp)) ||
+        !childProps.every((id) => ids.has(id))
       ) {
         throw new BadRequestException(
           'Form export contains an invalid dependency',
@@ -1369,9 +1336,8 @@ export class FormsService {
     const organizationFieldTypes = commonFieldTypes.concat(uncommonFieldTypes)
 
     organizationFieldTypes.map((fieldType) => {
-      ;(fieldType.fieldSettings = FieldSettingsFactory.getClass(
+      ;(fieldType.fieldSettings = FieldSettingsFactory.getDefaultSettings(
         fieldType.id,
-        new FieldSettings(),
       )),
         (fieldType.values = [
           {
@@ -1633,8 +1599,12 @@ export class FormsService {
 
   private filterValidDependencies(form: Form): Dependency[] {
     const dependencyIds = this.getDependencyIds(form)
+    const applicantParents = this.getApplicantDependencyParents(form)
     return (form.dependencies ?? [])
-      .filter((dependency) => dependencyIds.has(dependency.parentProp))
+      .filter(
+        ({ parentProp }) =>
+          dependencyIds.has(parentProp) || applicantParents.has(parentProp),
+      )
       .map((dependency) => ({
         ...dependency,
         childProps: dependency.childProps.filter((prop) =>
@@ -1642,6 +1612,23 @@ export class FormsService {
         ),
       }))
       .filter((dependency) => dependency.childProps.length > 0)
+  }
+
+  private getApplicantDependencyParents(form: Form): Set<string> {
+    return new Set(
+      form.sections
+        .filter((section) => section.sectionType === SectionTypes.PARTIES)
+        .flatMap((section) => section.screens ?? [])
+        .flatMap((screen) => screen.fields ?? [])
+        .flatMap((field) => {
+          const type = field.fieldSettings?.applicantType
+          return field.fieldType === FieldTypesEnum.APPLICANT &&
+            type &&
+            isApplicantDependencyParent(type)
+            ? [type]
+            : []
+        }),
+    )
   }
 
   private async cleanDependencies(form: Form): Promise<Form> {

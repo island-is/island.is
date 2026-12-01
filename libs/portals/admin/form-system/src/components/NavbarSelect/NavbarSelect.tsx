@@ -8,6 +8,7 @@ import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/enums'
 import { Box, Button } from '@island.is/island-ui/core'
 import { useContext, useMemo } from 'react'
 import { ControlContext } from '../../context/ControlContext'
+import { partiesStep } from '../../lib/utils/customSections'
 import { NavbarSelectStatus } from '../../lib/utils/interfaces'
 import { NavComponent as SelectNavComponent } from '../NavComponent/NavComponent'
 
@@ -31,12 +32,17 @@ const filterSections = (
 }
 
 export const NavbarSelect = () => {
-  const { control, selectStatus, openComponents, setOpenComponents } =
-    useContext(ControlContext)
+  const {
+    control,
+    selectStatus,
+    openComponents,
+    setOpenComponents,
+    applicantDependencyParent,
+  } = useContext(ControlContext)
 
   const { activeItem, form } = control
   const { sections, screens, fields } = form
-  let selectable = false
+  let selectable = !!applicantDependencyParent
 
   const inputSections = useMemo(() => filterSections(sections), [sections])
 
@@ -189,11 +195,20 @@ export const NavbarSelect = () => {
       </Box>
 
       <Box style={{ flex: 1, overflowY: 'auto', paddingBottom: '1rem' }}>
-        {inputSections.map((section) => (
+        {applicantDependencyParent && (
+          <SelectNavComponent
+            type="Section"
+            data={partiesStep}
+            index={1}
+            active
+          />
+        )}
+        {inputSections.map((section, index) => (
           <Box key={section.id}>
             <SelectNavComponent
               type="Section"
               data={section}
+              index={applicantDependencyParent ? index + 2 : undefined}
               active={activeItem?.data?.id === section.id}
               selectable={
                 selectStatus !== NavbarSelectStatus.SUM_FIELDS && selectable
@@ -205,7 +220,9 @@ export const NavbarSelect = () => {
         ))}
       </Box>
 
-      {form.hasPayment ? <Box>{renderPaymentFields()}</Box> : null}
+      {form.hasPayment && !applicantDependencyParent ? (
+        <Box>{renderPaymentFields()}</Box>
+      ) : null}
     </>
   )
 }
