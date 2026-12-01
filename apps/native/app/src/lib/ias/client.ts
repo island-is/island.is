@@ -637,8 +637,9 @@ export function createIasClient(options: IasClientOptions): IasClient {
               )
             ).challenge
           : undefined
-      const key = await device.generateBiometricKey(challenge)
+      // Removed on any failure, also when creating it fails after storing it.
       try {
+        const key = await device.generateBiometricKey(challenge)
         await request('POST', '/app/device/biometric-key', {
           attested: true,
           accessToken,
