@@ -5,7 +5,7 @@ import {
   NotificationSender,
   NotificationCategory,
 } from '@island.is/api/schema'
-import { Box, Icon, Text, Tag } from '@island.is/island-ui/core'
+import { Box, Icon, Text, Tag, toast } from '@island.is/island-ui/core'
 import type { IconMapIcon } from '@island.is/island-ui/core'
 import { theme } from '@island.is/island-ui/theme'
 import { useLocale, useNamespaces } from '@island.is/localization'
@@ -68,7 +68,8 @@ export const NotificationLine = ({
   const { formatMessage, locale } = useLocale()
   const { width } = useWindowSize()
 
-  const [markAsRead] = useMarkUserNotificationAsReadMutation()
+  const [markAsRead, { loading: markingAsRead }] =
+    useMarkUserNotificationAsReadMutation()
 
   const getRelativeDate = (date: string): string => {
     const targetDate = new Date(date)
@@ -152,117 +153,140 @@ export const NotificationLine = ({
     }
   }
 
+  const href = resolveLink(data.message.link) || fallbackHref
+  const markAsReadWithoutNavigation = async () => {
+    if (markingAsRead) return
+
+    try {
+      const { data } = await markAsRead({ variables: { id } })
+      if (data?.markNotificationAsRead?.data.metadata.read) return
+    } catch {
+      // Keep the card unread so the user can try again.
+    }
+
+    toast.error(formatMessage(mNotificationLine.markAsReadError))
+  }
+
+  const card = (
+    <Box
+      display="flex"
+      position="relative"
+      borderWidth="standard"
+      borderRadius="large"
+      padding={2}
+      width="full"
+      className={cn(
+        priorityType === NotificationPriorityType.Actionable && isRead
+          ? styles.lineSeverity.ActionableRead
+          : styles.lineSeverity[priorityType],
+        priorityType !== NotificationPriorityType.Actionable &&
+          (isRead ? styles.read : styles.unread),
+      )}
+    >
+      <Box className={styles.avatarWrapper}>
+        <Box
+          component="img"
+          src={data.sender?.logoUrl ?? COAT_OF_ARMS}
+          alt=""
+          className={styles.imgV2}
+        />
+      </Box>
+
+      <Box
+        width="full"
+        display="flex"
+        flexDirection="column"
+        paddingLeft={isMobile ? 'p2' : 2}
+        minWidth={0}
+        rowGap={1}
+      >
+        {!compact && <Box className={styles.tagWrapper}>{getTag()}</Box>}
+
+        {/* Information line */}
+        <Box display="flex" flexDirection="row" alignItems="center">
+          {notificationIcon && (
+            <Icon
+              icon={notificationIcon}
+              color="blue400"
+              size="small"
+              type="outline"
+              className={styles.sourceIcon}
+            />
+          )}
+          {data.sender.title && (
+            <>
+              <Text variant={isMobile ? 'medium' : 'small'}>
+                {data.sender.title}
+              </Text>
+              <InformationLineSeparator isMobile={isMobile} />
+            </>
+          )}
+          <Text variant={isMobile ? 'medium' : 'small'}>
+            {data.category.label}
+          </Text>
+
+          <InformationLineSeparator isMobile={isMobile} />
+          <Text variant={isMobile ? 'medium' : 'small'}>{date}</Text>
+        </Box>
+
+        <Box display="flex" flexDirection="row" justifyContent="spaceBetween">
+          <Text
+            fontWeight="semiBold"
+            variant={isMobile ? 'default' : 'medium'}
+            color="currentColor"
+            truncate
+          >
+            {data.message.title}
+          </Text>
+        </Box>
+        {!compact && (
+          <Box display="flex" flexDirection="row" justifyContent="spaceBetween">
+            <Text
+              variant={isMobile ? 'medium' : 'small'}
+              className={styles.displayBody}
+            >
+              {data.message.displayBody}
+            </Text>
+          </Box>
+        )}
+        {deadline && (
+          <Text
+            variant={isMobile ? 'medium' : 'small'}
+            color="red600"
+            fontWeight="semiBold"
+          >
+            {deadline}
+          </Text>
+        )}
+      </Box>
+      {!href && !isRead && (
+        <button
+          type="button"
+          className={styles.markAsReadButton}
+          aria-label={formatMessage(mNotificationLine.markAsRead)}
+          aria-disabled={markingAsRead}
+          onClick={markAsReadWithoutNavigation}
+        />
+      )}
+    </Box>
+  )
+
   return (
     <Box className={styles.lineWrapper}>
-      <LinkResolver
-        className={styles.link}
-        href={resolveLink(data.message?.link) || fallbackHref}
-        callback={() => {
-          markAsRead({ variables: { id } })
-          onClickCallback?.()
-        }}
-      >
-        <Box
-          display="flex"
-          position="relative"
-          borderWidth="standard"
-          borderRadius="large"
-          padding={2}
-          width="full"
-          className={cn(
-            priorityType === NotificationPriorityType.Actionable && isRead
-              ? styles.lineSeverity.ActionableRead
-              : styles.lineSeverity[priorityType],
-            priorityType !== NotificationPriorityType.Actionable &&
-              (isRead ? styles.read : styles.unread),
-          )}
+      {href ? (
+        <LinkResolver
+          className={styles.link}
+          href={href}
+          callback={() => {
+            markAsRead({ variables: { id } })
+            onClickCallback?.()
+          }}
         >
-          <Box className={styles.avatarWrapper}>
-            <Box
-              component="img"
-              src={data.sender?.logoUrl ?? COAT_OF_ARMS}
-              alt=""
-              className={styles.imgV2}
-            />
-          </Box>
-
-          <Box
-            width="full"
-            display="flex"
-            flexDirection="column"
-            paddingLeft={isMobile ? 'p2' : 2}
-            minWidth={0}
-            rowGap={1}
-          >
-            {!compact && <Box className={styles.tagWrapper}>{getTag()}</Box>}
-
-            {/* Information line */}
-            <Box display="flex" flexDirection="row" alignItems="center">
-              {notificationIcon && (
-                <Icon
-                  icon={notificationIcon}
-                  color="blue400"
-                  size="small"
-                  type="outline"
-                  className={styles.sourceIcon}
-                />
-              )}
-              {data.sender.title && (
-                <>
-                  <Text variant={isMobile ? 'medium' : 'small'}>
-                    {data.sender.title}
-                  </Text>
-                  <InformationLineSeparator isMobile={isMobile} />
-                </>
-              )}
-              <Text variant={isMobile ? 'medium' : 'small'}>
-                {data.category.label}
-              </Text>
-
-              <InformationLineSeparator isMobile={isMobile} />
-              <Text variant={isMobile ? 'medium' : 'small'}>{date}</Text>
-            </Box>
-
-            <Box
-              display="flex"
-              flexDirection="row"
-              justifyContent="spaceBetween"
-            >
-              <Text
-                fontWeight="semiBold"
-                variant={isMobile ? 'default' : 'medium'}
-                color="currentColor"
-                truncate
-              >
-                {data.message.title}
-              </Text>
-            </Box>
-            {!compact && (
-              <Box
-                display="flex"
-                flexDirection="row"
-                justifyContent="spaceBetween"
-              >
-                <Text
-                  variant={isMobile ? 'medium' : 'small'}
-                  className={styles.displayBody}
-                >
-                  {data.message.displayBody}
-                </Text>
-              </Box>
-            )}
-            {deadline && (
-              <Text
-                variant={isMobile ? 'medium' : 'small'}
-                color="red600"
-                fontWeight="semiBold"
-              >
-                {deadline}
-              </Text>
-            )}
-          </Box>
-        </Box>
-      </LinkResolver>
+          {card}
+        </LinkResolver>
+      ) : (
+        card
+      )}
     </Box>
   )
 }

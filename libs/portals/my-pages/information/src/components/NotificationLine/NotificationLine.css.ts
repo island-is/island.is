@@ -9,6 +9,22 @@ export const lineWrapper = style({
   width: '100%',
 })
 
+export const markAsReadButton = style({
+  position: 'absolute',
+  inset: 0,
+  width: '100%',
+  height: '100%',
+  padding: 0,
+  border: 0,
+  borderRadius: '2px',
+  background: 'transparent',
+  cursor: 'pointer',
+  ':focus-visible': {
+    outline: `2px solid ${theme.color.blueberry400}`,
+    outlineOffset: 1,
+  },
+})
+
 export const unread = style({
   backgroundColor: theme.color.blueberry100,
 })

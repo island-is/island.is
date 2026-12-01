@@ -561,6 +561,14 @@ export const mNotifications = defineMessages({
 })
 
 export const mNotificationLine = defineMessages({
+  markAsRead: {
+    id: 'sp.notification-line:mark-as-read',
+    defaultMessage: 'Merkja tilkynningu sem lesna',
+  },
+  markAsReadError: {
+    id: 'sp.notification-line:mark-as-read-error',
+    defaultMessage: 'Ekki tókst að merkja tilkynninguna sem lesna',
+  },
   priorityInformative: {
     id: 'sp.notification-line:priority-informative',
     defaultMessage: 'Upplýsingar',
