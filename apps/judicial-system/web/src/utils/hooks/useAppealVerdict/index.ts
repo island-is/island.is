@@ -46,8 +46,7 @@ const useAppealVerdict = () => {
             variables: { input },
           })
 
-          const isLatest =
-            latestUpdateSeqRef.current.get(defendantId) === seq
+          const isLatest = latestUpdateSeqRef.current.get(defendantId) === seq
 
           if (data?.updateAppealVerdict && !errors) {
             // A successful write still confirms the server row even when a
