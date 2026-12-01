@@ -1,7 +1,7 @@
 import { useApolloClient } from '@apollo/client'
 import * as Application from 'expo-application'
-import { useRouter } from 'expo-router'
-import React, { useEffect, useState } from 'react'
+import { useFocusEffect, useRouter } from 'expo-router'
+import React, { useCallback, useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
 import {
   Image,
@@ -135,6 +135,13 @@ export default function SettingsScreen() {
   const { isEnabling, enableBiometrics } = useEnableBiometrics()
   const [hasBiometricKey, setHasBiometricKey] = useState(() =>
     getIasClient().isBiometricsEnabled(),
+  )
+  // The key can go while Settings is under the lock, e.g. one that stopped
+  // working.
+  useFocusEffect(
+    useCallback(() => {
+      setHasBiometricKey(getIasClient().isBiometricsEnabled())
+    }, []),
   )
   const onBiometricsChange = async (value: boolean) => {
     if (value) {
