@@ -380,19 +380,20 @@ const InteractiveTableFormFieldRowComponent: FC<Props> = ({
           {selectable && checkbox}
         </Box>
         <Box component="dl" className={styles.pairs} marginTop={1}>
-          {row.map((cell, cellIndex) =>
-            cellIndex === titleIndex
+          {row.map((cell, cellIndex) => {
+            const text = formatText(cell, application, formatMessage)
+            return cellIndex === titleIndex || !text
               ? null
               : pair(
                   `row-${rowIndex}-cell-${cellIndex}`,
                   labels[cellIndex],
                   <dd>
                     <Text as="span" variant="medium">
-                      {formatText(cell, application, formatMessage)}
+                      {text}
                     </Text>
                   </dd>,
-                ),
-          )}
+                )
+          })}
           {input &&
             pair(
               `row-${rowIndex}-input`,
