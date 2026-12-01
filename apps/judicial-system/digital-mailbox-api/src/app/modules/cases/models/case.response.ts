@@ -46,6 +46,19 @@ export class CaseResponse {
     internalCase: InternalCaseResponse,
     lang?: string,
   ): CaseResponse {
+    // Civil-claimant mailbox reads omit defendants; prefer that branch so we
+    // never treat a co-party's summons as the claimant's own.
+    if ((internalCase.civilClaimants?.length ?? 0) > 0) {
+      return CaseResponse.fromCivilClaimant(internalCase, lang)
+    }
+
+    return CaseResponse.fromDefendant(internalCase, lang)
+  }
+
+  private static fromDefendant(
+    internalCase: InternalCaseResponse,
+    lang?: string,
+  ): CaseResponse {
     const t = getTranslations(lang)
     const defendant = internalCase.defendants?.[0] ?? {}
     const subpoenaDateLog = internalCase.dateLogs?.find(
@@ -58,21 +71,13 @@ export class CaseResponse {
       ? defendant.verdict
       : undefined
 
-    const appealSummonsServices = (
-      internalCase.verdictAppealCase?.appealSummonses ?? []
-    ).flatMap((summons) =>
-      (summons.services ?? []).filter(
+    const latestAppealSummonsService =
+      CaseResponse.latestMailboxAppealSummonsService(
+        internalCase,
         (service) =>
-          Boolean(service.externalPoliceDocumentId) &&
           Boolean(service.defendantId) &&
           (!defendant.id || service.defendantId === defendant.id),
-      ),
-    )
-    const latestAppealSummonsService = [...appealSummonsServices].sort(
-      (a, b) =>
-        new Date(b.sentToServiceDate).getTime() -
-        new Date(a.sentToServiceDate).getTime(),
-    )[0]
+      )
 
     return {
       caseId: internalCase.id,
@@ -120,40 +125,133 @@ export class CaseResponse {
               linkType: item[2] ?? undefined,
             })),
           },
-          {
-            label: t.information,
-            items: [
-              {
-                label: t.type,
-                value: t.indictment,
-              },
-              {
-                label: t.courtCaseNumber,
-                value: internalCase.courtCaseNumber,
-              },
-              {
-                label: t.court,
-                value: internalCase.court.name,
-              },
-              {
-                label:
-                  internalCase.judge?.role === UserRole.DISTRICT_COURT_ASSISTANT
-                    ? t.districtCourtAssistant
-                    : t.judge,
-                value: internalCase.judge?.name ?? t.notAvailable,
-              },
-              {
-                label: t.institution,
-                value: internalCase.prosecutorsOffice.name,
-              },
-              {
-                label: t.prosecutor,
-                value: internalCase.prosecutor.name,
-              },
-            ],
-          },
+          CaseResponse.informationGroup(internalCase, t),
         ],
       },
+    }
+  }
+
+  private static fromCivilClaimant(
+    internalCase: InternalCaseResponse,
+    lang?: string,
+  ): CaseResponse {
+    const t = getTranslations(lang)
+    const civilClaimant = internalCase.civilClaimants?.[0] ?? {}
+
+    const latestAppealSummonsService =
+      CaseResponse.latestMailboxAppealSummonsService(
+        internalCase,
+        (service) =>
+          Boolean(service.civilClaimantId) &&
+          (!civilClaimant.id || service.civilClaimantId === civilClaimant.id),
+      )
+
+    return {
+      caseId: internalCase.id,
+      data: {
+        caseNumber: `${t.caseNumber} ${internalCase.courtCaseNumber}`,
+        hasBeenServed: false,
+        hasRuling: false,
+        hasRulingBeenServed: false,
+        hasAppealSummons: Boolean(
+          latestAppealSummonsService?.externalPoliceDocumentId,
+        ),
+        hasAppealSummonsBeenServed: latestAppealSummonsService?.serviceStatus
+          ? isSuccessfulVerdictServiceStatus(
+              latestAppealSummonsService.serviceStatus,
+            )
+          : false,
+        groups: [
+          {
+            label: t.civilClaimant,
+            items: [
+              [t.name, civilClaimant.name],
+              [t.nationalId, civilClaimant.nationalId],
+            ].map((item) => ({
+              label: item[0] ?? '',
+              value: item[1] ?? t.notAvailable,
+            })),
+          },
+          {
+            label: t.spokesperson,
+            items: [
+              [t.name, civilClaimant.appealSpokespersonName],
+              [t.email, civilClaimant.appealSpokespersonEmail, 'email'],
+              [
+                t.phoneNumber,
+                civilClaimant.appealSpokespersonPhoneNumber,
+                'tel',
+              ],
+            ].map((item) => ({
+              label: item[0] ?? '',
+              value: item[1] ?? t.notAvailable,
+              linkType: item[2] ?? undefined,
+            })),
+          },
+          CaseResponse.informationGroup(internalCase, t),
+        ],
+      },
+    }
+  }
+
+  private static latestMailboxAppealSummonsService(
+    internalCase: InternalCaseResponse,
+    matchesParty: (service: {
+      defendantId?: string
+      civilClaimantId?: string
+      sentToServiceDate: Date
+      externalPoliceDocumentId?: string
+      serviceStatus?: string
+    }) => boolean,
+  ) {
+    return (internalCase.verdictAppealCase?.appealSummonses ?? [])
+      .flatMap((summons) => summons.services ?? [])
+      .filter(
+        (service) =>
+          Boolean(service.externalPoliceDocumentId) && matchesParty(service),
+      )
+      .sort(
+        (a, b) =>
+          new Date(b.sentToServiceDate).getTime() -
+          new Date(a.sentToServiceDate).getTime(),
+      )[0]
+  }
+
+  private static informationGroup(
+    internalCase: InternalCaseResponse,
+    t: ReturnType<typeof getTranslations>,
+  ): Groups {
+    return {
+      label: t.information,
+      items: [
+        {
+          label: t.type,
+          value: t.indictment,
+        },
+        {
+          label: t.courtCaseNumber,
+          value: internalCase.courtCaseNumber,
+        },
+        {
+          label: t.court,
+          value: internalCase.court.name,
+        },
+        {
+          label:
+            internalCase.judge?.role === UserRole.DISTRICT_COURT_ASSISTANT
+              ? t.districtCourtAssistant
+              : t.judge,
+          value: internalCase.judge?.name ?? t.notAvailable,
+        },
+        {
+          label: t.institution,
+          value: internalCase.prosecutorsOffice.name,
+        },
+        {
+          label: t.prosecutor,
+          value: internalCase.prosecutor.name,
+        },
+      ],
     }
   }
 }

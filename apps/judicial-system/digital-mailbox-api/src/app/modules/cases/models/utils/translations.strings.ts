@@ -26,6 +26,7 @@ type Translations = {
     date: string
     defendant: string
     defender: string
+    spokesperson: string
     email: string
     information: string
     institution: string
@@ -87,6 +88,7 @@ const translations: Translations = {
     date: 'Date',
     defendant: 'Defendant',
     defender: 'Defender',
+    spokesperson: 'Legal representative',
     email: 'Email',
     information: 'Information',
     institution: 'Institution',
@@ -145,6 +147,7 @@ const translations: Translations = {
     date: 'Dagsetning',
     defendant: 'Varnaraðili',
     defender: 'Verjandi',
+    spokesperson: 'Réttargæslumaður',
     email: 'Netfang',
     information: 'Málsupplýsingar',
     institution: 'Embætti',
