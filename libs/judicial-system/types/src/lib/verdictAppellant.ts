@@ -90,3 +90,23 @@ export const isAppealVerdictInEffect = (
 ): boolean =>
   verdictAppealCase?.appealState === AppealCaseState.COMPLETED &&
   isStandingVerdictAppellant(verdictAppealCase.appealEventLogs, defendantId)
+
+// The public prosecution office's record of an acquittal on the verdict that
+// counts for the defendant: the court of appeals verdict's record once that
+// verdict is in effect, the district court verdict's otherwise. Where the
+// court of appeals verdict is in effect but no record of it exists, the
+// defendant is not acquitted.
+export const isAcquittedOnVerdictInEffect = ({
+  verdictAppealCase,
+  defendantId,
+  isDistrictVerdictAcquitted,
+  isAppealVerdictAcquitted,
+}: {
+  verdictAppealCase: Parameters<typeof isAppealVerdictInEffect>[0]
+  defendantId: string
+  isDistrictVerdictAcquitted?: boolean | null
+  isAppealVerdictAcquitted?: boolean | null
+}): boolean =>
+  isAppealVerdictInEffect(verdictAppealCase, defendantId)
+    ? Boolean(isAppealVerdictAcquitted)
+    : Boolean(isDistrictVerdictAcquitted)

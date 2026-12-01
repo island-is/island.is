@@ -7,11 +7,7 @@ import {
   VERDICT_APPEAL_WINDOW_DAYS,
 } from '@island.is/judicial-system/types'
 
-import {
-  CaseWhereOptions,
-  expandCasesWithDefendants,
-  expandCasesWithDefendantsAfterVerdictAppeal,
-} from '../caseTable.types'
+import { CaseWhereOptions, expandCasesWithDefendants } from '../caseTable.types'
 import { publicProsecutionOfficeIndictmentsAccessWhereOptions } from './access'
 import {
   buildAppealVerdictInEffectCondition,
@@ -85,7 +81,7 @@ export const publicProsecutionOfficeIndictmentsInReviewWhereOptions =
         { indictment_reviewer_id: { [Op.not]: null } },
       ],
     },
-    displayCases: expandCasesWithDefendantsAfterVerdictAppeal,
+    displayCases: expandCasesWithDefendants,
   })
 
 export const publicProsecutionOfficeIndictmentsReviewedWhereOptions =

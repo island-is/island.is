@@ -31,7 +31,7 @@ import {
   IndictmentCaseReviewDecision,
   IndictmentDecision,
   IndictmentSubtypeMap,
-  isAppealVerdictInEffect,
+  isAcquittedOnVerdictInEffect,
   isCourtOfAppealsUser,
   isDefenceUser,
   isDistrictCourtUser,
@@ -576,8 +576,8 @@ const latestAppealCaseNumber: CaseTableCellGenerator<StringGroupValue> = {
 // For a list that holds cases come back from the court of appeals beside cases
 // that never went there. The court of appeals' number is what tells them
 // apart, so it is shown for a completed verdict appeal and for nothing else -
-// see expandCasesWithDefendantsAfterVerdictAppeal, which reads the state
-// fetched here to decide whether the row gets the appeal at all.
+// building the row reads the state fetched here to decide whether the row
+// carries the appeal at all.
 const caseNumberAfterVerdictAppeal: CaseTableCellGenerator<StringGroupValue> = {
   ...caseNumber,
   includes: {
@@ -1389,22 +1389,6 @@ const indictmentArraignmentDate: CaseTableCellGenerator<StringGroupValue> = {
   },
 }
 
-// The public prosecution office's record of an acquittal is kept on the
-// verdict that counts for the defendant: the court of appeals verdict once the
-// verdict appeal is completed and the defendant is party to it, the district
-// court verdict otherwise. With no court of appeals verdict recorded yet, the
-// defendant is not acquitted.
-const isAcquittedByPublicProsecutionOffice = (
-  c: CaseTableRowCase,
-  defendant: NonNullable<CaseTableRowCase['defendants']>[number],
-): boolean =>
-  isAppealVerdictInEffect(c.completedVerdictAppeal, defendant.id)
-    ? Boolean(
-        defendant.appealVerdicts?.[0]?.isAcquittedByPublicProsecutionOffice,
-      )
-    : // Only the latest verdict is relevant
-      Boolean(defendant.verdicts?.[0]?.isAcquittedByPublicProsecutionOffice)
-
 const rulingType: CaseTableCellGenerator<TagValue> = {
   attributes: ['indictmentRulingDecision'],
   includes: {
@@ -1444,7 +1428,18 @@ const rulingType: CaseTableCellGenerator<TagValue> = {
         if (
           isPublicProsecutionOfficeUser(user) &&
           defendant &&
-          isAcquittedByPublicProsecutionOffice(c, defendant)
+          // The record on the verdict that counts for the defendant: the
+          // court of appeals verdict once it is in effect, else the latest
+          // district court verdict.
+          isAcquittedOnVerdictInEffect({
+            verdictAppealCase: c.completedVerdictAppeal,
+            defendantId: defendant.id,
+            isDistrictVerdictAcquitted:
+              defendant.verdicts?.[0]?.isAcquittedByPublicProsecutionOffice,
+            isAppealVerdictAcquitted:
+              defendant.appealVerdicts?.[0]
+                ?.isAcquittedByPublicProsecutionOffice,
+          })
         ) {
           return generateCell(
             { color: 'mint', text: 'Sýknudómur' },

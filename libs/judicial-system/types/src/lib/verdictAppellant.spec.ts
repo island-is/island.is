@@ -4,6 +4,7 @@ import { UserRole } from './user'
 import {
   getStandingVerdictAppealEvents,
   getVerdictAppellantSide,
+  isAcquittedOnVerdictInEffect,
   isAppealVerdictInEffect,
   isStandingVerdictAppellant,
   type VerdictAppealEvent,
@@ -214,5 +215,96 @@ describe('isAppealVerdictInEffect', () => {
   it('is false without a verdict appeal', () => {
     expect(isAppealVerdictInEffect(undefined, 'd1')).toBe(false)
     expect(isAppealVerdictInEffect(null, 'd1')).toBe(false)
+  })
+})
+
+describe('isAcquittedOnVerdictInEffect', () => {
+  const appealEventLogs = [
+    event(
+      'd1',
+      AppealEventType.APPEALED,
+      UserRole.DEFENDER,
+      '2026-01-01T10:00:00Z',
+    ),
+  ]
+  const completedAppeal = {
+    appealState: AppealCaseState.COMPLETED,
+    appealEventLogs,
+  }
+
+  it('reads the district court record without a verdict appeal', () => {
+    expect(
+      isAcquittedOnVerdictInEffect({
+        verdictAppealCase: undefined,
+        defendantId: 'd1',
+        isDistrictVerdictAcquitted: true,
+        isAppealVerdictAcquitted: false,
+      }),
+    ).toBe(true)
+  })
+
+  it('reads the district court record while the appeal is not completed', () => {
+    expect(
+      isAcquittedOnVerdictInEffect({
+        verdictAppealCase: {
+          appealState: AppealCaseState.RECEIVED,
+          appealEventLogs,
+        },
+        defendantId: 'd1',
+        isDistrictVerdictAcquitted: true,
+        isAppealVerdictAcquitted: false,
+      }),
+    ).toBe(true)
+  })
+
+  it('reads the court of appeals record once that verdict is in effect', () => {
+    expect(
+      isAcquittedOnVerdictInEffect({
+        verdictAppealCase: completedAppeal,
+        defendantId: 'd1',
+        isDistrictVerdictAcquitted: false,
+        isAppealVerdictAcquitted: true,
+      }),
+    ).toBe(true)
+    expect(
+      isAcquittedOnVerdictInEffect({
+        verdictAppealCase: completedAppeal,
+        defendantId: 'd1',
+        isDistrictVerdictAcquitted: true,
+        isAppealVerdictAcquitted: false,
+      }),
+    ).toBe(false)
+  })
+
+  it('is not acquitted when the court of appeals verdict has no record', () => {
+    expect(
+      isAcquittedOnVerdictInEffect({
+        verdictAppealCase: completedAppeal,
+        defendantId: 'd1',
+        isDistrictVerdictAcquitted: true,
+        isAppealVerdictAcquitted: undefined,
+      }),
+    ).toBe(false)
+  })
+
+  it('keeps the district court record for a co-defendant not party to the appeal', () => {
+    expect(
+      isAcquittedOnVerdictInEffect({
+        verdictAppealCase: completedAppeal,
+        defendantId: 'd2',
+        isDistrictVerdictAcquitted: true,
+        isAppealVerdictAcquitted: false,
+      }),
+    ).toBe(true)
+  })
+
+  it('treats a missing record as not acquitted', () => {
+    expect(
+      isAcquittedOnVerdictInEffect({
+        verdictAppealCase: null,
+        defendantId: 'd1',
+        isDistrictVerdictAcquitted: null,
+      }),
+    ).toBe(false)
   })
 })

@@ -225,6 +225,12 @@ type RowAppealSource = keyof Pick<Case, 'appealCase' | 'verdictAppealCase'>
 // names. It defaults to the case-level appeal, which is what a list that says
 // nothing means; a list about another proceeding says which, rather than
 // building a row and overwriting it.
+//
+// `completedVerdictAppeal` is the verdict appeal when its fetched state is
+// completed, and is decided here and nowhere else, so nothing that reads the
+// row has to trust how a list joined the association. A row whose appeal state
+// was never fetched gets none: the column that reads it asks for the state
+// itself.
 const toRow = (
   c: Case,
   appealFrom: RowAppealSource = 'appealCase',
@@ -390,31 +396,6 @@ const expandCaseWithDefendants = (c: Case): CaseTableRowCase[] => {
 
 export const expandCasesWithDefendants = (cs: Case[]): CaseTableRowCase[] =>
   cs.flatMap(expandCaseWithDefendants)
-
-/**
- * One row per defendant, each carrying the case's verdict appeal if the court
- * of appeals has completed it.
- *
- * Completed is decided here and nowhere else, so nothing that reads the row
- * has to trust how a list joined the association. A defendant still in review
- * while a co-defendant's appeal is before the court gets a row without it. So
- * does a row whose appeal state was never fetched: the column that shows the
- * appeal asks for the state itself, and without it there is nothing to show.
- */
-export const expandCasesWithDefendantsAfterVerdictAppeal = (
-  cs: Case[],
-): CaseTableRowCase[] =>
-  cs.flatMap((c) => {
-    const completedVerdictAppeal =
-      c.verdictAppealCase?.appealState === AppealCaseState.COMPLETED
-        ? c.verdictAppealCase.toJSON()
-        : undefined
-
-    return expandCaseWithDefendants(c).map((row) => ({
-      ...row,
-      completedVerdictAppeal,
-    }))
-  })
 
 /**
  * Presents the verdict appeal as the case's appeal.

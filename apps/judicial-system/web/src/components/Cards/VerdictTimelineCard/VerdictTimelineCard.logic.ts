@@ -1,5 +1,6 @@
 import {
   canDefendantAppealVerdict,
+  isAcquittedOnVerdictInEffect,
   isAppealVerdictInEffect,
   isCompletedCase,
   isPublicProsecutionOfficeUser,
@@ -87,14 +88,16 @@ export const isAppealVerdictInEffectForDefendant = (
   isAppealVerdictInEffect(workingCase.verdictAppealCase, defendant.id)
 
 // The public prosecution office's record of an acquittal on the verdict that
-// counts for the defendant. With no court of appeals verdict recorded yet where
-// that verdict counts, the defendant is not acquitted.
+// counts for the defendant in the working case.
 export const isAcquittedByPublicProsecutionOffice = (
   workingCase: Pick<WorkingCase, 'verdictAppealCase'>,
   defendant: Pick<Defendant, 'id' | 'verdict' | 'appealVerdicts'>,
 ): boolean =>
-  isAppealVerdictInEffectForDefendant(workingCase, defendant)
-    ? Boolean(
-        defendant.appealVerdicts?.[0]?.isAcquittedByPublicProsecutionOffice,
-      )
-    : Boolean(defendant.verdict?.isAcquittedByPublicProsecutionOffice)
+  isAcquittedOnVerdictInEffect({
+    verdictAppealCase: workingCase.verdictAppealCase,
+    defendantId: defendant.id,
+    isDistrictVerdictAcquitted:
+      defendant.verdict?.isAcquittedByPublicProsecutionOffice,
+    isAppealVerdictAcquitted:
+      defendant.appealVerdicts?.[0]?.isAcquittedByPublicProsecutionOffice,
+  })
