@@ -1813,6 +1813,31 @@ export const m = defineMessages({
     defaultMessage:
       'Atvinnuvegaráðuneytið hefur umsjón með gögnum um jarðabók.',
   },
+  estates: {
+    id: 'service.portal:estates',
+    defaultMessage: 'Dánarbú',
+  },
+  myEstates: {
+    id: 'service.portal:my-estates',
+    defaultMessage: 'Mín dánarbú',
+  },
+  myEstatesIntro: {
+    id: 'service.portal:my-estates-intro',
+    defaultMessage:
+      'Hér getur þú skoðað upplýsingar um dánarbú sem þú hefur aðgengi að hjá Sýslumanni.',
+  },
+  estatesDetail: {
+    id: 'service.portal:estates-detail',
+    defaultMessage: 'Dánarbú',
+  },
+  estatesFiles: {
+    id: 'service.portal:estates-files',
+    defaultMessage: 'Skjöl',
+  },
+  estatesTooltip: {
+    id: 'service.portal:estates-tooltip',
+    defaultMessage: 'Sýslumaður hefur umsjón með gögnum um dánarbú.',
+  },
   financeTooltip: {
     id: 'service.portal:finance-tooltip',
     defaultMessage: 'Fjársýslan hefur umsjón með gögnum um fjármál.',
@@ -2350,16 +2375,11 @@ export const m = defineMessages({
   },
   equality: {
     id: 'service.portal:equality',
-    defaultMessage: 'Jafnrétti á vinnumarkaði',
+    defaultMessage: 'Jafnrétti í vinnu',
   },
   equalityDescription: {
     id: 'service.portal:equality-description',
-    defaultMessage:
-      'Jafnréttisáætlanir, skýrslugjafir og aðgangslyklar fyrirtækisins',
-  },
-  equalitySubmissions: {
-    id: 'service.portal:equality-submissions',
-    defaultMessage: 'Innsendingar',
+    defaultMessage: 'Jafnréttisáætlanir, skýrslur og veflykill fyrirtækisins',
   },
   equalityPlans: {
     id: 'service.portal:equality-plans',
@@ -2368,10 +2388,6 @@ export const m = defineMessages({
   equalityPlan: {
     id: 'service.portal:equality-plan',
     defaultMessage: 'Jafnréttisáætlun',
-  },
-  equalityReports: {
-    id: 'service.portal:equality-reports',
-    defaultMessage: 'Skýrslugjafir',
   },
   equalityReport: {
     id: 'service.portal:equality-report',
@@ -2385,6 +2401,34 @@ export const m = defineMessages({
   equalityApiKeys: {
     id: 'service.portal:equality-api-keys',
     defaultMessage: 'Aðgangslyklar',
+  },
+  equalityServiceProvider: {
+    id: 'service.portal:equality-service-provider',
+    defaultMessage: 'Heimild',
+  },
+  equalityApiKey: {
+    id: 'service.portal:equality-api-key',
+    defaultMessage: 'Aðgangslykill',
+  },
+  equalityMyStatus: {
+    id: 'service.portal:equality-my-status',
+    defaultMessage: 'Mín staða',
+  },
+  equalityReportsList: {
+    id: 'service.portal:equality-reports-list',
+    defaultMessage: 'Skýrslur',
+  },
+  equalityServiceProviders: {
+    id: 'service.portal:equality-service-providers',
+    defaultMessage: 'Heimildir',
+  },
+  equalityGrantServiceProvider: {
+    id: 'service.portal:equality-grant-service-provider',
+    defaultMessage: 'Veita heimild',
+  },
+  equalityCreateApiKey: {
+    id: 'service.portal:equality-create-api-key',
+    defaultMessage: 'Búa til aðgangslykil',
   },
 })
 
