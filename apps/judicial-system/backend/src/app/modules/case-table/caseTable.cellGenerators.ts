@@ -1195,20 +1195,24 @@ const verdictAppealProgress: CaseTableCellGenerator<TagValue> = {
 // The appeal sits beside the row rather than being what the row is about, so
 // they read it from there: the court of appeals' number once it has given one,
 // and how far the appeal has come. A row without a verdict appeal - a fine
-// appealed as a ruling, a verdict appealed before appeal cases were kept -
-// shows neither.
+// appealed as a ruling, a verdict appealed before appeal cases were kept - has
+// no progress to show, and keeps the number of its case-level appeal, as
+// caseNumber shows it.
 const caseNumberUnderVerdictAppeal: CaseTableCellGenerator<StringGroupValue> = {
   ...caseNumber,
   includes: {
-    court: { attributes: ['name'] },
-    defendants: { attributes: ['publicProsecutorIsRegisteredInPoliceSystem'] },
+    ...caseNumber.includes,
     verdictAppealCase: { attributes: ['appealCaseNumber'] },
   },
   generate: (
     c: CaseTableRowCase,
     user: TUser,
   ): CaseTableCell<StringGroupValue> =>
-    generateCaseNumber(c, user, c.verdictAppeal?.appealCaseNumber ?? ''),
+    generateCaseNumber(
+      c,
+      user,
+      c.verdictAppeal?.appealCaseNumber ?? c.appeal?.appealCaseNumber ?? '',
+    ),
 }
 
 const verdictAppealProgressUnderVerdictAppeal: CaseTableCellGenerator<TagValue> =

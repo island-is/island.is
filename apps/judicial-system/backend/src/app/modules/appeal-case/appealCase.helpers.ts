@@ -251,8 +251,8 @@ export const standingVerdictAppealEvents = (
 //     held.
 // An appeal that was withdrawn has no stage, since none of these describes it.
 //
-// Those five are read off what has happened to the appeal, and are what a list
-// shows until the court of appeals records a status of its own. Once it has,
+// Those five are what a list shows until the court of appeals records a status
+// of its own. Once it has,
 // the recorded status decides the stage instead, and adds the three only the
 // court can say:
 //   - POSTPONED: the court has postponed the appeal;

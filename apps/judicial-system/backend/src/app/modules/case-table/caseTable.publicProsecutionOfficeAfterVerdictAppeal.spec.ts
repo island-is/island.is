@@ -526,6 +526,23 @@ describe('public prosecution office lists after a verdict appeal', () => {
       }
     })
 
+    // The ruling appeal of a fine is the case-level appeal. Its number was on
+    // the list before the verdict appeal was, and stays.
+    it('keeps the number of a case-level appeal on the appealed list, with no progress', () => {
+      const rows = appealedRows(
+        caseWith(undefined, {
+          indictmentRulingDecision: CaseIndictmentRulingDecision.FINE,
+          appealCase: { id: 'ruling_appeal_id', appealCaseNumber: '123/2026' },
+        }),
+      )
+
+      expect(rows).toHaveLength(2)
+
+      for (const row of rows) {
+        expect(appealedCells(row)).toEqual(['123/2026', undefined])
+      }
+    })
+
     it('answers from the district court round for a case without a verdict appeal', () => {
       const rows = inReviewRows(caseWith())
 
