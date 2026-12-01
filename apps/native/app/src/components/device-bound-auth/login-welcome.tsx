@@ -35,6 +35,10 @@ const Host = styled(SafeAreaView)`
   padding-horizontal: ${({ theme }) => theme.spacing[2]}px;
 `
 
+// Scrolls only when it doesn't fit, e.g. with very large text above the debug
+// panel: the login button, the only way on, stays reachable.
+const Content = styled.ScrollView``
+
 const Title = styled(Typography)`
   margin-top: ${({ theme }) => theme.spacing[9]}px;
   padding-horizontal: ${({ theme }) => theme.spacing[2]}px;
@@ -115,41 +119,46 @@ export function LoginWelcome({
             </HeaderTextButton>
           }
         />
-        <Title variant="heading1" textAlign="center">
-          {intl.formatMessage({ id: 'login.welcome.title' })}
-        </Title>
-        <IllustrationWrapper>
-          <Illustration
-            source={illustration}
-            resizeMode="contain"
-            isSmall={showDebugInfo}
-          />
-        </IllustrationWrapper>
-        <Footer>
-          <Button
-            title={intl.formatMessage({ id: 'login.welcome.loginButton' })}
-            testID={testIDs.LOGIN_BUTTON_AUTHENTICATE}
-            onPress={onLoginPress}
-          />
-          <Links>
-            <TouchableOpacity
-              onPress={() => openBrowser(terms)}
-              accessibilityRole="link"
-            >
-              <LinkText variant="small">
-                {intl.formatMessage({ id: 'login.welcome.terms' })}
-              </LinkText>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => openBrowser(help)}
-              accessibilityRole="link"
-            >
-              <LinkText variant="small">
-                {intl.formatMessage({ id: 'login.welcome.help' })}
-              </LinkText>
-            </TouchableOpacity>
-          </Links>
-        </Footer>
+        <Content
+          contentContainerStyle={{ flexGrow: 1 }}
+          alwaysBounceVertical={false}
+        >
+          <Title variant="heading1" textAlign="center">
+            {intl.formatMessage({ id: 'login.welcome.title' })}
+          </Title>
+          <IllustrationWrapper>
+            <Illustration
+              source={illustration}
+              resizeMode="contain"
+              isSmall={showDebugInfo}
+            />
+          </IllustrationWrapper>
+          <Footer>
+            <Button
+              title={intl.formatMessage({ id: 'login.welcome.loginButton' })}
+              testID={testIDs.LOGIN_BUTTON_AUTHENTICATE}
+              onPress={onLoginPress}
+            />
+            <Links>
+              <TouchableOpacity
+                onPress={() => openBrowser(terms)}
+                accessibilityRole="link"
+              >
+                <LinkText variant="small">
+                  {intl.formatMessage({ id: 'login.welcome.terms' })}
+                </LinkText>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => openBrowser(help)}
+                accessibilityRole="link"
+              >
+                <LinkText variant="small">
+                  {intl.formatMessage({ id: 'login.welcome.help' })}
+                </LinkText>
+              </TouchableOpacity>
+            </Links>
+          </Footer>
+        </Content>
       </Host>
       {showDebugInfo && <DebugInfo />}
     </Root>
