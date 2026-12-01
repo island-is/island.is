@@ -10,10 +10,6 @@ import {
   DirectorateOfEqualityClientModule,
 } from '@island.is/clients/directorate-of-equality'
 import {
-  DistrictCommissionersLicensesClientConfig,
-  DistrictCommissionersLicensesClientModule,
-} from '@island.is/clients/district-commissioners-licenses'
-import {
   DocumentClientConfig,
   DocumentsClientModule,
 } from '@island.is/clients/documents'
