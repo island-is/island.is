@@ -331,6 +331,9 @@ const IndictmentOverview: FC = () => {
               {caseIsClosed ? (
                 <InfoCardClosedIndictment
                   displayAppealExpirationInfo={
+                    // The defendant's deadline on the district court verdict
+                    // is part of the round that steps aside.
+                    !isReviewingAppealVerdict &&
                     workingCase.indictmentRulingDecision ===
                       CaseIndictmentRulingDecision.RULING &&
                     (user?.role === UserRole.DEFENDER ||

@@ -28,6 +28,7 @@ import {
   InstitutionType,
   UserRole,
   VerdictAppealDecision,
+  VerdictServiceStatus,
 } from '@island.is/judicial-system-web/src/graphql/schema'
 import {
   mockCase,
@@ -694,7 +695,12 @@ describe('Prosecutor IndictmentOverview', () => {
           name: 'Decided Defendant',
           indictmentReviewDecision: IndictmentCaseReviewDecision.APPEAL,
           appealVerdictReviewDecision: AppealVerdictReviewDecision.ACCEPT,
-          verdict: { id: 'verdict_id' },
+          // Served, so the district court round has an alert to show.
+          verdict: {
+            id: 'verdict_id',
+            serviceStatus: VerdictServiceStatus.ELECTRONICALLY,
+            serviceDate: '2020-09-16T19:50:08.033Z',
+          },
         },
         {
           id: 'undecided_defendant_id',
@@ -799,6 +805,12 @@ describe('Prosecutor IndictmentOverview', () => {
       expect(
         container.querySelector('[name="penalties"]'),
       ).not.toBeInTheDocument()
+      expect(
+        screen.queryByText('Dómur birtur - Decided Defendant'),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByText('Áfrýjunarfrestur dómfellda', { exact: false }),
+      ).not.toBeInTheDocument()
       expect(screen.getByText('Skjöl héraðsdóms')).toBeInTheDocument()
     })
 
@@ -901,6 +913,13 @@ describe('Prosecutor IndictmentOverview', () => {
         expect(
           screen.queryByRole('button', { name: 'Ljúka yfirlestri' }),
         ).not.toBeInTheDocument()
+        // And nothing of the district court round is taken from them.
+        expect(
+          container.querySelector('[name="penalties"]'),
+        ).toBeInTheDocument()
+        expect(
+          screen.getByText('Dómur birtur - Decided Defendant'),
+        ).toBeInTheDocument()
       },
     )
   })
