@@ -93,6 +93,13 @@ let mockBlockedCategories: BlockedCategoryDto[] = []
 let mockActorOnlyActionable = false
 let mockActorBlockedCategories: BlockedCategoryDto[] = []
 
+// The generated client sends an empty array as `include=`, which the
+// user-profile service rejects with a 400, so the mock rejects it too.
+const rejectEmptyInclude = (include?: unknown[]) =>
+  include?.length === 0
+    ? Promise.reject(new Error('Invalid include: '))
+    : undefined
+
 export const MockV2UsersApi = {
   userProfileControllerFindUserProfile: jest.fn(
     ({
@@ -106,10 +113,13 @@ export const MockV2UsersApi = {
         (u) => u.nationalId === xParamNationalId,
       ) as UserProfileDto
 
-      return Promise.resolve(
-        include?.includes(UserProfileInclude.NotificationSettings)
-          ? { ...userProfile, blockedCategories: mockBlockedCategories }
-          : userProfile,
+      return (
+        rejectEmptyInclude(include) ??
+        Promise.resolve(
+          include?.includes(UserProfileInclude.NotificationSettings)
+            ? { ...userProfile, blockedCategories: mockBlockedCategories }
+            : userProfile,
+        )
       )
     },
   ),
@@ -126,13 +136,16 @@ export const MockV2UsersApi = {
         (u) => u.nationalId === xParamToNationalId,
       ) as UserProfileDto
 
-      return Promise.resolve({
-        ...profile,
-        onlyActionablePriorityNotifications: mockActorOnlyActionable,
-        ...(include?.includes(UserProfileInclude.NotificationSettings)
-          ? { blockedCategories: mockActorBlockedCategories }
-          : {}),
-      })
+      return (
+        rejectEmptyInclude(include) ??
+        Promise.resolve({
+          ...profile,
+          onlyActionablePriorityNotifications: mockActorOnlyActionable,
+          ...(include?.includes(UserProfileInclude.NotificationSettings)
+            ? { blockedCategories: mockActorBlockedCategories }
+            : {}),
+        })
+      )
     },
   ),
 }

@@ -85,30 +85,16 @@ export class NotificationSettingsResolver {
     @Args('locale', { type: () => String, nullable: true })
     locale: Locale = 'is',
   ): Promise<NotificationSettings> {
-    const categories = input.categories ?? []
-    const keysWhere = (blocked: boolean) =>
-      categories
-        .filter((c) => c.blocked === blocked)
-        .map(({ senderId, category }) => toCategoryKey(senderId, category))
-
     try {
-      await this.auditService.auditPromise(
-        {
-          auth: user,
-          namespace: AUDIT_NAMESPACE,
-          action: 'updateNotificationCategorySettings',
-          resources: categories.map(({ senderId, category }) =>
-            toCategoryKey(senderId, category),
-          ),
-          meta: {
-            blocked: keysWhere(true),
-            unblocked: keysWhere(false),
-            onlyActionablePriorityNotifications:
-              input.onlyActionablePriorityNotifications,
-          },
-        },
-        this.updateSettings(user, categories, input),
-      )
+      await this.applyAuditedUpdates({
+        user,
+        action: 'updateNotificationCategorySettings',
+        input,
+        updateCategories: (categories) =>
+          this.service.updateCategories(user, categories),
+        updatePriority: (value) =>
+          this.service.updateOnlyActionablePriorityNotifications(user, value),
+      })
     } catch (e) {
       this.logger.info('failed to update notification category settings', {
         category: LOG_CATEGORY,
@@ -182,31 +168,22 @@ export class NotificationSettingsResolver {
     locale: Locale = 'is',
   ): Promise<NotificationSettings> {
     const nationalId = toValidNationalId(input.fromNationalId)
-    const categories = input.categories ?? []
-    const keysWhere = (blocked: boolean) =>
-      categories
-        .filter((c) => c.blocked === blocked)
-        .map(({ senderId, category }) => toCategoryKey(senderId, category))
 
     try {
-      await this.auditService.auditPromise(
-        {
-          auth: user,
-          namespace: AUDIT_NAMESPACE,
-          action: 'updateActorNotificationCategorySettings',
-          resources: categories.map(({ senderId, category }) =>
-            toCategoryKey(senderId, category),
+      await this.applyAuditedUpdates({
+        user,
+        action: 'updateActorNotificationCategorySettings',
+        input,
+        meta: { fromNationalId: nationalId },
+        updateCategories: (categories) =>
+          this.service.updateActorCategories(user, nationalId, categories),
+        updatePriority: (value) =>
+          this.service.updateActorOnlyActionablePriorityNotifications(
+            user,
+            nationalId,
+            value,
           ),
-          meta: {
-            fromNationalId: nationalId,
-            blocked: keysWhere(true),
-            unblocked: keysWhere(false),
-            onlyActionablePriorityNotifications:
-              input.onlyActionablePriorityNotifications,
-          },
-        },
-        this.updateActorSettings(user, nationalId, categories, input),
-      )
+      })
     } catch (e) {
       this.logger.info(
         'failed to update actor notification category settings',
@@ -242,62 +219,77 @@ export class NotificationSettingsResolver {
     }
   }
 
-  private async updateActorSettings(
-    user: User,
-    fromNationalId: string,
-    categories: NotificationCategoryInput[],
-    input: UpdateActorNotificationCategoriesInput,
-  ): Promise<void> {
-    await this.service.updateActorCategories(user, fromNationalId, categories)
+  /**
+   * Applies the category changes and then the priority flag. The two writes
+   * hit separate endpoints and cannot be made atomic, so each one is audited
+   * on its own: applied category changes are recorded even when the priority
+   * write fails afterwards.
+   */
+  private async applyAuditedUpdates({
+    user,
+    action,
+    input,
+    meta = {},
+    updateCategories,
+    updatePriority,
+  }: {
+    user: User
+    action: string
+    input: UpdateNotificationCategoriesInput
+    meta?: Record<string, unknown>
+    updateCategories: (categories: NotificationCategoryInput[]) => Promise<void>
+    updatePriority: (value: boolean) => Promise<void>
+  }): Promise<void> {
+    const categories = input.categories ?? []
+    const keysWhere = (blocked: boolean) =>
+      categories
+        .filter((c) => c.blocked === blocked)
+        .map(({ senderId, category }) => toCategoryKey(senderId, category))
 
-    if (typeof input.onlyActionablePriorityNotifications === 'boolean') {
-      try {
-        await this.service.updateActorOnlyActionablePriorityNotifications(
-          user,
-          fromNationalId,
-          input.onlyActionablePriorityNotifications,
-        )
-      } catch (e) {
-        // The two writes hit separate endpoints and cannot be made atomic, so
-        // make it explicit that the category changes were already applied.
-        this.logger.error('partial actor notification settings update', {
-          category: LOG_CATEGORY,
-          error: getErrorMessage(e),
-        })
-        throw new InternalServerErrorException(
-          categories.length > 0
-            ? 'Category settings were updated, but updating onlyActionablePriorityNotifications failed'
-            : 'Updating onlyActionablePriorityNotifications failed',
-        )
-      }
+    await this.auditService.auditPromise(
+      {
+        auth: user,
+        namespace: AUDIT_NAMESPACE,
+        action,
+        resources: categories.map(({ senderId, category }) =>
+          toCategoryKey(senderId, category),
+        ),
+        meta: {
+          ...meta,
+          blocked: keysWhere(true),
+          unblocked: keysWhere(false),
+        },
+      },
+      updateCategories(categories),
+    )
+
+    const priority = input.onlyActionablePriorityNotifications
+    if (typeof priority !== 'boolean') {
+      return
     }
-  }
 
-  private async updateSettings(
-    user: User,
-    categories: NotificationCategoryInput[],
-    input: UpdateNotificationCategoriesInput,
-  ): Promise<void> {
-    await this.service.updateCategories(user, categories)
-    if (typeof input.onlyActionablePriorityNotifications === 'boolean') {
-      try {
-        await this.service.updateOnlyActionablePriorityNotifications(
-          user,
-          input.onlyActionablePriorityNotifications,
-        )
-      } catch (e) {
-        // The two writes hit separate endpoints and cannot be made atomic, so
-        // make it explicit that the category changes were already applied.
-        this.logger.error('partial notification settings update', {
-          category: LOG_CATEGORY,
-          error: getErrorMessage(e),
-        })
-        throw new InternalServerErrorException(
-          categories.length > 0
-            ? 'Category settings were updated, but updating onlyActionablePriorityNotifications failed'
-            : 'Updating onlyActionablePriorityNotifications failed',
-        )
-      }
+    try {
+      await this.auditService.auditPromise(
+        {
+          auth: user,
+          namespace: AUDIT_NAMESPACE,
+          action,
+          meta: { ...meta, onlyActionablePriorityNotifications: priority },
+        },
+        updatePriority(priority),
+      )
+    } catch (e) {
+      // Make it explicit that the category changes were already applied.
+      this.logger.error('partial notification settings update', {
+        category: LOG_CATEGORY,
+        action,
+        error: getErrorMessage(e),
+      })
+      throw new InternalServerErrorException(
+        categories.length > 0
+          ? 'Category settings were updated, but updating onlyActionablePriorityNotifications failed'
+          : 'Updating onlyActionablePriorityNotifications failed',
+      )
     }
   }
 }

@@ -281,7 +281,7 @@ export class NotificationsWorkerService {
         xParamFromNationalId: args.onBehalfOf.nationalId,
         include: includeBlockedCategories
           ? [ActorProfileInclude.NotificationSettings]
-          : [],
+          : undefined,
       })
 
     if (!actorProfile) {
@@ -508,12 +508,12 @@ export class NotificationsWorkerService {
           messageId,
         })
 
-      const userProfile =
+      userProfile =
         await this.userProfileApi.userProfileControllerFindUserProfile({
           xParamNationalId: nationalId,
           include: includeBlockedCategories
             ? [UserProfileInclude.NotificationSettings]
-            : [],
+            : undefined,
         })
 
       if (!userProfile) {

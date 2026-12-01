@@ -27,13 +27,14 @@ type CategoryEntry = Pick<
 >
 
 /**
- * An actor profile as returned by GET v2/actor/actor-profiles, which carries
- * the blocked categories and the priority flag of the delegation.
+ * An actor profile as resolved by the API. GET v2/actor/actor-profiles
+ * carries the blocked categories and the priority flag of the delegation,
+ * while other responses (e.g. the actor profile PATCH) leave them out.
  */
 export interface ActorProfileWithBlockedCategories {
   fromNationalId: string
-  onlyActionablePriorityNotifications: boolean
-  blockedCategories: CategoryEntry[]
+  onlyActionablePriorityNotifications?: boolean
+  blockedCategories?: CategoryEntry[]
 }
 
 interface CategorySetting {
@@ -226,7 +227,8 @@ export class NotificationSettingsService {
 
   /**
    * Notification settings of an actor profile that was already fetched, so
-   * only the received categories need to be looked up.
+   * only the received categories need to be looked up. When the profile came
+   * without its settings, they are loaded rather than treated as unblocked.
    */
   async getActorProfileNotificationSettings(
     user: User,
@@ -234,6 +236,18 @@ export class NotificationSettingsService {
     locale: Locale,
     titleLoader: OrganizationTitleByNationalIdDataLoader,
   ): Promise<NotificationSettings> {
+    if (
+      !actorProfile.blockedCategories ||
+      typeof actorProfile.onlyActionablePriorityNotifications !== 'boolean'
+    ) {
+      return this.getActorNotificationSettings(
+        user,
+        actorProfile.fromNationalId,
+        locale,
+        titleLoader,
+      )
+    }
+
     const { categories } = await this.userNotificationsWAuth(
       user,
     ).meNotificationsControllerFindActorCategories({

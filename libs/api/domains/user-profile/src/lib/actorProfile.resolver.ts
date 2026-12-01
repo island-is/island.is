@@ -16,9 +16,11 @@ import {
 import { IdentityClientService } from '@island.is/clients/identity'
 import {
   type ActorProfileWithBlockedCategories,
+  NOTIFICATIONS_AUDIT_NAMESPACE,
   NotificationSettings,
   NotificationSettingsService,
 } from '@island.is/api/domains/notifications'
+import { AuditService } from '@island.is/nest/audit'
 import { OrganizationTitleByNationalIdLoader } from '@island.is/cms'
 import type { OrganizationTitleByNationalIdDataLoader } from '@island.is/cms'
 import { Loader } from '@island.is/nest/dataloader'
@@ -40,6 +42,7 @@ export class ActorProfileResolver {
     private readonly userProfileService: UserProfileService,
     private identityService: IdentityClientService,
     private readonly notificationSettingsService: NotificationSettingsService,
+    private readonly auditService: AuditService,
   ) {}
 
   @Query(() => ActorProfileResponse, { name: 'userProfileActorProfiles' })
@@ -109,7 +112,6 @@ export class ActorProfileResolver {
 
   @ResolveField('notificationSettings', () => NotificationSettings)
   notificationSettings(
-    // GET v2/actor/actor-profiles includes the blocked categories
     @Parent() actorProfile: ActorProfileWithBlockedCategories,
     @CurrentUser() user: User,
     @Loader(OrganizationTitleByNationalIdLoader)
@@ -117,11 +119,19 @@ export class ActorProfileResolver {
     @Args('locale', { type: () => String, nullable: true })
     locale: Locale = 'is',
   ): Promise<NotificationSettings> {
-    return this.notificationSettingsService.getActorProfileNotificationSettings(
-      user,
-      actorProfile,
-      locale,
-      titleLoader,
+    return this.auditService.auditPromise(
+      {
+        auth: user,
+        namespace: NOTIFICATIONS_AUDIT_NAMESPACE,
+        action: 'getActorProfileNotificationSettings',
+        meta: { fromNationalId: actorProfile.fromNationalId },
+      },
+      this.notificationSettingsService.getActorProfileNotificationSettings(
+        user,
+        actorProfile,
+        locale,
+        titleLoader,
+      ),
     )
   }
 }
