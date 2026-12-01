@@ -4,6 +4,11 @@ import { FetchError } from '@island.is/clients/middlewares'
 import type { VmstUnemploymentClientService } from '@island.is/clients/vmst-unemployment'
 import { TemplateApiError } from '@island.is/nest/problem'
 import { errorMsgs } from '@island.is/application/templates/vmst/confirm-travel'
+import {
+  coreErrorMessages,
+  getErrorReasonIfPresent,
+} from '@island.is/application/core'
+import type { TemplateApiErrorProblem } from '@island.is/shared/problem'
 import { createCurrentUser } from '@island.is/testing/fixtures'
 import { ConfirmTravelService } from './confirm-travel.service'
 import type { TemplateApiModuleActionProps } from '../../../../types'
@@ -86,7 +91,7 @@ describe('ConfirmTravelService.submitApplication', () => {
     expect(logger.error).not.toHaveBeenCalled()
   })
 
-  it('keeps the generic submit error for other VMST failures', async () => {
+  it('shows the generic submit error for other VMST failures', async () => {
     submitTravelConfirmation.mockRejectedValueOnce(
       await buildFetchError(500, { message: 'Internal error' }),
     )
@@ -96,7 +101,7 @@ describe('ConfirmTravelService.submitApplication', () => {
     expect(error).toBeInstanceOf(TemplateApiError)
     expect((error as TemplateApiError).problem).toMatchObject({
       status: 500,
-      errorReason: { title: errorMsgs.submitError, summary: '' },
+      errorReason: errorMsgs.submitError,
     })
     expect(logger.error).toHaveBeenCalledWith(expect.any(String), {
       status: 500,
@@ -104,14 +109,61 @@ describe('ConfirmTravelService.submitApplication', () => {
     })
   })
 
-  it('keeps the generic submit error for non-HTTP failures', async () => {
+  it('shows the generic submit error for non-HTTP failures', async () => {
     submitTravelConfirmation.mockRejectedValueOnce(new Error('Network down'))
 
     const error = await submitAndCatch()
 
+    expect(error).toBeInstanceOf(TemplateApiError)
     expect((error as TemplateApiError).problem).toMatchObject({
       status: 500,
-      errorReason: { title: errorMsgs.submitError, summary: '' },
+      errorReason: errorMsgs.submitError,
+    })
+    expect(logger.error).toHaveBeenCalledWith(expect.any(String), {
+      message: 'Network down',
+    })
+  })
+
+  // getErrorReasonIfPresent is what the application system (and the client
+  // toast) use to turn the thrown reason into the title and summary the user
+  // sees. Anything it can't parse is replaced by the core data-fetch error.
+  describe('what the user sees', () => {
+    const userFacingReason = async (rejection: unknown) => {
+      submitTravelConfirmation.mockRejectedValueOnce(rejection)
+      const error = (await submitAndCatch()) as TemplateApiError
+      const problem = error.problem as TemplateApiErrorProblem
+      return getErrorReasonIfPresent(problem.errorReason)
+    }
+
+    const coreFallback = {
+      title: coreErrorMessages.errorDataProvider,
+      summary: coreErrorMessages.failedDataProvider,
+    }
+
+    it('shows submitError, not the core fallback, for other failures', async () => {
+      const reason = await userFacingReason(
+        await buildFetchError(500, { message: 'Internal error' }),
+      )
+
+      expect(reason).toEqual({
+        title: coreErrorMessages.failedDataProviderSubmit,
+        summary: errorMsgs.submitError,
+      })
+      expect(reason).not.toEqual(coreFallback)
+    })
+
+    it('shows the overlap message, not the core fallback, for overlaps', async () => {
+      const reason = await userFacingReason(
+        await buildFetchError(409, {
+          code: 'OVERLAPPING_PERIOD',
+          message: 'Tímabil mega ekki skarast',
+        }),
+      )
+
+      expect(reason).toEqual({
+        title: errorMsgs.overlappingPeriodTitle,
+        summary: errorMsgs.overlappingPeriodSummary,
+      })
     })
   })
 })

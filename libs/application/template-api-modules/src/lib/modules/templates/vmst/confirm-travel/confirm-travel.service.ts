@@ -111,16 +111,15 @@ export class ConfirmTravelService extends BaseTemplateApiService {
 
       this.logger.error(
         '[VMST-Travel-confirmation] - Error submitting travel confirmation',
-        { status, code: body?.code },
+        e instanceof FetchError
+          ? { status, code: body?.code }
+          : { message: e instanceof Error ? e.message : String(e) },
       )
 
-      throw new TemplateApiError(
-        {
-          title: errorMsgs.submitError,
-          summary: '',
-        },
-        500,
-      )
+      // A bare message (not a { title, summary } pair) so the application
+      // system shows it under a generic title. A pair with an empty summary
+      // is rejected and replaced by the core "failed to fetch data" text.
+      throw new TemplateApiError(errorMsgs.submitError, 500)
     }
   }
 }
