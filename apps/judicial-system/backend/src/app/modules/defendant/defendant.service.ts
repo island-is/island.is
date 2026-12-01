@@ -2,6 +2,7 @@ import { Transaction } from 'sequelize'
 
 import {
   BadRequestException,
+  ForbiddenException,
   forwardRef,
   Inject,
   Injectable,
@@ -39,6 +40,7 @@ import {
   AppealCase,
   AppealEventLogRepositoryService,
   AppealStatementDeadlineRepositoryService,
+  AppealVerdictRepositoryService,
   Case,
   CaseFileRepositoryService,
   Defendant,
@@ -60,6 +62,7 @@ export class DefendantService {
     private readonly defendantEventLogRepositoryService: DefendantEventLogRepositoryService,
     private readonly appealEventLogRepositoryService: AppealEventLogRepositoryService,
     private readonly appealStatementDeadlineRepositoryService: AppealStatementDeadlineRepositoryService,
+    private readonly appealVerdictRepositoryService: AppealVerdictRepositoryService,
     private readonly caseFileRepositoryService: CaseFileRepositoryService,
     private readonly courtService: CourtService,
     @Inject(forwardRef(() => AppealCaseService))
@@ -718,6 +721,23 @@ export class DefendantService {
         (update.defenderNationalId &&
           defendant?.defenderNationalId !== update.defenderNationalId))
 
+    const appealCounselUpdateRequested =
+      update.isAppealDefenderWaived !== undefined ||
+      update.appealDefenderNationalId !== undefined ||
+      update.appealDefenderName !== undefined ||
+      update.appealDefenderEmail !== undefined ||
+      update.appealDefenderPhoneNumber !== undefined
+    const appealCounselLocked =
+      Boolean(defendant.isAppealDefenderConfirmed) ||
+      Boolean(defendant.isAppealDefenderWaived) ||
+      Boolean(defendant.appealDefenderNationalId)
+
+    if (appealCounselUpdateRequested && appealCounselLocked) {
+      throw new ForbiddenException(
+        'Appeal defender choice can no longer be changed',
+      )
+    }
+
     const updatedDefendant = await this.updateDatabaseDefendant(
       theCase.id,
       defendant.id,
@@ -730,7 +750,9 @@ export class DefendantService {
       transaction,
     )
 
-    if (updatedDefendant.defenderChoice === DefenderChoice.DELEGATE) {
+    // Only when this request sets DELEGATE — not when appeal-counsel patches
+    // touch a defendant who already delegated their district defender.
+    if (update.defenderChoice === DefenderChoice.DELEGATE) {
       queueMessagesAfterCommit({
         type: MessageType.DEFENDANT_NOTIFICATION,
         caseId: theCase.id,
@@ -772,9 +794,15 @@ export class DefendantService {
       { transaction },
     )
 
-    // The deadlines reference the defendant without a cascade, so they go
-    // before the row they point at.
+    // The deadlines and appeal verdicts reference the defendant without a
+    // cascade, so they go before the row they point at.
     await this.appealStatementDeadlineRepositoryService.deleteAllForDefendant(
+      theCase.id,
+      defendantId,
+      { transaction },
+    )
+
+    await this.appealVerdictRepositoryService.deleteAllForDefendant(
       theCase.id,
       defendantId,
       { transaction },

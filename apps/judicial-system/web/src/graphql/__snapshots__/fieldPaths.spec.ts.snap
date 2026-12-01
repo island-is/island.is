@@ -837,6 +837,13 @@ Array [
 ]
 `;
 
+exports[`GraphQL operations select these field paths CompleteVerdictAppeals 1`] = `
+Array [
+  "completeVerdictAppeals.appealState",
+  "completeVerdictAppeals.id",
+]
+`;
+
 exports[`GraphQL operations select these field paths ConfirmAppealSummons 1`] = `
 Array [
   "confirmAppealSummons.confirmedDate",
@@ -1742,6 +1749,7 @@ Array [
   "limitedAccessCase.verdictAppealCase.appealEventLogs.userTitle",
   "limitedAccessCase.verdictAppealCase.appealRulingDate",
   "limitedAccessCase.verdictAppealCase.appealRulingDecision",
+  "limitedAccessCase.verdictAppealCase.appealRulingType",
   "limitedAccessCase.verdictAppealCase.appealState",
   "limitedAccessCase.verdictAppealCase.appealType",
   "limitedAccessCase.verdictAppealCase.caseName",
