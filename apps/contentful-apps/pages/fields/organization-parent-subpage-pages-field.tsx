@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import type { EntryProps } from 'contentful-management'
 import type { FieldExtensionSDK } from '@contentful/app-sdk'
 import {
@@ -8,10 +8,68 @@ import {
 import { useCMA, useSDK } from '@contentful/react-apps-toolkit'
 
 import { DEFAULT_LOCALE } from '../../constants'
+import { syncPublishedParentReference } from '../../utils/parentSubpageReference'
 
 const OrganizationParentSubpagePagesField = () => {
   const sdk = useSDK<FieldExtensionSDK>()
   const cma = useCMA()
+
+  // Subpages removed from the pages list since the parent page was last published
+  const removedSubpageIds = useRef(new Set<string>())
+
+  useEffect(() => {
+    let publishedVersion = sdk.entry.getSys().publishedVersion
+
+    const syncSubpages = async () => {
+      const parentId = sdk.entry.getSys().id
+      const pageIds: string[] = (sdk.field.getValue() ?? []).map(
+        (page: { sys: { id: string } }) => page.sys.id,
+      )
+      const removedIds = [...removedSubpageIds.current].filter(
+        (id) => !pageIds.includes(id),
+      )
+      removedSubpageIds.current.clear()
+
+      const results = await Promise.allSettled([
+        ...pageIds.map((id) =>
+          syncPublishedParentReference(cma, id, parentId, parentId),
+        ),
+        ...removedIds.map((id) =>
+          syncPublishedParentReference(cma, id, parentId, null),
+        ),
+      ])
+
+      const subpagesWithUnpublishedChanges = results.flatMap((result) =>
+        result.status === 'fulfilled' && result.value ? [result.value] : [],
+      )
+      const failedCount = results.filter(
+        (result) => result.status === 'rejected',
+      ).length
+
+      if (subpagesWithUnpublishedChanges.length > 0) {
+        sdk.notifier.warning(
+          `These subpages have unpublished changes, so their connection to this page goes live once they are published: ${subpagesWithUnpublishedChanges.join(
+            ', ',
+          )}`,
+        )
+      }
+      if (failedCount > 0) {
+        sdk.notifier.warning(
+          `${failedCount} subpage(s) could not be updated. You might not have permission to publish them.`,
+        )
+      }
+    }
+
+    // The subpages' reference to this page is synced when this page gets published,
+    // so they don't change on the website before the pages list does
+    return sdk.entry.onSysChanged((sys) => {
+      if (!sys.publishedVersion || sys.publishedVersion === publishedVersion) {
+        return
+      }
+      publishedVersion = sys.publishedVersion
+      syncSubpages()
+    })
+  }, [cma, sdk.entry, sdk.field, sdk.notifier])
 
   useEffect(() => {
     const unregister = sdk.field.onValueChanged((items) => {
@@ -50,6 +108,9 @@ const OrganizationParentSubpagePagesField = () => {
       }}
       onAction={async (action) => {
         if (action.type !== 'delete') return
+
+        // Its published version may still point to this page, which gets synced on publish
+        removedSubpageIds.current.add(action.id)
 
         const subpage = await cma.entry.get({ entryId: action.id })
 
