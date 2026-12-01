@@ -294,14 +294,15 @@ const IndictmentOverview: FC = () => {
 
       items.push({
         title: 'Senda greinargerð',
-        ...(statementDeadline?.isExpired
-          ? {
-              onClick: () => {
-                setConfirmStatementRoute(statementHref)
-                openConfirmStatementAfterDeadline()
-              },
-            }
-          : { onClick: () => router.push(statementHref) }),
+        onClick: () => {
+          if (statementDeadline?.isExpired) {
+            setConfirmStatementRoute(statementHref)
+            openConfirmStatementAfterDeadline()
+            return
+          }
+
+          router.push(statementHref)
+        },
       })
     }
 
