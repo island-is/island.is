@@ -2,15 +2,19 @@ import * as Application from 'expo-application'
 import * as Device from 'expo-device'
 import { Platform } from 'react-native'
 import Keychain from 'react-native-keychain'
-import { getClientId, getConfig } from '../../config'
-import { createIasClient } from './client'
+import { getBrowserClientId, getClientId, getConfig } from '../../config'
+import { createMMKVStorage } from '../../stores/mmkv'
+import { createIasClient, revokeBrowserRefreshToken } from './client'
 import { deviceKeysIasDevice } from './device'
 import { createMockIasClient } from './mock'
 import type { IasClient, IasStorage, StoredAttestation } from './types'
 
 const KEYCHAIN_SERVICE = 'is.island.ias-attestation'
+// isBiometricsEnabled reads it, so it can't wait for the keychain.
+const BIOMETRIC_KEY_PENDING = 'biometricKeyPending'
+const flags = createMMKVStorage({ id: 'ias' })
 
-const keychainStorage: IasStorage = {
+const iasStorage: IasStorage = {
   async getAttestation() {
     const item = await Keychain.getGenericPassword({
       service: KEYCHAIN_SERVICE,
@@ -27,6 +31,27 @@ const keychainStorage: IasStorage = {
       },
     )
   },
+  isBiometricKeyPending: () => flags.getBool(BIOMETRIC_KEY_PENDING) === true,
+  setBiometricKeyPending(pending) {
+    if (pending) {
+      flags.setBool(BIOMETRIC_KEY_PENDING, true)
+    } else {
+      flags.removeItem(BIOMETRIC_KEY_PENDING)
+    }
+  },
+}
+
+/** Revokes a refresh token from older versions' browser login. */
+export async function revokeBrowserLogin(refreshToken: string) {
+  const { id, idsIssuer: issuer } = getConfig()
+  if (id === 'mock') {
+    return
+  }
+  await revokeBrowserRefreshToken({
+    issuer,
+    clientId: getBrowserClientId(),
+    refreshToken,
+  })
 }
 
 /** Native login tokens are DPoP-bound to the install key; browser ones aren't. */
@@ -79,7 +104,7 @@ export function getIasClient(): IasClient {
               },
               deviceName: getDeviceName(),
               device: deviceKeysIasDevice,
-              storage: keychainStorage,
+              storage: iasStorage,
             }),
     }
   }

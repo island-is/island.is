@@ -91,6 +91,10 @@ interface TokenResponse {
 
 const CIBA_GRANT = 'urn:openid:params:grant-type:ciba'
 const DEVICE_KEY_GRANT = 'urn:island.is:params:oauth:grant-type:device-key'
+// What an approval of a new biometric key asks for: a token that only
+// registers that key.
+const BIOMETRIC_KEY_APPROVAL_SCOPE =
+  'openid @island.is/native-app/biometric-key'
 // Renew a little early, for clock skew between the app and IAS.
 const RENEW_MARGIN_MS = 60_000
 // When Apple's App Attest service is down, the waits before trying again.
@@ -137,6 +141,9 @@ export function createIasClient(options: IasClientOptions): IasClient {
   // A logout still ending the app login on IAS, after the app stopped
   // waiting for it. A login waits, so it can't remove the new app login.
   let loggingOut: Promise<unknown> = Promise.resolve()
+  // Turning biometrics on, one at a time: each creates and removes the same
+  // key.
+  let enablingBiometrics: Promise<void> | undefined
   // IAS's latest nonces, from any response: proofs are fresh by these, not by
   // the phone's clock. Kept in memory only.
   const nonces: { challenge?: string; dpop?: string } = {}
@@ -525,12 +532,12 @@ export function createIasClient(options: IasClientOptions): IasClient {
     loginHint: string,
     {
       smsCode,
-      purpose,
+      biometricKeyJkt,
       deviceName,
       allowNewKey,
     }: {
       smsCode?: string
-      purpose?: string
+      biometricKeyJkt?: string
       deviceName?: string
       allowNewKey: boolean
     },
@@ -541,9 +548,11 @@ export function createIasClient(options: IasClientOptions): IasClient {
       form: {
         client_id: clientId,
         login_hint: loginHint,
-        scope,
+        scope: biometricKeyJkt ? BIOMETRIC_KEY_APPROVAL_SCOPE : scope,
         ...(smsCode ? { sms_code: smsCode } : {}),
-        ...(purpose ? { purpose } : {}),
+        ...(biometricKeyJkt
+          ? { purpose: 'biometric-key', biometric_key_jkt: biometricKeyJkt }
+          : {}),
         ...(deviceName ? { device_name: deviceName } : {}),
       },
     })
@@ -581,8 +590,8 @@ export function createIasClient(options: IasClientOptions): IasClient {
       })
     },
 
-    startElectronicIdUnlock({ purpose } = {}) {
-      return startCiba('device', { purpose, allowNewKey: false })
+    startElectronicIdUnlock({ biometricKeyJkt } = {}) {
+      return startCiba('device', { biometricKeyJkt, allowNewKey: false })
     },
 
     async waitForApproval(ciba, { signal } = {}) {
@@ -628,6 +637,15 @@ export function createIasClient(options: IasClientOptions): IasClient {
 
     isBiometricsEnabled() {
       try {
+        // Created for an approval, and not registered yet. One from an
+        // attempt that never finished, e.g. the app was closed meanwhile, goes.
+        if (storage.isBiometricKeyPending()) {
+          if (!enablingBiometrics) {
+            device.deleteBiometricKey()
+            storage.setBiometricKeyPending(false)
+          }
+          return false
+        }
         return device.getBiometricKey() !== null
       } catch (error) {
         // Some Android devices report an invalidated key as soon as it's read.
@@ -641,37 +659,54 @@ export function createIasClient(options: IasClientOptions): IasClient {
       }
     },
 
-    async enableBiometrics(accessToken) {
-      // Android sends the biometric key's own attestation too.
-      const challenge =
-        device.os === 'android'
-          ? (
-              await request<{ challenge: string }>(
-                'POST',
-                '/app/device/challenge',
-                { attested: true, json: { purpose: 'biometric-key' } },
-              )
-            ).challenge
-          : undefined
-      // Removed on any failure, also when creating it fails after storing it.
+    async enableBiometrics(approve) {
+      while (enablingBiometrics) {
+        await enablingBiometrics.catch(() => undefined)
+      }
+      const enabling = (async () => {
+        // Android sends the biometric key's own attestation too. Its
+        // challenge lasts through the approval.
+        const challenge =
+          device.os === 'android'
+            ? (
+                await request<{ challenge: string }>(
+                  'POST',
+                  '/app/device/challenge',
+                  { attested: true, json: { purpose: 'biometric-key' } },
+                )
+              ).challenge
+            : undefined
+        // Not on until it's registered, and removed on any failure, also when
+        // creating it fails after storing it.
+        storage.setBiometricKeyPending(true)
+        try {
+          const key = await device.generateBiometricKey(challenge)
+          const accessToken = await approve(key.thumbprint)
+          await request('POST', '/app/device/biometric-key', {
+            attested: true,
+            accessToken,
+            json: {
+              jwk: key.publicJwk,
+              ...(challenge
+                ? {
+                    challenge,
+                    certificateChain: device.getBiometricKeyAttestationChain(),
+                  }
+                : {}),
+            },
+          })
+        } catch (error) {
+          device.deleteBiometricKey()
+          throw error
+        } finally {
+          storage.setBiometricKeyPending(false)
+        }
+      })()
+      enablingBiometrics = enabling
       try {
-        const key = await device.generateBiometricKey(challenge)
-        await request('POST', '/app/device/biometric-key', {
-          attested: true,
-          accessToken,
-          json: {
-            jwk: key.publicJwk,
-            ...(challenge
-              ? {
-                  challenge,
-                  certificateChain: device.getBiometricKeyAttestationChain(),
-                }
-              : {}),
-          },
-        })
-      } catch (error) {
-        device.deleteBiometricKey()
-        throw error
+        await enabling
+      } finally {
+        enablingBiometrics = undefined
       }
     },
 
@@ -744,5 +779,41 @@ export function createIasClient(options: IasClientOptions): IasClient {
       loggingOut = ending.catch(() => undefined)
       return ending
     },
+  }
+}
+
+/**
+ * Revokes a refresh token from older versions' browser login. Its client is
+ * public, so this takes no attestation and works before any native login.
+ */
+export async function revokeBrowserRefreshToken({
+  issuer,
+  clientId,
+  refreshToken,
+}: {
+  issuer: string
+  clientId: string
+  refreshToken: string
+}) {
+  const response = await fetchWithTimeout(
+    `${issuer.replace(/\/+$/, '')}/connect/revocation`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: encodeForm({
+        client_id: clientId,
+        token: refreshToken,
+        token_type_hint: 'refresh_token',
+      }),
+      timeoutMs: REQUEST_TIMEOUT_MS,
+    },
+  )
+  if (!response.ok) {
+    throw new IasError(
+      `http_${response.status}`,
+      undefined,
+      response.status,
+      'POST /connect/revocation',
+    )
   }
 }

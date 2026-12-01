@@ -5,15 +5,11 @@ import { Alert, Linking, Platform } from 'react-native'
 
 import { getSystemIntl } from '@/components/providers/locale-provider'
 import { getIasClient, isTooManyElectronicIdRequests } from '@/lib/ias'
-import {
-  authStore,
-  isLockPastGracePeriod,
-  whileSystemDialog,
-} from '@/stores/auth-store'
+import { authStore, whileSystemDialog } from '@/stores/auth-store'
 import { useUiStore } from '@/stores/ui-store'
 import { isStrongBiometricsEnrolledAsync } from '@/utils/biometrics'
 import { useBiometricType } from './use-biometric-type'
-import { isCancelled } from '@/utils/errors'
+import { AbortError, isCancelled } from '@/utils/errors'
 import { useElectronicIdUnlock } from './use-electronic-id-unlock'
 
 // Straight to adding a fingerprint where the phone has that screen (Android
@@ -157,9 +153,14 @@ export function useEnableBiometrics({
     }
     const current = ++attempt.current
     const isCurrent = () => attempt.current === current
-    // A logout ends the session: an approval that comes after mustn't bring
-    // tokens back or register a key.
+    // A logout ends the session: an approval that comes after mustn't
+    // register a key.
     const { session } = authStore.getState()
+    const stopIfSuperseded = () => {
+      if (!isCurrent() || authStore.getState().session !== session) {
+        throw new AbortError()
+      }
+    }
     setIsEnabling(true)
     setIsFinishing(false)
     let enabled = false
@@ -178,20 +179,15 @@ export function useEnableBiometrics({
       if (!(await confirmBiometrics()) || !isCurrent()) {
         return false
       }
-      const tokens = await electronicId.unlock()
-      if (!isCurrent() || authStore.getState().session !== session) {
-        return false
-      }
-      setIsFinishing(true)
-      // As with an unlock, the earlier refresh token stops working, so these
-      // replace the tokens. Approved after the app locked for good, they only
-      // register the key: the lock gets new ones, and the dead ones go now.
-      if (isLockPastGracePeriod()) {
-        void authStore.getState().lockNative()
-      } else {
-        authStore.getState().unlockNative(tokens)
-      }
-      await getIasClient().enableBiometrics(tokens.accessToken)
+      // The person approves the new key, and the approval's token registers
+      // it. The app keeps its own tokens: the session goes on.
+      await getIasClient().enableBiometrics(async (biometricKeyJkt) => {
+        stopIfSuperseded()
+        const { accessToken } = await electronicId.unlock({ biometricKeyJkt })
+        stopIfSuperseded()
+        setIsFinishing(true)
+        return accessToken
+      })
       enabled = true
       return true
     } catch (error) {

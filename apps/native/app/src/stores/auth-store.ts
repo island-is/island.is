@@ -3,10 +3,7 @@ import Keychain from 'react-native-keychain'
 import { deleteToken } from '@react-native-firebase/messaging'
 
 import { bundleId, getConfig } from '../config'
-import {
-  APP_LOCK_TIMEOUT_MS,
-  LOCK_SCREEN_SUPPRESS_MAX_MS,
-} from '../constants/auth'
+import { LOCK_SCREEN_SUPPRESS_MAX_MS } from '../constants/auth'
 import { getIntl } from '../components/providers/locale-provider'
 import { getApolloClientAsync } from '../graphql/client-instance'
 import { didPreferencesLoad, preferencesStore } from './preferences-store'
@@ -17,6 +14,7 @@ import {
   getIasErrorCode,
   isAppLoginRemoved,
   isNativeLogin,
+  revokeBrowserLogin,
 } from '../lib/ias'
 import type { IasTokens } from '../lib/ias'
 import {
@@ -250,7 +248,9 @@ export const authStore = create<AuthStore>((set, get) => ({
     }
     preferencesStore.setState({ hasLoggedIn: true, showReloginNotice: false })
     set({ nativeUser: userInfo })
-    revokeBrowserLogin()
+    if (unrevokedBrowserToken) {
+      endBrowserLogin(unrevokedBrowserToken)
+    }
     return userInfo
   },
   async lockNative() {
@@ -396,15 +396,6 @@ export async function whileSystemDialog<T>(show: () => Promise<T>) {
   }
 }
 
-/**
- * Locked for longer than the grace period: only an unlock opens the app, and
- * the tokens from before it are about to go.
- */
-export function isLockPastGracePeriod() {
-  const lockedAt = authStore.getState().lockScreenActivatedAt
-  return lockedAt !== undefined && Date.now() - lockedAt >= APP_LOCK_TIMEOUT_MS
-}
-
 // True if the lock screen is in an auth-required state (not just a mask).
 export function isLockScreenActive() {
   return authStore.getState().lockScreenActivatedAt !== undefined
@@ -431,7 +422,9 @@ export async function readAuthorizeResult(): Promise<void> {
   // refreshed any more, so the person logs in again.
   const browserLogin = await readBrowserLogin()
   if (browserLogin) {
-    browserRefreshToken = browserLogin.refreshToken ?? undefined
+    if (browserLogin.refreshToken) {
+      endBrowserLogin(browserLogin.refreshToken)
+    }
     // Logging out resets the preferences, but the notice is in their language.
     const { locale } = preferencesStore.getState()
     await forceLogout()
@@ -478,21 +471,18 @@ async function readBrowserLogin(): Promise<{
   }
 }
 
-// The upgraded browser login's refresh token, until a native login can
-// revoke it: revoking needs the install's attestation, which logging in
-// creates. Kept in memory only, so it's lost if the app restarts first.
-let browserRefreshToken: string | undefined
+// An upgraded browser login's refresh token that couldn't be revoked at
+// startup, e.g. offline: tried again after the native login. Kept in memory
+// only, so it's lost if the app restarts first.
+let unrevokedBrowserToken: string | undefined
 
-function revokeBrowserLogin() {
-  const refreshToken = browserRefreshToken
-  browserRefreshToken = undefined
-  if (refreshToken) {
-    void getIasClient()
-      .revoke(refreshToken)
-      .catch((error) =>
-        console.log('Failed to revoke the browser login', error),
-      )
-  }
+/** Its client needs no attestation, so it goes right away. */
+function endBrowserLogin(refreshToken: string) {
+  unrevokedBrowserToken = undefined
+  void revokeBrowserLogin(refreshToken).catch((error) => {
+    unrevokedBrowserToken = refreshToken
+    console.log('Failed to revoke the browser login', error)
+  })
 }
 
 /**

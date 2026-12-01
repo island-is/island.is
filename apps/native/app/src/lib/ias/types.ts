@@ -25,11 +25,12 @@ export interface IasClient {
   ): Promise<CibaRequest>
   /**
    * Electronic ID unlock: IAS finds the person from the install. With
-   * `purpose: 'biometric-key'` the person approves turning on biometrics
-   * instead, and the tokens can register a biometric key.
+   * `biometricKeyJkt`, a new biometric key's thumbprint, the person approves
+   * turning on biometrics with that key instead: the approval's access token
+   * only registers it, and the app's session goes on.
    */
   startElectronicIdUnlock(options?: {
-    purpose?: 'biometric-key'
+    biometricKeyJkt?: string
   }): Promise<CibaRequest>
   /** Polls until the person approves on their phone, declines or it expires. */
   waitForApproval(
@@ -39,10 +40,14 @@ export interface IasClient {
 
   isBiometricsEnabled(): boolean
   /**
-   * With the access token from an electronic ID approval for biometrics,
-   * within 10 minutes of it. One approval enables one key.
+   * Creates a biometric key and registers it with the access token from
+   * `approve`, the person's electronic ID approval of that key
+   * (startElectronicIdUnlock with `biometricKeyJkt`), good for 10 minutes.
+   * Biometrics aren't on until then, and the key goes if anything fails.
    */
-  enableBiometrics(accessToken: string): Promise<void>
+  enableBiometrics(
+    approve: (biometricKeyJkt: string) => Promise<string>,
+  ): Promise<void>
   disableBiometrics(): Promise<void>
   /**
    * Shows the biometric prompt. After a biometric enrolment change it fails
@@ -121,6 +126,12 @@ export type AttestationEvidence =
 export interface IasStorage {
   getAttestation(): Promise<StoredAttestation | null>
   setAttestation(attestation: StoredAttestation): Promise<void>
+  /**
+   * A biometric key was created for an approval and isn't registered yet.
+   * Synchronous, since isBiometricsEnabled reads it.
+   */
+  isBiometricKeyPending(): boolean
+  setBiometricKeyPending(pending: boolean): void
 }
 
 export interface StoredAttestation {

@@ -97,7 +97,8 @@ export function createMockIasClient({
 
     isBiometricsEnabled: () => biometrics,
 
-    async enableBiometrics() {
+    async enableBiometrics(approve) {
+      await approve('mock-biometric-key')
       await sleep(300)
       biometrics = true
     },

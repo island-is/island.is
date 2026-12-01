@@ -23,7 +23,8 @@ export function closeElectronicIdSheet() {
  * An electronic ID unlock: IAS sends a verification code to show while the
  * person approves on their phone, then new tokens. Unlocking ends the session
  * from before, so the caller replaces its tokens with these. To turn on
- * biometrics the person approves that instead, in its own request.
+ * biometrics the person approves the new key instead, in its own request: its
+ * token only registers that key, and the session goes on.
  *
  * The code is shown in a sheet, or with `inline` by the caller in place of its
  * own screen (`verificationCode`). Either way it stays up on success, so
@@ -39,15 +40,18 @@ export function useElectronicIdUnlock(
 
   useEffect(() => () => controllerRef.current?.abort(), [])
 
-  const unlock = async (): Promise<IasTokens> => {
+  const unlock = async ({
+    biometricKeyJkt,
+  }: {
+    /** To turn on biometrics: the new key, which the person approves. */
+    biometricKeyJkt?: string
+  } = {}): Promise<IasTokens> => {
     const controller = new AbortController()
     controllerRef.current = controller
     const cancel = () => controller.abort()
     try {
       const ias = getIasClient()
-      const request = await ias.startElectronicIdUnlock(
-        purpose === 'enableBiometrics' ? { purpose: 'biometric-key' } : {},
-      )
+      const request = await ias.startElectronicIdUnlock({ biometricKeyJkt })
       // Cancelled, or the caller's screen left, before IAS answered: no code
       // to show, and no sheet.
       if (controller.signal.aborted) {
