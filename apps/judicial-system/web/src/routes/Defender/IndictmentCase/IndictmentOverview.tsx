@@ -148,13 +148,14 @@ const IndictmentOverview: FC = () => {
   const caseHasBeenReceivedByCourt = workingCase.state === CaseState.RECEIVED
   const latestDate = workingCase.courtDate ?? workingCase.arraignmentDate
   const caseIsClosed = isCompletedCase(workingCase.state)
-  const normalizedUserNationalId = normalizeAndFormatNationalId(user?.nationalId)
+  const normalizedUserNationalId = normalizeAndFormatNationalId(
+    user?.nationalId,
+  )
   const canSeeDefendantVerdictServiceInfo = (defendant: Defendant): boolean =>
     Boolean(
       defendant.defenderNationalId &&
         normalizedUserNationalId.includes(defendant.defenderNationalId),
-    ) ||
-    isConfirmedAppealDefenderOf(user, defendant)
+    ) || isConfirmedAppealDefenderOf(user, defendant)
 
   const displayGeneratedPDFs = shouldDisplayGeneratedPdfFiles(workingCase, user)
 
@@ -488,13 +489,11 @@ const IndictmentOverview: FC = () => {
             <Box component="section">
               {caseIsClosed ? (
                 <InfoCardClosedIndictment
-                  displaySentToPrisonAdminDate={
-                    Boolean(
-                      workingCase.defendants?.some((defendant) =>
-                        canSeeDefendantVerdictServiceInfo(defendant),
-                      ),
-                    )
-                  }
+                  displaySentToPrisonAdminDate={Boolean(
+                    workingCase.defendants?.some((defendant) =>
+                      canSeeDefendantVerdictServiceInfo(defendant),
+                    ),
+                  )}
                 />
               ) : (
                 <InfoCardActiveIndictment displayVerdictViewDate />

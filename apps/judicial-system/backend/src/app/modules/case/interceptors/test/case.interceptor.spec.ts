@@ -152,7 +152,12 @@ describe('CaseInterceptor - defence verdict detail visibility', () => {
         created: new Date('2026-06-03T10:00:00.000Z'),
       },
     ],
-    verdicts: [{ id: `${fields.id}_verdict`, toJSON: () => ({ id: `${fields.id}_verdict` }) }],
+    verdicts: [
+      {
+        id: `${fields.id}_verdict`,
+        toJSON: () => ({ id: `${fields.id}_verdict` }),
+      },
+    ],
     isSentToPrisonAdmin: true,
     isClosedWithoutEnforcement: false,
     policeCaseNumbers: [],
@@ -207,9 +212,9 @@ describe('CaseInterceptor - defence verdict detail visibility', () => {
       }[]
     }
 
-    expect(result.defendants.find((d) => d.id === 'own_defendant')?.verdict).toEqual(
-      expect.objectContaining({ id: 'own_defendant_verdict' }),
-    )
+    expect(
+      result.defendants.find((d) => d.id === 'own_defendant')?.verdict,
+    ).toEqual(expect.objectContaining({ id: 'own_defendant_verdict' }))
     expect(
       result.defendants.find((d) => d.id === 'own_defendant')
         ?.sentToPrisonAdminDate,
@@ -262,9 +267,9 @@ describe('CaseInterceptor - defence verdict detail visibility', () => {
       }[]
     }
 
-    expect(result.defendants.find((d) => d.id === 'own_defendant')?.verdict).toEqual(
-      expect.objectContaining({ id: 'own_defendant_verdict' }),
-    )
+    expect(
+      result.defendants.find((d) => d.id === 'own_defendant')?.verdict,
+    ).toEqual(expect.objectContaining({ id: 'own_defendant_verdict' }))
     expect(
       result.defendants.find((d) => d.id === 'other_defendant')?.verdict,
     ).toBeUndefined()
