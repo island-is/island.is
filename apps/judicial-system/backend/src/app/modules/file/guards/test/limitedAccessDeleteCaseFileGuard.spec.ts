@@ -5,6 +5,7 @@ import { ExecutionContext, InternalServerErrorException } from '@nestjs/common'
 import {
   AppealEventType,
   CaseFileCategory,
+  CaseState,
   indictmentCases,
   investigationCases,
   restrictionCases,
@@ -51,6 +52,14 @@ describe('LimitedAccess Delete Case File Guard', () => {
         CaseFileCategory.DEFENDANT_APPEAL_STATEMENT_CASE_FILE,
         CaseFileCategory.DEFENDANT_APPEAL_CASE_FILE,
       ]
+      const defender = { role: UserRole.DEFENDER, nationalId: '1111111111' }
+      // The defender is one of two on the case: the defence appeal files of
+      // a request case are shared among its defenders.
+      const defendants = [
+        { id: 'a', defenderNationalId: '2222222222' },
+        { id: 'b', defenderNationalId: defender.nationalId },
+      ]
+      const completedCase = { type, state: CaseState.ACCEPTED, defendants }
 
       describe.each(allowedCaseFileCategories)(
         'a defender can delete %s',
@@ -59,8 +68,8 @@ describe('LimitedAccess Delete Case File Guard', () => {
 
           beforeEach(() => {
             mockRequest.mockImplementationOnce(() => ({
-              user: { currentUser: { role: UserRole.DEFENDER } },
-              case: { type },
+              user: { currentUser: defender },
+              case: completedCase,
               caseFile: { category },
             }))
 
@@ -83,8 +92,8 @@ describe('LimitedAccess Delete Case File Guard', () => {
 
         beforeEach(() => {
           mockRequest.mockImplementationOnce(() => ({
-            user: { currentUser: { role: UserRole.DEFENDER } },
-            case: { type },
+            user: { currentUser: defender },
+            case: completedCase,
             caseFile: { category },
           }))
 
@@ -95,6 +104,53 @@ describe('LimitedAccess Delete Case File Guard', () => {
           expect(then.result).toBe(false)
         })
       })
+
+      describe.each(allowedCaseFileCategories)(
+        'a defender can not delete %s before the case is completed',
+        (category) => {
+          it.each([CaseState.SUBMITTED, CaseState.RECEIVED])(
+            'should not activate in state %s',
+            (state) => {
+              mockRequest.mockImplementationOnce(() => ({
+                user: { currentUser: defender },
+                case: { ...completedCase, state },
+                caseFile: { category },
+              }))
+
+              expect(givenWhenThen().result).toBe(false)
+            },
+          )
+        },
+      )
+
+      describe.each(allowedCaseFileCategories)(
+        'a defence user who defends no defendant can not delete %s',
+        (category) => {
+          it('should not activate for the lawyer of a victim', () => {
+            mockRequest.mockImplementationOnce(() => ({
+              user: { currentUser: defender },
+              case: {
+                ...completedCase,
+                defendants: [{ id: 'a', defenderNationalId: '2222222222' }],
+                victims: [{ id: 'v', lawyerNationalId: defender.nationalId }],
+              },
+              caseFile: { category },
+            }))
+
+            expect(givenWhenThen().result).toBe(false)
+          })
+
+          it('should not activate on a case without defendants', () => {
+            mockRequest.mockImplementationOnce(() => ({
+              user: { currentUser: defender },
+              case: { ...completedCase, defendants: undefined },
+              caseFile: { category },
+            }))
+
+            expect(givenWhenThen().result).toBe(false)
+          })
+        },
+      )
     },
   )
 
