@@ -186,6 +186,43 @@ describe('ApplicationChargeService', () => {
       ).toHaveBeenCalledTimes(2)
     })
 
+    it('goes ahead when an unpaid payment flow can not be deleted, and logs an error', async () => {
+      mockPaymentsApi.refundControllerRefund.mockRejectedValue(
+        await problem(PaymentServiceCode.PaymentFlowNotEligibleToBeRefunded),
+      )
+      mockPaymentsApi.paymentFlowControllerDeletePaymentFlow.mockRejectedValue(
+        await problem(PaymentServiceCode.ChargeItemCodesNotFound),
+      )
+
+      await expect(service.deleteCharge(application)).resolves.toBeUndefined()
+      expect(mockLogger.error).toHaveBeenCalled()
+    })
+
+    it('goes ahead when a refunded payment flow can not be deleted, without refunding again', async () => {
+      mockPaymentsApi.refundControllerRefund.mockResolvedValue({
+        success: true,
+      })
+      mockPaymentsApi.paymentFlowControllerDeletePaymentFlow.mockRejectedValue(
+        new Error('Delete failed'),
+      )
+
+      await expect(service.deleteCharge(application)).resolves.toBeUndefined()
+      expect(mockPaymentsApi.refundControllerRefund).toHaveBeenCalledTimes(1)
+    })
+
+    it('throws when a flow reads as paid during deletion but has nothing to refund', async () => {
+      mockPaymentsApi.refundControllerRefund.mockRejectedValue(
+        await problem(PaymentServiceCode.PaymentFlowNotEligibleToBeRefunded),
+      )
+      mockPaymentsApi.paymentFlowControllerDeletePaymentFlow.mockRejectedValueOnce(
+        await problem(PaymentServiceCode.PaymentFlowAlreadyPaid),
+      )
+
+      await expect(service.deleteCharge(application)).rejects.toThrow(
+        'reads as paid but was not refunded',
+      )
+    })
+
     it('throws when a payment made during deletion can not be refunded', async () => {
       mockPaymentsApi.refundControllerRefund
         .mockRejectedValueOnce(
