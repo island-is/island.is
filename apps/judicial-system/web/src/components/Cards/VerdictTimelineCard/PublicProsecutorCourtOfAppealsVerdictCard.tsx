@@ -1,13 +1,21 @@
 import type { FC } from 'react'
+import { useContext } from 'react'
+import { useRouter } from 'next/router'
 
+import { PUBLIC_PROSECUTOR_STAFF_INDICTMENT_CASE_SEND_TO_PRISON_ADMIN_ROUTE } from '@island.is/judicial-system/consts'
 import ContextMenuCard from '@island.is/judicial-system-web/src/components/Cards/ContextMenuCard/ContextMenuCard'
 import type { ContextMenuItem } from '@island.is/judicial-system-web/src/components/ContextMenu/ContextMenu'
+import { FormContext } from '@island.is/judicial-system-web/src/components/FormProvider/FormProvider'
 import type { Defendant } from '@island.is/judicial-system-web/src/graphql/schema'
 
 import DefendantVerdictCardTitle from './DefendantVerdictCardTitle'
-import { getPublicProsecutorCourtOfAppealsVerdictItems } from './PublicProsecutorCourtOfAppealsVerdictCard.logic'
+import {
+  getPublicProsecutorCourtOfAppealsVerdictItems,
+  isCourtOfAppealsVerdictReadyForEnforcement,
+} from './PublicProsecutorCourtOfAppealsVerdictCard.logic'
 import useVerdictEnforcementActions from './useVerdictEnforcementActions'
 import VerdictTimelineBody from './VerdictTimelineBody'
+import { isAcquittedByPublicProsecutionOffice } from './VerdictTimelineCard.logic'
 
 interface Props {
   defendant: Defendant
@@ -23,10 +31,29 @@ interface Props {
  */
 const PublicProsecutorCourtOfAppealsVerdictCard: FC<Props> = (props) => {
   const { defendant, prosecutionAppealDeadline } = props
+  const router = useRouter()
+  const { workingCase } = useContext(FormContext)
   const enforcementActions = useVerdictEnforcementActions(defendant)
+
+  const sendToPrisonAdmin: ContextMenuItem | undefined =
+    isCourtOfAppealsVerdictReadyForEnforcement(defendant) &&
+    !isAcquittedByPublicProsecutionOffice(workingCase, defendant) &&
+    !defendant.verdict?.defendantHasRequestedAppeal &&
+    !defendant.isSentToPrisonAdmin &&
+    !defendant.isClosedWithoutEnforcement
+      ? {
+          title: 'Senda til fullnustu',
+          onClick: () => {
+            router.push(
+              `${PUBLIC_PROSECUTOR_STAFF_INDICTMENT_CASE_SEND_TO_PRISON_ADMIN_ROUTE}/${workingCase.id}/${defendant.id}`,
+            )
+          },
+        }
+      : undefined
 
   const contextMenuItems = [
     enforcementActions.registerInPoliceSystem,
+    sendToPrisonAdmin,
     enforcementActions.revokeSendToPrisonAdmin,
     enforcementActions.closeWithoutEnforcement,
     enforcementActions.acquittal,

@@ -1024,6 +1024,93 @@ describe('PublicProsecutor Overview', () => {
       ),
     })
 
+    const openAppellantMenu = async () =>
+      userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Valmynd fyrir Ari Prófsson',
+        }),
+      )
+
+    it('offers enforcement once the court of appeals verdict is served', async () => {
+      const verdictServiceDate = new Date().toISOString()
+
+      renderOverview(
+        withAppellant(theCase(), (appellant) => ({
+          ...appellant,
+          appealVerdicts: [
+            {
+              id: 'appeal_verdict_id',
+              defendantId: 'appellant_id',
+              serviceRequirement: ServiceRequirement.REQUIRED,
+              sentToServiceDate: verdictServiceDate,
+              externalPoliceDocumentId: 'police_document_id',
+              serviceStatus: VerdictServiceStatus.IN_PERSON,
+              serviceDate: verdictServiceDate,
+            },
+          ],
+        })),
+      )
+
+      const card = await screen.findByTestId('courtOfAppealsVerdictCard')
+
+      expect(
+        within(card).getByText('• Birta skal dómfellda dóminn'),
+      ).toBeInTheDocument()
+      expect(
+        within(card).getByText(
+          `• Dómur birtur ${formatDate(verdictServiceDate)}`,
+        ),
+      ).toBeInTheDocument()
+
+      await openAppellantMenu()
+
+      expect(await screen.findByText('Senda til fullnustu')).toBeInTheDocument()
+    })
+
+    it('does not offer enforcement while the verdict is being served', async () => {
+      renderOverview(
+        withAppellant(theCase(), (appellant) => ({
+          ...appellant,
+          appealVerdicts: [
+            {
+              id: 'appeal_verdict_id',
+              defendantId: 'appellant_id',
+              serviceRequirement: ServiceRequirement.REQUIRED,
+              sentToServiceDate: new Date().toISOString(),
+              externalPoliceDocumentId: 'police_document_id',
+              serviceStatus: VerdictServiceStatus.IN_PERSON,
+            },
+          ],
+        })),
+      )
+
+      await openAppellantMenu()
+
+      expect(await screen.findByText('Skráð í LÖKE')).toBeInTheDocument()
+      expect(screen.queryByText('Senda til fullnustu')).not.toBeInTheDocument()
+    })
+
+    it('does not offer enforcement for a registered acquittal', async () => {
+      renderOverview(
+        withAppellant(theCase(), (appellant) => ({
+          ...appellant,
+          appealVerdicts: [
+            {
+              id: 'appeal_verdict_id',
+              defendantId: 'appellant_id',
+              serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+              isAcquittedByPublicProsecutionOffice: true,
+            },
+          ],
+        })),
+      )
+
+      await openAppellantMenu()
+
+      expect(await screen.findByText('Afskrá sýknudóm')).toBeInTheDocument()
+      expect(screen.queryByText('Senda til fullnustu')).not.toBeInTheDocument()
+    })
+
     it('offers to remove an acquittal registered on the court of appeals verdict', async () => {
       renderOverview(
         withAppellant(theCase(), (appellant) => ({

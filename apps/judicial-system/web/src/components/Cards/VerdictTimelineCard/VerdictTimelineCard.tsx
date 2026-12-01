@@ -208,8 +208,10 @@ const VerdictTimelineCard: FC<Props> = (props) => {
     }
 
     pushIf(!!serviceRequirementText, serviceRequirementText)
+    // The read-only card sits below the Court of Appeals verdict card, which
+    // shows that verdict's service itself.
     pushIf(
-      !!appealVerdictServiceRequirementText,
+      !isReadOnly && !!appealVerdictServiceRequirementText,
       appealVerdictServiceRequirementText,
     )
 

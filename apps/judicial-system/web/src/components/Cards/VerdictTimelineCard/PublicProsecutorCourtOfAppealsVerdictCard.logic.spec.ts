@@ -1,8 +1,101 @@
 import addDays from 'date-fns/addDays'
 
 import { formatDate } from '@island.is/judicial-system/formatters'
+import {
+  ServiceRequirement,
+  VerdictAppealDecision,
+  VerdictServiceStatus,
+} from '@island.is/judicial-system-web/src/graphql/schema'
 
-import { getPublicProsecutorCourtOfAppealsVerdictItems } from './PublicProsecutorCourtOfAppealsVerdictCard.logic'
+import {
+  getPublicProsecutorCourtOfAppealsVerdictItems,
+  isCourtOfAppealsVerdictReadyForEnforcement,
+  isCourtOfAppealsVerdictServed,
+} from './PublicProsecutorCourtOfAppealsVerdictCard.logic'
+
+const withAppealVerdict = (
+  appealVerdict: Partial<{
+    serviceRequirement: ServiceRequirement
+    serviceStatus: VerdictServiceStatus
+    serviceDate: string
+    appealDecision: VerdictAppealDecision
+  }>,
+) => ({ appealVerdicts: [{ id: 'appeal_verdict_id', ...appealVerdict }] })
+
+describe('isCourtOfAppealsVerdictServed', () => {
+  it('is true for a required service the police completed', () => {
+    expect(
+      isCourtOfAppealsVerdictServed(
+        withAppealVerdict({
+          serviceRequirement: ServiceRequirement.REQUIRED,
+          serviceStatus: VerdictServiceStatus.IN_PERSON,
+          serviceDate: new Date().toISOString(),
+        }),
+      ),
+    ).toBe(true)
+  })
+
+  it.each([
+    ['no verdict row', {}],
+    [
+      'a decision not sent yet',
+      withAppealVerdict({ serviceRequirement: ServiceRequirement.REQUIRED }),
+    ],
+    [
+      'a failed service',
+      withAppealVerdict({
+        serviceRequirement: ServiceRequirement.REQUIRED,
+        serviceStatus: VerdictServiceStatus.FAILED,
+        serviceDate: new Date().toISOString(),
+      }),
+    ],
+    [
+      'a verdict that needs no service',
+      withAppealVerdict({
+        serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+      }),
+    ],
+  ])('is false for %s', (_, defendant) => {
+    expect(isCourtOfAppealsVerdictServed(defendant)).toBe(false)
+  })
+})
+
+describe('isCourtOfAppealsVerdictReadyForEnforcement', () => {
+  it.each([
+    [
+      'a served verdict',
+      withAppealVerdict({
+        serviceRequirement: ServiceRequirement.REQUIRED,
+        serviceStatus: VerdictServiceStatus.ELECTRONICALLY,
+        serviceDate: new Date().toISOString(),
+      }),
+    ],
+    [
+      'a verdict that needs no service',
+      withAppealVerdict({
+        serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+      }),
+    ],
+    [
+      'a defendant present at the ruling',
+      withAppealVerdict({
+        serviceRequirement: ServiceRequirement.NOT_APPLICABLE,
+      }),
+    ],
+  ])('is true for %s', (_, defendant) => {
+    expect(isCourtOfAppealsVerdictReadyForEnforcement(defendant)).toBe(true)
+  })
+
+  it.each([
+    ['no service decision', {}],
+    [
+      'a verdict still being served',
+      withAppealVerdict({ serviceRequirement: ServiceRequirement.REQUIRED }),
+    ],
+  ])('is false for %s', (_, defendant) => {
+    expect(isCourtOfAppealsVerdictReadyForEnforcement(defendant)).toBe(false)
+  })
+})
 
 describe('getPublicProsecutorCourtOfAppealsVerdictItems', () => {
   const deadline = addDays(new Date(), 10)
@@ -11,6 +104,64 @@ describe('getPublicProsecutorCourtOfAppealsVerdictItems', () => {
     expect(getPublicProsecutorCourtOfAppealsVerdictItems({}, deadline)).toEqual(
       [{ text: `Áfrýjunarfrestur ákæruvalds: ${formatDate(deadline)}` }],
     )
+  })
+
+  it('shows the service decision once the office has made it', () => {
+    expect(
+      getPublicProsecutorCourtOfAppealsVerdictItems(
+        withAppealVerdict({ serviceRequirement: ServiceRequirement.REQUIRED }),
+        deadline,
+      ),
+    ).toEqual([
+      { text: `Áfrýjunarfrestur ákæruvalds: ${formatDate(deadline)}` },
+      { text: 'Birta skal dómfellda dóminn' },
+    ])
+  })
+
+  it('shows when the verdict was served', () => {
+    const serviceDate = new Date().toISOString()
+
+    expect(
+      getPublicProsecutorCourtOfAppealsVerdictItems(
+        withAppealVerdict({
+          serviceRequirement: ServiceRequirement.REQUIRED,
+          serviceStatus: VerdictServiceStatus.IN_PERSON,
+          serviceDate,
+        }),
+        undefined,
+      ),
+    ).toEqual([
+      { text: 'Birta skal dómfellda dóminn' },
+      { text: `Dómur birtur ${formatDate(serviceDate)}` },
+    ])
+  })
+
+  it('does not show a failed service as served', () => {
+    expect(
+      getPublicProsecutorCourtOfAppealsVerdictItems(
+        withAppealVerdict({
+          serviceRequirement: ServiceRequirement.REQUIRED,
+          serviceStatus: VerdictServiceStatus.FAILED,
+          serviceDate: new Date().toISOString(),
+        }),
+        undefined,
+      ),
+    ).toEqual([{ text: 'Birta skal dómfellda dóminn' }])
+  })
+
+  it('shows the stance of a defendant present at the ruling', () => {
+    expect(
+      getPublicProsecutorCourtOfAppealsVerdictItems(
+        withAppealVerdict({
+          serviceRequirement: ServiceRequirement.NOT_APPLICABLE,
+          appealDecision: VerdictAppealDecision.ACCEPT,
+        }),
+        undefined,
+      ),
+    ).toEqual([
+      { text: 'Dómfelldi var viðstaddur dómsuppkvaðningu' },
+      { text: 'Afstaða dómfellda: Unir dómi' },
+    ])
   })
 
   it('shows nothing without a deadline or enforcement', () => {
