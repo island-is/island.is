@@ -4,6 +4,7 @@ import type { CMAClient } from '@contentful/app-sdk'
 import { DEFAULT_LOCALE } from '../constants'
 import {
   getParentId,
+  getSubpageIdsReferencingParent,
   PARENT_REFERENCE_FIELD_ID,
   syncPublishedParentReference,
 } from './parentSubpageReference'
@@ -41,6 +42,9 @@ const createCma = (subpage: EntryProps, publishedFields?: KeyValueMap) => {
         sys: { ...updated.sys, version: updated.sys.version + 1 },
       })),
       publish: jest.fn().mockResolvedValue({}),
+      getMany: jest
+        .fn()
+        .mockResolvedValue({ items: [{ sys: { id: SUBPAGE_ID } }] }),
     },
     snapshot: {
       getManyForEntry: jest.fn().mockResolvedValue({
@@ -70,7 +74,7 @@ describe('syncPublishedParentReference', () => {
 
     await expect(
       syncPublishedParentReference(client, SUBPAGE_ID, PARENT_ID, PARENT_ID),
-    ).resolves.toBeNull()
+    ).resolves.toEqual({ status: 'synced' })
 
     const updated = cma.entry.update.mock.calls[0][1]
     expect(getParentId(updated.fields)).toBe(PARENT_ID)
@@ -90,7 +94,7 @@ describe('syncPublishedParentReference', () => {
 
     await expect(
       syncPublishedParentReference(client, SUBPAGE_ID, PARENT_ID, PARENT_ID),
-    ).resolves.toBeNull()
+    ).resolves.toEqual({ status: 'synced' })
 
     expect(cma.entry.update).not.toHaveBeenCalled()
     expect(cma.entry.publish).toHaveBeenCalledTimes(1)
@@ -104,7 +108,7 @@ describe('syncPublishedParentReference', () => {
 
     await expect(
       syncPublishedParentReference(client, SUBPAGE_ID, PARENT_ID, null),
-    ).resolves.toBeNull()
+    ).resolves.toEqual({ status: 'synced' })
 
     expect(cma.entry.update).not.toHaveBeenCalled()
     expect(cma.entry.publish).toHaveBeenCalledTimes(1)
@@ -116,7 +120,7 @@ describe('syncPublishedParentReference', () => {
 
     await expect(
       syncPublishedParentReference(client, SUBPAGE_ID, PARENT_ID, PARENT_ID),
-    ).resolves.toBeNull()
+    ).resolves.toEqual({ status: 'synced' })
 
     expect(cma.entry.update).not.toHaveBeenCalled()
     expect(cma.entry.publish).not.toHaveBeenCalled()
@@ -130,7 +134,7 @@ describe('syncPublishedParentReference', () => {
 
     await expect(
       syncPublishedParentReference(client, SUBPAGE_ID, PARENT_ID, PARENT_ID),
-    ).resolves.toBe('Nýr titill')
+    ).resolves.toEqual({ status: 'notLive', title: 'Nýr titill' })
 
     // The draft still gets the reference so it goes live with the next publish
     expect(getParentId(cma.entry.update.mock.calls[0][1].fields)).toBe(
@@ -144,7 +148,7 @@ describe('syncPublishedParentReference', () => {
 
     await expect(
       syncPublishedParentReference(client, SUBPAGE_ID, PARENT_ID, PARENT_ID),
-    ).resolves.toBe('Þjónusta')
+    ).resolves.toEqual({ status: 'notLive', title: 'Þjónusta' })
 
     expect(cma.entry.publish).not.toHaveBeenCalled()
   })
@@ -156,7 +160,7 @@ describe('syncPublishedParentReference', () => {
 
     await expect(
       syncPublishedParentReference(client, SUBPAGE_ID, PARENT_ID, PARENT_ID),
-    ).resolves.toBeNull()
+    ).resolves.toEqual({ status: 'synced' })
 
     expect(cma.entry.update).toHaveBeenCalledTimes(1)
     expect(cma.entry.publish).not.toHaveBeenCalled()
@@ -167,7 +171,7 @@ describe('syncPublishedParentReference', () => {
 
     await expect(
       syncPublishedParentReference(client, SUBPAGE_ID, PARENT_ID, null),
-    ).resolves.toBeNull()
+    ).resolves.toEqual({ status: 'synced' })
 
     expect(cma.entry.update).not.toHaveBeenCalled()
     expect(cma.entry.publish).not.toHaveBeenCalled()
@@ -178,9 +182,44 @@ describe('syncPublishedParentReference', () => {
 
     await expect(
       syncPublishedParentReference(client, SUBPAGE_ID, PARENT_ID, PARENT_ID),
-    ).resolves.toBeNull()
+    ).resolves.toEqual({ status: 'synced' })
 
     expect(cma.entry.update).not.toHaveBeenCalled()
     expect(cma.entry.publish).not.toHaveBeenCalled()
+  })
+
+  it('reports a removal when the published version is unknown', async () => {
+    const { cma, client } = createCma(entry(fields(), { version: 3 }))
+
+    await expect(
+      syncPublishedParentReference(client, SUBPAGE_ID, PARENT_ID, null),
+    ).resolves.toEqual({ status: 'notLive', title: 'Þjónusta' })
+
+    expect(cma.entry.publish).not.toHaveBeenCalled()
+  })
+
+  it('reports subpages that could not be published', async () => {
+    const { cma, client } = createCma(entry(fields()))
+    cma.entry.publish.mockRejectedValueOnce(new Error('Forbidden'))
+
+    await expect(
+      syncPublishedParentReference(client, SUBPAGE_ID, PARENT_ID, PARENT_ID),
+    ).resolves.toEqual({ status: 'publishFailed', title: 'Þjónusta' })
+  })
+})
+
+describe('getSubpageIdsReferencingParent', () => {
+  it('looks up subpages whose draft points to the parent', async () => {
+    const { cma, client } = createCma(entry(fields()))
+
+    await expect(
+      getSubpageIdsReferencingParent(client, PARENT_ID),
+    ).resolves.toEqual([SUBPAGE_ID])
+
+    expect(cma.entry.getMany.mock.calls[0][0].query).toMatchObject({
+      content_type: 'organizationSubpage',
+      [`fields.${PARENT_REFERENCE_FIELD_ID}.sys.id`]: PARENT_ID,
+      'sys.archivedVersion[exists]': false,
+    })
   })
 })
