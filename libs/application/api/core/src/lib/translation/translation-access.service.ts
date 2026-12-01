@@ -3,7 +3,6 @@ import type { User } from '@island.is/auth-nest-tools'
 import {
   canManageSharedTranslationNamespace,
   getAllowedTranslationTypeIds,
-  hasGlobalTranslationAccess,
   isSharedTranslationNamespace,
   isTranslationNamespaceAllowed,
   isTranslationTypeIdAllowed,
@@ -38,14 +37,6 @@ export class TranslationAccessService {
     if (!canManageSharedTranslationNamespace(user, namespace)) {
       throw new ForbiddenException(
         'You do not have access to manage this shared translation namespace',
-      )
-    }
-  }
-
-  assertGlobalTranslationAccess(user: User): void {
-    if (!hasGlobalTranslationAccess(user)) {
-      throw new ForbiddenException(
-        'You do not have access to manage shared translation namespaces',
       )
     }
   }
