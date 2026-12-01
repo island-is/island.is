@@ -73,9 +73,7 @@ describe('sanitizeZipEntryName', () => {
   })
 
   it('replaces Windows-illegal characters and trailing dots/spaces', () => {
-    expect(sanitizeZipEntryName('Skýrsla kl. 12:30')).toBe(
-      'Skýrsla kl. 12_30',
-    )
+    expect(sanitizeZipEntryName('Skýrsla kl. 12:30')).toBe('Skýrsla kl. 12_30')
     expect(sanitizeZipEntryName('a?b*c.pdf')).toBe('a_b_c.pdf')
     expect(sanitizeZipEntryName('report. ')).toBe('report')
   })
