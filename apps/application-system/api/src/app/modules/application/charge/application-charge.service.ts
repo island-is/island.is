@@ -99,24 +99,7 @@ export class ApplicationChargeService {
 
       if (requestId) {
         this.logger.info('deleteCharge chargeId', requestId)
-        try {
-          await this.paymentsApi.refundControllerRefund({
-            refundPaymentInput: {
-              paymentFlowId: requestId,
-              reasonForRefund: 'Charge deleted',
-            },
-          })
-        } catch (error) {
-          if (
-            getErrorMessage(error) ===
-            PaymentServiceCode.PaymentFlowNotEligibleToBeRefunded
-          ) {
-            // Nothing was paid, so there is nothing to refund
-            await this.deleteUnpaidPaymentFlow(application.id, requestId)
-          } else {
-            throw error
-          }
-        }
+        await this.refundAndDeletePaymentFlow(application.id, requestId)
       } else {
         this.logger.warn('No requestId found, skipping deleteCharge')
       }
@@ -131,32 +114,64 @@ export class ApplicationChargeService {
   }
 
   /**
-   * An unpaid payment flow stays payable until it is deleted. Without this, a
+   * Refunds the payment flow if it was paid, then deletes it. A flow stays
+   * payable until it is deleted, also after a refund. Without the delete, a
    * user can still pay through its link after the application was pruned or
    * deleted, and the payment then reaches no application.
    */
-  private async deleteUnpaidPaymentFlow(
+  private async refundAndDeletePaymentFlow(
     applicationId: string,
     paymentFlowId: string,
   ) {
+    await this.refundPaymentFlowIfPaid(paymentFlowId)
+    try {
+      await this.deletePaymentFlow(paymentFlowId)
+    } catch (error) {
+      if (
+        getErrorMessage(error) !== PaymentServiceCode.PaymentFlowAlreadyPaid
+      ) {
+        throw error
+      }
+      // Paid after the refund check, while the application is being pruned or
+      // deleted. Nothing can receive this payment any more, so refund it now.
+      this.logger.warn(
+        `Payment flow for application ${applicationId} was paid during deletion, refunding it`,
+      )
+      await this.refundPaymentFlowIfPaid(paymentFlowId)
+      await this.deletePaymentFlow(paymentFlowId)
+    }
+    this.logger.info(`Deleted payment flow for application ${applicationId}`)
+  }
+
+  private async refundPaymentFlowIfPaid(paymentFlowId: string) {
+    try {
+      await this.paymentsApi.refundControllerRefund({
+        refundPaymentInput: {
+          paymentFlowId,
+          reasonForRefund: 'Charge deleted',
+        },
+      })
+    } catch (error) {
+      // Not eligible means nothing was paid, so there is nothing to refund
+      if (
+        getErrorMessage(error) !==
+        PaymentServiceCode.PaymentFlowNotEligibleToBeRefunded
+      ) {
+        throw error
+      }
+    }
+  }
+
+  private async deletePaymentFlow(paymentFlowId: string) {
     try {
       await this.paymentsApi.paymentFlowControllerDeletePaymentFlow({
         id: paymentFlowId,
       })
-      this.logger.info(
-        `Deleted unpaid payment flow for application ${applicationId}`,
-      )
     } catch (error) {
-      if (getErrorMessage(error) === PaymentServiceCode.PaymentFlowNotFound) {
-        this.logger.info(
-          `Payment flow for application ${applicationId} was already deleted`,
-        )
-        return
+      // Already deleted, so there is nothing left to pay
+      if (getErrorMessage(error) !== PaymentServiceCode.PaymentFlowNotFound) {
+        throw error
       }
-      // Includes PaymentFlowAlreadyPaid: the user paid after the refund check.
-      // Rethrowing keeps the application from being pruned in this run, so a
-      // later run refunds the payment instead.
-      throw error
     }
   }
 
