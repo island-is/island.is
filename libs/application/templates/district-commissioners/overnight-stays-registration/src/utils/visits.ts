@@ -115,3 +115,41 @@ export const formatDateRange = ({
 
   return `${formatDate(from)} - ${formatDate(to)}`
 }
+
+/**
+ * Returns the months (zero-based) that have at least one night, with their
+ * number of nights, in calendar order.
+ */
+export const getMonthsWithNights = (
+  visits: OvernightStayDateRange[],
+): Array<{ monthIndex: number; numberOfNights: number }> => {
+  const nightsByMonth = getNightsByMonth(visits)
+
+  return Array.from({ length: 12 }, (_, monthIndex) => ({
+    monthIndex,
+    numberOfNights: nightsByMonth.get(monthIndex) ?? 0,
+  })).filter(({ numberOfNights }) => numberOfNights > 0)
+}
+
+/**
+ * Returns the pairs of consecutive months `[n, n + 1]` that a visit's nights
+ * span, without duplicates. Months are taken from the nights, so a checkout on
+ * the 1st does not count as crossing into that month.
+ */
+export const getMonthBoundaryPairs = (
+  visits: OvernightStayDateRange[],
+): Array<[number, number]> => {
+  const pairs = new Map<string, [number, number]>()
+
+  for (const visit of visits) {
+    const nightMonths = [...getVisitNightsByMonth(visit).keys()]
+    const fromMonth = Math.min(...nightMonths)
+    const toMonth = Math.max(...nightMonths)
+
+    for (let monthIndex = fromMonth; monthIndex < toMonth; monthIndex++) {
+      pairs.set(`${monthIndex}-${monthIndex + 1}`, [monthIndex, monthIndex + 1])
+    }
+  }
+
+  return [...pairs.values()]
+}

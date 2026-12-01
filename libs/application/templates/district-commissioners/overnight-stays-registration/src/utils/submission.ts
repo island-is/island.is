@@ -1,6 +1,6 @@
 import { Application } from '@island.is/application/types'
 import { getValueViaPath } from '@island.is/application/core'
-import { OvernightStaySubmission } from '../lib/types'
+import { OvernightStaySubmission, PricingMethod } from '../lib/types'
 import {
   hasNoOvernightStays,
   hasActiveAdvertisement,
@@ -29,8 +29,7 @@ export const buildSubmissionPayload = (
   // which leaves their answers behind.
   const visits = hasNoOvernightStays(answers) ? [] : getVisits(answers)
   const pricingMethod =
-    getValueViaPath<'monthly' | 'perVisit'>(answers, 'pricing.method') ??
-    'monthly'
+    getValueViaPath<PricingMethod>(answers, 'pricing.method') ?? 'monthly'
   const monthlyAmounts =
     getValueViaPath<Record<string, string | number>>(
       answers,

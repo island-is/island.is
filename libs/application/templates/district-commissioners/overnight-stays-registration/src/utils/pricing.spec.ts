@@ -2,6 +2,7 @@ import { createApplication } from '@island.is/application/testing'
 import {
   getMonthlyAmountsFromVisits,
   getNegativePerVisitAmountKeys,
+  getStaleAmountKeys,
   parseAmount,
   splitVisitAmountByMonth,
 } from './pricing'
@@ -125,5 +126,33 @@ describe('pricing', () => {
         visitRanges: [firstVisit, secondVisit],
       }),
     ).toEqual({ month7: 250000 })
+  })
+
+  it('finds amounts that no longer belong to a shown month or visit', () => {
+    const visit = { from: '2026-07-10', to: '2026-07-12' }
+
+    expect(
+      getStaleAmountKeys({
+        monthlyAmounts: { month6: '100', month7: '200' },
+        perVisitAmounts: {
+          [getDateRangeKey(visit)]: '100',
+          '2026-09-01_2026-09-03': '300',
+        },
+        visits: [visit],
+      }),
+    ).toEqual([
+      'pricing.monthlyAmounts.month7',
+      'pricing.perVisitAmounts.2026-09-01_2026-09-03',
+    ])
+  })
+
+  it('treats every amount as stale when there are no visits', () => {
+    expect(
+      getStaleAmountKeys({
+        monthlyAmounts: { month6: '100' },
+        perVisitAmounts: {},
+        visits: [],
+      }),
+    ).toEqual(['pricing.monthlyAmounts.month6'])
   })
 })

@@ -1,5 +1,9 @@
-import { OvernightStayDateRange } from '../lib/types'
-import { getDateRangeKey, getVisitNightsByMonth } from './visits'
+import { OvernightStayDateRange, PricingMethod } from '../lib/types'
+import {
+  getDateRangeKey,
+  getMonthsWithNights,
+  getVisitNightsByMonth,
+} from './visits'
 
 /**
  * Converts a currency answer to a finite numeric amount.
@@ -75,7 +79,7 @@ export const getMonthlyRentalIncome = ({
   visitRanges,
 }: {
   monthIndex: number
-  pricingMethod: 'monthly' | 'perVisit'
+  pricingMethod: PricingMethod
   monthlyAmounts: Record<string, string | number>
   perVisitAmounts: Record<string, string | number>
   visitRanges: OvernightStayDateRange[]
@@ -133,3 +137,32 @@ export const getNegativePerVisitAmountKeys = ({
 
     return parseAmount(perVisitAmounts[key]) < 0 ? [key] : []
   })
+
+/**
+ * Returns the form field paths of amounts that no longer belong to a month or
+ * visit shown on screen. Such an amount can never be edited but would still
+ * fail validation, so it has to be unregistered.
+ */
+export const getStaleAmountKeys = ({
+  monthlyAmounts,
+  perVisitAmounts,
+  visits,
+}: {
+  monthlyAmounts: Record<string, string | number>
+  perVisitAmounts: Record<string, string | number>
+  visits: OvernightStayDateRange[]
+}): string[] => {
+  const monthlyKeys = getMonthsWithNights(visits).map(
+    ({ monthIndex }) => `month${monthIndex}`,
+  )
+  const perVisitKeys = visits.map(getDateRangeKey)
+
+  return [
+    ...Object.keys(monthlyAmounts)
+      .filter((key) => !monthlyKeys.includes(key))
+      .map((key) => `pricing.monthlyAmounts.${key}`),
+    ...Object.keys(perVisitAmounts)
+      .filter((key) => !perVisitKeys.includes(key))
+      .map((key) => `pricing.perVisitAmounts.${key}`),
+  ]
+}

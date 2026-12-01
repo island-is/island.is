@@ -15,6 +15,9 @@ export interface HomeLodging {
   rooms?: number
 }
 
+/** How the rental income is entered: one total per month or one per visit. */
+export type PricingMethod = 'monthly' | 'perVisit'
+
 export interface OvernightStayDateRange {
   from: string
   to: string
