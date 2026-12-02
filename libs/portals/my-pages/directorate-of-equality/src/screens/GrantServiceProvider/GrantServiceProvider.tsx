@@ -128,11 +128,14 @@ const GrantServiceProvider = () => {
                   titleSize="h2"
                 />
               )}
-              {!loading && !error && !isNotRegistered && providers.length === 0 && (
-                <Text>
-                  {formatMessage(messages.noAvailableServiceProviders)}
-                </Text>
-              )}
+              {!loading &&
+                !error &&
+                !isNotRegistered &&
+                providers.length === 0 && (
+                  <Text>
+                    {formatMessage(messages.noAvailableServiceProviders)}
+                  </Text>
+                )}
               {!loading && !error && providers.length > 0 && (
                 <div
                   role="radiogroup"
