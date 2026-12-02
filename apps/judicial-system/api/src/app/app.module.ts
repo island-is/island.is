@@ -79,6 +79,7 @@ const autoSchemaFile = production
     DefenderModule,
     SubpoenaModule,
     AppealSummonsModule,
+    AppealVerdictModule,
     IndictmentCountModule,
     CourtSessionModule,
     FileModule,

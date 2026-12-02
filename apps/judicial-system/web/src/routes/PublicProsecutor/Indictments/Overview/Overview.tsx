@@ -16,6 +16,7 @@ import {
   canDefendantAppealVerdict,
   Feature,
   isPublicProsecutionOfficeUser,
+  isPublicProsecutionUser,
   isRulingOrDismissalCase,
 } from '@island.is/judicial-system/types'
 import { core, titles } from '@island.is/judicial-system-web/messages'
@@ -41,6 +42,7 @@ import {
   VerdictAppealFiles,
   VerdictTimelineCard,
 } from '@island.is/judicial-system-web/src/components'
+import type { FormFooterAction } from '@island.is/judicial-system-web/src/components/FormFooter/FormFooter'
 import { getAppealSummonsServiceBanners } from '@island.is/judicial-system-web/src/components/VerdictAppealFiles/VerdictAppealFiles.logic'
 import VerdictStatusAlert from '@island.is/judicial-system-web/src/components/VerdictStatusAlert/VerdictStatusAlert'
 import {
@@ -56,13 +58,27 @@ import {
 } from '@island.is/judicial-system-web/src/routes/PublicProsecutor/components/utils'
 import {
   useAppealSummons,
+  useAppealVerdict,
   useCase,
 } from '@island.is/judicial-system-web/src/utils/hooks'
 import { stack } from '@island.is/judicial-system-web/src/utils/styles/recipes.css'
 
 import { AppealProsecutorSelector } from './AppealProsecutorSelector'
+import AppealVerdictServiceRequirement from './AppealVerdictServiceRequirement'
+import {
+  areAllAppealVerdictsDecided,
+  getAppealVerdictDefendantIdsToServe,
+  getAppealVerdictDefendants,
+  getAppealVerdictServiceBanners,
+  hasAppealVerdictAwaitingServiceStatus,
+  hasAppealVerdictServiceDecisionBeenConfirmed,
+  isAppealVerdictDecisionVisible,
+  isAppealVerdictWithPolice,
+  mergeAppealVerdict,
+} from './AppealVerdictServiceRequirement.logic'
 import { IndictmentReviewerSelector } from './IndictmentReviewerSelector'
 import { getPublicProsecutorOverviewAssignMode } from './Overview.logic'
+import { strings as appealVerdictStrings } from './AppealVerdictServiceRequirement.strings'
 import { strings } from './Overview.strings'
 
 export const Overview = () => {
@@ -72,6 +88,17 @@ export const Overview = () => {
   const { formatMessage: fm } = useIntl()
   const { updateCase } = useCase()
   const { syncAppealSummonsServiceStatuses } = useAppealSummons()
+  const {
+    updateAppealVerdict,
+    syncAppealVerdictServiceStatuses,
+    confirmAppealVerdictServiceDecision,
+    clearAppealVerdictServiceDecisionConfirmation,
+    seedConfirmedAppealVerdict,
+    getConfirmedAppealVerdict,
+    isUpdatingAppealVerdict,
+    isConfirmingAppealVerdictServiceDecision,
+    isClearingAppealVerdictServiceDecisionConfirmation,
+  } = useAppealVerdict()
   const { workingCase, setWorkingCase, isLoadingWorkingCase, caseNotFound } =
     useContext(FormContext)
 
@@ -83,6 +110,9 @@ export const Overview = () => {
   const [confirmationModal, setConfirmationModal] = useState<
     ModalId | undefined
   >()
+
+  const [isAppealVerdictModalVisible, setIsAppealVerdictModalVisible] =
+    useState(false)
 
   const assignMode = isPublicProsecutionOfficeUser(user)
     ? getPublicProsecutorOverviewAssignMode(workingCase)
@@ -152,6 +182,47 @@ export const Overview = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workingCase.id, isLoadingWorkingCase])
 
+  // Quietly refresh the delivery status of Landsréttur verdicts the police are
+  // still serving. Staff-only on the backend; skip for other viewers so we do
+  // not fire a swallowed 403 on every load. The hook swallows other failures.
+  useEffect(() => {
+    if (
+      isLoadingWorkingCase ||
+      !isPublicProsecutionOfficeUser(user) ||
+      !hasAppealVerdictAwaitingServiceStatus(workingCase.defendants)
+    ) {
+      return
+    }
+
+    let cancelled = false
+
+    const sync = async () => {
+      const syncedAppealVerdicts = await syncAppealVerdictServiceStatuses(
+        workingCase.id,
+      )
+
+      if (cancelled || !syncedAppealVerdicts?.length) {
+        return
+      }
+
+      setWorkingCase((previous) =>
+        syncedAppealVerdicts.reduce(
+          (updated, appealVerdict) =>
+            mergeAppealVerdict(updated, appealVerdict),
+          previous,
+        ),
+      )
+    }
+
+    sync()
+
+    return () => {
+      cancelled = true
+    }
+    // Sync once after the case query settles; later merges must not re-trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workingCase.id, isLoadingWorkingCase])
+
   const assignReviewer = async () => {
     if (!selectedIndictmentReviewer) {
       return
@@ -178,6 +249,104 @@ export const Overview = () => {
     }
 
     setConfirmationModal(APPEAL_PROSECUTOR_ASSIGNED)
+  }
+
+  const isStaff = isPublicProsecutionOfficeUser(user)
+  const showAppealVerdictDecision =
+    features.includes(Feature.INDICTMENT_APPEAL) &&
+    isAppealVerdictDecisionVisible(workingCase)
+  const appealVerdictDefendants = getAppealVerdictDefendants(workingCase)
+  const allAppealVerdictsDecided = areAllAppealVerdictsDecided(
+    appealVerdictDefendants,
+  )
+  // Decisions lock after staff confirm them. Confirmation is stored on each
+  // appeal_verdict row so a reload stays locked. Correcting clears that stamp
+  // until staff re-confirm; radios for defendants already with the police stay
+  // disabled per row.
+  const isAppealVerdictDecisionLocked =
+    allAppealVerdictsDecided &&
+    hasAppealVerdictServiceDecisionBeenConfirmed(appealVerdictDefendants)
+  // Offer correct-decision while any defendant is still correctable. Radios for
+  // defendants already with the police stay disabled per row.
+  const canCorrectAppealVerdictDecision =
+    isAppealVerdictDecisionLocked &&
+    appealVerdictDefendants.some(
+      (defendant) => !isAppealVerdictWithPolice(defendant),
+    )
+  const appealVerdictIdsToServe = getAppealVerdictDefendantIdsToServe(
+    appealVerdictDefendants,
+  )
+  const isAppealVerdictConfirmBusy =
+    isUpdatingAppealVerdict ||
+    isConfirmingAppealVerdictServiceDecision ||
+    isClearingAppealVerdictServiceDecisionConfirmation
+
+  const confirmAppealVerdictDecision = async () => {
+    // Do not lock a stale decision while a radio save is still in flight.
+    if (isAppealVerdictConfirmBusy) {
+      return
+    }
+
+    // Confirm also hands unsent REQUIRED rows to service in one backend call.
+    const confirmedAppealVerdicts = await confirmAppealVerdictServiceDecision(
+      workingCase.id,
+    )
+
+    if (!confirmedAppealVerdicts) {
+      return
+    }
+
+    setWorkingCase((previous) =>
+      confirmedAppealVerdicts.reduce(
+        (updated, appealVerdict) => mergeAppealVerdict(updated, appealVerdict),
+        previous,
+      ),
+    )
+    setIsAppealVerdictModalVisible(false)
+  }
+
+  const correctAppealVerdictDecision = async () => {
+    if (isAppealVerdictConfirmBusy) {
+      return
+    }
+
+    const clearedAppealVerdicts =
+      await clearAppealVerdictServiceDecisionConfirmation(workingCase.id)
+
+    if (!clearedAppealVerdicts) {
+      return
+    }
+
+    setWorkingCase((previous) =>
+      clearedAppealVerdicts.reduce(
+        (updated, appealVerdict) => mergeAppealVerdict(updated, appealVerdict),
+        previous,
+      ),
+    )
+  }
+
+  const appealVerdictFooterActions: FormFooterAction[] = []
+
+  if (showAppealVerdictDecision && isStaff) {
+    if (canCorrectAppealVerdictDecision) {
+      appealVerdictFooterActions.push({
+        text: appealVerdictStrings.correctDecision,
+        onClick: () => {
+          correctAppealVerdictDecision()
+        },
+        variant: 'ghost',
+        disabled: isAppealVerdictConfirmBusy,
+        testId: 'correctAppealVerdictDecisionButton',
+      })
+    } else if (!isAppealVerdictDecisionLocked) {
+      appealVerdictFooterActions.push({
+        text: appealVerdictStrings.confirmDecision,
+        icon: 'checkmark',
+        onClick: () => setIsAppealVerdictModalVisible(true),
+        disabled: !allAppealVerdictsDecided || isAppealVerdictConfirmBusy,
+        testId: 'confirmAppealVerdictDecisionButton',
+      })
+    }
   }
 
   const handleNavigationTo = useCallback(
@@ -236,6 +405,11 @@ export const Overview = () => {
 
   const appealSummonsServiceBanners =
     getAppealSummonsServiceBanners(workingCase)
+  // Defenders are not shown the Landsréttur verdict service banners yet.
+  const appealVerdictServiceBanners =
+    isPublicProsecutionOfficeUser(user) || isPublicProsecutionUser(user)
+      ? getAppealVerdictServiceBanners(appealVerdictDefendants)
+      : []
 
   return (
     <PageLayout
@@ -262,6 +436,14 @@ export const Overview = () => {
         <div className={stack({ gap: 5 })}>
           <div className={stack({ gap: 2 })}>
             {appealSummonsServiceBanners.map((banner) => (
+              <AlertMessage
+                key={banner.key}
+                type={banner.type}
+                title={banner.title}
+                message={banner.message}
+              />
+            ))}
+            {appealVerdictServiceBanners.map((banner) => (
               <AlertMessage
                 key={banner.key}
                 type={banner.type}
@@ -323,13 +505,27 @@ export const Overview = () => {
               />
             )}
           </Box>
+          {showAppealVerdictDecision && appealVerdictDefendants.length > 0 && (
+            <AppealVerdictServiceRequirement
+              defendants={appealVerdictDefendants}
+              disabled={
+                !isStaff ||
+                isAppealVerdictDecisionLocked ||
+                isConfirmingAppealVerdictServiceDecision
+              }
+              updateAppealVerdict={updateAppealVerdict}
+              seedConfirmedAppealVerdict={seedConfirmedAppealVerdict}
+              getConfirmedAppealVerdict={getConfirmedAppealVerdict}
+            />
+          )}
         </div>
       </FormContentContainer>
       <FormContentContainer isFooter>
         <FormFooter
           previousUrl={getStandardUserDashboardRoute(user)}
-          actions={
-            assignMode === 'none'
+          actions={[
+            ...appealVerdictFooterActions,
+            ...(assignMode === 'none'
               ? []
               : [
                   {
@@ -337,7 +533,7 @@ export const Overview = () => {
                       id: core.continue,
                       defaultMessage: core.continue,
                     }),
-                    icon: 'arrowForward',
+                    icon: 'arrowForward' as const,
                     onClick:
                       assignMode === 'appealProsecutor'
                         ? assignAppealProsecutor
@@ -355,10 +551,35 @@ export const Overview = () => {
                     loading: isLoadingWorkingCase,
                     testId: 'continueButton',
                   },
-                ]
-          }
+                ]),
+          ]}
         />
       </FormContentContainer>
+      {isAppealVerdictModalVisible && (
+        <Modal
+          title={appealVerdictStrings.confirmModalTitle}
+          text={
+            appealVerdictIdsToServe.length > 0
+              ? appealVerdictStrings.confirmModalTextRequired
+              : appealVerdictStrings.confirmModalTextNotRequired
+          }
+          buttons={[
+            {
+              text: appealVerdictStrings.cancel,
+              onClick: () => setIsAppealVerdictModalVisible(false),
+              variant: 'ghost',
+            },
+            {
+              text: appealVerdictStrings.confirm,
+              icon: 'checkmark',
+              isLoading:
+                isConfirmingAppealVerdictServiceDecision ||
+                isUpdatingAppealVerdict,
+              onClick: confirmAppealVerdictDecision,
+            },
+          ]}
+        />
+      )}
       {isReviewerAssignedModal(confirmationModal) && (
         <Modal
           title={strings.reviewerAssignedModalTitle}
