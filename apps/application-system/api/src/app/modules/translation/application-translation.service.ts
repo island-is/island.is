@@ -41,8 +41,17 @@ const getContentfulErrorStatus = (error: unknown): number | undefined => {
   }
 }
 
+const NETWORK_ERROR_CODES = [
+  'ECONNABORTED',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'EAI_AGAIN',
+  'ENOTFOUND',
+  'ETIMEDOUT',
+]
+
 const isNetworkError = (error: unknown): boolean =>
-  typeof (error as { code?: unknown })?.code === 'string'
+  NETWORK_ERROR_CODES.includes((error as { code?: string })?.code ?? '')
 
 const WRITE_COALESCE_MS = 3000
 const PUBLISH_HISTORY_PAGE_SIZE = 25
