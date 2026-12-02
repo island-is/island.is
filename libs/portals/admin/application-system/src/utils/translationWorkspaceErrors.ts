@@ -95,10 +95,10 @@ export const getTranslationLoadErrorDetail = (
         : error.networkError
         ? String(error.networkError)
         : ''
-    return fromGraphQl || fromNetwork || error.message || 'Unknown error'
+    return fromGraphQl || fromNetwork || error.message
   }
 
-  return error.message || 'Unknown error'
+  return error.message
 }
 
 export const getTranslationSaveErrorDetail = (err: unknown): string => {

@@ -169,10 +169,7 @@ export const SharedNamespaceTranslationWorkspace = () => {
     workspace = isTranslationAccessForbiddenError(loadError) ? (
       <TranslationWorkspaceNotFound />
     ) : (
-      <TranslationWorkspaceError
-        loadError={loadError}
-        title="Error loading shared translations"
-      />
+      <TranslationWorkspaceError loadError={loadError} />
     )
   } else if (!introspection) {
     workspace = <TranslationWorkspaceNotFound />

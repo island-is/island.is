@@ -264,6 +264,35 @@ export const m = defineMessages({
     defaultMessage:
       'Þessi hluti umsóknarinnar inniheldur engin svæði sem hægt er að forskoða.',
   },
+  translationWorkspaceLoadFailedTitle: {
+    id: 'admin-portal.application-system:translationWorkspaceLoadFailedTitle',
+    defaultMessage: 'Ekki tókst að sækja þýðingasvæðið',
+  },
+  translationWorkspaceNotFound: {
+    id: 'admin-portal.application-system:translationWorkspaceNotFound',
+    defaultMessage: 'Þýðingasvæðið fannst ekki',
+  },
+  customFieldPreviewEyebrow: {
+    id: 'admin-portal.application-system:customFieldPreviewEyebrow',
+    defaultMessage: 'Forskoðun · {componentName}',
+  },
+  customFieldPreviewFailed: {
+    id: 'admin-portal.application-system:customFieldPreviewFailed',
+    defaultMessage: 'Ekki tókst að forskoða þennan reit með sýnigögnum.',
+  },
+  customFieldPreviewFailedNote: {
+    id: 'admin-portal.application-system:customFieldPreviewFailedNote',
+    defaultMessage:
+      'Þetta hefur ekki áhrif á textastrengina sjálfa, þeir eru áfram sýnilegir og breytanlegir hér til hægri.',
+  },
+  customFieldPreviewShowDetails: {
+    id: 'admin-portal.application-system:customFieldPreviewShowDetails',
+    defaultMessage: 'Sjá tæknilegar upplýsingar',
+  },
+  customFieldPreviewHideDetails: {
+    id: 'admin-portal.application-system:customFieldPreviewHideDetails',
+    defaultMessage: 'Fela tæknilegar upplýsingar',
+  },
   translationsLoadFailedTitle: {
     id: 'admin-portal.application-system:translationsLoadFailedTitle',
     defaultMessage: 'Ekki tókst að sækja vistaða textastrengi',
@@ -374,6 +403,10 @@ export const m = defineMessages({
     id: 'admin-portal.application-system:translationGoogleTranslateAllTooltip',
     defaultMessage:
       'Þýðingar gerðar með Google Translate geta verið ófullkomnar og þarf að yfirfara þær',
+  },
+  translationGoogleTranslateFailed: {
+    id: 'admin-portal.application-system:translationGoogleTranslateFailed',
+    defaultMessage: 'Ekki tókst að þýða með Google',
   },
   translationStringsScopeScreen: {
     id: 'admin-portal.application-system:translationStringsScopeScreen',

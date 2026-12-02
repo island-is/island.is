@@ -36,18 +36,17 @@ export const TranslationWorkspaceLoading = () => (
 
 export const TranslationWorkspaceError = ({
   loadError,
-  title = 'Error loading template',
 }: {
   loadError: ApolloError | Error
-  title?: string
 }) => {
+  const { formatMessage } = useLocale()
   const detailMessage = getTranslationLoadErrorDetail(loadError)
 
   return (
     <GridContainer>
       <Box marginTop={4}>
         <Text variant="h4" color="red600">
-          {title}
+          {formatMessage(m.translationWorkspaceLoadFailedTitle)}
         </Text>
         <Text marginTop={1} whiteSpace="preLine">
           {detailMessage}
@@ -82,10 +81,14 @@ export const TranslationWorkspaceTranslationsWarning = ({
   )
 }
 
-export const TranslationWorkspaceNotFound = () => (
-  <GridContainer>
-    <Box marginTop={4}>
-      <Text>Template not found</Text>
-    </Box>
-  </GridContainer>
-)
+export const TranslationWorkspaceNotFound = () => {
+  const { formatMessage } = useLocale()
+
+  return (
+    <GridContainer>
+      <Box marginTop={4}>
+        <Text>{formatMessage(m.translationWorkspaceNotFound)}</Text>
+      </Box>
+    </GridContainer>
+  )
+}

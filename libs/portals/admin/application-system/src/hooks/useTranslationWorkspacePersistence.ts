@@ -108,16 +108,16 @@ export const useTranslationWorkspacePersistence = ({
               onValueChange,
             )
             if (result.failedBatches > 0 || result.skippedOversized > 0) {
-              toast.error('Translation failed')
+              toast.error(formatMessage(m.translationGoogleTranslateFailed))
             }
           } catch (err) {
             console.error('Google Translate failed', err)
-            toast.error('Translation failed')
+            toast.error(formatMessage(m.translationGoogleTranslateFailed))
           }
         },
       )
     },
-    [withTranslatingIds, translateTexts, onValueChange],
+    [withTranslatingIds, translateTexts, onValueChange, formatMessage],
   )
 
   const handleGoogleTranslate = useCallback(
