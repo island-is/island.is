@@ -39,10 +39,14 @@ import {
   QueryGetRegulationsSearchArgs,
   QueryGetSubpageHeaderArgs,
 } from '@island.is/web/graphql/schema'
-import { useNamespaceStrict as useNamespace } from '@island.is/web/hooks'
+import {
+  linkResolver,
+  useNamespaceStrict as useNamespace,
+} from '@island.is/web/hooks'
 import { withMainLayout } from '@island.is/web/layouts/main'
 import { SubpageLayout } from '@island.is/web/screens/Layouts/Layouts'
 import { Screen } from '@island.is/web/types'
+import { CustomNextRedirect } from '@island.is/web/units/errors'
 
 import { getUiTexts } from '../../components/Regulations/getUiTexts'
 import { RegulationsHomeIntro } from '../../components/Regulations/RegulationsHomeIntro'
@@ -361,6 +365,26 @@ RegulationsHome.getProps = async (ctx) => {
         })
         .then((res) => res.data?.getRegulationsLawChapters as LawChapterTree),
     ])
+
+  // A page past the last one, reachable only by editing the URL, comes back
+  // with no hits but the real total. Send it to the last page rather than
+  // render an empty page that claims results.
+  const requestedPage = parseInt(searchQuery.page) || 1
+  const lastPage = Math.max(regulations?.totalPages || 1, 1)
+  if (
+    regulations &&
+    !regulations.searchUnavailable &&
+    requestedPage > lastPage
+  ) {
+    const params = new URLSearchParams(
+      Object.entries({
+        ...searchQuery,
+        page: lastPage > 1 ? String(lastPage) : '',
+      }).filter(([, value]) => !!value),
+    ).toString()
+    const path = linkResolver('regulationshome').href
+    throw new CustomNextRedirect(params ? `${path}?${params}` : path)
+  }
 
   return {
     regulations,
