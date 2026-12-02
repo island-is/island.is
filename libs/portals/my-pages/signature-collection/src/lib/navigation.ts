@@ -1,6 +1,7 @@
-import { m } from '@island.is/portals/my-pages/core'
+import type { PortalNavigationItem } from '@island.is/portals/core'
+import { m } from '@island.is/portals/my-pages/core/messages'
+
 import { SignatureCollectionPaths } from './paths'
-import { PortalNavigationItem } from '@island.is/portals/core'
 
 export const companySignatureCollectionNavigation: PortalNavigationItem = {
   name: m.signatureCollectionLists,

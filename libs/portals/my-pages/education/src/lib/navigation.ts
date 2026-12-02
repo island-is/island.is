@@ -1,10 +1,14 @@
-import { PortalNavigationItem } from '@island.is/portals/core'
-import { m, searchTagsMessages as s } from '@island.is/portals/my-pages/core'
-import { EducationPaths } from './paths'
+import type { PortalNavigationItem } from '@island.is/portals/core'
 import {
-  primarySchoolMessages as psm,
+  m,
+  searchTagsMessages as s,
+} from '@island.is/portals/my-pages/core/messages'
+
+import {
   primarySchoolKeyInfoMessages as kim,
+  primarySchoolMessages as psm,
 } from './messages'
+import { EducationPaths } from './paths'
 
 export const educationNavigation: PortalNavigationItem = {
   name: m.education,

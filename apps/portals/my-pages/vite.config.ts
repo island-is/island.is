@@ -1,9 +1,9 @@
-import { vanillaExtractPlugin } from '@vanilla-extract/vite-plugin'
-import react from '@vitejs/plugin-react'
 import browserslistToEsbuild from 'browserslist-to-esbuild'
 import { join } from 'node:path'
 import { defineConfig } from 'vite'
 import svgr from 'vite-plugin-svgr'
+import { vanillaExtractPlugin } from '@vanilla-extract/vite-plugin'
+import react from '@vitejs/plugin-react'
 
 // eslint-disable-next-line @nx/enforce-module-boundaries -- vite loads this config with plain node resolution, outside the tsconfig paths
 import {
@@ -17,6 +17,7 @@ import {
   spaAliases,
   staticAssetsDir,
 } from '../../../libs/shared/vite/base'
+import { emitNavigationJson } from './navigationJsonPlugin'
 
 const workspaceRoot = join(__dirname, '../../..')
 
@@ -35,6 +36,7 @@ export default defineConfig({
     }),
     injectDevSiEnvironment(),
     emitIndexSrcHtml(),
+    emitNavigationJson(workspaceRoot),
     redirectToBase('/minarsidur/'),
     staticAssetsDir(join(__dirname, 'src/assets'), '/minarsidur/assets/'),
   ],

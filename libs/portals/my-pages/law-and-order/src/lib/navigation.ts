@@ -1,5 +1,9 @@
-import { PortalNavigationItem } from '@island.is/portals/core'
-import { m, searchTagsMessages as s } from '@island.is/portals/my-pages/core'
+import type { PortalNavigationItem } from '@island.is/portals/core'
+import {
+  m,
+  searchTagsMessages as s,
+} from '@island.is/portals/my-pages/core/messages'
+
 import { LawAndOrderPaths } from './paths'
 
 export const lawAndOrderNavigation: PortalNavigationItem = {

@@ -1267,11 +1267,20 @@
         "libs/portals/admin/signature-collection/src/index.ts"
       ],
       "@island.is/portals/core": ["libs/portals/core/src/index.ts"],
+      "@island.is/portals/core/messages": [
+        "libs/portals/core/src/lib/messages.ts"
+      ],
       "@island.is/portals/my-pages/air-discount": [
         "libs/portals/my-pages/air-discount/src/index.ts"
       ],
+      "@island.is/portals/my-pages/air-discount/navigation": [
+        "libs/portals/my-pages/air-discount/src/lib/navigation.ts"
+      ],
       "@island.is/portals/my-pages/applications": [
         "libs/portals/my-pages/applications/src/index.ts"
+      ],
+      "@island.is/portals/my-pages/applications/navigation": [
+        "libs/portals/my-pages/applications/src/lib/navigation.ts"
       ],
       "@island.is/portals/my-pages/assets": [
         "libs/portals/my-pages/assets/src/index.ts"
@@ -1279,8 +1288,14 @@
       "@island.is/portals/my-pages/assets/messages": [
         "libs/portals/my-pages/assets/src/lib/messages.ts"
       ],
+      "@island.is/portals/my-pages/assets/navigation": [
+        "libs/portals/my-pages/assets/src/lib/navigation.ts"
+      ],
       "@island.is/portals/my-pages/consent": [
         "libs/portals/my-pages/consent/src/index.ts"
+      ],
+      "@island.is/portals/my-pages/consent/navigation": [
+        "libs/portals/my-pages/consent/src/lib/navigation.ts"
       ],
       "@island.is/portals/my-pages/constants": [
         "libs/portals/my-pages/constants/src/index.ts"
@@ -1291,14 +1306,23 @@
       "@island.is/portals/my-pages/core/messages": [
         "libs/portals/my-pages/core/src/lib/messages.ts"
       ],
+      "@island.is/portals/my-pages/core/paths": [
+        "libs/portals/my-pages/core/src/lib/navigation/paths.ts"
+      ],
       "@island.is/portals/my-pages/directorate-of-equality": [
         "libs/portals/my-pages/directorate-of-equality/src/index.ts"
+      ],
+      "@island.is/portals/my-pages/directorate-of-equality/navigation": [
+        "libs/portals/my-pages/directorate-of-equality/src/lib/navigation.ts"
       ],
       "@island.is/portals/my-pages/documents": [
         "libs/portals/my-pages/documents/src/index.ts"
       ],
       "@island.is/portals/my-pages/documents/messages": [
         "libs/portals/my-pages/documents/src/utils/messages.ts"
+      ],
+      "@island.is/portals/my-pages/documents/navigation": [
+        "libs/portals/my-pages/documents/src/lib/navigation.ts"
       ],
       "@island.is/portals/my-pages/education": [
         "libs/portals/my-pages/education/src/index.ts"
@@ -1315,6 +1339,9 @@
       "@island.is/portals/my-pages/education-student-assessment": [
         "libs/portals/my-pages/education-student-assessment/src/index.ts"
       ],
+      "@island.is/portals/my-pages/education/navigation": [
+        "libs/portals/my-pages/education/src/lib/navigation.ts"
+      ],
       "@island.is/portals/my-pages/eligibility": [
         "libs/portals/my-pages/eligibility/src/index.ts"
       ],
@@ -1323,6 +1350,9 @@
       ],
       "@island.is/portals/my-pages/finance/messages": [
         "libs/portals/my-pages/finance/src/lib/messages.ts"
+      ],
+      "@island.is/portals/my-pages/finance/navigation": [
+        "libs/portals/my-pages/finance/src/lib/navigation.ts"
       ],
       "@island.is/portals/my-pages/graphql": [
         "libs/portals/my-pages/graphql/src/index.ts"
@@ -1333,14 +1363,23 @@
       "@island.is/portals/my-pages/health/messages": [
         "libs/portals/my-pages/health/src/lib/messages.ts"
       ],
+      "@island.is/portals/my-pages/health/navigation": [
+        "libs/portals/my-pages/health/src/lib/navigation.ts"
+      ],
       "@island.is/portals/my-pages/information": [
         "libs/portals/my-pages/information/src/index.ts"
       ],
       "@island.is/portals/my-pages/information/messages": [
         "libs/portals/my-pages/information/src/lib/messages.ts"
       ],
+      "@island.is/portals/my-pages/information/navigation": [
+        "libs/portals/my-pages/information/src/lib/navigation.ts"
+      ],
       "@island.is/portals/my-pages/law-and-order": [
         "libs/portals/my-pages/law-and-order/src/index.ts"
+      ],
+      "@island.is/portals/my-pages/law-and-order/navigation": [
+        "libs/portals/my-pages/law-and-order/src/lib/navigation.ts"
       ],
       "@island.is/portals/my-pages/licenses": [
         "libs/portals/my-pages/licenses/src/index.ts"
@@ -1348,20 +1387,35 @@
       "@island.is/portals/my-pages/licenses/messages": [
         "libs/portals/my-pages/licenses/src/lib/messages.ts"
       ],
+      "@island.is/portals/my-pages/licenses/navigation": [
+        "libs/portals/my-pages/licenses/src/lib/navigation.ts"
+      ],
       "@island.is/portals/my-pages/modules": [
         "libs/portals/my-pages/modules/src/index.ts"
       ],
       "@island.is/portals/my-pages/occupational-licenses": [
         "libs/portals/my-pages/occupational-licenses/src/index.ts"
       ],
+      "@island.is/portals/my-pages/occupational-licenses/navigation": [
+        "libs/portals/my-pages/occupational-licenses/src/lib/navigation.ts"
+      ],
       "@island.is/portals/my-pages/petitions": [
         "libs/portals/my-pages/petitions/src/index.ts"
+      ],
+      "@island.is/portals/my-pages/petitions/paths": [
+        "libs/portals/my-pages/petitions/src/lib/paths.ts"
       ],
       "@island.is/portals/my-pages/restrictions": [
         "libs/portals/my-pages/restrictions/src/index.ts"
       ],
+      "@island.is/portals/my-pages/restrictions/navigation": [
+        "libs/portals/my-pages/restrictions/src/lib/navigation.ts"
+      ],
       "@island.is/portals/my-pages/sessions": [
         "libs/portals/my-pages/sessions/src/index.ts"
+      ],
+      "@island.is/portals/my-pages/sessions/navigation": [
+        "libs/portals/my-pages/sessions/src/lib/navigation.ts"
       ],
       "@island.is/portals/my-pages/settings/islykill": [
         "libs/portals/my-pages/settings/islykill/src/index.ts"
@@ -1369,14 +1423,26 @@
       "@island.is/portals/my-pages/signature-collection": [
         "libs/portals/my-pages/signature-collection/src/index.ts"
       ],
+      "@island.is/portals/my-pages/signature-collection/navigation": [
+        "libs/portals/my-pages/signature-collection/src/lib/navigation.ts"
+      ],
+      "@island.is/portals/my-pages/signature-collection/paths": [
+        "libs/portals/my-pages/signature-collection/src/lib/paths.ts"
+      ],
       "@island.is/portals/my-pages/social-benefits": [
         "libs/portals/my-pages/social-benefits/src/index.ts"
+      ],
+      "@island.is/portals/my-pages/social-benefits/navigation": [
+        "libs/portals/my-pages/social-benefits/src/lib/navigation.ts"
       ],
       "@island.is/portals/shared-modules/delegations": [
         "libs/portals/shared-modules/delegations/src/index.ts"
       ],
       "@island.is/portals/shared-modules/delegations/messages": [
         "libs/portals/shared-modules/delegations/src/lib/messages.ts"
+      ],
+      "@island.is/portals/shared-modules/delegations/navigation": [
+        "libs/portals/shared-modules/delegations/src/lib/navigation.ts"
       ],
       "@island.is/react-spa/bff": ["libs/react-spa/bff/src/index.ts"],
       "@island.is/react-spa/shared": ["libs/react-spa/shared/src/index.ts"],
