@@ -531,6 +531,10 @@ const CustomsCalculator = ({ slice }: CustomsCalculatorProps) => {
               }
             />
 
+            <Text variant="small">
+              {formatMessage(translationStrings.missingProductNotice)}
+            </Text>
+
             {categoryDescriptions.length > 0 && (
               <Text variant="small" as="div">
                 <ul className={styles.descriptionList}>
