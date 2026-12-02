@@ -76,7 +76,7 @@ export const en: TranslatedMessages = {
   'biometrics.openSettings': 'Open settings',
 
   // log in again after the update
-  'relogin.title': 'Log in',
+  'relogin.title': 'Enhanced security',
   'relogin.body':
     'A PIN can no longer be used to log in to <b>the Ísland.is app.</b>',
   'relogin.description':
@@ -991,7 +991,7 @@ export const en: TranslatedMessages = {
     'The cancellation could not be confirmed, please try again.',
 
   // health - messages
-  'health.messages.screenTitle': 'Messages',
+  'health.messages.screenTitle': 'Health messages',
   'health.messages.errorMessage':
     'Failed to fetch messages. Please try again later.',
   'health.messages.notFoundMessage':
