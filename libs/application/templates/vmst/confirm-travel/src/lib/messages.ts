@@ -158,14 +158,14 @@ export const errorMessages = defineMessages({
   },
   overlappingPeriodTitle: {
     id: 'vmst.ct.application:errorMessages.overlappingPeriodTitle',
-    defaultMessage: 'Ekki tókst að tilkynna dvöl erlendis',
+    defaultMessage: 'Tímabil skarast',
     description:
       'Error title when VMST rejects the travel period because it overlaps another registered period',
   },
   overlappingPeriodSummary: {
     id: 'vmst.ct.application:errorMessages.overlappingPeriodSummary',
     defaultMessage:
-      'Þú ert nú þegar með skráð tímabil hjá Vinnumálastofnun sem skarast við þessar dagsetningar, til dæmis aðra tilkynnta ferð eða bótalaust tímabil. Hafðu samband við Vinnumálastofnun til að fá nánari upplýsingar.',
+      'Hafðu samband við Vinnumálastofnun til að fá nánari upplýsingar.',
     description:
       'Error summary when VMST rejects the travel period because it overlaps another registered period',
   },
