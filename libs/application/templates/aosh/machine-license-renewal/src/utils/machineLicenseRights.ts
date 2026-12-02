@@ -44,24 +44,3 @@ export const getOtherRights = (workMachineLicense?: WorkMachineLicenseDto) => {
     (right) => !renewableCategories.has(right.category),
   )
 }
-
-const validUntilLabel: Record<Locale, string> = {
-  is: 'gildir nú til',
-  en: 'valid until',
-}
-
-export const formatRenewedRights = (
-  workMachineLicense: WorkMachineLicenseDto | undefined,
-  locale: Locale,
-) =>
-  (workMachineLicense?.workMachineRightsRenewedDtos ?? [])
-    .map((right) => {
-      const name = formatRightName(right, locale)
-      const validUntil = right.validUntil
-        ? formatDate(right.validUntil, locale)
-        : ''
-      return validUntil
-        ? `${name} (${validUntilLabel[locale]} ${validUntil})`
-        : name
-    })
-    .join(', ')

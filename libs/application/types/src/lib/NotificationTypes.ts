@@ -151,10 +151,6 @@ interface NotificationKeysMap {
     rejectedBy: string
     applicationLink: string
   }
-  [NotificationType.MachineLicenseRenewalApproved]: {
-    renewedRightsIs: string
-    renewedRightsEn: string
-  }
 }
 
 const defineNotificationConfig = <

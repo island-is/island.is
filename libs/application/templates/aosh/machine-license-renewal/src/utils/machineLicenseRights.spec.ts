@@ -1,7 +1,6 @@
 import { WorkMachineLicenseDto } from '@island.is/clients/seminars-ver'
 import {
   formatDate,
-  formatRenewedRights,
   formatRightName,
   getOtherRights,
   getRenewableRights,
@@ -110,37 +109,6 @@ describe('machineLicenseRights', () => {
       expect(formatRightName({ category: 'J', categoryName: null }, 'is')).toBe(
         'J',
       )
-    })
-  })
-
-  describe('formatRenewedRights', () => {
-    it('lists the renewed rights with their new validity in Icelandic', () => {
-      expect(formatRenewedRights(workMachineLicense, 'is')).toBe(
-        'D - Körfukranar (gildir nú til 15.03.2032), P - Hleðslukranar (gildir nú til 15.03.2032)',
-      )
-    })
-
-    it('lists the renewed rights with their new validity in English', () => {
-      expect(formatRenewedRights(workMachineLicense, 'en')).toBe(
-        'D - Aerial platforms (valid until 15/03/2032), P - Hleðslukranar (valid until 15/03/2032)',
-      )
-    })
-
-    it('leaves out the validity when it is missing', () => {
-      expect(
-        formatRenewedRights(
-          {
-            workMachineRightsRenewedDtos: [
-              { category: 'D', categoryName: 'Körfukranar' },
-            ],
-          },
-          'is',
-        ),
-      ).toBe('D - Körfukranar')
-    })
-
-    it('returns an empty string when there is no data', () => {
-      expect(formatRenewedRights(undefined, 'is')).toBe('')
     })
   })
 })

@@ -51,7 +51,7 @@ The Administration of Occupational Safety and Health moves it to the approved or
 
 The Administration of Occupational Safety and Health has approved the application and renewed the rights.
 
-On entry, the applicant receives a Hnipp notification (template `HNIPP.AS.VER.MLR.APPROVED`). The renewed rights with their new validity, taken from `workMachineRightsRenewedDtos` fetched in prerequisites, are sent in two arguments: `renewedRightsIs` (for example `D - Körfukranar og steypudælur (gildir nú til 15.03.2037)`) for the Icelandic template and `renewedRightsEn` (English right names, `valid until 15/03/2037`) for the English template.
+On entry, the applicant receives a Hnipp notification (template `HNIPP.AS.VER.MLR.APPROVED`) telling them that their rights have been renewed. The notification has no arguments and does not list the rights.
 
 A failed notification does not stop the application from moving to this state (`throwOnError: false`).
 

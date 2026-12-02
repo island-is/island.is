@@ -13,7 +13,6 @@ import {
   WorkMachineLicenseRenewalApplicationDto,
 } from '@island.is/clients/seminars-ver'
 import {
-  formatRenewedRights,
   getApplicationAnswers,
   getApplicationExternalData,
   isLegalDomicile,
@@ -153,10 +152,6 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
   async sendApprovedNotification({
     application,
   }: TemplateApiModuleActionProps): Promise<void> {
-    const { workMachineLicense } = getApplicationExternalData(
-      application.externalData,
-    )
-
     await this.notificationsService.sendNotification({
       type: NotificationType.MachineLicenseRenewalApproved,
       messageParties: {
@@ -164,10 +159,6 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
         sender: InstitutionNationalIds.VINNUEFTIRLITID,
       },
       applicationId: application.id,
-      args: {
-        renewedRightsIs: formatRenewedRights(workMachineLicense, 'is'),
-        renewedRightsEn: formatRenewedRights(workMachineLicense, 'en'),
-      },
     })
   }
 
