@@ -13,7 +13,9 @@ export {
   isSuccessfulServiceStatus,
   isSuccessfulVerdictServiceStatus,
   isFailedServiceStatus,
+  isDefenderOfRequestCaseDefendant,
   IndictmentCaseReviewDecision,
+  AppealVerdictReviewDecision,
 } from './lib/defendant'
 
 export {

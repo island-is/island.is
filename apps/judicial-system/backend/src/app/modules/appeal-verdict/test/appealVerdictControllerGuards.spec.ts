@@ -71,6 +71,38 @@ describe('AppealVerdictController - syncServiceStatuses roles', () => {
   ])
 })
 
+describe('AppealVerdictController - confirmServiceDecision guards', () => {
+  verifyGuards(
+    AppealVerdictController,
+    'confirmServiceDecision',
+    [CaseExistsForUpdateGuard, CaseTypeGuard, CaseWriteGuard],
+    indictmentCaseType,
+  )
+})
+
+describe('AppealVerdictController - confirmServiceDecision roles', () => {
+  verifyRolesRules(AppealVerdictController, 'confirmServiceDecision', [
+    publicProsecutorStaffRule,
+  ])
+})
+
+describe('AppealVerdictController - clearServiceDecisionConfirmation guards', () => {
+  verifyGuards(
+    AppealVerdictController,
+    'clearServiceDecisionConfirmation',
+    [CaseExistsForUpdateGuard, CaseTypeGuard, CaseWriteGuard],
+    indictmentCaseType,
+  )
+})
+
+describe('AppealVerdictController - clearServiceDecisionConfirmation roles', () => {
+  verifyRolesRules(
+    AppealVerdictController,
+    'clearServiceDecisionConfirmation',
+    [publicProsecutorStaffRule],
+  )
+})
+
 // Recording an acquittal locks the case row, as the send does.
 describe('AppealVerdictController - updateAcquittal guards', () => {
   verifyGuards(

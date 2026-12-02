@@ -7,6 +7,7 @@ mutation SendAppealVerdictToService($input: SendAppealVerdictToServiceInput!) {
     serviceStatus
     serviceDate
     sentToServiceDate
+    serviceDecisionConfirmedDate
     externalPoliceDocumentId
     appealDecision
     serviceInformationForDefendant

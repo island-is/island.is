@@ -9,6 +9,7 @@ mutation SyncAppealVerdictServiceStatuses(
     serviceStatus
     serviceDate
     sentToServiceDate
+    serviceDecisionConfirmedDate
     externalPoliceDocumentId
     appealDecision
     serviceInformationForDefendant

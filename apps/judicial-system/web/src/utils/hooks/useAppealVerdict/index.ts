@@ -9,6 +9,8 @@ import type {
 } from '@island.is/judicial-system-web/src/graphql/schema'
 import { toast } from '@island.is/judicial-system-web/src/utils/toast'
 
+import { useClearAppealVerdictServiceDecisionConfirmationMutation } from './clearAppealVerdictServiceDecisionConfirmation.generated'
+import { useConfirmAppealVerdictServiceDecisionMutation } from './confirmAppealVerdictServiceDecision.generated'
 import { useSendAppealVerdictToServiceMutation } from './sendAppealVerdictToService.generated'
 import { useSyncAppealVerdictServiceStatusesMutation } from './syncAppealVerdictServiceStatuses.generated'
 import { useUpdateAppealVerdictMutation } from './updateAppealVerdict.generated'
@@ -61,9 +63,19 @@ const useAppealVerdict = () => {
     syncAppealVerdictServiceStatusesMutation,
     { loading: isSyncingAppealVerdictServiceStatuses },
   ] = useSyncAppealVerdictServiceStatusesMutation()
+  const [
+    confirmAppealVerdictServiceDecisionMutation,
+    { loading: isConfirmingAppealVerdictServiceDecision },
+  ] = useConfirmAppealVerdictServiceDecisionMutation()
+  const [
+    clearAppealVerdictServiceDecisionConfirmationMutation,
+    { loading: isClearingAppealVerdictServiceDecisionConfirmation },
+  ] = useClearAppealVerdictServiceDecisionConfirmationMutation()
 
   // Serialize writes per defendant so the latest choice is what both the UI
   // and the database keep after overlapping radio/checkbox clicks settle.
+  // Same idea as useSerializedSave; kept here so the confirmed baseline can
+  // also advance on send/status-sync (not only on field saves).
   const updateQueuesRef = useRef(new Map<string, Promise<void>>())
   const latestUpdateSeqRef = useRef(new Map<string, number>())
   const [pendingUpdateCount, setPendingUpdateCount] = useState(0)
@@ -138,6 +150,7 @@ const useAppealVerdict = () => {
             return { kind: 'stale' }
           }
 
+          toast.error('Upp kom villa við að vista birtingarákvörðun')
           return { kind: 'fail' }
         } catch {
           if (latestUpdateSeqRef.current.get(defendantId) !== seq) {
@@ -271,17 +284,89 @@ const useAppealVerdict = () => {
     [updateAppealVerdictAcquittal],
   )
 
+  const confirmAppealVerdictServiceDecision = useCallback(
+    async (caseId: string) => {
+      try {
+        if (isConfirmingAppealVerdictServiceDecision) {
+          return undefined
+        }
+
+        const { data, errors } =
+          await confirmAppealVerdictServiceDecisionMutation({
+            variables: { input: { caseId } },
+          })
+
+        if (data?.confirmAppealVerdictServiceDecision && !errors) {
+          data.confirmAppealVerdictServiceDecision.forEach(
+            rememberConfirmedAppealVerdict,
+          )
+
+          return data.confirmAppealVerdictServiceDecision
+        }
+
+        toast.error('Upp kom villa við að staðfesta birtingarákvörðun')
+        return undefined
+      } catch {
+        toast.error('Upp kom villa við að staðfesta birtingarákvörðun')
+        return undefined
+      }
+    },
+    [
+      confirmAppealVerdictServiceDecisionMutation,
+      isConfirmingAppealVerdictServiceDecision,
+      rememberConfirmedAppealVerdict,
+    ],
+  )
+
+  const clearAppealVerdictServiceDecisionConfirmation = useCallback(
+    async (caseId: string) => {
+      try {
+        if (isClearingAppealVerdictServiceDecisionConfirmation) {
+          return undefined
+        }
+
+        const { data, errors } =
+          await clearAppealVerdictServiceDecisionConfirmationMutation({
+            variables: { input: { caseId } },
+          })
+
+        if (data?.clearAppealVerdictServiceDecisionConfirmation && !errors) {
+          data.clearAppealVerdictServiceDecisionConfirmation.forEach(
+            rememberConfirmedAppealVerdict,
+          )
+
+          return data.clearAppealVerdictServiceDecisionConfirmation
+        }
+
+        toast.error('Upp kom villa við að leiðrétta birtingarákvörðun')
+        return undefined
+      } catch {
+        toast.error('Upp kom villa við að leiðrétta birtingarákvörðun')
+        return undefined
+      }
+    },
+    [
+      clearAppealVerdictServiceDecisionConfirmationMutation,
+      isClearingAppealVerdictServiceDecisionConfirmation,
+      rememberConfirmedAppealVerdict,
+    ],
+  )
+
   return {
     updateAppealVerdict,
     updateAppealVerdictAcquittal,
     setAndSendAppealVerdictAcquittalToServer,
     sendAppealVerdictToService,
     syncAppealVerdictServiceStatuses,
+    confirmAppealVerdictServiceDecision,
+    clearAppealVerdictServiceDecisionConfirmation,
     seedConfirmedAppealVerdict,
     getConfirmedAppealVerdict,
     isUpdatingAppealVerdict: pendingUpdateCount > 0,
     isSendingAppealVerdictToService,
     isSyncingAppealVerdictServiceStatuses,
+    isConfirmingAppealVerdictServiceDecision,
+    isClearingAppealVerdictServiceDecisionConfirmation,
   }
 }
 

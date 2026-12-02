@@ -66,7 +66,7 @@ import {
   getAppealVerdictDefendants,
   getAppealVerdictServiceBanners,
   hasAppealVerdictAwaitingServiceStatus,
-  hasAppealVerdictBeenSent,
+  hasAppealVerdictServiceDecisionBeenConfirmed,
   isAppealVerdictDecisionVisible,
   isAppealVerdictWithPolice,
   mergeAppealVerdict,
@@ -89,10 +89,14 @@ export const Overview = () => {
     updateAppealVerdict,
     sendAppealVerdictToService,
     syncAppealVerdictServiceStatuses,
+    confirmAppealVerdictServiceDecision,
+    clearAppealVerdictServiceDecisionConfirmation,
     seedConfirmedAppealVerdict,
     getConfirmedAppealVerdict,
     isUpdatingAppealVerdict,
     isSendingAppealVerdictToService,
+    isConfirmingAppealVerdictServiceDecision,
+    isClearingAppealVerdictServiceDecisionConfirmation,
   } = useAppealVerdict()
   const { workingCase, setWorkingCase, isLoadingWorkingCase, caseNotFound } =
     useContext(FormContext)
@@ -106,10 +110,6 @@ export const Overview = () => {
     ModalId | undefined
   >()
 
-  const [
-    isAppealVerdictDecisionConfirmed,
-    setIsAppealVerdictDecisionConfirmed,
-  ] = useState(false)
   const [isCorrectingAppealVerdict, setIsCorrectingAppealVerdict] =
     useState(false)
   const [isAppealVerdictModalVisible, setIsAppealVerdictModalVisible] =
@@ -260,20 +260,15 @@ export const Overview = () => {
   const allAppealVerdictsDecided = areAllAppealVerdictsDecided(
     appealVerdictDefendants,
   )
-  // Decisions lock after staff confirm them, and stay locked on a later visit
-  // once a verdict has been sent to service. Correcting unlocks them until the
-  // police hold the document.
+  // Decisions lock after staff confirm them. Confirmation is stored on each
+  // appeal_verdict row so a reload stays locked. Correcting clears that stamp
+  // until staff re-confirm; radios for defendants already with the police stay
+  // disabled per row.
   const isAppealVerdictDecisionLocked =
     allAppealVerdictsDecided &&
     !isCorrectingAppealVerdict &&
-    (isAppealVerdictDecisionConfirmed ||
-      hasAppealVerdictBeenSent(appealVerdictDefendants))
-  // Whether staff confirmed the decisions in this visit and are not correcting
-  // them. Narrower than the lock above on purpose: a verdict sent for one
-  // defendant says nothing about a decision picked for another.
-  const isServiceDecisionConfirmed =
-    isAppealVerdictDecisionConfirmed && !isCorrectingAppealVerdict
-  // Offer leiðrétta while any defendant is still correctable. Radios for
+    hasAppealVerdictServiceDecisionBeenConfirmed(appealVerdictDefendants)
+  // Offer correct-decision while any defendant is still correctable. Radios for
   // defendants already with the police stay disabled per row.
   const canCorrectAppealVerdictDecision =
     isAppealVerdictDecisionLocked &&
@@ -283,10 +278,15 @@ export const Overview = () => {
   const appealVerdictIdsToServe = getAppealVerdictDefendantIdsToServe(
     appealVerdictDefendants,
   )
+  const isAppealVerdictConfirmBusy =
+    isUpdatingAppealVerdict ||
+    isSendingAppealVerdictToService ||
+    isConfirmingAppealVerdictServiceDecision ||
+    isClearingAppealVerdictServiceDecisionConfirmation
 
   const confirmAppealVerdictDecision = async () => {
     // Do not lock a stale decision while a radio save is still in flight.
-    if (isUpdatingAppealVerdict || isSendingAppealVerdictToService) {
+    if (isAppealVerdictConfirmBusy) {
       return
     }
 
@@ -309,9 +309,42 @@ export const Overview = () => {
       )
     }
 
-    setIsAppealVerdictDecisionConfirmed(true)
+    const confirmedAppealVerdicts =
+      await confirmAppealVerdictServiceDecision(workingCase.id)
+
+    if (!confirmedAppealVerdicts) {
+      return
+    }
+
+    setWorkingCase((previous) =>
+      confirmedAppealVerdicts.reduce(
+        (updated, appealVerdict) => mergeAppealVerdict(updated, appealVerdict),
+        previous,
+      ),
+    )
     setIsCorrectingAppealVerdict(false)
     setIsAppealVerdictModalVisible(false)
+  }
+
+  const correctAppealVerdictDecision = async () => {
+    if (isAppealVerdictConfirmBusy) {
+      return
+    }
+
+    const clearedAppealVerdicts =
+      await clearAppealVerdictServiceDecisionConfirmation(workingCase.id)
+
+    if (!clearedAppealVerdicts) {
+      return
+    }
+
+    setWorkingCase((previous) =>
+      clearedAppealVerdicts.reduce(
+        (updated, appealVerdict) => mergeAppealVerdict(updated, appealVerdict),
+        previous,
+      ),
+    )
+    setIsCorrectingAppealVerdict(true)
   }
 
   const appealVerdictFooterActions: FormFooterAction[] = []
@@ -320,8 +353,11 @@ export const Overview = () => {
     if (canCorrectAppealVerdictDecision) {
       appealVerdictFooterActions.push({
         text: appealVerdictStrings.correctDecision,
-        onClick: () => setIsCorrectingAppealVerdict(true),
+        onClick: () => {
+          void correctAppealVerdictDecision()
+        },
         variant: 'ghost',
+        disabled: isAppealVerdictConfirmBusy,
         testId: 'correctAppealVerdictDecisionButton',
       })
     } else if (!isAppealVerdictDecisionLocked) {
@@ -329,10 +365,7 @@ export const Overview = () => {
         text: appealVerdictStrings.confirmDecision,
         icon: 'checkmark',
         onClick: () => setIsAppealVerdictModalVisible(true),
-        disabled:
-          !allAppealVerdictsDecided ||
-          isUpdatingAppealVerdict ||
-          isSendingAppealVerdictToService,
+        disabled: !allAppealVerdictsDecided || isAppealVerdictConfirmBusy,
         testId: 'confirmAppealVerdictDecisionButton',
       })
     }

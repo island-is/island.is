@@ -23,6 +23,8 @@ import { BackendService } from '../backend'
 import { Defendant } from '../defendant'
 import { FeatureService } from '../feature/feature.service'
 import {
+  ClearAppealVerdictServiceDecisionConfirmationInput,
+  ConfirmAppealVerdictServiceDecisionInput,
   SendAppealVerdictToServiceInput,
   SyncAppealVerdictServiceStatusesInput,
   UpdateAppealVerdictAcquittalInput,
@@ -131,6 +133,50 @@ export class AppealVerdictResolver {
         isAcquittedByPublicProsecutionOffice,
       }),
       defendantId,
+    )
+  }
+
+  @Mutation(() => [AppealVerdict])
+  confirmAppealVerdictServiceDecision(
+    @Args('input', { type: () => ConfirmAppealVerdictServiceDecisionInput })
+    input: ConfirmAppealVerdictServiceDecisionInput,
+    @CurrentGraphQlUser() user: User,
+  ): Promise<AppealVerdict[]> {
+    this.assertVerdictAppealsAvailable()
+
+    this.logger.debug(
+      `Confirming appeal verdict service decision for case ${input.caseId}`,
+    )
+
+    return this.auditTrailService.audit(
+      user.id,
+      AuditedAction.CONFIRM_APPEAL_VERDICT_SERVICE_DECISION,
+      this.backendService.confirmAppealVerdictServiceDecision(input.caseId),
+      input.caseId,
+    )
+  }
+
+  @Mutation(() => [AppealVerdict])
+  clearAppealVerdictServiceDecisionConfirmation(
+    @Args('input', {
+      type: () => ClearAppealVerdictServiceDecisionConfirmationInput,
+    })
+    input: ClearAppealVerdictServiceDecisionConfirmationInput,
+    @CurrentGraphQlUser() user: User,
+  ): Promise<AppealVerdict[]> {
+    this.assertVerdictAppealsAvailable()
+
+    this.logger.debug(
+      `Clearing appeal verdict service decision confirmation for case ${input.caseId}`,
+    )
+
+    return this.auditTrailService.audit(
+      user.id,
+      AuditedAction.CLEAR_APPEAL_VERDICT_SERVICE_DECISION_CONFIRMATION,
+      this.backendService.clearAppealVerdictServiceDecisionConfirmation(
+        input.caseId,
+      ),
+      input.caseId,
     )
   }
 }

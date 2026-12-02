@@ -298,7 +298,25 @@ describe('AppealVerdictController - Send to service', () => {
     expect(result).toEqual([updated])
   })
 
-  it('sends a row that also records an acquittal', async () => {
+  it('refuses to send a row that so far only records an acquittal', async () => {
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValue({
+      id: appealVerdictId,
+      caseId,
+      appealCaseId,
+      defendantId,
+      isAcquittedByPublicProsecutionOffice: true,
+    } as AppealVerdict)
+
+    await expect(sendToService(theCase, [defendantId])).rejects.toBeInstanceOf(
+      BadRequestException,
+    )
+    expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+    expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
+  })
+
+  it('sends a REQUIRED row that also records an acquittal', async () => {
     const existing = {
       id: appealVerdictId,
       caseId,

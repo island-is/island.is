@@ -184,7 +184,7 @@ export class AppealVerdictService {
     defendantId: string,
     isAcquittedByPublicProsecutionOffice: boolean,
     transaction: Transaction,
-  ): Promise<AppealVerdict> {
+  ): Promise<AppealVerdict | null> {
     const appealCase = theCase.verdictAppealCase
 
     if (!appealCase) {
@@ -219,6 +219,12 @@ export class AppealVerdictService {
         { isAcquittedByPublicProsecutionOffice },
         { transaction },
       )
+    }
+
+    // No row means no acquittal is recorded, which is what the caller asks
+    // for. Creating one would leave a row with nothing on it.
+    if (!isAcquittedByPublicProsecutionOffice) {
+      return null
     }
 
     return this.appealVerdictRepositoryService.create(
@@ -296,7 +302,7 @@ export class AppealVerdictService {
         ? null
         : dto.serviceInformationForDefendant
 
-    // Leiðrétta away from REQUIRED must clear the send stamp so a queued
+    // Correcting away from REQUIRED must clear the send stamp so a queued
     // delivery that later no-ops (see deliver) cannot leave the UI locked.
     const clearSentToServiceDate =
       dto.serviceRequirement !== undefined &&
@@ -334,6 +340,80 @@ export class AppealVerdictService {
         )
   }
 
+  // Stamps every standing appellant's row when staff confirm the decision.
+  // Rows must already exist from the prior per-defendant saves.
+  async confirmServiceDecision(
+    theCase: Case,
+    transaction: Transaction,
+  ): Promise<AppealVerdict[]> {
+    return this.setServiceDecisionConfirmedDate(theCase, new Date(), transaction)
+  }
+
+  // Clears the confirmation stamp when staff correct the decision so the
+  // overview unlocks again after reload until they re-confirm.
+  async clearServiceDecisionConfirmation(
+    theCase: Case,
+    transaction: Transaction,
+  ): Promise<AppealVerdict[]> {
+    return this.setServiceDecisionConfirmedDate(theCase, null, transaction)
+  }
+
+  private async setServiceDecisionConfirmedDate(
+    theCase: Case,
+    serviceDecisionConfirmedDate: Date | null,
+    transaction: Transaction,
+  ): Promise<AppealVerdict[]> {
+    const appealCase = theCase.verdictAppealCase
+
+    if (!appealCase) {
+      throw new BadRequestException(
+        `Case ${theCase.id} has no verdict appeal case`,
+      )
+    }
+
+    if (appealCase.appealState !== AppealCaseState.COMPLETED) {
+      throw new BadRequestException(
+        `Verdict appeal case ${appealCase.id} must be completed before the COA verdict service decision can be confirmed`,
+      )
+    }
+
+    const standingDefendantIds = standingVerdictAppellants(appealCase).map(
+      (appellant) => appellant.defendantId,
+    )
+
+    if (standingDefendantIds.length === 0) {
+      throw new BadRequestException(
+        `Verdict appeal case ${appealCase.id} has no standing appellants to confirm`,
+      )
+    }
+
+    const updated: AppealVerdict[] = []
+
+    for (const defendantId of standingDefendantIds) {
+      const existing =
+        await this.appealVerdictRepositoryService.findByDefendantIdForUpdate(
+          defendantId,
+          { transaction },
+        )
+
+      if (!existing) {
+        throw new BadRequestException(
+          `Appeal verdict for defendant ${defendantId} must be decided before the service decision can be confirmed`,
+        )
+      }
+
+      updated.push(
+        await this.appealVerdictRepositoryService.update(
+          existing.id,
+          { serviceDecisionConfirmedDate },
+          { transaction },
+        ),
+      )
+    }
+
+    return updated
+  }
+
   async deliverAppealVerdictToNationalCommissionersOffice({
     theCase,
     appealVerdict,
@@ -360,8 +440,8 @@ export class AppealVerdictService {
       return { delivered: true }
     }
 
-    // Staff may leiðrétta after confirm queues delivery but before LOKE
-    // accepts the document. Drain without sending when the decision is no
+    // Staff may correct the decision after confirm queues delivery but before
+    // LOKE accepts the document. Drain without sending when the decision is no
     // longer a confirmed REQUIRED send (requirement changed, or the send
     // stamp was cleared and the row is only a draft again).
     if (

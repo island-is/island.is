@@ -1,0 +1,171 @@
+import { Transaction } from 'sequelize'
+import { Sequelize } from 'sequelize-typescript'
+import { v4 as uuid } from 'uuid'
+
+import { BadRequestException } from '@nestjs/common'
+
+import {
+  AppealCaseState,
+  AppealEventType,
+  InstitutionType,
+  ServiceRequirement,
+  User,
+  UserRole,
+} from '@island.is/judicial-system/types'
+
+import { createTestingAppealVerdictModule } from './createTestingAppealVerdictModule'
+
+import { getOrCreateTransaction } from '../../../middleware'
+import { runInRequestContext } from '../../../test'
+import {
+  AppealVerdict,
+  AppealVerdictRepositoryService,
+  Case,
+} from '../../repository'
+import { AppealVerdictController } from '../appealVerdict.controller'
+
+describe('AppealVerdictController - Confirm and clear service decision', () => {
+  const caseId = uuid()
+  const appealCaseId = uuid()
+  const defendantId = uuid()
+  const appealVerdictId = uuid()
+  const user = {
+    id: uuid(),
+    role: UserRole.PUBLIC_PROSECUTOR_STAFF,
+    nationalId: '0000009999',
+    name: 'Skrifstofa',
+    title: 'fulltrúi',
+    institution: {
+      type: InstitutionType.PUBLIC_PROSECUTORS_OFFICE,
+      name: 'Ríkissaksóknari',
+    },
+  } as User
+
+  const theCase = {
+    id: caseId,
+    defendants: [{ id: defendantId, nationalId: '0000000000' }],
+    verdictAppealCase: {
+      id: appealCaseId,
+      appealCaseNumber: 'L-1/2026',
+      appealState: AppealCaseState.COMPLETED,
+      appealEventLogs: [
+        {
+          defendantId,
+          eventType: AppealEventType.APPEALED,
+          created: new Date('2026-01-01'),
+          userRole: UserRole.DEFENDER,
+        },
+      ],
+    },
+  } as Case
+
+  let mockAppealVerdictRepositoryService: AppealVerdictRepositoryService
+  let mockSequelize: Sequelize
+  let transaction: Transaction
+  let appealVerdictController: AppealVerdictController
+
+  beforeEach(async () => {
+    const {
+      sequelize,
+      appealVerdictRepositoryService,
+      appealVerdictController: controller,
+    } = await createTestingAppealVerdictModule()
+
+    mockSequelize = sequelize
+    mockAppealVerdictRepositoryService = appealVerdictRepositoryService
+    appealVerdictController = controller
+
+    const mockTransaction = sequelize.transaction as jest.Mock
+    transaction = {} as Transaction
+    mockTransaction.mockResolvedValue(transaction)
+  })
+
+  const confirm = (caseToConfirm: Case = theCase) =>
+    runInRequestContext(async () => {
+      await getOrCreateTransaction(mockSequelize)
+
+      return appealVerdictController.confirmServiceDecision(
+        caseId,
+        caseToConfirm,
+        user,
+      )
+    })
+
+  const clear = (caseToClear: Case = theCase) =>
+    runInRequestContext(async () => {
+      await getOrCreateTransaction(mockSequelize)
+
+      return appealVerdictController.clearServiceDecisionConfirmation(
+        caseId,
+        caseToClear,
+        user,
+      )
+    })
+
+  it('sets the confirmation stamp on every standing appellant', async () => {
+    const existing = {
+      id: appealVerdictId,
+      defendantId,
+      serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+    } as AppealVerdict
+    const confirmed = {
+      ...existing,
+      serviceDecisionConfirmedDate: new Date('2026-12-02T12:00:00.000Z'),
+    } as AppealVerdict
+
+    const mockFind =
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    mockFind.mockResolvedValueOnce(existing)
+
+    const mockUpdate = mockAppealVerdictRepositoryService.update as jest.Mock
+    mockUpdate.mockResolvedValueOnce(confirmed)
+
+    const then = await confirm()
+
+    expect(mockFind).toHaveBeenCalledWith(defendantId, { transaction })
+    expect(mockUpdate).toHaveBeenCalledWith(
+      appealVerdictId,
+      { serviceDecisionConfirmedDate: expect.any(Date) },
+      { transaction },
+    )
+    expect(then).toEqual([confirmed])
+  })
+
+  it('refuses to confirm when a standing appellant has no decision row', async () => {
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValueOnce(null)
+
+    await expect(confirm()).rejects.toThrow(BadRequestException)
+    expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+  })
+
+  it('clears the confirmation stamp so staff can correct the decision', async () => {
+    const existing = {
+      id: appealVerdictId,
+      defendantId,
+      serviceRequirement: ServiceRequirement.REQUIRED,
+      serviceDecisionConfirmedDate: new Date('2026-12-02T12:00:00.000Z'),
+    } as AppealVerdict
+    const cleared = {
+      ...existing,
+      serviceDecisionConfirmedDate: null,
+    } as AppealVerdict
+
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValueOnce(existing)
+    ;(mockAppealVerdictRepositoryService.update as jest.Mock).mockResolvedValueOnce(
+      cleared,
+    )
+
+    const then = await clear()
+
+    expect(mockAppealVerdictRepositoryService.update).toHaveBeenCalledWith(
+      appealVerdictId,
+      { serviceDecisionConfirmedDate: null },
+      { transaction },
+    )
+    expect(then).toEqual([cleared])
+  })
+})
