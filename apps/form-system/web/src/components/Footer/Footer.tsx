@@ -97,7 +97,7 @@ export const Footer = ({
   onConfirmPremises,
 }: Props) => {
   const { state, dispatch } = useApplicationContext()
-  const { formatMessage } = useLocale()
+  const { formatMessage, lang } = useLocale()
   const { trigger } = useFormContext()
   const { currentSection } = state
   const currentSectionType = currentSection?.data?.sectionType
@@ -344,6 +344,7 @@ export const Footer = ({
             createChargeRequestDto: {
               performingOrganizationID,
               chargeItems,
+              locale: lang,
             },
           },
         },
@@ -411,7 +412,7 @@ export const Footer = ({
       if (!updatedDependencies) return
 
       const { data } = await submitApplication({
-        variables: { input: { id: state.application.id } },
+        variables: { input: { id: state.application.id, locale: lang } },
       })
       if (data?.submitFormSystemApplication?.submissionFailed) {
         dispatch({

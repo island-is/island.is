@@ -2,6 +2,7 @@ import { col, Includeable, literal, Op, Order, WhereOptions } from 'sequelize'
 
 import {
   appealEventTypes,
+  AppealVerdictReviewDecision,
   CaseFileCategory,
   CaseFileState,
   CaseIndictmentRulingDecision,
@@ -1929,16 +1930,21 @@ export interface UpdateDefendant {
   requestedDefenderName?: string
   isDefenderChoiceConfirmed?: boolean
   caseFilesSharedWithDefender?: boolean
+  requestedAppealDefenderChoice?: DefenderChoice | null
+  requestedAppealDefenderNationalId?: string | null
+  requestedAppealDefenderName?: string | null
   appealDefenderName?: string | null
   appealDefenderNationalId?: string | null
   appealDefenderEmail?: string | null
   appealDefenderPhoneNumber?: string | null
   isAppealDefenderConfirmed?: boolean | null
+  isAppealDefenderWaived?: boolean | null
   isSentToPrisonAdmin?: boolean
   punishmentType?: PunishmentType
   isAlternativeService?: boolean
   alternativeServiceDescription?: string
   indictmentReviewDecision?: IndictmentCaseReviewDecision | null
+  appealVerdictReviewDecision?: AppealVerdictReviewDecision | null
   publicProsecutorIsRegisteredInPoliceSystem?: boolean | null
   isDrivingLicenseSuspended?: boolean | null
   isClosedWithoutEnforcement?: boolean

@@ -91,6 +91,41 @@ describe('ZendeskService', () => {
   })
 
   it.each([
+    { locale: undefined, expected: '3,14159' },
+    { locale: 'is', expected: '3,14159' },
+    { locale: 'en', expected: '3.14159' },
+  ] as const)(
+    'formats numeric answers in the ticket body and custom field for $locale',
+    async ({ locale, expected }) => {
+      process.env.name = 'local'
+      const { service, fetch } = await setup()
+      const application = applicationWithFields(
+        [
+          Object.assign(new FieldDto(), {
+            id: 'decimal',
+            name: { is: 'Tala' },
+            fieldType: FieldTypesEnum.NUMBERBOX,
+            fieldSettings: {
+              zendeskIsCustomField: true,
+              zendeskCustomFieldId: '456',
+            },
+            values: [{ json: { number: 3.14159 } }],
+          }),
+        ],
+        false,
+      )
+
+      await expect(
+        service.sendToZendesk(application, undefined, undefined, locale),
+      ).resolves.toBe(true)
+
+      const ticket = JSON.parse(fetch.mock.calls[0][1].body).ticket
+      expect(ticket.comment.html_body).toContain(`>${expected}<`)
+      expect(ticket.custom_fields).toContainEqual({ id: 456, value: expected })
+    },
+  )
+
+  it.each([
     { isMulti: true, itemCount: 1 },
     { isMulti: true, itemCount: 2 },
     { isMulti: false, itemCount: 2 },

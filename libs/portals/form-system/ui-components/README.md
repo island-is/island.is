@@ -31,6 +31,10 @@ not the caption or surrounding card.
 
 ## Number validation
 
+Decimal number fields accept either a comma or a period and display the active
+language's decimal separator in both live forms and preview. The result is
+stored as a number. Integer fields are unchanged.
+
 Number fields validate their configured value and digit-count limits. In live
 applications, `allowProceedOnValidationFail` permits forward navigation despite
 these errors, as it does for other inputs. Validation still runs, and the parties
@@ -75,6 +79,13 @@ Loading guards are cleared on success, failure, or leaving the field; backward
 navigation remains available.
 
 ## Summary display
+
+Number fields use the active language's number format in the summary and PDF
+(for example, `3,14` in Icelandic and `3.14` in English). Saved values remain
+numeric.
+
+Zendesk ticket answers use the language active at submission or when payment
+starts for forms submitted after payment.
 
 National-ID, family, and applicant summaries display the name above the national
 ID, including each selected child.
