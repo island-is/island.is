@@ -196,6 +196,36 @@ describe('AppealVerdictController - Update', () => {
     expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
   })
 
+  it('leaves an existing acquittal flag alone when updating the service decision', async () => {
+    const existing = {
+      id: appealVerdictId,
+      defendantId,
+      isAcquittedByPublicProsecutionOffice: true,
+    } as AppealVerdict
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValue(existing)
+    ;(mockAppealVerdictRepositoryService.update as jest.Mock).mockResolvedValue(
+      existing,
+    )
+
+    await update({
+      serviceRequirement: ServiceRequirement.REQUIRED,
+    })
+
+    expect(mockAppealVerdictRepositoryService.update).toHaveBeenCalledWith(
+      appealVerdictId,
+      {
+        serviceRequirement: ServiceRequirement.REQUIRED,
+        appealDecision: null,
+      },
+      { transaction },
+    )
+    expect(
+      (mockAppealVerdictRepositoryService.update as jest.Mock).mock.calls[0][1],
+    ).not.toHaveProperty('isAcquittedByPublicProsecutionOffice')
+  })
+
   it('only writes the fields that were supplied when no service requirement is given', async () => {
     const existing = { id: appealVerdictId, defendantId } as AppealVerdict
     ;(

@@ -1,4 +1,4 @@
-import { Transaction, UpdateOptions } from 'sequelize'
+import { Op, Transaction, UpdateOptions } from 'sequelize'
 
 import {
   Inject,
@@ -25,6 +25,7 @@ export type CreateAppealVerdict = {
   defendantId: string
   serviceRequirement?: ServiceRequirement
   sentToServiceDate?: Date
+  isAcquittedByPublicProsecutionOffice?: boolean
   appealDecision?: VerdictAppealDecision | null
   serviceInformationForDefendant?: InformationForDefendant[] | null
 }
@@ -43,11 +44,15 @@ export type UpdateAppealVerdict = {
   appealDate?: Date | null
   serviceInformationForDefendant?: InformationForDefendant[] | null
   deliveredToDefenderNationalId?: string
+  isAcquittedByPublicProsecutionOffice?: boolean | null
 }
 
 export type RecordAppealVerdictServiceStatus = Omit<
   UpdateAppealVerdict,
-  'externalPoliceDocumentId' | 'serviceRequirement' | 'sentToServiceDate'
+  | 'externalPoliceDocumentId'
+  | 'serviceRequirement'
+  | 'sentToServiceDate'
+  | 'isAcquittedByPublicProsecutionOffice'
 >
 
 @Injectable()
@@ -174,6 +179,27 @@ export class AppealVerdictRepositoryService {
     }
 
     return rows[0] ?? null
+  }
+
+  // Clears the public prosecution office's acquittal record on every appeal
+  // verdict of the case. The rows themselves are kept: they carry the service
+  // of the court of appeals verdict.
+  async clearAcquittalForCase(
+    caseId: string,
+    options: { transaction: Transaction },
+  ): Promise<number> {
+    const [affected] = await this.appealVerdictModel.update(
+      { isAcquittedByPublicProsecutionOffice: null },
+      {
+        where: {
+          caseId,
+          isAcquittedByPublicProsecutionOffice: { [Op.not]: null },
+        },
+        transaction: options.transaction,
+      },
+    )
+
+    return affected
   }
 
   // The rows reference the defendant without a cascade, as this schema's

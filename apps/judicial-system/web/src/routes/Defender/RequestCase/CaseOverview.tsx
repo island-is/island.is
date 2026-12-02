@@ -5,6 +5,7 @@ import { AlertMessage, Box, Text } from '@island.is/island-ui/core'
 import {
   hasAllAppealJudges,
   isCompletedCase,
+  isDefenderOfRequestCaseDefendant,
   isInvestigationCase,
   isRestrictionCase,
 } from '@island.is/judicial-system/types'
@@ -18,9 +19,9 @@ import {
   CaseTitleInfoAndTags,
   Conclusion,
   conclusion,
+  ExplanationText,
   FormContentContainer,
   FormContext,
-  MarkdownWrapper,
   PageHeader,
   PageLayout,
   PdfButton,
@@ -44,7 +45,16 @@ export const CaseOverview = () => {
   const { user } = useContext(UserContext)
 
   const { formatMessage } = useIntl()
-  const { appealBanner, appealModals } = useAppealCaseBanner()
+  // Only a defender of a defendant takes part in an appeal of the ruling.
+  // Other defence users with access to the case see its status, not its
+  // actions.
+  const isDefender = isDefenderOfRequestCaseDefendant(
+    user?.nationalId,
+    workingCase.defendants,
+  )
+  const { appealBanner, appealModals } = useAppealCaseBanner({
+    hideActions: !isDefender,
+  })
   const {
     defendants,
     policeCaseNumbers,
@@ -63,7 +73,8 @@ export const CaseOverview = () => {
 
   const shouldDisplayAppealBanner =
     isCompletedCase(workingCase.state) &&
-    (workingCase.canDefenderAppeal || workingCase.hasBeenAppealed)
+    ((isDefender && workingCase.canDefenderAppeal) ||
+      workingCase.hasBeenAppealed)
 
   const shouldDisplayDocuments = canDefenderViewRequest({
     defendants: workingCase.defendants,
@@ -113,9 +124,9 @@ export const CaseOverview = () => {
                     },
                   )}
                   message={
-                    <MarkdownWrapper
-                      markdown={workingCase.caseModifiedExplanation}
-                      textProps={{ variant: 'small' }}
+                    <ExplanationText
+                      explanation={workingCase.caseModifiedExplanation}
+                      variant="small"
                     />
                   }
                 />

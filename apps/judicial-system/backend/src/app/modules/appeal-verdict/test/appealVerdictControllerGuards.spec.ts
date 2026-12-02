@@ -4,11 +4,13 @@ import { indictmentCases } from '@island.is/judicial-system/types'
 import { publicProsecutorStaffRule } from '../../../guards'
 import { verifyGuards, verifyRolesRules } from '../../../test'
 import {
+  CaseCompletedGuard,
   CaseExistsForUpdateGuard,
   CaseExistsGuard,
   CaseTypeGuard,
   CaseWriteGuard,
 } from '../../case'
+import { DefendantExistsGuard } from '../../defendant'
 import { AppealVerdictController } from '../appealVerdict.controller'
 
 const indictmentCaseType = [
@@ -65,6 +67,30 @@ describe('AppealVerdictController - syncServiceStatuses guards', () => {
 
 describe('AppealVerdictController - syncServiceStatuses roles', () => {
   verifyRolesRules(AppealVerdictController, 'syncServiceStatuses', [
+    publicProsecutorStaffRule,
+  ])
+})
+
+// Recording an acquittal locks the case row, as the send does.
+describe('AppealVerdictController - updateAcquittal guards', () => {
+  verifyGuards(
+    AppealVerdictController,
+    'updateAcquittal',
+    [
+      CaseExistsForUpdateGuard,
+      CaseTypeGuard,
+      CaseWriteGuard,
+      DefendantExistsGuard,
+      CaseCompletedGuard,
+    ],
+    indictmentCaseType,
+  )
+})
+
+// Only the public prosecution office keeps this record: no prosecutor and no
+// court role may write it.
+describe('AppealVerdictController - updateAcquittal roles', () => {
+  verifyRolesRules(AppealVerdictController, 'updateAcquittal', [
     publicProsecutorStaffRule,
   ])
 })

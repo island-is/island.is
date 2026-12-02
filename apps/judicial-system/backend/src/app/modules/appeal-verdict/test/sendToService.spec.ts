@@ -298,6 +298,65 @@ describe('AppealVerdictController - Send to service', () => {
     expect(result).toEqual([updated])
   })
 
+  it('refuses to send a row that so far only records an acquittal', async () => {
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValue({
+      id: appealVerdictId,
+      caseId,
+      appealCaseId,
+      defendantId,
+      isAcquittedByPublicProsecutionOffice: true,
+    } as AppealVerdict)
+
+    await expect(sendToService(theCase, [defendantId])).rejects.toBeInstanceOf(
+      BadRequestException,
+    )
+    expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+    expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
+  })
+
+  it('sends a REQUIRED row that also records an acquittal', async () => {
+    const existing = {
+      id: appealVerdictId,
+      caseId,
+      appealCaseId,
+      defendantId,
+      serviceRequirement: ServiceRequirement.REQUIRED,
+      isAcquittedByPublicProsecutionOffice: true,
+    } as AppealVerdict
+    const updated = {
+      ...existing,
+      sentToServiceDate: new Date(),
+    } as AppealVerdict
+
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValue(existing)
+    ;(mockAppealVerdictRepositoryService.update as jest.Mock).mockResolvedValue(
+      updated,
+    )
+
+    const result = await sendToService(theCase, [defendantId])
+
+    expect(mockAppealVerdictRepositoryService.create).not.toHaveBeenCalled()
+    expect(mockAppealVerdictRepositoryService.update).toHaveBeenCalledWith(
+      appealVerdictId,
+      {
+        serviceRequirement: ServiceRequirement.REQUIRED,
+        sentToServiceDate: expect.any(Date),
+      },
+      { transaction },
+    )
+    expect(queueMessagesAfterCommit).toHaveBeenCalledWith({
+      type: MessageType.DELIVERY_TO_NATIONAL_COMMISSIONERS_OFFICE_APPEAL_VERDICT,
+      user,
+      caseId,
+      elementId: appealVerdictId,
+    })
+    expect(result).toEqual([updated])
+  })
+
   it('rejects when the COA ruling file is missing', async () => {
     const caseWithoutRuling = {
       ...theCase,

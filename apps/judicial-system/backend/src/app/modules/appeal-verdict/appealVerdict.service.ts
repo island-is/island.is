@@ -17,6 +17,7 @@ import {
   CaseFileCategory,
   DocumentDeliveryReceiverType,
   DocumentDeliverySupplementCode,
+  isStandingVerdictAppellant,
   isVerdictInfoChanged,
   PoliceFileTypeCode,
   ServiceRequirement,
@@ -173,6 +174,68 @@ export class AppealVerdictService {
     }
 
     return created
+  }
+
+  // Records whether the court of appeals verdict acquitted the defendant. The
+  // record is independent of the verdict's service, so it may create the row
+  // before a service decision exists and stays writable after it is sent.
+  async updateAcquittal(
+    theCase: Case,
+    defendantId: string,
+    isAcquittedByPublicProsecutionOffice: boolean,
+    transaction: Transaction,
+  ): Promise<AppealVerdict | null> {
+    const appealCase = theCase.verdictAppealCase
+
+    if (!appealCase) {
+      throw new BadRequestException(
+        `Case ${theCase.id} has no verdict appeal case`,
+      )
+    }
+
+    if (appealCase.appealState !== AppealCaseState.COMPLETED) {
+      throw new BadRequestException(
+        `Verdict appeal case ${appealCase.id} must be completed before an acquittal can be recorded on the COA verdict`,
+      )
+    }
+
+    // The court of appeals verdict counts only for the defendants party to the
+    // appeal; the others keep the district court verdict and its record.
+    if (!isStandingVerdictAppellant(appealCase.appealEventLogs, defendantId)) {
+      throw new BadRequestException(
+        `Defendant ${defendantId} is not a party to verdict appeal case ${appealCase.id}`,
+      )
+    }
+
+    const existing =
+      await this.appealVerdictRepositoryService.findByDefendantIdForUpdate(
+        defendantId,
+        { transaction },
+      )
+
+    if (existing) {
+      return this.appealVerdictRepositoryService.update(
+        existing.id,
+        { isAcquittedByPublicProsecutionOffice },
+        { transaction },
+      )
+    }
+
+    // No row means no acquittal is recorded, which is what the caller asks
+    // for. Creating one would leave a row with nothing on it.
+    if (!isAcquittedByPublicProsecutionOffice) {
+      return null
+    }
+
+    return this.appealVerdictRepositoryService.create(
+      {
+        caseId: theCase.id,
+        appealCaseId: appealCase.id,
+        defendantId,
+        isAcquittedByPublicProsecutionOffice,
+      },
+      { transaction },
+    )
   }
 
   // Staff record the service decision before the verdict is sent. Not-required

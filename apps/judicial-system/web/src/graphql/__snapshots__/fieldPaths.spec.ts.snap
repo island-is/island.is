@@ -236,6 +236,7 @@ Array [
   "case.defendants.appealDefenderName",
   "case.defendants.appealDefenderNationalId",
   "case.defendants.appealDefenderPhoneNumber",
+  "case.defendants.appealVerdictReviewDecision",
   "case.defendants.appealVerdicts.appealDecision",
   "case.defendants.appealVerdicts.comment",
   "case.defendants.appealVerdicts.defendantId",
@@ -281,6 +282,9 @@ Array [
   "case.defendants.publicProsecutorIsRegisteredInPoliceSystem",
   "case.defendants.punishmentType",
   "case.defendants.requestSharedWithDefender",
+  "case.defendants.requestedAppealDefenderChoice",
+  "case.defendants.requestedAppealDefenderName",
+  "case.defendants.requestedAppealDefenderNationalId",
   "case.defendants.requestedDefenderChoice",
   "case.defendants.requestedDefenderName",
   "case.defendants.requestedDefenderNationalId",
@@ -848,6 +852,13 @@ Array [
 ]
 `;
 
+exports[`GraphQL operations select these field paths CompleteVerdictAppeals 1`] = `
+Array [
+  "completeVerdictAppeals.appealState",
+  "completeVerdictAppeals.id",
+]
+`;
+
 exports[`GraphQL operations select these field paths ConfirmAppealSummons 1`] = `
 Array [
   "confirmAppealSummons.confirmedDate",
@@ -1393,6 +1404,7 @@ Array [
   "limitedAccessCase.defendants.appealDefenderName",
   "limitedAccessCase.defendants.appealDefenderNationalId",
   "limitedAccessCase.defendants.appealDefenderPhoneNumber",
+  "limitedAccessCase.defendants.appealVerdictReviewDecision",
   "limitedAccessCase.defendants.appealVerdicts.appealDecision",
   "limitedAccessCase.defendants.appealVerdicts.comment",
   "limitedAccessCase.defendants.appealVerdicts.defendantId",
@@ -1431,6 +1443,9 @@ Array [
   "limitedAccessCase.defendants.policeCaseNumbers",
   "limitedAccessCase.defendants.punishmentType",
   "limitedAccessCase.defendants.requestSharedWithDefender",
+  "limitedAccessCase.defendants.requestedAppealDefenderChoice",
+  "limitedAccessCase.defendants.requestedAppealDefenderName",
+  "limitedAccessCase.defendants.requestedAppealDefenderNationalId",
   "limitedAccessCase.defendants.requestedDefenderChoice",
   "limitedAccessCase.defendants.requestedDefenderName",
   "limitedAccessCase.defendants.requestedDefenderNationalId",
