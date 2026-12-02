@@ -17,6 +17,7 @@ import {
 } from '@island.is/island-ui/core'
 import { useState } from 'react'
 import { Problem } from '@island.is/react-spa/shared'
+import { Markdown } from '@island.is/shared/components'
 import { useNavigate } from 'react-router-dom'
 import { AssetsPaths } from '../../../lib/paths'
 
@@ -35,7 +36,7 @@ export const FarmerLandsOverview = () => {
   return (
     <IntroWrapper
       title={m.farmerLands}
-      intro={m.farmerLandsIntro}
+      introComponent={<Markdown>{formatMessage(fm.overviewIntro)}</Markdown>}
       serviceProvider={{
         slug: ATVINNUVEGARADUNEYTID_SLUG,
         tooltip: formatMessage(m.farmerLandTooltip),

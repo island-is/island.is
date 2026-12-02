@@ -179,6 +179,11 @@ export const farmerLandsMessages = defineMessages({
     id: 'sp.farmer-lands:farm-number',
     defaultMessage: 'Búsnúmer: {arg}',
   },
+  overviewIntro: {
+    id: 'sp.farmer-lands:overview-intro#markdown',
+    defaultMessage:
+      'Hér getur þú skoðað yfirlit yfir bújarðir þínar og tengdar upplýsingar.\n\nÍ Jarðabók geta bændur skoðað yfirlit yfir bújarðir sínar og upplýsingar tengdar búvörusamningum, þar á meðal yfirlit yfir stuðningsgreiðslur og greiðslumark. Upplýsingarnar koma úr Afurð, greiðslukerfi landbúnaðarins.',
+  },
   // Tab labels
   selectTab: {
     id: 'sp.farmer-lands:select-tab',
