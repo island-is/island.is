@@ -846,6 +846,38 @@ describe('Defender IndictmentOverview', () => {
         ),
       ).not.toBeInTheDocument()
     })
+
+    // District defenders who are not the confirmed appeal defender still keep
+    // "Greinargerð send" when a statement was filed on an open appeal, even if
+    // the service decision is still missing.
+    it('keeps filed-statement status for a district defender without a service decision', async () => {
+      renderOverview(
+        completedCase(CaseIndictmentRulingDecision.RULING, {
+          ownClientServiceUndecided: true,
+          verdictAppealCase: {
+            id: 'verdict_appeal_case_id',
+            appealState: AppealCaseState.RECEIVED,
+            appealEventLogs: [
+              {
+                id: 'event_id',
+                created: '2026-09-10T12:00:00.000Z',
+                eventType: AppealEventType.APPEAL_STATEMENT_SENT,
+                defendantId: 'own_client_id',
+              },
+            ],
+          },
+        }),
+      )
+
+      const timelineCards = await screen.findAllByTestId(
+        'defenderVerdictTimelineCard',
+      )
+
+      expect(timelineCards).toHaveLength(1)
+      expect(
+        within(timelineCards[0]).getByText('• Greinargerð send 10.09.2026'),
+      ).toBeInTheDocument()
+    })
   })
 
   describe('verdict appeal conclusion', () => {

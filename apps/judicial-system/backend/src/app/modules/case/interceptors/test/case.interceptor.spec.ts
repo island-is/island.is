@@ -168,6 +168,10 @@ describe('CaseInterceptor - defence verdict detail visibility', () => {
             DefendantEventType.VERDICT_DELIVERED_TO_NATIONAL_COMMISSIONERS_OFFICE,
           created: new Date('2026-06-07T10:00:00.000Z'),
         },
+        {
+          eventType: DefendantEventType.INDICTMENT_REVIEWED,
+          created: new Date('2026-06-08T10:00:00.000Z'),
+        },
       ],
     }),
     eventLogs: [
@@ -192,6 +196,10 @@ describe('CaseInterceptor - defence verdict detail visibility', () => {
         eventType:
           DefendantEventType.VERDICT_DELIVERED_TO_NATIONAL_COMMISSIONERS_OFFICE,
         created: new Date('2026-06-07T10:00:00.000Z'),
+      },
+      {
+        eventType: DefendantEventType.INDICTMENT_REVIEWED,
+        created: new Date('2026-06-08T10:00:00.000Z'),
       },
     ],
     verdicts: [
@@ -278,9 +286,7 @@ describe('CaseInterceptor - defence verdict detail visibility', () => {
     expect(other?.openedByPrisonAdminDate).toBeUndefined()
     expect(other?.closedWithoutEnforcementDate).toBeUndefined()
     expect(other?.eventLogs?.map((log) => log.eventType)).toEqual([
-      DefendantEventType.SENT_TO_PRISON_ADMIN,
-      DefendantEventType.OPENED_BY_PRISON_ADMIN,
-      DefendantEventType.CLOSED_WITHOUT_ENFORCEMENT,
+      DefendantEventType.INDICTMENT_REVIEWED,
     ])
   })
 

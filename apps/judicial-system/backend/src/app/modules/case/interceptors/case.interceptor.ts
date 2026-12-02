@@ -730,9 +730,15 @@ const getDefenceUserRepresentedDefendantIds = (
   return defendantIds
 }
 
-const DEFENDANT_VERDICT_SERVICE_EVENT_TYPES = new Set<DefendantEventType>([
+// Verdict service and prison-admin enforcement history for a defendant the
+// defence user does not represent. Leaving these event logs would recreate
+// the same status the stripped dates hide.
+const DEFENDANT_VERDICT_DETAIL_EVENT_TYPES = new Set<DefendantEventType>([
   DefendantEventType.VERDICT_SERVICE_CERTIFICATE_DELIVERED_TO_POLICE,
   DefendantEventType.VERDICT_DELIVERED_TO_NATIONAL_COMMISSIONERS_OFFICE,
+  DefendantEventType.SENT_TO_PRISON_ADMIN,
+  DefendantEventType.OPENED_BY_PRISON_ADMIN,
+  DefendantEventType.CLOSED_WITHOUT_ENFORCEMENT,
 ])
 
 const stripDefendantVerdictDetailsForDefenceUser = (
@@ -758,7 +764,7 @@ const stripDefendantVerdictDetailsForDefenceUser = (
       closedWithoutEnforcementDate: undefined,
       eventLogs: defendant.eventLogs?.filter(
         (eventLog: { eventType: DefendantEventType }) =>
-          !DEFENDANT_VERDICT_SERVICE_EVENT_TYPES.has(eventLog.eventType),
+          !DEFENDANT_VERDICT_DETAIL_EVENT_TYPES.has(eventLog.eventType),
       ),
     }
   })

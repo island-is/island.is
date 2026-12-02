@@ -233,10 +233,6 @@ const IndictmentOverview: FC = () => {
       defendant,
       user,
     )
-    const isAppealDefenderOfDefendant = isConfirmedAppealDefenderOf(
-      user,
-      defendant,
-    )
 
     if (
       canSeeDefendantVerdictServiceInfo(defendant) &&
@@ -256,7 +252,9 @@ const IndictmentOverview: FC = () => {
       return false
     }
 
-    if (!isAppealDefenderOfDefendant) {
+    // District and confirmed appeal defenders keep filed-statement status for
+    // defendants they represent; unrelated defence users stay excluded.
+    if (!canSeeDefendantVerdictServiceInfo(defendant)) {
       return false
     }
 
