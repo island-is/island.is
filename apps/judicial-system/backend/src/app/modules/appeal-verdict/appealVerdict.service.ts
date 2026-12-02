@@ -40,6 +40,25 @@ import { PoliceUpdateAppealVerdictDto } from './dto/policeUpdateAppealVerdict.dt
 import { UpdateAppealVerdictDto } from './dto/updateAppealVerdict.dto'
 import { DeliverResponse } from './models/deliver.response'
 
+// A decision can only be confirmed once it is complete: a REQUIRED verdict has
+// been handed to service, and a NOT_APPLICABLE row records the defendant's
+// appeal decision. An acquittal-only row has no service decision yet.
+const isServiceDecisionComplete = (appealVerdict: AppealVerdict): boolean => {
+  switch (appealVerdict.serviceRequirement) {
+    case ServiceRequirement.REQUIRED:
+      return Boolean(
+        appealVerdict.sentToServiceDate ||
+          appealVerdict.externalPoliceDocumentId,
+      )
+    case ServiceRequirement.NOT_APPLICABLE:
+      return Boolean(appealVerdict.appealDecision)
+    case ServiceRequirement.NOT_REQUIRED:
+      return true
+    default:
+      return false
+  }
+}
+
 @Injectable()
 export class AppealVerdictService {
   constructor(
@@ -407,7 +426,21 @@ export class AppealVerdictService {
           { transaction },
         )
 
-      if (!existing) {
+      if (!serviceDecisionConfirmedDate) {
+        if (existing) {
+          updated.push(
+            await this.appealVerdictRepositoryService.update(
+              existing.id,
+              { serviceDecisionConfirmedDate: null },
+              { transaction },
+            ),
+          )
+        }
+
+        continue
+      }
+
+      if (!existing || !isServiceDecisionComplete(existing)) {
         throw new BadRequestException(
           `Appeal verdict for defendant ${defendantId} must be decided before the service decision can be confirmed`,
         )

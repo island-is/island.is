@@ -140,6 +140,43 @@ describe('AppealVerdictController - Confirm and clear service decision', () => {
     expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
   })
 
+  it.each([
+    [
+      'only records an acquittal',
+      { isAcquittedByPublicProsecutionOffice: true },
+    ],
+    [
+      'is REQUIRED but was never sent',
+      { serviceRequirement: ServiceRequirement.REQUIRED },
+    ],
+    [
+      'is NOT_APPLICABLE without an appeal decision',
+      { serviceRequirement: ServiceRequirement.NOT_APPLICABLE },
+    ],
+  ])('refuses to confirm a row that %s', async (_description, fields) => {
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValueOnce({
+      id: appealVerdictId,
+      defendantId,
+      ...fields,
+    } as AppealVerdict)
+
+    await expect(confirm()).rejects.toThrow(BadRequestException)
+    expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+  })
+
+  it('skips a standing appellant with no row when clearing', async () => {
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValueOnce(null)
+
+    const then = await clear()
+
+    expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+    expect(then).toEqual([])
+  })
+
   it('clears the confirmation stamp so staff can correct the decision', async () => {
     const existing = {
       id: appealVerdictId,

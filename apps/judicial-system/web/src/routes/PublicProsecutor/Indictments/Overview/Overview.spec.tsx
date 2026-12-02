@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useState } from 'react'
+import { GraphQLError } from 'graphql'
 import type { MockedResponse } from '@apollo/client/testing'
 import { MockedProvider } from '@apollo/client/testing'
 import { render, screen, waitFor, within } from '@testing-library/react'
@@ -578,6 +579,7 @@ describe('PublicProsecutor Overview', () => {
         serviceInformationForDefendant: null,
         servedBy: null,
         comment: null,
+        serviceDecisionConfirmedDate: null,
       }
 
       renderOverview({
@@ -683,6 +685,7 @@ describe('PublicProsecutor Overview', () => {
         serviceInformationForDefendant: null,
         servedBy: null,
         comment: null,
+        serviceDecisionConfirmedDate: null,
       }
       const sentAppealVerdict = {
         ...updatedAppealVerdict,
@@ -776,7 +779,11 @@ describe('PublicProsecutor Overview', () => {
         serviceInformationForDefendant: null,
         servedBy: null,
         comment: null,
+        serviceDecisionConfirmedDate: null,
       }
+      const updateResult = jest.fn(() => ({
+        data: { updateAppealVerdict: correctedAppealVerdict },
+      }))
 
       renderOverview({
         theCase: completedCase([
@@ -827,7 +834,7 @@ describe('PublicProsecutor Overview', () => {
                 },
               },
             },
-            result: { data: { updateAppealVerdict: correctedAppealVerdict } },
+            result: updateResult,
           },
         ],
       })
@@ -843,6 +850,7 @@ describe('PublicProsecutor Overview', () => {
 
       await user.click(notRequiredRadio)
 
+      await waitFor(() => expect(updateResult).toHaveBeenCalled())
       await waitFor(() => {
         expect(notRequiredRadio).toBeChecked()
       })
@@ -850,6 +858,12 @@ describe('PublicProsecutor Overview', () => {
 
     it('keeps the decision unlocked when sending to service fails', async () => {
       const user = userEvent.setup()
+      const sendResult = jest.fn(() => ({
+        errors: [new GraphQLError('send failed')],
+      }))
+      const confirmResult = jest.fn(() => ({
+        data: { confirmAppealVerdictServiceDecision: [] },
+      }))
 
       renderOverview({
         theCase: completedCase([
@@ -870,7 +884,14 @@ describe('PublicProsecutor Overview', () => {
                 },
               },
             },
-            error: new Error('send failed'),
+            result: sendResult,
+          },
+          {
+            request: {
+              query: ConfirmAppealVerdictServiceDecisionDocument,
+              variables: { input: { caseId: 'test_id' } },
+            },
+            result: confirmResult,
           },
         ],
       })
@@ -880,9 +901,11 @@ describe('PublicProsecutor Overview', () => {
       )
       await user.click(await screen.findByRole('button', { name: 'Staðfesta' }))
 
+      await waitFor(() => expect(sendResult).toHaveBeenCalled())
       expect(
         await screen.findByRole('button', { name: 'Staðfesta ákvörðun' }),
       ).toBeEnabled()
+      expect(confirmResult).not.toHaveBeenCalled()
       expect(
         screen.queryByRole('button', { name: 'Leiðrétta ákvörðun' }),
       ).not.toBeInTheDocument()

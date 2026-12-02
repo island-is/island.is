@@ -113,8 +113,6 @@ export const Overview = () => {
     ModalId | undefined
   >()
 
-  const [isCorrectingAppealVerdict, setIsCorrectingAppealVerdict] =
-    useState(false)
   const [isAppealVerdictModalVisible, setIsAppealVerdictModalVisible] =
     useState(false)
 
@@ -269,7 +267,6 @@ export const Overview = () => {
   // disabled per row.
   const isAppealVerdictDecisionLocked =
     allAppealVerdictsDecided &&
-    !isCorrectingAppealVerdict &&
     hasAppealVerdictServiceDecisionBeenConfirmed(appealVerdictDefendants)
   // Offer correct-decision while any defendant is still correctable. Radios for
   // defendants already with the police stay disabled per row.
@@ -326,7 +323,6 @@ export const Overview = () => {
         previous,
       ),
     )
-    setIsCorrectingAppealVerdict(false)
     setIsAppealVerdictModalVisible(false)
   }
 
@@ -348,7 +344,6 @@ export const Overview = () => {
         previous,
       ),
     )
-    setIsCorrectingAppealVerdict(true)
   }
 
   const appealVerdictFooterActions: FormFooterAction[] = []
