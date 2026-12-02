@@ -31,7 +31,7 @@ describe('CmsContentfulService.getProjectPage', () => {
     expect(mapProjectPage).toHaveBeenCalledWith(projectPage)
   })
 
-  it('only fetches the requested subpage of the project page', async () => {
+  it('only fetches the requested standalone subpage of the project page', async () => {
     getLocalizedEntries.mockResolvedValueOnce({ items: [subpage] })
 
     await service.getProjectPage('project', 'is', 'subpage')
@@ -42,8 +42,35 @@ describe('CmsContentfulService.getProjectPage', () => {
         content_type: 'projectSubpage',
         'fields.projectPage.sys.id': 'project-page-id',
         'fields.slug': 'subpage',
-        limit: 10,
+        'fields.projectParentSubpage[exists]': false,
+        limit: 1,
       },
+      6,
+    )
+    expect(mapProjectPage).toHaveBeenCalledWith(projectPage, [subpage])
+  })
+
+  it('serves a subpage whose parent subpage is not published at the direct url', async () => {
+    const chapterOfUnpublishedParent = { sys: { id: 'chapter-id' }, fields: {} }
+    const chapterOfPublishedParent = {
+      sys: { id: 'other-chapter-id' },
+      fields: { projectParentSubpage: { sys: { id: 'p' } } },
+    }
+    getLocalizedEntries
+      // No subpage without a parent reference
+      .mockResolvedValueOnce({ items: [] })
+      // The link to the unpublished parent was removed from the response
+      .mockResolvedValueOnce({
+        items: [chapterOfPublishedParent, chapterOfUnpublishedParent],
+        total: 2,
+      })
+      .mockResolvedValueOnce({ items: [subpage] })
+
+    await service.getProjectPage('project', 'is', 'subpage')
+
+    expect(getLocalizedEntries).toHaveBeenLastCalledWith(
+      'is',
+      { content_type: 'projectSubpage', 'sys.id': 'chapter-id', limit: 1 },
       6,
     )
     expect(mapProjectPage).toHaveBeenCalledWith(projectPage, [subpage])
@@ -54,11 +81,13 @@ describe('CmsContentfulService.getProjectPage', () => {
       sys: { id: 'chapter-id' },
       fields: { title: 'Chapter', projectParentSubpage: { sys: { id: 'p' } } },
     }
-    getLocalizedEntries.mockResolvedValueOnce({ items: [chapter, subpage] })
+    getLocalizedEntries
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValueOnce({ items: [chapter], total: 1 })
 
-    await service.getProjectPage('project', 'is', 'subpage')
+    await service.getProjectPage('project', 'is', 'chapter')
 
-    expect(mapProjectPage).toHaveBeenCalledWith(projectPage, [subpage])
+    expect(mapProjectPage).toHaveBeenCalledWith(projectPage, [])
   })
 
   it('only returns a subpage of the given parent subpage', async () => {
@@ -82,7 +111,9 @@ describe('CmsContentfulService.getProjectPage', () => {
   })
 
   it('returns no subpages if the subpage is not found', async () => {
-    getLocalizedEntries.mockResolvedValueOnce({ items: [] })
+    getLocalizedEntries
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValueOnce({ items: [], total: 0 })
 
     await service.getProjectPage('project', 'is', 'unknown')
 

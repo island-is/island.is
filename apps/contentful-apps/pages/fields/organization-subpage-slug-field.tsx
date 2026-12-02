@@ -77,51 +77,73 @@ const OrganizationSubpageSlugField = () => {
   // is published, so subpages whose parent is unpublished, archived or deleted
   // count as well
   const getSubpagesServedAtShortUrl = async (slug: string, entryId: string) => {
-    const { items: subpagesWithSameSlug } = await cma.entry.getMany({
+    const query = {
+      locale: sdk.field.locale,
+      content_type: 'organizationSubpage',
+      'fields.slug': slug,
+      'sys.id[ne]': entryId,
+      'sys.archivedVersion[exists]': false,
+      'fields.organizationPage.sys.id': organizationPageId,
+    }
+
+    const standalone = await cma.entry.getMany({
       query: {
-        locale: sdk.field.locale,
-        content_type: 'organizationSubpage',
-        'fields.slug': slug,
-        'sys.id[ne]': entryId,
-        'sys.archivedVersion[exists]': false,
-        limit: 100,
-        'fields.organizationPage.sys.id': organizationPageId,
+        ...query,
+        'fields.organizationParentSubpage[exists]': false,
+        limit: 1,
         select: 'sys',
       },
     })
-    if (subpagesWithSameSlug.length === 0) return { items: [] }
+    if (standalone.items.length > 0) return standalone
 
-    // The parent reference isn't localized, so it's read without the locale filter
-    const { items } = await cma.entry.getMany({
-      query: {
-        content_type: 'organizationSubpage',
-        'sys.id[in]': subpagesWithSameSlug.map((item) => item.sys.id).join(','),
-        select: 'sys,fields.organizationParentSubpage',
-        limit: 100,
-      },
-    })
-    const getParentId = (item: typeof items[number]) =>
-      item.fields.organizationParentSubpage?.[defaultLocale]?.sys?.id
-    const parentIds = Array.from(
-      new Set(items.map(getParentId).filter(Boolean)),
-    )
-    const publishedParentIds = new Set(
-      parentIds.length > 0
-        ? (
-            await cma.entry.getMany({
-              query: {
-                content_type: 'organizationParentSubpage',
-                'sys.id[in]': parentIds.join(','),
-                'sys.publishedAt[exists]': true,
-                select: 'sys',
-                limit: 100,
-              },
-            })
-          ).items.map((parent) => parent.sys.id)
-        : [],
-    )
-    return {
-      items: items.filter((item) => !publishedParentIds.has(getParentId(item))),
+    // Subpages with a parent reference are served here too unless the parent is published
+    const pageSize = 100
+    for (let skip = 0; ; skip += pageSize) {
+      const { items: subpagesWithParent, total } = await cma.entry.getMany({
+        query: {
+          ...query,
+          'fields.organizationParentSubpage[exists]': true,
+          limit: pageSize,
+          skip,
+          select: 'sys',
+        },
+      })
+      if (subpagesWithParent.length === 0) return { items: [] }
+
+      // The parent reference isn't localized, so it's read without the locale filter
+      const { items } = await cma.entry.getMany({
+        query: {
+          content_type: 'organizationSubpage',
+          'sys.id[in]': subpagesWithParent.map((item) => item.sys.id).join(','),
+          select: 'sys,fields.organizationParentSubpage',
+          limit: pageSize,
+        },
+      })
+      const getParentId = (item: typeof items[number]) =>
+        item.fields.organizationParentSubpage?.[defaultLocale]?.sys?.id
+      const parentIds = Array.from(
+        new Set(items.map(getParentId).filter(Boolean)),
+      )
+      const publishedParentIds = new Set(
+        parentIds.length > 0
+          ? (
+              await cma.entry.getMany({
+                query: {
+                  content_type: 'organizationParentSubpage',
+                  'sys.id[in]': parentIds.join(','),
+                  'sys.publishedAt[exists]': true,
+                  select: 'sys',
+                  limit: pageSize,
+                },
+              })
+            ).items.map((parent) => parent.sys.id)
+          : [],
+      )
+      const conflicts = items.filter(
+        (item) => !publishedParentIds.has(getParentId(item)),
+      )
+      if (conflicts.length > 0) return { items: conflicts }
+      if (skip + pageSize >= total) return { items: [] }
     }
   }
 

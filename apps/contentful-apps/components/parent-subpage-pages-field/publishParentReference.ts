@@ -76,6 +76,15 @@ export type PublishParentReferenceResult =
   | 'published'
   /** Only the reference was published, the editor's other unpublished changes are kept as a draft */
   | 'published-reference-only'
+  /** The subpage's reference no longer matched `expectedParentId`, nothing was changed */
+  | 'conflict'
+
+export class PublishParentReferenceError extends Error {}
+
+const tagIds = (metadata?: EntryProps['metadata']) =>
+  (metadata?.tags ?? []).map((tag) => tag.sys.id).sort()
+
+const RESTORE_ATTEMPTS = 3
 
 /**
  * Sets the parent reference of a subpage and publishes that change right away,
@@ -90,14 +99,31 @@ export const publishParentReference = async ({
   parentReferenceFieldId,
   parentId,
   locale,
+  expectedParentId,
+  pageFieldId,
 }: {
   cma: CMAClient
   entryId: string
   parentReferenceFieldId: string
   parentId: string | null
   locale: string
+  /** Only change the reference if the subpage's draft still points to this parent subpage */
+  expectedParentId?: string
+  /** The organization/project page field, which must match between the draft and the published version when setting a parent */
+  pageFieldId?: string
 }): Promise<PublishParentReferenceResult> => {
   const draft = await cma.entry.get({ entryId })
+
+  const referenceOf = (fields: Fields) =>
+    fields[parentReferenceFieldId]?.[locale]?.sys?.id ?? null
+
+  if (
+    expectedParentId !== undefined &&
+    referenceOf(draft.fields) !== expectedParentId
+  ) {
+    return 'conflict'
+  }
+
   const draftFields = withParentReference(
     draft.fields,
     parentReferenceFieldId,
@@ -115,8 +141,6 @@ export const publishParentReference = async ({
     ? await getPublishedEntry(cma, entryId)
     : undefined
 
-  const referenceOf = (fields: Fields) =>
-    fields[parentReferenceFieldId]?.[locale]?.sys?.id ?? null
   if (
     referenceOf(draft.fields) === parentId &&
     (!published || referenceOf(published.fields) === parentId)
@@ -130,10 +154,26 @@ export const publishParentReference = async ({
     return 'not-published'
   }
 
+  // The website leaves out a subpage whose page doesn't match its parent's page,
+  // so a move can't go live while the subpage's own page change is unpublished
   if (
-    getOtherChangedFields(draftFields, published.fields, parentReferenceFieldId)
-      .length === 0
+    parentId &&
+    pageFieldId &&
+    !isEqual(draft.fields[pageFieldId], published.fields[pageFieldId])
   ) {
+    throw new PublishParentReferenceError(
+      'The subpage has an unpublished change to its organization or project page. Publish the subpage first and then add it again.',
+    )
+  }
+
+  const hasOtherChanges =
+    getOtherChangedFields(draftFields, published.fields, parentReferenceFieldId)
+      .length > 0 ||
+    // Unpublished tag changes must not be published along with the reference
+    (published.metadata !== undefined &&
+      !isEqual(tagIds(draft.metadata), tagIds(published.metadata)))
+
+  if (!hasOtherChanges) {
     const updated = isEqual(draftFields, draft.fields)
       ? draft
       : await updateDraft(draft, draftFields)
@@ -152,6 +192,27 @@ export const publishParentReference = async ({
     ),
     published.metadata ?? draft.metadata,
   )
+
+  // Put the editor's draft (with the new reference) back on top. Retry while no
+  // one else has changed the entry, so the draft isn't lost to a failed request
+  const restoreDraft = async (expectedVersion: number) => {
+    let lastError: unknown
+    for (let attempt = 0; attempt < RESTORE_ATTEMPTS; attempt += 1) {
+      const current = await cma.entry.get({ entryId }).catch(() => null)
+      if (current && current.sys.version !== expectedVersion) {
+        throw new PublishParentReferenceError(
+          'The subpage was changed by someone else while its parent was being changed, so its earlier unpublished changes were not put back. Check the subpage before publishing it.',
+        )
+      }
+      try {
+        return await updateDraft(current ?? publishedWithReference, draftFields)
+      } catch (error) {
+        lastError = error
+      }
+    }
+    throw lastError
+  }
+
   let publishedEntry: EntryProps
   try {
     publishedEntry = await cma.entry.publish(
@@ -159,9 +220,9 @@ export const publishParentReference = async ({
       publishedWithReference,
     )
   } catch (error) {
-    await updateDraft(publishedWithReference, draftFields)
+    await restoreDraft(publishedWithReference.sys.version)
     throw error
   }
-  await updateDraft(publishedEntry, draftFields)
+  await restoreDraft(publishedEntry.sys.version)
   return 'published-reference-only'
 }

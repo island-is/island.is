@@ -174,4 +174,117 @@ describe('publishParentReference', () => {
     expect(cma.entry.update).not.toHaveBeenCalled()
     expect(cma.entry.publish).not.toHaveBeenCalled()
   })
+
+  it('does nothing when the subpage no longer points to the expected parent', async () => {
+    const { cma } = createCma(
+      {
+        sys: {
+          id: 'child',
+          version: 2,
+          publishedVersion: 1,
+        } as EntryProps['sys'],
+        fields: { [REF]: link('moved-elsewhere') },
+      },
+      {
+        sys: { id: 'child' } as EntryProps['sys'],
+        fields: { [REF]: link('parent') },
+      },
+    )
+
+    expect(
+      await publishParentReference({
+        cma: cma as Parameters<typeof publishParentReference>[0]['cma'],
+        entryId: 'child',
+        parentReferenceFieldId: REF,
+        parentId: null,
+        locale: L,
+        expectedParentId: 'parent',
+      }),
+    ).toBe('conflict')
+    expect(cma.entry.update).not.toHaveBeenCalled()
+    expect(cma.entry.publish).not.toHaveBeenCalled()
+  })
+
+  it("refuses a move while the subpage's page change is unpublished", async () => {
+    const { cma } = createCma(
+      {
+        sys: {
+          id: 'child',
+          version: 3,
+          publishedVersion: 1,
+        } as EntryProps['sys'],
+        fields: { organizationPage: link('new-org') },
+      },
+      {
+        sys: { id: 'child' } as EntryProps['sys'],
+        fields: { organizationPage: link('old-org') },
+      },
+    )
+
+    await expect(
+      publishParentReference({
+        cma: cma as Parameters<typeof publishParentReference>[0]['cma'],
+        entryId: 'child',
+        parentReferenceFieldId: REF,
+        parentId: 'parent',
+        locale: L,
+        pageFieldId: 'organizationPage',
+      }),
+    ).rejects.toThrow('unpublished change to its organization or project page')
+    expect(cma.entry.update).not.toHaveBeenCalled()
+  })
+
+  it('keeps an unpublished tag change as a draft', async () => {
+    const fields = { title: { [L]: 'Title' } }
+    const tag = (id: string) => ({ sys: { id, type: 'Link', linkType: 'Tag' } })
+    const { cma, state } = createCma(
+      {
+        sys: {
+          id: 'child',
+          version: 3,
+          publishedVersion: 1,
+        } as EntryProps['sys'],
+        fields,
+        metadata: { tags: [tag('new-tag')] },
+      } as Partial<EntryProps>,
+      {
+        sys: { id: 'child' } as EntryProps['sys'],
+        fields,
+        metadata: { tags: [] },
+      } as Partial<EntryProps>,
+    )
+
+    expect(await run(cma, 'parent')).toBe('published-reference-only')
+    expect(state.published?.metadata?.tags).toEqual([])
+    expect(state.draft.metadata?.tags).toEqual([tag('new-tag')])
+  })
+
+  it('does not overwrite the subpage if someone else changed it while the draft was being put back', async () => {
+    const { cma, state } = createCma(
+      {
+        sys: {
+          id: 'child',
+          version: 3,
+          publishedVersion: 1,
+        } as EntryProps['sys'],
+        fields: { title: { [L]: 'Unpublished title' } },
+      },
+      {
+        sys: { id: 'child' } as EntryProps['sys'],
+        fields: { title: { [L]: 'Published title' } },
+      },
+    )
+    const publish = cma.entry.publish.getMockImplementation()
+    cma.entry.publish.mockImplementationOnce(async (params, entry) => {
+      const result = await publish?.(params, entry)
+      // Another editor saves the subpage right after it's published
+      state.draft = {
+        ...state.draft,
+        sys: { ...state.draft.sys, version: state.draft.sys.version + 1 },
+      }
+      return result as EntryProps
+    })
+
+    await expect(run(cma, 'parent')).rejects.toThrow('changed by someone else')
+  })
 })

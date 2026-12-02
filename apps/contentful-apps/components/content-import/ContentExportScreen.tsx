@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ContentTypeProps } from 'contentful-management'
+import { ContentTypeProps, EntryProps } from 'contentful-management'
 import { PageExtensionSDK } from '@contentful/app-sdk'
 import { Button, Flex, Radio, Spinner } from '@contentful/f36-components'
 import { DownloadIcon } from '@contentful/f36-icons'
@@ -559,17 +559,32 @@ export const ContentExportScreen = () => {
 
           // A subpage belongs to the parent subpage its organizationParentSubpage
           // field points to, the parent's pages field only decides the order
-          const subpageResponse = await cma.entry.getMany({
-            query: {
-              content_type: 'organizationSubpage',
-              'fields.organizationParentSubpage.sys.id': parent.sys.id,
-              'sys.publishedAt[exists]': true,
-              limit: 1000,
-            },
-          })
+          const children: EntryProps[] = []
+          let childTotal = Infinity
+          while (children.length < childTotal) {
+            const subpageResponse = await cma.entry.getMany({
+              query: {
+                content_type: 'organizationSubpage',
+                'fields.organizationParentSubpage.sys.id': parent.sys.id,
+                'sys.publishedAt[exists]': true,
+                limit: 1000,
+                skip: children.length,
+              },
+            })
+            children.push(...subpageResponse.items)
+            childTotal = subpageResponse.total
+            if (subpageResponse.items.length === 0) break
+          }
+          // Subpages of another organization page aren't shown under this parent
+          const parentOrganizationPageId =
+            parent.fields.organizationPage?.[DEFAULT_LOCALE]?.sys?.id
           const subpages = orderParentSubpageChildren(
             parent.fields.pages?.[DEFAULT_LOCALE],
-            subpageResponse.items,
+            children.filter(
+              (subpage) =>
+                subpage.fields.organizationPage?.[DEFAULT_LOCALE]?.sys?.id ===
+                parentOrganizationPageId,
+            ),
           )
           for (const subpage of subpages) {
             const subpageSlug = subpage.fields.slug?.[DEFAULT_LOCALE]

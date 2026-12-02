@@ -8,11 +8,15 @@ import { CSS } from '@dnd-kit/utilities'
 
 type SortableEntryCardProps = EntryCardProps & {
   id: string
+  isDragDisabled?: boolean
 }
 
-export const SortableEntryCard = (props: SortableEntryCardProps) => {
+export const SortableEntryCard = ({
+  isDragDisabled,
+  ...props
+}: SortableEntryCardProps) => {
   const { attributes, listeners, setNodeRef, transform, transition } =
-    useSortable({ id: props.id })
+    useSortable({ id: props.id, disabled: isDragDisabled })
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -23,7 +27,7 @@ export const SortableEntryCard = (props: SortableEntryCardProps) => {
     <div key={props.id} ref={setNodeRef} style={style} {...attributes}>
       <EntryCard
         {...props}
-        withDragHandle
+        withDragHandle={!isDragDisabled}
         dragHandleRender={() => (
           <DragHandle {...listeners} label="Drag handle" />
         )}

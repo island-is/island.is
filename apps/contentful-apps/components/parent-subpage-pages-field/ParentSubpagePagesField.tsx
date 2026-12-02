@@ -51,7 +51,13 @@ export const ParentSubpagePagesField = () => {
   const [children, setChildren] = useState<EntryProps[] | null>(null)
   const [pages, setPages] = useState<EntryLink[]>(sdk.field.getValue() ?? [])
   const [isBusy, setIsBusy] = useState(false)
+  const [hasLoadFailed, setHasLoadFailed] = useState(false)
+  const [isDisabled, setIsDisabled] = useState(sdk.field.getIsDisabled())
   const fetchCounter = useRef(0)
+
+  useEffect(() => {
+    return sdk.field.onIsDisabledChanged(setIsDisabled)
+  }, [sdk.field])
 
   useEffect(() => {
     sdk.window.startAutoResizer()
@@ -85,13 +91,18 @@ export const ParentSubpagePagesField = () => {
         if (response.items.length === 0) break
       }
     } catch (error) {
+      // A list that was already loaded stays visible if a refresh fails
+      if (fetchId === fetchCounter.current) setHasLoadFailed(true)
       sdk.notifier.error(
         getErrorMessage(error, 'Could not fetch the subpages of this page'),
       )
       return
     }
     // Ignore responses that arrive after a newer fetch was started
-    if (fetchId === fetchCounter.current) setChildren(items)
+    if (fetchId === fetchCounter.current) {
+      setHasLoadFailed(false)
+      setChildren(items)
+    }
   }, [cma.entry, config, parentId, sdk.notifier])
 
   useEffect(() => {
@@ -102,6 +113,11 @@ export const ParentSubpagePagesField = () => {
     () => (children ? orderParentSubpageChildren(pages, children) : []),
     [children, pages],
   )
+
+  // Changes made after a dialog or request are applied to the latest order,
+  // not the one captured when the editor clicked
+  const orderedChildIds = useRef<string[]>([])
+  orderedChildIds.current = orderedChildren.map((child) => child.sys.id)
 
   const ignoredPageCount = useMemo(() => {
     if (!children) return 0
@@ -121,12 +137,35 @@ export const ParentSubpagePagesField = () => {
   const pageId: string | undefined =
     sdk.entry.fields[config.pageFieldId]?.getValue()?.sys?.id
 
+  // Membership and order can only change once the list has loaded
+  const canEdit = !isDisabled && !isBusy && children !== null
+
   /** Store the order of the children, entries in `pages` that aren't children get dropped */
-  const saveOrder = async (childIds: string[]) => {
-    const value = childIds.map(toEntryLink)
+  const saveOrder = async (getChildIds: (currentIds: string[]) => string[]) => {
+    const value = getChildIds(orderedChildIds.current).map(toEntryLink)
     setPages(value)
-    await sdk.field.setValue(value)
+    try {
+      await sdk.field.setValue(value)
+      return true
+    } catch (error) {
+      setPages(sdk.field.getValue() ?? [])
+      sdk.notifier.error(
+        getErrorMessage(error, 'The order of the subpages could not be saved'),
+      )
+      return false
+    }
   }
+
+  const moveChild = (childId: string, offset: number) =>
+    saveOrder((ids) => {
+      const index = ids.indexOf(childId)
+      const newIndex = index + offset
+      if (index < 0 || newIndex < 0 || newIndex >= ids.length) return ids
+      const next = [...ids]
+      next.splice(index, 1)
+      next.splice(newIndex, 0, childId)
+      return next
+    })
 
   const openChild = async (childId: string) => {
     await sdk.navigator.openEntry(childId, { slideIn: { waitForClose: true } })
@@ -151,6 +190,10 @@ export const ParentSubpagePagesField = () => {
       sdk.notifier.success(
         `${done}. The subpage hasn't been published yet, so it shows on the website once it is.`,
       )
+    } else if (result === 'conflict') {
+      sdk.notifier.warning(
+        'The subpage was moved to another parent subpage in the meantime, so nothing was changed',
+      )
     }
   }
 
@@ -164,6 +207,7 @@ export const ParentSubpagePagesField = () => {
   }
 
   const createChild = async () => {
+    if (!canEdit) return
     setIsBusy(true)
     let child: EntryProps
     try {
@@ -198,8 +242,10 @@ export const ParentSubpagePagesField = () => {
       return
     }
     setChildren((prev) => [...(prev ?? []), child])
-    await saveOrder([
-      ...orderedChildren.map((entry) => entry.sys.id),
+    // The subpage exists even if its place in the order couldn't be saved,
+    // it then shows at the bottom and the order can be saved by dragging
+    await saveOrder((ids) => [
+      ...ids.filter((id) => id !== child.sys.id),
       child.sys.id,
     ])
     setIsBusy(false)
@@ -207,10 +253,11 @@ export const ParentSubpagePagesField = () => {
   }
 
   const linkExistingChild = async () => {
+    if (!canEdit) return
     const selected: EntryProps | null = await sdk.dialogs.selectSingleEntry({
       contentTypes: [config.childContentTypeId],
     })
-    if (!selected?.sys?.id) return
+    if (!selected?.sys?.id || sdk.field.getIsDisabled()) return
 
     setIsBusy(true)
     try {
@@ -248,14 +295,13 @@ export const ParentSubpagePagesField = () => {
         parentReferenceFieldId: config.parentReferenceFieldId,
         parentId,
         locale: defaultLocale,
+        pageFieldId: config.pageFieldId,
       })
 
-      await saveOrder([
-        ...orderedChildren
-          .map((entry) => entry.sys.id)
-          .filter((id) => id !== child.sys.id),
-        child.sys.id,
-      ])
+      // A subpage that was already in the list keeps its place
+      await saveOrder((ids) =>
+        ids.includes(child.sys.id) ? ids : [...ids, child.sys.id],
+      )
       await fetchChildren()
       notifyResult(result, 'Subpage added')
     } catch (error) {
@@ -267,6 +313,7 @@ export const ParentSubpagePagesField = () => {
   }
 
   const removeChild = async (childId: string) => {
+    if (!canEdit) return
     const confirmed = await sdk.dialogs.openConfirm({
       title: 'Remove subpage',
       message:
@@ -275,31 +322,28 @@ export const ParentSubpagePagesField = () => {
       cancelLabel: 'Cancel',
       intent: 'negative',
     })
-    if (!confirmed) return
+    if (!confirmed || sdk.field.getIsDisabled()) return
 
     setIsBusy(true)
     try {
-      const child = await cma.entry.get({ entryId: childId })
       // Leave the subpage alone if it was moved to another parent in the meantime
-      const result =
-        child.fields[config.parentReferenceFieldId]?.[defaultLocale]?.sys
-          ?.id === parentId
-          ? await publishParentReference({
-              cma,
-              entryId: childId,
-              parentReferenceFieldId: config.parentReferenceFieldId,
-              parentId: null,
-              locale: defaultLocale,
-            })
-          : 'unchanged'
+      const result = await publishParentReference({
+        cma,
+        entryId: childId,
+        parentReferenceFieldId: config.parentReferenceFieldId,
+        parentId: null,
+        locale: defaultLocale,
+        expectedParentId: parentId,
+      })
+      if (result === 'conflict') {
+        notifyResult(result, 'Subpage removed')
+        await fetchChildren()
+        return
+      }
       setChildren((prev) =>
         (prev ?? []).filter((entry) => entry.sys.id !== childId),
       )
-      await saveOrder(
-        orderedChildren
-          .map((entry) => entry.sys.id)
-          .filter((id) => id !== childId),
-      )
+      await saveOrder((ids) => ids.filter((id) => id !== childId))
       notifyResult(result, 'Subpage removed')
     } catch (error) {
       notifyError(error, 'Could not remove the subpage')
@@ -313,8 +357,9 @@ export const ParentSubpagePagesField = () => {
     <Stack flexDirection="column" alignItems="stretch" spacing="spacingM">
       <Text fontColor="gray700">
         Subpages whose parent is this page. Adding, moving and removing a
-        subpage takes effect on the website right away. Drag to change the
-        order, which shows on the website when this page is published.
+        subpage takes effect on the website right away. Drag or use Move up and
+        Move down to change the order, which shows on the website when this page
+        is published.
       </Text>
 
       {ignoredPageCount > 0 && (
@@ -325,7 +370,20 @@ export const ParentSubpagePagesField = () => {
         </Note>
       )}
 
-      {children === null ? (
+      {children === null && hasLoadFailed ? (
+        <Note variant="negative">
+          <Stack
+            flexDirection="column"
+            alignItems="flex-start"
+            spacing="spacingS"
+          >
+            <Text>The subpages of this page could not be fetched.</Text>
+            <Button size="small" onClick={() => fetchChildren()}>
+              Try again
+            </Button>
+          </Stack>
+        </Note>
+      ) : children === null ? (
         <Box style={{ display: 'flex', justifyContent: 'center' }}>
           <Spinner />
         </Box>
@@ -336,10 +394,14 @@ export const ParentSubpagePagesField = () => {
           containerClassName=""
           items={orderedChildren.map((child) => ({ id: child.sys.id }))}
           updateItems={(items) => {
-            saveOrder(items.map((item) => item.id))
+            if (!canEdit) return
+            saveOrder(() => items.map((item) => item.id))
           }}
           renderItem={({ id }) => {
-            const child = orderedChildren.find((entry) => entry.sys.id === id)
+            const index = orderedChildren.findIndex(
+              (entry) => entry.sys.id === id,
+            )
+            const child = orderedChildren[index]
             if (!child) return null
             const belongsToAnotherPage =
               child.fields[config.pageFieldId]?.[defaultLocale]?.sys?.id !==
@@ -348,6 +410,7 @@ export const ParentSubpagePagesField = () => {
               <Box key={id} marginBottom="spacingS">
                 <SortableEntryCard
                   id={id}
+                  isDragDisabled={!canEdit}
                   contentType={config.childContentTypeLabel}
                   title={getTitle(child)}
                   description={
@@ -362,8 +425,24 @@ export const ParentSubpagePagesField = () => {
                       Edit
                     </MenuItem>,
                     <MenuItem
+                      key="up"
+                      isDisabled={!canEdit || index === 0}
+                      onClick={() => moveChild(id, -1)}
+                    >
+                      Move up
+                    </MenuItem>,
+                    <MenuItem
+                      key="down"
+                      isDisabled={
+                        !canEdit || index === orderedChildren.length - 1
+                      }
+                      onClick={() => moveChild(id, 1)}
+                    >
+                      Move down
+                    </MenuItem>,
+                    <MenuItem
                       key="remove"
-                      isDisabled={isBusy}
+                      isDisabled={!canEdit}
                       onClick={() => removeChild(id)}
                     >
                       Remove from this page
@@ -379,12 +458,12 @@ export const ParentSubpagePagesField = () => {
       <Stack spacing="spacingS">
         <Button
           startIcon={<PlusIcon />}
-          isDisabled={isBusy}
+          isDisabled={!canEdit}
           onClick={createChild}
         >
           Add new subpage
         </Button>
-        <Button isDisabled={isBusy} onClick={linkExistingChild}>
+        <Button isDisabled={!canEdit} onClick={linkExistingChild}>
           Add existing subpage
         </Button>
       </Stack>

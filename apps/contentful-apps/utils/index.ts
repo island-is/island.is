@@ -166,7 +166,9 @@ export const previewLinkHandler = {
     if (!parentSubpage) {
       return `${DEV_WEB_BASE_URL}/s/${orgPageSlug}/${slug}`
     }
-    return `${DEV_WEB_BASE_URL}/s/${orgPageSlug}/${parentSubpage.fields.slug[DEFAULT_LOCALE]}/${slug}`
+    const parentSubpageSlug = parentSubpage.fields?.slug?.[DEFAULT_LOCALE]
+    if (!parentSubpageSlug) return ''
+    return `${DEV_WEB_BASE_URL}/s/${orgPageSlug}/${parentSubpageSlug}/${slug}`
   },
   anchorPage: (entry: EntryProps<KeyValueMap>) => {
     const middlePart =

@@ -85,18 +85,9 @@ describe('CmsContentfulService parent subpages', () => {
     expect(getLocalizedEntries).toHaveBeenCalledTimes(1)
   })
 
-  it('serves a subpage at the short url unless its parent subpage is published', async () => {
-    // Links to unpublished parents are removed from the response by the client
+  it('serves a standalone subpage at the short url', async () => {
     getLocalizedEntries.mockResolvedValueOnce({
       items: [
-        {
-          sys: { id: 'child-of-published-parent', locale: 'is-IS' },
-          fields: {
-            title: 'Child',
-            slug: 'sida',
-            organizationParentSubpage: { sys: { id: 'parent' }, fields: {} },
-          },
-        },
         {
           sys: { id: 'standalone', locale: 'is-IS' },
           fields: { title: 'Standalone', slug: 'sida' },
@@ -107,9 +98,56 @@ describe('CmsContentfulService parent subpages', () => {
     const result = await service.getOrganizationSubpage('stofnun', 'sida', 'is')
 
     expect(result?.id).toBe('standalone')
-    expect(getLocalizedEntries.mock.calls[0][1]).not.toHaveProperty(
-      'fields.organizationParentSubpage[exists]',
-    )
+    expect(getLocalizedEntries).toHaveBeenCalledTimes(1)
+    expect(getLocalizedEntries.mock.calls[0][1]).toMatchObject({
+      'fields.organizationParentSubpage[exists]': false,
+    })
+  })
+
+  it('serves a subpage at the short url if its parent subpage is not published', async () => {
+    getLocalizedEntries
+      .mockResolvedValueOnce({ items: [] })
+      // Links to unpublished parents are removed from the response by the client
+      .mockResolvedValueOnce({
+        items: [
+          {
+            sys: { id: 'child-of-published-parent' },
+            fields: { organizationParentSubpage: { sys: { id: 'parent' } } },
+          },
+          { sys: { id: 'child-of-unpublished-parent' }, fields: {} },
+        ],
+        total: 2,
+      })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            sys: { id: 'child-of-unpublished-parent', locale: 'is-IS' },
+            fields: { title: 'Child', slug: 'sida' },
+          },
+        ],
+      })
+
+    const result = await service.getOrganizationSubpage('stofnun', 'sida', 'is')
+
+    expect(result?.id).toBe('child-of-unpublished-parent')
+  })
+
+  it('does not serve a subpage of a published parent subpage at the short url', async () => {
+    getLocalizedEntries
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            sys: { id: 'child' },
+            fields: { organizationParentSubpage: { sys: { id: 'parent' } } },
+          },
+        ],
+        total: 1,
+      })
+
+    expect(
+      await service.getOrganizationSubpage('stofnun', 'sida', 'is'),
+    ).toBeNull()
   })
 
   it('selects the parent reference of subpages in the organization navigation', async () => {
