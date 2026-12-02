@@ -16,10 +16,6 @@ import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 
 import {
-  AuditedAction,
-  AuditTrailService,
-} from '@island.is/judicial-system/audit-trail'
-import {
   CurrentHttpUser,
   JwtAuthUserGuard,
   RolesGuard,
@@ -49,7 +45,6 @@ import { AppealVerdictService } from './appealVerdict.service'
 export class AppealVerdictController {
   constructor(
     private readonly appealVerdictService: AppealVerdictService,
-    private readonly auditTrailService: AuditTrailService,
     @InjectConnection() private readonly sequelize: Sequelize,
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
   ) {}
@@ -78,15 +73,10 @@ export class AppealVerdictController {
 
     const transaction = await getOrCreateTransaction(this.sequelize)
 
-    return this.auditTrailService.audit(
-      user.id,
-      AuditedAction.CONFIRM_APPEAL_VERDICT_SERVICE_DECISION,
-      this.appealVerdictService.confirmServiceDecision(
-        theCase,
-        user,
-        transaction,
-      ),
-      caseId,
+    return this.appealVerdictService.confirmServiceDecision(
+      theCase,
+      user,
+      transaction,
     )
   }
 
@@ -106,7 +96,6 @@ export class AppealVerdictController {
   async clearServiceDecisionConfirmation(
     @Param('caseId') caseId: string,
     @CurrentCase() theCase: Case,
-    @CurrentHttpUser() user: User,
   ): Promise<AppealVerdict[]> {
     this.logger.debug(
       `Clearing COA verdict service decision confirmation for case ${caseId}`,
@@ -114,14 +103,9 @@ export class AppealVerdictController {
 
     const transaction = await getOrCreateTransaction(this.sequelize)
 
-    return this.auditTrailService.audit(
-      user.id,
-      AuditedAction.CLEAR_APPEAL_VERDICT_SERVICE_DECISION_CONFIRMATION,
-      this.appealVerdictService.clearServiceDecisionConfirmation(
-        theCase,
-        transaction,
-      ),
-      caseId,
+    return this.appealVerdictService.clearServiceDecisionConfirmation(
+      theCase,
+      transaction,
     )
   }
 
@@ -141,7 +125,6 @@ export class AppealVerdictController {
     @Param('caseId') caseId: string,
     @Param('defendantId') defendantId: string,
     @CurrentCase() theCase: Case,
-    @CurrentHttpUser() user: User,
     @Body() dto: UpdateAppealVerdictDto,
   ): Promise<AppealVerdict> {
     this.logger.debug(
@@ -150,11 +133,11 @@ export class AppealVerdictController {
 
     const transaction = await getOrCreateTransaction(this.sequelize)
 
-    return this.auditTrailService.audit(
-      user.id,
-      AuditedAction.UPDATE_APPEAL_VERDICT_SERVICE_DECISION,
-      this.appealVerdictService.update(theCase, defendantId, dto, transaction),
-      caseId,
+    return this.appealVerdictService.update(
+      theCase,
+      defendantId,
+      dto,
+      transaction,
     )
   }
 
@@ -178,13 +161,10 @@ export class AppealVerdictController {
   ): Promise<AppealVerdict[]> {
     this.logger.debug(`Syncing COA verdict service statuses for case ${caseId}`)
 
-    return this.auditTrailService.audit(
-      user.id,
-      AuditedAction.SYNC_APPEAL_VERDICT_SERVICE_STATUSES,
-      this.appealVerdictService.syncServiceStatusesForCase(theCase, user, () =>
-        getOrCreateTransaction(this.sequelize),
-      ),
-      caseId,
+    return this.appealVerdictService.syncServiceStatusesForCase(
+      theCase,
+      user,
+      () => getOrCreateTransaction(this.sequelize),
     )
   }
 
@@ -208,7 +188,6 @@ export class AppealVerdictController {
     @Param('caseId') caseId: string,
     @Param('defendantId') defendantId: string,
     @CurrentCase() theCase: Case,
-    @CurrentHttpUser() user: User,
     @Body() dto: UpdateAppealVerdictAcquittalDto,
   ): Promise<AppealVerdict | null> {
     this.logger.debug(
@@ -217,16 +196,11 @@ export class AppealVerdictController {
 
     const transaction = await getOrCreateTransaction(this.sequelize)
 
-    return this.auditTrailService.audit(
-      user.id,
-      AuditedAction.UPDATE_APPEAL_VERDICT_ACQUITTAL,
-      this.appealVerdictService.updateAcquittal(
-        theCase,
-        defendantId,
-        dto.isAcquittedByPublicProsecutionOffice,
-        transaction,
-      ),
-      caseId,
+    return this.appealVerdictService.updateAcquittal(
+      theCase,
+      defendantId,
+      dto.isAcquittedByPublicProsecutionOffice,
+      transaction,
     )
   }
 }

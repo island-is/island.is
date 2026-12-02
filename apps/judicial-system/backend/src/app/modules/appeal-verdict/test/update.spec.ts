@@ -8,9 +8,7 @@ import {
   AppealCaseState,
   AppealEventType,
   InformationForDefendant,
-  InstitutionType,
   ServiceRequirement,
-  User,
   UserRole,
   VerdictAppealDecision,
 } from '@island.is/judicial-system/types'
@@ -37,17 +35,6 @@ describe('AppealVerdictController - Update', () => {
   const appealCaseId = uuid()
   const defendantId = uuid()
   const appealVerdictId = uuid()
-  const user = {
-    id: uuid(),
-    role: UserRole.PUBLIC_PROSECUTOR_STAFF,
-    nationalId: '0000009999',
-    name: 'Skrifstofa',
-    title: 'fulltrúi',
-    institution: {
-      type: InstitutionType.PUBLIC_PROSECUTORS_OFFICE,
-      name: 'Ríkissaksóknari',
-    },
-  } as User
 
   const theCase = {
     id: caseId,
@@ -83,7 +70,6 @@ describe('AppealVerdictController - Update', () => {
         caseId,
         targetDefendantId,
         caseToUpdate,
-        user,
         dto,
       )
     })

@@ -7,8 +7,6 @@ import { BadRequestException } from '@nestjs/common'
 import {
   AppealCaseState,
   AppealEventType,
-  InstitutionType,
-  User,
   UserRole,
 } from '@island.is/judicial-system/types'
 
@@ -29,17 +27,6 @@ describe('AppealVerdictController - Update acquittal', () => {
   const defendantId = uuid()
   const otherDefendantId = uuid()
   const appealVerdictId = uuid()
-  const user = {
-    id: uuid(),
-    role: UserRole.PUBLIC_PROSECUTOR_STAFF,
-    nationalId: '0000009999',
-    name: 'Skrifstofa',
-    title: 'fulltrúi',
-    institution: {
-      type: InstitutionType.PUBLIC_PROSECUTORS_OFFICE,
-      name: 'Ríkissaksóknari',
-    },
-  } as User
 
   const theCase = {
     id: caseId,
@@ -75,7 +62,6 @@ describe('AppealVerdictController - Update acquittal', () => {
         caseId,
         targetDefendantId,
         caseToUpdate,
-        user,
         { isAcquittedByPublicProsecutionOffice },
       )
     })

@@ -112,7 +112,6 @@ describe('AppealVerdictController - Confirm and clear service decision', () => {
       return appealVerdictController.clearServiceDecisionConfirmation(
         caseId,
         caseToClear,
-        user,
       )
     })
 
