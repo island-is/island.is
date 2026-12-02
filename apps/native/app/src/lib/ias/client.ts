@@ -138,8 +138,8 @@ export function createIasClient(options: IasClientOptions): IasClient {
   const signWithInstallKey = (data: string) => device.signWithInstallKey(data)
 
   let cachedAttestation: StoredAttestation | null | undefined
-  // A logout still ending the app login on IAS, after the app stopped
-  // waiting for it. A login waits, so it can't remove the new app login.
+  // Logouts still ending the app login on IAS, after the app stopped waiting
+  // for them. A login waits, so they can't remove the new app login.
   let loggingOut: Promise<unknown> = Promise.resolve()
   // Turning biometrics on, one at a time: each creates and removes the same
   // key.
@@ -779,7 +779,10 @@ export function createIasClient(options: IasClientOptions): IasClient {
     revoke,
 
     logout(refreshToken) {
+      // After any logout still running, so `loggingOut` covers them all.
+      const previous = loggingOut
       const ending = (async () => {
+        await previous
         try {
           if (refreshToken) {
             // Best effort: DELETE /app/device ends the sessions anyway.
