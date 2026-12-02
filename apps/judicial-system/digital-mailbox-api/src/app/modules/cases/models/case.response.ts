@@ -13,6 +13,7 @@ import {
 
 import { InternalCaseResponse } from './internal/internalCase.response'
 import { Groups } from './shared/groups.model'
+import { latestMailboxAppealSummonsService } from './utils/latestMailboxAppealSummonsService'
 import { getTranslations } from './utils/translations.strings'
 import { AppealSummonsRecipientRole } from './appealSummons.response'
 
@@ -111,7 +112,7 @@ export class CaseResponse {
       : undefined
 
     const latestAppealSummonsService =
-      CaseResponse.latestMailboxAppealSummonsService(
+      latestMailboxAppealSummonsService(
         internalCase,
         (service) =>
           Boolean(defendant.id) &&
@@ -180,7 +181,7 @@ export class CaseResponse {
     const t = getTranslations(lang)
 
     const latestAppealSummonsService =
-      CaseResponse.latestMailboxAppealSummonsService(
+      latestMailboxAppealSummonsService(
         internalCase,
         (service) =>
           Boolean(civilClaimant.id) &&
@@ -255,29 +256,6 @@ export class CaseResponse {
         ],
       },
     }
-  }
-
-  private static latestMailboxAppealSummonsService(
-    internalCase: InternalCaseResponse,
-    matchesParty: (service: {
-      defendantId?: string
-      civilClaimantId?: string
-      sentToServiceDate: Date
-      externalPoliceDocumentId?: string
-      serviceStatus?: string
-    }) => boolean,
-  ) {
-    return (internalCase.verdictAppealCase?.appealSummonses ?? [])
-      .flatMap((summons) => summons.services ?? [])
-      .filter(
-        (service) =>
-          Boolean(service.externalPoliceDocumentId) && matchesParty(service),
-      )
-      .sort(
-        (a, b) =>
-          new Date(b.sentToServiceDate).getTime() -
-          new Date(a.sentToServiceDate).getTime(),
-      )[0]
   }
 
   private static informationGroup(
