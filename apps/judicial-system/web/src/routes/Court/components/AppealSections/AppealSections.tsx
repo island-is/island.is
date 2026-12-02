@@ -19,6 +19,7 @@ import {
   CaseAppealDecision,
   SessionArrangements,
 } from '@island.is/judicial-system-web/src/graphql/schema'
+import { normalizeBlankString } from '@island.is/judicial-system-web/src/utils/formatters'
 import useCaseAppealDecision from '@island.is/judicial-system-web/src/utils/hooks/useCaseAppealDecision'
 import useSerializedSave from '@island.is/judicial-system-web/src/utils/hooks/useSerializedSave'
 import { stack } from '@island.is/judicial-system-web/src/utils/styles/recipes.css'
@@ -87,6 +88,27 @@ const AppealSections: FC<Props> = ({
   const prosecutorAppealAnnouncementInput = useDebouncedAppealAnnouncement(
     AppealDecisionPartyRole.PROSECUTOR,
   )
+
+  // Blur snaps a whitespace-only announcement to '', so the parent is told
+  // before it flushes text it built from the spaces.
+  const handleAnnouncementBlur = (
+    partyRole: AppealDecisionPartyRole,
+    input: ReturnType<typeof useDebouncedAppealAnnouncement>,
+  ) => {
+    const value = input.value
+
+    input.onBlur()
+
+    if (value !== '' && normalizeBlankString(value) === '') {
+      onChange?.(
+        partyRole === AppealDecisionPartyRole.DEFENDANT
+          ? { accusedAppealAnnouncement: '' }
+          : { prosecutorAppealAnnouncement: '' },
+      )
+    }
+
+    onAnnouncementBlur?.()
+  }
 
   // The in-court decisions describe what happened at the ruling, so they may
   // only be edited while the court record still governs the appeal they produced
@@ -390,10 +412,12 @@ const AppealSections: FC<Props> = ({
                   onChange({ accusedAppealAnnouncement })
                 }
               }}
-              onBlur={() => {
-                accusedAppealAnnouncementInput.onBlur()
-                onAnnouncementBlur?.()
-              }}
+              onBlur={() =>
+                handleAnnouncementBlur(
+                  AppealDecisionPartyRole.DEFENDANT,
+                  accusedAppealAnnouncementInput,
+                )
+              }
               textarea
               rows={7}
             />
@@ -520,10 +544,12 @@ const AppealSections: FC<Props> = ({
                   onChange({ prosecutorAppealAnnouncement })
                 }
               }}
-              onBlur={() => {
-                prosecutorAppealAnnouncementInput.onBlur()
-                onAnnouncementBlur?.()
-              }}
+              onBlur={() =>
+                handleAnnouncementBlur(
+                  AppealDecisionPartyRole.PROSECUTOR,
+                  prosecutorAppealAnnouncementInput,
+                )
+              }
               textarea
               rows={7}
             />

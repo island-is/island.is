@@ -28,11 +28,12 @@ jest.mock(
 
 const mockAnnouncementOnChange = jest.fn()
 const mockAnnouncementOnBlur = jest.fn()
+let mockAnnouncementValue = ''
 
 jest.mock('./useDebouncedAppealAnnouncement', () => ({
   __esModule: true,
   default: () => ({
-    value: '',
+    value: mockAnnouncementValue,
     onChange: mockAnnouncementOnChange,
     onBlur: mockAnnouncementOnBlur,
   }),
@@ -172,6 +173,7 @@ describe('AppealSections', () => {
     beforeEach(() => {
       mockAnnouncementOnChange.mockReset()
       mockAnnouncementOnBlur.mockReset()
+      mockAnnouncementValue = ''
     })
 
     it.each([['accusedAppealAnnouncement'], ['prosecutorAppealAnnouncement']])(
@@ -200,6 +202,32 @@ describe('AppealSections', () => {
         expect(onAnnouncementBlur).toHaveBeenCalledTimes(1)
       },
     )
+
+    it.each([['accusedAppealAnnouncement'], ['prosecutorAppealAnnouncement']])(
+      'tells the parent %s is empty before flushing when it is whitespace only',
+      (field) => {
+        mockAnnouncementValue = '   '
+        const { onChange, onAnnouncementBlur } = renderWithHandlers()
+
+        fireEvent.blur(screen.getByTestId(field))
+
+        expect(onChange).toHaveBeenCalledTimes(1)
+        expect(onChange).toHaveBeenCalledWith({ [field]: '' })
+        expect(onChange.mock.invocationCallOrder[0]).toBeLessThan(
+          onAnnouncementBlur.mock.invocationCallOrder[0],
+        )
+      },
+    )
+
+    it('does not tell the parent anything on blur when the announcement has text', () => {
+      mockAnnouncementValue = 'Yfirlýsing'
+      const { onChange, onAnnouncementBlur } = renderWithHandlers()
+
+      fireEvent.blur(screen.getByTestId('prosecutorAppealAnnouncement'))
+
+      expect(onChange).not.toHaveBeenCalled()
+      expect(onAnnouncementBlur).toHaveBeenCalledTimes(1)
+    })
   })
 
   // The court record step is validated against the working case, so a decision

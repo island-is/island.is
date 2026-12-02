@@ -1,4 +1,4 @@
-import { useContext } from 'react'
+import { useContext, useRef } from 'react'
 
 import type { WorkingCase } from '@island.is/judicial-system-web/src/components'
 import { FormContext } from '@island.is/judicial-system-web/src/components'
@@ -72,13 +72,18 @@ const useAppealEndOfSessionBookings = (
   ) => void,
 ) => {
   const { workingCase } = useContext(FormContext)
+  // A decision change arrives after its save resolves, through a callback
+  // captured at click time, so the text is built from the latest working case
+  // rather than the one in that callback's closure.
+  const workingCaseRef = useRef(workingCase)
+  workingCaseRef.current = workingCase
   const endOfSessionBookingsInput = useDebouncedInput(
     'endOfSessionBookings',
     [],
   )
 
   const onAppealChange = (change: AppealChange) => {
-    const updatedCase = withAppealChange(workingCase, change)
+    const updatedCase = withAppealChange(workingCaseRef.current, change)
     const endOfSessionBookings: string[] = []
 
     populateEndOfCourtSessionBookingsIntro(updatedCase, endOfSessionBookings)

@@ -1,10 +1,17 @@
-import type { ContextType, FC, PropsWithChildren } from 'react'
+import type {
+  ContextType,
+  Dispatch,
+  FC,
+  PropsWithChildren,
+  SetStateAction,
+} from 'react'
 import { useState } from 'react'
 import { act, renderHook } from '@testing-library/react'
 
 import type { WorkingCase } from '@island.is/judicial-system-web/src/components'
 import { FormContext } from '@island.is/judicial-system-web/src/components'
 import {
+  AppealDecisionPartyRole,
   CaseAppealDecision,
   CaseType,
 } from '@island.is/judicial-system-web/src/graphql/schema'
@@ -30,14 +37,17 @@ describe('useAppealEndOfSessionBookings', () => {
     endOfSessionBookings: '',
   } as unknown as WorkingCase
 
+  let setWorkingCase: Dispatch<SetStateAction<WorkingCase>> = () => undefined
+
   const makeWrapper = (initialCase: WorkingCase) => {
     const Wrapper: FC<PropsWithChildren> = ({ children }) => {
-      const [workingCase, setWorkingCase] = useState(initialCase)
+      const [workingCase, setCase] = useState(initialCase)
+      setWorkingCase = setCase
 
       return (
         <FormContext.Provider
           value={
-            { workingCase, setWorkingCase } as unknown as ContextType<
+            { workingCase, setWorkingCase: setCase } as unknown as ContextType<
               typeof FormContext
             >
           }
@@ -178,6 +188,35 @@ describe('useAppealEndOfSessionBookings', () => {
     act(() => void jest.advanceTimersByTime(DELAY))
 
     expect(mockUpdateCase).toHaveBeenCalledTimes(1)
+  })
+
+  it('builds a late decision change from the latest working case', () => {
+    const { result } = renderBookings()
+    const onAppealChangeAtClick = result.current.onAppealChange
+    const accusedAnnouncement = 'Varnaraðili tekur sér frest.'
+
+    act(() =>
+      setWorkingCase((prev) => ({
+        ...prev,
+        appealDecisions: [
+          {
+            partyRole: AppealDecisionPartyRole.DEFENDANT,
+            rulingFileId: null,
+            announcement: accusedAnnouncement,
+          },
+        ],
+      })),
+    )
+    act(() =>
+      onAppealChangeAtClick({
+        prosecutorAppealDecision: CaseAppealDecision.APPEAL,
+        prosecutorAppealAnnouncement: announcement,
+      }),
+    )
+
+    expect(mockUpdateCase).toHaveBeenCalledTimes(1)
+    expect(savedText(0)).toContain(announcement)
+    expect(savedText(0)).toContain(accusedAnnouncement)
   })
 
   it('saves nothing when no text is generated', () => {
