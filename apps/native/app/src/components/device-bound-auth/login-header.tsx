@@ -35,7 +35,7 @@ export const HeaderButton = styled.TouchableOpacity.attrs({
   align-items: center;
   justify-content: center;
   background-color: ${token((t) => t.background.invert)};
-  shadow-color: #000;
+  shadow-color: ${token((t) => t.app.shadow.card)};
   shadow-opacity: 0.12;
   shadow-radius: 8px;
   shadow-offset: 0px 2px;
