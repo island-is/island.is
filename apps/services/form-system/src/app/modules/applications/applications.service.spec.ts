@@ -13,6 +13,7 @@ import { SectionDto } from '../sections/models/dto/section.dto'
 import axios from 'axios'
 import PDFDocument from 'pdfkit'
 import { AuthDelegationType } from '@island.is/shared/types'
+import type { Locale } from '@island.is/shared/types'
 import { Value } from './models/value.model'
 import { ApplicationMapper } from './models/application.mapper'
 
@@ -1158,6 +1159,7 @@ describe('ApplicationsService.submit payment visibility', () => {
     screenHidden = false,
     sectionHidden = false,
     fulfilled = false,
+    paymentLocale = undefined as Locale | undefined,
     hasSummaryScreen = false,
     fieldType = FieldTypesEnum.PAYMENT as string,
   } = {}) => {
@@ -1201,7 +1203,13 @@ describe('ApplicationsService.submit payment visibility', () => {
         },
       }),
       paymentModel: {
-        findOne: jest.fn().mockResolvedValue(fulfilled ? { fulfilled } : null),
+        findOne: jest
+          .fn()
+          .mockResolvedValue(
+            fulfilled
+              ? { fulfilled, definition: { locale: paymentLocale } }
+              : null,
+          ),
       },
       applicationEventModel: {
         create: jest.fn().mockResolvedValue({ destroy: jest.fn() }),
@@ -1221,11 +1229,12 @@ describe('ApplicationsService.submit payment visibility', () => {
       service,
       application,
       transaction,
-      submit: (submittingUser?: User) =>
+      submit: (submittingUser?: User, locale?: Locale) =>
         ApplicationsService.prototype.submit.call(
           instance,
           application.id,
           submittingUser,
+          locale,
         ),
     }
   }
@@ -1266,10 +1275,33 @@ describe('ApplicationsService.submit payment visibility', () => {
     expect(service.serviceManager.send).not.toHaveBeenCalled()
   })
 
-  it('allows a fulfilled visible payment to submit without user context', async () => {
-    const { submit } = setupSubmission({ fulfilled: true })
+  it('uses the stored locale when a fulfilled payment submits without user context', async () => {
+    const { submit, service } = setupSubmission({
+      fulfilled: true,
+      paymentLocale: 'en',
+    })
 
     await expect(submit()).resolves.toMatchObject({ submissionFailed: false })
+    expect(service.serviceManager.send).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'application-id' }),
+      '',
+      '',
+      'en',
+    )
+  })
+
+  it('passes the requested locale from an authenticated submission', async () => {
+    const { submit, service } = setupSubmission({ fieldHidden: true })
+
+    await expect(submit(user, 'en')).resolves.toMatchObject({
+      submissionFailed: false,
+    })
+    expect(service.serviceManager.send).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'application-id' }),
+      '',
+      '',
+      'en',
+    )
   })
 
   it('still requires user context when every payment is hidden', async () => {

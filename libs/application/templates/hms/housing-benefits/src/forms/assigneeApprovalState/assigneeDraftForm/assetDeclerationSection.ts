@@ -8,9 +8,12 @@ import * as m from '../../../lib/messages'
 import { nationalIdPreface } from '../../../utils/assigneeUtils'
 import { MAX_TEXT_LENGTH } from '../../../utils/constants'
 import { isAssigneeTaxReturnNotFiled } from '../../../utils/utils'
+import { canAssigneeProceed } from '../../../utils/conditions'
 
 export const assetDeclerationSection = buildSection({
-  condition: isAssigneeTaxReturnNotFiled,
+  condition: (answers, externalData, user) =>
+    canAssigneeProceed(answers, externalData, user) &&
+    isAssigneeTaxReturnNotFiled(answers, externalData, user),
   id: 'assetDeclerationSection',
   title: m.assigneeDraft.assetDeclerationTitle,
   children: [
