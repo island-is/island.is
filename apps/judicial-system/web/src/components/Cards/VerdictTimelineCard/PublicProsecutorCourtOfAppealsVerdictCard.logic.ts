@@ -34,9 +34,11 @@ export const isCourtOfAppealsVerdictServed = (
  */
 export const isCourtOfAppealsVerdictReadyForEnforcement = (
   defendant: Pick<Defendant, 'appealVerdicts'>,
-  isServiceDecisionConfirmed: boolean,
 ): boolean => {
   const appealVerdict = defendant.appealVerdicts?.[0]
+  const isServiceDecisionConfirmed = Boolean(
+    appealVerdict?.serviceDecisionConfirmedDate,
+  )
 
   switch (appealVerdict?.serviceRequirement) {
     case ServiceRequirement.REQUIRED:

@@ -309,8 +309,9 @@ export const Overview = () => {
       )
     }
 
-    const confirmedAppealVerdicts =
-      await confirmAppealVerdictServiceDecision(workingCase.id)
+    const confirmedAppealVerdicts = await confirmAppealVerdictServiceDecision(
+      workingCase.id,
+    )
 
     if (!confirmedAppealVerdicts) {
       return
@@ -416,7 +417,6 @@ export const Overview = () => {
             <PublicProsecutorCourtOfAppealsVerdictCard
               defendant={defendant}
               prosecutionAppealDeadline={prosecutionSupremeCourtAppealDeadline}
-              isServiceDecisionConfirmed={isServiceDecisionConfirmed}
             />
           </Box>,
           <Box

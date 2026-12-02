@@ -1143,7 +1143,18 @@ describe('PublicProsecutor Overview', () => {
       expect(screen.queryByText('Senda til fullnustu')).not.toBeInTheDocument()
     })
 
-    it('offers enforcement only once a decision not to serve is confirmed', async () => {
+    it.each([
+      [
+        'does not offer enforcement for a decision not to serve that is only picked',
+        undefined,
+        false,
+      ],
+      [
+        'offers enforcement once a decision not to serve is confirmed',
+        new Date().toISOString(),
+        true,
+      ],
+    ])('%s', async (_, serviceDecisionConfirmedDate, isOffered) => {
       renderOverview(
         withAppellant(theCase(), (appellant) => ({
           ...appellant,
@@ -1152,6 +1163,7 @@ describe('PublicProsecutor Overview', () => {
               id: 'appeal_verdict_id',
               defendantId: 'appellant_id',
               serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+              serviceDecisionConfirmedDate,
             },
           ],
         })),
@@ -1160,19 +1172,9 @@ describe('PublicProsecutor Overview', () => {
       await openAppellantMenu()
 
       expect(await screen.findByText('Skráð í LÖKE')).toBeInTheDocument()
-      expect(screen.queryByText('Senda til fullnustu')).not.toBeInTheDocument()
-
-      await userEvent.keyboard('{Escape}')
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Staðfesta ákvörðun' }),
+      expect(screen.queryAllByText('Senda til fullnustu')).toHaveLength(
+        isOffered ? 1 : 0,
       )
-      await userEvent.click(
-        await screen.findByRole('button', { name: 'Staðfesta' }),
-      )
-      await screen.findByRole('button', { name: 'Leiðrétta ákvörðun' })
-      await openAppellantMenu()
-
-      expect(await screen.findByText('Senda til fullnustu')).toBeInTheDocument()
     })
 
     it('does not take a verdict sent for one defendant as confirmation for another', async () => {
@@ -1195,6 +1197,7 @@ describe('PublicProsecutor Overview', () => {
                   defendantId: defendant.id,
                   serviceRequirement: ServiceRequirement.REQUIRED,
                   sentToServiceDate,
+                  serviceDecisionConfirmedDate: sentToServiceDate,
                   externalPoliceDocumentId: 'police_document_id',
                 },
           ],
@@ -1215,8 +1218,6 @@ describe('PublicProsecutor Overview', () => {
         },
       })
 
-      // The section is locked because the co-defendant's verdict was sent.
-      await screen.findByRole('button', { name: 'Leiðrétta ákvörðun' })
       await openAppellantMenu()
 
       expect(await screen.findByText('Skráð í LÖKE')).toBeInTheDocument()

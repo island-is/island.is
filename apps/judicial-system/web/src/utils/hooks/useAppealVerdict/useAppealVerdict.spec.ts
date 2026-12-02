@@ -11,10 +11,7 @@ jest.mock('./updateAppealVerdict.generated', () => ({
 }))
 
 jest.mock('./sendAppealVerdictToService.generated', () => ({
-  useSendAppealVerdictToServiceMutation: () => [
-    jest.fn(),
-    { loading: false },
-  ],
+  useSendAppealVerdictToServiceMutation: () => [jest.fn(), { loading: false }],
 }))
 
 jest.mock('./syncAppealVerdictServiceStatuses.generated', () => ({
@@ -36,6 +33,10 @@ jest.mock('./clearAppealVerdictServiceDecisionConfirmation.generated', () => ({
     jest.fn(),
     { loading: false },
   ],
+}))
+
+jest.mock('./updateAppealVerdictAcquittal.generated', () => ({
+  useUpdateAppealVerdictAcquittalMutation: () => [jest.fn()],
 }))
 
 jest.mock('@island.is/judicial-system-web/src/utils/toast', () => ({
