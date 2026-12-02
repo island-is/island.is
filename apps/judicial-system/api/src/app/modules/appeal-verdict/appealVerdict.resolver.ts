@@ -26,6 +26,7 @@ import {
   ClearAppealVerdictServiceDecisionConfirmationInput,
   ConfirmAppealVerdictServiceDecisionInput,
   SyncAppealVerdictServiceStatusesInput,
+  UpdateAppealVerdictAcquittalInput,
   UpdateAppealVerdictInput,
 } from './dto/appealVerdict.input'
 import { AppealVerdict } from './models/appealVerdict.model'
@@ -130,6 +131,29 @@ export class AppealVerdictResolver {
         input.caseId,
       ),
       input.caseId,
+    )
+  }
+
+  @Mutation(() => AppealVerdict, { nullable: true })
+  updateAppealVerdictAcquittal(
+    @Args('input', { type: () => UpdateAppealVerdictAcquittalInput })
+    input: UpdateAppealVerdictAcquittalInput,
+    @CurrentGraphQlUser() user: User,
+  ): Promise<AppealVerdict> {
+    this.assertVerdictAppealsAvailable()
+
+    this.logger.debug(
+      `Updating the COA verdict acquittal of defendant ${input.defendantId} of case ${input.caseId}`,
+    )
+    const { caseId, defendantId, isAcquittedByPublicProsecutionOffice } = input
+
+    return this.auditTrailService.audit(
+      user.id,
+      AuditedAction.UPDATE_APPEAL_VERDICT_ACQUITTAL,
+      this.backendService.updateAppealVerdictAcquittal(caseId, defendantId, {
+        isAcquittedByPublicProsecutionOffice,
+      }),
+      defendantId,
     )
   }
 }

@@ -1,6 +1,7 @@
 import {
   Allow,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsOptional,
   IsUUID,
@@ -69,4 +70,19 @@ export class ClearAppealVerdictServiceDecisionConfirmationInput {
   @IsUUID()
   @Field(() => ID)
   readonly caseId!: string
+}
+
+@InputType()
+export class UpdateAppealVerdictAcquittalInput {
+  @Allow()
+  @Field(() => ID)
+  readonly caseId!: string
+
+  @Allow()
+  @Field(() => ID)
+  readonly defendantId!: string
+
+  @IsBoolean()
+  @Field(() => Boolean)
+  readonly isAcquittedByPublicProsecutionOffice!: boolean
 }

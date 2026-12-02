@@ -863,6 +863,17 @@ export class BackendService {
     return this.get<Verdict>(`case/${caseId}/defendant/${defendantId}/verdict`)
   }
 
+  updateAppealVerdictAcquittal(
+    caseId: string,
+    defendantId: string,
+    updateAcquittal: unknown,
+  ): Promise<AppealVerdict> {
+    return this.patch(
+      `case/${caseId}/appealVerdict/defendant/${defendantId}/acquittal`,
+      updateAcquittal,
+    )
+  }
+
   createCivilClaimant(
     caseId: string,
     createCivilClaimant: unknown,

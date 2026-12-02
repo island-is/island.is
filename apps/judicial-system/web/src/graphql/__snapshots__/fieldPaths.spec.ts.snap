@@ -242,6 +242,7 @@ Array [
   "case.defendants.appealVerdicts.defendantId",
   "case.defendants.appealVerdicts.externalPoliceDocumentId",
   "case.defendants.appealVerdicts.id",
+  "case.defendants.appealVerdicts.isAcquittedByPublicProsecutionOffice",
   "case.defendants.appealVerdicts.sentToServiceDate",
   "case.defendants.appealVerdicts.servedBy",
   "case.defendants.appealVerdicts.serviceDate",
@@ -1447,6 +1448,7 @@ Array [
   "limitedAccessCase.defendants.appealVerdicts.defendantId",
   "limitedAccessCase.defendants.appealVerdicts.externalPoliceDocumentId",
   "limitedAccessCase.defendants.appealVerdicts.id",
+  "limitedAccessCase.defendants.appealVerdicts.isAcquittedByPublicProsecutionOffice",
   "limitedAccessCase.defendants.appealVerdicts.sentToServiceDate",
   "limitedAccessCase.defendants.appealVerdicts.servedBy",
   "limitedAccessCase.defendants.appealVerdicts.serviceDate",
@@ -2341,6 +2343,14 @@ Array [
   "updateAppealVerdict.serviceInformationForDefendant",
   "updateAppealVerdict.serviceRequirement",
   "updateAppealVerdict.serviceStatus",
+]
+`;
+
+exports[`GraphQL operations select these field paths UpdateAppealVerdictAcquittal 1`] = `
+Array [
+  "updateAppealVerdictAcquittal.defendantId",
+  "updateAppealVerdictAcquittal.id",
+  "updateAppealVerdictAcquittal.isAcquittedByPublicProsecutionOffice",
 ]
 `;
 

@@ -62,4 +62,7 @@ export class AppealVerdict {
 
   @Field(() => String, { nullable: true })
   readonly deliveredToDefenderNationalId?: string
+
+  @Field(() => Boolean, { nullable: true })
+  readonly isAcquittedByPublicProsecutionOffice?: boolean
 }
