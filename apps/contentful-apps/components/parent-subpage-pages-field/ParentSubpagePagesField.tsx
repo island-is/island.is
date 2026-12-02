@@ -54,11 +54,21 @@ export const ParentSubpagePagesField = () => {
   const [isBusy, setIsBusy] = useState(false)
   const [hasLoadFailed, setHasLoadFailed] = useState(false)
   const [isDisabled, setIsDisabled] = useState(sdk.field.getIsDisabled())
+  const [childDisplayField, setChildDisplayField] = useState<string>()
   const fetchCounter = useRef(0)
 
   useEffect(() => {
     return sdk.field.onIsDisabledChanged(setIsDisabled)
   }, [sdk.field])
+
+  // The subpage content type's "Entry title" field, so cards show what Contentful shows
+  useEffect(() => {
+    if (!config) return
+    cma.contentType
+      .get({ contentTypeId: config.childContentTypeId })
+      .then((contentType) => setChildDisplayField(contentType.displayField))
+      .catch(() => setChildDisplayField(undefined))
+  }, [cma.contentType, config])
 
   useEffect(() => {
     sdk.window.startAutoResizer()
@@ -169,11 +179,18 @@ export const ParentSubpagePagesField = () => {
     setTimeout(fetchChildren, REFETCH_DELAY_IN_MS)
   }
 
-  // The internal title, like Contentful's entry picker (project subpages have none)
-  const getTitle = (entry: EntryProps) =>
-    entry.fields.internalTitle?.[defaultLocale] ||
-    entry.fields.title?.[defaultLocale] ||
-    'Untitled'
+  // The content type's "Entry title" field, the same one Contentful shows for the entry
+  const getTitle = (entry: EntryProps) => {
+    const displayField =
+      entry.sys.contentType?.sys?.id === config.childContentTypeId
+        ? childDisplayField
+        : sdk.contentType.displayField
+    return (
+      (displayField && entry.fields[displayField]?.[defaultLocale]) ||
+      entry.fields.title?.[defaultLocale] ||
+      'Untitled'
+    )
+  }
 
   const notifyResult = (result: PublishParentReferenceResult, done: string) => {
     if (result === 'published') {
