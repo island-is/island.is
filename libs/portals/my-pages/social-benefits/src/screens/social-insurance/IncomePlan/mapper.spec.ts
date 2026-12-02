@@ -44,19 +44,12 @@ describe('mapStatus', () => {
     })
 
     it.each([true, false])(
-      'shows no valid plan when TR has cancelled the plan (eligible: %s), as with no application',
+      'shows no valid plan when TR has cancelled the plan (eligible: %s)',
       (eligibleForChange) => {
         expect(
           mapStatus(
             SocialInsuranceIncomePlanStatus.CANCELLED,
             'tryggingastofnunSubmitted',
-            eligibleForChange,
-          ),
-        ).toBe('no_data')
-        expect(
-          mapStatus(
-            SocialInsuranceIncomePlanStatus.CANCELLED,
-            undefined,
             eligibleForChange,
           ),
         ).toBe('no_data')
@@ -106,7 +99,10 @@ describe('mapStatus without a submitted application', () => {
       true,
       'in_review',
     ],
+    ['completed', SocialInsuranceIncomePlanStatus.CANCELLED, true, 'no_data'],
     ['completed', undefined, undefined, 'no_data'],
+    [undefined, SocialInsuranceIncomePlanStatus.CANCELLED, true, 'no_data'],
+    [undefined, SocialInsuranceIncomePlanStatus.CANCELLED, false, 'no_data'],
     [undefined, SocialInsuranceIncomePlanStatus.ACCEPTED, true, 'accepted'],
     [undefined, SocialInsuranceIncomePlanStatus.IN_PROGRESS, true, 'in_review'],
   ] as const)(
