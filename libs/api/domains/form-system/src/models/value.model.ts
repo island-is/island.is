@@ -102,6 +102,21 @@ export class Value {
   color?: LanguageType
 }
 
+@ObjectType('FormSystemDisplayMetadata')
+export class DisplayMetadata {
+  @Field(() => String)
+  kind!: string
+
+  @Field(() => LanguageType, { nullable: true })
+  label?: LanguageType
+
+  @Field(() => LanguageType, { nullable: true })
+  subLabel?: LanguageType
+
+  @Field(() => LanguageType, { nullable: true })
+  tooltip?: LanguageType
+}
+
 @ObjectType('FormSystemValueDto')
 export class ValueDto {
   @Field(() => String, { nullable: true })
@@ -121,6 +136,9 @@ export class ValueDto {
 
   @Field(() => Value, { nullable: true })
   json?: Value
+
+  @Field(() => DisplayMetadata, { nullable: true })
+  displayMetadata?: DisplayMetadata
 
   @Field(() => [ApplicationEventDto], { nullable: 'itemsAndList' })
   events?: ApplicationEventDto[]

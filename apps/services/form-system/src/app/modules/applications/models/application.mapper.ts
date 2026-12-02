@@ -177,6 +177,7 @@ export class ApplicationMapper {
                       id: value.id,
                       order: value.order,
                       json: value.json,
+                      displayMetadata: value.displayMetadata,
                     } as ValueDto
                   }),
                 } as FieldDto

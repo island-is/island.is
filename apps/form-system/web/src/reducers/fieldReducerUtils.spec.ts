@@ -97,6 +97,34 @@ const createState = (
 const choiceField = (state: ApplicationState) =>
   state.sections[1].screens?.[0]?.fields?.[0]
 
+it('updates only the populated upload slot that received a file', () => {
+  const state = createState('FILE', 'choice')
+  state.currentSection = { index: 1, data: state.sections[1] }
+  state.currentScreen = {
+    index: 0,
+    data: state.sections[1].screens?.[0] ?? undefined,
+  }
+  const field = choiceField(state)
+  if (!field) throw new Error('Missing upload field fixture')
+  field.values = [
+    { id: 'first', json: { s3Key: ['first.pdf'] } },
+    {
+      id: 'second',
+      json: {},
+      displayMetadata: { kind: 'item', label: { en: 'Second' } },
+    },
+  ]
+
+  const updated = fieldReducer(state, {
+    type: 'SET_FILES',
+    payload: { id: field.id, valueIndex: 1, value: ['second.pdf'] },
+  })
+  expect(choiceField(updated)?.values).toEqual([
+    field.values[0],
+    { ...field.values[1], json: { s3Key: ['second.pdf'] } },
+  ])
+})
+
 it('keeps external dependents visible until the last selected repeated parent is cleared', () => {
   const state = createState(FieldTypesEnum.TEXTBOX, 'choice')
   const screen = state.currentScreen?.data

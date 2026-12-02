@@ -61,7 +61,12 @@ export const Summary = ({ state }: Props) => {
           if (!field.isRequired) continue
 
           const valueCount =
-            field.isPartOfMultiset === false
+            field.fieldType === FieldTypesEnum.FILE &&
+            field.values?.some(
+              (value) => value?.displayMetadata?.kind === 'item',
+            )
+              ? field.values.length
+              : field.isPartOfMultiset === false
               ? 1
               : Math.max(multisetValueCount, field.values?.length ?? 0)
 

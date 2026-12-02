@@ -340,15 +340,30 @@ export const setExternalServiceErrors = (
   const cleanedScreen = removeNullsDeep(screen)
 
   const sections = state.sections.map((section) => {
-    const hasMatch = section.screens?.some(
+    const previousScreen = section.screens?.find(
       (s) => s != null && s.id === screen.id,
     )
-    if (!hasMatch) return section
+    if (!previousScreen) return section
+
+    const fields = cleanedScreen.fields?.map((field) => {
+      if (!field) return field
+      const previous = previousScreen.fields?.find(
+        (item) => item?.id === field.id,
+      )
+      const values = field.values?.map((value) => {
+        if (!value?.id) return value
+        const metadata = previous?.values?.find(
+          (item) => item?.id === value.id,
+        )?.displayMetadata
+        return metadata ? { ...value, displayMetadata: metadata } : value
+      })
+      return { ...field, values }
+    })
 
     return {
       ...section,
       screens: section.screens?.map((s) =>
-        s != null && s.id === screen.id ? cleanedScreen : s,
+        s != null && s.id === screen.id ? { ...cleanedScreen, fields } : s,
       ),
     }
   })

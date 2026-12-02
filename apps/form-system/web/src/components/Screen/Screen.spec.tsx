@@ -1,6 +1,7 @@
 import { useMutation } from '@apollo/client'
 import { FormSystemDependency, FormSystemField } from '@island.is/api/schema'
 import {
+  ApplicationStatus,
   NotificationCommands,
   SectionTypes,
 } from '@island.is/form-system/enums'
@@ -49,12 +50,20 @@ jest.mock('@island.is/localization', () => ({
   }),
 }))
 jest.mock('react-intl', () => ({
+  defineMessages: (messages: Record<string, { defaultMessage: string }>) =>
+    Object.fromEntries(
+      Object.entries(messages).map(([key, message]) => [
+        key,
+        message.defaultMessage,
+      ]),
+    ),
   useIntl: () => ({ formatMessage: (message: string) => message }),
 }))
 jest.mock('@island.is/island-ui/core', () => ({
   Box: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   GridColumn: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  SkeletonLoader: () => <div data-testid="populate-skeleton" />,
   AlertMessage: ({
     type,
     title,
@@ -86,6 +95,7 @@ jest.mock('../Footer/Footer', () => ({
     externalDataAgreement,
     onConfirmPremises,
     isValidateEligibilityError,
+    hasPopulationError,
   }: ComponentProps<typeof Footer>) => {
     return externalDataAgreement ? (
       <button
@@ -94,7 +104,9 @@ jest.mock('../Footer/Footer', () => ({
       >
         Confirm
       </button>
-    ) : null
+    ) : (
+      <div data-testid="population-error" data-has-error={hasPopulationError} />
+    )
   },
 }))
 jest.mock('./components/Applicants/Applicants', () => ({
@@ -150,6 +162,7 @@ const renderScreen = (
   isMulti = true,
   fieldOverrides?: FormSystemField[],
   dependencies?: FormSystemDependency[],
+  submissionServiceUrl?: string,
 ) => {
   const fields = fieldOverrides ?? [
     field('standalone-first', false, 4),
@@ -164,12 +177,137 @@ const renderScreen = (
       currentScreen: { data: { id: 'screen', isMulti, multiMax: 3, fields } },
       currentSection: { index: 0, data: section },
       sections: [section],
-      application: { dependencies },
+      application: {
+        id: 'application',
+        status: ApplicationStatus.DRAFT,
+        submissionServiceUrl,
+        dependencies,
+      },
     },
     dispatch,
   } as unknown as ReturnType<typeof useApplicationContext>)
-  render(<Screen />)
+  return render(<Screen />)
 }
+
+it('loads each marked field and does not retry an empty successful result on rerender', async () => {
+  const first: FormSystemField = {
+    ...field('first', false),
+    fieldType: 'TEXTBOX',
+    values: [],
+    fieldSettings: { shouldPopulate: true },
+  }
+  const second = { ...first, id: 'second' }
+  const saved = {
+    ...first,
+    id: 'saved',
+    values: [{ displayMetadata: { kind: 'value' }, json: { text: 'saved' } }],
+  }
+  const normal = field('normal', false)
+  notifyExternal.mockImplementation(({ variables }) =>
+    Promise.resolve({
+      data: {
+        notifyFormSystemExternalSystem: {
+          operationSuccessful: true,
+          screen: {
+            id: 'screen',
+            fields: [{ id: variables.input.fieldId, values: [] }],
+          },
+        },
+      },
+    }),
+  )
+
+  const { rerender } = renderScreen(
+    false,
+    [first, second, saved, normal],
+    undefined,
+    'service',
+  )
+  expect(screen.getAllByTestId('populate-skeleton')).toHaveLength(2)
+  expect(screen.getByText('normal:0')).toBeTruthy()
+  await waitFor(() =>
+    expect(screen.queryAllByTestId('populate-skeleton')).toHaveLength(0),
+  )
+  const requests = notifyExternal.mock.calls.map(([{ variables }]) => ({
+    command: variables.input.command,
+    fieldId: variables.input.fieldId,
+  }))
+  expect(requests).toEqual([
+    { command: NotificationCommands.POPULATE, fieldId: 'first' },
+    { command: NotificationCommands.POPULATE, fieldId: 'second' },
+  ])
+  rerender(<Screen />)
+  expect(notifyExternal).toHaveBeenCalledTimes(2)
+})
+
+it('does not populate a marked Zendesk field', () => {
+  renderScreen(
+    false,
+    [
+      {
+        ...field('marked', false),
+        fieldType: 'TEXTBOX',
+        fieldSettings: { shouldPopulate: true },
+      },
+    ],
+    undefined,
+    'zendesk',
+  )
+  expect(screen.getByText('marked:0')).toBeTruthy()
+  expect(notifyExternal).not.toHaveBeenCalled()
+})
+
+it('blocks forward navigation after a POPULATE failure and retries only on a new screen visit', async () => {
+  notifyExternal
+    .mockResolvedValueOnce({
+      data: { notifyFormSystemExternalSystem: { operationSuccessful: false } },
+    })
+    .mockResolvedValueOnce({
+      data: {
+        notifyFormSystemExternalSystem: {
+          operationSuccessful: true,
+          screen: { id: 'screen', fields: [{ id: 'marked', values: [] }] },
+        },
+      },
+    })
+  const { rerender } = renderScreen(
+    false,
+    [
+      {
+        ...field('marked', false),
+        fieldType: 'TEXTBOX',
+        fieldSettings: { shouldPopulate: true },
+      },
+    ],
+    undefined,
+    'service',
+  )
+
+  await screen.findByRole('alert')
+  expect(
+    screen.getByTestId('population-error').getAttribute('data-has-error'),
+  ).toBe('true')
+  expect(screen.queryByRole('button', { name: 'Reyna aftur' })).toBeNull()
+  rerender(<Screen />)
+  expect(notifyExternal).toHaveBeenCalledTimes(1)
+
+  const context = useApplicationContext()
+  jest.mocked(useApplicationContext).mockReturnValue({
+    ...context,
+    state: { ...context.state, currentScreen: undefined },
+  })
+  rerender(<Screen />)
+  jest.mocked(useApplicationContext).mockReturnValue(context)
+  rerender(<Screen />)
+
+  await waitFor(() => {
+    expect(
+      screen.getByTestId('population-error').getAttribute('data-has-error'),
+    ).toBe('false')
+    expect(screen.getByText('marked:0')).toBeTruthy()
+  })
+  expect(notifyExternal).toHaveBeenCalledTimes(2)
+})
 
 it('renders only the matching repeated dependent row while retaining standalone dependents', () => {
   renderScreen(

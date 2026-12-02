@@ -20,6 +20,9 @@ export class FieldSettingsFactory {
       return undefined
     }
     let keys: string[] = ['zendeskIsCustomField', 'zendeskCustomFieldId']
+    if (typeof fieldSettings.shouldPopulate === 'boolean') {
+      keys.push('shouldPopulate')
+    }
     switch (type) {
       case FieldTypesEnum.TEXTBOX:
         keys = ['minLength', 'maxLength', 'isLarge', ...keys]

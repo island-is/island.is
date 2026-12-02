@@ -13,11 +13,13 @@ import {
   ListTypesEnum,
   NotificationCommands,
   SectionTypes,
+  supportsPopulation,
 } from '@island.is/form-system/shared'
 import { LOGGER_PROVIDER, Logger } from '@island.is/logging'
 import type { Locale } from '@island.is/shared/types'
 import { AuthDelegationType } from '@island.is/shared/types'
 import {
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -76,6 +78,8 @@ import { getOrganizationLogoUrl } from '../../../utils/organizationLogo'
 import { ApplicationPdfResponseDto } from './models/dto/applicationPdf.response.dto'
 import { FileService } from '../file/file.service'
 import { getApplicationFiles } from '../../../utils/applicationFiles'
+import { parsePopulation } from './population'
+import { DisplayMetadataDto } from './models/dto/displayMetadata.dto'
 
 @Injectable()
 export class ApplicationsService {
@@ -1171,6 +1175,7 @@ export class ApplicationsService {
         screen.fields = screen.fields?.filter(
           (field) =>
             (field.values?.length ?? 0) > 0 ||
+            field.fieldSettings?.shouldPopulate === true ||
             (field.fieldType === FieldTypesEnum.FAMILY &&
               field.fieldSettings?.familyType === FamilyTypes.CHILD),
         )
@@ -1439,13 +1444,18 @@ export class ApplicationsService {
         )
 
         const filteredScreenDto = { ...currentScreen, fields: filteredFields }
+        const populatedFieldIds = new Set(
+          application.values
+            ?.filter(({ displayMetadata }) => displayMetadata != null)
+            .map(({ fieldId }) => fieldId),
+        )
 
         await Promise.all(
           (filteredScreenDto.fields ?? [])
             .filter((field) => field.fieldType !== FieldTypesEnum.FILE)
             .map(async (field) => {
               if (
-                field.isPartOfMultiset ||
+                (field.isPartOfMultiset && !populatedFieldIds.has(field.id)) ||
                 (field.fieldType === FieldTypesEnum.FAMILY &&
                   field.fieldSettings?.familyType === FamilyTypes.CHILD)
               ) {
@@ -1674,7 +1684,9 @@ export class ApplicationsService {
   ): Promise<NotificationResponseDto> {
     const application = await this.applicationModel.findByPk(
       notificationDto.applicationId,
-      { include: [{ model: Value, as: 'values' }] },
+      notificationDto.command === NotificationCommands.POPULATE
+        ? undefined
+        : { include: [{ model: Value, as: 'values' }] },
     )
 
     if (!application) {
@@ -1710,6 +1722,24 @@ export class ApplicationsService {
     if (!submissionUrl) {
       throw new BadRequestException(
         `Form '${application.formId}' does not have a submissionServiceUrl configured`,
+      )
+    }
+
+    if (notificationDto.command === NotificationCommands.POPULATE) {
+      if (
+        !this.isFakeUserAllowed(form, user) ||
+        !this.isLoginAllowed(loginTypes, await this.getAllowedLoginTypes(form))
+      ) {
+        throw new ForbiddenException(
+          'User is not allowed to populate this form',
+        )
+      }
+      return this.populateField(
+        application,
+        form,
+        notificationDto.fieldId,
+        user,
+        loginTypes,
       )
     }
 
@@ -1797,6 +1827,170 @@ export class ApplicationsService {
     }
 
     return response
+  }
+
+  private async populateField(
+    application: Application,
+    form: Form,
+    fieldId: string | undefined,
+    user: User,
+    loginTypes: string[],
+  ): Promise<NotificationResponseDto> {
+    if (
+      application.pruned ||
+      application.status !== ApplicationStatus.DRAFT ||
+      !form.submissionServiceUrl.trim() ||
+      form.submissionServiceUrl === 'zendesk'
+    ) {
+      throw new ForbiddenException(
+        'POPULATE is not available for this application',
+      )
+    }
+
+    const definition = await this.getApplicationForm(
+      form.id,
+      application.id,
+      form.slug,
+    )
+    const dto = this.applicationMapper.mapFormToApplicationDto(
+      definition,
+      application,
+      loginTypes,
+    )
+    const screen = dto.sections
+      ?.filter((section) => !section.isHidden)
+      .flatMap((section) => section.screens ?? [])
+      .find(
+        (screen) =>
+          !screen.isHidden &&
+          screen.fields?.some((field) => field.id === fieldId),
+      )
+    const field = screen?.fields?.find((field) => field.id === fieldId)
+    if (
+      !screen ||
+      !field ||
+      field.isHidden ||
+      !field.fieldSettings?.shouldPopulate ||
+      !supportsPopulation(field) ||
+      (screen.isMulti && field.isPartOfMultiset)
+    ) {
+      throw new BadRequestException('Field is not available for POPULATE')
+    }
+
+    const hasSavedValues = (values: Value[]) =>
+      values.some(
+        ({ json, displayMetadata }) =>
+          Boolean(displayMetadata) ||
+          Object.values(json ?? {}).some((value) =>
+            Array.isArray(value)
+              ? value.length > 0
+              : value != null && value !== '' && value !== false,
+          ),
+      )
+    const values = await this.sequelize.transaction(async (transaction) => {
+      // Deduplicate simultaneous requests for the same field, not the whole screen.
+      await this.sequelize.query(
+        'SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))',
+        {
+          replacements: { key: `${application.id}:${field.id}` },
+          transaction,
+        },
+      )
+      const where = { applicationId: application.id, fieldId: field.id }
+      const loadValues = (lock = false) =>
+        this.valueModel.findAll({
+          where,
+          order: [['order', 'ASC']],
+          transaction,
+          lock: lock ? transaction.LOCK.UPDATE : undefined,
+        })
+      let rows = await loadValues()
+      if (hasSavedValues(rows)) return rows
+
+      const response = await this.notifyService.sendNotification(
+        {
+          command: NotificationCommands.POPULATE,
+          applicationId: application.id,
+          nationalId: user.nationalId,
+          actorNationalId: user.actor?.nationalId ?? user.nationalId,
+          organizationNationalId: form.organizationNationalId,
+          slug: form.slug,
+          isTest: application.isTest,
+          fieldIdentifier: field.identifier,
+        },
+        form.submissionServiceUrl,
+      )
+      if (!response.operationSuccessful || response.screenError?.hasError) {
+        throw new BadGatewayException('POPULATE service request failed')
+      }
+      const population = parsePopulation(response.population, field.fieldType)
+      const entries: {
+        json: ValueType
+        displayMetadata: DisplayMetadataDto
+      }[] = []
+      if (population.kind === 'value') {
+        entries.push({
+          json: population.value,
+          displayMetadata: { kind: 'value' },
+        })
+      } else {
+        for (const item of population.items) {
+          entries.push({
+            json: item.value,
+            displayMetadata: { kind: 'item', ...item.displayMetadata },
+          })
+        }
+      }
+
+      const draft = await this.applicationModel.findByPk(application.id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      })
+      if (!draft || draft.pruned || draft.status !== ApplicationStatus.DRAFT) {
+        throw new ConflictException('Application is no longer a draft')
+      }
+      rows = await loadValues(true)
+      if (!entries.length || hasSavedValues(rows)) return rows
+
+      return Promise.all(
+        entries.map(async ({ json, displayMetadata }, order) => {
+          const existing = rows[order]
+          if (existing) {
+            return existing.update(
+              { json, displayMetadata, order },
+              { transaction },
+            )
+          }
+          return this.valueModel.create(
+            {
+              ...where,
+              fieldType: field.fieldType,
+              order,
+              json,
+              displayMetadata,
+            } as Value,
+            { transaction },
+          )
+        }),
+      )
+    })
+    return {
+      operationSuccessful: true,
+      screen: {
+        ...screen,
+        fields: [
+          {
+            ...field,
+            values: values.map(({ id, order, json, displayMetadata }) => ({
+              id,
+              order,
+              json,
+              displayMetadata,
+            })),
+          },
+        ],
+      },
+    }
   }
 
   private getDefaultScreenErrorValidate(): ValidationErrorDto {

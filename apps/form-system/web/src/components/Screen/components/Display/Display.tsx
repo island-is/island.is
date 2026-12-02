@@ -11,6 +11,8 @@ import {
   PhoneNumberDisplay,
 } from '@island.is/form-system/ui'
 import { Box } from '@island.is/island-ui/core'
+import { populatedItemField } from '../Field/populatedItemField'
+import { hasError } from '../../../../utils/validation'
 
 interface Props {
   field: FormSystemField
@@ -46,6 +48,10 @@ export const Display = ({
   valueIndex = 0,
   requiredMissing = false,
 }: Props) => {
+  const items =
+    field.values?.flatMap((value, index) =>
+      value?.displayMetadata?.kind === 'item' ? [{ value, index }] : [],
+    ) ?? []
   const fieldItems = {
     item: field,
     valueIndex,
@@ -61,7 +67,29 @@ export const Display = ({
 
   return (
     <Box paddingLeft={2} marginTop={1}>
-      {<FieldComponent {...fieldItems} />}
+      {items.length > 0 ? (
+        items.map(({ value, index }) => {
+          const item = populatedItemField(field, index)
+          return (
+            <FieldComponent
+              key={value.id ?? index}
+              item={
+                field.fieldType === FieldTypesEnum.FILE
+                  ? { ...item, values: [value] }
+                  : item
+              }
+              valueIndex={index}
+              requiredMissing={
+                field.fieldType === FieldTypesEnum.FILE
+                  ? Boolean(field.isRequired) && hasError(field, index)
+                  : requiredMissing
+              }
+            />
+          )
+        })
+      ) : (
+        <FieldComponent {...fieldItems} />
+      )}
     </Box>
   )
 }

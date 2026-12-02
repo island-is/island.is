@@ -5,6 +5,7 @@ import {
   FamilyTypes,
   FieldTypesEnum,
   FormStatus,
+  NotificationCommands,
   SectionTypes,
 } from '@island.is/form-system/shared'
 import { Transaction } from 'sequelize'
@@ -16,6 +17,140 @@ import { AuthDelegationType } from '@island.is/shared/types'
 import type { Locale } from '@island.is/shared/types'
 import { Value } from './models/value.model'
 import { ApplicationMapper } from './models/application.mapper'
+import { BadRequestException } from '@nestjs/common'
+
+describe('ApplicationsService POPULATE', () => {
+  const setup = (population: unknown) => {
+    const user: User = {
+      nationalId: '0101307789',
+      scope: [],
+      authorization: '',
+      client: 'test',
+    }
+    const application = {
+      id: 'application-id',
+      formId: 'form-id',
+      status: ApplicationStatus.DRAFT,
+      nationalId: user.nationalId,
+      actorNationalId: user.nationalId,
+    }
+    const form = {
+      id: application.formId,
+      slug: 'form',
+      submissionServiceUrl: '/service',
+      delegations: [],
+    }
+    const field = {
+      id: 'field-id',
+      identifier: 'documents',
+      fieldType: FieldTypesEnum.FILE,
+      fieldSettings: { shouldPopulate: true },
+    }
+    const rows: unknown[] = []
+    const create = jest.fn(async (value) => {
+      const row = { ...value, id: `row-${rows.length}` }
+      rows.push(row)
+      return row
+    })
+    const sendNotification = jest.fn().mockResolvedValue({
+      operationSuccessful: true,
+      population,
+    })
+    const service = Object.assign(
+      Object.create(ApplicationsService.prototype),
+      {
+        applicationModel: {
+          findByPk: jest.fn().mockResolvedValue(application),
+        },
+        formModel: { findByPk: jest.fn().mockResolvedValue(form) },
+        getLoginTypes: jest.fn().mockResolvedValue(['individual']),
+        getAllowedLoginTypes: jest.fn().mockResolvedValue(['individual']),
+        getApplicationForm: jest.fn().mockResolvedValue(form),
+        applicationMapper: {
+          mapFormToApplicationDto: jest.fn().mockReturnValue({
+            sections: [{ screens: [{ id: 'screen-id', fields: [field] }] }],
+          }),
+        },
+        sequelize: {
+          query: jest.fn().mockResolvedValue([]),
+          transaction: jest.fn((callback) =>
+            callback({ LOCK: { UPDATE: 'UPDATE' } }),
+          ),
+        },
+        valueModel: { findAll: jest.fn(async () => [...rows]), create },
+        notifyService: { sendNotification },
+      },
+    ) as ApplicationsService
+    const run = (fieldId = field.id) =>
+      service.notifyExternalService(
+        {
+          command: NotificationCommands.POPULATE,
+          fieldId,
+          applicationId: application.id,
+          nationalId: '',
+          actorNationalId: '',
+          organizationNationalId: '',
+          slug: '',
+          isTest: false,
+        },
+        user,
+      )
+
+    return { run, create, sendNotification }
+  }
+
+  it('saves an ordered, empty value row per upload slot and reuses it on later requests', async () => {
+    const { run, create, sendNotification } = setup({
+      kind: 'items',
+      items: ['One', 'Two'].map((name) => ({
+        displayMetadata: { label: { en: name } },
+      })),
+    })
+    const first = await run()
+    const second = await run()
+    expect(second).toEqual(first)
+    expect(sendNotification).toHaveBeenCalledTimes(1)
+    expect(sendNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        command: 'POPULATE',
+        fieldIdentifier: 'documents',
+      }),
+      '/service',
+    )
+    expect(
+      create.mock.calls.map(([row]) => ({
+        order: row.order,
+        json: row.json,
+        displayMetadata: row.displayMetadata,
+      })),
+    ).toEqual([
+      {
+        order: 0,
+        json: {},
+        displayMetadata: { kind: 'item', label: { is: '', en: 'One' } },
+      },
+      {
+        order: 1,
+        json: {},
+        displayMetadata: { kind: 'item', label: { is: '', en: 'Two' } },
+      },
+    ])
+  })
+
+  it('does not persist empty successes or call the provider for an unrelated field', async () => {
+    const { run, create, sendNotification } = setup({
+      kind: 'items',
+      items: [],
+    })
+    await expect(run('unrelated-field')).rejects.toBeInstanceOf(
+      BadRequestException,
+    )
+    await expect(run()).resolves.toMatchObject({ operationSuccessful: true })
+    await expect(run()).resolves.toMatchObject({ operationSuccessful: true })
+    expect(sendNotification).toHaveBeenCalledTimes(2)
+    expect(create).not.toHaveBeenCalled()
+  })
+})
 
 describe('ApplicationsService.deleteApplication', () => {
   const setup = () => {

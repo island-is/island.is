@@ -4,6 +4,9 @@ import { ListItem } from './listItem.model'
 
 @ObjectType('FormSystemFieldSettings')
 export class FieldSettings {
+  @Field(() => Boolean, { nullable: true })
+  shouldPopulate?: boolean
+
   @Field(() => Int, { nullable: true })
   minValue?: number
 

@@ -23,6 +23,7 @@ const field = node.extend({
   fieldSettings: z
     .object({
       subLabel: language.nullish(),
+      shouldPopulate: z.boolean().nullish(),
     })
     .passthrough()
     .nullish(),

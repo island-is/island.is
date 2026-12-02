@@ -29,7 +29,10 @@ export const Checkbox = ({ item, valueIndex = 0, dispatch }: Props) => {
   const { lang } = useLocale()
   const tooltipText = item.tooltip?.[lang]?.trim()
   const tooltip = tooltipText ? <FieldTooltip text={tooltipText} /> : undefined
-  const subLabelText = isLarge ? subLabel?.[lang]?.trim() : undefined
+  const subLabelText =
+    isLarge || item.values?.[valueIndex]?.displayMetadata?.kind === 'item'
+      ? subLabel?.[lang]?.trim()
+      : undefined
 
   return (
     <Controller

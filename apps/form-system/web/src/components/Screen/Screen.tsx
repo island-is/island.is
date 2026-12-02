@@ -12,6 +12,7 @@ import {
   Box,
   Button,
   GridColumn,
+  SkeletonLoader,
   Text,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
@@ -25,6 +26,8 @@ import { ExternalData } from './components/ExternalData/ExternalData'
 import { Field } from './components/Field/Field'
 import { Payment } from './components/Payment/Payment'
 import { Summary } from './components/Summary/Summary'
+import { usePopulateFields } from './usePopulateFields'
+import { m as webMessages } from '../../lib/messages'
 
 export const Screen = () => {
   const { state, dispatch, validateEligibility } = useApplicationContext()
@@ -42,6 +45,7 @@ export const Screen = () => {
       ) ?? [],
     [currentScreen?.data?.fields],
   )
+  const population = usePopulateFields(visibleFields)
 
   const [numberOfItems, setNumberOfItems] = useState(1)
   const multisetFields = isMulti
@@ -195,6 +199,24 @@ export const Screen = () => {
         )
       : undefined
     if (hiddenFields?.has(field.id)) return null
+    const status = population.statusFor(field)
+    if (status === 'loading') {
+      return (
+        <Box marginTop={4} aria-busy>
+          <SkeletonLoader height={56} />
+        </Box>
+      )
+    }
+    if (status === 'failed') {
+      return (
+        <Box marginTop={4}>
+          <AlertMessage
+            type="error"
+            title={formatMessage(webMessages.populateFailed)}
+          />
+        </Box>
+      )
+    }
     const showGroupNumber =
       isMulti &&
       numberOfItems > 1 &&
@@ -326,6 +348,12 @@ export const Screen = () => {
       <Footer
         externalDataAgreement={externalDataAgreement}
         isValidateEligibilityError={hasValidateEligibilityError}
+        isPopulating={visibleFields.some(
+          (field) => population.statusFor(field) === 'loading',
+        )}
+        hasPopulationError={visibleFields.some(
+          (field) => population.statusFor(field) === 'failed',
+        )}
         onConfirmPremises={confirmPremises}
       />
     </Box>

@@ -1,9 +1,15 @@
-import { Action, ApplicationState } from '@island.is/form-system/ui'
+import {
+  Action,
+  applyDependencyVisibility,
+  ApplicationState,
+} from '@island.is/form-system/ui'
 import { setFieldValue } from './fieldReducerUtils'
 import { setError } from './reducerUtils'
+import { updatePaymentSectionVisibility } from '../utils/payment'
 import {
   FormSystemListItem,
   FormSystemLanguageType,
+  FormSystemScreen,
   FormSystemValueDto,
 } from '@island.is/api/schema'
 
@@ -12,6 +18,10 @@ export const fieldReducer = (
   action: Action,
 ): ApplicationState => {
   switch (action.type) {
+    case 'APPLY_POPULATED_VALUES': {
+      const { id, screenId, values } = action.payload
+      return setFieldValues(state, id, values, screenId)
+    }
     case 'SET_FIELD_VALUES': {
       const { id, values } = action.payload
       return setFieldValues(state, id, values)
@@ -121,8 +131,8 @@ export const fieldReducer = (
       return setMultipleFieldValues(state, id, value, valueIndex)
     }
     case 'SET_FILES': {
-      const { value, id } = action.payload
-      return setFieldValue(state, 's3Key', id, value)
+      const { value, id, valueIndex } = action.payload
+      return setFieldValue(state, 's3Key', id, value, valueIndex)
     }
     case 'SET_PAYMENT_QUANTITY': {
       const { value, id } = action.payload
@@ -141,8 +151,54 @@ const setFieldValues = (
   state: ApplicationState,
   fieldId: string,
   values: FormSystemValueDto[],
+  screenId?: string,
 ): ApplicationState => {
   const currentScreen = state.currentScreen
+  if (screenId) {
+    const visibility = applyDependencyVisibility(
+      state.sections.map((section) => ({
+        ...section,
+        screens: section.screens?.map((screen) =>
+          screen?.id !== screenId
+            ? screen
+            : {
+                ...screen,
+                fields: screen.fields?.map((field) =>
+                  field?.id === fieldId ? { ...field, values } : field,
+                ),
+              },
+        ),
+      })),
+      state.application.dependencies ?? [],
+    )
+    const sections = updatePaymentSectionVisibility(
+      visibility.sections,
+      state.application.hasPayment,
+    )
+    return {
+      ...state,
+      sections,
+      screens: sections
+        .flatMap((section) => section.screens ?? [])
+        .filter((screen): screen is FormSystemScreen => screen != null),
+      application: {
+        ...state.application,
+        sections,
+        dependencies: visibility.dependencies,
+      },
+      currentSection: {
+        ...state.currentSection,
+        data: sections[state.currentSection.index],
+      },
+      currentScreen: currentScreen && {
+        ...currentScreen,
+        data:
+          sections[state.currentSection.index]?.screens?.[
+            currentScreen.index
+          ] ?? undefined,
+      },
+    }
+  }
   if (!currentScreen?.data) return state
 
   const updatedScreen = {

@@ -1,4 +1,5 @@
 import { FormSystemField } from '@island.is/api/schema'
+import { supportsPopulation } from '@island.is/form-system/shared'
 import { FieldTypesEnum } from '@island.is/form-system/ui'
 import {
   Box,
@@ -43,6 +44,14 @@ export const FieldContent = ({
   const { fieldType } = currentItem
   const hasZendeskSettings = control.form.submissionServiceUrl === 'zendesk'
   const showIdentifier = control.form.submissionServiceUrl !== 'zendesk'
+  const screen = control.form.screens?.find(
+    (screen) => screen?.id === currentItem.screenId,
+  )
+  const hasService = Boolean(control.form.submissionServiceUrl?.trim())
+  const showPopulate =
+    !hasZendeskSettings &&
+    supportsPopulation(currentItem) &&
+    !(screen?.isMulti && currentItem.isPartOfMultiset)
 
   if (inListBuilder) {
     return <ListBuilder />
@@ -53,6 +62,27 @@ export const FieldContent = ({
       <Stack space={2}>
         <BaseInput />
         <FieldSettings />
+        {showPopulate && (
+          <Checkbox
+            name="shouldPopulate"
+            label="Sækja gögn þegar síða opnast (POPULATE)"
+            checked={currentItem.fieldSettings?.shouldPopulate ?? false}
+            disabled={
+              control.isReadOnly ||
+              (!hasService && !currentItem.fieldSettings?.shouldPopulate)
+            }
+            onChange={(event) =>
+              controlDispatch({
+                type: 'SET_ANY_FIELD_SETTING',
+                payload: {
+                  property: 'shouldPopulate',
+                  value: event.target.checked,
+                  update: updateActiveItem,
+                },
+              })
+            }
+          />
+        )}
         <Divider />
         <Box display="flex" alignItems="center">
           <Checkbox

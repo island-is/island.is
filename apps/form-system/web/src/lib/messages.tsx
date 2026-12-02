@@ -1,6 +1,11 @@
 import { defineMessages } from 'react-intl'
 
 export const m = defineMessages({
+  populateFailed: {
+    id: 'form.system:populateFailed',
+    defaultMessage: 'Ekki tókst að sækja gögn fyrir þennan reit.',
+    description: 'Error when populating an application field fails',
+  },
   loginMessage: {
     id: 'form.system:loginLoading',
     defaultMessage: 'Er að vinna í innskráningu',
