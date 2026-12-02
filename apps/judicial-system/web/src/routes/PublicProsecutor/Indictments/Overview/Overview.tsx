@@ -312,8 +312,9 @@ export const Overview = () => {
       )
     }
 
-    const confirmedAppealVerdicts =
-      await confirmAppealVerdictServiceDecision(workingCase.id)
+    const confirmedAppealVerdicts = await confirmAppealVerdictServiceDecision(
+      workingCase.id,
+    )
 
     if (!confirmedAppealVerdicts) {
       return

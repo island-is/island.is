@@ -11,10 +11,7 @@ jest.mock('./updateAppealVerdict.generated', () => ({
 }))
 
 jest.mock('./sendAppealVerdictToService.generated', () => ({
-  useSendAppealVerdictToServiceMutation: () => [
-    jest.fn(),
-    { loading: false },
-  ],
+  useSendAppealVerdictToServiceMutation: () => [jest.fn(), { loading: false }],
 }))
 
 jest.mock('./syncAppealVerdictServiceStatuses.generated', () => ({
