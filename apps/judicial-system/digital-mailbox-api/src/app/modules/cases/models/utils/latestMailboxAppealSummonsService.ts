@@ -1,26 +1,22 @@
 import { InternalCaseResponse } from '../internal/internalCase.response'
 
-type AppealSummonsService = {
-  defendantId?: string
-  civilClaimantId?: string
-  sentToServiceDate: Date
-  externalPoliceDocumentId?: string
-  serviceStatus?: string
-}
+type AppealSummonsService = NonNullable<
+  NonNullable<
+    NonNullable<InternalCaseResponse['verdictAppealCase']>['appealSummonses']
+  >[number]['services']
+>[number]
 
 // Keep a single source of truth for mailbox service presence:
 // external police document must exist, and newest sent-to-service date wins.
-export const latestMailboxAppealSummonsService = <
-  TService extends AppealSummonsService,
->(
+export const latestMailboxAppealSummonsService = (
   internalCase: Pick<InternalCaseResponse, 'verdictAppealCase'>,
-  matchesParty: (service: TService) => boolean,
-): TService | undefined => {
+  matchesParty: (service: AppealSummonsService) => boolean,
+): AppealSummonsService | undefined => {
   return (
     (internalCase.verdictAppealCase?.appealSummonses ?? [])
       .flatMap((summons) => summons.services ?? [])
       .filter(
-        (service): service is TService =>
+        (service) =>
           Boolean(service.externalPoliceDocumentId) && matchesParty(service),
       )
       .sort(
