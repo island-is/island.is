@@ -177,7 +177,7 @@ export const Overview = () => {
       })
     }
 
-    void sync()
+    sync()
 
     return () => {
       cancelled = true
@@ -218,7 +218,7 @@ export const Overview = () => {
       )
     }
 
-    void sync()
+    sync()
 
     return () => {
       cancelled = true
@@ -358,7 +358,7 @@ export const Overview = () => {
       appealVerdictFooterActions.push({
         text: appealVerdictStrings.correctDecision,
         onClick: () => {
-          void correctAppealVerdictDecision()
+          correctAppealVerdictDecision()
         },
         variant: 'ghost',
         disabled: isAppealVerdictConfirmBusy,

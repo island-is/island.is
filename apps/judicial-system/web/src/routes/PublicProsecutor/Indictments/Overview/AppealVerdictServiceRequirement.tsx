@@ -148,7 +148,7 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
                   }
                   disabled={isDisabled}
                   onChange={() => {
-                    void save({
+                    save({
                       defendantId: defendant.id,
                       serviceRequirement: ServiceRequirement.NOT_APPLICABLE,
                     })
@@ -163,7 +163,7 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
                   checked={serviceRequirement === ServiceRequirement.REQUIRED}
                   disabled={isDisabled}
                   onChange={() => {
-                    void save({
+                    save({
                       defendantId: defendant.id,
                       serviceRequirement: ServiceRequirement.REQUIRED,
                     })
@@ -180,7 +180,7 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
                   }
                   disabled={isDisabled}
                   onChange={() => {
-                    void save({
+                    save({
                       defendantId: defendant.id,
                       serviceRequirement: ServiceRequirement.NOT_REQUIRED,
                     })
@@ -210,7 +210,7 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
                         checked={appealVerdict?.appealDecision === decision}
                         disabled={isDisabled}
                         onChange={() => {
-                          void save({
+                          save({
                             defendantId: defendant.id,
                             // Partial field writes still carry the requirement
                             // they assume so a lagged earlier save cannot clear
@@ -251,7 +251,7 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
                         checked: selected.includes(checkbox.value),
                         disabled: isDisabled,
                         onChange: (checked: boolean) => {
-                          void save({
+                          save({
                             defendantId: defendant.id,
                             // Partial field writes still carry the requirement
                             // they assume so a lagged earlier save cannot clear
