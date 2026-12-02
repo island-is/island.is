@@ -189,7 +189,6 @@ export class AppealVerdictController {
         theCase,
         defendantId,
         dto,
-        user,
         transaction,
       ),
       caseId,

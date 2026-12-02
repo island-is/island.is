@@ -245,7 +245,6 @@ export class AppealVerdictService {
     theCase: Case,
     defendantId: string,
     dto: UpdateAppealVerdictDto,
-    _user: User,
     transaction: Transaction,
   ): Promise<AppealVerdict> {
     const appealCase = theCase.verdictAppealCase
@@ -284,6 +283,14 @@ export class AppealVerdictService {
     if (existing?.externalPoliceDocumentId) {
       throw new BadRequestException(
         `Appeal verdict for defendant ${defendantId} has already been sent to service and can no longer be updated`,
+      )
+    }
+
+    // Confirmation locks the decision until staff clear it via correct-decision.
+    // The UI disables radios after confirm; this keeps a direct PATCH honest too.
+    if (existing?.serviceDecisionConfirmedDate) {
+      throw new BadRequestException(
+        `Appeal verdict for defendant ${defendantId} has a confirmed service decision and can no longer be updated`,
       )
     }
 

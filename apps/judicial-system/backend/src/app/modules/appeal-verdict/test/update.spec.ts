@@ -288,6 +288,23 @@ describe('AppealVerdictController - Update', () => {
     expect(mockAppealVerdictRepositoryService.create).not.toHaveBeenCalled()
   })
 
+  it('rejects update when the service decision is confirmed', async () => {
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValue({
+      id: appealVerdictId,
+      defendantId,
+      serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+      serviceDecisionConfirmedDate: new Date('2026-12-02'),
+    } as AppealVerdict)
+
+    await expect(
+      update({ serviceRequirement: ServiceRequirement.REQUIRED }),
+    ).rejects.toBeInstanceOf(BadRequestException)
+    expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+    expect(mockAppealVerdictRepositoryService.create).not.toHaveBeenCalled()
+  })
+
   it('rejects when the defendant is not a standing appellant', async () => {
     const otherDefendantId = uuid()
 
