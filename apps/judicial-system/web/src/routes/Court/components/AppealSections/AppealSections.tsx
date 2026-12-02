@@ -30,6 +30,7 @@ import {
   withCaseLevelAppealDecision,
 } from '@island.is/judicial-system-web/src/utils/utils'
 
+import type { DebouncedAppealAnnouncement } from './useDebouncedAppealAnnouncement'
 import useDebouncedAppealAnnouncement from './useDebouncedAppealAnnouncement'
 import { appealSections as m } from './AppealSections.strings'
 import * as styles from './AppealSections.css'
@@ -93,7 +94,7 @@ const AppealSections: FC<Props> = ({
   // before it flushes text it built from the spaces.
   const handleAnnouncementBlur = (
     partyRole: AppealDecisionPartyRole,
-    input: ReturnType<typeof useDebouncedAppealAnnouncement>,
+    input: DebouncedAppealAnnouncement,
   ) => {
     const value = input.value
 
