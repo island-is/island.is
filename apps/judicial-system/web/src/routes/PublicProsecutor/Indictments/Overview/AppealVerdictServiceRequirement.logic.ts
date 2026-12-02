@@ -63,13 +63,6 @@ export const areAllAppealVerdictsDecided = (defendants: Defendant[]): boolean =>
 export const isAppealVerdictWithPolice = (defendant: Defendant): boolean =>
   Boolean(getAppealVerdict(defendant)?.externalPoliceDocumentId)
 
-const isAppealVerdictSentOrWithPolice = (
-  appealVerdict: AppealVerdict | undefined,
-): boolean =>
-  Boolean(
-    appealVerdict?.sentToServiceDate || appealVerdict?.externalPoliceDocumentId,
-  )
-
 // Defendants whose verdict should be handed to the police: REQUIRED rows that
 // have not been stamped as sent yet. Rows that only lack a police document id
 // after a successful send must not be re-queued on re-confirm.
@@ -87,24 +80,6 @@ export const getAppealVerdictDefendantIdsToServe = (
       )
     })
     .map((defendant) => defendant.id)
-
-// True only when every REQUIRED row has been handed off (or already sits with
-// the police). A leftover REQUIRED+unsent defendant keeps the section editable
-// after reload instead of locking from a co-defendant's earlier send.
-export const hasAppealVerdictBeenSent = (defendants: Defendant[]): boolean => {
-  const required = defendants.filter(
-    (defendant) =>
-      getAppealVerdict(defendant)?.serviceRequirement ===
-      ServiceRequirement.REQUIRED,
-  )
-
-  return (
-    required.length > 0 &&
-    required.every((defendant) =>
-      isAppealVerdictSentOrWithPolice(getAppealVerdict(defendant)),
-    )
-  )
-}
 
 // Staff confirmation is stored on every standing appellant's row so a reload
 // keeps the section locked without relying on browser state.

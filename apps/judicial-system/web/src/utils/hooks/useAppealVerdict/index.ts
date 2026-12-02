@@ -11,12 +11,11 @@ import { toast } from '@island.is/judicial-system-web/src/utils/toast'
 
 import { useClearAppealVerdictServiceDecisionConfirmationMutation } from './clearAppealVerdictServiceDecisionConfirmation.generated'
 import { useConfirmAppealVerdictServiceDecisionMutation } from './confirmAppealVerdictServiceDecision.generated'
-import { useSendAppealVerdictToServiceMutation } from './sendAppealVerdictToService.generated'
 import { useSyncAppealVerdictServiceStatusesMutation } from './syncAppealVerdictServiceStatuses.generated'
 import { useUpdateAppealVerdictMutation } from './updateAppealVerdict.generated'
 import { useUpdateAppealVerdictAcquittalMutation } from './updateAppealVerdictAcquittal.generated'
 
-type UpdateAppealVerdictResult =
+export type UpdateAppealVerdictResult =
   | { kind: 'ok'; appealVerdict: AppealVerdict; superseded?: boolean }
   | { kind: 'fail' }
   | { kind: 'stale' }
@@ -56,10 +55,6 @@ const setDefendantAppealVerdict = (
 const useAppealVerdict = () => {
   const [updateAppealVerdictMutation] = useUpdateAppealVerdictMutation()
   const [
-    sendAppealVerdictToServiceMutation,
-    { loading: isSendingAppealVerdictToService },
-  ] = useSendAppealVerdictToServiceMutation()
-  const [
     syncAppealVerdictServiceStatusesMutation,
     { loading: isSyncingAppealVerdictServiceStatuses },
   ] = useSyncAppealVerdictServiceStatusesMutation()
@@ -75,13 +70,13 @@ const useAppealVerdict = () => {
   // Serialize writes per defendant so the latest choice is what both the UI
   // and the database keep after overlapping radio/checkbox clicks settle.
   // Same idea as useSerializedSave; kept here so the confirmed baseline can
-  // also advance on send/status-sync (not only on field saves).
+  // also advance on confirm/status-sync (not only on field saves).
   const updateQueuesRef = useRef(new Map<string, Promise<void>>())
   const latestUpdateSeqRef = useRef(new Map<string, number>())
   const [pendingUpdateCount, setPendingUpdateCount] = useState(0)
-  // Last server-confirmed row per defendant across update/send/sync. Failed
-  // optimistic saves restore this so delivery fields from send/status sync are
-  // not dropped.
+  // Last server-confirmed row per defendant across update/confirm/sync. Failed
+  // optimistic saves restore this so delivery fields from confirm/status sync
+  // are not dropped.
   const confirmedAppealVerdictByDefendantIdRef = useRef(
     new Map<string, AppealVerdict | undefined>(),
   )
@@ -178,38 +173,6 @@ const useAppealVerdict = () => {
       return next
     },
     [rememberConfirmedAppealVerdict, updateAppealVerdictMutation],
-  )
-
-  const sendAppealVerdictToService = useCallback(
-    async (caseId: string, defendantIds: string[]) => {
-      try {
-        if (isSendingAppealVerdictToService) {
-          return undefined
-        }
-
-        const { data, errors } = await sendAppealVerdictToServiceMutation({
-          variables: { input: { caseId, defendantIds } },
-        })
-
-        if (data?.sendAppealVerdictToService && !errors) {
-          data.sendAppealVerdictToService.forEach(
-            rememberConfirmedAppealVerdict,
-          )
-
-          return data.sendAppealVerdictToService
-        }
-
-        return undefined
-      } catch {
-        toast.error('Upp kom villa við að senda dóm Landsréttar í birtingu')
-        return undefined
-      }
-    },
-    [
-      isSendingAppealVerdictToService,
-      rememberConfirmedAppealVerdict,
-      sendAppealVerdictToServiceMutation,
-    ],
   )
 
   // Called in the background (e.g. when an overview loads), so failures are
@@ -356,14 +319,12 @@ const useAppealVerdict = () => {
     updateAppealVerdict,
     updateAppealVerdictAcquittal,
     setAndSendAppealVerdictAcquittalToServer,
-    sendAppealVerdictToService,
     syncAppealVerdictServiceStatuses,
     confirmAppealVerdictServiceDecision,
     clearAppealVerdictServiceDecisionConfirmation,
     seedConfirmedAppealVerdict,
     getConfirmedAppealVerdict,
     isUpdatingAppealVerdict: pendingUpdateCount > 0,
-    isSendingAppealVerdictToService,
     isSyncingAppealVerdictServiceStatuses,
     isConfirmingAppealVerdictServiceDecision,
     isClearingAppealVerdictServiceDecisionConfirmation,

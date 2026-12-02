@@ -25,7 +25,6 @@ import { FeatureService } from '../feature/feature.service'
 import {
   ClearAppealVerdictServiceDecisionConfirmationInput,
   ConfirmAppealVerdictServiceDecisionInput,
-  SendAppealVerdictToServiceInput,
   SyncAppealVerdictServiceStatusesInput,
   UpdateAppealVerdictAcquittalInput,
   UpdateAppealVerdictInput,
@@ -68,28 +67,6 @@ export class AppealVerdictResolver {
       AuditedAction.UPDATE_APPEAL_VERDICT_SERVICE_DECISION,
       this.backendService.updateAppealVerdict(caseId, defendantId, update),
       caseId,
-    )
-  }
-
-  @Mutation(() => [AppealVerdict])
-  sendAppealVerdictToService(
-    @Args('input', { type: () => SendAppealVerdictToServiceInput })
-    input: SendAppealVerdictToServiceInput,
-    @CurrentGraphQlUser() user: User,
-  ): Promise<AppealVerdict[]> {
-    this.assertVerdictAppealsAvailable()
-
-    this.logger.debug(
-      `Sending appeal verdicts of case ${input.caseId} to service`,
-    )
-
-    return this.auditTrailService.audit(
-      user.id,
-      AuditedAction.SEND_APPEAL_VERDICT_TO_SERVICE,
-      this.backendService.sendAppealVerdictToService(input.caseId, {
-        defendantIds: input.defendantIds,
-      }),
-      input.caseId,
     )
   }
 

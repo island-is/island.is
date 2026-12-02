@@ -10,10 +10,6 @@ jest.mock('./updateAppealVerdict.generated', () => ({
   useUpdateAppealVerdictMutation: () => [mockUpdateMutation],
 }))
 
-jest.mock('./sendAppealVerdictToService.generated', () => ({
-  useSendAppealVerdictToServiceMutation: () => [jest.fn(), { loading: false }],
-}))
-
 jest.mock('./syncAppealVerdictServiceStatuses.generated', () => ({
   useSyncAppealVerdictServiceStatusesMutation: () => [
     jest.fn(),
@@ -35,9 +31,15 @@ jest.mock('./clearAppealVerdictServiceDecisionConfirmation.generated', () => ({
   ],
 }))
 
-jest.mock('./updateAppealVerdictAcquittal.generated', () => ({
-  useUpdateAppealVerdictAcquittalMutation: () => [jest.fn()],
-}))
+// Keep a mock for the acquittal mutation so this suite still runs when that
+// hook import lands. Virtual until the generated file exists on this branch.
+jest.mock(
+  './updateAppealVerdictAcquittal.generated',
+  () => ({
+    useUpdateAppealVerdictAcquittalMutation: () => [jest.fn()],
+  }),
+  { virtual: true },
+)
 
 jest.mock('@island.is/judicial-system-web/src/utils/toast', () => ({
   toast: { error: jest.fn() },

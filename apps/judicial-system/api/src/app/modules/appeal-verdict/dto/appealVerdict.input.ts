@@ -1,7 +1,5 @@
 import {
   Allow,
-  ArrayNotEmpty,
-  ArrayUnique,
   IsArray,
   IsBoolean,
   IsEnum,
@@ -48,22 +46,6 @@ export class UpdateAppealVerdictInput {
   @IsEnum(InformationForDefendant, { each: true })
   @Field(() => [InformationForDefendant], { nullable: true })
   readonly serviceInformationForDefendant?: InformationForDefendant[]
-}
-
-@InputType()
-export class SendAppealVerdictToServiceInput {
-  @Allow()
-  @IsUUID()
-  @Field(() => ID)
-  readonly caseId!: string
-
-  @Allow()
-  @IsArray()
-  @ArrayNotEmpty()
-  @ArrayUnique()
-  @IsUUID('4', { each: true })
-  @Field(() => [ID])
-  readonly defendantIds!: string[]
 }
 
 @InputType()

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import addDays from 'date-fns/addDays'
+import { GraphQLError } from 'graphql'
 import type { MockedResponse } from '@apollo/client/testing'
 import { MockedProvider } from '@apollo/client/testing'
 import { render, screen, waitFor, within } from '@testing-library/react'
@@ -28,7 +29,6 @@ import {
 } from '@island.is/judicial-system-web/src/graphql/schema'
 import { ClearAppealVerdictServiceDecisionConfirmationDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/clearAppealVerdictServiceDecisionConfirmation.generated'
 import { ConfirmAppealVerdictServiceDecisionDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/confirmAppealVerdictServiceDecision.generated'
-import { SendAppealVerdictToServiceDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/sendAppealVerdictToService.generated'
 import { SyncAppealVerdictServiceStatusesDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/syncAppealVerdictServiceStatuses.generated'
 import { UpdateAppealVerdictDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/updateAppealVerdict.generated'
 import { UpdateAppealVerdictAcquittalDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/updateAppealVerdictAcquittal.generated'
@@ -581,6 +581,7 @@ describe('PublicProsecutor Overview', () => {
         serviceInformationForDefendant: null,
         servedBy: null,
         comment: null,
+        serviceDecisionConfirmedDate: null,
       }
 
       renderOverview({
@@ -671,7 +672,7 @@ describe('PublicProsecutor Overview', () => {
       ).not.toBeInTheDocument()
     })
 
-    it('saves a radio choice and confirms a REQUIRED send', async () => {
+    it('saves a radio choice and confirms a REQUIRED decision', async () => {
       const user = userEvent.setup()
       const updatedAppealVerdict = {
         id: 'appeal_verdict_id',
@@ -686,10 +687,12 @@ describe('PublicProsecutor Overview', () => {
         serviceInformationForDefendant: null,
         servedBy: null,
         comment: null,
+        serviceDecisionConfirmedDate: null,
       }
-      const sentAppealVerdict = {
+      const confirmedAppealVerdict = {
         ...updatedAppealVerdict,
         sentToServiceDate: '2026-08-17T10:00:00.000Z',
+        serviceDecisionConfirmedDate: '2026-08-17T10:05:00.000Z',
       }
 
       renderOverview({
@@ -710,31 +713,12 @@ describe('PublicProsecutor Overview', () => {
           },
           {
             request: {
-              query: SendAppealVerdictToServiceDocument,
-              variables: {
-                input: {
-                  caseId: 'test_id',
-                  defendantIds: ['defendant_id'],
-                },
-              },
-            },
-            result: {
-              data: { sendAppealVerdictToService: [sentAppealVerdict] },
-            },
-          },
-          {
-            request: {
               query: ConfirmAppealVerdictServiceDecisionDocument,
               variables: { input: { caseId: 'test_id' } },
             },
             result: {
               data: {
-                confirmAppealVerdictServiceDecision: [
-                  {
-                    ...sentAppealVerdict,
-                    serviceDecisionConfirmedDate: '2026-08-17T10:05:00.000Z',
-                  },
-                ],
+                confirmAppealVerdictServiceDecision: [confirmedAppealVerdict],
               },
             },
           },
@@ -779,7 +763,11 @@ describe('PublicProsecutor Overview', () => {
         serviceInformationForDefendant: null,
         servedBy: null,
         comment: null,
+        serviceDecisionConfirmedDate: null,
       }
+      const updateResult = jest.fn(() => ({
+        data: { updateAppealVerdict: correctedAppealVerdict },
+      }))
 
       renderOverview({
         theCase: completedCase([
@@ -830,7 +818,7 @@ describe('PublicProsecutor Overview', () => {
                 },
               },
             },
-            result: { data: { updateAppealVerdict: correctedAppealVerdict } },
+            result: updateResult,
           },
         ],
       })
@@ -846,13 +834,17 @@ describe('PublicProsecutor Overview', () => {
 
       await user.click(notRequiredRadio)
 
+      await waitFor(() => expect(updateResult).toHaveBeenCalled())
       await waitFor(() => {
         expect(notRequiredRadio).toBeChecked()
       })
     })
 
-    it('keeps the decision unlocked when sending to service fails', async () => {
+    it('keeps the decision unlocked when confirmation fails', async () => {
       const user = userEvent.setup()
+      const confirmResult = jest.fn(() => ({
+        errors: [new GraphQLError('confirm failed')],
+      }))
 
       renderOverview({
         theCase: completedCase([
@@ -865,15 +857,10 @@ describe('PublicProsecutor Overview', () => {
         extraMocks: [
           {
             request: {
-              query: SendAppealVerdictToServiceDocument,
-              variables: {
-                input: {
-                  caseId: 'test_id',
-                  defendantIds: ['defendant_id'],
-                },
-              },
+              query: ConfirmAppealVerdictServiceDecisionDocument,
+              variables: { input: { caseId: 'test_id' } },
             },
-            error: new Error('send failed'),
+            result: confirmResult,
           },
         ],
       })
@@ -883,6 +870,7 @@ describe('PublicProsecutor Overview', () => {
       )
       await user.click(await screen.findByRole('button', { name: 'Staðfesta' }))
 
+      await waitFor(() => expect(confirmResult).toHaveBeenCalled())
       expect(
         await screen.findByRole('button', { name: 'Staðfesta ákvörðun' }),
       ).toBeEnabled()

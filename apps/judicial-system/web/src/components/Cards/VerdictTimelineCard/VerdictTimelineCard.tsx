@@ -17,6 +17,8 @@ import {
 import {
   Feature,
   getIndictmentAppealDeadline,
+  isPublicProsecutionOfficeUser,
+  isPublicProsecutionUser,
 } from '@island.is/judicial-system/types'
 import { core, errors } from '@island.is/judicial-system-web/messages'
 import BlueBox from '@island.is/judicial-system-web/src/components/BlueBox/BlueBox'
@@ -185,19 +187,31 @@ const VerdictTimelineCard: FC<Props> = (props) => {
     [verdict?.serviceRequirement],
   )
 
-  // Landsréttur birtingarákvörðun on the same top card once staff have decided
-  // (ticket: ákvörðunin sést á spjaldinu efst). Appended, never replaces the
-  // district-court verdict line.
+  // Landsréttur birtingarákvörðun on the same top card once staff have
+  // confirmed it. Same audience as the service banners: PPO staff and
+  // public-prosecutor office prosecutors. Defenders and Landsréttur also load
+  // appealVerdicts, but are not shown this line. Draft radio choices must not
+  // show here. Appended, never replaces the district-court verdict line.
   const appealVerdict = defendant.appealVerdicts?.[0]
+  const canSeeAppealVerdictServiceDecision =
+    isPublicProsecutionOfficeUser(user) || isPublicProsecutionUser(user)
   const appealVerdictServiceRequirementText = useMemo(() => {
+    if (!canSeeAppealVerdictServiceDecision) {
+      return null
+    }
+
     const requirement = appealVerdict?.serviceRequirement
-    if (!requirement) {
+    if (!appealVerdict?.serviceDecisionConfirmedDate || !requirement) {
       return null
     }
 
     const text = getServiceRequirementText(requirement)
     return text ? `Dómur Landsréttar: ${text}` : null
-  }, [appealVerdict?.serviceRequirement])
+  }, [
+    appealVerdict?.serviceDecisionConfirmedDate,
+    appealVerdict?.serviceRequirement,
+    canSeeAppealVerdictServiceDecision,
+  ])
 
   const textItems = useMemo(() => {
     const items: VerdictTimelineItem[] = []

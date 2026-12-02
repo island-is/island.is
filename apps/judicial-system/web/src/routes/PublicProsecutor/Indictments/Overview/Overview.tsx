@@ -87,14 +87,12 @@ export const Overview = () => {
   const { syncAppealSummonsServiceStatuses } = useAppealSummons()
   const {
     updateAppealVerdict,
-    sendAppealVerdictToService,
     syncAppealVerdictServiceStatuses,
     confirmAppealVerdictServiceDecision,
     clearAppealVerdictServiceDecisionConfirmation,
     seedConfirmedAppealVerdict,
     getConfirmedAppealVerdict,
     isUpdatingAppealVerdict,
-    isSendingAppealVerdictToService,
     isConfirmingAppealVerdictServiceDecision,
     isClearingAppealVerdictServiceDecisionConfirmation,
   } = useAppealVerdict()
@@ -110,8 +108,6 @@ export const Overview = () => {
     ModalId | undefined
   >()
 
-  const [isCorrectingAppealVerdict, setIsCorrectingAppealVerdict] =
-    useState(false)
   const [isAppealVerdictModalVisible, setIsAppealVerdictModalVisible] =
     useState(false)
 
@@ -174,7 +170,7 @@ export const Overview = () => {
       })
     }
 
-    void sync()
+    sync()
 
     return () => {
       cancelled = true
@@ -215,7 +211,7 @@ export const Overview = () => {
       )
     }
 
-    void sync()
+    sync()
 
     return () => {
       cancelled = true
@@ -266,7 +262,6 @@ export const Overview = () => {
   // disabled per row.
   const isAppealVerdictDecisionLocked =
     allAppealVerdictsDecided &&
-    !isCorrectingAppealVerdict &&
     hasAppealVerdictServiceDecisionBeenConfirmed(appealVerdictDefendants)
   // Offer correct-decision while any defendant is still correctable. Radios for
   // defendants already with the police stay disabled per row.
@@ -280,7 +275,6 @@ export const Overview = () => {
   )
   const isAppealVerdictConfirmBusy =
     isUpdatingAppealVerdict ||
-    isSendingAppealVerdictToService ||
     isConfirmingAppealVerdictServiceDecision ||
     isClearingAppealVerdictServiceDecisionConfirmation
 
@@ -290,25 +284,7 @@ export const Overview = () => {
       return
     }
 
-    if (appealVerdictIdsToServe.length > 0) {
-      const sentAppealVerdicts = await sendAppealVerdictToService(
-        workingCase.id,
-        appealVerdictIdsToServe,
-      )
-
-      if (!sentAppealVerdicts) {
-        return
-      }
-
-      setWorkingCase((previous) =>
-        sentAppealVerdicts.reduce(
-          (updated, appealVerdict) =>
-            mergeAppealVerdict(updated, appealVerdict),
-          previous,
-        ),
-      )
-    }
-
+    // Confirm also hands unsent REQUIRED rows to service in one backend call.
     const confirmedAppealVerdicts = await confirmAppealVerdictServiceDecision(
       workingCase.id,
     )
@@ -323,7 +299,6 @@ export const Overview = () => {
         previous,
       ),
     )
-    setIsCorrectingAppealVerdict(false)
     setIsAppealVerdictModalVisible(false)
   }
 
@@ -345,7 +320,6 @@ export const Overview = () => {
         previous,
       ),
     )
-    setIsCorrectingAppealVerdict(true)
   }
 
   const appealVerdictFooterActions: FormFooterAction[] = []
@@ -355,7 +329,7 @@ export const Overview = () => {
       appealVerdictFooterActions.push({
         text: appealVerdictStrings.correctDecision,
         onClick: () => {
-          void correctAppealVerdictDecision()
+          correctAppealVerdictDecision()
         },
         variant: 'ghost',
         disabled: isAppealVerdictConfirmBusy,
@@ -576,7 +550,7 @@ export const Overview = () => {
               disabled={
                 !isStaff ||
                 isAppealVerdictDecisionLocked ||
-                isSendingAppealVerdictToService
+                isConfirmingAppealVerdictServiceDecision
               }
               updateAppealVerdict={updateAppealVerdict}
               seedConfirmedAppealVerdict={seedConfirmedAppealVerdict}
@@ -638,7 +612,8 @@ export const Overview = () => {
               text: appealVerdictStrings.confirm,
               icon: 'checkmark',
               isLoading:
-                isSendingAppealVerdictToService || isUpdatingAppealVerdict,
+                isConfirmingAppealVerdictServiceDecision ||
+                isUpdatingAppealVerdict,
               onClick: confirmAppealVerdictDecision,
             },
           ]}
