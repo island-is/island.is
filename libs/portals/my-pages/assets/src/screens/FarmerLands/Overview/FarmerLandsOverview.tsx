@@ -36,7 +36,11 @@ export const FarmerLandsOverview = () => {
   return (
     <IntroWrapper
       title={m.farmerLands}
-      introComponent={<Markdown>{formatMessage(fm.overviewIntro)}</Markdown>}
+      introComponent={
+        <Markdown options={{ space: 2 }}>
+          {formatMessage(fm.overviewIntro)}
+        </Markdown>
+      }
       serviceProvider={{
         slug: ATVINNUVEGARADUNEYTID_SLUG,
         tooltip: formatMessage(m.farmerLandTooltip),
