@@ -20,6 +20,7 @@ import { SortableEntryCard } from '../sortable/SortableEntryCard'
 import {
   type EntryLink,
   getEntryStatus,
+  isNotFoundError,
   PARENT_SUBPAGE_CONFIG,
   toEntryLink,
 } from './config'
@@ -269,18 +270,26 @@ export const ParentSubpagePagesField = () => {
         child.fields[config.parentReferenceFieldId]?.[defaultLocale]?.sys?.id
 
       if (currentParentId && currentParentId !== parentId) {
+        // A deleted parent leaves nothing to move the subpage from
         const currentParent = await cma.entry
           .get({ entryId: currentParentId })
-          .catch(() => null)
-        const confirmed = await sdk.dialogs.openConfirm({
-          title: 'Move subpage',
-          message: `"${getTitle(child)}" is a subpage of "${
-            currentParent ? getTitle(currentParent) : currentParentId
-          }". Do you want to move it here? It moves on the website right away.`,
-          confirmLabel: 'Move here',
-          cancelLabel: 'Cancel',
-        })
-        if (!confirmed) return
+          .catch((error) => {
+            if (isNotFoundError(error)) return null
+            throw error
+          })
+        if (currentParent) {
+          const confirmed = await sdk.dialogs.openConfirm({
+            title: 'Move subpage',
+            message: `"${getTitle(child)}" is a subpage of "${getTitle(
+              currentParent,
+            )}"${
+              currentParent.sys.archivedVersion ? ' (archived)' : ''
+            }. Do you want to move it here? It moves on the website right away.`,
+            confirmLabel: 'Move here',
+            cancelLabel: 'Cancel',
+          })
+          if (!confirmed) return
+        }
       }
 
       const result = await publishParentReference({
