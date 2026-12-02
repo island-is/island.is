@@ -1,15 +1,12 @@
 import { HealthDirectorateClientModule } from '@island.is/clients/health-directorate'
 import { IdentityClientModule } from '@island.is/clients/identity'
 import { CmsTranslationsModule } from '@island.is/cms-translations'
-import { CibaClient } from '@island.is/auth/step-up'
-import type { ConfigType } from '@island.is/nest/config'
+import { CibaClientModule } from '@island.is/auth/step-up'
+import { IdsClientConfig, type ConfigType } from '@island.is/nest/config'
 import { FeatureFlagModule } from '@island.is/nest/feature-flags'
 import { Module } from '@nestjs/common'
 import { HealthDirectorateService } from './health-directorate.service'
-import {
-  MEDICINE_DELEGATION_CIBA_CLIENT,
-  MedicineDelegationStepUpService,
-} from './medicine-delegation-step-up.service'
+import { MedicineDelegationStepUpService } from './medicine-delegation-step-up.service'
 import { MedicineDelegationStepUpConfig } from './medicineDelegationStepUp.config'
 import {
   HealthConversationOrganizationResolver,
@@ -28,6 +25,19 @@ import { TreatmentsResolver } from './resolvers/treatments.resolver'
     IdentityClientModule,
     FeatureFlagModule,
     CmsTranslationsModule,
+    CibaClientModule.register({
+      inject: [IdsClientConfig.KEY, MedicineDelegationStepUpConfig.KEY],
+      useFactory: (
+        ids: ConfigType<typeof IdsClientConfig>,
+        config: ConfigType<typeof MedicineDelegationStepUpConfig>,
+      ) => ({
+        issuer: ids.issuer,
+        clientId: ids.clientId,
+        clientSecret: ids.clientSecret,
+        scope: config.scope,
+        requiredAcr: config.requiredAcr,
+      }),
+    }),
   ],
   providers: [
     HealthConversationsResolver,
@@ -40,18 +50,6 @@ import { TreatmentsResolver } from './resolvers/treatments.resolver'
     TreatmentsResolver,
     HealthDirectorateService,
     MedicineDelegationStepUpService,
-    {
-      provide: MEDICINE_DELEGATION_CIBA_CLIENT,
-      useFactory: (config: ConfigType<typeof MedicineDelegationStepUpConfig>) =>
-        new CibaClient({
-          issuer: config.issuer,
-          clientId: config.clientId,
-          clientSecret: config.clientSecret,
-          scope: config.scope,
-          requiredAcr: config.requiredAcr,
-        }),
-      inject: [MedicineDelegationStepUpConfig.KEY],
-    },
   ],
 })
 export class HealthDirectorateModule {}
