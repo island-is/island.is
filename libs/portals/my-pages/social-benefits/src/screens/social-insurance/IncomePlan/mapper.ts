@@ -40,10 +40,17 @@ export const mapStatus = (
           return 'in_progress'
       }
     }
-    //Application system has submitted the application, or the service provider has received it
+    //Application system has submitted the application, or the service provider has received it.
+    //TR never moves income plan applications out of these states, so TR's status decides once it has a plan.
     case 'tryggingastofnunSubmitted':
     case 'tryggingastofnunInReview': {
-      return 'in_review'
+      switch (status) {
+        case SocialInsuranceIncomePlanStatus.ACCEPTED:
+        case SocialInsuranceIncomePlanStatus.CANCELLED:
+          return checkCompletedIsEligible(status, eligibleForChange)
+        default:
+          return 'in_review'
+      }
     }
     case 'completed': {
       switch (status) {
@@ -74,3 +81,12 @@ export const mapStatus = (
       }
   }
 }
+
+export const getLatestApplicationState = (
+  applications?: Array<{ state: string; modified: string }> | null,
+): string | undefined =>
+  applications?.length
+    ? [...applications].sort(
+        (a, b) => Date.parse(b.modified) - Date.parse(a.modified),
+      )[0].state
+    : undefined
