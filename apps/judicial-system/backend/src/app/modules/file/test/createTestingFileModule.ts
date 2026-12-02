@@ -47,7 +47,7 @@ const createMockAwsS3Service = () =>
     getConfirmedIndictmentCaseObject: jest.fn(),
     copyObject: jest.fn(),
     deleteObject: jest.fn(),
-  }) as unknown as jest.Mocked<AwsS3Service>
+  } as unknown as jest.Mocked<AwsS3Service>)
 
 export const createTestingFileModule = async () => {
   const awsS3Service = createMockAwsS3Service()
