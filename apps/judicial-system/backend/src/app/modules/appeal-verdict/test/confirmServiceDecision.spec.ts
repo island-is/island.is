@@ -296,8 +296,73 @@ describe('AppealVerdictController - Confirm and clear service decision', () => {
     const existing = {
       id: appealVerdictId,
       defendantId,
+      serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+      serviceDecisionConfirmedDate: new Date('2026-12-02T12:00:00.000Z'),
+    } as AppealVerdict
+    const cleared = {
+      ...existing,
+      serviceDecisionConfirmedDate: null,
+    } as AppealVerdict
+
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValueOnce(existing)
+    ;(
+      mockAppealVerdictRepositoryService.update as jest.Mock
+    ).mockResolvedValueOnce(cleared)
+
+    const then = await clear()
+
+    expect(mockAppealVerdictRepositoryService.update).toHaveBeenCalledWith(
+      appealVerdictId,
+      { serviceDecisionConfirmedDate: null },
+      { transaction },
+    )
+    expect(then).toEqual([cleared])
+  })
+
+  it('cancels a pending send when clearing confirmation on an undelivered REQUIRED row', async () => {
+    const existing = {
+      id: appealVerdictId,
+      defendantId,
       serviceRequirement: ServiceRequirement.REQUIRED,
       serviceDecisionConfirmedDate: new Date('2026-12-02T12:00:00.000Z'),
+      sentToServiceDate: new Date('2026-12-02T12:00:00.000Z'),
+    } as AppealVerdict
+    const cleared = {
+      ...existing,
+      serviceDecisionConfirmedDate: null,
+      sentToServiceDate: null,
+    } as AppealVerdict
+
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValueOnce(existing)
+    ;(
+      mockAppealVerdictRepositoryService.update as jest.Mock
+    ).mockResolvedValueOnce(cleared)
+
+    const then = await clear()
+
+    expect(mockAppealVerdictRepositoryService.update).toHaveBeenCalledWith(
+      appealVerdictId,
+      {
+        serviceDecisionConfirmedDate: null,
+        sentToServiceDate: null,
+      },
+      { transaction },
+    )
+    expect(then).toEqual([cleared])
+  })
+
+  it('keeps sentToServiceDate when clearing confirmation on a row already with police', async () => {
+    const existing = {
+      id: appealVerdictId,
+      defendantId,
+      serviceRequirement: ServiceRequirement.REQUIRED,
+      serviceDecisionConfirmedDate: new Date('2026-12-02T12:00:00.000Z'),
+      sentToServiceDate: new Date('2026-12-02T12:00:00.000Z'),
+      externalPoliceDocumentId: 'police-doc-1',
     } as AppealVerdict
     const cleared = {
       ...existing,

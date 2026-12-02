@@ -312,7 +312,9 @@ export class AppealVerdictService {
   }
 
   // Clears the confirmation stamp when staff correct the decision so the
-  // overview unlocks again after reload until they re-confirm.
+  // overview unlocks again after reload until they re-confirm. For rows not
+  // yet with police, also clear the send stamp so a delivery already queued
+  // at confirm drains without sending, and re-confirm can hand off again.
   async clearServiceDecisionConfirmation(
     theCase: Case,
     transaction: Transaction,
@@ -328,10 +330,18 @@ export class AppealVerdictService {
         )
 
       if (existing) {
+        // Once LOKE owns the row the police document id stays; only cancel a
+        // pending send that has not been accepted yet.
+        const clearPendingSend =
+          !existing.externalPoliceDocumentId && existing.sentToServiceDate
+
         cleared.push(
           await this.appealVerdictRepositoryService.update(
             existing.id,
-            { serviceDecisionConfirmedDate: null },
+            {
+              serviceDecisionConfirmedDate: null,
+              ...(clearPendingSend && { sentToServiceDate: null }),
+            },
             { transaction },
           ),
         )
