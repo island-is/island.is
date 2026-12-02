@@ -111,14 +111,13 @@ export class CaseResponse {
       ? defendant.verdict
       : undefined
 
-    const latestAppealSummonsService =
-      latestMailboxAppealSummonsService(
-        internalCase,
-        (service) =>
-          Boolean(defendant.id) &&
-          Boolean(service.defendantId) &&
-          service.defendantId === defendant.id,
-      )
+    const latestAppealSummonsService = latestMailboxAppealSummonsService(
+      internalCase,
+      (service) =>
+        Boolean(defendant.id) &&
+        Boolean(service.defendantId) &&
+        service.defendantId === defendant.id,
+    )
 
     return {
       caseId: internalCase.id,
@@ -180,14 +179,13 @@ export class CaseResponse {
   ): CaseResponse {
     const t = getTranslations(lang)
 
-    const latestAppealSummonsService =
-      latestMailboxAppealSummonsService(
-        internalCase,
-        (service) =>
-          Boolean(civilClaimant.id) &&
-          Boolean(service.civilClaimantId) &&
-          service.civilClaimantId === civilClaimant.id,
-      )
+    const latestAppealSummonsService = latestMailboxAppealSummonsService(
+      internalCase,
+      (service) =>
+        Boolean(civilClaimant.id) &&
+        Boolean(service.civilClaimantId) &&
+        service.civilClaimantId === civilClaimant.id,
+    )
 
     const hasConfirmedSpokesperson =
       civilClaimant.hasSpokesperson === true &&

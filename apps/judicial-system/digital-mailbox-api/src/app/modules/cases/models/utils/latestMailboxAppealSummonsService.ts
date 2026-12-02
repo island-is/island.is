@@ -12,17 +12,15 @@ export const latestMailboxAppealSummonsService = (
   internalCase: Pick<InternalCaseResponse, 'verdictAppealCase'>,
   matchesParty: (service: AppealSummonsService) => boolean,
 ): AppealSummonsService | undefined => {
-  return (
-    (internalCase.verdictAppealCase?.appealSummonses ?? [])
-      .flatMap((summons) => summons.services ?? [])
-      .filter(
-        (service) =>
-          Boolean(service.externalPoliceDocumentId) && matchesParty(service),
-      )
-      .sort(
-        (a, b) =>
-          new Date(b.sentToServiceDate).getTime() -
-          new Date(a.sentToServiceDate).getTime(),
-      )[0]
-  )
+  return (internalCase.verdictAppealCase?.appealSummonses ?? [])
+    .flatMap((summons) => summons.services ?? [])
+    .filter(
+      (service) =>
+        Boolean(service.externalPoliceDocumentId) && matchesParty(service),
+    )
+    .sort(
+      (a, b) =>
+        new Date(b.sentToServiceDate).getTime() -
+        new Date(a.sentToServiceDate).getTime(),
+    )[0]
 }
