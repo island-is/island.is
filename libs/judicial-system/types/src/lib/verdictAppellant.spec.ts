@@ -113,6 +113,33 @@ describe('getStandingVerdictAppealEvents', () => {
     ).toEqual([appealedAgain])
   })
 
+  it.each([
+    ['the appeal comes first', false],
+    ['the withdrawal comes first', true],
+  ])(
+    'lets the withdrawal decide a shared timestamp when %s',
+    (_, withdrawalFirst) => {
+      const appealed = event(
+        'defendant-1',
+        AppealEventType.APPEALED,
+        UserRole.DEFENDER,
+        '2026-01-01T10:00:00.000Z',
+      )
+      const withdrawn = event(
+        'defendant-1',
+        AppealEventType.APPEAL_WITHDRAWN,
+        UserRole.DEFENDER,
+        '2026-01-01T10:00:00.000Z',
+      )
+
+      expect(
+        getStandingVerdictAppealEvents(
+          withdrawalFirst ? [withdrawn, appealed] : [appealed, withdrawn],
+        ),
+      ).toEqual([])
+    },
+  )
+
   it('compares Date and string timestamps alike', () => {
     const withdrawn = {
       defendantId: 'd1',
