@@ -35,6 +35,8 @@ const getTime = (created?: Date | string | null): number =>
 // The APPEALED events of the verdict appellants that currently stand: for each
 // (defendant, side) the latest APPEALED / APPEAL_WITHDRAWN event decides, so a
 // party that withdrew and appealed again while the deadline ran still counts.
+// Where an appeal and a withdrawal carry the same timestamp the withdrawal
+// decides, so the outcome does not depend on the order of the events.
 // Events without a defendant are not verdict appeal events.
 export const getStandingVerdictAppealEvents = <T extends VerdictAppealEvent>(
   eventLogs: T[] | null | undefined,
@@ -55,7 +57,19 @@ export const getStandingVerdictAppealEvents = <T extends VerdictAppealEvent>(
     )}`
     const latest = latestByAppellant.get(key)
 
-    if (!latest || getTime(eventLog.created) > getTime(latest.created)) {
+    if (!latest) {
+      latestByAppellant.set(key, eventLog)
+      continue
+    }
+
+    const time = getTime(eventLog.created)
+    const latestTime = getTime(latest.created)
+
+    if (
+      time > latestTime ||
+      (time === latestTime &&
+        eventLog.eventType === AppealEventType.APPEAL_WITHDRAWN)
+    ) {
       latestByAppellant.set(key, eventLog)
     }
   }

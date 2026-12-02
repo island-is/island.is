@@ -1794,7 +1794,10 @@ const rulingTypeAfterVerdictAppeal: CaseTableCellGenerator<TagValue> = {
   ...rulingType,
   includes: {
     ...rulingType.includes,
-    verdictAppealCase: { attributes: ['appealState', 'appealRulingType'] },
+    verdictAppealCase: {
+      ...rulingType.includes?.verdictAppealCase,
+      attributes: ['appealState', 'appealRulingType'],
+    },
   },
   generate: (c: CaseTableRowCase, user: TUser): CaseTableCell<TagValue> => {
     if (!c.completedVerdictAppeal) {

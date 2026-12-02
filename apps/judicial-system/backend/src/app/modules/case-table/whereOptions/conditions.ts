@@ -243,7 +243,9 @@ const prosecutionRoleList = prosecutionRoles
 // A defendant stands as an appellant when, on either side, the latest APPEALED
 // or APPEAL_WITHDRAWN event of that side is an APPEALED one. The side is the
 // prosecution for the prosecution roles and the defence for every other role,
-// as getVerdictAppellantSide has it.
+// as getVerdictAppellantSide has it. Where an appeal and a withdrawal of one
+// side carry the same timestamp the withdrawal decides, as it does in
+// getStandingVerdictAppealEvents.
 //
 // Correlated to the defendants include by its alias, so it can be asked from a
 // where on that include.
@@ -267,7 +269,13 @@ export const buildAppealVerdictInEffectCondition = (inEffect: boolean) =>
     AppealEventType.APPEAL_WITHDRAWN
   }')
             AND (later."user_role" IN (${prosecutionRoleList})) = (appealed."user_role" IN (${prosecutionRoleList}))
-            AND later."created" > appealed."created"
+            AND (
+              later."created" > appealed."created"
+              OR (
+                later."created" = appealed."created"
+                AND later."event_type" = '${AppealEventType.APPEAL_WITHDRAWN}'
+              )
+            )
         )
     )
   `)
