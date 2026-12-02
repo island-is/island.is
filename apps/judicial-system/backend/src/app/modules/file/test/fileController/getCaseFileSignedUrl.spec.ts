@@ -144,8 +144,10 @@ describe('FileController - Get case file signed url', () => {
     const url = `uploads/${key}`
 
     beforeEach(() => {
+      // Persistent true — Once queues on the shared AwsS3 automock are easy to
+      // exhaust under the full backend suite and then leak into later cases.
       const mockObjectExists = mockAwsS3Service.objectExists as jest.Mock
-      mockObjectExists.mockResolvedValueOnce(true)
+      mockObjectExists.mockResolvedValue(true)
     })
 
     it('is served as uploaded while the appeal is in progress', async () => {
@@ -313,11 +315,11 @@ describe('FileController - Get case file signed url', () => {
       )
     })
 
-    // Same setup as "once the appeal is completed" — a sibling describe with
-    // mockImplementationOnce in beforeEach. A lone it() that only mockResolved
-    // / mockReset the shared AwsS3 automock was flaky under the full suite
-    // ({ url: undefined } with no thrown error).
-    describe('once the appeal is completed with a renamed ruling file', () => {
+    // Own-property mock: the jest automock of AwsS3Service lives on the
+    // prototype and is shared across file-module specs in a worker. Configuring
+    // that shared fn still flaked under the full CI suite ({ url: undefined }).
+    // Replacing the method on this Nest instance isolates the return value.
+    it('passes the renamed display filename into the confirmed signed url', async () => {
       const theCase = {
         id: caseId,
         type: CaseType.INDICTMENT,
@@ -331,32 +333,24 @@ describe('FileController - Get case file signed url', () => {
         name: 'kkslsls.pdf',
         userGeneratedFilename: 'Gagn',
       } as CaseFile
-      let then: Then
+      const getConfirmedSignedUrl = jest.fn().mockResolvedValue(url)
+      mockAwsS3Service.getConfirmedIndictmentCaseSignedUrl =
+        getConfirmedSignedUrl
 
-      beforeEach(async () => {
-        const mockGetConfirmedSignedUrl =
-          mockAwsS3Service.getConfirmedIndictmentCaseSignedUrl as jest.Mock
-        mockGetConfirmedSignedUrl.mockResolvedValue(url)
+      const then = await givenWhenThen(caseId, theCase, fileId, renamedFile)
 
-        then = await givenWhenThen(caseId, theCase, fileId, renamedFile)
-      })
-
-      it('passes the renamed display filename into the confirmed signed url', () => {
-        expect(then.error).toBeUndefined()
-        expect(then.result).toEqual({ url })
-        expect(
-          mockAwsS3Service.getConfirmedIndictmentCaseSignedUrl,
-        ).toHaveBeenCalledWith(
-          CaseType.INDICTMENT,
-          key,
-          true,
-          expect.any(Function),
-          undefined,
-          false,
-          'Gagn.pdf',
-        )
-        expect(mockAwsS3Service.getSignedUrl).not.toHaveBeenCalled()
-      })
+      expect(then.error).toBeUndefined()
+      expect(then.result).toEqual({ url })
+      expect(getConfirmedSignedUrl).toHaveBeenCalledWith(
+        CaseType.INDICTMENT,
+        key,
+        true,
+        expect.any(Function),
+        undefined,
+        false,
+        'Gagn.pdf',
+      )
+      expect(mockAwsS3Service.getSignedUrl).not.toHaveBeenCalled()
     })
   })
 
