@@ -16,6 +16,8 @@ import {
 import {
   Feature,
   getIndictmentAppealDeadline,
+  isPublicProsecutionOfficeUser,
+  isPublicProsecutionUser,
 } from '@island.is/judicial-system/types'
 import { core, errors } from '@island.is/judicial-system-web/messages'
 import ContextMenuCard from '@island.is/judicial-system-web/src/components/Cards/ContextMenuCard/ContextMenuCard'
@@ -178,11 +180,18 @@ const VerdictTimelineCard: FC<Props> = (props) => {
   )
 
   // Landsréttur birtingarákvörðun on the same top card once staff have
-  // confirmed it. Draft radio choices must not show here (or to defenders /
-  // prosecutors / Landsréttur, who also load appealVerdicts). Appended, never
-  // replaces the district-court verdict line.
+  // confirmed it. Same audience as the service banners: PPO staff and
+  // public-prosecutor office prosecutors. Defenders and Landsréttur also load
+  // appealVerdicts, but are not shown this line. Draft radio choices must not
+  // show here. Appended, never replaces the district-court verdict line.
   const appealVerdict = defendant.appealVerdicts?.[0]
+  const canSeeAppealVerdictServiceDecision =
+    isPublicProsecutionOfficeUser(user) || isPublicProsecutionUser(user)
   const appealVerdictServiceRequirementText = useMemo(() => {
+    if (!canSeeAppealVerdictServiceDecision) {
+      return null
+    }
+
     const requirement = appealVerdict?.serviceRequirement
     if (!appealVerdict?.serviceDecisionConfirmedDate || !requirement) {
       return null
@@ -193,6 +202,7 @@ const VerdictTimelineCard: FC<Props> = (props) => {
   }, [
     appealVerdict?.serviceDecisionConfirmedDate,
     appealVerdict?.serviceRequirement,
+    canSeeAppealVerdictServiceDecision,
   ])
 
   const textItems = useMemo(() => {
