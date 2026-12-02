@@ -140,8 +140,9 @@ export class AppealVerdictResolver {
     input: UpdateAppealVerdictAcquittalInput,
     @CurrentGraphQlUser() user: User,
   ): Promise<AppealVerdict> {
-    this.assertVerdictAppealsAvailable()
-
+    // Acquittal on the verdict in effect stays available while INDICTMENT_APPEAL
+    // is hidden: the card still offers Skrá/Afskrá sýknudóm for appeal-routed
+    // defendants. Service-decision mutations above keep the feature gate.
     this.logger.debug(
       `Updating the COA verdict acquittal of defendant ${input.defendantId} of case ${input.caseId}`,
     )
