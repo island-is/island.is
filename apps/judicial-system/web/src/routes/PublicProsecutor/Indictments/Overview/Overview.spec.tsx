@@ -1084,7 +1084,7 @@ describe('PublicProsecutor Overview', () => {
         }),
       )
 
-    it('offers enforcement once the court of appeals verdict is served', async () => {
+    it('shows the service of the court of appeals verdict without offering enforcement', async () => {
       const verdictServiceDate = new Date().toISOString()
 
       renderOverview(
@@ -1096,6 +1096,7 @@ describe('PublicProsecutor Overview', () => {
               defendantId: 'appellant_id',
               serviceRequirement: ServiceRequirement.REQUIRED,
               sentToServiceDate: verdictServiceDate,
+              serviceDecisionConfirmedDate: verdictServiceDate,
               externalPoliceDocumentId: 'police_document_id',
               serviceStatus: VerdictServiceStatus.IN_PERSON,
               serviceDate: verdictServiceDate,
@@ -1117,44 +1118,11 @@ describe('PublicProsecutor Overview', () => {
 
       await openAppellantMenu()
 
-      expect(await screen.findByText('Senda til fullnustu')).toBeInTheDocument()
-    })
-
-    it('does not offer enforcement while the verdict is being served', async () => {
-      renderOverview(
-        withAppellant(theCase(), (appellant) => ({
-          ...appellant,
-          appealVerdicts: [
-            {
-              id: 'appeal_verdict_id',
-              defendantId: 'appellant_id',
-              serviceRequirement: ServiceRequirement.REQUIRED,
-              sentToServiceDate: new Date().toISOString(),
-              externalPoliceDocumentId: 'police_document_id',
-              serviceStatus: VerdictServiceStatus.IN_PERSON,
-            },
-          ],
-        })),
-      )
-
-      await openAppellantMenu()
-
       expect(await screen.findByText('Skráð í LÖKE')).toBeInTheDocument()
       expect(screen.queryByText('Senda til fullnustu')).not.toBeInTheDocument()
     })
 
-    it.each([
-      [
-        'does not offer enforcement for a decision not to serve that is only picked',
-        undefined,
-        false,
-      ],
-      [
-        'offers enforcement once a decision not to serve is confirmed',
-        new Date().toISOString(),
-        true,
-      ],
-    ])('%s', async (_, serviceDecisionConfirmedDate, isOffered) => {
+    it('does not offer enforcement for a confirmed decision not to serve', async () => {
       renderOverview(
         withAppellant(theCase(), (appellant) => ({
           ...appellant,
@@ -1163,7 +1131,7 @@ describe('PublicProsecutor Overview', () => {
               id: 'appeal_verdict_id',
               defendantId: 'appellant_id',
               serviceRequirement: ServiceRequirement.NOT_REQUIRED,
-              serviceDecisionConfirmedDate,
+              serviceDecisionConfirmedDate: new Date().toISOString(),
             },
           ],
         })),
@@ -1172,76 +1140,6 @@ describe('PublicProsecutor Overview', () => {
       await openAppellantMenu()
 
       expect(await screen.findByText('Skráð í LÖKE')).toBeInTheDocument()
-      expect(screen.queryAllByText('Senda til fullnustu')).toHaveLength(
-        isOffered ? 1 : 0,
-      )
-    })
-
-    it('does not take a verdict sent for one defendant as confirmation for another', async () => {
-      const sentToServiceDate = new Date().toISOString()
-      const workingCase = theCase()
-
-      renderOverview({
-        ...workingCase,
-        defendants: workingCase.defendants?.map((defendant) => ({
-          ...defendant,
-          appealVerdicts: [
-            defendant.id === 'appellant_id'
-              ? {
-                  id: 'appeal_verdict_id',
-                  defendantId: defendant.id,
-                  serviceRequirement: ServiceRequirement.NOT_REQUIRED,
-                }
-              : {
-                  id: 'co_defendant_appeal_verdict_id',
-                  defendantId: defendant.id,
-                  serviceRequirement: ServiceRequirement.REQUIRED,
-                  sentToServiceDate,
-                  serviceDecisionConfirmedDate: sentToServiceDate,
-                  externalPoliceDocumentId: 'police_document_id',
-                },
-          ],
-        })),
-        verdictAppealCase: {
-          ...workingCase.verdictAppealCase,
-          id: 'verdict_appeal_case_id',
-          appealEventLogs: [
-            ...(workingCase.verdictAppealCase?.appealEventLogs ?? []),
-            {
-              id: 'co_defendant_appealed_event_id',
-              created: addDays(new Date(), -30).toISOString(),
-              eventType: AppealEventType.APPEALED,
-              defendantId: 'co_defendant_id',
-              userRole: UserRole.DEFENDER,
-            },
-          ],
-        },
-      })
-
-      await openAppellantMenu()
-
-      expect(await screen.findByText('Skráð í LÖKE')).toBeInTheDocument()
-      expect(screen.queryByText('Senda til fullnustu')).not.toBeInTheDocument()
-    })
-
-    it('does not offer enforcement for a registered acquittal', async () => {
-      renderOverview(
-        withAppellant(theCase(), (appellant) => ({
-          ...appellant,
-          appealVerdicts: [
-            {
-              id: 'appeal_verdict_id',
-              defendantId: 'appellant_id',
-              serviceRequirement: ServiceRequirement.NOT_REQUIRED,
-              isAcquittedByPublicProsecutionOffice: true,
-            },
-          ],
-        })),
-      )
-
-      await openAppellantMenu()
-
-      expect(await screen.findByText('Afskrá sýknudóm')).toBeInTheDocument()
       expect(screen.queryByText('Senda til fullnustu')).not.toBeInTheDocument()
     })
 

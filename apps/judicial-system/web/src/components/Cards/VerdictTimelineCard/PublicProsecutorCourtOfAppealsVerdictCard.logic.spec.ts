@@ -9,7 +9,6 @@ import {
 
 import {
   getPublicProsecutorCourtOfAppealsVerdictItems,
-  isCourtOfAppealsVerdictReadyForEnforcement,
   isCourtOfAppealsVerdictServed,
 } from './PublicProsecutorCourtOfAppealsVerdictCard.logic'
 
@@ -19,7 +18,6 @@ const withAppealVerdict = (
     serviceStatus: VerdictServiceStatus
     serviceDate: string
     appealDecision: VerdictAppealDecision
-    serviceDecisionConfirmedDate: string
   }>,
 ) => ({ appealVerdicts: [{ id: 'appeal_verdict_id', ...appealVerdict }] })
 
@@ -58,80 +56,6 @@ describe('isCourtOfAppealsVerdictServed', () => {
     ],
   ])('is false for %s', (_, defendant) => {
     expect(isCourtOfAppealsVerdictServed(defendant)).toBe(false)
-  })
-})
-
-describe('isCourtOfAppealsVerdictReadyForEnforcement', () => {
-  const serviceDecisionConfirmedDate = new Date().toISOString()
-  const noServiceNeeded = {
-    serviceRequirement: ServiceRequirement.NOT_REQUIRED,
-  }
-  const presentWithStance = {
-    serviceRequirement: ServiceRequirement.NOT_APPLICABLE,
-    appealDecision: VerdictAppealDecision.POSTPONE,
-  }
-
-  it.each([
-    ['a verdict that needs no service', noServiceNeeded],
-    [
-      'a defendant present at the ruling who has taken a stance',
-      presentWithStance,
-    ],
-  ])('is true for %s once the decision is confirmed', (_, appealVerdict) => {
-    expect(
-      isCourtOfAppealsVerdictReadyForEnforcement(
-        withAppealVerdict({ ...appealVerdict, serviceDecisionConfirmedDate }),
-      ),
-    ).toBe(true)
-  })
-
-  it.each([
-    ['a verdict that needs no service', noServiceNeeded],
-    [
-      'a defendant present at the ruling who has taken a stance',
-      presentWithStance,
-    ],
-  ])(
-    'is false for %s while the decision is only picked',
-    (_, appealVerdict) => {
-      expect(
-        isCourtOfAppealsVerdictReadyForEnforcement(
-          withAppealVerdict(appealVerdict),
-        ),
-      ).toBe(false)
-    },
-  )
-
-  it('is true for a served verdict', () => {
-    expect(
-      isCourtOfAppealsVerdictReadyForEnforcement(
-        withAppealVerdict({
-          serviceRequirement: ServiceRequirement.REQUIRED,
-          serviceStatus: VerdictServiceStatus.ELECTRONICALLY,
-          serviceDate: new Date().toISOString(),
-        }),
-      ),
-    ).toBe(true)
-  })
-
-  it.each([
-    ['no service decision', {}],
-    [
-      'a defendant present at the ruling without a stance',
-      withAppealVerdict({
-        serviceRequirement: ServiceRequirement.NOT_APPLICABLE,
-        serviceDecisionConfirmedDate,
-      }),
-    ],
-    [
-      'a verdict still being served',
-      withAppealVerdict({
-        serviceRequirement: ServiceRequirement.REQUIRED,
-        serviceDecisionConfirmedDate,
-      }),
-    ],
-  ])('is false for %s even when confirmed', (_, defendant) => {
-    expect(isCourtOfAppealsVerdictReadyForEnforcement(defendant)).toBe(false)
   })
 })
 

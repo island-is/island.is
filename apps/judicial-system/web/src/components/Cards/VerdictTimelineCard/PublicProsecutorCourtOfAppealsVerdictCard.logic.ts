@@ -25,34 +25,6 @@ export const isCourtOfAppealsVerdictServed = (
 }
 
 /**
- * Whether the Court of Appeals' verdict is ready to go to the prison
- * administration. A verdict that is served on the defendant is ready once the
- * service is done. One that is not served is ready once the office has
- * confirmed its decision: that the verdict needs no service, or that the
- * defendant was present at the ruling, where a stance has to be recorded as
- * well. Picking a decision is not enough, as it can still be changed.
- */
-export const isCourtOfAppealsVerdictReadyForEnforcement = (
-  defendant: Pick<Defendant, 'appealVerdicts'>,
-): boolean => {
-  const appealVerdict = defendant.appealVerdicts?.[0]
-  const isServiceDecisionConfirmed = Boolean(
-    appealVerdict?.serviceDecisionConfirmedDate,
-  )
-
-  switch (appealVerdict?.serviceRequirement) {
-    case ServiceRequirement.REQUIRED:
-      return isCourtOfAppealsVerdictServed(defendant)
-    case ServiceRequirement.NOT_REQUIRED:
-      return isServiceDecisionConfirmed
-    case ServiceRequirement.NOT_APPLICABLE:
-      return isServiceDecisionConfirmed && Boolean(appealVerdict.appealDecision)
-    default:
-      return false
-  }
-}
-
-/**
  * The bullets of the public prosecution office card for the Court of Appeals'
  * verdict on one defendant: when the prosecution's time to appeal it to the
  * Supreme Court runs out, how the verdict is served on the defendant, then
