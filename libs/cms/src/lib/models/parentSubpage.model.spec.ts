@@ -17,11 +17,11 @@ const organizationSubpage = (
   {
     parentId,
     organizationPageId = 'org',
-    createdAt = '2026-01-01T00:00:00Z',
-  }: { parentId?: string; organizationPageId?: string; createdAt?: string },
+    updatedAt = '2026-01-01T00:00:00Z',
+  }: { parentId?: string; organizationPageId?: string; updatedAt?: string },
 ) =>
   ({
-    sys: { id, createdAt },
+    sys: { id, updatedAt },
     fields: {
       title: `Title ${id}`,
       slug: `slug-${id}`,
@@ -92,7 +92,7 @@ describe('mapOrganizationParentSubpage', () => {
 describe('mapProjectParentSubpage', () => {
   const projectSubpage = (id: string, parentId?: string) =>
     ({
-      sys: { id, createdAt: '2026-01-01T00:00:00Z' },
+      sys: { id, updatedAt: '2026-01-01T00:00:00Z' },
       fields: {
         title: `Title ${id}`,
         slug: ` slug-${id} `,

@@ -1,6 +1,8 @@
 import { orderParentSubpageChildren } from './parentSubpageChildren'
 
-const entry = (id: string, createdAt?: string) => ({ sys: { id, createdAt } })
+const entry = (id: string, updatedAt?: string) => ({
+  sys: { id, updatedAt },
+})
 const ids = (entries: { sys: { id: string } }[]) =>
   entries.map((entry) => entry.sys.id)
 
@@ -27,20 +29,21 @@ describe('orderParentSubpageChildren', () => {
     ).toEqual(['b', 'a'])
   })
 
-  it('puts children missing from pages last, newest last', () => {
+  it('puts children missing from pages last, in the order they were added (last published)', () => {
+    // C was created long before D, but D was added (and published) first
     expect(
       ids(
         orderParentSubpageChildren(
-          [entry('b'), entry('a')],
+          [entry('a'), entry('b')],
           [
-            entry('new', '2026-12-02T00:00:00Z'),
+            entry('c', '2026-12-02T10:05:00Z'),
             entry('a', '2020-01-01T00:00:00Z'),
-            entry('old', '2021-01-01T00:00:00Z'),
+            entry('d', '2026-12-02T10:00:00Z'),
             entry('b', '2025-01-01T00:00:00Z'),
           ],
         ),
       ),
-    ).toEqual(['b', 'a', 'old', 'new'])
+    ).toEqual(['a', 'b', 'd', 'c'])
   })
 
   it('handles missing pages, empty links and duplicates', () => {

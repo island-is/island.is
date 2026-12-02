@@ -1,7 +1,7 @@
 import { orderParentSubpageChildren } from '@island.is/shared/utils'
 
 interface EntryWithId {
-  sys: { id: string; createdAt?: string }
+  sys: { id: string; updatedAt?: string }
 }
 
 /**

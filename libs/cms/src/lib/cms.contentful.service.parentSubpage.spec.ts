@@ -34,7 +34,7 @@ describe('CmsContentfulService parent subpages', () => {
       })
       .mockResolvedValueOnce({
         items: ['a', 'new', 'b'].map((id) => ({
-          sys: { id, createdAt: `2026-01-0${id.length}T00:00:00Z` },
+          sys: { id, updatedAt: `2026-01-0${id.length}T00:00:00Z` },
           fields: { title: id, slug: id, organizationPage: link('org') },
         })),
       })
