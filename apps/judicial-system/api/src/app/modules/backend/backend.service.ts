@@ -825,13 +825,6 @@ export class BackendService {
     )
   }
 
-  sendAppealVerdictToService(
-    caseId: string,
-    body: { defendantIds: string[] },
-  ): Promise<AppealVerdict[]> {
-    return this.post(`case/${caseId}/appealVerdict/sendToService`, body)
-  }
-
   syncAppealVerdictServiceStatuses(caseId: string): Promise<AppealVerdict[]> {
     return this.post(`case/${caseId}/appealVerdict/syncServiceStatuses`, {})
   }

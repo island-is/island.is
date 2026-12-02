@@ -2,11 +2,13 @@ import { Transaction } from 'sequelize'
 import { Sequelize } from 'sequelize-typescript'
 import { v4 as uuid } from 'uuid'
 
-import { BadRequestException } from '@nestjs/common'
+import { BadRequestException, NotFoundException } from '@nestjs/common'
 
+import { MessageType } from '@island.is/judicial-system/message'
 import {
   AppealCaseState,
   AppealEventType,
+  CaseFileCategory,
   InstitutionType,
   ServiceRequirement,
   User,
@@ -15,7 +17,10 @@ import {
 
 import { createTestingAppealVerdictModule } from './createTestingAppealVerdictModule'
 
-import { getOrCreateTransaction } from '../../../middleware'
+import {
+  getOrCreateTransaction,
+  queueMessagesAfterCommit,
+} from '../../../middleware'
 import { runInRequestContext } from '../../../test'
 import {
   AppealVerdict,
@@ -23,6 +28,8 @@ import {
   Case,
 } from '../../repository'
 import { AppealVerdictController } from '../appealVerdict.controller'
+
+jest.mock('../../../middleware/queueMessagesAfterCommit')
 
 describe('AppealVerdictController - Confirm and clear service decision', () => {
   const caseId = uuid()
@@ -44,6 +51,12 @@ describe('AppealVerdictController - Confirm and clear service decision', () => {
   const theCase = {
     id: caseId,
     defendants: [{ id: defendantId, nationalId: '0000000000' }],
+    caseFiles: [
+      {
+        name: 'Dómur Landsréttar',
+        category: CaseFileCategory.VERDICT_APPEAL_RULING,
+      },
+    ],
     verdictAppealCase: {
       id: appealCaseId,
       appealCaseNumber: 'L-1/2026',
@@ -78,6 +91,7 @@ describe('AppealVerdictController - Confirm and clear service decision', () => {
     const mockTransaction = sequelize.transaction as jest.Mock
     transaction = {} as Transaction
     mockTransaction.mockResolvedValue(transaction)
+    ;(queueMessagesAfterCommit as jest.Mock).mockClear()
   })
 
   const confirm = (caseToConfirm: Case = theCase) =>
@@ -128,6 +142,75 @@ describe('AppealVerdictController - Confirm and clear service decision', () => {
       { serviceDecisionConfirmedDate: expect.any(Date) },
       { transaction },
     )
+    expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
+    expect(then).toEqual([confirmed])
+  })
+
+  it('hands a REQUIRED verdict to service in the same confirmation', async () => {
+    const existing = {
+      id: appealVerdictId,
+      defendantId,
+      serviceRequirement: ServiceRequirement.REQUIRED,
+    } as AppealVerdict
+    const confirmed = {
+      ...existing,
+      serviceDecisionConfirmedDate: new Date('2026-12-02T12:00:00.000Z'),
+      sentToServiceDate: new Date('2026-12-02T12:00:00.000Z'),
+    } as AppealVerdict
+
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValueOnce(existing)
+    ;(
+      mockAppealVerdictRepositoryService.update as jest.Mock
+    ).mockResolvedValueOnce(confirmed)
+
+    const then = await confirm()
+
+    expect(mockAppealVerdictRepositoryService.update).toHaveBeenCalledWith(
+      appealVerdictId,
+      {
+        serviceDecisionConfirmedDate: expect.any(Date),
+        sentToServiceDate: expect.any(Date),
+      },
+      { transaction },
+    )
+    expect(queueMessagesAfterCommit).toHaveBeenCalledWith({
+      type: MessageType.DELIVERY_TO_NATIONAL_COMMISSIONERS_OFFICE_APPEAL_VERDICT,
+      user,
+      caseId,
+      elementId: appealVerdictId,
+    })
+    expect(then).toEqual([confirmed])
+  })
+
+  it('does not re-queue a REQUIRED row that was already sent', async () => {
+    const existing = {
+      id: appealVerdictId,
+      defendantId,
+      serviceRequirement: ServiceRequirement.REQUIRED,
+      sentToServiceDate: new Date('2026-08-17T10:00:00.000Z'),
+    } as AppealVerdict
+    const confirmed = {
+      ...existing,
+      serviceDecisionConfirmedDate: new Date('2026-12-02T12:00:00.000Z'),
+    } as AppealVerdict
+
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValueOnce(existing)
+    ;(
+      mockAppealVerdictRepositoryService.update as jest.Mock
+    ).mockResolvedValueOnce(confirmed)
+
+    const then = await confirm()
+
+    expect(mockAppealVerdictRepositoryService.update).toHaveBeenCalledWith(
+      appealVerdictId,
+      { serviceDecisionConfirmedDate: expect.any(Date) },
+      { transaction },
+    )
+    expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
     expect(then).toEqual([confirmed])
   })
 
@@ -138,16 +221,13 @@ describe('AppealVerdictController - Confirm and clear service decision', () => {
 
     await expect(confirm()).rejects.toThrow(BadRequestException)
     expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+    expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
   })
 
   it.each([
     [
       'only records an acquittal',
       { isAcquittedByPublicProsecutionOffice: true },
-    ],
-    [
-      'is REQUIRED but was never sent',
-      { serviceRequirement: ServiceRequirement.REQUIRED },
     ],
     [
       'is NOT_APPLICABLE without an appeal decision',
@@ -164,6 +244,42 @@ describe('AppealVerdictController - Confirm and clear service decision', () => {
 
     await expect(confirm()).rejects.toThrow(BadRequestException)
     expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+    expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
+  })
+
+  it('refuses to hand off a REQUIRED row when the COA ruling file is missing', async () => {
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValueOnce({
+      id: appealVerdictId,
+      defendantId,
+      serviceRequirement: ServiceRequirement.REQUIRED,
+    } as AppealVerdict)
+
+    await expect(
+      confirm({ ...theCase, caseFiles: [] } as Case),
+    ).rejects.toBeInstanceOf(NotFoundException)
+    expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+    expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
+  })
+
+  it('refuses to hand off a REQUIRED row when the defendant has no national id', async () => {
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValueOnce({
+      id: appealVerdictId,
+      defendantId,
+      serviceRequirement: ServiceRequirement.REQUIRED,
+    } as AppealVerdict)
+
+    await expect(
+      confirm({
+        ...theCase,
+        defendants: [{ id: defendantId, noNationalId: true }],
+      } as Case),
+    ).rejects.toThrow(BadRequestException)
+    expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+    expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
   })
 
   it('skips a standing appellant with no row when clearing', async () => {

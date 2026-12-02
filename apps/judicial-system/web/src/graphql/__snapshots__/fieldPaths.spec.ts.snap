@@ -2172,24 +2172,6 @@ Array [
 ]
 `;
 
-exports[`GraphQL operations select these field paths SendAppealVerdictToService 1`] = `
-Array [
-  "sendAppealVerdictToService.appealDecision",
-  "sendAppealVerdictToService.caseId",
-  "sendAppealVerdictToService.comment",
-  "sendAppealVerdictToService.defendantId",
-  "sendAppealVerdictToService.externalPoliceDocumentId",
-  "sendAppealVerdictToService.id",
-  "sendAppealVerdictToService.sentToServiceDate",
-  "sendAppealVerdictToService.servedBy",
-  "sendAppealVerdictToService.serviceDate",
-  "sendAppealVerdictToService.serviceDecisionConfirmedDate",
-  "sendAppealVerdictToService.serviceInformationForDefendant",
-  "sendAppealVerdictToService.serviceRequirement",
-  "sendAppealVerdictToService.serviceStatus",
-]
-`;
-
 exports[`GraphQL operations select these field paths SendNotification 1`] = `
 Array [
   "sendNotification.notificationSent",

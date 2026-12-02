@@ -90,14 +90,12 @@ export const Overview = () => {
   const { syncAppealSummonsServiceStatuses } = useAppealSummons()
   const {
     updateAppealVerdict,
-    sendAppealVerdictToService,
     syncAppealVerdictServiceStatuses,
     confirmAppealVerdictServiceDecision,
     clearAppealVerdictServiceDecisionConfirmation,
     seedConfirmedAppealVerdict,
     getConfirmedAppealVerdict,
     isUpdatingAppealVerdict,
-    isSendingAppealVerdictToService,
     isConfirmingAppealVerdictServiceDecision,
     isClearingAppealVerdictServiceDecisionConfirmation,
   } = useAppealVerdict()
@@ -280,7 +278,6 @@ export const Overview = () => {
   )
   const isAppealVerdictConfirmBusy =
     isUpdatingAppealVerdict ||
-    isSendingAppealVerdictToService ||
     isConfirmingAppealVerdictServiceDecision ||
     isClearingAppealVerdictServiceDecisionConfirmation
 
@@ -290,25 +287,7 @@ export const Overview = () => {
       return
     }
 
-    if (appealVerdictIdsToServe.length > 0) {
-      const sentAppealVerdicts = await sendAppealVerdictToService(
-        workingCase.id,
-        appealVerdictIdsToServe,
-      )
-
-      if (!sentAppealVerdicts) {
-        return
-      }
-
-      setWorkingCase((previous) =>
-        sentAppealVerdicts.reduce(
-          (updated, appealVerdict) =>
-            mergeAppealVerdict(updated, appealVerdict),
-          previous,
-        ),
-      )
-    }
-
+    // Confirm also hands unsent REQUIRED rows to service in one backend call.
     const confirmedAppealVerdicts = await confirmAppealVerdictServiceDecision(
       workingCase.id,
     )
@@ -532,7 +511,7 @@ export const Overview = () => {
               disabled={
                 !isStaff ||
                 isAppealVerdictDecisionLocked ||
-                isSendingAppealVerdictToService
+                isConfirmingAppealVerdictServiceDecision
               }
               updateAppealVerdict={updateAppealVerdict}
               seedConfirmedAppealVerdict={seedConfirmedAppealVerdict}
@@ -594,7 +573,8 @@ export const Overview = () => {
               text: appealVerdictStrings.confirm,
               icon: 'checkmark',
               isLoading:
-                isSendingAppealVerdictToService || isUpdatingAppealVerdict,
+                isConfirmingAppealVerdictServiceDecision ||
+                isUpdatingAppealVerdict,
               onClick: confirmAppealVerdictDecision,
             },
           ]}

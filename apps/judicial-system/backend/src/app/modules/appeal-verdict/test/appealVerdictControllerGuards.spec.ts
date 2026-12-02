@@ -24,22 +24,6 @@ describe('AppealVerdictController - Top-level guards', () => {
   ])
 })
 
-// Mutating send locks the case row. Declared order is pinned here.
-describe('AppealVerdictController - sendToService guards', () => {
-  verifyGuards(
-    AppealVerdictController,
-    'sendToService',
-    [CaseExistsForUpdateGuard, CaseTypeGuard, CaseWriteGuard],
-    indictmentCaseType,
-  )
-})
-
-describe('AppealVerdictController - sendToService roles', () => {
-  verifyRolesRules(AppealVerdictController, 'sendToService', [
-    publicProsecutorStaffRule,
-  ])
-})
-
 describe('AppealVerdictController - update guards', () => {
   verifyGuards(
     AppealVerdictController,

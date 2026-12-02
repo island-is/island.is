@@ -27,7 +27,6 @@ import {
 } from '@island.is/judicial-system-web/src/graphql/schema'
 import { ClearAppealVerdictServiceDecisionConfirmationDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/clearAppealVerdictServiceDecisionConfirmation.generated'
 import { ConfirmAppealVerdictServiceDecisionDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/confirmAppealVerdictServiceDecision.generated'
-import { SendAppealVerdictToServiceDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/sendAppealVerdictToService.generated'
 import { SyncAppealVerdictServiceStatusesDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/syncAppealVerdictServiceStatuses.generated'
 import { UpdateAppealVerdictDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/updateAppealVerdict.generated'
 import {
@@ -670,7 +669,7 @@ describe('PublicProsecutor Overview', () => {
       ).not.toBeInTheDocument()
     })
 
-    it('saves a radio choice and confirms a REQUIRED send', async () => {
+    it('saves a radio choice and confirms a REQUIRED decision', async () => {
       const user = userEvent.setup()
       const updatedAppealVerdict = {
         id: 'appeal_verdict_id',
@@ -687,9 +686,10 @@ describe('PublicProsecutor Overview', () => {
         comment: null,
         serviceDecisionConfirmedDate: null,
       }
-      const sentAppealVerdict = {
+      const confirmedAppealVerdict = {
         ...updatedAppealVerdict,
         sentToServiceDate: '2026-08-17T10:00:00.000Z',
+        serviceDecisionConfirmedDate: '2026-08-17T10:05:00.000Z',
       }
 
       renderOverview({
@@ -710,31 +710,12 @@ describe('PublicProsecutor Overview', () => {
           },
           {
             request: {
-              query: SendAppealVerdictToServiceDocument,
-              variables: {
-                input: {
-                  caseId: 'test_id',
-                  defendantIds: ['defendant_id'],
-                },
-              },
-            },
-            result: {
-              data: { sendAppealVerdictToService: [sentAppealVerdict] },
-            },
-          },
-          {
-            request: {
               query: ConfirmAppealVerdictServiceDecisionDocument,
               variables: { input: { caseId: 'test_id' } },
             },
             result: {
               data: {
-                confirmAppealVerdictServiceDecision: [
-                  {
-                    ...sentAppealVerdict,
-                    serviceDecisionConfirmedDate: '2026-08-17T10:05:00.000Z',
-                  },
-                ],
+                confirmAppealVerdictServiceDecision: [confirmedAppealVerdict],
               },
             },
           },
@@ -856,13 +837,10 @@ describe('PublicProsecutor Overview', () => {
       })
     })
 
-    it('keeps the decision unlocked when sending to service fails', async () => {
+    it('keeps the decision unlocked when confirmation fails', async () => {
       const user = userEvent.setup()
-      const sendResult = jest.fn(() => ({
-        errors: [new GraphQLError('send failed')],
-      }))
       const confirmResult = jest.fn(() => ({
-        data: { confirmAppealVerdictServiceDecision: [] },
+        errors: [new GraphQLError('confirm failed')],
       }))
 
       renderOverview({
@@ -874,18 +852,6 @@ describe('PublicProsecutor Overview', () => {
           },
         ]),
         extraMocks: [
-          {
-            request: {
-              query: SendAppealVerdictToServiceDocument,
-              variables: {
-                input: {
-                  caseId: 'test_id',
-                  defendantIds: ['defendant_id'],
-                },
-              },
-            },
-            result: sendResult,
-          },
           {
             request: {
               query: ConfirmAppealVerdictServiceDecisionDocument,
@@ -901,11 +867,10 @@ describe('PublicProsecutor Overview', () => {
       )
       await user.click(await screen.findByRole('button', { name: 'Staðfesta' }))
 
-      await waitFor(() => expect(sendResult).toHaveBeenCalled())
+      await waitFor(() => expect(confirmResult).toHaveBeenCalled())
       expect(
         await screen.findByRole('button', { name: 'Staðfesta ákvörðun' }),
       ).toBeEnabled()
-      expect(confirmResult).not.toHaveBeenCalled()
       expect(
         screen.queryByRole('button', { name: 'Leiðrétta ákvörðun' }),
       ).not.toBeInTheDocument()

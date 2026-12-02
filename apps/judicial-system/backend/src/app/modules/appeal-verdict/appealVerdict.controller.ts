@@ -10,7 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common'
 import { InjectConnection } from '@nestjs/sequelize'
-import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
+import { ApiOkResponse, ApiTags } from '@nestjs/swagger'
 
 import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
@@ -39,7 +39,6 @@ import {
 } from '../case'
 import { DefendantExistsGuard } from '../defendant'
 import { AppealVerdict, Case } from '../repository'
-import { SendAppealVerdictToServiceDto } from './dto/sendAppealVerdictToService.dto'
 import { UpdateAppealVerdictDto } from './dto/updateAppealVerdict.dto'
 import { UpdateAppealVerdictAcquittalDto } from './dto/updateAppealVerdictAcquittal.dto'
 import { AppealVerdictService } from './appealVerdict.service'
@@ -61,47 +60,12 @@ export class AppealVerdictController {
     CaseWriteGuard,
   )
   @RolesRules(publicProsecutorStaffRule)
-  @Post('sendToService')
-  @ApiCreatedResponse({
-    type: AppealVerdict,
-    isArray: true,
-    description: 'Sends COA verdicts to electronic service for defendants',
-  })
-  async sendToService(
-    @Param('caseId') caseId: string,
-    @CurrentCase() theCase: Case,
-    @CurrentHttpUser() user: User,
-    @Body() dto: SendAppealVerdictToServiceDto,
-  ): Promise<AppealVerdict[]> {
-    this.logger.debug(`Sending COA verdicts to service for case ${caseId}`)
-
-    const transaction = await getOrCreateTransaction(this.sequelize)
-
-    return this.auditTrailService.audit(
-      user.id,
-      AuditedAction.SEND_APPEAL_VERDICT_TO_SERVICE,
-      this.appealVerdictService.sendToService(
-        theCase,
-        dto.defendantIds,
-        user,
-        transaction,
-      ),
-      caseId,
-    )
-  }
-
-  @UseGuards(
-    CaseExistsForUpdateGuard,
-    new CaseTypeGuard(indictmentCases),
-    CaseWriteGuard,
-  )
-  @RolesRules(publicProsecutorStaffRule)
   @Post('confirmServiceDecision')
   @ApiOkResponse({
     type: AppealVerdict,
     isArray: true,
     description:
-      'Records that public prosecution office staff confirmed the COA verdict service decision for every standing appellant',
+      'Confirms the COA verdict service decision for every standing appellant and sends REQUIRED verdicts to electronic service',
   })
   async confirmServiceDecision(
     @Param('caseId') caseId: string,
@@ -117,7 +81,11 @@ export class AppealVerdictController {
     return this.auditTrailService.audit(
       user.id,
       AuditedAction.CONFIRM_APPEAL_VERDICT_SERVICE_DECISION,
-      this.appealVerdictService.confirmServiceDecision(theCase, transaction),
+      this.appealVerdictService.confirmServiceDecision(
+        theCase,
+        user,
+        transaction,
+      ),
       caseId,
     )
   }
