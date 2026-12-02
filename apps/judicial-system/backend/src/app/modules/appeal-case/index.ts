@@ -4,8 +4,10 @@ export { transitionAppealCase } from './state/appealCase.state'
 export {
   appellantRepresentativeNationalIds,
   buildInCourtAppealedEvent,
+  caseLevelAppealDecisionRow,
   currentAppealCourtSession,
   findAppealCaseOfCaseFile,
+  getCaseLevelAppealInfo,
   getVerdictAppealOutcomeOverride,
   hasOutOfCourtAppeal,
   InCourtAppellant,

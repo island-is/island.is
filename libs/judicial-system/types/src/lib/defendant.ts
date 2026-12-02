@@ -89,3 +89,19 @@ export const isSuccessfulVerdictServiceStatus = (
 export const isFailedServiceStatus = (status?: ServiceStatus): boolean => {
   return Boolean(status && status === ServiceStatus.FAILED)
 }
+
+// Request cases have no defender confirmation: the defender registered on a
+// defendant is that defendant's defender. The defence of a request case acts
+// collectively, so this is asked of the case's defendants as a whole. A
+// victim's lawyer also reaches the case as a defence user, without being one
+// of its defenders.
+export const isDefenderOfRequestCaseDefendant = (
+  nationalId: string | null | undefined,
+  defendants: { defenderNationalId?: string | null }[] | null | undefined,
+): boolean =>
+  Boolean(
+    nationalId &&
+      defendants?.some(
+        (defendant) => defendant.defenderNationalId === nationalId,
+      ),
+  )

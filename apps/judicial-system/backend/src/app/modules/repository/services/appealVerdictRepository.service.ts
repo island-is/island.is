@@ -1,4 +1,4 @@
-import { Transaction, UpdateOptions } from 'sequelize'
+import { Op, Transaction, UpdateOptions } from 'sequelize'
 
 import {
   Inject,
@@ -24,6 +24,7 @@ export type CreateAppealVerdict = {
   defendantId: string
   serviceRequirement?: ServiceRequirement
   sentToServiceDate?: Date
+  isAcquittedByPublicProsecutionOffice?: boolean
 }
 
 export type UpdateAppealVerdict = {
@@ -39,11 +40,15 @@ export type UpdateAppealVerdict = {
   appealDecision?: VerdictAppealDecision
   appealDate?: Date | null
   deliveredToDefenderNationalId?: string
+  isAcquittedByPublicProsecutionOffice?: boolean | null
 }
 
 export type RecordAppealVerdictServiceStatus = Omit<
   UpdateAppealVerdict,
-  'externalPoliceDocumentId' | 'serviceRequirement' | 'sentToServiceDate'
+  | 'externalPoliceDocumentId'
+  | 'serviceRequirement'
+  | 'sentToServiceDate'
+  | 'isAcquittedByPublicProsecutionOffice'
 >
 
 @Injectable()
@@ -104,6 +109,17 @@ export class AppealVerdictRepositoryService {
     })
   }
 
+  async findByDefendantIdForUpdate(
+    defendantId: string,
+    options: { transaction: Transaction },
+  ): Promise<AppealVerdict | null> {
+    return this.appealVerdictModel.findOne({
+      where: { defendantId },
+      transaction: options.transaction,
+      lock: options.transaction.LOCK.UPDATE,
+    })
+  }
+
   async create(
     data: CreateAppealVerdict,
     options: { transaction: Transaction },
@@ -158,6 +174,27 @@ export class AppealVerdictRepositoryService {
     }
 
     return rows[0] ?? null
+  }
+
+  // Clears the public prosecution office's acquittal record on every appeal
+  // verdict of the case. The rows themselves are kept: they carry the service
+  // of the court of appeals verdict.
+  async clearAcquittalForCase(
+    caseId: string,
+    options: { transaction: Transaction },
+  ): Promise<number> {
+    const [affected] = await this.appealVerdictModel.update(
+      { isAcquittedByPublicProsecutionOffice: null },
+      {
+        where: {
+          caseId,
+          isAcquittedByPublicProsecutionOffice: { [Op.not]: null },
+        },
+        transaction: options.transaction,
+      },
+    )
+
+    return affected
   }
 
   // The rows reference the defendant without a cascade, as this schema's

@@ -2,6 +2,8 @@ import { Transaction } from 'sequelize'
 import { Sequelize } from 'sequelize-typescript'
 import { v4 as uuid } from 'uuid'
 
+import { ForbiddenException } from '@nestjs/common'
+
 import { MessageType } from '@island.is/judicial-system/message'
 import {
   AppealCaseNotificationType,
@@ -507,7 +509,14 @@ describe('LimitedAccessAppealCaseController - Create event log', () => {
   })
 
   describe('defender sends an appeal statement on a non-indictment case', () => {
-    const theCase = { id: caseId, type: CaseType.CUSTODY } as Case
+    const theCase = {
+      id: caseId,
+      type: CaseType.CUSTODY,
+      defendants: [
+        { id: uuid(), defenderNationalId: '2222222222' },
+        { id: defendantId, defenderNationalId },
+      ],
+    } as unknown as Case
 
     beforeEach(async () => {
       await givenWhenThen(theCase)
@@ -527,6 +536,26 @@ describe('LimitedAccessAppealCaseController - Create event log', () => {
         },
         { transaction },
       )
+    })
+  })
+
+  describe('defence user who defends no defendant sends an appeal statement on a non-indictment case', () => {
+    const theCase = {
+      id: caseId,
+      type: CaseType.CUSTODY,
+      defendants: [{ id: defendantId, defenderNationalId: '2222222222' }],
+      victims: [{ id: uuid(), lawyerNationalId: defenderNationalId }],
+    } as unknown as Case
+    let then: Then
+
+    beforeEach(async () => {
+      then = await givenWhenThen(theCase)
+    })
+
+    it('should refuse the event and notify no one', () => {
+      expect(then.error).toBeInstanceOf(ForbiddenException)
+      expect(mockAppealEventLogRepositoryService.create).not.toHaveBeenCalled()
+      expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
     })
   })
 

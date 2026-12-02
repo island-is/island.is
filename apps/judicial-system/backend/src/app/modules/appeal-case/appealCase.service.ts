@@ -2,6 +2,7 @@ import { Transaction } from 'sequelize'
 
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   forwardRef,
   Inject,
@@ -35,6 +36,7 @@ import {
   IndictmentCaseNotificationType,
   isCompletedCase,
   isDefenceUser,
+  isDefenderOfRequestCaseDefendant,
   isIndictmentCase,
   isProsecutionUser,
   isPublicProsecutionOfficeUser,
@@ -80,6 +82,7 @@ import {
   changedLockedCompletedVerdictAppealFields,
   changesConfirmedVerdictAppealOutcome,
   findUserRulingOrderAppealDecision,
+  getRequestCaseLevelAppealInfo,
   hasStandingVerdictAppeal,
   isInCourtRulingOrderAppeal,
   isVerdictAppealOver,
@@ -544,6 +547,10 @@ export class AppealCaseService {
       )
     }
 
+    if (!isIndictmentCase(theCase.type)) {
+      this.verifyRequestCaseAppeal(theCase, user)
+    }
+
     const appealCaseData: CreateAppealCase = {
       appealType: AppealCaseType.RULING,
       appealState: AppealCaseState.APPEALED,
@@ -586,6 +593,57 @@ export class AppealCaseService {
     )
 
     return appealCase
+  }
+
+  // The conditions for appealing the ruling of a request case outside the
+  // court record. They are the ones the case payload reports as
+  // canProsecutorAppeal / canDefenderAppeal, which the web offers the appeal
+  // action on, plus who the appellant is. The defence of a request case appeals
+  // collectively, so any defender of a defendant on the case may file. The
+  // appeal deadline is deliberately not among them: a late appeal is accepted
+  // and its admissibility is for the court of appeals to decide.
+  private verifyRequestCaseAppeal(theCase: Case, user: User): void {
+    const isProsecutionAppeal = isProsecutionUser(user)
+
+    if (!isProsecutionAppeal && !this.isRequestCaseDefender(theCase, user)) {
+      throw new ForbiddenException(
+        `Only the prosecution or a defender of a defendant can appeal the ruling of case ${theCase.id}`,
+      )
+    }
+
+    if (
+      !isCompletedCase(theCase.state) ||
+      !theCase.rulingDate ||
+      theCase.isCompletedWithoutRuling
+    ) {
+      throw new ForbiddenException(
+        'Only a completed case with a ruling can be appealed',
+      )
+    }
+
+    // One appeal per case, whatever became of it - a withdrawn or completed
+    // appeal is not followed by a new one.
+    if (theCase.appealCase) {
+      throw new ConflictException(
+        `The ruling of case ${theCase.id} has already been appealed`,
+      )
+    }
+
+    const { canProsecutorAppeal, canDefenderAppeal } =
+      getRequestCaseLevelAppealInfo(theCase)
+
+    if (!(isProsecutionAppeal ? canProsecutorAppeal : canDefenderAppeal)) {
+      throw new ForbiddenException(
+        "The appealing side's decision in court does not allow an appeal of the ruling",
+      )
+    }
+  }
+
+  private isRequestCaseDefender(theCase: Case, user: User): boolean {
+    return (
+      isDefenceUser(user) &&
+      isDefenderOfRequestCaseDefendant(user.nationalId, theCase.defendants)
+    )
   }
 
   private async createRulingOrderAppeal(
@@ -1366,6 +1424,18 @@ export class AppealCaseService {
         transaction,
       )
     } else {
+      // The defence of a request case is its defendants' defenders, the same
+      // as for the appeal itself.
+      if (
+        !isIndictmentCase(theCase.type) &&
+        isDefenceUser(user) &&
+        !this.isRequestCaseDefender(theCase, user)
+      ) {
+        throw new ForbiddenException(
+          `Only a defender of a defendant can record defence events on appeal case ${appealCase.id} of case ${theCase.id}`,
+        )
+      }
+
       await this.writeEventLog(
         theCase,
         appealCase,
