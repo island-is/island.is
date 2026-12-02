@@ -536,23 +536,28 @@ export class CmsContentfulService {
         )
         .catch(errorHandler(errorName))
 
-      const standalone = withParent.items.find(
-        (item) =>
-          !(item.fields as Record<string, unknown>)[parentReferenceFieldId],
-      )
-      if (standalone) {
+      const hasParent = (item: { fields: unknown }) =>
+        Boolean(
+          (item.fields as Record<string, unknown>)[parentReferenceFieldId],
+        )
+
+      for (const candidate of withParent.items.filter(
+        (item) => !hasParent(item),
+      )) {
         const response = await this.contentfulRepository
           .getLocalizedEntries(
             lang,
             {
               content_type: query.content_type,
-              'sys.id': standalone.sys.id,
+              'sys.id': candidate.sys.id,
               limit: 1,
             },
             include,
           )
           .catch(errorHandler(errorName))
-        return response.items[0] ?? null
+        // The parent might have been published between the two requests
+        const subpage = response.items[0]
+        if (subpage && !hasParent(subpage)) return subpage
       }
       if (withParent.items.length === 0 || skip + pageSize >= withParent.total)
         return null

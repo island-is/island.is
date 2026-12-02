@@ -107,8 +107,8 @@ export const publishParentReference = async ({
   parentReferenceFieldId: string
   parentId: string | null
   locale: string
-  /** Only change the reference if the subpage's draft still points to this parent subpage */
-  expectedParentId?: string
+  /** Only change the reference if the subpage's draft still points to this parent subpage (null for a standalone subpage) */
+  expectedParentId?: string | null
   /** The organization/project page field, which must match between the draft and the published version when setting a parent */
   pageFieldId?: string
 }): Promise<PublishParentReferenceResult> => {

@@ -132,6 +132,42 @@ describe('CmsContentfulService parent subpages', () => {
     expect(result?.id).toBe('child-of-unpublished-parent')
   })
 
+  it('skips a candidate whose parent subpage was published in the meantime', async () => {
+    getLocalizedEntries
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValueOnce({
+        items: [
+          { sys: { id: 'first' }, fields: {} },
+          { sys: { id: 'second' }, fields: {} },
+        ],
+        total: 2,
+      })
+      // The first candidate's parent got published before it was fetched in full
+      .mockResolvedValueOnce({
+        items: [
+          {
+            sys: { id: 'first', locale: 'is-IS' },
+            fields: {
+              slug: 'sida',
+              organizationParentSubpage: { sys: { id: 'parent' }, fields: {} },
+            },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            sys: { id: 'second', locale: 'is-IS' },
+            fields: { title: 'Second', slug: 'sida' },
+          },
+        ],
+      })
+
+    const result = await service.getOrganizationSubpage('stofnun', 'sida', 'is')
+
+    expect(result?.id).toBe('second')
+  })
+
   it('does not serve a subpage of a published parent subpage at the short url', async () => {
     getLocalizedEntries
       .mockResolvedValueOnce({ items: [] })

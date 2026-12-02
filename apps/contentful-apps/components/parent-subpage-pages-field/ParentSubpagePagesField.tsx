@@ -296,7 +296,14 @@ export const ParentSubpagePagesField = () => {
         parentId,
         locale: defaultLocale,
         pageFieldId: config.pageFieldId,
+        // The editor confirmed moving the subpage from the parent it had then
+        expectedParentId: currentParentId ?? null,
       })
+      if (result === 'conflict') {
+        notifyResult(result, 'Subpage added')
+        await fetchChildren()
+        return
+      }
 
       // A subpage that was already in the list keeps its place
       await saveOrder((ids) =>
@@ -340,6 +347,8 @@ export const ParentSubpagePagesField = () => {
         await fetchChildren()
         return
       }
+      // Responses of fetches started before the removal must not bring it back
+      fetchCounter.current += 1
       setChildren((prev) =>
         (prev ?? []).filter((entry) => entry.sys.id !== childId),
       )

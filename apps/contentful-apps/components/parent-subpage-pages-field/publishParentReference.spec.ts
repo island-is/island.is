@@ -205,6 +205,25 @@ describe('publishParentReference', () => {
     expect(cma.entry.publish).not.toHaveBeenCalled()
   })
 
+  it('does nothing when a standalone subpage got a parent in the meantime', async () => {
+    const { cma } = createCma({
+      sys: { id: 'child', version: 1 } as EntryProps['sys'],
+      fields: { [REF]: link('someone-elses-parent') },
+    })
+
+    expect(
+      await publishParentReference({
+        cma: cma as Parameters<typeof publishParentReference>[0]['cma'],
+        entryId: 'child',
+        parentReferenceFieldId: REF,
+        parentId: 'parent',
+        locale: L,
+        expectedParentId: null,
+      }),
+    ).toBe('conflict')
+    expect(cma.entry.update).not.toHaveBeenCalled()
+  })
+
   it("refuses a move while the subpage's page change is unpublished", async () => {
     const { cma } = createCma(
       {
