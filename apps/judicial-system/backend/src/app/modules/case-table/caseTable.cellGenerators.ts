@@ -31,6 +31,7 @@ import {
   IndictmentCaseReviewDecision,
   IndictmentDecision,
   IndictmentSubtypeMap,
+  isAcquittedOnVerdictInEffect,
   isCourtOfAppealsUser,
   isDefenceUser,
   isDistrictCourtUser,
@@ -572,11 +573,11 @@ const latestAppealCaseNumber: CaseTableCellGenerator<StringGroupValue> = {
   },
 }
 
-// For a list that holds cases come back from the court of appeals beside cases
-// that never went there. The court of appeals' number is what tells them
+// For a list that holds cases that come back from the court of appeals beside
+// cases that never went there. The court of appeals' number is what tells them
 // apart, so it is shown for a completed verdict appeal and for nothing else -
-// see expandCasesWithDefendantsAfterVerdictAppeal, which reads the state
-// fetched here to decide whether the row gets the appeal at all.
+// building the row reads the state fetched here to decide whether the row
+// carries the appeal at all.
 const caseNumberAfterVerdictAppeal: CaseTableCellGenerator<StringGroupValue> = {
   ...caseNumber,
   includes: {
@@ -1400,6 +1401,17 @@ const rulingType: CaseTableCellGenerator<TagValue> = {
             'isAcquittedByPublicProsecutionOffice',
           ],
         },
+        appealVerdicts: {
+          attributes: ['isAcquittedByPublicProsecutionOffice'],
+        },
+      },
+    },
+    verdictAppealCase: {
+      attributes: ['appealState'],
+      includes: {
+        appealEventLogs: {
+          attributes: ['eventType', 'defendantId', 'userRole', 'created'],
+        },
       },
     },
   },
@@ -1411,9 +1423,23 @@ const rulingType: CaseTableCellGenerator<TagValue> = {
           'Viðurlagaákvörðun',
         )
       case CaseIndictmentRulingDecision.RULING: {
+        const defendant = c.defendants?.[0]
+
         if (
           isPublicProsecutionOfficeUser(user) &&
-          c.defendants?.[0]?.verdicts?.[0]?.isAcquittedByPublicProsecutionOffice
+          defendant &&
+          // The record on the verdict that counts for the defendant: the
+          // court of appeals verdict once it is in effect, else the latest
+          // district court verdict.
+          isAcquittedOnVerdictInEffect({
+            verdictAppealCase: c.completedVerdictAppeal,
+            defendantId: defendant.id,
+            isDistrictVerdictAcquitted:
+              defendant.verdicts?.[0]?.isAcquittedByPublicProsecutionOffice,
+            isAppealVerdictAcquitted:
+              defendant.appealVerdicts?.[0]
+                ?.isAcquittedByPublicProsecutionOffice,
+          })
         ) {
           return generateCell(
             { color: 'mint', text: 'Sýknudómur' },
@@ -1754,6 +1780,109 @@ const indictmentReviewDecision: CaseTableCellGenerator<TagGroupValue> = {
   },
 }
 
+// The four columns below belong to a list that holds cases that come back from
+// the court of appeals beside cases that never went there - see
+// caseNumberAfterVerdictAppeal. A row that carries a completed verdict appeal
+// is about the court of appeals' conclusion, so these columns answer from the
+// appeal; every other row answers as the column it stands in for.
+//
+// Each fetches the appeal state itself: the row only carries the appeal if the
+// state says it is completed.
+
+// Whether the court of appeals concluded with a judgment or a ruling.
+const rulingTypeAfterVerdictAppeal: CaseTableCellGenerator<TagValue> = {
+  ...rulingType,
+  includes: {
+    ...rulingType.includes,
+    verdictAppealCase: {
+      ...rulingType.includes?.verdictAppealCase,
+      attributes: ['appealState', 'appealRulingType'],
+    },
+  },
+  generate: (c: CaseTableRowCase, user: TUser): CaseTableCell<TagValue> => {
+    if (!c.completedVerdictAppeal) {
+      return rulingType.generate(c, user)
+    }
+
+    switch (c.completedVerdictAppeal.appealRulingType) {
+      case AppealRulingType.VERDICT:
+        return generateCell({ color: 'darkerBlue', text: 'Dómur' }, 'Dómur')
+      case AppealRulingType.RULING:
+        return generateCell(
+          { color: 'blueberry', text: 'Úrskurður' },
+          'Úrskurður',
+        )
+      default:
+        return generateCell()
+    }
+  },
+}
+
+// Service of the court of appeals' conclusion is not recorded yet. The service
+// of the district court verdict is not shown in its place: it would read as
+// the service of the conclusion the row is about.
+const subpoenaServiceStateAfterVerdictAppeal: CaseTableCellGenerator<TagValue> =
+  {
+    ...subpoenaServiceState,
+    includes: {
+      ...subpoenaServiceState.includes,
+      verdictAppealCase: { attributes: ['appealState'] },
+    },
+    generate: (c: CaseTableRowCase, user: TUser): CaseTableCell<TagValue> =>
+      c.completedVerdictAppeal
+        ? generateCell()
+        : subpoenaServiceState.generate(c, user),
+  }
+
+// The prosecutor who argued the appeal reviews the court of appeals'
+// conclusion, not the one who read the district court verdict over.
+const indictmentReviewerAfterVerdictAppeal: CaseTableCellGenerator<StringValue> =
+  {
+    ...indictmentReviewer,
+    includes: {
+      ...indictmentReviewer.includes,
+      ...appealProsecutor.includes,
+      verdictAppealCase: { attributes: ['appealState'] },
+    },
+    generate: (c: CaseTableRowCase, user: TUser): CaseTableCell<StringValue> =>
+      c.completedVerdictAppeal
+        ? appealProsecutor.generate(c, user)
+        : indictmentReviewer.generate(c, user),
+  }
+
+// The prosecution's deadline to take a position on the court of appeals'
+// conclusion: the appeal window counted from the date the court recorded for
+// its conclusion.
+const indictmentAppealDeadlineAfterVerdictAppeal: CaseTableCellGenerator<StringValue> =
+  {
+    ...indictmentAppealDeadline,
+    includes: {
+      ...indictmentAppealDeadline.includes,
+      verdictAppealCase: { attributes: ['appealState', 'appealRulingDate'] },
+    },
+    generate: (
+      c: CaseTableRowCase,
+      user: TUser,
+    ): CaseTableCell<StringValue> => {
+      if (!c.completedVerdictAppeal) {
+        return indictmentAppealDeadline.generate(c, user)
+      }
+
+      const { appealRulingDate } = c.completedVerdictAppeal
+
+      if (!appealRulingDate) {
+        return generateCell()
+      }
+
+      const { deadlineDate } = getIndictmentAppealDeadline({
+        baseDate: new Date(appealRulingDate),
+        isFine: false,
+      })
+
+      return generateDate(deadlineDate)
+    },
+  }
+
 export const caseTableCellGenerators: Record<
   CaseTableColumnKey,
   CaseTableCellGenerator<CaseTableCellValue>
@@ -1793,6 +1922,10 @@ export const caseTableCellGenerators: Record<
   verdictAppealCaseNumber,
   latestAppealCaseNumber,
   caseNumberAfterVerdictAppeal,
+  rulingTypeAfterVerdictAppeal,
+  subpoenaServiceStateAfterVerdictAppeal,
+  indictmentReviewerAfterVerdictAppeal,
+  indictmentAppealDeadlineAfterVerdictAppeal,
   verdictAppealAppellant,
   verdictAppealState,
   verdictAppealHead,

@@ -3,6 +3,7 @@ import { Allow, IsOptional } from 'class-validator'
 import { Field, ID, InputType } from '@nestjs/graphql'
 
 import {
+  AppealVerdictReviewDecision,
   DefendantPlea,
   DefenderChoice,
   Gender,
@@ -166,6 +167,11 @@ export class UpdateDefendantInput {
   @IsOptional()
   @Field(() => IndictmentCaseReviewDecision, { nullable: true })
   readonly indictmentReviewDecision?: IndictmentCaseReviewDecision
+
+  @Allow()
+  @IsOptional()
+  @Field(() => AppealVerdictReviewDecision, { nullable: true })
+  readonly appealVerdictReviewDecision?: AppealVerdictReviewDecision
 
   @Allow()
   @IsOptional()

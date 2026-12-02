@@ -5,9 +5,14 @@ import {
   AppealOrigin,
   type AppealStatementParty,
   CaseAppealDecision,
+  CaseIndictmentRulingDecision,
+  getAppealDeadlineDate,
   getAppealJudgeUserIds,
+  getStandingVerdictAppealEvents,
+  getVerdictAppellantSide,
   isCourtOfAppealsUser,
   isDefenceUser,
+  isDefenderOfRequestCaseDefendant,
   isIndictmentCase,
   isProsecutionUser,
   isRequestCase,
@@ -17,6 +22,7 @@ import {
   UserRole,
   verdictAppealFileCategories,
   VerdictAppealStatus,
+  type VerdictAppellantSide,
 } from '@island.is/judicial-system/types'
 
 import {
@@ -203,12 +209,10 @@ export const resolveDefenceParties = (
   return parties
 }
 
-// A verdict appeal has two sides. The defence side is a defendant appealing -
-// through their defender in the system, or registered by the public
-// prosecution office on a letter; the prosecution side is the public
-// prosecution reviewer appealing the verdict regarding that defendant. Both are
-// per defendant, and they are independent: either or both may stand.
-export type VerdictAppellantSide = 'DEFENCE' | 'PROSECUTION'
+// The two sides of a verdict appeal and how the standing appellants are read
+// from the appeal event log live in the shared types lib, so the web applies
+// the same rule. These wrap them for the backend models.
+export type { VerdictAppellantSide }
 
 export interface VerdictAppellant {
   defendantId: string
@@ -217,8 +221,7 @@ export interface VerdictAppellant {
 
 export const verdictAppellantSide = (
   userRole: UserRole,
-): VerdictAppellantSide =>
-  prosecutionRoles.includes(userRole) ? 'PROSECUTION' : 'DEFENCE'
+): VerdictAppellantSide => getVerdictAppellantSide(userRole)
 
 // The appellants of a verdict appeal that currently stand, read from the appeal
 // event log: for each (defendant, side) the latest APPEALED / APPEAL_WITHDRAWN
@@ -236,32 +239,8 @@ export const standingVerdictAppellants = (
 // more than who appealed - the event's timestamp is when the prosecution filed.
 export const standingVerdictAppealEvents = (
   appealCase: Pick<AppealCase, 'appealEventLogs'>,
-): AppealEventLog[] => {
-  const latestByAppellant = new Map<string, AppealEventLog>()
-
-  for (const eventLog of appealCase.appealEventLogs ?? []) {
-    if (
-      !eventLog.defendantId ||
-      (eventLog.eventType !== AppealEventType.APPEALED &&
-        eventLog.eventType !== AppealEventType.APPEAL_WITHDRAWN)
-    ) {
-      continue
-    }
-
-    const key = `${eventLog.defendantId}:${verdictAppellantSide(
-      eventLog.userRole,
-    )}`
-    const latest = latestByAppellant.get(key)
-
-    if (!latest || eventLog.created > latest.created) {
-      latestByAppellant.set(key, eventLog)
-    }
-  }
-
-  return Array.from(latestByAppellant.values()).filter(
-    (eventLog) => eventLog.eventType === AppealEventType.APPEALED,
-  )
-}
+): AppealEventLog[] =>
+  getStandingVerdictAppealEvents(appealCase.appealEventLogs)
 
 // How far a verdict appeal has come, as the public prosecution follows it. The
 // stages are read off what each step leaves behind rather than stored, and the
@@ -937,11 +916,7 @@ export const userIsAppellant = (
     // defender registered on a defendant of the case.
     return (
       defenceAppealed &&
-      Boolean(
-        theCase.defendants?.some(
-          (defendant) => defendant.defenderNationalId === user.nationalId,
-        ),
-      )
+      isDefenderOfRequestCaseDefendant(user.nationalId, theCase.defendants)
     )
   }
 
@@ -1066,4 +1041,117 @@ export const canWithdrawCaseLevelAppeal = (
   }
 
   return true
+}
+
+const isAppealableDecision = (decision?: CaseAppealDecision | null) => {
+  if (!decision) {
+    return false
+  }
+  return [
+    CaseAppealDecision.POSTPONE,
+    CaseAppealDecision.NOT_APPLICABLE,
+  ].includes(decision)
+}
+
+export interface CaseLevelAppealInfo {
+  hasBeenAppealed?: boolean
+  canBeAppealed?: boolean
+  canProsecutorAppeal?: boolean
+  canDefenderAppeal?: boolean
+  appealDeadline?: Date
+  isAppealDeadlineExpired?: boolean
+}
+
+// A case-level party's in-court appeal decision + announcement (the prosecution
+// or the collective defence) now lives on the appeal_decision rows
+// (ruling_file_id NULL) - the accused/prosecutor appeal decision and
+// announcement case columns have been dropped, so read them from there.
+export const caseLevelAppealDecisionRow = (
+  theCase: Case,
+  partyRole: AppealDecisionPartyRole,
+) =>
+  theCase.appealDecisions?.find(
+    (decision) => !decision.rulingFileId && decision.partyRole === partyRole,
+  )
+
+export const getRequestCaseLevelAppealInfo = (
+  theCase: Case,
+): CaseLevelAppealInfo => {
+  const { rulingDate, isCompletedWithoutRuling } = theCase
+  const accusedAppealDecision = caseLevelAppealDecisionRow(
+    theCase,
+    AppealDecisionPartyRole.DEFENDANT,
+  )?.decision
+  const prosecutorAppealDecision = caseLevelAppealDecisionRow(
+    theCase,
+    AppealDecisionPartyRole.PROSECUTOR,
+  )?.decision
+  const { appealState } = theCase.appealCase ?? {}
+
+  if (!rulingDate) {
+    return {}
+  }
+
+  const didProsecutorAcceptInCourt =
+    prosecutorAppealDecision === CaseAppealDecision.ACCEPT
+  const didAccusedAcceptInCourt =
+    accusedAppealDecision === CaseAppealDecision.ACCEPT
+  const didAllAcceptInCourt =
+    didProsecutorAcceptInCourt && didAccusedAcceptInCourt
+
+  const hasBeenAppealed = Boolean(appealState) && !didAllAcceptInCourt
+  const canBeAppealed = Boolean(
+    !hasBeenAppealed &&
+      !isCompletedWithoutRuling &&
+      (isAppealableDecision(accusedAppealDecision) ||
+        isAppealableDecision(prosecutorAppealDecision)),
+  )
+  const canProsecutorAppeal =
+    canBeAppealed && isAppealableDecision(prosecutorAppealDecision)
+  const canDefenderAppeal =
+    canBeAppealed && isAppealableDecision(accusedAppealDecision)
+  const appealDeadline = getAppealDeadlineDate(rulingDate)
+  const isAppealDeadlineExpired = Date.now() >= appealDeadline.getTime()
+
+  return {
+    hasBeenAppealed,
+    canBeAppealed,
+    canProsecutorAppeal,
+    canDefenderAppeal,
+    appealDeadline,
+    isAppealDeadlineExpired,
+  }
+}
+
+export const getIndictmentCaseLevelAppealInfo = (
+  theCase: Case,
+): CaseLevelAppealInfo => {
+  if (
+    theCase.indictmentRulingDecision !==
+      CaseIndictmentRulingDecision.DISMISSAL ||
+    !theCase.rulingDate
+  ) {
+    return {}
+  }
+
+  const { appealState } = theCase.appealCase ?? {}
+  const hasBeenAppealed = Boolean(appealState)
+  const canBeAppealed = !hasBeenAppealed
+  const appealDeadline = getAppealDeadlineDate(theCase.rulingDate)
+  const isAppealDeadlineExpired = Date.now() >= appealDeadline.getTime()
+
+  return {
+    hasBeenAppealed,
+    canBeAppealed,
+    canProsecutorAppeal: canBeAppealed,
+    canDefenderAppeal: canBeAppealed,
+    appealDeadline,
+    isAppealDeadlineExpired,
+  }
+}
+
+export const getCaseLevelAppealInfo = (theCase: Case): CaseLevelAppealInfo => {
+  return isRequestCase(theCase.type)
+    ? getRequestCaseLevelAppealInfo(theCase)
+    : getIndictmentCaseLevelAppealInfo(theCase)
 }
