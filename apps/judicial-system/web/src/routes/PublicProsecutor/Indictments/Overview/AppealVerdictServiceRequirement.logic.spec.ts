@@ -15,7 +15,6 @@ import {
   getAppealVerdictDefendantIdsToServe,
   getAppealVerdictServiceBanners,
   hasAppealVerdictAwaitingServiceStatus,
-  hasAppealVerdictBeenSent,
   hasAppealVerdictServiceDecisionBeenConfirmed,
   restoreAppealVerdict,
 } from './AppealVerdictServiceRequirement.logic'
@@ -242,61 +241,6 @@ describe('getAppealVerdictServiceBanners', () => {
       title: 'Birting dóms Landsréttar mistókst - Jón Jónsson',
       message: 'Fannst ekki',
     })
-  })
-})
-
-describe('hasAppealVerdictBeenSent', () => {
-  it('is false when a REQUIRED defendant was never sent even if another was', () => {
-    expect(
-      hasAppealVerdictBeenSent([
-        {
-          id: 'a',
-          appealVerdicts: [
-            {
-              id: 'va',
-              serviceRequirement: ServiceRequirement.REQUIRED,
-              sentToServiceDate: '2026-06-01T10:00:00.000Z',
-              externalPoliceDocumentId: 'doc-a',
-            },
-          ],
-        },
-        {
-          id: 'b',
-          appealVerdicts: [
-            {
-              id: 'vb',
-              serviceRequirement: ServiceRequirement.REQUIRED,
-            },
-          ],
-        },
-      ] as Defendant[]),
-    ).toBe(false)
-  })
-
-  it('is true when every REQUIRED defendant has been sent', () => {
-    expect(
-      hasAppealVerdictBeenSent([
-        {
-          id: 'a',
-          appealVerdicts: [
-            {
-              id: 'va',
-              serviceRequirement: ServiceRequirement.REQUIRED,
-              sentToServiceDate: '2026-06-01T10:00:00.000Z',
-            },
-          ],
-        },
-        {
-          id: 'b',
-          appealVerdicts: [
-            {
-              id: 'vb',
-              serviceRequirement: ServiceRequirement.NOT_REQUIRED,
-            },
-          ],
-        },
-      ] as Defendant[]),
-    ).toBe(true)
   })
 })
 
