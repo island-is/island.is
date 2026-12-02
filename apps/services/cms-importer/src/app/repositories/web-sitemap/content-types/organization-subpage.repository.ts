@@ -19,16 +19,49 @@ export class OrganizationSubpageRepository implements SitemapUrlFetcher {
       content_type: 'organizationSubpage',
       limit: itemsPerPage,
       skip: pageIndex * itemsPerPage,
-      select: 'fields.slug,fields.title,fields.organizationPage,sys',
+      select:
+        'fields.slug,fields.title,fields.organizationPage,fields.organizationParentSubpage,sys',
       'fields.organizationPage.sys.contentType.sys.id': 'organizationPage',
-      'fields.organizationParentSubpage[exists]': false,
       'sys.publishedAt[exists]': true,
     })
     if (!subpageResponse.ok) throw subpageResponse.error
 
+    // Subpages of a published parent subpage are listed under the parent (see
+    // OrganizationParentSubpageRepository), the rest are standalone subpages
+    const parentSubpageIds = Array.from(
+      new Set(
+        subpageResponse.data.items
+          .map(
+            (subpage) =>
+              subpage.fields.organizationParentSubpage?.[LOCALE]?.sys?.id,
+          )
+          .filter((id): id is string => Boolean(id)),
+      ),
+    )
+    const publishedParentSubpageIds = new Set<string>()
+    while (parentSubpageIds.length > 0) {
+      const ids = parentSubpageIds.splice(0, 15)
+      const parentSubpageResponse = await this.managementClient.getEntries({
+        content_type: 'organizationParentSubpage',
+        select: 'sys',
+        'sys.id[in]': ids.join(','),
+        'sys.publishedAt[exists]': true,
+      })
+      if (!parentSubpageResponse.ok) throw parentSubpageResponse.error
+      for (const parentSubpage of parentSubpageResponse.data.items) {
+        publishedParentSubpageIds.add(parentSubpage.sys.id)
+      }
+    }
+    const standaloneSubpages = subpageResponse.data.items.filter(
+      (subpage) =>
+        !publishedParentSubpageIds.has(
+          subpage.fields.organizationParentSubpage?.[LOCALE]?.sys?.id,
+        ),
+    )
+
     const organizationPageIds: string[] = []
 
-    for (const subpage of subpageResponse.data.items) {
+    for (const subpage of standaloneSubpages) {
       const id = subpage.fields.organizationPage?.[LOCALE]?.sys?.id
       if (id) organizationPageIds.push(id)
     }
@@ -60,7 +93,7 @@ export class OrganizationSubpageRepository implements SitemapUrlFetcher {
 
     const urls: SitemapUrl[] = []
 
-    for (const subpage of subpageResponse.data.items) {
+    for (const subpage of standaloneSubpages) {
       const organizationPage = organizationPageMap.get(
         subpage.fields.organizationPage?.[LOCALE]?.sys?.id,
       )

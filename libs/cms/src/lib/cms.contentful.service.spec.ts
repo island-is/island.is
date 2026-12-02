@@ -42,11 +42,43 @@ describe('CmsContentfulService.getProjectPage', () => {
         content_type: 'projectSubpage',
         'fields.projectPage.sys.id': 'project-page-id',
         'fields.slug': 'subpage',
-        limit: 1,
+        limit: 10,
       },
       6,
     )
     expect(mapProjectPage).toHaveBeenCalledWith(projectPage, [subpage])
+  })
+
+  it('leaves out a subpage of a published parent subpage at the direct url', async () => {
+    const chapter = {
+      sys: { id: 'chapter-id' },
+      fields: { title: 'Chapter', projectParentSubpage: { sys: { id: 'p' } } },
+    }
+    getLocalizedEntries.mockResolvedValueOnce({ items: [chapter, subpage] })
+
+    await service.getProjectPage('project', 'is', 'subpage')
+
+    expect(mapProjectPage).toHaveBeenCalledWith(projectPage, [subpage])
+  })
+
+  it('only returns a subpage of the given parent subpage', async () => {
+    const chapter = {
+      sys: { id: 'chapter-id' },
+      fields: { title: 'Chapter', projectParentSubpage: { sys: { id: 'p' } } },
+    }
+    getLocalizedEntries.mockResolvedValueOnce({ items: [chapter] })
+
+    await service.getProjectPage('project', 'is', 'chapter', 'p')
+
+    expect(getLocalizedEntries).toHaveBeenLastCalledWith(
+      'is',
+      expect.objectContaining({
+        'fields.slug': 'chapter',
+        'fields.projectParentSubpage.sys.id': 'p',
+      }),
+      6,
+    )
+    expect(mapProjectPage).toHaveBeenCalledWith(projectPage, [chapter])
   })
 
   it('returns no subpages if the subpage is not found', async () => {

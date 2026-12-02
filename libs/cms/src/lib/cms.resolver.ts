@@ -407,6 +407,7 @@ export class CmsResolver {
       input.slug,
       input.lang,
       input.subpageSlug,
+      input.parentSubpageId,
     )
   }
 

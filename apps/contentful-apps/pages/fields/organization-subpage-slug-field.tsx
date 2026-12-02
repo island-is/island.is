@@ -73,6 +73,58 @@ const OrganizationSubpageSlugField = () => {
     sdk.window.startAutoResizer()
   }, [sdk.window])
 
+  // Subpages are served at /s/<organization>/<slug> unless their parent subpage
+  // is published, so subpages whose parent is unpublished, archived or deleted
+  // count as well
+  const getSubpagesServedAtShortUrl = async (slug: string, entryId: string) => {
+    const { items: subpagesWithSameSlug } = await cma.entry.getMany({
+      query: {
+        locale: sdk.field.locale,
+        content_type: 'organizationSubpage',
+        'fields.slug': slug,
+        'sys.id[ne]': entryId,
+        'sys.archivedVersion[exists]': false,
+        limit: 100,
+        'fields.organizationPage.sys.id': organizationPageId,
+        select: 'sys',
+      },
+    })
+    if (subpagesWithSameSlug.length === 0) return { items: [] }
+
+    // The parent reference isn't localized, so it's read without the locale filter
+    const { items } = await cma.entry.getMany({
+      query: {
+        content_type: 'organizationSubpage',
+        'sys.id[in]': subpagesWithSameSlug.map((item) => item.sys.id).join(','),
+        select: 'sys,fields.organizationParentSubpage',
+        limit: 100,
+      },
+    })
+    const getParentId = (item: typeof items[number]) =>
+      item.fields.organizationParentSubpage?.[defaultLocale]?.sys?.id
+    const parentIds = Array.from(
+      new Set(items.map(getParentId).filter(Boolean)),
+    )
+    const publishedParentIds = new Set(
+      parentIds.length > 0
+        ? (
+            await cma.entry.getMany({
+              query: {
+                content_type: 'organizationParentSubpage',
+                'sys.id[in]': parentIds.join(','),
+                'sys.publishedAt[exists]': true,
+                select: 'sys',
+                limit: 100,
+              },
+            })
+          ).items.map((parent) => parent.sys.id)
+        : [],
+    )
+    return {
+      items: items.filter((item) => !publishedParentIds.has(getParentId(item))),
+    }
+  }
+
   // Validate the user input
   useDebounce(
     async () => {
@@ -101,18 +153,7 @@ const OrganizationSubpageSlugField = () => {
               },
             })
           : { items: [] },
-        cma.entry.getMany({
-          query: {
-            locale: sdk.field.locale,
-            content_type: 'organizationSubpage',
-            'fields.slug': value,
-            'sys.id[ne]': entryId,
-            'sys.archivedVersion[exists]': false,
-            limit: 1,
-            'fields.organizationPage.sys.id': organizationPageId,
-            'fields.organizationParentSubpage[exists]': false,
-          },
-        }),
+        getSubpagesServedAtShortUrl(value, entryId),
         cma.entry.getMany({
           query: {
             locale: sdk.field.locale,

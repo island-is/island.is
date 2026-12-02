@@ -3,6 +3,7 @@ import { Field, ID, ObjectType, registerEnumType } from '@nestjs/graphql'
 import type { SystemMetadata } from '@island.is/shared/types'
 import { getOrganizationPageUrlPrefix } from '@island.is/shared/utils'
 import type { IOrganizationParentSubpageList } from '../generated/contentfulTypes'
+import { getChildrenListedInPages } from '../utils/parentSubpageChildren'
 import { Link, mapLink } from './link.model'
 
 enum Variant {
@@ -91,7 +92,12 @@ export const mapOrganizationParentSubpageList = ({
           }/${page.fields.slug}`,
           thumbnailImageHref,
           tinyThumbnailImageHref,
-          pageLinkIntro: page.fields.pages?.[0]?.fields?.intro ?? '',
+          pageLinkIntro:
+            getChildrenListedInPages(
+              page.sys.id,
+              page.fields.pages,
+              (child) => child.fields?.organizationParentSubpage?.sys?.id,
+            )[0]?.fields?.intro ?? '',
         }
       }),
     seeMoreLink: fields.seeMoreLink ? mapLink(fields.seeMoreLink) : null,

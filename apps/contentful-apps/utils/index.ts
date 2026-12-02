@@ -78,6 +78,23 @@ export const slugifyDate = (value: string) => {
   }
 }
 
+/**
+ * The parent subpage a subpage belongs to, read from the subpage's own parent
+ * reference. The preview (dev) web shows drafts, so a deleted or archived parent
+ * means the subpage is standalone but an unpublished one doesn't.
+ */
+const getParentSubpage = async (
+  entry: EntryProps<KeyValueMap>,
+  parentReferenceFieldId: string,
+  cma: CMAClient,
+) => {
+  const parentId =
+    entry.fields[parentReferenceFieldId]?.[DEFAULT_LOCALE]?.sys?.id
+  if (!parentId) return null
+  const parent = await cma.entry.get({ entryId: parentId }).catch(() => null)
+  return parent && !parent.sys.archivedVersion ? parent : null
+}
+
 export const previewLinkHandler = {
   vacancy: (entry: EntryProps<KeyValueMap>) => {
     return `${DEV_WEB_BASE_URL}/starfatorg/c-${entry.sys.id}`
@@ -104,22 +121,13 @@ export const previewLinkHandler = {
     const projectPageId = entry.fields.projectPage?.[DEFAULT_LOCALE]?.sys?.id
     const slug = entry.fields.slug?.[DEFAULT_LOCALE]
     if (!projectPageId || !slug) return ''
-    const [projectPage, projectParentSubpageResponse] = await Promise.all([
+    const [projectPage, parentSubpage] = await Promise.all([
       cma.entry.get({ entryId: projectPageId }),
-      cma.entry.getMany({
-        query: {
-          content_type: 'projectParentSubpage',
-          include: 1,
-          links_to_entry: entry.sys.id,
-          'fields.projectPage.sys.id': projectPageId,
-          'sys.archivedAt[exists]': false,
-        },
-      }),
+      getParentSubpage(entry, 'projectParentSubpage', cma),
     ])
     const projectPageSlug = projectPage?.fields?.slug?.[DEFAULT_LOCALE]
     if (!projectPageSlug) return ''
-    // A subpage can be a chapter of a parent subpage, in which case it lives under the parent's slug
-    const parentSubpage = projectParentSubpageResponse?.items?.[0]
+    // A chapter of a parent subpage lives under the parent's slug
     if (parentSubpage) {
       const parentSubpageSlug = parentSubpage.fields?.slug?.[DEFAULT_LOCALE]
       if (!parentSubpageSlug) return ''
@@ -145,28 +153,20 @@ export const previewLinkHandler = {
   ) => {
     const organizationPageId =
       entry.fields.organizationPage?.[DEFAULT_LOCALE]?.sys?.id
-    const [organizationPage, organizationParentSubpageResponse] =
-      await Promise.all([
-        cma.entry.get({
-          entryId: organizationPageId,
-        }),
-        cma.entry.getMany({
-          query: {
-            content_type: 'organizationParentSubpage',
-            include: 1,
-            links_to_entry: entry.sys.id,
-            'sys.archivedAt[exists]': false,
-          },
-        }),
-      ])
+    const [organizationPage, parentSubpage] = await Promise.all([
+      cma.entry.get({
+        entryId: organizationPageId,
+      }),
+      getParentSubpage(entry, 'organizationParentSubpage', cma),
+    ])
 
     const orgPageSlug = organizationPage?.fields?.slug?.[DEFAULT_LOCALE]
     const slug = entry.fields.slug[DEFAULT_LOCALE]
 
-    if (!organizationParentSubpageResponse?.items?.length) {
+    if (!parentSubpage) {
       return `${DEV_WEB_BASE_URL}/s/${orgPageSlug}/${slug}`
     }
-    return `${DEV_WEB_BASE_URL}/s/${orgPageSlug}/${organizationParentSubpageResponse.items[0].fields.slug[DEFAULT_LOCALE]}/${slug}`
+    return `${DEV_WEB_BASE_URL}/s/${orgPageSlug}/${parentSubpage.fields.slug[DEFAULT_LOCALE]}/${slug}`
   },
   anchorPage: (entry: EntryProps<KeyValueMap>) => {
     const middlePart =

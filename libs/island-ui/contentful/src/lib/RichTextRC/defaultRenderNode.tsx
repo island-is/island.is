@@ -366,17 +366,22 @@ export const defaultRenderNodeObject: RenderNode = {
           </Hyperlink>
         )
       }
-      // A project subpage that is a chapter in a parent subpage is linked to directly,
-      // since the subpage has no field pointing to the parent subpage it belongs to
       case 'projectSubpage':
       case 'projectParentSubpage': {
         if (!entry?.fields?.slug || !entry.fields.projectPage?.fields?.slug) {
           return <Text as="span">{children}</Text>
         }
         const prefix = getProjectPageUrlPrefix(entry.sys?.locale)
+        // A chapter of a published parent subpage is served under the parent's url
+        const parentSubpageSlug =
+          entry.sys?.contentType?.sys?.id === 'projectSubpage'
+            ? entry.fields.projectParentSubpage?.fields?.slug?.trim()
+            : undefined
         return (
           <Hyperlink
-            href={`/${prefix}/${entry.fields.projectPage.fields.slug}/${entry.fields.slug}`}
+            href={`/${prefix}/${entry.fields.projectPage.fields.slug}/${
+              parentSubpageSlug ? `${parentSubpageSlug}/` : ''
+            }${entry.fields.slug}`}
           >
             {children}
           </Hyperlink>
