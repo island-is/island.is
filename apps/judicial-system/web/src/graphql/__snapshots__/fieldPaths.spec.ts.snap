@@ -1450,6 +1450,7 @@ Array [
   "limitedAccessCase.defendants.appealVerdicts.defendantId",
   "limitedAccessCase.defendants.appealVerdicts.externalPoliceDocumentId",
   "limitedAccessCase.defendants.appealVerdicts.id",
+  "limitedAccessCase.defendants.appealVerdicts.isAcquittedByPublicProsecutionOffice",
   "limitedAccessCase.defendants.appealVerdicts.sentToServiceDate",
   "limitedAccessCase.defendants.appealVerdicts.servedBy",
   "limitedAccessCase.defendants.appealVerdicts.serviceDate",

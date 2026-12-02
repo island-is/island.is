@@ -56,5 +56,6 @@ fragment DefendantFields on Defendant {
     serviceInformationForDefendant
     servedBy
     comment
+    isAcquittedByPublicProsecutionOffice
   }
 }

@@ -66,6 +66,12 @@ const useAppealVerdict = () => {
     clearAppealVerdictServiceDecisionConfirmationMutation,
     { loading: isClearingAppealVerdictServiceDecisionConfirmation },
   ] = useClearAppealVerdictServiceDecisionConfirmationMutation()
+  // The acquittal record moves the case between case tables, so active case
+  // table membership queries - the breadcrumbs - must be refetched.
+  const [updateAppealVerdictAcquittalMutation] =
+    useUpdateAppealVerdictAcquittalMutation({
+      refetchQueries: ['CaseTableMembership'],
+    })
 
   // Serialize writes per defendant so the latest choice is what both the UI
   // and the database keep after overlapping radio/checkbox clicks settle.
@@ -208,45 +214,6 @@ const useAppealVerdict = () => {
     ],
   )
 
-  // The acquittal record moves the case between case tables, so active case
-  // table membership queries - the breadcrumbs - must be refetched.
-  const [updateAppealVerdictAcquittalMutation] =
-    useUpdateAppealVerdictAcquittalMutation({
-      refetchQueries: ['CaseTableMembership'],
-    })
-
-  const updateAppealVerdictAcquittal = useCallback(
-    async (input: UpdateAppealVerdictAcquittalInput) => {
-      try {
-        const { data } = await updateAppealVerdictAcquittalMutation({
-          variables: { input },
-        })
-
-        return data?.updateAppealVerdictAcquittal ?? undefined
-      } catch {
-        toast.error('Upp kom villa við að uppfæra dóm Landsréttar')
-        return undefined
-      }
-    },
-    [updateAppealVerdictAcquittalMutation],
-  )
-
-  const setAndSendAppealVerdictAcquittalToServer = useCallback(
-    async (
-      input: UpdateAppealVerdictAcquittalInput,
-      setWorkingCase: Dispatch<SetStateAction<WorkingCase>>,
-    ) => {
-      const appealVerdict = await updateAppealVerdictAcquittal(input)
-
-      if (appealVerdict) {
-        setDefendantAppealVerdict(appealVerdict, setWorkingCase)
-      }
-
-      return Boolean(appealVerdict)
-    },
-    [updateAppealVerdictAcquittal],
-  )
-
   const confirmAppealVerdictServiceDecision = useCallback(
     async (caseId: string) => {
       try {
@@ -315,13 +282,45 @@ const useAppealVerdict = () => {
     ],
   )
 
+  const updateAppealVerdictAcquittal = useCallback(
+    async (input: UpdateAppealVerdictAcquittalInput) => {
+      try {
+        const { data } = await updateAppealVerdictAcquittalMutation({
+          variables: { input },
+        })
+
+        return data?.updateAppealVerdictAcquittal ?? undefined
+      } catch {
+        toast.error('Upp kom villa við að uppfæra dóm Landsréttar')
+        return undefined
+      }
+    },
+    [updateAppealVerdictAcquittalMutation],
+  )
+
+  const setAndSendAppealVerdictAcquittalToServer = useCallback(
+    async (
+      input: UpdateAppealVerdictAcquittalInput,
+      setWorkingCase: Dispatch<SetStateAction<WorkingCase>>,
+    ) => {
+      const appealVerdict = await updateAppealVerdictAcquittal(input)
+
+      if (appealVerdict) {
+        setDefendantAppealVerdict(appealVerdict, setWorkingCase)
+      }
+
+      return Boolean(appealVerdict)
+    },
+    [updateAppealVerdictAcquittal],
+  )
+
   return {
     updateAppealVerdict,
-    updateAppealVerdictAcquittal,
-    setAndSendAppealVerdictAcquittalToServer,
     syncAppealVerdictServiceStatuses,
     confirmAppealVerdictServiceDecision,
     clearAppealVerdictServiceDecisionConfirmation,
+    updateAppealVerdictAcquittal,
+    setAndSendAppealVerdictAcquittalToServer,
     seedConfirmedAppealVerdict,
     getConfirmedAppealVerdict,
     isUpdatingAppealVerdict: pendingUpdateCount > 0,
