@@ -1,0 +1,146 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { ButtonHTMLAttributes, ReactNode, useContext } from 'react'
+import { ControlContext } from '../../../context/ControlContext'
+import { partiesStep } from '../../../lib/utils/customSections'
+import { MainContentColumn } from './MainColumns'
+
+jest.mock('./MainColumn.css', () => ({}))
+jest.mock('@apollo/client', () => ({
+  useMutation: () => [jest.fn()],
+}))
+jest.mock('@island.is/form-system/graphql', () => ({
+  DELETE_FIELD: 'DELETE_FIELD',
+  DELETE_SCREEN: 'DELETE_SCREEN',
+  DELETE_SECTION: 'DELETE_SECTION',
+}))
+jest.mock('../../../context/ControlContext', () => ({
+  ControlContext: jest.requireActual('react').createContext({
+    control: {
+      activeItem: {
+        type: 'Section',
+        data: { id: 'premises', sectionType: 'PREMISES' },
+      },
+      form: {},
+      isReadOnly: true,
+    },
+    inSettings: true,
+  }),
+}))
+jest.mock('react-intl', () => ({
+  useIntl: () => ({
+    formatMessage: (message: { defaultMessage: string }) =>
+      message.defaultMessage,
+  }),
+}))
+jest.mock('@island.is/form-system/ui', () => ({
+  m: {
+    preview: { defaultMessage: 'Skoða skjá' },
+    previewWithRestrictions: { defaultMessage: 'Skoða með tengingum' },
+    delete: { defaultMessage: 'Eyða' },
+  },
+}))
+jest.mock('@island.is/island-ui/core', () => {
+  const Container = ({ children }: { children: ReactNode }) => (
+    <div>{children}</div>
+  )
+  return {
+    Box: Container,
+    Text: Container,
+    Stack: Container,
+    GridRow: Container,
+    GridColumn: Container,
+    Button: ({
+      children,
+      onClick,
+    }: ButtonHTMLAttributes<HTMLButtonElement>) => (
+      <button onClick={onClick}>{children}</button>
+    ),
+  }
+})
+jest.mock('./DeleteButton', () => ({
+  DeleteButton: ({ label }: { label: string }) => <button>{label}</button>,
+}))
+jest.mock('../../MainContent/MainContent', () => ({
+  MainContent: ({
+    openPreview,
+    enforcePreviewRestrictions,
+    onPreviewScreen,
+  }: {
+    openPreview: boolean
+    enforcePreviewRestrictions: boolean
+    onPreviewScreen: () => void
+  }) => {
+    const { useContext } = jest.requireActual('react')
+    const { ControlContext } = jest.requireMock(
+      '../../../context/ControlContext',
+    )
+    const { inSettings } = useContext(ControlContext)
+    const { Premises } = jest.requireActual(
+      '../../MainContent/components/Premises/Premises',
+    )
+    return openPreview ? (
+      <div role="dialog" data-restricted={enforcePreviewRestrictions}>
+        Gagnaöflun
+      </div>
+    ) : inSettings ? (
+      <Premises onPreview={onPreviewScreen} />
+    ) : null
+  },
+}))
+
+it('only offers the unrestricted data-collection preview in read-only settings', () => {
+  render(<MainContentColumn />)
+
+  expect(
+    screen.queryByRole('button', { name: 'Skoða með tengingum' }),
+  ).toBeNull()
+
+  const headingRow = screen.getByText('Gagnaöflun').parentElement
+  if (!headingRow) {
+    throw new Error('Missing data-collection heading row')
+  }
+  expect(
+    within(headingRow)
+      .getByRole('button', { name: 'Skoða skjá' })
+      .compareDocumentPosition(screen.getByText('Gagnaöflun')) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(
+    within(headingRow).getByRole('button', { name: 'Skoða skjá' }),
+  ).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Skoða skjá' }))
+
+  expect(screen.getByRole('dialog').getAttribute('data-restricted')).toBe(
+    'false',
+  )
+  expect(screen.queryByRole('button', { name: 'Skoða skjá' })).toBeNull()
+})
+
+it('offers only the restricted preview for the pinned Aðilar step', () => {
+  const EditablePartiesStep = () => {
+    const context = useContext(ControlContext)
+    return (
+      <ControlContext.Provider
+        value={{
+          ...context,
+          inSettings: false,
+          control: {
+            ...context.control,
+            isReadOnly: false,
+            activeItem: { type: 'Section', data: partiesStep },
+          },
+        }}
+      >
+        <MainContentColumn />
+      </ControlContext.Provider>
+    )
+  }
+  render(<EditablePartiesStep />)
+  expect(screen.queryByRole('button', { name: 'Eyða' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Skoða skjá' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Skoða með tengingum' }))
+  expect(screen.getByRole('dialog').getAttribute('data-restricted')).toBe(
+    'true',
+  )
+})

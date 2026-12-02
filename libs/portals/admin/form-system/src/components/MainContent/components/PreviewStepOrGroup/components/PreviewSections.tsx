@@ -1,8 +1,10 @@
 import {
+  FormSystemDependency,
   FormSystemField,
   FormSystemForm,
   FormSystemSection,
 } from '@island.is/api/schema'
+import { getHiddenMultisetFieldIds } from '@island.is/form-system/shared'
 import {
   Action,
   ApplicantDisplay,
@@ -11,6 +13,7 @@ import {
   CheckBoxDisplay,
   DateDisplay,
   DefaultDisplay,
+  ExternalDataAgreement,
   FieldTypesEnum,
   FileUploadDisplay,
   hasFieldValueError,
@@ -24,7 +27,6 @@ import {
 import {
   Box,
   Button,
-  Checkbox,
   Divider,
   GridColumn,
   GridRow,
@@ -88,12 +90,7 @@ export const PreviewPremises = ({ form }: { form: FormSystemForm }) => {
           ))}
         </Stack>
       </Box>
-      <Checkbox
-        large
-        backgroundColor="blue"
-        name="previewExternalDataAgreement"
-        label={formatMessage(m.externalDataAgreement)}
-      />
+      <ExternalDataAgreement name="previewExternalDataAgreement" />
     </Box>
   )
 }
@@ -159,10 +156,12 @@ export const PreviewSummary = ({
   sections,
   onNavigate,
   hasValidationError,
+  dependencies,
 }: {
   sections: FormSystemSection[]
   onNavigate: (sectionId: string, screenId?: string) => void
   hasValidationError?: (field: FormSystemField, valueIndex: number) => boolean
+  dependencies?: FormSystemDependency[]
 }) => {
   const { lang, formatMessage } = useLocale()
   return (
@@ -242,17 +241,26 @@ export const PreviewSummary = ({
                                 {valueIndex + 1}.
                               </Text>
                             )}
-                            {repeating.map((field) => (
-                              <SummaryField
-                                key={field.id}
-                                field={field}
-                                valueIndex={valueIndex}
-                                requiredMissing={hasValidationError?.(
-                                  field,
-                                  valueIndex,
-                                )}
-                              />
-                            ))}
+                            {repeating
+                              .filter(
+                                (field) =>
+                                  !getHiddenMultisetFieldIds(
+                                    screen ?? {},
+                                    dependencies,
+                                    valueIndex,
+                                  ).has(field.id),
+                              )
+                              .map((field) => (
+                                <SummaryField
+                                  key={field.id}
+                                  field={field}
+                                  valueIndex={valueIndex}
+                                  requiredMissing={hasValidationError?.(
+                                    field,
+                                    valueIndex,
+                                  )}
+                                />
+                              ))}
                           </Box>
                         ),
                       )}

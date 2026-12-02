@@ -111,7 +111,7 @@ judicial-system-backend:
     AUDIT_TRAIL_GROUP_NAME: 'k8s/judicial-system/audit-log'
     AUDIT_TRAIL_REGION: 'eu-west-1'
     AUDIT_TRAIL_USE_GENERIC_LOGGER: 'false'
-    BLOCKED_API_INTEGRATION: 'POLICE_DIGITAL_CASE_FILES'
+    BLOCKED_API_INTEGRATION: ''
     CLIENT_URL: 'https://rettarvorslugatt.island.is'
     DB_HOST: 'postgres-applications.internal'
     DB_NAME: 'judicial_system'

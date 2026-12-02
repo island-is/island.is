@@ -28,11 +28,13 @@ import {
   courtOfAppealsCasesInProgressWhereOptions,
   courtOfAppealsVerdictAppealsCompletedWhereOptions,
   courtOfAppealsVerdictAppealsInProgressWhereOptions,
+  courtOfAppealsVerdictAppealsReadyToCompleteWhereOptions,
 } from './whereOptions/courtOfAppeals'
 import {
   defenceIndictmentsAppealedWhereOptions,
   defenceIndictmentsCompletedWhereOptions,
   defenceIndictmentsInProgressWhereOptions,
+  defenceIndictmentsVerdictAppealedWhereOptions,
   defenceRequestCasesAppealedWhereOptions,
   defenceRequestCasesCompletedWhereOptions,
   defenceRequestCasesInProgressWhereOptions,
@@ -145,6 +147,8 @@ export const caseTableWhereOptions: Record<
     courtOfAppealsCasesCompletedWhereOptions,
   [CaseTableType.COURT_OF_APPEALS_VERDICT_APPEALS_IN_PROGRESS]:
     courtOfAppealsVerdictAppealsInProgressWhereOptions,
+  [CaseTableType.COURT_OF_APPEALS_VERDICT_APPEALS_READY_TO_COMPLETE]:
+    courtOfAppealsVerdictAppealsReadyToCompleteWhereOptions,
   [CaseTableType.COURT_OF_APPEALS_VERDICT_APPEALS_COMPLETED]:
     courtOfAppealsVerdictAppealsCompletedWhereOptions,
   [CaseTableType.DISTRICT_COURT_REQUEST_CASES_IN_PROGRESS]:
@@ -229,6 +233,8 @@ export const caseTableWhereOptions: Record<
     defenceIndictmentsInProgressWhereOptions,
   [CaseTableType.DEFENCE_INDICTMENTS_APPEALED]:
     defenceIndictmentsAppealedWhereOptions,
+  [CaseTableType.DEFENCE_INDICTMENTS_VERDICT_APPEALED]:
+    defenceIndictmentsVerdictAppealedWhereOptions,
   [CaseTableType.DEFENCE_INDICTMENTS_COMPLETED]:
     defenceIndictmentsCompletedWhereOptions,
 }

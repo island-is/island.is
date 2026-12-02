@@ -131,6 +131,15 @@ export class AppealCase extends Model {
   appealCaseNumber?: string
 
   /**********
+   * Style-of-cause for the appeal ("Ákæruvaldið gegn …"), entered when the
+   * appeal summons is issued and reused in later documents and CoA headers.
+   * Nullable so older summonses keep working via a computed fallback.
+   **********/
+  @Column({ type: DataType.TEXT, allowNull: true })
+  @ApiPropertyOptional({ type: String })
+  caseName?: string
+
+  /**********
    * The time and date that the court marked an appeal as received
    **********/
   @Column({ type: DataType.DATE, allowNull: true })
@@ -143,6 +152,15 @@ export class AppealCase extends Model {
   @Column({ type: DataType.DATE, allowNull: true })
   @ApiPropertyOptional({ type: Date })
   appealRulingDate?: Date
+
+  /**********
+   * The time and date that the court of appeals released the outcome of a
+   * verdict appeal, completing it. Set for verdict appeals only: the date the
+   * appeal itself ended is the court's own, in appealRulingDate.
+   **********/
+  @Column({ type: DataType.DATE, allowNull: true })
+  @ApiPropertyOptional({ type: Date })
+  appealCompletedDate?: Date
 
   /**********
    * The surrogate key of the assistant assigned to the appeal case
