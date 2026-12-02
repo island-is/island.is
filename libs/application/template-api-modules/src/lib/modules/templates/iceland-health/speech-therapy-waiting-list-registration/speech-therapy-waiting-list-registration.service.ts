@@ -1,4 +1,4 @@
-import { YES } from '@island.is/application/core'
+import { NO, YES } from '@island.is/application/core'
 import {
   errorMessages,
   getApplicationAnswers,
@@ -125,7 +125,8 @@ export class SpeechTherapyWaitingListRegistrationService extends BaseTemplateApi
   }
 
   async sendApplication({ auth, application }: TemplateApiModuleActionProps) {
-    const { waitingListConsent } = getApplicationAnswers(application.answers)
+    const { waitingListConsent, waitingListDeclineReason } =
+      getApplicationAnswers(application.answers)
 
     const child = getSelectedChild(
       application.answers,
@@ -153,12 +154,23 @@ export class SpeechTherapyWaitingListRegistrationService extends BaseTemplateApi
         kennitala: child.nationalId,
         updateWaitingListEntryRequestModel,
       })
-    } else {
+    } else if (waitingListConsent === NO) {
+      const waitingListEntryRejectRequestModel =
+        transformApplicationToRejectWaitingListEntry(application)
+
+      if (
+        !waitingListDeclineReason ||
+        !Number.isInteger(waitingListEntryRejectRequestModel.reasonId)
+      ) {
+        throw new Error('Missing or invalid decline reason')
+      }
+
       await api.putV1DigitalIcelandEntriesKennitalaReject({
         kennitala: child.nationalId,
-        waitingListEntryRejectRequestModel:
-          transformApplicationToRejectWaitingListEntry(application),
+        waitingListEntryRejectRequestModel,
       })
+    } else {
+      throw new Error('Missing waiting list consent')
     }
   }
 }
