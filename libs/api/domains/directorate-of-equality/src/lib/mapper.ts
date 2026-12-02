@@ -348,9 +348,11 @@ export const mapCompany = (
     company.equalityObligationStatus !==
     CompanyObligationStatusEnum.NOT_REQUIRED,
   nextEqualityPlanDeadline: company.nextEqualityReportDueAt ?? undefined,
+  equalityPlanOverdue: company.equalityReportOverdue,
   salaryReportRequired:
     company.salaryObligationStatus !== CompanyObligationStatusEnum.NOT_REQUIRED,
   nextSalaryReportDeadline: company.nextSalaryReportDueAt ?? undefined,
+  salaryReportOverdue: company.salaryReportOverdue,
   serviceProviderApprovedAt,
 })
 
