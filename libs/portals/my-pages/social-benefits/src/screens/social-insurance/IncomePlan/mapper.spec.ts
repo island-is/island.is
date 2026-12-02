@@ -43,15 +43,25 @@ describe('mapStatus', () => {
       ).toBe('accepted_no_changes')
     })
 
-    it('allows changes when TR has cancelled the plan and says the user is eligible', () => {
-      expect(
-        mapStatus(
-          SocialInsuranceIncomePlanStatus.CANCELLED,
-          'tryggingastofnunSubmitted',
-          true,
-        ),
-      ).toBe('rejected')
-    })
+    it.each([true, false])(
+      'shows no valid plan when TR has cancelled the plan (eligible: %s), as with no application',
+      (eligibleForChange) => {
+        expect(
+          mapStatus(
+            SocialInsuranceIncomePlanStatus.CANCELLED,
+            'tryggingastofnunSubmitted',
+            eligibleForChange,
+          ),
+        ).toBe('no_data')
+        expect(
+          mapStatus(
+            SocialInsuranceIncomePlanStatus.CANCELLED,
+            undefined,
+            eligibleForChange,
+          ),
+        ).toBe('no_data')
+      },
+    )
 
     it('shows in review while TR is reviewing the plan', () => {
       expect(
@@ -79,6 +89,34 @@ describe('mapStatus', () => {
       ).toBe('accepted')
     })
   })
+})
+
+describe('mapStatus without a submitted application', () => {
+  it.each([
+    ['completed', SocialInsuranceIncomePlanStatus.ACCEPTED, true, 'accepted'],
+    [
+      'completed',
+      SocialInsuranceIncomePlanStatus.ACCEPTED,
+      false,
+      'accepted_no_changes',
+    ],
+    [
+      'completed',
+      SocialInsuranceIncomePlanStatus.IN_PROGRESS,
+      true,
+      'in_review',
+    ],
+    ['completed', undefined, undefined, 'no_data'],
+    [undefined, SocialInsuranceIncomePlanStatus.ACCEPTED, true, 'accepted'],
+    [undefined, SocialInsuranceIncomePlanStatus.IN_PROGRESS, true, 'in_review'],
+  ] as const)(
+    'application %s, TR %s, eligible %s gives %s',
+    (applicationStatus, status, eligibleForChange, expected) => {
+      expect(mapStatus(status, applicationStatus, eligibleForChange)).toBe(
+        expected,
+      )
+    },
+  )
 })
 
 describe('getLatestApplicationState', () => {

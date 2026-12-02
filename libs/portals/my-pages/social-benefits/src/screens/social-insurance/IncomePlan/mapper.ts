@@ -13,6 +13,20 @@ const checkCompletedIsEligible = (
   return eligibleForChange ? 'rejected' : 'rejected_no_changes'
 }
 
+const mapServiceProviderStatus = (
+  status?: SocialInsuranceIncomePlanStatus,
+  eligibleForChange?: boolean,
+): Status => {
+  switch (status) {
+    case SocialInsuranceIncomePlanStatus.IN_PROGRESS:
+      return 'in_review'
+    case SocialInsuranceIncomePlanStatus.ACCEPTED:
+      return checkCompletedIsEligible(status, eligibleForChange)
+    default:
+      return 'no_data'
+  }
+}
+
 export const mapStatus = (
   status?: SocialInsuranceIncomePlanStatus,
   applicationStatus?: ApplicationStatus,
@@ -44,41 +58,13 @@ export const mapStatus = (
     //TR never moves income plan applications out of these states, so TR's status decides once it has a plan.
     case 'tryggingastofnunSubmitted':
     case 'tryggingastofnunInReview': {
-      switch (status) {
-        case SocialInsuranceIncomePlanStatus.ACCEPTED:
-        case SocialInsuranceIncomePlanStatus.CANCELLED:
-          return checkCompletedIsEligible(status, eligibleForChange)
-        default:
-          return 'in_review'
-      }
-    }
-    case 'completed': {
-      switch (status) {
-        case SocialInsuranceIncomePlanStatus.IN_PROGRESS: {
-          //this shouldn't happen, but just return in_review since the service provider says it is
-          return 'in_review'
-        }
-        case SocialInsuranceIncomePlanStatus.ACCEPTED: {
-          return checkCompletedIsEligible(status, eligibleForChange)
-        }
-        default: {
-          return 'no_data'
-        }
-      }
+      return status
+        ? mapServiceProviderStatus(status, eligibleForChange)
+        : 'in_review'
     }
     default:
-      //return whatever the service provider if application system returns nothing
-      switch (status) {
-        case SocialInsuranceIncomePlanStatus.IN_PROGRESS: {
-          return 'in_review'
-        }
-        case SocialInsuranceIncomePlanStatus.ACCEPTED: {
-          return checkCompletedIsEligible(status, eligibleForChange)
-        }
-        default: {
-          return 'no_data'
-        }
-      }
+      //completed, or nothing in the application system: return whatever the service provider says
+      return mapServiceProviderStatus(status, eligibleForChange)
   }
 }
 
