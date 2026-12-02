@@ -44,7 +44,7 @@ const CHILD_AS_SECONDARY_PARENT = {
   parentalRelation: ParentalRelations.secondary,
 }
 
-const application = ({
+const application = {
   answers: {},
   externalData: {
     children: {
@@ -59,7 +59,7 @@ const application = ({
       status: 'success',
     },
   },
-} as unknown) as Application
+} as unknown as Application
 
 describe('PrerequisitesForm', () => {
   // The flag tells the schema the question was shown, so it has to follow the
