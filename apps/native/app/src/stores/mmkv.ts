@@ -4,12 +4,18 @@ const storages: MMKVInstance[] = []
 
 export const createMMKVStorage = ({
   withEncryption = false,
-}: { withEncryption?: boolean } = {}): MMKVInstance => {
+  id,
+}: {
+  withEncryption?: boolean
+  /** Its own instance: one is either encrypted or not, from the start. */
+  id?: string
+} = {}): MMKVInstance => {
+  const loader = id ? new MMKVLoader().withInstanceID(id) : new MMKVLoader()
   const storage = withEncryption
-    ? new MMKVLoader()
+    ? loader
         .withEncryption() // Generates a random key and stores it securely in Keychain
         .initialize()
-    : new MMKVLoader().initialize()
+    : loader.initialize()
 
   storages.push(storage)
 
