@@ -169,9 +169,10 @@ export const ParentSubpagePagesField = () => {
     setTimeout(fetchChildren, REFETCH_DELAY_IN_MS)
   }
 
+  // The internal title, like Contentful's entry picker (project subpages have none)
   const getTitle = (entry: EntryProps) =>
-    entry.fields.title?.[defaultLocale] ||
     entry.fields.internalTitle?.[defaultLocale] ||
+    entry.fields.title?.[defaultLocale] ||
     'Untitled'
 
   const notifyResult = (result: PublishParentReferenceResult, done: string) => {
