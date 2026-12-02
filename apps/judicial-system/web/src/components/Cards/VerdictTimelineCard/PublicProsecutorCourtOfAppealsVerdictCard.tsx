@@ -22,6 +22,9 @@ interface Props {
   // The last day the prosecution can appeal the Court of Appeals' verdict to
   // the Supreme Court.
   prosecutionAppealDeadline?: Date
+  // Whether the office has confirmed its decision on serving the verdict, as
+  // opposed to having only picked one.
+  isServiceDecisionConfirmed: boolean
 }
 
 /**
@@ -30,13 +33,17 @@ interface Props {
  * force, so this is where the office keeps track of its enforcement.
  */
 const PublicProsecutorCourtOfAppealsVerdictCard: FC<Props> = (props) => {
-  const { defendant, prosecutionAppealDeadline } = props
+  const { defendant, prosecutionAppealDeadline, isServiceDecisionConfirmed } =
+    props
   const router = useRouter()
   const { workingCase } = useContext(FormContext)
   const enforcementActions = useVerdictEnforcementActions(defendant)
 
   const sendToPrisonAdmin: ContextMenuItem | undefined =
-    isCourtOfAppealsVerdictReadyForEnforcement(defendant) &&
+    isCourtOfAppealsVerdictReadyForEnforcement(
+      defendant,
+      isServiceDecisionConfirmed,
+    ) &&
     !isAcquittedByPublicProsecutionOffice(workingCase, defendant) &&
     !defendant.verdict?.defendantHasRequestedAppeal &&
     !defendant.isSentToPrisonAdmin &&

@@ -1093,6 +1093,86 @@ describe('PublicProsecutor Overview', () => {
       expect(screen.queryByText('Senda til fullnustu')).not.toBeInTheDocument()
     })
 
+    it('offers enforcement only once a decision not to serve is confirmed', async () => {
+      renderOverview(
+        withAppellant(theCase(), (appellant) => ({
+          ...appellant,
+          appealVerdicts: [
+            {
+              id: 'appeal_verdict_id',
+              defendantId: 'appellant_id',
+              serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+            },
+          ],
+        })),
+      )
+
+      await openAppellantMenu()
+
+      expect(await screen.findByText('Skráð í LÖKE')).toBeInTheDocument()
+      expect(screen.queryByText('Senda til fullnustu')).not.toBeInTheDocument()
+
+      await userEvent.keyboard('{Escape}')
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Staðfesta ákvörðun' }),
+      )
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Staðfesta' }),
+      )
+      await screen.findByRole('button', { name: 'Leiðrétta ákvörðun' })
+      await openAppellantMenu()
+
+      expect(await screen.findByText('Senda til fullnustu')).toBeInTheDocument()
+    })
+
+    it('does not take a verdict sent for one defendant as confirmation for another', async () => {
+      const sentToServiceDate = new Date().toISOString()
+      const workingCase = theCase()
+
+      renderOverview({
+        ...workingCase,
+        defendants: workingCase.defendants?.map((defendant) => ({
+          ...defendant,
+          appealVerdicts: [
+            defendant.id === 'appellant_id'
+              ? {
+                  id: 'appeal_verdict_id',
+                  defendantId: defendant.id,
+                  serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+                }
+              : {
+                  id: 'co_defendant_appeal_verdict_id',
+                  defendantId: defendant.id,
+                  serviceRequirement: ServiceRequirement.REQUIRED,
+                  sentToServiceDate,
+                  externalPoliceDocumentId: 'police_document_id',
+                },
+          ],
+        })),
+        verdictAppealCase: {
+          ...workingCase.verdictAppealCase,
+          id: 'verdict_appeal_case_id',
+          appealEventLogs: [
+            ...(workingCase.verdictAppealCase?.appealEventLogs ?? []),
+            {
+              id: 'co_defendant_appealed_event_id',
+              created: addDays(new Date(), -30).toISOString(),
+              eventType: AppealEventType.APPEALED,
+              defendantId: 'co_defendant_id',
+              userRole: UserRole.DEFENDER,
+            },
+          ],
+        },
+      })
+
+      // The section is locked because the co-defendant's verdict was sent.
+      await screen.findByRole('button', { name: 'Leiðrétta ákvörðun' })
+      await openAppellantMenu()
+
+      expect(await screen.findByText('Skráð í LÖKE')).toBeInTheDocument()
+      expect(screen.queryByText('Senda til fullnustu')).not.toBeInTheDocument()
+    })
+
     it('does not offer enforcement for a registered acquittal', async () => {
       renderOverview(
         withAppellant(theCase(), (appellant) => ({

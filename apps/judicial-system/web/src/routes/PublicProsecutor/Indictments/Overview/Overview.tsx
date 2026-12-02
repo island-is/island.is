@@ -268,6 +268,11 @@ export const Overview = () => {
     !isCorrectingAppealVerdict &&
     (isAppealVerdictDecisionConfirmed ||
       hasAppealVerdictBeenSent(appealVerdictDefendants))
+  // Whether staff confirmed the decisions in this visit and are not correcting
+  // them. Narrower than the lock above on purpose: a verdict sent for one
+  // defendant says nothing about a decision picked for another.
+  const isServiceDecisionConfirmed =
+    isAppealVerdictDecisionConfirmed && !isCorrectingAppealVerdict
   // Offer leiðrétta while any defendant is still correctable. Radios for
   // defendants already with the police stay disabled per row.
   const canCorrectAppealVerdictDecision =
@@ -378,6 +383,7 @@ export const Overview = () => {
             <PublicProsecutorCourtOfAppealsVerdictCard
               defendant={defendant}
               prosecutionAppealDeadline={prosecutionSupremeCourtAppealDeadline}
+              isServiceDecisionConfirmed={isServiceDecisionConfirmed}
             />
           </Box>,
           <Box
