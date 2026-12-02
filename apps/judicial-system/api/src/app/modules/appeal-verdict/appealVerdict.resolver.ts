@@ -90,29 +90,6 @@ export class AppealVerdictResolver {
     )
   }
 
-  @Mutation(() => AppealVerdict, { nullable: true })
-  updateAppealVerdictAcquittal(
-    @Args('input', { type: () => UpdateAppealVerdictAcquittalInput })
-    input: UpdateAppealVerdictAcquittalInput,
-    @CurrentGraphQlUser() user: User,
-  ): Promise<AppealVerdict> {
-    this.assertVerdictAppealsAvailable()
-
-    this.logger.debug(
-      `Updating the COA verdict acquittal of defendant ${input.defendantId} of case ${input.caseId}`,
-    )
-    const { caseId, defendantId, isAcquittedByPublicProsecutionOffice } = input
-
-    return this.auditTrailService.audit(
-      user.id,
-      AuditedAction.UPDATE_APPEAL_VERDICT_ACQUITTAL,
-      this.backendService.updateAppealVerdictAcquittal(caseId, defendantId, {
-        isAcquittedByPublicProsecutionOffice,
-      }),
-      defendantId,
-    )
-  }
-
   @Mutation(() => [AppealVerdict])
   confirmAppealVerdictServiceDecision(
     @Args('input', { type: () => ConfirmAppealVerdictServiceDecisionInput })
@@ -163,8 +140,9 @@ export class AppealVerdictResolver {
     input: UpdateAppealVerdictAcquittalInput,
     @CurrentGraphQlUser() user: User,
   ): Promise<AppealVerdict> {
-    this.assertVerdictAppealsAvailable()
-
+    // Acquittal on the verdict in effect stays available while INDICTMENT_APPEAL
+    // is hidden: the card still offers Skrá/Afskrá sýknudóm for appeal-routed
+    // defendants. Service-decision mutations above keep the feature gate.
     this.logger.debug(
       `Updating the COA verdict acquittal of defendant ${input.defendantId} of case ${input.caseId}`,
     )
