@@ -214,13 +214,19 @@ describe('public prosecution office lists after a verdict appeal', () => {
     // court rule, not an addition to it: the district court review of such a
     // defendant may well have been to appeal. What applies to both - not sent
     // to enforcement, not closed without it - stays outside the choice.
+    //
+    // The district court rule applies only while the case has no completed
+    // verdict appeal. A co-defendant whose district court verdict was accepted
+    // and never served has an open appeal window still, and would otherwise be
+    // here whatever is decided on the court of appeals verdict - beside the
+    // review list, or the leave to appeal list.
     it('lists a defendant whose court of appeals verdict is accepted, beside the district court rule', async () => {
       const sql = await membershipSql(
         CaseTableType.PUBLIC_PROSECUTION_OFFICE_INDICTMENTS_REVIEWED,
       )
 
       expect(sql).toContain(
-        `("defendants"."is_sent_to_prison_admin" IS NOT true AND "defendants"."is_closed_without_enforcement" IS NOT true AND (( ${completedVerdictAppeal} AND "defendants"."appeal_verdict_review_decision" = 'ACCEPT') OR ("defendants"."indictment_review_decision" = 'ACCEPT' AND `,
+        `("defendants"."is_sent_to_prison_admin" IS NOT true AND "defendants"."is_closed_without_enforcement" IS NOT true AND (( ${completedVerdictAppeal} AND "defendants"."appeal_verdict_review_decision" = 'ACCEPT') OR ( NOT ${completedVerdictAppeal} AND "defendants"."indictment_review_decision" = 'ACCEPT' AND `,
       )
       // The district court rule keeps everything it asked before it became
       // one of two: a judgment, inside its appeal window.
