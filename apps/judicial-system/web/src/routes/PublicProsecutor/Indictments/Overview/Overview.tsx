@@ -143,7 +143,7 @@ export const Overview = () => {
       })
     }
 
-    void sync()
+    sync()
 
     return () => {
       cancelled = true

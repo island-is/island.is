@@ -130,13 +130,20 @@ export const getVerdictViewDateText = (
   }
 }
 
+// The acquittal tag reads the public prosecution office's record on the verdict
+// that counts for the defendant, which is the court of appeals verdict once it
+// has taken the district court verdict's place. The caller passes that record
+// as isAcquittedByPublicProsecutionOffice; without it, the district court
+// verdict's record is read.
 export const getDefendantTagConfig = ({
   verdict,
+  isAcquittedByPublicProsecutionOffice,
   isPublicProsecutionOffice,
   indictmentRulingDecision,
   isClosedWithoutEnforcement,
 }: {
   verdict?: DefendantVerdictTagInput | null
+  isAcquittedByPublicProsecutionOffice?: boolean
   isPublicProsecutionOffice: boolean
   indictmentRulingDecision?: CaseIndictmentRulingDecision | null
   isClosedWithoutEnforcement?: boolean | null
@@ -151,7 +158,8 @@ export const getDefendantTagConfig = ({
 
   if (verdict) {
     if (
-      verdict.isAcquittedByPublicProsecutionOffice &&
+      (isAcquittedByPublicProsecutionOffice ??
+        verdict.isAcquittedByPublicProsecutionOffice) &&
       isPublicProsecutionOffice
     ) {
       return {

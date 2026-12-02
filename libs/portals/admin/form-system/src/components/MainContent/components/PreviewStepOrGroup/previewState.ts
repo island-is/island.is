@@ -6,6 +6,10 @@ import type {
   FormSystemSection,
 } from '@island.is/api/schema'
 import { SectionTypes } from '@island.is/form-system/enums'
+import {
+  applyApplicantDependencySelections,
+  isDependencyTargetVisible,
+} from '@island.is/form-system/shared'
 import { Action, applyDependencyVisibility } from '@island.is/form-system/ui'
 
 export const PREVIEW_APPLICANT_SCREEN_ID = 'preview-applicant-login'
@@ -119,10 +123,7 @@ export const getPreviewSections = (
     const dependencies = state.dependencies.filter((dependency) =>
       id ? dependency.childProps?.includes(id) : false,
     )
-    return (
-      dependencies.length > 0 &&
-      !dependencies.some((dependency) => dependency.isSelected)
-    )
+    return !isDependencyTargetVisible(dependencies)
   }
 
   return state.sections.map((section) => {
@@ -170,11 +171,16 @@ export const getPreviewSections = (
 export const updateRestrictedPreview = (
   state: PreviewState,
   action: Action,
+  applicantTypes: readonly string[] = [],
 ): PreviewState => {
   const updatedFields = updatePreviewFields(state.fields, action)
-  const result = applyDependencyVisibility(
-    getPreviewSections({ ...state, fields: updatedFields }, true),
+  const dependencies = applyApplicantDependencySelections(
     state.dependencies,
+    applicantTypes,
+  )
+  const result = applyDependencyVisibility(
+    getPreviewSections({ ...state, fields: updatedFields, dependencies }, true),
+    dependencies,
   )
   const fieldsById = new Map(
     result.sections
