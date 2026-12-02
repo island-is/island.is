@@ -12,6 +12,7 @@ import {
   SubpoenaType,
 } from '@island.is/judicial-system/types'
 
+import { AppealVerdict } from '../../appeal-verdict'
 import { Case } from '../../case'
 import { Subpoena } from '../../subpoena'
 import { Verdict } from '../../verdict'
@@ -118,6 +119,9 @@ export class Defendant {
 
   @Field(() => Verdict, { nullable: true })
   readonly verdict?: Verdict
+
+  @Field(() => [AppealVerdict], { nullable: true })
+  readonly appealVerdicts?: AppealVerdict[]
 
   @Field(() => Boolean, { nullable: true })
   readonly isDefenderChoiceConfirmed?: boolean

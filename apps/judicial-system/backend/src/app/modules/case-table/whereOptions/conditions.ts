@@ -3,9 +3,11 @@ import { Sequelize } from 'sequelize-typescript'
 import {
   AppealCaseState,
   AppealCaseType,
+  AppealEventType,
   DefendantEventType,
   EventType,
   IndictmentCaseReviewDecision,
+  prosecutionRoles,
 } from '@island.is/judicial-system/types'
 
 export const buildSubpoenaExistsCondition = (exists: boolean) =>
@@ -225,5 +227,55 @@ export const buildHasCompletedVerdictAppealCondition = (exists: boolean) =>
       WHERE ac."case_id" = "Case"."id"
         AND ac."appeal_type" = '${AppealCaseType.VERDICT}'
         AND ac."appeal_state" = '${AppealCaseState.COMPLETED}'
+    )
+  `)
+
+const prosecutionRoleList = prosecutionRoles
+  .map((role) => `'${role}'`)
+  .join(', ')
+
+// The court of appeals verdict, rather than the district court verdict, is
+// the one that counts for the defendant: the verdict appeal of the case is
+// completed and the defendant is a standing appellant of it. The SQL form of
+// isAppealVerdictInEffect, which the web and the case tables apply to the
+// fetched appeal.
+//
+// A defendant stands as an appellant when, on either side, the latest APPEALED
+// or APPEAL_WITHDRAWN event of that side is an APPEALED one. The side is the
+// prosecution for the prosecution roles and the defence for every other role,
+// as getVerdictAppellantSide has it. Where an appeal and a withdrawal of one
+// side carry the same timestamp the withdrawal decides, as it does in
+// getStandingVerdictAppealEvents.
+//
+// Correlated to the defendants include by its alias, so it can be asked from a
+// where on that include.
+export const buildAppealVerdictInEffectCondition = (inEffect: boolean) =>
+  Sequelize.literal(`
+    ${inEffect ? '' : 'NOT'} EXISTS (
+      SELECT 1
+      FROM "appeal_case" ac
+      JOIN "appeal_event_log" appealed ON appealed."appeal_case_id" = ac."id"
+      WHERE ac."case_id" = "defendants"."case_id"
+        AND ac."appeal_type" = '${AppealCaseType.VERDICT}'
+        AND ac."appeal_state" = '${AppealCaseState.COMPLETED}'
+        AND appealed."defendant_id" = "defendants"."id"
+        AND appealed."event_type" = '${AppealEventType.APPEALED}'
+        AND NOT EXISTS (
+          SELECT 1
+          FROM "appeal_event_log" later
+          WHERE later."appeal_case_id" = ac."id"
+            AND later."defendant_id" = appealed."defendant_id"
+            AND later."event_type" IN ('${AppealEventType.APPEALED}', '${
+    AppealEventType.APPEAL_WITHDRAWN
+  }')
+            AND (later."user_role" IN (${prosecutionRoleList})) = (appealed."user_role" IN (${prosecutionRoleList}))
+            AND (
+              later."created" > appealed."created"
+              OR (
+                later."created" = appealed."created"
+                AND later."event_type" = '${AppealEventType.APPEAL_WITHDRAWN}'
+              )
+            )
+        )
     )
   `)
