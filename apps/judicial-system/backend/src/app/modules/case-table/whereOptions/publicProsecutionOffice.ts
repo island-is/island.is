@@ -8,13 +8,12 @@ import {
   VERDICT_APPEAL_WINDOW_DAYS,
 } from '@island.is/judicial-system/types'
 
-import {
-  CaseWhereOptions,
-  expandCasesWithDefendants,
-  expandCasesWithDefendantsAfterVerdictAppeal,
-} from '../caseTable.types'
+import { CaseWhereOptions, expandCasesWithDefendants } from '../caseTable.types'
 import { publicProsecutionOfficeIndictmentsAccessWhereOptions } from './access'
-import { buildHasCompletedVerdictAppealCondition } from './conditions'
+import {
+  buildAppealVerdictInEffectCondition,
+  buildHasCompletedVerdictAppealCondition,
+} from './conditions'
 
 // Public prosecution office indictments
 
@@ -104,7 +103,7 @@ export const publicProsecutionOfficeIndictmentsInReviewWhereOptions =
         { indictment_reviewer_id: { [Op.not]: null } },
       ],
     },
-    displayCases: expandCasesWithDefendantsAfterVerdictAppeal,
+    displayCases: expandCasesWithDefendants,
   })
 
 // The district court verdict stands for this defendant - the reviewer accepted
@@ -191,7 +190,7 @@ export const publicProsecutionOfficeIndictmentsReviewedWhereOptions =
         { indictment_reviewer_id: { [Op.not]: null } },
       ],
     },
-    displayCases: expandCasesWithDefendantsAfterVerdictAppeal,
+    displayCases: expandCasesWithDefendants,
   })
 
 export const publicProsecutionOfficeIndictmentsAppealPeriodExpiredWhereOptions =
@@ -339,6 +338,11 @@ export const publicProsecutionOfficeIndictmentsAppealedWhereOptions =
     displayCases: expandCasesWithDefendants,
   })
 
+// A defendant is in the list when the verdict that counts for them is recorded
+// as an acquittal: the district court verdict, unless the court of appeals
+// verdict has taken its place - see buildAppealVerdictInEffectCondition. Once
+// it has, only the court of appeals verdict's record is read, so an acquittal
+// recorded on the district court verdict before the appeal no longer counts.
 export const publicProsecutionOfficeIndictmentsAcquittedWhereOptions =
   (): CaseWhereOptions => ({
     includes: {
@@ -346,21 +350,40 @@ export const publicProsecutionOfficeIndictmentsAcquittedWhereOptions =
         attributes: [],
         required: true,
         where: {
-          indictment_review_decision: IndictmentCaseReviewDecision.ACCEPT,
           is_closed_without_enforcement: { [Op.not]: true },
-          [Op.and]: [
-            literal(`EXISTS (
-              SELECT 1
-              FROM verdict
-              WHERE verdict.defendant_id = defendants.id
-                AND verdict.is_acquitted_by_public_prosecution_office = TRUE
-                AND verdict.appeal_date IS NULL
-                AND verdict.created = (
-                    SELECT MAX(v2.created)
-                    FROM verdict v2
-                    WHERE v2.defendant_id = defendants.id
-                )
-            )`),
+          [Op.or]: [
+            {
+              [Op.and]: [
+                {
+                  indictment_review_decision:
+                    IndictmentCaseReviewDecision.ACCEPT,
+                },
+                literal(`EXISTS (
+                  SELECT 1
+                  FROM verdict
+                  WHERE verdict.defendant_id = defendants.id
+                    AND verdict.is_acquitted_by_public_prosecution_office = TRUE
+                    AND verdict.appeal_date IS NULL
+                    AND verdict.created = (
+                        SELECT MAX(v2.created)
+                        FROM verdict v2
+                        WHERE v2.defendant_id = defendants.id
+                    )
+                )`),
+                buildAppealVerdictInEffectCondition(false),
+              ],
+            },
+            {
+              [Op.and]: [
+                buildAppealVerdictInEffectCondition(true),
+                literal(`EXISTS (
+                  SELECT 1
+                  FROM appeal_verdict
+                  WHERE appeal_verdict.defendant_id = defendants.id
+                    AND appeal_verdict.is_acquitted_by_public_prosecution_office = TRUE
+                )`),
+              ],
+            },
           ],
         },
       },
@@ -427,5 +450,5 @@ export const publicProsecutionOfficeIndictmentsRequestedAppealWhereOptions =
         { indictment_reviewer_id: { [Op.not]: null } },
       ],
     },
-    displayCases: expandCasesWithDefendantsAfterVerdictAppeal,
+    displayCases: expandCasesWithDefendants,
   })

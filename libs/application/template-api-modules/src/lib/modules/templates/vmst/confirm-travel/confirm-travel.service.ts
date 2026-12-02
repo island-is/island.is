@@ -85,24 +85,41 @@ export class ConfirmTravelService extends BaseTemplateApiService {
 
       return true
     } catch (e) {
-      this.logger.error(
-        '[VMST-Travel-confirmation] - Error submitting travel confirmation',
-      )
-
+      const status = e instanceof FetchError ? e.status : undefined
       const body =
         e instanceof FetchError
-          ? (e.body as { message?: string; code?: string })
+          ? (e.body as { message?: string; code?: string } | undefined)
           : undefined
-      const summary =
-        body?.code === OVERLAPPING_PERIOD && body.message ? body.message : ''
 
-      throw new TemplateApiError(
-        {
-          title: errorMsgs.submitError,
-          summary,
-        },
-        500,
+      // VMST rejects periods that overlap anything already registered for the
+      // applicant (other trips, benefit-free periods, ...). Retrying or
+      // contacting Ísland.is can't fix that, so point the user to VMST.
+      if (body?.code === OVERLAPPING_PERIOD) {
+        this.logger.warn(
+          '[VMST-Travel-confirmation] - Travel period overlaps an existing period',
+          { status, code: body.code },
+        )
+
+        throw new TemplateApiError(
+          {
+            title: errorMsgs.overlappingPeriodTitle,
+            summary: errorMsgs.overlappingPeriodSummary,
+          },
+          400,
+        )
+      }
+
+      this.logger.error(
+        '[VMST-Travel-confirmation] - Error submitting travel confirmation',
+        e instanceof FetchError
+          ? { status, code: body?.code }
+          : { message: e instanceof Error ? e.message : String(e) },
       )
+
+      // A bare message (not a { title, summary } pair) so the application
+      // system shows it under a generic title. A pair with an empty summary
+      // is rejected and replaced by the core "failed to fetch data" text.
+      throw new TemplateApiError(errorMsgs.submitError, 500)
     }
   }
 }

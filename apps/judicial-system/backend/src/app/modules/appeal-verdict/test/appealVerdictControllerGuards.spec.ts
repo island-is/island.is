@@ -24,18 +24,17 @@ describe('AppealVerdictController - Top-level guards', () => {
   ])
 })
 
-// Mutating send locks the case row. Declared order is pinned here.
-describe('AppealVerdictController - sendToService guards', () => {
+describe('AppealVerdictController - update guards', () => {
   verifyGuards(
     AppealVerdictController,
-    'sendToService',
+    'update',
     [CaseExistsForUpdateGuard, CaseTypeGuard, CaseWriteGuard],
     indictmentCaseType,
   )
 })
 
-describe('AppealVerdictController - sendToService roles', () => {
-  verifyRolesRules(AppealVerdictController, 'sendToService', [
+describe('AppealVerdictController - update roles', () => {
+  verifyRolesRules(AppealVerdictController, 'update', [
     publicProsecutorStaffRule,
   ])
 })
@@ -54,6 +53,38 @@ describe('AppealVerdictController - syncServiceStatuses roles', () => {
   verifyRolesRules(AppealVerdictController, 'syncServiceStatuses', [
     publicProsecutorStaffRule,
   ])
+})
+
+describe('AppealVerdictController - confirmServiceDecision guards', () => {
+  verifyGuards(
+    AppealVerdictController,
+    'confirmServiceDecision',
+    [CaseExistsForUpdateGuard, CaseTypeGuard, CaseWriteGuard],
+    indictmentCaseType,
+  )
+})
+
+describe('AppealVerdictController - confirmServiceDecision roles', () => {
+  verifyRolesRules(AppealVerdictController, 'confirmServiceDecision', [
+    publicProsecutorStaffRule,
+  ])
+})
+
+describe('AppealVerdictController - clearServiceDecisionConfirmation guards', () => {
+  verifyGuards(
+    AppealVerdictController,
+    'clearServiceDecisionConfirmation',
+    [CaseExistsForUpdateGuard, CaseTypeGuard, CaseWriteGuard],
+    indictmentCaseType,
+  )
+})
+
+describe('AppealVerdictController - clearServiceDecisionConfirmation roles', () => {
+  verifyRolesRules(
+    AppealVerdictController,
+    'clearServiceDecisionConfirmation',
+    [publicProsecutorStaffRule],
+  )
 })
 
 // Recording an acquittal locks the case row, as the send does.

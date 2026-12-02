@@ -1,3 +1,4 @@
+import { AppealCaseState } from './appealCase'
 import { AppealEventType } from './eventLog'
 import { prosecutionRoles } from './user'
 
@@ -34,6 +35,8 @@ const getTime = (created?: Date | string | null): number =>
 // The APPEALED events of the verdict appellants that currently stand: for each
 // (defendant, side) the latest APPEALED / APPEAL_WITHDRAWN event decides, so a
 // party that withdrew and appealed again while the deadline ran still counts.
+// Where an appeal and a withdrawal carry the same timestamp the withdrawal
+// decides, so the outcome does not depend on the order of the events.
 // Events without a defendant are not verdict appeal events.
 export const getStandingVerdictAppealEvents = <T extends VerdictAppealEvent>(
   eventLogs: T[] | null | undefined,
@@ -54,7 +57,19 @@ export const getStandingVerdictAppealEvents = <T extends VerdictAppealEvent>(
     )}`
     const latest = latestByAppellant.get(key)
 
-    if (!latest || getTime(eventLog.created) > getTime(latest.created)) {
+    if (!latest) {
+      latestByAppellant.set(key, eventLog)
+      continue
+    }
+
+    const time = getTime(eventLog.created)
+    const latestTime = getTime(latest.created)
+
+    if (
+      time > latestTime ||
+      (time === latestTime &&
+        eventLog.eventType === AppealEventType.APPEAL_WITHDRAWN)
+    ) {
       latestByAppellant.set(key, eventLog)
     }
   }
@@ -72,3 +87,40 @@ export const isStandingVerdictAppellant = (
   getStandingVerdictAppealEvents(eventLogs).some(
     (eventLog) => eventLog.defendantId === defendantId,
   )
+
+// Whether the court of appeals verdict, rather than the district court
+// verdict, is the one that counts for the defendant: the verdict appeal is
+// completed and the defendant is party to it. A co-defendant who did not
+// appeal, and was not appealed against, keeps the district court verdict.
+export const isAppealVerdictInEffect = (
+  verdictAppealCase:
+    | {
+        appealState?: string | null
+        appealEventLogs?: VerdictAppealEvent[] | null
+      }
+    | null
+    | undefined,
+  defendantId: string,
+): boolean =>
+  verdictAppealCase?.appealState === AppealCaseState.COMPLETED &&
+  isStandingVerdictAppellant(verdictAppealCase.appealEventLogs, defendantId)
+
+// The public prosecution office's record of an acquittal on the verdict that
+// counts for the defendant: the court of appeals verdict's record once that
+// verdict is in effect, the district court verdict's otherwise. Where the
+// court of appeals verdict is in effect but no record of it exists, the
+// defendant is not acquitted.
+export const isAcquittedOnVerdictInEffect = ({
+  verdictAppealCase,
+  defendantId,
+  isDistrictVerdictAcquitted,
+  isAppealVerdictAcquitted,
+}: {
+  verdictAppealCase: Parameters<typeof isAppealVerdictInEffect>[0]
+  defendantId: string
+  isDistrictVerdictAcquitted?: boolean | null
+  isAppealVerdictAcquitted?: boolean | null
+}): boolean =>
+  isAppealVerdictInEffect(verdictAppealCase, defendantId)
+    ? Boolean(isAppealVerdictAcquitted)
+    : Boolean(isDistrictVerdictAcquitted)

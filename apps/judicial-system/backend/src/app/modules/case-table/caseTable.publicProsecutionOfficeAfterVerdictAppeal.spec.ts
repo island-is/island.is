@@ -295,15 +295,15 @@ describe('public prosecution office lists after a verdict appeal', () => {
     },
   )
 
-  // The other lists say nothing about a completed verdict appeal. The list of
-  // new cases needs no rule: a returning case already has a reviewer. For the
-  // rest, what moves a court of appeals verdict through them - its service,
-  // its deadline, its enforcement - is not recorded yet.
+  // The other lists say nothing about a completed verdict appeal, except the
+  // list of acquittals, which caseTable.publicProsecutionOfficeAcquitted.spec
+  // covers. The list of new cases needs no rule: a returning case already has a
+  // reviewer. For the rest, what moves a court of appeals verdict through them
+  // is not recorded yet.
   it.each([
     CaseTableType.PUBLIC_PROSECUTION_OFFICE_INDICTMENTS_NEW,
     CaseTableType.PUBLIC_PROSECUTION_OFFICE_INDICTMENTS_APPEAL_PERIOD_EXPIRED,
     CaseTableType.PUBLIC_PROSECUTION_OFFICE_INDICTMENTS_SENT_TO_PRISON_ADMIN,
-    CaseTableType.PUBLIC_PROSECUTION_OFFICE_INDICTMENTS_ACQUITTED,
     CaseTableType.PUBLIC_PROSECUTION_OFFICE_INDICTMENTS_CLOSED_WITHOUT_ENFORCEMENT,
   ])('leaves %s as it was', async (tableType) => {
     expect(await membershipSql(tableType)).not.toContain('"appeal_case"')

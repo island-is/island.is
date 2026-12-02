@@ -7,7 +7,6 @@ import {
 
 import {
   CaseWhereOptions,
-  presentCasesAfterVerdictAppeal,
   presentVerdictAppealAsRowAppeal,
 } from '../caseTable.types'
 import { publicProsecutionIndictmentsAccessWhereOptions } from './access'
@@ -85,7 +84,6 @@ export const publicProsecutionIndictmentsInReviewWhereOptions = (
       isInReviewByUser(user),
     ],
   },
-  displayCases: presentCasesAfterVerdictAppeal,
 })
 
 // A review this user has finished, of either verdict - unless the case is back
@@ -125,7 +123,6 @@ export const publicProsecutionIndictmentsReviewedWhereOptions = (
       { [Op.not]: isInReviewByUser(user) },
     ],
   },
-  displayCases: presentCasesAfterVerdictAppeal,
 })
 
 // Which of the cases this user can reach are the appealed ones. The access
