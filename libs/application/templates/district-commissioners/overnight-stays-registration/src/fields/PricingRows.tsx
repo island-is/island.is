@@ -91,6 +91,9 @@ export const MonthlyAmountRows: FC<MonthlyAmountRowsProps> = ({
                 id={name}
                 name={name}
                 label={formatMessage(m.pricingAmountLabel)}
+                ariaLabel={formatMessage(m.pricingAmountAriaLabel, {
+                  period: formatMessage(monthMessages[monthIndex]),
+                })}
                 backgroundColor="blue"
                 placeholder={currency}
                 type="number"
@@ -150,6 +153,7 @@ export const PerVisitAmountRows: FC<PerVisitAmountRowsProps> = ({
                 id={name}
                 name={name}
                 label={formatMessage(m.pricingAmountLabel)}
+                ariaLabel={formatMessage(m.pricingAmountAriaLabel, { period })}
                 backgroundColor="blue"
                 placeholder={currency}
                 type="number"

@@ -16,7 +16,12 @@ The application was generated with `yarn generate-application-template district-
 
 1. **prerequisites** – the applicant approves data from Þjóðskrá and Sýslumenn (home lodgings). The step fails when Sýslumenn have no home lodging on record for the applicant (see “No lodgings” below).
 2. **draft** – the applicant selects a home lodging and year, records nights, prices and comments, then reviews the submission.
-3. **completed** – the confirmation screen after the submission to Sýslumenn succeeds. The application cannot be deleted in this state (`delete: false`): the report is already with Sýslumenn and cannot be withdrawn, so deleting would only remove the applicant's receipt.
+3. **completed** – the confirmation screen after the submission to Sýslumenn succeeds. The application cannot be deleted in this state (`delete: false`): the report is already with Sýslumenn and cannot be withdrawn, so deleting it on island.is would wrongly suggest that it had been.
+
+Lifecycles: `prerequisites` is ephemeral (`EphemeralStateLifeCycle`), and
+`draft` and `completed` are pruned 30 days after the state is entered
+(`DefaultStateLifeCycle`). The confirmation on island.is is therefore only
+kept for 30 days; the report itself stays with Sýslumenn.
 
 ## Backend contract
 

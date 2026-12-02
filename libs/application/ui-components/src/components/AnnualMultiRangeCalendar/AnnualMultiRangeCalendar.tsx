@@ -215,7 +215,7 @@ export const AnnualMultiRangeCalendar = ({
 
   const dayStyle = (date: string) => {
     if (date === rangeStart) {
-      return connectDayStyle(styles.selectedDay, date, isJoinedInPreview)
+      return connectDayStyle(styles.pendingStartDay, date, isJoinedInPreview)
     }
 
     if (isCovered(date)) {

@@ -230,6 +230,12 @@ export const applicationMessages = defineMessages({
     defaultMessage: 'Upphæð',
     description: 'Label for a rental income amount',
   },
+  pricingAmountAriaLabel: {
+    id: 'osr.application:pricingAmountAriaLabel',
+    defaultMessage: 'Upphæð – {period}',
+    description:
+      'Accessible name of an amount input, naming the month or visit it is for',
+  },
   pricingNewYearsEveNotice: {
     id: 'osr.application:pricingNewYearsEveNotice',
     defaultMessage:

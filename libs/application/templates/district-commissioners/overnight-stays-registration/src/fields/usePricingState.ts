@@ -10,6 +10,7 @@ import {
   getDateRangeKey,
   getMonthBoundaryPairs,
   getMonthlyAmountsFromVisits,
+  getMissingAmountKeys,
   getMonthsWithNights,
   getNegativePerVisitAmountKeys,
   getStaleAmountKeys,
@@ -68,6 +69,34 @@ export const usePricingState = () => {
       unregister(staleAmountFieldKey.split(','))
     }
   }, [staleAmountFieldKey, unregister])
+
+  const activeAmountsName =
+    pricingMethod === 'monthly' ? 'monthlyAmounts' : 'perVisitAmounts'
+  const activeAmounts =
+    pricingMethod === 'monthly' ? monthlyAmounts : perVisitAmounts
+  const clearedShownFieldKey = getMissingAmountKeys({
+    pricingMethod,
+    monthlyAmounts,
+    perVisitAmounts,
+    visits: selectedVisits,
+  })
+    .filter((key) => activeAmounts[key] === null)
+    .map((key) => `pricing.${activeAmountsName}.${key}`)
+    .join()
+
+  /**
+   * A cleared amount (`null`, see `clearAmounts()`) whose month or visit is
+   * shown again must start as an empty input. The schema accepts `null`, so
+   * the input would otherwise pass without an amount; react-hook-form only
+   * falls back to the input's `defaultValue` for `undefined`.
+   */
+  useEffect(() => {
+    if (clearedShownFieldKey.length > 0) {
+      clearedShownFieldKey
+        .split(',')
+        .forEach((name) => setValue(name, '', { shouldDirty: true }))
+    }
+  }, [clearedShownFieldKey, setValue])
 
   const setField = (name: string, value: unknown) =>
     setValue(name, value, { shouldDirty: true, shouldValidate: true })

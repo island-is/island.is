@@ -27,6 +27,7 @@ jest.mock('./AnnualMultiRangeCalendar.css', () => ({
   dayPlaceholder: 'dayPlaceholder',
   calendarDay: 'calendarDay',
   selectedDay: 'selectedDay',
+  pendingStartDay: 'pendingStartDay',
   inRangeDay: 'inRangeDay',
   previewDay: 'previewDay',
   connectedLeft: 'connectedLeft',
@@ -116,6 +117,21 @@ describe('AnnualMultiRangeCalendar', () => {
     expect(screen.getByTestId('ranges').textContent).toBe(
       '2026-07-01/2026-07-03,2026-07-04/2026-07-06,2026-07-06/2026-07-08',
     )
+  })
+
+  it('marks a pending start apart from the edges of saved ranges', () => {
+    render(<CalendarHarness />)
+
+    clickDay('2 January 2026')
+    clickDay('4 January 2026')
+    clickDay('10 January 2026')
+
+    expect(
+      screen.getByRole('button', { name: '10 January 2026' }).className,
+    ).toContain('pendingStartDay')
+    expect(
+      screen.getByRole('button', { name: '2 January 2026' }).className,
+    ).toContain('selectedDay')
   })
 
   it('cancels a pending range when its start day is picked again', () => {

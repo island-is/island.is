@@ -24,7 +24,10 @@ merged into one. Ranges are compared as half-open intervals: a range may start
 on the day another ends, which suits check-in and checkout days, while a new
 range that overlaps an existing one is merged with it. Clicking a day inside a
 range removes it; clicking the last day of a range starts a new range on it.
-Clicking the start day again cancels a pending range.
+Clicking the start day again cancels a pending range. The start day of a
+pending range is outlined, and the days the range would cover up to the hovered
+or focused day are shown with dashed edges, so neither looks like a saved
+range.
 
 The start day of a range being picked is kept inside the calendar. A consumer
 that needs to complete or cancel it from outside, for example from a checkbox

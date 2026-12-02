@@ -57,8 +57,9 @@ export const calendarDay = style({
   padding: 0,
   position: 'relative',
   selectors: {
+    // The month card is blue100, so hover needs a darker shade to show.
     '&:hover': {
-      background: theme.color.blue100,
+      background: theme.color.blue200,
     },
     '&:focus-visible': {
       boxShadow: `0 0 0 3px ${theme.color.mint400}`,
@@ -94,10 +95,35 @@ export const inRangeDay = style([
   },
 ])
 
+/**
+ * The start day of a range that is not finished yet: outlined rather than
+ * filled, so it cannot be mistaken for the edge of a saved range.
+ */
+export const pendingStartDay = style([
+  calendarDay,
+  {
+    background: theme.color.white,
+    boxShadow: `inset 0 0 0 2px ${theme.color.blue400}`,
+    color: theme.color.blue600,
+    selectors: {
+      '&:hover': {
+        background: theme.color.blue200,
+      },
+    },
+  },
+])
+
+/**
+ * The days a range would cover if the hovered or focused day ended it. The
+ * dashed edges set it apart from the solid in-range days of saved ranges, and
+ * run on across connected days.
+ */
 export const previewDay = style([
   calendarDay,
   {
-    background: theme.color.blue100,
+    background: theme.color.blue200,
+    borderBottom: `1px dashed ${theme.color.blue400}`,
+    borderTop: `1px dashed ${theme.color.blue400}`,
     color: theme.color.blue600,
   },
 ])

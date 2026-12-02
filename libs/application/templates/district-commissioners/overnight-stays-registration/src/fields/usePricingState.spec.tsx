@@ -84,6 +84,25 @@ describe('usePricingState', () => {
     expect(unregister).not.toHaveBeenCalled()
   })
 
+  it('empties cleared amounts whose month or visit is shown again', () => {
+    const { form } = setup({
+      pricing: {
+        method: 'monthly',
+        monthlyAmounts: { month6: null, month7: '500' },
+        perVisitAmounts: { [visitKey]: null },
+      },
+    })
+
+    // Shown months need an amount again; the inactive method's map is left.
+    expect(form().getValues('pricing.monthlyAmounts')).toEqual({
+      month6: '',
+      month7: '500',
+    })
+    expect(form().getValues('pricing.perVisitAmounts')).toEqual({
+      [visitKey]: null,
+    })
+  })
+
   it('clears the amounts when switching to per-visit pricing', () => {
     const { result, form } = setup({
       pricing: { method: 'monthly', monthlyAmounts: { month6: '1000' } },
