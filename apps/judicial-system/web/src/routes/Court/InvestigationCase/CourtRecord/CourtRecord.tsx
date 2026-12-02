@@ -36,14 +36,13 @@ import {
   SectionHeading,
 } from '@island.is/judicial-system-web/src/components'
 import { getRequestCaseDefenderNames } from '@island.is/judicial-system-web/src/components/RequestCaseDefenderInfo/RequestCaseDefenderInfo.logic'
-import type { CaseAppealDecision } from '@island.is/judicial-system-web/src/graphql/schema'
 import {
-  AppealDecisionPartyRole,
   CaseType,
   SessionArrangements,
 } from '@island.is/judicial-system-web/src/graphql/schema'
 import AppealSections from '@island.is/judicial-system-web/src/routes/Court/components/AppealSections/AppealSections'
 import { populateEndOfCourtSessionBookingsIntro } from '@island.is/judicial-system-web/src/routes/Court/shared/populateEndOfCourtSessionBookingsIntro'
+import useAppealEndOfSessionBookings from '@island.is/judicial-system-web/src/routes/Court/shared/useAppealEndOfSessionBookings'
 import {
   formatDateForServer,
   useCase,
@@ -52,12 +51,8 @@ import {
   useSerializedSave,
 } from '@island.is/judicial-system-web/src/utils/hooks'
 import { stack } from '@island.is/judicial-system-web/src/utils/styles/recipes.css'
-import { withCaseLevelAppealDecision } from '@island.is/judicial-system-web/src/utils/utils'
 import type { Validation } from '@island.is/judicial-system-web/src/utils/validate'
-import {
-  isCourtRecordStepValidIC,
-  isNullOrUndefined,
-} from '@island.is/judicial-system-web/src/utils/validate'
+import { isCourtRecordStepValidIC } from '@island.is/judicial-system-web/src/utils/validate'
 
 const getSessionBookingsAutofill = (
   formatMessage: IntlShape['formatMessage'],
@@ -118,10 +113,8 @@ const CourtRecord: FC = () => {
     'sessionBookings',
     sessionBookingValidation,
   )
-  const endOfSessionBookingsInput = useDebouncedInput(
-    'endOfSessionBookings',
-    [],
-  )
+  const { endOfSessionBookingsInput, onAppealChange, onAnnouncementBlur } =
+    useAppealEndOfSessionBookings()
 
   const hasMissingInfoInRulingStep = workingCase.isCompletedWithoutRuling
     ? !workingCase.decision
@@ -237,77 +230,6 @@ const CourtRecord: FC = () => {
     (destination: string) => router.push(`${destination}/${workingCase.id}`),
     [workingCase.id],
   )
-
-  const handleEndOfSessionBookingsUpdate = ({
-    accusedAppealDecision,
-    accusedAppealAnnouncement,
-    prosecutorAppealDecision,
-    prosecutorAppealAnnouncement,
-  }: {
-    accusedAppealDecision?: CaseAppealDecision
-    accusedAppealAnnouncement?: string
-    prosecutorAppealDecision?: CaseAppealDecision
-    prosecutorAppealAnnouncement?: string
-  }) => {
-    const endOfSessionBookings: string[] = []
-    let appealDecisions = workingCase.appealDecisions
-    if (
-      !isNullOrUndefined(accusedAppealDecision) ||
-      !isNullOrUndefined(accusedAppealAnnouncement)
-    ) {
-      appealDecisions = withCaseLevelAppealDecision(
-        appealDecisions,
-        AppealDecisionPartyRole.DEFENDANT,
-        {
-          ...(!isNullOrUndefined(accusedAppealDecision)
-            ? { decision: accusedAppealDecision }
-            : {}),
-          ...(!isNullOrUndefined(accusedAppealAnnouncement)
-            ? { announcement: accusedAppealAnnouncement }
-            : {}),
-        },
-      )
-    }
-    if (
-      !isNullOrUndefined(prosecutorAppealDecision) ||
-      !isNullOrUndefined(prosecutorAppealAnnouncement)
-    ) {
-      appealDecisions = withCaseLevelAppealDecision(
-        appealDecisions,
-        AppealDecisionPartyRole.PROSECUTOR,
-        {
-          ...(!isNullOrUndefined(prosecutorAppealDecision)
-            ? { decision: prosecutorAppealDecision }
-            : {}),
-          ...(!isNullOrUndefined(prosecutorAppealAnnouncement)
-            ? { announcement: prosecutorAppealAnnouncement }
-            : {}),
-        },
-      )
-    }
-    const updatedCase = {
-      ...workingCase,
-      appealDecisions,
-    }
-    populateEndOfCourtSessionBookingsIntro(updatedCase, endOfSessionBookings)
-
-    // override existing end of session booking if there
-    // is a update for a given working case (e.g. appeal decision)
-    // that should trigger an end of session bookings default text update
-    setAndSendCaseToServer(
-      [
-        {
-          endOfSessionBookings:
-            endOfSessionBookings.length > 0
-              ? endOfSessionBookings.join('')
-              : undefined,
-          force: true,
-        },
-      ],
-      workingCase,
-      setWorkingCase,
-    )
-  }
 
   return (
     <PageLayout
@@ -436,7 +358,8 @@ const CourtRecord: FC = () => {
             <AppealSections
               workingCase={workingCase}
               setWorkingCase={setWorkingCase}
-              onChange={handleEndOfSessionBookingsUpdate}
+              onChange={onAppealChange}
+              onAnnouncementBlur={onAnnouncementBlur}
             />
           </Box>
           <Box component="section">

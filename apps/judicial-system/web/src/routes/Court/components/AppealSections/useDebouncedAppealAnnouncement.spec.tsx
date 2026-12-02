@@ -21,8 +21,8 @@ jest.mock(
 
 const DELAY = 500
 
-// The debounce is the only path that persists typed announcement text - the
-// input has no onBlur - so whatever it skips is silently lost on reload.
+// The debounce and blur are the only paths that persist typed announcement
+// text, so whatever they skip is silently lost on reload.
 describe('useDebouncedAppealAnnouncement', () => {
   const caseId = 'case-1'
 
@@ -99,6 +99,24 @@ describe('useDebouncedAppealAnnouncement', () => {
       partyRole: AppealDecisionPartyRole.DEFENDANT,
       announcement: '',
     })
+  })
+
+  it('persists a pending edit at once on blur', () => {
+    const { result } = renderAnnouncement()
+
+    act(() => result.current.onChange('Leiðrétt yfirlýsing'))
+    act(() => result.current.onBlur())
+
+    expect(mockUpdateCaseAppealDecision).toHaveBeenCalledTimes(1)
+    expect(mockUpdateCaseAppealDecision).toHaveBeenCalledWith({
+      caseId,
+      partyRole: AppealDecisionPartyRole.DEFENDANT,
+      announcement: 'Leiðrétt yfirlýsing',
+    })
+
+    act(() => void jest.advanceTimersByTime(DELAY))
+
+    expect(mockUpdateCaseAppealDecision).toHaveBeenCalledTimes(1)
   })
 
   it('does not persist anything before the user edits', () => {

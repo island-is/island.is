@@ -54,12 +54,14 @@ interface Props {
     prosecutorAppealDecision?: CaseAppealDecision
     prosecutorAppealAnnouncement?: string
   }) => void
+  onAnnouncementBlur?: () => void
 }
 
 const AppealSections: FC<Props> = ({
   workingCase,
   setWorkingCase,
   onChange,
+  onAnnouncementBlur,
 }) => {
   const { formatMessage } = useIntl()
   const { updateCaseAppealDecision } = useCaseAppealDecision()
@@ -388,6 +390,10 @@ const AppealSections: FC<Props> = ({
                   onChange({ accusedAppealAnnouncement })
                 }
               }}
+              onBlur={() => {
+                accusedAppealAnnouncementInput.onBlur()
+                onAnnouncementBlur?.()
+              }}
               textarea
               rows={7}
             />
@@ -513,6 +519,10 @@ const AppealSections: FC<Props> = ({
                 if (onChange) {
                   onChange({ prosecutorAppealAnnouncement })
                 }
+              }}
+              onBlur={() => {
+                prosecutorAppealAnnouncementInput.onBlur()
+                onAnnouncementBlur?.()
               }}
               textarea
               rows={7}

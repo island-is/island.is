@@ -25,7 +25,7 @@ const useDebouncedAppealAnnouncement = (
   // which clears the autofilled text). Skipping it would leave the row holding
   // text the judge deleted, restored on the next reload. useDebouncedField
   // persists an empty value unless the field declares validations.
-  const { value, onChange } = useDebouncedField({
+  const { value, onChange, onBlur } = useDebouncedField({
     value: caseLevelAppealAnnouncement(workingCase.appealDecisions, partyRole),
     delay,
     onChange: (announcement) =>
@@ -45,7 +45,7 @@ const useDebouncedAppealAnnouncement = (
       }),
   })
 
-  return { value, onChange }
+  return { value, onChange, onBlur }
 }
 
 export default useDebouncedAppealAnnouncement
