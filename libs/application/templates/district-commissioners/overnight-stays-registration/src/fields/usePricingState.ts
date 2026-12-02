@@ -2,10 +2,12 @@ import { useEffect } from 'react'
 import { useFormContext } from 'react-hook-form'
 import { useLocale } from '@island.is/localization'
 import { applicationMessages as m } from '../lib/messages'
-import { PricingMethod } from '../lib/types'
+import { Amounts, PricingMethod } from '../lib/types'
 import {
   clearAmounts,
+  clearAmountsForInput,
   getBlankPerVisitAmountKeys,
+  getDateRangeKey,
   getMonthBoundaryPairs,
   getMonthlyAmountsFromVisits,
   getMonthsWithNights,
@@ -15,8 +17,6 @@ import {
   hasNoOvernightStays,
   parseAmount,
 } from '../utils'
-
-type Amounts = Record<string, string | number>
 
 const hasPositiveAmount = (amounts: Amounts) =>
   Object.values(amounts).some((amount) => parseAmount(amount) > 0)
@@ -32,6 +32,9 @@ export const usePricingState = () => {
 
   const selectedVisits = getVisits({ visits: watch('visits') })
   const selectedMonths = getMonthsWithNights(selectedVisits)
+  const shownMonthKeys = selectedMonths.map(
+    ({ monthIndex }) => `month${monthIndex}`,
+  )
   const monthBoundaryPairs = getMonthBoundaryPairs(selectedVisits)
   const monthsCrossingBoundaries = new Set(
     monthBoundaryPairs.flatMap((pair) => pair),
@@ -121,10 +124,11 @@ export const usePricingState = () => {
       ]),
     )
 
-    // Emptied rather than `{}`: answers deep-merge on the server, so `{}`
-    // would bring the replaced amounts back after a reload.
+    // Cleared rather than `{}`: answers deep-merge on the server, so `{}`
+    // would bring the replaced amounts back after a reload. Months shown
+    // without a converted amount start empty, so they still need one.
     setField('pricing.monthlyAmounts', {
-      ...clearAmounts(monthlyAmounts),
+      ...clearAmountsForInput(monthlyAmounts, shownMonthKeys),
       ...convertedAmountValues,
     })
     setField('pricing.perVisitAmounts', clearAmounts(perVisitAmounts))
@@ -134,7 +138,13 @@ export const usePricingState = () => {
 
   const startPerVisitAmounts = () => {
     setField('pricing.monthlyAmounts', clearAmounts(monthlyAmounts))
-    setField('pricing.perVisitAmounts', clearAmounts(perVisitAmounts))
+    setField(
+      'pricing.perVisitAmounts',
+      clearAmountsForInput(
+        perVisitAmounts,
+        selectedVisits.map(getDateRangeKey),
+      ),
+    )
     setField('pricing.method', 'perVisit')
     clearPricingErrors()
   }

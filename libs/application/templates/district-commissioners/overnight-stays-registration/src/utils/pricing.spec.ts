@@ -1,7 +1,10 @@
 import { createApplication } from '@island.is/application/testing'
 import {
   clearAmounts,
+  clearAmountsForInput,
   getBlankPerVisitAmountKeys,
+  getClearedPricing,
+  getMissingAmountKeys,
   getMonthlyAmountsFromVisits,
   getNegativePerVisitAmountKeys,
   getStaleAmountKeys,
@@ -194,11 +197,84 @@ describe('pricing', () => {
     ).toEqual([])
   })
 
-  it('empties every amount so that saving replaces the stored ones', () => {
+  it('clears every amount so that saving replaces the stored ones', () => {
     expect(clearAmounts({ month6: '1000', month7: 0 })).toEqual({
-      month6: '',
-      month7: '',
+      month6: null,
+      month7: null,
     })
     expect(clearAmounts({})).toEqual({})
+  })
+
+  it('empties the amounts shown on screen so that they still need a value', () => {
+    expect(
+      clearAmountsForInput({ month2: '500', month6: '1000' }, [
+        'month6',
+        'month7',
+      ]),
+    ).toEqual({ month2: null, month6: '', month7: '' })
+  })
+
+  it('clears both stored amount maps and resets the method', () => {
+    expect(
+      getClearedPricing({
+        pricing: {
+          method: 'perVisit',
+          monthlyAmounts: { month6: '1000' },
+          perVisitAmounts: { '2026-07-30_2026-08-02': '3000' },
+        },
+      }),
+    ).toEqual({
+      method: 'monthly',
+      monthlyAmounts: { month6: null },
+      perVisitAmounts: { '2026-07-30_2026-08-02': null },
+    })
+    expect(getClearedPricing({})).toEqual({
+      method: 'monthly',
+      monthlyAmounts: {},
+      perVisitAmounts: {},
+    })
+  })
+
+  describe('getMissingAmountKeys', () => {
+    const visits = [{ from: '2026-07-30', to: '2026-08-02' }]
+    const visitKey = getDateRangeKey(visits[0])
+
+    it('requires an amount for every month with nights', () => {
+      expect(
+        getMissingAmountKeys({
+          pricingMethod: 'monthly',
+          monthlyAmounts: { month6: '0', month7: null, month2: '' },
+          perVisitAmounts: {},
+          visits,
+        }),
+      ).toEqual(['month7'])
+      expect(
+        getMissingAmountKeys({
+          pricingMethod: 'monthly',
+          monthlyAmounts: {},
+          perVisitAmounts: {},
+          visits,
+        }),
+      ).toEqual(['month6', 'month7'])
+    })
+
+    it('requires an amount for every visit when pricing by visit', () => {
+      expect(
+        getMissingAmountKeys({
+          pricingMethod: 'perVisit',
+          monthlyAmounts: {},
+          perVisitAmounts: { [visitKey]: '  ' },
+          visits,
+        }),
+      ).toEqual([visitKey])
+      expect(
+        getMissingAmountKeys({
+          pricingMethod: 'perVisit',
+          monthlyAmounts: {},
+          perVisitAmounts: { [visitKey]: 0 },
+          visits,
+        }),
+      ).toEqual([])
+    })
   })
 })

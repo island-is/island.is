@@ -14,7 +14,7 @@ The application was generated with `yarn generate-application-template district-
 
 `prerequisites` → `draft` → `completed`
 
-1. **prerequisites** – the applicant approves data from Þjóðskrá, the user profile and Sýslumenn (home lodgings). The step fails when Sýslumenn have no home lodging on record for the applicant (see “No lodgings” below).
+1. **prerequisites** – the applicant approves data from Þjóðskrá and Sýslumenn (home lodgings). The step fails when Sýslumenn have no home lodging on record for the applicant (see “No lodgings” below).
 2. **draft** – the applicant selects a home lodging and year, records nights, prices and comments, then reviews the submission.
 3. **completed** – the confirmation screen after the submission to Sýslumenn succeeds. The application cannot be deleted in this state (`delete: false`): the report is already with Sýslumenn and cannot be withdrawn, so deleting would only remove the applicant's receipt.
 
@@ -67,8 +67,11 @@ Sýslumenn's shape: `year` and `month` as strings, each URL with
 `getSubmissionIssue()` repeats what the form already blocks, because the
 answers come from the client and the schema validates one request's keys at a
 time: unless `noOvernightStays` is declared there must be at least one visit,
-and every visit must lie within the reporting year (1 January of the next year
-is allowed as the last checkout day). Otherwise the action fails with a 400.
+every visit must lie within the reporting year (1 January of the next year is
+allowed as the last checkout day), and every month with nights, or every visit
+when pricing by visit, must have an amount (`getMissingAmountKeys()`; zero
+counts, a missing, `null` or empty one does not). Otherwise the action fails
+with a 400.
 
 The action fails with a `TemplateApiError` when the request fails (500), or when
 Sýslumenn return an `error` or no receipt `id` (400). Sýslumenn's `error` text is
@@ -92,7 +95,7 @@ The answers are defined in `src/lib/dataSchema.ts`. The non-obvious parts:
 | `visits`                  | `{ from: string; to: string }[]`   | One entry per visit, from the check-in day to the checkout day (ISO dates, `from < to`). The checkout day is not a night. Visits are stored separately, so two guests on consecutive days stay two visits. Read them with `getVisits()`.                                                                                                                                  |
 | `noActiveAdvertisement`   | `string[]`                         | Checkbox answers are arrays, so "no active link" is `['true']`. Use `hasActiveAdvertisement()` from `src/utils/answers.ts` instead of reading it directly.                                                                                                                                                                                                                |
 | `advertisements`          | `{ url: string }[]`                | One object per "Hlekkur á gistingu" row, produced by `buildFieldsRepeaterField`. The field is optional so that `clearOnChange` on the checkbox can drop it entirely; when present, every row must contain an `http(s)` URL. Use `getAdvertisementUrls()` to read the URLs as they are sent: trimmed, non empty, without query string or fragment, and without duplicates. |
-| `pricing.monthlyAmounts`  | `Record<string, string \| number>` | Keyed `month0`…`month11`. Numeric keys must be avoided: react-hook-form turns paths such as `monthlyAmounts.1` into arrays, which silently fails the schema. The inputs store whole krónur as integer numeric strings (`'175000'`); the schema also accepts numbers. Read them with `parseAmount()`.                                                                      |
+| `pricing.monthlyAmounts`  | `Record<string, string \| number>` | Keyed `month0`…`month11`. Numeric keys must be avoided: react-hook-form turns paths such as `monthlyAmounts.1` into arrays, which silently fails the schema. The inputs store whole krónur as integer numeric strings (`'175000'`); the schema also accepts numbers, and `null` for a cleared amount (see “Clearing amounts” below). Read them with `parseAmount()`.      |
 | `pricing.perVisitAmounts` | `Record<string, string \| number>` | Keyed by the visit's ISO start and end dates. Used when “Heildarupphæð á heimsókn” is selected. Same amount format as `monthlyAmounts`.                                                                                                                                                                                                                                   |
 
 When pricing by visit, each visit selected in the calendar is shown as a
@@ -125,8 +128,10 @@ A `buildMultiField` only submits the answers whose key matches one of its own
 children, so `childInputIds` declared on a nested custom field is ignored when
 the screen is saved. The Heimagisting screen therefore adds a
 `buildHiddenInput` for `homeLodgingId` so that the value written by
-`HomeLodgingPicker` is persisted, and a `PersistAnswer` custom field with the id
-`visits` so that the visits cleared when the year changes are saved too.
+`HomeLodgingPicker` is persisted, and `PersistAnswer` custom fields with the ids
+`visits` and `pricing` so that the visits and amounts cleared when the year
+changes are saved too. The Tímabil screen has one for `pricing`, for the
+amounts cleared by the `noOvernightStays` checkbox.
 `PersistAnswer` renders nothing; a hidden input is not used because it
 registers a native `<input>`, which is meant for string values.
 
@@ -145,12 +150,10 @@ registers a native `<input>`, which is meant for string values.
   December range through the night of 31 December: it is sent ending on 31
   December, not 1 January, and has one night more than `to - from` (see "The
   night of 31 December" below).
-- **Changing the year** clears `visits` and resets `pricing` through
-  `setOnChange` on the year select. The cleared `visits` are saved with the
-  Heimagisting screen (see `PersistAnswer` above). Answers are deep-merged on
-  save, so monthly amounts of the previous year are kept and prefill the Verð
-  screen for months that have nights again; per-visit amounts are keyed by
-  dates and are not reused.
+- **Changing the year** clears `visits` and every stored amount through
+  `setOnChange` on the year select (`getClearedPricing()`), and both are saved
+  with the Heimagisting screen (see `PersistAnswer` above). Amounts from
+  another year are never prefilled on the Verð screen.
 - **The night of 31 December:** the calendar shows only the reporting year, so
   no stay can be picked to end on 1 January. A checkbox below the calendar
   ("Gestur gisti nóttina til 1. janúar") adds that night instead
@@ -177,16 +180,22 @@ registers a native `<input>`, which is meant for string values.
   sub sections are skipped and `buildSubmissionPayload()` sends no nights or
   rental income, even if dates or amounts from an earlier edit remain in the
   answers. The overview hides the month grid and totals under the same
-  condition. Ticking the checkbox also resets `pricing` in the form state
-  (`setOnChange`), because the Verð screen registers its amount inputs as soon
-  as it is shown: blank amounts left there would otherwise fail validation on
-  submit while the screen is skipped.
+  condition. Ticking the checkbox also clears `pricing` (`setOnChange` with
+  `getClearedPricing()`), because the Verð screen registers its amount inputs
+  as soon as it is shown: blank amounts left there would otherwise fail
+  validation on submit while the screen is skipped. The cleared amounts are
+  saved, so unticking the box does not bring them back.
 - **Amounts** are whole krónur. Zero is allowed, negative amounts are rejected,
   and every month or visit shown on the Verð screen needs an amount.
-- **Switching the pricing method** replaces the other method's amounts. They
-  are emptied with `''` per key (`clearAmounts()`), not set to `{}`: answers
-  deep-merge on the server, so `{}` would bring them back after a reload, and
-  the pre-fill notice would offer to convert amounts that no longer apply.
+- **Clearing amounts:** answers deep-merge on the server and in the form
+  shell, so setting an amount map to `{}` keeps the stored amounts. They are
+  cleared with `null` per key instead (`clearAmounts()`). The schema accepts
+  `null`, because the month or visit of a cleared amount may since have been
+  removed from the calendar, leaving no field to fix it with; `''` is an input
+  left empty and fails validation. Inputs shown on screen are emptied with
+  `''` (`clearAmountsForInput()`), so they still require an amount.
+- **Switching the pricing method** clears the other method's amounts, so the
+  pre-fill notice does not offer to convert amounts that no longer apply.
   Converting per-visit amounts to monthly totals is blocked while some visits
   have no amount or a negative one; from monthly mode the per-visit inputs are
   then shown, so the errors on them are visible.

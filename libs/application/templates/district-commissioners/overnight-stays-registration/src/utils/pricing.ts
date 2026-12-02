@@ -1,4 +1,6 @@
-import { OvernightStayDateRange, PricingMethod } from '../lib/types'
+import { FormValue } from '@island.is/application/types'
+import { getValueViaPath } from '@island.is/application/core'
+import { Amounts, OvernightStayDateRange, PricingMethod } from '../lib/types'
 import {
   getDateRangeKey,
   getMonthsWithNights,
@@ -13,7 +15,9 @@ import {
  * ("175000"). A dot can therefore only be Icelandic thousand grouping, which
  * keeps formatted values such as "175.000 kr." unambiguous.
  */
-export const parseAmount = (value: string | number | undefined): number => {
+export const parseAmount = (
+  value: string | number | null | undefined,
+): number => {
   if (typeof value === 'number') {
     return Number.isFinite(value) ? value : 0
   }
@@ -80,8 +84,8 @@ export const getMonthlyRentalIncome = ({
 }: {
   monthIndex: number
   pricingMethod: PricingMethod
-  monthlyAmounts: Record<string, string | number>
-  perVisitAmounts: Record<string, string | number>
+  monthlyAmounts: Amounts
+  perVisitAmounts: Amounts
   visitRanges: OvernightStayDateRange[]
 }): number =>
   pricingMethod === 'monthly'
@@ -106,7 +110,7 @@ export const getMonthlyAmountsFromVisits = ({
   perVisitAmounts,
   visitRanges,
 }: {
-  perVisitAmounts: Record<string, string | number>
+  perVisitAmounts: Amounts
   visitRanges: OvernightStayDateRange[]
 }): Record<string, number> =>
   visitRanges.reduce<Record<string, number>>((monthlyAmounts, range) => {
@@ -129,7 +133,7 @@ export const getNegativePerVisitAmountKeys = ({
   perVisitAmounts,
   visitRanges,
 }: {
-  perVisitAmounts: Record<string, string | number>
+  perVisitAmounts: Amounts
   visitRanges: OvernightStayDateRange[]
 }): string[] =>
   visitRanges.flatMap((range) => {
@@ -148,8 +152,8 @@ export const getStaleAmountKeys = ({
   perVisitAmounts,
   visits,
 }: {
-  monthlyAmounts: Record<string, string | number>
-  perVisitAmounts: Record<string, string | number>
+  monthlyAmounts: Amounts
+  perVisitAmounts: Amounts
   visits: OvernightStayDateRange[]
 }): string[] => {
   const monthlyKeys = getMonthsWithNights(visits).map(
@@ -167,8 +171,11 @@ export const getStaleAmountKeys = ({
   ]
 }
 
-const isBlankAmount = (value: string | number | undefined) =>
-  value === undefined || (typeof value === 'string' && value.trim() === '')
+/** True when no amount is entered: missing, cleared (`null`) or left empty. */
+export const isBlankAmount = (value: string | number | null | undefined) =>
+  value === undefined ||
+  value === null ||
+  (typeof value === 'string' && value.trim() === '')
 
 /**
  * Returns the selected visit keys that have no amount, but only when at least
@@ -180,7 +187,7 @@ export const getBlankPerVisitAmountKeys = ({
   perVisitAmounts,
   visitRanges,
 }: {
-  perVisitAmounts: Record<string, string | number>
+  perVisitAmounts: Amounts
   visitRanges: OvernightStayDateRange[]
 }): string[] => {
   const keys = visitRanges.map(getDateRangeKey)
@@ -190,12 +197,62 @@ export const getBlankPerVisitAmountKeys = ({
 }
 
 /**
- * Returns the amounts with every value emptied. Answers deep-merge on the
- * server, so saving `{}` would keep the stored amounts; an empty string per
- * key replaces them. The schema ignores the inactive pricing method's map, so
- * the empty values never fail validation there.
+ * Returns the amounts with every value cleared. Answers deep-merge on the
+ * server and in the form shell, so saving `{}` would keep the stored amounts;
+ * a value per key replaces them. `null` is used rather than `''`: the schema
+ * accepts it, so a cleared amount whose month or visit is later removed from
+ * the calendar cannot fail validation where no field is left to fix it.
  */
-export const clearAmounts = (
-  amounts: Record<string, string | number>,
-): Record<string, string> =>
-  Object.fromEntries(Object.keys(amounts).map((key) => [key, '']))
+export const clearAmounts = (amounts: Amounts): Record<string, null> =>
+  Object.fromEntries(Object.keys(amounts).map((key) => [key, null]))
+
+/**
+ * Returns `amounts` cleared, with `''` for each key in `shownKeys`. A shown
+ * amount input must start empty rather than `null`: the schema accepts `null`,
+ * so an input left untouched would otherwise pass without an amount.
+ */
+export const clearAmountsForInput = (
+  amounts: Amounts,
+  shownKeys: string[],
+): Amounts => ({
+  ...clearAmounts(amounts),
+  ...Object.fromEntries(shownKeys.map((key) => [key, ''])),
+})
+
+/**
+ * Returns `pricing` reset to monthly with every stored amount cleared, so that
+ * saving it replaces the amounts of an earlier year or edit (see
+ * `clearAmounts()`).
+ */
+export const getClearedPricing = (answers: FormValue) => ({
+  method: 'monthly',
+  monthlyAmounts: clearAmounts(
+    getValueViaPath<Amounts>(answers, 'pricing.monthlyAmounts') ?? {},
+  ),
+  perVisitAmounts: clearAmounts(
+    getValueViaPath<Amounts>(answers, 'pricing.perVisitAmounts') ?? {},
+  ),
+})
+
+/**
+ * Returns the keys of the active pricing method that need an amount but have
+ * none: every month with nights, or every visit.
+ */
+export const getMissingAmountKeys = ({
+  pricingMethod,
+  monthlyAmounts,
+  perVisitAmounts,
+  visits,
+}: {
+  pricingMethod: PricingMethod
+  monthlyAmounts: Amounts
+  perVisitAmounts: Amounts
+  visits: OvernightStayDateRange[]
+}): string[] =>
+  pricingMethod === 'monthly'
+    ? getMonthsWithNights(visits)
+        .map(({ monthIndex }) => `month${monthIndex}`)
+        .filter((key) => isBlankAmount(monthlyAmounts[key]))
+    : visits
+        .map(getDateRangeKey)
+        .filter((key) => isBlankAmount(perVisitAmounts[key]))

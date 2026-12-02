@@ -13,11 +13,18 @@ const isValidAdvertisementUrl = (value: string) => {
 /**
  * Every rendered amount field registers a key in the map, so a blank value means the
  * user left it empty. Zero is a legitimate income, hence only negatives are rejected.
+ * `null` is a cleared amount (`clearAmounts()`). It is accepted because its month or
+ * visit may since have been removed, leaving no field to fix it; a submit still
+ * requires an amount for every month or visit (`getSubmissionIssue()`).
  */
 const amountRecordSchema = z
   .record(
     z.string(),
-    z.union([z.string(), z.number()]).superRefine((value, ctx) => {
+    z.union([z.string(), z.number(), z.null()]).superRefine((value, ctx) => {
+      if (value === null) {
+        return
+      }
+
       const normalized =
         typeof value === 'number' ? String(value) : value.trim()
 

@@ -94,9 +94,14 @@ describe('usePricingState', () => {
     act(() => result.current.changePricingMethod('perVisit'))
 
     expect(form().getValues('pricing.method')).toBe('perVisit')
-    // Emptied, not `{}`, so that saving replaces the stored amounts.
-    expect(form().getValues('pricing.monthlyAmounts')).toEqual({ month6: '' })
-    expect(form().getValues('pricing.perVisitAmounts')).toEqual({})
+    // Cleared, not `{}`, so that saving replaces the stored amounts.
+    expect(form().getValues('pricing.monthlyAmounts')).toEqual({
+      month6: null,
+    })
+    // The visit's input is shown, so it starts empty and needs an amount.
+    expect(form().getValues('pricing.perVisitAmounts')).toEqual({
+      [visitKey]: '',
+    })
     expect(result.current.pricingMethod).toBe('perVisit')
     expect(result.current.hasMonthlyAmounts).toBe(false)
   })
@@ -119,7 +124,7 @@ describe('usePricingState', () => {
       month7: '1000',
     })
     expect(form().getValues('pricing.perVisitAmounts')).toEqual({
-      [visitKey]: '',
+      [visitKey]: null,
     })
     // Nothing is left to convert, so the pre-fill notice goes away.
     expect(result.current.hasPerVisitAmounts).toBe(false)

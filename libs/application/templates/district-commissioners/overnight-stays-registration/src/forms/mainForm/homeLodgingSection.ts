@@ -13,11 +13,11 @@ import { Application } from '@island.is/application/types'
 import { applicationMessages as m } from '../../lib/messages'
 import {
   getAdvertisementUrls,
+  getClearedPricing,
   getHomeLodgings,
   getReportingYears,
   hasActiveAdvertisement,
 } from '../../utils'
-import { EMPTY_PRICING } from '../../utils/constants'
 
 export const homeLodgingSection = buildSection({
   id: 'firstSection',
@@ -37,21 +37,15 @@ export const homeLodgingSection = buildSection({
         buildSelectField({
           id: 'year',
           title: m.grantYearTitle,
-          description: m.yearSelectionTitle,
+          description: m.yearSelectionDescription,
           placeholder: m.yearPlaceholder,
           required: true,
           width: 'full',
           marginBottom: 4,
           clearOnChange: ['homeLodgingId'],
-          setOnChange: [
-            {
-              key: 'visits',
-              value: [],
-            },
-            {
-              key: 'pricing',
-              value: EMPTY_PRICING,
-            },
+          setOnChange: async (_, application) => [
+            { key: 'visits', value: [] },
+            { key: 'pricing', value: getClearedPricing(application.answers) },
           ],
           options: ({ externalData }: Application) =>
             getReportingYears(getHomeLodgings(externalData)).map(
@@ -77,10 +71,16 @@ export const homeLodgingSection = buildSection({
         // children, so the values written by the custom field above need a
         // field of their own to be persisted.
         buildHiddenInput({ id: 'homeLodgingId' }),
-        // Saves the visits cleared by the year select's `setOnChange`, so the
-        // previous year's visits do not come back after a reload.
+        // Save the visits and amounts cleared by the year select's
+        // `setOnChange`, so the previous year's do not come back after a
+        // reload or prefill the Verð screen.
         buildCustomField({
           id: 'visits',
+          component: 'PersistAnswer',
+          doesNotRequireAnswer: true,
+        }),
+        buildCustomField({
+          id: 'pricing',
           component: 'PersistAnswer',
           doesNotRequireAnswer: true,
         }),

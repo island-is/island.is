@@ -9,7 +9,6 @@ import {
 import {
   DefaultEvents,
   NationalRegistryV3UserApi,
-  UserProfileApi,
 } from '@island.is/application/types'
 import { FormModes } from '@island.is/application/types'
 import { HomeLodgingsApi } from '../../dataProviders'
@@ -34,11 +33,6 @@ export const Prerequisites = buildForm({
               provider: NationalRegistryV3UserApi,
               title: m.nationalRegistryTitle,
               subTitle: m.nationalRegistrySubtitle,
-            }),
-            buildDataProviderItem({
-              provider: UserProfileApi,
-              title: m.userProfileTitle,
-              subTitle: m.userProfileSubtitle,
             }),
             buildDataProviderItem({
               provider: HomeLodgingsApi,

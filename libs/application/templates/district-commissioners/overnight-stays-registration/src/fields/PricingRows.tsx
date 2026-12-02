@@ -12,11 +12,9 @@ import { InputController } from '@island.is/shared/form-fields'
 import { useLocale } from '@island.is/localization'
 import { FieldErrors } from 'react-hook-form'
 import { applicationMessages as m, monthMessages } from '../lib/messages'
-import { OvernightStayDateRange } from '../lib/types'
+import { Amounts, OvernightStayDateRange } from '../lib/types'
 import { getDateRangeKey, getVisitPeriod } from '../utils'
 import * as styles from './styles.css'
-
-type Amounts = Record<string, string | number>
 
 /**
  * A read-only period. `note` goes on the label line, so the period itself stays

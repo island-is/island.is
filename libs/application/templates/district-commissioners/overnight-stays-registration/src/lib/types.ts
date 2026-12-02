@@ -18,6 +18,13 @@ export interface HomeLodging {
 /** How the rental income is entered: one total per month or one per visit. */
 export type PricingMethod = 'monthly' | 'perVisit'
 
+/**
+ * Amounts keyed by month (`month0`…`month11`) or by visit. `null` marks an
+ * amount that was cleared (see `clearAmounts()`), while `''` is an input the
+ * applicant left empty.
+ */
+export type Amounts = Record<string, string | number | null>
+
 export interface OvernightStayDateRange {
   from: string
   to: string

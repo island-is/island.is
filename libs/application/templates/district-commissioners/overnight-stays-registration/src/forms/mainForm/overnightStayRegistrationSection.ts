@@ -9,8 +9,7 @@ import {
 } from '@island.is/application/core'
 import { FormValue } from '@island.is/application/types'
 import { applicationMessages as m } from '../../lib/messages'
-import { hasNoOvernightStays } from '../../utils'
-import { EMPTY_PRICING } from '../../utils/constants'
+import { getClearedPricing, hasNoOvernightStays } from '../../utils'
 
 const hasOvernightStays = (answers: FormValue) => !hasNoOvernightStays(answers)
 
@@ -32,7 +31,6 @@ export const overnightStayRegistrationSection = buildSection({
         buildMultiField({
           id: 'periodFields',
           title: m.overnightStaySectionTitle,
-          description: m.overnightStaySectionDescription,
           children: [
             propertySummary('periodPropertySummary'),
             buildCheckboxField({
@@ -43,9 +41,16 @@ export const overnightStayRegistrationSection = buildSection({
               // The Verð screen registers its amount inputs as soon as it is
               // shown, so blank amounts would stay in the form state and fail
               // validation on submit even though the screen is now skipped.
-              setOnChange: async (optionValue) =>
+              // Stored amounts are cleared too, so they do not prefill Verð
+              // if the box is unticked again.
+              setOnChange: async (optionValue, application) =>
                 Array.isArray(optionValue) && optionValue.includes('true')
-                  ? [{ key: 'pricing', value: EMPTY_PRICING }]
+                  ? [
+                      {
+                        key: 'pricing',
+                        value: getClearedPricing(application.answers),
+                      },
+                    ]
                   : [],
               options: [
                 {
@@ -53,6 +58,12 @@ export const overnightStayRegistrationSection = buildSection({
                   label: m.noOvernightStaysLabel,
                 },
               ],
+            }),
+            // Saves the amounts cleared by the checkbox's `setOnChange`.
+            buildCustomField({
+              id: 'pricing',
+              component: 'PersistAnswer',
+              doesNotRequireAnswer: true,
             }),
             buildCustomField({
               id: 'visits',
@@ -72,7 +83,6 @@ export const overnightStayRegistrationSection = buildSection({
         buildMultiField({
           id: 'priceFields',
           title: m.overnightStaySectionTitle,
-          description: m.overnightStaySectionDescription,
           children: [
             propertySummary('pricePropertySummary'),
             buildCustomField({
@@ -96,7 +106,6 @@ export const overnightStayRegistrationSection = buildSection({
         buildMultiField({
           id: 'commentsFields',
           title: m.overnightStaySectionTitle,
-          description: m.overnightStaySectionDescription,
           children: [
             propertySummary('commentsPropertySummary'),
             buildDescriptionField({

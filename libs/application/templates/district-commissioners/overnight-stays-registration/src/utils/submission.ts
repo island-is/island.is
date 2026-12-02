@@ -1,6 +1,6 @@
 import { Application, FormValue } from '@island.is/application/types'
 import { getValueViaPath } from '@island.is/application/core'
-import { OvernightStaySubmission, PricingMethod } from '../lib/types'
+import { Amounts, OvernightStaySubmission, PricingMethod } from '../lib/types'
 import {
   hasNoOvernightStays,
   hasActiveAdvertisement,
@@ -16,6 +16,7 @@ import {
   parseAmount,
   splitVisitAmountByMonth,
   getMonthlyRentalIncome,
+  getMissingAmountKeys,
 } from './pricing'
 
 /** Maps application answers to the month-grouped API submission payload. */
@@ -31,15 +32,9 @@ export const buildSubmissionPayload = (
   const pricingMethod =
     getValueViaPath<PricingMethod>(answers, 'pricing.method') ?? 'monthly'
   const monthlyAmounts =
-    getValueViaPath<Record<string, string | number>>(
-      answers,
-      'pricing.monthlyAmounts',
-    ) ?? {}
+    getValueViaPath<Amounts>(answers, 'pricing.monthlyAmounts') ?? {}
   const perVisitAmounts =
-    getValueViaPath<Record<string, string | number>>(
-      answers,
-      'pricing.perVisitAmounts',
-    ) ?? {}
+    getValueViaPath<Amounts>(answers, 'pricing.perVisitAmounts') ?? {}
   const nightsByMonth = getNightsByMonth(visits)
 
   const nights = Array.from({ length: 12 }).flatMap((_, monthIndex) => {
@@ -106,16 +101,21 @@ export const buildSubmissionPayload = (
   }
 }
 
-export type SubmissionIssue = 'noVisits' | 'visitsOutsideYear'
+export type SubmissionIssue =
+  | 'noVisits'
+  | 'visitsOutsideYear'
+  | 'missingAmounts'
 
 /**
  * Returns what keeps the answers from being submitted, or `undefined`. The
- * form blocks both cases, but a submit must not trust the client, and the
+ * form blocks every case, but a submit must not trust the client, and the
  * schema cannot check them because it validates one request's keys at a time.
  *
  * A year with no stays must be declared explicitly. Otherwise every visit has
  * to lie within the reporting year; 1 January of the next year is allowed as a
- * checkout day, since the night of 31 December ends there.
+ * checkout day, since the night of 31 December ends there. Every month with
+ * nights, or every visit when pricing by visit, needs an amount; zero is an
+ * amount, a missing or empty one would be sent as 0 kr.
  */
 export const getSubmissionIssue = (
   answers: FormValue,
@@ -134,9 +134,21 @@ export const getSubmissionIssue = (
   const firstDay = `${year}-01-01`
   const lastCheckoutDay = `${year + 1}-01-01`
 
-  return visits.every(
-    ({ from, to }) => from >= firstDay && to <= lastCheckoutDay,
-  )
-    ? undefined
-    : 'visitsOutsideYear'
+  if (
+    !visits.every(({ from, to }) => from >= firstDay && to <= lastCheckoutDay)
+  ) {
+    return 'visitsOutsideYear'
+  }
+
+  const missingAmountKeys = getMissingAmountKeys({
+    pricingMethod:
+      getValueViaPath<PricingMethod>(answers, 'pricing.method') ?? 'monthly',
+    monthlyAmounts:
+      getValueViaPath<Amounts>(answers, 'pricing.monthlyAmounts') ?? {},
+    perVisitAmounts:
+      getValueViaPath<Amounts>(answers, 'pricing.perVisitAmounts') ?? {},
+    visits,
+  })
+
+  return missingAmountKeys.length > 0 ? 'missingAmounts' : undefined
 }

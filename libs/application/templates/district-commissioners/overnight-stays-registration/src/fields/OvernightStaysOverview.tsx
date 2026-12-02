@@ -5,7 +5,7 @@ import { getValueViaPath } from '@island.is/application/core'
 import { Label, ReviewGroup } from '@island.is/application/ui-components'
 import { useLocale } from '@island.is/localization'
 import { applicationMessages as m, monthMessages } from '../lib/messages'
-import { PricingMethod } from '../lib/types'
+import { Amounts, PricingMethod } from '../lib/types'
 import {
   getAdvertisementUrls,
   getMonthlyRentalIncome,
@@ -34,15 +34,9 @@ export const OvernightStaysOverview: FC<FieldBaseProps> = ({
   const visitRanges = getVisits(answers)
   const nightsByMonth = getNightsByMonth(visitRanges)
   const monthlyAmounts =
-    getValueViaPath<Record<string, string | number>>(
-      answers,
-      'pricing.monthlyAmounts',
-    ) ?? {}
+    getValueViaPath<Amounts>(answers, 'pricing.monthlyAmounts') ?? {}
   const perVisitAmounts =
-    getValueViaPath<Record<string, string | number>>(
-      answers,
-      'pricing.perVisitAmounts',
-    ) ?? {}
+    getValueViaPath<Amounts>(answers, 'pricing.perVisitAmounts') ?? {}
   const pricingMethod =
     getValueViaPath<PricingMethod>(answers, 'pricing.method') ?? 'monthly'
   const comments = getValueViaPath<string>(answers, 'comments')

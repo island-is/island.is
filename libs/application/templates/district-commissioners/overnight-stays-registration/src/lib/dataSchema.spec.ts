@@ -18,8 +18,8 @@ describe('dataSchema', () => {
 
   it('only validates amounts for the selected pricing method', () => {
     const staleAmounts = {
-      '2024-01-30_2024-02-02': null,
-      '2024-03-05_2024-03-08': null,
+      '2024-01-30_2024-02-02': '',
+      '2024-03-05_2024-03-08': '',
     }
 
     expect(
@@ -84,6 +84,18 @@ describe('dataSchema', () => {
           method: 'monthly',
           monthlyAmounts: { month0: '0' },
           perVisitAmounts: {},
+        },
+      }).success,
+    ).toBe(true)
+  })
+
+  it('accepts cleared amounts, which may no longer have a field on screen', () => {
+    expect(
+      dataSchema.partial().safeParse({
+        pricing: {
+          method: 'monthly',
+          monthlyAmounts: { month0: '1000', month5: null },
+          perVisitAmounts: { '2024-01-30_2024-02-02': null },
         },
       }).success,
     ).toBe(true)

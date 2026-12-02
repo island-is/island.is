@@ -8,6 +8,7 @@ import {
   getSubmissionIssue,
   HomeLodging,
   OvernightStaySubmissionResponse,
+  SubmissionIssue,
 } from '@island.is/application/templates/district-commissioners/overnight-stays-registration'
 import {
   DistrictCommissionersHomeLodgingsService,
@@ -17,6 +18,7 @@ import { User } from '@island.is/auth-nest-tools'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import type { Logger } from '@island.is/logging'
 import { TemplateApiError } from '@island.is/nest/problem'
+import type { MessageDescriptor } from 'react-intl'
 import { BaseTemplateApiService } from '../../../base-template-api.service'
 import { TemplateApiModuleActionProps } from '../../../../types'
 
@@ -24,6 +26,12 @@ const toHomeLodging = (homeLodging: HomeLodgingDto): HomeLodging => ({
   ...homeLodging,
   years: [...homeLodging.years].sort((a, b) => b.year - a.year),
 })
+
+const submissionIssueSummaries: Record<SubmissionIssue, MessageDescriptor> = {
+  noVisits: errorMessages.noVisitsSummary,
+  visitsOutsideYear: errorMessages.visitsOutsideYearSummary,
+  missingAmounts: errorMessages.missingAmountsSummary,
+}
 
 @Injectable()
 export class OvernightStaysRegistrationService extends BaseTemplateApiService {
@@ -123,10 +131,7 @@ export class OvernightStaysRegistrationService extends BaseTemplateApiService {
       throw new TemplateApiError(
         {
           title: errorMessages.submissionFailedTitle,
-          summary:
-            submissionIssue === 'noVisits'
-              ? errorMessages.noVisitsSummary
-              : errorMessages.visitsOutsideYearSummary,
+          summary: submissionIssueSummaries[submissionIssue],
         },
         400,
       )

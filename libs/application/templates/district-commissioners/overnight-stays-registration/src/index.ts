@@ -18,5 +18,6 @@ export {
   getReportingYears,
   getSubmissionIssue,
 } from './utils'
+export type { SubmissionIssue } from './utils'
 
 export default template

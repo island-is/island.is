@@ -207,6 +207,21 @@ describe('OvernightStaysRegistrationService', () => {
       ).not.toHaveBeenCalled()
     })
 
+    it('does not submit a month with nights but no amount', async () => {
+      await expectTemplateApiError(
+        service.submitApplication(
+          createActionProps('2024', {
+            pricing: { method: 'monthly', monthlyAmounts: { month6: null } },
+          }),
+        ),
+        400,
+        errorMessages.missingAmountsSummary,
+      )
+      expect(
+        mockHomeLodgingsService.submitOvernightStays,
+      ).not.toHaveBeenCalled()
+    })
+
     it('does not submit without visits unless no stays were declared', async () => {
       await expectTemplateApiError(
         service.submitApplication(createActionProps('2024', { visits: [] })),

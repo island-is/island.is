@@ -158,6 +158,11 @@ describe('submission', () => {
   describe('getSubmissionIssue', () => {
     const answers = (values: Record<string, unknown>) => ({
       year: '2026',
+      pricing: {
+        method: 'monthly',
+        monthlyAmounts: { month6: '1000', month7: '1000', month11: '1000' },
+        perVisitAmounts: {},
+      },
       ...values,
     })
 
@@ -193,6 +198,46 @@ describe('submission', () => {
           }),
         ),
       ).toBe('visitsOutsideYear')
+    })
+
+    it('requires an amount for every month or visit with nights', () => {
+      const visits = [{ from: '2026-07-30', to: '2026-08-02' }]
+
+      expect(
+        getSubmissionIssue(
+          answers({
+            visits,
+            pricing: { method: 'monthly', monthlyAmounts: { month6: '1000' } },
+          }),
+        ),
+      ).toBe('missingAmounts')
+      expect(
+        getSubmissionIssue(
+          answers({
+            visits,
+            pricing: {
+              method: 'monthly',
+              monthlyAmounts: { month6: '1000', month7: null },
+            },
+          }),
+        ),
+      ).toBe('missingAmounts')
+      expect(
+        getSubmissionIssue(
+          answers({ visits, pricing: { method: 'perVisit' } }),
+        ),
+      ).toBe('missingAmounts')
+      expect(
+        getSubmissionIssue(
+          answers({
+            visits,
+            pricing: {
+              method: 'perVisit',
+              perVisitAmounts: { [getDateRangeKey(visits[0])]: '0' },
+            },
+          }),
+        ),
+      ).toBeUndefined()
     })
 
     it('requires visits unless no overnight stays were declared', () => {

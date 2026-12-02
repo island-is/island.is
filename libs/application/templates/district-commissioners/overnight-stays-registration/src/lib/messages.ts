@@ -27,10 +27,11 @@ export const applicationMessages = defineMessages({
       'Þú þarft að skila yfirliti yfir hvert ár sem heimagistingarnúmer er virkt, líka þegar engin nýting var. Aðeins er hægt að skrá eina eign í einu.',
     description: 'Body of the info box on the home lodging screen',
   },
-  yearSelectionTitle: {
-    id: 'osr.application:yearSelectionTitle',
-    defaultMessage: 'Veldu ár sem þú ætlar að skrá',
-    description: 'Heading above the year selector',
+  yearSelectionDescription: {
+    id: 'osr.application:yearSelectionDescription',
+    defaultMessage:
+      'Veldu árið sem þú skilar fyrir. Þú skilar inn einu ári í einu og getur skilað aftur í tímann til ársins 2017. Ár sem þú hefur þegar skilað, eða ár þar sem eignin var ekki á skrá, eru óvirk.',
+    description: 'Description of the year selector',
   },
   grantYearTitle: {
     id: 'osr.application:grantYearTitle',
@@ -275,12 +276,6 @@ export const applicationMessages = defineMessages({
     defaultMessage: 'Skrá gistinætur',
     description: 'Title of the overnight stay registration section',
   },
-  overnightStaySectionDescription: {
-    id: 'osr.application:overnightStaySectionDescription',
-    defaultMessage:
-      'Veldu árið sem þú skilar fyrir. Þú skilar inn einu ári í einu og getur skilað aftur í tímann til ársins 2017. Ár sem þú hefur þegar skilað, eða ár þar sem eignin var ekki á skrá, eru óvirk.',
-    description: 'Description shown on overnight stay registration screens',
-  },
   periodSubsectionTitle: {
     id: 'osr.application:periodSubsectionTitle',
     defaultMessage: 'Tímabil',
@@ -472,16 +467,6 @@ export const applicationMessages = defineMessages({
     id: 'osr.application:nationalRegistrySubtitle',
     defaultMessage: 'Nafn, kennitala og heimilisfang.',
     description: 'National Registry provider description',
-  },
-  userProfileTitle: {
-    id: 'osr.application:userProfileTitle',
-    defaultMessage: 'Mínar síður',
-    description: 'User profile provider title',
-  },
-  userProfileSubtitle: {
-    id: 'osr.application:userProfileSubtitle',
-    defaultMessage: 'Netfang og símanúmer.',
-    description: 'User profile provider description',
   },
   homeLodgingsProviderTitle: {
     id: 'osr.application:homeLodgingsProviderTitle',
@@ -756,6 +741,13 @@ export const errorMessages = defineMessages({
     defaultMessage:
       'Gistinætur eru utan þess árs sem yfirlitið nær til. Veldu árið og gistinæturnar aftur.',
     description: 'Summary shown when a visit lies outside the reporting year',
+  },
+  missingAmountsSummary: {
+    id: 'osr.application:error.missingAmountsSummary',
+    defaultMessage:
+      'Upphæð vantar fyrir gistinætur. Skráðu upphæð fyrir hvern mánuð eða hverja heimsókn.',
+    description:
+      'Summary shown when a month or visit with nights has no rental income',
   },
   submissionFailedSummary: {
     id: 'osr.application:error.submissionFailedSummary',
