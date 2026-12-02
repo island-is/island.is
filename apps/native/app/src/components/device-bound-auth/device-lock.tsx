@@ -56,9 +56,15 @@ const ButtonStack = styled.View`
  * - `idle`: waiting for the person to choose how to open the app
  * - `prompting`: the system biometric prompt is up
  * - `failed`: biometrics failed or the prompt was cancelled
+ * - `electronicId`: electronic ID is starting, until IAS sends the code
  */
 /** `lockedOut`: too many failed attempts, so the phone turned biometrics off */
-export type DeviceLockStatus = 'idle' | 'prompting' | 'failed' | 'lockedOut'
+export type DeviceLockStatus =
+  | 'idle'
+  | 'prompting'
+  | 'failed'
+  | 'lockedOut'
+  | 'electronicId'
 
 /**
  * Why electronic ID didn't open the app:
@@ -114,6 +120,7 @@ export function DeviceLock({
     illustrationHeight === undefined ||
     illustrationHeight >= MIN_ILLUSTRATION_HEIGHT
   const isPrompting = status === 'prompting'
+  const isStartingElectronicId = status === 'electronicId'
   // Locked out, electronic ID is the only way in for now.
   const offersBiometrics = !!biometricType && status !== 'lockedOut'
 
@@ -196,11 +203,13 @@ export function DeviceLock({
                 )}
                 onPress={onBiometricsPress}
                 loading={isPrompting}
+                disabled={isStartingElectronicId}
               />
               <Button
                 isOutlined
                 title={intl.formatMessage({ id: 'applock.useElectronicId' })}
                 onPress={onElectronicIdPress}
+                loading={isStartingElectronicId}
                 disabled={isPrompting}
               />
             </ButtonStack>
@@ -211,6 +220,7 @@ export function DeviceLock({
                   id: 'applock.openWithElectronicId',
                 })}
                 onPress={onElectronicIdPress}
+                loading={isStartingElectronicId}
               />
             </ButtonStack>
           )}

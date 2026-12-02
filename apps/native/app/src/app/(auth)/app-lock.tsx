@@ -383,13 +383,7 @@ function NativeLock({
       name={name}
       nationalId={nationalId}
       biometricType={unlock.isBiometricsEnabled ? biometricType : undefined}
-      status={
-        unlock.status === 'prompting' ||
-        unlock.status === 'failed' ||
-        unlock.status === 'lockedOut'
-          ? unlock.status
-          : 'idle'
-      }
+      status={unlock.status}
       electronicIdError={unlock.electronicIdError}
       isOffline={isOffline || unlock.isUnreachable}
       onBiometricsPress={unlock.unlockWithBiometrics}
