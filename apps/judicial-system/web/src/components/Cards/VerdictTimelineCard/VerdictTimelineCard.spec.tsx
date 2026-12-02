@@ -190,7 +190,29 @@ describe('VerdictTimelineCard', () => {
     expect(await screen.findByText('Dómur')).toBeInTheDocument()
   })
 
-  it('shows the Landsréttur service decision on the card when set', async () => {
+  it('shows the Landsréttur service decision on the card once confirmed', async () => {
+    const defendant = {
+      ...mockDefendant,
+      appealVerdicts: [
+        {
+          id: 'appeal_verdict_id',
+          defendantId: mockDefendant.id,
+          serviceRequirement: ServiceRequirement.REQUIRED,
+          serviceDecisionConfirmedDate: '2026-08-17T10:05:00.000Z',
+        },
+      ],
+    } as Defendant
+
+    renderComponent(defendant)
+
+    expect(
+      await screen.findByText(
+        '• Dómur Landsréttar: Birta skal dómfellda dóminn',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('hides an unconfirmed Landsréttur service decision from the card', async () => {
     const defendant = {
       ...mockDefendant,
       appealVerdicts: [
@@ -204,11 +226,10 @@ describe('VerdictTimelineCard', () => {
 
     renderComponent(defendant)
 
+    expect(await screen.findByText(name)).toBeInTheDocument()
     expect(
-      await screen.findByText(
-        '• Dómur Landsréttar: Birta skal dómfellda dóminn',
-      ),
-    ).toBeInTheDocument()
+      screen.queryByText('• Dómur Landsréttar: Birta skal dómfellda dóminn'),
+    ).not.toBeInTheDocument()
   })
 
   it('shows appeal and service date pickers when conditions are met', async () => {

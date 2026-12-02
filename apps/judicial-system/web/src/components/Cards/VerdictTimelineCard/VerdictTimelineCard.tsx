@@ -177,19 +177,23 @@ const VerdictTimelineCard: FC<Props> = (props) => {
     [verdict?.serviceRequirement],
   )
 
-  // Landsréttur birtingarákvörðun on the same top card once staff have decided
-  // (ticket: ákvörðunin sést á spjaldinu efst). Appended, never replaces the
-  // district-court verdict line.
+  // Landsréttur birtingarákvörðun on the same top card once staff have
+  // confirmed it. Draft radio choices must not show here (or to defenders /
+  // prosecutors / Landsréttur, who also load appealVerdicts). Appended, never
+  // replaces the district-court verdict line.
   const appealVerdict = defendant.appealVerdicts?.[0]
   const appealVerdictServiceRequirementText = useMemo(() => {
     const requirement = appealVerdict?.serviceRequirement
-    if (!requirement) {
+    if (!appealVerdict?.serviceDecisionConfirmedDate || !requirement) {
       return null
     }
 
     const text = getServiceRequirementText(requirement)
     return text ? `Dómur Landsréttar: ${text}` : null
-  }, [appealVerdict?.serviceRequirement])
+  }, [
+    appealVerdict?.serviceDecisionConfirmedDate,
+    appealVerdict?.serviceRequirement,
+  ])
 
   const textItems = useMemo(() => {
     const items: VerdictTimelineItem[] = []
