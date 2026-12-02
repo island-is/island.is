@@ -825,15 +825,23 @@ export class BackendService {
     )
   }
 
-  sendAppealVerdictToService(
-    caseId: string,
-    body: { defendantIds: string[] },
-  ): Promise<AppealVerdict[]> {
-    return this.post(`case/${caseId}/appealVerdict/sendToService`, body)
-  }
-
   syncAppealVerdictServiceStatuses(caseId: string): Promise<AppealVerdict[]> {
     return this.post(`case/${caseId}/appealVerdict/syncServiceStatuses`, {})
+  }
+
+  confirmAppealVerdictServiceDecision(
+    caseId: string,
+  ): Promise<AppealVerdict[]> {
+    return this.post(`case/${caseId}/appealVerdict/confirmServiceDecision`, {})
+  }
+
+  clearAppealVerdictServiceDecisionConfirmation(
+    caseId: string,
+  ): Promise<AppealVerdict[]> {
+    return this.post(
+      `case/${caseId}/appealVerdict/clearServiceDecisionConfirmation`,
+      {},
+    )
   }
 
   createVerdicts(caseId: string, createVerdicts: unknown): Promise<Verdict[]> {
@@ -853,6 +861,17 @@ export class BackendService {
 
   getVerdict(caseId: string, defendantId: string): Promise<Verdict> {
     return this.get<Verdict>(`case/${caseId}/defendant/${defendantId}/verdict`)
+  }
+
+  updateAppealVerdictAcquittal(
+    caseId: string,
+    defendantId: string,
+    updateAcquittal: unknown,
+  ): Promise<AppealVerdict> {
+    return this.patch(
+      `case/${caseId}/appealVerdict/defendant/${defendantId}/acquittal`,
+      updateAcquittal,
+    )
   }
 
   createCivilClaimant(

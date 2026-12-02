@@ -21,6 +21,7 @@ import {
   ServiceRequirement,
   VerdictAppealDecision,
 } from '@island.is/judicial-system-web/src/graphql/schema'
+import type { UpdateAppealVerdictResult } from '@island.is/judicial-system-web/src/utils/hooks'
 import { stack } from '@island.is/judicial-system-web/src/utils/styles/recipes.css'
 
 import {
@@ -32,41 +33,50 @@ import {
 } from './AppealVerdictServiceRequirement.logic'
 import { strings } from './AppealVerdictServiceRequirement.strings'
 
-type UpdateAppealVerdictResult =
-  | { kind: 'ok'; appealVerdict: AppealVerdict }
-  | { kind: 'fail' }
-  | { kind: 'stale' }
-
 interface Props {
   defendants: Defendant[]
   disabled: boolean
   updateAppealVerdict: (
     input: UpdateAppealVerdictInput,
   ) => Promise<UpdateAppealVerdictResult>
+  seedConfirmedAppealVerdict: (
+    defendantId: string,
+    appealVerdict: AppealVerdict | undefined,
+  ) => void
+  getConfirmedAppealVerdict: (defendantId: string) => AppealVerdict | undefined
 }
+
+const isOptimisticAppealVerdictId = (id?: string | null) =>
+  Boolean(id?.startsWith('optimistic-'))
 
 const AppealVerdictServiceRequirement: FC<Props> = ({
   defendants,
   disabled,
   updateAppealVerdict,
+  seedConfirmedAppealVerdict,
+  getConfirmedAppealVerdict,
 }) => {
   const { workingCase, setWorkingCase } = useContext(FormContext)
 
   // Optimistic like district-court verdict updates, but saves for one defendant
   // are serialized by the hook so the last choice wins on screen and in the DB.
-  // A failed save restores that defendant's prior row.
+  // Failure restores the hook's last server-confirmed row (update/send/sync).
   const save = async (
     input: Omit<UpdateAppealVerdictInput, 'caseId'> & { defendantId: string },
   ) => {
-    let previous: AppealVerdict | undefined
+    const defendant = workingCase.defendants?.find(
+      (row) => row.id === input.defendantId,
+    )
+    const currentVerdict = defendant ? getAppealVerdict(defendant) : undefined
 
-    setWorkingCase((current) => {
-      const defendant = current.defendants?.find(
-        (row) => row.id === input.defendantId,
-      )
-      previous = getAppealVerdict(defendant ?? { id: input.defendantId })
-      return applyAppealVerdictUpdate(current, input)
-    })
+    seedConfirmedAppealVerdict(
+      input.defendantId,
+      isOptimisticAppealVerdictId(currentVerdict?.id)
+        ? undefined
+        : currentVerdict,
+    )
+
+    setWorkingCase((current) => applyAppealVerdictUpdate(current, input))
 
     const result = await updateAppealVerdict({
       caseId: workingCase.id,
@@ -74,15 +84,22 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
     })
 
     if (result.kind === 'ok') {
-      setWorkingCase((current) =>
-        mergeAppealVerdict(current, result.appealVerdict),
-      )
+      if (!result.superseded) {
+        setWorkingCase((current) =>
+          mergeAppealVerdict(current, result.appealVerdict),
+        )
+      }
+
       return
     }
 
     if (result.kind === 'fail') {
       setWorkingCase((current) =>
-        restoreAppealVerdict(current, input.defendantId, previous),
+        restoreAppealVerdict(
+          current,
+          input.defendantId,
+          getConfirmedAppealVerdict(input.defendantId),
+        ),
       )
     }
   }
@@ -118,55 +135,61 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
                   marginBottom={0}
                   heading="h4"
                 />
-                <RadioButton
-                  id={`${radioName}-not-applicable`}
-                  name={radioName}
-                  checked={
-                    serviceRequirement === ServiceRequirement.NOT_APPLICABLE
-                  }
-                  disabled={isDisabled}
-                  onChange={() => {
-                    void save({
-                      defendantId: defendant.id,
-                      serviceRequirement: ServiceRequirement.NOT_APPLICABLE,
-                    })
-                  }}
-                  large
-                  backgroundColor="white"
-                  label={strings.notApplicable}
-                />
-                <RadioButton
-                  id={`${radioName}-required`}
-                  name={radioName}
-                  checked={serviceRequirement === ServiceRequirement.REQUIRED}
-                  disabled={isDisabled}
-                  onChange={() => {
-                    void save({
-                      defendantId: defendant.id,
-                      serviceRequirement: ServiceRequirement.REQUIRED,
-                    })
-                  }}
-                  large
-                  backgroundColor="white"
-                  label={strings.required}
-                />
-                <RadioButton
-                  id={`${radioName}-not-required`}
-                  name={radioName}
-                  checked={
-                    serviceRequirement === ServiceRequirement.NOT_REQUIRED
-                  }
-                  disabled={isDisabled}
-                  onChange={() => {
-                    void save({
-                      defendantId: defendant.id,
-                      serviceRequirement: ServiceRequirement.NOT_REQUIRED,
-                    })
-                  }}
-                  large
-                  backgroundColor="white"
-                  label={strings.notRequired}
-                />
+                <RadioGroup
+                  legend={`${strings.title} – ${defendant.name ?? ''}`}
+                  hideLegend
+                  className={stack({ gap: 2 })}
+                >
+                  <RadioButton
+                    id={`${radioName}-not-applicable`}
+                    name={radioName}
+                    checked={
+                      serviceRequirement === ServiceRequirement.NOT_APPLICABLE
+                    }
+                    disabled={isDisabled}
+                    onChange={() => {
+                      save({
+                        defendantId: defendant.id,
+                        serviceRequirement: ServiceRequirement.NOT_APPLICABLE,
+                      })
+                    }}
+                    large
+                    backgroundColor="white"
+                    label={strings.notApplicable}
+                  />
+                  <RadioButton
+                    id={`${radioName}-required`}
+                    name={radioName}
+                    checked={serviceRequirement === ServiceRequirement.REQUIRED}
+                    disabled={isDisabled}
+                    onChange={() => {
+                      save({
+                        defendantId: defendant.id,
+                        serviceRequirement: ServiceRequirement.REQUIRED,
+                      })
+                    }}
+                    large
+                    backgroundColor="white"
+                    label={strings.required}
+                  />
+                  <RadioButton
+                    id={`${radioName}-not-required`}
+                    name={radioName}
+                    checked={
+                      serviceRequirement === ServiceRequirement.NOT_REQUIRED
+                    }
+                    disabled={isDisabled}
+                    onChange={() => {
+                      save({
+                        defendantId: defendant.id,
+                        serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+                      })
+                    }}
+                    large
+                    backgroundColor="white"
+                    label={strings.notRequired}
+                  />
+                </RadioGroup>
               </div>
               {serviceRequirement === ServiceRequirement.NOT_APPLICABLE && (
                 <div>
@@ -176,7 +199,12 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
                     marginBottom={2}
                     required
                   />
-                  <RadioGroup legend={strings.appealDecisionTitle} hideLegend>
+                  <RadioGroup
+                    legend={`${strings.appealDecisionTitle} – ${
+                      defendant.name ?? ''
+                    }`}
+                    hideLegend
+                  >
                     {[
                       VerdictAppealDecision.ACCEPT,
                       VerdictAppealDecision.POSTPONE,
@@ -188,8 +216,13 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
                         checked={appealVerdict?.appealDecision === decision}
                         disabled={isDisabled}
                         onChange={() => {
-                          void save({
+                          save({
                             defendantId: defendant.id,
+                            // Partial field writes still carry the requirement
+                            // they assume so a lagged earlier save cannot clear
+                            // it on the server.
+                            serviceRequirement:
+                              ServiceRequirement.NOT_APPLICABLE,
                             appealDecision: decision,
                           })
                         }}
@@ -224,8 +257,12 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
                         checked: selected.includes(checkbox.value),
                         disabled: isDisabled,
                         onChange: (checked: boolean) => {
-                          void save({
+                          save({
                             defendantId: defendant.id,
+                            // Partial field writes still carry the requirement
+                            // they assume so a lagged earlier save cannot clear
+                            // it on the server.
+                            serviceRequirement: ServiceRequirement.REQUIRED,
                             serviceInformationForDefendant: checked
                               ? [...selected, checkbox.value]
                               : selected.filter(

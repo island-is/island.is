@@ -10,15 +10,11 @@ import {
   UseGuards,
 } from '@nestjs/common'
 import { InjectConnection } from '@nestjs/sequelize'
-import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
+import { ApiOkResponse, ApiTags } from '@nestjs/swagger'
 
 import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 
-import {
-  AuditedAction,
-  AuditTrailService,
-} from '@island.is/judicial-system/audit-trail'
 import {
   CurrentHttpUser,
   JwtAuthUserGuard,
@@ -30,15 +26,17 @@ import { indictmentCases, type User } from '@island.is/judicial-system/types'
 import { publicProsecutorStaffRule } from '../../guards'
 import { getOrCreateTransaction } from '../../middleware'
 import {
+  CaseCompletedGuard,
   CaseExistsForUpdateGuard,
   CaseExistsGuard,
   CaseTypeGuard,
   CaseWriteGuard,
   CurrentCase,
 } from '../case'
+import { DefendantExistsGuard } from '../defendant'
 import { AppealVerdict, Case } from '../repository'
-import { SendAppealVerdictToServiceDto } from './dto/sendAppealVerdictToService.dto'
 import { UpdateAppealVerdictDto } from './dto/updateAppealVerdict.dto'
+import { UpdateAppealVerdictAcquittalDto } from './dto/updateAppealVerdictAcquittal.dto'
 import { AppealVerdictService } from './appealVerdict.service'
 
 @Controller('api/case/:caseId/appealVerdict')
@@ -47,7 +45,6 @@ import { AppealVerdictService } from './appealVerdict.service'
 export class AppealVerdictController {
   constructor(
     private readonly appealVerdictService: AppealVerdictService,
-    private readonly auditTrailService: AuditTrailService,
     @InjectConnection() private readonly sequelize: Sequelize,
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
   ) {}
@@ -58,32 +55,57 @@ export class AppealVerdictController {
     CaseWriteGuard,
   )
   @RolesRules(publicProsecutorStaffRule)
-  @Post('sendToService')
-  @ApiCreatedResponse({
+  @Post('confirmServiceDecision')
+  @ApiOkResponse({
     type: AppealVerdict,
     isArray: true,
-    description: 'Sends COA verdicts to electronic service for defendants',
+    description:
+      'Confirms the COA verdict service decision for every standing appellant and sends REQUIRED verdicts to electronic service',
   })
-  async sendToService(
+  async confirmServiceDecision(
     @Param('caseId') caseId: string,
     @CurrentCase() theCase: Case,
     @CurrentHttpUser() user: User,
-    @Body() dto: SendAppealVerdictToServiceDto,
   ): Promise<AppealVerdict[]> {
-    this.logger.debug(`Sending COA verdicts to service for case ${caseId}`)
+    this.logger.debug(
+      `Confirming COA verdict service decision for case ${caseId}`,
+    )
 
     const transaction = await getOrCreateTransaction(this.sequelize)
 
-    return this.auditTrailService.audit(
-      user.id,
-      AuditedAction.SEND_APPEAL_VERDICT_TO_SERVICE,
-      this.appealVerdictService.sendToService(
-        theCase,
-        dto.defendantIds,
-        user,
-        transaction,
-      ),
-      caseId,
+    return this.appealVerdictService.confirmServiceDecision(
+      theCase,
+      user,
+      transaction,
+    )
+  }
+
+  @UseGuards(
+    CaseExistsForUpdateGuard,
+    new CaseTypeGuard(indictmentCases),
+    CaseWriteGuard,
+  )
+  @RolesRules(publicProsecutorStaffRule)
+  @Post('clearServiceDecisionConfirmation')
+  @ApiOkResponse({
+    type: AppealVerdict,
+    isArray: true,
+    description:
+      'Clears the COA verdict service decision confirmation so staff can correct it',
+  })
+  async clearServiceDecisionConfirmation(
+    @Param('caseId') caseId: string,
+    @CurrentCase() theCase: Case,
+  ): Promise<AppealVerdict[]> {
+    this.logger.debug(
+      `Clearing COA verdict service decision confirmation for case ${caseId}`,
+    )
+
+    const transaction = await getOrCreateTransaction(this.sequelize)
+
+    return this.appealVerdictService.clearServiceDecisionConfirmation(
+      theCase,
+      transaction,
     )
   }
 
@@ -103,7 +125,6 @@ export class AppealVerdictController {
     @Param('caseId') caseId: string,
     @Param('defendantId') defendantId: string,
     @CurrentCase() theCase: Case,
-    @CurrentHttpUser() user: User,
     @Body() dto: UpdateAppealVerdictDto,
   ): Promise<AppealVerdict> {
     this.logger.debug(
@@ -112,17 +133,11 @@ export class AppealVerdictController {
 
     const transaction = await getOrCreateTransaction(this.sequelize)
 
-    return this.auditTrailService.audit(
-      user.id,
-      AuditedAction.UPDATE_APPEAL_VERDICT_SERVICE_DECISION,
-      this.appealVerdictService.update(
-        theCase,
-        defendantId,
-        dto,
-        user,
-        transaction,
-      ),
-      caseId,
+    return this.appealVerdictService.update(
+      theCase,
+      defendantId,
+      dto,
+      transaction,
     )
   }
 
@@ -146,13 +161,46 @@ export class AppealVerdictController {
   ): Promise<AppealVerdict[]> {
     this.logger.debug(`Syncing COA verdict service statuses for case ${caseId}`)
 
-    return this.auditTrailService.audit(
-      user.id,
-      AuditedAction.SYNC_APPEAL_VERDICT_SERVICE_STATUSES,
-      this.appealVerdictService.syncServiceStatusesForCase(theCase, user, () =>
-        getOrCreateTransaction(this.sequelize),
-      ),
-      caseId,
+    return this.appealVerdictService.syncServiceStatusesForCase(
+      theCase,
+      user,
+      () => getOrCreateTransaction(this.sequelize),
+    )
+  }
+
+  // Records whether the court of appeals verdict acquitted the defendant. Only
+  // the public prosecution office keeps this record.
+  @UseGuards(
+    CaseExistsForUpdateGuard,
+    new CaseTypeGuard(indictmentCases),
+    CaseWriteGuard,
+    DefendantExistsGuard,
+    CaseCompletedGuard,
+  )
+  @RolesRules(publicProsecutorStaffRule)
+  @Patch('defendant/:defendantId/acquittal')
+  @ApiOkResponse({
+    type: AppealVerdict,
+    description:
+      'Records whether the court of appeals verdict acquitted the defendant. The body is empty when no acquittal was recorded and there is none to remove',
+  })
+  async updateAcquittal(
+    @Param('caseId') caseId: string,
+    @Param('defendantId') defendantId: string,
+    @CurrentCase() theCase: Case,
+    @Body() dto: UpdateAppealVerdictAcquittalDto,
+  ): Promise<AppealVerdict | null> {
+    this.logger.debug(
+      `Updating the COA verdict acquittal of defendant ${defendantId} of case ${caseId}`,
+    )
+
+    const transaction = await getOrCreateTransaction(this.sequelize)
+
+    return this.appealVerdictService.updateAcquittal(
+      theCase,
+      defendantId,
+      dto.isAcquittedByPublicProsecutionOffice,
+      transaction,
     )
   }
 }

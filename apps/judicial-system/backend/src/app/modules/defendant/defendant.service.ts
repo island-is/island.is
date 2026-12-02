@@ -342,6 +342,24 @@ export class DefendantService {
       )
     }
 
+    // When the decision on the court of appeals verdict was taken, and by
+    // whom. A changed decision is a new act of review and is recorded again.
+    if (
+      updatedDefendant.appealVerdictReviewDecision &&
+      updatedDefendant.appealVerdictReviewDecision !==
+        defendant.appealVerdictReviewDecision
+    ) {
+      await this.createDefendantEvent(
+        {
+          caseId: theCase.id,
+          defendantId: defendant.id,
+          eventType: DefendantEventType.APPEAL_VERDICT_REVIEWED,
+          user,
+        },
+        transaction,
+      )
+    }
+
     // The court of appeals confirming this defendant's defender for the
     // appeal. Written in the same transaction as the confirmation so the two
     // cannot drift: the letter of appointment is signed by whoever confirmed
@@ -624,6 +642,32 @@ export class DefendantService {
       )
     }
 
+    // The decision on the court of appeals verdict belongs to the prosecutor
+    // who argued the appeal - it is not assigned for review the way a district
+    // court verdict is - and there is nothing to decide on until the court has
+    // released its outcome, which is what completes the appeal. Asked only of
+    // a decision that changes, so a client that sends the defendant back as it
+    // read it is not refused.
+    if (
+      update.appealVerdictReviewDecision !== undefined &&
+      update.appealVerdictReviewDecision !==
+        (defendant.appealVerdictReviewDecision ?? null)
+    ) {
+      if (theCase.appealProsecutorId !== user.id) {
+        throw new ForbiddenException(
+          'Only the appeal prosecutor can review the court of appeals verdict',
+        )
+      }
+
+      if (
+        theCase.verdictAppealCase?.appealState !== AppealCaseState.COMPLETED
+      ) {
+        throw new BadRequestException(
+          'The court of appeals verdict cannot be reviewed before the court has completed the verdict appeal',
+        )
+      }
+    }
+
     if (isIndictmentCase(theCase.type)) {
       return this.updateIndictmentCaseDefendant(
         theCase,
@@ -721,18 +765,19 @@ export class DefendantService {
         (update.defenderNationalId &&
           defendant?.defenderNationalId !== update.defenderNationalId))
 
-    const appealCounselUpdateRequested =
-      update.isAppealDefenderWaived !== undefined ||
-      update.appealDefenderNationalId !== undefined ||
-      update.appealDefenderName !== undefined ||
-      update.appealDefenderEmail !== undefined ||
-      update.appealDefenderPhoneNumber !== undefined
-    const appealCounselLocked =
+    // Citizen CoA wish (requestedAppealDefender*): lock once a wish exists or
+    // the court has already confirmed settled appeal counsel. Settled
+    // appealDefender* / waive are not on the internal DTO — only the court
+    // update path writes those.
+    const appealWishUpdateRequested =
+      update.requestedAppealDefenderChoice !== undefined ||
+      update.requestedAppealDefenderNationalId !== undefined ||
+      update.requestedAppealDefenderName !== undefined
+    const appealWishLocked =
       Boolean(defendant.isAppealDefenderConfirmed) ||
-      Boolean(defendant.isAppealDefenderWaived) ||
-      Boolean(defendant.appealDefenderNationalId)
+      Boolean(defendant.requestedAppealDefenderChoice)
 
-    if (appealCounselUpdateRequested && appealCounselLocked) {
+    if (appealWishUpdateRequested && appealWishLocked) {
       throw new ForbiddenException(
         'Appeal defender choice can no longer be changed',
       )

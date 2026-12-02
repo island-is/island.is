@@ -8,9 +8,7 @@ import {
   AppealCaseState,
   AppealEventType,
   InformationForDefendant,
-  InstitutionType,
   ServiceRequirement,
-  User,
   UserRole,
   VerdictAppealDecision,
 } from '@island.is/judicial-system/types'
@@ -37,17 +35,6 @@ describe('AppealVerdictController - Update', () => {
   const appealCaseId = uuid()
   const defendantId = uuid()
   const appealVerdictId = uuid()
-  const user = {
-    id: uuid(),
-    role: UserRole.PUBLIC_PROSECUTOR_STAFF,
-    nationalId: '0000009999',
-    name: 'Skrifstofa',
-    title: 'fulltrúi',
-    institution: {
-      type: InstitutionType.PUBLIC_PROSECUTORS_OFFICE,
-      name: 'Ríkissaksóknari',
-    },
-  } as User
 
   const theCase = {
     id: caseId,
@@ -83,7 +70,6 @@ describe('AppealVerdictController - Update', () => {
         caseId,
         targetDefendantId,
         caseToUpdate,
-        user,
         dto,
       )
     })
@@ -196,6 +182,36 @@ describe('AppealVerdictController - Update', () => {
     expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
   })
 
+  it('leaves an existing acquittal flag alone when updating the service decision', async () => {
+    const existing = {
+      id: appealVerdictId,
+      defendantId,
+      isAcquittedByPublicProsecutionOffice: true,
+    } as AppealVerdict
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValue(existing)
+    ;(mockAppealVerdictRepositoryService.update as jest.Mock).mockResolvedValue(
+      existing,
+    )
+
+    await update({
+      serviceRequirement: ServiceRequirement.REQUIRED,
+    })
+
+    expect(mockAppealVerdictRepositoryService.update).toHaveBeenCalledWith(
+      appealVerdictId,
+      {
+        serviceRequirement: ServiceRequirement.REQUIRED,
+        appealDecision: null,
+      },
+      { transaction },
+    )
+    expect(
+      (mockAppealVerdictRepositoryService.update as jest.Mock).mock.calls[0][1],
+    ).not.toHaveProperty('isAcquittedByPublicProsecutionOffice')
+  })
+
   it('only writes the fields that were supplied when no service requirement is given', async () => {
     const existing = { id: appealVerdictId, defendantId } as AppealVerdict
     ;(
@@ -253,6 +269,23 @@ describe('AppealVerdictController - Update', () => {
 
     await expect(
       update({ serviceRequirement: ServiceRequirement.NOT_REQUIRED }),
+    ).rejects.toBeInstanceOf(BadRequestException)
+    expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+    expect(mockAppealVerdictRepositoryService.create).not.toHaveBeenCalled()
+  })
+
+  it('rejects update when the service decision is confirmed', async () => {
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValue({
+      id: appealVerdictId,
+      defendantId,
+      serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+      serviceDecisionConfirmedDate: new Date('2026-12-02'),
+    } as AppealVerdict)
+
+    await expect(
+      update({ serviceRequirement: ServiceRequirement.REQUIRED }),
     ).rejects.toBeInstanceOf(BadRequestException)
     expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
     expect(mockAppealVerdictRepositoryService.create).not.toHaveBeenCalled()

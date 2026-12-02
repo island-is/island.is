@@ -23,8 +23,10 @@ import { BackendService } from '../backend'
 import { Defendant } from '../defendant'
 import { FeatureService } from '../feature/feature.service'
 import {
-  SendAppealVerdictToServiceInput,
+  ClearAppealVerdictServiceDecisionConfirmationInput,
+  ConfirmAppealVerdictServiceDecisionInput,
   SyncAppealVerdictServiceStatusesInput,
+  UpdateAppealVerdictAcquittalInput,
   UpdateAppealVerdictInput,
 } from './dto/appealVerdict.input'
 import { AppealVerdict } from './models/appealVerdict.model'
@@ -69,28 +71,6 @@ export class AppealVerdictResolver {
   }
 
   @Mutation(() => [AppealVerdict])
-  sendAppealVerdictToService(
-    @Args('input', { type: () => SendAppealVerdictToServiceInput })
-    input: SendAppealVerdictToServiceInput,
-    @CurrentGraphQlUser() user: User,
-  ): Promise<AppealVerdict[]> {
-    this.assertVerdictAppealsAvailable()
-
-    this.logger.debug(
-      `Sending appeal verdicts of case ${input.caseId} to service`,
-    )
-
-    return this.auditTrailService.audit(
-      user.id,
-      AuditedAction.SEND_APPEAL_VERDICT_TO_SERVICE,
-      this.backendService.sendAppealVerdictToService(input.caseId, {
-        defendantIds: input.defendantIds,
-      }),
-      input.caseId,
-    )
-  }
-
-  @Mutation(() => [AppealVerdict])
   syncAppealVerdictServiceStatuses(
     @Args('input', { type: () => SyncAppealVerdictServiceStatusesInput })
     input: SyncAppealVerdictServiceStatusesInput,
@@ -107,6 +87,74 @@ export class AppealVerdictResolver {
       AuditedAction.SYNC_APPEAL_VERDICT_SERVICE_STATUSES,
       this.backendService.syncAppealVerdictServiceStatuses(input.caseId),
       input.caseId,
+    )
+  }
+
+  @Mutation(() => [AppealVerdict])
+  confirmAppealVerdictServiceDecision(
+    @Args('input', { type: () => ConfirmAppealVerdictServiceDecisionInput })
+    input: ConfirmAppealVerdictServiceDecisionInput,
+    @CurrentGraphQlUser() user: User,
+  ): Promise<AppealVerdict[]> {
+    this.assertVerdictAppealsAvailable()
+
+    this.logger.debug(
+      `Confirming appeal verdict service decision for case ${input.caseId}`,
+    )
+
+    return this.auditTrailService.audit(
+      user.id,
+      AuditedAction.CONFIRM_APPEAL_VERDICT_SERVICE_DECISION,
+      this.backendService.confirmAppealVerdictServiceDecision(input.caseId),
+      input.caseId,
+    )
+  }
+
+  @Mutation(() => [AppealVerdict])
+  clearAppealVerdictServiceDecisionConfirmation(
+    @Args('input', {
+      type: () => ClearAppealVerdictServiceDecisionConfirmationInput,
+    })
+    input: ClearAppealVerdictServiceDecisionConfirmationInput,
+    @CurrentGraphQlUser() user: User,
+  ): Promise<AppealVerdict[]> {
+    this.assertVerdictAppealsAvailable()
+
+    this.logger.debug(
+      `Clearing appeal verdict service decision confirmation for case ${input.caseId}`,
+    )
+
+    return this.auditTrailService.audit(
+      user.id,
+      AuditedAction.CLEAR_APPEAL_VERDICT_SERVICE_DECISION_CONFIRMATION,
+      this.backendService.clearAppealVerdictServiceDecisionConfirmation(
+        input.caseId,
+      ),
+      input.caseId,
+    )
+  }
+
+  @Mutation(() => AppealVerdict, { nullable: true })
+  updateAppealVerdictAcquittal(
+    @Args('input', { type: () => UpdateAppealVerdictAcquittalInput })
+    input: UpdateAppealVerdictAcquittalInput,
+    @CurrentGraphQlUser() user: User,
+  ): Promise<AppealVerdict> {
+    // Acquittal on the verdict in effect stays available while INDICTMENT_APPEAL
+    // is hidden: the card still offers Skrá/Afskrá sýknudóm for appeal-routed
+    // defendants. Service-decision mutations above keep the feature gate.
+    this.logger.debug(
+      `Updating the COA verdict acquittal of defendant ${input.defendantId} of case ${input.caseId}`,
+    )
+    const { caseId, defendantId, isAcquittedByPublicProsecutionOffice } = input
+
+    return this.auditTrailService.audit(
+      user.id,
+      AuditedAction.UPDATE_APPEAL_VERDICT_ACQUITTAL,
+      this.backendService.updateAppealVerdictAcquittal(caseId, defendantId, {
+        isAcquittedByPublicProsecutionOffice,
+      }),
+      defendantId,
     )
   }
 }

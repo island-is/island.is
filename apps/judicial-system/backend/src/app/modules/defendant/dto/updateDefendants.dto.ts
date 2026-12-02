@@ -24,6 +24,7 @@ export class UpdateDefendantsItemDto extends PickType(UpdateDefendantDto, [
   'alternativeServiceDescription',
   'isDrivingLicenseSuspended',
   'indictmentReviewDecision',
+  'appealVerdictReviewDecision',
 ] as const) {
   @IsUUID()
   @ApiProperty({ type: String })

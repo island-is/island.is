@@ -30,11 +30,29 @@ import { PoliceDigitalCaseFileService } from '../policeDigitalCaseFiles/policeDi
 
 jest.mock('@island.is/judicial-system/message')
 jest.mock('../../../middleware/queueMessagesAfterCommit')
-jest.mock('../../aws-s3/awsS3.service.ts')
 jest.mock('../../court/court.service.ts')
 jest.mock('../../case/case.service.ts')
 
+// Fresh jest.fn() map per module. Do not jest.mock AwsS3Service: that automock
+// lives on a shared prototype across every file-module spec in a Jest worker,
+// so mockResolvedValueOnce / mockReset from one suite leaks into another and
+// yields { url: undefined } with no thrown error under the full CI suite.
+const createMockAwsS3Service = () =>
+  ({
+    createPresignedPost: jest.fn(),
+    objectExists: jest.fn(),
+    putObject: jest.fn(),
+    getSignedUrl: jest.fn(),
+    getConfirmedIndictmentCaseSignedUrl: jest.fn(),
+    getObject: jest.fn(),
+    getConfirmedIndictmentCaseObject: jest.fn(),
+    copyObject: jest.fn(),
+    deleteObject: jest.fn(),
+  } as unknown as jest.Mocked<AwsS3Service>)
+
 export const createTestingFileModule = async () => {
+  const awsS3Service = createMockAwsS3Service()
+
   const fileModule = await Test.createTestingModule({
     imports: [
       ConfigModule.forRoot({
@@ -51,7 +69,7 @@ export const createTestingFileModule = async () => {
       MessageService,
       CaseService,
       CourtService,
-      AwsS3Service,
+      { provide: AwsS3Service, useValue: awsS3Service },
       {
         provide: LOGGER_PROVIDER,
         useValue: {
@@ -65,6 +83,7 @@ export const createTestingFileModule = async () => {
         provide: CaseFileRepositoryService,
         useValue: {
           findLiveByIdAndCase: jest.fn(),
+          existsLiveByKey: jest.fn().mockResolvedValue(false),
           findByCaseAndPoliceFileId: jest.fn(),
           getNextOrderWithinChapterForUpdate: jest.fn().mockResolvedValue(null),
           create: jest.fn(),
@@ -92,8 +111,6 @@ export const createTestingFileModule = async () => {
 
   const messageService = fileModule.get<MessageService>(MessageService)
 
-  const awsS3Service = fileModule.get<AwsS3Service>(AwsS3Service)
-
   const courtService = fileModule.get<CourtService>(CourtService)
 
   const caseFileRepositoryService = fileModule.get<CaseFileRepositoryService>(
@@ -113,6 +130,17 @@ export const createTestingFileModule = async () => {
   )
 
   const fileService = fileModule.get<FileService>(FileService)
+
+  // Guard against Nest useMocker handing FileService a different AwsS3 instance
+  // than the useValue we configure in specs.
+  if (
+    (fileService as unknown as { awsS3Service: AwsS3Service }).awsS3Service !==
+    awsS3Service
+  ) {
+    throw new Error(
+      'createTestingFileModule: FileService was not injected with the useValue AwsS3Service',
+    )
+  }
 
   const policeDigitalCaseFileService =
     fileModule.get<PoliceDigitalCaseFileService>(PoliceDigitalCaseFileService)

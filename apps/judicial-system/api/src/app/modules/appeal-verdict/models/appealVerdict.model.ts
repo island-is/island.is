@@ -36,6 +36,9 @@ export class AppealVerdict {
   @Field(() => String, { nullable: true })
   readonly sentToServiceDate?: string
 
+  @Field(() => String, { nullable: true })
+  readonly serviceDecisionConfirmedDate?: string
+
   @Field(() => VerdictServiceStatus, { nullable: true })
   readonly serviceStatus?: VerdictServiceStatus
 
@@ -59,4 +62,7 @@ export class AppealVerdict {
 
   @Field(() => String, { nullable: true })
   readonly deliveredToDefenderNationalId?: string
+
+  @Field(() => Boolean, { nullable: true })
+  readonly isAcquittedByPublicProsecutionOffice?: boolean
 }

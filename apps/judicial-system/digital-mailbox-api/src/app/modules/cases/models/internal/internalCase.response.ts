@@ -58,6 +58,9 @@ interface Defendant {
   subpoenaType?: SubpoenaType
   verdict?: Verdict
   appealVerdict?: AppealVerdict
+  requestedAppealDefenderChoice?: DefenderChoice
+  requestedAppealDefenderNationalId?: string
+  requestedAppealDefenderName?: string
   appealDefenderName?: string
   appealDefenderNationalId?: string
   appealDefenderEmail?: string

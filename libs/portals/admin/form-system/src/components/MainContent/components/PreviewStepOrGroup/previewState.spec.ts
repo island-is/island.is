@@ -1,5 +1,9 @@
 import { FormSystemForm } from '@island.is/api/schema'
-import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/enums'
+import {
+  ApplicantTypesEnum,
+  FieldTypesEnum,
+  SectionTypes,
+} from '@island.is/form-system/enums'
 import {
   createPreviewState,
   getPreviewSections,
@@ -15,6 +19,50 @@ jest.mock('@island.is/form-system/ui', () => ({
     '../../../../../../../form-system/ui-components/src/lib/applyDependencyVisibility',
   ).applyDependencyVisibility,
 }))
+
+it('updates restricted sections, screens, and fields when the preview login changes', () => {
+  const state = createPreviewState({
+    ...form,
+    sections: [
+      ...(form.sections ?? []),
+      { id: 'login-section', sectionType: SectionTypes.INPUT },
+    ],
+    dependencies: [
+      {
+        parentProp: ApplicantTypesEnum.INDIVIDUAL,
+        childProps: ['login-section', 'dependent-screen', 'grandchild'],
+      },
+    ],
+  })
+  const init = { type: 'INITIALIZE' }
+  const denied = updateRestrictedPreview(state, init, [
+    ApplicantTypesEnum.LEGAL_GUARDIAN,
+  ])
+  const allowed = updateRestrictedPreview(denied, init, [
+    ApplicantTypesEnum.INDIVIDUAL,
+  ])
+  for (const [result, hidden] of [
+    [denied, true],
+    [allowed, false],
+  ] as const) {
+    const sections = getPreviewSections(result, true)
+    expect(sections.find(({ id }) => id === 'login-section')?.isHidden).toBe(
+      hidden,
+    )
+    const screens = sections.find(({ id }) => id === 'input')?.screens
+    expect(
+      screens?.find((screen) => screen?.id === 'dependent-screen')?.isHidden,
+    ).toBe(hidden)
+    expect(
+      screens?.[0]?.fields?.find((field) => field?.id === 'grandchild')
+        ?.isHidden,
+    ).toBe(hidden)
+  }
+  expect(
+    getPreviewSections(denied, false).find(({ id }) => id === 'login-section')
+      ?.isHidden,
+  ).toBeUndefined()
+})
 
 it('scopes restricted preview dependencies by row and updates external dependents after row removal', () => {
   const state = createPreviewState({

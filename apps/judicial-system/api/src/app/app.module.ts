@@ -89,6 +89,7 @@ const autoSchemaFile = production
     EventLogModule,
     VictimModule,
     VerdictModule,
+    AppealVerdictModule,
     CaseTableModule,
     MessageSuspensionModule,
     ServiceInterruptionBannerModule,

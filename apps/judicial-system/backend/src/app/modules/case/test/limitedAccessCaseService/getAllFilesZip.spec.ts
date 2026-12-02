@@ -14,6 +14,7 @@ import {
 
 import { createTestingCaseModule } from '../createTestingCaseModule'
 
+import { AppealAppointmentLetterService } from '../../../appeal-case/appealAppointmentLetter.service'
 import { FileService } from '../../../file'
 import {
   Case,
@@ -79,6 +80,7 @@ describe('LimitedAccessCaseService - getAllFilesZip', () => {
   let limitedAccessCaseService: LimitedAccessCaseService
   let mockPdfService: PdfService
   let mockFileService: FileService
+  let mockAppealAppointmentLetterService: AppealAppointmentLetterService
   let transaction: Transaction
   let zipFilesSpy: jest.SpyInstance
 
@@ -96,6 +98,11 @@ describe('LimitedAccessCaseService - getAllFilesZip', () => {
     mockPdfService = (
       limitedAccessCaseService as unknown as { pdfService: PdfService }
     ).pdfService
+    mockAppealAppointmentLetterService = (
+      limitedAccessCaseService as unknown as {
+        appealAppointmentLetterService: AppealAppointmentLetterService
+      }
+    ).appealAppointmentLetterService
     transaction = {} as Transaction
 
     zipFilesSpy = jest
@@ -117,6 +124,9 @@ describe('LimitedAccessCaseService - getAllFilesZip', () => {
     jest
       .spyOn(mockFileService, 'getCaseFileFromS3')
       .mockResolvedValue(pdfBuffer)
+    jest
+      .spyOn(mockAppealAppointmentLetterService, 'getPdf')
+      .mockResolvedValue(undefined)
   })
 
   afterEach(() => {
@@ -428,6 +438,110 @@ describe('LimitedAccessCaseService - getAllFilesZip', () => {
       )
     })
 
+    it('should zip renamed case files under the display name', async () => {
+      const renamedFile = makeAccessibleFile({
+        name: 'kkslsls.pdf',
+        userGeneratedFilename: 'Gagn',
+        category: CaseFileCategory.PROSECUTOR_CASE_FILE,
+      })
+      const unchangedFile = makeAccessibleFile({
+        name: 'original.pdf',
+        category: CaseFileCategory.CASE_FILE,
+      })
+      const theCase = makeIndictmentCase({
+        caseFiles: [renamedFile, unchangedFile],
+      })
+
+      await limitedAccessCaseService.getAllFilesZip(theCase, user, transaction)
+
+      expect(zipFilesSpy).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          { data: pdfBuffer, name: 'Gagn.pdf' },
+          { data: pdfBuffer, name: 'original.pdf' },
+        ]),
+      )
+      expect(zipFilesSpy).not.toHaveBeenCalledWith(
+        expect.arrayContaining([{ data: pdfBuffer, name: 'kkslsls.pdf' }]),
+      )
+    })
+
+    it('should disambiguate duplicate display names in the zip', async () => {
+      const first = makeAccessibleFile({
+        name: 'one.pdf',
+        userGeneratedFilename: 'Gagn',
+        category: CaseFileCategory.PROSECUTOR_CASE_FILE,
+      })
+      const second = makeAccessibleFile({
+        name: 'two.pdf',
+        userGeneratedFilename: 'Gagn',
+        category: CaseFileCategory.CASE_FILE,
+      })
+      const theCase = makeIndictmentCase({
+        caseFiles: [first, second],
+      })
+
+      await limitedAccessCaseService.getAllFilesZip(theCase, user, transaction)
+
+      expect(zipFilesSpy).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          { data: pdfBuffer, name: 'Gagn.pdf' },
+          { data: pdfBuffer, name: 'Gagn (2).pdf' },
+        ]),
+      )
+    })
+
+    it('should disambiguate case-insensitive duplicate display names in the zip', async () => {
+      const first = makeAccessibleFile({
+        name: 'one.pdf',
+        userGeneratedFilename: 'Gagn',
+        category: CaseFileCategory.PROSECUTOR_CASE_FILE,
+      })
+      const second = makeAccessibleFile({
+        name: 'two.pdf',
+        userGeneratedFilename: 'gagn',
+        category: CaseFileCategory.CASE_FILE,
+      })
+      const theCase = makeIndictmentCase({
+        caseFiles: [first, second],
+      })
+
+      await limitedAccessCaseService.getAllFilesZip(theCase, user, transaction)
+
+      expect(zipFilesSpy).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          { data: pdfBuffer, name: 'Gagn.pdf' },
+          { data: pdfBuffer, name: 'gagn (2).pdf' },
+        ]),
+      )
+    })
+
+    it('should sanitize path traversal out of zip entry names before uniqueness', async () => {
+      const traversalName = makeAccessibleFile({
+        name: 'stored.pdf',
+        userGeneratedFilename: 'folder/../../outside',
+        category: CaseFileCategory.PROSECUTOR_CASE_FILE,
+      })
+      const theCase = makeIndictmentCase({
+        caseFiles: [traversalName],
+      })
+
+      await limitedAccessCaseService.getAllFilesZip(theCase, user, transaction)
+
+      expect(zipFilesSpy).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          { data: pdfBuffer, name: 'folder_outside.pdf' },
+        ]),
+      )
+      expect(zipFilesSpy).not.toHaveBeenCalledWith(
+        expect.arrayContaining([
+          {
+            data: pdfBuffer,
+            name: 'folder/../../outside.pdf',
+          },
+        ]),
+      )
+    })
+
     it('should include case files from cases merged into this case', async () => {
       const mergedFile = makeAccessibleFile({
         name: 'merged-case-file.pdf',
@@ -578,6 +692,83 @@ describe('LimitedAccessCaseService - getAllFilesZip', () => {
         theCase,
         otherCriminalRecord,
       )
+    })
+  })
+
+  describe('appeal appointment letters', () => {
+    it('should include the appointment letter for a defendant the defender represents', async () => {
+      const representedDefendant = makeDefendant({
+        id: 'defendant-1',
+        isAppealDefenderConfirmed: true,
+        appealDefenderNationalId: defenderNationalId,
+        appealDefenderName: 'Defender Name',
+      })
+      const theCase = makeIndictmentCase({
+        defendants: [representedDefendant],
+      })
+      const letterPdf = {
+        data: Buffer.from('skipunarbréf'),
+        name: 'Skipunarbréf Defender Name - Defendant.pdf',
+      }
+      ;(
+        mockAppealAppointmentLetterService.getPdf as jest.Mock
+      ).mockResolvedValue(letterPdf)
+
+      await limitedAccessCaseService.getAllFilesZip(theCase, user, transaction)
+
+      expect(mockAppealAppointmentLetterService.getPdf).toHaveBeenCalledWith(
+        theCase,
+        { defendant: representedDefendant },
+      )
+      expect(zipFilesSpy).toHaveBeenCalledWith(
+        expect.arrayContaining([letterPdf]),
+      )
+    })
+
+    it('should still request the letter for a district defender without case-file access', async () => {
+      const representedDefendant = makeDefendant({
+        id: 'defendant-1',
+        caseFilesSharedWithDefender: false,
+      })
+      const theCase = makeIndictmentCase({
+        defendants: [representedDefendant],
+      })
+
+      await limitedAccessCaseService.getAllFilesZip(theCase, user, transaction)
+
+      expect(mockPdfService.getIndictmentPdf).not.toHaveBeenCalled()
+      expect(mockAppealAppointmentLetterService.getPdf).toHaveBeenCalledWith(
+        theCase,
+        { defendant: representedDefendant },
+      )
+    })
+
+    it("should not request another defendant's appointment letter", async () => {
+      const representedDefendant = makeDefendant({
+        id: 'defendant-1',
+        appealDefenderNationalId: defenderNationalId,
+        isAppealDefenderConfirmed: true,
+      })
+      const otherDefendant = makeDefendant({
+        id: 'defendant-2',
+        defenderNationalId: '0202020202',
+        appealDefenderNationalId: '0202020202',
+        isAppealDefenderConfirmed: true,
+        appealDefenderName: 'Other Defender',
+      })
+      const theCase = makeIndictmentCase({
+        defendants: [representedDefendant, otherDefendant],
+      })
+
+      await limitedAccessCaseService.getAllFilesZip(theCase, user, transaction)
+
+      expect(mockAppealAppointmentLetterService.getPdf).toHaveBeenCalledWith(
+        theCase,
+        { defendant: representedDefendant },
+      )
+      expect(
+        mockAppealAppointmentLetterService.getPdf,
+      ).not.toHaveBeenCalledWith(theCase, { defendant: otherDefendant })
     })
   })
 })

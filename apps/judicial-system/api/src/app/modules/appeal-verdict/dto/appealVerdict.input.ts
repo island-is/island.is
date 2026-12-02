@@ -1,8 +1,7 @@
 import {
   Allow,
-  ArrayNotEmpty,
-  ArrayUnique,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsOptional,
   IsUUID,
@@ -50,25 +49,40 @@ export class UpdateAppealVerdictInput {
 }
 
 @InputType()
-export class SendAppealVerdictToServiceInput {
-  @Allow()
-  @IsUUID()
-  @Field(() => ID)
-  readonly caseId!: string
-
-  @Allow()
-  @IsArray()
-  @ArrayNotEmpty()
-  @ArrayUnique()
-  @IsUUID('4', { each: true })
-  @Field(() => [ID])
-  readonly defendantIds!: string[]
-}
-
-@InputType()
 export class SyncAppealVerdictServiceStatusesInput {
   @Allow()
   @IsUUID()
   @Field(() => ID)
   readonly caseId!: string
+}
+
+@InputType()
+export class ConfirmAppealVerdictServiceDecisionInput {
+  @Allow()
+  @IsUUID()
+  @Field(() => ID)
+  readonly caseId!: string
+}
+
+@InputType()
+export class ClearAppealVerdictServiceDecisionConfirmationInput {
+  @Allow()
+  @IsUUID()
+  @Field(() => ID)
+  readonly caseId!: string
+}
+
+@InputType()
+export class UpdateAppealVerdictAcquittalInput {
+  @Allow()
+  @Field(() => ID)
+  readonly caseId!: string
+
+  @Allow()
+  @Field(() => ID)
+  readonly defendantId!: string
+
+  @IsBoolean()
+  @Field(() => Boolean)
+  readonly isAcquittedByPublicProsecutionOffice!: boolean
 }

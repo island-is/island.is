@@ -254,7 +254,7 @@ describe('InternalAppealVerdictController - Deliver appeal verdict to national c
     })
   })
 
-  describe('sentToServiceDate was cleared after leiðrétta', () => {
+  describe('sentToServiceDate was cleared after a correction', () => {
     let then: Then
 
     beforeEach(async () => {
