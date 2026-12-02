@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common'
 import { FeatureFlagModule } from '@island.is/nest/feature-flags'
-import { DistrictCommissionersLicensesClientModule } from '@island.is/clients/district-commissioners-licenses'
+import { DistrictCommissionersLicensesClientModule } from '@island.is/clients/district-commissioners'
 import { OccupationalLicensesResolver } from './occupationalLicenses.resolver'
 import { HealthDirectorateClientModule } from '@island.is/clients/health-directorate'
 import { MMSClientModule } from '@island.is/clients/mms'

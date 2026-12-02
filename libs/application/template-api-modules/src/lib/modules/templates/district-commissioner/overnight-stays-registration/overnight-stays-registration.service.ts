@@ -13,7 +13,7 @@ import {
 import {
   DistrictCommissionersHomeLodgingsService,
   HomeLodgingDto,
-} from '@island.is/clients/district-commissioners-home-lodgings'
+} from '@island.is/clients/district-commissioners'
 import { User } from '@island.is/auth-nest-tools'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import type { Logger } from '@island.is/logging'

@@ -22,7 +22,8 @@ The application was generated with `yarn generate-application-template district-
 
 `getHomeLodgings` calls `GET /api/IslandISHeimagistingar` on Sýslumenn's
 `IslandMinarSidur` X-Road service through
-`@island.is/clients/district-commissioners-home-lodgings` (token exchange of
+`DistrictCommissionersHomeLodgingsClientModule` in
+`@island.is/clients/district-commissioners` (token exchange of
 the applicant's token). The service returns one item per home lodging, each
 with a `years` list of the years it must report for. The template API keeps
 that shape and Sýslumenn's field names, and stores a `HomeLodging` per lodging:

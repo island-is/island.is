@@ -833,11 +833,8 @@
       "@island.is/clients/disability-license": [
         "libs/clients/disability-license/src/index.ts"
       ],
-      "@island.is/clients/district-commissioners-home-lodgings": [
-        "libs/clients/district-commissioners-home-lodgings/src/index.ts"
-      ],
-      "@island.is/clients/district-commissioners-licenses": [
-        "libs/clients/district-commissioners-licenses/src/index.ts"
+      "@island.is/clients/district-commissioners": [
+        "libs/clients/district-commissioners/src/index.ts"
       ],
       "@island.is/clients/dmr": ["libs/clients/dmr/src/index.ts"],
       "@island.is/clients/document-provider": [
@@ -981,7 +978,6 @@
         "libs/clients/one-systems/complaints-committee-rulings/src/index.ts"
       ],
       "@island.is/clients/open-data": ["libs/clients/open-data/src/index.ts"],
-      "@island.is/clients/p-card": ["libs/clients/p-card/src/index.ts"],
       "@island.is/clients/passports": ["libs/clients/passports/src/index.ts"],
       "@island.is/clients/payment-schedule": [
         "libs/clients/payment-schedule/src/index.ts"

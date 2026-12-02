@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common'
-import { DistrictCommissionersHomeLodgingsClientModule } from '@island.is/clients/district-commissioners-home-lodgings'
+import { DistrictCommissionersHomeLodgingsClientModule } from '@island.is/clients/district-commissioners'
 
 import { SharedTemplateAPIModule } from '../../../shared'
 

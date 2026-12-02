@@ -1,7 +1,7 @@
 import { createApplication } from '@island.is/application/testing'
 import { ApplicationTypes } from '@island.is/application/types'
 import { createCurrentUser } from '@island.is/testing/fixtures'
-import type { DistrictCommissionersHomeLodgingsService } from '@island.is/clients/district-commissioners-home-lodgings'
+import type { DistrictCommissionersHomeLodgingsService } from '@island.is/clients/district-commissioners'
 import type { Logger } from '@island.is/logging'
 import { TemplateApiError } from '@island.is/nest/problem'
 import { errorMessages } from '@island.is/application/templates/district-commissioners/overnight-stays-registration'
