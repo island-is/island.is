@@ -56,6 +56,33 @@ describe('restoreAppealVerdict', () => {
     })
   })
 
+  it('keeps the acquittal flag of the row on screen', () => {
+    const previous: AppealVerdict = {
+      id: 'verdict-id',
+      defendantId: 'defendant-id',
+      serviceRequirement: ServiceRequirement.REQUIRED,
+      isAcquittedByPublicProsecutionOffice: false,
+    }
+    const workingCase = {
+      id: 'case-id',
+      defendants: [
+        makeDefendant({
+          serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+          isAcquittedByPublicProsecutionOffice: true,
+        }),
+      ],
+    } as WorkingCase
+
+    const restored = restoreAppealVerdict(workingCase, 'defendant-id', previous)
+
+    expect(
+      getAppealVerdict(restored.defendants?.[0] as Defendant),
+    ).toMatchObject({
+      serviceRequirement: ServiceRequirement.REQUIRED,
+      isAcquittedByPublicProsecutionOffice: true,
+    })
+  })
+
   it('clears the row when there was no previous verdict', () => {
     const workingCase = {
       id: 'case-id',

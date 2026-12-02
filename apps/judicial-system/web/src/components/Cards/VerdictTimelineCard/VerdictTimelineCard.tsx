@@ -315,7 +315,13 @@ const VerdictTimelineCard: FC<Props> = (props) => {
       }
     }
 
-    if (defendant.sentToPrisonAdminDate && defendant.isSentToPrisonAdmin) {
+    // The read-only card sits below the Court of Appeals verdict card, which
+    // shows what the office has done about enforcement.
+    if (
+      !isReadOnly &&
+      defendant.sentToPrisonAdminDate &&
+      defendant.isSentToPrisonAdmin
+    ) {
       items.push({
         text: formatMessage(
           {
@@ -330,6 +336,7 @@ const VerdictTimelineCard: FC<Props> = (props) => {
     }
 
     if (
+      !isReadOnly &&
       defendant.isClosedWithoutEnforcement &&
       defendant.closedWithoutEnforcementDate
     ) {

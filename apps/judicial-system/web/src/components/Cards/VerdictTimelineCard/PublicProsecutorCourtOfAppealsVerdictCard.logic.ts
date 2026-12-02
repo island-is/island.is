@@ -52,9 +52,14 @@ export const getPublicProsecutorCourtOfAppealsVerdictItems = (
   }
 
   const appealVerdict = defendant.appealVerdicts?.[0]
-  const serviceRequirementText = appealVerdict?.serviceRequirement
-    ? getServiceRequirementText(appealVerdict.serviceRequirement)
-    : undefined
+  // Radio choices are saved as drafts and only count once staff confirm them.
+  const isServiceDecisionConfirmed = Boolean(
+    appealVerdict?.serviceDecisionConfirmedDate,
+  )
+  const serviceRequirementText =
+    isServiceDecisionConfirmed && appealVerdict?.serviceRequirement
+      ? getServiceRequirementText(appealVerdict.serviceRequirement)
+      : undefined
 
   if (serviceRequirementText) {
     items.push({ text: serviceRequirementText })
@@ -66,7 +71,13 @@ export const getPublicProsecutorCourtOfAppealsVerdictItems = (
     })
   }
 
-  if (appealVerdict?.appealDecision) {
+  // The stance is either a staff draft from the same form, shown once
+  // confirmed, or reported by the police at service, once the police hold the
+  // document and staff can no longer change the row.
+  if (
+    appealVerdict?.appealDecision &&
+    (isServiceDecisionConfirmed || appealVerdict.externalPoliceDocumentId)
+  ) {
     items.push({
       text: `Afstaða dómfellda: ${getVerdictAppealDecision(
         appealVerdict.appealDecision,

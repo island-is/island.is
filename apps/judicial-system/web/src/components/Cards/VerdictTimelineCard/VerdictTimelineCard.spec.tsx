@@ -146,6 +146,7 @@ describe('VerdictTimelineCard', () => {
       features = [] as Feature[],
       caseOverrides = {} as Partial<WorkingCase>,
       user = mockUser(UserRole.PUBLIC_PROSECUTOR_STAFF) as User,
+      variant = 'default' as 'default' | 'collapsedReadOnly',
     } = {},
   ) => {
     return render(
@@ -165,6 +166,7 @@ describe('VerdictTimelineCard', () => {
                 <VerdictTimelineCard
                   defendant={defendant}
                   canDefendantAppealVerdict={canDefendantAppealVerdict}
+                  variant={variant}
                 />
                 {/* Modals portal into this container, normally supplied by PageLayout */}
                 <div id="modal" />
@@ -351,6 +353,63 @@ describe('VerdictTimelineCard', () => {
     expect(
       screen.queryByTestId('set-valid-defendantServiceDate'),
     ).not.toBeInTheDocument()
+  })
+
+  describe('enforcement bullets', () => {
+    const sentDefendant = {
+      ...mockDefendant,
+      isSentToPrisonAdmin: true,
+      sentToPrisonAdminDate: new Date().toISOString(),
+      verdict: { serviceRequirement: ServiceRequirement.NOT_REQUIRED },
+    } as Defendant
+    const closedDefendant = {
+      ...mockDefendant,
+      isClosedWithoutEnforcement: true,
+      closedWithoutEnforcementDate: new Date().toISOString(),
+      verdict: { serviceRequirement: ServiceRequirement.NOT_REQUIRED },
+    } as Defendant
+
+    it('shows the enforcement on the district court card', async () => {
+      const { unmount } = renderComponent(sentDefendant)
+
+      expect(
+        await screen.findByText(/Sent til fullnustu \d/),
+      ).toBeInTheDocument()
+
+      unmount()
+      renderComponent(closedDefendant)
+
+      expect(
+        await screen.findByText(/Máli lokið án fullnustu \d/),
+      ).toBeInTheDocument()
+    })
+
+    it.each([
+      ['sent for enforcement', sentDefendant, /Sent til fullnustu \d/],
+      [
+        'closed without enforcement',
+        closedDefendant,
+        /Máli lokið án fullnustu/,
+      ],
+    ])(
+      'leaves out %s on the read-only card below the Court of Appeals verdict',
+      async (_, defendant, text) => {
+        renderComponent(defendant, undefined, true, {
+          variant: 'collapsedReadOnly',
+        })
+
+        await userEvent.click(
+          await screen.findByRole('button', {
+            name: `Sýna dóm héraðsdóms fyrir ${name}`,
+          }),
+        )
+
+        expect(
+          await screen.findByText(/Birting dóms ekki þörf/),
+        ).toBeInTheDocument()
+        expect(screen.queryByText(text)).not.toBeInTheDocument()
+      },
+    )
   })
 
   it('opens a confirmation modal from the close without enforcement menu item', async () => {

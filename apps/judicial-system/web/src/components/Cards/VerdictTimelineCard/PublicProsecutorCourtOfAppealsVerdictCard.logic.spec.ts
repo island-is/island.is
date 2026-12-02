@@ -18,6 +18,8 @@ const withAppealVerdict = (
     serviceStatus: VerdictServiceStatus
     serviceDate: string
     appealDecision: VerdictAppealDecision
+    serviceDecisionConfirmedDate: string
+    externalPoliceDocumentId: string
   }>,
 ) => ({ appealVerdicts: [{ id: 'appeal_verdict_id', ...appealVerdict }] })
 
@@ -61,6 +63,7 @@ describe('isCourtOfAppealsVerdictServed', () => {
 
 describe('getPublicProsecutorCourtOfAppealsVerdictItems', () => {
   const deadline = addDays(new Date(), 10)
+  const serviceDecisionConfirmedDate = new Date().toISOString()
 
   it('shows the prosecution appeal deadline', () => {
     expect(getPublicProsecutorCourtOfAppealsVerdictItems({}, deadline)).toEqual(
@@ -68,7 +71,22 @@ describe('getPublicProsecutorCourtOfAppealsVerdictItems', () => {
     )
   })
 
-  it('shows the service decision once the office has made it', () => {
+  it('shows the service decision once the office has confirmed it', () => {
+    expect(
+      getPublicProsecutorCourtOfAppealsVerdictItems(
+        withAppealVerdict({
+          serviceRequirement: ServiceRequirement.REQUIRED,
+          serviceDecisionConfirmedDate,
+        }),
+        deadline,
+      ),
+    ).toEqual([
+      { text: `Áfrýjunarfrestur ákæruvalds: ${formatDate(deadline)}` },
+      { text: 'Birta skal dómfellda dóminn' },
+    ])
+  })
+
+  it('does not show a service decision that is still a draft', () => {
     expect(
       getPublicProsecutorCourtOfAppealsVerdictItems(
         withAppealVerdict({ serviceRequirement: ServiceRequirement.REQUIRED }),
@@ -76,7 +94,38 @@ describe('getPublicProsecutorCourtOfAppealsVerdictItems', () => {
       ),
     ).toEqual([
       { text: `Áfrýjunarfrestur ákæruvalds: ${formatDate(deadline)}` },
-      { text: 'Birta skal dómfellda dóminn' },
+    ])
+  })
+
+  it('does not show a draft stance of a defendant present at the ruling', () => {
+    expect(
+      getPublicProsecutorCourtOfAppealsVerdictItems(
+        withAppealVerdict({
+          serviceRequirement: ServiceRequirement.NOT_APPLICABLE,
+          appealDecision: VerdictAppealDecision.ACCEPT,
+        }),
+        undefined,
+      ),
+    ).toEqual([])
+  })
+
+  it('shows the stance the police reported at service', () => {
+    const serviceDate = new Date().toISOString()
+
+    expect(
+      getPublicProsecutorCourtOfAppealsVerdictItems(
+        withAppealVerdict({
+          serviceRequirement: ServiceRequirement.REQUIRED,
+          serviceStatus: VerdictServiceStatus.IN_PERSON,
+          serviceDate,
+          externalPoliceDocumentId: 'police_document_id',
+          appealDecision: VerdictAppealDecision.POSTPONE,
+        }),
+        undefined,
+      ),
+    ).toEqual([
+      { text: `Dómur birtur ${formatDate(serviceDate)}` },
+      { text: 'Afstaða dómfellda: Tekur áfrýjunarfrest' },
     ])
   })
 
@@ -89,6 +138,7 @@ describe('getPublicProsecutorCourtOfAppealsVerdictItems', () => {
           serviceRequirement: ServiceRequirement.REQUIRED,
           serviceStatus: VerdictServiceStatus.IN_PERSON,
           serviceDate,
+          serviceDecisionConfirmedDate,
         }),
         undefined,
       ),
@@ -105,18 +155,20 @@ describe('getPublicProsecutorCourtOfAppealsVerdictItems', () => {
           serviceRequirement: ServiceRequirement.REQUIRED,
           serviceStatus: VerdictServiceStatus.FAILED,
           serviceDate: new Date().toISOString(),
+          serviceDecisionConfirmedDate,
         }),
         undefined,
       ),
     ).toEqual([{ text: 'Birta skal dómfellda dóminn' }])
   })
 
-  it('shows the stance of a defendant present at the ruling', () => {
+  it('shows the confirmed stance of a defendant present at the ruling', () => {
     expect(
       getPublicProsecutorCourtOfAppealsVerdictItems(
         withAppealVerdict({
           serviceRequirement: ServiceRequirement.NOT_APPLICABLE,
           appealDecision: VerdictAppealDecision.ACCEPT,
+          serviceDecisionConfirmedDate,
         }),
         undefined,
       ),

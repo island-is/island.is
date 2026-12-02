@@ -106,21 +106,35 @@ export const mergeAppealVerdict = (
 })
 
 // Restores a defendant's appeal-verdict row after a failed optimistic save
-// (or clears it when there was no prior row).
+// (or clears it when there was no prior row). The acquittal flag is saved
+// through its own mutation, so the row on screen holds its latest value.
 export const restoreAppealVerdict = (
   workingCase: WorkingCase,
   defendantId: string,
   previous: AppealVerdict | undefined,
 ): WorkingCase => ({
   ...workingCase,
-  defendants: workingCase.defendants?.map((defendant) =>
-    defendant.id === defendantId
-      ? {
-          ...defendant,
-          appealVerdicts: previous ? [previous] : undefined,
-        }
-      : defendant,
-  ),
+  defendants: workingCase.defendants?.map((defendant) => {
+    if (defendant.id !== defendantId) {
+      return defendant
+    }
+
+    const current = getAppealVerdict(defendant)
+
+    return {
+      ...defendant,
+      appealVerdicts: previous
+        ? [
+            {
+              ...previous,
+              isAcquittedByPublicProsecutionOffice:
+                current?.isAcquittedByPublicProsecutionOffice ??
+                previous.isAcquittedByPublicProsecutionOffice,
+            },
+          ]
+        : undefined,
+    }
+  }),
 })
 
 // Optimistic UI patch, mirroring district-court verdict updates: apply the
