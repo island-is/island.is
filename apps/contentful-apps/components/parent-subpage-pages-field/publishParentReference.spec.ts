@@ -18,7 +18,9 @@ const createCma = (
 ) => {
   const state = {
     draft: { metadata: { tags: [] }, ...draft } as EntryProps,
-    published: published as EntryProps | undefined,
+    published: published
+      ? ({ metadata: { tags: [] }, ...published } as EntryProps)
+      : undefined,
     publishedFieldsHistory: [] as EntryProps['fields'][],
   }
   const cma = {
@@ -222,6 +224,65 @@ describe('publishParentReference', () => {
       }),
     ).toBe('conflict')
     expect(cma.entry.update).not.toHaveBeenCalled()
+  })
+
+  it('does not publish when the published tags are unknown', async () => {
+    const { cma, state } = createCma(
+      {
+        sys: {
+          id: 'child',
+          version: 2,
+          publishedVersion: 1,
+        } as EntryProps['sys'],
+        fields: { title: { [L]: 'Title' } },
+      },
+      {
+        sys: { id: 'child' } as EntryProps['sys'],
+        fields: { title: { [L]: 'Title' } },
+      },
+    )
+    state.published = {
+      ...state.published,
+      metadata: undefined,
+    } as unknown as EntryProps
+
+    await expect(run(cma, 'parent')).rejects.toThrow(
+      'published tags could not be read',
+    )
+    expect(cma.entry.update).not.toHaveBeenCalled()
+    expect(cma.entry.publish).not.toHaveBeenCalled()
+  })
+
+  it('reports that the reference is live when the draft could not be put back', async () => {
+    const { cma } = createCma(
+      {
+        sys: {
+          id: 'child',
+          version: 3,
+          publishedVersion: 1,
+        } as EntryProps['sys'],
+        fields: { title: { [L]: 'Unpublished title' } },
+      },
+      {
+        sys: { id: 'child' } as EntryProps['sys'],
+        fields: { title: { [L]: 'Published title' } },
+      },
+    )
+    const update = cma.entry.update.getMockImplementation()
+    // The first update (published fields + reference) works, putting the draft back fails
+    cma.entry.update
+      .mockImplementationOnce(
+        async (params, entry) => update?.(params, entry) as Promise<EntryProps>,
+      )
+      .mockRejectedValue(new Error('Network error'))
+    jest.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    const error = await run(cma, 'parent').catch((e) => e)
+    expect(error.message).toContain(
+      'The change of parent is live on the website',
+    )
+    expect(error.referencePublished).toBe(true)
+    expect(console.error).toHaveBeenCalled()
   })
 
   it("refuses a move while the subpage's page change is unpublished", async () => {

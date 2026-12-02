@@ -79,7 +79,15 @@ export type PublishParentReferenceResult =
   /** The subpage's reference no longer matched `expectedParentId`, nothing was changed */
   | 'conflict'
 
-export class PublishParentReferenceError extends Error {}
+export class PublishParentReferenceError extends Error {
+  constructor(
+    message: string,
+    /** Whether the new reference is live on the website despite the error */
+    readonly referencePublished = false,
+  ) {
+    super(message)
+  }
+}
 
 const tagIds = (metadata?: EntryProps['metadata']) =>
   (metadata?.tags ?? []).map((tag) => tag.sys.id).sort()
@@ -166,12 +174,18 @@ export const publishParentReference = async ({
     )
   }
 
+  // Without the published tags, unpublished tag changes can't be kept out of the publish
+  if (!published.metadata) {
+    throw new PublishParentReferenceError(
+      "The subpage's published tags could not be read. Publish the subpage for the change to take effect.",
+    )
+  }
+
   const hasOtherChanges =
     getOtherChangedFields(draftFields, published.fields, parentReferenceFieldId)
       .length > 0 ||
     // Unpublished tag changes must not be published along with the reference
-    (published.metadata !== undefined &&
-      !isEqual(tagIds(draft.metadata), tagIds(published.metadata)))
+    !isEqual(tagIds(draft.metadata), tagIds(published.metadata))
 
   if (!hasOtherChanges) {
     const updated = isEqual(draftFields, draft.fields)
@@ -190,18 +204,25 @@ export const publishParentReference = async ({
       parentId,
       locale,
     ),
-    published.metadata ?? draft.metadata,
+    published.metadata,
   )
 
   // Put the editor's draft (with the new reference) back on top. Retry while no
   // one else has changed the entry, so the draft isn't lost to a failed request
-  const restoreDraft = async (expectedVersion: number) => {
+  const restoreDraft = async (
+    expectedVersion: number,
+    referencePublished: boolean,
+  ) => {
+    const outcome = referencePublished
+      ? 'The change of parent is live on the website'
+      : 'The change of parent could not be published'
     let lastError: unknown
     for (let attempt = 0; attempt < RESTORE_ATTEMPTS; attempt += 1) {
       const current = await cma.entry.get({ entryId }).catch(() => null)
       if (current && current.sys.version !== expectedVersion) {
         throw new PublishParentReferenceError(
-          'The subpage was changed by someone else while its parent was being changed, so its earlier unpublished changes were not put back. Check the subpage before publishing it.',
+          `${outcome}, but the subpage was changed by someone else in the meantime, so its earlier unpublished changes were not put back. Check the subpage before publishing it.`,
+          referencePublished,
         )
       }
       try {
@@ -210,7 +231,16 @@ export const publishParentReference = async ({
         lastError = error
       }
     }
-    throw lastError
+    // Keep a copy where it can still be recovered from
+    console.error(
+      `Unpublished changes of subpage ${entryId} that could not be put back`,
+      JSON.stringify({ fields: draftFields, metadata: draft.metadata }),
+      lastError,
+    )
+    throw new PublishParentReferenceError(
+      `${outcome}, but the subpage's other unpublished changes could not be put back. A copy is in the browser console, contact the web team before editing the subpage.`,
+      referencePublished,
+    )
   }
 
   let publishedEntry: EntryProps
@@ -220,9 +250,9 @@ export const publishParentReference = async ({
       publishedWithReference,
     )
   } catch (error) {
-    await restoreDraft(publishedWithReference.sys.version)
+    await restoreDraft(publishedWithReference.sys.version, false)
     throw error
   }
-  await restoreDraft(publishedEntry.sys.version)
+  await restoreDraft(publishedEntry.sys.version, true)
   return 'published-reference-only'
 }
