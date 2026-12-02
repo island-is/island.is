@@ -107,6 +107,16 @@ export const hasAppealVerdictBeenSent = (defendants: Defendant[]): boolean => {
   )
 }
 
+// Staff confirmation is stored on every standing appellant's row so a reload
+// keeps the section locked without relying on browser state.
+export const hasAppealVerdictServiceDecisionBeenConfirmed = (
+  defendants: Defendant[],
+): boolean =>
+  defendants.length > 0 &&
+  defendants.every((defendant) =>
+    Boolean(getAppealVerdict(defendant)?.serviceDecisionConfirmedDate),
+  )
+
 // Replaces the defendant's Landsréttur verdict row with the one the server
 // returned, adding it when the defendant had none yet.
 export const mergeAppealVerdict = (

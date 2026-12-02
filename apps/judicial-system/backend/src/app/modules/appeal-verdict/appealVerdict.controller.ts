@@ -96,6 +96,73 @@ export class AppealVerdictController {
     CaseWriteGuard,
   )
   @RolesRules(publicProsecutorStaffRule)
+  @Post('confirmServiceDecision')
+  @ApiOkResponse({
+    type: AppealVerdict,
+    isArray: true,
+    description:
+      'Records that public prosecution office staff confirmed the COA verdict service decision for every standing appellant',
+  })
+  async confirmServiceDecision(
+    @Param('caseId') caseId: string,
+    @CurrentCase() theCase: Case,
+    @CurrentHttpUser() user: User,
+  ): Promise<AppealVerdict[]> {
+    this.logger.debug(
+      `Confirming COA verdict service decision for case ${caseId}`,
+    )
+
+    const transaction = await getOrCreateTransaction(this.sequelize)
+
+    return this.auditTrailService.audit(
+      user.id,
+      AuditedAction.CONFIRM_APPEAL_VERDICT_SERVICE_DECISION,
+      this.appealVerdictService.confirmServiceDecision(theCase, transaction),
+      caseId,
+    )
+  }
+
+  @UseGuards(
+    CaseExistsForUpdateGuard,
+    new CaseTypeGuard(indictmentCases),
+    CaseWriteGuard,
+  )
+  @RolesRules(publicProsecutorStaffRule)
+  @Post('clearServiceDecisionConfirmation')
+  @ApiOkResponse({
+    type: AppealVerdict,
+    isArray: true,
+    description:
+      'Clears the COA verdict service decision confirmation so staff can correct it',
+  })
+  async clearServiceDecisionConfirmation(
+    @Param('caseId') caseId: string,
+    @CurrentCase() theCase: Case,
+    @CurrentHttpUser() user: User,
+  ): Promise<AppealVerdict[]> {
+    this.logger.debug(
+      `Clearing COA verdict service decision confirmation for case ${caseId}`,
+    )
+
+    const transaction = await getOrCreateTransaction(this.sequelize)
+
+    return this.auditTrailService.audit(
+      user.id,
+      AuditedAction.CLEAR_APPEAL_VERDICT_SERVICE_DECISION_CONFIRMATION,
+      this.appealVerdictService.clearServiceDecisionConfirmation(
+        theCase,
+        transaction,
+      ),
+      caseId,
+    )
+  }
+
+  @UseGuards(
+    CaseExistsForUpdateGuard,
+    new CaseTypeGuard(indictmentCases),
+    CaseWriteGuard,
+  )
+  @RolesRules(publicProsecutorStaffRule)
   @Patch('defendant/:defendantId')
   @ApiOkResponse({
     type: AppealVerdict,

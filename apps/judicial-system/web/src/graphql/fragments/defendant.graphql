@@ -50,6 +50,7 @@ fragment DefendantFields on Defendant {
     serviceStatus
     serviceDate
     sentToServiceDate
+    serviceDecisionConfirmedDate
     externalPoliceDocumentId
     appealDecision
     serviceInformationForDefendant

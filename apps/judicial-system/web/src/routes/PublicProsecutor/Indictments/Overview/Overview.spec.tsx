@@ -24,6 +24,8 @@ import {
   UserRole,
   VerdictServiceStatus,
 } from '@island.is/judicial-system-web/src/graphql/schema'
+import { ClearAppealVerdictServiceDecisionConfirmationDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/clearAppealVerdictServiceDecisionConfirmation.generated'
+import { ConfirmAppealVerdictServiceDecisionDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/confirmAppealVerdictServiceDecision.generated'
 import { SendAppealVerdictToServiceDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/sendAppealVerdictToService.generated'
 import { SyncAppealVerdictServiceStatusesDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/syncAppealVerdictServiceStatuses.generated'
 import { UpdateAppealVerdictDocument } from '@island.is/judicial-system-web/src/utils/hooks/useAppealVerdict/updateAppealVerdict.generated'
@@ -442,6 +444,7 @@ describe('PublicProsecutor Overview', () => {
             defendantId: 'defendant_id',
             serviceRequirement: ServiceRequirement.REQUIRED,
             sentToServiceDate: '2026-08-17T10:00:00.000Z',
+            serviceDecisionConfirmedDate: '2026-08-17T10:05:00.000Z',
             externalPoliceDocumentId: 'police_document_id',
           },
         ]),
@@ -473,6 +476,7 @@ describe('PublicProsecutor Overview', () => {
               defendantId: 'defendant_with_police',
               serviceRequirement: ServiceRequirement.REQUIRED,
               sentToServiceDate: '2026-08-17T10:00:00.000Z',
+              serviceDecisionConfirmedDate: '2026-08-17T10:05:00.000Z',
               externalPoliceDocumentId: 'police_document_id',
             },
           ],
@@ -487,6 +491,7 @@ describe('PublicProsecutor Overview', () => {
               defendantId: 'defendant_correctable',
               serviceRequirement: ServiceRequirement.NOT_REQUIRED,
               sentToServiceDate: '2026-08-17T10:00:00.000Z',
+              serviceDecisionConfirmedDate: '2026-08-17T10:05:00.000Z',
             },
           ],
         },
@@ -528,6 +533,7 @@ describe('PublicProsecutor Overview', () => {
             defendantId: 'defendant_id',
             serviceRequirement: ServiceRequirement.REQUIRED,
             sentToServiceDate: '2026-08-17T10:00:00.000Z',
+            serviceDecisionConfirmedDate: '2026-08-17T10:05:00.000Z',
           },
         ]),
       })
@@ -713,6 +719,22 @@ describe('PublicProsecutor Overview', () => {
               data: { sendAppealVerdictToService: [sentAppealVerdict] },
             },
           },
+          {
+            request: {
+              query: ConfirmAppealVerdictServiceDecisionDocument,
+              variables: { input: { caseId: 'test_id' } },
+            },
+            result: {
+              data: {
+                confirmAppealVerdictServiceDecision: [
+                  {
+                    ...sentAppealVerdict,
+                    serviceDecisionConfirmedDate: '2026-08-17T10:05:00.000Z',
+                  },
+                ],
+              },
+            },
+          },
         ],
       })
 
@@ -763,9 +785,37 @@ describe('PublicProsecutor Overview', () => {
             defendantId: 'defendant_id',
             serviceRequirement: ServiceRequirement.REQUIRED,
             sentToServiceDate: '2026-08-17T10:00:00.000Z',
+            serviceDecisionConfirmedDate: '2026-08-17T10:05:00.000Z',
           },
         ]),
         extraMocks: [
+          {
+            request: {
+              query: ClearAppealVerdictServiceDecisionConfirmationDocument,
+              variables: { input: { caseId: 'test_id' } },
+            },
+            result: {
+              data: {
+                clearAppealVerdictServiceDecisionConfirmation: [
+                  {
+                    id: 'appeal_verdict_id',
+                    caseId: 'test_id',
+                    defendantId: 'defendant_id',
+                    serviceRequirement: ServiceRequirement.REQUIRED,
+                    serviceStatus: null,
+                    serviceDate: null,
+                    sentToServiceDate: '2026-08-17T10:00:00.000Z',
+                    serviceDecisionConfirmedDate: null,
+                    externalPoliceDocumentId: null,
+                    appealDecision: null,
+                    serviceInformationForDefendant: null,
+                    servedBy: null,
+                    comment: null,
+                  },
+                ],
+              },
+            },
+          },
           {
             request: {
               query: UpdateAppealVerdictDocument,

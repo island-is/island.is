@@ -72,3 +72,19 @@ export class SyncAppealVerdictServiceStatusesInput {
   @Field(() => ID)
   readonly caseId!: string
 }
+
+@InputType()
+export class ConfirmAppealVerdictServiceDecisionInput {
+  @Allow()
+  @IsUUID()
+  @Field(() => ID)
+  readonly caseId!: string
+}
+
+@InputType()
+export class ClearAppealVerdictServiceDecisionConfirmationInput {
+  @Allow()
+  @IsUUID()
+  @Field(() => ID)
+  readonly caseId!: string
+}

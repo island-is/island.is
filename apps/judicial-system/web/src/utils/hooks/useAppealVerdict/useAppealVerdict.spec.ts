@@ -24,6 +24,20 @@ jest.mock('./syncAppealVerdictServiceStatuses.generated', () => ({
   ],
 }))
 
+jest.mock('./confirmAppealVerdictServiceDecision.generated', () => ({
+  useConfirmAppealVerdictServiceDecisionMutation: () => [
+    jest.fn(),
+    { loading: false },
+  ],
+}))
+
+jest.mock('./clearAppealVerdictServiceDecisionConfirmation.generated', () => ({
+  useClearAppealVerdictServiceDecisionConfirmationMutation: () => [
+    jest.fn(),
+    { loading: false },
+  ],
+}))
+
 jest.mock('@island.is/judicial-system-web/src/utils/toast', () => ({
   toast: { error: jest.fn() },
 }))

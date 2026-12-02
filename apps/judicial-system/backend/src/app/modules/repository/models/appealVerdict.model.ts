@@ -88,6 +88,13 @@ export class AppealVerdict extends Model {
   @ApiPropertyOptional({ type: Date })
   sentToServiceDate?: Date
 
+  // Set when public prosecution office staff confirm the service decision for
+  // this defendant; cleared when they correct it. Survives page reload so the
+  // overview stays locked without re-confirming.
+  @Column({ type: DataType.DATE, allowNull: true })
+  @ApiPropertyOptional({ type: Date })
+  serviceDecisionConfirmedDate?: Date
+
   @Column({
     type: DataType.ENUM,
     allowNull: true,

@@ -16,6 +16,7 @@ import {
   getAppealVerdictServiceBanners,
   hasAppealVerdictAwaitingServiceStatus,
   hasAppealVerdictBeenSent,
+  hasAppealVerdictServiceDecisionBeenConfirmed,
   restoreAppealVerdict,
 } from './AppealVerdictServiceRequirement.logic'
 
@@ -291,6 +292,59 @@ describe('hasAppealVerdictBeenSent', () => {
             {
               id: 'vb',
               serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+            },
+          ],
+        },
+      ] as Defendant[]),
+    ).toBe(true)
+  })
+})
+
+describe('hasAppealVerdictServiceDecisionBeenConfirmed', () => {
+  it('is true only when every defendant has a confirmation stamp', () => {
+    expect(
+      hasAppealVerdictServiceDecisionBeenConfirmed([
+        {
+          id: 'a',
+          appealVerdicts: [
+            {
+              id: 'va',
+              serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+              serviceDecisionConfirmedDate: '2026-06-01T10:00:00.000Z',
+            },
+          ],
+        },
+        {
+          id: 'b',
+          appealVerdicts: [
+            {
+              id: 'vb',
+              serviceRequirement: ServiceRequirement.REQUIRED,
+            },
+          ],
+        },
+      ] as Defendant[]),
+    ).toBe(false)
+
+    expect(
+      hasAppealVerdictServiceDecisionBeenConfirmed([
+        {
+          id: 'a',
+          appealVerdicts: [
+            {
+              id: 'va',
+              serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+              serviceDecisionConfirmedDate: '2026-06-01T10:00:00.000Z',
+            },
+          ],
+        },
+        {
+          id: 'b',
+          appealVerdicts: [
+            {
+              id: 'vb',
+              serviceRequirement: ServiceRequirement.REQUIRED,
+              serviceDecisionConfirmedDate: '2026-06-01T10:00:00.000Z',
             },
           ],
         },
