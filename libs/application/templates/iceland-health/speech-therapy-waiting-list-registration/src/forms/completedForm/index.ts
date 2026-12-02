@@ -22,6 +22,7 @@ export const completedForm = buildForm({
         getApplicationAnswers(application.answers).waitingListConsent === YES
           ? conclusionMessages.consentDescription
           : conclusionMessages.declineDescription,
+      bottomButtonMessage: conclusionMessages.myPagesMessage,
     }),
   ],
 })

@@ -52,7 +52,7 @@ export const otherInformationMessages = defineMessages({
   locationDescription: {
     id: 'stwlr.application:otherInformation.locationDescription',
     defaultMessage:
-      'Hér getur þú valið eitt eða fleiri sveitarfélög þar sem talþjálfun er í boði og þú óskar eftir að sækja þjónustu. Þjónusta er alltaf í staðþjónustu nema talmeinafræðingur ákveður annað.',
+      'Hér getur þú valið eitt eða fleiri sveitarfélög þar sem talþjálfun er í boði og þú óskar eftir að sækja þjónustu.',
     description: 'Location description',
   },
   locationSelectionTitle: {

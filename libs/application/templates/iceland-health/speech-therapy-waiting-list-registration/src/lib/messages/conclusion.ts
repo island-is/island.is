@@ -15,8 +15,10 @@ export const conclusionMessages = defineMessages({
   },
   declineAlertTitle: {
     id: 'stwlr.application:conclusion.declineAlertTitle',
-    defaultMessage: 'Höfnun þín hefur nú verið send til Sjúkratrygginga',
-    description: 'Your refusal has now been sent to Icelandic Health Insurance',
+    defaultMessage:
+      'Þú hefur hafnað skráningu á miðlægan biðlista talþjálfunar',
+    description:
+      'You have declined registration on the central speech therapy waiting list',
   },
   consentDescription: {
     id: 'stwlr.application:conclusion.consentDescription#markdown',
@@ -26,7 +28,15 @@ export const conclusionMessages = defineMessages({
   },
   declineDescription: {
     id: 'stwlr.application:conclusion.declineDescription#markdown',
-    defaultMessage: 'Texti kemur hér',
-    description: 'Description when consent is declined (placeholder)',
+    defaultMessage:
+      'Engin skráning hefur átt sér stað á miðlægan biðlista talþjálfunar',
+    description: 'Description when consent is declined',
+  },
+  myPagesMessage: {
+    id: 'stwlr.application:conclusion.myPagesMessage',
+    defaultMessage:
+      'Á Mínum síðum Ísland.is getur þú nálgast staðfestingu á að skráningin hafi borist.',
+    description:
+      'On My pages on Ísland.is you can find confirmation that the registration has been received.',
   },
 })
