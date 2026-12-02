@@ -74,7 +74,10 @@ describe('public prosecution review lists', () => {
   // row: a case whose appeal never had a prosecutor assigned would vanish from
   // its reviewer's lists. Pinned here because nothing else would notice.
   const isReviewer = `("Case"."indictment_reviewer_id" IS NOT NULL AND "Case"."indictment_reviewer_id" = 'public_prosecutor_id')`
-  const isReturned = `("Case"."appeal_prosecutor_id" IS NOT NULL AND "Case"."appeal_prosecutor_id" = 'public_prosecutor_id' AND EXISTS ( SELECT 1 FROM "appeal_case" ac WHERE ac."case_id" = "Case"."id" AND ac."appeal_type" = 'VERDICT' AND ac."appeal_state" = 'COMPLETED' ) )`
+  const completed = `EXISTS ( SELECT 1 FROM "appeal_case" ac WHERE ac."case_id" = "Case"."id" AND ac."appeal_type" = 'VERDICT' AND ac."appeal_state" = 'COMPLETED' )`
+  const isReturned = `("Case"."appeal_prosecutor_id" IS NOT NULL AND "Case"."appeal_prosecutor_id" = 'public_prosecutor_id' AND ${completed} )`
+  // Where the question of an undecided defendant ends.
+  const undecidedEnd = `'INDICTMENT_DISMISSED' ) ) )`
   const undecided = (column: string) =>
     `EXISTS ( SELECT 1 FROM defendant WHERE defendant.case_id = "Case".id AND defendant.${column} IS NULL `
 
@@ -99,6 +102,22 @@ describe('public prosecution review lists', () => {
       expect(terms.split(' OR ')).toHaveLength(2)
     })
 
+    // The defence can appeal before the reviewer has decided, and the
+    // decision is locked once the court of appeals has the appeal. Without
+    // this the case would sit on its reviewer's review list for good, also
+    // after they had decided on the court of appeals verdict themselves.
+    it('ends the district court round when the verdict appeal is completed', async () => {
+      const terms = ownTerms(
+        await membershipSql(
+          CaseTableType.PUBLIC_PROSECUTION_INDICTMENTS_IN_REVIEW,
+        ),
+      )
+
+      expect(terms).toContain(
+        `${undecidedEnd} AND NOT ${completed} ) OR (${isReturned}`,
+      )
+    })
+
     // The court's confirmation is not its release: the outcome is not out
     // until the appeal is completed, and the list would give it away.
     it('does not return a case before the court of appeals has completed the appeal', async () => {
@@ -107,7 +126,8 @@ describe('public prosecution review lists', () => {
       )
 
       expect(sql).not.toContain('READY_TO_COMPLETE')
-      expect(sql.split(`ac."appeal_state" = 'COMPLETED'`)).toHaveLength(2)
+      // Asked twice: to end the district court round, and to return the case.
+      expect(sql.split(`ac."appeal_state" = 'COMPLETED'`)).toHaveLength(3)
     })
   })
 
@@ -121,9 +141,16 @@ describe('public prosecution review lists', () => {
 
       expect(
         terms.startsWith(
-          `((${isReviewer} AND NOT ${undecided('indictment_review_decision')}`,
+          `((${isReviewer} AND ( NOT ${undecided(
+            'indictment_review_decision',
+          )}`,
         ),
       ).toBe(true)
+      // A completed verdict appeal finishes the district court review, also
+      // of a defendant it left undecided.
+      expect(terms).toContain(
+        `${undecidedEnd} OR ${completed} )) OR (${isReturned}`,
+      )
       expect(terms).toContain(
         ` OR (${isReturned} AND NOT ${undecided(
           'appeal_verdict_review_decision',

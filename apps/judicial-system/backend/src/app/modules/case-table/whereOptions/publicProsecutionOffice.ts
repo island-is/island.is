@@ -70,6 +70,12 @@ export const publicProsecutionOfficeIndictmentsNewWhereOptions =
 // those the appeal concerned: the prosecutor who argued the appeal decides on
 // the court of appeals verdict for each of them, and a defendant stays here
 // until they have.
+//
+// The completed appeal also ends the district court round. A defendant can
+// reach it with no decision on the district court verdict - the defence can
+// appeal before the reviewer decides, and the decision is locked once the
+// court of appeals has the appeal - and would otherwise stay here for good,
+// whatever is decided on the court of appeals verdict.
 export const publicProsecutionOfficeIndictmentsInReviewWhereOptions =
   (): CaseWhereOptions => ({
     includes: {
@@ -79,8 +85,13 @@ export const publicProsecutionOfficeIndictmentsInReviewWhereOptions =
         where: {
           [Op.or]: [
             {
-              indictment_review_decision: null,
-              is_closed_without_enforcement: { [Op.not]: true },
+              [Op.and]: [
+                {
+                  indictment_review_decision: null,
+                  is_closed_without_enforcement: { [Op.not]: true },
+                },
+                buildHasCompletedVerdictAppealCondition(false),
+              ],
             },
             afterVerdictAppeal(null),
           ],

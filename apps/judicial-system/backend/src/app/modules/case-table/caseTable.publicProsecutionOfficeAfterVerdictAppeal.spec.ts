@@ -137,27 +137,31 @@ describe('public prosecution office lists after a verdict appeal', () => {
   describe('the review list', () => {
     // A case has a reviewer before it can go to the court of appeals, so the
     // case level asks for nothing more than it did: the completed appeal only
-    // widens which defendants get a row.
+    // decides which defendants get a row, once for each round.
     it('still asks only for a reviewer at the case level', async () => {
       const sql = await membershipSql(
         CaseTableType.PUBLIC_PROSECUTION_OFFICE_INDICTMENTS_IN_REVIEW,
       )
 
       expect(sql).toContain('"Case"."indictment_reviewer_id" IS NOT NULL')
-      expect(sql.split('"appeal_case"')).toHaveLength(2)
+      expect(sql.split('"appeal_case"')).toHaveLength(3)
     })
 
     // The defendants join decides which rows the case gets. A defendant
     // awaiting the district court review qualifies as before; a completed
     // verdict appeal qualifies every defendant the public prosecution has not
-    // yet decided on, whatever the district court review said of them.
+    // yet decided on, whatever the district court review said of them. It
+    // also ends the district court round: a defendant it left undecided - the
+    // defence can appeal before the reviewer decides, and the decision is
+    // locked from then on - must leave the list once the court of appeals
+    // verdict is decided on.
     it('lists the defendants awaiting a decision on the court of appeals verdict', async () => {
       const sql = await membershipSql(
         CaseTableType.PUBLIC_PROSECUTION_OFFICE_INDICTMENTS_IN_REVIEW,
       )
 
       expect(sql).toContain(
-        `(("defendants"."indictment_review_decision" IS NULL AND "defendants"."is_closed_without_enforcement" IS NOT true) OR ( ${completedVerdictAppeal} AND "defendants"."appeal_verdict_review_decision" IS NULL))`,
+        `((("defendants"."indictment_review_decision" IS NULL AND "defendants"."is_closed_without_enforcement" IS NOT true) AND NOT ${completedVerdictAppeal} ) OR ( ${completedVerdictAppeal} AND "defendants"."appeal_verdict_review_decision" IS NULL))`,
       )
     })
 
