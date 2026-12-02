@@ -11,7 +11,7 @@ import { useConfirmAppealVerdictServiceDecisionMutation } from './confirmAppealV
 import { useSyncAppealVerdictServiceStatusesMutation } from './syncAppealVerdictServiceStatuses.generated'
 import { useUpdateAppealVerdictMutation } from './updateAppealVerdict.generated'
 
-type UpdateAppealVerdictResult =
+export type UpdateAppealVerdictResult =
   | { kind: 'ok'; appealVerdict: AppealVerdict; superseded?: boolean }
   | { kind: 'fail' }
   | { kind: 'stale' }

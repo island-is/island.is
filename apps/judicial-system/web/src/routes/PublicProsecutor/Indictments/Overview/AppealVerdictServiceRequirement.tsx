@@ -21,6 +21,7 @@ import {
   ServiceRequirement,
   VerdictAppealDecision,
 } from '@island.is/judicial-system-web/src/graphql/schema'
+import type { UpdateAppealVerdictResult } from '@island.is/judicial-system-web/src/utils/hooks'
 import { stack } from '@island.is/judicial-system-web/src/utils/styles/recipes.css'
 
 import {
@@ -31,11 +32,6 @@ import {
   restoreAppealVerdict,
 } from './AppealVerdictServiceRequirement.logic'
 import { strings } from './AppealVerdictServiceRequirement.strings'
-
-type UpdateAppealVerdictResult =
-  | { kind: 'ok'; appealVerdict: AppealVerdict; superseded?: boolean }
-  | { kind: 'fail' }
-  | { kind: 'stale' }
 
 interface Props {
   defendants: Defendant[]
