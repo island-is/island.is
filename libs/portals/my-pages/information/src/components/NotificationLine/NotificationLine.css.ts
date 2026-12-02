@@ -85,6 +85,11 @@ export const tagWrapper = style({
   alignSelf: 'flex-start',
 })
 
+export const informationValue = style({
+  maxWidth: '100%',
+  overflowWrap: 'anywhere',
+})
+
 export const informationSeparator = style({
   marginLeft: 4,
   marginRight: 4,

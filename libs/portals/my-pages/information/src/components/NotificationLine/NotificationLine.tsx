@@ -203,7 +203,12 @@ export const NotificationLine = ({
         {!compact && <Box className={styles.tagWrapper}>{getTag()}</Box>}
 
         {/* Information line */}
-        <Box display="flex" flexDirection="row" alignItems="center">
+        <Box
+          display="flex"
+          flexDirection="row"
+          flexWrap="wrap"
+          alignItems="center"
+        >
           {notificationIcon && (
             <Icon
               icon={notificationIcon}
@@ -215,18 +220,29 @@ export const NotificationLine = ({
           )}
           {data.sender.title && (
             <>
-              <Text variant={isMobile ? 'medium' : 'small'}>
+              <Text
+                variant={isMobile ? 'medium' : 'small'}
+                className={styles.informationValue}
+              >
                 {data.sender.title}
               </Text>
               <InformationLineSeparator isMobile={isMobile} />
             </>
           )}
-          <Text variant={isMobile ? 'medium' : 'small'}>
+          <Text
+            variant={isMobile ? 'medium' : 'small'}
+            className={styles.informationValue}
+          >
             {data.category.label}
           </Text>
 
           <InformationLineSeparator isMobile={isMobile} />
-          <Text variant={isMobile ? 'medium' : 'small'}>{date}</Text>
+          <Text
+            variant={isMobile ? 'medium' : 'small'}
+            className={styles.informationValue}
+          >
+            {date}
+          </Text>
         </Box>
 
         <Box display="flex" flexDirection="row" justifyContent="spaceBetween">
