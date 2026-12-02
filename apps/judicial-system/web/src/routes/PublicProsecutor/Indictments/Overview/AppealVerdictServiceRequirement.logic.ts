@@ -67,8 +67,7 @@ const isAppealVerdictSentOrWithPolice = (
   appealVerdict: AppealVerdict | undefined,
 ): boolean =>
   Boolean(
-    appealVerdict?.sentToServiceDate ||
-      appealVerdict?.externalPoliceDocumentId,
+    appealVerdict?.sentToServiceDate || appealVerdict?.externalPoliceDocumentId,
   )
 
 // Defendants whose verdict should be handed to the police: REQUIRED rows that

@@ -346,7 +346,11 @@ export class AppealVerdictService {
     theCase: Case,
     transaction: Transaction,
   ): Promise<AppealVerdict[]> {
-    return this.setServiceDecisionConfirmedDate(theCase, new Date(), transaction)
+    return this.setServiceDecisionConfirmedDate(
+      theCase,
+      new Date(),
+      transaction,
+    )
   }
 
   // Clears the confirmation stamp when staff correct the decision so the

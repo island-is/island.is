@@ -155,9 +155,9 @@ describe('AppealVerdictController - Confirm and clear service decision', () => {
     ;(
       mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
     ).mockResolvedValueOnce(existing)
-    ;(mockAppealVerdictRepositoryService.update as jest.Mock).mockResolvedValueOnce(
-      cleared,
-    )
+    ;(
+      mockAppealVerdictRepositoryService.update as jest.Mock
+    ).mockResolvedValueOnce(cleared)
 
     const then = await clear()
 

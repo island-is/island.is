@@ -85,20 +85,15 @@ describe('useAppealVerdict.updateAppealVerdict', () => {
 
     const { result } = renderHook(() => useAppealVerdict())
 
-    let firstPromise: Promise<unknown>
-    let secondPromise: Promise<unknown>
-
-    await act(async () => {
-      firstPromise = result.current.updateAppealVerdict({
-        caseId: 'case-id',
-        defendantId: 'defendant-id',
-        serviceRequirement: ServiceRequirement.REQUIRED,
-      })
-      secondPromise = result.current.updateAppealVerdict({
-        caseId: 'case-id',
-        defendantId: 'defendant-id',
-        serviceInformationForDefendant: [],
-      })
+    const firstPromise = result.current.updateAppealVerdict({
+      caseId: 'case-id',
+      defendantId: 'defendant-id',
+      serviceRequirement: ServiceRequirement.REQUIRED,
+    })
+    const secondPromise = result.current.updateAppealVerdict({
+      caseId: 'case-id',
+      defendantId: 'defendant-id',
+      serviceInformationForDefendant: [],
     })
 
     await flushQueue()
@@ -132,8 +127,8 @@ describe('useAppealVerdict.updateAppealVerdict', () => {
       })
     })
 
-    expect(await firstPromise!).toMatchObject({ kind: 'ok', superseded: true })
-    expect(await secondPromise!).toMatchObject({ kind: 'ok' })
+    expect(await firstPromise).toMatchObject({ kind: 'ok', superseded: true })
+    expect(await secondPromise).toMatchObject({ kind: 'ok' })
   })
 
   it('marks a failed earlier update as stale when a later one is queued', async () => {
@@ -145,21 +140,16 @@ describe('useAppealVerdict.updateAppealVerdict', () => {
 
     const { result } = renderHook(() => useAppealVerdict())
 
-    let firstPromise: Promise<unknown>
-    let secondPromise: Promise<unknown>
-
-    await act(async () => {
-      firstPromise = result.current.updateAppealVerdict({
-        caseId: 'case-id',
-        defendantId: 'defendant-id',
-        serviceRequirement: ServiceRequirement.REQUIRED,
-      })
-      secondPromise = result.current.updateAppealVerdict({
-        caseId: 'case-id',
-        defendantId: 'defendant-id',
-        serviceRequirement: ServiceRequirement.REQUIRED,
-        serviceInformationForDefendant: [],
-      })
+    const firstPromise = result.current.updateAppealVerdict({
+      caseId: 'case-id',
+      defendantId: 'defendant-id',
+      serviceRequirement: ServiceRequirement.REQUIRED,
+    })
+    const secondPromise = result.current.updateAppealVerdict({
+      caseId: 'case-id',
+      defendantId: 'defendant-id',
+      serviceRequirement: ServiceRequirement.REQUIRED,
+      serviceInformationForDefendant: [],
     })
 
     await flushQueue()
@@ -180,8 +170,8 @@ describe('useAppealVerdict.updateAppealVerdict', () => {
       })
     })
 
-    expect(await firstPromise!).toEqual({ kind: 'stale' })
-    expect(await secondPromise!).toMatchObject({ kind: 'ok' })
+    expect(await firstPromise).toEqual({ kind: 'stale' })
+    expect(await secondPromise).toMatchObject({ kind: 'ok' })
   })
 
   it('fails the latest update when both queued updates fail', async () => {
@@ -193,20 +183,15 @@ describe('useAppealVerdict.updateAppealVerdict', () => {
 
     const { result } = renderHook(() => useAppealVerdict())
 
-    let firstPromise: Promise<unknown>
-    let secondPromise: Promise<unknown>
-
-    await act(async () => {
-      firstPromise = result.current.updateAppealVerdict({
-        caseId: 'case-id',
-        defendantId: 'defendant-id',
-        serviceRequirement: ServiceRequirement.REQUIRED,
-      })
-      secondPromise = result.current.updateAppealVerdict({
-        caseId: 'case-id',
-        defendantId: 'defendant-id',
-        serviceInformationForDefendant: [],
-      })
+    const firstPromise = result.current.updateAppealVerdict({
+      caseId: 'case-id',
+      defendantId: 'defendant-id',
+      serviceRequirement: ServiceRequirement.REQUIRED,
+    })
+    const secondPromise = result.current.updateAppealVerdict({
+      caseId: 'case-id',
+      defendantId: 'defendant-id',
+      serviceInformationForDefendant: [],
     })
 
     await flushQueue()
@@ -220,7 +205,7 @@ describe('useAppealVerdict.updateAppealVerdict', () => {
       second.settle({ data: undefined })
     })
 
-    expect(await firstPromise!).toEqual({ kind: 'stale' })
-    expect(await secondPromise!).toEqual({ kind: 'fail' })
+    expect(await firstPromise).toEqual({ kind: 'stale' })
+    expect(await secondPromise).toEqual({ kind: 'fail' })
   })
 })
