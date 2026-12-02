@@ -79,13 +79,17 @@ export class CaseResponse {
     return {
       caseId: internalCase.id,
       data: {
-        caseNumber: `${getTranslations(lang).caseNumber} ${internalCase.courtCaseNumber}`,
+        caseNumber: `${getTranslations(lang).caseNumber} ${
+          internalCase.courtCaseNumber
+        }`,
         hasBeenServed: false,
         hasRuling: false,
         hasRulingBeenServed: false,
         hasAppealSummons: false,
         hasAppealSummonsBeenServed: false,
-        groups: [CaseResponse.informationGroup(internalCase, getTranslations(lang))],
+        groups: [
+          CaseResponse.informationGroup(internalCase, getTranslations(lang)),
+        ],
       },
     }
   }
@@ -221,7 +225,12 @@ export class CaseResponse {
           {
             label: spokespersonLabel,
             items: [
-              [t.name, hasConfirmedSpokesperson ? civilClaimant.spokespersonName : undefined],
+              [
+                t.name,
+                hasConfirmedSpokesperson
+                  ? civilClaimant.spokespersonName
+                  : undefined,
+              ],
               [
                 t.email,
                 hasConfirmedSpokesperson
