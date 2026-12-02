@@ -119,12 +119,6 @@ export const ParentSubpagePagesField = () => {
   const orderedChildIds = useRef<string[]>([])
   orderedChildIds.current = orderedChildren.map((child) => child.sys.id)
 
-  const ignoredPageCount = useMemo(() => {
-    if (!children) return 0
-    const childIds = new Set(children.map((child) => child.sys.id))
-    return pages.filter((page) => !childIds.has(page?.sys?.id)).length
-  }, [children, pages])
-
   if (!config) {
     return (
       <Note variant="negative">
@@ -140,7 +134,7 @@ export const ParentSubpagePagesField = () => {
   // Membership and order can only change once the list has loaded
   const canEdit = !isDisabled && !isBusy && children !== null
 
-  /** Store the order of the children, entries in `pages` that aren't children get dropped */
+  /** Store the order of the children. Entries in `pages` that don't point back to this parent aren't shown and get dropped here */
   const saveOrder = async (getChildIds: (currentIds: string[]) => string[]) => {
     const value = getChildIds(orderedChildIds.current).map(toEntryLink)
     setPages(value)
@@ -364,21 +358,6 @@ export const ParentSubpagePagesField = () => {
 
   return (
     <Stack flexDirection="column" alignItems="stretch" spacing="spacingM">
-      <Text fontColor="gray700">
-        Subpages whose parent is this page. Adding, moving and removing a
-        subpage takes effect on the website right away. Drag or use Move up and
-        Move down to change the order, which shows on the website when this page
-        is published.
-      </Text>
-
-      {ignoredPageCount > 0 && (
-        <Note variant="warning">
-          {ignoredPageCount === 1
-            ? "1 entry in the stored order isn't a subpage of this page, so it's ignored. It's dropped the next time the order changes."
-            : `${ignoredPageCount} entries in the stored order aren't subpages of this page, so they're ignored. They're dropped the next time the order changes.`}
-        </Note>
-      )}
-
       {children === null && hasLoadFailed ? (
         <Note variant="negative">
           <Stack
