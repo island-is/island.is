@@ -131,36 +131,6 @@ export class NotificationSettingsResolver {
     }
   }
 
-  @Query(() => NotificationSettings, {
-    name: 'actorNotificationSettings',
-    nullable: true,
-  })
-  @Audit()
-  async getActorNotificationSettings(
-    @CurrentUser() user: User,
-    @Loader(OrganizationTitleByNationalIdLoader)
-    titleLoader: OrganizationTitleByNationalIdDataLoader,
-    @Args('fromNationalId', { type: () => String }) fromNationalId: string,
-    @Args('locale', { type: () => String, nullable: true })
-    locale: Locale = 'is',
-  ): Promise<NotificationSettings> {
-    const nationalId = toValidNationalId(fromNationalId)
-    try {
-      return await this.service.getActorNotificationSettings(
-        user,
-        nationalId,
-        locale,
-        titleLoader,
-      )
-    } catch (e) {
-      this.logger.info('failed to get actor notification settings', {
-        category: LOG_CATEGORY,
-        error: getErrorMessage(e),
-      })
-      throw e
-    }
-  }
-
   @Mutation(() => NotificationSettings, {
     name: 'updateActorNotificationCategorySettings',
   })
