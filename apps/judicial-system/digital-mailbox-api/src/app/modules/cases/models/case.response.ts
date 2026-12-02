@@ -11,7 +11,11 @@ import {
   UserRole,
 } from '@island.is/judicial-system/types'
 
-import { InternalCaseResponse } from './internal/internalCase.response'
+import {
+  CivilClaimant,
+  Defendant,
+  InternalCaseResponse,
+} from './internal/internalCase.response'
 import { Groups } from './shared/groups.model'
 import { latestMailboxAppealSummonsService } from './utils/latestMailboxAppealSummonsService'
 import { getTranslations } from './utils/translations.strings'
@@ -45,9 +49,6 @@ class IndictmentCaseData {
   @ApiProperty({ type: [Groups] })
   groups!: Groups[]
 }
-
-type Defendant = NonNullable<InternalCaseResponse['defendants']>[number]
-type CivilClaimant = NonNullable<InternalCaseResponse['civilClaimants']>[number]
 
 export class CaseResponse {
   @ApiProperty({ type: String })

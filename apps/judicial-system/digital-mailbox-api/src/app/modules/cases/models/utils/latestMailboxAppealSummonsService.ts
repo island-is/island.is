@@ -1,10 +1,7 @@
-import { InternalCaseResponse } from '../internal/internalCase.response'
-
-type AppealSummonsService = NonNullable<
-  NonNullable<
-    NonNullable<InternalCaseResponse['verdictAppealCase']>['appealSummonses']
-  >[number]['services']
->[number]
+import {
+  AppealSummonsService,
+  InternalCaseResponse,
+} from '../internal/internalCase.response'
 
 // Keep a single source of truth for mailbox service presence:
 // external police document must exist, and newest sent-to-service date wins.
