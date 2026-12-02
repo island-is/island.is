@@ -1,5 +1,10 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql'
-import { IdsUserGuard, CurrentUser, Scopes } from '@island.is/auth-nest-tools'
+import {
+  IdsUserGuard,
+  CurrentUser,
+  Scopes,
+  ScopesGuard,
+} from '@island.is/auth-nest-tools'
 import type { User } from '@island.is/auth-nest-tools'
 import { notificationScopes } from '@island.is/auth/scopes'
 import { Audit, AuditService } from '@island.is/nest/audit'
@@ -39,7 +44,7 @@ const toValidNationalId = (fromNationalId: string): string => {
   return nationalId
 }
 
-@UseGuards(IdsUserGuard)
+@UseGuards(IdsUserGuard, ScopesGuard)
 @Resolver()
 @Audit({ namespace: AUDIT_NAMESPACE })
 @Scopes(...notificationScopes)
