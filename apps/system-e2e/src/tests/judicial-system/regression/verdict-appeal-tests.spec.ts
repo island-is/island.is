@@ -167,7 +167,13 @@ test.describe.serial('Verdict appeal tests', () => {
     await expect(page).toHaveURL(
       new RegExp(`/landsrettur/afryjun/yfirlit/${caseId}(\\?.*)?$`),
     )
-    await page.getByTestId('continueButton').click()
+    // The registration page refetches the case as it opens. A case number
+    // typed before that lands is overwritten with the empty saved value, so
+    // the field fails validation on blur and nothing is saved.
+    await Promise.all([
+      verifyRequestCompletion(page, '/api/graphql', 'Case'),
+      page.getByTestId('continueButton').click(),
+    ])
 
     // Registration: the court does not move on without its own case number.
     // The bench is assigned later, so it is left empty here.
@@ -248,7 +254,13 @@ test.describe.serial('Verdict appeal tests', () => {
     await defendantCard
       .getByRole('button', { name: `Valmynd fyrir ${accusedName}` })
       .click()
-    await page.getByRole('button', { name: 'Hlaða upp greinargerð' }).click()
+    // The upload page refetches the case as it opens, and the refetch resets
+    // the staged files to the case's saved files. A file chosen before it
+    // lands is dropped and the submit button stays disabled.
+    await Promise.all([
+      verifyRequestCompletion(page, '/api/graphql', 'Case'),
+      page.getByRole('button', { name: 'Hlaða upp greinargerð' }).click(),
+    ])
     await expect(page).toHaveURL(
       new RegExp(`/landsrettur/afryjun/greinargerd/${caseId}(\\?.*)?$`),
     )
