@@ -28,6 +28,8 @@ const useAppealVerdict = () => {
 
   // Serialize writes per defendant so the latest choice is what both the UI
   // and the database keep after overlapping radio/checkbox clicks settle.
+  // Same idea as useSerializedSave; kept here so the confirmed baseline can
+  // also advance on send/status-sync (not only on field saves).
   const updateQueuesRef = useRef(new Map<string, Promise<void>>())
   const latestUpdateSeqRef = useRef(new Map<string, number>())
   const [pendingUpdateCount, setPendingUpdateCount] = useState(0)
@@ -102,6 +104,7 @@ const useAppealVerdict = () => {
             return { kind: 'stale' }
           }
 
+          toast.error('Upp kom villa við að vista birtingarákvörðun')
           return { kind: 'fail' }
         } catch {
           if (latestUpdateSeqRef.current.get(defendantId) !== seq) {

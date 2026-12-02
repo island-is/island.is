@@ -264,14 +264,15 @@ export const Overview = () => {
     appealVerdictDefendants,
   )
   // Decisions lock after staff confirm them, and stay locked on a later visit
-  // once a verdict has been sent to service. Correcting unlocks them until the
-  // police hold the document.
+  // once every REQUIRED verdict has been sent. Correcting unlocks them until
+  // the police hold the document. A REQUIRED+unsent defendant keeps the
+  // section open so staff can finish sending.
   const isAppealVerdictDecisionLocked =
     allAppealVerdictsDecided &&
     !isCorrectingAppealVerdict &&
     (isAppealVerdictDecisionConfirmed ||
       hasAppealVerdictBeenSent(appealVerdictDefendants))
-  // Offer leiðrétta while any defendant is still correctable. Radios for
+  // Offer correct-decision while any defendant is still correctable. Radios for
   // defendants already with the police stay disabled per row.
   const canCorrectAppealVerdictDecision =
     isAppealVerdictDecisionLocked &&

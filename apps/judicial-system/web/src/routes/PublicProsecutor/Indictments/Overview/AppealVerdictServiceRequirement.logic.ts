@@ -63,28 +63,49 @@ export const areAllAppealVerdictsDecided = (defendants: Defendant[]): boolean =>
 export const isAppealVerdictWithPolice = (defendant: Defendant): boolean =>
   Boolean(getAppealVerdict(defendant)?.externalPoliceDocumentId)
 
-// Defendants whose verdict should be handed to the police: those staff decided
-// to serve that the police do not already have.
+const isAppealVerdictSentOrWithPolice = (
+  appealVerdict: AppealVerdict | undefined,
+): boolean =>
+  Boolean(
+    appealVerdict?.sentToServiceDate ||
+      appealVerdict?.externalPoliceDocumentId,
+  )
+
+// Defendants whose verdict should be handed to the police: REQUIRED rows that
+// have not been stamped as sent yet. Rows that only lack a police document id
+// after a successful send must not be re-queued on re-confirm.
 export const getAppealVerdictDefendantIdsToServe = (
   defendants: Defendant[],
 ): string[] =>
   defendants
-    .filter(
-      (defendant) =>
-        getAppealVerdict(defendant)?.serviceRequirement ===
-          ServiceRequirement.REQUIRED && !isAppealVerdictWithPolice(defendant),
-    )
+    .filter((defendant) => {
+      const appealVerdict = getAppealVerdict(defendant)
+
+      return (
+        appealVerdict?.serviceRequirement === ServiceRequirement.REQUIRED &&
+        !appealVerdict.sentToServiceDate &&
+        !appealVerdict.externalPoliceDocumentId
+      )
+    })
     .map((defendant) => defendant.id)
 
-export const hasAppealVerdictBeenSent = (defendants: Defendant[]): boolean =>
-  defendants.some((defendant) => {
-    const appealVerdict = getAppealVerdict(defendant)
+// True only when every REQUIRED row has been handed off (or already sits with
+// the police). A leftover REQUIRED+unsent defendant keeps the section editable
+// after reload instead of locking from a co-defendant's earlier send.
+export const hasAppealVerdictBeenSent = (defendants: Defendant[]): boolean => {
+  const required = defendants.filter(
+    (defendant) =>
+      getAppealVerdict(defendant)?.serviceRequirement ===
+      ServiceRequirement.REQUIRED,
+  )
 
-    return Boolean(
-      appealVerdict?.sentToServiceDate ||
-        appealVerdict?.externalPoliceDocumentId,
+  return (
+    required.length > 0 &&
+    required.every((defendant) =>
+      isAppealVerdictSentOrWithPolice(getAppealVerdict(defendant)),
     )
-  })
+  )
+}
 
 // Replaces the defendant's Landsréttur verdict row with the one the server
 // returned, adding it when the defendant had none yet.
@@ -170,6 +191,9 @@ export const applyAppealVerdictUpdate = (
       serviceRequirement !== ServiceRequirement.REQUIRED
     ) {
       next.serviceInformationForDefendant = null
+      // Mirror the backend: correcting away from REQUIRED clears the send stamp
+      // so confirm can queue delivery again after staff re-select REQUIRED.
+      next.sentToServiceDate = null
     }
 
     return { ...defendant, appealVerdicts: [next] }

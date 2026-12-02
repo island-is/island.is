@@ -12,8 +12,10 @@ import {
 import {
   applyAppealVerdictUpdate,
   getAppealVerdict,
+  getAppealVerdictDefendantIdsToServe,
   getAppealVerdictServiceBanners,
   hasAppealVerdictAwaitingServiceStatus,
+  hasAppealVerdictBeenSent,
   restoreAppealVerdict,
 } from './AppealVerdictServiceRequirement.logic'
 
@@ -120,6 +122,32 @@ describe('applyAppealVerdictUpdate', () => {
         ?.serviceInformationForDefendant,
     ).toEqual([InformationForDefendant.FINES_AND_COSTS])
   })
+
+  it('clears the send stamp when correcting away from REQUIRED', () => {
+    const withSent = {
+      ...workingCase,
+      defendants: [
+        makeDefendant({
+          id: 'verdict-id',
+          serviceRequirement: ServiceRequirement.REQUIRED,
+          sentToServiceDate: '2026-06-01T10:00:00.000Z',
+        }),
+      ],
+    } as WorkingCase
+
+    const updated = applyAppealVerdictUpdate(withSent, {
+      defendantId: 'defendant-id',
+      serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+    })
+
+    expect(
+      getAppealVerdict(updated.defendants?.[0] as Defendant),
+    ).toMatchObject({
+      serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+      sentToServiceDate: null,
+      serviceInformationForDefendant: null,
+    })
+  })
 })
 
 describe('getAppealVerdictServiceBanners', () => {
@@ -213,6 +241,89 @@ describe('getAppealVerdictServiceBanners', () => {
       title: 'Birting dóms Landsréttar mistókst - Jón Jónsson',
       message: 'Fannst ekki',
     })
+  })
+})
+
+describe('hasAppealVerdictBeenSent', () => {
+  it('is false when a REQUIRED defendant was never sent even if another was', () => {
+    expect(
+      hasAppealVerdictBeenSent([
+        {
+          id: 'a',
+          appealVerdicts: [
+            {
+              id: 'va',
+              serviceRequirement: ServiceRequirement.REQUIRED,
+              sentToServiceDate: '2026-06-01T10:00:00.000Z',
+              externalPoliceDocumentId: 'doc-a',
+            },
+          ],
+        },
+        {
+          id: 'b',
+          appealVerdicts: [
+            {
+              id: 'vb',
+              serviceRequirement: ServiceRequirement.REQUIRED,
+            },
+          ],
+        },
+      ] as Defendant[]),
+    ).toBe(false)
+  })
+
+  it('is true when every REQUIRED defendant has been sent', () => {
+    expect(
+      hasAppealVerdictBeenSent([
+        {
+          id: 'a',
+          appealVerdicts: [
+            {
+              id: 'va',
+              serviceRequirement: ServiceRequirement.REQUIRED,
+              sentToServiceDate: '2026-06-01T10:00:00.000Z',
+            },
+          ],
+        },
+        {
+          id: 'b',
+          appealVerdicts: [
+            {
+              id: 'vb',
+              serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+            },
+          ],
+        },
+      ] as Defendant[]),
+    ).toBe(true)
+  })
+})
+
+describe('getAppealVerdictDefendantIdsToServe', () => {
+  it('skips REQUIRED rows that already have a send stamp', () => {
+    expect(
+      getAppealVerdictDefendantIdsToServe([
+        {
+          id: 'a',
+          appealVerdicts: [
+            {
+              id: 'va',
+              serviceRequirement: ServiceRequirement.REQUIRED,
+              sentToServiceDate: '2026-06-01T10:00:00.000Z',
+            },
+          ],
+        },
+        {
+          id: 'b',
+          appealVerdicts: [
+            {
+              id: 'vb',
+              serviceRequirement: ServiceRequirement.REQUIRED,
+            },
+          ],
+        },
+      ] as Defendant[]),
+    ).toEqual(['b'])
   })
 })
 

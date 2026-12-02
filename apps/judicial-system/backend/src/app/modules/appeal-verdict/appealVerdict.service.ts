@@ -302,7 +302,7 @@ export class AppealVerdictService {
         ? null
         : dto.serviceInformationForDefendant
 
-    // Leiðrétta away from REQUIRED must clear the send stamp so a queued
+    // Correcting away from REQUIRED must clear the send stamp so a queued
     // delivery that later no-ops (see deliver) cannot leave the UI locked.
     const clearSentToServiceDate =
       dto.serviceRequirement !== undefined &&
@@ -366,8 +366,8 @@ export class AppealVerdictService {
       return { delivered: true }
     }
 
-    // Staff may leiðrétta after confirm queues delivery but before LOKE
-    // accepts the document. Drain without sending when the decision is no
+    // Staff may correct the decision after confirm queues delivery but before
+    // LOKE accepts the document. Drain without sending when the decision is no
     // longer a confirmed REQUIRED send (requirement changed, or the send
     // stamp was cleared and the row is only a draft again).
     if (

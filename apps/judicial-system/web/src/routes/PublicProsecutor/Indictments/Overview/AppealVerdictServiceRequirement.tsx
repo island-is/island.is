@@ -212,6 +212,11 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
                         onChange={() => {
                           void save({
                             defendantId: defendant.id,
+                            // Partial field writes still carry the requirement
+                            // they assume so a lagged earlier save cannot clear
+                            // it on the server.
+                            serviceRequirement:
+                              ServiceRequirement.NOT_APPLICABLE,
                             appealDecision: decision,
                           })
                         }}
@@ -248,6 +253,10 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
                         onChange: (checked: boolean) => {
                           void save({
                             defendantId: defendant.id,
+                            // Partial field writes still carry the requirement
+                            // they assume so a lagged earlier save cannot clear
+                            // it on the server.
+                            serviceRequirement: ServiceRequirement.REQUIRED,
                             serviceInformationForDefendant: checked
                               ? [...selected, checkbox.value]
                               : selected.filter(

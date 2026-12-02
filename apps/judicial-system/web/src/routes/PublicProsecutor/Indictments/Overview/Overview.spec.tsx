@@ -739,7 +739,7 @@ describe('PublicProsecutor Overview', () => {
       ).not.toBeInTheDocument()
     })
 
-    it('unlocks radios with leiðrétta so staff can change the decision', async () => {
+    it('unlocks radios with correct-decision so staff can change the decision', async () => {
       const user = userEvent.setup()
       const correctedAppealVerdict = {
         id: 'appeal_verdict_id',
