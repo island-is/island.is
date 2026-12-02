@@ -14,6 +14,7 @@ import {
 import { InternalCaseResponse } from './internal/internalCase.response'
 import { Groups } from './shared/groups.model'
 import { getTranslations } from './utils/translations.strings'
+import { AppealSummonsRecipientRole } from './appealSummons.response'
 
 class IndictmentCaseData {
   @ApiProperty({ type: String })
@@ -33,6 +34,12 @@ class IndictmentCaseData {
 
   @ApiProperty({ type: Boolean })
   hasAppealSummonsBeenServed?: boolean
+
+  @ApiProperty({
+    enum: AppealSummonsRecipientRole,
+    required: false,
+  })
+  recipientRole?: AppealSummonsRecipientRole
 
   @ApiProperty({ type: [Groups] })
   groups!: Groups[]
@@ -69,13 +76,18 @@ export class CaseResponse {
       return CaseResponse.fromCivilClaimant(internalCase, civilClaimant, lang)
     }
 
-    // Party not listed on the payload (e.g. incomplete fixture): keep the
-    // defendant-shaped response so information groups still render.
-    return CaseResponse.fromDefendant(
-      internalCase,
-      internalCase.defendants?.[0] ?? {},
-      lang,
-    )
+    return {
+      caseId: internalCase.id,
+      data: {
+        caseNumber: `${getTranslations(lang).caseNumber} ${internalCase.courtCaseNumber}`,
+        hasBeenServed: false,
+        hasRuling: false,
+        hasRulingBeenServed: false,
+        hasAppealSummons: false,
+        hasAppealSummonsBeenServed: false,
+        groups: [CaseResponse.informationGroup(internalCase, getTranslations(lang))],
+      },
+    }
   }
 
   private static fromDefendant(
@@ -98,8 +110,9 @@ export class CaseResponse {
       CaseResponse.latestMailboxAppealSummonsService(
         internalCase,
         (service) =>
+          Boolean(defendant.id) &&
           Boolean(service.defendantId) &&
-          (!defendant.id || service.defendantId === defendant.id),
+          service.defendantId === defendant.id,
       )
 
     return {
@@ -123,6 +136,7 @@ export class CaseResponse {
               latestAppealSummonsService.serviceStatus,
             )
           : false,
+        recipientRole: AppealSummonsRecipientRole.DEFENDANT,
         groups: [
           {
             label: t.defendant,
@@ -165,9 +179,17 @@ export class CaseResponse {
       CaseResponse.latestMailboxAppealSummonsService(
         internalCase,
         (service) =>
+          Boolean(civilClaimant.id) &&
           Boolean(service.civilClaimantId) &&
-          (!civilClaimant.id || service.civilClaimantId === civilClaimant.id),
+          service.civilClaimantId === civilClaimant.id,
       )
+
+    const hasConfirmedSpokesperson =
+      civilClaimant.hasSpokesperson === true &&
+      civilClaimant.isSpokespersonConfirmed === true
+    const spokespersonLabel = civilClaimant.spokespersonIsLawyer
+      ? t.lawyer
+      : t.spokesperson
 
     return {
       caseId: internalCase.id,
@@ -184,6 +206,7 @@ export class CaseResponse {
               latestAppealSummonsService.serviceStatus,
             )
           : false,
+        recipientRole: AppealSummonsRecipientRole.CIVIL_CLAIMANT,
         groups: [
           {
             label: t.civilClaimant,
@@ -196,13 +219,21 @@ export class CaseResponse {
             })),
           },
           {
-            label: t.spokesperson,
+            label: spokespersonLabel,
             items: [
-              [t.name, civilClaimant.appealSpokespersonName],
-              [t.email, civilClaimant.appealSpokespersonEmail, 'email'],
+              [t.name, hasConfirmedSpokesperson ? civilClaimant.spokespersonName : undefined],
+              [
+                t.email,
+                hasConfirmedSpokesperson
+                  ? civilClaimant.spokespersonEmail
+                  : undefined,
+                'email',
+              ],
               [
                 t.phoneNumber,
-                civilClaimant.appealSpokespersonPhoneNumber,
+                hasConfirmedSpokesperson
+                  ? civilClaimant.spokespersonPhoneNumber
+                  : undefined,
                 'tel',
               ],
             ].map((item) => ({

@@ -6,6 +6,7 @@ import {
 } from '@island.is/judicial-system/types'
 
 import { InternalCaseResponse } from './internal/internalCase.response'
+import { AppealSummonsRecipientRole } from './appealSummons.response'
 import { CaseResponse } from './case.response'
 
 const court = { name: 'Héraðsdómur Reykjavíkur' } as Institution
@@ -119,6 +120,9 @@ describe('CaseResponse.fromInternalCaseResponse', () => {
 
     expect(response.data.hasAppealSummons).toBe(true)
     expect(response.data.hasAppealSummonsBeenServed).toBe(true)
+    expect(response.data.recipientRole).toBe(
+      AppealSummonsRecipientRole.DEFENDANT,
+    )
     expect(response.data.groups[0]?.label).toBe('Varnaraðili')
   })
 
@@ -171,9 +175,12 @@ describe('CaseResponse.fromInternalCaseResponse', () => {
             id: 'claimant-id',
             nationalId: CLAIMANT_NATIONAL_ID,
             name: 'Kröfuhafi',
-            appealSpokespersonName: 'Lögmaður Nafn',
-            appealSpokespersonEmail: 'lawyer@example.com',
-            appealSpokespersonPhoneNumber: '5550000',
+            hasSpokesperson: true,
+            spokespersonIsLawyer: true,
+            isSpokespersonConfirmed: true,
+            spokespersonName: 'Lögmaður Nafn',
+            spokespersonEmail: 'lawyer@example.com',
+            spokespersonPhoneNumber: '5550000',
           },
         ],
         verdictAppealCase: {
@@ -203,11 +210,14 @@ describe('CaseResponse.fromInternalCaseResponse', () => {
 
     expect(response.data.hasAppealSummons).toBe(true)
     expect(response.data.hasAppealSummonsBeenServed).toBe(true)
+    expect(response.data.recipientRole).toBe(
+      AppealSummonsRecipientRole.CIVIL_CLAIMANT,
+    )
     expect(response.data.hasBeenServed).toBe(false)
     expect(response.data.hasRuling).toBe(false)
     expect(response.data.groups.map((group) => group.label)).toEqual([
       'Einkaréttarkröfuhafi',
-      'Réttargæslumaður',
+      'Lögmaður',
       'Málsupplýsingar',
     ])
     expect(response.data.groups[0]?.items).toContainEqual({
@@ -244,6 +254,46 @@ describe('CaseResponse.fromInternalCaseResponse', () => {
                   id: 'defendant-service-id',
                   created: new Date('2026-01-02'),
                   defendantId: 'defendant-id',
+                  sentToServiceDate: new Date('2026-01-02'),
+                  externalPoliceDocumentId: 'police-doc-id',
+                  serviceStatus: VerdictServiceStatus.ELECTRONICALLY,
+                },
+              ],
+            },
+          ],
+        },
+      },
+      CLAIMANT_NATIONAL_ID,
+      'is',
+    )
+
+    expect(response.data.hasAppealSummons).toBe(false)
+    expect(response.data.hasAppealSummonsBeenServed).toBe(false)
+  })
+
+  it('does not flag another civil claimant summons on a civil-claimant mailbox read', () => {
+    const response = CaseResponse.fromInternalCaseResponse(
+      {
+        ...internalCase(null),
+        civilClaimants: [
+          {
+            id: 'claimant-id',
+            nationalId: CLAIMANT_NATIONAL_ID,
+            name: 'Kröfuhafi',
+          },
+        ],
+        verdictAppealCase: {
+          id: 'appeal-case-id',
+          appealCaseNumber: '1/2026',
+          appealSummonses: [
+            {
+              id: 'summons-id',
+              created: new Date('2026-01-01'),
+              services: [
+                {
+                  id: 'other-claimant-service-id',
+                  created: new Date('2026-01-02'),
+                  civilClaimantId: 'other-claimant-id',
                   sentToServiceDate: new Date('2026-01-02'),
                   externalPoliceDocumentId: 'police-doc-id',
                   serviceStatus: VerdictServiceStatus.ELECTRONICALLY,
@@ -337,6 +387,34 @@ describe('CaseResponse.fromInternalCaseResponse', () => {
             id: 'claimant-id',
             nationalId: CLAIMANT_NATIONAL_ID,
             name: 'Kröfuhafi',
+          },
+        ],
+      },
+      DEFENDANT_NATIONAL_ID,
+      'is',
+    )
+
+    expect(response.data.groups[0]?.label).toBe('Varnaraðili')
+    expect(response.data.groups[0]?.items).toContainEqual({
+      label: 'Nafn',
+      value: 'Gervimaður',
+    })
+  })
+
+  it('selects defendant by national id when the matching defendant is not first', () => {
+    const response = CaseResponse.fromInternalCaseResponse(
+      {
+        ...internalCase(null),
+        defendants: [
+          {
+            id: 'non-matching-defendant-id',
+            nationalId: '9999999999',
+            name: 'Óviðkomandi',
+          },
+          {
+            id: 'defendant-id',
+            nationalId: DEFENDANT_NATIONAL_ID,
+            name: 'Gervimaður',
           },
         ],
       },

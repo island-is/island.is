@@ -33,6 +33,7 @@ type Translations = {
     indictment: string
     judge: string
     districtCourtAssistant: string
+    lawyer: string
     location: string
     name: string
     nationalId: string
@@ -95,6 +96,7 @@ const translations: Translations = {
     indictment: 'Indictment',
     judge: 'Judge',
     districtCourtAssistant: 'Assistant judge',
+    lawyer: 'Lawyer',
     location: 'Location',
     name: 'Name',
     nationalId: 'National ID',
@@ -154,6 +156,7 @@ const translations: Translations = {
     indictment: 'Ákæra',
     judge: 'Dómari',
     districtCourtAssistant: 'Aðstoðarmaður dómara',
+    lawyer: 'Lögmaður',
     location: 'Staður',
     name: 'Nafn',
     nationalId: 'Kennitala',

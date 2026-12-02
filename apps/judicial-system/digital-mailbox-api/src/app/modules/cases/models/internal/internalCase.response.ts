@@ -69,6 +69,13 @@ interface CivilClaimant {
   id?: string
   nationalId?: string
   name?: string
+  hasSpokesperson?: boolean
+  spokespersonIsLawyer?: boolean
+  spokespersonNationalId?: string
+  spokespersonName?: string
+  spokespersonEmail?: string
+  spokespersonPhoneNumber?: string
+  isSpokespersonConfirmed?: boolean
   hasAppealSpokesperson?: boolean
   appealSpokespersonIsLawyer?: boolean
   appealSpokespersonNationalId?: string
