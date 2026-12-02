@@ -122,6 +122,17 @@ export const createTestingFileModule = async () => {
 
   const fileService = fileModule.get<FileService>(FileService)
 
+  // Guard against Nest useMocker handing FileService a different AwsS3 instance
+  // than the useValue we configure in specs.
+  if (
+    (fileService as unknown as { awsS3Service: AwsS3Service }).awsS3Service !==
+    awsS3Service
+  ) {
+    throw new Error(
+      'createTestingFileModule: FileService was not injected with the useValue AwsS3Service',
+    )
+  }
+
   const policeDigitalCaseFileService =
     fileModule.get<PoliceDigitalCaseFileService>(PoliceDigitalCaseFileService)
 

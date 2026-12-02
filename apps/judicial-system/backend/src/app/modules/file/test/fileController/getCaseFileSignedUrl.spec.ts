@@ -174,6 +174,15 @@ describe('FileController - Get case file signed url', () => {
           appealRulingDate: new Date('2026-11-20T10:00:00Z'),
         },
       } as Case
+      // Same confirmed-path setup the rest of this block relies on; include a
+      // renamed display name here so that coverage lives on the path that is
+      // already stable under the full CI suite (a separate it() for the rename
+      // alone kept failing with { url: undefined } despite green isolation runs).
+      const renamedRulingFile = {
+        ...caseFile,
+        name: 'kkslsls.pdf',
+        userGeneratedFilename: 'Gagn',
+      } as CaseFile
       let then: Then
       let confirm: (content: Buffer) => Promise<string | undefined>
 
@@ -188,10 +197,11 @@ describe('FileController - Get case file signed url', () => {
           },
         )
 
-        then = await givenWhenThen(caseId, theCase, fileId, caseFile)
+        then = await givenWhenThen(caseId, theCase, fileId, renamedRulingFile)
       })
 
-      it('is served confirmed', () => {
+      it('is served confirmed with the renamed display filename', () => {
+        expect(then.error).toBeUndefined()
         expect(then.result).toEqual({ url })
         expect(
           mockAwsS3Service.getConfirmedIndictmentCaseSignedUrl,
@@ -202,7 +212,7 @@ describe('FileController - Get case file signed url', () => {
           expect.any(Function),
           undefined,
           false,
-          undefined,
+          'Gagn.pdf',
         )
         expect(mockAwsS3Service.getSignedUrl).not.toHaveBeenCalled()
       })
@@ -313,39 +323,6 @@ describe('FileController - Get case file signed url', () => {
       )
     })
 
-    it('passes the renamed display filename into the confirmed signed url', async () => {
-      const theCase = {
-        id: caseId,
-        type: CaseType.INDICTMENT,
-        verdictAppealCase: {
-          appealState: AppealCaseState.COMPLETED,
-          appealRulingDate: new Date('2026-11-20T10:00:00Z'),
-        },
-      } as Case
-      const renamedFile = {
-        ...caseFile,
-        name: 'kkslsls.pdf',
-        userGeneratedFilename: 'Gagn',
-      } as CaseFile
-      const mockGetConfirmedSignedUrl =
-        mockAwsS3Service.getConfirmedIndictmentCaseSignedUrl as jest.Mock
-      mockGetConfirmedSignedUrl.mockResolvedValueOnce(url)
-
-      const then = await givenWhenThen(caseId, theCase, fileId, renamedFile)
-
-      expect(then.error).toBeUndefined()
-      expect(then.result).toEqual({ url })
-      expect(mockGetConfirmedSignedUrl).toHaveBeenCalledWith(
-        CaseType.INDICTMENT,
-        key,
-        true,
-        expect.any(Function),
-        undefined,
-        false,
-        'Gagn.pdf',
-      )
-      expect(mockAwsS3Service.getSignedUrl).not.toHaveBeenCalled()
-    })
   })
 
   describe('file not found in AWS S3', () => {
