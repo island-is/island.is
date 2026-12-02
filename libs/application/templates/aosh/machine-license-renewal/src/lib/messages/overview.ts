@@ -75,6 +75,11 @@ export const overview = {
       defaultMessage: 'Afhendingarmáti',
       description: 'Delivery method overview title',
     },
+    address: {
+      id: 'aosh.mlr.application:overview.labels.address',
+      defaultMessage: 'Heimilisfang: {value}',
+      description: 'Delivery address in overview',
+    },
     recipient: {
       id: 'aosh.mlr.application:overview.labels.recipient',
       defaultMessage: 'Viðtakandi: {value}',

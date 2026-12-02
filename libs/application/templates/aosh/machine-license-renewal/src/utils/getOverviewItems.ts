@@ -119,7 +119,10 @@ export const getLicenseOverviewItems = (
     keyText: overview.labels.deliveryMethod,
     valueText: isOtherAddress(answers)
       ? [
-          formatAddress(deliveryAddress, deliveryPostalCode ?? undefined),
+          withValue(
+            overview.labels.address,
+            formatAddress(deliveryAddress, deliveryPostalCode ?? undefined),
+          ),
           deliveryRecipient
             ? withValue(overview.labels.recipient, deliveryRecipient)
             : null,

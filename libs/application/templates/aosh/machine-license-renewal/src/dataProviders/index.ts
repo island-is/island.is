@@ -3,18 +3,10 @@ import {
   InstitutionNationalIds,
   MockablePaymentCatalogApi,
   PaymentCatalogApi,
-  UserProfileApi,
 } from '@island.is/application/types'
 import { ChargeItemCode } from '@island.is/shared/constants'
 import { ApiActions } from '../utils/constants'
-export { IdentityApi } from '@island.is/application/types'
-
-export const UserProfileApiWithValidation = UserProfileApi.configure({
-  params: {
-    validatePhoneNumberIfNotActor: true,
-    validateEmailIfNotActor: true,
-  },
-})
+export { IdentityApi, UserProfileApi } from '@island.is/application/types'
 
 export const WorkMachineLicenseApi = defineTemplateApi({
   action: ApiActions.getWorkMachineLicense,

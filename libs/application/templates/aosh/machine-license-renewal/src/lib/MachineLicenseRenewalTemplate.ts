@@ -25,7 +25,7 @@ import {
   IdentityApi,
   WorkMachineLicenseApi,
   MockableVinnueftirlitidPaymentCatalogApi,
-  UserProfileApiWithValidation,
+  UserProfileApi,
   VinnueftirlitidPaymentCatalogApi,
 } from '../dataProviders'
 import { ApiActions, Events, Roles, States } from '../utils/constants'
@@ -81,7 +81,7 @@ const template: ApplicationTemplate<
               read: 'all',
               api: [
                 IdentityApi,
-                UserProfileApiWithValidation,
+                UserProfileApi,
                 WorkMachineLicenseApi,
                 VinnueftirlitidPaymentCatalogApi,
                 MockableVinnueftirlitidPaymentCatalogApi,

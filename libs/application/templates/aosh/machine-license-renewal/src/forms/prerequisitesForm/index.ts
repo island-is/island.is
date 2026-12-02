@@ -11,7 +11,7 @@ import {
   IdentityApi,
   WorkMachineLicenseApi,
   MockableVinnueftirlitidPaymentCatalogApi,
-  UserProfileApiWithValidation,
+  UserProfileApi,
   VinnueftirlitidPaymentCatalogApi,
 } from '../../dataProviders'
 import { prerequisites } from '../../lib/messages'
@@ -38,7 +38,7 @@ export const Prerequisites = buildForm({
               subTitle: prerequisites.nationalRegistry.subTitle,
             }),
             buildDataProviderItem({
-              provider: UserProfileApiWithValidation,
+              provider: UserProfileApi,
               title: prerequisites.userProfile.title,
               subTitle: prerequisites.userProfile.subTitle,
             }),
