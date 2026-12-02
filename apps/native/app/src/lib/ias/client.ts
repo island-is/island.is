@@ -337,7 +337,21 @@ export function createIasClient(options: IasClientOptions): IasClient {
     allowNewKey: boolean,
     refused = false,
   ): Promise<StoredAttestation> {
-    const current = await currentAttestation()
+    let current: StoredAttestation | null
+    try {
+      current = await currentAttestation()
+    } catch (error) {
+      // After login the error stands: it can pass, e.g. on iOS before the
+      // first unlock after a restart, and the app login is still there.
+      if (!allowNewKey) {
+        throw error
+      }
+      // Before login a new install key replaces one that can't be read, e.g.
+      // a keychain item restored from a backup without its Keystore key.
+      // Saving the new one writes over it; until then it's read again.
+      console.warn('Could not read the client attestation', error)
+      current = null
+    }
     if (current && isFresh(current) && !refused) {
       return current
     }
