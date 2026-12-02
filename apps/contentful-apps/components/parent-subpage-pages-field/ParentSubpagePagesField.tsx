@@ -408,6 +408,7 @@ export const ParentSubpagePagesField = () => {
                 <SortableEntryCard
                   id={id}
                   isDragDisabled={!canEdit}
+                  hideDragHandle={isDisabled}
                   contentType={config.childContentTypeLabel}
                   title={getTitle(child)}
                   description={

@@ -8,11 +8,15 @@ import { CSS } from '@dnd-kit/utilities'
 
 type SortableEntryCardProps = EntryCardProps & {
   id: string
+  /** Keeps the card in place, e.g. while something else is being saved */
   isDragDisabled?: boolean
+  /** Hide the drag handle, e.g. when the field can't be edited at all */
+  hideDragHandle?: boolean
 }
 
 export const SortableEntryCard = ({
   isDragDisabled,
+  hideDragHandle,
   ...props
 }: SortableEntryCardProps) => {
   const { attributes, listeners, setNodeRef, transform, transition } =
@@ -27,7 +31,7 @@ export const SortableEntryCard = ({
     <div key={props.id} ref={setNodeRef} style={style} {...attributes}>
       <EntryCard
         {...props}
-        withDragHandle={!isDragDisabled}
+        withDragHandle={!hideDragHandle}
         dragHandleRender={() => (
           <DragHandle {...listeners} label="Drag handle" />
         )}
