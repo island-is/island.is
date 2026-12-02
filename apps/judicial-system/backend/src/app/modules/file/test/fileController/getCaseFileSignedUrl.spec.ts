@@ -322,7 +322,6 @@ describe('FileController - Get case file signed url', () => {
         undefined,
       )
     })
-
   })
 
   describe('file not found in AWS S3', () => {
