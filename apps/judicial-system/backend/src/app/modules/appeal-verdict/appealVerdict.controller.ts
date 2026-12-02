@@ -185,12 +185,7 @@ export class AppealVerdictController {
     return this.auditTrailService.audit(
       user.id,
       AuditedAction.UPDATE_APPEAL_VERDICT_SERVICE_DECISION,
-      this.appealVerdictService.update(
-        theCase,
-        defendantId,
-        dto,
-        transaction,
-      ),
+      this.appealVerdictService.update(theCase, defendantId, dto, transaction),
       caseId,
     )
   }
