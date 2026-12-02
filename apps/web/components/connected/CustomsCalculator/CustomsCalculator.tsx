@@ -208,6 +208,10 @@ const CustomsCalculator = ({ slice }: CustomsCalculatorProps) => {
     selectedCategory,
   ])
 
+  const missingProductNotice = formatMessage(
+    translationStrings.missingProductNotice,
+  ).trim()
+
   const normalizedSearchInput = normalizeSearchInput(inputState.searchInput)
 
   const searchOptions = useMemo<AsyncSearchOption[]>(() => {
@@ -531,9 +535,10 @@ const CustomsCalculator = ({ slice }: CustomsCalculatorProps) => {
               }
             />
 
-            <Text variant="small">
-              {formatMessage(translationStrings.missingProductNotice)}
-            </Text>
+            {/* A blank message (e.g. a single space in Contentful) hides the notice */}
+            {missingProductNotice && (
+              <Text variant="small">{missingProductNotice}</Text>
+            )}
 
             {categoryDescriptions.length > 0 && (
               <Text variant="small" as="div">
