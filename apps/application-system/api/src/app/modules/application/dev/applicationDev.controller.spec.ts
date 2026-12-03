@@ -49,7 +49,6 @@ const application = {
 
 describe('ApplicationDevController', () => {
   const changeState = jest.fn()
-  const validateIncomingEvent = jest.fn()
   let controller: ApplicationDevController
 
   beforeEach(() => {
@@ -62,7 +61,6 @@ describe('ApplicationDevController', () => {
           .fn()
           .mockResolvedValue({ pruned: false, toJSON: () => application }),
       } as never,
-      { validateIncomingEvent } as never,
       { changeState } as never,
       { warn: jest.fn() } as never,
     )
@@ -86,10 +84,12 @@ describe('ApplicationDevController', () => {
       application: { ...application, state: 'completed' },
     })
     const res = await controller.sendEvent('a1', { event: 'APPROVE' })
-    expect(validateIncomingEvent).toHaveBeenCalledWith(
+    expect(changeState).toHaveBeenCalledWith(
       application,
+      template,
       'APPROVE',
       expect.objectContaining({ nationalId: VMST }),
+      'is',
     )
     expect(res).toMatchObject({
       actedAs: VMST,
@@ -106,6 +106,25 @@ describe('ApplicationDevController', () => {
     await expect(
       controller.sendEvent('a1', { event: 'APPROVE' }),
     ).rejects.toBeInstanceOf(NotFoundException)
+    expect(changeState).not.toHaveBeenCalled()
+  })
+
+  it('always enforces permitted events for an explicit asNationalId', async () => {
+    // The applicant has no events in this state, and an unknown id has no role.
+    // Neither can send APPROVE, whatever the permission-check feature flag says.
+    await expect(
+      controller.sendEvent('a1', { event: 'APPROVE', asNationalId: APPLICANT }),
+    ).rejects.toBeInstanceOf(BadRequestException)
+    await expect(
+      controller.sendEvent('a1', {
+        event: 'APPROVE',
+        asNationalId: '0000000000',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException)
+    // A permitted party with an event outside its actions is rejected too
+    await expect(
+      controller.sendEvent('a1', { event: 'SUBMIT', asNationalId: VMST }),
+    ).rejects.toBeInstanceOf(BadRequestException)
     expect(changeState).not.toHaveBeenCalled()
   })
 

@@ -99,8 +99,11 @@ node scripts/application-dev.mjs send <applicationId> <EVENT> [--as <nationalId>
   assignees and known institution national ids), with their role and events.
 - `send` sends the event as that party. Without `--as` it picks the actor
   automatically if exactly one can send the event.
-- It skips auth, scope and delegation checks, but keeps the permitted-event
-  check and runs the normal state change (onExit, transition, onEntry).
+- It skips auth, scope and delegation checks, but always enforces that the
+  event is one of the party's permitted events in the current state, and
+  runs the normal state change (onExit, transition, onEntry). Unlike the real
+  submit endpoint, this check cannot be disabled by the
+  `applicationSystemDisableEventPermissionCheck` feature flag.
 - It does not accept answers, and it cannot act as a person whose step
   needs a signed assign token (for example ParentalLeave employers).
 - API url: `APPLICATION_API_URL` (default `http://localhost:3333`).
@@ -139,7 +142,8 @@ production in a scenario file.
   application's flow quickly, not to reproduce every agency response.
 - **Act-as is local-only and deliberately narrow.** Agencies and other
   parties act through the normal `PUT /applications/:id/submit` with their
-  own national id, so the tool reuses the same permitted-event check and
+  own national id, so the tool applies the same permitted-event rule (always
+  enforced, ignoring the feature flag that can relax it there) and reuses
   `changeState`. It only skips what cannot work locally (login, scopes,
   delegations), needs an explicit `APPLICATION_DEV_TOOLS=true`, is not
   registered otherwise, and is hidden from the OpenAPI schema.

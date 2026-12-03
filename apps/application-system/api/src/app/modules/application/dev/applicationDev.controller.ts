@@ -24,7 +24,6 @@ import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import type { Locale } from '@island.is/shared/types'
 import { ApplicationActionService } from '../application-action.service'
-import { ApplicationValidationService } from '../tools/applicationTemplateValidation.service'
 import { isApplicationDevToolsEnabled } from './devTools'
 
 type Actor = {
@@ -55,7 +54,6 @@ export class SendEventBody {
 export class ApplicationDevController {
   constructor(
     private readonly applicationService: ApplicationService,
-    private readonly validationService: ApplicationValidationService,
     private readonly applicationActionService: ApplicationActionService,
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
   ) {}
@@ -74,8 +72,10 @@ export class ApplicationDevController {
 
   /**
    * Sends an event as another party. Skips auth, scope and delegation checks but
-   * keeps the permitted-event check and runs the normal state change (onExit,
-   * transition, onEntry, persist).
+   * always enforces that the event is in the party's permitted events for the
+   * current state (even if the applicationSystemDisableEventPermissionCheck
+   * feature flag would disable that check on the real submit endpoint), then
+   * runs the normal state change (onExit, transition, onEntry, persist).
    */
   @Post(':id/events')
   async sendEvent(
@@ -111,12 +111,23 @@ export class ApplicationDevController {
       client: 'application-dev-tools',
     }
 
-    // Same permitted-event check as the real submit endpoint
-    await this.validationService.validateIncomingEvent(
+    // Always enforce the subject's permitted events. The real submit endpoint
+    // can skip this check via the applicationSystemDisableEventPermissionCheck
+    // feature flag; the dev tool deliberately does not.
+    const { role, events } = this.getRoleAndEvents(
       application,
-      body.event,
-      user,
+      template,
+      nationalId,
     )
+    if (!role || !events.includes(body.event)) {
+      throw new BadRequestException({
+        message: `${nationalId} (role: ${role ?? 'none'}) cannot send "${
+          body.event
+        }" in state ${application.state}`,
+        state: application.state,
+        actors,
+      })
+    }
 
     const before = application.state
     this.logger.warn(
@@ -176,17 +187,29 @@ export class ApplicationDevController {
       if (!candidates.has(kt)) candidates.set(kt, `institution ${name}`)
     })
 
-    const helper = new ApplicationTemplateHelper(application, template)
     return [...candidates.entries()]
-      .map(([nationalId, label]) => {
-        const role = template.mapUserToRole(nationalId, application)
-        return {
-          nationalId,
-          label,
-          role: role as string | undefined,
-          events: role ? helper.getPermittedEventsForRole(role) : [],
-        }
-      })
+      .map(([nationalId, label]) => ({
+        nationalId,
+        label,
+        ...this.getRoleAndEvents(application, template, nationalId),
+      }))
       .filter((a) => a.role && a.events.length > 0)
+  }
+
+  private getRoleAndEvents(
+    application: BaseApplication,
+    template: Awaited<ReturnType<typeof getApplicationTemplateByTypeId>>,
+    nationalId: string,
+  ): { role: string | undefined; events: string[] } {
+    const role = template.mapUserToRole(nationalId, application) as
+      | string
+      | undefined
+    const events = role
+      ? new ApplicationTemplateHelper(
+          application,
+          template,
+        ).getPermittedEventsForRole(role)
+      : []
+    return { role, events }
   }
 }
