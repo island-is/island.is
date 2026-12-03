@@ -130,7 +130,9 @@ describe('AppealSummonsResponse.fromInternalCaseResponse', () => {
       label: 'Einkaréttarkröfuhafi',
       value: 'Kröfuhafi',
     })
-    expect(response?.data.appealSummonsInfoText).toContain('réttargæslumann')
+    expect(response?.data.appealSummonsInfoText).toContain(
+      'tekið til meðferðar fyrir Landsrétti',
+    )
   })
 
   it('exposes a waived counsel choice for a defendant', () => {
@@ -139,7 +141,7 @@ describe('AppealSummonsResponse.fromInternalCaseResponse', () => {
     if (!defendant) {
       throw new Error('expected defendant in fixture')
     }
-    defendant.isAppealDefenderWaived = true
+    defendant.requestedAppealDefenderChoice = DefenderChoice.WAIVE
 
     const response = AppealSummonsResponse.fromInternalCaseResponse(
       internalCase,
@@ -235,6 +237,56 @@ describe('AppealSummonsResponse.fromInternalCaseResponse', () => {
     expect(response?.counselInfo?.canEdit).toBe(false)
   })
 
+  it('exposes a chosen requested appeal defender for a defendant', () => {
+    const internalCase = baseCase()
+    const defendant = internalCase.defendants?.[0]
+    if (!defendant) {
+      throw new Error('expected defendant in fixture')
+    }
+    defendant.requestedAppealDefenderChoice = DefenderChoice.CHOOSE
+    defendant.requestedAppealDefenderNationalId = '2222222222'
+    defendant.requestedAppealDefenderName = 'Lára Lögmann'
+
+    const response = AppealSummonsResponse.fromInternalCaseResponse(
+      internalCase,
+      '0000000000',
+      'is',
+    )
+
+    expect(response?.counselInfo).toEqual({
+      defenderChoice: DefenderChoice.CHOOSE,
+      defenderName: 'Lára Lögmann',
+      canEdit: false,
+      courtContactInfo:
+        'Vinsamlegast hafið samband við dómstól til að breyta verjanda vali',
+    })
+  })
+
+  it('keeps counsel editable when only settled appeal defender fields are set', () => {
+    const internalCase = baseCase()
+    const defendant = internalCase.defendants?.[0]
+    if (!defendant) {
+      throw new Error('expected defendant in fixture')
+    }
+    defendant.appealDefenderName = 'Court Defender'
+    defendant.appealDefenderNationalId = '3333333333'
+    defendant.isAppealDefenderWaived = false
+
+    const response = AppealSummonsResponse.fromInternalCaseResponse(
+      internalCase,
+      '0000000000',
+      'is',
+    )
+
+    expect(response?.data.hasChosenCounsel).toBe(false)
+    expect(response?.counselInfo).toEqual({
+      defenderChoice: undefined,
+      defenderName: undefined,
+      canEdit: true,
+      courtContactInfo: undefined,
+    })
+  })
+
   it('infers a waived spokesperson when hasAppealSpokesperson is false', () => {
     const internalCase = baseCase()
     // Civil-claimant mailbox payload has no defendants.
@@ -265,6 +317,8 @@ describe('AppealSummonsResponse.fromInternalCaseResponse', () => {
     )
 
     expect(response?.data.title).toBe('Appeal summons')
-    expect(response?.data.appealSummonsInfoText).toContain('appeal summons')
+    expect(response?.data.appealSummonsInfoText).toContain(
+      'heard by the Court of Appeal',
+    )
   })
 })

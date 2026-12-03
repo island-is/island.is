@@ -26,12 +26,14 @@ type Translations = {
     date: string
     defendant: string
     defender: string
+    spokesperson: string
     email: string
     information: string
     institution: string
     indictment: string
     judge: string
     districtCourtAssistant: string
+    lawyer: string
     location: string
     name: string
     nationalId: string
@@ -68,9 +70,9 @@ const translations: Translations = {
       'I reserve the right to appeal within the appeal period',
     appealSummons: 'Appeal summons',
     appealSummonsInfoText:
-      'You have been served an appeal summons. Please choose whether you want a defender appointed or waive the right to counsel.',
+      'The case will be heard by the Court of Appeal in accordance with notices the court sends at later stages.',
     appealSummonsSpokespersonInfoText:
-      'You have been served an appeal summons. Please choose whether you want a legal representative appointed or waive the right to counsel.',
+      'The case will be heard by the Court of Appeal in accordance with notices the court sends at later stages.',
     appealSummonsServed:
       'Confirmation of appeal summons service has been sent to the police and court',
     arraignmentDate: 'Arraignment date',
@@ -87,12 +89,14 @@ const translations: Translations = {
     date: 'Date',
     defendant: 'Defendant',
     defender: 'Defender',
+    spokesperson: 'Legal representative',
     email: 'Email',
     information: 'Information',
     institution: 'Institution',
     indictment: 'Indictment',
     judge: 'Judge',
     districtCourtAssistant: 'Assistant judge',
+    lawyer: 'Lawyer',
     location: 'Location',
     name: 'Name',
     nationalId: 'National ID',
@@ -126,9 +130,9 @@ const translations: Translations = {
       'Ég staðfesti að ég hef tekið við leiðbeiningunum um rétt til áfrýjunar og áfrýjunarfrests sem sjá má hér að neðan.',
     appealSummons: 'Áfrýjunarstefna',
     appealSummonsInfoText:
-      'Þér hefur verið birt áfrýjunarstefna. Vinsamlegast veldu hvort þú óskir eftir að lögmaður verði skipaður verjandi þinn eða óskir ekki eftir verjanda.',
+      'Málið verður tekið til meðferðar fyrir Landsrétti í samræmi við tilkynningar sem rétturinn sendir á síðari stigum.',
     appealSummonsSpokespersonInfoText:
-      'Þér hefur verið birt áfrýjunarstefna. Vinsamlegast veldu hvort þú óskir eftir að lögmaður verði skipaður réttargæslumaður þinn eða óskir ekki eftir réttargæslumanni.',
+      'Málið verður tekið til meðferðar fyrir Landsrétti í samræmi við tilkynningar sem rétturinn sendir á síðari stigum.',
     appealSummonsServed:
       'Staðfesting á móttöku áfrýjunarstefnu hefur verið send á lögreglu og dómstóla',
     arraignmentDate: 'Verður tekið fyrir á dómþingi',
@@ -145,12 +149,14 @@ const translations: Translations = {
     date: 'Dagsetning',
     defendant: 'Varnaraðili',
     defender: 'Verjandi',
+    spokesperson: 'Réttargæslumaður',
     email: 'Netfang',
     information: 'Málsupplýsingar',
     institution: 'Embætti',
     indictment: 'Ákæra',
     judge: 'Dómari',
     districtCourtAssistant: 'Aðstoðarmaður dómara',
+    lawyer: 'Lögmaður',
     location: 'Staður',
     name: 'Nafn',
     nationalId: 'Kennitala',

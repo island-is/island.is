@@ -12,6 +12,7 @@ import {
   AppealEventLog,
   AppealStatementDeadline,
   AppealSummons,
+  AppealVerdict,
   Case,
   CaseFile,
   CivilClaimant,
@@ -132,6 +133,7 @@ export const subModelMap: {
   rulingFile: ModelDef<typeof CaseFile>
   subpoenas: ModelDef<typeof Subpoena>
   verdicts: ModelDef<typeof Verdict>
+  appealVerdicts: ModelDef<typeof AppealVerdict>
 } = {
   appealJudges: {
     model: AppealCaseJudge,
@@ -146,6 +148,7 @@ export const subModelMap: {
   rulingFile: { model: CaseFile, separate: false },
   subpoenas: { model: Subpoena, separate: false, order: [['created', 'DESC']] },
   verdicts: { model: Verdict, separate: false, order: [['created', 'DESC']] },
+  appealVerdicts: { model: AppealVerdict, separate: false },
 }
 
 export const subSubModelMap: {
@@ -195,11 +198,15 @@ export type CaseTableRowCase = Omit<
   // only so that a bare case can still stand in for a row where nothing reads
   // the appeal.
   appealSource?: RowAppealSource
-  // The verdict appeal the court of appeals has completed, on a list that
-  // holds cases come back from it. Beside `appeal` rather than in it: such a
-  // row is about the case again, not about the appeal, so it opens and acts as
-  // any other row of its list does - the appeal is only there to be read.
+  // The verdict appeal the court of appeals has completed, wherever a column
+  // fetched the verdict appeal and its state. Beside `appeal` rather than in
+  // it: such a row is about the case again, not about the appeal, so it opens
+  // and acts as any other row of its list does - the appeal is only there to be
+  // read.
   completedVerdictAppeal?: AppealCase | null
+  // The case's verdict appeal, on a list of cases whose verdict is under
+  // appeal. Beside `appeal` for the same reason: the row is about the case.
+  verdictAppeal?: AppealCase | null
 }
 
 export type CaseWhereOptions = {
@@ -221,6 +228,12 @@ type RowAppealSource = keyof Pick<Case, 'appealCase' | 'verdictAppealCase'>
 // names. It defaults to the case-level appeal, which is what a list that says
 // nothing means; a list about another proceeding says which, rather than
 // building a row and overwriting it.
+//
+// `completedVerdictAppeal` is the verdict appeal when its fetched state is
+// completed, and is decided here and nowhere else, so nothing that reads the
+// row has to trust how a list joined the association. A row whose appeal state
+// was never fetched gets none: the column that reads it asks for the state
+// itself.
 const toRow = (
   c: Case,
   appealFrom: RowAppealSource = 'appealCase',
@@ -237,6 +250,10 @@ const toRow = (
     ...rest,
     appeal: json[appealFrom],
     appealSource: appealFrom,
+    completedVerdictAppeal:
+      json.verdictAppealCase?.appealState === AppealCaseState.COMPLETED
+        ? json.verdictAppealCase
+        : undefined,
   } as CaseTableRowCase
 }
 
@@ -384,27 +401,19 @@ export const expandCasesWithDefendants = (cs: Case[]): CaseTableRowCase[] =>
   cs.flatMap(expandCaseWithDefendants)
 
 /**
- * One row per defendant, each carrying the case's verdict appeal if the court
- * of appeals has completed it.
- *
- * Completed is decided here and nowhere else, so nothing that reads the row
- * has to trust how a list joined the association. A defendant still in review
- * while a co-defendant's appeal is before the court gets a row without it. So
- * does a row whose appeal state was never fetched: the column that shows the
- * appeal asks for the state itself, and without it there is nothing to show.
+/**
+ * One row per defendant, each carrying the case's verdict appeal if it has
+ * one, whatever its state.
  */
-export const expandCasesWithDefendantsAfterVerdictAppeal = (
+export const expandCasesWithDefendantsUnderVerdictAppeal = (
   cs: Case[],
 ): CaseTableRowCase[] =>
   cs.flatMap((c) => {
-    const completedVerdictAppeal =
-      c.verdictAppealCase?.appealState === AppealCaseState.COMPLETED
-        ? c.verdictAppealCase.toJSON()
-        : undefined
+    const verdictAppeal = c.verdictAppealCase?.toJSON()
 
     return expandCaseWithDefendants(c).map((row) => ({
       ...row,
-      completedVerdictAppeal,
+      verdictAppeal,
     }))
   })
 

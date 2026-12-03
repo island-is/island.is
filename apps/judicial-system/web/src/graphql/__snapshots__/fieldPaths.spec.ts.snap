@@ -236,6 +236,20 @@ Array [
   "case.defendants.appealDefenderName",
   "case.defendants.appealDefenderNationalId",
   "case.defendants.appealDefenderPhoneNumber",
+  "case.defendants.appealVerdictReviewDecision",
+  "case.defendants.appealVerdicts.appealDecision",
+  "case.defendants.appealVerdicts.comment",
+  "case.defendants.appealVerdicts.defendantId",
+  "case.defendants.appealVerdicts.externalPoliceDocumentId",
+  "case.defendants.appealVerdicts.id",
+  "case.defendants.appealVerdicts.isAcquittedByPublicProsecutionOffice",
+  "case.defendants.appealVerdicts.sentToServiceDate",
+  "case.defendants.appealVerdicts.servedBy",
+  "case.defendants.appealVerdicts.serviceDate",
+  "case.defendants.appealVerdicts.serviceDecisionConfirmedDate",
+  "case.defendants.appealVerdicts.serviceInformationForDefendant",
+  "case.defendants.appealVerdicts.serviceRequirement",
+  "case.defendants.appealVerdicts.serviceStatus",
   "case.defendants.caseFilesSharedWithDefender",
   "case.defendants.citizenship",
   "case.defendants.closedWithoutEnforcementDate",
@@ -270,6 +284,9 @@ Array [
   "case.defendants.publicProsecutorIsRegisteredInPoliceSystem",
   "case.defendants.punishmentType",
   "case.defendants.requestSharedWithDefender",
+  "case.defendants.requestedAppealDefenderChoice",
+  "case.defendants.requestedAppealDefenderName",
+  "case.defendants.requestedAppealDefenderNationalId",
   "case.defendants.requestedDefenderChoice",
   "case.defendants.requestedDefenderName",
   "case.defendants.requestedDefenderNationalId",
@@ -837,6 +854,25 @@ Array [
 ]
 `;
 
+exports[`GraphQL operations select these field paths ClearAppealVerdictServiceDecisionConfirmation 1`] = `
+Array [
+  "clearAppealVerdictServiceDecisionConfirmation.appealDecision",
+  "clearAppealVerdictServiceDecisionConfirmation.caseId",
+  "clearAppealVerdictServiceDecisionConfirmation.comment",
+  "clearAppealVerdictServiceDecisionConfirmation.defendantId",
+  "clearAppealVerdictServiceDecisionConfirmation.externalPoliceDocumentId",
+  "clearAppealVerdictServiceDecisionConfirmation.id",
+  "clearAppealVerdictServiceDecisionConfirmation.isAcquittedByPublicProsecutionOffice",
+  "clearAppealVerdictServiceDecisionConfirmation.sentToServiceDate",
+  "clearAppealVerdictServiceDecisionConfirmation.servedBy",
+  "clearAppealVerdictServiceDecisionConfirmation.serviceDate",
+  "clearAppealVerdictServiceDecisionConfirmation.serviceDecisionConfirmedDate",
+  "clearAppealVerdictServiceDecisionConfirmation.serviceInformationForDefendant",
+  "clearAppealVerdictServiceDecisionConfirmation.serviceRequirement",
+  "clearAppealVerdictServiceDecisionConfirmation.serviceStatus",
+]
+`;
+
 exports[`GraphQL operations select these field paths CompleteVerdictAppeals 1`] = `
 Array [
   "completeVerdictAppeals.appealState",
@@ -848,6 +884,25 @@ exports[`GraphQL operations select these field paths ConfirmAppealSummons 1`] = 
 Array [
   "confirmAppealSummons.confirmedDate",
   "confirmAppealSummons.id",
+]
+`;
+
+exports[`GraphQL operations select these field paths ConfirmAppealVerdictServiceDecision 1`] = `
+Array [
+  "confirmAppealVerdictServiceDecision.appealDecision",
+  "confirmAppealVerdictServiceDecision.caseId",
+  "confirmAppealVerdictServiceDecision.comment",
+  "confirmAppealVerdictServiceDecision.defendantId",
+  "confirmAppealVerdictServiceDecision.externalPoliceDocumentId",
+  "confirmAppealVerdictServiceDecision.id",
+  "confirmAppealVerdictServiceDecision.isAcquittedByPublicProsecutionOffice",
+  "confirmAppealVerdictServiceDecision.sentToServiceDate",
+  "confirmAppealVerdictServiceDecision.servedBy",
+  "confirmAppealVerdictServiceDecision.serviceDate",
+  "confirmAppealVerdictServiceDecision.serviceDecisionConfirmedDate",
+  "confirmAppealVerdictServiceDecision.serviceInformationForDefendant",
+  "confirmAppealVerdictServiceDecision.serviceRequirement",
+  "confirmAppealVerdictServiceDecision.serviceStatus",
 ]
 `;
 
@@ -1389,6 +1444,20 @@ Array [
   "limitedAccessCase.defendants.appealDefenderName",
   "limitedAccessCase.defendants.appealDefenderNationalId",
   "limitedAccessCase.defendants.appealDefenderPhoneNumber",
+  "limitedAccessCase.defendants.appealVerdictReviewDecision",
+  "limitedAccessCase.defendants.appealVerdicts.appealDecision",
+  "limitedAccessCase.defendants.appealVerdicts.comment",
+  "limitedAccessCase.defendants.appealVerdicts.defendantId",
+  "limitedAccessCase.defendants.appealVerdicts.externalPoliceDocumentId",
+  "limitedAccessCase.defendants.appealVerdicts.id",
+  "limitedAccessCase.defendants.appealVerdicts.isAcquittedByPublicProsecutionOffice",
+  "limitedAccessCase.defendants.appealVerdicts.sentToServiceDate",
+  "limitedAccessCase.defendants.appealVerdicts.servedBy",
+  "limitedAccessCase.defendants.appealVerdicts.serviceDate",
+  "limitedAccessCase.defendants.appealVerdicts.serviceDecisionConfirmedDate",
+  "limitedAccessCase.defendants.appealVerdicts.serviceInformationForDefendant",
+  "limitedAccessCase.defendants.appealVerdicts.serviceRequirement",
+  "limitedAccessCase.defendants.appealVerdicts.serviceStatus",
   "limitedAccessCase.defendants.caseFilesSharedWithDefender",
   "limitedAccessCase.defendants.citizenship",
   "limitedAccessCase.defendants.defendantPlea",
@@ -1416,6 +1485,9 @@ Array [
   "limitedAccessCase.defendants.policeCaseNumbers",
   "limitedAccessCase.defendants.punishmentType",
   "limitedAccessCase.defendants.requestSharedWithDefender",
+  "limitedAccessCase.defendants.requestedAppealDefenderChoice",
+  "limitedAccessCase.defendants.requestedAppealDefenderName",
+  "limitedAccessCase.defendants.requestedAppealDefenderNationalId",
   "limitedAccessCase.defendants.requestedDefenderChoice",
   "limitedAccessCase.defendants.requestedDefenderName",
   "limitedAccessCase.defendants.requestedDefenderNationalId",
@@ -1735,6 +1807,8 @@ Array [
   "limitedAccessCase.state",
   "limitedAccessCase.type",
   "limitedAccessCase.validToDate",
+  "limitedAccessCase.verdictAppealCase.appealAssistant.id",
+  "limitedAccessCase.verdictAppealCase.appealAssistant.name",
   "limitedAccessCase.verdictAppealCase.appealCaseNumber",
   "limitedAccessCase.verdictAppealCase.appealConclusion",
   "limitedAccessCase.verdictAppealCase.appealEventLogs.appealOrigin",
@@ -1747,6 +1821,11 @@ Array [
   "limitedAccessCase.verdictAppealCase.appealEventLogs.userName",
   "limitedAccessCase.verdictAppealCase.appealEventLogs.userRole",
   "limitedAccessCase.verdictAppealCase.appealEventLogs.userTitle",
+  "limitedAccessCase.verdictAppealCase.appealJudges.displayOrder",
+  "limitedAccessCase.verdictAppealCase.appealJudges.id",
+  "limitedAccessCase.verdictAppealCase.appealJudges.user.id",
+  "limitedAccessCase.verdictAppealCase.appealJudges.user.name",
+  "limitedAccessCase.verdictAppealCase.appealJudges.userId",
   "limitedAccessCase.verdictAppealCase.appealRulingDate",
   "limitedAccessCase.verdictAppealCase.appealRulingDecision",
   "limitedAccessCase.verdictAppealCase.appealRulingType",
@@ -2167,6 +2246,25 @@ Array [
 ]
 `;
 
+exports[`GraphQL operations select these field paths SyncAppealVerdictServiceStatuses 1`] = `
+Array [
+  "syncAppealVerdictServiceStatuses.appealDecision",
+  "syncAppealVerdictServiceStatuses.caseId",
+  "syncAppealVerdictServiceStatuses.comment",
+  "syncAppealVerdictServiceStatuses.defendantId",
+  "syncAppealVerdictServiceStatuses.externalPoliceDocumentId",
+  "syncAppealVerdictServiceStatuses.id",
+  "syncAppealVerdictServiceStatuses.isAcquittedByPublicProsecutionOffice",
+  "syncAppealVerdictServiceStatuses.sentToServiceDate",
+  "syncAppealVerdictServiceStatuses.servedBy",
+  "syncAppealVerdictServiceStatuses.serviceDate",
+  "syncAppealVerdictServiceStatuses.serviceDecisionConfirmedDate",
+  "syncAppealVerdictServiceStatuses.serviceInformationForDefendant",
+  "syncAppealVerdictServiceStatuses.serviceRequirement",
+  "syncAppealVerdictServiceStatuses.serviceStatus",
+]
+`;
+
 exports[`GraphQL operations select these field paths TransitionAppealCase 1`] = `
 Array [
   "transitionAppealCase.appealReceivedByCourtDate",
@@ -2237,6 +2335,33 @@ Array [
   "updateAppealSummons.defendants.id",
   "updateAppealSummons.id",
   "updateAppealSummons.sentToCourtOfAppealsDate",
+]
+`;
+
+exports[`GraphQL operations select these field paths UpdateAppealVerdict 1`] = `
+Array [
+  "updateAppealVerdict.appealDecision",
+  "updateAppealVerdict.caseId",
+  "updateAppealVerdict.comment",
+  "updateAppealVerdict.defendantId",
+  "updateAppealVerdict.externalPoliceDocumentId",
+  "updateAppealVerdict.id",
+  "updateAppealVerdict.isAcquittedByPublicProsecutionOffice",
+  "updateAppealVerdict.sentToServiceDate",
+  "updateAppealVerdict.servedBy",
+  "updateAppealVerdict.serviceDate",
+  "updateAppealVerdict.serviceDecisionConfirmedDate",
+  "updateAppealVerdict.serviceInformationForDefendant",
+  "updateAppealVerdict.serviceRequirement",
+  "updateAppealVerdict.serviceStatus",
+]
+`;
+
+exports[`GraphQL operations select these field paths UpdateAppealVerdictAcquittal 1`] = `
+Array [
+  "updateAppealVerdictAcquittal.defendantId",
+  "updateAppealVerdictAcquittal.id",
+  "updateAppealVerdictAcquittal.isAcquittedByPublicProsecutionOffice",
 ]
 `;
 

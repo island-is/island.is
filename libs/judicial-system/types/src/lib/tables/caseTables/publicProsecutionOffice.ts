@@ -20,10 +20,10 @@ const publicProsecutionOfficeIndictmentsInReviewColumnKeys: CaseTableColumnKey[]
   [
     'caseNumberAfterVerdictAppeal',
     'defendants',
-    'rulingType',
-    'subpoenaServiceState',
-    'indictmentReviewer',
-    'indictmentAppealDeadline',
+    'rulingTypeAfterVerdictAppeal',
+    'subpoenaServiceStateAfterVerdictAppeal',
+    'indictmentReviewerAfterVerdictAppeal',
+    'indictmentAppealDeadlineAfterVerdictAppeal',
   ]
 
 export const publicProsecutionOfficeIndictmentsInReview: CaseTable = {
@@ -34,7 +34,12 @@ export const publicProsecutionOfficeIndictmentsInReview: CaseTable = {
 }
 
 const publicProsecutionOfficeIndictmentsReviewedColumnKeys: CaseTableColumnKey[] =
-  ['caseNumber', 'defendants', 'rulingType', 'subpoenaServiceState']
+  [
+    'caseNumberAfterVerdictAppeal',
+    'defendants',
+    'rulingType',
+    'subpoenaServiceState',
+  ]
 
 export const publicProsecutionOfficeIndictmentsReviewed: CaseTable = {
   title: 'Yfirlesin mál',
@@ -70,9 +75,10 @@ export const publicProsecutionOfficeIndictmentsSentToPrisonAdmin: CaseTable = {
 
 const publicProsecutionOfficeIndictmentsAppealedColumnKeys: CaseTableColumnKey[] =
   [
-    'caseNumber',
+    'caseNumberUnderVerdictAppeal',
     'defendants',
     'rulingType',
+    'verdictAppealProgressUnderVerdictAppeal',
     'indictmentReviewDecision',
     'subpoenaServiceState',
   ]
@@ -99,7 +105,12 @@ export const publicProsecutionOfficeIndictmentsAcquitted: CaseTable = {
 }
 
 const publicProsecutionOfficeIndictmentsRequestedAppealColumnKeys: CaseTableColumnKey[] =
-  ['caseNumber', 'defendants', 'indictmentReviewer', 'indictmentReviewDecision']
+  [
+    'caseNumberAfterVerdictAppeal',
+    'defendants',
+    'indictmentReviewer',
+    'indictmentReviewDecision',
+  ]
 
 export const publicProsecutionOfficeIndictmentsRequestedAppeal: CaseTable = {
   title: 'Áfrýjunarleyfi',

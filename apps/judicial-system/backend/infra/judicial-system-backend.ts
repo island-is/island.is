@@ -45,8 +45,8 @@ export const serviceSetup = (): ServiceBuilder<'judicial-system-backend'> =>
       SQS_REGION: 'eu-west-1',
       BLOCKED_API_INTEGRATION: {
         dev: '',
-        staging: 'COURT,POLICE_CASE, POLICE_DIGITAL_CASE_FILES',
-        prod: 'POLICE_DIGITAL_CASE_FILES',
+        staging: 'COURT,POLICE_CASE',
+        prod: '',
       },
       USE_MICROSOFT_GRAPH_API_FOR_COURT_ROBOT: {
         dev: 'false',
@@ -68,9 +68,9 @@ export const serviceSetup = (): ServiceBuilder<'judicial-system-backend'> =>
         ]),
       },
       NOVA_SENDER_NAME: {
-        dev: 'Island Dev',
-        staging: 'Island Staging',
-        prod: 'Island.is',
+        dev: 'RVG DEV',
+        staging: 'RVG STAGING',
+        prod: 'RVG',
       },
     })
     .xroad(Base, JudicialSystem)

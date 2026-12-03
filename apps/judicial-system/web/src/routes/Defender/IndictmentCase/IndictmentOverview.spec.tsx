@@ -21,6 +21,7 @@ import {
   ServiceStatus,
   UserRole,
   VerdictAppealDecision,
+  VerdictServiceStatus,
 } from '@island.is/judicial-system-web/src/graphql/schema'
 import { LimitedAccessAcceptVerdictDocument } from '@island.is/judicial-system-web/src/utils/hooks/useVerdict/limitedAccessAcceptVerdict.generated'
 import { mockCase } from '@island.is/judicial-system-web/src/utils/mocks'
@@ -32,11 +33,15 @@ import {
 
 import IndictmentOverview from './IndictmentOverview'
 
+const mockRouterPush = jest.fn()
+
 jest.mock('next/router', () => ({
+  __esModule: true,
+  default: { push: (...args: unknown[]) => mockRouterPush(...args) },
   useRouter() {
     return {
       pathname: '',
-      push: jest.fn(),
+      push: mockRouterPush,
     }
   },
 }))
@@ -136,13 +141,14 @@ const renderOverview = (
   features: Feature[] = [],
   mocks: MockedResponse[] = [],
   link?: ApolloLink,
+  nationalId = defenderNationalId,
 ) =>
   render(
     <MockedProvider mocks={mocks} addTypename={false} link={link}>
       <FeatureContext.Provider value={{ features, isLoading: false }}>
         <UserContextWrapper
           userRole={UserRole.DEFENDER}
-          nationalId={defenderNationalId}
+          nationalId={nationalId}
         >
           <IntlProviderWrapper>
             <FormContextWrapper theCase={theCase}>
@@ -159,28 +165,24 @@ const menuButtonOf = (card: HTMLElement) =>
   within(card).queryByRole('button', { name: /Valmynd fyrir birtingu dóms/ })
 
 describe('Defender IndictmentOverview', () => {
-  // The verdict information is read only, so it is shown for every defendant on
-  // the case - the same way InfoCardClosedIndictment lists them all - not only
-  // for the defendants this defender represents.
-  it('renders a verdict timeline card for every defendant on the case', async () => {
+  beforeEach(() => {
+    mockRouterPush.mockClear()
+  })
+
+  // Verdict details are shown only for defendants this defender represents.
+  it('renders a verdict timeline card only for defendants this defender represents', async () => {
     renderOverview(completedCase(CaseIndictmentRulingDecision.RULING))
 
     const timelineCards = await screen.findAllByTestId(
       'defenderVerdictTimelineCard',
     )
 
-    expect(timelineCards).toHaveLength(2)
+    expect(timelineCards).toHaveLength(1)
     expect(
       within(timelineCards[0]).getByText('Eigin sakborningur'),
     ).toBeInTheDocument()
     expect(
       within(timelineCards[0]).getByText('• Dómur birtur 01.06.2026'),
-    ).toBeInTheDocument()
-    expect(
-      within(timelineCards[1]).getByText('Annar sakborningur'),
-    ).toBeInTheDocument()
-    expect(
-      within(timelineCards[1]).getByText('• Dómfelldi unir'),
     ).toBeInTheDocument()
   })
 
@@ -198,8 +200,8 @@ describe('Defender IndictmentOverview', () => {
       'defenderVerdictTimelineCard',
     )
 
+    expect(timelineCards).toHaveLength(1)
     expect(menuButtonOf(timelineCards[0])).toBeInTheDocument()
-    expect(menuButtonOf(timelineCards[1])).not.toBeInTheDocument()
   })
 
   it('offers no appeal action while the feature is hidden', async () => {
@@ -388,21 +390,16 @@ describe('Defender IndictmentOverview', () => {
 
   // The card would have nothing to say until the public prosecution office has
   // decided whether the verdict must be served, so it stays away per defendant.
-  it('renders no verdict timeline card for a defendant whose verdict service is undecided', async () => {
+  it('renders no verdict timeline card when the represented defendant verdict service is undecided', async () => {
     renderOverview(
       completedCase(CaseIndictmentRulingDecision.RULING, {
         ownClientServiceUndecided: true,
       }),
     )
 
-    const timelineCards = await screen.findAllByTestId(
-      'defenderVerdictTimelineCard',
+    expect(screen.queryAllByTestId('defenderVerdictTimelineCard')).toHaveLength(
+      0,
     )
-
-    expect(timelineCards).toHaveLength(1)
-    expect(
-      within(timelineCards[0]).getByText('Annar sakborningur'),
-    ).toBeInTheDocument()
   })
 
   it('renders no verdict timeline card when the case did not end in a verdict', async () => {
@@ -426,6 +423,100 @@ describe('Defender IndictmentOverview', () => {
     expect(screen.queryAllByTestId('defenderVerdictTimelineCard')).toHaveLength(
       0,
     )
+  })
+
+  it('hides defendant verdict service details from non-defendant defence users', async () => {
+    const spokespersonNationalId = '3333333333'
+    const theCase = completedCase(CaseIndictmentRulingDecision.RULING)
+    const defendants =
+      theCase.defendants?.map((defendant) => ({
+        ...defendant,
+        defenderNationalId: '9999999999',
+        sentToPrisonAdminDate: '2026-06-03T13:31:00.000Z',
+        verdict: defendant.verdict
+          ? {
+              ...defendant.verdict,
+              serviceStatus: VerdictServiceStatus.NOT_APPLICABLE,
+            }
+          : undefined,
+      })) ?? []
+
+    renderOverview(
+      {
+        ...theCase,
+        defendants,
+        civilClaimants: [
+          {
+            id: 'civil_claimant_id',
+            name: 'Kröfuhafi',
+            hasSpokesperson: true,
+            spokespersonIsLawyer: true,
+            spokespersonNationalId,
+          },
+        ],
+      },
+      [],
+      [],
+      undefined,
+      spokespersonNationalId,
+    )
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Máli lokið' }),
+    ).toBeInTheDocument()
+    expect(screen.queryAllByTestId('defenderVerdictTimelineCard')).toHaveLength(
+      0,
+    )
+    expect(screen.queryByText(/^Dómur birtur - /)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Sent til fullnustu/)).not.toBeInTheDocument()
+  })
+
+  it('still shows defendant verdict service details when the user is both a spokesperson and a defendant defender', async () => {
+    const spokespersonNationalId = defenderNationalId
+    const theCase = completedCase(CaseIndictmentRulingDecision.RULING)
+
+    renderOverview(
+      {
+        ...theCase,
+        defendants:
+          theCase.defendants?.map((defendant) => ({
+            ...defendant,
+            sentToPrisonAdminDate: '2026-06-03T13:31:00.000Z',
+            verdict: defendant.verdict
+              ? {
+                  ...defendant.verdict,
+                  serviceStatus: VerdictServiceStatus.NOT_APPLICABLE,
+                }
+              : undefined,
+          })) ?? [],
+        civilClaimants: [
+          {
+            id: 'civil_claimant_id',
+            name: 'Kröfuhafi',
+            hasSpokesperson: true,
+            spokespersonIsLawyer: true,
+            spokespersonNationalId,
+          },
+        ],
+      },
+      [],
+      [],
+      undefined,
+      spokespersonNationalId,
+    )
+
+    const timelineCards = await screen.findAllByTestId(
+      'defenderVerdictTimelineCard',
+    )
+
+    expect(timelineCards).toHaveLength(1)
+    expect(
+      screen.getByText(/^Dómur birtur - Eigin sakborningur$/),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText(/Sent til fullnustu/).length).toBeGreaterThan(0)
+    expect(
+      within(timelineCards[0]).getByText('• Dómur birtur 01.06.2026'),
+    ).toBeInTheDocument()
   })
 
   it('hides Ákæra birt once the case is completed', async () => {
@@ -573,6 +664,57 @@ describe('Defender IndictmentOverview', () => {
           ? [
               {
                 ...ownClient,
+                defenderNationalId: '9999999999',
+                isAppealDefenderConfirmed: true,
+                appealDefenderNationalId: defenderNationalId,
+              },
+              ...others,
+            ]
+          : [],
+      })
+
+      const timelineCards = await screen.findAllByTestId(
+        'defenderVerdictTimelineCard',
+      )
+      expect(timelineCards).toHaveLength(1)
+      const menuButton = menuButtonOf(timelineCards[0])
+
+      if (!menuButton) {
+        throw new Error('The card has no menu')
+      }
+
+      await userEvent.click(menuButton)
+
+      expect(menuButtonOf(timelineCards[0])).toBeInTheDocument()
+      expect(await screen.findByText('Senda greinargerð')).toBeInTheDocument()
+      expect(screen.queryByText('Áfrýja dómi')).not.toBeInTheDocument()
+      expect(screen.queryByText('Una dómi')).not.toBeInTheDocument()
+      expect(screen.queryByText('Dómur áfrýjaður')).not.toBeInTheDocument()
+    })
+
+    it('asks for confirmation before sending a statement after the deadline', async () => {
+      const theCase = completedCase(CaseIndictmentRulingDecision.RULING, {
+        verdictAppealCase: {
+          id: 'verdict_appeal_case_id',
+          appealState: AppealCaseState.RECEIVED,
+          statementDeadlines: [
+            {
+              id: 'deadline_id',
+              defendantId: 'own_client_id',
+              deadline: '2026-09-14T00:00:00.000Z',
+              isExpired: true,
+            },
+          ],
+        },
+      })
+      const [ownClient, ...others] = theCase.defendants ?? []
+
+      renderOverview({
+        ...theCase,
+        defendants: ownClient
+          ? [
+              {
+                ...ownClient,
                 isAppealDefenderConfirmed: true,
                 appealDefenderNationalId: defenderNationalId,
               },
@@ -585,9 +727,84 @@ describe('Defender IndictmentOverview', () => {
         'defenderVerdictTimelineCard',
       )
 
-      expect(menuButtonOf(timelineCards[0])).toBeInTheDocument()
-      expect(menuButtonOf(timelineCards[1])).not.toBeInTheDocument()
-      expect(screen.queryByText('Dómur áfrýjaður')).not.toBeInTheDocument()
+      expect(
+        within(timelineCards[0]).getByText(
+          '• Frestur til að skila greinargerð rann út 14.09.2026',
+        ),
+      ).toBeInTheDocument()
+
+      const menuButton = menuButtonOf(timelineCards[0])
+
+      if (!menuButton) {
+        throw new Error('The card has no menu')
+      }
+
+      await userEvent.click(menuButton)
+      await userEvent.click(await screen.findByText('Senda greinargerð'))
+
+      expect(
+        await screen.findByText('Frestur til að skila greinargerð er liðinn'),
+      ).toBeInTheDocument()
+      expect(mockRouterPush).not.toHaveBeenCalled()
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Já, senda greinargerð' }),
+      )
+
+      expect(mockRouterPush).toHaveBeenCalledWith(
+        `/verjandi/akaera/greinargerd/${theCase.id}?defendantId=own_client_id`,
+      )
+    })
+
+    it('navigates directly to the statement page when the deadline has not expired', async () => {
+      const theCase = completedCase(CaseIndictmentRulingDecision.RULING, {
+        verdictAppealCase: {
+          id: 'verdict_appeal_case_id',
+          appealState: AppealCaseState.RECEIVED,
+          statementDeadlines: [
+            {
+              id: 'deadline_id',
+              defendantId: 'own_client_id',
+              deadline: '2026-09-14T00:00:00.000Z',
+              isExpired: false,
+            },
+          ],
+        },
+      })
+      const [ownClient, ...others] = theCase.defendants ?? []
+
+      renderOverview({
+        ...theCase,
+        defendants: ownClient
+          ? [
+              {
+                ...ownClient,
+                isAppealDefenderConfirmed: true,
+                appealDefenderNationalId: defenderNationalId,
+              },
+              ...others,
+            ]
+          : [],
+      })
+
+      const timelineCards = await screen.findAllByTestId(
+        'defenderVerdictTimelineCard',
+      )
+      const menuButton = menuButtonOf(timelineCards[0])
+
+      if (!menuButton) {
+        throw new Error('The card has no menu')
+      }
+
+      await userEvent.click(menuButton)
+      await userEvent.click(await screen.findByText('Senda greinargerð'))
+
+      expect(
+        screen.queryByText('Frestur til að skila greinargerð er liðinn'),
+      ).not.toBeInTheDocument()
+      expect(mockRouterPush).toHaveBeenCalledWith(
+        `/verjandi/akaera/greinargerd/${theCase.id}?defendantId=own_client_id`,
+      )
     })
 
     it('replaces the deadline with the sent date once the statement is filed', async () => {
@@ -628,6 +845,38 @@ describe('Defender IndictmentOverview', () => {
           /Frestur til að skila greinargerð/,
         ),
       ).not.toBeInTheDocument()
+    })
+
+    // District defenders who are not the confirmed appeal defender still keep
+    // "Greinargerð send" when a statement was filed on an open appeal, even if
+    // the service decision is still missing.
+    it('keeps filed-statement status for a district defender without a service decision', async () => {
+      renderOverview(
+        completedCase(CaseIndictmentRulingDecision.RULING, {
+          ownClientServiceUndecided: true,
+          verdictAppealCase: {
+            id: 'verdict_appeal_case_id',
+            appealState: AppealCaseState.RECEIVED,
+            appealEventLogs: [
+              {
+                id: 'event_id',
+                created: '2026-09-10T12:00:00.000Z',
+                eventType: AppealEventType.APPEAL_STATEMENT_SENT,
+                defendantId: 'own_client_id',
+              },
+            ],
+          },
+        }),
+      )
+
+      const timelineCards = await screen.findAllByTestId(
+        'defenderVerdictTimelineCard',
+      )
+
+      expect(timelineCards).toHaveLength(1)
+      expect(
+        within(timelineCards[0]).getByText('• Greinargerð send 10.09.2026'),
+      ).toBeInTheDocument()
     })
   })
 

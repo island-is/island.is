@@ -12,6 +12,7 @@ class UpdateDefendantsItem extends PickType(UpdateDefendantInput, [
   'alternativeServiceDescription',
   'isDrivingLicenseSuspended',
   'indictmentReviewDecision',
+  'appealVerdictReviewDecision',
 ] as const) {}
 
 @InputType()

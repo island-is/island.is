@@ -23,6 +23,32 @@ describe('buildApplicationPdf layout', () => {
     ],
   })
 
+  it.each([
+    { locale: 'is', decimal: '3,14', precise: '1.234,56789' },
+    { locale: 'en', decimal: '3.14', precise: '1,234.56789' },
+  ] as const)(
+    'formats number answers for $locale without rounding off decimals',
+    async ({ locale, decimal, precise }) => {
+      const text = jest.spyOn(PDFDocument.prototype, 'text')
+      await buildApplicationPdf(
+        applicationWithFields(
+          [3.14, 1234.56789].map((number) =>
+            Object.assign(new FieldDto(), {
+              name: { is: 'Tala', en: 'Number' },
+              fieldType: FieldTypesEnum.NUMBERBOX,
+              values: [{ json: { number } }],
+            }),
+          ),
+        ),
+        locale,
+      )
+
+      expect(text.mock.calls.map(([value]) => value)).toEqual(
+        expect.arrayContaining([decimal, precise]),
+      )
+    },
+  )
+
   it.each([1, 2])(
     'renders %s multiset groups in summary order with one number per group',
     async (itemCount) => {

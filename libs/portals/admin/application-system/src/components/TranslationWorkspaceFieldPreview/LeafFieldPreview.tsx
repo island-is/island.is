@@ -105,6 +105,7 @@ export const LeafFieldPreview = ({
         previewFields={previewFields}
         errorMessage={fieldErrorMessage}
         isMultiFieldChild={isMultiFieldChild}
+        formatMessage={formatMessage}
       />
     )
   }
