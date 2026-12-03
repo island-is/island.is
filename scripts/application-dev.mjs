@@ -43,9 +43,24 @@ const readSelection = () => {
   }
 }
 
+// Write the complete file next to the target and rename it over the target, so
+// readers (the API, a concurrent `mock show`) never see a truncated file and a
+// failed write leaves the existing selection untouched.
 const writeSelection = (sel) => {
-  fs.mkdirSync(path.dirname(selectionFile), { recursive: true })
-  fs.writeFileSync(selectionFile, JSON.stringify(sel, null, 2) + '\n')
+  const dir = path.dirname(selectionFile)
+  const tmp = path.join(
+    dir,
+    `.${path.basename(selectionFile)}.${process.pid}.${Date.now()}.tmp`,
+  )
+  try {
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(tmp, JSON.stringify(sel, null, 2) + '\n')
+    fs.renameSync(tmp, selectionFile)
+  } catch (e) {
+    fs.rmSync(tmp, { force: true })
+    console.error(`Could not write ${selectionFile}: ${e.message}`)
+    process.exit(1)
+  }
 }
 
 const findScenarios = () => {
