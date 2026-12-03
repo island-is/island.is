@@ -102,6 +102,7 @@ export type PendingAction = {
   title?: StaticText
   content?: StaticText
   button?: StaticText
+  showWhenExpired?: boolean
 }
 
 export type HistoryEventMessage<T extends EventObject = AnyEventObject> = {

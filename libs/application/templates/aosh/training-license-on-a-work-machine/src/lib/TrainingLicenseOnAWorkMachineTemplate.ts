@@ -17,6 +17,7 @@ import {
   coreHistoryMessages,
   endOfDayFromCreation,
   getReviewStatePendingAction,
+  isExpired,
   getValueViaPath,
   pruneAfterDays,
   schedulePruneReminderBefore,
@@ -228,6 +229,7 @@ const template: ApplicationTemplate<
                   whoNeedsToReviewDescription:
                     applicationMessage.pendingActionWhoNeedsToReviewDescription,
                 },
+                isExpired(application),
               )
             },
           },

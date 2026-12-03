@@ -3,6 +3,7 @@ import set from 'lodash/set'
 import { ApplicationTemplateHelper } from './ApplicationTemplateHelper'
 import {
   Application,
+  ApplicationStateMeta,
   ApplicationStatus,
   ApplicationTemplate,
   ApplicationTypes,
@@ -14,7 +15,9 @@ import {
   TemplateApi,
   defineTemplateApi,
   PendingAction,
+  FormatMessage,
 } from '@island.is/application/types'
+import { corePendingActionMessages } from './messages'
 import { buildForm } from './formBuilders'
 import { DefaultStateLifeCycle } from './constants'
 import { CodeOwners } from '@island.is/shared/constants'
@@ -475,6 +478,97 @@ describe('ApplicationTemplate', () => {
 
       expect(helper.getOnEntryStateAPIAction('draft')).toEqual(expectedAction)
       expect(helper.getOnExitStateAPIAction('draft')).toEqual(expectedAction)
+    })
+  })
+
+  describe('getCurrentStatePendingAction when pruned', () => {
+    const formatMessage = ((descriptor: { id: string } | string) =>
+      typeof descriptor === 'string'
+        ? descriptor
+        : descriptor.id) as unknown as FormatMessage
+    const livePendingAction: PendingAction = {
+      displayStatus: 'warning',
+      title: 'Live title',
+      content: 'Live content',
+      button: 'Live button',
+    }
+
+    const getPendingAction = (
+      pendingAction: NonNullable<
+        ApplicationStateMeta['actionCard']
+      >['pendingAction'],
+      application: Application,
+    ) => {
+      const template = createTestApplicationTemplate()
+      set(
+        template,
+        `stateMachineConfig.states.${application.state}.meta.actionCard.pendingAction`,
+        pendingAction,
+      )
+      return new ApplicationTemplateHelper(
+        application,
+        template,
+      ).getCurrentStatePendingAction(
+        application,
+        'applicant',
+        formatMessage,
+        '111111-3000',
+        false,
+      )
+    }
+
+    const prunedInReview = {
+      ...createMockApplication({ state: 'inReview' }),
+      pruned: true,
+    }
+
+    it('drops the state content and button when expired', () => {
+      expect(getPendingAction(livePendingAction, prunedInReview)).toEqual({
+        displayStatus: 'info',
+        title: corePendingActionMessages.applicationExpiredTitle.id,
+        content: undefined,
+      })
+    })
+
+    it('keeps the content of an opted-in pending action when expired', () => {
+      expect(
+        getPendingAction(
+          () => ({ ...livePendingAction, showWhenExpired: true }),
+          prunedInReview,
+        ),
+      ).toEqual({
+        displayStatus: 'info',
+        title: corePendingActionMessages.applicationExpiredTitle.id,
+        content: 'Live content',
+      })
+    })
+
+    it('shows the expired title when the state has no pending action', () => {
+      expect(getPendingAction(undefined, prunedInReview)).toEqual({
+        displayStatus: 'info',
+        title: corePendingActionMessages.applicationExpiredTitle.id,
+        content: undefined,
+      })
+    })
+
+    it('leaves a pruned completed application untouched', () => {
+      const prunedCompleted = {
+        ...createMockApplication({ state: 'closed' }),
+        status: ApplicationStatus.COMPLETED,
+        pruned: true,
+      }
+      expect(getPendingAction(livePendingAction, prunedCompleted)).toEqual(
+        livePendingAction,
+      )
+    })
+
+    it('leaves an application that is not pruned untouched', () => {
+      expect(
+        getPendingAction(
+          livePendingAction,
+          createMockApplication({ state: 'inReview' }),
+        ),
+      ).toEqual(livePendingAction)
     })
   })
 })

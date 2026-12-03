@@ -25,6 +25,8 @@ import {
   HistoryEventMessage,
 } from '@island.is/application/types'
 import { formatText } from './formUtils'
+import { corePendingActionMessages } from './messages'
+import { isExpired } from './pendingActionUtils'
 
 export class ApplicationTemplateHelper<
   TContext extends ApplicationContext,
@@ -295,6 +297,25 @@ export class ApplicationTemplateHelper<
     const stateInfo = this.getApplicationStateInformation(stateKey)
 
     const pendingAction = stateInfo?.actionCard?.pendingAction
+
+    if (isExpired(application)) {
+      const action =
+        typeof pendingAction === 'function'
+          ? pendingAction(application, currentRole, nationalId, isAdmin)
+          : pendingAction
+      return {
+        displayStatus: 'info',
+        title: formatText(
+          corePendingActionMessages.applicationExpiredTitle,
+          application,
+          formatMessage,
+        ),
+        content:
+          action?.showWhenExpired && action.content
+            ? formatText(action.content, application, formatMessage)
+            : undefined,
+      }
+    }
 
     if (!pendingAction) {
       return {

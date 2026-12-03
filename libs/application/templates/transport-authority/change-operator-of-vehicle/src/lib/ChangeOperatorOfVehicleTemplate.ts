@@ -20,6 +20,7 @@ import {
   coreHistoryMessages,
   corePendingActionMessages,
   getReviewStatePendingAction,
+  isExpired,
   schedulePruneReminderBefore,
 } from '@island.is/application/core'
 import { Features } from '@island.is/feature-flags'
@@ -234,6 +235,8 @@ const template: ApplicationTemplate<
                 nationalId,
                 getReviewers(application.answers),
                 true,
+                undefined,
+                isExpired(application),
               )
             },
           },
