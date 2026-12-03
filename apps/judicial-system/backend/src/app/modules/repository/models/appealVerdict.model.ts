@@ -88,9 +88,10 @@ export class AppealVerdict extends Model {
   @ApiPropertyOptional({ type: Date })
   sentToServiceDate?: Date
 
-  // Committed after LOKE accepts the document and before the police id is
-  // saved. Survives a rollback of that id, so a later correction cannot make
-  // the retry skip a document LOKE already has.
+  // Committed in the locked re-check immediately before LOKE is called, and
+  // cleared again if LOKE rejects the file as too large. Survives a rollback
+  // of the police id, so a later correction cannot make the retry skip a
+  // document LOKE may already have.
   @Column({ type: DataType.DATE, allowNull: true })
   @ApiPropertyOptional({ type: Date })
   policeDeliveryAttemptedDate?: Date

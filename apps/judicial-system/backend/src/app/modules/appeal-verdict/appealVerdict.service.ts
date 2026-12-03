@@ -444,48 +444,44 @@ export class AppealVerdictService {
     // Read and release the row before the S3 download. A later locked re-check
     // commits policeDeliveryAttemptedDate immediately before LOKE, so this
     // read must not still be holding the row.
-    const decision = await this.sequelize.transaction(
-      async (readTransaction) => {
-        const row = await this.appealVerdictRepositoryService.findByIdForUpdate(
-          appealVerdict.id,
-          { transaction: readTransaction },
+    const locked = await this.sequelize.transaction(async (readTransaction) => {
+      const row = await this.appealVerdictRepositoryService.findByIdForUpdate(
+        appealVerdict.id,
+        { transaction: readTransaction },
+      )
+
+      if (!row) {
+        throw new NotFoundException(
+          `Appeal verdict ${appealVerdict.id} was not found`,
         )
+      }
 
-        if (!row) {
-          throw new NotFoundException(
-            `Appeal verdict ${appealVerdict.id} was not found`,
-          )
-        }
+      if (row.externalPoliceDocumentId) {
+        return null
+      }
 
-        if (row.externalPoliceDocumentId) {
-          return { deliver: false as const }
-        }
+      // Staff may correct the decision after confirm queues delivery but
+      // before this read. Drain without sending in that case. The re-check
+      // immediately before LOKE commits policeDeliveryAttemptedDate, and a
+      // retry must call LOKE again even if the decision was corrected or
+      // the police id write rolled back.
+      if (
+        !row.policeDeliveryAttemptedDate &&
+        (row.serviceRequirement !== ServiceRequirement.REQUIRED ||
+          !row.sentToServiceDate)
+      ) {
+        this.logger.info(
+          `Skipping COA verdict delivery for appeal verdict ${row.id}: serviceRequirement=${row.serviceRequirement}, sentToServiceDate=${row.sentToServiceDate}`,
+        )
+        return null
+      }
 
-        // Staff may correct the decision after confirm queues delivery but
-        // before this read. Drain without sending in that case. The re-check
-        // immediately before LOKE commits policeDeliveryAttemptedDate, and a
-        // retry must call LOKE again even if the decision was corrected or
-        // the police id write rolled back.
-        if (
-          !row.policeDeliveryAttemptedDate &&
-          (row.serviceRequirement !== ServiceRequirement.REQUIRED ||
-            !row.sentToServiceDate)
-        ) {
-          this.logger.info(
-            `Skipping COA verdict delivery for appeal verdict ${row.id}: serviceRequirement=${row.serviceRequirement}, sentToServiceDate=${row.sentToServiceDate}`,
-          )
-          return { deliver: false as const }
-        }
+      return row
+    })
 
-        return { deliver: true as const, locked: row }
-      },
-    )
-
-    if (!decision.deliver) {
+    if (!locked) {
       return { delivered: true }
     }
-
-    const { locked } = decision
     let deliveryAttemptCommitted = false
 
     if (theCase.verdictAppealCase?.appealState !== AppealCaseState.COMPLETED) {

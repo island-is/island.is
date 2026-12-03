@@ -420,7 +420,6 @@ export class CaseService {
     )
   }
 
-  // The appeal verdict only exists in the mailbox once it has been handed to
   private assertAppealVerdictAvailable(
     caseData: InternalCaseResponse,
     nationalId: string,

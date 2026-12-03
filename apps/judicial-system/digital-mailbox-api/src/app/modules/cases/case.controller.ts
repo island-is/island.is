@@ -241,9 +241,12 @@ export class CaseController {
     description: 'Case for given case id and authenticated user not found',
   })
   @ApiResponse({
+    status: 400,
+    description: 'Bad request, including when the appeal deadline has passed',
+  })
+  @ApiResponse({
     status: 403,
-    description:
-      'User is not allowed to submit verdict appeal or deadline has passed',
+    description: 'User is not allowed to submit verdict appeal',
   })
   @ApiLocaleQuery
   submitVerdictAppeal(
@@ -299,9 +302,12 @@ export class CaseController {
     description: 'Case for given case id and authenticated user not found',
   })
   @ApiResponse({
+    status: 400,
+    description: 'Bad request, including when the appeal deadline has passed',
+  })
+  @ApiResponse({
     status: 403,
-    description:
-      'User is not allowed to submit appeal verdict appeal or deadline has passed',
+    description: 'User is not allowed to submit appeal verdict appeal',
   })
   @ApiLocaleQuery
   submitAppealVerdictAppeal(

@@ -10,8 +10,8 @@ import {
 } from '../../case'
 import { DefendantNationalIdExistsGuard } from '../../defendant/guards/defendantNationalIdExists.guard'
 import { AppealVerdictExistsGuard } from '../guards/appealVerdictExists.guard'
-import { DefendantAppealVerdictExistsGuard } from '../guards/appealVerdictFromDefendantExists.guard'
 import { AppealVerdictOnCaseGuard } from '../guards/appealVerdictOnCase.guard'
+import { DefendantAppealVerdictExistsGuard } from '../guards/defendantAppealVerdictExists.guard'
 import { ExternalPoliceAppealVerdictExistsGuard } from '../guards/externalPoliceAppealVerdictExists.guard'
 import { InternalAppealVerdictController } from '../internalAppealVerdict.controller'
 

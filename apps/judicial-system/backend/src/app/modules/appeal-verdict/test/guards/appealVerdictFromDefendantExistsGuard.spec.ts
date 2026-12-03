@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common'
 
-import { DefendantAppealVerdictExistsGuard } from '../../guards/appealVerdictFromDefendantExists.guard'
+import { DefendantAppealVerdictExistsGuard } from '../../guards/defendantAppealVerdictExists.guard'
 
 describe('DefendantAppealVerdictExistsGuard', () => {
   const guard = new DefendantAppealVerdictExistsGuard()
