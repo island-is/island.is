@@ -2128,7 +2128,7 @@ describe('GET/POST v2/actor/actor-profiles/.from-national-id/notification-settin
       SequelizeConfigService,
       user: createCurrentUser({
         nationalId: toNationalId,
-        scope: [UserProfileScope.read],
+        scope: [UserProfileScope.read, UserProfileScope.write],
       }),
     })
 
@@ -2233,5 +2233,29 @@ describe('GET/POST v2/actor/actor-profiles/.from-national-id/notification-settin
       })
 
     expect(res.status).toEqual(400)
+  })
+
+  it('should return 403 when updating without the write scope', async () => {
+    const readOnlyApp = await setupApp({
+      AppModule,
+      SequelizeConfigService,
+      user: createCurrentUser({
+        nationalId: toNationalId,
+        scope: [UserProfileScope.read],
+      }),
+    })
+
+    const res = await request(readOnlyApp.getHttpServer())
+      .post(path)
+      .set('X-Param-From-National-Id', fromNationalId)
+      .send({
+        categories: [
+          { senderId, category: 'almennt', blocked: true, categoryLabel },
+        ],
+      })
+
+    expect(res.status).toEqual(403)
+
+    await readOnlyApp.cleanUp()
   })
 })

@@ -352,6 +352,7 @@ export class ActorUserProfileController {
   }
 
   @Post('/actor-profiles/.from-national-id/notification-settings')
+  @ActorScopes(UserProfileScope.write)
   @Documentation({
     description:
       'Blocks or unblocks notifications in the given sender categories for the delegation from the given user.',
