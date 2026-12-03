@@ -537,18 +537,6 @@ export class AppealVerdictService {
         theCase.verdictAppealCase?.appealCaseNumber ?? theCase.courtCaseNumber
       const documentName = `Dómur Landsréttar í máli ${appealCaseNumber}`
 
-      const handedOffAt =
-        locked.sentToServiceDate ?? locked.policeDeliveryAttemptedDate
-
-      if (!handedOffAt) {
-        throw new Error(
-          `Appeal verdict ${locked.id} is marked for delivery but has no send stamp`,
-        )
-      }
-
-      const orderByDate = new Date(handedOffAt)
-      orderByDate.setMonth(orderByDate.getMonth() + 2)
-
       const originalAncestorCaseId =
         await this.caseRepositoryService.findOriginalAncestorId(theCase, {
           transaction,
@@ -559,8 +547,9 @@ export class AppealVerdictService {
       // Re-read under the row lock after the S3 download. A correction that
       // committed in that gap drains the send. Committing the attempt date in
       // this same transaction means LOKE is only called once a correction can
-      // no longer clear the send stamp.
-      const sendToPolice = await this.sequelize.transaction(
+      // no longer clear the send stamp. The order-by date comes from this
+      // row, so a reconfirm during the download is the date police receive.
+      const handedOffAt = await this.sequelize.transaction(
         async (sendTransaction) => {
           const current =
             await this.appealVerdictRepositoryService.findByIdForUpdate(
@@ -569,7 +558,7 @@ export class AppealVerdictService {
             )
 
           if (!current || current.externalPoliceDocumentId) {
-            return false
+            return null
           }
 
           if (
@@ -580,26 +569,33 @@ export class AppealVerdictService {
             this.logger.info(
               `Skipping COA verdict delivery for appeal verdict ${current.id}: serviceRequirement=${current.serviceRequirement}, sentToServiceDate=${current.sentToServiceDate}`,
             )
-            return false
+            return null
           }
+
+          const attemptedAt = current.policeDeliveryAttemptedDate ?? new Date()
 
           if (!current.policeDeliveryAttemptedDate) {
             await this.appealVerdictRepositoryService.update(
               current.id,
-              { policeDeliveryAttemptedDate: new Date() },
+              { policeDeliveryAttemptedDate: attemptedAt },
               { transaction: sendTransaction },
             )
           }
 
-          return true
+          // Prefer the confirm stamp. A retry keeps that same stamp because a
+          // correction is rejected once the attempt date is set.
+          return current.sentToServiceDate ?? attemptedAt
         },
       )
 
-      if (!sendToPolice) {
+      if (!handedOffAt) {
         return { delivered: true }
       }
 
       deliveryAttemptCommitted = true
+
+      const orderByDate = new Date(handedOffAt)
+      orderByDate.setMonth(orderByDate.getMonth() + 2)
 
       const createdDocument = await this.policeService.createDocument({
         caseId: theCase.id,

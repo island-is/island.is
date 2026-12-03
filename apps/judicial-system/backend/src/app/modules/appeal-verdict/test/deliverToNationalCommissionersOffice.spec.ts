@@ -316,6 +316,34 @@ describe('InternalAppealVerdictController - Deliver appeal verdict to national c
     })
   })
 
+  describe('staff reconfirm during the download', () => {
+    const reconfirmedAt = new Date(2026, 3, 1)
+
+    beforeEach(async () => {
+      mockAppealVerdictRepositoryService.findByIdForUpdate
+        .mockResolvedValueOnce(appealVerdict)
+        .mockResolvedValueOnce({
+          ...appealVerdict,
+          sentToServiceDate: reconfirmedAt,
+        })
+      ;(mockPoliceService.createDocument as jest.Mock).mockResolvedValue({
+        externalPoliceDocumentId: uuid(),
+      })
+
+      await givenWhenThen()
+    })
+
+    it('sends the order-by date from the reconfirmed send stamp', () => {
+      expect(mockPoliceService.createDocument).toHaveBeenCalledWith(
+        expect.objectContaining({
+          documentDates: expect.arrayContaining([
+            { code: 'ORDER_BY_DATE', value: new Date(2026, 5, 1) },
+          ]),
+        }),
+      )
+    })
+  })
+
   describe('staff correct the decision after the first read and before LOKE', () => {
     let then: Then
 
