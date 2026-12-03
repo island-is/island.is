@@ -53,14 +53,7 @@ export function LinkText({
         {children}
       </Text>
       {icon && (
-        <Image
-          source={icon}
-          style={{
-            paddingBottom: 1,
-            marginLeft: 3,
-            tintColor: theme.tokens.interactive.foreground.primary,
-          }}
-        />
+        <Image source={icon} style={{ paddingBottom: 1, marginLeft: 5 }} />
       )}
     </Host>
   )

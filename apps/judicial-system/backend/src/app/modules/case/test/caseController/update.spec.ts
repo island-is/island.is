@@ -1948,6 +1948,7 @@ describe('CaseController - Update', () => {
         isSentToPrisonAdmin: false,
         isClosedWithoutEnforcement: false,
         indictmentReviewDecision: null,
+        appealVerdictReviewDecision: null,
         publicProsecutorIsRegisteredInPoliceSystem: null,
         isDrivingLicenseSuspended: null,
       }

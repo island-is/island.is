@@ -77,7 +77,13 @@ export const buildEventLogOrderCondition = (
     )
   `)
 
-export const buildHasDefendantWithNullReviewDecisionCondition = (
+// The public prosecution reviews a case twice at most: the district court
+// verdict, and the court of appeals verdict if the case went there. Each
+// review ends in a decision per defendant, in a column of its own.
+const buildHasDefendantWithNullDecisionCondition = (
+  decisionColumn:
+    | 'indictment_review_decision'
+    | 'appeal_verdict_review_decision',
   exists: boolean,
 ) =>
   Sequelize.literal(`
@@ -85,7 +91,7 @@ export const buildHasDefendantWithNullReviewDecisionCondition = (
       SELECT 1
       FROM defendant
       WHERE defendant.case_id = "Case".id
-        AND defendant.indictment_review_decision IS NULL
+        AND defendant.${decisionColumn} IS NULL
         -- Defendants whose indictment was cancelled or dismissed (completed for
         -- some) never receive a review decision, so they must not keep a case
         -- in review.
@@ -100,6 +106,26 @@ export const buildHasDefendantWithNullReviewDecisionCondition = (
         )
     )
   `)
+
+export const buildHasDefendantWithNullReviewDecisionCondition = (
+  exists: boolean,
+) =>
+  buildHasDefendantWithNullDecisionCondition(
+    'indictment_review_decision',
+    exists,
+  )
+
+// The same question of the court of appeals verdict. It says nothing about
+// whether there is such a verdict - every defendant of a case that never went
+// to the court of appeals lacks this decision - so it is only meaningful
+// beside buildHasCompletedVerdictAppealCondition.
+export const buildHasDefendantWithNullAppealVerdictReviewDecisionCondition = (
+  exists: boolean,
+) =>
+  buildHasDefendantWithNullDecisionCondition(
+    'appeal_verdict_review_decision',
+    exists,
+  )
 
 // The verdict appeal on this case has had an appeal summons sent to the court
 // of appeals. That is what opens a verdict appeal to the court: until then the
