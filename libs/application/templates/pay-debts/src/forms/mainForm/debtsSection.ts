@@ -72,6 +72,12 @@ export const debtsSection = buildSection({
           condition: (_answers, externalData) =>
             hasFetchedDebts(externalData) && hasMoreDebts(externalData),
         }),
+        buildCustomField({
+          id: 'salaryWithholdingBanner',
+          component: 'SalaryWithholdingBanner',
+          doesNotRequireAnswer: true,
+          condition: hasDebtsToPay,
+        }),
         buildInteractiveTableField({
           id: 'selectedDebts',
           condition: hasDebtsToPay,
@@ -110,7 +116,7 @@ export const debtsSection = buildSection({
               messages.table.principalHeader,
               messages.table.interestHeader,
               messages.table.costHeader,
-              { label: messages.table.invoiceHeader, link: true, width: 100 },
+              { label: messages.table.invoiceHeader, link: true, width: 110 },
             ],
             rows: (application) => {
               const downloadServiceURL = getDownloadServiceURL(application)
@@ -128,10 +134,7 @@ export const debtsSection = buildSection({
             info: (application) =>
               getDebts(application).map((debt) =>
                 debt.salaryPayerName
-                  ? {
-                      ...messages.table.salaryWithholdingInfo,
-                      values: { payerName: debt.salaryPayerName },
-                    }
+                  ? messages.table.salaryWithholdingInfo
                   : undefined,
               ),
           },

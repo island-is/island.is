@@ -37,6 +37,19 @@ export enum Roles {
   REJECTED_ASSIGNEE = 'rejectedAssignee',
 }
 
+export enum LegalDomicileOption {
+  NATIONAL_REGISTRY = 'nationalRegistry',
+  EXEMPTION = 'exemption',
+}
+
+export const EXEMPTION_REASONS = [
+  'studies',
+  'health',
+  'housing',
+  'work',
+] as const
+export type ExemptionReason = typeof EXEMPTION_REASONS[number]
+
 export const UPLOAD_ACCEPT = '.pdf,.doc,.docx,.rtf,.jpg,.jpeg,.png,.heic'
 
 export const MAX_TEXT_LENGTH = 500

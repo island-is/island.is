@@ -45,8 +45,8 @@ export const serviceSetup = (): ServiceBuilder<'judicial-system-backend'> =>
       SQS_REGION: 'eu-west-1',
       BLOCKED_API_INTEGRATION: {
         dev: '',
-        staging: 'COURT,POLICE_CASE, POLICE_DIGITAL_CASE_FILES',
-        prod: 'POLICE_DIGITAL_CASE_FILES',
+        staging: 'COURT,POLICE_CASE',
+        prod: '',
       },
       USE_MICROSOFT_GRAPH_API_FOR_COURT_ROBOT: {
         dev: 'false',
@@ -121,4 +121,21 @@ export const serviceSetup = (): ServiceBuilder<'judicial-system-backend'> =>
       min: 2,
       max: 10,
       default: 2,
+    })
+    .gracefulShutdown({
+      // The preStop sleep keeps the pod serving while it is removed from the
+      // service endpoints, so a scale-down or rollout does not refuse requests
+      // still routed to it. Prod gets a longer drain window for slow requests.
+      dev: {
+        terminationGracePeriodSeconds: 30,
+        preStopSleepSeconds: 10,
+      },
+      staging: {
+        terminationGracePeriodSeconds: 30,
+        preStopSleepSeconds: 10,
+      },
+      prod: {
+        terminationGracePeriodSeconds: 60,
+        preStopSleepSeconds: 10,
+      },
     })

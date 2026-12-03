@@ -4,12 +4,12 @@ import { AppState, Keyboard, Platform } from 'react-native'
 
 import {
   authStore,
+  isAppLockEnabled,
   isLockScreenSuppressed,
+  isInactiveHeld,
   useAuthStore,
 } from '@/stores/auth-store'
-import { isOnboarded } from '@/utils/onboarding'
 import { useIntl } from 'react-intl'
-import { config } from '../../config'
 import {
   modalScreenOptions,
   tabScreenOptions,
@@ -23,6 +23,7 @@ export default function AuthLayout() {
   const intl = useIntl()
   const router = useRouter()
   const authorizeResult = useAuthStore((s) => s.authorizeResult)
+  const nativeUser = useAuthStore((s) => s.nativeUser)
   const appStateRef = useRef(AppState.currentState)
 
   const pushLockScreen = useCallback(() => {
@@ -44,7 +45,7 @@ export default function AuthLayout() {
   // the auth layout mounts. Trust that stamp — pushing only when it's set
   // means post-login mounts (no stamp) don't re-lock the freshly-authed user.
   useEffect(() => {
-    if (!isOnboarded() || config.isTestingApp) {
+    if (!isAppLockEnabled()) {
       return
     }
     if (authStore.getState().lockScreenActivatedAt === undefined) {
@@ -61,8 +62,7 @@ export default function AuthLayout() {
         prev.lockScreenComponentId &&
         !state.lockScreenComponentId &&
         state.lockScreenActivatedAt !== undefined &&
-        isOnboarded() &&
-        !config.isTestingApp
+        isAppLockEnabled()
       ) {
         pushLockScreen()
       }
@@ -74,7 +74,7 @@ export default function AuthLayout() {
       const previousAppState = appStateRef.current
       appStateRef.current = nextAppState
 
-      if (!isOnboarded() || config.isTestingApp) {
+      if (!isAppLockEnabled()) {
         return
       }
       if (isLockScreenSuppressed()) return
@@ -101,6 +101,11 @@ export default function AuthLayout() {
         previousAppState === 'active' &&
         nextAppState === 'inactive'
       ) {
+        // The app is still in front: under a dialog it asked for, or as the
+        // lock closes.
+        if (isInactiveHeld()) {
+          return
+        }
         if (authStore.getState().lockScreenActivatedAt === undefined) {
           authStore.setState({
             lockScreenActivatedAt: Date.now(),
@@ -124,7 +129,8 @@ export default function AuthLayout() {
     return () => subscription.remove()
   }, [pushLockScreen])
 
-  if (!authorizeResult) {
+  // A locked native login has no tokens but stays in, behind the lock.
+  if (!authorizeResult && !nativeUser) {
     return <Redirect href="/login" />
   }
 
@@ -185,10 +191,9 @@ export default function AuthLayout() {
         name="(modals)/homescreen-options"
         options={{
           ...modalScreenOptions,
-          headerShown: false,
           presentation: 'formSheet',
           sheetAllowedDetents: 'fitToContents',
-          headerTitle: intl.formatMessage({ id: 'homeOptions.screenTitle' }),
+          headerTitle: intl.formatMessage({ id: 'homeOptions.heading.title' }),
         }}
       />
       <Stack.Screen
@@ -199,10 +204,26 @@ export default function AuthLayout() {
         }}
       />
       <Stack.Screen
-        name="(modals)/renew-prescription"
+        name="(modals)/electronic-id"
         options={{
           ...modalScreenOptions,
           headerTitle: '',
+        }}
+      />
+      <Stack.Screen
+        name="(modals)/health-intro"
+        options={{
+          ...modalScreenOptions,
+          headerTitle: '',
+        }}
+      />
+      <Stack.Screen
+        name="(modals)/renew-prescription"
+        options={{
+          ...modalScreenOptions,
+          headerTitle: intl.formatMessage({
+            id: 'health.prescriptions.renewalModal.title',
+          }),
         }}
       />
       <Stack.Screen

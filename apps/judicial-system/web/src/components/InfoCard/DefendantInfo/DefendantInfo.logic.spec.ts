@@ -1,3 +1,8 @@
+import faker from 'faker'
+
+import type { InstitutionUser } from '@island.is/judicial-system/types'
+import { InstitutionType, UserRole } from '@island.is/judicial-system/types'
+import type { Defendant } from '@island.is/judicial-system-web/src/graphql/schema'
 import {
   CaseIndictmentRulingDecision,
   ServiceRequirement,
@@ -6,8 +11,34 @@ import {
 import {
   getAppealExpirationInfo,
   getDefendantTagConfig,
+  getInfoCardDefender,
+  prefersAppealDefenderOnInfoCard,
 } from './DefendantInfo.logic'
 import { strings } from './DefendantInfo.strings'
+
+const defendantName = faker.name.findName()
+const defenderName = faker.name.findName()
+const appealDefenderName = faker.name.findName()
+const defenderEmail = faker.internet.email()
+const appealDefenderEmail = faker.internet.email()
+const defenderPhoneNumber = faker.phone.phoneNumber()
+const appealDefenderPhoneNumber = faker.phone.phoneNumber()
+
+const defendantWith = (overrides: Partial<Defendant>): Defendant =>
+  ({
+    id: 'defendant-id',
+    name: defendantName,
+    ...overrides,
+  } as Defendant)
+
+const userWith = (
+  role: UserRole,
+  institutionType: InstitutionType,
+): InstitutionUser =>
+  ({
+    role,
+    institution: { type: institutionType },
+  } as InstitutionUser)
 
 describe('DefendantInfo', () => {
   describe('getAdditionalDataSections', () => {
@@ -174,6 +205,72 @@ describe('DefendantInfo', () => {
       })
     })
 
+    test('should return acquitted tag from the verdict that counts', () => {
+      const tag = getDefendantTagConfig({
+        verdict: {
+          isAcquittedByPublicProsecutionOffice: false,
+          defendantHasRequestedAppeal: false,
+          isDefaultJudgement: false,
+        },
+        isAcquittedByPublicProsecutionOffice: true,
+        isPublicProsecutionOffice: true,
+      })
+
+      expect(tag).toStrictEqual({
+        key: 'acquitted',
+        label: 'Sýknudómur',
+        variant: 'darkerBlue',
+      })
+    })
+
+    test('should ignore the district court acquittal when the verdict that counts is not acquitted', () => {
+      const tag = getDefendantTagConfig({
+        verdict: {
+          isAcquittedByPublicProsecutionOffice: true,
+          defendantHasRequestedAppeal: false,
+          isDefaultJudgement: false,
+        },
+        isAcquittedByPublicProsecutionOffice: false,
+        isPublicProsecutionOffice: true,
+        indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
+      })
+
+      expect(tag).toStrictEqual({
+        key: 'verdict',
+        label: 'Dómur',
+        variant: 'darkerBlue',
+      })
+    })
+
+    test('should not return acquitted tag from the verdict that counts for other users', () => {
+      const tag = getDefendantTagConfig({
+        verdict: {
+          isAcquittedByPublicProsecutionOffice: false,
+          defendantHasRequestedAppeal: false,
+          isDefaultJudgement: false,
+        },
+        isAcquittedByPublicProsecutionOffice: true,
+        isPublicProsecutionOffice: false,
+        indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
+      })
+
+      expect(tag).toStrictEqual({
+        key: 'verdict',
+        label: 'Dómur',
+        variant: 'darkerBlue',
+      })
+    })
+
+    test('should return no acquitted tag without a verdict', () => {
+      const tag = getDefendantTagConfig({
+        verdict: null,
+        isAcquittedByPublicProsecutionOffice: true,
+        isPublicProsecutionOffice: true,
+      })
+
+      expect(tag).toBeNull()
+    })
+
     test('should return appeal requested tag for public prosecution users', () => {
       const tag = getDefendantTagConfig({
         verdict: {
@@ -297,6 +394,107 @@ describe('DefendantInfo', () => {
       })
 
       expect(tag).toBeNull()
+    })
+  })
+
+  describe('getInfoCardDefender', () => {
+    const defendant = defendantWith({
+      defenderName,
+      defenderEmail,
+      defenderPhoneNumber,
+      appealDefenderName,
+      appealDefenderEmail,
+      appealDefenderPhoneNumber,
+    })
+
+    test('prefers the appeal defender for court of appeals users', () => {
+      expect(
+        getInfoCardDefender(defendant, {
+          user: userWith(
+            UserRole.COURT_OF_APPEALS_JUDGE,
+            InstitutionType.COURT_OF_APPEALS,
+          ),
+        }),
+      ).toEqual({
+        name: appealDefenderName,
+        email: appealDefenderEmail,
+        phoneNumber: appealDefenderPhoneNumber,
+      })
+    })
+
+    test('prefers the appeal defender for public prosecution office staff', () => {
+      expect(
+        getInfoCardDefender(defendant, {
+          user: userWith(
+            UserRole.PUBLIC_PROSECUTOR_STAFF,
+            InstitutionType.PUBLIC_PROSECUTORS_OFFICE,
+          ),
+        }).name,
+      ).toBe(appealDefenderName)
+    })
+
+    test('prefers the appeal defender for public prosecutors', () => {
+      expect(
+        getInfoCardDefender(defendant, {
+          user: userWith(
+            UserRole.PROSECUTOR,
+            InstitutionType.PUBLIC_PROSECUTORS_OFFICE,
+          ),
+        }).name,
+      ).toBe(appealDefenderName)
+    })
+
+    test('keeps the district-court defender for other roles', () => {
+      expect(
+        getInfoCardDefender(defendant, {
+          user: userWith(
+            UserRole.DISTRICT_COURT_JUDGE,
+            InstitutionType.DISTRICT_COURT,
+          ),
+        }),
+      ).toEqual({
+        name: defenderName,
+        email: defenderEmail,
+        phoneNumber: defenderPhoneNumber,
+      })
+    })
+
+    test('falls back to the district-court defender when no appeal defender is set', () => {
+      expect(
+        getInfoCardDefender(
+          defendantWith({
+            defenderName,
+            defenderEmail,
+          }),
+          {
+            user: userWith(
+              UserRole.COURT_OF_APPEALS_JUDGE,
+              InstitutionType.COURT_OF_APPEALS,
+            ),
+          },
+        ).name,
+      ).toBe(defenderName)
+    })
+  })
+
+  describe('prefersAppealDefenderOnInfoCard', () => {
+    test('is true for the appeal-facing roles and false otherwise', () => {
+      expect(
+        prefersAppealDefenderOnInfoCard(
+          userWith(
+            UserRole.COURT_OF_APPEALS_ASSISTANT,
+            InstitutionType.COURT_OF_APPEALS,
+          ),
+        ),
+      ).toBe(true)
+      expect(
+        prefersAppealDefenderOnInfoCard(
+          userWith(
+            UserRole.PROSECUTOR,
+            InstitutionType.POLICE_PROSECUTORS_OFFICE,
+          ),
+        ),
+      ).toBe(false)
     })
   })
 })

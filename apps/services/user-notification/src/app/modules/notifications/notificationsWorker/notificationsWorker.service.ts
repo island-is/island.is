@@ -12,7 +12,11 @@ import {
   EinstaklingurDTONafnItar,
   NationalRegistryV3ClientService,
 } from '@island.is/clients/national-registry-v3'
-import { UserProfileDto, V2UsersApi } from '@island.is/clients/user-profile'
+import {
+  UserProfileDto,
+  UserProfileControllerFindUserProfileIncludeEnum as UserProfileInclude,
+  V2UsersApi,
+} from '@island.is/clients/user-profile'
 import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import {
@@ -33,6 +37,7 @@ import {
 import {
   HnippTemplate,
   HnippTemplatePriorityType,
+  HnippTemplateSourceType,
 } from '../dto/hnippTemplate.response'
 import { MessageProcessorService } from '../messageProcessor.service'
 import { Notification } from '../notification.model'
@@ -40,6 +45,8 @@ import { NotificationsService } from '../notifications.service'
 import { ActorNotification } from '../actor-notification.model'
 import { UserNotificationSender } from '../user-notification-sender.model'
 import {
+  DEFAULT_CATEGORY,
+  getErrorMessage,
   isValidSenderId,
   mapToLocale,
   normalizeKennitala,
@@ -137,7 +144,8 @@ export class NotificationsWorkerService {
   ) {}
 
   // Stopgap: lets users ignore notifications that are neither urgent nor
-  // actionable. Only the receiving user's own profile is consulted.
+  // actionable. Only the receiving profile's own preferences are consulted (the
+  // user's profile, or the actor profile for delegations).
   private shouldDeliverByPriority({
     profile,
     priorityType,
@@ -165,6 +173,83 @@ export class NotificationsWorkerService {
     }
 
     return shouldDeliver
+  }
+
+  /**
+   * The user's blocked categories are only needed (and fetched together with
+   * the user profile) for non-urgent notifications with a valid sender id
+   * while the feature flag is enabled.
+   */
+  private async shouldIncludeBlockedCategories({
+    nationalId,
+    senderId,
+    urgent,
+    messageId,
+  }: {
+    nationalId: string
+    senderId?: string
+    urgent?: boolean
+    messageId: string
+  }): Promise<boolean> {
+    if (urgent || !senderId) {
+      return false
+    }
+
+    if (!isValidSenderId(normalizeKennitala(senderId))) {
+      return false
+    }
+
+    try {
+      return await this.featureFlagService.getValue(
+        Features.isNotificationBlockedCategoriesEnabled,
+        false,
+        { nationalId } as User,
+      )
+    } catch (error: unknown) {
+      this.logger.warn(
+        'Failed to check blocked categories feature flag, proceeding with notification',
+        { messageId, error: getErrorMessage(error) },
+      )
+      return false
+    }
+  }
+
+  // Whether the recipient has blocked the notification's sender and category.
+  private isCategoryBlocked({
+    userProfile,
+    senderId,
+    category,
+    messageId,
+  }: {
+    userProfile?: UserProfileDto
+    senderId?: string
+    category: string | null
+    messageId: string
+  }): boolean {
+    // Only present when blocked categories were requested with the profile
+    if (!userProfile?.blockedCategories || !senderId) {
+      return false
+    }
+
+    const normalizedSenderId = normalizeKennitala(senderId)
+    // Templates without a category are presented to users as 'almennt'
+    const effectiveCategory = category ?? DEFAULT_CATEGORY
+
+    const blocked = userProfile.blockedCategories.some(
+      (blockedCategory) =>
+        blockedCategory.senderId === normalizedSenderId &&
+        blockedCategory.category === effectiveCategory,
+    )
+
+    if (blocked) {
+      this.logger.info('Notification not sent because category is blocked', {
+        messageId,
+        senderId: normalizedSenderId,
+        category: effectiveCategory,
+      })
+    }
+
+    return blocked
   }
 
   private async handleActorNotification(
@@ -253,7 +338,19 @@ export class NotificationsWorkerService {
           : Promise.resolve(undefined),
       ])
 
-    const dbRecord = await this.createActorNotificationDbRecord(args)
+    // Email only: the actor profile's preferences never affect SMS, which uses
+    // the delegate's own profile. Urgent notifications bypass the filter.
+    const shouldSendNotification = this.shouldDeliverByPriority({
+      profile: actorProfile,
+      priorityType: template.priorityType,
+      urgent: args.urgent,
+      messageId,
+    })
+
+    const dbRecord = await this.createActorNotificationDbRecord(
+      args,
+      shouldSendNotification,
+    )
 
     // Phase 1: collect all payloads (data fetching only, no queue side effects)
     const [emailPayload, smsPayload] = await Promise.all([
@@ -262,7 +359,8 @@ export class NotificationsWorkerService {
             messageId,
             nationalId: args.recipient,
             email: actorProfile.email,
-            emailNotifications: actorProfile.emailNotifications,
+            emailNotifications:
+              actorProfile.emailNotifications && shouldSendNotification,
             fullName:
               args.onBehalfOf?.name ||
               onBehalfOfNames?.fullName ||
@@ -309,6 +407,7 @@ export class NotificationsWorkerService {
 
   private async createActorNotificationDbRecord(
     args: InternalCreateHnippNotificationDto & { messageId: string },
+    wasSent = true,
   ) {
     const { messageId, ...message } = args
 
@@ -318,6 +417,9 @@ export class NotificationsWorkerService {
     })
 
     if (existing) {
+      // wasSent is deliberately not updated on retries: it records the
+      // decision made when the row was first created, even if a retry
+      // evaluates the delegate's preferences differently.
       this.logger.info(
         'actor notification with messageId already exists in db',
         {
@@ -353,6 +455,7 @@ export class NotificationsWorkerService {
         messageId,
         userNotificationId: userNotification.id,
         recipient: message.recipient,
+        wasSent,
       })
       this.logger.info('actor notification written to db', {
         messageId,
@@ -378,10 +481,39 @@ export class NotificationsWorkerService {
     let locale: Locale = 'is'
 
     if (!isCompany(nationalId)) {
-      userProfile =
-        await this.userProfileApi.userProfileControllerFindUserProfile({
-          xParamNationalId: nationalId,
+      const includeBlockedCategories =
+        await this.shouldIncludeBlockedCategories({
+          nationalId,
+          senderId: args.senderId,
+          urgent: args.urgent,
+          messageId,
         })
+
+      if (includeBlockedCategories) {
+        try {
+          userProfile =
+            await this.userProfileApi.userProfileControllerFindUserProfile({
+              xParamNationalId: nationalId,
+              include: [UserProfileInclude.NotificationSettings],
+            })
+        } catch {
+          // Fail open: blocked categories are optional, so retry with the
+          // plain profile rather than dropping the notification.
+          this.logger.warn(
+            'Failed to fetch user profile with notification settings, retrying without',
+            { messageId },
+          )
+          userProfile =
+            await this.userProfileApi.userProfileControllerFindUserProfile({
+              xParamNationalId: nationalId,
+            })
+        }
+      } else {
+        userProfile =
+          await this.userProfileApi.userProfileControllerFindUserProfile({
+            xParamNationalId: nationalId,
+          })
+      }
 
       if (!userProfile) {
         this.logger.info('No user profile found for user', { messageId })
@@ -431,12 +563,20 @@ export class NotificationsWorkerService {
     // This allows users to quickly ignore notifications that are not urgent or actionable.
     // Templates with smsDelivery ALWAYS bypass this filter for SMS only (see
     // buildSmsPayload), so wasSent describes push/email delivery.
-    const shouldSendNotification = this.shouldDeliverByPriority({
-      profile: userProfile,
-      priorityType: template.priorityType,
-      urgent: args.urgent,
-      messageId,
-    })
+    // Users can also block a sender's category; urgent notifications bypass both.
+    const shouldSendNotification =
+      this.shouldDeliverByPriority({
+        profile: userProfile,
+        priorityType: template.priorityType,
+        urgent: args.urgent,
+        messageId,
+      }) &&
+      !this.isCategoryBlocked({
+        userProfile,
+        senderId: args.senderId,
+        category: toTemplateCategory(template.hnippCategoryIs),
+        messageId,
+      })
 
     const scope = template.scope || DocumentsScope.main
     const dbRecord = await this.createUserNotificationDbRecord(
@@ -444,16 +584,18 @@ export class NotificationsWorkerService {
       scope,
       shouldSendNotification,
       template.priorityType,
+      template.sourceType,
     )
     if (dbRecord) {
-      await this.recordNotificationSender(
-        message.recipient,
-        message.senderId,
-        message.templateId,
-        toTemplateCategory(template.hnippCategoryIs),
-        template.priorityType,
+      await this.recordNotificationSender({
+        recipient: message.recipient,
+        senderId: message.senderId,
+        templateId: message.templateId,
+        category: toTemplateCategory(template.hnippCategoryIs),
+        priorityType: template.priorityType,
+        sourceType: template.sourceType,
         messageId,
-      )
+      })
     }
 
     // Phase 1: collect all payloads (data fetching only, no queue side effects)
@@ -797,6 +939,7 @@ export class NotificationsWorkerService {
     scope: string,
     wasSent: boolean,
     priorityType: HnippTemplatePriorityType,
+    sourceType: HnippTemplateSourceType,
   ) {
     const { messageId, ...message } = args
     const existing = await this.notificationModel.findOne({
@@ -821,6 +964,8 @@ export class NotificationsWorkerService {
         scope,
         wasSent,
         priorityType,
+        sourceType,
+        deadline: message.deadline ? new Date(message.deadline) : null,
       })
       this.logger.info('notification written to db', {
         messageId,
@@ -862,22 +1007,31 @@ export class NotificationsWorkerService {
     }
   }
 
-  private async recordNotificationSender(
-    recipient: string,
-    senderId: string | undefined,
-    templateId: string,
-    category: string | null,
-    priorityType: HnippTemplatePriorityType,
-    messageId: string,
-  ): Promise<void> {
+  private async recordNotificationSender({
+    recipient,
+    senderId,
+    templateId,
+    category,
+    priorityType,
+    sourceType,
+    messageId,
+  }: {
+    recipient: string
+    senderId: string | undefined
+    templateId: string
+    category: string | null
+    priorityType: HnippTemplatePriorityType
+    sourceType: HnippTemplateSourceType
+    messageId: string
+  }): Promise<void> {
     const normalizedSenderId = senderId ? normalizeKennitala(senderId) : ''
     if (!isValidSenderId(normalizedSenderId)) {
       return
     }
 
     try {
-      // Keep the latest category and priority type, since a template can
-      // change them
+      // Keep the latest category, priority type and source type, since a
+      // template can change them
       await this.userNotificationSenderModel.bulkCreate(
         [
           {
@@ -886,11 +1040,12 @@ export class NotificationsWorkerService {
             templateId,
             category,
             priorityType: priorityType ?? null,
+            sourceType: sourceType ?? null,
           },
         ],
         {
           conflictAttributes: ['recipient', 'senderId', 'templateId'],
-          updateOnDuplicate: ['category', 'priorityType'],
+          updateOnDuplicate: ['category', 'priorityType', 'sourceType'],
         },
       )
     } catch (error) {
@@ -994,6 +1149,7 @@ export class NotificationsWorkerService {
               senderId: message.senderId,
               messageId: messageId,
               urgent: message.urgent,
+              deadline: message.deadline,
             },
             message.recipient,
           )

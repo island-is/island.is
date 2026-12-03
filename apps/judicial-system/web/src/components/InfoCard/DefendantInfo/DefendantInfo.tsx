@@ -12,6 +12,8 @@ import {
 } from '@island.is/judicial-system/formatters'
 import { isPublicProsecutionOfficeUser } from '@island.is/judicial-system/types'
 import { core } from '@island.is/judicial-system-web/messages'
+import { isAcquittedByPublicProsecutionOffice } from '@island.is/judicial-system-web/src/components/Cards/VerdictTimelineCard/VerdictTimelineCard.logic'
+import type { WorkingCase } from '@island.is/judicial-system-web/src/components/FormProvider/FormProvider'
 import RenderPersonalData from '@island.is/judicial-system-web/src/components/InfoCard/RenderPersonalInfo/RenderPersonalInfo'
 import { strings as infoCardStrings } from '@island.is/judicial-system-web/src/components/InfoCard/useInfoCardItems.strings'
 import { link } from '@island.is/judicial-system-web/src/components/MarkdownWrapper/MarkdownWrapper.css'
@@ -28,6 +30,7 @@ import { stack } from '@island.is/judicial-system-web/src/utils/styles/recipes.c
 import {
   getAppealExpirationInfo,
   getDefendantTagConfig,
+  getInfoCardDefender,
   getVerdictViewDateText,
 } from './DefendantInfo.logic'
 import { strings } from './DefendantInfo.strings'
@@ -50,6 +53,7 @@ interface DefendantInfoProps {
   defender?: Defender
   displayOpenCaseReference?: boolean
   indictmentRulingDecision?: CaseIndictmentRulingDecision | null
+  verdictAppealCase?: WorkingCase['verdictAppealCase']
 }
 
 const ConnectedCasesInfo = ({
@@ -116,19 +120,33 @@ export const DefendantInfo: FC<DefendantInfoProps> = (props) => {
     displayOpenCaseReference,
     defender,
     indictmentRulingDecision,
+    verdictAppealCase,
   } = props
   const { formatMessage } = useIntl()
   const { user } = useContext(UserContext)
-  const hasDefender = defendant.defenderName || defender?.name
+  const displayedDefender = getInfoCardDefender(defendant, {
+    user,
+    fallback: {
+      name: defender?.name,
+      email: defender?.email,
+      phoneNumber: defender?.phoneNumber,
+    },
+  })
+  const hasDefender = Boolean(
+    displayedDefender.name ||
+      displayedDefender.email ||
+      displayedDefender.phoneNumber,
+  )
   const defenderLabel =
     defender?.sessionArrangement ===
     SessionArrangements.ALL_PRESENT_SPOKESPERSON
       ? strings.spokesperson
       : strings.defender
-  const defenderName = defendant.defenderName || defender?.name
-  const defenderEmail = defendant.defenderEmail || defender?.email
-  const defenderPhoneNumber =
-    defendant.defenderPhoneNumber || defender?.phoneNumber
+  const {
+    name: defenderName,
+    email: defenderEmail,
+    phoneNumber: defenderPhoneNumber,
+  } = displayedDefender
 
   const appealExpirationInfo = getAppealExpirationInfo({
     verdictAppealDeadline: defendant.verdictAppealDeadline,
@@ -138,6 +156,10 @@ export const DefendantInfo: FC<DefendantInfoProps> = (props) => {
 
   const defendantTagConfig = getDefendantTagConfig({
     verdict: defendant.verdict,
+    isAcquittedByPublicProsecutionOffice: isAcquittedByPublicProsecutionOffice(
+      { verdictAppealCase },
+      defendant,
+    ),
     isPublicProsecutionOffice: isPublicProsecutionOfficeUser(user),
     indictmentRulingDecision,
     isClosedWithoutEnforcement: defendant.isClosedWithoutEnforcement,

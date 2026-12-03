@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react'
 import { Animated, View } from 'react-native'
 import styled from 'styled-components/native'
-import { dynamicColor, spacing } from '../../utils'
+import { spacing, token } from '../../utils'
 import { font } from '../../utils/font'
 
 const Host = styled.View`
@@ -35,10 +35,7 @@ const AnimatedCircle = styled(Animated.View)`
   height: ${spacing(1)};
   width: ${spacing(1)};
   border-radius: ${({ theme }) => theme.border.radius.large};
-  background-color: ${dynamicColor(({ theme }) => ({
-    light: theme.color.blue400,
-    dark: theme.color.blue600,
-  }))};
+  background-color: ${token((t) => t.background.brand)};
 `
 
 interface LoaderProps {
@@ -46,6 +43,15 @@ interface LoaderProps {
 }
 
 export function Loader({ text }: LoaderProps) {
+  return (
+    <Host>
+      <View>{text && <Text>{text}</Text>}</View>
+      <LoadingDots />
+    </Host>
+  )
+}
+
+export function LoadingDots() {
   const animRef = useRef<Animated.CompositeAnimation>(undefined)
   const scales = useRef<Animated.Value[]>([
     new Animated.Value(0),
@@ -115,13 +121,10 @@ export function Loader({ text }: LoaderProps) {
   }
 
   return (
-    <Host>
-      <View>{text && <Text>{text}</Text>}</View>
-      <Wrapper>
-        {renderCircle(0)}
-        {renderCircle(1)}
-        {renderCircle(2)}
-      </Wrapper>
-    </Host>
+    <Wrapper>
+      {renderCircle(0)}
+      {renderCircle(1)}
+      {renderCircle(2)}
+    </Wrapper>
   )
 }

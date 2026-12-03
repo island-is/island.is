@@ -5,20 +5,30 @@ import userEvent from '@testing-library/user-event'
 import { Feature } from '@island.is/judicial-system/types'
 import type { WorkingCase } from '@island.is/judicial-system-web/src/components'
 import { FeatureContext } from '@island.is/judicial-system-web/src/components/FeatureProvider/FeatureProvider'
-import type { Defendant } from '@island.is/judicial-system-web/src/graphql/schema'
+import { UserContext } from '@island.is/judicial-system-web/src/components/UserProvider/UserProvider'
+import type {
+  Defendant,
+  User,
+} from '@island.is/judicial-system-web/src/graphql/schema'
 import {
+  AppealCaseState,
   AppealCaseTransition,
+  AppealEventType,
   CaseIndictmentRulingDecision,
   CaseState,
   CaseType,
+  InstitutionType,
+  ServiceRequirement,
   UserRole,
 } from '@island.is/judicial-system-web/src/graphql/schema'
-import { mockCase } from '@island.is/judicial-system-web/src/utils/mocks'
+import {
+  mockCase,
+  mockUser,
+} from '@island.is/judicial-system-web/src/utils/mocks'
 import {
   ApolloProviderWrapper,
   FormContextWrapper,
   IntlProviderWrapper,
-  UserContextWrapper,
 } from '@island.is/judicial-system-web/src/utils/testHelpers'
 import { toast } from '@island.is/judicial-system-web/src/utils/toast'
 
@@ -92,6 +102,16 @@ jest.mock('../../../utils/hooks/useAppealCase', () => ({
   }),
 }))
 
+const mockSetAndSendAppealVerdictAcquittalToServer = jest.fn()
+
+jest.mock('../../../utils/hooks/useAppealVerdict', () => ({
+  __esModule: true,
+  default: () => ({
+    setAndSendAppealVerdictAcquittalToServer:
+      mockSetAndSendAppealVerdictAcquittalToServer,
+  }),
+}))
+
 const mockPush = jest.fn()
 
 jest.mock('next/router', () => ({
@@ -125,13 +145,14 @@ describe('VerdictTimelineCard', () => {
     {
       features = [] as Feature[],
       caseOverrides = {} as Partial<WorkingCase>,
+      user = mockUser(UserRole.PUBLIC_PROSECUTOR_STAFF) as User,
     } = {},
   ) => {
     return render(
       <IntlProviderWrapper>
         <ApolloProviderWrapper>
           <FeatureContext.Provider value={{ features, isLoading: false }}>
-            <UserContextWrapper userRole={UserRole.PUBLIC_PROSECUTOR_STAFF}>
+            <UserContext.Provider value={{ user }}>
               <FormContextWrapper
                 theCase={{
                   ...mockCase(CaseType.INDICTMENT),
@@ -148,7 +169,7 @@ describe('VerdictTimelineCard', () => {
                 {/* Modals portal into this container, normally supplied by PageLayout */}
                 <div id="modal" />
               </FormContextWrapper>
-            </UserContextWrapper>
+            </UserContext.Provider>
           </FeatureContext.Provider>
         </ApolloProviderWrapper>
       </IntlProviderWrapper>,
@@ -177,6 +198,101 @@ describe('VerdictTimelineCard', () => {
 
     expect(await screen.findByText(name)).toBeInTheDocument()
     expect(await screen.findByText('Dómur')).toBeInTheDocument()
+  })
+
+  it('shows the Landsréttur service decision on the card once confirmed', async () => {
+    const defendant = {
+      ...mockDefendant,
+      appealVerdicts: [
+        {
+          id: 'appeal_verdict_id',
+          defendantId: mockDefendant.id,
+          serviceRequirement: ServiceRequirement.REQUIRED,
+          serviceDecisionConfirmedDate: '2026-08-17T10:05:00.000Z',
+        },
+      ],
+    } as Defendant
+
+    renderComponent(defendant)
+
+    expect(
+      await screen.findByText(
+        '• Dómur Landsréttar: Birta skal dómfellda dóminn',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the confirmed Landsréttur service decision to public prosecutors', async () => {
+    const defendant = {
+      ...mockDefendant,
+      appealVerdicts: [
+        {
+          id: 'appeal_verdict_id',
+          defendantId: mockDefendant.id,
+          serviceRequirement: ServiceRequirement.REQUIRED,
+          serviceDecisionConfirmedDate: '2026-08-17T10:05:00.000Z',
+        },
+      ],
+    } as Defendant
+    const publicProsecutor = {
+      ...mockUser(UserRole.PROSECUTOR),
+      institution: {
+        ...mockUser(UserRole.PUBLIC_PROSECUTOR_STAFF).institution,
+      },
+    } as User
+
+    renderComponent(defendant, CaseIndictmentRulingDecision.RULING, true, {
+      user: publicProsecutor,
+    })
+
+    expect(
+      await screen.findByText(
+        '• Dómur Landsréttar: Birta skal dómfellda dóminn',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('hides an unconfirmed Landsréttur service decision from the card', async () => {
+    const defendant = {
+      ...mockDefendant,
+      appealVerdicts: [
+        {
+          id: 'appeal_verdict_id',
+          defendantId: mockDefendant.id,
+          serviceRequirement: ServiceRequirement.REQUIRED,
+        },
+      ],
+    } as Defendant
+
+    renderComponent(defendant)
+
+    expect(await screen.findByText(name)).toBeInTheDocument()
+    expect(
+      screen.queryByText('• Dómur Landsréttar: Birta skal dómfellda dóminn'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('hides the confirmed Landsréttur service decision from defenders', async () => {
+    const defendant = {
+      ...mockDefendant,
+      appealVerdicts: [
+        {
+          id: 'appeal_verdict_id',
+          defendantId: mockDefendant.id,
+          serviceRequirement: ServiceRequirement.REQUIRED,
+          serviceDecisionConfirmedDate: '2026-08-17T10:05:00.000Z',
+        },
+      ],
+    } as Defendant
+
+    renderComponent(defendant, CaseIndictmentRulingDecision.RULING, true, {
+      user: mockUser(UserRole.DEFENDER) as User,
+    })
+
+    expect(await screen.findByText(name)).toBeInTheDocument()
+    expect(
+      screen.queryByText('• Dómur Landsréttar: Birta skal dómfellda dóminn'),
+    ).not.toBeInTheDocument()
   })
 
   it('shows appeal and service date pickers when conditions are met', async () => {
@@ -646,6 +762,40 @@ describe('VerdictTimelineCard', () => {
       expect(screen.queryByText('Afturkalla áfrýjun')).not.toBeInTheDocument()
     })
 
+    // A public prosecution prosecutor is sent to this card once a verdict
+    // appeal stands. The prosecution withdraws its appeal by changing the
+    // review decision, and the defendant's appeal is not the prosecutor's to
+    // withdraw, so the action is not offered.
+    it('offers no withdrawal to a public prosecution prosecutor', async () => {
+      const prosecutor = mockUser(UserRole.PROSECUTOR)
+
+      renderComponent(
+        appealedDefendant,
+        CaseIndictmentRulingDecision.RULING,
+        true,
+        {
+          features: [Feature.INDICTMENT_APPEAL],
+          caseOverrides: {
+            verdictAppealCase: { id: 'verdict_appeal_case_id' },
+          },
+          user: {
+            ...prosecutor,
+            institution: {
+              ...prosecutor.institution,
+              type: InstitutionType.PUBLIC_PROSECUTORS_OFFICE,
+            },
+          } as User,
+        },
+      )
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: `Valmynd fyrir ${name}` }),
+      )
+
+      expect(await screen.findByText('Skráð í LÖKE')).toBeInTheDocument()
+      expect(screen.queryByText('Afturkalla áfrýjun')).not.toBeInTheDocument()
+    })
+
     // An appeal date stamped before appeal cases existed has nothing to
     // withdraw on; it is cleared on the verdict as before, without a modal.
     it('clears the verdict date directly when there is no appeal case', async () => {
@@ -660,6 +810,196 @@ describe('VerdictTimelineCard', () => {
         screen.queryByRole('button', { name: 'Afturkalla' }),
       ).not.toBeInTheDocument()
       expect(mockTransitionAppealCase).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('prosecution statement deadline', () => {
+    const servedDefendant = {
+      ...mockDefendant,
+      verdict: {
+        serviceRequirement: 'NOT_REQUIRED',
+        serviceDate: '2026-05-01T00:00:00.000Z',
+      },
+    } as Defendant
+
+    it('shows the prosecution statement deadline on a standing appeal card', async () => {
+      renderComponent(
+        servedDefendant,
+        CaseIndictmentRulingDecision.RULING,
+        true,
+        {
+          caseOverrides: {
+            verdictAppealCase: {
+              id: 'verdict_appeal_case_id',
+              appealState: AppealCaseState.RECEIVED,
+              appealEventLogs: [
+                {
+                  id: 'event_id',
+                  created: '2026-05-25T10:00:00.000Z',
+                  eventType: AppealEventType.APPEALED,
+                  defendantId: mockDefendant.id,
+                  userRole: UserRole.PROSECUTOR,
+                },
+              ],
+              statementDeadlines: [
+                {
+                  id: 'prosecution_deadline',
+                  deadline: '2026-09-14T00:00:00.000Z',
+                  isExpired: false,
+                },
+              ],
+            },
+          },
+        },
+      )
+
+      expect(
+        await screen.findByText((content) =>
+          content.includes(
+            'Frestur til að skila greinargerð er til 14.09.2026',
+          ),
+        ),
+      ).toBeInTheDocument()
+    })
+
+    it('does not show the prosecution statement deadline for a defendant outside the appeal', async () => {
+      renderComponent(
+        servedDefendant,
+        CaseIndictmentRulingDecision.RULING,
+        true,
+        {
+          caseOverrides: {
+            verdictAppealCase: {
+              id: 'verdict_appeal_case_id',
+              appealState: AppealCaseState.RECEIVED,
+              appealEventLogs: [
+                {
+                  id: 'event_id',
+                  created: '2026-05-25T10:00:00.000Z',
+                  eventType: AppealEventType.APPEALED,
+                  defendantId: 'other_defendant',
+                  userRole: UserRole.PROSECUTOR,
+                },
+              ],
+              statementDeadlines: [
+                {
+                  id: 'prosecution_deadline',
+                  deadline: '2026-09-14T00:00:00.000Z',
+                  isExpired: false,
+                },
+              ],
+            },
+          },
+        },
+      )
+
+      expect(await screen.findByText(name)).toBeInTheDocument()
+      expect(
+        screen.queryByText((content) =>
+          content.includes(
+            'Frestur til að skila greinargerð er til 14.09.2026',
+          ),
+        ),
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  describe('recording an acquittal', () => {
+    const appellantDefendant = (
+      districtAcquitted: boolean,
+      appealAcquitted?: boolean,
+    ) =>
+      ({
+        ...mockDefendant,
+        verdict: {
+          id: 'verdict_id',
+          isAcquittedByPublicProsecutionOffice: districtAcquitted,
+        },
+        appealVerdicts:
+          appealAcquitted === undefined
+            ? []
+            : [
+                {
+                  id: 'appeal_verdict_id',
+                  isAcquittedByPublicProsecutionOffice: appealAcquitted,
+                },
+              ],
+      } as Defendant)
+
+    const completedAppeal = {
+      verdictAppealCase: {
+        id: 'verdict_appeal_case_id',
+        appealState: AppealCaseState.COMPLETED,
+        appealEventLogs: [
+          {
+            id: 'appealed',
+            created: '2026-09-01T10:00:00.000Z',
+            eventType: AppealEventType.APPEALED,
+            defendantId: mockDefendant.id,
+            userRole: UserRole.DEFENDER,
+          },
+        ],
+      },
+    }
+
+    const openMenu = async () =>
+      userEvent.click(
+        await screen.findByRole('button', { name: `Valmynd fyrir ${name}` }),
+      )
+
+    it('reads and writes the district court verdict without a completed appeal', async () => {
+      renderComponent(appellantDefendant(true))
+
+      await openMenu()
+
+      expect(await screen.findByText('Afskrá sýknudóm')).toBeInTheDocument()
+      expect(screen.queryByText('Senda til fullnustu')).not.toBeInTheDocument()
+
+      await userEvent.click(screen.getByText('Afskrá sýknudóm'))
+
+      expect(
+        mockSetAndSendAppealVerdictAcquittalToServer,
+      ).not.toHaveBeenCalled()
+    })
+
+    it('reads the court of appeals verdict once it counts', async () => {
+      renderComponent(
+        appellantDefendant(true, false),
+        CaseIndictmentRulingDecision.RULING,
+        true,
+        { caseOverrides: completedAppeal },
+      )
+
+      await openMenu()
+
+      expect(await screen.findByText('Skrá sýknudóm')).toBeInTheDocument()
+      expect(screen.queryByText('Afskrá sýknudóm')).not.toBeInTheDocument()
+      expect(await screen.findByText('Skrá áfrýjunarleyfi')).toBeInTheDocument()
+    })
+
+    it('writes the court of appeals verdict once it counts', async () => {
+      renderComponent(
+        appellantDefendant(false, true),
+        CaseIndictmentRulingDecision.RULING,
+        true,
+        { caseOverrides: completedAppeal },
+      )
+
+      await openMenu()
+
+      expect(await screen.findByText('Afskrá sýknudóm')).toBeInTheDocument()
+      expect(screen.queryByText('Skrá áfrýjunarleyfi')).not.toBeInTheDocument()
+
+      await userEvent.click(screen.getByText('Afskrá sýknudóm'))
+
+      expect(mockSetAndSendAppealVerdictAcquittalToServer).toHaveBeenCalledWith(
+        {
+          caseId: mockCase(CaseType.INDICTMENT).id,
+          defendantId: mockDefendant.id,
+          isAcquittedByPublicProsecutionOffice: false,
+        },
+        expect.any(Function),
+      )
     })
   })
 })

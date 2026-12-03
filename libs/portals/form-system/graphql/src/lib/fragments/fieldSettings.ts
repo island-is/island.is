@@ -15,6 +15,7 @@ export const FieldSettingsFragment = gql`
     maxDateDaysFromToday
     minAmount
     maxAmount
+    fieldsToSum
     year
     hasLink
     url
@@ -37,7 +38,9 @@ export const FieldSettingsFragment = gql`
     applicantType
     assetType
     familyType
-    hasDescription
+    subLabel {
+      ...LanguageFields
+    }
     isAddressRequired
     isPhoneRequired
     isEmailRequired

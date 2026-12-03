@@ -6,6 +6,7 @@ import {
 import { ApiPropertyOptional } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
 import {
+  IsArray,
   IsBoolean,
   IsDateString,
   IsInt,
@@ -71,6 +72,12 @@ export class FieldSettings {
   @IsNumber()
   @ApiPropertyOptional({ type: Number })
   maxAmount?: number
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @ApiPropertyOptional({ type: [String], nullable: true })
+  fieldsToSum?: string[] | null
 
   @IsOptional()
   @IsNumber()
@@ -159,9 +166,10 @@ export class FieldSettings {
   familyType?: string
 
   @IsOptional()
-  @IsBoolean()
-  @ApiPropertyOptional({ type: Boolean })
-  hasDescription?: boolean
+  @ValidateNested()
+  @Type(() => LanguageType)
+  @ApiPropertyOptional({ type: LanguageType })
+  subLabel?: LanguageType
 
   @IsOptional()
   @IsBoolean()

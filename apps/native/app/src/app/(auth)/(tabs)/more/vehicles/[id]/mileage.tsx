@@ -6,10 +6,10 @@ import { useLocalSearchParams } from 'expo-router'
 import {
   Button,
   Divider,
-  Problem,
+  StatusMessage,
   TextField,
   Typography,
-  useDynamicColor,
+  useTokenColor,
 } from '@/ui'
 import externalLinkIcon from '@/assets/icons/external-link.png'
 import {
@@ -52,7 +52,7 @@ export default function VehicleMileageScreen() {
   const { id } = params
 
   const intl = useIntl()
-  const dynamicColor = useDynamicColor()
+  const tokenColor = useTokenColor()
   const { openBrowser } = useBrowser()
   const [input, setInput] = useState('')
 
@@ -258,7 +258,9 @@ export default function VehicleMileageScreen() {
     <>
       <StackScreen
         closeable
-        options={{ title: '' }}
+        options={{
+          title: intl.formatMessage({ id: 'vehicles.registerMileage' }),
+        }}
         networkStatus={[res.networkStatus, info.networkStatus]}
       />
       <FlatList
@@ -292,12 +294,6 @@ export default function VehicleMileageScreen() {
         keyExtractor={(item, index) => String(item.internalId ?? index)}
         ListHeaderComponent={
           <View key="list-header">
-            <Typography
-              variant="heading3"
-              style={{ marginTop: 8, marginBottom: 16 }}
-            >
-              {intl.formatMessage({ id: 'vehicles.registerMileage' })}
-            </Typography>
             <View style={{ marginBottom: 16 }}>
               <Typography variant="heading5">{vehicle.type}</Typography>
               <Typography variant="body">
@@ -311,10 +307,9 @@ export default function VehicleMileageScreen() {
                 placeholder={intl.formatMessage({
                   id: 'vehicle.mileage.inputPlaceholder',
                 })}
-                placeholderTextColor={dynamicColor({
-                  light: '#999999',
-                  dark: '#999999',
-                })}
+                placeholderTextColor={tokenColor(
+                  (t) => t.foreground.primaryMinimal,
+                )}
                 label={intl.formatMessage({
                   id: 'vehicle.mileage.inputLabel',
                 })}
@@ -384,7 +379,9 @@ export default function VehicleMileageScreen() {
           </View>
         }
         style={{ flex: 1, margin: 16, marginTop: 0 }}
-        ListFooterComponent={res.error ? <Problem error={res.error} /> : null}
+        ListFooterComponent={
+          res.error ? <StatusMessage error={res.error} /> : null
+        }
       />
     </>
   )

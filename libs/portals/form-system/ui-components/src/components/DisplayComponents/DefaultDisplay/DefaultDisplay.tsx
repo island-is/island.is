@@ -1,5 +1,5 @@
 import { FormSystemField } from '@island.is/api/schema'
-import { FieldTypesEnum } from '@island.is/form-system/enums'
+import { FieldTypesEnum, formatFormNumber } from '@island.is/form-system/shared'
 import { Box, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { m } from '../../../lib/messages'
@@ -48,6 +48,11 @@ export const DefaultDisplay = ({
     item.fieldType === FieldTypesEnum.RADIO_BUTTONS
   ) {
     displayValue = value?.json?.label?.[lang] ?? ''
+  } else if (
+    item.fieldType === FieldTypesEnum.NUMBERBOX &&
+    typeof extracted === 'number'
+  ) {
+    displayValue = formatFormNumber(extracted, lang)
   } else {
     displayValue =
       extracted == null
@@ -55,6 +60,14 @@ export const DefaultDisplay = ({
         : typeof extracted === 'object'
         ? JSON.stringify(extracted)
         : String(extracted)
+  }
+
+  if (
+    displayValue.trim() !== '' &&
+    (item.fieldType === FieldTypesEnum.ISK_NUMBERBOX ||
+      item.fieldType === FieldTypesEnum.ISK_SUMBOX)
+  ) {
+    displayValue += ' kr.'
   }
 
   return (

@@ -1,3 +1,4 @@
+import { applyCase } from 'beygla/strict'
 import { format, isValid, parseISO } from 'date-fns' // eslint-disable-line no-restricted-imports
 // Importing 'is' directly from date-fns/locale/is has caused unexpected problems
 import { is } from 'date-fns/locale' // eslint-disable-line no-restricted-imports
@@ -52,6 +53,121 @@ export const formatRulingOrderPronouncedOrallyName = (
 export const stripPdfExtension = (
   fileName: string | null | undefined,
 ): string => (fileName ?? '').replace(/\.pdf$/i, '')
+
+/**
+ * Download / zip entry name for a case file.
+ * Prefer the edited display name, but keep the original file extension when
+ * the display name has none (rename UI often strips ".pdf").
+ */
+export const caseFileDownloadName = (
+  name: string,
+  userGeneratedFilename?: string | null,
+): string => {
+  const display = userGeneratedFilename?.trim()
+
+  if (!display) {
+    return name
+  }
+
+  const extensionMatch = /\.[^.]+$/.exec(name)
+
+  if (!extensionMatch) {
+    return display
+  }
+
+  const extension = extensionMatch[0]
+
+  if (display.toLowerCase().endsWith(extension.toLowerCase())) {
+    return display
+  }
+
+  return `${display}${extension}`
+}
+
+// Built without a regex-literal \x00-\x1F range so eslint no-control-regex passes.
+const WINDOWS_ILLEGAL_FILENAME_CHARS = new RegExp(
+  `[<>:"|?*${String.fromCharCode(0)}-${String.fromCharCode(31)}]`,
+  'g',
+)
+
+// Windows reserves these basenames in every directory (with or without extension).
+const WINDOWS_RESERVED_DEVICE_NAMES = new Set([
+  'CON',
+  'PRN',
+  'AUX',
+  'NUL',
+  'COM1',
+  'COM2',
+  'COM3',
+  'COM4',
+  'COM5',
+  'COM6',
+  'COM7',
+  'COM8',
+  'COM9',
+  'LPT1',
+  'LPT2',
+  'LPT3',
+  'LPT4',
+  'LPT5',
+  'LPT6',
+  'LPT7',
+  'LPT8',
+  'LPT9',
+])
+
+/**
+ * Keep a zip entry as a single path segment so unzip cannot write outside the
+ * extraction directory via `/`, `\` or `..` in a renamed display name.
+ * Also replace characters Windows does not allow in file names, and avoid
+ * reserved device basenames that Windows cannot extract (CON, LPT1, …).
+ */
+export const sanitizeZipEntryName = (name: string): string => {
+  const flattened = name
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter((segment) => segment !== '' && segment !== '.' && segment !== '..')
+    .join('_')
+
+  const cleaned = flattened
+    .replace(WINDOWS_ILLEGAL_FILENAME_CHARS, '_')
+    .replace(/[. ]+$/, '')
+
+  if (!cleaned) {
+    return 'file'
+  }
+
+  const extensionMatch = /\.[^.]+$/.exec(cleaned)
+  const extension = extensionMatch?.[0] ?? ''
+  const stem = extension ? cleaned.slice(0, -extension.length) : cleaned
+
+  if (WINDOWS_RESERVED_DEVICE_NAMES.has(stem.toUpperCase())) {
+    return `_${cleaned}`
+  }
+
+  return cleaned
+}
+
+const NON_PRINTABLE_ASCII = /[^\x20-\x7E]/g
+const BACKSLASH = /\\/g
+const DOUBLE_QUOTE = /"/g
+const RFC_8187_UNSAFE = /['()*]/g
+
+/** S3 ResponseContentDisposition value so Save-as uses the display filename. */
+export const buildInlineContentDisposition = (filename: string): string => {
+  // Quoted-string fallback: escape \ then " so \" cannot end the token early.
+  const fallback = filename
+    .replace(NON_PRINTABLE_ASCII, '_')
+    .replace(BACKSLASH, '\\\\')
+    .replace(DOUBLE_QUOTE, '\\"')
+  // RFC 8187 attr-char excludes ' ( ) *; encodeURIComponent leaves them.
+  const encoded = encodeURIComponent(filename).replace(
+    RFC_8187_UNSAFE,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  )
+
+  return `inline; filename="${fallback}"; filename*=UTF-8''${encoded}`
+}
 
 export const formatDate = (
   date: Date | string | undefined | null,
@@ -211,6 +327,7 @@ export const getRoleTitleFromCaseFileCategory = (
     independentDefendant?: string
     civilClaimantSpokesperson?: string
     civilClaimantLegalSpokesperson?: string
+    court?: string
     notRegistered?: string
   },
 ) => {
@@ -225,6 +342,8 @@ export const getRoleTitleFromCaseFileCategory = (
       return overrides?.civilClaimantSpokesperson ?? 'Réttargæslumaður'
     case CaseFileCategory.CIVIL_CLAIMANT_LEGAL_SPOKESPERSON_CASE_FILE:
       return overrides?.civilClaimantLegalSpokesperson ?? 'Lögmaður'
+    case CaseFileCategory.COURT_CASE_FILE:
+      return overrides?.court ?? 'Dómari'
     default:
       return overrides?.notRegistered ?? 'Ekki skráð'
   }
@@ -582,6 +701,67 @@ export const getWordByGender = (
     default:
       return null
   }
+}
+
+/**
+ * Joins defendant names the way appeal documents list them: one name alone,
+ * two or more as "A, B og C".
+ */
+export const formatAppealDefendantNames = (
+  names: (string | undefined | null)[],
+): string =>
+  enumerate(
+    names.filter(
+      (name): name is string =>
+        name !== undefined && name !== null && name !== '',
+    ),
+    'og',
+  )
+
+type AppealCaseNameOptions = {
+  /**
+   * Decline each nominative person name into þágufall via Beygla before
+   * joining. Use for fallbacks that should match the summons form prefill.
+   * Leave off when the names are already declined or are abbreviated strings
+   * such as "Jón Jónsson o.fl.".
+   */
+  decline?: boolean
+}
+
+/**
+ * Style-of-cause for an indictment appeal: "Ákæruvaldið gegn …". Used as the
+ * stored case name prefill and as the fallback when an older appeal has none.
+ */
+export const formatAppealCaseName = (
+  names: (string | undefined | null)[],
+  options?: AppealCaseNameOptions,
+): string => {
+  // Decline nominative names into þágufall so "gegn …" reads correctly.
+  const prepared = options?.decline
+    ? names.map((name) => (name ? applyCase('þgf', name) : name))
+    : names
+  const against = formatAppealDefendantNames(prepared)
+
+  return against ? `Ákæruvaldið gegn ${against}` : ''
+}
+
+/**
+ * Prefer a stored appeal case name; otherwise build the style-of-cause from
+ * the defendant names (optionally declined into þágufall). Returns an empty
+ * string when neither a stored name nor any defendant name is available.
+ */
+export const resolveAppealCaseName = (
+  caseName: string | undefined | null,
+  defendantNames: (string | undefined | null)[],
+  options?: AppealCaseNameOptions,
+): string => {
+  const trimmed = caseName?.trim()
+
+  if (trimmed) {
+    return trimmed
+  }
+
+  return formatAppealCaseName(defendantNames, options)
 }
 
 // þgf to dómur

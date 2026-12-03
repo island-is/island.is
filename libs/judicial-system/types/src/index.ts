@@ -13,7 +13,9 @@ export {
   isSuccessfulServiceStatus,
   isSuccessfulVerdictServiceStatus,
   isFailedServiceStatus,
+  isDefenderOfRequestCaseDefendant,
   IndictmentCaseReviewDecision,
+  AppealVerdictReviewDecision,
 } from './lib/defendant'
 
 export {
@@ -29,6 +31,7 @@ export { CourtSessionStringType } from './lib/courtSessionString'
 export {
   isSubpoenaInfoChanged,
   isVerdictInfoChanged,
+  DocumentDeliveryReceiverType,
   DocumentDeliverySupplementCode,
   DocumentDeliveryMethod,
   getServiceDateFromSupplements,
@@ -88,16 +91,22 @@ export {
   AppealCaseRulingDecision,
   AppealCaseTransition,
   AppealCaseType,
+  AppealRulingType,
   appealCorrectionLock,
   AppealDecisionPartyRole,
   getStatementDeadline,
   CaseAppealDecision,
+  VerdictAppealStatus,
   APPEAL_JUDGE_COUNT,
+  MAX_APPEAL_JUDGE_COUNT,
+  MAX_COMPLETED_VERDICT_APPEALS,
   getOrderedAppealJudges,
   getAppealJudges,
   getPresidingAppealJudge,
   getAppealJudgeUserIds,
   hasAllAppealJudges,
+  isSameAppealBench,
+  isVerdictAppealConfirmed,
 } from './lib/appealCase'
 export type {
   AppealCorrectionLock,
@@ -111,10 +120,26 @@ export {
 } from './lib/appealCourtSession'
 export {
   findAppealStatementDeadline,
+  findFiledAppealStatementEvent,
   hasFiledAppealStatement,
   isSameAppealStatementParty,
 } from './lib/appealStatementDeadline'
-export type { AppealStatementParty } from './lib/appealStatementDeadline'
+export type {
+  AppealStatementEvent,
+  AppealStatementParty,
+} from './lib/appealStatementDeadline'
+
+export {
+  getStandingVerdictAppealEvents,
+  getVerdictAppellantSide,
+  isAcquittedOnVerdictInEffect,
+  isAppealVerdictInEffect,
+  isStandingVerdictAppellant,
+} from './lib/verdictAppellant'
+export type {
+  VerdictAppealEvent,
+  VerdictAppellantSide,
+} from './lib/verdictAppellant'
 
 export { DateType, dateTypes } from './lib/dateLog'
 
@@ -127,13 +152,17 @@ export {
   CaseFileCategory,
   HashAlgorithm,
   partyAppealFileCategories,
+  indictmentAdditionalCaseFileCategories,
   verdictAppealDeclarationFileCategories,
   verdictAppealStatementFileCategories,
   verdictAppealFileCategories,
+  getAppealFileDeletionLockReason,
   isAppealFileDeletionLocked,
   isRulingOrderWithoutDocument,
+  isStoredVerdictAppealRulingPdf,
   PoliceFileTypeCode,
 } from './lib/file'
+export type { AppealFileDeletionLockReason } from './lib/file'
 
 export { sortCaseFiles } from './lib/sortCaseFiles'
 export type { CaseFileOrderFields } from './lib/sortCaseFiles'

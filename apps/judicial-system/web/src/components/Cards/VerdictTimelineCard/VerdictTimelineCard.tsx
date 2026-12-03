@@ -16,6 +16,8 @@ import {
 import {
   Feature,
   getIndictmentAppealDeadline,
+  isPublicProsecutionOfficeUser,
+  isPublicProsecutionUser,
 } from '@island.is/judicial-system/types'
 import { core, errors } from '@island.is/judicial-system-web/messages'
 import ContextMenuCard from '@island.is/judicial-system-web/src/components/Cards/ContextMenuCard/ContextMenuCard'
@@ -37,18 +39,26 @@ import {
 import {
   formatDateForServer,
   useAppealCase,
+  useAppealVerdict,
   useDefendants,
 } from '@island.is/judicial-system-web/src/utils/hooks'
 import useVerdict from '@island.is/judicial-system-web/src/utils/hooks/useVerdict'
 import { stack } from '@island.is/judicial-system-web/src/utils/styles/recipes.css'
 import { toast } from '@island.is/judicial-system-web/src/utils/toast'
 
-import { getProsecutionVerdictAppealItem } from './prosecutionVerdictAppeal.logic'
+import { getOpenAppealStatementDeadlineItem } from './appealStatementDeadlineItem.logic'
+import {
+  defendantHasStandingVerdictAppeal,
+  getProsecutionVerdictAppealItem,
+} from './prosecutionVerdictAppeal.logic'
 import type { VerdictTimelineItem } from './VerdictTimelineBody'
 import VerdictTimelineBody from './VerdictTimelineBody'
 import {
   canRegisterVerdictAppeal,
+  canWithdrawVerdictAppeal,
+  isAcquittedByPublicProsecutionOffice,
   isAfterVerdictAppealDeadline,
+  isAppealVerdictInEffectForDefendant,
   withAppealDefender,
 } from './VerdictTimelineCard.logic'
 import { strings } from './VerdictTimelineCard.strings'
@@ -87,6 +97,7 @@ const VerdictTimelineCard: FC<Props> = (props) => {
   const { setAndSendDefendantToServer, updateDefendant, isUpdatingDefendant } =
     useDefendants()
   const { setAndSendVerdictToServer } = useVerdict()
+  const { setAndSendAppealVerdictAcquittalToServer } = useAppealVerdict()
   const { transitionAppealCase, isTransitioningAppealCase } = useAppealCase()
 
   const [modalVisible, setModalVisible] = useState<VisibleModal>()
@@ -106,6 +117,11 @@ const VerdictTimelineCard: FC<Props> = (props) => {
 
   const isFine =
     workingCase.indictmentRulingDecision === CaseIndictmentRulingDecision.FINE
+
+  const isAcquitted = isAcquittedByPublicProsecutionOffice(
+    workingCase,
+    defendant,
+  )
 
   const isServiceRequired =
     verdict?.serviceRequirement === ServiceRequirement.REQUIRED
@@ -172,6 +188,32 @@ const VerdictTimelineCard: FC<Props> = (props) => {
     [verdict?.serviceRequirement],
   )
 
+  // Landsréttur birtingarákvörðun on the same top card once staff have
+  // confirmed it. Same audience as the service banners: PPO staff and
+  // public-prosecutor office prosecutors. Defenders and Landsréttur also load
+  // appealVerdicts, but are not shown this line. Draft radio choices must not
+  // show here. Appended, never replaces the district-court verdict line.
+  const appealVerdict = defendant.appealVerdicts?.[0]
+  const canSeeAppealVerdictServiceDecision =
+    isPublicProsecutionOfficeUser(user) || isPublicProsecutionUser(user)
+  const appealVerdictServiceRequirementText = useMemo(() => {
+    if (!canSeeAppealVerdictServiceDecision) {
+      return null
+    }
+
+    const requirement = appealVerdict?.serviceRequirement
+    if (!appealVerdict?.serviceDecisionConfirmedDate || !requirement) {
+      return null
+    }
+
+    const text = getServiceRequirementText(requirement)
+    return text ? `Dómur Landsréttar: ${text}` : null
+  }, [
+    appealVerdict?.serviceDecisionConfirmedDate,
+    appealVerdict?.serviceRequirement,
+    canSeeAppealVerdictServiceDecision,
+  ])
+
   const textItems = useMemo(() => {
     const items: VerdictTimelineItem[] = []
 
@@ -182,6 +224,10 @@ const VerdictTimelineCard: FC<Props> = (props) => {
     }
 
     pushIf(!!serviceRequirementText, serviceRequirementText)
+    pushIf(
+      !!appealVerdictServiceRequirementText,
+      appealVerdictServiceRequirementText,
+    )
 
     if (isFine) {
       items.push({
@@ -240,28 +286,49 @@ const VerdictTimelineCard: FC<Props> = (props) => {
       items.push(prosecutionAppealItem)
     }
 
-    pushIf(
-      !!(defendant.sentToPrisonAdminDate && defendant.isSentToPrisonAdmin),
-      formatMessage(
-        {
-          id: strings.sendToPrisonAdminDate,
-          defaultMessage: strings.sendToPrisonAdminDate,
-        },
-        {
-          date: formatDate(defendant.sentToPrisonAdminDate),
-        },
-      ),
-    )
+    // Prosecution statement deadlines are case-level (no party ids). Only show
+    // them on cards for defendants who are part of the standing appeal.
+    const defendantIsInAppeal =
+      defendantHasStandingVerdictAppeal(
+        workingCase.verdictAppealCase,
+        defendant.id,
+      ) || Boolean(defendant.verdict?.appealDate)
 
-    pushIf(
-      !!(
-        defendant.isClosedWithoutEnforcement &&
-        defendant.closedWithoutEnforcementDate
-      ),
-      `Máli lokið án fullnustu ${formatDate(
-        defendant.closedWithoutEnforcementDate,
-      )}`,
-    )
+    if (defendantIsInAppeal) {
+      const statementDeadlineItem = getOpenAppealStatementDeadlineItem(
+        workingCase.verdictAppealCase,
+        {},
+      )
+
+      if (statementDeadlineItem) {
+        items.push(statementDeadlineItem)
+      }
+    }
+
+    if (defendant.sentToPrisonAdminDate && defendant.isSentToPrisonAdmin) {
+      items.push({
+        text: formatMessage(
+          {
+            id: strings.sendToPrisonAdminDate,
+            defaultMessage: strings.sendToPrisonAdminDate,
+          },
+          {
+            date: formatDate(defendant.sentToPrisonAdminDate),
+          },
+        ),
+      })
+    }
+
+    if (
+      defendant.isClosedWithoutEnforcement &&
+      defendant.closedWithoutEnforcementDate
+    ) {
+      items.push({
+        text: `Máli lokið án fullnustu ${formatDate(
+          defendant.closedWithoutEnforcementDate,
+        )}`,
+      })
+    }
 
     return items
   }, [
@@ -271,6 +338,7 @@ const VerdictTimelineCard: FC<Props> = (props) => {
     formatMessage,
     isFine,
     isServiceRequired,
+    appealVerdictServiceRequirementText,
     serviceRequirementText,
     verdict,
     workingCase.verdictAppealCase,
@@ -421,12 +489,12 @@ const VerdictTimelineCard: FC<Props> = (props) => {
               )
             },
           },
-          // An appeal that exists as an appeal case can only be withdrawn on
-          // it, and that path is closed while verdict appeals are hidden, so
-          // the action is not offered then rather than offered to fail.
-          ...(verdict?.appealDate &&
-          (isVerdictAppealRegistrationEnabled ||
-            !workingCase.verdictAppealCase?.id)
+          ...(canWithdrawVerdictAppeal(
+            workingCase,
+            defendant,
+            user,
+            isVerdictAppealRegistrationEnabled,
+          )
             ? [
                 {
                   title: 'Afturkalla áfrýjun',
@@ -453,7 +521,7 @@ const VerdictTimelineCard: FC<Props> = (props) => {
                 },
               ]
             : []),
-          ...(!verdict?.isAcquittedByPublicProsecutionOffice &&
+          ...(!isAcquitted &&
           !verdict?.defendantHasRequestedAppeal &&
           !defendant.isSentToPrisonAdmin &&
           !defendant.isClosedWithoutEnforcement &&
@@ -505,27 +573,34 @@ const VerdictTimelineCard: FC<Props> = (props) => {
           !verdict?.defendantHasRequestedAppeal
             ? [
                 {
-                  title: `${
-                    verdict?.isAcquittedByPublicProsecutionOffice
-                      ? 'Afskrá'
-                      : 'Skrá'
-                  } sýknudóm`,
+                  title: `${isAcquitted ? 'Afskrá' : 'Skrá'} sýknudóm`,
                   onClick: () => {
-                    setAndSendVerdictToServer(
-                      {
-                        caseId: workingCase.id,
-                        defendantId: defendant.id,
-                        isAcquittedByPublicProsecutionOffice:
-                          !verdict?.isAcquittedByPublicProsecutionOffice,
-                      },
-                      setWorkingCase,
-                    )
+                    const update = {
+                      caseId: workingCase.id,
+                      defendantId: defendant.id,
+                      isAcquittedByPublicProsecutionOffice: !isAcquitted,
+                    }
+
+                    if (
+                      isAppealVerdictInEffectForDefendant(
+                        workingCase,
+                        defendant,
+                      )
+                    ) {
+                      setAndSendAppealVerdictAcquittalToServer(
+                        update,
+                        setWorkingCase,
+                      )
+                      return
+                    }
+
+                    setAndSendVerdictToServer(update, setWorkingCase)
                   },
                 },
               ]
             : []),
           ...(Boolean(verdict) &&
-          !verdict?.isAcquittedByPublicProsecutionOffice &&
+          !isAcquitted &&
           !defendant.isClosedWithoutEnforcement
             ? [
                 {

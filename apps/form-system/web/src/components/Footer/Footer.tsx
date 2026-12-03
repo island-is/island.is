@@ -88,17 +88,21 @@ const stripFieldListsFromSections = (
 interface Props {
   externalDataAgreement: boolean
   isValidateEligibilityError: boolean
+  onConfirmPremises?: () => Promise<boolean>
 }
 
 export const Footer = ({
   externalDataAgreement,
   isValidateEligibilityError,
+  onConfirmPremises,
 }: Props) => {
   const { state, dispatch } = useApplicationContext()
-  const { formatMessage } = useLocale()
+  const { formatMessage, lang } = useLocale()
   const { trigger } = useFormContext()
   const { currentSection } = state
   const currentSectionType = currentSection?.data?.sectionType
+  const isUploading = (state.pendingUploads ?? 0) > 0
+  const isFieldLoading = (state.loadingFieldIds?.length ?? 0) > 0
 
   const submitScreen = useMutation(SAVE_SCREEN)
   const updateDependencies = useMutation(UPDATE_APPLICATION_SETTINGS)
@@ -225,19 +229,20 @@ export const Footer = ({
     }
   }
 
-  const handleIncrement = async () => {
-    if (isPaymentLoading) return
+  const continueApplication = async () => {
     const isValid = await validate()
     dispatch({ type: 'SET_VALIDITY', payload: { isValid } })
 
     const allowProceed = Boolean(state.application.allowProceedOnValidationFail)
     const isParties = currentSectionType === SectionTypes.PARTIES
-
     if (!isValid && (isParties || !allowProceed)) return
     if ((state.errors?.length ?? 0) > 0) return
 
-    if (isCompletedSection) {
-      window.open('/minarsidur', '_blank', 'noopener,noreferrer')
+    if (
+      currentSectionType === SectionTypes.PREMISES &&
+      onConfirmPremises &&
+      !(await onConfirmPremises())
+    ) {
       return
     }
 
@@ -339,6 +344,7 @@ export const Footer = ({
             createChargeRequestDto: {
               performingOrganizationID,
               chargeItems,
+              locale: lang,
             },
           },
         },
@@ -406,7 +412,7 @@ export const Footer = ({
       if (!updatedDependencies) return
 
       const { data } = await submitApplication({
-        variables: { input: { id: state.application.id } },
+        variables: { input: { id: state.application.id, locale: lang } },
       })
       if (data?.submitFormSystemApplication?.submissionFailed) {
         dispatch({
@@ -419,11 +425,7 @@ export const Footer = ({
         return
       }
 
-      const completedSaved = await saveCurrentScreen(true)
-      if (!completedSaved) return
-
       increment()
-
       dispatch({
         type: 'SUBMITTED',
         payload: {
@@ -431,6 +433,8 @@ export const Footer = ({
           screenError: emptyScreenError,
         },
       })
+
+      await saveCurrentScreen(true)
     } catch (error) {
       console.error('Error submitting application', error)
       dispatch({
@@ -440,15 +444,37 @@ export const Footer = ({
     }
   }
 
+  const handleIncrement = async () => {
+    if (isPaymentLoading || isUploading || isFieldLoading) return
+    if (isCompletedSection) {
+      window.open('/minarsidur', '_blank', 'noopener,noreferrer')
+      return
+    }
+    if (dispatch({ type: 'START_NAVIGATION' }) === false) return
+
+    try {
+      await continueApplication()
+    } finally {
+      dispatch({ type: 'FINISH_NAVIGATION' })
+    }
+  }
+
   const handleDecrement = async () => {
-    const saved = await saveCurrentScreen(false)
-    if (!saved) return
+    if (isUploading) return
+    if (dispatch({ type: 'START_NAVIGATION' }) === false) return
 
-    dispatch({
-      type: 'DECREMENT',
-    })
+    try {
+      const saved = await saveCurrentScreen(false)
+      if (!saved) return
 
-    await updateCurrentDependencies()
+      dispatch({
+        type: 'DECREMENT',
+      })
+
+      await updateCurrentDependencies()
+    } finally {
+      dispatch({ type: 'FINISH_NAVIGATION' })
+    }
   }
 
   return (
@@ -469,6 +495,9 @@ export const Footer = ({
               icon="arrowForward"
               onClick={handleIncrement}
               disabled={
+                isUploading ||
+                isFieldLoading ||
+                state.isNavigating ||
                 !enableContinueButton ||
                 isValidateEligibilityError ||
                 isPaymentLoading ||
@@ -489,6 +518,8 @@ export const Footer = ({
                 variant="ghost"
                 onClick={handleDecrement}
                 disabled={
+                  isUploading ||
+                  state.isNavigating ||
                   submitLoading ||
                   notifyLoading ||
                   isPaymentLoading ||

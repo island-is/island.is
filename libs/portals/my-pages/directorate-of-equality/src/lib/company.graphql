@@ -1,0 +1,11 @@
+query DirectorateOfEqualityCompany {
+  directorateOfEqualityCompany {
+    equalityPlanRequired
+    nextEqualityPlanDeadline
+    equalityPlanOverdue
+    salaryReportRequired
+    nextSalaryReportDeadline
+    salaryReportOverdue
+    serviceProviderApprovedAt
+  }
+}
