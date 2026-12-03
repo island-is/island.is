@@ -228,7 +228,7 @@ describe('InternalAppealVerdictController - Deliver appeal verdict to national c
       ).mock.invocationCallOrder[0]
       const policeCallOrder = (mockPoliceService.createDocument as jest.Mock)
         .mock.invocationCallOrder[0]
-      expect(policeCallOrder).toBeLessThan(attemptOrder)
+      expect(attemptOrder).toBeLessThan(policeCallOrder)
       expect(hashAlgorithm).toBe(HashAlgorithm.SHA256)
     })
 
@@ -314,6 +314,32 @@ describe('InternalAppealVerdictController - Deliver appeal verdict to national c
     })
   })
 
+  describe('staff correct the decision after the first read and before LOKE', () => {
+    let then: Then
+
+    beforeEach(async () => {
+      mockAppealVerdictRepositoryService.findByIdForUpdate
+        .mockResolvedValueOnce(appealVerdict)
+        .mockResolvedValueOnce({
+          ...appealVerdict,
+          serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+          sentToServiceDate: null,
+        })
+      ;(mockPoliceService.createDocument as jest.Mock).mockResolvedValue({
+        externalPoliceDocumentId: uuid(),
+      })
+
+      then = await givenWhenThen()
+    })
+
+    it('does not call LOKE for a correction that committed before the call', () => {
+      expect(mockPoliceService.createDocument).not.toHaveBeenCalled()
+      expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+      expect(then.result).toEqual({ delivered: true })
+      expect(transaction.commit).toHaveBeenCalled()
+    })
+  })
+
   describe('sentToServiceDate was cleared after a correction', () => {
     let then: Then
 
@@ -364,7 +390,13 @@ describe('InternalAppealVerdictController - Deliver appeal verdict to national c
     })
 
     it('should roll back and rethrow', () => {
+      expect(mockAppealVerdictRepositoryService.update).toHaveBeenCalledWith(
+        appealVerdictId,
+        { policeDeliveryAttemptedDate: expect.any(Date) },
+        { transaction: attemptTransaction },
+      )
       expect(transaction.rollback).toHaveBeenCalled()
+      expect(attemptTransaction.rollback).not.toHaveBeenCalled()
       expect(then.error).toBeDefined()
       expect(then.result).toBeUndefined()
     })
