@@ -10,6 +10,23 @@ export const messages = defineMessages({
     defaultMessage:
       'Lög um jafna meðferð á vinnumarkaði banna alla mismunun fólks á vinnumarkaði, hvort heldur beina eða óbeina. Markmiðið er að tryggja að sem flestir geti tekið virkan þátt í íslensku atvinnulífi og koma í veg fyrir félagslega einangrun einstaklinga.',
   },
+  statusMoreInfoLinkText: {
+    id: 'sp.directorate-of-equality:status-more-info-link-text',
+    defaultMessage: 'Sjá nánar',
+  },
+  statusMoreInfoLinkUrl: {
+    id: 'sp.directorate-of-equality:status-more-info-link-url',
+    defaultMessage: 'https://island.is/s/jafnrettisstofa/vinnumarkadurinn',
+  },
+  statusDelegationGuideLinkText: {
+    id: 'sp.directorate-of-equality:status-delegation-guide-link-text',
+    defaultMessage: 'Umboðsleiðbeiningar',
+  },
+  statusDelegationGuideLinkUrl: {
+    id: 'sp.directorate-of-equality:status-delegation-guide-link-url',
+    defaultMessage:
+      'https://island.is/s/jafnrettisstofa/jafnrettisaaetlun#72FTLbkuthPAFQrXjh1oNA',
+  },
   noObligationsTitle: {
     id: 'sp.directorate-of-equality:no-obligations-title',
     defaultMessage: 'Engin skilaskylda',
@@ -19,6 +36,10 @@ export const messages = defineMessages({
     defaultMessage:
       'Þitt fyrirtæki er ekki skylt að skila inn hvorki jafnréttisáætlun né skýrslu.',
   },
+  companyNotRegisteredMessage: {
+    id: 'sp.directorate-of-equality:company-not-registered-message',
+    defaultMessage: 'Fyrirtækið fannst ekki í skrá Jafnréttisstofu.',
+  },
   plansIntro: {
     id: 'sp.directorate-of-equality:plans-intro',
     defaultMessage:
@@ -26,7 +47,7 @@ export const messages = defineMessages({
   },
   plansLinkText: {
     id: 'sp.directorate-of-equality:plans-link-text',
-    defaultMessage: 'Leiðbeiningar um jafnréttisáætlun',
+    defaultMessage: 'Leiðbeiningar',
   },
   plansLinkUrl: {
     id: 'sp.directorate-of-equality:plans-link-url',
@@ -39,7 +60,7 @@ export const messages = defineMessages({
   },
   reportsLinkText: {
     id: 'sp.directorate-of-equality:reports-link-text',
-    defaultMessage: 'Leiðbeiningar um skýrslugjöf',
+    defaultMessage: 'Leiðbeiningar',
   },
   reportsLinkUrl: {
     id: 'sp.directorate-of-equality:reports-link-url',
@@ -51,6 +72,14 @@ export const messages = defineMessages({
     defaultMessage:
       'Þegar launakerfi fær heimild getur það sent gögn beint til þjónustu- og gagnakerfis Jafnréttisstofu. Heimildin nær til allra gagna sem heyra undir skýrslugjöf. Hana má afturkalla hvenær sem er og það tekur gildi samstundis.',
   },
+  serviceProvidersLinkText: {
+    id: 'sp.directorate-of-equality:service-providers-link-text',
+    defaultMessage: 'Sjá nánar',
+  },
+  serviceProvidersLinkUrl: {
+    id: 'sp.directorate-of-equality:service-providers-link-url',
+    defaultMessage: 'https://island.is/s/jafnretti',
+  },
   newServiceProvider: {
     id: 'sp.directorate-of-equality:new-service-provider',
     defaultMessage: 'Ný heimild',
@@ -59,6 +88,14 @@ export const messages = defineMessages({
     id: 'sp.directorate-of-equality:api-keys-page-intro',
     defaultMessage:
       'Aðgangslykill gerir hugbúnaði kleift að senda inn gögn sem heyra undir skýrslugjöf til þjónustu- og gagnakerfis Jafnréttisstofu í gegnum vefþjónustu.',
+  },
+  apiKeysLinkText: {
+    id: 'sp.directorate-of-equality:api-keys-link-text',
+    defaultMessage: 'Sjá nánar',
+  },
+  apiKeysLinkUrl: {
+    id: 'sp.directorate-of-equality:api-keys-link-url',
+    defaultMessage: 'https://island.is/s/jafnretti',
   },
   apiKeysPageIntroServiceProvider: {
     id: 'sp.directorate-of-equality:api-keys-page-intro-service-provider',
@@ -130,6 +167,11 @@ export const messages = defineMessages({
   nextSalaryReportDeadline: {
     id: 'sp.directorate-of-equality:next-salary-report',
     defaultMessage: 'Næsta skýrslugjöf',
+  },
+  deadlinePassed: {
+    id: 'sp.directorate-of-equality:deadline-passed',
+    defaultMessage:
+      'Skiladagur er liðinn, vinsamlegast bregðist við sem fyrst.',
   },
   planTitle: {
     id: 'sp.directorate-of-equality:plan-title',
