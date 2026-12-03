@@ -39,7 +39,7 @@ interface CourtSession {
   ruling?: string
 }
 
-interface Defendant {
+export interface Defendant {
   id?: string
   nationalId?: string
   name?: string
@@ -68,10 +68,17 @@ interface Defendant {
   isAppealDefenderConfirmed?: boolean
 }
 
-interface CivilClaimant {
+export interface CivilClaimant {
   id?: string
   nationalId?: string
   name?: string
+  hasSpokesperson?: boolean
+  spokespersonIsLawyer?: boolean
+  spokespersonNationalId?: string
+  spokespersonName?: string
+  spokespersonEmail?: string
+  spokespersonPhoneNumber?: string
+  isSpokespersonConfirmed?: boolean
   hasAppealSpokesperson?: boolean
   appealSpokespersonIsLawyer?: boolean
   appealSpokespersonNationalId?: string
@@ -133,7 +140,7 @@ interface AppealSummonsDefendant {
   claims: string
 }
 
-interface AppealSummonsService {
+export interface AppealSummonsService {
   id: string
   created: Date
   defendantId?: string
