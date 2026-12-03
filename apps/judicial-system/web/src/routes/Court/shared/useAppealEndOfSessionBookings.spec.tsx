@@ -175,10 +175,24 @@ describe('useAppealEndOfSessionBookings', () => {
 
   it('saves a decision at once and drops the pending typed save', () => {
     const { result } = renderBookings()
+    const accusedAnnouncement = 'Varnaraðili íhugar'
 
+    // Typing writes the announcement to the working case as well as reporting it
+    act(() =>
+      setWorkingCase((prev) => ({
+        ...prev,
+        appealDecisions: [
+          {
+            partyRole: AppealDecisionPartyRole.DEFENDANT,
+            rulingFileId: null,
+            announcement: accusedAnnouncement,
+          },
+        ],
+      })),
+    )
     act(() =>
       result.current.onAppealChange({
-        accusedAppealAnnouncement: 'Varnaraðili íhugar',
+        accusedAppealAnnouncement: accusedAnnouncement,
       }),
     )
     act(() =>
@@ -190,6 +204,7 @@ describe('useAppealEndOfSessionBookings', () => {
 
     expect(mockUpdateCase).toHaveBeenCalledTimes(1)
     expect(savedText(0)).toContain(announcement)
+    expect(savedText(0)).toContain(accusedAnnouncement)
 
     act(() => {
       jest.advanceTimersByTime(DELAY)
@@ -227,35 +242,48 @@ describe('useAppealEndOfSessionBookings', () => {
     expect(savedText(0)).toContain(accusedAnnouncement)
   })
 
-  it('keeps an announcement typed while the decision save was pending', () => {
-    const { result } = renderBookings()
-    const onAppealChangeAtClick = result.current.onAppealChange
-    const typedAnnouncement = 'Sækjandi kærir og krefst gæsluvarðhalds.'
-
-    act(() =>
-      setWorkingCase((prev) => ({
-        ...prev,
-        appealDecisions: [
-          {
-            partyRole: AppealDecisionPartyRole.PROSECUTOR,
-            rulingFileId: null,
-            decision: CaseAppealDecision.APPEAL,
-            announcement: typedAnnouncement,
-          },
-        ],
-      })),
-    )
-    act(() =>
-      onAppealChangeAtClick({
+  it.each([
+    {
+      partyRole: AppealDecisionPartyRole.PROSECUTOR,
+      change: {
         prosecutorAppealDecision: CaseAppealDecision.APPEAL,
         prosecutorAppealAnnouncement: announcement,
-      }),
-    )
+      },
+    },
+    {
+      partyRole: AppealDecisionPartyRole.DEFENDANT,
+      change: {
+        accusedAppealDecision: CaseAppealDecision.APPEAL,
+        accusedAppealAnnouncement: announcement,
+      },
+    },
+  ])(
+    'keeps an announcement typed while the $partyRole decision save was pending',
+    ({ partyRole, change }) => {
+      const { result } = renderBookings()
+      const onAppealChangeAtClick = result.current.onAppealChange
+      const typedAnnouncement = 'Kært er og krafist gæsluvarðhalds.'
 
-    expect(mockUpdateCase).toHaveBeenCalledTimes(1)
-    expect(savedText(0)).toContain(typedAnnouncement)
-    expect(savedText(0)).not.toContain(announcement)
-  })
+      act(() =>
+        setWorkingCase((prev) => ({
+          ...prev,
+          appealDecisions: [
+            {
+              partyRole,
+              rulingFileId: null,
+              decision: CaseAppealDecision.APPEAL,
+              announcement: typedAnnouncement,
+            },
+          ],
+        })),
+      )
+      act(() => onAppealChangeAtClick(change))
+
+      expect(mockUpdateCase).toHaveBeenCalledTimes(1)
+      expect(savedText(0)).toContain(typedAnnouncement)
+      expect(savedText(0)).not.toContain(announcement)
+    },
+  )
 
   it('saves nothing when no text is generated', () => {
     const { result } = renderBookings({
