@@ -77,10 +77,12 @@ files using the rendered upload components.
 For a real-estate field configured as a dropdown, the returned properties
 become choices for one set of property inputs. For `DROPDOWN_LIST`, return
 items with a string `value` and an optional localized `label` in each item's
-`value` object, for example `{"value":{"value":"a","label":{"en":"Option A"}}}`.
-Neither dropdown preselects a choice in a new draft. The options live only in
-application memory and are fetched again on reload; only the selected answer
-is saved.
+`value` object. An optional item-level boolean `isSelected` sets the initial
+choice for `DROPDOWN_LIST` only:
+`{"value":{"value":"a","label":{"en":"Option A"}},"isSelected":true}`.
+The first marked option is used if no answer is saved. The options and
+`isSelected` live only in application memory and are fetched again on reload.
+Only the selected answer is saved, without the flag.
 
 There is no item-count limit. The 16 MiB response-size limit still applies.
 Send `{"population":{"items":[]}}`
@@ -94,8 +96,9 @@ When the form service runs with `NODE_ENV=development` and `name` is unset or
 `local`, marked national ID fields get a mock ID and name, real-estate fields
 get two prefilled properties, file fields get two empty upload slots, and
 checkbox fields get six unchecked items with localized labels, sublabels, and
-tooltips. `DROPDOWN_LIST` fields get three localized choices with no default
-selection. The form still needs a non-Zendesk submission service configured to
-enable `POPULATE`, but these lookups do not contact that service locally.
+tooltips. `DROPDOWN_LIST` fields get three localized choices with the first
+marked as the default. The form still needs a non-Zendesk submission service
+configured to enable `POPULATE`, but these lookups do not contact that service
+locally.
 Reload a draft to refresh dropdown choices. Use a fresh draft to see changes to
 fixtures that are saved as field values.

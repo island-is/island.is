@@ -198,7 +198,10 @@ describe('ApplicationsService POPULATE', () => {
 
   it('saves more than 50 national IDs as separate ordered items', async () => {
     const items = Array.from({ length: 51 }, (_, index) => ({
-      value: { nationalId: String(1000000000 + index), name: `Person ${index}` },
+      value: {
+        nationalId: String(1000000000 + index),
+        name: `Person ${index}`,
+      },
     }))
     const { run } = setup({ items }, FieldTypesEnum.NATIONAL_ID)
 
@@ -330,7 +333,7 @@ describe('ApplicationsService POPULATE', () => {
     },
   )
 
-  it('returns local dropdown choices without saving or selecting them', async () => {
+  it('returns the local dropdown default without saving it to the answer row', async () => {
     const env = jest.replaceProperty(process, 'env', {
       ...process.env,
       NODE_ENV: 'development',
@@ -344,6 +347,9 @@ describe('ApplicationsService POPULATE', () => {
         true,
       )
       const result = await run()
+      expect(
+        result.populationOptions?.map((option) => option.isSelected),
+      ).toEqual([true, undefined, undefined])
       expect(result.populationOptions?.map((option) => option.json)).toEqual([
         { value: 'option-1', label: { is: 'Valkostur 1', en: 'Option 1' } },
         { value: 'option-2', label: { is: 'Valkostur 2', en: 'Option 2' } },

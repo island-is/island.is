@@ -1961,6 +1961,7 @@ export class ApplicationsService {
         populationOptions: items.map((option) => ({
           json: option.value,
           displayMetadata: option.displayMetadata,
+          isSelected: option.isSelected,
         })),
       }
     }

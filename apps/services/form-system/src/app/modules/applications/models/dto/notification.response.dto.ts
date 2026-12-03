@@ -8,6 +8,9 @@ import { DisplayMetadataDto } from './displayMetadata.dto'
 import { ValueType } from '../../../../dataTypes/valueTypes/valueType.model'
 
 export class PopulationOptionDto {
+  @ApiPropertyOptional({ type: Boolean })
+  isSelected?: boolean
+
   @ApiProperty({ type: ValueType })
   json!: ValueType
 

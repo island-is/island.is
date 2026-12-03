@@ -8,6 +8,7 @@ export const NOTIFY_EXTERNAL_SERVICE = gql`
     notifyFormSystemExternalSystem(input: $input) {
       operationSuccessful
       populationOptions {
+        isSelected
         json {
           value
           label {

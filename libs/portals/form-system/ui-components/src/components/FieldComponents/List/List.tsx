@@ -11,7 +11,7 @@ import {
   LoadingDots,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
-import { Dispatch, useEffect, useMemo, useState } from 'react'
+import { Dispatch, useEffect, useMemo, useRef, useState } from 'react'
 import { Controller, useFormContext } from 'react-hook-form'
 import { getValue } from '../../../lib/getValue'
 import { countriesAsListItems } from '../../../lib/lists/countries.list'
@@ -273,23 +273,30 @@ export const List = ({
             label: option.json?.label ??
               option.displayMetadata?.label ?? { is: value, en: value },
             value,
-            isSelected: false,
+            isSelected: option.isSelected === true,
           },
         ]
       })
     : listByType()
 
-  const selected = resolvedList?.find(
-    (listItem) => listItem?.isSelected === true,
-  )
+  const selected =
+    populatedOptions && getValue(item, 'value', valueIndex) != null
+      ? undefined
+      : resolvedList?.find((listItem) => listItem?.isSelected === true)
 
   const selectedLabel = selected?.label?.[lang] ?? ''
+  const initializedPopulationDefault = useRef(false)
 
   useEffect(() => {
+    if (populatedOptions) {
+      if (initializedPopulationDefault.current) return
+      initializedPopulationDefault.current = true
+    }
+
     if (!selected) return
 
     if (dispatch) {
-      if (!getValue(item, 'label', valueIndex)) {
+      if (populatedOptions || !getValue(item, 'label', valueIndex)) {
         dispatch({
           type: 'SET_LIST_VALUE',
           payload: {
@@ -305,7 +312,7 @@ export const List = ({
     }
 
     const current = getValues(fieldName)
-    if (!current) {
+    if (populatedOptions || !current) {
       setValue(fieldName, selectedLabel, { shouldValidate: true })
     }
   }, [
@@ -317,6 +324,7 @@ export const List = ({
     fieldName,
     setValue,
     selectedLabel,
+    populatedOptions,
   ])
 
   useEffect(() => {

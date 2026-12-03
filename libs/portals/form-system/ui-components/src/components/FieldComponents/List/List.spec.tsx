@@ -33,12 +33,14 @@ const renderList = (
   cached = false,
   mocks: MockedResponse[] = [],
   state?: ComponentProps<typeof List>['state'],
+  values?: FormSystemField['values'],
 ) => {
   const item: FormSystemField = {
     id: 'list',
     name: { is: 'List' },
     fieldSettings: { listType },
     list: cached ? [{ label: { is: 'Saved option' }, value: 'saved' }] : [],
+    values,
   }
   const dispatch = jest.fn()
   const Form = () => {
@@ -89,6 +91,42 @@ it('uses the fetched population options instead of the configured URL list', () 
     request.mockRestore()
   }
 })
+
+it.each([false, true])(
+  'applies a population default only without a saved answer (saved: %s)',
+  (hasSavedAnswer) => {
+    const saved = { value: 'saved', label: { is: 'Saved choice' } }
+    const initial = { value: 'initial', label: { is: 'Default choice' } }
+    const dispatch = renderList(
+      ListTypesEnum.CUSTOM,
+      false,
+      false,
+      [],
+      {
+        populatedOptions: {
+          list: [{ json: saved }, { json: initial, isSelected: true }],
+        },
+      },
+      hasSavedAnswer ? [{ json: saved }] : [],
+    )
+    const props = jest.mocked(Select).mock.calls.at(-1)?.[0]
+    if (hasSavedAnswer) {
+      expect(props?.value).toEqual({ label: 'Saved choice', value: saved })
+      expect(props?.defaultValue).toBeUndefined()
+      expect(dispatch).not.toHaveBeenCalled()
+    } else {
+      expect(props?.defaultValue).toEqual({
+        label: 'Default choice',
+        value: initial,
+      })
+      expect(dispatch).toHaveBeenCalledTimes(1)
+      expect(dispatch).toHaveBeenCalledWith({
+        type: 'SET_LIST_VALUE',
+        payload: { id: 'list', value: initial, valueIndex: 0 },
+      })
+    }
+  },
+)
 
 describe.each([
   ListTypesEnum.LIST_FROM_URL,

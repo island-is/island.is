@@ -45,6 +45,7 @@ const response = z
         .object({
           value: scalarValue.default({}),
           displayMetadata: metadata.default({}),
+          isSelected: z.boolean().optional(),
         })
         .strict(),
     ),
@@ -122,6 +123,7 @@ export function getLocalPopulationMock(
         items: Array.from({ length: 3 }, (_, index) => {
           const number = index + 1
           return {
+            ...(index === 0 && { isSelected: true }),
             value: {
               value: `option-${number}`,
               label: { is: `Valkostur ${number}`, en: `Option ${number}` },
@@ -178,8 +180,10 @@ export function parsePopulation(data: unknown, fieldType: string) {
   )
   if (
     parsed.data.items.some(
-      ({ value }) =>
+      ({ value, isSelected }) =>
         (requiredKey !== null && value[requiredKey] === undefined) ||
+        (isSelected !== undefined &&
+          fieldType !== FieldTypesEnum.DROPDOWN_LIST) ||
         Object.keys(value).some((key) => !keys.has(key)),
     )
   ) {

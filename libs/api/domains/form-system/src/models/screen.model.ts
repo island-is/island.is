@@ -45,6 +45,9 @@ export class Screen {
 
 @ObjectType('FormSystemPopulationOption')
 export class PopulationOption {
+  @Field(() => Boolean, { nullable: true })
+  isSelected?: boolean
+
   @Field(() => Value)
   json!: Value
 
