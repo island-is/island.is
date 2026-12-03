@@ -373,6 +373,12 @@ describe('eventId', () => {
       eventId('2026-12-03', 'Breytt', '/a', 'x', 'y'),
     )
   })
+
+  it('differs when a value contains the field separator', () => {
+    expect(eventId(RUN_DATE, 'Breytt', '/a', 'A|B', 'C')).not.toBe(
+      eventId(RUN_DATE, 'Breytt', '/a', 'A', 'B|C'),
+    )
+  })
 })
 
 describe('exceedsRemovalLimit', () => {

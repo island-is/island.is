@@ -76,7 +76,7 @@ export const eventId = (
   newValue: string,
 ): string =>
   createHash('sha256')
-    .update([runDate, type, path, oldValue, newValue].join('|'))
+    .update(JSON.stringify([runDate, type, path, oldValue, newValue]))
     .digest('hex')
     .slice(0, 32)
 
