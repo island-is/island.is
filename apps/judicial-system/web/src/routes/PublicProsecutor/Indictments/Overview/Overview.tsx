@@ -331,7 +331,6 @@ export const Overview = () => {
         onClick: () => {
           correctAppealVerdictDecision()
         },
-        variant: 'ghost',
         disabled: isAppealVerdictConfirmBusy,
         testId: 'correctAppealVerdictDecisionButton',
       })
