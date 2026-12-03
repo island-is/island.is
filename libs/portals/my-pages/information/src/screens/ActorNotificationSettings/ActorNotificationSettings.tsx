@@ -6,6 +6,7 @@ import {
 } from '@island.is/portals/my-pages/core'
 
 import { ActorNotificationSettings } from '../../components/NotificationSettings/ActorNotificationSettings/ActorNotificationSettings'
+import { ActorNotificationSettingsV2 } from '../../components/NotificationSettings/ActorNotificationSettings/ActorNotificationSettingsV2'
 import { mNotifications } from '../../lib/messages'
 
 const UserProfile = () => {
@@ -24,7 +25,7 @@ const UserProfile = () => {
         }}
         desktopContentSpan="10/12"
       />
-      <ActorNotificationSettings />
+      <ActorNotificationSettingsV2 />
     </>
   )
 }
