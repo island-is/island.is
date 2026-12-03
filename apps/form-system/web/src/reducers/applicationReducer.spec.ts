@@ -43,7 +43,7 @@ it('preserves service-owned item metadata when screen validation echoes editable
   const state = createState()
   const screen = state.currentScreen?.data
   if (!screen) throw new Error('Missing screen fixture')
-  const metadata = { kind: 'item', label: { is: 'Skjal' } }
+  const metadata = { label: { is: 'Skjal' } }
   const json = { checkboxValue: true }
   const editableField = {
     id: 'checkbox',

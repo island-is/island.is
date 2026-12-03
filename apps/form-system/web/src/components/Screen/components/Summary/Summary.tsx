@@ -61,9 +61,8 @@ export const Summary = ({ state }: Props) => {
           if (!field.isRequired) continue
 
           const valueCount =
-            field.fieldType === FieldTypesEnum.FILE &&
             field.values?.some(
-              (value) => value?.displayMetadata?.kind === 'item',
+              (value) => value?.displayMetadata != null,
             )
               ? field.values.length
               : field.isPartOfMultiset === false

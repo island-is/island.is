@@ -104,9 +104,6 @@ export class Value {
 
 @ObjectType('FormSystemDisplayMetadata')
 export class DisplayMetadata {
-  @Field(() => String)
-  kind!: string
-
   @Field(() => LanguageType, { nullable: true })
   label?: LanguageType
 

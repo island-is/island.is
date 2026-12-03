@@ -38,10 +38,8 @@ const scalarValue = z
   })
   .strict()
 
-const response = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('value'), value: scalarValue }),
-  z.object({
-    kind: z.literal('items'),
+const response = z
+  .object({
     items: z.array(
       z
         .object({
@@ -50,8 +48,8 @@ const response = z.discriminatedUnion('kind', [
         })
         .strict(),
     ),
-  }),
-])
+  })
+  .strict()
 
 export function getLocalPopulationMock(
   fieldType: string,
@@ -66,12 +64,10 @@ export function getLocalPopulationMock(
   switch (fieldType) {
     case FieldTypesEnum.NATIONAL_ID:
       return {
-        kind: 'value',
-        value: { nationalId: '0101302399', name: 'Dæmi Dæmason' },
+        items: [{ value: { nationalId: '0101302399', name: 'Dæmi Dæmason' } }],
       }
     case FieldTypesEnum.ASSETS:
       return {
-        kind: 'items',
         items: [
           {
             value: {
@@ -81,7 +77,7 @@ export function getLocalPopulationMock(
               municipality: 'Reykjavík',
             },
             displayMetadata: {
-              label: { is: 'Fasteign 1', en: 'Property 1' },
+              label: { is: '', en: '' },
             },
           },
           {
@@ -99,7 +95,6 @@ export function getLocalPopulationMock(
       }
     case FieldTypesEnum.CHECKBOX:
       return {
-        kind: 'items',
         items: Array.from({ length: 6 }, (_, index) => {
           const number = index + 1
           return {
@@ -124,7 +119,6 @@ export function getLocalPopulationMock(
       }
     case FieldTypesEnum.DROPDOWN_LIST:
       return {
-        kind: 'items',
         items: Array.from({ length: 3 }, (_, index) => {
           const number = index + 1
           return {
@@ -137,7 +131,6 @@ export function getLocalPopulationMock(
       }
     case FieldTypesEnum.FILE:
       return {
-        kind: 'items',
         items: [
           {
             value: { value: 'proof-of-identity' },
@@ -170,37 +163,13 @@ const requiredKeys: Partial<
   [FieldTypesEnum.FILE]: null,
 }
 
-export function parsePopulation(
-  data: unknown,
-  fieldType: string,
-  transientOptions = false,
-) {
+export function parsePopulation(data: unknown, fieldType: string) {
   const parsed = response.safeParse(data)
   const requiredKey = requiredKeys[fieldType]
   const valueKeys = ValueTypeFactory.getKeys(fieldType)
-  if (
-    !parsed.success ||
-    requiredKey === undefined ||
-    !valueKeys ||
-    (parsed.data.kind === 'items' &&
-      !transientOptions &&
-      parsed.data.items.length > 50)
-  ) {
+  if (!parsed.success || requiredKey === undefined || !valueKeys) {
     throw new BadGatewayException('Invalid POPULATE response')
   }
-  const result = parsed.data
-  if (
-    result.kind === 'value' &&
-    (fieldType === FieldTypesEnum.FILE || fieldType === FieldTypesEnum.MESSAGE)
-  ) {
-    throw new BadGatewayException(
-      'This field requires a POPULATE items response',
-    )
-  }
-  const values =
-    result.kind === 'value'
-      ? [result.value]
-      : result.items.map((item) => item.value)
   // Upload slots accept a value but never provider-supplied storage keys.
   const keys = new Set<string>(
     fieldType === FieldTypesEnum.FILE
@@ -208,13 +177,13 @@ export function parsePopulation(
       : valueKeys,
   )
   if (
-    values.some(
-      (item) =>
-        (requiredKey !== null && item[requiredKey] === undefined) ||
-        Object.keys(item).some((key) => !keys.has(key)),
+    parsed.data.items.some(
+      ({ value }) =>
+        (requiredKey !== null && value[requiredKey] === undefined) ||
+        Object.keys(value).some((key) => !keys.has(key)),
     )
   ) {
     throw new BadGatewayException('POPULATE value does not match field type')
   }
-  return result
+  return parsed.data
 }

@@ -30,7 +30,7 @@ export const Checkbox = ({ item, valueIndex = 0, dispatch }: Props) => {
   const tooltipText = item.tooltip?.[lang]?.trim()
   const tooltip = tooltipText ? <FieldTooltip text={tooltipText} /> : undefined
   const subLabelText =
-    isLarge || item.values?.[valueIndex]?.displayMetadata?.kind === 'item'
+    isLarge || item.values?.[valueIndex]?.displayMetadata != null
       ? subLabel?.[lang]?.trim()
       : undefined
 

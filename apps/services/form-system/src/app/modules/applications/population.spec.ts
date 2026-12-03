@@ -4,46 +4,32 @@ import { parsePopulation } from './population'
 
 describe('parsePopulation', () => {
   it('accepts a plain prefill and an empty successful item list', () => {
-    const scalar = { kind: 'value', value: { nationalId: '1234567890' } }
-    const empty = { kind: 'items', items: [] }
-    expect(parsePopulation(scalar, FieldTypesEnum.NATIONAL_ID)).toEqual(scalar)
+    const value = { nationalId: '1234567890' }
+    const empty = { items: [] }
+    expect(
+      parsePopulation({ items: [{ value }] }, FieldTypesEnum.NATIONAL_ID),
+    ).toEqual({ items: [{ value, displayMetadata: {} }] })
     expect(parsePopulation(empty, FieldTypesEnum.FILE)).toEqual(empty)
   })
 
   it('accepts metadata-only upload slots and initializes blank values', () => {
     const displayMetadata = { label: { is: 'Skjal', en: 'Document' } }
     expect(
-      parsePopulation(
-        { kind: 'items', items: [{ displayMetadata }] },
-        FieldTypesEnum.FILE,
-      ),
+      parsePopulation({ items: [{ displayMetadata }] }, FieldTypesEnum.FILE),
     ).toEqual({
-      kind: 'items',
       items: [{ value: {}, displayMetadata }],
     })
   })
 
-  it('rejects a base64 file in a plain prefill', () => {
-    const file = { filename: 'document.pdf', base64: 'ZmlsZQ==' }
-
-    expect(() =>
-      parsePopulation({ kind: 'value', value: { file } }, FieldTypesEnum.FILE),
-    ).toThrow(BadGatewayException)
-    expect(() =>
-      parsePopulation(
-        { kind: 'value', value: { text: 'Prefill', file } },
-        FieldTypesEnum.TEXTBOX,
-      ),
-    ).toThrow(BadGatewayException)
-  })
-
-  it('rejects a plain file slot value outside an items response', () => {
-    expect(() =>
-      parsePopulation(
-        { kind: 'value', value: { value: 'proof-of-identity' } },
-        FieldTypesEnum.FILE,
-      ),
-    ).toThrow(BadGatewayException)
+  it.each([
+    {},
+    { items: {} },
+    { kind: 'value', value: { nationalId: '1234567890' } },
+    { kind: 'items', items: [] },
+  ])('rejects invalid population response %j', (payload) => {
+    expect(() => parsePopulation(payload, FieldTypesEnum.NATIONAL_ID)).toThrow(
+      BadGatewayException,
+    )
   })
 
   it.each([
@@ -53,10 +39,7 @@ describe('parsePopulation', () => {
     'rejects file contents or stored file references in an upload slot',
     (value) => {
       expect(() =>
-        parsePopulation(
-          { kind: 'items', items: [{ value }] },
-          FieldTypesEnum.FILE,
-        ),
+        parsePopulation({ items: [{ value }] }, FieldTypesEnum.FILE),
       ).toThrow(BadGatewayException)
     },
   )
@@ -64,7 +47,7 @@ describe('parsePopulation', () => {
   it('rejects a response with values belonging to a different field type', () => {
     expect(() =>
       parsePopulation(
-        { kind: 'value', value: { text: '1234567890' } },
+        { items: [{ value: { text: '1234567890' } }] },
         FieldTypesEnum.NATIONAL_ID,
       ),
     ).toThrow(BadGatewayException)
@@ -94,7 +77,8 @@ describe('parsePopulation', () => {
       },
     ],
   ])('accepts the factory value keys for %s', (fieldType, value) => {
-    const population = { kind: 'value', value }
-    expect(parsePopulation(population, fieldType)).toEqual(population)
+    expect(parsePopulation({ items: [{ value }] }, fieldType)).toEqual({
+      items: [{ value, displayMetadata: {} }],
+    })
   })
 })

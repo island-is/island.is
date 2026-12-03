@@ -118,7 +118,6 @@ describe('ApplicationsService POPULATE', () => {
 
   it('saves one ordered row per upload slot with its optional value and reuses the rows', async () => {
     const { run, create, sendNotification } = setup({
-      kind: 'items',
       items: [
         {
           value: { value: 'proof-of-identity' },
@@ -148,19 +147,18 @@ describe('ApplicationsService POPULATE', () => {
       {
         order: 0,
         json: { value: 'proof-of-identity', s3Key: [] },
-        displayMetadata: { kind: 'item', label: { is: '', en: 'One' } },
+        displayMetadata: { label: { is: '', en: 'One' } },
       },
       {
         order: 1,
         json: { s3Key: [] },
-        displayMetadata: { kind: 'item', label: { is: '', en: 'Two' } },
+        displayMetadata: { label: { is: '', en: 'Two' } },
       },
     ])
   })
 
   it('does not persist empty successes or call the provider for an unrelated field', async () => {
     const { run, create, sendNotification } = setup({
-      kind: 'items',
       items: [],
     })
 
@@ -176,14 +174,14 @@ describe('ApplicationsService POPULATE', () => {
   it('refetches a cleared national ID despite its saved population metadata', async () => {
     const json = { nationalId: '0101302399', name: 'Test Person' }
     const { run, rows, sendNotification } = setup(
-      { kind: 'value', value: json },
+      { items: [{ value: json }] },
       FieldTypesEnum.NATIONAL_ID,
     )
     const row = {
       id: 'existing',
       order: 0,
       json: { nationalId: '', name: '' },
-      displayMetadata: { kind: 'value' },
+      displayMetadata: {},
     }
     const update = jest.fn(async (changes: Partial<typeof row>) =>
       Object.assign(row, changes),
@@ -196,6 +194,23 @@ describe('ApplicationsService POPULATE', () => {
     await run()
     expect(update).toHaveBeenCalledTimes(1)
     expect(sendNotification).toHaveBeenCalledTimes(1)
+  })
+
+  it('saves more than 50 national IDs as separate ordered items', async () => {
+    const items = Array.from({ length: 51 }, (_, index) => ({
+      value: { nationalId: String(1000000000 + index), name: `Person ${index}` },
+    }))
+    const { run } = setup({ items }, FieldTypesEnum.NATIONAL_ID)
+
+    const result = await run()
+    expect(result.screen?.fields?.[0]?.values).toEqual(
+      items.map(({ value }, order) => ({
+        id: `row-${order}`,
+        order,
+        json: value,
+        displayMetadata: {},
+      })),
+    )
   })
 
   it.each([
@@ -214,7 +229,7 @@ describe('ApplicationsService POPULATE', () => {
         value: makeValue(index),
       }))
       const { run, create, sendNotification } = setup(
-        { kind: 'items', items },
+        { items },
         fieldType,
         ApplicantTypesEnum.INDIVIDUAL,
         true,
@@ -234,7 +249,7 @@ describe('ApplicationsService POPULATE', () => {
 
   it('rejects POPULATE if the loaded form does not allow the applicant login type', async () => {
     const { run, sendNotification } = setup(
-      { kind: 'items', items: [] },
+      { items: [] },
       FieldTypesEnum.FILE,
       ApplicantTypesEnum.LEGAL_ENTITY,
     )
@@ -245,12 +260,10 @@ describe('ApplicationsService POPULATE', () => {
   it.each([
     [
       FieldTypesEnum.NATIONAL_ID,
-      'value',
       [{ nationalId: '0101302399', name: 'Dæmi Dæmason' }],
     ],
     [
       FieldTypesEnum.ASSETS,
-      'item',
       [
         {
           propertyNumber: '1234567',
@@ -268,7 +281,6 @@ describe('ApplicationsService POPULATE', () => {
     ],
     [
       FieldTypesEnum.FILE,
-      'item',
       [
         { value: 'proof-of-identity', s3Key: [] },
         { value: 'supporting-document', s3Key: [] },
@@ -276,7 +288,6 @@ describe('ApplicationsService POPULATE', () => {
     ],
     [
       FieldTypesEnum.CHECKBOX,
-      'item',
       Array.from({ length: 6 }, (_, index) => ({
         checkboxValue: false,
         value: `option-${index + 1}`,
@@ -285,7 +296,7 @@ describe('ApplicationsService POPULATE', () => {
     ],
   ] as const)(
     'saves %s mock data through the normal POPULATE path without contacting X-Road locally',
-    async (fieldType, kind, expectedValues) => {
+    async (fieldType, expectedValues) => {
       const env = jest.replaceProperty(process, 'env', {
         ...process.env,
         NODE_ENV: 'development',
@@ -305,12 +316,11 @@ describe('ApplicationsService POPULATE', () => {
             displayMetadata:
               fieldType === FieldTypesEnum.CHECKBOX
                 ? {
-                    kind,
                     label: localizedText,
                     subLabel: localizedText,
                     tooltip: localizedText,
                   }
-                : { kind },
+                : {},
           })),
         )
         expect(sendNotification).not.toHaveBeenCalled()
@@ -356,7 +366,7 @@ describe('ApplicationsService POPULATE', () => {
       name: 'dev',
     })
     try {
-      const { run, sendNotification } = setup({ kind: 'items', items: [] })
+      const { run, sendNotification } = setup({ items: [] })
       await run()
       expect(sendNotification).toHaveBeenCalledTimes(1)
     } finally {

@@ -177,11 +177,11 @@ it.each([false, true])(
       values: [
         {
           json: { propertyNumber: '1234567', address: 'First address' },
-          displayMetadata: { kind: 'item' },
+          displayMetadata: {},
         },
         {
           json: { propertyNumber: '1234568', address: 'Second address' },
-          displayMetadata: { kind: 'item' },
+          displayMetadata: {},
         },
       ],
     }

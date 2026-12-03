@@ -112,7 +112,7 @@ const renderField = (
 it('displays a populated national ID and name without another lookup', async () => {
   const { onSubmit } = renderField(undefined, false, 'onBlur', false, undefined, [
     {
-      displayMetadata: { kind: 'value' },
+      displayMetadata: {},
       json: { nationalId: '0101302399', name: 'Test Person' },
     },
   ])

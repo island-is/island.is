@@ -16,7 +16,7 @@ describe('NotifyService.sendNotification', () => {
         ok: true,
         json: async () => ({
           success: false,
-          population: { kind: 'items', items: [] },
+          population: { items: [] },
         }),
       }),
     )

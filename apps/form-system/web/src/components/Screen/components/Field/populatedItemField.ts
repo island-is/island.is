@@ -5,7 +5,14 @@ export function populatedItemField(
   valueIndex: number,
 ): FormSystemField {
   const metadata = field.values?.[valueIndex]?.displayMetadata
-  if (metadata?.kind !== 'item') return field
+  if (!metadata) return field
+
+  const hasDisplayText = [
+    metadata.label,
+    metadata.subLabel,
+    metadata.tooltip,
+  ].some((text) => text?.is?.trim() || text?.en?.trim())
+  if (!hasDisplayText) return field
 
   return {
     ...field,

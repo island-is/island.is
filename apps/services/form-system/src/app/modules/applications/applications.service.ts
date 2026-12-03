@@ -1898,7 +1898,7 @@ export class ApplicationsService {
                 : value != null && value !== '' && value !== false,
             ),
       )
-    const fetchPopulation = async (transientOptions = false) => {
+    const fetchPopulation = async () => {
       let payload: unknown = getLocalPopulationMock(field.fieldType)
       if (payload === undefined) {
         const response = await this.notifyService.sendNotification(
@@ -1919,16 +1919,12 @@ export class ApplicationsService {
         }
         payload = response.population
       }
-      return parsePopulation(payload, field.fieldType, transientOptions)
+      return parsePopulation(payload, field.fieldType)
     }
 
     if (usesTransientPopulationOptions(field)) {
-      const population = await fetchPopulation(true)
-      const options =
-        population.kind === 'items' ? population.items : [population]
-      const answer = field.values?.find(
-        (value) => value.displayMetadata?.kind !== 'item',
-      )
+      const { items } = await fetchPopulation()
+      const answer = field.values?.[0]
       const values = answer
         ? [answer]
         : await this.sequelize.transaction(async (transaction) => {
@@ -1945,9 +1941,7 @@ export class ApplicationsService {
             }
             const where = { applicationId: application.id, fieldId: field.id }
             const rows = await this.valueModel.findAll({ where, transaction })
-            const existing = rows.find(
-              (row) => row.displayMetadata?.kind !== 'item',
-            )
+            const existing = rows[0]
             const row =
               existing ??
               (await this.valueModel.create(
@@ -1964,11 +1958,9 @@ export class ApplicationsService {
       return {
         operationSuccessful: true,
         screen: { ...screen, fields: [{ ...field, values }] },
-        populationOptions: options.map((option) => ({
+        populationOptions: items.map((option) => ({
           json: option.value,
-          ...('displayMetadata' in option && {
-            displayMetadata: { kind: 'item', ...option.displayMetadata },
-          }),
+          displayMetadata: option.displayMetadata,
         })),
       }
     }
@@ -1993,27 +1985,17 @@ export class ApplicationsService {
       let rows = await loadValues()
       if (hasSavedValues(rows)) return rows
 
-      const population = await fetchPopulation()
+      const { items } = await fetchPopulation()
       const entries: {
         json: ValueType
         displayMetadata: DisplayMetadataDto
-      }[] = []
-      if (population.kind === 'value') {
-        entries.push({
-          json: population.value,
-          displayMetadata: { kind: 'value' },
-        })
-      } else {
-        for (const item of population.items) {
-          entries.push({
-            json:
-              field.fieldType === FieldTypesEnum.FILE
-                ? { ...item.value, s3Key: [] }
-                : item.value,
-            displayMetadata: { kind: 'item', ...item.displayMetadata },
-          })
-        }
-      }
+      }[] = items.map(({ value, displayMetadata }) => ({
+        json:
+          field.fieldType === FieldTypesEnum.FILE
+            ? { ...value, s3Key: [] }
+            : value,
+        displayMetadata,
+      }))
 
       const draft = await this.applicationModel.findByPk(application.id, {
         transaction,

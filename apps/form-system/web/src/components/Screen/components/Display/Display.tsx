@@ -50,7 +50,7 @@ export const Display = ({
 }: Props) => {
   const items =
     field.values?.flatMap((value, index) =>
-      value?.displayMetadata?.kind === 'item' ? [{ value, index }] : [],
+      value?.displayMetadata != null ? [{ value, index }] : [],
     ) ?? []
   const fieldItems = {
     item: field,

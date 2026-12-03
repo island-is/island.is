@@ -111,7 +111,7 @@ it('updates only the populated upload slot that received a file', () => {
     {
       id: 'second',
       json: {},
-      displayMetadata: { kind: 'item', label: { en: 'Second' } },
+      displayMetadata: { label: { en: 'Second' } },
     },
   ]
 

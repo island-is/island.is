@@ -87,7 +87,7 @@ export const Field = ({ field, valueIndex = 0, groupNumber }: Props) => {
       : undefined
   const populatedItems =
     field.values?.flatMap((value, index) =>
-      value?.displayMetadata?.kind === 'item' ? [{ value, index }] : [],
+      value?.displayMetadata != null ? [{ value, index }] : [],
     ) ?? []
 
   if (populatedItems.length) {

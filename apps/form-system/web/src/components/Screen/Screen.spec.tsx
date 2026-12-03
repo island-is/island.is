@@ -200,7 +200,7 @@ it('loads each marked field and does not retry an empty successful result on rer
   const saved = {
     ...first,
     id: 'saved',
-    values: [{ displayMetadata: { kind: 'value' }, json: { text: 'saved' } }],
+    values: [{ displayMetadata: {}, json: { text: 'saved' } }],
   }
   const normal = field('normal', false)
   notifyExternal.mockImplementation(({ variables }) =>
@@ -294,7 +294,7 @@ it('does not populate a marked Zendesk field', () => {
 
 it('requests a national ID again after both its ID and name are cleared', async () => {
   const updatedValue = {
-    displayMetadata: { kind: 'value' },
+    displayMetadata: {},
     json: { nationalId: '0101302399', name: 'Test Person' },
   }
   const nationalIdField = {

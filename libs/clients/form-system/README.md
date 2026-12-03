@@ -14,12 +14,15 @@ When an enabled field is opened in an application draft, Form System sends one
 notification to the form's configured X-Road service with `command: "POPULATE"`
 and `fieldIdentifier` (the field's configured identifier).
 
-Return HTTP 200 and a `population` object. For a plain prefill, return a `value`
-with the expected property for that field:
+Return HTTP 200 with a `population.items` array. Do not send `kind`.
+Use one entry for a single prefill or multiple entries to display multiple
+items, including for national ID and text fields:
 
 ```json
 {
-  "population": { "kind": "value", "value": { "nationalId": "1234567890" } }
+  "population": {
+    "items": [{ "value": { "nationalId": "1234567890" } }]
+  }
 }
 ```
 
@@ -29,13 +32,15 @@ automatically when the applicant returns to the screen.
 
 For display items, return one or more entries in `items`. Each may specify
 localized `label`, `subLabel`, and `tooltip` in `displayMetadata`. These replace
-the corresponding field text for that item. The field's information text is
-still shown once.
+the field's display text as a group: if any metadata text is non-blank, omitted
+labels, sublabels, and tooltips are not inherited from the field. If metadata is
+omitted or all its text is blank, the item uses the field's configured text.
+The field's information text is still shown once.
+`displayMetadata` contains only display text; it has no `kind` property.
 
 ```json
 {
   "population": {
-    "kind": "items",
     "items": [
       {
         "value": {
@@ -60,7 +65,7 @@ of `displayMetadata`. Real-estate values require
 Screen saves keep only the keys applicable to each field in the stored value
 JSON. Unrelated keys left by earlier saves are removed when that value is saved
 again.
-Messages and file upload slots use `kind: "items"`. Each file upload slot can
+Each file upload slot can
 include an optional string in its `value` object, for example
 `"value": { "value": "proof-of-identity" }`. The string is saved as
 `value.json.value` on that slot's row. Each new slot also starts with
@@ -77,9 +82,8 @@ Neither dropdown preselects a choice in a new draft. The options live only in
 application memory and are fetched again on reload; only the selected answer
 is saved.
 
-A response can contain up to 50 persisted items. Dropdown options are not
-subject to the item limit, but the 16 MiB response limit still applies.
-Send `{"population":{"kind":"items","items":[]}}`
+There is no item-count limit. The 16 MiB response-size limit still applies.
+Send `{"population":{"items":[]}}`
 for a successful lookup with no results. Empty results are remembered only
 until the draft is reloaded; saved non-empty results are reused. A populated
 national ID field can be fetched again when both its ID and name are cleared.
