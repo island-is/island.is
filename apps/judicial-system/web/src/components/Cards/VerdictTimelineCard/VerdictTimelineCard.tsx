@@ -222,6 +222,12 @@ const VerdictTimelineCard: FC<Props> = (props) => {
       }
     }
 
+    // The read-only card has no stance choice below the bullets, so the
+    // stance is a bullet of its own.
+    const stanceText = verdict?.appealDecision
+      ? `Afstaða dómfellda: ${getVerdictAppealDecision(verdict.appealDecision)}`
+      : null
+
     pushIf(!!serviceRequirementText, serviceRequirementText)
     // The read-only card sits below the Court of Appeals verdict card, which
     // shows that verdict's service itself.
@@ -266,14 +272,7 @@ const VerdictTimelineCard: FC<Props> = (props) => {
         }),
       })
 
-      // The read-only card has no stance choice below the bullets, so the
-      // stance is a bullet of its own.
-      pushIf(
-        isReadOnly && !!verdict?.appealDecision,
-        `Afstaða dómfellda: ${getVerdictAppealDecision(
-          verdict?.appealDecision ?? undefined,
-        )}`,
-      )
+      pushIf(isReadOnly, stanceText)
 
       // Same wording as the defence card (design, 2026-09-10).
       pushIf(
@@ -283,6 +282,10 @@ const VerdictTimelineCard: FC<Props> = (props) => {
           defendant.appealDefenderName,
         ),
       )
+    } else {
+      // A defendant present at the ruling takes a stance without the verdict
+      // being served.
+      pushIf(isReadOnly, stanceText)
     }
 
     // The prosecution's own appeal, which does not depend on the verdict having

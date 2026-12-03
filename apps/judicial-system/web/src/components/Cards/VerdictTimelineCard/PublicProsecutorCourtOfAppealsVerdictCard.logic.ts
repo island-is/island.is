@@ -40,6 +40,9 @@ export const getPublicProsecutorCourtOfAppealsVerdictItems = (
     | 'appealVerdicts'
   >,
   prosecutionAppealDeadline: Date | undefined,
+  // The service decision is for the public prosecution office and its
+  // prosecutors, as on the district court verdict card.
+  canSeeServiceDecision = true,
 ): VerdictTimelineItem[] => {
   const items: VerdictTimelineItem[] = []
 
@@ -57,7 +60,9 @@ export const getPublicProsecutorCourtOfAppealsVerdictItems = (
     appealVerdict?.serviceDecisionConfirmedDate,
   )
   const serviceRequirementText =
-    isServiceDecisionConfirmed && appealVerdict?.serviceRequirement
+    canSeeServiceDecision &&
+    isServiceDecisionConfirmed &&
+    appealVerdict?.serviceRequirement
       ? getServiceRequirementText(appealVerdict.serviceRequirement)
       : undefined
 

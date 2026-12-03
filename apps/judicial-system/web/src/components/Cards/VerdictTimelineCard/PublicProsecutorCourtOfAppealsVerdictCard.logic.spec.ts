@@ -86,6 +86,21 @@ describe('getPublicProsecutorCourtOfAppealsVerdictItems', () => {
     ])
   })
 
+  it('does not show the service decision to other viewers', () => {
+    expect(
+      getPublicProsecutorCourtOfAppealsVerdictItems(
+        withAppealVerdict({
+          serviceRequirement: ServiceRequirement.REQUIRED,
+          serviceDecisionConfirmedDate,
+        }),
+        deadline,
+        false,
+      ),
+    ).toEqual([
+      { text: `Áfrýjunarfrestur ákæruvalds: ${formatDate(deadline)}` },
+    ])
+  })
+
   it('does not show a service decision that is still a draft', () => {
     expect(
       getPublicProsecutorCourtOfAppealsVerdictItems(

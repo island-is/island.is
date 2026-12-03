@@ -20,6 +20,7 @@ import {
   InstitutionType,
   ServiceRequirement,
   UserRole,
+  VerdictAppealDecision,
 } from '@island.is/judicial-system-web/src/graphql/schema'
 import {
   mockCase,
@@ -410,6 +411,29 @@ describe('VerdictTimelineCard', () => {
         expect(screen.queryByText(text)).not.toBeInTheDocument()
       },
     )
+  })
+
+  it('shows the stance of a defendant present at the ruling on the read-only card', async () => {
+    renderComponent(
+      {
+        ...mockDefendant,
+        verdict: {
+          serviceRequirement: ServiceRequirement.NOT_APPLICABLE,
+          appealDecision: VerdictAppealDecision.ACCEPT,
+        },
+      } as Defendant,
+      undefined,
+      true,
+      { variant: 'collapsedReadOnly' },
+    )
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: `Sýna dóm héraðsdóms fyrir ${name}`,
+      }),
+    )
+
+    expect(await screen.findByText(/Afstaða dómfellda:/)).toBeInTheDocument()
   })
 
   it('opens a confirmation modal from the close without enforcement menu item', async () => {

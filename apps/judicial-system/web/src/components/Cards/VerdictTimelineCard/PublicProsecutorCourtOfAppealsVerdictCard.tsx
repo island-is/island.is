@@ -1,7 +1,13 @@
 import type { FC } from 'react'
+import { useContext } from 'react'
 
+import {
+  isPublicProsecutionOfficeUser,
+  isPublicProsecutionUser,
+} from '@island.is/judicial-system/types'
 import ContextMenuCard from '@island.is/judicial-system-web/src/components/Cards/ContextMenuCard/ContextMenuCard'
 import type { ContextMenuItem } from '@island.is/judicial-system-web/src/components/ContextMenu/ContextMenu'
+import { UserContext } from '@island.is/judicial-system-web/src/components/UserProvider/UserProvider'
 import type { Defendant } from '@island.is/judicial-system-web/src/graphql/schema'
 
 import DefendantVerdictCardTitle from './DefendantVerdictCardTitle'
@@ -23,6 +29,7 @@ interface Props {
  */
 const PublicProsecutorCourtOfAppealsVerdictCard: FC<Props> = (props) => {
   const { defendant, prosecutionAppealDeadline } = props
+  const { user } = useContext(UserContext)
   const enforcementActions = useVerdictEnforcementActions(defendant)
 
   const contextMenuItems = [
@@ -45,6 +52,8 @@ const PublicProsecutorCourtOfAppealsVerdictCard: FC<Props> = (props) => {
           items={getPublicProsecutorCourtOfAppealsVerdictItems(
             defendant,
             prosecutionAppealDeadline,
+            isPublicProsecutionOfficeUser(user) ||
+              isPublicProsecutionUser(user),
           )}
         />
       </ContextMenuCard>
