@@ -13,6 +13,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
 
 import {
   HashAlgorithm,
+  InformationForDefendant,
   ServiceRequirement,
   VerdictAppealDecision,
   VerdictServiceStatus,
@@ -87,6 +88,13 @@ export class AppealVerdict extends Model {
   @ApiPropertyOptional({ type: Date })
   sentToServiceDate?: Date
 
+  // Set when public prosecution office staff confirm the service decision for
+  // this defendant; cleared when they correct it. Survives page reload so the
+  // overview stays locked without re-confirming.
+  @Column({ type: DataType.DATE, allowNull: true })
+  @ApiPropertyOptional({ type: Date })
+  serviceDecisionConfirmedDate?: Date
+
   @Column({
     type: DataType.ENUM,
     allowNull: true,
@@ -131,7 +139,18 @@ export class AppealVerdict extends Model {
   @ApiPropertyOptional({ type: Date })
   appealDate?: Date
 
+  @Column({ type: DataType.ARRAY(DataType.STRING), allowNull: true })
+  @ApiPropertyOptional({ enum: InformationForDefendant, isArray: true })
+  serviceInformationForDefendant?: InformationForDefendant[]
+
   @Column({ type: DataType.STRING, allowNull: true })
   @ApiPropertyOptional({ type: String })
   deliveredToDefenderNationalId?: string
+
+  // The public prosecution office's record that the court of appeals verdict
+  // acquitted the defendant. Separate from the district court verdict's flag:
+  // once the appeal is completed for the defendant, this verdict counts.
+  @Column({ type: DataType.BOOLEAN, allowNull: true })
+  @ApiPropertyOptional({ type: Boolean })
+  isAcquittedByPublicProsecutionOffice?: boolean
 }

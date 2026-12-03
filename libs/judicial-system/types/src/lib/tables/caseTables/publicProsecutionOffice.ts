@@ -20,10 +20,10 @@ const publicProsecutionOfficeIndictmentsInReviewColumnKeys: CaseTableColumnKey[]
   [
     'caseNumberAfterVerdictAppeal',
     'defendants',
-    'rulingType',
-    'subpoenaServiceState',
-    'indictmentReviewer',
-    'indictmentAppealDeadline',
+    'rulingTypeAfterVerdictAppeal',
+    'subpoenaServiceStateAfterVerdictAppeal',
+    'indictmentReviewerAfterVerdictAppeal',
+    'indictmentAppealDeadlineAfterVerdictAppeal',
   ]
 
 export const publicProsecutionOfficeIndictmentsInReview: CaseTable = {

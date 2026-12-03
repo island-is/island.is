@@ -52,6 +52,7 @@ import { EventLogService } from '../../../event-log/eventLog.service'
 import { FileService } from '../../../file'
 import {
   AppealCase,
+  AppealVerdictRepositoryService,
   Case,
   CaseRepositoryService,
   CaseStringRepositoryService,
@@ -111,6 +112,7 @@ describe('CaseController - Update', () => {
   let mockDefendantEventLogRepositoryService: DefendantEventLogRepositoryService
   let mockDefendantService: DefendantService
   let mockVerdictService: VerdictService
+  let mockAppealVerdictRepositoryService: AppealVerdictRepositoryService
   let mockCaseStringRepositoryService: CaseStringRepositoryService
   let mockDateLogRepositoryService: DateLogRepositoryService
   let givenWhenThen: GivenWhenThen
@@ -127,6 +129,7 @@ describe('CaseController - Update', () => {
       defendantEventLogRepositoryService,
       defendantService,
       verdictService,
+      appealVerdictRepositoryService,
       caseStringRepositoryService,
       dateLogRepositoryService,
       caseController,
@@ -143,6 +146,7 @@ describe('CaseController - Update', () => {
     mockDefendantEventLogRepositoryService = defendantEventLogRepositoryService
     mockDefendantService = defendantService
     mockVerdictService = verdictService
+    mockAppealVerdictRepositoryService = appealVerdictRepositoryService
     mockCaseStringRepositoryService = caseStringRepositoryService
     mockDateLogRepositoryService = dateLogRepositoryService
 
@@ -1961,6 +1965,12 @@ describe('CaseController - Update', () => {
       )
     })
 
+    it('should clear the acquittal recorded on the appeal verdicts', () => {
+      expect(
+        mockAppealVerdictRepositoryService.clearAcquittalForCase,
+      ).toHaveBeenCalledWith(caseId, { transaction })
+    })
+
     it('should store reopenReason with header prepended', () => {
       const expectedHeader = `${capitalize(formatDate(date, 'PPPPp'))} - ${
         user.name
@@ -1973,6 +1983,61 @@ describe('CaseController - Update', () => {
         `${expectedHeader}\n${originalReopenReason}`,
         { transaction },
       )
+    })
+  })
+
+  describe('indictment ruling decision changed from a ruling', () => {
+    const verdict1 = { id: uuid(), defendantId: defendantId1 } as Verdict
+    const verdict2 = { id: uuid(), defendantId: defendantId2 } as Verdict
+    const rulingCase = {
+      ...theCase,
+      type: CaseType.INDICTMENT,
+      state: CaseState.RECEIVED,
+      indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
+      defendants: [
+        { id: defendantId1, verdicts: [verdict1] },
+        { id: defendantId2, verdicts: [verdict2] },
+      ],
+    } as Case
+    const caseToUpdate = {
+      indictmentRulingDecision: CaseIndictmentRulingDecision.FINE,
+    } as UpdateCaseDto
+    let then: Then
+
+    beforeEach(async () => {
+      then = await givenWhenThen(caseId, user, rulingCase, caseToUpdate)
+    })
+
+    it('should delete the verdicts', () => {
+      expect(then.error).toBeUndefined()
+      expect(mockVerdictService.deleteVerdict).toHaveBeenCalledWith(
+        verdict1,
+        transaction,
+      )
+      expect(mockVerdictService.deleteVerdict).toHaveBeenCalledWith(
+        verdict2,
+        transaction,
+      )
+    })
+
+    it('should clear the acquittal recorded on the appeal verdicts', () => {
+      expect(
+        mockAppealVerdictRepositoryService.clearAcquittalForCase,
+      ).toHaveBeenCalledWith(caseId, { transaction })
+    })
+  })
+
+  describe('case updated without a change of decision', () => {
+    beforeEach(async () => {
+      await givenWhenThen(caseId, user, theCase, {
+        field1: uuid(),
+      } as UpdateCaseDto)
+    })
+
+    it('should not clear the acquittal recorded on the appeal verdicts', () => {
+      expect(
+        mockAppealVerdictRepositoryService.clearAcquittalForCase,
+      ).not.toHaveBeenCalled()
     })
   })
 

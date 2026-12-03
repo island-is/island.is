@@ -460,9 +460,23 @@ describe('mapCompany', () => {
     expect(mapCompany(company, approvedAt)).toEqual({
       equalityPlanRequired: true,
       nextEqualityPlanDeadline: new Date('2027-01-01'),
+      equalityPlanOverdue: false,
       salaryReportRequired: false,
       nextSalaryReportDeadline: undefined,
+      salaryReportOverdue: false,
       serviceProviderApprovedAt: approvedAt,
+    })
+  })
+
+  it('passes the overdue flags through', () => {
+    const company = companyDto({
+      equalityReportOverdue: true,
+      salaryReportOverdue: true,
+    })
+
+    expect(mapCompany(company)).toMatchObject({
+      equalityPlanOverdue: true,
+      salaryReportOverdue: true,
     })
   })
 })

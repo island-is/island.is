@@ -23,6 +23,7 @@ import {
   DeleteAppealCourtSessionResponse,
 } from '../appeal-case'
 import { AppealSummons } from '../appeal-summons'
+import { AppealVerdict } from '../appeal-verdict'
 import {
   Case,
   CaseLifetimeResponse,
@@ -813,6 +814,36 @@ export class BackendService {
     return this.post(`case/${caseId}/appealSummons/syncServiceStatuses`, {})
   }
 
+  updateAppealVerdict(
+    caseId: string,
+    defendantId: string,
+    updateAppealVerdict: unknown,
+  ): Promise<AppealVerdict> {
+    return this.patch(
+      `case/${caseId}/appealVerdict/defendant/${defendantId}`,
+      updateAppealVerdict,
+    )
+  }
+
+  syncAppealVerdictServiceStatuses(caseId: string): Promise<AppealVerdict[]> {
+    return this.post(`case/${caseId}/appealVerdict/syncServiceStatuses`, {})
+  }
+
+  confirmAppealVerdictServiceDecision(
+    caseId: string,
+  ): Promise<AppealVerdict[]> {
+    return this.post(`case/${caseId}/appealVerdict/confirmServiceDecision`, {})
+  }
+
+  clearAppealVerdictServiceDecisionConfirmation(
+    caseId: string,
+  ): Promise<AppealVerdict[]> {
+    return this.post(
+      `case/${caseId}/appealVerdict/clearServiceDecisionConfirmation`,
+      {},
+    )
+  }
+
   createVerdicts(caseId: string, createVerdicts: unknown): Promise<Verdict[]> {
     return this.post(`case/${caseId}/verdicts`, createVerdicts)
   }
@@ -830,6 +861,17 @@ export class BackendService {
 
   getVerdict(caseId: string, defendantId: string): Promise<Verdict> {
     return this.get<Verdict>(`case/${caseId}/defendant/${defendantId}/verdict`)
+  }
+
+  updateAppealVerdictAcquittal(
+    caseId: string,
+    defendantId: string,
+    updateAcquittal: unknown,
+  ): Promise<AppealVerdict> {
+    return this.patch(
+      `case/${caseId}/appealVerdict/defendant/${defendantId}/acquittal`,
+      updateAcquittal,
+    )
   }
 
   createCivilClaimant(

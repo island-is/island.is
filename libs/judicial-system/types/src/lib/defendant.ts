@@ -44,6 +44,16 @@ export enum IndictmentCaseReviewDecision {
   ACCEPT = 'ACCEPT',
 }
 
+// The public prosecution's decision on a court of appeals verdict: to let it
+// stand, or to ask the supreme court for leave to appeal it. The counterpart
+// of IndictmentCaseReviewDecision one instance up - a separate type because
+// the choice is a different one, a verdict of the court of appeals cannot be
+// appealed without leave.
+export enum AppealVerdictReviewDecision {
+  REQUEST_LEAVE_TO_APPEAL = 'REQUEST_LEAVE_TO_APPEAL',
+  ACCEPT = 'ACCEPT',
+}
+
 export enum PunishmentType {
   IMPRISONMENT = 'IMPRISONMENT',
   PROBATION = 'PROBATION',
@@ -79,3 +89,19 @@ export const isSuccessfulVerdictServiceStatus = (
 export const isFailedServiceStatus = (status?: ServiceStatus): boolean => {
   return Boolean(status && status === ServiceStatus.FAILED)
 }
+
+// Request cases have no defender confirmation: the defender registered on a
+// defendant is that defendant's defender. The defence of a request case acts
+// collectively, so this is asked of the case's defendants as a whole. A
+// victim's lawyer also reaches the case as a defence user, without being one
+// of its defenders.
+export const isDefenderOfRequestCaseDefendant = (
+  nationalId: string | null | undefined,
+  defendants: { defenderNationalId?: string | null }[] | null | undefined,
+): boolean =>
+  Boolean(
+    nationalId &&
+      defendants?.some(
+        (defendant) => defendant.defenderNationalId === nationalId,
+      ),
+  )

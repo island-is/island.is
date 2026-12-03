@@ -10,7 +10,7 @@ import {
 } from '@island.is/portals/my-pages/core'
 import { Problem } from '@island.is/react-spa/shared'
 
-import { PageIntro } from '../../components/PageIntro/PageIntro'
+import { PageActions } from '../../components/PageIntro/PageIntro'
 import { getServiceProviderCardText } from '../../lib/cardText'
 import { NAMESPACE } from '../../lib/constants'
 import { messages } from '../../lib/messages'
@@ -24,33 +24,55 @@ const ServiceProviders = () => {
     useDirectorateOfEqualityServiceProvidersQuery({
       fetchPolicy: 'network-only',
     })
+  const isNotRegistered =
+    !loading && !error && !data?.directorateOfEqualityServiceProviders
   const providers = data?.directorateOfEqualityServiceProviders?.items ?? []
 
   return (
     <IntroWrapper
       desktopContentSpan="10/12"
       title={formatMessage(coreMessages.equalityServiceProviders)}
-      introComponent={
-        <PageIntro
-          intro={formatMessage(messages.serviceProvidersPageIntro)}
-          action={
+      intro={formatMessage(messages.serviceProvidersPageIntro)}
+      marginBottom={0}
+      serviceProvider={{
+        slug: JAFNRETTISSTOFA_SLUG,
+        tooltip: formatMessage(coreMessages.equalityTooltip),
+      }}
+    >
+      <PageActions
+        marginTop={1}
+        marginBottom={[2, 2, 2, 6]}
+        links={[
+          {
+            href: formatMessage(messages.serviceProvidersLinkUrl),
+            text: formatMessage(messages.serviceProvidersLinkText),
+          },
+        ]}
+        action={
+          !isNotRegistered && (
             <LinkButton
               to={DirectorateOfEqualityPaths.GrantServiceProvider}
               text={formatMessage(messages.newServiceProvider)}
               icon="add"
               size="small"
             />
-          }
-        />
-      }
-      serviceProvider={{
-        slug: JAFNRETTISSTOFA_SLUG,
-        tooltip: formatMessage(coreMessages.equalityTooltip),
-      }}
-    >
+          )
+        }
+      />
       {loading && <ActionCardLoader repeat={2} />}
       {!loading && error && <Problem error={error} noBorder={false} />}
-      {!loading && !error && providers.length === 0 && (
+      {isNotRegistered && (
+        <Problem
+          type="no_data"
+          noBorder={false}
+          title={formatMessage(messages.noDataTitle)}
+          message={formatMessage(messages.companyNotRegisteredMessage)}
+          imgSrc="./assets/images/nodata.svg"
+          imgAlt=""
+          titleSize="h2"
+        />
+      )}
+      {!loading && !error && !isNotRegistered && providers.length === 0 && (
         <Problem
           type="no_data"
           noBorder={false}
