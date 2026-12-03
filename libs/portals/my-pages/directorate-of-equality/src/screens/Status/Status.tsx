@@ -1,3 +1,4 @@
+import { DirectorateOfEqualitySubmissionType } from '@island.is/api/schema'
 import {
   AlertMessage,
   Box,
@@ -14,6 +15,8 @@ import {
 import { useUserInfo } from '@island.is/react-spa/bff'
 import { Problem } from '@island.is/react-spa/shared'
 
+import { OverdueAlert } from '../../components/OverdueAlert/OverdueAlert'
+import { PageIntro } from '../../components/PageIntro/PageIntro'
 import { useDirectorateOfEqualityCompanyQuery } from '../../lib/company.generated'
 import { NAMESPACE } from '../../lib/constants'
 import { messages } from '../../lib/messages'
@@ -24,6 +27,7 @@ const Status = () => {
   const { profile } = useUserInfo()
   const { data, loading, error } = useDirectorateOfEqualityCompanyQuery()
   const company = data?.directorateOfEqualityCompany
+  const isNotRegistered = !loading && !error && !company
   const isObliged =
     loading ||
     (!!company &&
@@ -33,14 +37,39 @@ const Status = () => {
     <IntroWrapper
       desktopContentSpan="10/12"
       title={formatMessage(messages.statusTitle)}
-      intro={formatMessage(messages.statusIntro)}
+      introComponent={
+        <PageIntro
+          intro={formatMessage(messages.statusIntro)}
+          links={[
+            {
+              href: formatMessage(messages.statusMoreInfoLinkUrl),
+              text: formatMessage(messages.statusMoreInfoLinkText),
+            },
+            {
+              href: formatMessage(messages.statusDelegationGuideLinkUrl),
+              text: formatMessage(messages.statusDelegationGuideLinkText),
+            },
+          ]}
+        />
+      }
       serviceProvider={{
         slug: JAFNRETTISSTOFA_SLUG,
         tooltip: formatMessage(coreMessages.equalityTooltip),
       }}
     >
       {error && !loading && <Problem error={error} noBorder={false} />}
-      {!error && !isObliged && (
+      {isNotRegistered && (
+        <Problem
+          type="no_data"
+          noBorder={false}
+          title={formatMessage(messages.noDataTitle)}
+          message={formatMessage(messages.companyNotRegisteredMessage)}
+          imgSrc="./assets/images/nodata.svg"
+          imgAlt=""
+          titleSize="h2"
+        />
+      )}
+      {!error && !isNotRegistered && !isObliged && (
         <Problem
           type="no_data"
           noBorder={false}
@@ -52,6 +81,12 @@ const Status = () => {
       )}
       {!error && isObliged && (
         <>
+          <OverdueAlert
+            type={DirectorateOfEqualitySubmissionType.EQUALITY_PLAN}
+          />
+          <OverdueAlert
+            type={DirectorateOfEqualitySubmissionType.SALARY_REPORT}
+          />
           <Text
             as="h2"
             variant="eyebrow"
@@ -79,7 +114,8 @@ const Status = () => {
                   ? [
                       {
                         label: formatMessage(messages.nextEqualityPlanDeadline),
-                        value: formatDate(company?.nextEqualityPlanDeadline),
+                        value:
+                          formatDate(company?.nextEqualityPlanDeadline) || '-',
                       },
                     ]
                   : []),
@@ -97,7 +133,8 @@ const Status = () => {
                   ? [
                       {
                         label: formatMessage(messages.nextSalaryReportDeadline),
-                        value: formatDate(company?.nextSalaryReportDeadline),
+                        value:
+                          formatDate(company?.nextSalaryReportDeadline) || '-',
                       },
                     ]
                   : []),
