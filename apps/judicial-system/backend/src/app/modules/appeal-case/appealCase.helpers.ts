@@ -5,16 +5,24 @@ import {
   AppealOrigin,
   type AppealStatementParty,
   CaseAppealDecision,
+  CaseIndictmentRulingDecision,
+  getAppealDeadlineDate,
+  getAppealJudgeUserIds,
+  getStandingVerdictAppealEvents,
+  getVerdictAppellantSide,
   isCourtOfAppealsUser,
   isDefenceUser,
+  isDefenderOfRequestCaseDefendant,
   isIndictmentCase,
   isProsecutionUser,
   isRequestCase,
+  isSameAppealBench,
   prosecutionRoles,
   type User,
   UserRole,
   verdictAppealFileCategories,
   VerdictAppealStatus,
+  type VerdictAppellantSide,
 } from '@island.is/judicial-system/types'
 
 import {
@@ -29,13 +37,23 @@ import {
 } from '../repository'
 
 // How the court of appeals concludes a verdict appeal is its own until it is
-// released: every other user is presented with an appeal still in progress,
-// whatever the court has saved on it and whether or not it has completed it.
+// released. The court confirms the outcome (READY_TO_COMPLETE) and the appeal
+// is completed when the outcome is released (COMPLETED). Until then every
+// other user is presented with an appeal still in progress, whatever the court
+// has saved on it and whether or not it has confirmed it: the outcome is
+// withheld, a confirmed appeal reads as APPEALED under advisement whatever
+// status the court records, and before confirmation a recorded status of
+// completed reads as under advisement. Statement deadlines are kept: an appeal
+// under advisement still carries the deadlines that ran out, and dropping them
+// at confirmation would tell everyone the court has concluded. Once completed,
+// nothing is withheld or rewritten. The court's ruling document is not part of this: it stays with
+// the court in every state (canUserAccessCaseFileCategory).
 export const getVerdictAppealOutcomeOverride = (
   verdictAppealCase: AppealCase,
   user: User | undefined,
 ) =>
-  isCourtOfAppealsUser(user)
+  isCourtOfAppealsUser(user) ||
+  verdictAppealCase.appealState === AppealCaseState.COMPLETED
     ? {}
     : {
         appealRulingDecision: undefined,
@@ -43,22 +61,90 @@ export const getVerdictAppealOutcomeOverride = (
         appealConclusion: undefined,
         appealRulingModifiedHistory: undefined,
         appealRulingDate: undefined,
-        ...(verdictAppealCase.appealState === AppealCaseState.COMPLETED
-          ? {
-              appealState: AppealCaseState.APPEALED,
-              // Masking COMPLETED as APPEALED would leave "statement deadline
-              // ran out" bullets on timeline cards forever; drop them with the
-              // outcome.
-              statementDeadlines: undefined,
-            }
+        ...(verdictAppealCase.appealState === AppealCaseState.READY_TO_COMPLETE
+          ? { appealState: AppealCaseState.APPEALED }
           : {}),
-        // The status the court records for itself says the same thing, so it
-        // is held where the lists hold it: under advisement.
-        ...(verdictAppealCase.verdictAppealStatus ===
-        VerdictAppealStatus.COMPLETED
+        // A confirmed appeal is under advisement for everyone else, whatever
+        // the court records on it afterwards. Before that, a recorded status of
+        // completed says the same thing as a confirmed appeal, so it is held
+        // where the lists hold it: under advisement.
+        ...(verdictAppealCase.appealState ===
+          AppealCaseState.READY_TO_COMPLETE ||
+        verdictAppealCase.verdictAppealStatus === VerdictAppealStatus.COMPLETED
           ? { verdictAppealStatus: VerdictAppealStatus.UNDER_ADVISEMENT }
           : {}),
       }
+
+// What is frozen once a verdict appeal is completed: what the court of appeals
+// recorded about how it ended, and the court's case number, bench and
+// assistant under which it was decided.
+const lockedCompletedVerdictAppealFields = [
+  'appealRulingDecision',
+  'appealRulingType',
+  'appealConclusion',
+  'appealRulingDate',
+  'appealRulingModifiedHistory',
+  'verdictAppealStatus',
+  'appealCaseNumber',
+  'appealAssistantId',
+  'appealJudgeIds',
+] as const
+
+type LockedCompletedVerdictAppealField =
+  typeof lockedCompletedVerdictAppealFields[number]
+
+const toComparableLockedValue = (value: unknown): unknown =>
+  value instanceof Date ? value.getTime() : value ?? undefined
+
+// The locked fields an update to a completed verdict appeal would change. A
+// field the update leaves out changes nothing, nor does one sent with the
+// value already stored - a form that saves every field it shows sends those
+// back. Anything else is a change, an empty or null value included, since it
+// is written over what is stored:
+// - a note in the modification history is always a change: it is appended to
+//   what is there, and an empty or null history is written over it;
+// - the bench is a change when it differs from the stored one, in the same
+//   judges in the same order, as update replaces it; a null bench is not sent
+//   at all, and an empty one clears the bench.
+export const changedLockedCompletedVerdictAppealFields = (
+  appealCase: Pick<
+    AppealCase,
+    | Exclude<LockedCompletedVerdictAppealField, 'appealJudgeIds'>
+    | 'appealJudges'
+  >,
+  update: Partial<Record<LockedCompletedVerdictAppealField, unknown>>,
+): LockedCompletedVerdictAppealField[] =>
+  lockedCompletedVerdictAppealFields.filter((field) => {
+    if (field === 'appealJudgeIds') {
+      const appealJudgeIds = update.appealJudgeIds
+
+      return (
+        Array.isArray(appealJudgeIds) &&
+        !isSameAppealBench(appealJudgeIds, getAppealJudgeUserIds(appealCase))
+      )
+    }
+
+    const value = update[field]
+
+    if (value === undefined) {
+      return false
+    }
+
+    if (field === 'appealRulingModifiedHistory' && value) {
+      return true
+    }
+
+    // Dates arrive as dates or as the ISO strings they were sent as.
+    const next =
+      field === 'appealRulingDate' && typeof value === 'string'
+        ? new Date(value)
+        : value
+
+    return (
+      toComparableLockedValue(next) !==
+      toComparableLockedValue(appealCase[field])
+    )
+  })
 
 // The appeal case a case file belongs to: the ruling-order appeal the file
 // carries in its rulingFileId, the verdict appeal for an appeal declaration or
@@ -123,12 +209,10 @@ export const resolveDefenceParties = (
   return parties
 }
 
-// A verdict appeal has two sides. The defence side is a defendant appealing -
-// through their defender in the system, or registered by the public
-// prosecution office on a letter; the prosecution side is the public
-// prosecution reviewer appealing the verdict regarding that defendant. Both are
-// per defendant, and they are independent: either or both may stand.
-export type VerdictAppellantSide = 'DEFENCE' | 'PROSECUTION'
+// The two sides of a verdict appeal and how the standing appellants are read
+// from the appeal event log live in the shared types lib, so the web applies
+// the same rule. These wrap them for the backend models.
+export type { VerdictAppellantSide }
 
 export interface VerdictAppellant {
   defendantId: string
@@ -137,8 +221,7 @@ export interface VerdictAppellant {
 
 export const verdictAppellantSide = (
   userRole: UserRole,
-): VerdictAppellantSide =>
-  prosecutionRoles.includes(userRole) ? 'PROSECUTION' : 'DEFENCE'
+): VerdictAppellantSide => getVerdictAppellantSide(userRole)
 
 // The appellants of a verdict appeal that currently stand, read from the appeal
 // event log: for each (defendant, side) the latest APPEALED / APPEAL_WITHDRAWN
@@ -156,32 +239,8 @@ export const standingVerdictAppellants = (
 // more than who appealed - the event's timestamp is when the prosecution filed.
 export const standingVerdictAppealEvents = (
   appealCase: Pick<AppealCase, 'appealEventLogs'>,
-): AppealEventLog[] => {
-  const latestByAppellant = new Map<string, AppealEventLog>()
-
-  for (const eventLog of appealCase.appealEventLogs ?? []) {
-    if (
-      !eventLog.defendantId ||
-      (eventLog.eventType !== AppealEventType.APPEALED &&
-        eventLog.eventType !== AppealEventType.APPEAL_WITHDRAWN)
-    ) {
-      continue
-    }
-
-    const key = `${eventLog.defendantId}:${verdictAppellantSide(
-      eventLog.userRole,
-    )}`
-    const latest = latestByAppellant.get(key)
-
-    if (!latest || eventLog.created > latest.created) {
-      latestByAppellant.set(key, eventLog)
-    }
-  }
-
-  return Array.from(latestByAppellant.values()).filter(
-    (eventLog) => eventLog.eventType === AppealEventType.APPEALED,
-  )
-}
+): AppealEventLog[] =>
+  getStandingVerdictAppealEvents(appealCase.appealEventLogs)
 
 // How far a verdict appeal has come, as the public prosecution follows it. The
 // stages are read off what each step leaves behind rather than stored, and the
@@ -201,11 +260,12 @@ export const standingVerdictAppealEvents = (
 //   - POSTPONED: the court has postponed the appeal;
 //   - UNDER_ADVISEMENT: the appeal has been heard and awaits judgment.
 //
-// COMPLETED is not shown yet. Nothing about how an appeal ended may change for
-// anyone outside the court of appeals before the court releases the outcome,
-// so neither a recorded status of completed nor the completed appeal itself
-// moves a list: it keeps the appeal under advisement, which is where an appeal
-// stands before it is finished.
+// COMPLETED is shown once the appeal is completed, when its outcome is
+// released to everyone. Before that nothing about how an appeal ended may
+// change for anyone outside the court of appeals, so neither a recorded status
+// of completed nor the court's confirmation (READY_TO_COMPLETE) moves a list:
+// it keeps the appeal under advisement, which is where an appeal stands before
+// it is finished.
 export type VerdictAppealProgress =
   | 'SENT'
   | 'RECEIVED'
@@ -226,13 +286,69 @@ const recordedVerdictAppealProgress: Record<
   [VerdictAppealStatus.COMPLETED]: 'UNDER_ADVISEMENT',
 }
 
-// An appeal the court of appeals has concluded, or that was withdrawn: nothing
-// about its progress or its calendar is current any more.
+// An appeal that is completed, or that was withdrawn: nothing about its
+// progress or its calendar is current any more. An appeal the court has
+// confirmed but not completed is not over: outside the court it still reads as
+// an appeal under advisement.
 export const isVerdictAppealOver = (
   appealCase: Pick<AppealCase, 'appealState'>,
 ): boolean =>
   appealCase.appealState === AppealCaseState.COMPLETED ||
   appealCase.appealState === AppealCaseState.WITHDRAWN
+
+// What the court of appeals confirms when it confirms how a verdict appeal
+// ended, apart from the ruling document itself.
+type ConfirmedVerdictAppealOutcome = Pick<
+  AppealCase,
+  | 'verdictAppealStatus'
+  | 'appealRulingDecision'
+  | 'appealRulingType'
+  | 'appealConclusion'
+  | 'appealRulingDate'
+>
+
+type ConfirmedVerdictAppealOutcomeUpdate = {
+  [Key in keyof ConfirmedVerdictAppealOutcome]?:
+    | ConfirmedVerdictAppealOutcome[Key]
+    | null
+}
+
+const toComparable = (
+  value: string | Date | null | undefined,
+): string | number | null => {
+  if (value === null || value === undefined) {
+    return null
+  }
+
+  return value instanceof Date ? value.getTime() : value
+}
+
+// Whether an update changes any part of a verdict appeal's outcome that the
+// court of appeals confirms. A field left out is no change, and neither is one
+// sent again with the value already stored: the court's pages resend fields
+// they did not touch. Dates are compared by the moment they name.
+export const changesConfirmedVerdictAppealOutcome = (
+  appealCase: ConfirmedVerdictAppealOutcome,
+  update: ConfirmedVerdictAppealOutcomeUpdate,
+): boolean => {
+  const fields: (keyof ConfirmedVerdictAppealOutcome)[] = [
+    'verdictAppealStatus',
+    'appealRulingDecision',
+    'appealRulingType',
+    'appealConclusion',
+    'appealRulingDate',
+  ]
+
+  return fields.some((field) => {
+    const next = update[field]
+
+    if (next === undefined) {
+      return false
+    }
+
+    return toComparable(next) !== toComparable(appealCase[field])
+  })
+}
 
 // The session the court of appeals holds next: the earliest one still ahead.
 export const nextAppealCourtSession = (
@@ -251,7 +367,9 @@ export const nextAppealCourtSession = (
 // is the next one, or the last one held when none is ahead - the status says
 // the appeal is still on the calendar, which explains a date that has passed.
 // Any other recorded status means no session is current. Until the court has
-// recorded one, only a session still ahead is shown.
+// recorded one, only a session still ahead is shown. An appeal the court has
+// confirmed is under advisement for everyone outside the court, whatever
+// status the court records on it afterwards, so it has no current session.
 export const currentAppealCourtSession = (
   appealCase: Pick<
     AppealCase,
@@ -259,7 +377,10 @@ export const currentAppealCourtSession = (
   >,
   now: Date,
 ): AppealCourtSession | 'POSTPONED' | undefined => {
-  if (isVerdictAppealOver(appealCase)) {
+  if (
+    isVerdictAppealOver(appealCase) ||
+    appealCase.appealState === AppealCaseState.READY_TO_COMPLETE
+  ) {
     return undefined
   }
 
@@ -311,11 +432,16 @@ export const verdictAppealProgress = (
     return undefined
   }
 
-  // A concluded appeal is not shown as concluded yet. This is read by lists
-  // outside the court of appeals, and until the court releases the outcome
+  // A completed appeal has its outcome released, so it is shown as completed.
+  if (appealCase.appealState === AppealCaseState.COMPLETED) {
+    return 'COMPLETED'
+  }
+
+  // An appeal the court has confirmed is not shown as concluded. This is read
+  // by lists outside the court of appeals, and until the outcome is released
   // nothing about the appeal may change for anyone else, so it stays under
   // advisement - where a recorded status of completed leaves it too.
-  if (appealCase.appealState === AppealCaseState.COMPLETED) {
+  if (appealCase.appealState === AppealCaseState.READY_TO_COMPLETE) {
     return 'UNDER_ADVISEMENT'
   }
 
@@ -790,11 +916,7 @@ export const userIsAppellant = (
     // defender registered on a defendant of the case.
     return (
       defenceAppealed &&
-      Boolean(
-        theCase.defendants?.some(
-          (defendant) => defendant.defenderNationalId === user.nationalId,
-        ),
-      )
+      isDefenderOfRequestCaseDefendant(user.nationalId, theCase.defendants)
     )
   }
 
@@ -919,4 +1041,117 @@ export const canWithdrawCaseLevelAppeal = (
   }
 
   return true
+}
+
+const isAppealableDecision = (decision?: CaseAppealDecision | null) => {
+  if (!decision) {
+    return false
+  }
+  return [
+    CaseAppealDecision.POSTPONE,
+    CaseAppealDecision.NOT_APPLICABLE,
+  ].includes(decision)
+}
+
+export interface CaseLevelAppealInfo {
+  hasBeenAppealed?: boolean
+  canBeAppealed?: boolean
+  canProsecutorAppeal?: boolean
+  canDefenderAppeal?: boolean
+  appealDeadline?: Date
+  isAppealDeadlineExpired?: boolean
+}
+
+// A case-level party's in-court appeal decision + announcement (the prosecution
+// or the collective defence) now lives on the appeal_decision rows
+// (ruling_file_id NULL) - the accused/prosecutor appeal decision and
+// announcement case columns have been dropped, so read them from there.
+export const caseLevelAppealDecisionRow = (
+  theCase: Case,
+  partyRole: AppealDecisionPartyRole,
+) =>
+  theCase.appealDecisions?.find(
+    (decision) => !decision.rulingFileId && decision.partyRole === partyRole,
+  )
+
+export const getRequestCaseLevelAppealInfo = (
+  theCase: Case,
+): CaseLevelAppealInfo => {
+  const { rulingDate, isCompletedWithoutRuling } = theCase
+  const accusedAppealDecision = caseLevelAppealDecisionRow(
+    theCase,
+    AppealDecisionPartyRole.DEFENDANT,
+  )?.decision
+  const prosecutorAppealDecision = caseLevelAppealDecisionRow(
+    theCase,
+    AppealDecisionPartyRole.PROSECUTOR,
+  )?.decision
+  const { appealState } = theCase.appealCase ?? {}
+
+  if (!rulingDate) {
+    return {}
+  }
+
+  const didProsecutorAcceptInCourt =
+    prosecutorAppealDecision === CaseAppealDecision.ACCEPT
+  const didAccusedAcceptInCourt =
+    accusedAppealDecision === CaseAppealDecision.ACCEPT
+  const didAllAcceptInCourt =
+    didProsecutorAcceptInCourt && didAccusedAcceptInCourt
+
+  const hasBeenAppealed = Boolean(appealState) && !didAllAcceptInCourt
+  const canBeAppealed = Boolean(
+    !hasBeenAppealed &&
+      !isCompletedWithoutRuling &&
+      (isAppealableDecision(accusedAppealDecision) ||
+        isAppealableDecision(prosecutorAppealDecision)),
+  )
+  const canProsecutorAppeal =
+    canBeAppealed && isAppealableDecision(prosecutorAppealDecision)
+  const canDefenderAppeal =
+    canBeAppealed && isAppealableDecision(accusedAppealDecision)
+  const appealDeadline = getAppealDeadlineDate(rulingDate)
+  const isAppealDeadlineExpired = Date.now() >= appealDeadline.getTime()
+
+  return {
+    hasBeenAppealed,
+    canBeAppealed,
+    canProsecutorAppeal,
+    canDefenderAppeal,
+    appealDeadline,
+    isAppealDeadlineExpired,
+  }
+}
+
+export const getIndictmentCaseLevelAppealInfo = (
+  theCase: Case,
+): CaseLevelAppealInfo => {
+  if (
+    theCase.indictmentRulingDecision !==
+      CaseIndictmentRulingDecision.DISMISSAL ||
+    !theCase.rulingDate
+  ) {
+    return {}
+  }
+
+  const { appealState } = theCase.appealCase ?? {}
+  const hasBeenAppealed = Boolean(appealState)
+  const canBeAppealed = !hasBeenAppealed
+  const appealDeadline = getAppealDeadlineDate(theCase.rulingDate)
+  const isAppealDeadlineExpired = Date.now() >= appealDeadline.getTime()
+
+  return {
+    hasBeenAppealed,
+    canBeAppealed,
+    canProsecutorAppeal: canBeAppealed,
+    canDefenderAppeal: canBeAppealed,
+    appealDeadline,
+    isAppealDeadlineExpired,
+  }
+}
+
+export const getCaseLevelAppealInfo = (theCase: Case): CaseLevelAppealInfo => {
+  return isRequestCase(theCase.type)
+    ? getRequestCaseLevelAppealInfo(theCase)
+    : getIndictmentCaseLevelAppealInfo(theCase)
 }

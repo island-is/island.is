@@ -42,6 +42,10 @@ export interface IControlContext {
   updateDnD: (updatedForm?: FormSystemForm) => void
   selectStatus: NavbarSelectStatus
   setSelectStatus: Dispatch<NavbarSelectStatus>
+  applicantDependencyParent?: string
+  setApplicantDependencyParent: Dispatch<string | undefined>
+  selectedApplicantDependencyParent?: string
+  setSelectedApplicantDependencyParent: Dispatch<string | undefined>
   setInListBuilder: Dispatch<SetStateAction<boolean>>
   inListBuilder: boolean
   formUpdate: (updatedForm?: FormSystemForm) => Promise<UpdateFormResponse>
@@ -92,6 +96,14 @@ export const ControlContext = createContext<IControlContext>({
   },
   selectStatus: NavbarSelectStatus.OFF,
   setSelectStatus: function (_value: NavbarSelectStatus): void {
+    throw new Error('Function not implemented.')
+  },
+  setApplicantDependencyParent: function (_value: string | undefined): void {
+    throw new Error('Function not implemented.')
+  },
+  setSelectedApplicantDependencyParent: function (
+    _value: string | undefined,
+  ): void {
     throw new Error('Function not implemented.')
   },
   setInListBuilder: function (_value: SetStateAction<boolean>): void {

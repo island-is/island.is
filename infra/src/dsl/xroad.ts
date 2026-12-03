@@ -195,6 +195,16 @@ export const RskCarRentalRate = new XroadConf({
   },
 })
 
+export const RskKilometerFee = new XroadConf({
+  env: {
+    XROAD_RSK_KILOMETER_FEE_PATH: {
+      dev: 'IS-DEV/GOV/10006/Skatturinn/Kilometragjald-kilometer-fee',
+      staging: 'IS-TEST/GOV/5402696029/Skatturinn/Kilometragjald-kilometer-fee',
+      prod: 'IS/GOV/5402696029/Skatturinn/Kilometragjald-kilometer-fee',
+    },
+  },
+})
+
 export const Payment = new XroadConf({
   env: {
     XROAD_PAYMENT_PROVIDER_ID: {
@@ -410,6 +420,15 @@ export const DistrictCommissionersLicenses = new XroadConf({
       dev: 'IS-DEV/GOV/10016/Syslumenn-Protected/RettindiIslandis',
       staging: 'IS-TEST/GOV/10016/Syslumenn-Protected/RettindiIslandis',
       prod: 'IS/GOV/5512201410/Syslumenn-Protected/RettindiIslandis',
+    },
+  },
+})
+export const Estates = new XroadConf({
+  env: {
+    XROAD_ESTATES_PATH: {
+      dev: 'IS-DEV/GOV/10016/Syslumenn-Protected/IslandMinarSidur',
+      staging: 'IS-TEST/GOV/10016/Syslumenn-Protected/IslandMinarSidur',
+      prod: 'IS/GOV/5512201410/Syslumenn-Protected/IslandMinarSidur',
     },
   },
 })

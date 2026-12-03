@@ -1,9 +1,10 @@
 import { useMutation } from '@apollo/client'
-import { FormSystemField } from '@island.is/api/schema'
+import { FormSystemDependency, FormSystemField } from '@island.is/api/schema'
 import {
   NotificationCommands,
   SectionTypes,
 } from '@island.is/form-system/enums'
+import { ExternalDataAgreement } from '@island.is/form-system/ui'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ButtonHTMLAttributes, ComponentProps, ReactNode } from 'react'
 import { useApplicationContext } from '../../context/ApplicationProvider'
@@ -22,6 +23,16 @@ jest.mock('@island.is/shared/components', () => ({
   Markdown: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }))
 jest.mock('@island.is/form-system/ui', () => ({
+  ExternalDataAgreement: ({
+    onChange,
+    disabled,
+  }: ComponentProps<typeof ExternalDataAgreement>) => (
+    <input
+      type="checkbox"
+      onChange={(event) => onChange?.(event.target.checked)}
+      disabled={disabled}
+    />
+  ),
   SectionTypes: jest.requireActual<
     typeof import('@island.is/form-system/enums')
   >('@island.is/form-system/enums').SectionTypes,
@@ -60,9 +71,6 @@ jest.mock('@island.is/island-ui/core', () => ({
   ),
   Icon: () => null,
   Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Checkbox: ({ onChange, disabled }: ComponentProps<'input'>) => (
-    <input type="checkbox" onChange={onChange} disabled={disabled} />
-  ),
   Button: ({
     children,
     onClick,
@@ -96,8 +104,14 @@ jest.mock('./components/Completed/Completed', () => ({ Completed: () => null }))
 jest.mock('./components/Payment/Payment', () => ({ Payment: () => null }))
 jest.mock('./components/Summary/Summary', () => ({ Summary: () => null }))
 jest.mock('./components/Field/Field', () => ({
-  Field: ({ field, valueIndex = 0 }: ComponentProps<typeof Field>) => (
-    <output>{`${field.id}:${valueIndex}`}</output>
+  Field: ({
+    field,
+    valueIndex = 0,
+    groupNumber,
+  }: ComponentProps<typeof Field>) => (
+    <output
+      data-group-number={groupNumber}
+    >{`${field.id}:${valueIndex}`}</output>
   ),
 }))
 
@@ -132,8 +146,12 @@ beforeEach(() => {
     .mockReturnValue([notifyExternal, { loading: false }] as never)
 })
 
-const renderScreen = (isMulti = true) => {
-  const fields = [
+const renderScreen = (
+  isMulti = true,
+  fieldOverrides?: FormSystemField[],
+  dependencies?: FormSystemDependency[],
+) => {
+  const fields = fieldOverrides ?? [
     field('standalone-first', false, 4),
     field('repeated-first', true, 2),
     field('standalone-second', false),
@@ -146,12 +164,53 @@ const renderScreen = (isMulti = true) => {
       currentScreen: { data: { id: 'screen', isMulti, multiMax: 3, fields } },
       currentSection: { index: 0, data: section },
       sections: [section],
-      application: {},
+      application: { dependencies },
     },
     dispatch,
   } as unknown as ReturnType<typeof useApplicationContext>)
   render(<Screen />)
 }
+
+it('renders only the matching repeated dependent row while retaining standalone dependents', () => {
+  renderScreen(
+    true,
+    [
+      field('child', true, 2),
+      {
+        ...field('parent', true, 2),
+        fieldType: 'CHECKBOX',
+        values: [
+          { json: { checkboxValue: false } },
+          { json: { checkboxValue: true } },
+        ],
+      },
+      field('external', false),
+    ],
+    [
+      {
+        parentProp: 'parent',
+        childProps: ['child', 'external'],
+        isSelected: true,
+      },
+    ],
+  )
+
+  expect(screen.queryByText('child:0')).toBeNull()
+  expect(screen.getByText('child:1')).toBeTruthy()
+  expect(screen.getByText('external:0')).toBeTruthy()
+  expect(
+    screen
+      .getAllByRole('status')
+      .filter((item) => item.hasAttribute('data-group-number'))
+      .map((item) => [
+        item.textContent,
+        item.getAttribute('data-group-number'),
+      ]),
+  ).toEqual([
+    ['parent:0', '1'],
+    ['child:1', '2'],
+  ])
+})
 
 it('keeps leading fields above the multiset and moves interleaved standalone fields below its controls', () => {
   renderScreen()

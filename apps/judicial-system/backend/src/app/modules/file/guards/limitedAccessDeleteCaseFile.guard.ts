@@ -7,7 +7,9 @@ import {
 
 import {
   CaseFileCategory,
+  isCompletedCase,
   isDefenceUser,
+  isDefenderOfRequestCaseDefendant,
   isIndictmentCase,
   isRequestCase,
   User,
@@ -50,15 +52,22 @@ export class LimitedAccessDeleteCaseFileGuard implements CanActivate {
     }
 
     if (isRequestCase(theCase.type)) {
-      // Uploaded appeal defendant case files can be deleted by the defender
-      // Only one defender and no civil claimants in request cases
-      return [
-        CaseFileCategory.DEFENDANT_APPEAL_BRIEF,
-        CaseFileCategory.DEFENDANT_APPEAL_BRIEF_CASE_FILE,
-        CaseFileCategory.DEFENDANT_APPEAL_STATEMENT,
-        CaseFileCategory.DEFENDANT_APPEAL_STATEMENT_CASE_FILE,
-        CaseFileCategory.DEFENDANT_APPEAL_CASE_FILE,
-      ].includes(category)
+      // The defence appeal files of a request case can be deleted by a
+      // defender of a defendant on the case, once the case is completed - an
+      // appeal brief is uploaded before the appeal itself is filed. The
+      // defence appeals collectively, so the files are shared among the
+      // defenders on the case. No civil claimants in request cases.
+      return (
+        isCompletedCase(theCase.state) &&
+        isDefenderOfRequestCaseDefendant(user.nationalId, theCase.defendants) &&
+        [
+          CaseFileCategory.DEFENDANT_APPEAL_BRIEF,
+          CaseFileCategory.DEFENDANT_APPEAL_BRIEF_CASE_FILE,
+          CaseFileCategory.DEFENDANT_APPEAL_STATEMENT,
+          CaseFileCategory.DEFENDANT_APPEAL_STATEMENT_CASE_FILE,
+          CaseFileCategory.DEFENDANT_APPEAL_CASE_FILE,
+        ].includes(category)
+      )
     }
 
     if (!isIndictmentCase(theCase.type)) {
@@ -66,28 +75,60 @@ export class LimitedAccessDeleteCaseFileGuard implements CanActivate {
       return false
     }
 
-    if (
-      (defendantId &&
-        Defendant.isConfirmedDefenderOfDefendant(
+    const defendant = theCase.defendants?.find((d) => d.id === defendantId)
+    const civilClaimant = theCase.civilClaimants?.find(
+      (c) => c.id === civilClaimantId,
+    )
+
+    const isDistrictConfirmed =
+      (defendant &&
+        Defendant.isConfirmedDefenderOfDefendant(user.nationalId, [
+          defendant,
+        ])) ||
+      (civilClaimant &&
+        CivilClaimant.isConfirmedSpokespersonOfCivilClaimant(user.nationalId, [
+          civilClaimant,
+        ]))
+
+    // Confirmed appeal advocates may remove their own greinargerð (and its
+    // attachments). Post-filing lock (and Landsréttur case-number lock) is
+    // enforced by DeleteAppealCaseFileGuard with a specific message. Checked
+    // before the district list so a dual-confirmed advocate is not blocked
+    // from deleting a pre-filing statement by the narrower district set.
+    const isAppealConfirmed =
+      (defendant &&
+        Defendant.isConfirmedAppealDefenderOfDefendant(user.nationalId, [
+          defendant,
+        ])) ||
+      (civilClaimant &&
+        CivilClaimant.isConfirmedAppealSpokespersonOfCivilClaimant(
           user.nationalId,
-          theCase.defendants?.filter((d) => d.id === caseFile.defendantId),
-        )) ||
-      (civilClaimantId &&
-        CivilClaimant.isConfirmedSpokespersonOfCivilClaimant(
-          user.nationalId,
-          theCase.civilClaimants?.filter(
-            (c) => c.id === caseFile.civilClaimantId,
-          ),
+          [civilClaimant],
         ))
+
+    if (
+      isAppealConfirmed &&
+      [
+        CaseFileCategory.DEFENDANT_VERDICT_APPEAL_STATEMENT,
+        CaseFileCategory.DEFENDANT_VERDICT_APPEAL_STATEMENT_CASE_FILE,
+      ].includes(category)
     ) {
-      // The user controls this case file
-      return [
+      // Allow through to DeleteAppealCaseFileGuard, which locks after filing
+      // (and after Landsréttur has a case number) with a specific message.
+      return true
+    }
+
+    if (
+      isDistrictConfirmed &&
+      [
         CaseFileCategory.DEFENDANT_APPEAL_BRIEF,
         CaseFileCategory.DEFENDANT_APPEAL_BRIEF_CASE_FILE,
         CaseFileCategory.DEFENDANT_APPEAL_STATEMENT,
         CaseFileCategory.DEFENDANT_APPEAL_STATEMENT_CASE_FILE,
         CaseFileCategory.DEFENDANT_APPEAL_CASE_FILE,
       ].includes(category)
+    ) {
+      return true
     }
 
     return false

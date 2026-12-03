@@ -1,50 +1,188 @@
 import { defineMessages } from 'react-intl'
 
 export const messages = defineMessages({
-  submissionsIntro: {
-    id: 'sp.directorate-of-equality:submissions-intro',
-    defaultMessage:
-      'Hér getur þú séð yfirlit yfir þær jafnréttisáætlanir og skýrslur sem fyrirtækið hefur sent inn til Jafnréttisstofu.',
+  statusTitle: {
+    id: 'sp.directorate-of-equality:status-title',
+    defaultMessage: 'Jafnrétti á vinnumarkaði',
   },
-  submissionObligations: {
-    id: 'sp.directorate-of-equality:submission-obligations',
-    defaultMessage: 'Skilaskylda',
+  statusIntro: {
+    id: 'sp.directorate-of-equality:status-intro',
+    defaultMessage:
+      'Lög um jafna meðferð á vinnumarkaði banna alla mismunun fólks á vinnumarkaði, hvort heldur beina eða óbeina. Markmiðið er að tryggja að sem flestir geti tekið virkan þátt í íslensku atvinnulífi og koma í veg fyrir félagslega einangrun einstaklinga.',
+  },
+  statusMoreInfoLinkText: {
+    id: 'sp.directorate-of-equality:status-more-info-link-text',
+    defaultMessage: 'Sjá nánar',
+  },
+  statusMoreInfoLinkUrl: {
+    id: 'sp.directorate-of-equality:status-more-info-link-url',
+    defaultMessage: 'https://island.is/s/jafnrettisstofa/vinnumarkadurinn',
+  },
+  statusDelegationGuideLinkText: {
+    id: 'sp.directorate-of-equality:status-delegation-guide-link-text',
+    defaultMessage: 'Umboðsleiðbeiningar',
+  },
+  statusDelegationGuideLinkUrl: {
+    id: 'sp.directorate-of-equality:status-delegation-guide-link-url',
+    defaultMessage:
+      'https://island.is/s/jafnrettisstofa/jafnrettisaaetlun#72FTLbkuthPAFQrXjh1oNA',
+  },
+  noObligationsTitle: {
+    id: 'sp.directorate-of-equality:no-obligations-title',
+    defaultMessage: 'Engin skilaskylda',
+  },
+  noObligationsMessage: {
+    id: 'sp.directorate-of-equality:no-obligations-message',
+    defaultMessage:
+      'Þitt fyrirtæki er ekki skylt að skila inn hvorki jafnréttisáætlun né skýrslu.',
+  },
+  companyNotRegisteredMessage: {
+    id: 'sp.directorate-of-equality:company-not-registered-message',
+    defaultMessage: 'Fyrirtækið fannst ekki í skrá Jafnréttisstofu.',
+  },
+  plansIntro: {
+    id: 'sp.directorate-of-equality:plans-intro',
+    defaultMessage:
+      'Hér getur þú séð yfirlit yfir þær jafnréttisáætlanir sem fyrirtækið hefur sent inn til Jafnréttisstofu.',
+  },
+  plansLinkText: {
+    id: 'sp.directorate-of-equality:plans-link-text',
+    defaultMessage: 'Leiðbeiningar',
+  },
+  plansLinkUrl: {
+    id: 'sp.directorate-of-equality:plans-link-url',
+    defaultMessage: 'https://island.is/s/jafnrettisstofa/jafnrettisaaetlun',
+  },
+  reportsIntro: {
+    id: 'sp.directorate-of-equality:reports-intro',
+    defaultMessage:
+      'Hér getur þú séð yfirlit yfir þær skýrslur sem fyrirtækið hefur sent inn til Jafnréttisstofu.',
+  },
+  reportsLinkText: {
+    id: 'sp.directorate-of-equality:reports-link-text',
+    defaultMessage: 'Leiðbeiningar',
+  },
+  reportsLinkUrl: {
+    id: 'sp.directorate-of-equality:reports-link-url',
+    defaultMessage:
+      'https://island.is/s/jafnrettisstofa/skyrslugjof-um-kynbundinn-launamun',
+  },
+  serviceProvidersPageIntro: {
+    id: 'sp.directorate-of-equality:service-providers-page-intro',
+    defaultMessage:
+      'Þegar launakerfi fær heimild getur það sent gögn beint til þjónustu- og gagnakerfis Jafnréttisstofu. Heimildin nær til allra gagna sem heyra undir skýrslugjöf. Hana má afturkalla hvenær sem er og það tekur gildi samstundis.',
+  },
+  serviceProvidersLinkText: {
+    id: 'sp.directorate-of-equality:service-providers-link-text',
+    defaultMessage: 'Sjá nánar',
+  },
+  serviceProvidersLinkUrl: {
+    id: 'sp.directorate-of-equality:service-providers-link-url',
+    defaultMessage: 'https://island.is/s/jafnretti',
+  },
+  newServiceProvider: {
+    id: 'sp.directorate-of-equality:new-service-provider',
+    defaultMessage: 'Ný heimild',
+  },
+  apiKeysPageIntro: {
+    id: 'sp.directorate-of-equality:api-keys-page-intro',
+    defaultMessage:
+      'Aðgangslykill gerir hugbúnaði kleift að senda inn gögn sem heyra undir skýrslugjöf til þjónustu- og gagnakerfis Jafnréttisstofu í gegnum vefþjónustu.',
+  },
+  apiKeysLinkText: {
+    id: 'sp.directorate-of-equality:api-keys-link-text',
+    defaultMessage: 'Sjá nánar',
+  },
+  apiKeysLinkUrl: {
+    id: 'sp.directorate-of-equality:api-keys-link-url',
+    defaultMessage: 'https://island.is/s/jafnretti',
+  },
+  apiKeysPageIntroServiceProvider: {
+    id: 'sp.directorate-of-equality:api-keys-page-intro-service-provider',
+    defaultMessage:
+      'Ef notað er launakerfi af lista Jafnréttisstofu þarf ekki lykil og hægt er að veita því <link>heimild frekar</link>.',
+  },
+  newApiKey: {
+    id: 'sp.directorate-of-equality:new-api-key',
+    defaultMessage: 'Nýr aðgangslykill',
+  },
+  submissions: {
+    id: 'sp.directorate-of-equality:submissions',
+    defaultMessage: 'Innsendingar',
+  },
+  information: {
+    id: 'sp.directorate-of-equality:information',
+    defaultMessage: 'Upplýsingar',
+  },
+  noDataTitle: {
+    id: 'sp.directorate-of-equality:no-data-title',
+    defaultMessage: 'Engin gögn fundust',
+  },
+  serviceProviderApprovedMessage: {
+    id: 'sp.directorate-of-equality:service-provider-approved-message',
+    defaultMessage:
+      'Jafnréttisstofa samþykkti fyrirtækið sem þjónustuaðila {date}. Því getið þið líka búið til lykla þjónustuaðila, sem gera ykkur kleift að skila gögnum fyrir hönd þeirra fyrirtækja sem hafa veitt ykkur heimild. Veljið tegund lykils þegar þið búið hann til.',
+  },
+  apiKeyGrantedTo: {
+    id: 'sp.directorate-of-equality:api-key-granted-to',
+    defaultMessage: 'Aðgangslykill veittur til',
+  },
+  apiKeyGrantedBy: {
+    id: 'sp.directorate-of-equality:api-key-granted-by',
+    defaultMessage: 'Lykill veittur af',
+  },
+  apiKeyValidity: {
+    id: 'sp.directorate-of-equality:api-key-validity',
+    defaultMessage: 'Gildistími',
+  },
+  deleteApiKey: {
+    id: 'sp.directorate-of-equality:delete-api-key',
+    defaultMessage: 'Eyða aðgangslykli',
+  },
+  keyTypeServiceProviderTag: {
+    id: 'sp.directorate-of-equality:key-type-service-provider-tag',
+    defaultMessage: 'Þjónustuaðili',
+  },
+  createKeyPageIntro: {
+    id: 'sp.directorate-of-equality:create-key-page-intro',
+    defaultMessage:
+      'Gefðu lyklinum heiti og veldu hversu lengi hann á að gilda. Hægt er að afturkalla hann hvenær sem er.',
+  },
+  submissionObligationsForCompany: {
+    id: 'sp.directorate-of-equality:submission-obligations-for-company',
+    defaultMessage: 'Skilaskylda {companyName}',
   },
   equalityPlanRequired: {
-    id: 'sp.directorate-of-equality:equality-plan-required',
-    defaultMessage: 'Skylt að skila inn jafnréttisáætlun',
+    id: 'sp.directorate-of-equality:equality-plan-obligation',
+    defaultMessage: 'Skylda að skila inn jafnréttisáætlun',
   },
   nextEqualityPlanDeadline: {
     id: 'sp.directorate-of-equality:next-equality-plan-deadline',
     defaultMessage: 'Næstu skil jafnréttisáætlunar',
   },
   salaryReportRequired: {
-    id: 'sp.directorate-of-equality:salary-report-required',
-    defaultMessage: 'Skylt að skila inn skýrslu',
+    id: 'sp.directorate-of-equality:salary-report-obligation',
+    defaultMessage: 'Skylda til skýrslugjafar',
   },
   nextSalaryReportDeadline: {
-    id: 'sp.directorate-of-equality:next-salary-report-deadline',
-    defaultMessage: 'Næstu skil skýrslu',
+    id: 'sp.directorate-of-equality:next-salary-report',
+    defaultMessage: 'Næsta skýrslugjöf',
   },
-  notObligedMessage: {
-    id: 'sp.directorate-of-equality:not-obliged-message',
+  deadlinePassed: {
+    id: 'sp.directorate-of-equality:deadline-passed',
     defaultMessage:
-      'Þitt fyrirtæki er ekki skylt að skila inn hvorki jafnréttisáætlun né skýrslu. Þú getur lesið meira',
-  },
-  notObligedLinkText: {
-    id: 'sp.directorate-of-equality:not-obliged-link-text',
-    defaultMessage: 'hér',
-  },
-  notObligedLinkUrl: {
-    id: 'sp.directorate-of-equality:not-obliged-link-url',
-    defaultMessage: 'https://island.is/s/jafnrettisstofa',
+      'Skiladagur er liðinn, vinsamlegast bregðist við sem fyrst.',
   },
   planTitle: {
     id: 'sp.directorate-of-equality:plan-title',
     defaultMessage: 'Jafnréttisáætlun {from}–{to}',
   },
-  reportTitle: {
-    id: 'sp.directorate-of-equality:report-title',
+  report: {
+    id: 'sp.directorate-of-equality:report',
+    defaultMessage: 'Skýrsla',
+  },
+  reportYearTitle: {
+    id: 'sp.directorate-of-equality:report-year-title',
     defaultMessage: 'Skýrsla {year}',
   },
   submittedOn: {
@@ -75,9 +213,9 @@ export const messages = defineMessages({
     id: 'sp.directorate-of-equality:open-application-aria-label',
     defaultMessage: 'Opna umsókn {title} (opnast í nýjum flipa)',
   },
-  noAccessTitle: {
-    id: 'sp.directorate-of-equality:no-access-title',
-    defaultMessage: 'Þú hefur ekki umboð',
+  noPermissionTitle: {
+    id: 'sp.directorate-of-equality:no-permission-title',
+    defaultMessage: 'Heimild vantar',
   },
   noAccessPlansMessage: {
     id: 'sp.directorate-of-equality:no-access-plans-message',
@@ -85,21 +223,17 @@ export const messages = defineMessages({
       'Þú hefur ekki umboð til að skoða jafnréttisáætlanir fyrir hönd fyrirtækisins. Prókúruhafi fyrirtækisins getur veitt þér umboð.',
   },
   noAccessReportsMessage: {
-    id: 'sp.directorate-of-equality:no-access-reports-message',
+    id: 'sp.directorate-of-equality:no-access-reports-list-message',
     defaultMessage:
       'Þú hefur ekki umboð til að skoða skýrslur fyrir hönd fyrirtækisins. Prókúruhafi fyrirtækisins getur veitt þér umboð.',
   },
-  noSubmissionsTitle: {
-    id: 'sp.directorate-of-equality:no-submissions-title',
-    defaultMessage: 'Engin innsending fannst',
-  },
-  noPlansMessage: {
-    id: 'sp.directorate-of-equality:no-plans-message',
+  noPlansFoundMessage: {
+    id: 'sp.directorate-of-equality:no-plans-found-message',
     defaultMessage:
       'Ef þú telur að þú eigir að vera með innsenda jafnréttisáætlun, vinsamlegast hafðu samband við þjónustuaðila.',
   },
-  noReportsMessage: {
-    id: 'sp.directorate-of-equality:no-reports-message',
+  noReportsFoundMessage: {
+    id: 'sp.directorate-of-equality:no-reports-found-message',
     defaultMessage:
       'Ef þú telur að þú eigir að vera með innsenda skýrslu, vinsamlegast hafðu samband við þjónustuaðila.',
   },
@@ -138,15 +272,15 @@ export const messages = defineMessages({
   reportDetailIntro: {
     id: 'sp.directorate-of-equality:report-detail-intro',
     defaultMessage:
-      'Hér getur þú séð upplýsingar um skýrsluna og niðurstöður launagreiningar.',
+      'Hér getur þú séð upplýsingar um skýrslugjöfina og niðurstöður launagreiningar.',
   },
   downloadReport: {
     id: 'sp.directorate-of-equality:download-report',
-    defaultMessage: 'Sækja skýrslu',
+    defaultMessage: 'Sækja skýrslugjöf',
   },
   reportInfo: {
     id: 'sp.directorate-of-equality:report-info',
-    defaultMessage: 'Upplýsingar um skýrslu',
+    defaultMessage: 'Upplýsingar um skýrslugjöf',
   },
   analysisPeriod: {
     id: 'sp.directorate-of-equality:analysis-period',
@@ -326,39 +460,25 @@ export const messages = defineMessages({
     id: 'sp.directorate-of-equality:responsible-title',
     defaultMessage: 'Starfstitill ábyrgðaraðila',
   },
-  apiKeysIntro: {
-    id: 'sp.directorate-of-equality:api-keys-intro',
-    defaultMessage:
-      'Hér getur þú veitt þjónustuaðilum heimild og búið til aðgangslykla svo hægt sé að skila gögnum rafrænt til Jafnréttisstofu.',
+  deleteServiceProvider: {
+    id: 'sp.directorate-of-equality:delete-service-provider',
+    defaultMessage: 'Eyða heimild',
   },
-  tabServiceProviders: {
-    id: 'sp.directorate-of-equality:tab-service-providers',
-    defaultMessage: 'Þjónustuaðilar',
+  active: {
+    id: 'sp.directorate-of-equality:active',
+    defaultMessage: 'Virkt',
   },
-  tabCompanyKeys: {
-    id: 'sp.directorate-of-equality:tab-company-keys',
-    defaultMessage: 'Aðgangslyklar fyrirtækis',
+  serviceProviderGrantedTo: {
+    id: 'sp.directorate-of-equality:service-provider-granted-to',
+    defaultMessage: 'Heimild veitt til',
   },
-  serviceProvidersTitle: {
-    id: 'sp.directorate-of-equality:service-providers-title',
-    defaultMessage: 'Þjónustuaðilar með heimild',
+  serviceProviderGrantedBy: {
+    id: 'sp.directorate-of-equality:service-provider-granted-by',
+    defaultMessage: 'Heimild veitt af',
   },
-  serviceProvidersIntro: {
-    id: 'sp.directorate-of-equality:service-providers-intro',
-    defaultMessage:
-      'Þjónustuaðili, til dæmis launakerfi eða bókhaldsstofa, getur aðeins skilað fyrir hönd fyrirtækisins á meðan það hefur veitt honum heimild. Heimild nær til allra skila og starfsmats fyrirtækisins. Hana má afturkalla hvenær sem er og það tekur gildi samstundis.',
-  },
-  grantServiceProvider: {
-    id: 'sp.directorate-of-equality:grant-service-provider',
-    defaultMessage: 'Veita heimild',
-  },
-  revokeServiceProvider: {
-    id: 'sp.directorate-of-equality:revoke-service-provider',
-    defaultMessage: 'Afturkalla heimild',
-  },
-  revokeServiceProviderAriaLabel: {
-    id: 'sp.directorate-of-equality:revoke-service-provider-aria-label',
-    defaultMessage: 'Afturkalla heimild {name}',
+  apiKeyLastUsedAt: {
+    id: 'sp.directorate-of-equality:api-key-last-used-at',
+    defaultMessage: 'Síðast notaður',
   },
   nationalIdLine: {
     id: 'sp.directorate-of-equality:national-id-line',
@@ -370,20 +490,12 @@ export const messages = defineMessages({
   },
   noServiceProvidersTitle: {
     id: 'sp.directorate-of-equality:no-service-providers-title',
-    defaultMessage: 'Enginn þjónustuaðili með heimild',
+    defaultMessage: 'Ekkert kerfi tengt',
   },
   noServiceProvidersMessage: {
     id: 'sp.directorate-of-equality:no-service-providers-message',
-    defaultMessage: 'Fyrirtækið hefur ekki veitt neinum þjónustuaðila heimild.',
-  },
-  companyKeysTitle: {
-    id: 'sp.directorate-of-equality:company-keys-title',
-    defaultMessage: 'Aðgangslyklar fyrirtækisins',
-  },
-  companyKeysIntro: {
-    id: 'sp.directorate-of-equality:company-keys-intro',
     defaultMessage:
-      'Aðgangslykill leyfir hugbúnaði fyrirtækisins sjálfs að skila skýrslum og vinna starfsmat beint hjá Jafnréttisstofu, án þjónustuaðila. Ef þjónustuaðili sér um skilin þarf fyrirtækið ekki lykil — veittu honum heimild í staðinn.',
+      'Fyrirtækið hefur ekki veitt neinu launakerfi heimild til að senda gögn til Jafnréttisstofu.',
   },
   createCompanyKey: {
     id: 'sp.directorate-of-equality:create-company-key',
@@ -433,13 +545,9 @@ export const messages = defineMessages({
     id: 'sp.directorate-of-equality:key-never-used',
     defaultMessage: 'Aldrei notaður',
   },
-  revokeKey: {
-    id: 'sp.directorate-of-equality:revoke-key',
-    defaultMessage: 'Afturkalla',
-  },
-  revokeKeyAriaLabel: {
-    id: 'sp.directorate-of-equality:revoke-key-aria-label',
-    defaultMessage: 'Afturkalla {title}',
+  deleteKey: {
+    id: 'sp.directorate-of-equality:delete-key',
+    defaultMessage: 'Eyða lykli',
   },
   showInactiveKeys: {
     id: 'sp.directorate-of-equality:show-inactive-keys',
@@ -449,11 +557,6 @@ export const messages = defineMessages({
     id: 'sp.directorate-of-equality:hide-inactive-keys',
     defaultMessage: 'Fela óvirka lykla ({count})',
   },
-  createKeyText: {
-    id: 'sp.directorate-of-equality:create-key-text',
-    defaultMessage:
-      'Gefðu lyklinum heiti og veldu hversu lengi hann á að gilda.',
-  },
   keyLabel: {
     id: 'sp.directorate-of-equality:key-label',
     defaultMessage: 'Heiti (valfrjálst)',
@@ -462,19 +565,13 @@ export const messages = defineMessages({
     id: 'sp.directorate-of-equality:key-label-placeholder-company',
     defaultMessage: 'T.d. nafn launakerfisins',
   },
-  keyLabelHint: {
-    id: 'sp.directorate-of-equality:key-label-hint',
-    defaultMessage:
-      'Heitið er eingöngu til að greina lyklana í sundur — það hefur engin áhrif á aðgang.',
-  },
   validity: {
     id: 'sp.directorate-of-equality:validity',
     defaultMessage: 'Gildistími',
   },
-  validityHint: {
-    id: 'sp.directorate-of-equality:validity-hint',
-    defaultMessage:
-      'Lykillinn hættir að virka að gildistíma loknum. Hægt er að afturkalla hann hvenær sem er.',
+  validityNone: {
+    id: 'sp.directorate-of-equality:validity-none',
+    defaultMessage: 'Ótímabundinn',
   },
   validity3: {
     id: 'sp.directorate-of-equality:validity-3',
@@ -492,13 +589,21 @@ export const messages = defineMessages({
     id: 'sp.directorate-of-equality:validity-24',
     defaultMessage: '2 ár',
   },
-  createKeySubmit: {
-    id: 'sp.directorate-of-equality:create-key-submit',
-    defaultMessage: 'Búa til lykil',
+  stepCounter: {
+    id: 'sp.directorate-of-equality:step-counter',
+    defaultMessage: '{current} af {total}',
   },
-  keyCreatedTitle: {
-    id: 'sp.directorate-of-equality:key-created-title',
-    defaultMessage: 'Lykill búinn til',
+  createKeyFormTitle: {
+    id: 'sp.directorate-of-equality:create-key-form-title',
+    defaultMessage: 'Fylltu inn í eftirfarandi reiti',
+  },
+  keyReadyTitle: {
+    id: 'sp.directorate-of-equality:key-ready-title',
+    defaultMessage: 'Lykill tilbúinn',
+  },
+  copyKey: {
+    id: 'sp.directorate-of-equality:copy-key',
+    defaultMessage: 'Afrita lykil',
   },
   keyCreatedWarning: {
     id: 'sp.directorate-of-equality:key-created-warning',
@@ -517,91 +622,84 @@ export const messages = defineMessages({
     id: 'sp.directorate-of-equality:copy-key-error',
     defaultMessage: 'Ekki tókst að afrita lykilinn',
   },
-  grantTitle: {
-    id: 'sp.directorate-of-equality:grant-title',
+  grantPageTitle: {
+    id: 'sp.directorate-of-equality:grant-page-title',
     defaultMessage: 'Veita þjónustuaðila heimild',
   },
-  grantText: {
-    id: 'sp.directorate-of-equality:grant-text',
+  grantPageIntro: {
+    id: 'sp.directorate-of-equality:grant-page-intro',
     defaultMessage:
       'Veldu þjónustuaðila af lista Jafnréttisstofu yfir samþykkta þjónustuaðila.',
   },
-  grantPermissionsTitle: {
-    id: 'sp.directorate-of-equality:grant-permissions-title',
-    defaultMessage: 'Þjónustuaðilinn sem þú velur fær að:',
+  grantNoticeTitle: {
+    id: 'sp.directorate-of-equality:grant-notice-title',
+    defaultMessage: 'Athugið að þjónustuaðilinn sem þú velur fær að:',
   },
-  grantPermissionSubmit: {
-    id: 'sp.directorate-of-equality:grant-permission-submit',
+  grantNoticeSubmit: {
+    id: 'sp.directorate-of-equality:grant-notice-submit',
     defaultMessage:
       'skila launagreiningu og jafnréttisáætlun fyrir hönd fyrirtækisins,',
   },
-  grantPermissionRead: {
-    id: 'sp.directorate-of-equality:grant-permission-read',
+  grantNoticeRead: {
+    id: 'sp.directorate-of-equality:grant-notice-read',
     defaultMessage:
       'lesa skýrslur fyrirtækisins og athugasemdir Jafnréttisstofu,',
   },
-  grantPermissionScoring: {
-    id: 'sp.directorate-of-equality:grant-permission-scoring',
+  grantNoticeScoring: {
+    id: 'sp.directorate-of-equality:grant-notice-scoring',
     defaultMessage: 'skrá, breyta og eyða starfsmati fyrirtækisins.',
   },
-  grantConfirm: {
-    id: 'sp.directorate-of-equality:grant-confirm',
-    defaultMessage: 'Staðfesta heimild',
+  grantChooseTitle: {
+    id: 'sp.directorate-of-equality:grant-choose-title',
+    defaultMessage: 'Veldu þjónustuaðila',
   },
   selectServiceProviderError: {
     id: 'sp.directorate-of-equality:select-service-provider-error',
-    defaultMessage: 'Veldu þjónustuaðila',
+    defaultMessage: 'Veldu kerfi',
   },
   noAvailableServiceProviders: {
     id: 'sp.directorate-of-equality:no-available-service-providers',
-    defaultMessage: 'Enginn annar samþykktur þjónustuaðili er í boði.',
+    defaultMessage: 'Ekkert annað viðurkennt kerfi er í boði.',
   },
-  revokeServiceProviderTitle: {
-    id: 'sp.directorate-of-equality:revoke-service-provider-title',
-    defaultMessage: 'Afturkalla heimild?',
+  deleteServiceProviderConfirmTitle: {
+    id: 'sp.directorate-of-equality:delete-service-provider-confirm-title',
+    defaultMessage: 'Ertu viss um að þú viljir eyða heimild?',
   },
-  revokeServiceProviderText: {
-    id: 'sp.directorate-of-equality:revoke-service-provider-text',
-    defaultMessage:
-      '{name} getur ekki lengur skilað gögnum fyrir hönd fyrirtækisins. Þetta tekur gildi samstundis.',
+  deleteServiceProviderConfirmText: {
+    id: 'sp.directorate-of-equality:delete-service-provider-confirm-text',
+    defaultMessage: 'Þú ert að fara að eyða eftirfarandi heimild:',
   },
-  revokeKeyTitle: {
-    id: 'sp.directorate-of-equality:revoke-key-title',
-    defaultMessage: 'Afturkalla lykil?',
+  deleteKeyConfirmTitle: {
+    id: 'sp.directorate-of-equality:delete-key-confirm-title',
+    defaultMessage: 'Ertu viss um að þú viljir eyða aðgangslykli?',
   },
-  revokeKeyText: {
-    id: 'sp.directorate-of-equality:revoke-key-text',
-    defaultMessage:
-      'Hugbúnaður sem notar lykilinn „{title}“ getur ekki lengur tengst Jafnréttisstofu. Þetta tekur gildi samstundis og ekki er hægt að virkja lykilinn aftur.',
+  deleteKeyConfirmText: {
+    id: 'sp.directorate-of-equality:delete-key-confirm-text',
+    defaultMessage: 'Þú ert að fara að eyða eftirfarandi lykli:',
   },
   keyType: {
     id: 'sp.directorate-of-equality:key-type',
     defaultMessage: 'Tegund lykils',
   },
-  keyTypePlaceholder: {
-    id: 'sp.directorate-of-equality:key-type-placeholder',
-    defaultMessage: 'Veldu tegund',
-  },
   keyTypeError: {
     id: 'sp.directorate-of-equality:key-type-error',
     defaultMessage: 'Veldu tegund lykils',
   },
+  keyTypePlaceholder: {
+    id: 'sp.directorate-of-equality:key-type-placeholder',
+    defaultMessage: 'Veldu tegund',
+  },
   keyTypeCompany: {
     id: 'sp.directorate-of-equality:key-type-company',
-    defaultMessage: 'Fyrirtæki',
+    defaultMessage: 'Eigin skil',
   },
   keyTypeServiceProvider: {
     id: 'sp.directorate-of-equality:key-type-service-provider',
-    defaultMessage: 'Þjónustuaðili',
+    defaultMessage: 'Skil fyrir önnur fyrirtæki',
   },
-  serviceProviderNoticeTitle: {
-    id: 'sp.directorate-of-equality:service-provider-notice-title',
-    defaultMessage: 'Fyrirtækið er viðurkenndur þjónustuaðili',
-  },
-  serviceProviderNoticeMessage: {
-    id: 'sp.directorate-of-equality:service-provider-notice-message',
-    defaultMessage:
-      'Jafnréttisstofa samþykkti fyrirtækið sem þjónustuaðila {date}. Því getið þið líka búið til lykla þjónustuaðila, sem gera ykkur kleift að skila gögnum fyrir hönd þeirra fyrirtækja sem hafa veitt ykkur heimild. Veljið tegund lykils þegar þið búið hann til.',
+  serviceProviderNoticeTitleForCompany: {
+    id: 'sp.directorate-of-equality:service-provider-notice-title-for-company',
+    defaultMessage: '{companyName} er viðurkenndur þjónustuaðili',
   },
   mutationError: {
     id: 'sp.directorate-of-equality:mutation-error',
@@ -611,13 +709,13 @@ export const messages = defineMessages({
     id: 'sp.directorate-of-equality:service-provider-granted',
     defaultMessage: 'Heimild veitt',
   },
-  serviceProviderRevoked: {
-    id: 'sp.directorate-of-equality:service-provider-revoked',
-    defaultMessage: 'Heimild afturkölluð',
+  serviceProviderDeleted: {
+    id: 'sp.directorate-of-equality:service-provider-deleted',
+    defaultMessage: 'Heimild eytt',
   },
-  apiKeyRevoked: {
-    id: 'sp.directorate-of-equality:api-key-revoked',
-    defaultMessage: 'Lykill afturkallaður',
+  apiKeyDeleted: {
+    id: 'sp.directorate-of-equality:api-key-deleted',
+    defaultMessage: 'Lykli eytt',
   },
   noActiveKeysTitle: {
     id: 'sp.directorate-of-equality:no-active-keys-title',

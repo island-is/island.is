@@ -11,6 +11,7 @@ import { ServicePortalPaths } from '@island.is/portals/my-pages/core/paths'
 import { directorateOfEqualityNavigation } from '@island.is/portals/my-pages/directorate-of-equality/navigation'
 import { documentsNavigation } from '@island.is/portals/my-pages/documents/navigation'
 import { educationNavigation } from '@island.is/portals/my-pages/education/navigation'
+import { estatesNavigation } from '@island.is/portals/my-pages/estates/navigation'
 import { financeNavigation } from '@island.is/portals/my-pages/finance/navigation'
 import { healthNavigation } from '@island.is/portals/my-pages/health/navigation'
 import {
@@ -83,5 +84,6 @@ export const MAIN_NAVIGATION: PortalNavigationItem = {
     airDiscountNavigation,
     educationNavigation,
     lawAndOrderNavigation,
+    estatesNavigation,
   ],
 }

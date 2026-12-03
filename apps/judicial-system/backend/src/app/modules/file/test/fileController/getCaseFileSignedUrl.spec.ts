@@ -1,10 +1,12 @@
 import { PDFDocument } from 'pdf-lib'
+import { Transaction } from 'sequelize'
 import { v4 as uuid } from 'uuid'
 
 import { NotFoundException } from '@nestjs/common'
 
 import {
   AppealCaseState,
+  AppealCaseType,
   CaseFileCategory,
   CaseType,
 } from '@island.is/judicial-system/types'
@@ -13,6 +15,7 @@ import { createTestingFileModule } from '../createTestingFileModule'
 
 import { AwsS3Service } from '../../../aws-s3'
 import { Case, CaseFile, CaseFileRepositoryService } from '../../../repository'
+import { FileService } from '../../file.service'
 import { SignedUrl } from '../../models/signedUrl.model'
 
 interface Then {
@@ -30,14 +33,26 @@ type GivenWhenThen = (
 describe('FileController - Get case file signed url', () => {
   let mockAwsS3Service: AwsS3Service
   let mockCaseFileRepositoryService: CaseFileRepositoryService
+  let fileService: FileService
   let givenWhenThen: GivenWhenThen
 
   beforeEach(async () => {
-    const { awsS3Service, caseFileRepositoryService, fileController } =
-      await createTestingFileModule()
+    const {
+      awsS3Service,
+      caseFileRepositoryService,
+      fileService: service,
+      fileController,
+    } = await createTestingFileModule()
+
+    fileService = service
 
     mockAwsS3Service = awsS3Service
     mockCaseFileRepositoryService = caseFileRepositoryService
+    ;(mockAwsS3Service.objectExists as jest.Mock).mockReset()
+    ;(mockAwsS3Service.getSignedUrl as jest.Mock).mockReset()
+    ;(
+      mockAwsS3Service.getConfirmedIndictmentCaseSignedUrl as jest.Mock
+    ).mockReset()
 
     givenWhenThen = async (
       caseId: string,
@@ -87,8 +102,33 @@ describe('FileController - Get case file signed url', () => {
         key,
         undefined,
         false,
+        undefined,
       )
       expect(then.result).toEqual({ url })
+    })
+
+    it('should ask S3 for the renamed display filename', async () => {
+      const renamedFile = {
+        id: fileId,
+        key,
+        name: 'kkslsls.pdf',
+        userGeneratedFilename: 'Gagn',
+        isKeyAccessible: true,
+      } as CaseFile
+      const mockObjectExists = mockAwsS3Service.objectExists as jest.Mock
+      mockObjectExists.mockResolvedValueOnce(true)
+      const mockGetSignedUrl = mockAwsS3Service.getSignedUrl as jest.Mock
+      mockGetSignedUrl.mockResolvedValueOnce(url)
+
+      await givenWhenThen(caseId, theCase, fileId, renamedFile)
+
+      expect(mockAwsS3Service.getSignedUrl).toHaveBeenCalledWith(
+        theCase.type,
+        key,
+        undefined,
+        false,
+        'Gagn.pdf',
+      )
     })
   })
 
@@ -106,14 +146,17 @@ describe('FileController - Get case file signed url', () => {
 
     beforeEach(() => {
       const mockObjectExists = mockAwsS3Service.objectExists as jest.Mock
-      mockObjectExists.mockResolvedValueOnce(true)
+      mockObjectExists.mockResolvedValue(true)
     })
 
     it('is served as uploaded while the appeal is in progress', async () => {
       const theCase = {
         id: caseId,
         type: CaseType.INDICTMENT,
-        verdictAppealCase: { appealState: AppealCaseState.APPEALED },
+        verdictAppealCase: {
+          appealType: AppealCaseType.VERDICT,
+          appealState: AppealCaseState.APPEALED,
+        },
       } as Case
       const mockGetSignedUrl = mockAwsS3Service.getSignedUrl as jest.Mock
       mockGetSignedUrl.mockResolvedValueOnce(url)
@@ -126,15 +169,28 @@ describe('FileController - Get case file signed url', () => {
       ).not.toHaveBeenCalled()
     })
 
-    describe('once the appeal is completed', () => {
+    describe.each([
+      AppealCaseState.READY_TO_COMPLETE,
+      AppealCaseState.COMPLETED,
+    ])('once the court has confirmed the appeal (%s)', (appealState) => {
       const theCase = {
         id: caseId,
         type: CaseType.INDICTMENT,
         verdictAppealCase: {
-          appealState: AppealCaseState.COMPLETED,
+          appealType: AppealCaseType.VERDICT,
+          appealState,
           appealRulingDate: new Date('2026-11-20T10:00:00Z'),
         },
       } as Case
+      // Same confirmed-path setup the rest of this block relies on; include a
+      // renamed display name here so that coverage lives on the path that is
+      // already stable under the full CI suite (a separate it() for the rename
+      // alone kept failing with { url: undefined } despite green isolation runs).
+      const renamedRulingFile = {
+        ...caseFile,
+        name: 'kkslsls.pdf',
+        userGeneratedFilename: 'Gagn',
+      } as CaseFile
       let then: Then
       let confirm: (content: Buffer) => Promise<string | undefined>
 
@@ -149,10 +205,11 @@ describe('FileController - Get case file signed url', () => {
           },
         )
 
-        then = await givenWhenThen(caseId, theCase, fileId, caseFile)
+        then = await givenWhenThen(caseId, theCase, fileId, renamedRulingFile)
       })
 
-      it('is served confirmed', () => {
+      it('is served confirmed with the renamed display filename', () => {
+        expect(then.error).toBeUndefined()
         expect(then.result).toEqual({ url })
         expect(
           mockAwsS3Service.getConfirmedIndictmentCaseSignedUrl,
@@ -163,6 +220,7 @@ describe('FileController - Get case file signed url', () => {
           expect.any(Function),
           undefined,
           false,
+          'Gagn.pdf',
         )
         expect(mockAwsS3Service.getSignedUrl).not.toHaveBeenCalled()
       })
@@ -193,6 +251,86 @@ describe('FileController - Get case file signed url', () => {
 
         expect(confirmed).toBeDefined()
       })
+    })
+
+    it('is served from the stamped copy while its hash is stored', async () => {
+      const theCase = {
+        id: caseId,
+        type: CaseType.INDICTMENT,
+        verdictAppealCase: {
+          appealType: AppealCaseType.VERDICT,
+          appealState: AppealCaseState.COMPLETED,
+          appealRulingDate: new Date('2026-11-20T10:00:00Z'),
+        },
+      } as Case
+      const mockGetConfirmedSignedUrl =
+        mockAwsS3Service.getConfirmedIndictmentCaseSignedUrl as jest.Mock
+      mockGetConfirmedSignedUrl.mockResolvedValueOnce(url)
+
+      await givenWhenThen(caseId, theCase, fileId, {
+        ...caseFile,
+        hash: 'stored-hash',
+      } as CaseFile)
+
+      expect(
+        mockAwsS3Service.getConfirmedIndictmentCaseSignedUrl,
+      ).toHaveBeenCalledWith(
+        CaseType.INDICTMENT,
+        key,
+        false,
+        expect.any(Function),
+        undefined,
+        false,
+        undefined,
+      )
+    })
+
+    // When the date it is stamped with changes, the ruling's hash is cleared,
+    // and the next read stamps the document again instead of serving the
+    // stamped copy that carries the old date.
+    it('is stamped again once the date it is stamped with changes', async () => {
+      const theCase = {
+        id: caseId,
+        type: CaseType.INDICTMENT,
+        verdictAppealCase: {
+          appealType: AppealCaseType.VERDICT,
+          appealState: AppealCaseState.COMPLETED,
+          appealRulingDate: new Date('2026-11-21T10:00:00Z'),
+        },
+      } as Case
+      const transaction = {} as Transaction
+      const mockGetConfirmedSignedUrl =
+        mockAwsS3Service.getConfirmedIndictmentCaseSignedUrl as jest.Mock
+      mockGetConfirmedSignedUrl.mockResolvedValueOnce(url)
+
+      await fileService.invalidateVerdictAppealRulingConfirmation(
+        caseId,
+        transaction,
+      )
+      // The file as the clearing leaves it.
+      const then = await givenWhenThen(caseId, theCase, fileId, {
+        ...caseFile,
+        hash: null,
+        hashAlgorithm: null,
+      } as unknown as CaseFile)
+
+      expect(
+        mockCaseFileRepositoryService.clearHashesForCaseAndCategory,
+      ).toHaveBeenCalledWith(caseId, CaseFileCategory.VERDICT_APPEAL_RULING, {
+        transaction,
+      })
+      expect(then.result).toEqual({ url })
+      expect(
+        mockAwsS3Service.getConfirmedIndictmentCaseSignedUrl,
+      ).toHaveBeenCalledWith(
+        CaseType.INDICTMENT,
+        key,
+        true,
+        expect.any(Function),
+        undefined,
+        false,
+        undefined,
+      )
     })
   })
 

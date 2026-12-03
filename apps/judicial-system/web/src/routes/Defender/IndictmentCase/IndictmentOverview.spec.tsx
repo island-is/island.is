@@ -12,6 +12,8 @@ import { FeatureContext } from '@island.is/judicial-system-web/src/components'
 import {
   AppealCaseState,
   AppealCourtSessionType,
+  AppealEventType,
+  AppealRulingType,
   CaseIndictmentRulingDecision,
   CaseState,
   CaseType,
@@ -30,11 +32,15 @@ import {
 
 import IndictmentOverview from './IndictmentOverview'
 
+const mockRouterPush = jest.fn()
+
 jest.mock('next/router', () => ({
+  __esModule: true,
+  default: { push: (...args: unknown[]) => mockRouterPush(...args) },
   useRouter() {
     return {
       pathname: '',
-      push: jest.fn(),
+      push: mockRouterPush,
     }
   },
 }))
@@ -157,6 +163,10 @@ const menuButtonOf = (card: HTMLElement) =>
   within(card).queryByRole('button', { name: /Valmynd fyrir birtingu dóms/ })
 
 describe('Defender IndictmentOverview', () => {
+  beforeEach(() => {
+    mockRouterPush.mockClear()
+  })
+
   // The verdict information is read only, so it is shown for every defendant on
   // the case - the same way InfoCardClosedIndictment lists them all - not only
   // for the defendants this defender represents.
@@ -547,6 +557,201 @@ describe('Defender IndictmentOverview', () => {
       ).toBeInTheDocument()
       expect(screen.queryByText('Dómur áfrýjaður')).not.toBeInTheDocument()
     })
+
+    it('offers the statement action on the card for a confirmed appeal defender', async () => {
+      const theCase = completedCase(CaseIndictmentRulingDecision.RULING, {
+        verdictAppealCase: {
+          id: 'verdict_appeal_case_id',
+          appealState: AppealCaseState.RECEIVED,
+          statementDeadlines: [
+            {
+              id: 'deadline_id',
+              defendantId: 'own_client_id',
+              deadline: '2026-09-14T00:00:00.000Z',
+              isExpired: false,
+            },
+          ],
+        },
+      })
+      const [ownClient, ...others] = theCase.defendants ?? []
+
+      renderOverview({
+        ...theCase,
+        defendants: ownClient
+          ? [
+              {
+                ...ownClient,
+                isAppealDefenderConfirmed: true,
+                appealDefenderNationalId: defenderNationalId,
+              },
+              ...others,
+            ]
+          : [],
+      })
+
+      const timelineCards = await screen.findAllByTestId(
+        'defenderVerdictTimelineCard',
+      )
+
+      expect(menuButtonOf(timelineCards[0])).toBeInTheDocument()
+      expect(menuButtonOf(timelineCards[1])).not.toBeInTheDocument()
+      expect(screen.queryByText('Dómur áfrýjaður')).not.toBeInTheDocument()
+    })
+
+    it('asks for confirmation before sending a statement after the deadline', async () => {
+      const theCase = completedCase(CaseIndictmentRulingDecision.RULING, {
+        verdictAppealCase: {
+          id: 'verdict_appeal_case_id',
+          appealState: AppealCaseState.RECEIVED,
+          statementDeadlines: [
+            {
+              id: 'deadline_id',
+              defendantId: 'own_client_id',
+              deadline: '2026-09-14T00:00:00.000Z',
+              isExpired: true,
+            },
+          ],
+        },
+      })
+      const [ownClient, ...others] = theCase.defendants ?? []
+
+      renderOverview({
+        ...theCase,
+        defendants: ownClient
+          ? [
+              {
+                ...ownClient,
+                isAppealDefenderConfirmed: true,
+                appealDefenderNationalId: defenderNationalId,
+              },
+              ...others,
+            ]
+          : [],
+      })
+
+      const timelineCards = await screen.findAllByTestId(
+        'defenderVerdictTimelineCard',
+      )
+
+      expect(
+        within(timelineCards[0]).getByText(
+          '• Frestur til að skila greinargerð rann út 14.09.2026',
+        ),
+      ).toBeInTheDocument()
+
+      const menuButton = menuButtonOf(timelineCards[0])
+
+      if (!menuButton) {
+        throw new Error('The card has no menu')
+      }
+
+      await userEvent.click(menuButton)
+      await userEvent.click(await screen.findByText('Senda greinargerð'))
+
+      expect(
+        await screen.findByText('Frestur til að skila greinargerð er liðinn'),
+      ).toBeInTheDocument()
+      expect(mockRouterPush).not.toHaveBeenCalled()
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Já, senda greinargerð' }),
+      )
+
+      expect(mockRouterPush).toHaveBeenCalledWith(
+        `/verjandi/akaera/greinargerd/${theCase.id}?defendantId=own_client_id`,
+      )
+    })
+
+    it('navigates directly to the statement page when the deadline has not expired', async () => {
+      const theCase = completedCase(CaseIndictmentRulingDecision.RULING, {
+        verdictAppealCase: {
+          id: 'verdict_appeal_case_id',
+          appealState: AppealCaseState.RECEIVED,
+          statementDeadlines: [
+            {
+              id: 'deadline_id',
+              defendantId: 'own_client_id',
+              deadline: '2026-09-14T00:00:00.000Z',
+              isExpired: false,
+            },
+          ],
+        },
+      })
+      const [ownClient, ...others] = theCase.defendants ?? []
+
+      renderOverview({
+        ...theCase,
+        defendants: ownClient
+          ? [
+              {
+                ...ownClient,
+                isAppealDefenderConfirmed: true,
+                appealDefenderNationalId: defenderNationalId,
+              },
+              ...others,
+            ]
+          : [],
+      })
+
+      const timelineCards = await screen.findAllByTestId(
+        'defenderVerdictTimelineCard',
+      )
+      const menuButton = menuButtonOf(timelineCards[0])
+
+      if (!menuButton) {
+        throw new Error('The card has no menu')
+      }
+
+      await userEvent.click(menuButton)
+      await userEvent.click(await screen.findByText('Senda greinargerð'))
+
+      expect(
+        screen.queryByText('Frestur til að skila greinargerð er liðinn'),
+      ).not.toBeInTheDocument()
+      expect(mockRouterPush).toHaveBeenCalledWith(
+        `/verjandi/akaera/greinargerd/${theCase.id}?defendantId=own_client_id`,
+      )
+    })
+
+    it('replaces the deadline with the sent date once the statement is filed', async () => {
+      renderOverview(
+        completedCase(CaseIndictmentRulingDecision.RULING, {
+          verdictAppealCase: {
+            id: 'verdict_appeal_case_id',
+            appealState: AppealCaseState.RECEIVED,
+            statementDeadlines: [
+              {
+                id: 'deadline_id',
+                defendantId: 'own_client_id',
+                deadline: '2026-09-14T00:00:00.000Z',
+                isExpired: false,
+              },
+            ],
+            appealEventLogs: [
+              {
+                id: 'event_id',
+                created: '2026-09-10T12:00:00.000Z',
+                eventType: AppealEventType.APPEAL_STATEMENT_SENT,
+                defendantId: 'own_client_id',
+              },
+            ],
+          },
+        }),
+      )
+
+      const timelineCards = await screen.findAllByTestId(
+        'defenderVerdictTimelineCard',
+      )
+
+      expect(
+        within(timelineCards[0]).getByText('• Greinargerð send 10.09.2026'),
+      ).toBeInTheDocument()
+      expect(
+        within(timelineCards[0]).queryByText(
+          /Frestur til að skila greinargerð/,
+        ),
+      ).not.toBeInTheDocument()
+    })
   })
 
   describe('verdict appeal conclusion', () => {
@@ -568,6 +773,45 @@ describe('Defender IndictmentOverview', () => {
       expect(screen.queryByText('Dómur áfrýjaður')).not.toBeInTheDocument()
       expect(
         screen.queryByText('Niðurstaða Landsréttar'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('titles the conclusion úrskurðarorð when Landsréttur ruled by úrskurður', async () => {
+      const theCase = completedCase(CaseIndictmentRulingDecision.RULING, {
+        verdictAppealCase: {
+          id: 'verdict_appeal_case_id',
+          appealState: AppealCaseState.COMPLETED,
+          appealRulingType: AppealRulingType.RULING,
+          appealConclusion: 'Málinu er vísað frá Landsrétti.',
+        },
+      })
+
+      renderOverview({ ...theCase, appealCase: undefined })
+
+      expect(
+        await screen.findByText('Úrskurðarorð Landsréttar'),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByText('Málinu er vísað frá Landsrétti.'),
+      ).toBeInTheDocument()
+      expect(screen.queryByText('Dómsorð Landsréttar')).not.toBeInTheDocument()
+    })
+
+    it('does not show Landsréttur’s dómsorð before the verdict appeal is completed', async () => {
+      renderOverview(
+        completedCase(CaseIndictmentRulingDecision.RULING, {
+          verdictAppealCase: {
+            id: 'verdict_appeal_case_id',
+            appealState: AppealCaseState.READY_TO_COMPLETE,
+            appealConclusion: 'Hinn áfrýjaði dómur skal vera óraskaður.',
+          },
+        }),
+      )
+
+      await screen.findAllByText('Eigin sakborningur')
+      expect(screen.queryByText('Dómsorð Landsréttar')).not.toBeInTheDocument()
+      expect(
+        screen.queryByText('Hinn áfrýjaði dómur skal vera óraskaður.'),
       ).not.toBeInTheDocument()
     })
   })

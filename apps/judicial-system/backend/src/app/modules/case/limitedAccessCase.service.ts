@@ -7,6 +7,10 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common'
 import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 
+import {
+  caseFileDownloadName,
+  sanitizeZipEntryName,
+} from '@island.is/judicial-system/formatters'
 import type { User as TUser } from '@island.is/judicial-system/types'
 import {
   CaseFileCategory,
@@ -18,6 +22,7 @@ import {
   isRulingOrderWithoutDocument,
 } from '@island.is/judicial-system/types'
 
+import { AppealAppointmentLetterService } from '../appeal-case/appealAppointmentLetter.service'
 import { isRequestSharedWithDefender } from '../defendant'
 import {
   canLimitedAccessUserViewCaseFile,
@@ -52,6 +57,7 @@ export class LimitedAccessCaseService {
     private readonly pdfService: PdfService,
     private readonly fileService: FileService,
     private readonly caseRepositoryService: CaseRepositoryService,
+    private readonly appealAppointmentLetterService: AppealAppointmentLetterService,
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
   ) {}
 
@@ -135,6 +141,7 @@ export class LimitedAccessCaseService {
               file.id,
               accessCase.courtSessions,
             ),
+          appealEventLogs: accessCase.verdictAppealCase?.appealEventLogs,
         })
       ) {
         accessible.push({ file, owningCase })
@@ -211,6 +218,35 @@ export class LimitedAccessCaseService {
     return this.findById(theCase.id, { transaction, user })
   }
 
+  private withUniqueZipEntryNames(
+    files: { data: Buffer; name: string }[],
+  ): { data: Buffer; name: string }[] {
+    // Case-insensitive keys: Windows/macOS treat Gagn.pdf and gagn.pdf as one file.
+    const used = new Set<string>()
+    const uniquenessKey = (n: string) => n.normalize('NFC').toLowerCase()
+
+    return files.map((file) => {
+      // Sanitize before uniqueness so suffixes apply to the final entry name.
+      let name = sanitizeZipEntryName(file.name)
+
+      if (used.has(uniquenessKey(name))) {
+        const extensionMatch = /\.[^.]+$/.exec(name)
+        const extension = extensionMatch?.[0] ?? ''
+        const stem = extension ? name.slice(0, -extension.length) : name
+        let suffix = 2
+
+        do {
+          name = `${stem} (${suffix})${extension}`
+          suffix += 1
+        } while (used.has(uniquenessKey(name)))
+      }
+
+      used.add(uniquenessKey(name))
+
+      return { ...file, name }
+    })
+  }
+
   private zipFiles(files: { data: Buffer; name: string }[]): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       const sinc: Uint8Array[] = []
@@ -264,6 +300,29 @@ export class LimitedAccessCaseService {
     }
   }
 
+  private async tryAddAppealAppointmentLetterToFilesToZip(
+    theCase: Case,
+    party: { defendant?: Defendant; civilClaimant?: CivilClaimant },
+    filesToZip: { data: Buffer; name: string }[] = [],
+  ) {
+    try {
+      const file = await this.appealAppointmentLetterService.getPdf(
+        theCase,
+        party,
+      )
+
+      if (file) {
+        filesToZip.push(file)
+      }
+    } catch (error) {
+      const partyId = party.defendant?.id ?? party.civilClaimant?.id
+      this.logger.warn(
+        `Could not generate appeal appointment letter for party ${partyId} of case ${theCase.id}`,
+        { error },
+      )
+    }
+  }
+
   private async tryAddCaseFileFromS3ToFilesToZip(
     theCase: Case,
     file: CaseFile,
@@ -272,7 +331,7 @@ export class LimitedAccessCaseService {
     try {
       await this.tryAddFileToFilesToZip(
         this.fileService.getCaseFileFromS3(theCase, file),
-        file.name,
+        caseFileDownloadName(file.name, file.userGeneratedFilename),
         filesToZip,
       )
     } catch (error) {
@@ -476,8 +535,54 @@ export class LimitedAccessCaseService {
       }
     }
 
+    // Outside the indictment case-file gate: a district defender without
+    // shared case files can still download their appointment letter alone,
+    // so the zip should include it too. Same party predicates as the
+    // limited-access appointment-letter route.
+    if (isIndictmentCase(theCase.type)) {
+      for (const defendant of theCase.defendants ?? []) {
+        if (
+          Defendant.isConfirmedDefenderOfDefendant(user.nationalId, [
+            defendant,
+          ]) ||
+          Defendant.isConfirmedAppealDefenderOfDefendant(user.nationalId, [
+            defendant,
+          ])
+        ) {
+          promises.push(
+            this.tryAddAppealAppointmentLetterToFilesToZip(
+              theCase,
+              { defendant },
+              filesToZip,
+            ),
+          )
+        }
+      }
+
+      for (const civilClaimant of theCase.civilClaimants ?? []) {
+        if (
+          CivilClaimant.isConfirmedSpokespersonOfCivilClaimant(
+            user.nationalId,
+            [civilClaimant],
+          ) ||
+          CivilClaimant.isConfirmedAppealSpokespersonOfCivilClaimant(
+            user.nationalId,
+            [civilClaimant],
+          )
+        ) {
+          promises.push(
+            this.tryAddAppealAppointmentLetterToFilesToZip(
+              theCase,
+              { civilClaimant },
+              filesToZip,
+            ),
+          )
+        }
+      }
+    }
+
     await Promise.all(promises)
 
-    return this.zipFiles(filesToZip)
+    return this.zipFiles(this.withUniqueZipEntryNames(filesToZip))
   }
 }
