@@ -219,10 +219,11 @@ const INFORMATION_ON_APPEAL_TO_SUPREME_COURT_DESCRIPTION = `
       að atriði sem hefur verulega almenna þýðingu eða ef mjög mikilvægt
       er af öðrum ástæðum að fá úrlausn Hæstaréttar, svo sem ef
       málsmeðferð hefur verið stórlega ábótavant eða dómur Landsréttar
-      er bersýnilega rangur. Hafi ákærði verið sýknaður af ákæruefni í
-      héraði en sakfelldur fyrir Landsrétti skal þó verða við ósk hans
-      um leyfi til áfrýjunar nema Hæstiréttur telji ljóst að áfrýjun
-      muni ekki verða til þess að breyta dómi Landsréttar.
+      er bersýnilega rangur. Hafir þú verið sýknaður af ákæruefni í
+      héraðsdómi en sakfelldur fyrir Landsrétti skal þó verða við ósk
+      þinni, eða ósk ákæruvaldsins þér til hagsbóta, um leyfi til
+      áfrýjunar nema Hæstiréttur telji ljóst að áfrýjun muni ekki
+      breyta dómi Landsréttar.
     </p>
     <p>
       Umsókn um leyfi til að áfrýja dómi Landsréttar til Hæstaréttar
@@ -262,11 +263,12 @@ const INFORMATION_ON_APPEAL_TO_SUPREME_COURT_DESCRIPTION_EN = `
       general importance, or if there are other reasons why it is very
       important to obtain a ruling from the Supreme Court, for example
       if the proceedings were seriously flawed or the judgment of the
-      Landsréttur Court is clearly wrong. If the defendant was acquitted
-      of the charge in the district court but convicted by the Landsréttur
-      Court, the Supreme Court must nevertheless grant the defendant's
-      request for leave to appeal unless it considers it clear that the
-      appeal would not change the judgment of the Landsréttur Court.
+      Landsréttur Court is clearly wrong. If you were acquitted of the
+      charge in the district court but convicted by the Landsréttur
+      Court, leave must be granted at your request, or at the request
+      of the prosecution for your benefit, unless the Supreme Court
+      considers it clear that the appeal would not change the judgment
+      of the Landsréttur Court.
     </p>
     <p>
       An application for leave to appeal a judgment of the Landsréttur
@@ -705,8 +707,8 @@ export const informationForDefendantMap: Map<
 ])
 
 // District-court verdicts can reopen absentee judgements and appeal to
-// Landsréttur; Court of Appeals verdicts can seek leave to the Supreme Court.
-// Keep these sets next to the map so both UIs filter from one source of truth.
+// Landsréttur. Court of Appeals verdicts can seek leave to the Supreme Court.
+// Both screens share the sentence, fine and confiscation blocks.
 export const districtCourtOnlyInformationForDefendant: ReadonlySet<InformationForDefendant> =
   new Set([
     InformationForDefendant.INSTRUCTIONS_ON_REOPENING_OUT_OF_COURT_CASES,

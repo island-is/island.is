@@ -10,10 +10,43 @@ import {
 } from './verdict'
 
 describe('information for defendant court filters', () => {
-  it('keeps district and Court of Appeals exclusive blocks disjoint', () => {
+  it('keeps the district-court and Court of Appeals blocks disjoint', () => {
     for (const value of districtCourtOnlyInformationForDefendant) {
       expect(courtOfAppealsOnlyInformationForDefendant.has(value)).toBe(false)
     }
+  })
+
+  it('lists the Court of Appeals blocks from the service design', () => {
+    expect(
+      getCourtOfAppealsInformationForDefendantEntries().map(
+        ([, { label }]) => label.is,
+      ),
+    ).toEqual([
+      'Upplýsingar um áfrýjun til Hæstaréttar og áfrýjunarfresti',
+      'Þýðing skilorðsbundinnar refsingar og skilorðsrofs',
+      'Þýðing sviptingar ökuréttinda',
+      'Þýðing vararefsingar fésekta',
+      'Upplýsingar um skilyrði og umsókn um samfélagsþjónustu',
+      'Upplýsingar um greiðslu sekta, sakarkostnaðar og bóta',
+      'Upplýsingar um upptöku peninga og muna',
+    ])
+  })
+
+  it('lists the district-court blocks in their existing order', () => {
+    expect(
+      getDistrictCourtInformationForDefendantEntries().map(
+        ([, { label }]) => label.is,
+      ),
+    ).toEqual([
+      'Leiðbeiningar um endurupptöku útivistarmála',
+      'Upplýsingar um áfrýjun til Landsréttar og áfrýjunarfresti',
+      'Þýðing skilorðsbundinnar refsingar og skilorðsrofs',
+      'Þýðing sviptingar ökuréttinda',
+      'Þýðing vararefsingar fésekta',
+      'Upplýsingar um skilyrði og umsókn um samfélagsþjónustu',
+      'Upplýsingar um greiðslu sekta, sakarkostnaðar og bóta',
+      'Upplýsingar um upptöku peninga og muna',
+    ])
   })
 
   it('covers every map entry in exactly one of the two UI lists', () => {
@@ -67,10 +100,16 @@ describe('information for defendant court filters', () => {
     const text = (value?: string) => value?.replace(/\s+/g, ' ')
 
     expect(text(description?.is)).toContain(
-      'sýknaður af ákæruefni í héraði en sakfelldur fyrir Landsrétti',
+      'sýknaður af ákæruefni í héraðsdómi en sakfelldur fyrir Landsrétti',
+    )
+    expect(text(description?.is)).toContain(
+      'ósk ákæruvaldsins þér til hagsbóta',
     )
     expect(text(description?.en)).toContain(
       'acquitted of the charge in the district court but convicted by the Landsréttur Court',
+    )
+    expect(text(description?.en)).toContain(
+      'at the request of the prosecution for your benefit',
     )
   })
 })
