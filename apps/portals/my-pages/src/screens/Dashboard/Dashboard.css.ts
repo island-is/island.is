@@ -24,11 +24,9 @@ globalStyle('body.my-pages-hero-bg main', {
 })
 
 export const whiteSection = style({
-  backgroundColor: 'white',
-  marginLeft: 'calc(50% - 50vw)',
-  marginRight: 'calc(50% - 50vw)',
-  paddingLeft: 'calc(50vw - 50%)',
-  paddingRight: 'calc(50vw - 50%)',
+  backgroundColor: theme.color.white,
+  boxShadow: `0 0 0 100vmax ${theme.color.white}`,
+  clipPath: 'inset(0 -100vmax)',
 })
 
 export const lock = style({
