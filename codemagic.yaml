@@ -306,7 +306,7 @@ workflows:
   # the apply_release_* steps). iOS variants
   # upload the signed .ipa to TestFlight (dev and prod app records) but never
   # submit for App Store review. Android variants upload the signed .aab to the
-  # Google Play internal track. iOS variants pin Xcode 26.4: Codemagic's default
+  # Google Play internal track. iOS variants pin Xcode 26.6: Codemagic's default
   # is now Xcode 27, which fails to build the app's pods (Datadog among them).
   mobile-release-ios-dev:
     name: Island.is Mobile Release iOS Dev (auto-release)
@@ -318,7 +318,7 @@ workflows:
       app_store_connect: 'Island.is API Key'
     environment:
       <<: *environment
-      xcode: 26.4
+      xcode: 26.6
       ios_signing:
         distribution_type: app_store
         bundle_identifier: is.island.app.dev
@@ -355,7 +355,7 @@ workflows:
       app_store_connect: 'Island.is API Key'
     environment:
       <<: *environment
-      xcode: 26.4
+      xcode: 26.6
       ios_signing:
         distribution_type: app_store
         bundle_identifier: is.island.app
