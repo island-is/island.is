@@ -342,7 +342,22 @@ describe('diffPages', () => {
     ]
     const plan = diffPages([page], rows, RUN_DATE)
     expect(plan.writes).toEqual([])
-    expect(plan.activeCount).toBe(1)
+    expect(plan.activeCount).toBe(2)
+  })
+
+  it('removes every active duplicate-path row when the path vanishes', () => {
+    const rows: PageListRow[] = [
+      { ...row, pageId: 'first', status: 'Fjarlægt' },
+      { ...row, pageId: 'second' },
+      { ...row, pageId: 'third' },
+    ]
+    const plan = diffPages([], rows, RUN_DATE)
+    expect(plan.writes.map((write) => write.row)).toEqual([
+      { kind: 'remove', pageId: 'second' },
+      { kind: 'remove', pageId: 'third' },
+    ])
+    expect(plan.removedCount).toBe(2)
+    expect(plan.activeCount).toBe(2)
   })
 })
 

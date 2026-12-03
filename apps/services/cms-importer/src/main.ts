@@ -71,6 +71,7 @@ switch (job) {
           'Failed to import or execute the my pages notion worker:',
           error,
         )
+        process.exitCode = 1
       })
     break
   }

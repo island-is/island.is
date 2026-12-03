@@ -107,10 +107,10 @@ export const diffPages = (
   rows: PageListRow[],
   runDate: string,
 ): SyncPlan => {
+  const pathRows = rows.filter((row) => row.path !== '')
   const rowsByPath = new Map<string, PageListRow>()
-  for (const row of rows) {
-    if (row.path === '' || rowsByPath.has(row.path)) continue
-    rowsByPath.set(row.path, row)
+  for (const row of pathRows) {
+    if (!rowsByPath.has(row.path)) rowsByPath.set(row.path, row)
   }
   const keptRows = [...rowsByPath.values()]
 
@@ -222,7 +222,7 @@ export const diffPages = (
     })
   }
 
-  for (const row of keptRows) {
+  for (const row of pathRows) {
     if (row.status !== 'Virk' || desiredPaths.has(row.path)) continue
     if (consumedRowIds.has(row.pageId)) continue
     writes.push({
@@ -234,7 +234,7 @@ export const diffPages = (
   }
 
   const removedCount = writes.filter(({ row }) => row.kind === 'remove').length
-  const activeCount = keptRows.filter((row) => row.status === 'Virk').length
+  const activeCount = pathRows.filter((row) => row.status === 'Virk').length
 
   return { writes, removedCount, activeCount }
 }
