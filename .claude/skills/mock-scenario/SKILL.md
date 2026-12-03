@@ -70,8 +70,19 @@ Rules:
   national ids, addresses) from prod, tickets or chats.
 - Keep derived fields consistent (`age` vs `birthDate`, totals vs items,
   dates relative to today).
-- Mock only what the persona needs. Unmocked providers run for real; say
-  which in `description`.
+- **Mock the minimum.** Default to leaving a provider real. Unmocked
+  providers run for real, and the real call is the best test. Add a provider
+  only if (a) the persona is about the data it returns, or (b) the real call
+  cannot work for the Gervimaður (data the agency does not have for them) or
+  cannot work at all (API not ready, no test environment). A request like
+  "no license" mocks the license provider and nothing else. Do not mock
+  providers just because they exist or to produce a "complete" scenario.
+- Only a request for a full "happy path" persona ("works end to end", "eligible
+  tenant") justifies mocking every provider the real Gervimaður would fail
+  on. Even then, test the doubtful ones: if a provider is likely to work with
+  real data (e.g. user profile), leave it real and say so.
+- If it is unclear whether a provider needs mocking, do not guess: list the
+  providers, say which you plan to mock and why, and ask before writing.
 - Replace mode skips validation inside the provider (e.g. the age >= 18 check
   in `NationalRegistryV3.nationalRegistry`). If the persona is meant to be
   rejected by such a check, read the provider and write the **failure** the
@@ -92,7 +103,8 @@ Rules:
 Tell the user:
 
 - the file path and the scenario id;
-- the providers mocked and the providers left real;
+- every provider found, split into mocked (with the reason for each) and left
+  real, so the user can ask for any to be added or removed;
 - any validation the mock bypasses (and a failure scenario if you added one);
 - how to use it: `node scripts/application-dev.mjs mock set <Type> <id>`, then
   start the application; `mock clear` to go back to real services.
