@@ -8,6 +8,8 @@ Fields store localized `informationText` above their inputs and localized
 `tooltip` help text. `MESSAGE` uses `informationText` as its body instead of
 rendering a second information block. Applicant fields do not display
 `informationText` or `tooltip`, including previously saved tooltip content.
+Populated messages retain their configured URL button beneath the populated
+content when `fieldSettings.hasLink` is enabled.
 Large checkboxes store their localized
 sublabel in `fieldSettings.subLabel`. Content is displayed only when the active
 language contains non-whitespace text; no `hasDescription` flag is required.

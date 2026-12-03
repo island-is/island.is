@@ -108,10 +108,10 @@ export const Field = ({ field, valueIndex = 0, groupNumber }: Props) => {
           return (
             <Box key={value.id ?? index} marginBottom={2}>
               {field.fieldType === FieldTypesEnum.MESSAGE ? (
-                <>
+                <MessageWithLink item={item}>
                   {label && <Text fontWeight="semiBold">{label}</Text>}
                   <Text whiteSpace="breakSpaces">{value.json?.text}</Text>
-                </>
+                </MessageWithLink>
               ) : (
                 FieldComponent && (
                   <FieldComponent
