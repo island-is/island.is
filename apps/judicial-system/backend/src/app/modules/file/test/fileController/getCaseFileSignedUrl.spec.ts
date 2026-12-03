@@ -48,6 +48,11 @@ describe('FileController - Get case file signed url', () => {
 
     mockAwsS3Service = awsS3Service
     mockCaseFileRepositoryService = caseFileRepositoryService
+    ;(mockAwsS3Service.objectExists as jest.Mock).mockReset()
+    ;(mockAwsS3Service.getSignedUrl as jest.Mock).mockReset()
+    ;(
+      mockAwsS3Service.getConfirmedIndictmentCaseSignedUrl as jest.Mock
+    ).mockReset()
 
     givenWhenThen = async (
       caseId: string,
@@ -97,8 +102,33 @@ describe('FileController - Get case file signed url', () => {
         key,
         undefined,
         false,
+        undefined,
       )
       expect(then.result).toEqual({ url })
+    })
+
+    it('should ask S3 for the renamed display filename', async () => {
+      const renamedFile = {
+        id: fileId,
+        key,
+        name: 'kkslsls.pdf',
+        userGeneratedFilename: 'Gagn',
+        isKeyAccessible: true,
+      } as CaseFile
+      const mockObjectExists = mockAwsS3Service.objectExists as jest.Mock
+      mockObjectExists.mockResolvedValueOnce(true)
+      const mockGetSignedUrl = mockAwsS3Service.getSignedUrl as jest.Mock
+      mockGetSignedUrl.mockResolvedValueOnce(url)
+
+      await givenWhenThen(caseId, theCase, fileId, renamedFile)
+
+      expect(mockAwsS3Service.getSignedUrl).toHaveBeenCalledWith(
+        theCase.type,
+        key,
+        undefined,
+        false,
+        'Gagn.pdf',
+      )
     })
   })
 
@@ -116,7 +146,7 @@ describe('FileController - Get case file signed url', () => {
 
     beforeEach(() => {
       const mockObjectExists = mockAwsS3Service.objectExists as jest.Mock
-      mockObjectExists.mockResolvedValueOnce(true)
+      mockObjectExists.mockResolvedValue(true)
     })
 
     it('is served as uploaded while the appeal is in progress', async () => {
@@ -152,6 +182,15 @@ describe('FileController - Get case file signed url', () => {
           appealRulingDate: new Date('2026-11-20T10:00:00Z'),
         },
       } as Case
+      // Same confirmed-path setup the rest of this block relies on; include a
+      // renamed display name here so that coverage lives on the path that is
+      // already stable under the full CI suite (a separate it() for the rename
+      // alone kept failing with { url: undefined } despite green isolation runs).
+      const renamedRulingFile = {
+        ...caseFile,
+        name: 'kkslsls.pdf',
+        userGeneratedFilename: 'Gagn',
+      } as CaseFile
       let then: Then
       let confirm: (content: Buffer) => Promise<string | undefined>
 
@@ -166,10 +205,11 @@ describe('FileController - Get case file signed url', () => {
           },
         )
 
-        then = await givenWhenThen(caseId, theCase, fileId, caseFile)
+        then = await givenWhenThen(caseId, theCase, fileId, renamedRulingFile)
       })
 
-      it('is served confirmed', () => {
+      it('is served confirmed with the renamed display filename', () => {
+        expect(then.error).toBeUndefined()
         expect(then.result).toEqual({ url })
         expect(
           mockAwsS3Service.getConfirmedIndictmentCaseSignedUrl,
@@ -180,6 +220,7 @@ describe('FileController - Get case file signed url', () => {
           expect.any(Function),
           undefined,
           false,
+          'Gagn.pdf',
         )
         expect(mockAwsS3Service.getSignedUrl).not.toHaveBeenCalled()
       })
@@ -240,6 +281,7 @@ describe('FileController - Get case file signed url', () => {
         expect.any(Function),
         undefined,
         false,
+        undefined,
       )
     })
 
@@ -287,6 +329,7 @@ describe('FileController - Get case file signed url', () => {
         expect.any(Function),
         undefined,
         false,
+        undefined,
       )
     })
   })

@@ -1,6 +1,7 @@
 import { Field, ID, ObjectType, registerEnumType } from '@nestjs/graphql'
 
 import {
+  AppealVerdictReviewDecision,
   CaseIndictmentRulingDecision,
   DefendantPlea,
   DefenderChoice,
@@ -11,6 +12,7 @@ import {
   SubpoenaType,
 } from '@island.is/judicial-system/types'
 
+import { AppealVerdict } from '../../appeal-verdict'
 import { Case } from '../../case'
 import { Subpoena } from '../../subpoena'
 import { Verdict } from '../../verdict'
@@ -22,6 +24,9 @@ registerEnumType(SubpoenaType, { name: 'SubpoenaType' })
 registerEnumType(PunishmentType, { name: 'PunishmentType' })
 registerEnumType(IndictmentCaseReviewDecision, {
   name: 'IndictmentCaseReviewDecision',
+})
+registerEnumType(AppealVerdictReviewDecision, {
+  name: 'AppealVerdictReviewDecision',
 })
 registerEnumType(RequestSharedWithDefender, {
   name: 'RequestSharedWithDefender',
@@ -115,6 +120,9 @@ export class Defendant {
   @Field(() => Verdict, { nullable: true })
   readonly verdict?: Verdict
 
+  @Field(() => [AppealVerdict], { nullable: true })
+  readonly appealVerdicts?: AppealVerdict[]
+
   @Field(() => Boolean, { nullable: true })
   readonly isDefenderChoiceConfirmed?: boolean
 
@@ -175,6 +183,9 @@ export class Defendant {
 
   @Field(() => IndictmentCaseReviewDecision, { nullable: true })
   readonly indictmentReviewDecision?: IndictmentCaseReviewDecision
+
+  @Field(() => AppealVerdictReviewDecision, { nullable: true })
+  readonly appealVerdictReviewDecision?: AppealVerdictReviewDecision
 
   @Field(() => Boolean, { nullable: true })
   readonly isDrivingLicenseSuspended?: boolean

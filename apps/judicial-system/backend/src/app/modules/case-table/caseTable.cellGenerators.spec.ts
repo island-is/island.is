@@ -9,12 +9,19 @@ import {
   CaseState,
   DefendantEventType,
   IndictmentCaseReviewDecision,
+  InstitutionType,
   type User,
   UserRole,
   VerdictAppealStatus,
 } from '@island.is/judicial-system/types'
 
-import { Case } from '../repository'
+import {
+  AppealCase,
+  AppealVerdict,
+  Case,
+  Defendant,
+  Verdict,
+} from '../repository'
 import { caseTableCellGenerators } from './caseTable.cellGenerators'
 import type { CaseTableRowCase } from './caseTable.types'
 
@@ -1092,6 +1099,166 @@ describe('verdict appeals ready to complete cell generators', () => {
       expect(caseTableCellGenerators.verdictAppealRulingType.includes).toEqual({
         verdictAppealCase: { attributes: ['appealRulingType'] },
       })
+    })
+  })
+})
+
+describe('ruling type cell generator', () => {
+  const officeUser = {
+    role: UserRole.PUBLIC_PROSECUTOR_STAFF,
+    institution: { type: InstitutionType.PUBLIC_PROSECUTORS_OFFICE },
+  } as User
+  const prosecutor = {
+    role: UserRole.PROSECUTOR,
+    institution: { type: InstitutionType.POLICE_PROSECUTORS_OFFICE },
+  } as User
+
+  const defendantId = 'defendant_1'
+  const acquittal = { color: 'mint', text: 'Sýknudómur' }
+  const judgment = { color: 'darkerBlue', text: 'Dómur' }
+
+  const completedAppeal = {
+    appealState: AppealCaseState.COMPLETED,
+    appealEventLogs: [
+      {
+        defendantId,
+        eventType: AppealEventType.APPEALED,
+        userRole: UserRole.DEFENDER,
+        created: new Date('2026-01-01'),
+      },
+    ],
+  } as AppealCase
+
+  const row = ({
+    verdict,
+    appealVerdict,
+    completedVerdictAppeal,
+  }: {
+    verdict?: Partial<Verdict>
+    appealVerdict?: Partial<AppealVerdict>
+    completedVerdictAppeal?: AppealCase
+  }) =>
+    ({
+      indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
+      defendants: [
+        {
+          id: defendantId,
+          verdicts: verdict ? [verdict] : [],
+          appealVerdicts: appealVerdict ? [appealVerdict] : [],
+        } as Defendant,
+      ],
+      completedVerdictAppeal,
+    } as CaseTableRowCase)
+
+  const generate = (c: CaseTableRowCase, user: User = officeUser) =>
+    caseTableCellGenerators.rulingType.generate(c, user).value
+
+  it('tags an acquittal recorded on the district court verdict', () => {
+    expect(
+      generate(
+        row({ verdict: { isAcquittedByPublicProsecutionOffice: true } }),
+      ),
+    ).toEqual(acquittal)
+  })
+
+  it('tags an acquittal recorded on the court of appeals verdict', () => {
+    expect(
+      generate(
+        row({
+          verdict: { isAcquittedByPublicProsecutionOffice: false },
+          appealVerdict: { isAcquittedByPublicProsecutionOffice: true },
+          completedVerdictAppeal: completedAppeal,
+        }),
+      ),
+    ).toEqual(acquittal)
+  })
+
+  it('ignores the district court acquittal once the court of appeals verdict counts', () => {
+    expect(
+      generate(
+        row({
+          verdict: { isAcquittedByPublicProsecutionOffice: true },
+          appealVerdict: { isAcquittedByPublicProsecutionOffice: false },
+          completedVerdictAppeal: completedAppeal,
+        }),
+      ),
+    ).toEqual(judgment)
+  })
+
+  it('ignores the district court acquittal when no court of appeals verdict is recorded yet', () => {
+    expect(
+      generate(
+        row({
+          verdict: { isAcquittedByPublicProsecutionOffice: true },
+          completedVerdictAppeal: completedAppeal,
+        }),
+      ),
+    ).toEqual(judgment)
+  })
+
+  it('reads the district court verdict for a defendant who is not party to the appeal', () => {
+    expect(
+      generate(
+        row({
+          verdict: { isAcquittedByPublicProsecutionOffice: true },
+          completedVerdictAppeal: {
+            ...completedAppeal,
+            appealEventLogs: [
+              {
+                defendantId: 'defendant_2',
+                eventType: AppealEventType.APPEALED,
+                userRole: UserRole.DEFENDER,
+                created: new Date('2026-01-01'),
+              },
+            ],
+          } as AppealCase,
+        }),
+      ),
+    ).toEqual(acquittal)
+  })
+
+  it('shows no acquittal tag to other users', () => {
+    expect(
+      generate(
+        row({ verdict: { isAcquittedByPublicProsecutionOffice: true } }),
+        prosecutor,
+      ),
+    ).toEqual(judgment)
+    expect(
+      generate(
+        row({
+          appealVerdict: { isAcquittedByPublicProsecutionOffice: true },
+          completedVerdictAppeal: completedAppeal,
+        }),
+        prosecutor,
+      ),
+    ).toEqual(judgment)
+  })
+
+  it('fetches what the verdict that counts needs', () => {
+    expect(caseTableCellGenerators.rulingType.includes).toEqual({
+      defendants: {
+        attributes: [],
+        includes: {
+          verdicts: {
+            attributes: [
+              'isDefaultJudgement',
+              'isAcquittedByPublicProsecutionOffice',
+            ],
+          },
+          appealVerdicts: {
+            attributes: ['isAcquittedByPublicProsecutionOffice'],
+          },
+        },
+      },
+      verdictAppealCase: {
+        attributes: ['appealState'],
+        includes: {
+          appealEventLogs: {
+            attributes: ['eventType', 'defendantId', 'userRole', 'created'],
+          },
+        },
+      },
     })
   })
 })

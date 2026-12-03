@@ -116,7 +116,7 @@ export const debtsSection = buildSection({
               messages.table.principalHeader,
               messages.table.interestHeader,
               messages.table.costHeader,
-              { label: messages.table.invoiceHeader, link: true, width: 100 },
+              { label: messages.table.invoiceHeader, link: true, width: 110 },
             ],
             rows: (application) => {
               const downloadServiceURL = getDownloadServiceURL(application)

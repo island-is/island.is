@@ -55,6 +55,7 @@ export default [
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],
     rules: {
       eqeqeq: ['error', 'always'],
+      'no-void': 'error',
       'no-restricted-imports': [
         'error',
         { paths: [...restrictedImportPaths, caseSchemaTypeImport] },
