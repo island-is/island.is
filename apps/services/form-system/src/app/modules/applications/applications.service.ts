@@ -14,6 +14,8 @@ import {
   NotificationCommands,
   SectionTypes,
   hasNationalIdValue,
+  hasRealEstateValue,
+  isRealEstateField,
   supportsPopulation,
   usesTransientPopulationOptions,
 } from '@island.is/form-system/shared'
@@ -1891,6 +1893,8 @@ export class ApplicationsService {
       values.some(({ json, displayMetadata }) =>
         field.fieldType === FieldTypesEnum.NATIONAL_ID
           ? hasNationalIdValue(json)
+          : isRealEstateField(field)
+          ? hasRealEstateValue(json)
           : Boolean(displayMetadata) ||
             Object.values(json ?? {}).some((value) =>
               Array.isArray(value)

@@ -7,6 +7,8 @@ import {
   ApplicationStatus,
   FieldTypesEnum,
   hasNationalIdValue,
+  hasRealEstateValue,
+  isRealEstateField,
   NotificationCommands,
   supportsPopulation,
   usesTransientPopulationOptions,
@@ -50,6 +52,8 @@ export function usePopulateFields(fields: FormSystemField[]) {
             ? !state.populatedOptions?.[field.id]
             : field.fieldType === FieldTypesEnum.NATIONAL_ID
             ? !field.values?.some((value) => hasNationalIdValue(value?.json))
+            : isRealEstateField(field)
+            ? !field.values?.some((value) => hasRealEstateValue(value?.json))
             : !field.values?.some((value) => value?.displayMetadata)),
       ),
     [
@@ -152,6 +156,20 @@ export function usePopulateFields(fields: FormSystemField[]) {
             attempts.current.delete(field.id)
           }
         }
+      } else if (
+        isRealEstateField(field) &&
+        !usesTransientPopulationOptions(field)
+      ) {
+        if (newVisit && attempts.current.get(field.id) === 'done') {
+          attempts.current.delete(field.id)
+        }
+        // Editing a property number clears the stored details until lookup.
+        if (field.values?.some((value) => hasRealEstateValue(value?.json))) {
+          if (!attempts.current.has(field.id)) {
+            attempts.current.set(field.id, 'done')
+          }
+          continue
+        }
       }
       if (shouldPopulate(field) && !attempts.current.has(field.id)) {
         void populate(field.id, usesTransientPopulationOptions(field))
@@ -161,6 +179,8 @@ export function usePopulateFields(fields: FormSystemField[]) {
 
   return {
     statusFor: (field: FormSystemField) =>
-      shouldPopulate(field) ? status[field.id] ?? 'loading' : 'done',
+      shouldPopulate(field)
+        ? attempts.current.get(field.id) ?? status[field.id] ?? 'loading'
+        : 'done',
   }
 }

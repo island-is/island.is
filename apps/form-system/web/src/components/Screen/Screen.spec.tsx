@@ -350,6 +350,58 @@ it('requests a national ID again after both its ID and name are cleared', async 
   expect(notifyExternal).toHaveBeenCalledTimes(2)
 })
 
+it('repopulates cleared real estate on reopening the screen, not while editing', async () => {
+  const saved = {
+    ...field('real-estate', false),
+    fieldType: 'ASSETS',
+    fieldSettings: { shouldPopulate: true, assetType: 'REAL_ESTATE' },
+    values: [
+      {
+        displayMetadata: {},
+        json: { propertyNumber: '1234567', address: 'First street' },
+      },
+    ],
+  }
+  notifyExternal.mockResolvedValue({
+    data: {
+      notifyFormSystemExternalSystem: {
+        operationSuccessful: true,
+        screen: { id: 'screen', fields: [saved] },
+      },
+    },
+  })
+  const { rerender } = renderScreen(false, [saved], undefined, 'service')
+  const context = useApplicationContext()
+  const clearedContext = {
+    ...context,
+    state: {
+      ...context.state,
+      currentScreen: {
+        ...context.state.currentScreen,
+        data: {
+          id: 'screen',
+          fields: [{ ...saved, values: [{ displayMetadata: {}, json: {} }] }],
+        },
+      },
+    },
+  }
+  jest.mocked(useApplicationContext).mockReturnValue(clearedContext)
+  rerender(<Screen />)
+  expect(screen.getByText('real-estate:0')).toBeTruthy()
+  expect(notifyExternal).not.toHaveBeenCalled()
+
+  jest.mocked(useApplicationContext).mockReturnValue({
+    ...context,
+    state: { ...context.state, currentScreen: undefined },
+  })
+  rerender(<Screen />)
+  jest.mocked(useApplicationContext).mockReturnValue(clearedContext)
+  rerender(<Screen />)
+  expect(screen.getByTestId('populate-skeleton')).toBeTruthy()
+  await screen.findByText('real-estate:0')
+  expect(notifyExternal).toHaveBeenCalledTimes(1)
+})
+
 it('blocks forward navigation after a POPULATE failure and retries only on a new screen visit', async () => {
   notifyExternal
     .mockResolvedValueOnce({

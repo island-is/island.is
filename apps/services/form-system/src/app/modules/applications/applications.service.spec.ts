@@ -196,6 +196,33 @@ describe('ApplicationsService POPULATE', () => {
     expect(sendNotification).toHaveBeenCalledTimes(1)
   })
 
+  it('repopulates cleared real estate despite metadata without replacing partial answers', async () => {
+    const json = { propertyNumber: '1234567', address: 'First street' }
+    const { run, rows, sendNotification } = setup(
+      { items: [{ value: json }] },
+      FieldTypesEnum.ASSETS,
+    )
+    const row = {
+      id: 'existing',
+      order: 0,
+      json: { propertyNumber: '', address: 'An existing address' },
+      displayMetadata: {},
+    }
+    const update = jest.fn(async (changes: Partial<typeof row>) =>
+      Object.assign(row, changes),
+    )
+    rows.push(Object.assign(row, { update }))
+
+    await run()
+    expect(sendNotification).not.toHaveBeenCalled()
+    row.json.address = ''
+    await expect(run()).resolves.toMatchObject({
+      screen: { fields: [{ values: [{ id: row.id, json }] }] },
+    })
+    expect(sendNotification).toHaveBeenCalledTimes(1)
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+
   it('saves more than 50 national IDs as separate ordered items', async () => {
     const items = Array.from({ length: 51 }, (_, index) => ({
       value: {

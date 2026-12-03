@@ -8,14 +8,19 @@ type PopulationField = {
   } | null
 }
 
+export function isRealEstateField(field: PopulationField): boolean {
+  return (
+    field.fieldType === FieldTypesEnum.ASSETS &&
+    field.fieldSettings?.assetType === AssetTypes.REAL_ESTATE
+  )
+}
+
 export function usesTransientPopulationOptions(
   field: PopulationField,
 ): boolean {
   return (
     field.fieldType === FieldTypesEnum.DROPDOWN_LIST ||
-    (field.fieldType === FieldTypesEnum.ASSETS &&
-      field.fieldSettings?.assetType === AssetTypes.REAL_ESTATE &&
-      field.fieldSettings.isDropdown === true)
+    (isRealEstateField(field) && field.fieldSettings?.isDropdown === true)
   )
 }
 
@@ -23,6 +28,22 @@ export function hasNationalIdValue(
   value?: { nationalId?: string | null; name?: string | null } | null,
 ): boolean {
   return Boolean(value?.nationalId?.trim() || value?.name?.trim())
+}
+
+export function hasRealEstateValue(
+  value?: {
+    propertyNumber?: string | null
+    address?: string | null
+    postalCode?: string | null
+    municipality?: string | null
+  } | null,
+): boolean {
+  return Boolean(
+    value?.propertyNumber?.trim() ||
+      value?.address?.trim() ||
+      value?.postalCode?.trim() ||
+      value?.municipality?.trim(),
+  )
 }
 
 export function supportsPopulation(field: {
@@ -38,7 +59,7 @@ export function supportsPopulation(field: {
     case FieldTypesEnum.DROPDOWN_LIST:
       return true
     case FieldTypesEnum.ASSETS:
-      return field.fieldSettings?.assetType === AssetTypes.REAL_ESTATE
+      return isRealEstateField(field)
     default:
       return false
   }
