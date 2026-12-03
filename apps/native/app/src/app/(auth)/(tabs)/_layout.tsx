@@ -5,7 +5,6 @@ import { Redirect, useNavigation, usePathname } from 'expo-router'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePreferencesStore } from '@/stores/preferences-store'
 import { getUnfinishedOnboardingStep } from '@/utils/onboarding'
-import { theme } from '../../../ui'
 import { Image, Platform, StyleSheet, View } from 'react-native'
 import { useTheme } from 'styled-components'
 import { useIntl } from 'react-intl'
@@ -128,15 +127,11 @@ export default function TabLayout() {
               theme.isDark
                 ? require('@/assets/icons/home-icon-inactive.png')
                 : {
-                    default: homeTabActive
-                      ? require('@/assets/icons/home-icon-active.png')
-                      : require('@/assets/icons/home-icon-inactive.png'),
+                    default: require('@/assets/icons/home-icon-inactive.png'),
                     selected: require('@/assets/icons/home-icon-active.png'),
                   }
             }
-            renderingMode={
-              !theme.isDark && homeTabActive ? 'original' : 'template'
-            }
+            renderingMode={theme.isDark ? 'template' : 'original'}
           />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="health">

@@ -110,8 +110,15 @@ export default function SettingsScreen() {
   const intl = useIntl()
   const theme = useTheme()
 
-  const { dismiss, dismissed, locale, setLocale, hasCreatedPasskey } =
-    usePreferencesStore()
+  const {
+    dismiss,
+    dismissed,
+    locale,
+    setLocale,
+    hasCreatedPasskey,
+    appearanceMode,
+    setAppearanceMode,
+  } = usePreferencesStore()
 
   const isInfoDismissed = dismissed.includes('userSettingsInformational')
   const {

@@ -209,6 +209,12 @@ export function LicenseCard({
               <Skeleton
                 active
                 height={16}
+                backgroundColor={
+                  colours?.barcode?.background ?? licenceFallback.background
+                }
+                overlayColor={
+                  colours?.barcode?.overlay ?? licenceFallback.barcodeOverlay
+                }
                 style={{
                   width: 62,
                   borderRadius: 4,

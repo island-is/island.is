@@ -251,7 +251,7 @@ export function LicenseListCard({
               style={{
                 height: 24,
                 width: 24,
-                tintColor: licenceForeground,
+                tintColor: textColor,
                 opacity: 0.3,
               }}
             />

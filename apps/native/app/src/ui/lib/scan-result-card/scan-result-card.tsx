@@ -1,7 +1,7 @@
 import React from 'react'
 import { useIntl } from 'react-intl'
 import { ActivityIndicator, ImageSourcePropType } from 'react-native'
-import styled, { useTheme } from 'styled-components/native'
+import styled from 'styled-components/native'
 import { GenericLicenseType } from '../../../graphql/types/schema'
 import { formatNationalId } from '../../../lib/format-national-id'
 import { isIos } from '../../../utils/devices'
@@ -257,7 +257,6 @@ export function ScanResultCard({
   type,
 }: ScanResultCardProps) {
   const intl = useIntl()
-  const theme = useTheme()
 
   const preset = type
     ? ScanResultCardPresets[type]
