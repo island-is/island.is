@@ -21,29 +21,11 @@
  * (see .yarn/patches/next-npm-*.patch). Both this wiring AND that patch are
  * required for a working nonce CSP on the pages router.
  *
- * The allow-list is the single source of truth, owned by the app. Fixed SaaS
- * hosts are hard-coded; environment-specific hosts (Matomo is self-hosted per
- * env) are sourced from the app's own runtime env (`MATOMO_DOMAIN`, set per env
- * in the app's infra) so the policy is always env-correct and cannot drift from
- * the hosts the app actually loads. Completeness is checked two ways: diffing
- * against the live CloudFront header, and the A/B smoke test (a missing host
- * shows up as a CSP violation vs the base deploy).
  */
-export interface ContentSecurityPolicyOptions {
-  /**
-   * Self-hosted Matomo host for this environment. Defaults to
-   * `process.env.MATOMO_DOMAIN` (the same value the app uses to load Matomo).
-   */
-  matomoDomain?: string
-}
 
 export const buildContentSecurityPolicy = (
   nonce: string,
-  {
-    matomoDomain = process.env.MATOMO_DOMAIN,
-  }: ContentSecurityPolicyOptions = {},
 ): string => {
-  const matomo = matomoDomain
   // Local dev needs a couple of extra origins (the Next HMR websocket). Gate this
   // to dev only so the deployed policy stays strict and we still catch real
   // violations locally before they reach a deployment.
@@ -96,7 +78,6 @@ export const buildContentSecurityPolicy = (
       'https://*.euc1.pure.cloud',
     ],
     // The two stale `sha256-…` hashes from the old CloudFront policy are replaced
-    // by the per-request nonce; the Matomo host is env-sourced (see above).
     'script-src': [
       "'self'",
       "'unsafe-eval'",
@@ -118,9 +99,6 @@ export const buildContentSecurityPolicy = (
       'https://*.zendesk.com',
       'https://applepay.cdn-apple.com',
       'https://pay.google.com',
-      'https://matomo.island.is/matomo.js',
-      'https://islandis.matomo.cloud/matomo.js',
-      ...(matomo ? [`${matomo}/matomo.js`] : []),
     ],
     'style-src': [
       "'self'",
@@ -210,9 +188,6 @@ export const buildContentSecurityPolicy = (
       'https://pay.google.com',
       'https://google.com/pay',
       'https://www.google.com/pay',
-      'https://islandis.matomo.cloud/matomo.js',
-      'https://islandis.matomo.cloud',
-      ...(matomo ? [matomo] : []),
       // Next dev server HMR websocket (dev only).
       ...(isDev
         ? ['ws://localhost:*', 'ws://127.0.0.1:*', 'http://localhost:*']
