@@ -1135,6 +1135,19 @@ describe('PublicProsecutor Overview', () => {
         }),
       )
 
+    // The menu of a defendant whose verdict is neither with the prison
+    // administration nor closed without enforcement.
+    const expectMenuWithoutEnforcement = async () => {
+      expect(await screen.findByText('Skráð í LÖKE')).toBeInTheDocument()
+      expect(screen.getByText('Ljúka máli án fullnustu')).toBeInTheDocument()
+      expect(screen.getByText('Skrá sýknudóm')).toBeInTheDocument()
+      expect(screen.getByText('Skrá áfrýjunarleyfi')).toBeInTheDocument()
+      expect(screen.queryByText('Senda til fullnustu')).not.toBeInTheDocument()
+      expect(
+        screen.queryByText('Afturkalla úr fullnustu'),
+      ).not.toBeInTheDocument()
+    }
+
     it('shows the service of the court of appeals verdict without offering enforcement', async () => {
       const verdictServiceDate = new Date().toISOString()
 
@@ -1169,8 +1182,7 @@ describe('PublicProsecutor Overview', () => {
 
       await openAppellantMenu()
 
-      expect(await screen.findByText('Skráð í LÖKE')).toBeInTheDocument()
-      expect(screen.queryByText('Senda til fullnustu')).not.toBeInTheDocument()
+      await expectMenuWithoutEnforcement()
     })
 
     it('does not offer enforcement for a confirmed decision not to serve', async () => {
@@ -1190,7 +1202,25 @@ describe('PublicProsecutor Overview', () => {
 
       await openAppellantMenu()
 
-      expect(await screen.findByText('Skráð í LÖKE')).toBeInTheDocument()
+      await expectMenuWithoutEnforcement()
+    })
+
+    it('offers to revoke a verdict that is with the prison administration', async () => {
+      renderOverview(
+        withAppellant(theCase(), (appellant) => ({
+          ...appellant,
+          isSentToPrisonAdmin: true,
+        })),
+      )
+
+      await openAppellantMenu()
+
+      expect(
+        await screen.findByText('Afturkalla úr fullnustu'),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByText('Ljúka máli án fullnustu'),
+      ).not.toBeInTheDocument()
       expect(screen.queryByText('Senda til fullnustu')).not.toBeInTheDocument()
     })
 

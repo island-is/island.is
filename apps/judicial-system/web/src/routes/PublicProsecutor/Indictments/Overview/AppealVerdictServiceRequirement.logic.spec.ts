@@ -4,8 +4,10 @@ import type {
   Defendant,
 } from '@island.is/judicial-system-web/src/graphql/schema'
 import {
+  AppealEventType,
   InformationForDefendant,
   ServiceRequirement,
+  UserRole,
   VerdictServiceStatus,
 } from '@island.is/judicial-system-web/src/graphql/schema'
 
@@ -13,6 +15,7 @@ import {
   applyAppealVerdictUpdate,
   getAppealVerdict,
   getAppealVerdictDefendantIdsToServe,
+  getAppealVerdictDefendants,
   getAppealVerdictServiceBanners,
   hasAppealVerdictAwaitingServiceStatus,
   hasAppealVerdictServiceDecisionBeenConfirmed,
@@ -27,6 +30,55 @@ const makeDefendant = (
   appealVerdicts: appealVerdict
     ? [{ id: 'verdict-id', ...appealVerdict }]
     : undefined,
+})
+
+describe('getAppealVerdictDefendants', () => {
+  const created = '2026-08-16T13:34:00.000Z'
+  const appealed = {
+    id: 'appealed-id',
+    eventType: AppealEventType.APPEALED,
+    userRole: UserRole.DEFENDER,
+    defendantId: 'defendant-id',
+    created,
+  }
+  const withdrawn = {
+    id: 'withdrawn-id',
+    eventType: AppealEventType.APPEAL_WITHDRAWN,
+    userRole: UserRole.DEFENDER,
+    defendantId: 'defendant-id',
+    created,
+  }
+  const defendants = [
+    { id: 'defendant-id', name: 'Jón Jónsson' },
+    { id: 'other-defendant-id', name: 'Anna Önnudóttir' },
+  ]
+
+  it('returns only the defendants with a standing verdict appeal', () => {
+    expect(
+      getAppealVerdictDefendants({
+        defendants,
+        verdictAppealCase: {
+          id: 'appeal-case-id',
+          appealEventLogs: [appealed],
+        },
+      }),
+    ).toEqual([defendants[0]])
+  })
+
+  it.each([
+    ['the appeal is first', [appealed, withdrawn]],
+    ['the withdrawal is first', [withdrawn, appealed]],
+  ])(
+    'leaves out a defendant whose appeal and withdrawal share a timestamp when %s',
+    (_, appealEventLogs) => {
+      expect(
+        getAppealVerdictDefendants({
+          defendants,
+          verdictAppealCase: { id: 'appeal-case-id', appealEventLogs },
+        }),
+      ).toEqual([])
+    },
+  )
 })
 
 describe('restoreAppealVerdict', () => {
