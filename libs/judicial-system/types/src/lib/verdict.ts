@@ -219,7 +219,10 @@ const INFORMATION_ON_APPEAL_TO_SUPREME_COURT_DESCRIPTION = `
       að atriði sem hefur verulega almenna þýðingu eða ef mjög mikilvægt
       er af öðrum ástæðum að fá úrlausn Hæstaréttar, svo sem ef
       málsmeðferð hefur verið stórlega ábótavant eða dómur Landsréttar
-      er bersýnilega rangur.
+      er bersýnilega rangur. Hafi ákærði verið sýknaður af ákæruefni í
+      héraði en sakfelldur fyrir Landsrétti skal þó verða við ósk hans
+      um leyfi til áfrýjunar nema Hæstiréttur telji ljóst að áfrýjun
+      muni ekki verða til þess að breyta dómi Landsréttar.
     </p>
     <p>
       Umsókn um leyfi til að áfrýja dómi Landsréttar til Hæstaréttar
@@ -259,7 +262,11 @@ const INFORMATION_ON_APPEAL_TO_SUPREME_COURT_DESCRIPTION_EN = `
       general importance, or if there are other reasons why it is very
       important to obtain a ruling from the Supreme Court, for example
       if the proceedings were seriously flawed or the judgment of the
-      Landsréttur Court is clearly wrong.
+      Landsréttur Court is clearly wrong. If the defendant was acquitted
+      of the charge in the district court but convicted by the Landsréttur
+      Court, the Supreme Court must nevertheless grant the defendant's
+      request for leave to appeal unless it considers it clear that the
+      appeal would not change the judgment of the Landsréttur Court.
     </p>
     <p>
       An application for leave to appeal a judgment of the Landsréttur

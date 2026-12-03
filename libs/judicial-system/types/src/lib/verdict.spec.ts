@@ -59,6 +59,20 @@ describe('information for defendant court filters', () => {
       InformationForDefendant.INFORMATION_ON_APPEAL_TO_SUPREME_COURT,
     )
   })
+
+  it('states the leave exception when Landsréttur convicts after a district-court acquittal', () => {
+    const description = informationForDefendantMap.get(
+      InformationForDefendant.INFORMATION_ON_APPEAL_TO_SUPREME_COURT,
+    )?.description
+    const text = (value?: string) => value?.replace(/\s+/g, ' ')
+
+    expect(text(description?.is)).toContain(
+      'sýknaður af ákæruefni í héraði en sakfelldur fyrir Landsrétti',
+    )
+    expect(text(description?.en)).toContain(
+      'acquitted of the charge in the district court but convicted by the Landsréttur Court',
+    )
+  })
 })
 
 describe('canDefendantAppealVerdict', () => {
