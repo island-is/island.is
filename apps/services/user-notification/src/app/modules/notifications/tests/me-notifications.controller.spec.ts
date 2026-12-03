@@ -415,6 +415,41 @@ describe('MeNotificationsController - GET /v1/me/notifications/actor-categories'
       ],
     })
   })
+
+  it('should match notifications whose sender id was posted with a hyphen', async () => {
+    const otherPrincipalNationalId = createNationalId('person')
+    // The worker stores the sender id normalized
+    await userNotificationSenderModel.create({
+      recipient: otherPrincipalNationalId,
+      senderId,
+      templateId: 'HNIPP.HEALTH',
+      category: 'heilbrigdismal',
+      priorityType: 'Informative',
+    })
+    const notification = await notificationModel.create({
+      messageId: randomUUID(),
+      recipient: otherPrincipalNationalId,
+      senderId: `${senderId.slice(0, 6)}-${senderId.slice(6)}`,
+      templateId: 'HNIPP.HEALTH',
+      scope: DocumentsScope.main,
+      args: [],
+      wasSent: true,
+    })
+    await actorNotificationModel.create({
+      messageId: randomUUID(),
+      userNotificationId: notification.id,
+      recipient: delegate.nationalId,
+    })
+
+    const res = await server
+      .get('/v1/me/notifications/actor-categories')
+      .set('X-Param-From-National-Id', otherPrincipalNationalId)
+
+    expect(res.status).toBe(200)
+    expect(res.body.categories).toEqual([
+      expect.objectContaining({ senderId, category: 'heilbrigdismal' }),
+    ])
+  })
 })
 
 describe('MeNotificationsController - actor categories in a delegated session', () => {

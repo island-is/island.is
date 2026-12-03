@@ -42,6 +42,7 @@ import {
   DEFAULT_CATEGORY_LABEL,
   toTemplateCategory,
   toSourceType,
+  normalizeKennitala,
 } from './utils'
 import {
   CmsService,
@@ -550,7 +551,11 @@ export class NotificationsService {
     const received = rawTriples
       .map((row) => ({
         recipient: row['userNotification.recipient'],
-        senderId: row['userNotification.senderId'],
+        // user_notification keeps the sender id as posted, while
+        // user_notification_sender stores it normalized
+        senderId: row['userNotification.senderId']
+          ? normalizeKennitala(row['userNotification.senderId'])
+          : null,
         templateId: row['userNotification.templateId'],
       }))
       .filter(

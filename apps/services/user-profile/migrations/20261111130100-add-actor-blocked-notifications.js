@@ -53,7 +53,7 @@ module.exports = {
         'actor_blocked_notifications',
         ['actor_profile_id', 'sender_id', 'category'],
         {
-          name: 'actor_blocked_notifications_actor_profile_id_sender_id_category_unique',
+          name: 'actor_blocked_notifications_unique',
           unique: true,
           transaction,
         },

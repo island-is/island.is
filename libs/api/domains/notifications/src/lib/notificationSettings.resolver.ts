@@ -10,6 +10,7 @@ import { notificationScopes } from '@island.is/auth/scopes'
 import { Audit, AuditService } from '@island.is/nest/audit'
 import {
   BadRequestException,
+  ForbiddenException,
   Inject,
   InternalServerErrorException,
   UseGuards,
@@ -142,6 +143,13 @@ export class NotificationSettingsResolver {
     @Args('locale', { type: () => String, nullable: true })
     locale: Locale = 'is',
   ): Promise<NotificationSettings> {
+    // Consistent with ActorProfile.notificationSettings being null in
+    // delegated sessions
+    if (user.actor) {
+      throw new ForbiddenException(
+        'Actor notification settings cannot be changed in a delegated session',
+      )
+    }
     const nationalId = toValidNationalId(input.fromNationalId)
 
     try {
