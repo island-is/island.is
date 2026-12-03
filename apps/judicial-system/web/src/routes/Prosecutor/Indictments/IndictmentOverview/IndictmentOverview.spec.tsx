@@ -990,6 +990,51 @@ describe('Prosecutor IndictmentOverview', () => {
       ).toBeDisabled()
     })
 
+    // "Not loaded yet" reads as hidden, so until the features are known the
+    // page shows neither round rather than the district court's by mistake.
+    it('waits for the features before choosing a round', async () => {
+      const { container } = render(
+        <MockedProvider
+          mocks={[...mockCaseTableMembershipQuery('test_id')]}
+          addTypename={false}
+        >
+          <FeatureContext.Provider value={{ features: [], isLoading: true }}>
+            <UserContext.Provider value={{ user: appealProsecutorUser }}>
+              <IntlProviderWrapper>
+                <StatefulFormContext initialCase={returnedCase()}>
+                  <IndictmentOverview />
+                </StatefulFormContext>
+              </IntlProviderWrapper>
+            </UserContext.Provider>
+          </FeatureContext.Provider>
+        </MockedProvider>,
+      )
+
+      expect(
+        screen.queryByRole('heading', { level: 1, name: 'Máli lokið' }),
+      ).not.toBeInTheDocument()
+      expect(
+        container.querySelector('[name="penalties"]'),
+      ).not.toBeInTheDocument()
+    })
+
+    // The district court reviewer who did not argue the appeal keeps their
+    // own round on the page: the decision they took, locked by the appeal.
+    it('leaves the district court reviewer their own decision', async () => {
+      const { container } = renderCase(
+        returnedCase({ indictmentReviewer: { id: reviewerUser.id } }),
+        reviewerUser,
+      )
+
+      await screen.findByRole('heading', { level: 1, name: 'Máli lokið' })
+      expect(
+        container.querySelector('#review-option-appeal-undecided_defendant_id'),
+      ).toBeInTheDocument()
+      expect(
+        container.querySelector(acceptOf('undecided_defendant_id')),
+      ).not.toBeInTheDocument()
+    })
+
     // The decision is the appeal prosecutor's, once the outcome is released,
     // and only where verdict appeals are switched on.
     it.each([

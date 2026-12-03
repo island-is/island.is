@@ -15,6 +15,7 @@ import {
 import { titles } from '@island.is/judicial-system-web/messages'
 import {
   AllIndictmentCaseFiles,
+  AppealCaseFilesOverview,
   AppealCourtSessionScheduledCard,
   AppealRulingModifiedAlert,
   BlueBox,
@@ -79,7 +80,7 @@ import { strings } from './IndictmentOverview.strings'
 
 const IndictmentOverview: FC = () => {
   const { user } = useContext(UserContext)
-  const { features } = useContext(FeatureContext)
+  const { features, isLoading: isLoadingFeatures } = useContext(FeatureContext)
   const { workingCase, isLoadingWorkingCase, caseNotFound } =
     useContext(FormContext)
 
@@ -95,10 +96,18 @@ const IndictmentOverview: FC = () => {
   // verdict: what it shows of the district court round - the service of its
   // verdict, the reviewer's card and decision, the penalties note - steps
   // aside, also when this user reviewed the district court verdict too.
+  const isAppealVerdictReviewerOfClosedCase =
+    caseIsClosed && isAppealVerdictReviewer(workingCase, user)
+
   const isReviewingAppealVerdict =
-    caseIsClosed &&
-    features.includes(Feature.INDICTMENT_APPEAL) &&
-    isAppealVerdictReviewer(workingCase, user)
+    isAppealVerdictReviewerOfClosedCase &&
+    features.includes(Feature.INDICTMENT_APPEAL)
+
+  // Until the features are known the page cannot tell which round this user
+  // is here for, and "not loaded yet" reads as hidden. Rather than show the
+  // district court round and then replace it, the page waits.
+  const isWaitingForFeatures =
+    isLoadingFeatures && isAppealVerdictReviewerOfClosedCase
 
   const shouldDisplayReviewDecision =
     caseIsClosed &&
@@ -152,21 +161,15 @@ const IndictmentOverview: FC = () => {
       ? loadedAppealVerdictReviewDecisions.decisions
       : undefined
 
-  useEffect(() => {
-    if (
-      !originalAppealVerdictReviewDecisions &&
-      workingCase.defendants?.length
-    ) {
-      setLoadedAppealVerdictReviewDecisions({
-        caseId: workingCase.id,
-        decisions: getAppealVerdictReviewDecisions(workingCase.defendants),
-      })
-    }
-  }, [
-    originalAppealVerdictReviewDecisions,
-    workingCase.defendants,
-    workingCase.id,
-  ])
+  // Set while rendering, not in an effect: React renders again before it
+  // paints, so the page never shows a comparison against no decisions at all,
+  // which would offer to finish a review that is already finished.
+  if (!originalAppealVerdictReviewDecisions && workingCase.defendants?.length) {
+    setLoadedAppealVerdictReviewDecisions({
+      caseId: workingCase.id,
+      decisions: getAppealVerdictReviewDecisions(workingCase.defendants),
+    })
+  }
 
   // Confirming saves only the decisions that changed since the page loaded.
   const changedAppealVerdictReviewDecisions =
@@ -239,7 +242,7 @@ const IndictmentOverview: FC = () => {
       {shouldDisplayAppealBanner && appealBanner}
       <PageLayout
         workingCase={workingCase}
-        isLoading={isLoadingWorkingCase}
+        isLoading={isLoadingWorkingCase || isWaitingForFeatures}
         notFound={caseNotFound}
         isValid={true}
         onNavigationTo={handleNavigationTo}
@@ -391,6 +394,7 @@ const IndictmentOverview: FC = () => {
             {isReviewingAppealVerdict ? (
               <>
                 <VerdictAppealFiles />
+                <AppealCaseFilesOverview />
                 <Accordion dividerOnBottom={false} dividerOnTop={false}>
                   <AccordionItem
                     id="districtCourtCaseFiles"
@@ -398,7 +402,7 @@ const IndictmentOverview: FC = () => {
                     label="Skjöl héraðsdóms"
                   >
                     <div className={stack({ gap: 5 })}>
-                      <AllIndictmentCaseFiles />
+                      <AllIndictmentCaseFiles hideAppealCaseFiles />
                     </div>
                   </AccordionItem>
                 </Accordion>
