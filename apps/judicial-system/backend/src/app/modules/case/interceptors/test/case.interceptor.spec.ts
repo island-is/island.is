@@ -331,9 +331,76 @@ describe('CaseInterceptor - defence verdict detail visibility', () => {
     expect(
       result.defendants.find((d) => d.id === 'own_defendant')?.verdict,
     ).toEqual(expect.objectContaining({ id: 'own_defendant_verdict' }))
+    // Appeal-only advocates receive only the defendants they represent.
     expect(
-      result.defendants.find((d) => d.id === 'other_defendant')?.verdict,
+      result.defendants.find((d) => d.id === 'other_defendant'),
     ).toBeUndefined()
+  })
+
+  it('strips every defendant verdict for a civil claimant spokesperson who represents no defendant', async () => {
+    const firstDefendant = makeDefendantWithVerdict({
+      id: 'first_defendant',
+      defenderNationalId: otherNationalId,
+    })
+    const secondDefendant = makeDefendantWithVerdict({
+      id: 'second_defendant',
+      defenderNationalId: otherNationalId,
+    })
+    const theCase = {
+      ...makeIndictment([firstDefendant, secondDefendant]),
+      // Spokespersons sign in as defenders. The sub-role is the assignment.
+      civilClaimants: [
+        {
+          id: 'civil_claimant',
+          hasSpokesperson: true,
+          isSpokespersonConfirmed: true,
+          spokespersonNationalId: nationalId,
+          toJSON: () => ({ id: 'civil_claimant' }),
+        },
+      ],
+    }
+
+    mockRequest.mockImplementationOnce(() => ({
+      user: { currentUser: { role: UserRole.DEFENDER, nationalId } },
+    }))
+    mockHandle.mockReturnValueOnce(of(theCase))
+
+    const interceptor = new CaseInterceptor({
+      findOriginalAncestorId: (c: { id?: string }) => Promise.resolve(c.id),
+    } as unknown as CaseRepositoryService)
+
+    const result = (await firstValueFrom(
+      interceptor.intercept(
+        {
+          switchToHttp: () => ({ getRequest: mockRequest }),
+        } as unknown as ExecutionContext,
+        { handle: mockHandle } as unknown as CallHandler,
+      ),
+    )) as {
+      defendants: {
+        id: string
+        verdict?: { id: string }
+        sentToPrisonAdminDate?: Date
+        openedByPrisonAdminDate?: Date
+        closedWithoutEnforcementDate?: Date
+        eventLogs?: { eventType: DefendantEventType }[]
+      }[]
+    }
+
+    expect(result.defendants.map((d) => d.id)).toEqual([
+      'first_defendant',
+      'second_defendant',
+    ])
+
+    for (const defendant of result.defendants) {
+      expect(defendant.verdict).toBeUndefined()
+      expect(defendant.sentToPrisonAdminDate).toBeUndefined()
+      expect(defendant.openedByPrisonAdminDate).toBeUndefined()
+      expect(defendant.closedWithoutEnforcementDate).toBeUndefined()
+      expect(defendant.eventLogs?.map((log) => log.eventType)).toEqual([
+        DefendantEventType.INDICTMENT_REVIEWED,
+      ])
+    }
   })
 })
 
@@ -1698,7 +1765,7 @@ describe('CaseInterceptor - verdictAppealCase party filter', () => {
     mockHandle.mockReset()
   })
 
-  it('keeps own-party rows, co-defendant statement filings, and prosecution appeal events', async () => {
+  it('keeps own-party rows and co-defendant statement filings', async () => {
     const theCase = makeIndictmentWithVerdictAppeal()
     mockRequest.mockImplementationOnce(() => ({
       user: { currentUser: { role: UserRole.DEFENDER, nationalId } },
@@ -1730,7 +1797,6 @@ describe('CaseInterceptor - verdictAppealCase party filter', () => {
       'own_event',
       'other_statement_event',
       'prosecution_statement_event',
-      'co_defendant_prosecution_appeal',
     ])
     // Co-party / unscoped prosecution SENT rows are filing-status only —
     // created is kept for the file cutoff; filer PII is dropped.

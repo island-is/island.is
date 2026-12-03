@@ -779,30 +779,6 @@ const isVerdictAppealPartyRow = (
         partyIds.civilClaimantIds.has(row.civilClaimantId)),
   )
 
-// Prosecution APPEALED / APPEAL_WITHDRAWN rows for defendants still on the
-// case — DefenderVerdictTimelineCard shows every defendant and needs these
-// for the “Ákæruvaldið áfrýjaði …” bullet on co-defendants too.
-const isProsecutionVerdictAppealTimelineEvent = (
-  eventLog: AppealEventLog,
-  theCase: Case,
-): boolean => {
-  if (
-    (eventLog.eventType !== AppealEventType.APPEALED &&
-      eventLog.eventType !== AppealEventType.APPEAL_WITHDRAWN) ||
-    !eventLog.userRole ||
-    !prosecutionRoles.includes(eventLog.userRole) ||
-    !eventLog.defendantId
-  ) {
-    return false
-  }
-
-  return Boolean(
-    theCase.defendants?.some(
-      (defendant) => defendant.id === eventLog.defendantId,
-    ),
-  )
-}
-
 // Greinargerð overview lists every party's filed statement for defence users
 // who can download appeal files. Deadlines stay own-party only; these SENT
 // rows are the restricted filing-status signal that list needs (including
@@ -843,7 +819,6 @@ const shouldKeepVerdictAppealEventLogForDefenceUser = (
   partyIds: { defendantIds: Set<string>; civilClaimantIds: Set<string> },
 ): boolean =>
   isVerdictAppealPartyRow(eventLog, partyIds) ||
-  isProsecutionVerdictAppealTimelineEvent(eventLog, theCase) ||
   isVerdictAppealStatementFilingStatusEvent(eventLog, theCase)
 
 const serializeVerdictAppealStatementDeadline = (
@@ -869,9 +844,9 @@ const transformVerdictAppealCaseForUser = (
     statementDeadlines: appealCase.statementDeadlines
       ?.filter((deadline) => isVerdictAppealPartyRow(deadline, partyIds))
       .map(serializeVerdictAppealStatementDeadline),
-    // Own-party and prosecution timeline rows stay full. Co-party /
-    // unscoped prosecution SENT rows are filing-status only — enough for
-    // the overview list, without filer name/title/institution.
+    // Own-party rows stay full. Co-party / unscoped prosecution SENT rows
+    // are filing-status only — enough for the overview list, without filer
+    // name/title/institution.
     appealEventLogs: appealCase.appealEventLogs
       ?.filter((eventLog) =>
         shouldKeepVerdictAppealEventLogForDefenceUser(
@@ -881,8 +856,7 @@ const transformVerdictAppealCaseForUser = (
         ),
       )
       .map((eventLog) =>
-        isVerdictAppealPartyRow(eventLog, partyIds) ||
-        isProsecutionVerdictAppealTimelineEvent(eventLog, theCase)
+        isVerdictAppealPartyRow(eventLog, partyIds)
           ? eventLog
           : {
               id: eventLog.id,
