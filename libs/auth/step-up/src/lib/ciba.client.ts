@@ -70,6 +70,7 @@ const CIBA_GRANT_TYPE = 'urn:openid:params:grant-type:ciba'
 export class CibaClient {
   private readonly jwksClient: JwksClient
   private readonly fetch: EnhancedFetchAPI
+  private readonly timeoutMs: number
 
   constructor(
     @Inject(CIBA_CLIENT_OPTIONS) private readonly options: CibaClientOptions,
@@ -79,9 +80,10 @@ export class CibaClient {
       cache: true,
       rateLimit: true,
     })
+    this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
     this.fetch = createEnhancedFetch({
       name: 'auth-step-up-ciba',
-      timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+      timeout: this.timeoutMs,
       fetch: options.fetch,
     })
   }
@@ -259,6 +261,8 @@ export class CibaClient {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: body.toString(),
+        // The fetch timeout leaves a stalled body's socket open; the signal closes it.
+        signal: AbortSignal.timeout(this.timeoutMs),
       })
       const text = await response.text()
       try {

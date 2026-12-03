@@ -63,6 +63,9 @@ const respond = (status: number, json: Record<string, unknown>) =>
 
 const sentRequest = (): Request => fetchMock.mock.calls[0][0]
 
+// node-fetch's types leave out the signal.
+const sentSignal = () =>
+  (sentRequest() as unknown as { signal: AbortSignal }).signal
 const sentForm = async () => new URLSearchParams(await sentRequest().text())
 
 describe('sessionLoginMethod', () => {
@@ -154,6 +157,25 @@ describe('CibaClient', () => {
       await expect(
         new CibaClient(options).start({ userToken: 't', bindingMessage: 'x' }),
       ).rejects.toBeInstanceOf(ServiceUnavailableException)
+    })
+
+    it('aborts a body that stalls past the timeout', async () => {
+      const response = new Response('{}', { status: 200 })
+      response.text = () =>
+        new Promise((_, reject) =>
+          sentSignal().addEventListener('abort', () =>
+            reject(new Error('aborted')),
+          ),
+        )
+      fetchMock.mockResolvedValue(response)
+
+      await expect(
+        new CibaClient({ ...options, timeoutMs: 20 }).start({
+          userToken: 't',
+          bindingMessage: 'x',
+        }),
+      ).rejects.toBeInstanceOf(ServiceUnavailableException)
+      expect(sentSignal().aborted).toBe(true)
     })
 
     it('does not accept a success it cannot read', async () => {
