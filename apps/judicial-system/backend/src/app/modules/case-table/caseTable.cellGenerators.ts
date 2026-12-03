@@ -31,6 +31,7 @@ import {
   IndictmentCaseReviewDecision,
   IndictmentDecision,
   IndictmentSubtypeMap,
+  isAcquittedOnVerdictInEffect,
   isCourtOfAppealsUser,
   isDefenceUser,
   isDistrictCourtUser,
@@ -575,8 +576,8 @@ const latestAppealCaseNumber: CaseTableCellGenerator<StringGroupValue> = {
 // For a list that holds cases that come back from the court of appeals beside
 // cases that never went there. The court of appeals' number is what tells them
 // apart, so it is shown for a completed verdict appeal and for nothing else -
-// see expandCasesWithDefendantsAfterVerdictAppeal, which reads the state
-// fetched here to decide whether the row gets the appeal at all.
+// building the row reads the state fetched here to decide whether the row
+// carries the appeal at all.
 const caseNumberAfterVerdictAppeal: CaseTableCellGenerator<StringGroupValue> = {
   ...caseNumber,
   includes: {
@@ -1440,6 +1441,17 @@ const rulingType: CaseTableCellGenerator<TagValue> = {
             'isAcquittedByPublicProsecutionOffice',
           ],
         },
+        appealVerdicts: {
+          attributes: ['isAcquittedByPublicProsecutionOffice'],
+        },
+      },
+    },
+    verdictAppealCase: {
+      attributes: ['appealState'],
+      includes: {
+        appealEventLogs: {
+          attributes: ['eventType', 'defendantId', 'userRole', 'created'],
+        },
       },
     },
   },
@@ -1451,9 +1463,23 @@ const rulingType: CaseTableCellGenerator<TagValue> = {
           'Viðurlagaákvörðun',
         )
       case CaseIndictmentRulingDecision.RULING: {
+        const defendant = c.defendants?.[0]
+
         if (
           isPublicProsecutionOfficeUser(user) &&
-          c.defendants?.[0]?.verdicts?.[0]?.isAcquittedByPublicProsecutionOffice
+          defendant &&
+          // The record on the verdict that counts for the defendant: the
+          // court of appeals verdict once it is in effect, else the latest
+          // district court verdict.
+          isAcquittedOnVerdictInEffect({
+            verdictAppealCase: c.completedVerdictAppeal,
+            defendantId: defendant.id,
+            isDistrictVerdictAcquitted:
+              defendant.verdicts?.[0]?.isAcquittedByPublicProsecutionOffice,
+            isAppealVerdictAcquitted:
+              defendant.appealVerdicts?.[0]
+                ?.isAcquittedByPublicProsecutionOffice,
+          })
         ) {
           return generateCell(
             { color: 'mint', text: 'Sýknudómur' },
@@ -1808,7 +1834,10 @@ const rulingTypeAfterVerdictAppeal: CaseTableCellGenerator<TagValue> = {
   ...rulingType,
   includes: {
     ...rulingType.includes,
-    verdictAppealCase: { attributes: ['appealState', 'appealRulingType'] },
+    verdictAppealCase: {
+      ...rulingType.includes?.verdictAppealCase,
+      attributes: ['appealState', 'appealRulingType'],
+    },
   },
   generate: (c: CaseTableRowCase, user: TUser): CaseTableCell<TagValue> => {
     if (!c.completedVerdictAppeal) {
