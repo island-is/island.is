@@ -18,6 +18,8 @@ export const dataSchema = z.object({
       hasThjodskraPhoto: z.enum([YES, NO]).optional(),
       hasRLSPhoto: z.enum([YES, NO]).optional(),
       age: z.string().optional(),
+      hasExtendedRights: z.enum([YES, NO]).optional(),
+      advancedCategories: z.array(z.string()).optional(),
     })
     .optional(),
   approveExternalData: z.boolean().refine((v) => v),
@@ -25,9 +27,10 @@ export const dataSchema = z.object({
   phone: z.string().refine((v) => isValidPhoneNumber(v)),
   // A Þjóðskrá photo's biometricId, or RLS_QUALITY_PHOTO.
   selectLicensePhoto: z.string().min(1),
-  // Decides the branch after the photo step: without a certificate the
-  // applicant answers `healthDeclaration` (and uploads `healthCertificate` if
-  // the declaration asks for it), with one they upload `healthCertificate`.
+  // Chosen after `healthDeclaration`, which everyone under 75 answers (and
+  // uploads `healthCertificate` there if it asks for one), but only by
+  // applicants with extended rights. With a certificate they always upload
+  // `healthCertificate`.
   // Only the screens shown send their keys; a key from a branch not taken may
   // hold stale answers, so read them through lib/health.ts.
   renewalType: z
@@ -49,9 +52,6 @@ export const dataSchema = z.object({
       hasDiabetes: z.enum([YES, NO]),
       isDisabled: z.enum([YES, NO]),
       hasOtherDiseases: z.enum([YES, NO]),
-      // Set by the HealthDeclaration field when a vision answer contradicts
-      // the current license.
-      contactGlassesMismatch: z.boolean().optional(),
     })
     .optional(),
   healthCertificate: z

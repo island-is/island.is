@@ -29,7 +29,6 @@ export interface ApplicantFacts {
 export interface Eligibility {
   isOldEnough: boolean
   hasFullBLicense: boolean
-  hasNoExtendedCategory: boolean
   hasNoBlockingRemarks: boolean
   isEligible: boolean
 }
@@ -76,21 +75,18 @@ export const getApplicantFacts = (
   }
 }
 
+// Extended categories (aukin ökuréttindi) do not block the application: the
+// applicant can still apply, and `hasExtendedRights` tells the rest of the
+// form whether they have any.
 export const getEligibility = (facts: ApplicantFacts): Eligibility => {
   const isOldEnough = facts.age >= MINIMUM_AGE
-  const hasNoExtendedCategory = !facts.hasExtendedCategory
   const hasNoBlockingRemarks = !facts.hasBlockingRemarks
 
   return {
     isOldEnough,
     hasFullBLicense: facts.hasFullBLicense,
-    hasNoExtendedCategory,
     hasNoBlockingRemarks,
-    isEligible:
-      isOldEnough &&
-      facts.hasFullBLicense &&
-      hasNoExtendedCategory &&
-      hasNoBlockingRemarks,
+    isEligible: isOldEnough && facts.hasFullBLicense && hasNoBlockingRemarks,
   }
 }
 
@@ -98,3 +94,9 @@ export const isEligible = (
   externalData: ExternalData,
   answers: FormValue = {},
 ) => getEligibility(getApplicantFacts(externalData, answers)).isEligible
+
+/** The current license has an extended category (aukin ökuréttindi). */
+export const hasExtendedRights = (
+  externalData: ExternalData,
+  answers: FormValue = {},
+) => getApplicantFacts(externalData, answers).hasExtendedCategory

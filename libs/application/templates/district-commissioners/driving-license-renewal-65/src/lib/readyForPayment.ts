@@ -1,11 +1,11 @@
-import { getValueViaPath, NO, YES } from '@island.is/application/core'
+import { getValueViaPath } from '@island.is/application/core'
 import { ExternalData, FormValue } from '@island.is/application/types'
 import { Pickup, RenewalType, RLS_QUALITY_PHOTO } from './constants'
 import { isEligible } from './eligibility'
 import {
-  healthDeclarationQuestions,
-  isRenewingWithoutHealthCertificate,
-  mustRenewWithHealthCertificate,
+  answersHealthDeclaration,
+  choosesRenewalType,
+  answeredAllHealthQuestions,
   needsHealthCertificate,
 } from './health'
 import { getFacialPhotos, hasUsableRlsQualityPhoto } from './photo'
@@ -28,7 +28,7 @@ const hasSelectedUsablePhoto = (
 }
 
 const hasRenewalType = (answers: FormValue, externalData: ExternalData) =>
-  mustRenewWithHealthCertificate(answers, externalData) ||
+  !choosesRenewalType(answers, externalData) ||
   Object.values<string>(RenewalType).includes(
     getValueViaPath<string>(answers, 'renewalType') ?? '',
   )
@@ -37,12 +37,8 @@ const hasAnsweredHealthDeclaration = (
   answers: FormValue,
   externalData: ExternalData,
 ) =>
-  !isRenewingWithoutHealthCertificate(answers, externalData) ||
-  healthDeclarationQuestions.every((question) =>
-    [YES, NO].includes(
-      getValueViaPath<string>(answers, `healthDeclaration.${question}`) ?? '',
-    ),
-  )
+  !answersHealthDeclaration(answers, externalData) ||
+  answeredAllHealthQuestions(answers)
 
 export const hasHealthCertificateIfNeeded = (
   answers: FormValue,

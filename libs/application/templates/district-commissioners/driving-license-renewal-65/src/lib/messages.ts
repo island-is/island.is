@@ -128,11 +128,6 @@ export const m = defineMessages({
     defaultMessage: 'Fullnaðarskírteini',
     description: 'Requirement card title: full B license',
   },
-  requirementNoExtendedTitle: {
-    id: 'dlr65.application:requirement.noExtendedTitle',
-    defaultMessage: 'Aukin ökuréttindi',
-    description: 'Requirement card title: no extended categories',
-  },
   requirementNoRemarksTitle: {
     id: 'dlr65.application:requirement.noRemarksTitle',
     defaultMessage: 'Ökuskírteinaskrá',
@@ -152,12 +147,6 @@ export const m = defineMessages({
     id: 'dlr65.application:requirement.fullLicense',
     defaultMessage: 'Umsækjandi er með fullnaðarskírteini í B-flokki',
     description: 'Requirement: full B license',
-  },
-  requirementNoExtended: {
-    id: 'dlr65.application:requirement.noExtended',
-    defaultMessage:
-      'Umsækjandi er ekki með aukin ökuréttindi (þau þarf að endurnýja hjá sýslumanni)',
-    description: 'Requirement: no extended categories',
   },
   requirementNoRemarks: {
     id: 'dlr65.application:requirement.noRemarks',
@@ -262,33 +251,34 @@ export const m = defineMessages({
     defaultMessage: 'Endurnýjun ökuskírteinis',
     description: 'Renewal type screen title',
   },
-  renewalTypeDescription: {
-    id: 'dlr65.application:renewalType.description',
+  renewalTypeExplanation: {
+    id: 'dlr65.application:renewalType.explanation#markdown',
     defaultMessage:
-      'Veldu hvort þú vilt endurnýja ökuskírteinið með eða án læknisvottorðs.',
-    description: 'Renewal type screen description',
+      'Þú getur endurnýjað ökuskírteinið með eða án læknisvottorðs. Án læknisvottorðs endurnýjar þú aðeins almenn ökuréttindi. Aukin ökuréttindi á fyrra skírteini verða þá ekki endurnýjuð. Með læknisvottorði heldur þú auknum ökuréttindum og skilar vottorðinu með umsókninni.',
+    description: 'Renewal type screen: explains both options above the choice',
   },
   renewalTypeWithoutCertificate: {
     id: 'dlr65.application:renewalType.withoutCertificate',
     defaultMessage: 'Án læknisvottorðs',
     description: 'Renewal type option: without a health certificate',
   },
-  renewalTypeWithoutCertificateSubLabel: {
-    id: 'dlr65.application:renewalType.withoutCertificateSubLabel',
-    defaultMessage:
-      'Þú endurnýjar aðeins almenn ökuréttindi og svarar spurningum um heilsufar í næsta skrefi. Ef þú uppfyllir skilyrðin getur þú endurnýjað án læknisvottorðs. Aukin ökuréttindi á fyrra skírteini verða ekki endurnýjuð.',
-    description: 'Renewal type option without a health certificate: details',
-  },
   renewalTypeWithCertificate: {
     id: 'dlr65.application:renewalType.withCertificate',
     defaultMessage: 'Með læknisvottorði',
     description: 'Renewal type option: with a health certificate',
   },
-  renewalTypeWithCertificateSubLabel: {
-    id: 'dlr65.application:renewalType.withCertificateSubLabel',
-    defaultMessage:
-      'Þú endurnýjar almenn ökuréttindi, heldur auknum ökuréttindum og skilar læknisvottorði með umsókninni.',
-    description: 'Renewal type option with a health certificate: details',
+
+  renewalTypeWithoutCertificateRights: {
+    id: 'dlr65.application:renewalType.withoutCertificateRights',
+    defaultMessage: 'Endurnýja aðeins almenn ökuréttindi',
+    description:
+      'Renewal type option without a certificate: which rights are renewed',
+  },
+  renewalTypeWithCertificateRights: {
+    id: 'dlr65.application:renewalType.withCertificateRights',
+    defaultMessage: 'Endurnýja almenn <strong>og</strong> aukin ökuréttindi',
+    description:
+      'Renewal type option with a certificate: which rights are renewed',
   },
 
   renewalTypeRequired: {
@@ -303,16 +293,11 @@ export const m = defineMessages({
     defaultMessage: 'Heilbrigðisyfirlýsing',
     description: 'Health declaration screen title',
   },
-  healthDeclarationTitle: {
-    id: 'dlr65.application:healthDeclaration.title',
-    defaultMessage: 'Yfirlýsing um líkamlegt og andlegt heilbrigði',
-    description: 'Statement of physical and mental health',
-  },
-  healthDeclarationDescription: {
-    id: 'dlr65.application:healthDeclaration.description',
+  healthDeclarationIntro: {
+    id: 'dlr65.application:healthDeclaration.intro',
     defaultMessage:
-      'Ef einhverri spurningu er svarað játandi í heilbrigðisyfirlýsingu þarf læknisvottorð frá heimilislækni eða viðeigandi sérfræðilækni.',
-    description: 'Health declaration description',
+      'Svaraðu spurningunum um líkamlegt og andlegt heilbrigði þitt eftir bestu vitund. Ef þú svarar einhverri játandi þarftu að skila læknisvottorði frá heimilislækni eða viðeigandi sérfræðilækni.',
+    description: 'Health declaration intro, above the questions',
   },
   healthDeclaration1: {
     id: 'dlr65.application:healthDeclaration.1',
@@ -385,6 +370,13 @@ export const m = defineMessages({
       'Þú þarft að hlaða inn læknisvottorði vegna heilbrigðisyfirlýsingar.',
     description:
       'Shown above the upload when the declaration needs a certificate',
+  },
+  healthDeclarationYesNeedsCertificate: {
+    id: 'dlr65.application:healthDeclaration.yesNeedsCertificate',
+    defaultMessage:
+      'Þar sem þú svaraðir einni eða fleiri spurningum játandi þarftu að skila læknisvottorði frá heimilislækni eða viðeigandi sérfræðilækni.',
+    description:
+      'Shown below the health questions when one is answered yes: why a certificate is needed',
   },
   healthDeclarationGlassesMismatch: {
     id: 'dlr65.application:healthDeclaration.glassesMismatch',
@@ -502,14 +494,53 @@ export const m = defineMessages({
     description: 'Overview: photo from the driving license registry',
   },
   overviewRenewalWithoutCertificate: {
-    id: 'dlr65.application:overview.renewalWithoutCertificate',
-    defaultMessage: 'Án læknisvottorðs, með heilbrigðisyfirlýsingu',
+    id: 'dlr65.application:overview.renewalNoCertificate',
+    defaultMessage: 'Án læknisvottorðs',
     description: 'Overview: renewing without a health certificate',
+  },
+  overviewRenewalCertificateForDeclaration: {
+    id: 'dlr65.application:overview.renewalCertificateForDeclaration',
+    defaultMessage: 'Með læknisvottorði vegna heilbrigðisyfirlýsingar',
+    description:
+      'Overview: a certificate is sent because the health declaration asks for one',
+  },
+  overviewHealthDeclarationAnswered: {
+    id: 'dlr65.application:overview.healthDeclarationAnswered',
+    defaultMessage: 'Svarað',
+    description: 'Overview: the health declaration is answered',
+  },
+  overviewHealthDeclarationNeedsCertificate: {
+    id: 'dlr65.application:overview.healthDeclarationNeedsCertificate',
+    defaultMessage: 'Svarað. Svörin kalla á læknisvottorð.',
+    description:
+      'Overview: the health declaration is answered and asks for a certificate',
+  },
+  overviewHealthDeclarationIncomplete: {
+    id: 'dlr65.application:overview.healthDeclarationIncomplete',
+    defaultMessage: 'Ekki svarað að fullu',
+    description: 'Overview: some health declaration questions are unanswered',
   },
   overviewRenewalRequiredByAge: {
     id: 'dlr65.application:overview.renewalRequiredByAge',
     defaultMessage: 'Með læknisvottorði (skylda frá 75 ára aldri)',
     description: 'Overview: renewing with a certificate because of age',
+  },
+  overviewRightsRenewed: {
+    id: 'dlr65.application:overview.rightsRenewed',
+    defaultMessage: 'Ökuréttindi sem verða endurnýjuð',
+    description: 'Overview: which driving rights are renewed (label)',
+  },
+  overviewRightsGeneralAndExtended: {
+    id: 'dlr65.application:overview.rightsGeneralAndExtended',
+    defaultMessage: 'Almenn og aukin ökuréttindi',
+    description: 'Overview: general and extended rights are renewed',
+  },
+  overviewRightsGeneralOnly: {
+    id: 'dlr65.application:overview.rightsGeneralOnly',
+    defaultMessage:
+      'Aðeins almenn ökuréttindi. Aukin ökuréttindi á fyrra skírteini verða ekki endurnýjuð.',
+    description:
+      'Overview: only general rights are renewed, extended rights are dropped',
   },
   overviewHealthFiles: {
     id: 'dlr65.application:overview.healthFiles',

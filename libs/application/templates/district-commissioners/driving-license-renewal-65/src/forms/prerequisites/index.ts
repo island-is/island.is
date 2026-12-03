@@ -22,47 +22,58 @@ import {
 } from '../../dataProviders'
 import { m } from '../../lib/messages'
 import { isEligible } from '../../lib/eligibility'
-import { digitalLicenseSubSection } from './digitalLicenseSubSection'
 import { fakeDataSubSection } from './fakeDataSubSection'
 
-const externalDataSubSection = buildSubSection({
-  id: 'externalDataStep',
-  title: m.externalDataTitle,
-  children: [
-    buildExternalDataProvider({
-      id: 'approveExternalData',
-      title: m.externalDataTitle,
-      subTitle: m.externalDataSubTitle,
-      checkboxLabel: m.externalDataAgreement,
-      dataProviders: [
-        buildDataProviderItem({
-          provider: NationalRegistryV3UserApi,
-          title: m.nationalRegistryTitle,
-          subTitle: m.nationalRegistrySubTitle,
-        }),
-        buildDataProviderItem({
-          provider: UserProfileApi,
-          title: m.userProfileTitle,
-          subTitle: m.userProfileSubTitle,
-        }),
-        buildDataProviderItem({
-          provider: CurrentLicenseApi,
-          title: m.licenseRegistryTitle,
-          subTitle: m.licenseRegistrySubTitle,
-        }),
-        buildDataProviderItem({ provider: AllPhotosFromThjodskraApi }),
-        buildDataProviderItem({ provider: QualityPhotoAndSignatureApi }),
-        buildDataProviderItem({ provider: JurisdictionApi }),
-        // Only one of these runs: the mock one when "use mock payment" is
-        // ticked (dev and local only), otherwise the real catalog.
-        buildDataProviderItem({ provider: SyslumadurPaymentCatalogApi }),
-        buildDataProviderItem({
-          provider: MockableSyslumadurPaymentCatalogApi,
-        }),
-      ],
-    }),
-  ],
-})
+// TEMPORARY: while fake data is allowed (dev, for customer testing), the
+// user profile lookup is skipped, so FJS bank info (which it always fetches)
+// cannot block Gagnaöflun. The applicant then types phone and email, which
+// otherwise come pre-filled. Turning the flag off before launch brings the
+// lookup back.
+// TODO: after customer testing, drop `skipUserProfile` and always list
+// UserProfileApi, so phone and email come pre-filled again.
+const getExternalDataSubSection = (skipUserProfile: boolean) =>
+  buildSubSection({
+    id: 'externalDataStep',
+    title: m.externalDataTitle,
+    children: [
+      buildExternalDataProvider({
+        id: 'approveExternalData',
+        title: m.externalDataTitle,
+        subTitle: m.externalDataSubTitle,
+        checkboxLabel: m.externalDataAgreement,
+        dataProviders: [
+          buildDataProviderItem({
+            provider: NationalRegistryV3UserApi,
+            title: m.nationalRegistryTitle,
+            subTitle: m.nationalRegistrySubTitle,
+          }),
+          ...(skipUserProfile
+            ? []
+            : [
+                buildDataProviderItem({
+                  provider: UserProfileApi,
+                  title: m.userProfileTitle,
+                  subTitle: m.userProfileSubTitle,
+                }),
+              ]),
+          buildDataProviderItem({
+            provider: CurrentLicenseApi,
+            title: m.licenseRegistryTitle,
+            subTitle: m.licenseRegistrySubTitle,
+          }),
+          buildDataProviderItem({ provider: AllPhotosFromThjodskraApi }),
+          buildDataProviderItem({ provider: QualityPhotoAndSignatureApi }),
+          buildDataProviderItem({ provider: JurisdictionApi }),
+          // Only one of these runs: the mock one when "use mock payment" is
+          // ticked (dev and local only), otherwise the real catalog.
+          buildDataProviderItem({ provider: SyslumadurPaymentCatalogApi }),
+          buildDataProviderItem({
+            provider: MockableSyslumadurPaymentCatalogApi,
+          }),
+        ],
+      }),
+    ],
+  })
 
 // Same layout as the driving-license template's "Skilyrði umsóknar" screen
 // (sectionRequirements): a card per requirement, and the submit button only
@@ -122,8 +133,10 @@ export const getForm = ({
         children: [
           // TEMPORARY: remove fakeDataSubSection before this template ships.
           ...(allowFakeData ? [fakeDataSubSection] : []),
-          externalDataSubSection,
-          digitalLicenseSubSection,
+          getExternalDataSubSection(allowFakeData),
+          // Skipped for now: the Stafrænt skírteini screen
+          // (./digitalLicenseSubSection) goes here, between the data
+          // providers and the eligibility check, when it comes back.
           eligibilitySubSection,
         ],
       }),

@@ -1,5 +1,10 @@
 import { ExternalData } from '@island.is/application/types'
-import { getApplicantFacts, getEligibility, isEligible } from './eligibility'
+import {
+  getApplicantFacts,
+  getEligibility,
+  hasExtendedRights,
+  isEligible,
+} from './eligibility'
 
 const externalData = ({
   age = 70,
@@ -61,17 +66,23 @@ describe('eligibility', () => {
     ).toBe(false)
   })
 
-  it('rejects an applicant with an extended category', () => {
+  it('accepts an applicant with an extended category and detects it', () => {
     const data = externalData({
       categories: [
         { nr: 'B', validToCode: 9 },
         { nr: 'C', validToCode: 9 },
       ],
     })
-    expect(getEligibility(getApplicantFacts(data)).hasNoExtendedCategory).toBe(
-      false,
-    )
-    expect(isEligible(data)).toBe(false)
+    expect(isEligible(data)).toBe(true)
+    expect(hasExtendedRights(data)).toBe(true)
+  })
+
+  it('detects no extended rights on a plain B license', () => {
+    expect(
+      hasExtendedRights(
+        externalData({ categories: [{ nr: 'B', validToCode: 9 }] }),
+      ),
+    ).toBe(false)
   })
 
   it.each(['400', '450', '95'])('rejects blocking remark %s', (code) => {

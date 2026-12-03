@@ -6,20 +6,16 @@ import { Box, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { RadioController } from '@island.is/shared/form-fields'
 import { m } from '../../lib/messages'
-import {
-  declarationRequiresHealthCertificate,
-  hasGlassesRemark,
-  hasVisionMismatch,
-} from '../../lib/health'
+import { needsHealthCertificate } from '../../lib/health'
 
 interface Props extends FieldBaseProps {
   field: CustomField
 }
 
-// One yes/no health question. Same layout and behaviour as the driving-license
-// template's HealthDeclaration field: the vision questions also set
-// `healthDeclaration.contactGlassesMismatch`, which shows the glasses alert,
-// and an answer that leaves no reason for a certificate clears the upload.
+// One yes/no health question, laid out as in the driving-license template's
+// HealthDeclaration field. An answer that leaves no reason for a certificate
+// clears the upload. The glasses warning below the questions works out a
+// vision mismatch itself (glassesMismatchQuestion in lib/health.ts).
 export const HealthDeclaration: FC<React.PropsWithChildren<Props>> = ({
   field,
   application,
@@ -28,30 +24,10 @@ export const HealthDeclaration: FC<React.PropsWithChildren<Props>> = ({
   const { formatMessage } = useLocale()
   const { setValue, getValues } = useFormContext()
   const id = field.id as string
-  const { title, label } = field.props as {
-    title?: Parameters<typeof formatMessage>[0]
+  const { label, first } = field.props as {
     label: Parameters<typeof formatMessage>[0]
-  }
-
-  const updateVisionMismatch = (value: string) => {
-    if (
-      id !== 'healthDeclaration.usesContactGlasses' &&
-      id !== 'healthDeclaration.hasReducedPeripheralVision'
-    ) {
-      return
-    }
-
-    const answerTo = (question: string) =>
-      id === question ? value : (getValues(question) as string | undefined)
-
-    setValue(
-      'healthDeclaration.contactGlassesMismatch',
-      hasVisionMismatch(
-        hasGlassesRemark(application.externalData),
-        answerTo('healthDeclaration.usesContactGlasses'),
-        answerTo('healthDeclaration.hasReducedPeripheralVision'),
-      ),
-    )
+    // Every question but the first gets extra space above it.
+    first?: boolean
   }
 
   // Clears the upload in the client form only. Once the upload is hidden it
@@ -70,10 +46,8 @@ export const HealthDeclaration: FC<React.PropsWithChildren<Props>> = ({
     }
 
     if (
-      !declarationRequiresHealthCertificate(
-        currentAnswers,
-        application.externalData,
-      )
+      // Renewing with a certificate, the upload is needed whatever the answers.
+      !needsHealthCertificate(currentAnswers, application.externalData)
     ) {
       setValue('healthCertificate', undefined)
     }
@@ -81,14 +55,7 @@ export const HealthDeclaration: FC<React.PropsWithChildren<Props>> = ({
 
   return (
     <>
-      {title && (
-        <Box marginBottom={4}>
-          <Text variant="h4" as="h4">
-            {formatMessage(title)}
-          </Text>
-        </Box>
-      )}
-      <Box marginBottom={1}>
+      <Box marginTop={first ? 0 : 2} marginBottom={2}>
         <Text>{formatMessage(label)}</Text>
       </Box>
       <Box style={{ maxWidth: '200px' }}>
@@ -105,10 +72,7 @@ export const HealthDeclaration: FC<React.PropsWithChildren<Props>> = ({
             { label: formatMessage(m.yes), value: YES },
             { label: formatMessage(m.no), value: NO },
           ]}
-          onSelect={(value) => {
-            updateVisionMismatch(value)
-            clearHealthCertificateIfNotNeeded(value)
-          }}
+          onSelect={clearHealthCertificateIfNotNeeded}
         />
       </Box>
     </>

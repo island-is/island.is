@@ -7,13 +7,16 @@ import {
   isReadyForPayment,
 } from './readyForPayment'
 
-const externalData = (age = 70): ExternalData =>
+const externalData = (age = 70, extendedRights = false): ExternalData =>
   ({
     nationalRegistry: { data: { age }, date: new Date(), status: 'success' },
     currentLicense: {
       data: {
         currentLicense: 'B',
-        categories: [{ nr: 'B', validToCode: 9 }],
+        categories: [
+          { nr: 'B', validToCode: 9 },
+          ...(extendedRights ? [{ nr: 'C', validToCode: 9 }] : []),
+        ],
         remarks: [],
       },
       date: new Date(),
@@ -58,7 +61,7 @@ describe('isReadyForPayment', () => {
     expect(isReadyForPayment(complete, externalData(60))).toBe(false)
   })
 
-  it.each(['email', 'phone', 'selectLicensePhoto', 'renewalType', 'delivery'])(
+  it.each(['email', 'phone', 'selectLicensePhoto', 'delivery'])(
     'rejects when %s is missing',
     (key) => {
       const answers = { ...complete }
@@ -66,6 +69,13 @@ describe('isReadyForPayment', () => {
       expect(isReadyForPayment(answers, externalData())).toBe(false)
     },
   )
+
+  it('requires a renewal type only with extended rights', () => {
+    const { renewalType, ...rest } = complete
+    expect(isReadyForPayment(rest, externalData(70, true))).toBe(false)
+    expect(isReadyForPayment(complete, externalData(70, true))).toBe(true)
+    expect(isReadyForPayment(rest, externalData())).toBe(true)
+  })
 
   it('rejects a photo that is not one of the applicant’s photos', () => {
     expect(
@@ -114,14 +124,17 @@ describe('isReadyForPayment', () => {
       ...complete,
       renewalType: RenewalType.WITH_HEALTH_CERTIFICATE,
     }
-    expect(isReadyForPayment(withCert, externalData())).toBe(false)
+    expect(isReadyForPayment(withCert, externalData(70, true))).toBe(false)
     expect(
-      isReadyForPayment({ ...withCert, healthCertificate: [] }, externalData()),
+      isReadyForPayment(
+        { ...withCert, healthCertificate: [] },
+        externalData(70, true),
+      ),
     ).toBe(false)
     expect(
       isReadyForPayment(
         { ...withCert, healthCertificate: file },
-        externalData(),
+        externalData(70, true),
       ),
     ).toBe(true)
   })
@@ -134,6 +147,21 @@ describe('isReadyForPayment', () => {
     expect(hasHealthCertificateIfNeeded(yes, externalData())).toBe(false)
     expect(
       isReadyForPayment({ ...yes, healthCertificate: file }, externalData()),
+    ).toBe(true)
+  })
+
+  it('requires the health declaration under 75 when renewing with a certificate', () => {
+    const { healthDeclaration, ...withCert } = {
+      ...complete,
+      renewalType: RenewalType.WITH_HEALTH_CERTIFICATE,
+      healthCertificate: file,
+    }
+    expect(isReadyForPayment(withCert, externalData(70, true))).toBe(false)
+    expect(
+      isReadyForPayment(
+        { ...withCert, healthDeclaration },
+        externalData(70, true),
+      ),
     ).toBe(true)
   })
 

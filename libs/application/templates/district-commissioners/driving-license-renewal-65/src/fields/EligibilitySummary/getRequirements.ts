@@ -15,11 +15,6 @@ export const getRequirements = (eligibility: Eligibility): Requirement[] => [
     isMet: eligibility.hasFullBLicense,
   },
   {
-    title: m.requirementNoExtendedTitle,
-    description: m.requirementNoExtended,
-    isMet: eligibility.hasNoExtendedCategory,
-  },
-  {
     title: m.requirementNoRemarksTitle,
     description: m.requirementNoRemarks,
     isMet: eligibility.hasNoBlockingRemarks,

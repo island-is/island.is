@@ -4,7 +4,6 @@ import { m } from '../../lib/messages'
 const eligibility = {
   isOldEnough: true,
   hasFullBLicense: true,
-  hasNoExtendedCategory: true,
   hasNoBlockingRemarks: true,
   isEligible: true,
 }
@@ -14,7 +13,6 @@ describe('getRequirements', () => {
     expect(getRequirements(eligibility).map((r) => r.title)).toEqual([
       m.requirementAgeTitle,
       m.requirementFullLicenseTitle,
-      m.requirementNoExtendedTitle,
       m.requirementNoRemarksTitle,
     ])
   })
@@ -25,6 +23,6 @@ describe('getRequirements', () => {
       hasFullBLicense: false,
       isEligible: false,
     })
-    expect(cards.map((r) => r.isMet)).toEqual([true, false, true, true])
+    expect(cards.map((r) => r.isMet)).toEqual([true, false, true])
   })
 })

@@ -1,8 +1,6 @@
 import {
   buildAlertMessageField,
-  buildDescriptionField,
   buildDividerField,
-  buildFileUploadField,
   buildForm,
   buildKeyValueField,
   buildMultiField,
@@ -23,16 +21,23 @@ import {
 } from '@island.is/application/types'
 import { DistrictCommissionersLogo } from '@island.is/application/assets/institution-logos'
 import { m } from '../../lib/messages'
+import { healthCertificateUpload } from './healthCertificateUpload'
 import { Pickup, RLS_QUALITY_PHOTO } from '../../lib/constants'
 import { photoSubSection } from './photoSubSection'
 import { renewalTypeSubSection } from './renewalTypeSubSection'
 import { healthDeclarationSubSection } from './healthDeclarationSubSection'
 import {
-  isRenewingWithHealthCertificate,
+  answersHealthDeclaration,
   mustRenewWithHealthCertificate,
   needsHealthCertificate,
 } from '../../lib/health'
+import { hasExtendedRights } from '../../lib/eligibility'
 import { getTotalPrice } from '../../lib/payment'
+import {
+  healthDeclarationOverview,
+  renewalOverview,
+  rightsRenewedOverview,
+} from '../../lib/overview'
 import {
   hasHealthCertificateIfNeeded,
   isReadyForPayment,
@@ -127,43 +132,19 @@ const applicantSubSection = buildSubSection({
   ],
 })
 
-// Shown when the applicant renews with a health certificate; otherwise
-// healthDeclarationSubSection takes its place.
+// 75 and over: they skip the health declaration and renewal type screens and
+// always upload a certificate here. Under 75 the upload is on those screens.
 const healthCertificateSubSection = buildSubSection({
   id: 'healthCertificateStep',
   title: m.healthTitle,
-  condition: isRenewingWithHealthCertificate,
+  condition: mustRenewWithHealthCertificate,
   children: [
     buildMultiField({
       id: 'healthCertificateUpload',
       title: m.healthTitle,
+      description: m.healthDescriptionAge75,
       space: 2,
-      children: [
-        // 75 and over are told why; 65–74 are reminded it was their choice.
-        buildDescriptionField({
-          id: 'healthCertificateDescriptionAge75',
-          description: m.healthDescriptionAge75,
-          marginBottom: 2,
-          condition: mustRenewWithHealthCertificate,
-        }),
-        buildDescriptionField({
-          id: 'healthCertificateDescriptionChosen',
-          description: m.healthDescriptionChosen,
-          marginBottom: 2,
-          condition: (answers, externalData) =>
-            !mustRenewWithHealthCertificate(answers, externalData),
-        }),
-        buildFileUploadField({
-          id: 'healthCertificate',
-          // No heading above the upload: the screen title already says it.
-          title: '',
-          uploadHeader: m.healthUploadHeader,
-          uploadDescription: m.healthUploadDescription,
-          uploadButtonLabel: m.healthUploadButton,
-          maxSize: 4000000,
-          uploadAccept: '.pdf, .jpg, .jpeg, .png',
-        }),
-      ],
+      children: [healthCertificateUpload()],
     }),
   ],
 })
@@ -246,14 +227,27 @@ const overviewSubSection = buildSubSection({
               ? m.overviewPhotoDriversLicense
               : m.overviewPhotoThjodskra,
         }),
+        // Under 75: confirms the health declaration was answered, and whether
+        // the answers ask for a certificate.
+        buildKeyValueField({
+          label: m.healthDeclarationStepTitle,
+          condition: answersHealthDeclaration,
+          value: ({ answers, externalData }: Application) =>
+            healthDeclarationOverview(answers, externalData),
+        }),
         buildKeyValueField({
           label: m.renewalTypeTitle,
           value: ({ answers, externalData }: Application) =>
-            mustRenewWithHealthCertificate(answers, externalData)
-              ? m.overviewRenewalRequiredByAge
-              : isRenewingWithHealthCertificate(answers, externalData)
-              ? m.renewalTypeWithCertificate
-              : m.overviewRenewalWithoutCertificate,
+            renewalOverview(answers, externalData),
+        }),
+        // Spells out what happens to extended rights (aukin ökuréttindi):
+        // only a certificate keeps them. Shown only to those who have them.
+        buildKeyValueField({
+          label: m.overviewRightsRenewed,
+          condition: (answers, externalData) =>
+            hasExtendedRights(externalData, answers),
+          value: ({ answers, externalData }: Application) =>
+            rightsRenewedOverview(answers, externalData),
         }),
         buildKeyValueField({
           label: m.overviewHealthFiles,
@@ -347,8 +341,8 @@ export const Draft: Form = buildForm({
       children: [
         applicantSubSection,
         photoSubSection,
-        renewalTypeSubSection,
         healthDeclarationSubSection,
+        renewalTypeSubSection,
         healthCertificateSubSection,
         deliverySubSection,
         overviewSubSection,

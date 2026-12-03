@@ -49,9 +49,9 @@ export const HEALTH_CERTIFICATE_REQUIRED_AGE = 75
 // forms/prerequisites/fakeDataSubSection.ts).
 export const FAKE_AGE = 70
 
-// Same rules as the 65+ renewal in the main driving license template
-// (libs/application/templates/driving-license): these remark codes and any
-// extended category block a 65+ renewal.
+// These remark codes block a 65+ renewal, as in the main driving license
+// template (libs/application/templates/driving-license). Unlike there, an
+// extended category (aukin ökuréttindi) does not: it is only detected.
 export const remarksCannotRenew65 = ['400', '450', '95']
 export const extendedLicenseCategories = [
   'C1',

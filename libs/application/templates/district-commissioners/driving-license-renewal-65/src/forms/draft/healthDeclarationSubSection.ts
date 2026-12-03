@@ -2,37 +2,36 @@ import {
   buildAlertMessageField,
   buildCustomField,
   buildDescriptionField,
-  buildFileUploadField,
   buildMultiField,
   buildSubSection,
-  getValueViaPath,
 } from '@island.is/application/core'
 import { m } from '../../lib/messages'
+import { healthCertificateUpload } from './healthCertificateUpload'
 import {
-  declarationRequiresHealthCertificate,
+  answersHealthDeclaration,
+  declarationScreenAsksForHealthCertificate,
+  glassesMismatchQuestion,
+  answeredYesToAny,
   healthDeclarationQuestions,
-  isRenewingWithoutHealthCertificate,
+  showsYesNeedsCertificate,
 } from '../../lib/health'
 
 // The driving-license template's health declaration (the questions in
-// subSectionHealthDeclaration), shown when the applicant renews without a
-// health certificate. As there, a "yes" answer (or a vision remark on the
-// license) brings up a certificate upload on the same screen.
+// subSectionHealthDeclaration), shown to every applicant under 75 before the
+// renewal type screen; 75 and over skip it. As there, a "yes" answer (or a
+// vision remark on the license) brings up a certificate upload on the same
+// screen.
 export const healthDeclarationSubSection = buildSubSection({
   id: 'healthDeclarationStep',
   title: m.healthDeclarationStepTitle,
-  condition: isRenewingWithoutHealthCertificate,
+  condition: answersHealthDeclaration,
   children: [
     buildMultiField({
       id: 'healthDeclarationMultiField',
       title: m.healthDeclarationStepTitle,
+      description: m.healthDeclarationIntro,
       space: 2,
       children: [
-        buildDescriptionField({
-          id: 'healthDeclarationDescription',
-          description: m.healthDeclarationDescription,
-          marginBottom: 2,
-        }),
         ...healthDeclarationQuestions.map((question, index) =>
           buildCustomField(
             {
@@ -41,37 +40,42 @@ export const healthDeclarationSubSection = buildSubSection({
               component: 'HealthDeclaration',
             },
             {
-              title: index === 0 ? m.healthDeclarationTitle : undefined,
+              first: index === 0,
               label: m[`healthDeclaration${index + 1}` as keyof typeof m],
             },
           ),
         ),
+        // Below all the questions: why a certificate is needed. Each warning
+        // updates as the questions are answered.
         buildAlertMessageField({
-          id: 'healthDeclaration.contactGlassesMismatch',
+          id: 'healthDeclarationGlassesMismatchWarning',
           message: m.healthDeclarationGlassesMismatch,
           alertType: 'warning',
-          condition: (answers) =>
-            getValueViaPath(
-              answers,
-              'healthDeclaration.contactGlassesMismatch',
-            ) === true,
+          marginTop: 4,
+          marginBottom: 0,
+          condition: (answers, externalData) =>
+            glassesMismatchQuestion(answers, externalData) !== undefined,
         }),
+        buildAlertMessageField({
+          id: 'healthDeclarationYesNeedsCertificateWarning',
+          message: m.healthDeclarationYesNeedsCertificate,
+          alertType: 'warning',
+          marginTop: 2,
+          marginBottom: 0,
+          condition: showsYesNeedsCertificate,
+        }),
+        // Only before the warnings above can explain it, e.g. a vision remark
+        // on the license before the vision questions are answered.
         buildDescriptionField({
           id: 'healthDeclarationCertificateDescription',
           description: m.healthDeclarationCertificateDescription,
-          condition: declarationRequiresHealthCertificate,
+          space: 4,
+          condition: (answers, externalData) =>
+            declarationScreenAsksForHealthCertificate(answers, externalData) &&
+            glassesMismatchQuestion(answers, externalData) === undefined &&
+            !answeredYesToAny(answers),
         }),
-        buildFileUploadField({
-          id: 'healthCertificate',
-          // No heading above the upload, as on the Læknisvottorð screen.
-          title: '',
-          uploadHeader: m.healthUploadHeader,
-          uploadDescription: m.healthUploadDescription,
-          uploadButtonLabel: m.healthUploadButton,
-          maxSize: 4000000,
-          uploadAccept: '.pdf, .jpg, .jpeg, .png',
-          condition: declarationRequiresHealthCertificate,
-        }),
+        healthCertificateUpload(declarationScreenAsksForHealthCertificate),
       ],
     }),
   ],
