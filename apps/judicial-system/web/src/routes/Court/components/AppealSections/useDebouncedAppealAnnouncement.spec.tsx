@@ -76,7 +76,9 @@ describe('useDebouncedAppealAnnouncement', () => {
     const { result } = renderAnnouncement()
 
     act(() => result.current.onChange('Leiðrétt yfirlýsing'))
-    act(() => void jest.advanceTimersByTime(DELAY))
+    act(() => {
+      jest.advanceTimersByTime(DELAY)
+    })
 
     expect(mockUpdateCaseAppealDecision).toHaveBeenCalledWith({
       caseId,
@@ -92,7 +94,9 @@ describe('useDebouncedAppealAnnouncement', () => {
     const { result } = renderAnnouncement()
 
     act(() => result.current.onChange(''))
-    act(() => void jest.advanceTimersByTime(DELAY))
+    act(() => {
+      jest.advanceTimersByTime(DELAY)
+    })
 
     expect(mockUpdateCaseAppealDecision).toHaveBeenCalledWith({
       caseId,
@@ -122,7 +126,9 @@ describe('useDebouncedAppealAnnouncement', () => {
   it('does not persist anything before the user edits', () => {
     renderAnnouncement()
 
-    act(() => void jest.advanceTimersByTime(DELAY))
+    act(() => {
+      jest.advanceTimersByTime(DELAY)
+    })
 
     expect(mockUpdateCaseAppealDecision).not.toHaveBeenCalled()
   })
