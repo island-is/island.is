@@ -9,11 +9,11 @@ import { isRunningOnEnvironment } from '@island.is/shared/utils'
 
 /**
  * Local-only mock scenarios for template api actions.
- * See libs/application/docs/mock-system/DECISIONS.md.
+ * See libs/application/docs/mock-system/README.md.
  *
  * - Scenario files: `**\/mocks/*.scenario.json` under libs/application/templates.
  * - Selection: a git-ignored JSON file (default <repo root>/tmp/application-mocks.json,
- *   override with APPLICATION_MOCKS_FILE), e.g. { "HousingBenefits": "no-registry-data" }
+ *   override with APPLICATION_MOCKS_FILE), e.g. { "ConfirmJobSearch": "eligible" }
  *   (application type -> scenario id). Remove an entry (or the file) to call the real services.
  * - Both files are re-read when their mtime changes, so no restart is needed.
  */

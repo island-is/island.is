@@ -1,6 +1,6 @@
 # Application system: local dev mock system
 
-Status: PROTOTYPE on branch `feat/application-mock-scenarios` (not pushed, no PR). Last updated: 30.11.2026
+Usage docs are in [README.md](./README.md); this file records the problem, decisions and research. Last updated: 03.12.2026
 
 ## Problem
 
@@ -19,17 +19,18 @@ Three distinct pain points:
 A **scenario** is a `*.scenario.json` file next to the template that owns the provider (`libs/application/templates/<x>/mocks/`). It holds overrides keyed by `actionId` (`namespace.action`, e.g. `NationalRegistryV3.nationalRegistry`, or just `getRentalAgreements` when the template action has no namespace), each a success (`response`) or failure (`error`).
 
 - **Hook:** `TemplateApiActionRunner.callAction`. If the active scenario for the application type has an entry for the action, that result is returned and the real call is skipped (replace mode). Actions not in the scenario run for real.
-- **Selection:** a JSON file in the **git-ignored `tmp/` folder at the repo root**: `tmp/application-mocks.json` (override with `APPLICATION_MOCKS_FILE`). Maps application type to scenario id, e.g. `{ "HousingBenefits": "eligible-tenant" }`. Remove the entry (or the file) to call the real services. The API logs the file path the first time it is used.
+- **Selection:** a JSON file in the **git-ignored `tmp/` folder at the repo root**: `tmp/application-mocks.json` (override with `APPLICATION_MOCKS_FILE`). Maps application type to scenario id, e.g. `{ "ConfirmJobSearch": "eligible" }`. Remove the entry (or the file) to call the real services. The API logs the file path the first time it is used.
 - **Hot reload:** scenario files and the selection file are re-read when their mtime changes. No restart needed (a restart is needed once after the code itself changes).
 - **Placeholder:** `{{nationalId}}` in string values of a `response` is replaced with the national id the action runs for, so a scenario works for any logged-in Gervimaður.
 - **Validation:** scenario file shape is checked with zod. Invalid files log a warning and are ignored. A selected scenario id that does not exist logs a warning with the available ids.
 - **Guard:** off in production, staging and dev (`isRunningOnEnvironment`). The selection file is the opt-in.
-- **Examples:** `libs/application/templates/hms/housing-benefits/mocks/` (`no-registry-data`: registry failure; `eligible-tenant`: user profile, registry, rental agreement, domicile residents, tax return).
+- **Examples:** `libs/application/templates/vmst/confirm-job-search/mocks/` (`eligible`: data; `no-active-application`: error).
 - **Code:** `apps/application-system/api/src/app/modules/application/tools/applicationMockScenarios.service.ts` (+ spec).
 
-How to use: `node scripts/application-dev.mjs mock set HousingBenefits eligible-tenant`, then start an application of that type. Or edit `tmp/application-mocks.json` by hand: `{ "HousingBenefits": "eligible-tenant" }`.
+How to use: `node scripts/application-dev.mjs mock set ConfirmJobSearch eligible`, then start an application of that type. Or edit `tmp/application-mocks.json` by hand: `{ "ConfirmJobSearch": "eligible" }`.
 
 CLI (edits the selection file directly, no API needed; `set` validates that the scenario exists):
+
 - `mock list`: all scenarios, active ones marked `*`
 - `mock set <applicationType> <scenarioId>`
 - `mock clear [<applicationType>]`: remove the selection (all types if none given); the scenario files are untouched
@@ -71,7 +72,6 @@ A local-only controller plus CLI to drive steps another party normally performs 
 - **Action id discovery:** a helper or startup warning for unknown action ids (a wrong id silently calls the real service).
 - **Act-as with answers**, and an assign-token helper for assignee-style steps.
 - **Shared dev environment** support, a dev UI for switching scenarios, composable scenarios (base persona plus extras).
-- Children custody is not mocked in `eligible-tenant` (still a real call).
 
 ## Research notes
 
@@ -99,11 +99,12 @@ Form `buildExternalDataProvider` -> UI mutation -> `PUT /applications/:id/extern
 No separate institution endpoint, webhook or cron exists. In every template checked, the agency acts through the normal `PUT /applications/:id/submit {event}`. Gate: `mapUserToRole(nationalId, application)` must return a role whose current-state `actions` contain the event. Transition order in `ApplicationActionService.changeState`: old onExit -> xstate transition -> new onEntry -> persist -> history/notifications. The admin portal is read-only.
 
 Approaches found:
+
 1. **Fixed institution national id as role** (most common): u2-certificate, parental-leave v1/v2 (VMST 7005942039), secondary-school (MMS), new-primary-school, all social-insurance-administration templates (TR), hms/rental-agreement, children-residence-change-v2 (Sýslumenn). Variant A also puts the id in `assignees` via an entry action; variant B relies on the by-id role fallback.
 2. **Institution id AND assignees** (equality-report, salary-report, OJOI): `shouldBeListedForRole:false`, requiredScopes.
 3. **Person assignee via signed token** (not an agency): change-co-owner/operator, accident-notification, new-primary-school guardian, parental-leave employers (`PUT applications/assign`, JWT with nonce).
 4. **External system, no events in application-system** (healthcare-work-permit, citizenship, fire-compensation, probably legal-gazette): cannot be simulated this way.
-Not checked: estate, inao, financial-aid, driving-license*, other templates.
+   Not checked: estate, inao, financial-aid, driving-license\*, other templates.
 
 ParentalLeave: other parent = in `assignees` by entry action, plain link (log in as them). Employer = signed JWT + nonce; mock mode suppresses it, so no dev route exists except forging the token. VMST = external caller as 7005942039. v2 mock `always` guard jumps first-time applications to APPROVED (not change applications / residence grants). v2 dropped v1's `*_ACTION` dead-end states.
 

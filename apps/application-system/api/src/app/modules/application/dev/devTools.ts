@@ -7,7 +7,7 @@ import { isRunningOnEnvironment } from '@island.is/shared/utils'
  *
  *   APPLICATION_DEV_TOOLS=true yarn nx serve application-system-api
  *
- * See libs/application/docs/mock-system/DECISIONS.md.
+ * See libs/application/docs/mock-system/README.md.
  */
 export const isApplicationDevToolsEnabled = (): boolean =>
   process.env.APPLICATION_DEV_TOOLS === 'true' &&

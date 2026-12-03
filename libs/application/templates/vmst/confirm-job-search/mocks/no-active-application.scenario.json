@@ -1,0 +1,15 @@
+{
+  "applicationType": "ConfirmJobSearch",
+  "name": "No active application found",
+  "description": "Example (error): the eligibility check fails the way the real provider does when VMST has no active application (404), so the prerequisites step shows its error.",
+  "actions": {
+    "checkEligibility": {
+      "success": false,
+      "error": {
+        "title": "Villa kom upp",
+        "summary": "Engin virk umsókn fannst",
+        "statusCode": 404
+      }
+    }
+  }
+}

@@ -13,7 +13,7 @@
 //
 // Selection file: APPLICATION_MOCKS_FILE (default <repo root>/tmp/application-mocks.json)
 // API url: APPLICATION_API_URL (default http://localhost:3333)
-// See libs/application/docs/mock-system/DECISIONS.md
+// See libs/application/docs/mock-system/README.md
 
 import fs from 'node:fs'
 import path from 'node:path'

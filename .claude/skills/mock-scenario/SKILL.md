@@ -1,19 +1,19 @@
 ---
 name: mock-scenario
 description: Generate or edit a local mock scenario (`*.scenario.json`) for an application-system template, from the template's real data providers. Use when someone wants to test an application with fake agency data (age, children, licenses, rental agreements...) or a persona such as "no license" or "under 18".
-argument-hint: <application type, e.g. HousingBenefits> [persona description]
+argument-hint: <application type, e.g. ConfirmJobSearch> [persona description]
 disable-model-invocation: true
 ---
 
 # Mock scenario generator
 
 Writes `libs/application/templates/<...>/mocks/<id>.scenario.json` for the
-local mock system. Read `libs/application/docs/mock-system/DECISIONS.md`
+local mock system. Read `libs/application/docs/mock-system/README.md`
 first if you have not: it describes how scenarios work (replace mode, action
 ids, `{{nationalId}}`, hot reload, selection file).
 
-Argument: the application type (the `ApplicationTypes` key, e.g.
-`HousingBenefits`) and optionally a persona in plain words ("two kids, one
+Argument: the application type (the `ApplicationTypes` **value**, e.g.
+`ConfirmJobSearch`, not the enum key `CONFIRM_JOB_SEARCH`) and optionally a persona in plain words ("two kids, one
 is 17", "no license", "registry lookup fails"). If the persona is missing,
 ask for it in one question.
 
@@ -45,7 +45,7 @@ Shape (validated by zod in `applicationMockScenarios.service.ts`):
 
 ```json
 {
-  "applicationType": "HousingBenefits",
+  "applicationType": "ConfirmJobSearch",
   "name": "Short name",
   "description": "Who this person is, and what is NOT mocked",
   "actions": {
