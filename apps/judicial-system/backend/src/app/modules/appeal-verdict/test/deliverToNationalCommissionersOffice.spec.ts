@@ -116,9 +116,7 @@ describe('InternalAppealVerdictController - Deliver appeal verdict to national c
       (run?: (running: Transaction) => Promise<unknown>) => {
         if (typeof run !== 'function') {
           return Promise.reject(
-            new Error(
-              'Deliver must not open a transaction without a callback',
-            ),
+            new Error('Deliver must not open a transaction without a callback'),
           )
         }
 
@@ -223,9 +221,8 @@ describe('InternalAppealVerdictController - Deliver appeal verdict to national c
     it('should persist the police document id and hash of the sent buffer', () => {
       const { hash, hashAlgorithm } = getCaseFileHash(buffer)
 
-      const updates = (
-        mockAppealVerdictRepositoryService.update as jest.Mock
-      ).mock.calls
+      const updates = (mockAppealVerdictRepositoryService.update as jest.Mock)
+        .mock.calls
 
       expect(updates[0]).toEqual([
         appealVerdictId,
@@ -319,7 +316,9 @@ describe('InternalAppealVerdictController - Deliver appeal verdict to national c
         expect.objectContaining(createDocumentResponse),
         expect.objectContaining({ transaction: expect.anything() }),
       )
-      expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalledWith(
+      expect(
+        mockAppealVerdictRepositoryService.update,
+      ).not.toHaveBeenCalledWith(
         appealVerdictId,
         { policeDeliveryAttemptedDate: expect.any(Date) },
         expect.anything(),
@@ -429,9 +428,8 @@ describe('InternalAppealVerdictController - Deliver appeal verdict to national c
     })
 
     it('keeps the attempt date and rethrows without saving a police id', () => {
-      const updates = (
-        mockAppealVerdictRepositoryService.update as jest.Mock
-      ).mock.calls
+      const updates = (mockAppealVerdictRepositoryService.update as jest.Mock)
+        .mock.calls
 
       expect(updates).toEqual([
         [
