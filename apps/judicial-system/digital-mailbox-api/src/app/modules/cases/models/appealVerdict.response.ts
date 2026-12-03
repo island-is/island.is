@@ -6,6 +6,7 @@ import {
   getVerdictAppealDecision,
 } from '@island.is/judicial-system/formatters'
 import {
+  districtCourtOnlyInformationForDefendant,
   getDefendantServiceDate,
   getIndictmentAppealDeadline,
   VerdictAppealDecision,
@@ -67,8 +68,13 @@ export class AppealVerdictResponse {
     const canShowRecordedAppealDecision =
       Boolean(appealVerdict) && Boolean(baseDate) && isAppealDeadlineExpired
 
+    // A Court of Appeals verdict must not deliver district-court instructions,
+    // including values saved before the checkbox list hid them.
     const rulingInstructionsItems = getRulingInstructionItems(
-      appealVerdict?.serviceInformationForDefendant ?? [],
+      (appealVerdict?.serviceInformationForDefendant ?? []).filter(
+        (information) =>
+          !districtCourtOnlyInformationForDefendant.has(information),
+      ),
       lang,
     )
 

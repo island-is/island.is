@@ -162,6 +162,30 @@ describe('AppealVerdictResponse.fromInternalCaseResponse', () => {
     })
   })
 
+  it('drops district-court instructions saved on a Court of Appeals verdict', () => {
+    const response = AppealVerdictResponse.fromInternalCaseResponse(
+      baseCase({
+        serviceInformationForDefendant: [
+          InformationForDefendant.INFORMATION_ON_APPEAL_TO_COURT_OF_APPEALS,
+          InformationForDefendant.INSTRUCTIONS_ON_REOPENING_OUT_OF_COURT_CASES,
+          InformationForDefendant.INFORMATION_ON_APPEAL_TO_SUPREME_COURT,
+        ],
+      }),
+      nationalId,
+      'is',
+    )
+
+    const instructions = group(
+      response,
+      'Upplýsingar og leiðbeiningar tengdar þessum dómi',
+    )?.items
+
+    expect(instructions).toHaveLength(1)
+    expect(instructions?.[0].label).toBe(
+      'Upplýsingar um áfrýjun til Hæstaréttar og áfrýjunarfresti',
+    )
+  })
+
   it('renders the Supreme Court instructions in the requested language', () => {
     const response = AppealVerdictResponse.fromInternalCaseResponse(
       baseCase(),
