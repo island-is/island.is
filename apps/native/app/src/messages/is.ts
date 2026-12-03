@@ -76,7 +76,7 @@ export const is = {
   'biometrics.openSettings': 'Opna stillingar',
 
   // log in again after the update
-  'relogin.title': 'Skráðu þig inn',
+  'relogin.title': 'Aukið öryggi',
   'relogin.body':
     'Ekki er lengur hægt að nota PIN-númer til að skrá sig inn í <b>Ísland.is appið.</b>',
   'relogin.description':
@@ -988,7 +988,7 @@ export const is = {
     'Ekki tókst að staðfesta afbókun, reyndu aftur.',
 
   // health - messages
-  'health.messages.screenTitle': 'Skilaboð',
+  'health.messages.screenTitle': 'Skilaboð í heilsu',
   'health.messages.errorMessage':
     'Ekki tókst að sækja skilaboð. Vinsamlegast reyndu aftur síðar.',
   'health.messages.notFoundMessage':
