@@ -1,5 +1,6 @@
 import { Base64 } from 'js-base64'
 import { Transaction } from 'sequelize'
+import { Sequelize } from 'sequelize-typescript'
 
 import {
   BadRequestException,
@@ -7,6 +8,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common'
+import { InjectConnection } from '@nestjs/sequelize'
 
 import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
@@ -70,6 +72,7 @@ export class AppealVerdictService {
     private readonly fileService: FileService,
     private readonly policeService: PoliceService,
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
+    @InjectConnection() private readonly sequelize: Sequelize,
   ) {}
 
   findById(appealVerdictId: string, transaction?: Transaction) {
@@ -220,10 +223,13 @@ export class AppealVerdictService {
 
     // Correcting away from REQUIRED must clear the send stamp so a queued
     // delivery that later no-ops (see deliver) cannot leave the UI locked.
+    // Keep it once LOKE has already accepted the document: the id may still
+    // be missing, and the retry has to call LOKE again to record it.
     const clearSentToServiceDate =
       dto.serviceRequirement !== undefined &&
       dto.serviceRequirement !== ServiceRequirement.REQUIRED &&
-      existing?.sentToServiceDate
+      existing?.sentToServiceDate &&
+      !existing.policeDeliveryAttemptedDate
 
     const data = {
       ...(dto.serviceRequirement !== undefined && {
@@ -331,10 +337,14 @@ export class AppealVerdictService {
         )
 
       if (existing) {
-        // Once LOKE owns the row the police document id stays; only cancel a
-        // pending send that has not been accepted yet.
+        // Once LOKE owns the row the police document id stays. Also keep a
+        // pending send when a previous attempt was already accepted: clearing
+        // the stamp would make the retry skip and leave that document
+        // unrecorded.
         const clearPendingSend =
-          !existing.externalPoliceDocumentId && existing.sentToServiceDate
+          !existing.externalPoliceDocumentId &&
+          existing.sentToServiceDate &&
+          !existing.policeDeliveryAttemptedDate
 
         cleared.push(
           await this.appealVerdictRepositoryService.update(
@@ -421,34 +431,49 @@ export class AppealVerdictService {
     user: User
     transaction: Transaction
   }): Promise<DeliverResponse> {
-    const locked = await this.appealVerdictRepositoryService.findByIdForUpdate(
-      appealVerdict.id,
-      { transaction },
-    )
-
-    if (!locked) {
-      throw new NotFoundException(
-        `Appeal verdict ${appealVerdict.id} was not found`,
+    // Read and release the row before calling LOKE. The acceptance stamp is
+    // committed on its own connection after createDocument returns, and it
+    // cannot do that while this request still holds the row lock.
+    const decision = await this.sequelize.transaction(async (readTransaction) => {
+      const row = await this.appealVerdictRepositoryService.findByIdForUpdate(
+        appealVerdict.id,
+        { transaction: readTransaction },
       )
-    }
 
-    if (locked.externalPoliceDocumentId) {
+      if (!row) {
+        throw new NotFoundException(
+          `Appeal verdict ${appealVerdict.id} was not found`,
+        )
+      }
+
+      if (row.externalPoliceDocumentId) {
+        return { deliver: false as const }
+      }
+
+      // Staff may correct the decision after confirm queues delivery but
+      // before LOKE accepts the document. Drain without sending in that case.
+      // Once createDocument has returned, policeDeliveryAttemptedDate is set
+      // and a retry must call LOKE again even if the decision was corrected
+      // or the police id write rolled back.
+      if (
+        !row.policeDeliveryAttemptedDate &&
+        (row.serviceRequirement !== ServiceRequirement.REQUIRED ||
+          !row.sentToServiceDate)
+      ) {
+        this.logger.info(
+          `Skipping COA verdict delivery for appeal verdict ${row.id}: serviceRequirement=${row.serviceRequirement}, sentToServiceDate=${row.sentToServiceDate}`,
+        )
+        return { deliver: false as const }
+      }
+
+      return { deliver: true as const, locked: row }
+    })
+
+    if (!decision.deliver) {
       return { delivered: true }
     }
 
-    // Staff may correct the decision after confirm queues delivery but before
-    // LOKE accepts the document. Drain without sending when the decision is no
-    // longer a confirmed REQUIRED send (requirement changed, or the send
-    // stamp was cleared and the row is only a draft again).
-    if (
-      locked.serviceRequirement !== ServiceRequirement.REQUIRED ||
-      !locked.sentToServiceDate
-    ) {
-      this.logger.info(
-        `Skipping COA verdict delivery for appeal verdict ${locked.id}: serviceRequirement=${locked.serviceRequirement}, sentToServiceDate=${locked.sentToServiceDate}`,
-      )
-      return { delivered: true }
-    }
+    const { locked } = decision
 
     if (theCase.verdictAppealCase?.appealState !== AppealCaseState.COMPLETED) {
       throw new BadRequestException(
@@ -499,7 +524,16 @@ export class AppealVerdictService {
         theCase.verdictAppealCase?.appealCaseNumber ?? theCase.courtCaseNumber
       const documentName = `Dómur Landsréttar í máli ${appealCaseNumber}`
 
-      const orderByDate = new Date(locked.sentToServiceDate)
+      const handedOffAt =
+        locked.sentToServiceDate ?? locked.policeDeliveryAttemptedDate
+
+      if (!handedOffAt) {
+        throw new Error(
+          `Appeal verdict ${locked.id} is marked for delivery but has no send stamp`,
+        )
+      }
+
+      const orderByDate = new Date(handedOffAt)
       orderByDate.setMonth(orderByDate.getMonth() + 2)
 
       const originalAncestorCaseId =
@@ -566,6 +600,19 @@ export class AppealVerdictService {
             : []),
         ],
       })
+
+      // Commit the acceptance before the police id. If this request's
+      // transaction then rolls the id back, the retry still sees the stamp
+      // and calls LOKE again instead of draining the message.
+      if (!locked.policeDeliveryAttemptedDate) {
+        await this.sequelize.transaction(async (attemptTransaction) => {
+          await this.appealVerdictRepositoryService.update(
+            locked.id,
+            { policeDeliveryAttemptedDate: new Date() },
+            { transaction: attemptTransaction },
+          )
+        })
+      }
 
       await this.appealVerdictRepositoryService.update(
         locked.id,

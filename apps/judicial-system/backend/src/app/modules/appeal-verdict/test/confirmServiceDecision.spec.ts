@@ -385,4 +385,35 @@ describe('AppealVerdictController - Confirm and clear service decision', () => {
     )
     expect(then).toEqual([cleared])
   })
+
+  it('keeps sentToServiceDate when a police delivery was already accepted', async () => {
+    const existing = {
+      id: appealVerdictId,
+      defendantId,
+      serviceRequirement: ServiceRequirement.REQUIRED,
+      serviceDecisionConfirmedDate: new Date('2026-12-02T12:00:00.000Z'),
+      sentToServiceDate: new Date('2026-12-02T12:00:00.000Z'),
+      policeDeliveryAttemptedDate: new Date('2026-12-02T12:05:00.000Z'),
+    } as AppealVerdict
+    const cleared = {
+      ...existing,
+      serviceDecisionConfirmedDate: null,
+    } as AppealVerdict
+
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValueOnce(existing)
+    ;(
+      mockAppealVerdictRepositoryService.update as jest.Mock
+    ).mockResolvedValueOnce(cleared)
+
+    const then = await clear()
+
+    expect(mockAppealVerdictRepositoryService.update).toHaveBeenCalledWith(
+      appealVerdictId,
+      { serviceDecisionConfirmedDate: null },
+      { transaction },
+    )
+    expect(then).toEqual([cleared])
+  })
 })

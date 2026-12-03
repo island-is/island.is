@@ -92,6 +92,7 @@ describe('InternalAppealVerdictController - Deliver appeal verdict to national c
     update: jest.Mock
   }
   let transaction: Transaction
+  let attemptTransaction: Transaction
   let internalAppealVerdictController: InternalAppealVerdictController
 
   let givenWhenThen: GivenWhenThen
@@ -112,8 +113,19 @@ describe('InternalAppealVerdictController - Deliver appeal verdict to national c
       commit: jest.fn(),
       rollback: jest.fn(),
     } as unknown as Transaction
-    ;(testingModule.sequelize.transaction as jest.Mock).mockResolvedValue(
-      transaction,
+    attemptTransaction = {
+      commit: jest.fn(),
+      rollback: jest.fn(),
+      LOCK: { UPDATE: 'UPDATE' },
+    } as unknown as Transaction
+    ;(testingModule.sequelize.transaction as jest.Mock).mockImplementation(
+      (run?: (running: Transaction) => Promise<unknown>) => {
+        if (typeof run === 'function') {
+          return run(attemptTransaction)
+        }
+
+        return Promise.resolve(transaction)
+      },
     )
 
     mockAppealVerdictRepositoryService.findByIdForUpdate.mockResolvedValue(
@@ -199,6 +211,11 @@ describe('InternalAppealVerdictController - Deliver appeal verdict to national c
 
       expect(mockAppealVerdictRepositoryService.update).toHaveBeenCalledWith(
         appealVerdictId,
+        { policeDeliveryAttemptedDate: expect.any(Date) },
+        { transaction: attemptTransaction },
+      )
+      expect(mockAppealVerdictRepositoryService.update).toHaveBeenCalledWith(
+        appealVerdictId,
         {
           ...createDocumentResponse,
           hash,
@@ -206,6 +223,12 @@ describe('InternalAppealVerdictController - Deliver appeal verdict to national c
         },
         { transaction },
       )
+      const attemptOrder = (
+        mockAppealVerdictRepositoryService.update as jest.Mock
+      ).mock.invocationCallOrder[0]
+      const policeCallOrder = (mockPoliceService.createDocument as jest.Mock)
+        .mock.invocationCallOrder[0]
+      expect(policeCallOrder).toBeLessThan(attemptOrder)
       expect(hashAlgorithm).toBe(HashAlgorithm.SHA256)
     })
 
@@ -249,6 +272,41 @@ describe('InternalAppealVerdictController - Deliver appeal verdict to national c
     it('drains the delivery message without calling police', () => {
       expect(mockPoliceService.createDocument).not.toHaveBeenCalled()
       expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+      expect(then.result).toEqual({ delivered: true })
+      expect(transaction.commit).toHaveBeenCalled()
+    })
+  })
+
+  describe('LOKE already accepted the document but the police id is missing', () => {
+    const createDocumentResponse = { externalPoliceDocumentId: uuid() }
+    let then: Then
+
+    beforeEach(async () => {
+      mockAppealVerdictRepositoryService.findByIdForUpdate.mockResolvedValue({
+        ...appealVerdict,
+        serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+        sentToServiceDate: null,
+        policeDeliveryAttemptedDate: new Date(2026, 2, 16),
+      })
+      ;(mockPoliceService.createDocument as jest.Mock).mockResolvedValue(
+        createDocumentResponse,
+      )
+
+      then = await givenWhenThen()
+    })
+
+    it('calls LOKE again so the police id can be recorded', () => {
+      expect(mockPoliceService.createDocument).toHaveBeenCalled()
+      expect(mockAppealVerdictRepositoryService.update).toHaveBeenCalledWith(
+        appealVerdictId,
+        expect.objectContaining(createDocumentResponse),
+        { transaction },
+      )
+      expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalledWith(
+        appealVerdictId,
+        { policeDeliveryAttemptedDate: expect.any(Date) },
+        { transaction: attemptTransaction },
+      )
       expect(then.result).toEqual({ delivered: true })
       expect(transaction.commit).toHaveBeenCalled()
     })
