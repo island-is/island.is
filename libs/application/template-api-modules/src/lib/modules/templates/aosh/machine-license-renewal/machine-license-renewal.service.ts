@@ -15,6 +15,7 @@ import {
 import {
   getApplicationAnswers,
   getApplicationExternalData,
+  getRenewableRights,
   isLegalDomicile,
   isOtherAddress,
   medicalCertificate,
@@ -59,7 +60,10 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
       )
     }
 
-    if (!workMachineLicense.hasLicenseRightsToRenew) {
+    if (
+      !workMachineLicense.hasLicenseRightsToRenew ||
+      !getRenewableRights(workMachineLicense).length
+    ) {
       throw new TemplateApiError(
         {
           title: prerequisites.errors.noRightsToRenewTitle,
