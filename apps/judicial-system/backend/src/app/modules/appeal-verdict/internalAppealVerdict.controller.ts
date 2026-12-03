@@ -89,10 +89,12 @@ export class InternalAppealVerdictController {
       `Delivering appeal verdict ${appealVerdictId} to the police centralized file service for case ${caseId}`,
     )
 
-    const transaction = await this.sequelize.transaction()
-
+    // The service opens a short transaction per database step and commits it
+    // before the next one. This route must not hold a connection across the
+    // S3 download or the LOKE call: the pool is small, and a second connection
+    // taken while this one is still open can stall every delivery.
     try {
-      const response = await this.auditTrailService.audit(
+      return await this.auditTrailService.audit(
         deliverDto.user.id,
         AuditedAction.DELIVER_TO_NATIONAL_COMMISSIONERS_OFFICE_APPEAL_VERDICT,
         this.appealVerdictService.deliverAppealVerdictToNationalCommissionersOffice(
@@ -100,18 +102,11 @@ export class InternalAppealVerdictController {
             theCase,
             appealVerdict,
             user: deliverDto.user,
-            transaction,
           },
         ),
         caseId,
       )
-
-      await transaction.commit()
-
-      return response
     } catch (error) {
-      await transaction.rollback()
-
       if (error instanceof BadRequestException) {
         throw error
       }

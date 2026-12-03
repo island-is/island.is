@@ -434,12 +434,10 @@ export class AppealVerdictService {
     theCase,
     appealVerdict,
     user,
-    transaction,
   }: {
     theCase: Case
     appealVerdict: AppealVerdict
     user: User
-    transaction: Transaction
   }): Promise<DeliverResponse> {
     // Read and release the row before the S3 download. A later locked re-check
     // commits policeDeliveryAttemptedDate immediately before LOKE, so this
@@ -533,10 +531,14 @@ export class AppealVerdictService {
         theCase.verdictAppealCase?.appealCaseNumber ?? theCase.courtCaseNumber
       const documentName = `Dómur Landsréttar í máli ${appealCaseNumber}`
 
-      const originalAncestorCaseId =
-        await this.caseRepositoryService.findOriginalAncestorId(theCase, {
-          transaction,
-        })
+      // Own transaction, committed before the attempt-date transaction, so
+      // the ancestor read does not sit on a connection through LOKE.
+      const originalAncestorCaseId = await this.sequelize.transaction(
+        (ancestorTransaction) =>
+          this.caseRepositoryService.findOriginalAncestorId(theCase, {
+            transaction: ancestorTransaction,
+          }),
+      )
 
       const policeCaseNumbers = theCase.policeCaseNumbers?.filter(Boolean) ?? []
 
@@ -651,14 +653,18 @@ export class AppealVerdictService {
         ],
       })
 
-      await this.appealVerdictRepositoryService.update(
-        locked.id,
-        {
-          ...createdDocument,
-          hash,
-          hashAlgorithm,
-        },
-        { transaction },
+      // Committed on its own. A failure here leaves the attempt date set, so
+      // the retry calls LOKE again and can record the id.
+      await this.sequelize.transaction((writeTransaction) =>
+        this.appealVerdictRepositoryService.update(
+          locked.id,
+          {
+            ...createdDocument,
+            hash,
+            hashAlgorithm,
+          },
+          { transaction: writeTransaction },
+        ),
       )
 
       return { delivered: true }
