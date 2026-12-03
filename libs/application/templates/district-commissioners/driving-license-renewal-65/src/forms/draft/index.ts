@@ -35,7 +35,6 @@ import { hasExtendedRights } from '../../lib/eligibility'
 import { getTotalPrice } from '../../lib/payment'
 import {
   healthDeclarationOverview,
-  renewalOverview,
   rightsRenewedOverview,
 } from '../../lib/overview'
 import {
@@ -234,11 +233,6 @@ const overviewSubSection = buildSubSection({
           condition: answersHealthDeclaration,
           value: ({ answers, externalData }: Application) =>
             healthDeclarationOverview(answers, externalData),
-        }),
-        buildKeyValueField({
-          label: m.renewalTypeTitle,
-          value: ({ answers, externalData }: Application) =>
-            renewalOverview(answers, externalData),
         }),
         // Spells out what happens to extended rights (aukin ökuréttindi):
         // only a certificate keeps them. Shown only to those who have them.

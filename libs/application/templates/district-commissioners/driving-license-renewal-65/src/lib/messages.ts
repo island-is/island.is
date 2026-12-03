@@ -492,23 +492,6 @@ export const m = defineMessages({
     defaultMessage: 'Mynd úr ökuskírteinaskrá',
     description: 'Overview: photo from the driving license registry',
   },
-  overviewRenewalWithoutCertificate: {
-    id: 'dlr65.application:overview.renewalNoCertificate',
-    defaultMessage: 'Án læknisvottorðs',
-    description: 'Overview: renewing without a health certificate',
-  },
-  overviewRenewalWithCertificate: {
-    id: 'dlr65.application:renewalType.withCertificate',
-    defaultMessage: 'Með læknisvottorði',
-    description:
-      'Overview: renewing with a certificate, chosen to keep extended rights',
-  },
-  overviewRenewalCertificateForDeclaration: {
-    id: 'dlr65.application:overview.renewalCertificateForDeclaration',
-    defaultMessage: 'Með læknisvottorði vegna heilbrigðisyfirlýsingar',
-    description:
-      'Overview: a certificate is sent because the health declaration asks for one',
-  },
   overviewHealthDeclarationAnswered: {
     id: 'dlr65.application:overview.healthDeclarationAnswered',
     defaultMessage: 'Svarað',
@@ -524,11 +507,6 @@ export const m = defineMessages({
     id: 'dlr65.application:overview.healthDeclarationIncomplete',
     defaultMessage: 'Ekki svarað að fullu',
     description: 'Overview: some health declaration questions are unanswered',
-  },
-  overviewRenewalRequiredByAge: {
-    id: 'dlr65.application:overview.renewalRequiredByAge',
-    defaultMessage: 'Með læknisvottorði (skylda frá 75 ára aldri)',
-    description: 'Overview: renewing with a certificate because of age',
   },
   overviewRightsRenewed: {
     id: 'dlr65.application:overview.rightsRenewed',

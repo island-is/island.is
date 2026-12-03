@@ -3,11 +3,7 @@ import { ExternalData } from '@island.is/application/types'
 import { RenewalType } from './constants'
 import { m } from './messages'
 import { healthDeclarationQuestions } from './health'
-import {
-  healthDeclarationOverview,
-  renewalOverview,
-  rightsRenewedOverview,
-} from './overview'
+import { healthDeclarationOverview, rightsRenewedOverview } from './overview'
 
 const license = (categories: string[], remarks: string[] = []) =>
   ({
@@ -57,41 +53,6 @@ describe('healthDeclarationOverview', () => {
     expect(healthDeclarationOverview(oneYes, generalOnly)).toBe(
       m.overviewHealthDeclarationNeedsCertificate,
     )
-  })
-})
-
-describe('renewalOverview', () => {
-  it('says no certificate when none is sent', () => {
-    expect(renewalOverview(allNo, generalOnly)).toBe(
-      m.overviewRenewalWithoutCertificate,
-    )
-    expect(renewalOverview({ ...allNo, ...without }, withExtendedRights)).toBe(
-      m.overviewRenewalWithoutCertificate,
-    )
-  })
-
-  it('names the health declaration when it asks for the certificate', () => {
-    expect(renewalOverview(oneYes, generalOnly)).toBe(
-      m.overviewRenewalCertificateForDeclaration,
-    )
-    expect(renewalOverview({ ...oneYes, ...without }, withExtendedRights)).toBe(
-      m.overviewRenewalCertificateForDeclaration,
-    )
-  })
-
-  it('follows the choice to renew with a certificate', () => {
-    expect(renewalOverview({ ...allNo, ...withCert }, withExtendedRights)).toBe(
-      m.overviewRenewalWithCertificate,
-    )
-  })
-
-  it('names the age rule from 75', () => {
-    expect(
-      renewalOverview(
-        { fakeData: { useFakeData: YES, age: '80' } },
-        withExtendedRights,
-      ),
-    ).toBe(m.overviewRenewalRequiredByAge)
   })
 })
 
