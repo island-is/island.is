@@ -26,6 +26,7 @@ function ResumeOnboarding({
 
 export default function TabLayout() {
   const intl = useIntl()
+  const theme = useTheme()
   const tabsHidden = useUiStore((s) => s.tabsHidden)
   // Read here so a finished step re-renders the tabs.
   usePreferencesStore((s) => s.hasOnboardedBiometrics)
@@ -63,19 +64,29 @@ export default function TabLayout() {
         backgroundColor={
           Platform.OS === 'android' ? theme.tokens.background.invert : undefined
         }
-        indicatorColor="#e4e4f0"
+        // Light keeps its original value so this change is dark-only.
+        indicatorColor={
+          theme.isDark ? theme.tokens.app.background.pressed : '#e4e4f0'
+        }
         labelStyle={{
           fontFamily: 'IBMPlexSans_400Regular',
           fontSize: 11,
           color: theme.tokens.foreground.primary,
           selected: {
-            color: theme.tokens.interactive.foreground.primary,
+            color: theme.isDark
+              ? theme.tokens.foreground.primary
+              : theme.tokens.interactive.foreground.primary,
           },
           default: {
             color: theme.tokens.foreground.primary,
           },
         }}
-        iconColor={theme.tokens.interactive.foreground.primary}
+        iconColor={{
+          default: theme.isDark
+            ? theme.tokens.interactive.foreground.default
+            : theme.tokens.interactive.foreground.primary,
+          selected: theme.tokens.interactive.foreground.primary,
+        }}
         hidden={tabsHidden}
         screenListeners={{
           tabPress: (e) => uiStore.setState({ focusedTab: e.target }),
@@ -90,7 +101,7 @@ export default function TabLayout() {
               default: require('@/assets/icons/tabbar-mail.png'),
               selected: require('@/assets/icons/tabbar-mail-selected.png'),
             }}
-            renderingMode="original"
+            renderingMode="template"
           />
         </NativeTabs.Trigger>
 
@@ -103,7 +114,7 @@ export default function TabLayout() {
               default: require('@/assets/icons/tabbar-wallet.png'),
               selected: require('@/assets/icons/tabbar-wallet-selected.png'),
             }}
-            renderingMode="original"
+            renderingMode="template"
           />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="index">
@@ -113,11 +124,19 @@ export default function TabLayout() {
             {intl.formatMessage({ id: 'home.screenTitle' })}
           </NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon
-            src={{
-              default: require('@/assets/icons/home-icon-inactive.png'),
-              selected: require('@/assets/icons/home-icon-active.png'),
-            }}
-            renderingMode="original"
+            src={
+              theme.isDark
+                ? require('@/assets/icons/home-icon-inactive.png')
+                : {
+                    default: homeTabActive
+                      ? require('@/assets/icons/home-icon-active.png')
+                      : require('@/assets/icons/home-icon-inactive.png'),
+                    selected: require('@/assets/icons/home-icon-active.png'),
+                  }
+            }
+            renderingMode={
+              !theme.isDark && homeTabActive ? 'original' : 'template'
+            }
           />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="health">
@@ -129,7 +148,7 @@ export default function TabLayout() {
               default: require('@/assets/icons/tabbar-health.png'),
               selected: require('@/assets/icons/tabbar-health-selected.png'),
             }}
-            renderingMode="original"
+            renderingMode="template"
           />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="more">
@@ -138,7 +157,7 @@ export default function TabLayout() {
           </NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon
             src={require('@/assets/icons/tabbar-more.png')}
-            renderingMode="original"
+            renderingMode="template"
           />
         </NativeTabs.Trigger>
       </NativeTabs>
