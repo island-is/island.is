@@ -594,6 +594,70 @@ const getDefenceUserVerdictAppealPartyIds = (
   return { defendantIds, civilClaimantIds }
 }
 
+const getDefenceUserRepresentedDefendantIds = (
+  theCase: Case,
+  nationalId: string,
+): Set<string> => {
+  const defendantIds = new Set<string>()
+
+  if (!isIndictmentCase(theCase.type)) {
+    return defendantIds
+  }
+
+  for (const defendant of theCase.defendants ?? []) {
+    const isDistrictDefender = defendant.defenderNationalId === nationalId
+    const isAppealDefender = Defendant.isConfirmedAppealDefenderOfDefendant(
+      nationalId,
+      [defendant],
+    )
+
+    if (defendant.id && (isDistrictDefender || isAppealDefender)) {
+      defendantIds.add(defendant.id)
+    }
+  }
+
+  return defendantIds
+}
+
+// Verdict service and prison-admin enforcement history for a defendant the
+// defence user does not represent. Leaving these event logs would recreate
+// the same status the stripped dates hide.
+const DEFENDANT_VERDICT_DETAIL_EVENT_TYPES = new Set<DefendantEventType>([
+  DefendantEventType.VERDICT_SERVICE_CERTIFICATE_DELIVERED_TO_POLICE,
+  DefendantEventType.VERDICT_DELIVERED_TO_NATIONAL_COMMISSIONERS_OFFICE,
+  DefendantEventType.SENT_TO_PRISON_ADMIN,
+  DefendantEventType.OPENED_BY_PRISON_ADMIN,
+  DefendantEventType.CLOSED_WITHOUT_ENFORCEMENT,
+])
+
+const stripDefendantVerdictDetailsForDefenceUser = (
+  defendants: ReturnType<typeof transformDefendants>,
+  representedDefendantIds: Set<string>,
+) =>
+  defendants?.map((defendant) => {
+    if (!defendant.id) {
+      return defendant
+    }
+
+    if (representedDefendantIds.has(defendant.id)) {
+      return defendant
+    }
+
+    return {
+      ...defendant,
+      verdict: undefined,
+      verdictAppealDeadline: undefined,
+      isVerdictAppealDeadlineExpired: undefined,
+      sentToPrisonAdminDate: undefined,
+      openedByPrisonAdminDate: undefined,
+      closedWithoutEnforcementDate: undefined,
+      eventLogs: defendant.eventLogs?.filter(
+        (eventLog: { eventType: DefendantEventType }) =>
+          !DEFENDANT_VERDICT_DETAIL_EVENT_TYPES.has(eventLog.eventType),
+      ),
+    }
+  })
+
 const isVerdictAppealPartyRow = (
   row: { defendantId?: string | null; civilClaimantId?: string | null },
   partyIds: { defendantIds: Set<string>; civilClaimantIds: Set<string> },
@@ -603,30 +667,6 @@ const isVerdictAppealPartyRow = (
       (row.civilClaimantId &&
         partyIds.civilClaimantIds.has(row.civilClaimantId)),
   )
-
-// Prosecution APPEALED / APPEAL_WITHDRAWN rows for defendants still on the
-// case — DefenderVerdictTimelineCard shows every defendant and needs these
-// for the “Ákæruvaldið áfrýjaði …” bullet on co-defendants too.
-const isProsecutionVerdictAppealTimelineEvent = (
-  eventLog: AppealEventLog,
-  theCase: Case,
-): boolean => {
-  if (
-    (eventLog.eventType !== AppealEventType.APPEALED &&
-      eventLog.eventType !== AppealEventType.APPEAL_WITHDRAWN) ||
-    !eventLog.userRole ||
-    !prosecutionRoles.includes(eventLog.userRole) ||
-    !eventLog.defendantId
-  ) {
-    return false
-  }
-
-  return Boolean(
-    theCase.defendants?.some(
-      (defendant) => defendant.id === eventLog.defendantId,
-    ),
-  )
-}
 
 // Greinargerð overview lists every party's filed statement for defence users
 // who can download appeal files. Deadlines stay own-party only; these SENT
@@ -668,7 +708,6 @@ const shouldKeepVerdictAppealEventLogForDefenceUser = (
   partyIds: { defendantIds: Set<string>; civilClaimantIds: Set<string> },
 ): boolean =>
   isVerdictAppealPartyRow(eventLog, partyIds) ||
-  isProsecutionVerdictAppealTimelineEvent(eventLog, theCase) ||
   isVerdictAppealStatementFilingStatusEvent(eventLog, theCase)
 
 const serializeVerdictAppealStatementDeadline = (
@@ -694,9 +733,9 @@ const transformVerdictAppealCaseForUser = (
     statementDeadlines: appealCase.statementDeadlines
       ?.filter((deadline) => isVerdictAppealPartyRow(deadline, partyIds))
       .map(serializeVerdictAppealStatementDeadline),
-    // Own-party and prosecution timeline rows stay full. Co-party /
-    // unscoped prosecution SENT rows are filing-status only — enough for
-    // the overview list, without filer name/title/institution.
+    // Own-party rows stay full. Co-party / unscoped prosecution SENT rows
+    // are filing-status only — enough for the overview list, without filer
+    // name/title/institution.
     appealEventLogs: appealCase.appealEventLogs
       ?.filter((eventLog) =>
         shouldKeepVerdictAppealEventLogForDefenceUser(
@@ -706,8 +745,7 @@ const transformVerdictAppealCaseForUser = (
         ),
       )
       .map((eventLog) =>
-        isVerdictAppealPartyRow(eventLog, partyIds) ||
-        isProsecutionVerdictAppealTimelineEvent(eventLog, theCase)
+        isVerdictAppealPartyRow(eventLog, partyIds)
           ? eventLog
           : {
               id: eventLog.id,
@@ -924,6 +962,33 @@ const transformCase = (
     isDefence && user
       ? getDefenceUserVerdictAppealPartyIds(theCase, user.nationalId)
       : undefined
+  const defenceRepresentedDefendantIds =
+    isDefence && user
+      ? getDefenceUserRepresentedDefendantIds(theCase, user.nationalId)
+      : undefined
+  const defendantsWithDefenceVerdictVisibility =
+    isDefence &&
+    isIndictmentCase(theCase.type) &&
+    defenceRepresentedDefendantIds
+      ? stripDefendantVerdictDetailsForDefenceUser(
+          transformDefendants({
+            defendants: transformedDefendants,
+            indictmentRulingDecision: theCase.indictmentRulingDecision,
+            // Same effective ruling date the case level uses, so defendant
+            // deadlines never fall back to a ruling date the user is not
+            // presented with.
+            rulingDate: stateOverride.rulingDate ?? theCase.rulingDate,
+          }),
+          defenceRepresentedDefendantIds,
+        )
+      : transformDefendants({
+          defendants: transformedDefendants,
+          indictmentRulingDecision: theCase.indictmentRulingDecision,
+          // Same effective ruling date the case level uses, so defendant
+          // deadlines never fall back to a ruling date the user is not
+          // presented with.
+          rulingDate: stateOverride.rulingDate ?? theCase.rulingDate,
+        })
 
   return {
     ...theCase.toJSON(),
@@ -952,13 +1017,7 @@ const transformCase = (
     ...appealCaseOverride,
     ...rulingOrderAppealCasesOverride,
     ...verdictAppealCaseOverride,
-    defendants: transformDefendants({
-      defendants: transformedDefendants,
-      indictmentRulingDecision: theCase.indictmentRulingDecision,
-      // Same effective ruling date the case level uses, so defendant deadlines
-      // never fall back to a ruling date the user is not presented with.
-      rulingDate: stateOverride.rulingDate ?? theCase.rulingDate,
-    }),
+    defendants: defendantsWithDefenceVerdictVisibility,
     civilClaimants: transformCivilClaimants({
       civilClaimants: theCase.civilClaimants,
     }),
