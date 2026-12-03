@@ -12,7 +12,10 @@ import type {
 import { VerdictServiceStatus } from '@island.is/judicial-system-web/src/graphql/schema'
 import useVerdict from '@island.is/judicial-system-web/src/utils/hooks/useVerdict'
 
-import { getVerdictStatusAlertKind } from './VerdictStatusAlert.logic'
+import {
+  getVerdictStatusAlertKind,
+  VerdictStatusAlertKind,
+} from './VerdictStatusAlert.logic'
 
 const mapServiceStatusMessages = (verdict: Verdict, lawyer?: Lawyer) => {
   switch (verdict.serviceStatus) {
@@ -102,7 +105,7 @@ const VerdictStatusAlertMessage = ({
   )
 
   switch (kind) {
-    case 'SERVED_IN_LEGAL_PAPER':
+    case VerdictStatusAlertKind.SERVED_IN_LEGAL_PAPER:
       return (
         <AlertMessage
           type="success"
@@ -110,7 +113,7 @@ const VerdictStatusAlertMessage = ({
           message={mapServiceStatusMessages(verdict, lawyer)[0]}
         />
       )
-    case 'SERVED':
+    case VerdictStatusAlertKind.SERVED:
       return (
         <AlertMessage
           type="success"
@@ -126,7 +129,7 @@ const VerdictStatusAlertMessage = ({
           }
         />
       )
-    case 'IN_SERVICE':
+    case VerdictStatusAlertKind.IN_SERVICE:
       return verdictDeliveredToNationalCommissionersOffice ? (
         <AlertMessage
           type="info"

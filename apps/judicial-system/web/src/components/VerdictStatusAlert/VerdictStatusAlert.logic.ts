@@ -2,10 +2,11 @@ import type { Verdict } from '@island.is/judicial-system-web/src/graphql/schema'
 import { VerdictServiceStatus } from '@island.is/judicial-system-web/src/graphql/schema'
 import { isVerdictServiceStatusFetchedFromPolice } from '@island.is/judicial-system-web/src/utils/hooks/useVerdict/useVerdict.logic'
 
-export type VerdictStatusAlertKind =
-  | 'SERVED_IN_LEGAL_PAPER'
-  | 'SERVED'
-  | 'IN_SERVICE'
+export enum VerdictStatusAlertKind {
+  SERVED_IN_LEGAL_PAPER = 'SERVED_IN_LEGAL_PAPER',
+  SERVED = 'SERVED',
+  IN_SERVICE = 'IN_SERVICE',
+}
 
 export const getVerdictStatusAlertKind = (
   verdict: Verdict,
@@ -23,8 +24,8 @@ export const getVerdictStatusAlertKind = (
 
   if (verdict.serviceDate && verdict.serviceStatus) {
     return verdict.serviceStatus === VerdictServiceStatus.LEGAL_PAPER
-      ? 'SERVED_IN_LEGAL_PAPER'
-      : 'SERVED'
+      ? VerdictStatusAlertKind.SERVED_IN_LEGAL_PAPER
+      : VerdictStatusAlertKind.SERVED
   }
 
   if (
@@ -32,7 +33,7 @@ export const getVerdictStatusAlertKind = (
     verdict.externalPoliceDocumentId &&
     !verdict.serviceDate
   ) {
-    return 'IN_SERVICE'
+    return VerdictStatusAlertKind.IN_SERVICE
   }
 
   return undefined

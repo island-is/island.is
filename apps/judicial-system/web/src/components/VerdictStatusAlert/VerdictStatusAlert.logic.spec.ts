@@ -7,6 +7,7 @@ import {
 import {
   getVerdictStatusAlertKind,
   mayShowVerdictStatusAlert,
+  VerdictStatusAlertKind,
 } from './VerdictStatusAlert.logic'
 
 const now = new Date().toISOString()
@@ -27,7 +28,7 @@ describe('getVerdictStatusAlertKind', () => {
           serviceDate: now,
         }),
       ),
-    ).toBe('SERVED_IN_LEGAL_PAPER')
+    ).toBe(VerdictStatusAlertKind.SERVED_IN_LEGAL_PAPER)
   })
 
   it.each([
@@ -40,7 +41,7 @@ describe('getVerdictStatusAlertKind', () => {
       getVerdictStatusAlertKind(
         verdictWith({ serviceStatus, serviceDate: now }),
       ),
-    ).toBe('SERVED')
+    ).toBe(VerdictStatusAlertKind.SERVED)
   })
 
   it('returns IN_SERVICE for a verdict with the police and no service date', () => {
@@ -49,7 +50,7 @@ describe('getVerdictStatusAlertKind', () => {
         verdictWith({ externalPoliceDocumentId: 'police_document_id' }),
         now,
       ),
-    ).toBe('IN_SERVICE')
+    ).toBe(VerdictStatusAlertKind.IN_SERVICE)
   })
 
   it('returns nothing for a verdict with the police that was never delivered to the national commissioner', () => {
