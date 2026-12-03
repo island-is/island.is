@@ -49,6 +49,8 @@ const GrantServiceProvider = () => {
     useDirectorateOfEqualityAvailableServiceProvidersQuery({
       fetchPolicy: 'network-only',
     })
+  const isNotRegistered =
+    !loading && !error && !data?.directorateOfEqualityAvailableServiceProviders
   const providers =
     data?.directorateOfEqualityAvailableServiceProviders?.items ?? []
 
@@ -115,11 +117,25 @@ const GrantServiceProvider = () => {
             <GridColumn span={['12/12', '12/12', '12/12', '9/12']}>
               {loading && <SkeletonLoader height={72} repeat={2} space={2} />}
               {!loading && error && <Problem error={error} noBorder={false} />}
-              {!loading && !error && providers.length === 0 && (
-                <Text>
-                  {formatMessage(messages.noAvailableServiceProviders)}
-                </Text>
+              {isNotRegistered && (
+                <Problem
+                  type="no_data"
+                  noBorder={false}
+                  title={formatMessage(messages.noDataTitle)}
+                  message={formatMessage(messages.companyNotRegisteredMessage)}
+                  imgSrc="./assets/images/nodata.svg"
+                  imgAlt=""
+                  titleSize="h2"
+                />
               )}
+              {!loading &&
+                !error &&
+                !isNotRegistered &&
+                providers.length === 0 && (
+                  <Text>
+                    {formatMessage(messages.noAvailableServiceProviders)}
+                  </Text>
+                )}
               {!loading && !error && providers.length > 0 && (
                 <div
                   role="radiogroup"

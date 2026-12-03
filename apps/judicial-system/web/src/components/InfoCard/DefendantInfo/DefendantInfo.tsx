@@ -12,6 +12,8 @@ import {
 } from '@island.is/judicial-system/formatters'
 import { isPublicProsecutionOfficeUser } from '@island.is/judicial-system/types'
 import { core } from '@island.is/judicial-system-web/messages'
+import { isAcquittedByPublicProsecutionOffice } from '@island.is/judicial-system-web/src/components/Cards/VerdictTimelineCard/VerdictTimelineCard.logic'
+import type { WorkingCase } from '@island.is/judicial-system-web/src/components/FormProvider/FormProvider'
 import RenderPersonalData from '@island.is/judicial-system-web/src/components/InfoCard/RenderPersonalInfo/RenderPersonalInfo'
 import { strings as infoCardStrings } from '@island.is/judicial-system-web/src/components/InfoCard/useInfoCardItems.strings'
 import { link } from '@island.is/judicial-system-web/src/components/MarkdownWrapper/MarkdownWrapper.css'
@@ -51,6 +53,7 @@ interface DefendantInfoProps {
   defender?: Defender
   displayOpenCaseReference?: boolean
   indictmentRulingDecision?: CaseIndictmentRulingDecision | null
+  verdictAppealCase?: WorkingCase['verdictAppealCase']
 }
 
 const ConnectedCasesInfo = ({
@@ -117,6 +120,7 @@ export const DefendantInfo: FC<DefendantInfoProps> = (props) => {
     displayOpenCaseReference,
     defender,
     indictmentRulingDecision,
+    verdictAppealCase,
   } = props
   const { formatMessage } = useIntl()
   const { user } = useContext(UserContext)
@@ -152,6 +156,10 @@ export const DefendantInfo: FC<DefendantInfoProps> = (props) => {
 
   const defendantTagConfig = getDefendantTagConfig({
     verdict: defendant.verdict,
+    isAcquittedByPublicProsecutionOffice: isAcquittedByPublicProsecutionOffice(
+      { verdictAppealCase },
+      defendant,
+    ),
     isPublicProsecutionOffice: isPublicProsecutionOfficeUser(user),
     indictmentRulingDecision,
     isClosedWithoutEnforcement: defendant.isClosedWithoutEnforcement,

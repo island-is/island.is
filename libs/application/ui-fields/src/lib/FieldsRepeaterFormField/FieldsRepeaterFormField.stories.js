@@ -65,12 +65,6 @@ export const Default = {
             placeholder: 'placeholder',
           },
         },
-
-        table: {
-          format: {
-            phone: (value) => value.replace(/^(.{3})/, '$1-'),
-          },
-        },
       }}
     />
   ),
