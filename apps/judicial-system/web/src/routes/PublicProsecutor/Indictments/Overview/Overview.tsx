@@ -1,6 +1,5 @@
 import { type JSX, useCallback, useContext, useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
-import cn from 'classnames'
 import { useRouter } from 'next/router'
 
 import type { Option } from '@island.is/island-ui/core'
@@ -40,6 +39,7 @@ import {
 import type { FormFooterAction } from '@island.is/judicial-system-web/src/components/FormFooter/FormFooter'
 import { getAppealSummonsServiceBanners } from '@island.is/judicial-system-web/src/components/VerdictAppealFiles/VerdictAppealFiles.logic'
 import VerdictStatusAlert from '@island.is/judicial-system-web/src/components/VerdictStatusAlert/VerdictStatusAlert'
+import { mayShowVerdictStatusAlert } from '@island.is/judicial-system-web/src/components/VerdictStatusAlert/VerdictStatusAlert.logic'
 import {
   AppealCaseState,
   CaseIndictmentRulingDecision,
@@ -76,7 +76,6 @@ import { IndictmentReviewerSelector } from './IndictmentReviewerSelector'
 import { getPublicProsecutorOverviewAssignMode } from './Overview.logic'
 import { strings as appealVerdictStrings } from './AppealVerdictServiceRequirement.strings'
 import { strings } from './Overview.strings'
-import * as styles from './Overview.css'
 
 export const Overview = () => {
   const { user } = useContext(UserContext)
@@ -409,7 +408,11 @@ export const Overview = () => {
 
       // Service and appeal alerts are noise for defendants whose case was
       // closed without enforcement.
-      if (verdict && !defendant.isClosedWithoutEnforcement) {
+      if (
+        verdict &&
+        !defendant.isClosedWithoutEnforcement &&
+        mayShowVerdictStatusAlert(verdict)
+      ) {
         acc.verdictStatusAlerts.push(
           <VerdictStatusAlert
             key={`${defendant.id}_verdict_status_alert`}
@@ -448,6 +451,10 @@ export const Overview = () => {
     isPublicProsecutionOfficeUser(user) || isPublicProsecutionUser(user)
       ? getAppealVerdictServiceBanners(appealVerdictDefendants)
       : []
+  const hasBanners =
+    appealSummonsServiceBanners.length > 0 ||
+    appealVerdictServiceBanners.length > 0 ||
+    verdictStatusAlerts.length > 0
 
   return (
     <PageLayout
@@ -472,25 +479,27 @@ export const Overview = () => {
         <PageTitle>{strings.title}</PageTitle>
         <CourtCaseInfo workingCase={workingCase} />
         <div className={stack({ gap: 5 })}>
-          <div className={cn(stack({ gap: 2 }), styles.banners)}>
-            {appealSummonsServiceBanners.map((banner) => (
-              <AlertMessage
-                key={banner.key}
-                type={banner.type}
-                title={banner.title}
-                message={banner.message}
-              />
-            ))}
-            {appealVerdictServiceBanners.map((banner) => (
-              <AlertMessage
-                key={banner.key}
-                type={banner.type}
-                title={banner.title}
-                message={banner.message}
-              />
-            ))}
-            {verdictStatusAlerts}
-          </div>
+          {hasBanners && (
+            <div className={stack({ gap: 2 })} data-testid="verdictBanners">
+              {appealSummonsServiceBanners.map((banner) => (
+                <AlertMessage
+                  key={banner.key}
+                  type={banner.type}
+                  title={banner.title}
+                  message={banner.message}
+                />
+              ))}
+              {appealVerdictServiceBanners.map((banner) => (
+                <AlertMessage
+                  key={banner.key}
+                  type={banner.type}
+                  title={banner.title}
+                  message={banner.message}
+                />
+              ))}
+              {verdictStatusAlerts}
+            </div>
+          )}
           {verdictTimelineCards}
           <AppealRulingModifiedAlert />
           <RulingModifiedAlert />

@@ -14,6 +14,7 @@ import {
   FeatureContext,
   FormContext,
 } from '@island.is/judicial-system-web/src/components'
+import type { Verdict } from '@island.is/judicial-system-web/src/graphql/schema'
 import {
   AppealCaseState,
   AppealCourtSessionType,
@@ -138,6 +139,68 @@ describe('PublicProsecutor Overview', () => {
     expect(
       within(timelineCards[0]).getByText('Active Defendant'),
     ).toBeInTheDocument()
+  })
+
+  describe('the banner group', () => {
+    const renderWithVerdict = (verdict: Verdict) =>
+      render(
+        <MockedProvider
+          mocks={[
+            ...mockCaseTableMembershipQuery('test_id'),
+            ...mockProsecutorSelectionUsersQuery,
+          ]}
+          addTypename={false}
+        >
+          <UserContextWrapper userRole={UserRole.PUBLIC_PROSECUTOR_STAFF}>
+            <IntlProviderWrapper>
+              <FormContextWrapper
+                theCase={{
+                  ...mockCase(CaseType.INDICTMENT),
+                  indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
+                  defendants: [
+                    {
+                      id: 'defendant_id',
+                      caseId: 'test_id',
+                      name: 'Jón Prófsson',
+                      verdict,
+                    },
+                  ],
+                }}
+              >
+                <Overview />
+              </FormContextWrapper>
+            </IntlProviderWrapper>
+          </UserContextWrapper>
+        </MockedProvider>,
+      )
+
+    it('is left out when the verdict has no status to show', async () => {
+      renderWithVerdict({
+        id: 'verdict_id',
+        caseId: 'test_id',
+        defendantId: 'defendant_id',
+        serviceRequirement: ServiceRequirement.NOT_REQUIRED,
+      })
+
+      await screen.findAllByTestId('verdictTimelineCard')
+      expect(screen.queryByTestId('verdictBanners')).not.toBeInTheDocument()
+    })
+
+    it('holds the status of a served verdict', async () => {
+      renderWithVerdict({
+        id: 'verdict_id',
+        caseId: 'test_id',
+        defendantId: 'defendant_id',
+        serviceRequirement: ServiceRequirement.REQUIRED,
+        serviceStatus: VerdictServiceStatus.IN_PERSON,
+        serviceDate: new Date().toISOString(),
+      })
+
+      const banners = await screen.findByTestId('verdictBanners')
+      expect(
+        within(banners).getByText('Dómur birtur - Jón Prófsson'),
+      ).toBeInTheDocument()
+    })
   })
 
   describe('the appeal-process section', () => {
