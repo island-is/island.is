@@ -73,7 +73,12 @@ export const getAppealDecision = (
   }
 }
 
-const useAppealCaseBanner = () => {
+// hideActions leaves the appeal's status in the banner, status texts included,
+// and drops what the user could do about it, for a user who has access to the
+// case without being a party to the appeal.
+const useAppealCaseBanner = ({
+  hideActions = false,
+}: { hideActions?: boolean } = {}) => {
   const { user } = useContext(UserContext)
   const { workingCase, isLoadingWorkingCase, setWorkingCase, refreshCase } =
     useContext(FormContext)
@@ -118,6 +123,8 @@ const useAppealCaseBanner = () => {
   let title = ''
   let description: string | undefined = undefined
   let child: ReactElement | null = null
+  // Whether child is something the user can do, rather than a status text
+  let isChildAction = false
 
   const {
     hasBeenAppealed,
@@ -192,6 +199,7 @@ const useAppealCaseBanner = () => {
         </Text>
       )
     } else {
+      isChildAction = true
       child = isStatementDeadlineExpired ? (
         <Button
           variant="text"
@@ -218,6 +226,7 @@ const useAppealCaseBanner = () => {
     title = 'Úrskurður kærður'
     description = getAppealActorText(workingCase)
     if (isProsecutionUser(user) || isDefenceUser(user)) {
+      isChildAction = !hasCurrentUserSentStatement
       child = hasCurrentUserSentStatement ? (
         <Text variant="small" color="mint800" fontWeight="semiBold">
           {`Greinargerð send ${formatDate(currentUserStatementDate, 'PPPp')}`}
@@ -233,6 +242,7 @@ const useAppealCaseBanner = () => {
         )
       )
     } else if (isDistrictCourtUser(user)) {
+      isChildAction = true
       child = (
         <Box>
           <Button
@@ -255,6 +265,7 @@ const useAppealCaseBanner = () => {
     title = `Kærufrestur ${
       isAppealDeadlineExpired ? 'rann' : 'rennur'
     } út ${formatDate(appealDeadline, 'PPPp')}`
+    isChildAction = true
     child = isAppealDeadlineExpired ? (
       <Button
         variant="text"
@@ -278,7 +289,7 @@ const useAppealCaseBanner = () => {
   const appealBanner =
     isLoadingWorkingCase || (!title && !description) ? null : (
       <AlertBanner variant="warning" title={title} description={description}>
-        {child}
+        {hideActions && isChildAction ? null : child}
       </AlertBanner>
     )
 

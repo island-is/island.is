@@ -52,6 +52,7 @@ import { EventLogService } from '../../../event-log/eventLog.service'
 import { FileService } from '../../../file'
 import {
   AppealCase,
+  AppealVerdictRepositoryService,
   Case,
   CaseRepositoryService,
   CaseStringRepositoryService,
@@ -111,6 +112,7 @@ describe('CaseController - Update', () => {
   let mockDefendantEventLogRepositoryService: DefendantEventLogRepositoryService
   let mockDefendantService: DefendantService
   let mockVerdictService: VerdictService
+  let mockAppealVerdictRepositoryService: AppealVerdictRepositoryService
   let mockCaseStringRepositoryService: CaseStringRepositoryService
   let mockDateLogRepositoryService: DateLogRepositoryService
   let givenWhenThen: GivenWhenThen
@@ -127,6 +129,7 @@ describe('CaseController - Update', () => {
       defendantEventLogRepositoryService,
       defendantService,
       verdictService,
+      appealVerdictRepositoryService,
       caseStringRepositoryService,
       dateLogRepositoryService,
       caseController,
@@ -143,6 +146,7 @@ describe('CaseController - Update', () => {
     mockDefendantEventLogRepositoryService = defendantEventLogRepositoryService
     mockDefendantService = defendantService
     mockVerdictService = verdictService
+    mockAppealVerdictRepositoryService = appealVerdictRepositoryService
     mockCaseStringRepositoryService = caseStringRepositoryService
     mockDateLogRepositoryService = dateLogRepositoryService
 
@@ -1629,20 +1633,95 @@ describe('CaseController - Update', () => {
       type: CaseType.INDICTMENT,
       state: CaseState.RECEIVED,
     } as Case
-    const caseToUpdate = { mergeCaseId: uuid() } as UpdateCaseDto
+    const parentCaseId = uuid()
+    const caseToUpdate = { mergeCaseId: parentCaseId } as UpdateCaseDto
+    let mockFindCandidateMergeCases: jest.Mock
+    let then: Then
+
+    beforeEach(() => {
+      mockFindCandidateMergeCases =
+        mockCaseRepositoryService.findCandidateMergeCases as jest.Mock
+    })
+
+    describe('that is one of its candidate merge cases', () => {
+      beforeEach(async () => {
+        mockFindCandidateMergeCases.mockResolvedValueOnce([
+          { id: uuid() },
+          { id: parentCaseId },
+        ])
+
+        then = await givenWhenThen(caseId, user, receivedCase, caseToUpdate)
+      })
+
+      it('should look the candidates up in the request transaction', () => {
+        expect(mockFindCandidateMergeCases).toHaveBeenCalledWith(receivedCase, {
+          transaction,
+        })
+      })
+
+      it('should update the case', () => {
+        expect(then.error).toBeUndefined()
+        expect(mockCaseRepositoryService.update).toHaveBeenCalledWith(
+          caseId,
+          caseToUpdate,
+          { transaction },
+        )
+      })
+    })
+
+    describe('that is not one of its candidate merge cases', () => {
+      beforeEach(async () => {
+        mockFindCandidateMergeCases.mockResolvedValueOnce([{ id: uuid() }])
+
+        then = await givenWhenThen(caseId, user, receivedCase, caseToUpdate)
+      })
+
+      it('should refuse the merge', () => {
+        expect(then.error).toBeInstanceOf(BadRequestException)
+        expect(mockCaseRepositoryService.update).not.toHaveBeenCalled()
+      })
+    })
+
+    describe('when it has no candidate merge cases', () => {
+      beforeEach(async () => {
+        mockFindCandidateMergeCases.mockResolvedValueOnce([])
+
+        then = await givenWhenThen(caseId, user, receivedCase, caseToUpdate)
+      })
+
+      it('should refuse the merge', () => {
+        expect(then.error).toBeInstanceOf(BadRequestException)
+        expect(mockCaseRepositoryService.update).not.toHaveBeenCalled()
+      })
+    })
+  })
+
+  // Only indictment cases are merged, so a request case has no candidates to
+  // look up
+  describe('merge parent chosen for a received request case', () => {
+    const parentCaseId = uuid()
+    const receivedCase = {
+      ...theCase,
+      type: CaseType.CUSTODY,
+      state: CaseState.RECEIVED,
+    } as Case
+    const caseToUpdate = { mergeCaseId: parentCaseId } as UpdateCaseDto
     let then: Then
 
     beforeEach(async () => {
+      const mockFindCandidateMergeCases =
+        mockCaseRepositoryService.findCandidateMergeCases as jest.Mock
+      mockFindCandidateMergeCases.mockResolvedValueOnce([{ id: parentCaseId }])
+
       then = await givenWhenThen(caseId, user, receivedCase, caseToUpdate)
     })
 
-    it('should update the case', () => {
-      expect(then.error).toBeUndefined()
-      expect(mockCaseRepositoryService.update).toHaveBeenCalledWith(
-        caseId,
-        caseToUpdate,
-        { transaction },
-      )
+    it('should refuse the merge', () => {
+      expect(then.error).toBeInstanceOf(BadRequestException)
+      expect(
+        mockCaseRepositoryService.findCandidateMergeCases,
+      ).not.toHaveBeenCalled()
+      expect(mockCaseRepositoryService.update).not.toHaveBeenCalled()
     })
   })
 
@@ -1674,6 +1753,14 @@ describe('CaseController - Update', () => {
           { transaction },
         )
       })
+
+      // The parent is no longer received by then, so it would not be found
+      // among the candidates
+      it('should not look the candidates up', () => {
+        expect(
+          mockCaseRepositoryService.findCandidateMergeCases,
+        ).not.toHaveBeenCalled()
+      })
     })
 
     describe('that is a different parent', () => {
@@ -1686,6 +1773,9 @@ describe('CaseController - Update', () => {
 
       it('should refuse the merge', () => {
         expect(then.error).toBeInstanceOf(BadRequestException)
+        expect(
+          mockCaseRepositoryService.findCandidateMergeCases,
+        ).not.toHaveBeenCalled()
         expect(mockCaseRepositoryService.update).not.toHaveBeenCalled()
       })
     })
@@ -1875,6 +1965,12 @@ describe('CaseController - Update', () => {
       )
     })
 
+    it('should clear the acquittal recorded on the appeal verdicts', () => {
+      expect(
+        mockAppealVerdictRepositoryService.clearAcquittalForCase,
+      ).toHaveBeenCalledWith(caseId, { transaction })
+    })
+
     it('should store reopenReason with header prepended', () => {
       const expectedHeader = `${capitalize(formatDate(date, 'PPPPp'))} - ${
         user.name
@@ -1887,6 +1983,61 @@ describe('CaseController - Update', () => {
         `${expectedHeader}\n${originalReopenReason}`,
         { transaction },
       )
+    })
+  })
+
+  describe('indictment ruling decision changed from a ruling', () => {
+    const verdict1 = { id: uuid(), defendantId: defendantId1 } as Verdict
+    const verdict2 = { id: uuid(), defendantId: defendantId2 } as Verdict
+    const rulingCase = {
+      ...theCase,
+      type: CaseType.INDICTMENT,
+      state: CaseState.RECEIVED,
+      indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
+      defendants: [
+        { id: defendantId1, verdicts: [verdict1] },
+        { id: defendantId2, verdicts: [verdict2] },
+      ],
+    } as Case
+    const caseToUpdate = {
+      indictmentRulingDecision: CaseIndictmentRulingDecision.FINE,
+    } as UpdateCaseDto
+    let then: Then
+
+    beforeEach(async () => {
+      then = await givenWhenThen(caseId, user, rulingCase, caseToUpdate)
+    })
+
+    it('should delete the verdicts', () => {
+      expect(then.error).toBeUndefined()
+      expect(mockVerdictService.deleteVerdict).toHaveBeenCalledWith(
+        verdict1,
+        transaction,
+      )
+      expect(mockVerdictService.deleteVerdict).toHaveBeenCalledWith(
+        verdict2,
+        transaction,
+      )
+    })
+
+    it('should clear the acquittal recorded on the appeal verdicts', () => {
+      expect(
+        mockAppealVerdictRepositoryService.clearAcquittalForCase,
+      ).toHaveBeenCalledWith(caseId, { transaction })
+    })
+  })
+
+  describe('case updated without a change of decision', () => {
+    beforeEach(async () => {
+      await givenWhenThen(caseId, user, theCase, {
+        field1: uuid(),
+      } as UpdateCaseDto)
+    })
+
+    it('should not clear the acquittal recorded on the appeal verdicts', () => {
+      expect(
+        mockAppealVerdictRepositoryService.clearAcquittalForCase,
+      ).not.toHaveBeenCalled()
     })
   })
 

@@ -32,7 +32,10 @@ import {
 import { ControlContext } from '../../../../context/ControlContext'
 import { FormProvider, useForm } from 'react-hook-form'
 import { NavbarSelectStatus } from '../../../../lib/utils/interfaces'
-import { applicantTypeGroups } from '../../../../lib/utils/applicantTypeGroups'
+import {
+  applicantTypeGroups,
+  getEnabledApplicantLoginOptions,
+} from '../../../../lib/utils/applicantTypeGroups'
 import { Preview } from '../Preview/Preview'
 import { MultiSet } from './components/MultiSet'
 import { PreviewCompleted } from './components/PreviewCompleted'
@@ -64,6 +67,11 @@ const GET_PREVIEW_TRANSLATIONS = gql`
   }
 `
 
+const numberFormatLocaleData = {
+  is: () => import('@formatjs/intl-numberformat/locale-data/is'),
+  en: () => import('@formatjs/intl-numberformat/locale-data/en'),
+}
+
 export const PreviewStepOrGroup = (props: Props) => {
   const portalLocale = useContext(LocaleContext)
   const [lang, setLang] = useState<Locale>('is')
@@ -80,6 +88,20 @@ export const PreviewStepOrGroup = (props: Props) => {
     data?.getTranslations ??
     (lang === portalLocale.lang ? portalLocale.messages : {})
 
+  const changeLanguage = async (locale: Locale) => {
+    try {
+      if (Intl.NumberFormat.supportedLocalesOf(locale).length === 0) {
+        await numberFormatLocaleData[locale]()
+      }
+      setLang(locale)
+    } catch (error) {
+      console.error(
+        `Could not load preview number formats for ${locale}`,
+        error,
+      )
+    }
+  }
+
   return (
     <LocaleContext.Provider
       value={{
@@ -87,7 +109,7 @@ export const PreviewStepOrGroup = (props: Props) => {
         lang,
         messages,
         loadingMessages: loading,
-        changeLanguage: setLang,
+        changeLanguage,
       }}
     >
       <IntlProvider locale={lang} defaultLocale="is" messages={messages}>
@@ -109,20 +131,39 @@ const PreviewStepOrGroupContent = ({
   const [validationErrors, setValidationErrors] = useState<
     Record<string, boolean>
   >({})
+  const loginOptions = getEnabledApplicantLoginOptions(form.fields).map(
+    ({ id, label }) => ({
+      id,
+      types: applicantTypeGroups[id],
+      label: m[label],
+    }),
+  )
+  const [selectedLogin, setSelectedLogin] = useState(loginOptions[0]?.id)
+  const selectedApplicantTypes = loginOptions.find(
+    (option) => option.id === selectedLogin,
+  )?.types
   const [previewData, previewDispatch] = useReducer(
     (
       state: ReturnType<typeof createPreviewState>,
-      action: Parameters<typeof updatePreviewFields>[1],
+      action: Parameters<typeof updatePreviewFields>[1] & {
+        applicantTypes?: readonly string[]
+      },
     ) =>
       enforceRestrictions
-        ? updateRestrictedPreview(state, action)
+        ? updateRestrictedPreview(
+            state,
+            action,
+            action.applicantTypes ?? selectedApplicantTypes,
+          )
         : { ...state, fields: updatePreviewFields(state.fields, action) },
     form,
     (initialForm) =>
       enforceRestrictions
-        ? updateRestrictedPreview(createPreviewState(initialForm), {
-            type: 'INITIALIZE',
-          })
+        ? updateRestrictedPreview(
+            createPreviewState(initialForm),
+            { type: 'INITIALIZE' },
+            selectedApplicantTypes,
+          )
         : createPreviewState(initialForm),
   )
 
@@ -133,43 +174,6 @@ const PreviewStepOrGroupContent = ({
     return () => setSelectStatus(NavbarSelectStatus.OFF)
   }, [inSettings, setSelectStatus])
 
-  const loginOptions = [
-    {
-      id: 'individual',
-      types: applicantTypeGroups.individual,
-      label: m.individual,
-    },
-    {
-      id: 'procuration',
-      types: applicantTypeGroups.procuration,
-      label: m.individualWithPowerOfAttorney,
-    },
-    {
-      id: 'individualDelegation',
-      types: applicantTypeGroups.individualDelegation,
-      label: m.individualOnBehalfPerson,
-    },
-    {
-      id: 'legalEntityDelegation',
-      types: applicantTypeGroups.legalEntityDelegation,
-      label: m.individualOnBehalfLegalEntity,
-    },
-    {
-      id: 'legalGuardian',
-      types: applicantTypeGroups.legalGuardian,
-      label: m.legalGuardian,
-    },
-  ].filter((option) =>
-    previewData.fields.some(
-      (field) =>
-        field.fieldType === 'APPLICANT' &&
-        option.types.includes(field.fieldSettings?.applicantType ?? ''),
-    ),
-  )
-  const [selectedLogin, setSelectedLogin] = useState(loginOptions[0]?.id)
-  const selectedApplicantTypes = loginOptions.find(
-    (option) => option.id === selectedLogin,
-  )?.types
   const summarySections = getPreviewSections(
     previewData,
     enforceRestrictions,
@@ -381,6 +385,11 @@ const PreviewStepOrGroupContent = ({
                             {sectionType === SectionTypes.SUMMARY && (
                               <PreviewSummary
                                 sections={summarySections}
+                                dependencies={
+                                  enforceRestrictions
+                                    ? previewData.dependencies
+                                    : undefined
+                                }
                                 hasValidationError={(field, valueIndex) =>
                                   validationErrors[
                                     `${field.id}.${valueIndex}`
@@ -419,7 +428,13 @@ const PreviewStepOrGroupContent = ({
                                     value={option.id}
                                     label={formatMessage(option.label)}
                                     checked={selectedLogin === option.id}
-                                    onChange={() => setSelectedLogin(option.id)}
+                                    onChange={() => {
+                                      setSelectedLogin(option.id)
+                                      previewDispatch({
+                                        type: 'INITIALIZE',
+                                        applicantTypes: option.types,
+                                      })
+                                    }}
                                     large
                                     backgroundColor="blue"
                                   />
@@ -437,6 +452,11 @@ const PreviewStepOrGroupContent = ({
                                 <MultiSet
                                   key={currentScreen.id}
                                   screen={currentScreen}
+                                  dependencies={
+                                    enforceRestrictions
+                                      ? previewData.dependencies
+                                      : undefined
+                                  }
                                   dispatch={previewDispatch}
                                   state={previewState}
                                 />

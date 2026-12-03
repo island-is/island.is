@@ -1,0 +1,19 @@
+mutation ClearAppealVerdictServiceDecisionConfirmation(
+  $input: ClearAppealVerdictServiceDecisionConfirmationInput!
+) {
+  clearAppealVerdictServiceDecisionConfirmation(input: $input) {
+    id
+    caseId
+    defendantId
+    serviceRequirement
+    serviceStatus
+    serviceDate
+    sentToServiceDate
+    serviceDecisionConfirmedDate
+    externalPoliceDocumentId
+    appealDecision
+    serviceInformationForDefendant
+    servedBy
+    comment
+  }
+}

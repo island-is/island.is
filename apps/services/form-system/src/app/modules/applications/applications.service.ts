@@ -1,12 +1,15 @@
 import { User } from '@island.is/auth-nest-tools'
 import {
   ApplicantTypesEnum,
+  applyApplicantDependencySelections,
   ApplicationEvents,
   ApplicationStatus,
   AssetTypes,
   FamilyTypes,
   FieldTypesEnum,
   FormStatus,
+  isApplicantDependencyParent,
+  isDependencyTargetVisible,
   ListTypesEnum,
   NotificationCommands,
   SectionTypes,
@@ -182,7 +185,9 @@ export class ApplicationsService {
             formId: form.id,
             organizationId: form.organizationId,
             isTest: lockedForm.status !== FormStatus.PUBLISHED,
-            dependencies: form.dependencies,
+            dependencies:
+              form.dependencies &&
+              applyApplicantDependencySelections(form.dependencies, loginTypes),
             status: ApplicationStatus.DRAFT,
             nationalId,
             actorNationalId,
@@ -364,7 +369,18 @@ export class ApplicationsService {
     }
 
     if (updateApplicationDto.dependencies) {
-      application.dependencies = updateApplicationDto.dependencies
+      const applicantDependencies = (application.dependencies ?? []).filter(
+        ({ parentProp }) => isApplicantDependencyParent(parentProp),
+      )
+      application.dependencies = [
+        ...updateApplicationDto.dependencies.filter(
+          ({ parentProp }) => !isApplicantDependencyParent(parentProp),
+        ),
+        ...applyApplicantDependencySelections(
+          applicantDependencies,
+          loginTypes,
+        ),
+      ]
     }
 
     await application.save()
@@ -391,9 +407,13 @@ export class ApplicationsService {
     return form.slug
   }
 
-  async submit(id: string, user?: User): Promise<SubmitApplicationResponseDto> {
+  async submit(
+    id: string,
+    user?: User,
+    locale?: Locale,
+  ): Promise<SubmitApplicationResponseDto> {
     return this.sequelize.transaction((transaction) =>
-      this.submitLocked(id, user, transaction),
+      this.submitLocked(id, user, transaction, locale),
     )
   }
 
@@ -401,6 +421,7 @@ export class ApplicationsService {
     id: string,
     user: User | undefined,
     transaction: Transaction,
+    locale: Locale = 'is',
   ): Promise<SubmitApplicationResponseDto> {
     const application = await this.applicationModel.findByPk(id, {
       transaction,
@@ -485,6 +506,15 @@ export class ApplicationsService {
           )
         }
         paymentIsValid = true
+        const definition = payment.definition
+        if (
+          !user &&
+          definition &&
+          'locale' in definition &&
+          (definition.locale === 'is' || definition.locale === 'en')
+        ) {
+          locale = definition.locale
+        }
       }
     }
 
@@ -532,6 +562,7 @@ export class ApplicationsService {
       applicationDto,
       zendeskInstance,
       zendeskBrandId,
+      locale,
     )
 
     if (success) {
@@ -683,9 +714,10 @@ export class ApplicationsService {
       }
 
       const allowedLoginTypes = await this.getAllowedLoginTypes(form)
+      const loginTypes = user ? await this.getLoginTypes(user) : undefined
       if (user) {
-        const loginTypes = await this.getLoginTypes(user)
         if (
+          !loginTypes ||
           !this.isLoginAllowed(loginTypes, allowedLoginTypes) ||
           !this.doesUserMatchApplication(application, user)
         ) {
@@ -705,6 +737,7 @@ export class ApplicationsService {
       const applicationDto = this.applicationMapper.mapFormToApplicationDto(
         form,
         application,
+        loginTypes,
       )
 
       applicationDto.organizationName = form.organizationDisplayName
@@ -1207,10 +1240,8 @@ export class ApplicationsService {
       applicationId,
       screenId: currentScreenId = '',
       sectionId: currentSectionId = '',
-      sections,
+      sections: submittedSections,
     } = submitScreenDto
-    const currentSection = this.getCurrentSection(sections, currentSectionId)
-    const currentScreen = this.getCurrentScreen(currentSection, currentScreenId)
 
     const application = await this.applicationModel.findByPk(applicationId, {
       include: [{ model: Value, as: 'values' }],
@@ -1244,6 +1275,36 @@ export class ApplicationsService {
         `User does not have permission to save screen for application '${applicationId}'`,
       )
     }
+
+    const applicantDependencies = applyApplicantDependencySelections(
+      (application.dependencies ?? []).filter(({ parentProp }) =>
+        isApplicantDependencyParent(parentProp),
+      ),
+      loginTypes,
+    )
+    const hiddenForLogin = (id: string) =>
+      !isDependencyTargetVisible(
+        applicantDependencies.filter(({ childProps }) =>
+          childProps.includes(id),
+        ),
+      )
+    const sections =
+      applicantDependencies.length && submittedSections
+        ? submittedSections.map((section) => ({
+            ...section,
+            isHidden: section.isHidden || hiddenForLogin(section.id),
+            screens: section.screens?.map((screen) => ({
+              ...screen,
+              isHidden: screen.isHidden || hiddenForLogin(screen.id),
+              fields: screen.fields?.map((field) => ({
+                ...field,
+                isHidden: field.isHidden || hiddenForLogin(field.id),
+              })),
+            })),
+          }))
+        : submittedSections
+    const currentSection = this.getCurrentSection(sections, currentSectionId)
+    const currentScreen = this.getCurrentScreen(currentSection, currentScreenId)
 
     let completedArray = application.completed || []
     let draftFinishedSteps = application.draftFinishedSteps || 0
@@ -1676,6 +1737,7 @@ export class ApplicationsService {
       notificationDto.fields =
         this.applicationMapper.mapScreenToApplicationJsonFields(
           notificationDto.screenDto,
+          application.dependencies,
         )
       notificationDto.screenDto = undefined
     }

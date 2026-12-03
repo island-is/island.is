@@ -2,6 +2,7 @@ import { col, Includeable, literal, Op, Order, WhereOptions } from 'sequelize'
 
 import {
   appealEventTypes,
+  AppealVerdictReviewDecision,
   CaseFileCategory,
   CaseFileState,
   CaseIndictmentRulingDecision,
@@ -37,6 +38,7 @@ import { AppealStatementDeadline } from '../models/appealStatementDeadline.model
 import { AppealSummons } from '../models/appealSummons.model'
 import { AppealSummonsDefendant } from '../models/appealSummonsDefendant.model'
 import { AppealSummonsServiceRecipient } from '../models/appealSummonsServiceRecipient.model'
+import { AppealVerdict } from '../models/appealVerdict.model'
 import { Case } from '../models/case.model'
 import { CaseDefendantPoliceCaseNumber } from '../models/caseDefendantPoliceCaseNumber.model'
 import { CaseFile } from '../models/caseFile.model'
@@ -89,6 +91,17 @@ export const appealJudgesInclude: Includeable = {
     },
   ],
 }
+
+// The case a case is merged into is read for its court case number, for
+// telling whether it can still take the merged case in, and for the parties
+// read beside it - nothing else of it belongs to the case that points at it.
+export const mergeCaseAttributes: (keyof Case)[] = [
+  'id',
+  'type',
+  'state',
+  'courtCaseNumber',
+  'withCourtSessions',
+]
 
 export const caseInclude: Includeable[] = [
   { model: Institution, as: 'prosecutorsOffice' },
@@ -307,6 +320,13 @@ export const caseInclude: Includeable[] = [
         separate: true,
       },
       {
+        model: AppealVerdict,
+        as: 'appealVerdicts',
+        required: false,
+        order: [['created', 'DESC']],
+        separate: true,
+      },
+      {
         model: CaseDefendantPoliceCaseNumber,
         as: 'caseDefendantPoliceCaseNumbers',
         required: false,
@@ -437,6 +457,7 @@ export const caseInclude: Includeable[] = [
   {
     model: Case,
     as: 'mergeCase',
+    attributes: mergeCaseAttributes,
     include: [
       {
         model: Defendant,
@@ -465,13 +486,6 @@ export const caseInclude: Includeable[] = [
           'appealSpokespersonNationalId',
           'isAppealSpokespersonConfirmed',
         ],
-        required: false,
-        order: [['created', 'ASC']],
-        separate: true,
-      },
-      {
-        model: CourtSession,
-        as: 'courtSessions',
         required: false,
         order: [['created', 'ASC']],
         separate: true,
@@ -884,26 +898,39 @@ export const defendantIndictmentCaseListInclude: Includeable[] = [
 // defendant's own subpoenas and verdicts, who is handling the case, its dates,
 // the event that sent it to the public prosecutor, and the judgement text from
 // the court session that delivered it.
-export const defendantIndictmentCaseInclude: Includeable[] = [
-  {
-    model: Defendant,
-    as: 'defendants',
-    include: [
-      {
-        model: Subpoena,
-        as: 'subpoenas',
-        order: [['created', 'DESC']],
-        separate: true,
-      },
-      {
-        model: Verdict,
-        as: 'verdicts',
-        required: false,
-        order: [['created', 'DESC']],
-        separate: true,
-      },
-    ],
-  },
+const digitalMailboxAppealSummonsInclude: Includeable = {
+  model: AppealCase,
+  as: 'verdictAppealCase',
+  required: false,
+  attributes: ['id', 'appealCaseNumber'],
+  include: [
+    {
+      model: AppealSummons,
+      as: 'appealSummonses',
+      required: false,
+      order: [['created', 'DESC']],
+      separate: true,
+      include: [
+        {
+          model: AppealSummonsDefendant,
+          as: 'defendants',
+          required: false,
+          order: [['created', 'ASC']],
+          separate: true,
+        },
+        {
+          model: AppealSummonsServiceRecipient,
+          as: 'services',
+          required: false,
+          order: [['created', 'DESC']],
+          separate: true,
+        },
+      ],
+    },
+  ],
+}
+
+const digitalMailboxIndictmentCaseSharedInclude: Includeable[] = [
   { model: Institution, as: 'court' },
   { model: Institution, as: 'prosecutorsOffice' },
   { model: User, as: 'judge' },
@@ -934,6 +961,48 @@ export const defendantIndictmentCaseInclude: Includeable[] = [
       ruling_type: CourtSessionRulingType.JUDGEMENT,
     },
   },
+  digitalMailboxAppealSummonsInclude,
+]
+
+// One indictment case as the digital mailbox shows it to a defendant. Does not
+// load civil claimants — co-party PII stays off the defendant mailbox read.
+export const defendantIndictmentCaseInclude: Includeable[] = [
+  {
+    model: Defendant,
+    as: 'defendants',
+    include: [
+      {
+        model: Subpoena,
+        as: 'subpoenas',
+        order: [['created', 'DESC']],
+        separate: true,
+      },
+      {
+        model: Verdict,
+        as: 'verdicts',
+        required: false,
+        order: [['created', 'DESC']],
+        separate: true,
+      },
+    ],
+  },
+  ...digitalMailboxIndictmentCaseSharedInclude,
+]
+
+// Same mailbox shape for a civil claimant. Scopes civilClaimants to the
+// authenticated national id and never loads defendants (co-party PII).
+export const getCivilClaimantIndictmentCaseInclude = (
+  civilClaimantNationalId: string,
+): Includeable[] => [
+  {
+    model: CivilClaimant,
+    as: 'civilClaimants',
+    required: true,
+    where: {
+      national_id: civilClaimantNationalId.replace(/-/g, ''),
+    },
+  },
+  ...digitalMailboxIndictmentCaseSharedInclude,
 ]
 
 // A case waiting for its indictment review: only the defendants no one has
@@ -1406,6 +1475,13 @@ export const getLimitedAccessCaseInclude = (
           separate: true,
         },
         {
+          model: AppealVerdict,
+          as: 'appealVerdicts',
+          required: false,
+          order: [['created', 'DESC']],
+          separate: true,
+        },
+        {
           model: DefendantEventLog,
           as: 'eventLogs',
           required: false,
@@ -1553,17 +1629,10 @@ export const getLimitedAccessCaseInclude = (
     {
       model: Case,
       as: 'mergeCase',
-      attributes: limitedAccessCaseAttributes,
+      attributes: mergeCaseAttributes,
       include: [
         getLinkedCaseDefendantsInclude(defenderNationalId),
         getLinkedCaseCivilClaimantsInclude(defenderNationalId),
-        {
-          model: CourtSession,
-          as: 'courtSessions',
-          required: false,
-          order: [['created', 'ASC']],
-          separate: true,
-        },
       ],
     },
     {
@@ -1861,16 +1930,21 @@ export interface UpdateDefendant {
   requestedDefenderName?: string
   isDefenderChoiceConfirmed?: boolean
   caseFilesSharedWithDefender?: boolean
+  requestedAppealDefenderChoice?: DefenderChoice | null
+  requestedAppealDefenderNationalId?: string | null
+  requestedAppealDefenderName?: string | null
   appealDefenderName?: string | null
   appealDefenderNationalId?: string | null
   appealDefenderEmail?: string | null
   appealDefenderPhoneNumber?: string | null
   isAppealDefenderConfirmed?: boolean | null
+  isAppealDefenderWaived?: boolean | null
   isSentToPrisonAdmin?: boolean
   punishmentType?: PunishmentType
   isAlternativeService?: boolean
   alternativeServiceDescription?: string
   indictmentReviewDecision?: IndictmentCaseReviewDecision | null
+  appealVerdictReviewDecision?: AppealVerdictReviewDecision | null
   publicProsecutorIsRegisteredInPoliceSystem?: boolean | null
   isDrivingLicenseSuspended?: boolean | null
   isClosedWithoutEnforcement?: boolean

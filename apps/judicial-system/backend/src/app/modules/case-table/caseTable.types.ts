@@ -1,6 +1,9 @@
 import { Model, ModelStatic, WhereOptions } from 'sequelize'
 
-import { DefendantEventType } from '@island.is/judicial-system/types'
+import {
+  AppealCaseState,
+  DefendantEventType,
+} from '@island.is/judicial-system/types'
 
 import {
   AppealCase,
@@ -9,6 +12,7 @@ import {
   AppealEventLog,
   AppealStatementDeadline,
   AppealSummons,
+  AppealVerdict,
   Case,
   CaseFile,
   CivilClaimant,
@@ -129,6 +133,7 @@ export const subModelMap: {
   rulingFile: ModelDef<typeof CaseFile>
   subpoenas: ModelDef<typeof Subpoena>
   verdicts: ModelDef<typeof Verdict>
+  appealVerdicts: ModelDef<typeof AppealVerdict>
 } = {
   appealJudges: {
     model: AppealCaseJudge,
@@ -143,6 +148,7 @@ export const subModelMap: {
   rulingFile: { model: CaseFile, separate: false },
   subpoenas: { model: Subpoena, separate: false, order: [['created', 'DESC']] },
   verdicts: { model: Verdict, separate: false, order: [['created', 'DESC']] },
+  appealVerdicts: { model: AppealVerdict, separate: false },
 }
 
 export const subSubModelMap: {
@@ -192,6 +198,12 @@ export type CaseTableRowCase = Omit<
   // only so that a bare case can still stand in for a row where nothing reads
   // the appeal.
   appealSource?: RowAppealSource
+  // The verdict appeal the court of appeals has completed, wherever a column
+  // fetched the verdict appeal and its state. Beside `appeal` rather than in
+  // it: such a row is about the case again, not about the appeal, so it opens
+  // and acts as any other row of its list does - the appeal is only there to be
+  // read.
+  completedVerdictAppeal?: AppealCase | null
 }
 
 export type CaseWhereOptions = {
@@ -213,6 +225,12 @@ type RowAppealSource = keyof Pick<Case, 'appealCase' | 'verdictAppealCase'>
 // names. It defaults to the case-level appeal, which is what a list that says
 // nothing means; a list about another proceeding says which, rather than
 // building a row and overwriting it.
+//
+// `completedVerdictAppeal` is the verdict appeal when its fetched state is
+// completed, and is decided here and nowhere else, so nothing that reads the
+// row has to trust how a list joined the association. A row whose appeal state
+// was never fetched gets none: the column that reads it asks for the state
+// itself.
 const toRow = (
   c: Case,
   appealFrom: RowAppealSource = 'appealCase',
@@ -229,6 +247,10 @@ const toRow = (
     ...rest,
     appeal: json[appealFrom],
     appealSource: appealFrom,
+    completedVerdictAppeal:
+      json.verdictAppealCase?.appealState === AppealCaseState.COMPLETED
+        ? json.verdictAppealCase
+        : undefined,
   } as CaseTableRowCase
 }
 
@@ -352,26 +374,28 @@ export const copyIncludeInto = <K extends keyof CaseIncludes>(
   target[key] = copyIncludeNode(value as IncludeTreeNode) as CaseIncludes[K]
 }
 
-export const expandCasesWithDefendants = (cs: Case[]): CaseTableRowCase[] =>
-  cs.flatMap((c) => {
-    const jsonCase = toRow(c)
+const expandCaseWithDefendants = (c: Case): CaseTableRowCase[] => {
+  const jsonCase = toRow(c)
 
-    return (c.defendants ?? [])
-      .filter(
-        // Defendants whose indictment was cancelled or dismissed (completed for
-        // some) do not receive a verdict or a review decision, so they should
-        // not get their own row in these per-defendant case tables.
-        (d) =>
-          !DefendantEventLog.getEventLogByEventType(
-            [
-              DefendantEventType.INDICTMENT_CANCELLED,
-              DefendantEventType.INDICTMENT_DISMISSED,
-            ],
-            d.eventLogs,
-          ),
-      )
-      .map((d) => ({ ...jsonCase, defendants: [d] }))
-  })
+  return (c.defendants ?? [])
+    .filter(
+      // Defendants whose indictment was cancelled or dismissed (completed for
+      // some) do not receive a verdict or a review decision, so they should
+      // not get their own row in these per-defendant case tables.
+      (d) =>
+        !DefendantEventLog.getEventLogByEventType(
+          [
+            DefendantEventType.INDICTMENT_CANCELLED,
+            DefendantEventType.INDICTMENT_DISMISSED,
+          ],
+          d.eventLogs,
+        ),
+    )
+    .map((d) => ({ ...jsonCase, defendants: [d] }))
+}
+
+export const expandCasesWithDefendants = (cs: Case[]): CaseTableRowCase[] =>
+  cs.flatMap(expandCaseWithDefendants)
 
 /**
  * Presents the verdict appeal as the case's appeal.
