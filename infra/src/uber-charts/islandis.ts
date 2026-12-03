@@ -36,6 +36,7 @@ import {
   cmsCleanupSetup as cmsImporterCmsCleanupSetup,
   energyFundImportSetup as cmsImporterEnergyFundImportSetup,
   fsreBuildingsImportSetup as cmsImporterFsreBuildingsImportSetup,
+  myPagesNotionSetup as cmsImporterMyPagesNotionSetup,
   webSitemapImportSetup as cmsImporterWebSitemapImportSetup,
 } from '../../../apps/services/cms-importer/infra/cms-importer-worker'
 
@@ -173,6 +174,7 @@ const cmsImporterEnergyGrantImport = cmsImporterEnergyFundImportSetup()
 const cmsImporterFsreBuildingsImport = cmsImporterFsreBuildingsImportSetup()
 const cmsImporterWebSitemapImport = cmsImporterWebSitemapImportSetup()
 const cmsImporterCmsCleanup = cmsImporterCmsCleanupSetup()
+const cmsImporterMyPagesNotion = cmsImporterMyPagesNotionSetup()
 
 const storybook = storybookSetup({})
 
@@ -321,6 +323,7 @@ export const Services: EnvironmentServices = {
     cmsImporterFsreBuildingsImport,
     cmsImporterWebSitemapImport,
     cmsImporterCmsCleanup,
+    cmsImporterMyPagesNotion,
     licenseApi,
     sessionsService,
     sessionsWorker,
@@ -357,4 +360,5 @@ export const ExcludedFeatureDeploymentServices: ServiceBuilder<any>[] = [
   cmsImporterFsreBuildingsImport,
   cmsImporterWebSitemapImport,
   cmsImporterCmsCleanup,
+  cmsImporterMyPagesNotion,
 ]

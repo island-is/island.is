@@ -48,6 +48,14 @@ Runs CMS cleanup tasks. Initial scaffold is intended for cleanup jobs like delet
 yarn nx run services-cms-importer:cms-cleanup
 ```
 
+### My Pages Notion
+
+Syncs the My Pages page list from `navigation.json` into the Notion Síðulisti data source and logs each change in Breytingasaga.
+
+```bash
+yarn nx run services-cms-importer:my-pages-notion
+```
+
 ## Architecture
 
 - **main.ts** - Entry point that handles job routing based on command-line arguments
@@ -55,6 +63,7 @@ yarn nx run services-cms-importer:cms-cleanup
 - **app/energy-fund-import/** - Energy fund import module
 - **app/fsre-buildings-import/** - FSRE buildings import module
 - **app/cms-cleanup/** - CMS cleanup module
+- **app/my-pages-notion/** - My Pages page list sync to Notion
 - **app/repositories/** - Data access layer for CMS, grants, and energy grants
 
 ## Building
