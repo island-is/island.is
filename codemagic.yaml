@@ -149,17 +149,21 @@ definitions:
           .maestro/ \
           --apiKey "$DCD_API_KEY" \
           --quiet
-    # Steps used by the auto-release mobile-release-* workflows. The release
-    # worker starts those builds through the Codemagic API and passes the commit
-    # and release version as environment variables.
+    # Steps used by the mobile-release-* workflows. The auto-release worker
+    # starts those builds through the Codemagic API and passes the commit and
+    # release version as environment variables. A build started by hand in
+    # Codemagic gets none of them, so it builds the commit Codemagic cloned and
+    # uses today's UTC date as the version.
     - &checkout_release_target
-      name: Check out the commit auto-release requested
+      name: Check out the commit to release
       working_directory: .
       script: |
         set -euo pipefail
-        : "${MOBILE_REQUEST_ID:?required}"
-        : "${MOBILE_TARGET_SHA:?required}"
-        : "${MOBILE_RELEASE_VERSION:?required}"
+        # The .00 counter of a manual build is only logged; the stores never
+        # see it.
+        MOBILE_REQUEST_ID="${MOBILE_REQUEST_ID:-manual-$CM_BUILD_ID}"
+        MOBILE_TARGET_SHA="${MOBILE_TARGET_SHA:-$CM_COMMIT}"
+        MOBILE_RELEASE_VERSION="${MOBILE_RELEASE_VERSION:-$(date -u +%y.%m.%d).00}"
         if [[ ! "$MOBILE_TARGET_SHA" =~ ^[0-9a-f]{40}$ ]]; then
           echo "MOBILE_TARGET_SHA must be a full lowercase 40-character SHA" >&2
           exit 1
@@ -175,7 +179,8 @@ definitions:
         echo "Using app version: ${MOBILE_RELEASE_VERSION%.*}"
         printf 'MOBILE_REQUEST_ID=%s\nMOBILE_TARGET_SHA=%s\nMOBILE_RELEASE_VERSION=%s\n' \
           "$MOBILE_REQUEST_ID" "$MOBILE_TARGET_SHA" "$MOBILE_RELEASE_VERSION"
-        # Codemagic clones the branch tip; build the exact commit auto-release sent.
+        # Codemagic clones the branch tip; build the exact commit auto-release
+        # sent. For a manual build this is the commit already checked out.
         git fetch --no-tags origin "$MOBILE_TARGET_SHA"
         git checkout --detach "$MOBILE_TARGET_SHA"
         test "$(git rev-parse HEAD)" = "$MOBILE_TARGET_SHA"
@@ -289,14 +294,16 @@ workflows:
     artifacts:
       - android/app/build/outputs/**/*.apk
 
-  # Started only by the auto-release mobile worker. Each release target triggers
-  # four builds, one per (platform, variant):
+  # Started by the auto-release mobile worker, or by hand with Start new build in
+  # Codemagic (pick the branch, no variables needed). Each auto-release target
+  # triggers four builds, one per (platform, variant):
   #   CODEMAGIC_WORKFLOW_ID_IOS_DEV      -> mobile-release-ios-dev
   #   CODEMAGIC_WORKFLOW_ID_IOS_PROD     -> mobile-release-ios-prod
   #   CODEMAGIC_WORKFLOW_ID_ANDROID_DEV  -> mobile-release-android-dev
   #   CODEMAGIC_WORKFLOW_ID_ANDROID_PROD -> mobile-release-android-prod
-  # The yy.mm.dd version comes from auto-release; the build number is the
-  # store's latest build number plus one (see the apply_release_* steps). iOS variants
+  # The yy.mm.dd version comes from auto-release (today's UTC date for a manual
+  # build); the build number is the store's latest build number plus one (see
+  # the apply_release_* steps). iOS variants
   # upload the signed .ipa to TestFlight (dev and prod app records) but never
   # submit for App Store review. Android variants upload the signed .aab to the
   # Google Play internal track.
