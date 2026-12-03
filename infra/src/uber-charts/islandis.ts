@@ -174,7 +174,10 @@ const cmsImporterEnergyGrantImport = cmsImporterEnergyFundImportSetup()
 const cmsImporterFsreBuildingsImport = cmsImporterFsreBuildingsImportSetup()
 const cmsImporterWebSitemapImport = cmsImporterWebSitemapImportSetup()
 const cmsImporterCmsCleanup = cmsImporterCmsCleanupSetup()
-const cmsImporterMyPagesNotion = cmsImporterMyPagesNotionSetup()
+const cmsImporterMyPagesNotion = cmsImporterMyPagesNotionSetup({
+  api,
+  servicePortal,
+})
 
 const storybook = storybookSetup({})
 

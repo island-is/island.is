@@ -30,6 +30,7 @@ grantNamespaces:
   - 'islandis'
   - 'user-notification'
   - 'identity-server'
+  - 'cms-importer'
   - 'envoy-gateway-internal'
   - 'envoy-gateway-external'
 grantNamespacesEnabled: true

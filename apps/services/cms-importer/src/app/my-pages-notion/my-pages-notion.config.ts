@@ -4,7 +4,8 @@ import { defineConfig } from '@island.is/nest/config'
 
 const MyPagesNotionConfigSchema = z.object({
   notionApiKey: z.string(),
-  myPagesBaseUrl: z.string(),
+  myPagesNavigationUrl: z.string(),
+  myPagesPublicUrl: z.string(),
   graphqlUrl: z.string(),
   pageListDataSourceId: z.string(),
   changeHistoryDataSourceId: z.string(),
@@ -15,13 +16,17 @@ export const MyPagesNotionConfig = defineConfig({
   schema: MyPagesNotionConfigSchema,
   load: (env) => ({
     notionApiKey: env.required('MY_PAGES_NOTION_IMPORT_API_KEY', ''),
-    myPagesBaseUrl: env.required(
-      'MY_PAGES_BASE_URL',
+    myPagesNavigationUrl: env.required(
+      'MY_PAGES_NAVIGATION_URL',
+      'http://localhost:4300/navigation.json',
+    ),
+    myPagesPublicUrl: env.required(
+      'MY_PAGES_PUBLIC_URL',
       'https://beta.dev01.devland.is/minarsidur',
     ),
     graphqlUrl: env.required(
       'GRAPHQL_API_URL',
-      'https://beta.dev01.devland.is/api/graphql',
+      'https://island.is/api/graphql',
     ),
     pageListDataSourceId: env.required(
       'NOTION_PAGE_LIST_DATA_SOURCE_ID',

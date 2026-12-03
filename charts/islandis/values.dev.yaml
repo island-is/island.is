@@ -328,6 +328,7 @@ api:
     - 'services-payments'
     - 'payments'
     - 'contentful-apps'
+    - 'cms-importer'
     - 'envoy-gateway-external'
   grantNamespacesEnabled: true
   healthCheck:
@@ -1187,9 +1188,10 @@ cms-importer-my-pages-notion:
   enabled: true
   env:
     DD_TRACE_DISABLED_INSTRUMENTATIONS: 'fetch'
-    GRAPHQL_API_URL: 'https://beta.dev01.devland.is/api/graphql'
+    GRAPHQL_API_URL: 'http://api.islandis.svc.cluster.local/api/graphql'
     LOG_LEVEL: 'info'
-    MY_PAGES_BASE_URL: 'https://beta.dev01.devland.is/minarsidur'
+    MY_PAGES_NAVIGATION_URL: 'http://service-portal.service-portal.svc.cluster.local/minarsidur/navigation.json'
+    MY_PAGES_PUBLIC_URL: 'https://beta.dev01.devland.is/minarsidur'
     NODE_OPTIONS: '--max-old-space-size=230 --enable-source-maps -r dd-trace/init'
     NOTION_CHANGE_HISTORY_DATA_SOURCE_ID: 'c115a767-01d6-8356-b77b-87b53d37055c'
     NOTION_PAGE_LIST_DATA_SOURCE_ID: '6b05a767-01d6-8370-b306-87daa93604cc'
@@ -2698,6 +2700,7 @@ service-portal:
     - 'islandis'
     - 'user-notification'
     - 'identity-server'
+    - 'cms-importer'
     - 'envoy-gateway-internal'
     - 'envoy-gateway-external'
   grantNamespacesEnabled: true
@@ -2910,6 +2913,7 @@ service-portal-metrics:
     - 'islandis'
     - 'user-notification'
     - 'identity-server'
+    - 'cms-importer'
     - 'envoy-gateway-internal'
     - 'envoy-gateway-external'
   grantNamespacesEnabled: true

@@ -32,12 +32,12 @@ const richText = (content: string) =>
 
 const pageListProperties = (
   page: DesiredPage,
-  myPagesBaseUrl: string,
+  myPagesPublicUrl: string,
   status: 'Virk' | 'Fjarlægt',
 ) => ({
   Heiti: { title: richText(page.label) },
   Slóð: { rich_text: richText(page.path) },
-  Hlekkur: { url: `${myPagesBaseUrl}${page.path}` },
+  Hlekkur: { url: `${myPagesPublicUrl}${page.path}` },
   Flokkur: { select: page.category === '' ? null : { name: page.category } },
   Staða: { select: { name: status } },
   Þýðingarlykill: { rich_text: richText(page.translationKey ?? '') },
@@ -74,9 +74,7 @@ export class MyPagesNotionService {
   ) {}
 
   private async fetchNavigation(): Promise<NavigationNode> {
-    const response = await fetch(
-      `${this.config.myPagesBaseUrl}/navigation.json`,
-    )
+    const response = await fetch(this.config.myPagesNavigationUrl)
     if (!response.ok)
       throw new Error(`navigation.json request failed: ${response.status}`)
     const navigation: NavigationNode = await response.json()
@@ -174,13 +172,17 @@ export class MyPagesNotionService {
       if (row.kind === 'create') {
         await this.notion.createPage(
           this.config.pageListDataSourceId,
-          pageListProperties(row.page, this.config.myPagesBaseUrl, 'Virk'),
+          pageListProperties(row.page, this.config.myPagesPublicUrl, 'Virk'),
         )
         counts.created += 1
       } else if (row.kind === 'update') {
         await this.notion.updatePage(
           row.pageId,
-          pageListProperties(row.page, this.config.myPagesBaseUrl, row.status),
+          pageListProperties(
+            row.page,
+            this.config.myPagesPublicUrl,
+            row.status,
+          ),
         )
         if (events.some((event) => event.type === 'Fært')) counts.moved += 1
         else if (events.some((event) => event.type === 'Endurvakið'))

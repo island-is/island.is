@@ -700,5 +700,6 @@ export const serviceSetup = (services: {
       'services-payments',
       'payments',
       'contentful-apps',
+      'cms-importer',
     )
 }
