@@ -1,0 +1,15 @@
+{
+  "applicationType": "ExampleCommonActions",
+  "name": "Reference data fails",
+  "description": "Example (error): the getReferenceData provider fails with a 500 so you can see how the prerequisites step handles a failed data provider. Other providers run for real.",
+  "actions": {
+    "getReferenceData": {
+      "success": false,
+      "error": {
+        "title": "Mocked failure",
+        "summary": "The reference data service is unavailable (mock scenario)",
+        "statusCode": 500
+      }
+    }
+  }
+}

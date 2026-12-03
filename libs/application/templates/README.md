@@ -49,6 +49,11 @@ Please note that messages can sometimes take several minutes to make their way t
 
 Finally here is a link to the [HNIPP section on devland](https://docs.devland.is/products/notifications-hnipp)
 
+## Mocking data providers locally
+
+To fake `externalData` for a template, or to approve a step as an agency, see
+[the application mock tools](../docs/mock-system/README.md).
+
 ## Mocking XROAD endpoints with Mockoon for templates
 
 ### Prerequisites
