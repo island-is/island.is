@@ -106,19 +106,12 @@ describe('public prosecution appealed case list', () => {
   //
   // The reviewer is named in several places once the heightened-security
   // exemption is counted, so this asks the question structurally instead:
-  // which lists *require* being the reviewer as a membership rule of their
-  // own. Both review lists do; the appealed list must not.
+  // whether the list *requires* being the reviewer as a membership rule of its
+  // own. It must not. That the two review lists do require the case to be this
+  // user's to review is pinned in caseTable.publicProsecutionReviewLists.spec.ts.
   it('does not require this user to be the reviewer, unlike the review lists', () => {
     const reviewerTerm = { indictment_reviewer_id: publicProsecutionUser.id }
 
-    expect(
-      membershipTerms(CaseTableType.PUBLIC_PROSECUTION_INDICTMENTS_IN_REVIEW),
-    ).toContainEqual(reviewerTerm)
-    // Both review lists, not just the first: a regression in either one leaks
-    // another prosecutor's appealed case into this user's review work.
-    expect(
-      membershipTerms(CaseTableType.PUBLIC_PROSECUTION_INDICTMENTS_REVIEWED),
-    ).toContainEqual(reviewerTerm)
     expect(
       membershipTerms(CaseTableType.PUBLIC_PROSECUTION_INDICTMENTS_APPEALED),
     ).not.toContainEqual(reviewerTerm)
@@ -308,6 +301,21 @@ describe('public prosecution appealed case list', () => {
     expect(sql).toContain(
       '"Case"."appeal_prosecutor_id" AS "appealProsecutorId"',
     )
+  })
+
+  // Outside the court of appeals a confirmed appeal reads as one still in
+  // progress, so the list must not tell the states apart: nothing about the
+  // verdict appeal's state decides whether a case is on it.
+  it('does not select on the state of the verdict appeal', async () => {
+    const sql = flat(
+      await sqlForTableRows(
+        CaseTableType.PUBLIC_PROSECUTION_INDICTMENTS_APPEALED,
+        publicProsecutionUser,
+      ),
+    )
+
+    expect(sql).not.toMatch(/"verdictAppealCase"\."appeal_state" (=|IN)/)
+    expect(sql).not.toContain('READY_TO_COMPLETE')
   })
 
   // Search runs off the access options rather than the table's, so without

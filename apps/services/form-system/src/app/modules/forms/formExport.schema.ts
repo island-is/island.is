@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/shared'
+import {
+  FieldTypesEnum,
+  isApplicantDependencyParent,
+  SectionTypes,
+} from '@island.is/form-system/shared'
 
 const language = z
   .object({ is: z.string(), en: z.string().optional() })
@@ -14,6 +18,14 @@ const field = node.extend({
   fieldType: z
     .string()
     .refine((value) => Object.values(FieldTypesEnum).includes(value)),
+  informationText: language.nullish(),
+  tooltip: language.nullish(),
+  fieldSettings: z
+    .object({
+      subLabel: language.nullish(),
+    })
+    .passthrough()
+    .nullish(),
   list: z.array(listItem).nullish(),
 })
 const screen = node.extend({
@@ -32,7 +44,7 @@ const section = node.extend({
 
 export const formExportSchema = z.object({
   format: z.literal('island.is/form-system'),
-  version: z.literal(1),
+  version: z.literal(2),
   form: node.extend({
     name: language,
     slug: z.string().nullish(),
@@ -40,7 +52,10 @@ export const formExportSchema = z.object({
     dependencies: z
       .array(
         z.object({
-          parentProp: z.string().uuid(),
+          parentProp: z
+            .string()
+            .uuid()
+            .or(z.string().refine(isApplicantDependencyParent)),
           childProps: z.array(z.string().uuid()),
           isSelected: z.boolean(),
         }),

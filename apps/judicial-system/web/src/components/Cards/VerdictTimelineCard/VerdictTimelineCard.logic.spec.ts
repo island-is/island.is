@@ -4,6 +4,8 @@ import type {
   User,
 } from '@island.is/judicial-system-web/src/graphql/schema'
 import {
+  AppealCaseState,
+  AppealEventType,
   CaseIndictmentRulingDecision,
   CaseState,
   CaseType,
@@ -19,7 +21,9 @@ import {
 import {
   canRegisterVerdictAppeal,
   canWithdrawVerdictAppeal,
+  isAcquittedByPublicProsecutionOffice,
   isAfterVerdictAppealDeadline,
+  isAppealVerdictInEffectForDefendant,
   withAppealDefender,
 } from './VerdictTimelineCard.logic'
 
@@ -320,6 +324,136 @@ describe('VerdictTimelineCard.logic', () => {
       expect(withAppealDefender('Dómfelldi áfrýjaði 16.08.2026', null)).toBe(
         'Dómfelldi áfrýjaði 16.08.2026',
       )
+    })
+  })
+
+  describe('the verdict that counts for a defendant', () => {
+    const appealedBy = (defendantId: string, userRole: UserRole) => ({
+      id: `event_${defendantId}_${userRole}`,
+      created: '2026-09-01T10:00:00.000Z',
+      eventType: AppealEventType.APPEALED,
+      defendantId,
+      userRole,
+    })
+
+    const withAppeal = (
+      appealState: AppealCaseState,
+      appealEventLogs = [appealedBy('defendant_id', UserRole.DEFENDER)],
+    ) =>
+      completedCase({
+        verdictAppealCase: { id: 'appeal_id', appealState, appealEventLogs },
+      })
+
+    const defendant = (
+      districtAcquitted: boolean,
+      appealAcquitted?: boolean,
+    ): Defendant =>
+      servedDefendant({
+        verdict: {
+          id: 'verdict_id',
+          isAcquittedByPublicProsecutionOffice: districtAcquitted,
+        },
+        appealVerdicts:
+          appealAcquitted === undefined
+            ? []
+            : [
+                {
+                  id: 'appeal_verdict_id',
+                  isAcquittedByPublicProsecutionOffice: appealAcquitted,
+                },
+              ],
+      })
+
+    it('is the district court verdict without a verdict appeal', () => {
+      expect(
+        isAppealVerdictInEffectForDefendant(completedCase(), defendant(true)),
+      ).toBe(false)
+      expect(
+        isAcquittedByPublicProsecutionOffice(completedCase(), defendant(true)),
+      ).toBe(true)
+    })
+
+    it.each([
+      AppealCaseState.APPEALED,
+      AppealCaseState.RECEIVED,
+      AppealCaseState.WITHDRAWN,
+    ])('is the district court verdict while the appeal is %s', (state) => {
+      expect(
+        isAcquittedByPublicProsecutionOffice(
+          withAppeal(state),
+          defendant(true, false),
+        ),
+      ).toBe(true)
+    })
+
+    it('is the court of appeals verdict for an appellant of a completed appeal', () => {
+      const workingCase = withAppeal(AppealCaseState.COMPLETED)
+
+      expect(
+        isAppealVerdictInEffectForDefendant(workingCase, defendant(false)),
+      ).toBe(true)
+      expect(
+        isAcquittedByPublicProsecutionOffice(
+          workingCase,
+          defendant(false, true),
+        ),
+      ).toBe(true)
+      expect(
+        isAcquittedByPublicProsecutionOffice(
+          workingCase,
+          defendant(true, false),
+        ),
+      ).toBe(false)
+    })
+
+    it('counts a defendant appealed against by the prosecution', () => {
+      expect(
+        isAcquittedByPublicProsecutionOffice(
+          withAppeal(AppealCaseState.COMPLETED, [
+            appealedBy('defendant_id', UserRole.PROSECUTOR),
+          ]),
+          defendant(false, true),
+        ),
+      ).toBe(true)
+    })
+
+    it('reads no acquittal before the court of appeals verdict is recorded', () => {
+      expect(
+        isAcquittedByPublicProsecutionOffice(
+          withAppeal(AppealCaseState.COMPLETED),
+          defendant(true),
+        ),
+      ).toBe(false)
+    })
+
+    it('keeps the district court verdict for a co-defendant not party to the appeal', () => {
+      const workingCase = withAppeal(AppealCaseState.COMPLETED, [
+        appealedBy('other_defendant_id', UserRole.DEFENDER),
+      ])
+
+      expect(
+        isAppealVerdictInEffectForDefendant(workingCase, defendant(true)),
+      ).toBe(false)
+      expect(
+        isAcquittedByPublicProsecutionOffice(workingCase, defendant(true)),
+      ).toBe(true)
+    })
+
+    it('keeps the district court verdict for a defendant who withdrew', () => {
+      const workingCase = withAppeal(AppealCaseState.COMPLETED, [
+        appealedBy('defendant_id', UserRole.DEFENDER),
+        {
+          id: 'withdrawn',
+          created: '2026-09-02T10:00:00.000Z',
+          eventType: AppealEventType.APPEAL_WITHDRAWN,
+          defendantId: 'defendant_id',
+          userRole: UserRole.DEFENDER,
+        },
+      ])
+
+      expect(
+        isAcquittedByPublicProsecutionOffice(workingCase, defendant(true)),
+      ).toBe(true)
     })
   })
 })

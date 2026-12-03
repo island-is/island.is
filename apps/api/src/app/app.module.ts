@@ -44,6 +44,7 @@ import {
 } from '@island.is/api/domains/email-signup'
 import { EndorsementSystemModule } from '@island.is/api/domains/endorsement-system'
 import { EnergyFundsServiceModule } from '@island.is/api/domains/energy-funds'
+import { EstatesModule } from '@island.is/api/domains/estates'
 import { FarmersModule } from '@island.is/api/domains/farmers'
 import { FeatureFlagsApiModule } from '@island.is/api/domains/feature-flags'
 import { FileUploadModule } from '@island.is/api/domains/file-upload'
@@ -68,6 +69,7 @@ import { IdentityModule } from '@island.is/api/domains/identity'
 import { LicenseServiceModule } from '@island.is/api/domains/license-service'
 import { OfficialJournalOfIcelandModule } from '@island.is/api/domains/official-journal-of-iceland'
 import { DirectorateOfEqualityApplicationModule } from '@island.is/api/domains/directorate-of-equality-application'
+import { DirectorateOfEqualityModule } from '@island.is/api/domains/directorate-of-equality'
 import { OfficialJournalOfIcelandApplicationModule } from '@island.is/api/domains/official-journal-of-iceland-application'
 import { MortgageCertificateModule } from '@island.is/api/domains/mortgage-certificate'
 import { MunicipalitiesFinancialAidModule } from '@island.is/api/domains/municipalities-financial-aid'
@@ -208,11 +210,13 @@ import { NationalRegistryModule } from '@island.is/api/domains/national-registry
 import { SignatureCollectionModule } from '@island.is/api/domains/signature-collection'
 import { RskRelationshipsClientConfig } from '@island.is/clients-rsk-relationships'
 import { RskRentalDayRateClientConfig } from '@island.is/clients-rental-day-rate'
+import { RskKilometerFeeClientConfig } from '@island.is/clients/rsk/kilometer-fee'
 import { FinanceClientV2Config } from '@island.is/clients/finance-v2'
 import { FinanceClientV3Config } from '@island.is/clients/finance-v3'
 import { MMSClientConfig } from '@island.is/clients/mms'
 import { PCardClientConfig } from '@island.is/clients/p-card'
 import { DistrictCommissionersLicensesClientConfig } from '@island.is/clients/district-commissioners-licenses'
+import { EstatesClientConfig } from '@island.is/clients/estates'
 import { StatisticsClientConfig } from '@island.is/clients/statistics'
 import {
   SocialInsuranceAdministrationClientConfig,
@@ -328,6 +332,7 @@ const environment = getConfig
     }),
     LicenseServiceModule,
     DirectorateOfEqualityClientModule,
+    DirectorateOfEqualityModule,
     DirectorateOfLabourModule,
     FeatureFlagsApiModule,
     FileUploadModule,
@@ -388,6 +393,7 @@ const environment = getConfig
     }),
     RegulationsModule,
     RegulationsAdminModule,
+    EstatesModule,
     FarmersModule,
     FinanceModule,
     FinancialStatementsInaoModule,
@@ -447,6 +453,7 @@ const environment = getConfig
         DirectorateOfEqualityClientConfig,
         DirectorateOfEqualityStatisticsClientConfig,
         DistrictCommissionersLicensesClientConfig,
+        EstatesClientConfig,
         AdrAndMachineLicenseClientConfig,
         ShipRegistryClientV2Config,
         ShipRegistryClientConfig,
@@ -525,6 +532,7 @@ const environment = getConfig
         IcelandicGovernmentInstitutionVacanciesClientConfig,
         RskRelationshipsClientConfig,
         RskRentalDayRateClientConfig,
+        RskKilometerFeeClientConfig,
         AircraftRegistryClientConfig,
         HousingBenefitCalculatorClientConfig,
         MMSClientConfig,

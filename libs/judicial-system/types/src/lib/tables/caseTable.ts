@@ -4,11 +4,13 @@ import {
   courtOfAppealsCasesInProgress,
   courtOfAppealsVerdictAppealsCompleted,
   courtOfAppealsVerdictAppealsInProgress,
+  courtOfAppealsVerdictAppealsReadyToComplete,
 } from './caseTables/courtOfAppeals'
 import {
   defenceIndictmentsAppealed,
   defenceIndictmentsCompleted,
   defenceIndictmentsInProgress,
+  defenceIndictmentsVerdictAppealed,
   defenceRequestCasesAppealed,
   defenceRequestCasesCompleted,
   defenceRequestCasesInProgress,
@@ -82,6 +84,8 @@ export const caseTables: Record<CaseTableType, CaseTable> = {
   COURT_OF_APPEALS_CASES_COMPLETED: courtOfAppealsCasesCompleted,
   COURT_OF_APPEALS_VERDICT_APPEALS_IN_PROGRESS:
     courtOfAppealsVerdictAppealsInProgress,
+  COURT_OF_APPEALS_VERDICT_APPEALS_READY_TO_COMPLETE:
+    courtOfAppealsVerdictAppealsReadyToComplete,
   COURT_OF_APPEALS_VERDICT_APPEALS_COMPLETED:
     courtOfAppealsVerdictAppealsCompleted,
   DISTRICT_COURT_REQUEST_CASES_IN_PROGRESS: districtCourtRequestCasesInProgress,
@@ -138,5 +142,6 @@ export const caseTables: Record<CaseTableType, CaseTable> = {
   DEFENCE_REQUEST_CASES_COMPLETED: defenceRequestCasesCompleted,
   DEFENCE_INDICTMENTS_IN_PROGRESS: defenceIndictmentsInProgress,
   DEFENCE_INDICTMENTS_APPEALED: defenceIndictmentsAppealed,
+  DEFENCE_INDICTMENTS_VERDICT_APPEALED: defenceIndictmentsVerdictAppealed,
   DEFENCE_INDICTMENTS_COMPLETED: defenceIndictmentsCompleted,
 }

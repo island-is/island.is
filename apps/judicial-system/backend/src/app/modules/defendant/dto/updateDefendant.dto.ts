@@ -11,6 +11,7 @@ import {
 import { ApiPropertyOptional } from '@nestjs/swagger'
 
 import {
+  AppealVerdictReviewDecision,
   DefendantPlea,
   DefenderChoice,
   Gender,
@@ -132,6 +133,9 @@ export class UpdateDefendantDto {
    * appeal arriving by letter; the court of appeals may replace them, waive
    * counsel, and confirms whoever stands at the end.
    *
+   * Citizen CoA wish (requestedAppealDefender*) is written only via the
+   * mailbox internal update path, not through this court/staff DTO.
+   *
    * Separate from the district court fields above and never written back to
    * them: who defended at the district court is a fact about that proceeding.
    **********/
@@ -205,6 +209,11 @@ export class UpdateDefendantDto {
   @IsEnum(IndictmentCaseReviewDecision)
   @ApiPropertyOptional({ enum: IndictmentCaseReviewDecision })
   readonly indictmentReviewDecision?: IndictmentCaseReviewDecision
+
+  @IsOptional()
+  @IsEnum(AppealVerdictReviewDecision)
+  @ApiPropertyOptional({ enum: AppealVerdictReviewDecision })
+  readonly appealVerdictReviewDecision?: AppealVerdictReviewDecision
 
   // Whether a changed review decision should also file or withdraw the
   // prosecution's verdict appeal. Set by the API, which reads the

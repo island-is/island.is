@@ -205,6 +205,72 @@ describe('DefendantInfo', () => {
       })
     })
 
+    test('should return acquitted tag from the verdict that counts', () => {
+      const tag = getDefendantTagConfig({
+        verdict: {
+          isAcquittedByPublicProsecutionOffice: false,
+          defendantHasRequestedAppeal: false,
+          isDefaultJudgement: false,
+        },
+        isAcquittedByPublicProsecutionOffice: true,
+        isPublicProsecutionOffice: true,
+      })
+
+      expect(tag).toStrictEqual({
+        key: 'acquitted',
+        label: 'Sýknudómur',
+        variant: 'darkerBlue',
+      })
+    })
+
+    test('should ignore the district court acquittal when the verdict that counts is not acquitted', () => {
+      const tag = getDefendantTagConfig({
+        verdict: {
+          isAcquittedByPublicProsecutionOffice: true,
+          defendantHasRequestedAppeal: false,
+          isDefaultJudgement: false,
+        },
+        isAcquittedByPublicProsecutionOffice: false,
+        isPublicProsecutionOffice: true,
+        indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
+      })
+
+      expect(tag).toStrictEqual({
+        key: 'verdict',
+        label: 'Dómur',
+        variant: 'darkerBlue',
+      })
+    })
+
+    test('should not return acquitted tag from the verdict that counts for other users', () => {
+      const tag = getDefendantTagConfig({
+        verdict: {
+          isAcquittedByPublicProsecutionOffice: false,
+          defendantHasRequestedAppeal: false,
+          isDefaultJudgement: false,
+        },
+        isAcquittedByPublicProsecutionOffice: true,
+        isPublicProsecutionOffice: false,
+        indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
+      })
+
+      expect(tag).toStrictEqual({
+        key: 'verdict',
+        label: 'Dómur',
+        variant: 'darkerBlue',
+      })
+    })
+
+    test('should return no acquitted tag without a verdict', () => {
+      const tag = getDefendantTagConfig({
+        verdict: null,
+        isAcquittedByPublicProsecutionOffice: true,
+        isPublicProsecutionOffice: true,
+      })
+
+      expect(tag).toBeNull()
+    })
+
     test('should return appeal requested tag for public prosecution users', () => {
       const tag = getDefendantTagConfig({
         verdict: {
