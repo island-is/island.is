@@ -174,7 +174,15 @@ const renderScreen = (
   const section = { sectionType: SectionTypes.INPUT, isCompleted: false }
   jest.mocked(useApplicationContext).mockReturnValue({
     state: {
-      currentScreen: { data: { id: 'screen', isMulti, multiMax: 3, fields } },
+      currentScreen: {
+        data: {
+          id: 'screen',
+          name: { is: 'Skref' },
+          isMulti,
+          multiMax: 3,
+          fields,
+        },
+      },
       currentSection: { index: 0, data: section },
       sections: [section],
       application: {
@@ -415,7 +423,11 @@ it('repopulates cleared real estate on reopening the screen, not while editing',
 it('blocks forward navigation after a POPULATE failure and retries only on a new screen visit', async () => {
   notifyExternal
     .mockResolvedValueOnce({
-      data: { notifyFormSystemExternalSystem: { operationSuccessful: false } },
+      data: {
+        notifyFormSystemExternalSystem: {
+          operationSuccessful: false,
+        },
+      },
     })
     .mockResolvedValueOnce({
       data: {
@@ -438,7 +450,24 @@ it('blocks forward navigation after a POPULATE failure and retries only on a new
     'service',
   )
 
-  await screen.findByRole('alert')
+  const [screenAlert, fieldAlert] = await screen.findAllByRole('alert')
+  const heading = screen.getByText('Skref')
+  expect(screenAlert.compareDocumentPosition(heading)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+  expect(heading.compareDocumentPosition(fieldAlert)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+  expect(fieldAlert.textContent).toBe(
+    'Ekki tókst að sækja gögn fyrir þennan reit.',
+  )
+  expect(screenAlert.getAttribute('data-type')).toBe('error')
+  expect(fieldAlert.getAttribute('data-type')).toBe('warning')
+  expect(screenAlert.textContent).toContain(
+    'Ekki tókst að sækja öll gögn fyrir þetta skref.',
+  )
+  expect(screenAlert.textContent).toContain('Reyndu að endurhlaða síðunni')
+  expect(screenAlert.textContent).toContain('island@island.is')
   expect(
     screen.getByTestId('population-error').getAttribute('data-has-error'),
   ).toBe('true')
@@ -460,8 +489,35 @@ it('blocks forward navigation after a POPULATE failure and retries only on a new
       screen.getByTestId('population-error').getAttribute('data-has-error'),
     ).toBe('false')
     expect(screen.getByText('marked:0')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
   expect(notifyExternal).toHaveBeenCalledTimes(2)
+})
+
+it('shows one screen error when multiple fields fail to populate', async () => {
+  notifyExternal
+    .mockRejectedValueOnce(new Error('Provider request failed'))
+    .mockResolvedValueOnce({
+      data: { notifyFormSystemExternalSystem: { operationSuccessful: false } },
+    })
+  renderScreen(
+    false,
+    ['first', 'second'].map((id) => ({
+      ...field(id, false),
+      fieldType: 'TEXTBOX',
+      fieldSettings: { shouldPopulate: true },
+    })),
+    undefined,
+    'service',
+  )
+
+  await waitFor(() => {
+    expect(
+      screen
+        .getAllByRole('alert')
+        .map((alert) => alert.getAttribute('data-type')),
+    ).toEqual(['error', 'warning', 'warning'])
+  })
 })
 
 it('renders only the matching repeated dependent row while retaining standalone dependents', () => {

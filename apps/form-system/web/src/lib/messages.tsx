@@ -6,6 +6,12 @@ export const m = defineMessages({
     defaultMessage: 'Ekki tókst að sækja gögn fyrir þennan reit.',
     description: 'Error when populating an application field fails',
   },
+  screenPopulateFailed: {
+    id: 'form.system:screenPopulateFailed',
+    defaultMessage: 'Ekki tókst að sækja öll gögn fyrir þetta skref.',
+    description:
+      'Screen error when one or more application fields fail to populate',
+  },
   loginMessage: {
     id: 'form.system:loginLoading',
     defaultMessage: 'Er að vinna í innskráningu',

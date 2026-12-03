@@ -1919,15 +1919,27 @@ export class ApplicationsService {
           form.submissionServiceUrl,
         )
         if (!response.operationSuccessful || response.screenError?.hasError) {
+          if (response.screenError?.hasError) {
+            this.logger.error(
+              `Failed to populate field '${field.id}' for application '${application.id}'`,
+            )
+            return {
+              operationSuccessful: false,
+              screenError: response.screenError,
+            }
+          }
           throw new BadGatewayException('POPULATE service request failed')
         }
         payload = response.population
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, 500))
       }
       return parsePopulation(payload, field.fieldType)
     }
 
     if (usesTransientPopulationOptions(field)) {
-      const { items } = await fetchPopulation()
+      const population = await fetchPopulation()
+      if (!('items' in population)) return population
       const answer = field.values?.[0]
       const values = answer
         ? [answer]
@@ -1962,7 +1974,7 @@ export class ApplicationsService {
       return {
         operationSuccessful: true,
         screen: { ...screen, fields: [{ ...field, values }] },
-        populationOptions: items.map((option) => ({
+        populationOptions: population.items.map((option) => ({
           json: option.value,
           displayMetadata: option.displayMetadata,
           isSelected: option.isSelected,
@@ -1990,11 +2002,12 @@ export class ApplicationsService {
       let rows = await loadValues()
       if (hasSavedValues(rows)) return rows
 
-      const { items } = await fetchPopulation()
+      const population = await fetchPopulation()
+      if (!('items' in population)) return population
       const entries: {
         json: ValueType
         displayMetadata: DisplayMetadataDto
-      }[] = items.map(({ value, displayMetadata }) => ({
+      }[] = population.items.map(({ value, displayMetadata }) => ({
         json:
           field.fieldType === FieldTypesEnum.FILE
             ? { ...value, s3Key: [] }
@@ -2034,6 +2047,7 @@ export class ApplicationsService {
         }),
       )
     })
+    if (!Array.isArray(values)) return values
     return {
       operationSuccessful: true,
       screen: {

@@ -67,6 +67,10 @@ export function getLocalPopulationMock(
       return {
         items: [{ value: { nationalId: '0101302399', name: 'Dæmi Dæmason' } }],
       }
+    case FieldTypesEnum.MESSAGE:
+      return {
+        items: [{ value: { text: 'Þetta eru sýniskilaboð.' } }],
+      }
     case FieldTypesEnum.ASSETS:
       return {
         items: [

@@ -70,6 +70,7 @@ describe('ApplicationsService POPULATE', () => {
     const service = Object.assign(
       Object.create(ApplicationsService.prototype),
       {
+        logger: { error: jest.fn() },
         applicationModel: {
           findByPk: jest.fn().mockResolvedValue(application),
         },
@@ -287,11 +288,34 @@ describe('ApplicationsService POPULATE', () => {
     expect(sendNotification).not.toHaveBeenCalled()
   })
 
+  it.each([FieldTypesEnum.FILE, FieldTypesEnum.DROPDOWN_LIST])(
+    'returns the provider screen error without saving values for %s',
+    async (fieldType) => {
+      const { run, create, sendNotification } = setup(undefined, fieldType)
+      const screenError = {
+        hasError: true,
+        title: { is: 'Villa', en: 'Error' },
+        message: { is: 'Reyndu síðar', en: 'Try again later' },
+      }
+      sendNotification.mockResolvedValueOnce({
+        operationSuccessful: false,
+        screenError,
+      })
+
+      await expect(run()).resolves.toEqual({
+        operationSuccessful: false,
+        screenError,
+      })
+      expect(create).not.toHaveBeenCalled()
+    },
+  )
+
   it.each([
     [
       FieldTypesEnum.NATIONAL_ID,
       [{ nationalId: '0101302399', name: 'Dæmi Dæmason' }],
     ],
+    [FieldTypesEnum.MESSAGE, [{ text: 'Þetta eru sýniskilaboð.' }]],
     [
       FieldTypesEnum.ASSETS,
       [
@@ -332,9 +356,14 @@ describe('ApplicationsService POPULATE', () => {
         NODE_ENV: 'development',
         name: 'local',
       })
+      jest.useFakeTimers()
       try {
-        const { run, sendNotification } = setup(undefined, fieldType)
-        const result = await run()
+        const { run, create, sendNotification } = setup(undefined, fieldType)
+        const pending = run()
+        await jest.advanceTimersByTimeAsync(499)
+        expect(create).not.toHaveBeenCalled()
+        await jest.advanceTimersByTimeAsync(1)
+        const result = await pending
         const localizedText = {
           is: expect.stringMatching(/\S/),
           en: expect.stringMatching(/\S/),
@@ -355,6 +384,7 @@ describe('ApplicationsService POPULATE', () => {
         )
         expect(sendNotification).not.toHaveBeenCalled()
       } finally {
+        jest.useRealTimers()
         env.restore()
       }
     },
@@ -366,6 +396,7 @@ describe('ApplicationsService POPULATE', () => {
       NODE_ENV: 'development',
       name: 'local',
     })
+    jest.useFakeTimers()
     try {
       const { run, create, sendNotification } = setup(
         undefined,
@@ -373,7 +404,9 @@ describe('ApplicationsService POPULATE', () => {
         ApplicantTypesEnum.INDIVIDUAL,
         true,
       )
-      const result = await run()
+      const pending = run()
+      await jest.advanceTimersByTimeAsync(500)
+      const result = await pending
       expect(
         result.populationOptions?.map((option) => option.isSelected),
       ).toEqual([true, undefined, undefined])
@@ -388,6 +421,7 @@ describe('ApplicationsService POPULATE', () => {
       expect(create).not.toHaveBeenCalled()
       expect(sendNotification).not.toHaveBeenCalled()
     } finally {
+      jest.useRealTimers()
       env.restore()
     }
   })

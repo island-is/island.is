@@ -93,7 +93,9 @@ export const Field = ({ field, valueIndex = 0, groupNumber }: Props) => {
   if (populatedItems.length) {
     return (
       <Box marginTop={4}>
-        <FieldInformation item={field} informationOnly />
+        {field.fieldType !== FieldTypesEnum.MESSAGE && (
+          <FieldInformation item={field} informationOnly />
+        )}
         {populatedItems.map(({ value, index }) => {
           const item = populatedItemField(field, index)
           const label = item.name?.[lang]

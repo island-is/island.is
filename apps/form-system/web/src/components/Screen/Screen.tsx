@@ -16,6 +16,7 @@ import {
   Text,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
+import { Markdown } from '@island.is/shared/components'
 import { ComponentProps, Fragment, useEffect, useMemo, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { useApplicationContext } from '../../context/ApplicationProvider'
@@ -46,6 +47,9 @@ export const Screen = () => {
     [currentScreen?.data?.fields],
   )
   const population = usePopulateFields(visibleFields)
+  const hasPopulationError = visibleFields.some(
+    (field) => population.statusFor(field) === 'failed',
+  )
 
   const [numberOfItems, setNumberOfItems] = useState(1)
   const multisetFields = isMulti
@@ -211,7 +215,7 @@ export const Screen = () => {
       return (
         <Box marginTop={4}>
           <AlertMessage
-            type="error"
+            type="warning"
             title={formatMessage(webMessages.populateFailed)}
           />
         </Box>
@@ -296,7 +300,7 @@ export const Screen = () => {
         span={['12/12', '12/12', '10/12', '7/9']}
         offset={['0', '0', '1/12', '1/9']}
       >
-        {state.screenError && state.screenError.hasError && (
+        {state.screenError?.hasError && (
           <Box marginBottom={[4, 4, 5]}>
             <AlertMessage
               type="error"
@@ -305,6 +309,19 @@ export const Screen = () => {
                 <Text variant="small" whiteSpace="breakSpaces">
                   {state.screenError.message?.[lang]}
                 </Text>
+              }
+            />
+          </Box>
+        )}
+        {hasPopulationError && (
+          <Box marginBottom={[4, 4, 5]}>
+            <AlertMessage
+              type="error"
+              title={formatMessage(webMessages.screenPopulateFailed)}
+              message={
+                <Markdown>
+                  {formatMessage(webMessages.unexpectedErrorDescription)}
+                </Markdown>
               }
             />
           </Box>
@@ -351,9 +368,7 @@ export const Screen = () => {
         isPopulating={visibleFields.some(
           (field) => population.statusFor(field) === 'loading',
         )}
-        hasPopulationError={visibleFields.some(
-          (field) => population.statusFor(field) === 'failed',
-        )}
+        hasPopulationError={hasPopulationError}
         onConfirmPremises={confirmPremises}
       />
     </Box>
