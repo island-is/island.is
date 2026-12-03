@@ -13,7 +13,7 @@ import { isRunningOnEnvironment } from '@island.is/shared/utils'
  *
  * - Scenario files: `**\/mocks/*.scenario.json` under libs/application/templates.
  * - Selection: a git-ignored JSON file (default <repo root>/tmp/application-mocks.json,
- *   override with APPLICATION_MOCKS_FILE), e.g. { "ConfirmJobSearch": "eligible" }
+ *   override with APPLICATION_MOCKS_FILE), e.g. { "ExampleCommonActions": "reference-data" }
  *   (application type -> scenario id). Remove an entry (or the file) to call the real services.
  * - Both files are re-read when their mtime changes, so no restart is needed.
  */

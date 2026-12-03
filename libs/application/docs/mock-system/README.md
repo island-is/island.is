@@ -17,19 +17,19 @@ Everything here is disabled in production, staging and dev
 
 A scenario is a `*.scenario.json` file in a `mocks/` folder next to the
 template that owns the data provider, e.g.
-`libs/application/templates/vmst/confirm-job-search/mocks/`. It replaces the
+`libs/application/templates/examples/example-common-actions/mocks/`. It replaces the
 result of one or more template API actions. Actions that are not in the
 scenario run for real.
 
 ```json
 {
-  "applicationType": "ConfirmJobSearch",
-  "name": "Passes the eligibility check",
+  "applicationType": "ExampleCommonActions",
+  "name": "Reference data available",
   "description": "Free text: who this is and what is not mocked",
   "actions": {
-    "checkEligibility": {
+    "getReferenceData": {
       "success": true,
-      "response": { "isEligible": true }
+      "response": { "referenceData": { "some": "data" } }
     },
     "Namespace.failingAction": {
       "success": false,
@@ -39,7 +39,7 @@ scenario run for real.
 }
 ```
 
-- `applicationType` is the `ApplicationTypes` **value** (`ConfirmJobSearch`),
+- `applicationType` is the `ApplicationTypes` **value** (`ExampleCommonActions`),
   not the enum key.
 - Action keys are the template API's `actionId`: `namespace.action`, or just
   `action` when it has no namespace. A key that matches nothing is silently
@@ -52,8 +52,8 @@ scenario run for real.
 - Invalid scenario files are ignored with a warning in the API log.
 - Edits to scenario files are picked up without restarting the API.
 
-Examples: `libs/application/templates/vmst/confirm-job-search/mocks/`
-(`eligible`: data, `no-active-application`: error).
+Examples: `libs/application/templates/examples/example-common-actions/mocks/`
+(`reference-data`: data, `reference-data-fails`: error).
 
 ### Choosing a scenario
 
@@ -110,7 +110,7 @@ node scripts/application-dev.mjs send <applicationId> <EVENT> [--as <nationalId>
 ## `/mock-scenario` skill
 
 In Claude Code: `/mock-scenario <ApplicationType> "<persona>"`, for example
-`/mock-scenario ConfirmJobSearch "A person that passes the eligibility check"`.
+`/mock-scenario ExampleCommonActions "The reference data provider fails"`.
 
 It finds the template's data providers and their action ids, reads their
 return types and writes a scenario. It mocks as little as possible, leaves

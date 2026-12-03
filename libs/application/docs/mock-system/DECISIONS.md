@@ -19,15 +19,15 @@ Three distinct pain points:
 A **scenario** is a `*.scenario.json` file next to the template that owns the provider (`libs/application/templates/<x>/mocks/`). It holds overrides keyed by `actionId` (`namespace.action`, e.g. `NationalRegistryV3.nationalRegistry`, or just `getRentalAgreements` when the template action has no namespace), each a success (`response`) or failure (`error`).
 
 - **Hook:** `TemplateApiActionRunner.callAction`. If the active scenario for the application type has an entry for the action, that result is returned and the real call is skipped (replace mode). Actions not in the scenario run for real.
-- **Selection:** a JSON file in the **git-ignored `tmp/` folder at the repo root**: `tmp/application-mocks.json` (override with `APPLICATION_MOCKS_FILE`). Maps application type to scenario id, e.g. `{ "ConfirmJobSearch": "eligible" }`. Remove the entry (or the file) to call the real services. The API logs the file path the first time it is used.
+- **Selection:** a JSON file in the **git-ignored `tmp/` folder at the repo root**: `tmp/application-mocks.json` (override with `APPLICATION_MOCKS_FILE`). Maps application type to scenario id, e.g. `{ "ExampleCommonActions": "reference-data" }`. Remove the entry (or the file) to call the real services. The API logs the file path the first time it is used.
 - **Hot reload:** scenario files and the selection file are re-read when their mtime changes. No restart needed (a restart is needed once after the code itself changes).
 - **Placeholder:** `{{nationalId}}` in string values of a `response` is replaced with the national id the action runs for, so a scenario works for any logged-in Gervimaður.
 - **Validation:** scenario file shape is checked with zod. Invalid files log a warning and are ignored. A selected scenario id that does not exist logs a warning with the available ids.
 - **Guard:** off in production, staging and dev (`isRunningOnEnvironment`). The selection file is the opt-in.
-- **Examples:** `libs/application/templates/vmst/confirm-job-search/mocks/` (`eligible`: data; `no-active-application`: error).
+- **Examples:** `libs/application/templates/examples/example-common-actions/mocks/` (`reference-data`: data; `reference-data-fails`: error).
 - **Code:** `apps/application-system/api/src/app/modules/application/tools/applicationMockScenarios.service.ts` (+ spec).
 
-How to use: `node scripts/application-dev.mjs mock set ConfirmJobSearch eligible`, then start an application of that type. Or edit `tmp/application-mocks.json` by hand: `{ "ConfirmJobSearch": "eligible" }`.
+How to use: `node scripts/application-dev.mjs mock set ExampleCommonActions reference-data`, then start an application of that type. Or edit `tmp/application-mocks.json` by hand: `{ "ExampleCommonActions": "reference-data" }`.
 
 CLI (edits the selection file directly, no API needed; `set` validates that the scenario exists):
 
