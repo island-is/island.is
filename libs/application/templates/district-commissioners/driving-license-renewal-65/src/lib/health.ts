@@ -160,6 +160,32 @@ export const needsHealthCertificate = (
   declarationScreenAsksForHealthCertificate(answers, externalData)
 
 /**
+ * The renewal type screen asks for the certificate: the applicant chose to
+ * renew with one and the health declaration has not already asked for it. One
+ * certificate serves both, so a file uploaded on the declaration screen is not
+ * asked for again.
+ */
+export const renewalScreenAsksForHealthCertificate = (
+  answers: FormValue,
+  externalData: ExternalData,
+) =>
+  choosesRenewalType(answers, externalData) &&
+  isRenewingWithHealthCertificate(answers, externalData) &&
+  !declarationScreenAsksForHealthCertificate(answers, externalData)
+
+/**
+ * Chose to renew with a certificate after the health declaration already
+ * asked for one: the renewal type screen says that certificate is used.
+ */
+export const usesDeclarationCertificateForRenewal = (
+  answers: FormValue,
+  externalData: ExternalData,
+) =>
+  choosesRenewalType(answers, externalData) &&
+  isRenewingWithHealthCertificate(answers, externalData) &&
+  declarationScreenAsksForHealthCertificate(answers, externalData)
+
+/**
  * `healthCertificate` should be dropped from the form: it holds an empty list
  * (which the schema rejects, so Continue would fail with an error the hidden
  * upload cannot show), or the applicant no longer needs a certificate (so an

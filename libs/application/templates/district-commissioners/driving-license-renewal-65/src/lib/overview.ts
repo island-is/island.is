@@ -34,7 +34,7 @@ export const renewalOverview = (
     return m.overviewRenewalRequiredByAge
   }
   if (isRenewingWithHealthCertificate(answers, externalData)) {
-    return m.renewalTypeWithCertificate
+    return m.overviewRenewalWithCertificate
   }
   if (declarationScreenAsksForHealthCertificate(answers, externalData)) {
     return m.overviewRenewalCertificateForDeclaration

@@ -25,7 +25,8 @@ modules, and the done state verifies the payment (`VerifyPaymentApi`).
 - **65–74 with extended rights then choose the renewal type:** without a
   health certificate (general rights only; a certificate only if the
   declaration asked for one) or with one (keeps extended rights; the
-  certificate upload appears on the same screen once chosen).
+  certificate upload appears on the same screen once chosen, unless the
+  declaration already asked for one: that one certificate covers both).
 - **65–74 without extended rights skip the renewal type screen:** they renew
   without a certificate (unless the declaration asks for one), and any stored
   `renewalType` is ignored.

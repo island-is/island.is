@@ -251,39 +251,31 @@ export const m = defineMessages({
     defaultMessage: 'Endurnýjun ökuskírteinis',
     description: 'Renewal type screen title',
   },
-  renewalTypeExplanation: {
-    id: 'dlr65.application:renewalType.explanation#markdown',
+  renewalTypeChooseRights: {
+    id: 'dlr65.application:renewalType.chooseRights',
     defaultMessage:
-      'Þú getur endurnýjað ökuskírteinið með eða án læknisvottorðs. Án læknisvottorðs endurnýjar þú aðeins almenn ökuréttindi. Aukin ökuréttindi á fyrra skírteini verða þá ekki endurnýjuð. Með læknisvottorði heldur þú auknum ökuréttindum og skilar vottorðinu með umsókninni.',
-    description: 'Renewal type screen: explains both options above the choice',
+      'Til að endurnýja aukin ökuréttindi þarftu að skila læknisvottorði með umsókninni. Ef þú endurnýjar aðeins almenn ökuréttindi falla aukin ökuréttindi á fyrra skírteini niður.',
+    description: 'Renewal type screen: explains the choice of rights above it',
   },
-  renewalTypeWithoutCertificate: {
-    id: 'dlr65.application:renewalType.withoutCertificate',
-    defaultMessage: 'Án læknisvottorðs',
-    description: 'Renewal type option: without a health certificate',
+  renewalTypeQuestion: {
+    id: 'dlr65.application:renewalType.question',
+    defaultMessage: 'Hvaða ökuréttindi viltu endurnýja?',
+    description: 'Renewal type screen: heading above the choice of rights',
   },
-  renewalTypeWithCertificate: {
-    id: 'dlr65.application:renewalType.withCertificate',
-    defaultMessage: 'Með læknisvottorði',
-    description: 'Renewal type option: with a health certificate',
+  renewalTypeGeneralRights: {
+    id: 'dlr65.application:renewalType.generalRights',
+    defaultMessage: 'Aðeins almenn ökuréttindi',
+    description: 'Renewal type option: general rights only (no certificate)',
   },
-
-  renewalTypeWithoutCertificateRights: {
-    id: 'dlr65.application:renewalType.withoutCertificateRights',
-    defaultMessage: 'Endurnýja aðeins almenn ökuréttindi',
+  renewalTypeGeneralAndExtendedRights: {
+    id: 'dlr65.application:renewalType.generalAndExtendedRights',
+    defaultMessage: 'Almenn og aukin ökuréttindi',
     description:
-      'Renewal type option without a certificate: which rights are renewed',
+      'Renewal type option: general and extended rights (with a certificate)',
   },
-  renewalTypeWithCertificateRights: {
-    id: 'dlr65.application:renewalType.withCertificateRights',
-    defaultMessage: 'Endurnýja almenn <strong>og</strong> aukin ökuréttindi',
-    description:
-      'Renewal type option with a certificate: which rights are renewed',
-  },
-
   renewalTypeRequired: {
-    id: 'dlr65.application:renewalType.required',
-    defaultMessage: 'Veldu hvort þú vilt endurnýja með eða án læknisvottorðs.',
+    id: 'dlr65.application:renewalType.requiredRights',
+    defaultMessage: 'Veldu hvaða ökuréttindi þú vilt endurnýja.',
     description: 'Renewal type required',
   },
 
@@ -407,12 +399,19 @@ export const m = defineMessages({
       'Þar sem þú ert 75 ára eða eldri þarf að skila læknisvottorði frá **heimilislækni** með umsókninni. Vottorðið má ekki vera eldra en 3 mánaða.',
     description: 'Health certificate description, 75 and over',
   },
-  healthDescriptionChosen: {
-    id: 'dlr65.application:health.descriptionChosen#markdown',
+  healthDescriptionFromDeclaration: {
+    id: 'dlr65.application:health.descriptionFromDeclaration',
     defaultMessage:
-      'Þú valdir að endurnýja með læknisvottorði. Skilaðu vottorði frá **heimilislækni** sem er ekki eldra en 3 mánaða.',
+      'Til að endurnýja aukin ökuréttindi nýtist læknisvottorðið sem þú hlóðst upp með heilbrigðisyfirlýsingunni, svo þú þarft ekki að skila öðru vottorði.',
     description:
-      'Health certificate description, 65–74 who chose to renew with one',
+      'Renewal type screen, renewing extended rights: the certificate uploaded with the health declaration is used',
+  },
+  healthDescriptionExtendedRights: {
+    id: 'dlr65.application:health.descriptionExtendedRights#markdown',
+    defaultMessage:
+      'Til að endurnýja aukin ökuréttindi þarftu að skila læknisvottorði frá **heimilislækni** sem er ekki eldra en 3 mánaða.',
+    description:
+      'Renewal type screen, renewing extended rights: asks for a certificate',
   },
   healthUploadHeader: {
     id: 'dlr65.application:health.uploadHeader',
@@ -497,6 +496,12 @@ export const m = defineMessages({
     id: 'dlr65.application:overview.renewalNoCertificate',
     defaultMessage: 'Án læknisvottorðs',
     description: 'Overview: renewing without a health certificate',
+  },
+  overviewRenewalWithCertificate: {
+    id: 'dlr65.application:renewalType.withCertificate',
+    defaultMessage: 'Með læknisvottorði',
+    description:
+      'Overview: renewing with a certificate, chosen to keep extended rights',
   },
   overviewRenewalCertificateForDeclaration: {
     id: 'dlr65.application:overview.renewalCertificateForDeclaration',

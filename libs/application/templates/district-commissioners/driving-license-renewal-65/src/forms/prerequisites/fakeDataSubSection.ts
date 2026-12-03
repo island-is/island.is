@@ -95,7 +95,7 @@ export const fakeDataSubSection = buildSubSection({
         question(
           'ExtendedRights',
           'Er umsækjandi með aukin ökuréttindi?',
-          'Með aukin ökuréttindi fær umsækjandi yngri en 75 ára val um að endurnýja með eða án læknisvottorðs.',
+          'Með aukin ökuréttindi velur umsækjandi yngri en 75 ára hvort aukin ökuréttindi eru endurnýjuð.',
           usesFakeData,
         ),
         buildRadioField({

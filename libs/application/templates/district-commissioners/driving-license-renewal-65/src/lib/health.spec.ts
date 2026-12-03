@@ -13,7 +13,9 @@ import {
   needsHealthCertificate,
   isRenewingWithHealthCertificate,
   mustRenewWithHealthCertificate,
+  renewalScreenAsksForHealthCertificate,
   shouldClearHealthCertificate,
+  usesDeclarationCertificateForRenewal,
 } from './health'
 
 const withRemarks = (codes: string[]) =>
@@ -390,6 +392,41 @@ describe('shouldClearHealthCertificate', () => {
         { ...withCert, healthCertificate: [file] },
         withExtendedRights,
       ),
+    ).toBe(false)
+  })
+})
+
+describe('certificate on the renewal type screen', () => {
+  const withCert = { renewalType: RenewalType.WITH_HEALTH_CERTIFICATE }
+  const without = { renewalType: RenewalType.WITHOUT_HEALTH_CERTIFICATE }
+  const yesAnswer = { healthDeclaration: { hasDiabetes: YES } }
+
+  it('asks for one when "with" is chosen and the declaration did not', () => {
+    expect(
+      renewalScreenAsksForHealthCertificate(withCert, withExtendedRights),
+    ).toBe(true)
+    expect(
+      usesDeclarationCertificateForRenewal(withCert, withExtendedRights),
+    ).toBe(false)
+  })
+
+  it('uses the declaration certificate instead of asking again', () => {
+    const answers = { ...withCert, ...yesAnswer }
+    expect(
+      renewalScreenAsksForHealthCertificate(answers, withExtendedRights),
+    ).toBe(false)
+    expect(
+      usesDeclarationCertificateForRenewal(answers, withExtendedRights),
+    ).toBe(true)
+  })
+
+  it('says nothing about a certificate on "without"', () => {
+    const answers = { ...without, ...yesAnswer }
+    expect(
+      renewalScreenAsksForHealthCertificate(answers, withExtendedRights),
+    ).toBe(false)
+    expect(
+      usesDeclarationCertificateForRenewal(answers, withExtendedRights),
     ).toBe(false)
   })
 })

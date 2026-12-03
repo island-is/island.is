@@ -81,7 +81,7 @@ describe('renewalOverview', () => {
 
   it('follows the choice to renew with a certificate', () => {
     expect(renewalOverview({ ...allNo, ...withCert }, withExtendedRights)).toBe(
-      m.renewalTypeWithCertificate,
+      m.overviewRenewalWithCertificate,
     )
   })
 

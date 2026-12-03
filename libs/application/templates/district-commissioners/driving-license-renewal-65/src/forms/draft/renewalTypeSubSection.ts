@@ -1,4 +1,5 @@
 import {
+  buildAlertMessageField,
   buildCustomField,
   buildDescriptionField,
   buildMultiField,
@@ -10,7 +11,8 @@ import { healthCertificateUpload } from './healthCertificateUpload'
 import { RenewalType } from '../../lib/constants'
 import {
   choosesRenewalType,
-  isRenewingWithHealthCertificate,
+  renewalScreenAsksForHealthCertificate,
+  usesDeclarationCertificateForRenewal,
 } from '../../lib/health'
 
 // Chooses the application flow, after the health declaration: renew without a
@@ -18,7 +20,8 @@ import {
 // Shown only under 75 to applicants with extended rights: from 75 they always
 // renew with a certificate, and without extended rights there is nothing a
 // certificate would keep. Choosing "with" brings up the certificate upload on
-// this screen, as a "yes" does on the health declaration screen.
+// this screen, as a "yes" does on the health declaration screen, unless the
+// declaration already asked for one: that certificate is used for both.
 export const renewalTypeSubSection = buildSubSection({
   id: 'renewalTypeStep',
   title: m.renewalTypeTitle,
@@ -27,26 +30,26 @@ export const renewalTypeSubSection = buildSubSection({
     buildMultiField({
       id: 'renewalTypeMultiField',
       title: m.renewalTypeTitle,
-      // One explanation of both options above the choice, so the radio
-      // buttons stay small and side by side.
-      description: m.renewalTypeExplanation,
+      // One explanation above the choice, so the radio buttons stay small and
+      // side by side. The options name the rights renewed; the text says
+      // which one needs a certificate.
+      description: m.renewalTypeChooseRights,
       children: [
         buildRadioField({
           id: 'renewalType',
-          title: '',
+          title: m.renewalTypeQuestion,
+          titleVariant: 'h4',
           width: 'half',
           largeButtons: true,
           required: true,
           options: [
             {
               value: RenewalType.WITHOUT_HEALTH_CERTIFICATE,
-              label: m.renewalTypeWithoutCertificate,
-              subLabel: m.renewalTypeWithoutCertificateRights,
+              label: m.renewalTypeGeneralRights,
             },
             {
               value: RenewalType.WITH_HEALTH_CERTIFICATE,
-              label: m.renewalTypeWithCertificate,
-              subLabel: m.renewalTypeWithCertificateRights,
+              label: m.renewalTypeGeneralAndExtendedRights,
             },
           ],
         }),
@@ -60,13 +63,21 @@ export const renewalTypeSubSection = buildSubSection({
         }),
         buildDescriptionField({
           id: 'renewalTypeCertificateDescription',
-          description: m.healthDescriptionChosen,
+          description: m.healthDescriptionExtendedRights,
           // Sets the certificate part apart from the choice above it.
           space: 6,
           marginBottom: 1,
-          condition: isRenewingWithHealthCertificate,
+          condition: renewalScreenAsksForHealthCertificate,
         }),
-        healthCertificateUpload(isRenewingWithHealthCertificate),
+        healthCertificateUpload(renewalScreenAsksForHealthCertificate),
+        buildAlertMessageField({
+          id: 'renewalTypeCertificateFromDeclaration',
+          message: m.healthDescriptionFromDeclaration,
+          alertType: 'info',
+          marginTop: 4,
+          marginBottom: 0,
+          condition: usesDeclarationCertificateForRenewal,
+        }),
       ],
     }),
   ],
