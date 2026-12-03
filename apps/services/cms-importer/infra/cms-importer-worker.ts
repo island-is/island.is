@@ -142,9 +142,16 @@ export const myPagesNotionSetup = (services: {
         staging: 'https://beta.staging01.devland.is/minarsidur',
         prod: 'https://island.is/minarsidur',
       },
-      NOTION_PAGE_LIST_DATA_SOURCE_ID: '6b05a767-01d6-8370-b306-87daa93604cc',
-      NOTION_CHANGE_HISTORY_DATA_SOURCE_ID:
-        'c115a767-01d6-8356-b77b-87b53d37055c',
+      NOTION_PAGE_LIST_DATA_SOURCE_ID: {
+        dev: '6b05a767-01d6-8370-b306-87daa93604cc',
+        staging: '6b05a767-01d6-8370-b306-87daa93604cc',
+        prod: 'fbb5a767-01d6-83b4-8f2a-0791ec3895f1',
+      },
+      NOTION_CHANGE_HISTORY_DATA_SOURCE_ID: {
+        dev: 'c115a767-01d6-8356-b77b-87b53d37055c',
+        staging: 'c115a767-01d6-8356-b77b-87b53d37055c',
+        prod: '42b5a767-01d6-8087-8c29-000bd1aca4ff',
+      },
     })
     .secrets({
       MY_PAGES_NOTION_IMPORT_API_KEY:

@@ -230,6 +230,7 @@ export const Services: EnvironmentServices = {
     cmsImporterFsreBuildingsImport,
     cmsImporterWebSitemapImport,
     cmsImporterCmsCleanup,
+    cmsImporterMyPagesNotion,
     sessionsService,
     sessionsWorker,
     sessionsCleanupWorker,
