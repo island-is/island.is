@@ -8,7 +8,11 @@ import {
   VERDICT_APPEAL_WINDOW_DAYS,
 } from '@island.is/judicial-system/types'
 
-import { CaseWhereOptions, expandCasesWithDefendants } from '../caseTable.types'
+import {
+  CaseWhereOptions,
+  expandCasesWithDefendants,
+  expandCasesWithDefendantsUnderVerdictAppeal,
+} from '../caseTable.types'
 import { publicProsecutionOfficeIndictmentsAccessWhereOptions } from './access'
 import {
   buildAppealVerdictInEffectCondition,
@@ -342,7 +346,7 @@ export const publicProsecutionOfficeIndictmentsAppealedWhereOptions =
         buildHasCompletedVerdictAppealCondition(false),
       ],
     },
-    displayCases: expandCasesWithDefendants,
+    displayCases: expandCasesWithDefendantsUnderVerdictAppeal,
   })
 
 // A defendant is in the list when the verdict that counts for them is recorded
