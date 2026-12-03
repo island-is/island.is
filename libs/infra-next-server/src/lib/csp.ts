@@ -23,9 +23,7 @@
  *
  */
 
-export const buildContentSecurityPolicy = (
-  nonce: string,
-): string => {
+export const buildContentSecurityPolicy = (nonce: string): string => {
   // Local dev needs a couple of extra origins (the Next HMR websocket). Gate this
   // to dev only so the deployed policy stays strict and we still catch real
   // violations locally before they reach a deployment.

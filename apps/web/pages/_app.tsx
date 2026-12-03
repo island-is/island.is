@@ -10,7 +10,6 @@ import '@island.is/api/mocks'
 globalStyles()
 
 const IslandWebApp = ({ Component, pageProps }: AppProps) => {
-
   return (
     <>
       <Head>
