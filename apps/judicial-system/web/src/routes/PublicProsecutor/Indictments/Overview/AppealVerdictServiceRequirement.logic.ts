@@ -1,6 +1,9 @@
 import { TIME_FORMAT } from '@island.is/judicial-system/consts'
 import { formatDate } from '@island.is/judicial-system/formatters'
-import { isSuccessfulVerdictServiceStatus } from '@island.is/judicial-system/types'
+import {
+  isStandingVerdictAppellant,
+  isSuccessfulVerdictServiceStatus,
+} from '@island.is/judicial-system/types'
 import type { WorkingCase } from '@island.is/judicial-system-web/src/components'
 import type {
   AppealVerdict,
@@ -11,8 +14,6 @@ import {
   ServiceRequirement,
   VerdictServiceStatus,
 } from '@island.is/judicial-system-web/src/graphql/schema'
-
-import { getStandingAppealSummonsDefendants } from '../AppealSummons/AppealSummons.logic'
 
 // One Landsréttur verdict row per defendant.
 export const getAppealVerdict = (
@@ -25,20 +26,17 @@ export const isAppealVerdictDecisionVisible = (
   workingCase.verdictAppealCase?.appealState === AppealCaseState.COMPLETED
 
 // Only defendants with a standing verdict appeal take part in the Landsréttur
-// verdict, mirroring the parties the backend accepts.
+// verdict. The backend decides with the same function, so both agree on a
+// defendant whose appeal and withdrawal carry the same timestamp.
 export const getAppealVerdictDefendants = (
   workingCase: Pick<WorkingCase, 'defendants' | 'verdictAppealCase'>,
-): Defendant[] => {
-  const standingIds = new Set(
-    getStandingAppealSummonsDefendants(workingCase).map(
-      (standing) => standing.defendantId,
+): Defendant[] =>
+  (workingCase.defendants ?? []).filter((defendant) =>
+    isStandingVerdictAppellant(
+      workingCase.verdictAppealCase?.appealEventLogs,
+      defendant.id,
     ),
   )
-
-  return (workingCase.defendants ?? []).filter((defendant) =>
-    standingIds.has(defendant.id),
-  )
-}
 
 // A decision is complete when the verdict is either served or not required, or
 // when the defendant was present and has taken a stand on the appeal.
@@ -106,21 +104,35 @@ export const mergeAppealVerdict = (
 })
 
 // Restores a defendant's appeal-verdict row after a failed optimistic save
-// (or clears it when there was no prior row).
+// (or clears it when there was no prior row). The acquittal flag is saved
+// through its own mutation, so the row on screen holds its latest value.
 export const restoreAppealVerdict = (
   workingCase: WorkingCase,
   defendantId: string,
   previous: AppealVerdict | undefined,
 ): WorkingCase => ({
   ...workingCase,
-  defendants: workingCase.defendants?.map((defendant) =>
-    defendant.id === defendantId
-      ? {
-          ...defendant,
-          appealVerdicts: previous ? [previous] : undefined,
-        }
-      : defendant,
-  ),
+  defendants: workingCase.defendants?.map((defendant) => {
+    if (defendant.id !== defendantId) {
+      return defendant
+    }
+
+    const current = getAppealVerdict(defendant)
+
+    return {
+      ...defendant,
+      appealVerdicts: previous
+        ? [
+            {
+              ...previous,
+              isAcquittedByPublicProsecutionOffice:
+                current?.isAcquittedByPublicProsecutionOffice ??
+                previous.isAcquittedByPublicProsecutionOffice,
+            },
+          ]
+        : undefined,
+    }
+  }),
 })
 
 // Optimistic UI patch, mirroring district-court verdict updates: apply the

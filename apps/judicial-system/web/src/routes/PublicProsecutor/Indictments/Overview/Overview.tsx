@@ -1,11 +1,4 @@
-import {
-  type JSX,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react'
+import { type JSX, useCallback, useContext, useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { useRouter } from 'next/router'
 
@@ -36,6 +29,7 @@ import {
   PageHeader,
   PageLayout,
   PageTitle,
+  PublicProsecutorCourtOfAppealsVerdictCard,
   RulingModifiedAlert,
   UserContext,
   VerdictAppealConclusion,
@@ -45,6 +39,7 @@ import {
 import type { FormFooterAction } from '@island.is/judicial-system-web/src/components/FormFooter/FormFooter'
 import { getAppealSummonsServiceBanners } from '@island.is/judicial-system-web/src/components/VerdictAppealFiles/VerdictAppealFiles.logic'
 import VerdictStatusAlert from '@island.is/judicial-system-web/src/components/VerdictStatusAlert/VerdictStatusAlert'
+import { mayShowVerdictStatusAlert } from '@island.is/judicial-system-web/src/components/VerdictStatusAlert/VerdictStatusAlert.logic'
 import {
   AppealCaseState,
   CaseIndictmentRulingDecision,
@@ -76,6 +71,7 @@ import {
   isAppealVerdictWithPolice,
   mergeAppealVerdict,
 } from './AppealVerdictServiceRequirement.logic'
+import { getProsecutionSupremeCourtAppealDeadline } from './courtOfAppealsVerdict.logic'
 import { IndictmentReviewerSelector } from './IndictmentReviewerSelector'
 import { getPublicProsecutorOverviewAssignMode } from './Overview.logic'
 import { strings as appealVerdictStrings } from './AppealVerdictServiceRequirement.strings'
@@ -334,7 +330,6 @@ export const Overview = () => {
         onClick: () => {
           correctAppealVerdictDecision()
         },
-        variant: 'ghost',
         disabled: isAppealVerdictConfirmBusy,
         testId: 'correctAppealVerdictDecisionButton',
       })
@@ -354,35 +349,48 @@ export const Overview = () => {
     [router, workingCase.id],
   )
 
-  const { verdictStatusAlerts, verdictTimelineCards } = useMemo(() => {
-    return (workingCase.defendants || []).reduce<{
-      verdictStatusAlerts: JSX.Element[]
-      verdictTimelineCards: JSX.Element[]
-    }>(
-      (acc, defendant) => {
-        // Defendants whose indictment was cancelled or dismissed (completed for
-        // some) do not get a verdict, so we show nothing for them here.
-        if (defendant.indictmentCancelledOrDismissedState) {
-          return acc
-        }
+  // Once the Court of Appeals has ruled, its verdict is the one in force for
+  // the defendants it is about, and the district court verdict below it is
+  // history.
+  const isCourtOfAppealsVerdictShown = showAppealVerdictDecision
+  const courtOfAppealsVerdictDefendantIds = new Set(
+    isCourtOfAppealsVerdictShown
+      ? appealVerdictDefendants.map((defendant) => defendant.id)
+      : [],
+  )
+  const prosecutionSupremeCourtAppealDeadline =
+    getProsecutionSupremeCourtAppealDeadline(
+      workingCase.verdictAppealCase?.appealRulingDate,
+    )
 
-        const { verdict } = defendant
+  const { verdictStatusAlerts, verdictTimelineCards } = (
+    workingCase.defendants || []
+  ).reduce<{
+    verdictStatusAlerts: JSX.Element[]
+    verdictTimelineCards: JSX.Element[]
+  }>(
+    (acc, defendant) => {
+      // Defendants whose indictment was cancelled or dismissed (completed for
+      // some) do not get a verdict, so we show nothing for them here.
+      if (defendant.indictmentCancelledOrDismissedState) {
+        return acc
+      }
 
-        const canAppealVerdict = canDefendantAppealVerdict(verdict)
+      const { verdict } = defendant
 
-        // Service and appeal alerts are noise for defendants whose case was
-        // closed without enforcement.
-        if (verdict && !defendant.isClosedWithoutEnforcement) {
-          acc.verdictStatusAlerts.push(
-            <VerdictStatusAlert
-              key={`${defendant.id}_verdict_status_alert`}
-              verdict={verdict}
-              defendant={defendant}
-            />,
-          )
-        }
+      const canAppealVerdict = canDefendantAppealVerdict(verdict)
 
+      if (courtOfAppealsVerdictDefendantIds.has(defendant.id)) {
         acc.verdictTimelineCards.push(
+          <Box
+            key={`${defendant.id}_court_of_appeals_verdict_card`}
+            dataTestId="courtOfAppealsVerdictCard"
+          >
+            <PublicProsecutorCourtOfAppealsVerdictCard
+              defendant={defendant}
+              prosecutionAppealDeadline={prosecutionSupremeCourtAppealDeadline}
+            />
+          </Box>,
           <Box
             key={`${defendant.id}_verdict_timeline_card`}
             dataTestId="verdictTimelineCard"
@@ -390,26 +398,63 @@ export const Overview = () => {
             <VerdictTimelineCard
               defendant={defendant}
               canDefendantAppealVerdict={canAppealVerdict}
+              variant="collapsedReadOnly"
             />
           </Box>,
         )
 
         return acc
-      },
-      {
-        verdictStatusAlerts: [],
-        verdictTimelineCards: [],
-      },
-    )
-  }, [workingCase.defendants])
+      }
 
-  const appealSummonsServiceBanners =
-    getAppealSummonsServiceBanners(workingCase)
+      // Service and appeal alerts are noise for defendants whose case was
+      // closed without enforcement.
+      if (
+        verdict &&
+        !defendant.isClosedWithoutEnforcement &&
+        mayShowVerdictStatusAlert(verdict)
+      ) {
+        acc.verdictStatusAlerts.push(
+          <VerdictStatusAlert
+            key={`${defendant.id}_verdict_status_alert`}
+            verdict={verdict}
+            defendant={defendant}
+          />,
+        )
+      }
+
+      acc.verdictTimelineCards.push(
+        <Box
+          key={`${defendant.id}_verdict_timeline_card`}
+          dataTestId="verdictTimelineCard"
+        >
+          <VerdictTimelineCard
+            defendant={defendant}
+            canDefendantAppealVerdict={canAppealVerdict}
+          />
+        </Box>,
+      )
+
+      return acc
+    },
+    {
+      verdictStatusAlerts: [],
+      verdictTimelineCards: [],
+    },
+  )
+
+  // The summonses to the Court of Appeals are done with once it has ruled.
+  const appealSummonsServiceBanners = isCourtOfAppealsVerdictShown
+    ? []
+    : getAppealSummonsServiceBanners(workingCase)
   // Defenders are not shown the Landsréttur verdict service banners yet.
   const appealVerdictServiceBanners =
     isPublicProsecutionOfficeUser(user) || isPublicProsecutionUser(user)
       ? getAppealVerdictServiceBanners(appealVerdictDefendants)
       : []
+  const hasBanners =
+    appealSummonsServiceBanners.length > 0 ||
+    appealVerdictServiceBanners.length > 0 ||
+    verdictStatusAlerts.length > 0
 
   return (
     <PageLayout
@@ -434,25 +479,27 @@ export const Overview = () => {
         <PageTitle>{strings.title}</PageTitle>
         <CourtCaseInfo workingCase={workingCase} />
         <div className={stack({ gap: 5 })}>
-          <div className={stack({ gap: 2 })}>
-            {appealSummonsServiceBanners.map((banner) => (
-              <AlertMessage
-                key={banner.key}
-                type={banner.type}
-                title={banner.title}
-                message={banner.message}
-              />
-            ))}
-            {appealVerdictServiceBanners.map((banner) => (
-              <AlertMessage
-                key={banner.key}
-                type={banner.type}
-                title={banner.title}
-                message={banner.message}
-              />
-            ))}
-            {verdictStatusAlerts}
-          </div>
+          {hasBanners && (
+            <div className={stack({ gap: 2 })} data-testid="verdictBanners">
+              {appealSummonsServiceBanners.map((banner) => (
+                <AlertMessage
+                  key={banner.key}
+                  type={banner.type}
+                  title={banner.title}
+                  message={banner.message}
+                />
+              ))}
+              {appealVerdictServiceBanners.map((banner) => (
+                <AlertMessage
+                  key={banner.key}
+                  type={banner.type}
+                  title={banner.title}
+                  message={banner.message}
+                />
+              ))}
+              {verdictStatusAlerts}
+            </div>
+          )}
           {verdictTimelineCards}
           <AppealRulingModifiedAlert />
           <RulingModifiedAlert />

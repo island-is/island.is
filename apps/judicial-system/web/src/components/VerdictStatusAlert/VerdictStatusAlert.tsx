@@ -12,6 +12,11 @@ import type {
 import { VerdictServiceStatus } from '@island.is/judicial-system-web/src/graphql/schema'
 import useVerdict from '@island.is/judicial-system-web/src/utils/hooks/useVerdict'
 
+import {
+  getVerdictStatusAlertKind,
+  VerdictStatusAlertKind,
+} from './VerdictStatusAlert.logic'
+
 const mapServiceStatusMessages = (verdict: Verdict, lawyer?: Lawyer) => {
   switch (verdict.serviceStatus) {
     case VerdictServiceStatus.DEFENDER:
@@ -94,63 +99,52 @@ const VerdictStatusAlertMessage = ({
   verdict: Verdict
   lawyer?: Lawyer
 }) => {
-  const messages = verdict ? mapServiceStatusMessages(verdict, lawyer) : []
-  const isDeprecatedVerdict =
-    verdict?.serviceStatus === VerdictServiceStatus.NOT_APPLICABLE &&
-    !verdict.serviceDate
+  const kind = getVerdictStatusAlertKind(
+    verdict,
+    verdictDeliveredToNationalCommissionersOffice,
+  )
 
-  if (isDeprecatedVerdict) return null
-
-  const isServed = Boolean(verdict?.serviceDate && verdict?.serviceStatus)
-
-  if (isServed) {
-    if (verdict.serviceStatus === VerdictServiceStatus.LEGAL_PAPER) {
+  switch (kind) {
+    case VerdictStatusAlertKind.SERVED_IN_LEGAL_PAPER:
       return (
         <AlertMessage
           type="success"
           title={`Dómur birtur í Lögbirtingablaðinu - ${defendantName}`}
-          message={messages[0]}
+          message={mapServiceStatusMessages(verdict, lawyer)[0]}
         />
       )
-    }
-
-    return (
-      <AlertMessage
-        type="success"
-        title={`Dómur birtur - ${defendantName}`}
-        message={
-          <Box>
-            {messages.map((msg) => (
-              <Text variant="small" key={`${msg}-${verdict.created}`}>
-                {msg}
-              </Text>
-            ))}
-          </Box>
-        }
-      />
-    )
+    case VerdictStatusAlertKind.SERVED:
+      return (
+        <AlertMessage
+          type="success"
+          title={`Dómur birtur - ${defendantName}`}
+          message={
+            <Box>
+              {mapServiceStatusMessages(verdict, lawyer).map((msg) => (
+                <Text variant="small" key={`${msg}-${verdict.created}`}>
+                  {msg}
+                </Text>
+              ))}
+            </Box>
+          }
+        />
+      )
+    case VerdictStatusAlertKind.IN_SERVICE:
+      return verdictDeliveredToNationalCommissionersOffice ? (
+        <AlertMessage
+          type="info"
+          title={`Dómur er í birtingarferli - ${defendantName}`}
+          message={`Dómur fór í birtingu ${formatDate(
+            verdictDeliveredToNationalCommissionersOffice,
+          )} kl. ${formatDate(
+            verdictDeliveredToNationalCommissionersOffice,
+            TIME_FORMAT,
+          )}`}
+        />
+      ) : null
+    default:
+      return null
   }
-
-  if (
-    verdictDeliveredToNationalCommissionersOffice &&
-    verdict.externalPoliceDocumentId &&
-    !verdict.serviceDate
-  ) {
-    return (
-      <AlertMessage
-        type="info"
-        title={`Dómur er í birtingarferli - ${defendantName}`}
-        message={`Dómur fór í birtingu ${formatDate(
-          verdictDeliveredToNationalCommissionersOffice,
-        )} kl. ${formatDate(
-          verdictDeliveredToNationalCommissionersOffice,
-          TIME_FORMAT,
-        )}`}
-      />
-    )
-  }
-
-  return null
 }
 
 const VerdictStatusAlert = (props: {

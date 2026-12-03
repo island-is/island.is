@@ -15,5 +15,6 @@ mutation ClearAppealVerdictServiceDecisionConfirmation(
     serviceInformationForDefendant
     servedBy
     comment
+    isAcquittedByPublicProsecutionOffice
   }
 }
