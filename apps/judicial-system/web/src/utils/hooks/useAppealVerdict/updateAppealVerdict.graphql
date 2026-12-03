@@ -13,5 +13,6 @@ mutation UpdateAppealVerdict($input: UpdateAppealVerdictInput!) {
     serviceInformationForDefendant
     servedBy
     comment
+    isAcquittedByPublicProsecutionOffice
   }
 }

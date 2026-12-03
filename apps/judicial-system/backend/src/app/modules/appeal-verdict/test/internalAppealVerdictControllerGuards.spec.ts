@@ -3,12 +3,15 @@ import { indictmentCases } from '@island.is/judicial-system/types'
 
 import { verifyGuards } from '../../../test'
 import {
+  CaseCompletedGuard,
   CaseExistsForUpdateGuard,
   CaseExistsGuard,
   CaseTypeGuard,
 } from '../../case'
+import { DefendantNationalIdExistsGuard } from '../../defendant/guards/defendantNationalIdExists.guard'
 import { AppealVerdictExistsGuard } from '../guards/appealVerdictExists.guard'
 import { AppealVerdictOnCaseGuard } from '../guards/appealVerdictOnCase.guard'
+import { DefendantAppealVerdictExistsGuard } from '../guards/defendantAppealVerdictExists.guard'
 import { ExternalPoliceAppealVerdictExistsGuard } from '../guards/externalPoliceAppealVerdictExists.guard'
 import { InternalAppealVerdictController } from '../internalAppealVerdict.controller'
 
@@ -33,4 +36,19 @@ describe('InternalAppealVerdictController - updateAppealVerdict', () => {
     CaseExistsForUpdateGuard,
     AppealVerdictOnCaseGuard,
   ])
+})
+
+describe('InternalAppealVerdictController - updateAppealVerdictAppeal', () => {
+  verifyGuards(
+    InternalAppealVerdictController,
+    'updateAppealVerdictAppeal',
+    [
+      CaseExistsForUpdateGuard,
+      CaseTypeGuard,
+      CaseCompletedGuard,
+      DefendantNationalIdExistsGuard,
+      DefendantAppealVerdictExistsGuard,
+    ],
+    [{ guard: CaseTypeGuard, prop: { allowedCaseTypes: indictmentCases } }],
+  )
 })

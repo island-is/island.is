@@ -36,9 +36,11 @@ import { EventService } from '../../../event'
 import {
   AppealCase,
   AppealCaseRepositoryService,
+  AppealEventLog,
   AppealEventLogRepositoryService,
   Case,
   CaseRepositoryService,
+  DefendantRepositoryService,
 } from '../../../repository'
 
 jest.mock('../../../../middleware/queueMessagesAfterCommit')
@@ -117,6 +119,7 @@ describe('AppealCaseController - Complete verdict appeals', () => {
   let mockAppealCaseRepositoryService: AppealCaseRepositoryService
   let mockAppealEventLogRepositoryService: AppealEventLogRepositoryService
   let mockCaseRepositoryService: CaseRepositoryService
+  let mockDefendantRepositoryService: DefendantRepositoryService
   let mockEventService: EventService
   let mockSequelize: Sequelize
   let transaction: Transaction
@@ -131,6 +134,7 @@ describe('AppealCaseController - Complete verdict appeals', () => {
       appealCaseRepositoryService,
       appealEventLogRepositoryService,
       caseRepositoryService,
+      defendantRepositoryService,
       eventService,
       sequelize,
     } = await createTestingAppealCaseModule()
@@ -138,6 +142,7 @@ describe('AppealCaseController - Complete verdict appeals', () => {
     mockAppealCaseRepositoryService = appealCaseRepositoryService
     mockAppealEventLogRepositoryService = appealEventLogRepositoryService
     mockCaseRepositoryService = caseRepositoryService
+    mockDefendantRepositoryService = defendantRepositoryService
     mockEventService = eventService
 
     const mockNowFactory = nowFactory as jest.Mock
@@ -449,6 +454,91 @@ describe('AppealCaseController - Complete verdict appeals', () => {
         expect.anything(),
         expect.anything(),
       )
+    })
+  })
+
+  // The public prosecutor's office registers the court of appeals' verdict
+  // in LÖKE anew for each defendant whose appeal stood, appeal by appeal.
+  describe('with appellants on record', () => {
+    const appealEvent = (
+      defendantId: string,
+      userRole: UserRole,
+      created: string,
+    ) =>
+      ({
+        id: uuid(),
+        defendantId,
+        userRole,
+        eventType: AppealEventType.APPEALED,
+        created: new Date(created),
+      } as AppealEventLog)
+
+    const bothSidesDefendantId = uuid()
+    const otherCaseDefendantId = uuid()
+
+    beforeEach(() => {
+      appeals = [
+        confirmedVerdictAppeal({
+          appealEventLogs: [
+            appealEvent(
+              bothSidesDefendantId,
+              UserRole.PROSECUTOR,
+              '2024-01-01T10:00:00Z',
+            ),
+            appealEvent(
+              bothSidesDefendantId,
+              UserRole.DEFENDER,
+              '2024-01-02T10:00:00Z',
+            ),
+          ],
+        }),
+        confirmedVerdictAppeal({
+          appealEventLogs: [
+            appealEvent(
+              otherCaseDefendantId,
+              UserRole.DEFENDER,
+              '2024-01-02T11:00:00Z',
+            ),
+          ],
+        }),
+        confirmedVerdictAppeal(),
+      ]
+    })
+
+    it('should clear the registration of each standing appellant once, on its own case, in the transaction', async () => {
+      const then = await givenWhenThen(
+        appeals.map(({ appealCase }) => appealCase.id),
+      )
+
+      expect(then.error).toBeUndefined()
+      expect(mockDefendantRepositoryService.update).toHaveBeenCalledTimes(2)
+      expect(mockDefendantRepositoryService.update).toHaveBeenCalledWith(
+        appeals[0].theCase.id,
+        bothSidesDefendantId,
+        { publicProsecutorIsRegisteredInPoliceSystem: null },
+        { transaction },
+      )
+      expect(mockDefendantRepositoryService.update).toHaveBeenCalledWith(
+        appeals[1].theCase.id,
+        otherCaseDefendantId,
+        { publicProsecutorIsRegisteredInPoliceSystem: null },
+        { transaction },
+      )
+    })
+
+    it('should refuse the whole request when a registration cannot be cleared', async () => {
+      const mockUpdate = mockDefendantRepositoryService.update as jest.Mock
+      mockUpdate.mockRejectedValueOnce(new Error('Some error'))
+
+      const then = await givenWhenThen(
+        appeals.map(({ appealCase }) => appealCase.id),
+      )
+
+      expect(then.error).toBeInstanceOf(Error)
+      expect(then.error.message).toBe('Some error')
+      expect(then.result).toBeUndefined()
+      expect(transactionContext?.afterCommit ?? []).toHaveLength(0)
+      expect(mockEventService.postEvent).not.toHaveBeenCalled()
     })
   })
 

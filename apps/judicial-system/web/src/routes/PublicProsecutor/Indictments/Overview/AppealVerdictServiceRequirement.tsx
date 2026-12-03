@@ -3,7 +3,7 @@ import { useContext } from 'react'
 
 import { Box, RadioButton } from '@island.is/island-ui/core'
 import { getDefendantVerdictAppealDecisionLabel } from '@island.is/judicial-system/formatters'
-import { informationForDefendantMap } from '@island.is/judicial-system/types'
+import { getCourtOfAppealsInformationForDefendantEntries } from '@island.is/judicial-system/types'
 import {
   BlueBox,
   CheckboxList,
@@ -11,6 +11,7 @@ import {
   SectionHeading,
 } from '@island.is/judicial-system-web/src/components'
 import RadioGroup from '@island.is/judicial-system-web/src/components/RadioGroup/RadioGroup'
+import { gridRow } from '@island.is/judicial-system-web/src/components/VerdictAppealDecisionChoice/VerdictAppealDecisionChoice.css'
 import type {
   AppealVerdict,
   Defendant,
@@ -104,13 +105,14 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
     }
   }
 
-  const informationCheckboxes = Array.from(
-    informationForDefendantMap.entries(),
-  ).map(([value, { label, detail }]) => ({
-    value,
-    title: label.is,
-    info: detail,
-  }))
+  const informationCheckboxes =
+    getCourtOfAppealsInformationForDefendantEntries().map(
+      ([value, { label, detail }]) => ({
+        value,
+        title: label.is,
+        info: detail,
+      }),
+    )
 
   return (
     <Box component="section">
@@ -203,6 +205,7 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
                       defendant.name ?? ''
                     }`}
                     hideLegend
+                    className={gridRow}
                   >
                     {[
                       VerdictAppealDecision.ACCEPT,

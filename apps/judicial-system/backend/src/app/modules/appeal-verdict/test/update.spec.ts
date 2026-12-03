@@ -258,6 +258,23 @@ describe('AppealVerdictController - Update', () => {
     )
   })
 
+  it('rejects update once a police delivery has been attempted', async () => {
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValue({
+      id: appealVerdictId,
+      defendantId,
+      serviceRequirement: ServiceRequirement.REQUIRED,
+      sentToServiceDate: new Date('2026-06-10'),
+      policeDeliveryAttemptedDate: new Date('2026-06-10'),
+    } as AppealVerdict)
+
+    await expect(
+      update({ serviceRequirement: ServiceRequirement.NOT_REQUIRED }),
+    ).rejects.toBeInstanceOf(BadRequestException)
+    expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+  })
+
   it('rejects update when externalPoliceDocumentId is set', async () => {
     ;(
       mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
