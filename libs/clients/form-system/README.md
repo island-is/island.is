@@ -38,7 +38,11 @@ still shown once.
     "kind": "items",
     "items": [
       {
-        "value": { "checkboxValue": false },
+        "value": {
+          "checkboxValue": false,
+          "value": "confirm",
+          "label": { "is": "Staðfesta", "en": "Confirm" }
+        },
         "displayMetadata": { "label": { "is": "Staðfesta", "en": "Confirm" } }
       }
     ]
@@ -49,13 +53,19 @@ still shown once.
 For supported fields, value keys follow the field's value type. National ID
 values require `nationalId` (10 digits) and can include `name`, `address`,
 `postalCode`, and `municipality`. Text and message values require `text`;
-checkbox values require `checkboxValue`. Real-estate values require
+checkbox values require `checkboxValue` and can include a string `value` and
+localized `label`. Both are saved in the item's `value.json`, independently
+of `displayMetadata`. Real-estate values require
 `propertyNumber` (7 digits) and accept the additional asset value keys.
 Screen saves keep only the keys applicable to each field in the stored value
 JSON. Unrelated keys left by earlier saves are removed when that value is saved
 again.
-Messages and file upload slots use `kind: "items"`. For upload slots, omit
-`value` (or send `{}`) and include only `displayMetadata` for each slot.
+Messages and file upload slots use `kind: "items"`. Each file upload slot can
+include an optional string in its `value` object, for example
+`"value": { "value": "proof-of-identity" }`. The string is saved as
+`value.json.value` on that slot's row. Each new slot also starts with
+`value.json.s3Key` set to `[]`. Omit the `value` object or send `{}` for a slot
+without a value. Include `displayMetadata` for the slot's display text.
 Do not return file contents or storage references. The applicant uploads
 files using the rendered upload components.
 

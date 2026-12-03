@@ -37,6 +37,15 @@ describe('parsePopulation', () => {
     ).toThrow(BadGatewayException)
   })
 
+  it('rejects a plain file slot value outside an items response', () => {
+    expect(() =>
+      parsePopulation(
+        { kind: 'value', value: { value: 'proof-of-identity' } },
+        FieldTypesEnum.FILE,
+      ),
+    ).toThrow(BadGatewayException)
+  })
+
   it.each([
     { file: { filename: 'document.pdf', base64: 'ZmlsZQ==' } },
     { s3Key: ['application/document.pdf'] },

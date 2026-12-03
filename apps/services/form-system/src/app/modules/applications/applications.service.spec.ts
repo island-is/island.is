@@ -116,12 +116,16 @@ describe('ApplicationsService POPULATE', () => {
     return { run, create, rows, sendNotification }
   }
 
-  it('saves an ordered, empty value row per upload slot and reuses it on later requests', async () => {
+  it('saves one ordered row per upload slot with its optional value and reuses the rows', async () => {
     const { run, create, sendNotification } = setup({
       kind: 'items',
-      items: ['One', 'Two'].map((name) => ({
-        displayMetadata: { label: { en: name } },
-      })),
+      items: [
+        {
+          value: { value: 'proof-of-identity' },
+          displayMetadata: { label: { en: 'One' } },
+        },
+        { displayMetadata: { label: { en: 'Two' } } },
+      ],
     })
     const first = await run()
     const second = await run()
@@ -143,12 +147,12 @@ describe('ApplicationsService POPULATE', () => {
     ).toEqual([
       {
         order: 0,
-        json: {},
+        json: { value: 'proof-of-identity', s3Key: [] },
         displayMetadata: { kind: 'item', label: { is: '', en: 'One' } },
       },
       {
         order: 1,
-        json: {},
+        json: { s3Key: [] },
         displayMetadata: { kind: 'item', label: { is: '', en: 'Two' } },
       },
     ])
@@ -262,11 +266,22 @@ describe('ApplicationsService POPULATE', () => {
         },
       ],
     ],
-    [FieldTypesEnum.FILE, 'item', [{}, {}]],
+    [
+      FieldTypesEnum.FILE,
+      'item',
+      [
+        { value: 'proof-of-identity', s3Key: [] },
+        { value: 'supporting-document', s3Key: [] },
+      ],
+    ],
     [
       FieldTypesEnum.CHECKBOX,
       'item',
-      Array.from({ length: 6 }, () => ({ checkboxValue: false })),
+      Array.from({ length: 6 }, (_, index) => ({
+        checkboxValue: false,
+        value: `option-${index + 1}`,
+        label: { is: `Valkostur ${index + 1}`, en: `Option ${index + 1}` },
+      })),
     ],
   ] as const)(
     'saves %s mock data through the normal POPULATE path without contacting X-Road locally',
@@ -1127,12 +1142,16 @@ describe.each([
           : { label: null, value: null },
       )
       expect(escape).toHaveBeenCalledWith(resetJson)
+      const allowedKeys =
+        fieldType === FieldTypesEnum.CHECKBOX
+          ? ['checkboxValue', 'value', 'label']
+          : ['label', 'value']
       expect(update).toHaveBeenCalledTimes(1)
       expect(update).toHaveBeenCalledWith(
         {
           json: expect.stringContaining(
             `WHERE '${JSON.stringify(
-              Object.keys(JSON.parse(resetJson)),
+              allowedKeys,
             )}'::jsonb ? key) || '${resetJson}'::jsonb`,
           ),
         },

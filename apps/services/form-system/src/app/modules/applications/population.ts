@@ -103,7 +103,11 @@ export function getLocalPopulationMock(
         items: Array.from({ length: 6 }, (_, index) => {
           const number = index + 1
           return {
-            value: { checkboxValue: false },
+            value: {
+              checkboxValue: false,
+              value: `option-${number}`,
+              label: { is: `Valkostur ${number}`, en: `Option ${number}` },
+            },
             displayMetadata: {
               label: { is: `Valkostur ${number}`, en: `Option ${number}` },
               subLabel: {
@@ -136,11 +140,13 @@ export function getLocalPopulationMock(
         kind: 'items',
         items: [
           {
+            value: { value: 'proof-of-identity' },
             displayMetadata: {
               label: { is: 'Skilríki', en: 'Proof of identity' },
             },
           },
           {
+            value: { value: 'supporting-document' },
             displayMetadata: {
               label: { is: 'Fylgiskjal', en: 'Supporting document' },
             },
@@ -195,9 +201,11 @@ export function parsePopulation(
     result.kind === 'value'
       ? [result.value]
       : result.items.map((item) => item.value)
-  // Upload slots never accept provider-supplied storage keys.
+  // Upload slots accept a value but never provider-supplied storage keys.
   const keys = new Set<string>(
-    fieldType === FieldTypesEnum.FILE ? [] : valueKeys,
+    fieldType === FieldTypesEnum.FILE
+      ? valueKeys.filter((key) => key !== 's3Key')
+      : valueKeys,
   )
   if (
     values.some(

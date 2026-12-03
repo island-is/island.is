@@ -2006,7 +2006,10 @@ export class ApplicationsService {
       } else {
         for (const item of population.items) {
           entries.push({
-            json: item.value,
+            json:
+              field.fieldType === FieldTypesEnum.FILE
+                ? { ...item.value, s3Key: [] }
+                : item.value,
             displayMetadata: { kind: 'item', ...item.displayMetadata },
           })
         }
