@@ -1,4 +1,52 @@
-import { canDefendantAppealVerdict, ServiceRequirement } from './verdict'
+import {
+  canDefendantAppealVerdict,
+  courtOfAppealsOnlyInformationForDefendant,
+  districtCourtOnlyInformationForDefendant,
+  getCourtOfAppealsInformationForDefendantEntries,
+  getDistrictCourtInformationForDefendantEntries,
+  ServiceRequirement,
+} from './verdict'
+
+describe('information for defendant court filters', () => {
+  it('keeps the district-court and Court of Appeals blocks disjoint', () => {
+    for (const value of districtCourtOnlyInformationForDefendant) {
+      expect(courtOfAppealsOnlyInformationForDefendant.has(value)).toBe(false)
+    }
+  })
+
+  it('lists the Court of Appeals blocks from the service design', () => {
+    expect(
+      getCourtOfAppealsInformationForDefendantEntries().map(
+        ([, { label }]) => label.is,
+      ),
+    ).toEqual([
+      'Upplýsingar um áfrýjun til Hæstaréttar og áfrýjunarfresti',
+      'Þýðing skilorðsbundinnar refsingar og skilorðsrofs',
+      'Þýðing sviptingar ökuréttinda',
+      'Þýðing vararefsingar fésekta',
+      'Upplýsingar um skilyrði og umsókn um samfélagsþjónustu',
+      'Upplýsingar um greiðslu sekta, sakarkostnaðar og bóta',
+      'Upplýsingar um upptöku peninga og muna',
+    ])
+  })
+
+  it('lists the district-court blocks in their existing order', () => {
+    expect(
+      getDistrictCourtInformationForDefendantEntries().map(
+        ([, { label }]) => label.is,
+      ),
+    ).toEqual([
+      'Leiðbeiningar um endurupptöku útivistarmála',
+      'Upplýsingar um áfrýjun til Landsréttar og áfrýjunarfresti',
+      'Þýðing skilorðsbundinnar refsingar og skilorðsrofs',
+      'Þýðing sviptingar ökuréttinda',
+      'Þýðing vararefsingar fésekta',
+      'Upplýsingar um skilyrði og umsókn um samfélagsþjónustu',
+      'Upplýsingar um greiðslu sekta, sakarkostnaðar og bóta',
+      'Upplýsingar um upptöku peninga og muna',
+    ])
+  })
+})
 
 describe('canDefendantAppealVerdict', () => {
   it('should not allow an appeal when there is no verdict', () => {

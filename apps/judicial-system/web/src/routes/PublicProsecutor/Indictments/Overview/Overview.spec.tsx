@@ -13,6 +13,8 @@ import {
   FeatureContext,
   FormContext,
 } from '@island.is/judicial-system-web/src/components'
+import { container as skeleton } from '@island.is/judicial-system-web/src/components/Skeleton/Skeleton.css'
+import { gridRow } from '@island.is/judicial-system-web/src/components/VerdictAppealDecisionChoice/VerdictAppealDecisionChoice.css'
 import {
   AppealCaseState,
   AppealCourtSessionType,
@@ -21,6 +23,7 @@ import {
   CaseIndictmentRulingDecision,
   CaseState,
   CaseType,
+  InformationForDefendant,
   ServiceRequirement,
   UserRole,
   VerdictServiceStatus,
@@ -92,40 +95,42 @@ describe('PublicProsecutor Overview', () => {
         ]}
         addTypename={false}
       >
-        <UserContextWrapper userRole={UserRole.PUBLIC_PROSECUTOR_STAFF}>
-          <IntlProviderWrapper>
-            <FormContextWrapper
-              theCase={{
-                ...mockCase(CaseType.INDICTMENT),
-                indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
-                defendants: [
-                  {
-                    id: 'dismissed_defendant_id',
-                    created: '2020-09-16T19:50:08.033Z',
-                    modified: '2020-09-16T19:51:39.466Z',
-                    caseId: 'test_id',
-                    name: 'Dismissed Defendant',
-                    indictmentReviewDecision: null,
-                    indictmentCancelledOrDismissedState: {
-                      time: '2020-09-16T19:50:08.033Z',
-                      type: CaseIndictmentRulingDecision.DISMISSAL,
+        <FeatureContext.Provider value={{ features: [], isLoading: false }}>
+          <UserContextWrapper userRole={UserRole.PUBLIC_PROSECUTOR_STAFF}>
+            <IntlProviderWrapper>
+              <FormContextWrapper
+                theCase={{
+                  ...mockCase(CaseType.INDICTMENT),
+                  indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
+                  defendants: [
+                    {
+                      id: 'dismissed_defendant_id',
+                      created: '2020-09-16T19:50:08.033Z',
+                      modified: '2020-09-16T19:51:39.466Z',
+                      caseId: 'test_id',
+                      name: 'Dismissed Defendant',
+                      indictmentReviewDecision: null,
+                      indictmentCancelledOrDismissedState: {
+                        time: '2020-09-16T19:50:08.033Z',
+                        type: CaseIndictmentRulingDecision.DISMISSAL,
+                      },
                     },
-                  },
-                  {
-                    id: 'active_defendant_id',
-                    created: '2020-09-16T19:50:08.033Z',
-                    modified: '2020-09-16T19:51:39.466Z',
-                    caseId: 'test_id',
-                    name: 'Active Defendant',
-                    indictmentReviewDecision: null,
-                  },
-                ],
-              }}
-            >
-              <Overview />
-            </FormContextWrapper>
-          </IntlProviderWrapper>
-        </UserContextWrapper>
+                    {
+                      id: 'active_defendant_id',
+                      created: '2020-09-16T19:50:08.033Z',
+                      modified: '2020-09-16T19:51:39.466Z',
+                      caseId: 'test_id',
+                      name: 'Active Defendant',
+                      indictmentReviewDecision: null,
+                    },
+                  ],
+                }}
+              >
+                <Overview />
+              </FormContextWrapper>
+            </IntlProviderWrapper>
+          </UserContextWrapper>
+        </FeatureContext.Provider>
       </MockedProvider>,
     )
 
@@ -222,44 +227,48 @@ describe('PublicProsecutor Overview', () => {
           ]}
           addTypename={false}
         >
-          <UserContextWrapper userRole={UserRole.PUBLIC_PROSECUTOR_STAFF}>
-            <IntlProviderWrapper>
-              <FormContextWrapper
-                theCase={{
-                  ...mockCase(CaseType.INDICTMENT),
-                  state: CaseState.COMPLETED,
-                  indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
-                  defendants: [
-                    {
-                      id: 'defendant_id',
-                      name: 'Jón Sigurður Jónsson',
-                    },
-                  ],
-                  verdictAppealCase: {
-                    id: 'verdict_appeal_case_id',
-                    appealState: AppealCaseState.RECEIVED,
-                    appealEventLogs: [],
-                    courtSessions: [
+          <FeatureContext.Provider value={{ features: [], isLoading: false }}>
+            <UserContextWrapper userRole={UserRole.PUBLIC_PROSECUTOR_STAFF}>
+              <IntlProviderWrapper>
+                <FormContextWrapper
+                  theCase={{
+                    ...mockCase(CaseType.INDICTMENT),
+                    state: CaseState.COMPLETED,
+                    indictmentRulingDecision:
+                      CaseIndictmentRulingDecision.RULING,
+                    defendants: [
                       {
-                        id: 'main_hearing_id',
-                        sessionType: AppealCourtSessionType.MAIN_HEARING,
-                        sessionDate: mainHearing.toISOString(),
-                        courtRoom: '101',
-                      },
-                      {
-                        id: 'preparatory_hearing_id',
-                        sessionType: AppealCourtSessionType.PREPARATORY_HEARING,
-                        sessionDate: preparatoryHearing.toISOString(),
-                        courtRoom: '102',
+                        id: 'defendant_id',
+                        name: 'Jón Sigurður Jónsson',
                       },
                     ],
-                  },
-                }}
-              >
-                <Overview />
-              </FormContextWrapper>
-            </IntlProviderWrapper>
-          </UserContextWrapper>
+                    verdictAppealCase: {
+                      id: 'verdict_appeal_case_id',
+                      appealState: AppealCaseState.RECEIVED,
+                      appealEventLogs: [],
+                      courtSessions: [
+                        {
+                          id: 'main_hearing_id',
+                          sessionType: AppealCourtSessionType.MAIN_HEARING,
+                          sessionDate: mainHearing.toISOString(),
+                          courtRoom: '101',
+                        },
+                        {
+                          id: 'preparatory_hearing_id',
+                          sessionType:
+                            AppealCourtSessionType.PREPARATORY_HEARING,
+                          sessionDate: preparatoryHearing.toISOString(),
+                          courtRoom: '102',
+                        },
+                      ],
+                    },
+                  }}
+                >
+                  <Overview />
+                </FormContextWrapper>
+              </IntlProviderWrapper>
+            </UserContextWrapper>
+          </FeatureContext.Provider>
         </MockedProvider>,
       )
 
@@ -293,28 +302,31 @@ describe('PublicProsecutor Overview', () => {
           ]}
           addTypename={false}
         >
-          <UserContextWrapper userRole={UserRole.PUBLIC_PROSECUTOR_STAFF}>
-            <IntlProviderWrapper>
-              <FormContextWrapper
-                theCase={{
-                  ...mockCase(CaseType.INDICTMENT),
-                  state: CaseState.COMPLETED,
-                  indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
-                  defendants: [
-                    { id: 'defendant_id', name: 'Gervi Sakborningur' },
-                  ],
-                  verdictAppealCase: {
-                    id: 'verdict_appeal_case_id',
-                    appealState,
-                    appealEventLogs: [],
-                    appealConclusion: conclusion,
-                  },
-                }}
-              >
-                <Overview />
-              </FormContextWrapper>
-            </IntlProviderWrapper>
-          </UserContextWrapper>
+          <FeatureContext.Provider value={{ features: [], isLoading: false }}>
+            <UserContextWrapper userRole={UserRole.PUBLIC_PROSECUTOR_STAFF}>
+              <IntlProviderWrapper>
+                <FormContextWrapper
+                  theCase={{
+                    ...mockCase(CaseType.INDICTMENT),
+                    state: CaseState.COMPLETED,
+                    indictmentRulingDecision:
+                      CaseIndictmentRulingDecision.RULING,
+                    defendants: [
+                      { id: 'defendant_id', name: 'Gervi Sakborningur' },
+                    ],
+                    verdictAppealCase: {
+                      id: 'verdict_appeal_case_id',
+                      appealState,
+                      appealEventLogs: [],
+                      appealConclusion: conclusion,
+                    },
+                  }}
+                >
+                  <Overview />
+                </FormContextWrapper>
+              </IntlProviderWrapper>
+            </UserContextWrapper>
+          </FeatureContext.Provider>
         </MockedProvider>,
       )
 
@@ -370,11 +382,13 @@ describe('PublicProsecutor Overview', () => {
     const renderOverview = ({
       theCase,
       features = [Feature.INDICTMENT_APPEAL],
+      isLoadingFeatures = false,
       userRole = UserRole.PUBLIC_PROSECUTOR_STAFF,
       extraMocks = [],
     }: {
       theCase: WorkingCase
       features?: Feature[]
+      isLoadingFeatures?: boolean
       userRole?: UserRole
       extraMocks?: MockedResponse[]
     }) =>
@@ -387,7 +401,9 @@ describe('PublicProsecutor Overview', () => {
           ]}
           addTypename={false}
         >
-          <FeatureContext.Provider value={{ features, isLoading: false }}>
+          <FeatureContext.Provider
+            value={{ features, isLoading: isLoadingFeatures }}
+          >
             <UserContextWrapper userRole={userRole}>
               <IntlProviderWrapper>
                 <StatefulFormContext theCase={theCase}>
@@ -398,6 +414,18 @@ describe('PublicProsecutor Overview', () => {
           </FeatureContext.Provider>
         </MockedProvider>,
       )
+
+    it('keeps the confirm button off the page until feature flags have loaded', () => {
+      renderOverview({
+        theCase: completedCase(),
+        isLoadingFeatures: true,
+      })
+
+      expect(document.querySelector(`.${skeleton}`)).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Staðfesta ákvörðun' }),
+      ).not.toBeInTheDocument()
+    })
 
     it('lets staff choose how the Landsréttur verdict is served', async () => {
       renderOverview({ theCase: completedCase() })
@@ -417,6 +445,29 @@ describe('PublicProsecutor Overview', () => {
       ).toBeDisabled()
     })
 
+    it('lays the defendant stance out like the district-court choice', async () => {
+      renderOverview({
+        theCase: completedCase([
+          {
+            id: 'appeal_verdict_id',
+            defendantId: 'defendant_id',
+            serviceRequirement: ServiceRequirement.NOT_APPLICABLE,
+          },
+        ]),
+      })
+
+      const accepts = await screen.findByRole('radio', {
+        name: 'Dómfelldi unir',
+      })
+      const postpones = screen.getByRole('radio', {
+        name: 'Dómfelldi tekur áfrýjunarfrest',
+      })
+      const group = accepts.closest('fieldset')
+
+      expect(group).toContainElement(postpones)
+      expect(group).toHaveClass(gridRow)
+    })
+
     it('shows the information checkboxes when service is required', async () => {
       renderOverview({
         theCase: completedCase([
@@ -431,6 +482,21 @@ describe('PublicProsecutor Overview', () => {
       expect(
         await screen.findByText('Upplýsingagjöf til dómfellda'),
       ).toBeInTheDocument()
+      expect(
+        screen.getByRole('checkbox', {
+          name: 'Upplýsingar um áfrýjun til Hæstaréttar og áfrýjunarfresti',
+        }),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('checkbox', {
+          name: 'Leiðbeiningar um endurupptöku útivistarmála',
+        }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('checkbox', {
+          name: 'Upplýsingar um áfrýjun til Landsréttar og áfrýjunarfresti',
+        }),
+      ).not.toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: 'Staðfesta ákvörðun' }),
       ).toBeEnabled()
@@ -835,6 +901,102 @@ describe('PublicProsecutor Overview', () => {
       await waitFor(() => {
         expect(notRequiredRadio).toBeChecked()
       })
+    })
+
+    it('lets staff change the information for the defendant after correcting', async () => {
+      const user = userEvent.setup()
+      const fines = InformationForDefendant.FINES_AND_COSTS
+      const driving = InformationForDefendant.DRIVING_RIGHTS_REVOKED_TRANSLATION
+      const updateResult = jest.fn(() => ({
+        data: {
+          updateAppealVerdict: {
+            id: 'appeal_verdict_id',
+            caseId: 'test_id',
+            defendantId: 'defendant_id',
+            serviceRequirement: ServiceRequirement.REQUIRED,
+            serviceStatus: null,
+            serviceDate: null,
+            sentToServiceDate: null,
+            serviceDecisionConfirmedDate: null,
+            externalPoliceDocumentId: null,
+            appealDecision: null,
+            serviceInformationForDefendant: [fines, driving],
+            servedBy: null,
+            comment: null,
+          },
+        },
+      }))
+
+      renderOverview({
+        theCase: completedCase([
+          {
+            id: 'appeal_verdict_id',
+            defendantId: 'defendant_id',
+            serviceRequirement: ServiceRequirement.REQUIRED,
+            sentToServiceDate: '2026-08-17T10:00:00.000Z',
+            serviceDecisionConfirmedDate: '2026-08-17T10:05:00.000Z',
+            serviceInformationForDefendant: [fines],
+          },
+        ]),
+        extraMocks: [
+          {
+            request: {
+              query: ClearAppealVerdictServiceDecisionConfirmationDocument,
+              variables: { input: { caseId: 'test_id' } },
+            },
+            result: {
+              data: {
+                clearAppealVerdictServiceDecisionConfirmation: [
+                  {
+                    id: 'appeal_verdict_id',
+                    caseId: 'test_id',
+                    defendantId: 'defendant_id',
+                    serviceRequirement: ServiceRequirement.REQUIRED,
+                    serviceStatus: null,
+                    serviceDate: null,
+                    sentToServiceDate: null,
+                    serviceDecisionConfirmedDate: null,
+                    externalPoliceDocumentId: null,
+                    appealDecision: null,
+                    serviceInformationForDefendant: [fines],
+                    servedBy: null,
+                    comment: null,
+                  },
+                ],
+              },
+            },
+          },
+          {
+            request: {
+              query: UpdateAppealVerdictDocument,
+              variables: {
+                input: {
+                  caseId: 'test_id',
+                  defendantId: 'defendant_id',
+                  serviceRequirement: ServiceRequirement.REQUIRED,
+                  serviceInformationForDefendant: [fines, driving],
+                },
+              },
+            },
+            result: updateResult,
+          },
+        ],
+      })
+
+      const drivingCheckbox = await screen.findByRole('checkbox', {
+        name: 'Þýðing sviptingar ökuréttinda',
+      })
+      expect(drivingCheckbox).toBeDisabled()
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Leiðrétta ákvörðun' }),
+      )
+
+      await waitFor(() => expect(drivingCheckbox).toBeEnabled())
+      await user.click(drivingCheckbox)
+
+      await waitFor(() => expect(updateResult).toHaveBeenCalled())
+      await waitFor(() => expect(drivingCheckbox).toBeChecked())
     })
 
     it('keeps the decision unlocked when confirmation fails', async () => {
