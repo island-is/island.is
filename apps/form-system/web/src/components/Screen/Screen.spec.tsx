@@ -292,7 +292,7 @@ it('does not populate a marked Zendesk field', () => {
   expect(notifyExternal).not.toHaveBeenCalled()
 })
 
-it('requests a national ID again after both its ID and name are cleared', async () => {
+it('requests a cleared national ID again only when the screen is reopened', async () => {
   const updatedValue = {
     displayMetadata: {},
     json: { nationalId: '0101302399', name: 'Test Person' },
@@ -345,6 +345,16 @@ it('requests a national ID again after both its ID and name are cleared', async 
   showValue({ nationalId: '', name: updatedValue.json.name })
   expect(notifyExternal).toHaveBeenCalledTimes(1)
   showValue({ nationalId: '', name: '' })
+  expect(screen.getByText('national-id:0')).toBeTruthy()
+  expect(notifyExternal).toHaveBeenCalledTimes(1)
+
+  jest.mocked(useApplicationContext).mockReturnValue({
+    ...context,
+    state: { ...context.state, currentScreen: undefined },
+  })
+  rerender(<Screen />)
+  showValue({ nationalId: '', name: '' })
+  expect(screen.getByTestId('populate-skeleton')).toBeTruthy()
   await screen.findByText('national-id:0')
   rerender(<Screen />)
   expect(notifyExternal).toHaveBeenCalledTimes(2)

@@ -88,7 +88,8 @@ There is no item-count limit. The 16 MiB response-size limit still applies.
 Send `{"population":{"items":[]}}`
 for a successful lookup with no results. Empty results are remembered only
 until the draft is reloaded; saved non-empty results are reused. A populated
-national ID field can be fetched again when both its ID and name are cleared.
+national ID field is fetched again on reopening the screen if both its ID and
+name are empty.
 Non-dropdown real-estate fields fetch on reopening the screen if all property
 details are empty, even if display metadata remains.
 

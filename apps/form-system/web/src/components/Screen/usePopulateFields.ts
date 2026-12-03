@@ -22,6 +22,13 @@ import { useApplicationContext } from '../../context/ApplicationProvider'
 
 type Status = 'loading' | 'done' | 'failed'
 
+function getRefreshableValueCheck(field: FormSystemField) {
+  if (field.fieldType === FieldTypesEnum.NATIONAL_ID) return hasNationalIdValue
+  if (isRealEstateField(field) && !usesTransientPopulationOptions(field)) {
+    return hasRealEstateValue
+  }
+}
+
 export function usePopulateFields(fields: FormSystemField[]) {
   const { state, dispatch } = useApplicationContext()
   const { application, currentScreen, submitted } = state
@@ -33,13 +40,13 @@ export function usePopulateFields(fields: FormSystemField[]) {
     fetchPolicy: 'no-cache',
   })
   const attempts = useRef(new Map<string, Status>())
-  const filledNationalIdFields = useRef(new Set<string>())
   const previousScreenId = useRef(screenId)
   const [status, setStatus] = useState<Record<string, Status>>({})
 
   const shouldPopulate = useCallback(
-    (field: FormSystemField) =>
-      Boolean(
+    (field: FormSystemField) => {
+      const hasValue = getRefreshableValueCheck(field)
+      return Boolean(
         screenId &&
           !submitted &&
           application.status === ApplicationStatus.DRAFT &&
@@ -50,12 +57,11 @@ export function usePopulateFields(fields: FormSystemField[]) {
           supportsPopulation(field) &&
           (usesTransientPopulationOptions(field)
             ? !state.populatedOptions?.[field.id]
-            : field.fieldType === FieldTypesEnum.NATIONAL_ID
-            ? !field.values?.some((value) => hasNationalIdValue(value?.json))
-            : isRealEstateField(field)
-            ? !field.values?.some((value) => hasRealEstateValue(value?.json))
+            : hasValue
+            ? !field.values?.some((value) => hasValue(value?.json))
             : !field.values?.some((value) => value?.displayMetadata)),
-      ),
+      )
+    },
     [
       screenId,
       submitted,
@@ -144,27 +150,13 @@ export function usePopulateFields(fields: FormSystemField[]) {
     }
 
     for (const field of fields) {
-      if (field.fieldType === FieldTypesEnum.NATIONAL_ID) {
-        if (field.values?.some((value) => hasNationalIdValue(value?.json))) {
-          filledNationalIdFields.current.add(field.id)
-        } else {
-          const wasFilled = filledNationalIdFields.current.delete(field.id)
-          if (
-            (newVisit || wasFilled) &&
-            attempts.current.get(field.id) === 'done'
-          ) {
-            attempts.current.delete(field.id)
-          }
-        }
-      } else if (
-        isRealEstateField(field) &&
-        !usesTransientPopulationOptions(field)
-      ) {
+      const hasValue = getRefreshableValueCheck(field)
+      if (hasValue) {
         if (newVisit && attempts.current.get(field.id) === 'done') {
           attempts.current.delete(field.id)
         }
-        // Editing a property number clears the stored details until lookup.
-        if (field.values?.some((value) => hasRealEstateValue(value?.json))) {
+        // A saved answer satisfies population for this visit, even if edited.
+        if (field.values?.some((value) => hasValue(value?.json))) {
           if (!attempts.current.has(field.id)) {
             attempts.current.set(field.id, 'done')
           }
