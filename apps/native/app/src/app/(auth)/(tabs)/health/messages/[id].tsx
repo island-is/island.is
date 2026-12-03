@@ -499,7 +499,7 @@ export default function HealthMessageDetailScreen() {
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   {/* Custom headerRight opts out of the native items API, so the
                       loading/offline indicator is rendered here instead. */}
-                  <OfflineIcon networkStatus={res.networkStatus} />
+                  <OfflineIcon networkStatus={res.networkStatus} plain />
                   <Pressable onPress={onToggleArchive} hitSlop={8}>
                     <Image
                       source={

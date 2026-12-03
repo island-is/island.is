@@ -430,6 +430,12 @@ const useInfoCardItems = (
     values: [targetAppealCase?.appealAssistant?.name],
   }
 
+  const appealProsecutor: Item = {
+    id: 'appeal-prosecutor-item',
+    title: 'Saksóknari',
+    values: [workingCase.appealProsecutor?.name],
+  }
+
   const appealJudges: Item = {
     id: 'appeal-judges-item',
     title: core.appealJudgesHeading,
@@ -442,13 +448,6 @@ const useInfoCardItems = (
         ))}
       </>,
     ],
-  }
-
-  // The prosecutor who argued the verdict appeal before the court of appeals
-  const appealProsecutor: Item = {
-    id: 'appeal-prosecutor-item',
-    title: 'Saksóknari',
-    values: [workingCase.appealProsecutor?.name],
   }
 
   const appealRulingDecision: Item = {
@@ -648,8 +647,8 @@ const useInfoCardItems = (
     mergedCaseCourt,
     appealCaseNumber,
     appealAssistant,
-    appealJudges,
     appealProsecutor,
+    appealJudges,
     appealRulingDecision,
     appealRulingDate,
     indictmentReviewer,

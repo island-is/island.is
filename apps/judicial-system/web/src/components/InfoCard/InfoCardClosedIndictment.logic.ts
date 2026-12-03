@@ -1,5 +1,6 @@
 import type { InstitutionUser } from '@island.is/judicial-system/types'
 import {
+  hasAllAppealJudges,
   isCourtOfAppealsUser,
   isPrisonSystemUser,
   isVerdictAppealConfirmed,
@@ -31,20 +32,6 @@ export const shouldShowVerdictAppealOutcome = (
         ? isVerdictAppealConfirmed(appealCase)
         : appealCase.appealState === AppealCaseState.COMPLETED) &&
       getVerdictAppealRulingDecisionLabel(appealCase),
-  )
-
-/**
- * Whether the Court of Appeals section names the prosecutor who argued the
- * appeal. Only for a verdict appeal: the appeal prosecutor is assigned to the
- * case for that proceeding, and a ruling appeal on the same case has none.
- */
-export const shouldShowAppealProsecutor = (
-  workingCase: Pick<WorkingCase, 'appealProsecutor'>,
-  appealCase: Pick<AppealCase, 'appealType'> | undefined | null,
-): boolean =>
-  Boolean(
-    appealCase?.appealType === AppealCaseType.VERDICT &&
-      workingCase.appealProsecutor?.name,
   )
 
 /**
@@ -81,4 +68,37 @@ export const resolveClosedIndictmentAppealCase = (
     AppealCaseState.COMPLETED
     ? workingCase.verdictAppealCase
     : undefined
+}
+
+/**
+ * The people of the Court of Appeals section, in the order the card lists
+ * them. A verdict appeal names the public prosecution office's prosecutor
+ * beside the case number, then the judges and the assistant; other appeals
+ * list the assistant before the judges and have no prosecutor.
+ */
+export const getCourtOfAppealsMemberItems = <T>(
+  appealCase:
+    | Pick<AppealCase, 'appealType' | 'appealJudges'>
+    | null
+    | undefined,
+  appealProsecutorName: string | null | undefined,
+  items: {
+    appealCaseNumber: T
+    appealProsecutor: T
+    appealJudges: T
+    appealAssistant: T
+  },
+): T[] => {
+  const judges = hasAllAppealJudges(appealCase) ? [items.appealJudges] : []
+
+  if (appealCase?.appealType === AppealCaseType.VERDICT) {
+    return [
+      items.appealCaseNumber,
+      ...(appealProsecutorName ? [items.appealProsecutor] : []),
+      ...judges,
+      items.appealAssistant,
+    ]
+  }
+
+  return [items.appealCaseNumber, items.appealAssistant, ...judges]
 }
