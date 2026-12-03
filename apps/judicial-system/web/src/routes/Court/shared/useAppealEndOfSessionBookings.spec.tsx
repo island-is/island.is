@@ -100,7 +100,9 @@ describe('useAppealEndOfSessionBookings', () => {
       )
     }
 
-    act(() => void jest.advanceTimersByTime(DELAY))
+    act(() => {
+      jest.advanceTimersByTime(DELAY)
+    })
 
     expect(mockUpdateCase).toHaveBeenCalledTimes(1)
     expect(savedText(0).endsWith(`${keystrokes}\n\n`)).toBe(true)
@@ -114,7 +116,9 @@ describe('useAppealEndOfSessionBookings', () => {
         prosecutorAppealAnnouncement: announcement,
       }),
     )
-    act(() => void jest.advanceTimersByTime(DELAY - 1))
+    act(() => {
+      jest.advanceTimersByTime(DELAY - 1)
+    })
 
     expect(mockUpdateCase).not.toHaveBeenCalled()
   })
@@ -148,7 +152,9 @@ describe('useAppealEndOfSessionBookings', () => {
     expect(mockUpdateCase).toHaveBeenCalledTimes(1)
     expect(savedText(0).endsWith(`${announcement}\n\n`)).toBe(true)
 
-    act(() => void jest.advanceTimersByTime(DELAY))
+    act(() => {
+      jest.advanceTimersByTime(DELAY)
+    })
 
     expect(mockUpdateCase).toHaveBeenCalledTimes(1)
   })
@@ -185,7 +191,9 @@ describe('useAppealEndOfSessionBookings', () => {
     expect(mockUpdateCase).toHaveBeenCalledTimes(1)
     expect(savedText(0)).toContain(announcement)
 
-    act(() => void jest.advanceTimersByTime(DELAY))
+    act(() => {
+      jest.advanceTimersByTime(DELAY)
+    })
 
     expect(mockUpdateCase).toHaveBeenCalledTimes(1)
   })
@@ -219,6 +227,36 @@ describe('useAppealEndOfSessionBookings', () => {
     expect(savedText(0)).toContain(accusedAnnouncement)
   })
 
+  it('keeps an announcement typed while the decision save was pending', () => {
+    const { result } = renderBookings()
+    const onAppealChangeAtClick = result.current.onAppealChange
+    const typedAnnouncement = 'Sækjandi kærir og krefst gæsluvarðhalds.'
+
+    act(() =>
+      setWorkingCase((prev) => ({
+        ...prev,
+        appealDecisions: [
+          {
+            partyRole: AppealDecisionPartyRole.PROSECUTOR,
+            rulingFileId: null,
+            decision: CaseAppealDecision.APPEAL,
+            announcement: typedAnnouncement,
+          },
+        ],
+      })),
+    )
+    act(() =>
+      onAppealChangeAtClick({
+        prosecutorAppealDecision: CaseAppealDecision.APPEAL,
+        prosecutorAppealAnnouncement: announcement,
+      }),
+    )
+
+    expect(mockUpdateCase).toHaveBeenCalledTimes(1)
+    expect(savedText(0)).toContain(typedAnnouncement)
+    expect(savedText(0)).not.toContain(announcement)
+  })
+
   it('saves nothing when no text is generated', () => {
     const { result } = renderBookings({
       id: caseId,
@@ -232,7 +270,9 @@ describe('useAppealEndOfSessionBookings', () => {
       result.current.onAppealChange({ prosecutorAppealAnnouncement: '' }),
     )
     act(() => result.current.onAnnouncementBlur())
-    act(() => void jest.advanceTimersByTime(DELAY))
+    act(() => {
+      jest.advanceTimersByTime(DELAY)
+    })
 
     expect(mockUpdateCase).not.toHaveBeenCalled()
     expect(result.current.endOfSessionBookingsInput.value).toBe('Bókun dómara')

@@ -5,7 +5,10 @@ import { FormContext } from '@island.is/judicial-system-web/src/components'
 import type { CaseAppealDecision } from '@island.is/judicial-system-web/src/graphql/schema'
 import { AppealDecisionPartyRole } from '@island.is/judicial-system-web/src/graphql/schema'
 import { useDebouncedInput } from '@island.is/judicial-system-web/src/utils/hooks'
-import { withCaseLevelAppealDecision } from '@island.is/judicial-system-web/src/utils/utils'
+import {
+  caseLevelAppealDecision,
+  withCaseLevelAppealDecision,
+} from '@island.is/judicial-system-web/src/utils/utils'
 import { isNullOrUndefined } from '@island.is/judicial-system-web/src/utils/validate'
 
 import { populateEndOfCourtSessionBookingsIntro } from './populateEndOfCourtSessionBookingsIntro'
@@ -25,40 +28,49 @@ const toPatch = (decision?: CaseAppealDecision, announcement?: string) => ({
 const hasPatch = (decision?: CaseAppealDecision, announcement?: string) =>
   !isNullOrUndefined(decision) || !isNullOrUndefined(announcement)
 
+// A decision change is reported once its save resolves, and carries the
+// announcement the decision autofilled at click time. The working case got
+// that announcement with the decision, optimistically, so when it already
+// holds the decision its announcement is at least as new: the autofill, or
+// what was typed while the save was pending. The reported one is then dropped.
+const withPartyAppealChange = (
+  appealDecisions: WorkingCase['appealDecisions'],
+  partyRole: AppealDecisionPartyRole,
+  decision?: CaseAppealDecision,
+  announcement?: string,
+): WorkingCase['appealDecisions'] => {
+  if (!hasPatch(decision, announcement)) {
+    return appealDecisions
+  }
+
+  const isDecisionAlreadyApplied =
+    !isNullOrUndefined(decision) &&
+    caseLevelAppealDecision(appealDecisions, partyRole) === decision
+
+  return withCaseLevelAppealDecision(
+    appealDecisions,
+    partyRole,
+    toPatch(decision, isDecisionAlreadyApplied ? undefined : announcement),
+  )
+}
+
 const withAppealChange = (
   workingCase: WorkingCase,
   change: AppealChange,
-): WorkingCase => {
-  let appealDecisions = workingCase.appealDecisions
-
-  if (
-    hasPatch(change.accusedAppealDecision, change.accusedAppealAnnouncement)
-  ) {
-    appealDecisions = withCaseLevelAppealDecision(
-      appealDecisions,
+): WorkingCase => ({
+  ...workingCase,
+  appealDecisions: withPartyAppealChange(
+    withPartyAppealChange(
+      workingCase.appealDecisions,
       AppealDecisionPartyRole.DEFENDANT,
-      toPatch(change.accusedAppealDecision, change.accusedAppealAnnouncement),
-    )
-  }
-
-  if (
-    hasPatch(
-      change.prosecutorAppealDecision,
-      change.prosecutorAppealAnnouncement,
-    )
-  ) {
-    appealDecisions = withCaseLevelAppealDecision(
-      appealDecisions,
-      AppealDecisionPartyRole.PROSECUTOR,
-      toPatch(
-        change.prosecutorAppealDecision,
-        change.prosecutorAppealAnnouncement,
-      ),
-    )
-  }
-
-  return { ...workingCase, appealDecisions }
-}
+      change.accusedAppealDecision,
+      change.accusedAppealAnnouncement,
+    ),
+    AppealDecisionPartyRole.PROSECUTOR,
+    change.prosecutorAppealDecision,
+    change.prosecutorAppealAnnouncement,
+  ),
+})
 
 // Regenerates the end of session bookings text whenever an appeal decision or
 // announcement changes, and writes it through the same debounced input that

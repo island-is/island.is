@@ -118,7 +118,9 @@ describe('useDebouncedAppealAnnouncement', () => {
       announcement: 'Leiðrétt yfirlýsing',
     })
 
-    act(() => void jest.advanceTimersByTime(DELAY))
+    act(() => {
+      jest.advanceTimersByTime(DELAY)
+    })
 
     expect(mockUpdateCaseAppealDecision).toHaveBeenCalledTimes(1)
   })
