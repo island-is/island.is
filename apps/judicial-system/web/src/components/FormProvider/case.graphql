@@ -47,6 +47,17 @@ query Case($input: CaseQueryInput!) {
       }
       appealVerdicts {
         id
+        defendantId
+        serviceRequirement
+        serviceStatus
+        serviceDate
+        sentToServiceDate
+        serviceDecisionConfirmedDate
+        externalPoliceDocumentId
+        appealDecision
+        serviceInformationForDefendant
+        servedBy
+        comment
         isAcquittedByPublicProsecutionOffice
       }
       connectedCases {

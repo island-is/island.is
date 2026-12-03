@@ -169,8 +169,8 @@ export class CaseService {
     nationalId: string,
     lang?: string,
   ): Promise<CaseResponse> {
-    const response = await this.fetchCase(caseId, nationalId)
-    return CaseResponse.fromInternalCaseResponse(response, lang)
+    const response = await this.fetchCaseForMailboxParty(caseId, nationalId)
+    return CaseResponse.fromInternalCaseResponse(response, nationalId, lang)
   }
 
   private async getSubpoenaInfo(
@@ -245,10 +245,7 @@ export class CaseService {
     nationalId: string,
     lang?: string,
   ): Promise<AppealSummonsResponse> {
-    const caseData = await this.fetchCaseForAppealSummonsParty(
-      caseId,
-      nationalId,
-    )
+    const caseData = await this.fetchCaseForMailboxParty(caseId, nationalId)
     const response = AppealSummonsResponse.fromInternalCaseResponse(
       caseData,
       nationalId,
@@ -270,10 +267,7 @@ export class CaseService {
     counselAssignment: UpdateAppealSummonsDto,
     lang?: string,
   ): Promise<AppealSummonsResponse> {
-    const caseData = await this.fetchCaseForAppealSummonsParty(
-      caseId,
-      nationalId,
-    )
+    const caseData = await this.fetchCaseForMailboxParty(caseId, nationalId)
     const existing = AppealSummonsResponse.fromInternalCaseResponse(
       caseData,
       nationalId,
@@ -414,7 +408,7 @@ export class CaseService {
   }
 
   // Resolves the authenticated user as defendant first, then civil claimant.
-  private async fetchCaseForAppealSummonsParty(
+  private async fetchCaseForMailboxParty(
     caseId: string,
     nationalId: string,
   ): Promise<InternalCaseResponse> {

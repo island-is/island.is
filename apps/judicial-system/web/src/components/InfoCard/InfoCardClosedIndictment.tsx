@@ -3,7 +3,6 @@ import { useContext } from 'react'
 import { useRouter } from 'next/router'
 
 import {
-  hasAllAppealJudges,
   isCompletedCase,
   isDefenceUser,
   isPrisonAdminUser,
@@ -16,6 +15,7 @@ import { isNonEmptyArray } from '@island.is/judicial-system-web/src/utils/arrayH
 
 import InfoCard from './InfoCard'
 import {
+  getCourtOfAppealsMemberItems,
   resolveClosedIndictmentAppealCase,
   shouldShowVerdictAppealOutcome,
 } from './InfoCardClosedIndictment.logic'
@@ -66,6 +66,7 @@ const InfoCardClosedIndictment: FC<Props> = (props) => {
     registrar,
     appealCaseNumber,
     appealAssistant,
+    appealProsecutor,
     appealJudges,
     appealRulingDecision,
     appealRulingDate,
@@ -127,11 +128,16 @@ const InfoCardClosedIndictment: FC<Props> = (props) => {
               {
                 id: 'court-of-appeal-section',
                 items: [
-                  appealCaseNumber,
-                  ...(appealAssistant ? [appealAssistant] : []),
-                  ...(hasAllAppealJudges(targetAppealCase)
-                    ? [appealJudges]
-                    : []),
+                  ...getCourtOfAppealsMemberItems(
+                    targetAppealCase,
+                    workingCase.appealProsecutor?.name,
+                    {
+                      appealCaseNumber,
+                      appealProsecutor,
+                      appealJudges,
+                      appealAssistant,
+                    },
+                  ),
                   ...(shouldShowVerdictAppealOutcome(targetAppealCase, user)
                     ? [
                         appealRulingDecision,

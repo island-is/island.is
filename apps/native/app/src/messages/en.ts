@@ -58,6 +58,8 @@ export const en: TranslatedMessages = {
   'applock.biometricsLockedOutTitle': '{biometricType} is turned off',
   'applock.biometricsLockedOutMessage':
     'Too many failed attempts. Open the app with electronic ID.',
+  'applock.offlineMessage':
+    'You can open the app with {biometricType} and see information saved on the phone.',
   'applock.electronicIdFailedTitle': "Couldn't open the app",
   'biometrics.enableFailedTitle': "Couldn't turn on {biometricType}",
   'electronicId.error.tryAgain': 'Try again.',
@@ -76,7 +78,7 @@ export const en: TranslatedMessages = {
   'biometrics.openSettings': 'Open settings',
 
   // log in again after the update
-  'relogin.title': 'Log in',
+  'relogin.title': 'Enhanced security',
   'relogin.body':
     'A PIN can no longer be used to log in to <b>the Ísland.is app.</b>',
   'relogin.description':
@@ -789,6 +791,13 @@ export const en: TranslatedMessages = {
     'Connect your device to the internet to open the app.',
   'offline.loginMessage': 'Connect your device to the internet to log in.',
   'offline.message': 'Information has not been updated.',
+  'offline.sessionTitle': 'Without a connection',
+  'offline.reconnectedTitle': 'Connection is back',
+  'offline.reconnectedMessage':
+    'Confirm with {biometricType} to get the latest information.',
+  'offline.update': 'Update information',
+  'offline.connectMessage':
+    'Connect your device to the internet and try again.',
 
   // problem
   'problem.error.tag': 'Error',
@@ -991,7 +1000,7 @@ export const en: TranslatedMessages = {
     'The cancellation could not be confirmed, please try again.',
 
   // health - messages
-  'health.messages.screenTitle': 'Messages',
+  'health.messages.screenTitle': 'Health messages',
   'health.messages.errorMessage':
     'Failed to fetch messages. Please try again later.',
   'health.messages.notFoundMessage':
