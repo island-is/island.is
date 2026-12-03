@@ -8,6 +8,7 @@ import { getIntl } from '../components/providers/locale-provider'
 import { getApolloClientAsync } from '../graphql/client-instance'
 import { didPreferencesLoad, preferencesStore } from './preferences-store'
 import { notificationsStore } from './notifications-store'
+import { offlineStore } from './offline-store'
 import { getFeatureFlagValue } from '../lib/feature-flag-client'
 import {
   getIasClient,
@@ -267,6 +268,17 @@ export const authStore = create<AuthStore>((set, get) => ({
   },
   unlockNative(tokens) {
     set({ authorizeResult: tokens })
+    if (!offlineStore.getState().isOfflineSession) {
+      return
+    }
+    // Open without a connection, the screens showed saved data, or none:
+    // now they get fresh.
+    offlineStore.setState({ isOfflineSession: false, bannerVisible: false })
+    void getApolloClientAsync()
+      .then((client) => client.refetchQueries({ include: 'active' }))
+      .catch((error) =>
+        console.log('Failed to refetch after connecting', error),
+      )
   },
   async logout(skipPasskeyDeletion = false) {
     // Before the first wait: an unlock that finishes during the logout is for
@@ -330,6 +342,7 @@ export const authStore = create<AuthStore>((set, get) => ({
       }),
       true,
     )
+    offlineStore.setState({ isOfflineSession: false })
     // Reset all preferences
     preferencesStore.getState().reset()
 
@@ -343,6 +356,24 @@ setAuthStoreRef(authStore)
 export const useAuthStore = <U = AuthStore>(
   selector?: (state: AuthStore) => U,
 ) => useStore(authStore, selector!)
+
+/** Pushes the lock screen, unless it's up or already on its way. */
+export function pushLockScreen() {
+  const state = authStore.getState()
+  if (state.lockScreenComponentId || state.lockScreenPushPending) {
+    return
+  }
+  authStore.setState({ lockScreenPushPending: true })
+  router.push('/app-lock')
+  // Safety net: clear the pending flag if the mount never commits (push
+  // dropped, layout error, etc.) so future locks can still push.
+  setTimeout(() => {
+    const next = authStore.getState()
+    if (next.lockScreenPushPending && !next.lockScreenComponentId) {
+      authStore.setState({ lockScreenPushPending: false })
+    }
+  }, 2000)
+}
 
 /**
  * Suppress the app lock screen until explicitly cleared or the safety cap expires.

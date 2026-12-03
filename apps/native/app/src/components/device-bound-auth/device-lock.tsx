@@ -90,6 +90,11 @@ interface DeviceLockProps {
    */
   isOffline?: boolean
   onBiometricsPress(): void
+  /**
+   * Offline with biometrics on, the only way in: opens the app with
+   * biometrics on the phone only, showing saved data.
+   */
+  onOpenOfflinePress?(): void
   onElectronicIdPress(): void
   onLogoutPress(): void
 }
@@ -106,6 +111,7 @@ export function DeviceLock({
   electronicIdError,
   isOffline,
   onBiometricsPress,
+  onOpenOfflinePress,
   onElectronicIdPress,
   onLogoutPress,
 }: DeviceLockProps) {
@@ -123,6 +129,8 @@ export function DeviceLock({
   const isStartingElectronicId = status === 'electronicId'
   // Locked out, electronic ID is the only way in for now.
   const offersBiometrics = !!biometricType && status !== 'lockedOut'
+  // Electronic ID needs a connection, so it isn't offered along with this.
+  const opensOffline = !!isOffline && offersBiometrics && !!onOpenOfflinePress
 
   return (
     <Host contentContainerStyle={{ flexGrow: 1 }} alwaysBounceVertical={false}>
@@ -143,10 +151,17 @@ export function DeviceLock({
               type="warning"
               size="small"
               hasBorder
-              title={intl.formatMessage({ id: 'offline.title' })}
-              message={intl.formatMessage({
-                id: 'offline.openAppMessage',
+              title={intl.formatMessage({
+                id: opensOffline ? 'offline.sessionTitle' : 'offline.title',
               })}
+              message={
+                opensOffline
+                  ? intl.formatMessage(
+                      { id: 'applock.offlineMessage' },
+                      { biometricType },
+                    )
+                  : intl.formatMessage({ id: 'offline.openAppMessage' })
+              }
             />
           ) : electronicIdError ? (
             <Alert
@@ -194,7 +209,18 @@ export function DeviceLock({
             nationalId={nationalId}
             onLogoutPress={onLogoutPress}
           />
-          {offersBiometrics ? (
+          {opensOffline ? (
+            <ButtonStack>
+              <Button
+                title={intl.formatMessage(
+                  { id: 'applock.openWithBiometrics' },
+                  { biometricType },
+                )}
+                onPress={onOpenOfflinePress}
+                loading={isPrompting}
+              />
+            </ButtonStack>
+          ) : offersBiometrics ? (
             <ButtonStack>
               <Button
                 title={intl.formatMessage(
