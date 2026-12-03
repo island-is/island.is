@@ -58,6 +58,8 @@ export const is = {
   'applock.biometricsLockedOutTitle': 'Slökkt er á {biometricType}',
   'applock.biometricsLockedOutMessage':
     'Of margar tilraunir mistókust. Opnaðu appið með rafrænum skilríkjum.',
+  'applock.offlineMessage':
+    'Þú getur opnað appið með {biometricType} og séð upplýsingar sem eru vistaðar í símanum.',
   'applock.electronicIdFailedTitle': 'Ekki tókst að opna appið',
   'biometrics.enableFailedTitle': 'Ekki tókst að virkja {biometricType}',
   'electronicId.error.tryAgain': 'Reyndu aftur.',
@@ -789,6 +791,12 @@ export const is = {
   'offline.openAppMessage': 'Tengdu tækið við net til að opna appið.',
   'offline.loginMessage': 'Tengdu tækið við net til að skrá þig inn.',
   'offline.message': 'Upplýsingar hafa ekki verið uppfærðar.',
+  'offline.sessionTitle': 'Án nettengingar',
+  'offline.reconnectedTitle': 'Netsamband komið aftur',
+  'offline.reconnectedMessage':
+    'Staðfestu með {biometricType} til að sækja nýjustu upplýsingar.',
+  'offline.update': 'Uppfæra upplýsingar',
+  'offline.connectMessage': 'Tengdu tækið við net og reyndu aftur.',
 
   // problems
   'problem.error.tag': 'Villa',

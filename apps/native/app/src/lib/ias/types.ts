@@ -54,6 +54,12 @@ export interface IasClient {
    * without one (isBiometricKeyInvalidated), and biometrics are off.
    */
   unlockWithBiometrics(prompt: BiometricPromptOptions): Promise<IasTokens>
+  /**
+   * Biometrics on the phone only, without IAS, to open the app without a
+   * connection: the biometric key signs, which the phone allows only after
+   * the person's biometrics, and never after they change. No tokens.
+   */
+  checkBiometricsOffline(prompt: BiometricPromptOptions): Promise<void>
 
   refresh(refreshToken: string): Promise<IasTokens>
   /** On lock, before the tokens are deleted. */
