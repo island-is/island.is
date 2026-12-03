@@ -434,40 +434,42 @@ export class AppealVerdictService {
     // Read and release the row before calling LOKE. The acceptance stamp is
     // committed on its own connection after createDocument returns, and it
     // cannot do that while this request still holds the row lock.
-    const decision = await this.sequelize.transaction(async (readTransaction) => {
-      const row = await this.appealVerdictRepositoryService.findByIdForUpdate(
-        appealVerdict.id,
-        { transaction: readTransaction },
-      )
-
-      if (!row) {
-        throw new NotFoundException(
-          `Appeal verdict ${appealVerdict.id} was not found`,
+    const decision = await this.sequelize.transaction(
+      async (readTransaction) => {
+        const row = await this.appealVerdictRepositoryService.findByIdForUpdate(
+          appealVerdict.id,
+          { transaction: readTransaction },
         )
-      }
 
-      if (row.externalPoliceDocumentId) {
-        return { deliver: false as const }
-      }
+        if (!row) {
+          throw new NotFoundException(
+            `Appeal verdict ${appealVerdict.id} was not found`,
+          )
+        }
 
-      // Staff may correct the decision after confirm queues delivery but
-      // before LOKE accepts the document. Drain without sending in that case.
-      // Once createDocument has returned, policeDeliveryAttemptedDate is set
-      // and a retry must call LOKE again even if the decision was corrected
-      // or the police id write rolled back.
-      if (
-        !row.policeDeliveryAttemptedDate &&
-        (row.serviceRequirement !== ServiceRequirement.REQUIRED ||
-          !row.sentToServiceDate)
-      ) {
-        this.logger.info(
-          `Skipping COA verdict delivery for appeal verdict ${row.id}: serviceRequirement=${row.serviceRequirement}, sentToServiceDate=${row.sentToServiceDate}`,
-        )
-        return { deliver: false as const }
-      }
+        if (row.externalPoliceDocumentId) {
+          return { deliver: false as const }
+        }
 
-      return { deliver: true as const, locked: row }
-    })
+        // Staff may correct the decision after confirm queues delivery but
+        // before LOKE accepts the document. Drain without sending in that case.
+        // Once createDocument has returned, policeDeliveryAttemptedDate is set
+        // and a retry must call LOKE again even if the decision was corrected
+        // or the police id write rolled back.
+        if (
+          !row.policeDeliveryAttemptedDate &&
+          (row.serviceRequirement !== ServiceRequirement.REQUIRED ||
+            !row.sentToServiceDate)
+        ) {
+          this.logger.info(
+            `Skipping COA verdict delivery for appeal verdict ${row.id}: serviceRequirement=${row.serviceRequirement}, sentToServiceDate=${row.sentToServiceDate}`,
+          )
+          return { deliver: false as const }
+        }
+
+        return { deliver: true as const, locked: row }
+      },
+    )
 
     if (!decision.deliver) {
       return { delivered: true }

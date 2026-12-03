@@ -302,7 +302,9 @@ describe('InternalAppealVerdictController - Deliver appeal verdict to national c
         expect.objectContaining(createDocumentResponse),
         { transaction },
       )
-      expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalledWith(
+      expect(
+        mockAppealVerdictRepositoryService.update,
+      ).not.toHaveBeenCalledWith(
         appealVerdictId,
         { policeDeliveryAttemptedDate: expect.any(Date) },
         { transaction: attemptTransaction },
