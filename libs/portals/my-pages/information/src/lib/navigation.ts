@@ -1,11 +1,7 @@
-import type { PortalNavigationItem } from '@island.is/portals/core'
-import {
-  m,
-  searchTagsMessages,
-} from '@island.is/portals/my-pages/core/messages'
-import { PetitionPaths } from '@island.is/portals/my-pages/petitions/paths'
-import { SignatureCollectionPaths } from '@island.is/portals/my-pages/signature-collection/paths'
-
+import { PortalNavigationItem } from '@island.is/portals/core'
+import { m, searchTagsMessages } from '@island.is/portals/my-pages/core'
+import { PetitionPaths } from '@island.is/portals/my-pages/petitions'
+import { SignatureCollectionPaths } from '@island.is/portals/my-pages/signature-collection'
 import { InformationPaths } from './paths'
 
 export const informationNavigation: PortalNavigationItem = {

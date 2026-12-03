@@ -1,8 +1,9 @@
-import type { PortalNavigationItem } from '@island.is/portals/core'
-import { m as coreMessages } from '@island.is/portals/core/messages'
-
-import { m } from './messages'
+import {
+  PortalNavigationItem,
+  m as coreMessages,
+} from '@island.is/portals/core'
 import { DelegationPaths } from './paths'
+import { m } from './messages'
 
 export const delegationsNavigationChildren: PortalNavigationItem[] = [
   {

@@ -1,6 +1,5 @@
-import type { PortalNavigationItem } from '@island.is/portals/core'
-import { m } from '@island.is/portals/my-pages/core/messages'
-
+import { PortalNavigationItem } from '@island.is/portals/core'
+import { m } from '@island.is/portals/my-pages/core'
 import {
   ActivationAllowancePaths,
   SocialBenefitsPaths,

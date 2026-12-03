@@ -13,7 +13,7 @@ Feature modules for My Pages (Mínar síður, island.is/minarsidur), the self-se
 - A nav card shows only when its `path` exactly matches a generated route path. A route with `enabled: false` shows a locked card, not a hidden one. A nested nav item gets its own dashboard card through `customShortcut` (see `assets/src/lib/navigation.ts`).
 - Routes with `dynamic: true` stay hidden until their path is added to `DynamicPaths` and the fetch condition in `core/src/hooks/useDynamicRoutes`.
 - Company users get `companyRoutes` instead of `routes` when a module defines it (`signature-collection`), or a separate company-only module (`companyInformationModule` in `information/src/module.tsx`). Each route checks its own scope.
-- Feature flags: gate a whole module with `featureFlag` on the `PortalModule`; gate one screen with `key: Features.x` on its route, which also hides its nav card. Don't add new string-form `key`s. Flags are declared in `libs/feature-flags/src/lib/features.ts`.
+- Feature flags: gate a whole module with `featureFlag: Features.x` on the `PortalModule`; gate one screen with `key: Features.x` on its top-level route, which also hides its nav card. Keep that route in `routes()`/`companyRoutes()` or a local route array or function they use, not inside `.map`, a condition or a library call, or the build fails (`navigation.json` reads flags from source). Don't add new string-form `key`s. Flags are declared in `libs/feature-flags/src/lib/features.ts`.
 - A new `@island.is/...` scope goes in `libs/auth/scopes/src/lib/clients/service-portal-scopes.ts`; then run `yarn charts`, and make sure the scope exists in IDS; for company users it must be granted to procuring holders.
 
 ## Paths are public

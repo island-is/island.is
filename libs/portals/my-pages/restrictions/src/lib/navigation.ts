@@ -1,7 +1,6 @@
-import type { PortalNavigationItem } from '@island.is/portals/core'
-
-import { m } from './messages'
+import { PortalNavigationItem } from '@island.is/portals/core'
 import { Paths } from './paths'
+import { m } from './messages'
 
 export const restrictionsNavigation: PortalNavigationItem = {
   name: m.restrictions,
