@@ -2,6 +2,8 @@ import { generateKeyPairSync } from 'crypto'
 import { ServiceUnavailableException } from '@nestjs/common'
 import { sign } from 'jsonwebtoken'
 
+import { Request, Response } from '@island.is/clients/middlewares'
+
 import {
   CibaClient,
   SessionCannotStepUpError,
@@ -25,7 +27,10 @@ jest.mock('jwks-rsa', () => ({
 const issuer = 'https://innskra.island.is'
 const clientId = '@island.is/clients/step-up'
 
+const fetchMock = jest.fn()
+
 const options = {
+  fetch: fetchMock,
   issuer,
   clientId,
   clientSecret: 'secret',
@@ -49,12 +54,19 @@ const issueToken = (claims: Record<string, unknown> = {}) =>
   )
 
 const respond = (status: number, json: Record<string, unknown>) =>
-  jest
-    .spyOn(global, 'fetch')
-    .mockResolvedValue(new Response(JSON.stringify(json), { status }))
+  fetchMock.mockResolvedValue(
+    new Response(JSON.stringify(json), {
+      status,
+      headers: { 'content-type': 'application/json' },
+    }),
+  )
 
-const sentForm = (fetchMock: jest.SpyInstance) =>
-  new URLSearchParams(String(fetchMock.mock.calls[0][1].body))
+const sentRequest = (): Request => fetchMock.mock.calls[0][0]
+
+// node-fetch's types leave out the signal.
+const sentSignal = () =>
+  (sentRequest() as unknown as { signal: AbortSignal }).signal
+const sentForm = async () => new URLSearchParams(await sentRequest().text())
 
 describe('sessionLoginMethod', () => {
   it.each([
@@ -80,12 +92,12 @@ describe('sessionLoginMethod', () => {
 })
 
 describe('CibaClient', () => {
-  afterEach(() => jest.restoreAllMocks())
+  afterEach(() => fetchMock.mockReset())
 
   describe('start', () => {
     it("names the person only through the user's own token", async () => {
       // Arrange
-      const fetchMock = respond(200, {
+      respond(200, {
         auth_req_id: 'req-1',
         expires_in: 300,
         interval: 5,
@@ -101,8 +113,8 @@ describe('CibaClient', () => {
       })
 
       // Assert
-      expect(fetchMock.mock.calls[0][0]).toBe(`${issuer}/connect/ciba`)
-      const form = sentForm(fetchMock)
+      expect(sentRequest().url).toBe(`${issuer}/connect/ciba`)
+      const form = await sentForm()
       expect(form.get('login_hint_token')).toBe('user-access-token')
       expect(form.has('login_hint')).toBe(false)
       expect(form.get('binding_message')).toBe('Opna heilsu í appinu')
@@ -130,39 +142,32 @@ describe('CibaClient', () => {
     })
 
     it('gives up on an identity server that does not answer', async () => {
-      jest
-        .spyOn(global, 'fetch')
-        .mockImplementation(
-          (_url, init) =>
-            new Promise((_resolve, reject) =>
-              init?.signal?.addEventListener('abort', () =>
-                reject(new Error('aborted')),
-              ),
-            ),
-        )
+      fetchMock.mockRejectedValue(new Error('network timeout'))
 
       await expect(
-        new CibaClient({ ...options, timeoutMs: 20 }).start({
-          userToken: 't',
-          bindingMessage: 'x',
-        }),
+        new CibaClient(options).start({ userToken: 't', bindingMessage: 'x' }),
       ).rejects.toBeInstanceOf(ServiceUnavailableException)
     })
 
     it('gives up on an answer whose body does not arrive', async () => {
-      jest.spyOn(global, 'fetch').mockImplementation(
-        async (_url, init) =>
-          new Response(
-            new ReadableStream({
-              start(controller) {
-                init?.signal?.addEventListener('abort', () =>
-                  controller.error(new Error('aborted')),
-                )
-              },
-            }),
-            { status: 200 },
+      const response = new Response('{}', { status: 200 })
+      response.text = () => Promise.reject(new Error('network timeout'))
+      fetchMock.mockResolvedValue(response)
+
+      await expect(
+        new CibaClient(options).start({ userToken: 't', bindingMessage: 'x' }),
+      ).rejects.toBeInstanceOf(ServiceUnavailableException)
+    })
+
+    it('aborts a body that stalls past the timeout', async () => {
+      const response = new Response('{}', { status: 200 })
+      response.text = () =>
+        new Promise((_, reject) =>
+          sentSignal().addEventListener('abort', () =>
+            reject(new Error('aborted')),
           ),
-      )
+        )
+      fetchMock.mockResolvedValue(response)
 
       await expect(
         new CibaClient({ ...options, timeoutMs: 20 }).start({
@@ -170,12 +175,11 @@ describe('CibaClient', () => {
           bindingMessage: 'x',
         }),
       ).rejects.toBeInstanceOf(ServiceUnavailableException)
+      expect(sentSignal().aborted).toBe(true)
     })
 
     it('does not accept a success it cannot read', async () => {
-      jest
-        .spyOn(global, 'fetch')
-        .mockResolvedValue(new Response('<html>', { status: 200 }))
+      fetchMock.mockResolvedValue(new Response('<html>', { status: 200 }))
 
       await expect(
         new CibaClient(options).start({ userToken: 't', bindingMessage: 'x' }),
@@ -317,7 +321,7 @@ describe('CibaClient', () => {
         new CibaClient(options).poll('req-1'),
       ).rejects.toBeInstanceOf(StepUpTokenRejectedError)
 
-      jest.spyOn(global, 'fetch').mockRejectedValue(new Error('ECONNRESET'))
+      fetchMock.mockRejectedValue(new Error('ECONNRESET'))
       await expect(
         new CibaClient(options).poll('req-1'),
       ).rejects.toBeInstanceOf(ServiceUnavailableException)
