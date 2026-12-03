@@ -1136,52 +1136,92 @@ const verdictAppealProgressTags: Record<
   VerdictAppealProgress,
   { tag: TagValue; sortValue: string }
 > = {
-  SENT: { tag: { color: 'purple', text: 'Sent' }, sortValue: 'A' },
-  RECEIVED: { tag: { color: 'blueberry', text: 'Móttekið' }, sortValue: 'B' },
+  NEW: { tag: { color: 'purple', text: 'Nýtt' }, sortValue: 'A' },
+  SENT: { tag: { color: 'purple', text: 'Sent' }, sortValue: 'B' },
+  RECEIVED: { tag: { color: 'blueberry', text: 'Móttekið' }, sortValue: 'C' },
   STATEMENT_DEADLINES: {
     tag: { color: 'blue', text: 'Frestir' },
-    sortValue: 'C',
+    sortValue: 'D',
   },
-  SCHEDULED: { tag: { color: 'mint', text: 'Á dagskrá' }, sortValue: 'D' },
-  POSTPONED: { tag: { color: 'purple', text: 'Frestað' }, sortValue: 'E' },
+  SCHEDULED: { tag: { color: 'mint', text: 'Á dagskrá' }, sortValue: 'E' },
+  POSTPONED: { tag: { color: 'purple', text: 'Frestað' }, sortValue: 'F' },
   UNDER_ADVISEMENT: {
     tag: { color: 'mint', text: 'Dómtekið' },
-    sortValue: 'F',
+    sortValue: 'G',
   },
-  COMPLETED: { tag: { color: 'darkerBlue', text: 'Lokið' }, sortValue: 'G' },
+  COMPLETED: { tag: { color: 'darkerBlue', text: 'Lokið' }, sortValue: 'H' },
+}
+
+const verdictAppealProgressIncludes: CaseIncludes = {
+  verdictAppealCase: {
+    attributes: ['appealState', 'verdictAppealStatus', 'appealCaseNumber'],
+    includes: {
+      sentAppealSummonses: { attributes: [] },
+      courtSessions: { attributes: ['sessionDate'] },
+      statementDeadlines: { attributes: ['deadline'] },
+    },
+  },
+}
+
+const generateVerdictAppealProgress = (
+  appeal: CaseTableRowCase['appeal'],
+): CaseTableCell<TagValue> => {
+  const progress = appeal
+    ? getVerdictAppealProgress(appeal, new Date())
+    : undefined
+
+  if (!progress) {
+    return generateCell()
+  }
+
+  const { tag, sortValue } = verdictAppealProgressTags[progress]
+
+  return generateCell(tag, sortValue)
 }
 
 // How far the appeal has come: the status the court of appeals has recorded,
 // and until it has, what can be read off the appeal. A confirmed appeal stays
 // on "Dómtekið" until its outcome is released, and is "Lokið" once it is
-// completed. Empty until the appeal
-// has been sent to the court of appeals, for a withdrawn appeal, and for a
-// verdict appealed before appeal cases were kept.
+// completed. "Nýtt" until the appeal has been sent to the court of appeals.
+// Empty for a withdrawn appeal and for a verdict appealed before appeal cases
+// were kept.
 const verdictAppealProgress: CaseTableCellGenerator<TagValue> = {
-  includes: {
-    verdictAppealCase: {
-      attributes: ['appealState', 'verdictAppealStatus', 'appealCaseNumber'],
-      includes: {
-        sentAppealSummonses: { attributes: [] },
-        courtSessions: { attributes: ['sessionDate'] },
-        statementDeadlines: { attributes: ['deadline'] },
-      },
-    },
-  },
-  generate: (c: CaseTableRowCase): CaseTableCell<TagValue> => {
-    const progress = c.appeal
-      ? getVerdictAppealProgress(c.appeal, new Date())
-      : undefined
-
-    if (!progress) {
-      return generateCell()
-    }
-
-    const { tag, sortValue } = verdictAppealProgressTags[progress]
-
-    return generateCell(tag, sortValue)
-  },
+  includes: verdictAppealProgressIncludes,
+  generate: (c: CaseTableRowCase): CaseTableCell<TagValue> =>
+    generateVerdictAppealProgress(c.appeal),
 }
+
+// The two columns below are for a list whose rows are about the case while its
+// verdict is under appeal - see expandCasesWithDefendantsUnderVerdictAppeal.
+// The appeal sits beside the row rather than being what the row is about, so
+// they read it from there: the court of appeals' number once it has given one,
+// and how far the appeal has come. A row without a verdict appeal - a fine
+// appealed as a ruling, a verdict appealed before appeal cases were kept - has
+// no progress to show, and keeps the number of its case-level appeal, as
+// caseNumber shows it.
+const caseNumberUnderVerdictAppeal: CaseTableCellGenerator<StringGroupValue> = {
+  ...caseNumber,
+  includes: {
+    ...caseNumber.includes,
+    verdictAppealCase: { attributes: ['appealCaseNumber'] },
+  },
+  generate: (
+    c: CaseTableRowCase,
+    user: TUser,
+  ): CaseTableCell<StringGroupValue> =>
+    generateCaseNumber(
+      c,
+      user,
+      c.verdictAppeal?.appealCaseNumber ?? c.appeal?.appealCaseNumber ?? '',
+    ),
+}
+
+const verdictAppealProgressUnderVerdictAppeal: CaseTableCellGenerator<TagValue> =
+  {
+    includes: verdictAppealProgressIncludes,
+    generate: (c: CaseTableRowCase): CaseTableCell<TagValue> =>
+      generateVerdictAppealProgress(c.verdictAppeal),
+  }
 
 // The session the court of appeals holds next - or held last, while the status
 // it has recorded says it is still calling sessions - and "Frestað" for an
@@ -1926,6 +1966,8 @@ export const caseTableCellGenerators: Record<
   subpoenaServiceStateAfterVerdictAppeal,
   indictmentReviewerAfterVerdictAppeal,
   indictmentAppealDeadlineAfterVerdictAppeal,
+  caseNumberUnderVerdictAppeal,
+  verdictAppealProgressUnderVerdictAppeal,
   verdictAppealAppellant,
   verdictAppealState,
   verdictAppealHead,
