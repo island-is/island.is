@@ -12,15 +12,6 @@ export const getApplicationAnswers = (answers: Application['answers']) => {
     'applicant.nationalId',
   )
 
-  const applicantAddress = getValueViaPath<string>(answers, 'applicant.address')
-
-  const applicantPostalCode = getValueViaPath<string>(
-    answers,
-    'applicant.postalCode',
-  )
-
-  const applicantCity = getValueViaPath<string>(answers, 'applicant.city')
-
   const applicantEmail = getValueViaPath<string>(answers, 'applicant.email')
 
   const applicantPhoneNumber = getValueViaPath<string>(
@@ -59,9 +50,6 @@ export const getApplicationAnswers = (answers: Application['answers']) => {
   return {
     applicantName,
     applicantNationalId,
-    applicantAddress,
-    applicantPostalCode,
-    applicantCity,
     applicantEmail,
     applicantPhoneNumber,
     medicalCertificate,

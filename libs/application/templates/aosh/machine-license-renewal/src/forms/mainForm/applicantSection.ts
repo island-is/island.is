@@ -25,7 +25,6 @@ export const applicantSection = buildSection({
         }),
         buildAlertMessageField({
           id: 'applicantAlertMessage',
-          title: '',
           alertType: 'info',
           doesNotRequireAnswer: true,
           message: applicant.labels.alertMessage,

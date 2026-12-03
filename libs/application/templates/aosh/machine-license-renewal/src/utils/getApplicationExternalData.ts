@@ -10,11 +10,6 @@ export const getApplicationExternalData = (
     'identity.data.name',
   )
 
-  const applicantNationalId = getValueViaPath<string>(
-    externalData,
-    'identity.data.nationalId',
-  )
-
   const applicantAddress = getValueViaPath<string>(
     externalData,
     'identity.data.address.streetAddress',
@@ -42,7 +37,6 @@ export const getApplicationExternalData = (
 
   return {
     applicantName,
-    applicantNationalId,
     applicantAddress,
     applicantPostalCode,
     applicantCity,

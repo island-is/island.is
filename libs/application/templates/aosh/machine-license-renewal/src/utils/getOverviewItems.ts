@@ -22,13 +22,11 @@ const withValue = (
 
 export const getApplicantOverviewItems = (
   answers: FormValue,
+  externalData: ExternalData,
 ): Array<KeyValueItem> => {
   const {
     applicantName,
     applicantNationalId,
-    applicantAddress,
-    applicantPostalCode,
-    applicantCity,
     applicantEmail,
     applicantPhoneNumber,
   } = getApplicationAnswers(answers)
@@ -45,7 +43,7 @@ export const getApplicantOverviewItems = (
         ),
         withValue(
           overview.labels.legalDomicile,
-          formatAddress(applicantAddress, applicantPostalCode, applicantCity),
+          getLegalDomicile(externalData),
         ),
         withValue(overview.labels.email, applicantEmail),
         withValue(

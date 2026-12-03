@@ -36,8 +36,10 @@ describe('MachineLicenseRenewalService', () => {
   const mockGetPaymentReceived = jest.fn()
   const mockGetFiles = jest.fn()
 
+  const registryName = 'Gervimaður Færeyjar'
+
   const identity = {
-    data: { name: applicant.name, nationalId: applicant.nationalId },
+    data: { name: registryName, nationalId: applicant.nationalId },
     date: new Date(),
     status: 'success' as const,
   }
@@ -140,16 +142,20 @@ describe('MachineLicenseRenewalService', () => {
       await expectTemplateApiError(fetchLicense(), noRightsToRenew)
     })
 
-    it('rejects when no renewed right matches a current right, even if AOSH reports rights to renew', async () => {
-      mockGetWorkMachineLicense.mockResolvedValue({
-        ...license,
-        workMachineRightsRenewedDtos: [
-          { category: 'X', categoryName: 'Óþekkt' },
-        ],
-      })
+    it.each([
+      ['missing', null],
+      ['empty', []],
+    ])(
+      'rejects when the renewed rights are %s, even if AOSH reports rights to renew',
+      async (_, workMachineRightsRenewedDtos) => {
+        mockGetWorkMachineLicense.mockResolvedValue({
+          ...license,
+          workMachineRightsRenewedDtos,
+        })
 
-      await expectTemplateApiError(fetchLicense(), noRightsToRenew)
-    })
+        await expectTemplateApiError(fetchLicense(), noRightsToRenew)
+      },
+    )
   })
 
   describe('submitApplication', () => {
@@ -194,14 +200,20 @@ describe('MachineLicenseRenewalService', () => {
       })
     })
 
-    it('sends the card to the legal domicile', async () => {
-      await submit({ plasticCard: YES, deliveryMethod: 'legalDomicile' })
+    it('sends the card to the legal domicile, ignoring another address entered earlier', async () => {
+      await submit({
+        plasticCard: YES,
+        deliveryMethod: 'legalDomicile',
+        address: 'Gömul gata 1',
+        postalCode: '101',
+        recipient: 'Jón Jónsson',
+      })
 
       expect(sentApplication()).toMatchObject({
         wouldLikePlasticCard: true,
         sendToLegalAddress: true,
-        sendToAddress: undefined,
       })
+      expect(sentApplication().sendToAddress).toBeUndefined()
     })
 
     it('sends the card to another address with the given recipient', async () => {
@@ -216,11 +228,11 @@ describe('MachineLicenseRenewalService', () => {
       expect(sentApplication()).toMatchObject({
         wouldLikePlasticCard: true,
         sendToLegalAddress: false,
-        sendToAddress: {
-          address: 'Borgartún 6',
-          postalCode: 105,
-          addressedTo: 'Jón Jónsson',
-        },
+      })
+      expect(sentApplication().sendToAddress).toEqual({
+        address: 'Borgartún 6',
+        postalCode: 105,
+        addressedTo: 'Jón Jónsson',
       })
     })
 
@@ -228,7 +240,7 @@ describe('MachineLicenseRenewalService', () => {
       ['omitted', {}],
       ['blank', { recipient: '   ' }],
     ])(
-      'addresses the card to the applicant when the recipient is %s',
+      'addresses the card to the applicant by their registry name when the recipient is %s',
       async (_, recipient) => {
         await submit({
           plasticCard: YES,
@@ -241,7 +253,7 @@ describe('MachineLicenseRenewalService', () => {
         expect(sentApplication().sendToAddress).toEqual({
           address: 'Borgartún 6',
           postalCode: 105,
-          addressedTo: applicant.name,
+          addressedTo: registryName,
         })
       },
     )

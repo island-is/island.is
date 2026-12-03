@@ -19,7 +19,11 @@ The Machine License Renewal (Endurnýjun vinnuvélaskírteinis) application allo
 
 ### Prerequisites
 
-Data fetching from National Registry, User profile, The Administration of Occupational Safety and Health (machine license rights) and the payment catalog. Applicants cannot continue if they have no machine license rights (AOSH returns an empty `workMachineRightsDtos`), or if none of their rights can be renewed yet (`hasLicenseRightsToRenew` is false). Each case has its own error message.
+Data fetching from National Registry, User profile, The Administration of Occupational Safety and Health (machine license rights) and the payment catalog. Applicants cannot continue if they have no machine license rights (AOSH returns an empty `workMachineRightsDtos`), or if none of their rights can be renewed yet. Each case has its own error message.
+
+A right can be renewed when its category is in both `workMachineRightsDtos` and `workMachineRightsRenewedDtos` (`getRenewableRights`). Applicants are stopped when `hasLicenseRightsToRenew` is false or when no right can be renewed, see [Decisions](#decisions).
+
+The application is not listed on Mínar síður in this state and is pruned after 24 hours (`EphemeralStateLifeCycle`).
 
 ### Draft
 
@@ -31,9 +35,15 @@ The applicant goes through the following screens:
 4. **License:** whether the applicant wants a plastic card. If so, the card is either sent to the applicant's legal domicile or to another address with an optional recipient. The postal code for another address is selected from the shared list of Icelandic postal codes (`postalCodes` in `@island.is/shared/utils`).
 5. **Overview:** summary of the application and approval of the terms of payment.
 
+The application is pruned after 30 days in this state.
+
 ### Payment
 
-Payment for the renewal through the payment state, with the charge item code `VJ261` (`AOSH_MACHINE_LICENSE_RENEWAL_VJ261`). Before the application moves to the submitted state, the payment is verified with island.is and The Administration of Occupational Safety and Health confirms that it has received the payment.
+Payment for the renewal through the payment state, with the charge item code `VJ261` (`AOSH_MACHINE_LICENSE_RENEWAL_VJ261`). Before the application moves to the submitted state, the payment is verified with island.is and The Administration of Occupational Safety and Health confirms that it has received the payment (`verifyPaymentReceived`).
+
+Until The Administration of Occupational Safety and Health confirms the payment, the applicant stays in this state and sees the `paymentNotReceived` error, and can try again. If submitting the application to The Administration of Occupational Safety and Health fails, the applicant also stays in this state and can try again.
+
+The application is pruned 1 day after entering this state (the `buildPaymentState` default). Once the applicant has paid, the payment callback keeps it for one month (two working days for an invoice). If a paid application is still in this state when it is pruned, the payment is refunded.
 
 ### Submitted
 
@@ -55,9 +65,18 @@ On entry, the applicant receives a Hnipp notification (template `HNIPP.AS.VER.ML
 
 A failed notification does not stop the application from moving to this state (`throwOnError: false`).
 
+The application is pruned after 30 days in this state.
+
 ### Rejected
 
 The Administration of Occupational Safety and Health has rejected the application, for example because documents are missing. The applicant cannot add documents in the application. The Administration of Occupational Safety and Health contacts the applicant directly.
+
+The application is pruned after 30 days in this state.
+
+## Decisions
+
+- **Rights in the two lists match by category.** The Administration of Occupational Safety and Health has confirmed that every right in `workMachineRightsRenewedDtos` is also in `workMachineRightsDtos`, and that a category appears at most once in each list. `getRenewableRights` and `getOtherRights` rely on this.
+- **Eligibility checks both the flag and the list.** The Administration of Occupational Safety and Health has not confirmed that `hasLicenseRightsToRenew` is true exactly when `workMachineRightsRenewedDtos` is non-empty. The screens and the overview show the rights from the list, so without the second check an applicant could pay for a renewal with no rights to renew. If The Administration of Occupational Safety and Health confirms that the two always agree, the list check can be removed.
 
 ## Feature flag
 

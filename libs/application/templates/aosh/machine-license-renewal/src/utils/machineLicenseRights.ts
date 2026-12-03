@@ -22,6 +22,15 @@ export const formatRightName = (right: WorkMachineRightDto, locale: Locale) => {
   return [right.category, name].filter(Boolean).join(' - ')
 }
 
+export const getRightsTableRows = (
+  rights: Array<WorkMachineRightDto>,
+  locale: Locale,
+) =>
+  rights.map((right) => [
+    formatRightName(right, locale),
+    right.validUntil ? formatDate(right.validUntil, locale) : '',
+  ])
+
 const getRenewableCategories = (workMachineLicense?: WorkMachineLicenseDto) =>
   new Set(
     (workMachineLicense?.workMachineRightsRenewedDtos ?? []).map(

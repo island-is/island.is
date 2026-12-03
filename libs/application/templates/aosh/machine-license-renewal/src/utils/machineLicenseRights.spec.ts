@@ -4,6 +4,7 @@ import {
   formatRightName,
   getOtherRights,
   getRenewableRights,
+  getRightsTableRows,
 } from './machineLicenseRights'
 
 const workMachineLicense: WorkMachineLicenseDto = {
@@ -109,6 +110,27 @@ describe('machineLicenseRights', () => {
       expect(formatRightName({ category: 'J', categoryName: null }, 'is')).toBe(
         'J',
       )
+    })
+  })
+
+  describe('getRightsTableRows', () => {
+    it('returns the name and formatted validity of each right', () => {
+      expect(
+        getRightsTableRows(
+          [
+            {
+              category: 'D',
+              categoryName: 'Körfukranar',
+              validUntil: '2027-03-15',
+            },
+            { category: 'E', categoryName: 'Gröfur' },
+          ],
+          'is',
+        ),
+      ).toEqual([
+        ['D - Körfukranar', '15.03.2027'],
+        ['E - Gröfur', ''],
+      ])
     })
   })
 })

@@ -8,10 +8,9 @@ import { rights } from '../../lib/messages'
 import { hasOtherRights } from '../../utils/conditions'
 import { getApplicationExternalData } from '../../utils/getApplicationExternalData'
 import {
-  formatDate,
-  formatRightName,
   getOtherRights,
   getRenewableRights,
+  getRightsTableRows,
 } from '../../utils/machineLicenseRights'
 
 export const rightsSection = buildSection({
@@ -41,13 +40,13 @@ export const rightsSection = buildSection({
           marginTop: 4,
           header: [rights.labels.right, rights.labels.validTo],
           rows: (application, _field, locale) =>
-            getRenewableRights(
-              getApplicationExternalData(application.externalData)
-                .workMachineLicense,
-            ).map((right) => [
-              formatRightName(right, locale),
-              right.validUntil ? formatDate(right.validUntil, locale) : '',
-            ]),
+            getRightsTableRows(
+              getRenewableRights(
+                getApplicationExternalData(application.externalData)
+                  .workMachineLicense,
+              ),
+              locale,
+            ),
         }),
         buildInteractiveTableField({
           id: 'rights.otherRights',
@@ -56,13 +55,13 @@ export const rightsSection = buildSection({
           marginTop: 4,
           header: [rights.labels.right, rights.labels.validTo],
           rows: (application, _field, locale) =>
-            getOtherRights(
-              getApplicationExternalData(application.externalData)
-                .workMachineLicense,
-            ).map((right) => [
-              formatRightName(right, locale),
-              right.validUntil ? formatDate(right.validUntil, locale) : '',
-            ]),
+            getRightsTableRows(
+              getOtherRights(
+                getApplicationExternalData(application.externalData)
+                  .workMachineLicense,
+              ),
+              locale,
+            ),
         }),
       ],
     }),
