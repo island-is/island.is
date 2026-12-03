@@ -200,10 +200,22 @@ export class ApplicationMockScenariosService {
   }
 
   private refreshScenarios() {
-    const files = this.findScenarioFiles(path.join(this.root, TEMPLATES_DIR))
-    const signature = files
-      .map((f) => `${f}:${fs.statSync(f).mtimeMs}`)
-      .join('|')
+    // A file can disappear between discovery and stat (branch switch, editor
+    // save). Skip it instead of failing the whole action run; the next call
+    // computes a new signature and retries.
+    const files: string[] = []
+    const parts: string[] = []
+    for (const file of this.findScenarioFiles(
+      path.join(this.root, TEMPLATES_DIR),
+    )) {
+      try {
+        parts.push(`${file}:${fs.statSync(file).mtimeMs}`)
+        files.push(file)
+      } catch {
+        // gone, ignore
+      }
+    }
+    const signature = parts.join('|')
     if (signature === this.scenariosSignature) return
     this.scenariosSignature = signature
     this.scenarios.clear()

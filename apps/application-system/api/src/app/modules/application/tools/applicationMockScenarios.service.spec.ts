@@ -73,6 +73,25 @@ describe('ApplicationMockScenariosService', () => {
     expect(service.getOverride('T', 'A.a')).toBeUndefined()
   })
 
+  it('ignores scenario files that disappear after discovery', () => {
+    select({ T: 'under-18' })
+    const internals = service as unknown as {
+      findScenarioFiles: (dir: string) => string[]
+    }
+    const original = internals.findScenarioFiles.bind(service)
+    jest
+      .spyOn(internals, 'findScenarioFiles')
+      .mockImplementation((dir: string) => [
+        ...original(dir),
+        path.join(
+          root,
+          'libs/application/templates/y/mocks/gone.scenario.json',
+        ),
+      ])
+    expect(() => service.getOverride('T', 'A.a')).not.toThrow()
+    expect(service.getOverride('T', 'A.a')).toBeDefined()
+  })
+
   describe('selection file problems', () => {
     let error: jest.SpyInstance
     beforeEach(() => {
