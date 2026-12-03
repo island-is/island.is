@@ -34,4 +34,12 @@ export class CustomsCalculatorCalculationInput {
 
   @Field(() => String, { nullable: true })
   wltpWeightedEmission?: string | null
+
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'Curb weight of a vehicle in kg, used for the vehicle excise duty when ' +
+      'it has no CO2 value',
+  })
+  curbWeight?: string | null
 }

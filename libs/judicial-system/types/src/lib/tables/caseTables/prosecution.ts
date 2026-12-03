@@ -70,8 +70,12 @@ export const prosecutionRequestCasesCompleted: CaseTable = {
 // The reviewer needs to tell a fine from a judgment at a glance: the appeal
 // window on a fine is the shorter one, so the deadline beside it means
 // different things. Same column the reviewed list already carries.
+//
+// A case come back from the court of appeals is on these two lists beside
+// cases that never went there, and the court of appeals' number is what tells
+// them apart.
 const publicProsecutionIndictmentsInReviewColumnKeys: CaseTableColumnKey[] = [
-  'caseNumber',
+  'caseNumberAfterVerdictAppeal',
   'defendants',
   'caseType',
   'indictmentAppealDeadline',
@@ -86,7 +90,7 @@ export const publicProsecutionIndictmentsInReview: CaseTable = {
 }
 
 const publicProsecutionIndictmentsReviewedColumnKeys: CaseTableColumnKey[] = [
-  'caseNumber',
+  'caseNumberAfterVerdictAppeal',
   'defendants',
   'caseType',
   'caseSentToCourtDate',
