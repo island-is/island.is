@@ -147,14 +147,19 @@ export class UnemploymentBenefitsService extends BaseTemplateApiService {
         await this.vmstUnemploymentClientService.createSameMonthApplicationNotification(
           applicantId,
         )
-    } catch {
+    } catch (error) {
+      const { message, status } = error as { message?: string; status?: number }
+      this.logger.error(
+        '[VMST-Unemployment]: Same-month notification request failed',
+        { applicationId: application.id, message, status },
+      )
       throw sameMonthNotificationError()
     }
 
     if (!response.success) {
       this.logger.error(
         '[VMST-Unemployment]: Same-month notification returned success: false',
-        { applicationId: application.id },
+        { applicationId: application.id, errorMessage: response.errorMessage },
       )
       throw sameMonthNotificationError()
     }

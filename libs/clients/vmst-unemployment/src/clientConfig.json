@@ -1,5 +1,5 @@
 {
-  "x-generator": "NSwag v13.20.0.0 (NJsonSchema v10.9.0.0 (Newtonsoft.Json v13.0.0.0))",
+  "x-generator": "NSwag v14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))",
   "openapi": "3.0.0",
   "info": {
     "title": "XROAD Galdur API",
@@ -2045,6 +2045,45 @@
         }
       }
     },
+    "/api/GrantAgrementInvoice": {
+      "post": {
+        "tags": [
+          "GrantAgrementInvoice"
+        ],
+        "summary": "Skráir nýja beiðni/reikning (Styrkur_Reikningur) fyrir ráðningarstyrk",
+        "operationId": "GrantAgrementInvoice_Register",
+        "requestBody": {
+          "x-name": "command",
+          "description": "Upplýsingar um beiðnina/reikninginn sem á að skrá",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Galdur_Application_GrantAgrement_Commands_CreateGrantAgrementInvoice_CreateGrantAgrementInvoiceCommand"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "GrantAgrementInvoiceViewModel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galdur_Domain_Models_GrantAgrement_GrantAgrementInvoiceViewModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT": []
+          }
+        ]
+      }
+    },
     "/api/jobadvertisements": {
       "get": {
         "tags": [
@@ -3552,7 +3591,6 @@
             "additionalProperties": false,
             "properties": {
               "activationGrant": {
-                "description": "Umsókn um virknistyrk",
                 "nullable": true,
                 "oneOf": [
                   {
@@ -3619,7 +3657,6 @@
             ]
           },
           "preferredJobs": {
-            "description": "Óskastörf",
             "nullable": true,
             "oneOf": [
               {
@@ -3628,7 +3665,6 @@
             ]
           },
           "educationHistory": {
-            "description": "Námsferill",
             "nullable": true,
             "oneOf": [
               {
@@ -3637,7 +3673,6 @@
             ]
           },
           "jobCareer": {
-            "description": "Starfsferill",
             "nullable": true,
             "oneOf": [
               {
@@ -3646,7 +3681,6 @@
             ]
           },
           "drivingLicense": {
-            "description": "Ökuréttindi",
             "nullable": true,
             "oneOf": [
               {
@@ -3655,7 +3689,6 @@
             ]
           },
           "attachments": {
-            "description": "Viðhengi",
             "nullable": true,
             "oneOf": [
               {
@@ -3664,7 +3697,6 @@
             ]
           },
           "childrenSupported": {
-            "description": "Börn á framfæri",
             "nullable": true,
             "oneOf": [
               {
@@ -4549,6 +4581,12 @@
           "JobAdvertisement",
           "DontKnow"
         ],
+        "x-enum-descriptions": [
+          "Umsókn um atvinnuleysisbætur",
+          "Atvinnuleitandi",
+          "Starf",
+          "Ekki vitað"
+        ],
         "enum": [
           0,
           1,
@@ -4806,6 +4844,12 @@
           "HasJob",
           "IsInSchool",
           "Other"
+        ],
+        "x-enum-descriptions": [
+          "Er ekki í vinnu",
+          "Er í vinnu",
+          "Er í skóla",
+          "Annað"
         ],
         "enum": [
           0,
@@ -5552,6 +5596,10 @@
         "x-enumNames": [
           "PensionFund",
           "PrivatePensionFund"
+        ],
+        "x-enum-descriptions": [
+          "Lífeyrissjóður",
+          "Séreignarsjóður"
         ],
         "enum": [
           0,
@@ -6507,6 +6555,16 @@
           "Suðurland",
           "Suðurnes"
         ],
+        "x-enum-descriptions": [
+          "Annað",
+          "Höfuðborgarsvæðið",
+          "Vesturland",
+          "Vestfirðir",
+          "Norðurland",
+          "Austurland",
+          "Suðurland",
+          "Suðurnes"
+        ],
         "enum": [
           0,
           1,
@@ -6522,6 +6580,15 @@
         "type": "integer",
         "description": "",
         "x-enumNames": [
+          "Annað",
+          "Reykjavík",
+          "Seltjarnanes",
+          "Kópavogur",
+          "Garðabær",
+          "Hafnarfjörður",
+          "Mosfellsbær"
+        ],
+        "x-enum-descriptions": [
           "Annað",
           "Reykjavík",
           "Seltjarnanes",
@@ -7053,7 +7120,6 @@
         "additionalProperties": false,
         "properties": {
           "activationGrant": {
-            "description": "Umsókn um virknistyrks",
             "nullable": true,
             "oneOf": [
               {
@@ -7102,7 +7168,6 @@
             ]
           },
           "preferredJobs": {
-            "description": "Óskastörf",
             "nullable": true,
             "oneOf": [
               {
@@ -7111,7 +7176,6 @@
             ]
           },
           "educationHistory": {
-            "description": "Námsferill",
             "nullable": true,
             "oneOf": [
               {
@@ -7120,7 +7184,6 @@
             ]
           },
           "jobCareer": {
-            "description": "Starfsferill",
             "nullable": true,
             "oneOf": [
               {
@@ -7129,7 +7192,6 @@
             ]
           },
           "drivingLicense": {
-            "description": "Ökuréttindi",
             "nullable": true,
             "oneOf": [
               {
@@ -7138,7 +7200,6 @@
             ]
           },
           "attachments": {
-            "description": "Viðhengi",
             "nullable": true,
             "oneOf": [
               {
@@ -8555,6 +8616,190 @@
           }
         }
       },
+      "Galdur_Domain_Models_GrantAgrement_GrantAgrementInvoiceViewModel": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Galdur_Domain_Models_BaseViewModel"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "invoice": {
+                "nullable": true,
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Galdur_Domain_Models_GrantAgrement_GrantAgrementInvoiceDTO"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "Galdur_Domain_Models_GrantAgrement_GrantAgrementInvoiceDTO": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "guid"
+          },
+          "applicantId": {
+            "type": "string",
+            "format": "guid",
+            "nullable": true
+          },
+          "applicantName": {
+            "type": "string",
+            "nullable": true
+          },
+          "applicantSSN": {
+            "type": "string",
+            "nullable": true
+          },
+          "employerId": {
+            "type": "string",
+            "format": "guid"
+          },
+          "employerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "employerSSN": {
+            "type": "string",
+            "nullable": true
+          },
+          "statusId": {
+            "type": "string",
+            "format": "guid"
+          },
+          "statusName": {
+            "type": "string",
+            "nullable": true
+          },
+          "typeId": {
+            "type": "string",
+            "format": "guid",
+            "nullable": true
+          },
+          "typeName": {
+            "type": "string",
+            "nullable": true
+          },
+          "grantId": {
+            "type": "string",
+            "format": "guid",
+            "nullable": true
+          },
+          "period": {
+            "type": "string",
+            "nullable": true
+          },
+          "batchId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "incomeAboveThreshold": {
+            "type": "boolean"
+          },
+          "isPayslipRequested": {
+            "type": "boolean"
+          },
+          "jobPercentage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "grantPercentage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "wagesRSK": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "repaymentPercentage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "repaymentAmount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "grantDateFrom": {
+            "type": "string",
+            "format": ""
+          },
+          "grantDateTo": {
+            "type": "string",
+            "format": ""
+          },
+          "isErrorChecked": {
+            "type": "boolean"
+          },
+          "errorCheckedDate": {
+            "type": "string",
+            "format": "",
+            "nullable": true
+          },
+          "hasErrors": {
+            "type": "boolean"
+          },
+          "created": {
+            "type": "string",
+            "format": ""
+          }
+        }
+      },
+      "Galdur_Application_GrantAgrement_Commands_CreateGrantAgrementInvoice_CreateGrantAgrementInvoiceCommand": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "applicantSSN": {
+            "type": "string",
+            "nullable": true
+          },
+          "employerSSN": {
+            "type": "string",
+            "nullable": true
+          },
+          "typeId": {
+            "type": "string",
+            "format": "guid",
+            "nullable": true
+          },
+          "period": {
+            "type": "string",
+            "nullable": true
+          },
+          "jobPercentage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "grantPercentage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "wagesRSK": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "repaymentPercentage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "repaymentAmount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "grantId": {
+            "type": "string",
+            "format": "guid",
+            "nullable": true
+          }
+        }
+      },
       "Galdur_External_Domain_Models_JobAdvertisement_JobAdvertisementListViewModel": {
         "allOf": [
           {
@@ -8902,7 +9147,6 @@
             "additionalProperties": false,
             "properties": {
               "unemploymentApplication": {
-                "description": "Umsókn um atvinnuleysisbætur",
                 "nullable": true,
                 "oneOf": [
                   {
@@ -9009,7 +9253,6 @@
             ]
           },
           "preferredJobs": {
-            "description": "Óskastörf",
             "nullable": true,
             "oneOf": [
               {
@@ -9018,7 +9261,6 @@
             ]
           },
           "educationHistory": {
-            "description": "Námsferill",
             "nullable": true,
             "oneOf": [
               {
@@ -9027,7 +9269,6 @@
             ]
           },
           "jobCareer": {
-            "description": "Starfsferill",
             "nullable": true,
             "oneOf": [
               {
@@ -9036,7 +9277,6 @@
             ]
           },
           "companyOwnership": {
-            "description": "Eignarhald á fyrirtækjum eða félögum",
             "nullable": true,
             "oneOf": [
               {
@@ -9045,7 +9285,6 @@
             ]
           },
           "drivingLicense": {
-            "description": "Ökuréttindi",
             "nullable": true,
             "oneOf": [
               {
@@ -9054,7 +9293,6 @@
             ]
           },
           "attachments": {
-            "description": "Viðhengi",
             "nullable": true,
             "oneOf": [
               {
@@ -9063,7 +9301,6 @@
             ]
           },
           "childrenSupported": {
-            "description": "Börn á framfæri",
             "nullable": true,
             "oneOf": [
               {
@@ -10804,7 +11041,6 @@
         "additionalProperties": false,
         "properties": {
           "unemploymentApplication": {
-            "description": "Umsókn um atvinnuleysisbætur",
             "nullable": true,
             "oneOf": [
               {
@@ -10872,7 +11108,6 @@
             ]
           },
           "preferredJobs": {
-            "description": "Óskastörf",
             "nullable": true,
             "oneOf": [
               {
@@ -10881,7 +11116,6 @@
             ]
           },
           "educationHistory": {
-            "description": "Námsferill",
             "nullable": true,
             "oneOf": [
               {
@@ -10890,7 +11124,6 @@
             ]
           },
           "jobCareer": {
-            "description": "Starfsferill",
             "nullable": true,
             "oneOf": [
               {
@@ -10899,7 +11132,6 @@
             ]
           },
           "companyOwnership": {
-            "description": "Eignarhald á fyrirtækjum eða félögum",
             "nullable": true,
             "oneOf": [
               {
@@ -10908,7 +11140,6 @@
             ]
           },
           "drivingLicense": {
-            "description": "Ökuréttindi",
             "nullable": true,
             "oneOf": [
               {
@@ -10917,7 +11148,6 @@
             ]
           },
           "attachments": {
-            "description": "Viðhengi",
             "nullable": true,
             "oneOf": [
               {
@@ -10926,7 +11156,6 @@
             ]
           },
           "childrenSupported": {
-            "description": "Börn á framfæri",
             "nullable": true,
             "oneOf": [
               {

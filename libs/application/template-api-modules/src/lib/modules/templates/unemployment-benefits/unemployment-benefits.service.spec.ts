@@ -184,7 +184,10 @@ describe('UnemploymentBenefitsService', () => {
 
       expect(error).toBeInstanceOf(TemplateApiError)
       expect(error).toMatchObject(sameMonthError)
-      expect(errorSpy).not.toHaveBeenCalled()
+      expect(errorSpy).toHaveBeenCalledWith(
+        '[VMST-Unemployment]: Same-month notification request failed',
+        expect.objectContaining({ applicationId: expect.any(String) }),
+      )
     })
 
     it('fails with a user-facing error when VMST returns success: false', async () => {
@@ -202,7 +205,7 @@ describe('UnemploymentBenefitsService', () => {
       expect(errorSpy).toHaveBeenCalledTimes(1)
       expect(errorSpy).toHaveBeenCalledWith(
         '[VMST-Unemployment]: Same-month notification returned success: false',
-        { applicationId: application.id },
+        { applicationId: application.id, errorMessage: 'error' },
       )
     })
 
