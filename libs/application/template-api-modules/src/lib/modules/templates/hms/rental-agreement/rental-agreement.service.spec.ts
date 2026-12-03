@@ -63,12 +63,46 @@ describe('RentalAgreementService.submitApplicationToHmsRentalService', () => {
     },
   )
 
-  it('lets a start date inside the latest published index month past the ceiling check', async () => {
+  it('sends a start date inside the latest published index month to HMS', async () => {
+    const contractResult = { id: 'contract-id' }
+    contractPost.mockResolvedValue(contractResult)
+
     await expect(
       submit(
-        { rentalPeriod: { startDate: '2026-12-20' } },
+        {
+          parties: {
+            applicantsRole: 'tenant',
+            applicant: {
+              nationalId: '0101302989',
+              name: 'Gervimadur Island',
+              phoneNumber: '5812345',
+              email: 'gervimadur@example.is',
+              address: 'Hvassaleiti 1',
+            },
+          },
+          rentalPeriod: { startDate: '2026-12-20' },
+        },
         consumerIndex('2026-11-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z'),
       ),
-    ).rejects.not.toBeInstanceOf(TemplateApiError)
+    ).resolves.toBe(contractResult)
+
+    expect(contractPost).toHaveBeenCalledTimes(1)
+    expect(contractPost).toHaveBeenCalledWith({
+      leaseApplication: expect.objectContaining({
+        applicationId: 'application-id',
+        initiatorNationalId: '0101302989',
+        tenants: [
+          expect.objectContaining({
+            nationalId: '0101302989',
+            name: 'Gervimadur Island',
+            phone: '5812345',
+          }),
+        ],
+        lease: expect.objectContaining({
+          startDate: new Date('2026-12-20'),
+          isFixedTerm: false,
+        }),
+      }),
+    })
   })
 })

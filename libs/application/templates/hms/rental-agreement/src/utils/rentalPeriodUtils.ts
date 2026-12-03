@@ -1,5 +1,6 @@
 import format from 'date-fns/format'
 import is from 'date-fns/locale/is'
+import parseISO from 'date-fns/parseISO'
 import startOfDay from 'date-fns/startOfDay'
 import { getValueViaPath, YesOrNoEnum } from '@island.is/application/core'
 import {
@@ -186,7 +187,7 @@ export const getConsumerIndexDateOptions = (
   let contractStartDate: Date | undefined
 
   if (startDate) {
-    contractStartDate = startOfDay(new Date(startDate))
+    contractStartDate = startOfDay(parseISO(startDate))
   }
 
   return [...typedArray]
