@@ -146,6 +146,7 @@ const useInfoCardItems = (
                     indictmentRulingDecision={
                       workingCase.indictmentRulingDecision
                     }
+                    verdictAppealCase={workingCase.verdictAppealCase}
                   />
                 </div>
               ))}

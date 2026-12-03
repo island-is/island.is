@@ -2229,6 +2229,10 @@ export class CaseService {
               isSentToPrisonAdmin: false,
               isClosedWithoutEnforcement: false,
               indictmentReviewDecision: null,
+              // The decision on the court of appeals verdict too: the lists
+              // read it whenever the verdict appeal is completed, and it
+              // would otherwise speak for a verdict yet to come.
+              appealVerdictReviewDecision: null,
               publicProsecutorIsRegisteredInPoliceSystem: null,
               isDrivingLicenseSuspended: null,
             },

@@ -9,7 +9,6 @@ import {
   buildDescriptionField,
   buildExternalDataProvider,
   buildForm,
-  buildHiddenInput,
   buildHiddenInputWithWatchedValue,
   buildMultiField,
   buildRadioField,
@@ -86,7 +85,20 @@ const buildMultipleBirthsFields = (
   buildHiddenInputWithWatchedValue({
     id: 'multipleBirths.isAsked',
     watchValue: 'selectedChild',
-    valueModifier: () => YES,
+    // Asked against the child just picked, not the saved one: the input is
+    // still mounted while the selection changes, so always setting YES marked
+    // the question as asked for a child it is never shown for, e.g. one that
+    // already has a leave or "Ný umsókn", which asks it on a later screen.
+    // The answer is cleared with the child, so the update then carried a
+    // question the applicant had no way to answer.
+    valueModifier: (selectedChild, application) =>
+      application &&
+      condition(
+        { ...application.answers, selectedChild } as FormValue,
+        application.externalData,
+      )
+        ? YES
+        : '',
     defaultValue: YES,
     condition,
   }),
@@ -643,12 +655,27 @@ export const NoPrimaryParentSubSection = buildSubSection({
   ],
 })
 
+/** The VMST leave of the child just picked, if it already has one. */
+const pickedChildsLeave = (selectedChild: unknown, application?: Application) =>
+  application &&
+  getSelectedChild(
+    { ...application.answers, selectedChild } as FormValue,
+    application.externalData,
+  )?.vmstApplicationId
+
+/**
+ * The applicant picked a child they already have a leave for, so continuing
+ * changes that leave instead of starting a new application.
+ *
+ * Deliberately blind to `applicationAction`, which the hidden input below
+ * writes as soon as such a child is picked: a condition that read it would
+ * switch itself off and take the submit with it. A follow-up never gets here,
+ * because the whole sub-section is hidden for one.
+ */
 const isStartingChangeApplication = (
   answers: FormValue,
   externalData: ExternalData,
-) =>
-  !isFollowUpApplication(answers) &&
-  !!getSelectedChild(answers, externalData)?.vmstApplicationId
+) => !!getSelectedChild(answers, externalData)?.vmstApplicationId
 
 export const SelectChildSubSection = buildSubSection({
   id: 'selectChild',
@@ -674,7 +701,7 @@ export const SelectChildSubSection = buildSubSection({
           clearOnChange: [
             ...NEW_CHILD_DETAIL_ANSWERS,
             ...MULTIPLE_BIRTHS_ANSWERS,
-            // Set by the change-application screen for a child already applied for
+            // Written by the hidden inputs below for a child already applied for
             'applicationAction',
             'initialQuery',
           ],
@@ -706,36 +733,35 @@ export const SelectChildSubSection = buildSubSection({
             selectedChild?.parentalRelation === ParentalRelations.primary
           )
         }),
-      ],
-    }),
-    // The applicant picked a child they have already applied for. Submitting
-    // makes this application a change of that VMST leave, prefilled from what
-    // was gathered with the external data, so VMST is not asked again.
-    buildMultiField({
-      id: 'startChangeApplicationScreen',
-      title: parentalLeaveFormMessages.selectChild.screenTitle,
-      description: parentalLeaveFormMessages.selectChild.followUpDescription,
-      // `isFollowUpApplication` is what stops this from looping: the child keeps its
-      // `vmstApplicationId` in the change application too, so without the guard
-      // selecting it here would start yet another change application.
-      condition: isStartingChangeApplication,
-      children: [
-        // Sent only with the submit, which persists answers on success alone,
-        // so a failed start can still go back and pick another child. Picking
-        // another child clears them.
-        buildHiddenInput({
+        // Picking a child that already has a leave turns this application into a
+        // change of it, prefilled from what was gathered with the external data,
+        // so VMST is not asked again. Resolved from the child just picked rather
+        // than the saved one, and sent only with the submit below, which
+        // persists answers on success alone: a failed start can still go back
+        // and pick another child.
+        buildHiddenInputWithWatchedValue({
           id: 'applicationAction',
-          defaultValue: ApplicationAction.CHANGE,
+          watchValue: 'selectedChild',
+          valueModifier: (selectedChild, application) =>
+            pickedChildsLeave(selectedChild, application)
+              ? ApplicationAction.CHANGE
+              : '',
+          condition: isStartingChangeApplication,
         }),
-        buildHiddenInput({
+        buildHiddenInputWithWatchedValue({
           id: 'initialQuery',
-          defaultValue: (application: Application) =>
-            getSelectedChild(application.answers, application.externalData)
-              ?.vmstApplicationId,
+          watchValue: 'selectedChild',
+          valueModifier: (selectedChild, application) =>
+            pickedChildsLeave(selectedChild, application) ?? '',
+          condition: isStartingChangeApplication,
         }),
+        // Replaces "Halda áfram" for such a child: there is nothing left to ask,
+        // so the change starts from this screen rather than a confirmation of
+        // its own. Every other child continues to the application type screen.
         buildSubmitField({
           id: 'toChangeForm',
           refetchApplicationAfterSubmit: true,
+          condition: isStartingChangeApplication,
           actions: [
             {
               event: DefaultEvents.SUBMIT,
@@ -746,13 +772,6 @@ export const SelectChildSubSection = buildSubSection({
           ],
         }),
       ],
-    }),
-    // Sibling of the multiField, not a child of it: the submit button does not
-    // render unless a screen follows. Same workaround as ApplicationTypeSubSection.
-    buildDescriptionField({
-      id: 'startChangeApplication.unused',
-      condition: isStartingChangeApplication,
-      description: '',
     }),
   ],
 })

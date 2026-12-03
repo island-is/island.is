@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState } from 'react'
+import { createContext, useCallback, useContext } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, DropdownMenu } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
@@ -35,26 +35,14 @@ const useHeaderChrome = () => {
 export const TranslationWorkspaceHeaderBackButton = () => {
   const { chrome, formatMessage } = useHeaderChrome()
   const navigate = useNavigate()
-  const [navigating, setNavigating] = useState(false)
+  const saving = chrome?.saving
 
-  const handleBack = useCallback(async () => {
-    if (!chrome || navigating || chrome.saving) {
+  const handleBack = useCallback(() => {
+    if (saving) {
       return
     }
-
-    setNavigating(true)
-    try {
-      if (chrome.hasUnsavedChanges) {
-        const saved = await chrome.onSaveAll()
-        if (saved === false) {
-          return
-        }
-      }
-      navigate(buildTranslationsBackPath())
-    } finally {
-      setNavigating(false)
-    }
-  }, [chrome, navigate, navigating])
+    navigate(buildTranslationsBackPath())
+  }, [navigate, saving])
 
   if (!chrome) {
     return null
@@ -69,7 +57,7 @@ export const TranslationWorkspaceHeaderBackButton = () => {
           circle
           colorScheme="light"
           icon="chevronBack"
-          loading={navigating || chrome.saving}
+          loading={chrome.saving}
           onClick={handleBack}
           title={label}
           aria-label={label}
@@ -80,7 +68,7 @@ export const TranslationWorkspaceHeaderBackButton = () => {
           variant="text"
           size="small"
           preTextIcon="arrowBack"
-          loading={navigating || chrome.saving}
+          loading={chrome.saving}
           onClick={handleBack}
           title={label}
           aria-label={label}

@@ -132,6 +132,8 @@ export type {
 export {
   getStandingVerdictAppealEvents,
   getVerdictAppellantSide,
+  isAcquittedOnVerdictInEffect,
+  isAppealVerdictInEffect,
   isStandingVerdictAppellant,
 } from './lib/verdictAppellant'
 export type {
