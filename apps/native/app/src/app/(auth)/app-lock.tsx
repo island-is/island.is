@@ -27,6 +27,7 @@ import {
 } from '@/stores/auth-store'
 import { APP_LOCK_TIMEOUT_MS } from '@/constants/auth'
 import { useUiStore } from '@/stores/ui-store'
+import { offlineStore } from '@/stores/offline-store'
 import { DeviceLock } from '@/components/device-bound-auth/device-lock'
 import { ElectronicIdConfirmation } from '@/components/device-bound-auth/electronic-id-confirmation'
 import { useBiometricType } from '@/hooks/use-biometric-type'
@@ -211,9 +212,13 @@ export default function AppLockScreen() {
         return
       }
 
-      // Without tokens (after a restart) there's no skipping the lock.
+      // Without tokens (after a restart) there's no skipping the lock, but
+      // open without a connection there are none to have.
       const elapsed = Date.now() - lockScreenActivatedAt
-      if (elapsed < APP_LOCK_TIMEOUT_MS && authorizeResult) {
+      if (
+        elapsed < APP_LOCK_TIMEOUT_MS &&
+        (authorizeResult || offlineStore.getState().isOfflineSession)
+      ) {
         unlockApp()
         return
       }
@@ -369,6 +374,7 @@ function NativeLock({
       electronicIdError={unlock.electronicIdError}
       isOffline={isOffline || unlock.isUnreachable}
       onBiometricsPress={unlock.unlockWithBiometrics}
+      onOpenOfflinePress={unlock.unlockOffline}
       onElectronicIdPress={unlock.unlockWithElectronicId}
       onLogoutPress={onLogoutPress}
     />

@@ -74,7 +74,10 @@ export const StatusMessage = ({
   detailLink,
 }: StatusMessageProps) => {
   const t = useTranslate()
-  const { isConnected } = useOfflineStore()
+  // Opened without a connection, only saved data shows, also with a network.
+  const isOffline = useOfflineStore(
+    ({ isConnected, isOfflineSession }) => !isConnected || isOfflineSession,
+  )
 
   const defaultProps = { withContainer }
 
@@ -94,7 +97,7 @@ export const StatusMessage = ({
   }, [logError, error])
 
   // When offline prioritize showing offline template
-  if (!isConnected) {
+  if (isOffline) {
     return (
       <StatusMessageTemplate
         {...defaultProps}
