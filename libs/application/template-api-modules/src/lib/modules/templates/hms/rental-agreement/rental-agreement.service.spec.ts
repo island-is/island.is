@@ -6,9 +6,9 @@ import { RentalAgreementService } from './rental-agreement.service'
 
 describe('RentalAgreementService.submitApplicationToHmsRentalService', () => {
   const contractPost = jest.fn()
-  const homeApi = ({
+  const homeApi = {
     withMiddleware: () => ({ contractPost }),
-  } as unknown) as HomeApi
+  } as unknown as HomeApi
   const service = new RentalAgreementService(homeApi)
 
   const submit = (
@@ -28,13 +28,13 @@ describe('RentalAgreementService.submitApplicationToHmsRentalService', () => {
   const consumerIndex = (
     ...months: string[]
   ): ApplicationWithAttachments['externalData'] =>
-    (({
+    ({
       consumerIndex: {
         data: months.map((month) => ({ month, value: '100' })),
         date: new Date(),
         status: 'success',
       },
-    } as unknown) as ApplicationWithAttachments['externalData'])
+    } as unknown as ApplicationWithAttachments['externalData'])
 
   beforeAll(() => {
     jest.useFakeTimers()

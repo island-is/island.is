@@ -26,7 +26,7 @@ describe('rental period start date ceiling', () => {
     new Date(year, month, day).toISOString()
 
   const consumerIndex = (...months: Date[]): ExternalData =>
-    (({
+    ({
       consumerIndex: {
         data: months.map((month) => ({
           month: new Date(
@@ -37,7 +37,7 @@ describe('rental period start date ceiling', () => {
         date: now,
         status: 'success',
       },
-    } as unknown) as ExternalData)
+    } as unknown as ExternalData)
 
   describe('getLatestRentalPeriodStartDate', () => {
     it('falls back to the end of next month without consumer index data', () => {
