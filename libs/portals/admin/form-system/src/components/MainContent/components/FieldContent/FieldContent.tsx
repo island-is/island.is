@@ -7,6 +7,7 @@ import {
   Divider,
   Input,
   Stack,
+  Text,
   ToggleSwitchCheckbox,
 } from '@island.is/island-ui/core'
 import { useContext } from 'react'
@@ -25,6 +26,8 @@ interface Props {
   fieldPreviewEnabled: boolean
   setFieldPreviewEnabled: (enabled: boolean) => void
 }
+
+const populateLabel = 'Sækja gögn þegar síða opnast (POPULATE)'
 
 export const FieldContent = ({
   identifierEditingEnabled,
@@ -63,25 +66,28 @@ export const FieldContent = ({
         <BaseInput />
         <FieldSettings />
         {showPopulate && (
-          <Checkbox
-            name="shouldPopulate"
-            label="Sækja gögn þegar síða opnast (POPULATE)"
-            checked={currentItem.fieldSettings?.shouldPopulate ?? false}
-            disabled={
-              control.isReadOnly ||
-              (!hasService && !currentItem.fieldSettings?.shouldPopulate)
-            }
-            onChange={(event) =>
-              controlDispatch({
-                type: 'SET_ANY_FIELD_SETTING',
-                payload: {
-                  property: 'shouldPopulate',
-                  value: event.target.checked,
-                  update: updateActiveItem,
-                },
-              })
-            }
-          />
+          <Box display="flex" alignItems="center">
+            <Checkbox
+              name="shouldPopulate"
+              ariaLabel={populateLabel}
+              checked={currentItem.fieldSettings?.shouldPopulate ?? false}
+              disabled={
+                control.isReadOnly ||
+                (!hasService && !currentItem.fieldSettings?.shouldPopulate)
+              }
+              onChange={(event) =>
+                controlDispatch({
+                  type: 'SET_ANY_FIELD_SETTING',
+                  payload: {
+                    property: 'shouldPopulate',
+                    value: event.target.checked,
+                    update: updateActiveItem,
+                  },
+                })
+              }
+            />
+            <Text as="span">{populateLabel}</Text>
+          </Box>
         )}
         <Divider />
         <Box display="flex" alignItems="center">
