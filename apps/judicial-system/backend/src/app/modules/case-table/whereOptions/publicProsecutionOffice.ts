@@ -108,13 +108,16 @@ export const publicProsecutionOfficeIndictmentsInReviewWhereOptions =
 
 // The district court verdict stands for this defendant - the reviewer accepted
 // it and the defendant has not appealed it or asked for leave to - and its
-// appeal window is still open. Only while the case has no completed verdict
-// appeal: that brings every defendant of the case back for a decision on the
-// court of appeals verdict, also one whose district court verdict was accepted
-// and never served, and the decision then says which list they are on.
+// appeal window is still open.
+//
+// A completed verdict appeal does not end this: it brings every defendant of
+// the case back for a decision on the court of appeals verdict, and a
+// co-defendant whose district court verdict is still waiting to be served is
+// then in both places. That is meant. The office follows each defendant's own
+// progress on the district court verdict while it processes the completed
+// appeal, and the same goes for a defendant who has asked for leave to appeal.
 const districtCourtVerdictIsWithinAppealWindow = {
   [Op.and]: [
-    buildHasCompletedVerdictAppealCondition(false),
     { indictment_review_decision: IndictmentCaseReviewDecision.ACCEPT },
     {
       '$Case.indictment_ruling_decision$': CaseIndictmentRulingDecision.RULING,
