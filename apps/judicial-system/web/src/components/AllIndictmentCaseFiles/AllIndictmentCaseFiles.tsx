@@ -10,11 +10,14 @@ import IndictmentCaseFilesList from '@island.is/judicial-system-web/src/componen
 interface Props {
   displayGeneratedPDFs?: boolean
   forceDisplayAdditionalFiles?: boolean
+  // For a page that shows the ruling appeal's files in a place of its own.
+  hideAppealCaseFiles?: boolean
 }
 
 const AllIndictmentCaseFiles: FC<Props> = ({
   displayGeneratedPDFs,
   forceDisplayAdditionalFiles,
+  hideAppealCaseFiles,
 }) => {
   const { workingCase } = useContext(FormContext)
 
@@ -23,7 +26,7 @@ const AllIndictmentCaseFiles: FC<Props> = ({
 
   return (
     <>
-      <AppealCaseFilesOverview />
+      {!hideAppealCaseFiles && <AppealCaseFilesOverview />}
       {hasMergeCases && (
         <Accordion dividerOnBottom={false} dividerOnTop={false}>
           {workingCase.mergedCases?.map((mergedCase) => (

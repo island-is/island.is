@@ -41,8 +41,10 @@ import {
   AppealCaseRepositoryService,
   AppealDecision,
   AppealDecisionRepositoryService,
+  AppealEventLog,
   AppealEventLogRepositoryService,
   Case,
+  DefendantRepositoryService,
 } from '../../../repository'
 import { TransitionAppealCaseDto } from '../../dto/transitionAppealCase.dto'
 
@@ -76,6 +78,7 @@ describe('AppealCaseController - Transition', () => {
   let mockAppealCaseRepositoryService: AppealCaseRepositoryService
   let mockAppealDecisionRepositoryService: AppealDecisionRepositoryService
   let mockAppealEventLogRepositoryService: AppealEventLogRepositoryService
+  let mockDefendantRepositoryService: DefendantRepositoryService
   let mockEventService: EventService
   let mockSequelize: Sequelize
   let transaction: Transaction
@@ -90,6 +93,7 @@ describe('AppealCaseController - Transition', () => {
       appealCaseRepositoryService,
       appealDecisionRepositoryService,
       appealEventLogRepositoryService,
+      defendantRepositoryService,
       eventService,
       sequelize,
     } = await createTestingAppealCaseModule()
@@ -97,6 +101,7 @@ describe('AppealCaseController - Transition', () => {
     mockAppealCaseRepositoryService = appealCaseRepositoryService
     mockAppealDecisionRepositoryService = appealDecisionRepositoryService
     mockAppealEventLogRepositoryService = appealEventLogRepositoryService
+    mockDefendantRepositoryService = defendantRepositoryService
     mockEventService = eventService
 
     const mockNowFactory = nowFactory as jest.Mock
@@ -438,6 +443,10 @@ describe('AppealCaseController - Transition', () => {
         expect(queueMessagesAfterCommit).not.toHaveBeenCalled()
       })
 
+      it('should leave the police system registration alone when no one appealed', () => {
+        expect(mockDefendantRepositoryService.update).not.toHaveBeenCalled()
+      })
+
       // A verdict appeal is an áfrýjun, so its completion is not announced
       // as a completed kæra.
       it('should announce the completion of the verdict appeal once the transaction has committed', async () => {
@@ -452,6 +461,115 @@ describe('AppealCaseController - Transition', () => {
           'COMPLETE_VERDICT_APPEAL',
           theCase,
         )
+      })
+    })
+
+    // The public prosecutor's office registers the court of appeals' verdict
+    // in LÖKE anew for each defendant whose appeal stood.
+    describe('with appellants on record', () => {
+      const bothSidesDefendantId = uuid()
+      const defenceDefendantId = uuid()
+      const withdrawnDefendantId = uuid()
+      const appealEvent = (
+        defendantId: string,
+        userRole: UserRole,
+        eventType: AppealEventType,
+        created: string,
+      ) =>
+        ({
+          id: uuid(),
+          defendantId,
+          userRole,
+          eventType,
+          created: new Date(created),
+        } as AppealEventLog)
+      const withAppellants = {
+        ...confirmed,
+        appealEventLogs: [
+          appealEvent(
+            bothSidesDefendantId,
+            UserRole.PROSECUTOR,
+            AppealEventType.APPEALED,
+            '2024-01-01T10:00:00Z',
+          ),
+          appealEvent(
+            bothSidesDefendantId,
+            UserRole.DEFENDER,
+            AppealEventType.APPEALED,
+            '2024-01-02T10:00:00Z',
+          ),
+          appealEvent(
+            defenceDefendantId,
+            UserRole.DEFENDER,
+            AppealEventType.APPEALED,
+            '2024-01-02T11:00:00Z',
+          ),
+          appealEvent(
+            withdrawnDefendantId,
+            UserRole.DEFENDER,
+            AppealEventType.APPEALED,
+            '2024-01-02T12:00:00Z',
+          ),
+          appealEvent(
+            withdrawnDefendantId,
+            UserRole.DEFENDER,
+            AppealEventType.APPEAL_WITHDRAWN,
+            '2024-01-03T12:00:00Z',
+          ),
+        ],
+      } as AppealCase
+
+      it('should clear the registration of each standing appellant once, in the transaction', async () => {
+        const then = await givenWhenThen(
+          theCase,
+          withAppellants,
+          AppealCaseTransition.COMPLETE_APPEAL,
+        )
+
+        expect(then.error).toBeUndefined()
+        expect(mockDefendantRepositoryService.update).toHaveBeenCalledTimes(2)
+        expect(mockDefendantRepositoryService.update).toHaveBeenCalledWith(
+          caseId,
+          bothSidesDefendantId,
+          { publicProsecutorIsRegisteredInPoliceSystem: null },
+          { transaction },
+        )
+        expect(mockDefendantRepositoryService.update).toHaveBeenCalledWith(
+          caseId,
+          defenceDefendantId,
+          { publicProsecutorIsRegisteredInPoliceSystem: null },
+          { transaction },
+        )
+      })
+
+      it('should keep the registration of a defendant whose appeal was withdrawn', async () => {
+        await givenWhenThen(
+          theCase,
+          withAppellants,
+          AppealCaseTransition.COMPLETE_APPEAL,
+        )
+
+        expect(mockDefendantRepositoryService.update).not.toHaveBeenCalledWith(
+          caseId,
+          withdrawnDefendantId,
+          expect.anything(),
+          expect.anything(),
+        )
+      })
+
+      it('should fail the release when the registration cannot be cleared', async () => {
+        const mockUpdate = mockDefendantRepositoryService.update as jest.Mock
+        mockUpdate.mockRejectedValueOnce(new Error('Some error'))
+
+        const then = await givenWhenThen(
+          theCase,
+          withAppellants,
+          AppealCaseTransition.COMPLETE_APPEAL,
+        )
+
+        expect(then.error).toBeInstanceOf(Error)
+        expect(then.error.message).toBe('Some error')
+        expect(transactionContext?.afterCommit).toHaveLength(0)
       })
     })
 
