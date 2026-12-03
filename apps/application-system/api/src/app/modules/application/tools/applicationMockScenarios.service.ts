@@ -162,17 +162,42 @@ export class ApplicationMockScenariosService {
 
   private refreshSelection() {
     const file = this.selectionFile
+    let mtime: number
     try {
-      const mtime = fs.statSync(file).mtimeMs
-      if (mtime === this.selectionMtime) return
-      this.selectionMtime = mtime
+      mtime = fs.statSync(file).mtimeMs
+    } catch (e) {
+      // A missing file is the intentional way to turn mocks off.
+      this.selection = {}
+      this.selectionMtime = 0
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+        this.reportInvalidSelection(file, e)
+      }
+      return
+    }
+
+    if (mtime === this.selectionMtime) return
+    this.selectionMtime = mtime
+    try {
       this.selection = z
         .record(z.string())
         .parse(JSON.parse(fs.readFileSync(file, 'utf8')))
-    } catch {
+    } catch (e) {
+      // Do not silently fall back to the real providers: that looks exactly
+      // like a working mock. Log it (once per file change) and use no mocks.
       this.selection = {}
-      this.selectionMtime = 0
+      this.reportInvalidSelection(file, e)
     }
+  }
+
+  private lastSelectionError?: string
+  private reportInvalidSelection(file: string, error: unknown) {
+    const message = error instanceof Error ? error.message : String(error)
+    const key = `${file}:${this.selectionMtime}:${message}`
+    if (key === this.lastSelectionError) return
+    this.lastSelectionError = key
+    console.error(
+      `[application-mocks] Could not use selection file ${file}. No scenario is active, so REAL providers will be called until it is fixed: ${message}`,
+    )
   }
 
   private refreshScenarios() {

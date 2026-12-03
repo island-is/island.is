@@ -73,6 +73,45 @@ describe('ApplicationMockScenariosService', () => {
     expect(service.getOverride('T', 'A.a')).toBeUndefined()
   })
 
+  describe('selection file problems', () => {
+    let error: jest.SpyInstance
+    beforeEach(() => {
+      error = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    })
+    afterEach(() => error.mockRestore())
+
+    it('stays silent when the file is missing (mocks intentionally off)', () => {
+      expect(service.getOverride('T', 'A.a')).toBeUndefined()
+      expect(error).not.toHaveBeenCalled()
+    })
+
+    it('logs invalid JSON once and uses no mocks', () => {
+      fs.writeFileSync(service.selectionFile, '{ not json')
+      expect(service.getOverride('T', 'A.a')).toBeUndefined()
+      expect(service.getOverride('T', 'A.a')).toBeUndefined()
+      expect(error).toHaveBeenCalledTimes(1)
+      expect(error.mock.calls[0][0]).toContain('REAL providers')
+    })
+
+    it('logs a selection of the wrong shape', () => {
+      select({ T: 123 })
+      expect(service.getOverride('T', 'A.a')).toBeUndefined()
+      expect(error).toHaveBeenCalledTimes(1)
+    })
+
+    it('recovers once the file is fixed', () => {
+      fs.writeFileSync(service.selectionFile, '{ not json')
+      expect(service.getOverride('T', 'A.a')).toBeUndefined()
+      select({ T: 'under-18' })
+      fs.utimesSync(
+        service.selectionFile,
+        new Date(),
+        new Date(Date.now() + 5000),
+      )
+      expect(service.getOverride('T', 'A.a')).toBeDefined()
+    })
+  })
+
   it('picks up selection changes without restart', () => {
     select({ T: 'under-18' })
     expect(service.getOverride('T', 'A.a')).toBeDefined()
