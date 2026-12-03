@@ -1,6 +1,8 @@
 import { Transaction } from 'sequelize'
 import { v4 as uuid } from 'uuid'
 
+import { PayloadTooLargeException } from '@nestjs/common'
+
 import {
   AppealCaseState,
   CaseFileCategory,
@@ -399,6 +401,28 @@ describe('InternalAppealVerdictController - Deliver appeal verdict to national c
       expect(attemptTransaction.rollback).not.toHaveBeenCalled()
       expect(then.error).toBeDefined()
       expect(then.result).toBeUndefined()
+    })
+  })
+
+  describe('LOKE rejects the file and clearing the attempt date fails', () => {
+    let then: Then
+
+    beforeEach(async () => {
+      ;(mockPoliceService.createDocument as jest.Mock).mockRejectedValue(
+        new PayloadTooLargeException('too large'),
+      )
+      mockAppealVerdictRepositoryService.update
+        .mockResolvedValueOnce(appealVerdict)
+        .mockRejectedValueOnce(new Error('clear failed'))
+
+      then = await givenWhenThen()
+    })
+
+    it('propagates the cleanup failure so the delivery can be retried', () => {
+      expect(transaction.rollback).toHaveBeenCalled()
+      expect(then.error).toBeDefined()
+      expect(then.result).toBeUndefined()
+      expect(transaction.commit).not.toHaveBeenCalled()
     })
   })
 })

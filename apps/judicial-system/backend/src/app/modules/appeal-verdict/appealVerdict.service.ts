@@ -198,6 +198,14 @@ export class AppealVerdictService {
       )
     }
 
+    // The attempt date is committed before LOKE is called. A correction after
+    // that would leave the retry sending a decision staff had just withdrawn.
+    if (existing?.policeDeliveryAttemptedDate) {
+      throw new BadRequestException(
+        `Appeal verdict for defendant ${defendantId} is already being sent to service and can no longer be corrected`,
+      )
+    }
+
     // Confirmation locks the decision until staff clear it via correct-decision.
     // The UI disables radios after confirm; this keeps a direct PATCH honest too.
     if (existing?.serviceDecisionConfirmedDate) {
@@ -223,13 +231,10 @@ export class AppealVerdictService {
 
     // Correcting away from REQUIRED must clear the send stamp so a queued
     // delivery that later no-ops (see deliver) cannot leave the UI locked.
-    // Keep it once LOKE has already accepted the document: the id may still
-    // be missing, and the retry has to call LOKE again to record it.
     const clearSentToServiceDate =
       dto.serviceRequirement !== undefined &&
       dto.serviceRequirement !== ServiceRequirement.REQUIRED &&
-      existing?.sentToServiceDate &&
-      !existing.policeDeliveryAttemptedDate
+      existing?.sentToServiceDate
 
     const data = {
       ...(dto.serviceRequirement !== undefined && {
@@ -337,14 +342,19 @@ export class AppealVerdictService {
         )
 
       if (existing) {
-        // Once LOKE owns the row the police document id stays. Also keep a
-        // pending send when a previous attempt was already accepted: clearing
-        // the stamp would make the retry skip and leave that document
-        // unrecorded.
+        if (
+          existing.policeDeliveryAttemptedDate &&
+          !existing.externalPoliceDocumentId
+        ) {
+          throw new BadRequestException(
+            `Appeal verdict for defendant ${defendantId} is already being sent to service and can no longer be corrected`,
+          )
+        }
+
+        // Once LOKE owns the row the police document id stays. Only cancel a
+        // pending send that has not been handed to LOKE yet.
         const clearPendingSend =
-          !existing.externalPoliceDocumentId &&
-          existing.sentToServiceDate &&
-          !existing.policeDeliveryAttemptedDate
+          !existing.externalPoliceDocumentId && existing.sentToServiceDate
 
         cleared.push(
           await this.appealVerdictRepositoryService.update(
@@ -663,22 +673,16 @@ export class AppealVerdictService {
     } catch (error) {
       if (isFileTooLargeForPolice(error)) {
         // LOKE rejected the file, so the pre-call attempt date must not keep
-        // leiðrétta from clearing the send stamp.
+        // leiðrétta from clearing the send stamp. A failed cleanup must retry:
+        // reporting success would leave the date set and block another send.
         if (deliveryAttemptCommitted) {
-          try {
-            await this.sequelize.transaction(async (clearTransaction) => {
-              await this.appealVerdictRepositoryService.update(
-                locked.id,
-                { policeDeliveryAttemptedDate: null },
-                { transaction: clearTransaction },
-              )
-            })
-          } catch (clearError) {
-            this.logger.error(
-              `Failed to clear the police delivery attempt for appeal verdict ${locked.id}`,
-              clearError,
+          await this.sequelize.transaction(async (clearTransaction) => {
+            await this.appealVerdictRepositoryService.update(
+              locked.id,
+              { policeDeliveryAttemptedDate: null },
+              { transaction: clearTransaction },
             )
-          }
+          })
         }
 
         return { delivered: true }
