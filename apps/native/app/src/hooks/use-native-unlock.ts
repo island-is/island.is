@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Alert, AppState } from 'react-native'
+import NetInfo from '@react-native-community/netinfo'
 
 import {
   getDeviceKeyErrorCode,
@@ -137,6 +138,18 @@ export function useNativeUnlock({
     }
   }, [])
 
+  // A request that didn't get through says nothing once the connection is
+  // back: then the lock offers IAS again.
+  useEffect(
+    () =>
+      NetInfo.addEventListener((network) => {
+        if (network.isConnected && network.isInternetReachable) {
+          setIsUnreachable(false)
+        }
+      }),
+    [],
+  )
+
   // What a biometric prompt that didn't open the app leaves on the lock.
   const onBiometricsFailed = (error: unknown) => {
     if (getDeviceKeyErrorCode(error) === 'ERR_DEVICE_KEY_CANCELLED') {
@@ -244,6 +257,19 @@ export function useNativeUnlock({
     }
   }
 
+  // The lock's own prompt, as it comes up. Without a connection, asking IAS
+  // first would only keep the person waiting for it to give up.
+  const unlockAutomatically = async () => {
+    const network = await NetInfo.fetch().catch(() => undefined)
+    if (
+      network?.isConnected === false ||
+      network?.isInternetReachable === false
+    ) {
+      return unlockOffline()
+    }
+    return unlockWithBiometrics()
+  }
+
   const unlockWithElectronicId = async () => {
     // One unlock at a time: each replaces the tokens.
     if (electronicId.isPending() || isUnlockingWithBiometrics.current) {
@@ -298,6 +324,7 @@ export function useNativeUnlock({
     verificationCode: electronicId.verificationCode,
     unlockWithBiometrics,
     unlockOffline,
+    unlockAutomatically,
     unlockWithElectronicId,
     cancelElectronicId: electronicId.cancel,
   }

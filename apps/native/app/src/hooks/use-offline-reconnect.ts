@@ -1,4 +1,3 @@
-import { router } from 'expo-router'
 import { useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Alert } from 'react-native'
@@ -15,6 +14,7 @@ import {
   whileSystemDialog,
 } from '@/stores/auth-store'
 import { isNetworkError } from '@/utils/errors'
+import { endExpiredAppLogin } from '@/utils/logout-to-login'
 import { biometricPrompt, isAppLoginGone } from './use-native-unlock'
 
 // Past the grace period, so it asks for an unlock. It just failed with
@@ -41,6 +41,10 @@ export function useOfflineReconnect() {
     if (isConnectingRef.current) {
       return
     }
+    // The lock is up, e.g. on return after a while: it has its own unlock.
+    if (authStore.getState().lockScreenComponentId) {
+      return
+    }
     const ias = getIasClient()
     // Turned off since, e.g. by an enrolment change: the lock has
     // electronic ID.
@@ -51,7 +55,11 @@ export function useOfflineReconnect() {
     isConnectingRef.current = true
     setIsConnecting(true)
     const { session } = authStore.getState()
-    const isCurrent = () => authStore.getState().session === session
+    // As for an unlock from the lock: a logout leaves nothing to connect.
+    const isCurrent = () => {
+      const state = authStore.getState()
+      return state.session === session && !!state.nativeUser
+    }
     try {
       // The prompt over the app isn't the app leaving.
       const tokens = await whileSystemDialog(() =>
@@ -75,25 +83,23 @@ export function useOfflineReconnect() {
         return
       }
       if (isAppLoginGone(error)) {
-        Alert.alert(
-          intl.formatMessage({ id: 'login.expiredTitle' }),
-          intl.formatMessage({ id: 'login.expiredMessage' }),
-        )
-        await authStore.getState().logout()
-        router.replace('/login')
+        await endExpiredAppLogin()
         return
-      }
-      if (isBiometricKeyInvalidated(error)) {
-        // The client turned biometrics off.
-        Alert.alert(
-          intl.formatMessage({ id: 'biometrics.enrollmentChanged.title' }),
-          intl.formatMessage({ id: 'biometrics.enrollmentChanged.message' }),
-        )
-      } else {
-        console.warn('Connecting failed', error)
       }
       // Locked out, refused by IAS, or biometrics now off: the lock has
       // electronic ID.
+      if (isBiometricKeyInvalidated(error)) {
+        // The client turned biometrics off. The lock comes once the alert
+        // is gone: iOS can drop a screen presented while one is up.
+        Alert.alert(
+          intl.formatMessage({ id: 'biometrics.enrollmentChanged.title' }),
+          intl.formatMessage({ id: 'biometrics.enrollmentChanged.message' }),
+          [{ text: 'OK', onPress: showLock }],
+          { cancelable: true, onDismiss: showLock },
+        )
+        return
+      }
+      console.warn('Connecting failed', error)
       showLock()
     } finally {
       isConnectingRef.current = false

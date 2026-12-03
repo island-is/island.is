@@ -8,6 +8,7 @@ import { getIntl } from '@/components/providers/locale-provider'
 import { useBiometricType } from '@/hooks/use-biometric-type'
 import { useOfflineReconnect } from '@/hooks/use-offline-reconnect'
 import { useOfflineActions, useOfflineStore } from '../../stores/offline-store'
+import { useAuthStore } from '@/stores/auth-store'
 import { useUiStore } from '@/stores/ui-store'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
@@ -43,14 +44,27 @@ export const OfflineBanner = () => {
   )
   const netInfo = useNetInfo()
   const { connect, isConnecting } = useOfflineReconnect()
-  const { authenticationTypes } = useUiStore()
+  const authenticationTypes = useUiStore(
+    ({ authenticationTypes }) => authenticationTypes,
+  )
+  // On Android the banner shows over the lock, which has its own unlock.
+  const isLockUp = useAuthStore(
+    ({ lockScreenComponentId }) => !!lockScreenComponentId,
+  )
   const biometricType = useBiometricType(authenticationTypes).text
   // Opened without a connection, and now there is one: the app still shows
   // saved data, until the person connects it. A network that doesn't get
   // through isn't one, as for the icon in the header.
   const isReconnected =
     isOfflineSession && !!netInfo.isConnected && !!netInfo.isInternetReachable
-  const offlineTitleId = isOfflineSession
+  // What the banner says stays as it slides out: connecting ends both at
+  // once, and it would say there's no connection on its way out.
+  const shownRef = useRef({ isReconnected, isOfflineSession })
+  if (bannerVisible) {
+    shownRef.current = { isReconnected, isOfflineSession }
+  }
+  const shown = shownRef.current
+  const offlineTitleId = shown.isOfflineSession
     ? 'offline.sessionTitle'
     : 'offline.title'
 
@@ -69,8 +83,11 @@ export const OfflineBanner = () => {
       duration: 250,
       useNativeDriver: true,
       easing: Easing.out(Easing.ease),
-    }).start(() => {
-      toggleBanner(false)
+    }).start(({ finished }) => {
+      // Not when the banner came back in meanwhile.
+      if (finished) {
+        toggleBanner(false)
+      }
     })
   }
 
@@ -96,14 +113,16 @@ export const OfflineBanner = () => {
           transform: [{ translateY: popAnim }],
         }}
       >
-        <Overlay edges={['top']} $isReconnected={isReconnected}>
+        <Overlay edges={['top']} $isReconnected={shown.isReconnected}>
           <Alert
-            type={isReconnected ? 'info' : 'warning'}
+            type={shown.isReconnected ? 'info' : 'warning'}
             title={intl.formatMessage({
-              id: isReconnected ? 'offline.reconnectedTitle' : offlineTitleId,
+              id: shown.isReconnected
+                ? 'offline.reconnectedTitle'
+                : offlineTitleId,
             })}
             message={
-              isReconnected
+              shown.isReconnected
                 ? intl.formatMessage(
                     { id: 'offline.reconnectedMessage' },
                     { biometricType },
@@ -111,7 +130,7 @@ export const OfflineBanner = () => {
                 : intl.formatMessage({ id: 'offline.message' })
             }
             action={
-              isReconnected ? (
+              shown.isReconnected && !isLockUp ? (
                 <TouchableOpacity
                   onPress={connect}
                   disabled={isConnecting}

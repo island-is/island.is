@@ -98,13 +98,18 @@ export const StatusMessage = ({
 
   // When offline prioritize showing offline template
   if (isOffline) {
+    // An error's own text is about the request failing; offline, that's
+    // why. Text for no data still says what's missing.
+    const isError = type === StatusMessageTypes.error
     return (
       <StatusMessageTemplate
         {...defaultProps}
         showIcon
         variant="warning"
-        title={title ?? t('problem.offline.title')}
-        message={message ?? t('problem.offline.message')}
+        title={(isError ? undefined : title) ?? t('problem.offline.title')}
+        message={
+          (isError ? undefined : message) ?? t('problem.offline.message')
+        }
         size={size}
       />
     )

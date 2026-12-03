@@ -1,9 +1,7 @@
 import { StackActions } from '@react-navigation/native'
 import { useNavigation, useRouter } from 'expo-router'
 import React, { useEffect, useRef, useState } from 'react'
-import { useIntl } from 'react-intl'
 import {
-  Alert,
   AppState,
   BackHandler,
   Image,
@@ -15,7 +13,6 @@ import {
 import splashImage from '../../../assets/images/island_is/splashscreen.png'
 
 import {
-  clearPendingDeepLink,
   consumePendingDeepLink,
   hasPendingDeepLink,
 } from '@/app/+native-intent'
@@ -31,7 +28,7 @@ import { offlineStore } from '@/stores/offline-store'
 import { DeviceLock } from '@/components/device-bound-auth/device-lock'
 import { ElectronicIdConfirmation } from '@/components/device-bound-auth/electronic-id-confirmation'
 import { useBiometricType } from '@/hooks/use-biometric-type'
-import { useIsOffline } from '@/hooks/use-is-offline'
+import { useNetInfo } from '@react-native-community/netinfo'
 import { useNativeUnlock } from '@/hooks/use-native-unlock'
 import {
   ensureDeviceUnlockCanary,
@@ -39,6 +36,7 @@ import {
 } from '@/utils/device-unlock-canary'
 import { testIDs } from '@/utils/test-ids'
 import { useBrowser } from '@/hooks/use-browser'
+import { endExpiredAppLogin, logoutToLogin } from '@/utils/logout-to-login'
 
 // The native splash screen's, from app.config.js: it's white in dark mode too.
 const SPLASH_BACKGROUND = '#ffffff'
@@ -68,9 +66,7 @@ export default function AppLockScreen() {
     return () => clearTimeout(timer)
   }, [isLocked])
   const navigation = useNavigation()
-  const logout = useAuthStore(({ logout }) => logout)
   const nativeUser = useAuthStore(({ nativeUser }) => nativeUser)
-  const intl = useIntl()
   const { openBrowser } = useBrowser()
 
   // Closes the lock and any sheet on top of it in one step.
@@ -135,24 +131,12 @@ export default function AppLockScreen() {
     })
   }
 
-  const handleLogout = async () => {
-    await logout()
-    authStore.setState({
-      lockScreenActivatedAt: undefined,
-      biometricAutoPromptedForCurrentLock: false,
-    })
-    clearPendingDeepLink()
-    router.replace('/login')
-  }
+  const handleLogout = logoutToLogin
 
   const nativeUnlock = useNativeUnlock({
     onUnlocked: unlockApp,
     onAppLoginGone() {
-      Alert.alert(
-        intl.formatMessage({ id: 'login.expiredTitle' }),
-        intl.formatMessage({ id: 'login.expiredMessage' }),
-      )
-      void handleLogout()
+      void endExpiredAppLogin()
     },
   })
   // The AppState effect below runs once; it needs the latest callbacks.
@@ -232,7 +216,7 @@ export default function AppLockScreen() {
         return
       }
       authStore.setState({ biometricAutoPromptedForCurrentLock: true })
-      void nativeUnlockRef.current.unlockWithBiometrics()
+      void nativeUnlockRef.current.unlockAutomatically()
     }
 
     // With Always-On Display, iOS fires ghost 'active' events while the
@@ -350,7 +334,10 @@ function NativeLock({
   onLogoutPress(): void
 }) {
   const { authenticationTypes } = useUiStore()
-  const isOffline = useIsOffline()
+  // No network, or one that doesn't get through. False until NetInfo knows.
+  const netInfo = useNetInfo()
+  const isOffline =
+    netInfo.isConnected === false || netInfo.isInternetReachable === false
   const biometricType = useBiometricType(authenticationTypes)?.text
 
   // Electronic ID shows its code in place of the lock while it waits.

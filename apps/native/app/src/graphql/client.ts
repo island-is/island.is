@@ -21,6 +21,7 @@ import { getAuthStoreRef } from '../stores/auth-store-ref'
 import { environmentStore } from '../stores/environment-store'
 import { createMMKVStorage } from '../stores/mmkv'
 import { offlineStore } from '../stores/offline-store'
+import { NetworkError } from '../utils/errors'
 import { getCustomUserAgent } from '../utils/user-agent'
 import { GenericUserLicense } from './types/schema'
 import { createNetworkStatusNotifier } from 'react-apollo-network-status'
@@ -162,9 +163,7 @@ const errorLink = onError(({ graphQLErrors, networkError, operation }) => {
 
 /** What a request fails with while the app is open without a connection. */
 const offlineSessionError = () =>
-  Object.assign(new Error('The app is open without a connection'), {
-    name: 'NetworkError',
-  })
+  new NetworkError('The app is open without a connection')
 
 /**
  * Open without a connection, the app shows what it has saved and sends
@@ -226,6 +225,10 @@ export const getAndRefreshToken = async () => {
   if (isTokenPerhapsExpired) {
     // get a new token to be safe
     await refresh()
+    // The app can lock and open without a connection meanwhile.
+    if (offlineStore.getState().isOfflineSession) {
+      throw offlineSessionError()
+    }
     authorizeResult = getAuthStoreRef().getState().authorizeResult
   } else if (isTokenCloseToExpiring) {
     // expires in less than 60 seconds, so refresh in the background

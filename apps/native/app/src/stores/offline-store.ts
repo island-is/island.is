@@ -54,8 +54,9 @@ export const offlineStore = create<OfflineStore>((set) => ({
       set((state) => ({
         pastIsConnected: true,
         isConnected: true,
-        // Opened without a connection, the banner now offers to connect.
-        bannerVisible: state.isOfflineSession,
+        // Opened without a connection, a banner that's up stays: it offers
+        // to connect once the connection gets through.
+        bannerVisible: state.isOfflineSession && state.bannerVisible,
         bannerHasBeenShown: false,
       })),
   },
