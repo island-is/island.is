@@ -46,14 +46,42 @@ still shown once.
 }
 ```
 
-Field payloads use `nationalId` (10 digits), `text` (text or message),
-`checkboxValue`, or `propertyNumber` (7 digits, optionally with `address`).
+For supported fields, value keys follow the field's value type. National ID
+values require `nationalId` (10 digits) and can include `name`, `address`,
+`postalCode`, and `municipality`. Text and message values require `text`;
+checkbox values require `checkboxValue`. Real-estate values require
+`propertyNumber` (7 digits) and accept the additional asset value keys.
+Screen saves keep only the keys applicable to each field in the stored value
+JSON. Unrelated keys left by earlier saves are removed when that value is saved
+again.
 Messages and file upload slots use `kind: "items"`. For upload slots, omit
 `value` (or send `{}`) and include only `displayMetadata` for each slot.
 Do not return file contents or storage references. The applicant uploads
 files using the rendered upload components.
 
-A response can contain up to 50 items, with a 16 MiB response limit.
+For a real-estate field configured as a dropdown, the returned properties
+become choices for one set of property inputs. For `DROPDOWN_LIST`, return
+items with a string `value` and an optional localized `label` in each item's
+`value` object, for example `{"value":{"value":"a","label":{"en":"Option A"}}}`.
+Neither dropdown preselects a choice in a new draft. The options live only in
+application memory and are fetched again on reload; only the selected answer
+is saved.
+
+A response can contain up to 50 persisted items. Dropdown options are not
+subject to the item limit, but the 16 MiB response limit still applies.
 Send `{"population":{"kind":"items","items":[]}}`
 for a successful lookup with no results. Empty results are remembered only
-until the draft is reloaded; saved non-empty results are reused.
+until the draft is reloaded; saved non-empty results are reused. A populated
+national ID field can be fetched again when both its ID and name are cleared.
+
+### Local development
+
+When the form service runs with `NODE_ENV=development` and `name` is unset or
+`local`, marked national ID fields get a mock ID and name, real-estate fields
+get two prefilled properties, file fields get two empty upload slots, and
+checkbox fields get six unchecked items with localized labels, sublabels, and
+tooltips. `DROPDOWN_LIST` fields get three localized choices with no default
+selection. The form still needs a non-Zendesk submission service configured to
+enable `POPULATE`, but these lookups do not contact that service locally.
+Reload a draft to refresh dropdown choices. Use a fresh draft to see changes to
+fixtures that are saved as field values.

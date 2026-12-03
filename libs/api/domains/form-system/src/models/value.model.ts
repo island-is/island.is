@@ -60,7 +60,7 @@ export class Value {
   isNullReport?: boolean
 
   @Field(() => [Month], { nullable: 'itemsAndList' })
-  months?: Month[]
+  months?: Month[] | null
 
   @Field(() => String, { nullable: true })
   email?: string

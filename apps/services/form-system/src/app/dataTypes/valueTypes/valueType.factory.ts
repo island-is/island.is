@@ -1,30 +1,40 @@
-import { FieldTypesEnum } from '@island.is/form-system/shared'
+import {
+  AssetTypes,
+  FamilyTypes,
+  FieldTypesEnum,
+} from '@island.is/form-system/shared'
 import defaults from 'lodash/defaults'
 import pick from 'lodash/pick'
 import zipObject from 'lodash/zipObject'
 import { ValueType } from './valueType.model'
 
 export class ValueTypeFactory {
-  static getClass(type: string, valueType: ValueType) {
-    let keys: string[]
+  static getClass(
+    type: string,
+    valueType: ValueType,
+    settings?: { assetType?: string | null; familyType?: string | null } | null,
+  ) {
+    const keys = this.getKeys(type, settings)
+    return keys && this.pickSettings(valueType, keys)
+  }
+
+  static getKeys(
+    type: string,
+    settings?: { assetType?: string | null; familyType?: string | null } | null,
+  ): (keyof ValueType)[] | undefined {
     switch (type) {
       case FieldTypesEnum.TEXTBOX:
-        keys = ['text']
-        return this.pickSettings(valueType, keys)
-      case FieldTypesEnum.NUMBERBOX:
-        keys = ['number']
-        return this.pickSettings(valueType, keys)
       case FieldTypesEnum.MESSAGE:
-        keys = ['text']
-        return this.pickSettings(valueType, keys)
+        return ['text']
+      case FieldTypesEnum.NUMBERBOX:
+      case FieldTypesEnum.PAYMENT_QUANTITY:
+        return ['number']
       case FieldTypesEnum.HOMESTAY_OVERVIEW:
-        keys = ['year', 'isNullReport', 'months', 'totalAmount', 'totalDays']
-        return this.pickSettings(valueType, keys)
+        return ['year', 'isNullReport', 'months', 'totalAmount', 'totalDays']
       case FieldTypesEnum.HOMESTAY_NUMBER:
-        keys = ['homestayNumber']
-        return this.pickSettings(valueType, keys)
+        return ['homestayNumber']
       case FieldTypesEnum.CANDIDATE:
-        keys = [
+        return [
           'nationalId',
           'name',
           'address',
@@ -33,60 +43,42 @@ export class ValueTypeFactory {
           'jobTitle',
           'altName',
         ]
-        return this.pickSettings(valueType, keys)
       case FieldTypesEnum.DATE_PICKER:
-        keys = ['date']
-        return this.pickSettings(valueType, keys)
+        return ['date']
       case FieldTypesEnum.DROPDOWN_LIST:
-        keys = ['label', 'value']
-        return this.pickSettings(valueType, keys)
       case FieldTypesEnum.RADIO_BUTTONS:
-        keys = ['label', 'value']
-        return this.pickSettings(valueType, keys)
+        return ['label', 'value']
       case FieldTypesEnum.EMAIL:
-        keys = ['email']
-        return this.pickSettings(valueType, keys)
+        return ['email']
       case FieldTypesEnum.PROPERTY_NUMBER:
-        keys = ['propertyNumber', 'address', 'postalCode', 'municipality']
-        return this.pickSettings(valueType, keys)
+      case FieldTypesEnum.REAL_ESTATE:
+        return ['propertyNumber', 'address', 'postalCode', 'municipality']
       case FieldTypesEnum.ISK_NUMBERBOX:
-        keys = ['iskNumber']
-        return this.pickSettings(valueType, keys)
       case FieldTypesEnum.ISK_SUMBOX:
-        keys = ['iskNumber']
-        return this.pickSettings(valueType, keys)
+        return ['iskNumber']
       case FieldTypesEnum.CHECKBOX:
-        keys = ['checkboxValue']
-        return this.pickSettings(valueType, keys)
+        return ['checkboxValue']
       case FieldTypesEnum.PAYER:
-        keys = ['nationalId', 'name']
-        return this.pickSettings(valueType, keys)
-      case FieldTypesEnum.NATIONAL_ID:
-        keys = ['nationalId', 'name', 'address', 'municipality', 'postalCode']
-        return this.pickSettings(valueType, keys)
-      case FieldTypesEnum.NATIONAL_ID_ESTATE:
-        keys = ['nationalId', 'name', 'address', 'municipality', 'postalCode']
-        return this.pickSettings(valueType, keys)
       case FieldTypesEnum.NATIONAL_ID_ALL:
-        keys = ['nationalId', 'name']
-        return this.pickSettings(valueType, keys)
+      case FieldTypesEnum.CHILD:
+        return ['nationalId', 'name']
+      case FieldTypesEnum.NATIONAL_ID:
+      case FieldTypesEnum.NATIONAL_ID_WITH_ADDRESS:
+      case FieldTypesEnum.NATIONAL_ID_ESTATE:
+        return ['nationalId', 'name', 'address', 'municipality', 'postalCode']
       case FieldTypesEnum.PHONE_NUMBER:
-        keys = ['phoneNumber']
-        return this.pickSettings(valueType, keys)
+        return ['phoneNumber']
       case FieldTypesEnum.BANK_ACCOUNT:
-        keys = ['bankAccount']
-        return this.pickSettings(valueType, keys)
+        return ['bankAccount']
       case FieldTypesEnum.TIME_INPUT:
-        keys = ['time']
-        return this.pickSettings(valueType, keys)
+        return ['time']
       case FieldTypesEnum.FILE:
-        keys = ['s3Key']
-        return this.pickSettings(valueType, keys)
+        return ['s3Key']
       case FieldTypesEnum.PAYMENT:
-        keys = ['paymentCode']
-        return this.pickSettings(valueType, keys)
+        return ['paymentCode']
       case FieldTypesEnum.APPLICANT:
-        keys = [
+      case FieldTypesEnum.APPLICANT_INFO:
+        return [
           'nationalId',
           'name',
           'address',
@@ -97,9 +89,16 @@ export class ValueTypeFactory {
           'applicantType',
           'isLoggedInUser',
         ]
-        return this.pickSettings(valueType, keys)
+      case FieldTypesEnum.VEHICLE:
+        return ['registrationNumber', 'model', 'color']
       case FieldTypesEnum.ASSETS:
-        keys = [
+        if (settings?.assetType === AssetTypes.REAL_ESTATE) {
+          return this.getKeys(FieldTypesEnum.REAL_ESTATE)
+        }
+        if (settings?.assetType === AssetTypes.VEHICLE) {
+          return this.getKeys(FieldTypesEnum.VEHICLE)
+        }
+        return [
           'registrationNumber',
           'model',
           'color',
@@ -108,10 +107,13 @@ export class ValueTypeFactory {
           'postalCode',
           'municipality',
         ]
-        return this.pickSettings(valueType, keys)
       case FieldTypesEnum.FAMILY:
-        keys = ['nationalId', 'name', 'maritalStatus']
-        return this.pickSettings(valueType, keys)
+        if (settings && settings.familyType !== FamilyTypes.SPOUSE) {
+          return this.getKeys(FieldTypesEnum.CHILD)
+        }
+        return ['nationalId', 'name', 'maritalStatus']
+      case FieldTypesEnum.SPOUSE:
+        return ['nationalId', 'name', 'maritalStatus']
       default:
         return undefined
     }

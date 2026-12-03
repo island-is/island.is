@@ -5,8 +5,11 @@ import {
 } from '@island.is/api/schema'
 import {
   ApplicationStatus,
+  FieldTypesEnum,
+  hasNationalIdValue,
   NotificationCommands,
   supportsPopulation,
+  usesTransientPopulationOptions,
 } from '@island.is/form-system/shared'
 import {
   NOTIFY_EXTERNAL_SERVICE,
@@ -28,6 +31,7 @@ export function usePopulateFields(fields: FormSystemField[]) {
     fetchPolicy: 'no-cache',
   })
   const attempts = useRef(new Map<string, Status>())
+  const filledNationalIdFields = useRef(new Set<string>())
   const previousScreenId = useRef(screenId)
   const [status, setStatus] = useState<Record<string, Status>>({})
 
@@ -42,7 +46,11 @@ export function usePopulateFields(fields: FormSystemField[]) {
           !(isMulti && field.isPartOfMultiset) &&
           field.fieldSettings?.shouldPopulate &&
           supportsPopulation(field) &&
-          !field.values?.some((value) => value?.displayMetadata),
+          (usesTransientPopulationOptions(field)
+            ? !state.populatedOptions?.[field.id]
+            : field.fieldType === FieldTypesEnum.NATIONAL_ID
+            ? !field.values?.some((value) => hasNationalIdValue(value?.json))
+            : !field.values?.some((value) => value?.displayMetadata)),
       ),
     [
       screenId,
@@ -50,12 +58,13 @@ export function usePopulateFields(fields: FormSystemField[]) {
       application.status,
       application.submissionServiceUrl,
       isMulti,
+      state.populatedOptions,
     ],
   )
 
   const { id, organizationNationalId, slug, isTest } = application
   const populate = useCallback(
-    async (fieldId: string) => {
+    async (fieldId: string, transientOptions: boolean) => {
       if (!screenId || attempts.current.get(fieldId) === 'loading') return
 
       const updateStatus = (next: Status) => {
@@ -89,7 +98,8 @@ export function usePopulateFields(fields: FormSystemField[]) {
         if (
           !response?.operationSuccessful ||
           response.screen?.id !== screenId ||
-          !updatedField
+          !updatedField ||
+          (transientOptions && !response.populationOptions)
         ) {
           updateStatus('failed')
           return
@@ -101,6 +111,9 @@ export function usePopulateFields(fields: FormSystemField[]) {
             id: fieldId,
             screenId,
             values: removeTypename(updatedField.values ?? []),
+            ...(transientOptions && {
+              options: removeTypename(response.populationOptions),
+            }),
           },
         })
         updateStatus('done')
@@ -117,7 +130,8 @@ export function usePopulateFields(fields: FormSystemField[]) {
   )
 
   useEffect(() => {
-    if (previousScreenId.current !== screenId) {
+    const newVisit = previousScreenId.current !== screenId
+    if (newVisit) {
       previousScreenId.current = screenId
       // Retry on a new screen visit, not on rerenders of a failed request.
       for (const [fieldId, attempt] of attempts.current) {
@@ -126,8 +140,21 @@ export function usePopulateFields(fields: FormSystemField[]) {
     }
 
     for (const field of fields) {
+      if (field.fieldType === FieldTypesEnum.NATIONAL_ID) {
+        if (field.values?.some((value) => hasNationalIdValue(value?.json))) {
+          filledNationalIdFields.current.add(field.id)
+        } else {
+          const wasFilled = filledNationalIdFields.current.delete(field.id)
+          if (
+            (newVisit || wasFilled) &&
+            attempts.current.get(field.id) === 'done'
+          ) {
+            attempts.current.delete(field.id)
+          }
+        }
+      }
       if (shouldPopulate(field) && !attempts.current.has(field.id)) {
-        void populate(field.id)
+        void populate(field.id, usesTransientPopulationOptions(field))
       }
     }
   }, [fields, populate, screenId, shouldPopulate])

@@ -8,6 +8,7 @@ import { ListTypesEnum } from '@island.is/form-system/enums'
 import { DATA_FROM_URL } from '@island.is/form-system/graphql'
 import { Select, SkeletonLoader } from '@island.is/island-ui/core'
 import { act, render, waitFor } from '@testing-library/react'
+import { ComponentProps } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { List } from './List'
 
@@ -31,6 +32,7 @@ const renderList = (
   isPreview: boolean,
   cached = false,
   mocks: MockedResponse[] = [],
+  state?: ComponentProps<typeof List>['state'],
 ) => {
   const item: FormSystemField = {
     id: 'list',
@@ -47,6 +49,7 @@ const renderList = (
           item={item}
           isPreview={isPreview}
           slug="form"
+          state={state}
           dispatch={dispatch}
         />
       </FormProvider>
@@ -61,6 +64,31 @@ const renderList = (
 }
 
 beforeEach(() => jest.clearAllMocks())
+
+it('uses the fetched population options instead of the configured URL list', () => {
+  const request = jest.spyOn(MockLink.prototype, 'request')
+  try {
+    const dispatch = renderList(ListTypesEnum.LIST_FROM_URL, false, true, [], {
+      populatedOptions: {
+        list: [
+          { json: { value: 'incoming', label: { is: 'Incoming option' } } },
+        ],
+      },
+    })
+    const props = jest.mocked(Select).mock.calls.at(-1)?.[0]
+    expect(props?.options).toEqual([
+      {
+        label: 'Incoming option',
+        value: { label: { is: 'Incoming option' }, value: 'incoming' },
+      },
+    ])
+    expect(props?.value).toBeUndefined()
+    expect(request).not.toHaveBeenCalled()
+    expect(dispatch).not.toHaveBeenCalled()
+  } finally {
+    request.mockRestore()
+  }
+})
 
 describe.each([
   ListTypesEnum.LIST_FROM_URL,

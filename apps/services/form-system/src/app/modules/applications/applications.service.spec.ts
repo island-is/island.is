@@ -1,5 +1,6 @@
 import { User } from '@island.is/auth-nest-tools'
 import {
+  ApplicantTypesEnum,
   ApplicationStatus,
   AssetTypes,
   FamilyTypes,
@@ -17,10 +18,15 @@ import { AuthDelegationType } from '@island.is/shared/types'
 import type { Locale } from '@island.is/shared/types'
 import { Value } from './models/value.model'
 import { ApplicationMapper } from './models/application.mapper'
-import { BadRequestException } from '@nestjs/common'
+import { BadRequestException, ForbiddenException } from '@nestjs/common'
 
 describe('ApplicationsService POPULATE', () => {
-  const setup = (population: unknown) => {
+  const setup = (
+    population: unknown,
+    fieldType = FieldTypesEnum.FILE,
+    applicantType = ApplicantTypesEnum.INDIVIDUAL,
+    isDropdown = false,
+  ) => {
     const user: User = {
       nationalId: '0101307789',
       scope: [],
@@ -43,8 +49,13 @@ describe('ApplicationsService POPULATE', () => {
     const field = {
       id: 'field-id',
       identifier: 'documents',
-      fieldType: FieldTypesEnum.FILE,
-      fieldSettings: { shouldPopulate: true },
+      fieldType,
+      values: isDropdown ? [{ id: 'answer', order: 0, json: {} }] : [],
+      fieldSettings: {
+        shouldPopulate: true,
+        assetType: AssetTypes.REAL_ESTATE,
+        isDropdown,
+      },
     }
     const rows: unknown[] = []
     const create = jest.fn(async (value) => {
@@ -63,9 +74,15 @@ describe('ApplicationsService POPULATE', () => {
           findByPk: jest.fn().mockResolvedValue(application),
         },
         formModel: { findByPk: jest.fn().mockResolvedValue(form) },
-        getLoginTypes: jest.fn().mockResolvedValue(['individual']),
-        getAllowedLoginTypes: jest.fn().mockResolvedValue(['individual']),
-        getApplicationForm: jest.fn().mockResolvedValue(form),
+        getApplicationForm: jest.fn().mockResolvedValue({
+          ...form,
+          sections: [
+            {
+              sectionType: SectionTypes.PARTIES,
+              screens: [{ fields: [{ fieldSettings: { applicantType } }] }],
+            },
+          ],
+        }),
         applicationMapper: {
           mapFormToApplicationDto: jest.fn().mockReturnValue({
             sections: [{ screens: [{ id: 'screen-id', fields: [field] }] }],
@@ -96,7 +113,7 @@ describe('ApplicationsService POPULATE', () => {
         user,
       )
 
-    return { run, create, sendNotification }
+    return { run, create, rows, sendNotification }
   }
 
   it('saves an ordered, empty value row per upload slot and reuses it on later requests', async () => {
@@ -142,6 +159,7 @@ describe('ApplicationsService POPULATE', () => {
       kind: 'items',
       items: [],
     })
+
     await expect(run('unrelated-field')).rejects.toBeInstanceOf(
       BadRequestException,
     )
@@ -149,6 +167,186 @@ describe('ApplicationsService POPULATE', () => {
     await expect(run()).resolves.toMatchObject({ operationSuccessful: true })
     expect(sendNotification).toHaveBeenCalledTimes(2)
     expect(create).not.toHaveBeenCalled()
+  })
+
+  it('refetches a cleared national ID despite its saved population metadata', async () => {
+    const json = { nationalId: '0101302399', name: 'Test Person' }
+    const { run, rows, sendNotification } = setup(
+      { kind: 'value', value: json },
+      FieldTypesEnum.NATIONAL_ID,
+    )
+    const row = {
+      id: 'existing',
+      order: 0,
+      json: { nationalId: '', name: '' },
+      displayMetadata: { kind: 'value' },
+    }
+    const update = jest.fn(async (changes: Partial<typeof row>) =>
+      Object.assign(row, changes),
+    )
+    rows.push(Object.assign(row, { update }))
+
+    await expect(run()).resolves.toMatchObject({
+      screen: { fields: [{ values: [{ id: row.id, json }] }] },
+    })
+    await run()
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(sendNotification).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    [
+      FieldTypesEnum.ASSETS,
+      (index: number) => ({ propertyNumber: String(1234567 + index) }),
+    ],
+    [
+      FieldTypesEnum.DROPDOWN_LIST,
+      (index: number) => ({ value: String(index) }),
+    ],
+  ] as const)(
+    'returns transient %s choices without saving them',
+    async (fieldType, makeValue) => {
+      const items = Array.from({ length: 51 }, (_, index) => ({
+        value: makeValue(index),
+      }))
+      const { run, create, sendNotification } = setup(
+        { kind: 'items', items },
+        fieldType,
+        ApplicantTypesEnum.INDIVIDUAL,
+        true,
+      )
+      const result = await run()
+      expect(result.populationOptions?.map((option) => option.json)).toEqual(
+        items.map((item) => item.value),
+      )
+      expect(result.screen?.fields?.[0]?.values).toEqual([
+        { id: 'answer', order: 0, json: {} },
+      ])
+      await run()
+      expect(sendNotification).toHaveBeenCalledTimes(2)
+      expect(create).not.toHaveBeenCalled()
+    },
+  )
+
+  it('rejects POPULATE if the loaded form does not allow the applicant login type', async () => {
+    const { run, sendNotification } = setup(
+      { kind: 'items', items: [] },
+      FieldTypesEnum.FILE,
+      ApplicantTypesEnum.LEGAL_ENTITY,
+    )
+    await expect(run()).rejects.toBeInstanceOf(ForbiddenException)
+    expect(sendNotification).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [
+      FieldTypesEnum.NATIONAL_ID,
+      'value',
+      [{ nationalId: '0101302399', name: 'Dæmi Dæmason' }],
+    ],
+    [
+      FieldTypesEnum.ASSETS,
+      'item',
+      [
+        {
+          propertyNumber: '1234567',
+          address: 'Dæmigata 1',
+          postalCode: '101',
+          municipality: 'Reykjavík',
+        },
+        {
+          propertyNumber: '1234568',
+          address: 'Dæmigata 2',
+          postalCode: '200',
+          municipality: 'Kópavogur',
+        },
+      ],
+    ],
+    [FieldTypesEnum.FILE, 'item', [{}, {}]],
+    [
+      FieldTypesEnum.CHECKBOX,
+      'item',
+      Array.from({ length: 6 }, () => ({ checkboxValue: false })),
+    ],
+  ] as const)(
+    'saves %s mock data through the normal POPULATE path without contacting X-Road locally',
+    async (fieldType, kind, expectedValues) => {
+      const env = jest.replaceProperty(process, 'env', {
+        ...process.env,
+        NODE_ENV: 'development',
+        name: 'local',
+      })
+      try {
+        const { run, sendNotification } = setup(undefined, fieldType)
+        const result = await run()
+        const localizedText = {
+          is: expect.stringMatching(/\S/),
+          en: expect.stringMatching(/\S/),
+        }
+        expect(result.screen?.fields?.[0]?.values).toMatchObject(
+          expectedValues.map((json, order) => ({
+            order,
+            json,
+            displayMetadata:
+              fieldType === FieldTypesEnum.CHECKBOX
+                ? {
+                    kind,
+                    label: localizedText,
+                    subLabel: localizedText,
+                    tooltip: localizedText,
+                  }
+                : { kind },
+          })),
+        )
+        expect(sendNotification).not.toHaveBeenCalled()
+      } finally {
+        env.restore()
+      }
+    },
+  )
+
+  it('returns local dropdown choices without saving or selecting them', async () => {
+    const env = jest.replaceProperty(process, 'env', {
+      ...process.env,
+      NODE_ENV: 'development',
+      name: 'local',
+    })
+    try {
+      const { run, create, sendNotification } = setup(
+        undefined,
+        FieldTypesEnum.DROPDOWN_LIST,
+        ApplicantTypesEnum.INDIVIDUAL,
+        true,
+      )
+      const result = await run()
+      expect(result.populationOptions?.map((option) => option.json)).toEqual([
+        { value: 'option-1', label: { is: 'Valkostur 1', en: 'Option 1' } },
+        { value: 'option-2', label: { is: 'Valkostur 2', en: 'Option 2' } },
+        { value: 'option-3', label: { is: 'Valkostur 3', en: 'Option 3' } },
+      ])
+      expect(result.screen?.fields?.[0]?.values).toEqual([
+        { id: 'answer', order: 0, json: {} },
+      ])
+      expect(create).not.toHaveBeenCalled()
+      expect(sendNotification).not.toHaveBeenCalled()
+    } finally {
+      env.restore()
+    }
+  })
+
+  it('still contacts the provider in shared development', async () => {
+    const env = jest.replaceProperty(process, 'env', {
+      ...process.env,
+      NODE_ENV: 'development',
+      name: 'dev',
+    })
+    try {
+      const { run, sendNotification } = setup({ kind: 'items', items: [] })
+      await run()
+      expect(sendNotification).toHaveBeenCalledTimes(1)
+    } finally {
+      env.restore()
+    }
   })
 })
 
@@ -931,11 +1129,18 @@ describe.each([
       expect(escape).toHaveBeenCalledWith(resetJson)
       expect(update).toHaveBeenCalledTimes(1)
       expect(update).toHaveBeenCalledWith(
-        { json: `COALESCE("json", '{}'::jsonb) || '${resetJson}'::jsonb` },
+        {
+          json: expect.stringContaining(
+            `WHERE '${JSON.stringify(
+              Object.keys(JSON.parse(resetJson)),
+            )}'::jsonb ? key) || '${resetJson}'::jsonb`,
+          ),
+        },
         {
           where: {
             applicationId: application.id,
             fieldId: `other-${fieldType}`,
+            fieldType,
           },
           transaction,
         },
@@ -944,6 +1149,92 @@ describe.each([
       expect(create).not.toHaveBeenCalled()
       expect(application.save).toHaveBeenCalledWith({ transaction })
     },
+  )
+})
+
+it('saves an explicit date clear without merging unrelated GraphQL value properties', async () => {
+  const field = {
+    id: 'date-field',
+    identifier: 'date-field',
+    screenId: 'screen',
+    name: { is: '', en: '' },
+    displayOrder: 0,
+    fieldType: FieldTypesEnum.DATE_PICKER,
+    informationText: { is: '', en: '' },
+    tooltip: { is: '', en: '' },
+    isPartOfMultiset: false,
+    isHidden: false,
+    isRequired: false,
+    values: [{ id: 'answer', order: 0, json: { date: null, months: null } }],
+  }
+  const update = jest.fn()
+  const escape = jest.fn((json: string) => `'${json}'`)
+  const service = Object.assign(Object.create(ApplicationsService.prototype), {
+    applicationModel: {
+      findByPk: jest.fn().mockResolvedValue({
+        id: 'application',
+        formId: 'form',
+        save: jest.fn(),
+      }),
+    },
+    formModel: { findByPk: jest.fn().mockResolvedValue({}) },
+    getLoginTypes: jest.fn().mockResolvedValue([]),
+    hasDelegation: jest.fn().mockReturnValue(true),
+    doesUserMatchApplication: jest.fn().mockReturnValue(true),
+    valueModel: { update },
+    sequelize: {
+      transaction: jest.fn(async (callback) => callback({})),
+      literal: (sql: string) => sql,
+      escape,
+    },
+  }) as ApplicationsService
+
+  await service.saveScreen(
+    {
+      applicationId: 'application',
+      sectionId: 'section',
+      screenId: 'screen',
+      sections: [
+        {
+          id: 'section',
+          name: { is: '', en: '' },
+          sectionType: SectionTypes.INPUT,
+          displayOrder: 0,
+          isHidden: false,
+          isCompleted: false,
+          screens: [
+            {
+              id: 'screen',
+              identifier: 'screen',
+              sectionId: 'section',
+              name: { is: '', en: '' },
+              displayOrder: 0,
+              isHidden: false,
+              isCompleted: false,
+              multiMax: 1,
+              isMulti: false,
+              shouldValidate: false,
+              fields: [field],
+            },
+          ],
+        },
+      ],
+    },
+    { nationalId: '0101307789', scope: [], authorization: '', client: 'test' },
+  )
+
+  expect(escape.mock.calls).toEqual([['["date"]'], ['{"date":null}']])
+  expect(update).toHaveBeenCalledTimes(1)
+  expect(update).toHaveBeenCalledWith(
+    { json: expect.stringContaining(`WHERE '["date"]'::jsonb ? key`) },
+    expect.objectContaining({
+      where: {
+        id: 'answer',
+        applicationId: 'application',
+        fieldId: field.id,
+        fieldType: field.fieldType,
+      },
+    }),
   )
 })
 
@@ -1004,7 +1295,7 @@ it.each([
                 values: children.map((json, order) => ({
                   id: `child-${order}`,
                   order,
-                  json,
+                  json: { ...json, text: 'Not a child value', months: null },
                 })),
               },
             ],

@@ -36,7 +36,10 @@ interface Props {
   isTest?: boolean
   isPreview?: boolean
   orgNationalId?: string
-  state?: ApplicationState
+  state?: Pick<
+    ApplicationState,
+    'externalListPlaceholders' | 'populatedOptions'
+  >
 }
 
 type ListItem = {
@@ -86,6 +89,7 @@ export const List = ({
     item.list ?? [],
   )
   const [dataFromUrlHasError, setDataFromUrlHasError] = useState(false)
+  const populatedOptions = state?.populatedOptions?.[item.id]
 
   const fieldName = `${item.id}.${valueIndex}`
 
@@ -96,11 +100,13 @@ export const List = ({
 
   const shouldFetch =
     !isPreview &&
+    !populatedOptions &&
     (listType === ListTypesEnum.LIST_FROM_URL ||
       listType === ListTypesEnum.ZENDESK_FIELD_OPTIONS ||
       listType === ListTypesEnum.ZENDESK_CUSTOM_OBJECT)
 
-  const isOrganizations = listType === ListTypesEnum.ORGANIZATIONS
+  const isOrganizations =
+    !populatedOptions && listType === ListTypesEnum.ORGANIZATIONS
 
   const {
     data: organizationsData,
@@ -257,7 +263,21 @@ export const List = ({
     }
   }
 
-  const resolvedList = listByType()
+  const resolvedList = populatedOptions
+    ? populatedOptions.flatMap((option, index) => {
+        const value = option.json?.value
+        if (!value) return []
+        return [
+          {
+            id: String(index),
+            label: option.json?.label ??
+              option.displayMetadata?.label ?? { is: value, en: value },
+            value,
+            isSelected: false,
+          },
+        ]
+      })
+    : listByType()
 
   const selected = resolvedList?.find(
     (listItem) => listItem?.isSelected === true,

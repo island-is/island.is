@@ -60,4 +60,32 @@ describe('parsePopulation', () => {
       ),
     ).toThrow(BadGatewayException)
   })
+
+  it.each([
+    [
+      FieldTypesEnum.NATIONAL_ID,
+      {
+        nationalId: '1234567890',
+        name: 'Test Person',
+        address: 'Test Street',
+        postalCode: '101',
+        municipality: 'Test City',
+      },
+    ],
+    [
+      FieldTypesEnum.ASSETS,
+      {
+        propertyNumber: '1234567',
+        address: 'Test Street',
+        postalCode: '101',
+        municipality: 'Test City',
+        registrationNumber: 'ABC12',
+        model: 'Example',
+        color: { is: 'Blár', en: 'Blue' },
+      },
+    ],
+  ])('accepts the factory value keys for %s', (fieldType, value) => {
+    const population = { kind: 'value', value }
+    expect(parsePopulation(population, fieldType)).toEqual(population)
+  })
 })

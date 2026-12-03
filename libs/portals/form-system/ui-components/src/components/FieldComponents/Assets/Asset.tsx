@@ -31,7 +31,7 @@ export const Asset = ({
   } else if (item?.fieldSettings?.assetType === 'REAL_ESTATE') {
     return (
       <RealEstate
-        state={state}
+        populatedOptions={state?.populatedOptions?.[item.id]}
         item={item}
         valueIndex={valueIndex}
         dispatch={dispatch}

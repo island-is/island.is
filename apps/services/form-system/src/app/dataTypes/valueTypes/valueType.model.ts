@@ -143,8 +143,8 @@ export class ValueType {
   @ValidateNested()
   @Type(() => Month)
   @IsArray()
-  @ApiPropertyOptional({ type: [Month] })
-  months?: Month[]
+  @ApiPropertyOptional({ type: [Month], nullable: true })
+  months?: Month[] | null
 
   @IsOptional()
   @IsString()

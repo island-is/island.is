@@ -2,6 +2,7 @@ import { Field, ObjectType, Int } from '@nestjs/graphql'
 import { LanguageType } from './languageType.model'
 import { Field as FieldModel } from './field.model'
 import { ValidationError } from './applications.model'
+import { DisplayMetadata, Value } from './value.model'
 
 @ObjectType('FormSystemScreen')
 export class Screen {
@@ -42,6 +43,15 @@ export class Screen {
   fields?: FieldModel[]
 }
 
+@ObjectType('FormSystemPopulationOption')
+export class PopulationOption {
+  @Field(() => Value)
+  json!: Value
+
+  @Field(() => DisplayMetadata, { nullable: true })
+  displayMetadata?: DisplayMetadata
+}
+
 @ObjectType('FormSystemNotificationResponse')
 export class NotificationResponse {
   @Field(() => Boolean, { nullable: true })
@@ -49,6 +59,9 @@ export class NotificationResponse {
 
   @Field(() => Screen, { nullable: true })
   screen?: Screen
+
+  @Field(() => [PopulationOption], { nullable: true })
+  populationOptions?: PopulationOption[]
 
   @Field(() => ValidationError, { nullable: true })
   screenError?: ValidationError

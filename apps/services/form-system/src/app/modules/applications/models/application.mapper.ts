@@ -7,6 +7,7 @@ import {
   isApplicantDependencyParent,
   isDependencyTargetVisible,
   SectionTypes,
+  usesTransientPopulationOptions,
 } from '@island.is/form-system/shared'
 import type { Locale } from '@island.is/shared/types'
 import { Injectable } from '@nestjs/common'
@@ -172,14 +173,21 @@ export class ApplicationMapper {
                       isSelected: list.isSelected,
                     } as ListItemDto
                   }),
-                  values: field.values?.map((value) => {
-                    return {
-                      id: value.id,
-                      order: value.order,
-                      json: value.json,
-                      displayMetadata: value.displayMetadata,
-                    } as ValueDto
-                  }),
+                  values: field.values
+                    ?.filter(
+                      (value) =>
+                        !field.fieldSettings?.shouldPopulate ||
+                        !usesTransientPopulationOptions(field) ||
+                        value.displayMetadata?.kind !== 'item',
+                    )
+                    .map((value) => {
+                      return {
+                        id: value.id,
+                        order: value.order,
+                        json: value.json,
+                        displayMetadata: value.displayMetadata,
+                      } as ValueDto
+                    }),
                 } as FieldDto
               }),
             } as ScreenDto

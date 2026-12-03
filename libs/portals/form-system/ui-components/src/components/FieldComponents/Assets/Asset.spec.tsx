@@ -10,6 +10,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { InputHTMLAttributes, ReactNode } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { Asset } from './Asset'
+import { RealEstate } from './RealEstate'
 
 const mockQuery = jest.fn(() => new Promise(() => undefined))
 
@@ -29,7 +30,32 @@ jest.mock('@island.is/island-ui/core', () => ({
   Box: ({ children }: { children: ReactNode }) => <>{children}</>,
   LoadingDots: () => null,
   SkeletonLoader: () => null,
-  Select: ({ label }: { label: string }) => <select aria-label={label} />,
+  Select: ({
+    label,
+    options,
+    value,
+    onChange,
+  }: {
+    label: string
+    options: { label: string; value: { value: string } }[]
+    value?: { label: string }
+    onChange?: (option?: { label: string; value: { value: string } }) => void
+  }) => (
+    <select
+      aria-label={label}
+      value={value?.label ?? ''}
+      onChange={(event) =>
+        onChange?.(
+          options.find((option) => option.label === event.target.value),
+        )
+      }
+    >
+      <option value="" />
+      {options.map((option) => (
+        <option key={option.label}>{option.label}</option>
+      ))}
+    </select>
+  ),
   Input: ({
     label,
     value,
@@ -49,6 +75,59 @@ jest.mock('@island.is/island-ui/core', () => ({
 }))
 
 beforeEach(() => mockQuery.mockClear())
+
+it('fills one set of real-estate inputs from the selected population option', () => {
+  const dispatch = jest.fn()
+  const Form = () => {
+    const methods = useForm()
+    return (
+      <FormProvider {...methods}>
+        <RealEstate
+          item={{
+            id: 'asset',
+            name: { is: 'Asset' },
+            fieldSettings: { isDropdown: true },
+            values: [{ id: 'answer', json: {} }],
+          }}
+          dispatch={dispatch}
+          populatedOptions={[
+            { json: { propertyNumber: '1234567', address: 'First street' } },
+            {
+              json: {
+                propertyNumber: '1234568',
+                address: 'Second street',
+                postalCode: '200',
+                municipality: 'Example city',
+              },
+            },
+          ]}
+        />
+      </FormProvider>
+    )
+  }
+  render(<Form />)
+  expect(screen.getAllByRole('combobox')).toHaveLength(1)
+  expect(screen.getAllByRole('textbox')).toHaveLength(3)
+  expect(screen.getByRole('combobox')).toHaveProperty('value', '')
+  fireEvent.change(screen.getByRole('combobox'), {
+    target: { value: '1234568 - Second street' },
+  })
+  expect(screen.getByDisplayValue('Second street')).toBeTruthy()
+  expect(screen.getByDisplayValue('200')).toBeTruthy()
+  expect(screen.getByDisplayValue('Example city')).toBeTruthy()
+  expect(dispatch).toHaveBeenLastCalledWith({
+    type: 'SET_ASSET_VALUE',
+    payload: {
+      id: 'asset',
+      valueIndex: 0,
+      propertyNumber: '1234568',
+      address: 'Second street',
+      postalCode: '200',
+      municipality: 'Example city',
+    },
+  })
+  expect(mockQuery).not.toHaveBeenCalled()
+})
 
 const renderAsset = (
   assetType: string,
@@ -79,6 +158,53 @@ it.each(['VEHICLE', 'REAL_ESTATE'])(
     renderAsset(assetType, true, true)
 
     expect(screen.getByRole('combobox', { name: 'Asset' })).toBeTruthy()
+    expect(mockQuery).not.toHaveBeenCalled()
+  },
+)
+
+it.each([false, true])(
+  'renders both populated real-estate rows with their own values (dropdown: %s)',
+  (isDropdown) => {
+    const item: FormSystemField = {
+      id: 'asset',
+      fieldType: FieldTypesEnum.ASSETS,
+      isRequired: true,
+      name: { is: 'Asset' },
+      fieldSettings: { assetType: 'REAL_ESTATE', isDropdown },
+      list: [
+        { id: 'other', label: { is: 'Other property' }, value: '9999999' },
+      ],
+      values: [
+        {
+          json: { propertyNumber: '1234567', address: 'First address' },
+          displayMetadata: { kind: 'item' },
+        },
+        {
+          json: { propertyNumber: '1234568', address: 'Second address' },
+          displayMetadata: { kind: 'item' },
+        },
+      ],
+    }
+    const Form = () => {
+      const methods = useForm()
+      return (
+        <FormProvider {...methods}>
+          <Asset item={item} valueIndex={0} />
+          <Asset item={item} valueIndex={1} />
+        </FormProvider>
+      )
+    }
+    render(<Form />)
+
+    expect(screen.getByDisplayValue('First address')).toBeTruthy()
+    expect(screen.getByDisplayValue('Second address')).toBeTruthy()
+    if (isDropdown) {
+      expect(screen.getByDisplayValue('1234567 - First address')).toBeTruthy()
+      expect(screen.getByDisplayValue('1234568 - Second address')).toBeTruthy()
+    } else {
+      fireEvent.blur(screen.getByDisplayValue('1234567'))
+      fireEvent.blur(screen.getByDisplayValue('1234568'))
+    }
     expect(mockQuery).not.toHaveBeenCalled()
   },
 )

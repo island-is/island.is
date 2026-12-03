@@ -240,6 +240,41 @@ it('loads each marked field and does not retry an empty successful result on rer
   expect(notifyExternal).toHaveBeenCalledTimes(2)
 })
 
+it('fetches dropdown options after reload even when an answer is saved', async () => {
+  const saved = {
+    ...field('dropdown', false),
+    fieldType: 'DROPDOWN_LIST',
+    values: [{ id: 'answer', json: { value: 'a', label: { en: 'A' } } }],
+    fieldSettings: { shouldPopulate: true },
+  }
+  const options = [{ json: { value: 'b', label: { en: 'B' } } }]
+  notifyExternal.mockResolvedValue({
+    data: {
+      notifyFormSystemExternalSystem: {
+        operationSuccessful: true,
+        screen: { id: 'screen', fields: [saved] },
+        populationOptions: options,
+      },
+    },
+  })
+
+  const first = renderScreen(false, [saved], undefined, 'service')
+  await screen.findByText('dropdown:0')
+  expect(dispatch).toHaveBeenCalledWith({
+    type: 'APPLY_POPULATED_VALUES',
+    payload: {
+      id: saved.id,
+      screenId: 'screen',
+      values: saved.values,
+      options,
+    },
+  })
+  first.unmount()
+  renderScreen(false, [saved], undefined, 'service')
+  await screen.findByText('dropdown:0')
+  expect(notifyExternal).toHaveBeenCalledTimes(2)
+})
+
 it('does not populate a marked Zendesk field', () => {
   renderScreen(
     false,
@@ -255,6 +290,64 @@ it('does not populate a marked Zendesk field', () => {
   )
   expect(screen.getByText('marked:0')).toBeTruthy()
   expect(notifyExternal).not.toHaveBeenCalled()
+})
+
+it('requests a national ID again after both its ID and name are cleared', async () => {
+  const updatedValue = {
+    displayMetadata: { kind: 'value' },
+    json: { nationalId: '0101302399', name: 'Test Person' },
+  }
+  const nationalIdField = {
+    ...field('national-id', false),
+    fieldType: 'NATIONAL_ID',
+    fieldSettings: { shouldPopulate: true },
+    values: [],
+  }
+  notifyExternal.mockResolvedValue({
+    data: {
+      notifyFormSystemExternalSystem: {
+        operationSuccessful: true,
+        screen: {
+          id: 'screen',
+          fields: [{ id: nationalIdField.id, values: [updatedValue] }],
+        },
+      },
+    },
+  })
+  const { rerender } = renderScreen(
+    false,
+    [nationalIdField],
+    undefined,
+    'service',
+  )
+  await screen.findByText('national-id:0')
+  const context = useApplicationContext()
+  const showValue = (json: typeof updatedValue.json) => {
+    jest.mocked(useApplicationContext).mockReturnValue({
+      ...context,
+      state: {
+        ...context.state,
+        currentScreen: {
+          ...context.state.currentScreen,
+          data: {
+            id: 'screen',
+            fields: [
+              { ...nationalIdField, values: [{ ...updatedValue, json }] },
+            ],
+          },
+        },
+      },
+    })
+    rerender(<Screen />)
+  }
+
+  showValue(updatedValue.json)
+  showValue({ nationalId: '', name: updatedValue.json.name })
+  expect(notifyExternal).toHaveBeenCalledTimes(1)
+  showValue({ nationalId: '', name: '' })
+  await screen.findByText('national-id:0')
+  rerender(<Screen />)
+  expect(notifyExternal).toHaveBeenCalledTimes(2)
 })
 
 it('blocks forward navigation after a POPULATE failure and retries only on a new screen visit', async () => {

@@ -13,7 +13,9 @@ import {
   ListTypesEnum,
   NotificationCommands,
   SectionTypes,
+  hasNationalIdValue,
   supportsPopulation,
+  usesTransientPopulationOptions,
 } from '@island.is/form-system/shared'
 import { LOGGER_PROVIDER, Logger } from '@island.is/logging'
 import type { Locale } from '@island.is/shared/types'
@@ -78,7 +80,7 @@ import { getOrganizationLogoUrl } from '../../../utils/organizationLogo'
 import { ApplicationPdfResponseDto } from './models/dto/applicationPdf.response.dto'
 import { FileService } from '../file/file.service'
 import { getApplicationFiles } from '../../../utils/applicationFiles'
-import { parsePopulation } from './population'
+import { getLocalPopulationMock, parsePopulation } from './population'
 import { DisplayMetadataDto } from './models/dto/displayMetadata.dto'
 
 @Injectable()
@@ -223,36 +225,12 @@ export class ApplicationsService {
                     ) {
                       return
                     }
-                    let valueJson =
+                    const valueJson =
                       ValueTypeFactory.getClass(
                         field.fieldType,
                         new ValueType(),
+                        field.fieldSettings ?? {},
                       ) ?? {}
-                    if (field.fieldType === FieldTypesEnum.ASSETS) {
-                      const assetType = field.fieldSettings?.assetType
-                      if (assetType === AssetTypes.REAL_ESTATE) {
-                        valueJson = pick(valueJson, [
-                          'address',
-                          'postalCode',
-                          'municipality',
-                          'propertyNumber',
-                        ])
-                      } else if (assetType === AssetTypes.VEHICLE) {
-                        valueJson = pick(valueJson, [
-                          'color',
-                          'model',
-                          'registrationNumber',
-                        ])
-                      }
-                    } else if (field.fieldType === FieldTypesEnum.FAMILY) {
-                      const keys = ['nationalId', 'name']
-                      if (
-                        field.fieldSettings?.familyType === FamilyTypes.SPOUSE
-                      ) {
-                        keys.push('maritalStatus')
-                      }
-                      valueJson = pick(valueJson, keys)
-                    }
                     if (field.fieldType === FieldTypesEnum.APPLICANT) {
                       const type = field.fieldSettings?.applicantType
                       if (type === ApplicantTypesEnum.INDIVIDUAL) {
@@ -1417,17 +1395,21 @@ export class ApplicationsService {
               .map((field) =>
                 this.valueModel.update(
                   {
-                    json: this.sequelize.literal(
-                      `COALESCE("json", '{}'::jsonb) || ${this.sequelize.escape(
-                        JSON.stringify(
-                          field.fieldType === FieldTypesEnum.CHECKBOX
-                            ? { checkboxValue: false }
-                            : { label: null, value: null },
-                        ),
-                      )}::jsonb`,
+                    json: this.mergeFieldValue(
+                      ValueTypeFactory.getKeys(field.fieldType) ?? [],
+                      field.fieldType === FieldTypesEnum.CHECKBOX
+                        ? { checkboxValue: false }
+                        : { label: null, value: null },
                     ),
                   },
-                  { where: { applicationId, fieldId: field.id }, transaction },
+                  {
+                    where: {
+                      applicationId,
+                      fieldId: field.id,
+                      fieldType: field.fieldType,
+                    },
+                    transaction,
+                  },
                 ),
               ),
           ),
@@ -1454,6 +1436,15 @@ export class ApplicationsService {
           (filteredScreenDto.fields ?? [])
             .filter((field) => field.fieldType !== FieldTypesEnum.FILE)
             .map(async (field) => {
+              const keys = ValueTypeFactory.getKeys(
+                field.fieldType,
+                field.fieldSettings ?? {},
+              )
+              if (!keys) {
+                throw new BadRequestException(
+                  `Unsupported value field type '${field.fieldType}'`,
+                )
+              }
               if (
                 (field.isPartOfMultiset && !populatedFieldIds.has(field.id)) ||
                 (field.fieldType === FieldTypesEnum.FAMILY &&
@@ -1475,7 +1466,10 @@ export class ApplicationsService {
                         fieldType: field.fieldType,
                         applicationId,
                         order: index,
-                        json: value.json,
+                        json:
+                          value.json == null
+                            ? value.json
+                            : pick(value.json, keys),
                       } as Value,
                       { transaction },
                     ),
@@ -1484,23 +1478,18 @@ export class ApplicationsService {
               } else {
                 await Promise.all(
                   (field.values ?? [])
-                    .filter((v) => v?.json !== undefined)
+                    .filter((value) => value?.json != null)
                     .map((value) =>
                       this.valueModel.update(
                         {
-                          // Merge existing jsonb with the new payload as jsonb
-                          // COALESCE guards against "json" being NULL
-                          json: this.sequelize.literal(
-                            `COALESCE("json", '{}'::jsonb) || ${this.sequelize.escape(
-                              JSON.stringify(value.json),
-                            )}::jsonb`,
-                          ),
+                          json: this.mergeFieldValue(keys, value.json),
                         },
                         {
                           where: {
                             id: value.id,
                             applicationId,
                             fieldId: field.id,
+                            fieldType: field.fieldType,
                           },
                           transaction,
                         },
@@ -1512,6 +1501,21 @@ export class ApplicationsService {
         )
       }
     })
+  }
+
+  private mergeFieldValue(
+    keys: (keyof ValueType)[],
+    value?: Partial<Record<keyof ValueType, unknown>>,
+  ) {
+    const allowed = this.sequelize.escape(JSON.stringify(keys))
+    const patch = this.sequelize.escape(JSON.stringify(pick(value, keys)))
+    // Keep the merge atomic and remove unrelated keys left by earlier saves.
+    return this.sequelize.literal(
+      `(SELECT COALESCE(jsonb_object_agg(key, value), '{}'::jsonb)
+        FROM jsonb_each(CASE WHEN jsonb_typeof("json"::jsonb) = 'object'
+          THEN "json"::jsonb ELSE '{}'::jsonb END)
+        WHERE ${allowed}::jsonb ? key) || ${patch}::jsonb`,
+    )
   }
 
   async deleteApplication(id: string, user: User): Promise<void> {
@@ -1726,10 +1730,7 @@ export class ApplicationsService {
     }
 
     if (notificationDto.command === NotificationCommands.POPULATE) {
-      if (
-        !this.isFakeUserAllowed(form, user) ||
-        !this.isLoginAllowed(loginTypes, await this.getAllowedLoginTypes(form))
-      ) {
+      if (!this.isFakeUserAllowed(form, user)) {
         throw new ForbiddenException(
           'User is not allowed to populate this form',
         )
@@ -1852,6 +1853,15 @@ export class ApplicationsService {
       application.id,
       form.slug,
     )
+    if (
+      !this.isLoginAllowed(
+        loginTypes,
+        await this.getAllowedLoginTypes(definition),
+      )
+    ) {
+      throw new ForbiddenException('User is not allowed to populate this form')
+    }
+
     const dto = this.applicationMapper.mapFormToApplicationDto(
       definition,
       application,
@@ -1878,15 +1888,91 @@ export class ApplicationsService {
     }
 
     const hasSavedValues = (values: Value[]) =>
-      values.some(
-        ({ json, displayMetadata }) =>
-          Boolean(displayMetadata) ||
-          Object.values(json ?? {}).some((value) =>
-            Array.isArray(value)
-              ? value.length > 0
-              : value != null && value !== '' && value !== false,
-          ),
+      values.some(({ json, displayMetadata }) =>
+        field.fieldType === FieldTypesEnum.NATIONAL_ID
+          ? hasNationalIdValue(json)
+          : Boolean(displayMetadata) ||
+            Object.values(json ?? {}).some((value) =>
+              Array.isArray(value)
+                ? value.length > 0
+                : value != null && value !== '' && value !== false,
+            ),
       )
+    const fetchPopulation = async (transientOptions = false) => {
+      let payload: unknown = getLocalPopulationMock(field.fieldType)
+      if (payload === undefined) {
+        const response = await this.notifyService.sendNotification(
+          {
+            command: NotificationCommands.POPULATE,
+            applicationId: application.id,
+            nationalId: user.nationalId,
+            actorNationalId: user.actor?.nationalId ?? user.nationalId,
+            organizationNationalId: form.organizationNationalId,
+            slug: form.slug,
+            isTest: application.isTest,
+            fieldIdentifier: field.identifier,
+          },
+          form.submissionServiceUrl,
+        )
+        if (!response.operationSuccessful || response.screenError?.hasError) {
+          throw new BadGatewayException('POPULATE service request failed')
+        }
+        payload = response.population
+      }
+      return parsePopulation(payload, field.fieldType, transientOptions)
+    }
+
+    if (usesTransientPopulationOptions(field)) {
+      const population = await fetchPopulation(true)
+      const options =
+        population.kind === 'items' ? population.items : [population]
+      const answer = field.values?.find(
+        (value) => value.displayMetadata?.kind !== 'item',
+      )
+      const values = answer
+        ? [answer]
+        : await this.sequelize.transaction(async (transaction) => {
+            const draft = await this.applicationModel.findByPk(application.id, {
+              transaction,
+              lock: transaction.LOCK.UPDATE,
+            })
+            if (
+              !draft ||
+              draft.pruned ||
+              draft.status !== ApplicationStatus.DRAFT
+            ) {
+              throw new ConflictException('Application is no longer a draft')
+            }
+            const where = { applicationId: application.id, fieldId: field.id }
+            const rows = await this.valueModel.findAll({ where, transaction })
+            const existing = rows.find(
+              (row) => row.displayMetadata?.kind !== 'item',
+            )
+            const row =
+              existing ??
+              (await this.valueModel.create(
+                {
+                  ...where,
+                  fieldType: field.fieldType,
+                  order: 0,
+                  json: {},
+                } as Value,
+                { transaction },
+              ))
+            return [{ id: row.id, order: row.order, json: row.json }]
+          })
+      return {
+        operationSuccessful: true,
+        screen: { ...screen, fields: [{ ...field, values }] },
+        populationOptions: options.map((option) => ({
+          json: option.value,
+          ...('displayMetadata' in option && {
+            displayMetadata: { kind: 'item', ...option.displayMetadata },
+          }),
+        })),
+      }
+    }
+
     const values = await this.sequelize.transaction(async (transaction) => {
       // Deduplicate simultaneous requests for the same field, not the whole screen.
       await this.sequelize.query(
@@ -1907,23 +1993,7 @@ export class ApplicationsService {
       let rows = await loadValues()
       if (hasSavedValues(rows)) return rows
 
-      const response = await this.notifyService.sendNotification(
-        {
-          command: NotificationCommands.POPULATE,
-          applicationId: application.id,
-          nationalId: user.nationalId,
-          actorNationalId: user.actor?.nationalId ?? user.nationalId,
-          organizationNationalId: form.organizationNationalId,
-          slug: form.slug,
-          isTest: application.isTest,
-          fieldIdentifier: field.identifier,
-        },
-        form.submissionServiceUrl,
-      )
-      if (!response.operationSuccessful || response.screenError?.hasError) {
-        throw new BadGatewayException('POPULATE service request failed')
-      }
-      const population = parsePopulation(response.population, field.fieldType)
+      const population = await fetchPopulation()
       const entries: {
         json: ValueType
         displayMetadata: DisplayMetadataDto
