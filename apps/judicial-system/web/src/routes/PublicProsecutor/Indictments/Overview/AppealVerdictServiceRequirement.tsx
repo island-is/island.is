@@ -3,7 +3,7 @@ import { useContext } from 'react'
 
 import { Box, RadioButton } from '@island.is/island-ui/core'
 import { getDefendantVerdictAppealDecisionLabel } from '@island.is/judicial-system/formatters'
-import { informationForDefendantMap } from '@island.is/judicial-system/types'
+import { getCourtOfAppealsInformationForDefendantEntries } from '@island.is/judicial-system/types'
 import {
   BlueBox,
   CheckboxList,
@@ -104,13 +104,14 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
     }
   }
 
-  const informationCheckboxes = Array.from(
-    informationForDefendantMap.entries(),
-  ).map(([value, { label, detail }]) => ({
-    value,
-    title: label.is,
-    info: detail,
-  }))
+  const informationCheckboxes =
+    getCourtOfAppealsInformationForDefendantEntries().map(
+      ([value, { label, detail }]) => ({
+        value,
+        title: label.is,
+        info: detail,
+      }),
+    )
 
   return (
     <Box component="section">
