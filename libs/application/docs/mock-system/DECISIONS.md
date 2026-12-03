@@ -59,7 +59,7 @@ A local-only controller plus CLI to drive steps another party normally performs 
 - **D8: Scenarios are selected per application type.**
 - **D9: No full restart: scenario and selection files hot reload.**
 - **D10: Prototype on `feat/application-mock-scenarios` (from main).**
-- **D11 (30.11.2026): Selection file lives outside the repo** (`/tmp/island-application-mocks.json`, override `APPLICATION_MOCKS_FILE`), not in the workspace, so nothing to git-ignore or commit by accident.
+- **D11 (updated 03.12.2026): The selection file lives in `tmp/application-mocks.json` at the repo root** (override `APPLICATION_MOCKS_FILE`). `tmp/` is already git-ignored, so nothing can be committed by accident, and the path is per checkout and easy to find. A first version used the OS `/tmp` (`/tmp/island-application-mocks.json`); it was moved into the repo's `tmp/` folder.
 - **D12: Act-as skips auth/scope/delegation locally but keeps the permitted-event check.** It needs an explicit `APPLICATION_DEV_TOOLS=true` on top of the environment check.
 - **D13: ParentalLeave's old employer flow is not a focus** (v2 is being built). The generic employer assign-token helper is therefore dropped for now.
 
