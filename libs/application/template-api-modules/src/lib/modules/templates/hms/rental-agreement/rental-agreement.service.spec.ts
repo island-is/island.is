@@ -6,16 +6,35 @@ import { RentalAgreementService } from './rental-agreement.service'
 
 describe('RentalAgreementService.submitApplicationToHmsRentalService', () => {
   const contractPost = jest.fn()
-  const homeApi = {
+  const homeApi = ({
     withMiddleware: () => ({ contractPost }),
-  } as unknown as HomeApi
+  } as unknown) as HomeApi
   const service = new RentalAgreementService(homeApi)
 
-  const submit = (answers: ApplicationWithAttachments['answers']) =>
+  const submit = (
+    answers: ApplicationWithAttachments['answers'],
+    externalData: ApplicationWithAttachments['externalData'] = {},
+  ) =>
     service.submitApplicationToHmsRentalService({
-      application: { id: 'application-id', applicant: '0101302989', answers },
+      application: {
+        id: 'application-id',
+        applicant: '0101302989',
+        answers,
+        externalData,
+      },
       auth: {},
     } as TemplateApiModuleActionProps)
+
+  const consumerIndex = (
+    ...months: string[]
+  ): ApplicationWithAttachments['externalData'] =>
+    (({
+      consumerIndex: {
+        data: months.map((month) => ({ month, value: '100' })),
+        date: new Date(),
+        status: 'success',
+      },
+    } as unknown) as ApplicationWithAttachments['externalData'])
 
   beforeAll(() => {
     jest.useFakeTimers()
@@ -31,14 +50,25 @@ describe('RentalAgreementService.submitApplicationToHmsRentalService', () => {
   })
 
   it.each([
-    ['nested answer', { rentalPeriod: { startDate: '2026-11-07' } }],
+    ['nested answer', { rentalPeriod: { startDate: '2027-01-01' } }],
     // A dotted key bypasses the data schema but is still read as the start date
     ['dotted answer key', { 'rentalPeriod.startDate': '2027-06-01' }],
   ])(
-    'rejects a start date more than one month ahead (%s) without calling HMS',
+    'rejects a start date past the latest published index month (%s) without calling HMS',
     async (_, answers) => {
-      await expect(submit(answers)).rejects.toBeInstanceOf(TemplateApiError)
+      await expect(
+        submit(answers, consumerIndex('2026-12-01T00:00:00.000Z')),
+      ).rejects.toBeInstanceOf(TemplateApiError)
       expect(contractPost).not.toHaveBeenCalled()
     },
   )
+
+  it('lets a start date inside the latest published index month past the ceiling check', async () => {
+    await expect(
+      submit(
+        { rentalPeriod: { startDate: '2026-12-20' } },
+        consumerIndex('2026-11-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z'),
+      ),
+    ).rejects.not.toBeInstanceOf(TemplateApiError)
+  })
 })

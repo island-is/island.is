@@ -1,5 +1,7 @@
 import format from 'date-fns/format'
 import addMonths from 'date-fns/addMonths'
+import endOfMonth from 'date-fns/endOfMonth'
+import parse from 'date-fns/parse'
 import startOfDay from 'date-fns/startOfDay'
 import parseISO from 'date-fns/parseISO'
 import is from 'date-fns/locale/is'
@@ -7,11 +9,17 @@ import { parsePhoneNumberFromString } from 'libphonenumber-js'
 import { EMAIL_REGEX, getValueViaPath } from '@island.is/application/core'
 import {
   Application,
+  ExternalData,
   RepeaterItem,
   RepeaterOptionValue,
   StateLifeCycle,
 } from '@island.is/application/types'
-import { ApplicantsInfo, BankAccount, PropertyUnit } from '../shared'
+import {
+  ApplicantsInfo,
+  BankAccount,
+  ConsumerIndexItem,
+  PropertyUnit,
+} from '../shared'
 
 import * as m from '../lib/messages'
 import { ApplicantsRole } from './enums'
@@ -21,21 +29,83 @@ export const SPECIALPROVISIONS_DESCRIPTION_MAXLENGTH = 1500
 export const minChangedUnitSize = 3
 export const maxChangedUnitSize = 500
 export const EARLIEST_RENTAL_PERIOD_START_DATE = new Date(2023, 0, 1)
-export const MAX_RENTAL_PERIOD_START_MONTHS_AHEAD = 1
+export const GUARANTEED_RENTAL_PERIOD_START_MONTHS_AHEAD = 1
+export const MAX_RENTAL_PERIOD_START_MONTHS_AHEAD = 2
 
-export const getLatestRentalPeriodStartDate = (now: Date = new Date()) =>
-  startOfDay(addMonths(now, MAX_RENTAL_PERIOD_START_MONTHS_AHEAD))
+export const parseConsumerIndexMonth = (month: string): Date | undefined => {
+  if (month.includes('T')) {
+    const parsed = new Date(month)
+    return isFinite(parsed.getTime())
+      ? new Date(parsed.getUTCFullYear(), parsed.getUTCMonth(), 1)
+      : undefined
+  }
+
+  const parsed = parse(month, 'yyyyMMM', new Date(), { locale: is })
+  return isFinite(parsed.getTime())
+    ? new Date(parsed.getFullYear(), parsed.getMonth(), 1)
+    : undefined
+}
+
+export const getLatestPublishedIndexMonth = (
+  externalData?: ExternalData,
+): Date | undefined => {
+  const consumerIndex = externalData?.consumerIndex?.data
+
+  if (!Array.isArray(consumerIndex)) return undefined
+
+  return (consumerIndex as ConsumerIndexItem[])
+    .map(({ month }) => parseConsumerIndexMonth(month))
+    .filter((month): month is Date => month !== undefined)
+    .reduce<Date | undefined>(
+      (latest, month) => (!latest || month > latest ? month : latest),
+      undefined,
+    )
+}
+
+export const getLatestRentalPeriodStartDate = (
+  externalData?: ExternalData,
+  now: Date = new Date(),
+) => {
+  const guaranteed = endOfMonth(
+    addMonths(now, GUARANTEED_RENTAL_PERIOD_START_MONTHS_AHEAD),
+  )
+  const ceiling = endOfMonth(
+    addMonths(now, MAX_RENTAL_PERIOD_START_MONTHS_AHEAD),
+  )
+  const publishedIndexMonth = getLatestPublishedIndexMonth(externalData)
+  const latest = publishedIndexMonth
+    ? endOfMonth(publishedIndexMonth)
+    : guaranteed
+
+  if (latest < guaranteed) return startOfDay(guaranteed)
+  if (latest > ceiling) return startOfDay(ceiling)
+
+  return startOfDay(latest)
+}
 
 export const isRentalPeriodStartDateTooFarAhead = (
   startDate: string | undefined,
+  externalData?: ExternalData,
   now: Date = new Date(),
 ) => {
   if (!startDate) return false
   const start = new Date(startDate)
   return (
     isFinite(start.getTime()) &&
-    startOfDay(start) > getLatestRentalPeriodStartDate(now)
+    startOfDay(start) > getLatestRentalPeriodStartDate(externalData, now)
   )
+}
+
+export const isRentalPeriodStartDateBeyondCeiling = (
+  startDate: string | undefined,
+  now: Date = new Date(),
+) => {
+  if (!startDate) return false
+  const start = new Date(startDate)
+  const ceiling = startOfDay(
+    endOfMonth(addMonths(now, MAX_RENTAL_PERIOD_START_MONTHS_AHEAD)),
+  )
+  return isFinite(start.getTime()) && startOfDay(start) > ceiling
 }
 
 export const pruneAfterDays = (Days: number): StateLifeCycle => {

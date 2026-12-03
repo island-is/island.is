@@ -10,7 +10,15 @@ This application allows individuals to create a rental agreement between one or 
 
 ### Latest rental period start date
 
-`getLatestRentalPeriodStartDate` (`src/utils/utils.ts`) caps the start date at `MAX_RENTAL_PERIOD_START_MONTHS_AHEAD` (1) month from today. The date picker limits selection, and `rentalPeriodSchema` rejects later dates. The data schema only validates the answers sent in each request, so `submitApplicationToHmsRentalService` (template-api-modules) checks the stored start date again before sending the agreement to HMS. Requested by HMS: index-linked agreements need the consumer price index (vísitala) value for the start month, and Hagstofa only publishes it shortly beforehand. Agreements starting further ahead fail when registered in the rental registry (leiguskrá).
+The ceiling exists because index-linked agreements need the consumer price index for indexation (vísitala til verðtryggingar) value for their start month. Hagstofa publishes that value for month M near the end of month M-2, so an agreement starting before it is published gets stuck when registered in the rental registry (leiguskrá). Requested by HMS.
+
+`getLatestRentalPeriodStartDate` (`src/utils/utils.ts`) therefore follows the published data rather than a fixed offset: the ceiling is the end of the latest month present in the `consumerIndex` external data, clamped between the end of next month (`GUARANTEED_RENTAL_PERIOD_START_MONTHS_AHEAD`) and the end of two months ahead (`MAX_RENTAL_PERIOD_START_MONTHS_AHEAD`). A fixed offset is not enough on its own: for most of a month only M+1 is published, but once Hagstofa's release lands near month end M+2 becomes available, and that extra window is what landlords registering next-quarter agreements need.
+
+The lower clamp means a draft whose `consumerIndex` was fetched weeks ago can never be stricter than the old behaviour, and the upper clamp matches `FUTURE_LOOKAHEAD_MONTHS` in the template-api `listOfLastMonths`, which bounds how far ahead the index is fetched at all.
+
+Index months travel as an instant, so `parsePXMonth` (template-api) builds them with `Date.UTC` and `parseConsumerIndexMonth` reads them back by their UTC calendar month. Without that the month drifts whenever the reader's timezone is behind the writer's: a UTC server's January entry reads as December in any browser west of UTC, which would pull the ceiling back a full month.
+
+Three layers enforce it. The date picker uses `getLatestRentalPeriodStartDate` with the application's external data. `rentalPeriodSchema` has no external data, so it only rejects dates beyond the upper clamp (`isRentalPeriodStartDateBeyondCeiling`), which is never stricter than the picker. The data schema also validates only the answers sent in each request, so `submitApplicationToHmsRentalService` (template-api-modules) re-checks the stored start date against the same external data before sending the agreement to HMS.
 
 ### Who can act while the agreement is in review
 

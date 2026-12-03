@@ -58,11 +58,13 @@ export class RentalAgreementService extends BaseTemplateApiService {
     application,
     auth,
   }: TemplateApiModuleActionProps) {
-    const { id, applicant, answers } = application
+    const { id, applicant, answers, externalData } = application
 
     const mappedAnswers = applicationAnswers(answers)
 
-    if (isRentalPeriodStartDateTooFarAhead(mappedAnswers.startDate)) {
+    if (
+      isRentalPeriodStartDateTooFarAhead(mappedAnswers.startDate, externalData)
+    ) {
       throw new TemplateApiError(
         {
           title: messages.errorMessages.startDateTooFarInFuture,

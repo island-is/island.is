@@ -160,7 +160,7 @@ const parsePXMonth = (monthStr: string): Date => {
   if (!match) throw new Error('Invalid month format: ' + monthStr)
   const year = parseInt(match[1], 10)
   const month = parseInt(match[2], 10) - 1 // JS Date months are 0-based
-  return new Date(year, month, 1)
+  return new Date(Date.UTC(year, month, 1))
 }
 
 const isAbortError = (error: unknown): error is Error => {
