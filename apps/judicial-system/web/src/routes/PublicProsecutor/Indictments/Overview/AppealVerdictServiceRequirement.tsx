@@ -11,6 +11,7 @@ import {
   SectionHeading,
 } from '@island.is/judicial-system-web/src/components'
 import RadioGroup from '@island.is/judicial-system-web/src/components/RadioGroup/RadioGroup'
+import { gridRow } from '@island.is/judicial-system-web/src/components/VerdictAppealDecisionChoice/VerdictAppealDecisionChoice.css'
 import type {
   AppealVerdict,
   Defendant,
@@ -204,6 +205,7 @@ const AppealVerdictServiceRequirement: FC<Props> = ({
                       defendant.name ?? ''
                     }`}
                     hideLegend
+                    className={gridRow}
                   >
                     {[
                       VerdictAppealDecision.ACCEPT,
