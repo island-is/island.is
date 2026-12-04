@@ -88,6 +88,7 @@ The application is behind the `isMachineLicenseRenewalEnabled` feature flag in C
 All localisation can be found on Contentful.
 
 - [Machine License Renewal translation](https://app.contentful.com/spaces/8k0h54kbe6bj/entries/aosh.mlr.application)
+- [Shared form translations](https://app.contentful.com/spaces/8k0h54kbe6bj/entries/uiForms.application)
 - [Application system translations](https://app.contentful.com/spaces/8k0h54kbe6bj/entries/application.system)
 
 ## Test users

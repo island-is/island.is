@@ -5,7 +5,7 @@ export const payment = {
     sectionTitle: {
       id: 'aosh.mlr.application:payment.general.sectionTitle',
       defaultMessage: 'Greiðsla',
-      description: 'Title of payment section',
+      description: 'Payment',
     },
   }),
   errors: defineMessages({
@@ -13,7 +13,8 @@ export const payment = {
       id: 'aosh.mlr.application:payment.errors.paymentNotReceived',
       defaultMessage:
         'Greiðslan hefur ekki enn borist Vinnueftirlitinu. Vinsamlegast reyndu aftur eftir smá stund.',
-      description: 'Error when Vinnueftirlitið has not received the payment',
+      description:
+        'The Administration of Occupational Safety and Health has not yet received the payment. Please try again in a moment.',
     },
   }),
 }

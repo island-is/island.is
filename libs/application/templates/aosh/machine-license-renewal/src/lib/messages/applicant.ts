@@ -5,12 +5,12 @@ export const applicant = {
     sectionTitle: {
       id: 'aosh.mlr.application:applicant.general.sectionTitle',
       defaultMessage: 'Umsækjandi',
-      description: 'Title of applicant section',
+      description: 'Applicant',
     },
     title: {
       id: 'aosh.mlr.application:applicant.general.title',
       defaultMessage: 'Umsækjandi',
-      description: 'Title of applicant screen',
+      description: 'Applicant',
     },
   }),
   labels: defineMessages({
@@ -19,7 +19,7 @@ export const applicant = {
       defaultMessage:
         'Vinsamlegast athugið að þetta er eingöngu að uppfæra upplýsingar fyrir þessa umsókn.',
       description:
-        'Alert that changing email and phone number does not update my pages',
+        'Please note that this only updates the information for this application.',
     },
   }),
 }

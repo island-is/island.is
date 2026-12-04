@@ -4,46 +4,46 @@ export const application = defineMessages({
   name: {
     id: 'aosh.mlr.application:name',
     defaultMessage: 'Endurnýjun vinnuvélaskírteinis',
-    description: `Application's name`,
+    description: 'Renewal of a work machine license',
   },
   institutionName: {
     id: 'aosh.mlr.application:institution',
     defaultMessage: 'Vinnueftirlitið',
-    description: `Institution's name`,
+    description: 'Administration of Occupational Safety and Health',
   },
   actionCardSubmitted: {
     id: 'aosh.mlr.application:actionCardSubmitted',
     defaultMessage: 'Móttekin',
-    description: 'Action card tag when the application is being processed',
+    description: 'Received',
   },
   actionCardApproved: {
     id: 'aosh.mlr.application:actionCardApproved',
     defaultMessage: 'Samþykkt',
-    description: 'Action card tag when the application has been approved',
+    description: 'Approved',
   },
   actionCardRejected: {
     id: 'aosh.mlr.application:actionCardRejected',
     defaultMessage: 'Hafnað',
-    description: 'Action card tag when the application has been rejected',
+    description: 'Rejected',
   },
   pendingActionSubmittedDescription: {
     id: 'aosh.mlr.application:pendingActionSubmittedDescription',
     defaultMessage: 'Umsóknin er í vinnslu hjá Vinnueftirlitinu.',
     description:
-      'Action card description when the application is being processed',
+      'The application is being processed by the Administration of Occupational Safety and Health.',
   },
   pendingActionApprovedDescription: {
     id: 'aosh.mlr.application:pendingActionApprovedDescription',
     defaultMessage:
       'Vinnueftirlitið hefur samþykkt umsóknina og endurnýjað réttindin.',
     description:
-      'Action card description when the application has been approved',
+      'The Administration of Occupational Safety and Health has approved the application and renewed the rights.',
   },
   pendingActionRejectedDescription: {
     id: 'aosh.mlr.application:pendingActionRejectedDescription',
     defaultMessage:
       'Vinnueftirlitið hefur hafnað umsókninni og mun hafa samband við þig.',
     description:
-      'Action card description when the application has been rejected',
+      'The Administration of Occupational Safety and Health has rejected the application and will contact you.',
   },
 })
