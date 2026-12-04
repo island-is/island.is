@@ -1198,6 +1198,17 @@ export class AppealCaseService {
       data.appealRulingModifiedHistory = `${existingHistory}${today} - ${user.name} ${user.title}\n\n${update.appealRulingModifiedHistory}`
     }
 
+    // Verdict appeals cannot use RECEIVE_APPEAL yet, but assigning the CoA
+    // case number still queues the same "móttaka" robot mail as kærumál.
+    // Stamp the received date here so that mail is not sent with null.
+    if (
+      update.appealCaseNumber &&
+      update.appealCaseNumber !== appealCase.appealCaseNumber &&
+      !appealCase.appealReceivedByCourtDate
+    ) {
+      data.appealReceivedByCourtDate = nowFactory()
+    }
+
     // The court of appeals confirmed a verdict appeal with the outcome on
     // record then, so a change to it has the appeal confirmed again. It goes
     // back to APPEALED in the same write, with everything recorded kept.
