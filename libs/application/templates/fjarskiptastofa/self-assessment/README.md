@@ -22,9 +22,9 @@ X-Road, and gets a preliminary scoring back on screen and as a downloadable PDF.
   (`AuthDelegationType.ProcurationHolder`).
 - Actors the company has given a custom delegation (umboð) to
   (`AuthDelegationType.Custom`). A custom delegation only grants access when it
-  covers the `@island.is/applications/fjarskiptastofa` scope, which is what
-  `requiredScopes` in the template checks. The scope is seeded in
-  `libs/auth-api-lib/seeders/data/scope-fjarskiptastofa.ts` with
+  covers the `@island.is/applications/fjarskiptastofa-self-assessment` scope,
+  which is what `requiredScopes` in the template checks. The scope is seeded in
+  `libs/auth-api-lib/seeders/data/scope-fjarskiptastofa-self-assessment.ts` with
   `delegation.custom: true`, which is what makes it selectable under
   Aðgangsstýring on Mínar síður. Without that scope the company has nothing to
   delegate and the application system refuses the delegation outright.
@@ -131,9 +131,10 @@ response body logging and strips `problem+json` bodies out of log entries
 - `AccordionItem` in `island-ui/core` gained optional `checkmark`, `tooltip` and
   `statusPill` props, used by the question accordion.
 - `pruneAfterHours` was added to `@island.is/application/core`.
-- `ApiScope.fjarskiptastofa` (`@island.is/applications/fjarskiptastofa`) was
-  added to `@island.is/auth/scopes` and to `applicationSystemScopes`, and seeded
-  in `libs/auth-api-lib/seeders/data/scope-fjarskiptastofa.ts`.
+- `ApiScope.fjarskiptastofaSelfAssessment`
+  (`@island.is/applications/fjarskiptastofa-self-assessment`) was added to
+  `@island.is/auth/scopes` and to `applicationSystemScopes`, and seeded in
+  `libs/auth-api-lib/seeders/data/scope-fjarskiptastofa-self-assessment.ts`.
 
 ## Test data
 

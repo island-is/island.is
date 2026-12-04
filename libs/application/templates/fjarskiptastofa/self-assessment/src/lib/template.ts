@@ -60,7 +60,7 @@ const template: ApplicationTemplate<
       type: AuthDelegationType.Custom,
     },
   ],
-  requiredScopes: [ApiScope.fjarskiptastofa],
+  requiredScopes: [ApiScope.fjarskiptastofaSelfAssessment],
   allowMultipleApplicationsInDraft: false,
   stateMachineConfig: {
     initial: States.PREREQUISITES,

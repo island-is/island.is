@@ -189,7 +189,9 @@ describe('Fjarskiptastofa self-assessment template', () => {
     })
 
     it('should require the fjarskiptastofa scope, without which the access service refuses every custom delegation', () => {
-      expect(template.requiredScopes).toEqual([ApiScope.fjarskiptastofa])
+      expect(template.requiredScopes).toEqual([
+        ApiScope.fjarskiptastofaSelfAssessment,
+      ])
     })
   })
 
