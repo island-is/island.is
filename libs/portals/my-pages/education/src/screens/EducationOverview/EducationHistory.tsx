@@ -14,12 +14,6 @@ import { useEducationHistory } from './useEducationHistory'
 const joinDefined = (parts: Array<string | null | undefined>) =>
   parts.filter(Boolean).join(', ')
 
-const byDateDesc = <T,>(items: T[], getDate: (item: T) => string | null) =>
-  [...items].sort(
-    (a, b) =>
-      new Date(getDate(b) ?? 0).getTime() - new Date(getDate(a) ?? 0).getTime(),
-  )
-
 export const EducationHistory = () => {
   const { formatMessage } = useLocale()
   const {
@@ -46,15 +40,9 @@ export const EducationHistory = () => {
   }
 
   const primary = primarySchool.items[0]
-  const secondary = byDateDesc(
-    secondarySchool.items,
-    (item) => item.diplomaDate ?? null,
-  )
-  const universityItems = byDateDesc(
-    university.items,
-    (item) => item.graduationDate,
-  )
-  const book = drivingSchool.book
+  const secondary = secondarySchool.items[0]
+  const latestUniversity = university.items[0]
+  const book = drivingSchool.items[0]
 
   const cards = [
     levelCard(
@@ -62,20 +50,17 @@ export const EducationHistory = () => {
       EducationPaths.EducationPrimarySchool,
       primarySchool,
       primary && {
-        description: joinDefined([
-          primary.organizationName,
-          primary.yearInterval,
-        ]),
+        description: joinDefined([primary.title, primary.period]),
       },
     ),
     levelCard(
       formatMessage(coreMessages.educationFramhskoli),
       EducationPaths.EducationFramhskoliGraduationOverview,
       secondarySchool,
-      secondary[0] && {
+      secondary && {
         description: withMore(
-          joinDefined([secondary[0].diplomaName, secondary[0].organisation]),
-          secondary.length,
+          joinDefined([secondary.title, secondary.institution]),
+          secondarySchool.items.length,
         ),
       },
     ),
@@ -83,14 +68,10 @@ export const EducationHistory = () => {
       formatMessage(coreMessages.educationHaskoli),
       EducationPaths.EducationHaskoliGraduation,
       university,
-      universityItems[0] && {
+      latestUniversity && {
         description: withMore(
-          joinDefined([
-            universityItems[0].degree,
-            universityItems[0].studyProgram,
-            universityItems[0].institution.displayName,
-          ]),
-          universityItems.length,
+          joinDefined([latestUniversity.title, latestUniversity.institution]),
+          university.items.length,
         ),
       },
     ),
@@ -100,20 +81,17 @@ export const EducationHistory = () => {
       drivingSchool,
       book && {
         description: formatMessage(om.historyDriving, {
-          category: book.licenseCategory,
-          date: formatDate(book.createdOn),
+          category: book.title,
+          date: formatDate(book.date),
         }),
-        tags: book.statusName
-          ? [{ label: book.statusName, variant: 'blue' as const }]
+        tags: book.status
+          ? [{ label: book.status, variant: 'blue' as const }]
           : undefined,
       },
     ),
   ].filter(isDefined)
 
-  const failedUniversities = university.institutionErrors
-    .map((item) => item.institution.displayName)
-    .filter(isDefined)
-    .join(', ')
+  const failedUniversities = university.failedInstitutions.join(', ')
 
   return (
     <Box marginTop={5}>
