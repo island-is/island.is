@@ -2,7 +2,7 @@ import { lazy } from 'react'
 import { PortalModule } from '@island.is/portals/core'
 import { dashboardLoader } from './screens/Dashboard/DashboardLoader'
 
-const Dashboard = lazy(() => import('./screens/Dashboard//Dashboard'))
+const Dashboard = lazy(() => import('./screens/Dashboard/Dashboard'))
 const Search = lazy(() => import('./screens/Search/Search'))
 
 export const indexModule: PortalModule = {
