@@ -3,6 +3,7 @@ export interface NotionProperty {
   title?: { plain_text: string }[]
   rich_text?: { plain_text: string }[]
   select?: { name: string } | null
+  multi_select?: { name: string }[]
   url?: string | null
 }
 

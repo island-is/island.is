@@ -5,6 +5,7 @@ export interface NavigationNode {
   path?: string
   navHide?: boolean
   external?: boolean
+  featureFlags?: string[]
   children?: NavigationNode[]
 }
 
@@ -13,6 +14,7 @@ export interface FlatNavigationItem {
   name: NavigationName
   categoryName: NavigationName
   depth: number
+  featureFlags: string[]
 }
 
 export interface DesiredPage {
@@ -20,6 +22,7 @@ export interface DesiredPage {
   label: string
   category: string
   translationKey: string | null
+  featureFlags: string[]
 }
 
 export interface PageListRow {
@@ -29,6 +32,7 @@ export interface PageListRow {
   category: string
   status: 'Virk' | 'Fjarlægt'
   translationKey: string | null
+  featureFlags: string[]
 }
 
 export type ChangeType =

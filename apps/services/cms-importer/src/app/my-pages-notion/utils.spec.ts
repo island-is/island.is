@@ -1,3 +1,4 @@
+import { NotionPage } from '../repositories/notion/notion.types'
 import { DesiredPage, PageListRow } from './my-pages-notion.types'
 import {
   diffPages,
@@ -5,11 +6,27 @@ import {
   exceedsRemovalLimit,
   flattenNavigation,
   resolveText,
+  toPageListRow,
 } from './utils'
 
 const RUN_DATE = '2026-12-02'
 
 describe('flattenNavigation', () => {
+  it("carries an item's featureFlags, or [] when absent", () => {
+    const root = {
+      name: 'root',
+      children: [
+        { name: 'Gated', path: '/gated', featureFlags: ['flagA', 'flagB'] },
+        { name: 'Open', path: '/open' },
+      ],
+    }
+
+    expect(flattenNavigation(root).map((item) => item.featureFlags)).toEqual([
+      ['flagA', 'flagB'],
+      [],
+    ])
+  })
+
   it('drops hidden, parametrised, external and path-less items but keeps their visible children', () => {
     const root = {
       name: 'root',
@@ -151,12 +168,37 @@ describe('resolveText', () => {
   })
 })
 
+describe('toPageListRow', () => {
+  it('reads Feature flags sorted, and [] when the property is missing', () => {
+    const page: NotionPage = {
+      id: 'p1',
+      properties: {
+        Slóð: { type: 'rich_text', rich_text: [{ plain_text: '/a' }] },
+        'Feature flags': {
+          type: 'multi_select',
+          multi_select: [{ name: 'flagB' }, { name: 'flagA' }],
+        },
+      },
+    }
+    const pageWithoutFlags: NotionPage = {
+      id: 'p1',
+      properties: {
+        Slóð: { type: 'rich_text', rich_text: [{ plain_text: '/a' }] },
+      },
+    }
+
+    expect(toPageListRow(page).featureFlags).toEqual(['flagA', 'flagB'])
+    expect(toPageListRow(pageWithoutFlags).featureFlags).toEqual([])
+  })
+})
+
 describe('diffPages', () => {
   const page: DesiredPage = {
     path: '/a',
     label: 'A',
     category: 'Cat',
     translationKey: null,
+    featureFlags: [],
   }
 
   const row: PageListRow = {
@@ -166,7 +208,90 @@ describe('diffPages', () => {
     category: 'Cat',
     status: 'Virk',
     translationKey: null,
+    featureFlags: [],
   }
+
+  it('updates a feature-flag change with a Breytt event', () => {
+    const rows: PageListRow[] = [{ ...row, featureFlags: ['flagA'] }]
+    const updated = { ...page, featureFlags: ['flagA', 'flagB'] }
+    const plan = diffPages([updated], rows, RUN_DATE)
+    expect(plan.writes).toEqual([
+      {
+        events: [
+          {
+            id: eventId(RUN_DATE, 'Breytt', '/a', 'flagA', 'flagA, flagB'),
+            type: 'Breytt',
+            path: '/a',
+            summary: 'Feature flags breytt: A',
+            oldValue: 'flagA',
+            newValue: 'flagA, flagB',
+          },
+        ],
+        row: { kind: 'update', pageId: 'row-a', page: updated, status: 'Virk' },
+      },
+    ])
+  })
+
+  it('writes a flag event from an empty list', () => {
+    const updated = { ...page, featureFlags: ['flagA'] }
+    const plan = diffPages([updated], [row], RUN_DATE)
+    expect(plan.writes).toEqual([
+      {
+        events: [
+          {
+            id: eventId(RUN_DATE, 'Breytt', '/a', '', 'flagA'),
+            type: 'Breytt',
+            path: '/a',
+            summary: 'Feature flags breytt: A',
+            oldValue: '',
+            newValue: 'flagA',
+          },
+        ],
+        row: { kind: 'update', pageId: 'row-a', page: updated, status: 'Virk' },
+      },
+    ])
+  })
+
+  it("writes a Fært and a flag event when a moved page's flags change", () => {
+    const rows: PageListRow[] = [
+      { ...row, path: '/old', pageId: 'row-old', translationKey: 'sp:key' },
+    ]
+    const movedPage = {
+      ...page,
+      path: '/new',
+      translationKey: 'sp:key',
+      featureFlags: ['flagA'],
+    }
+    const plan = diffPages([movedPage], rows, RUN_DATE)
+    expect(plan.writes).toEqual([
+      {
+        events: [
+          {
+            id: eventId(RUN_DATE, 'Fært', '/new', '/old', '/new'),
+            type: 'Fært',
+            path: '/new',
+            summary: 'Fært: A',
+            oldValue: '/old',
+            newValue: '/new',
+          },
+          {
+            id: eventId(RUN_DATE, 'Breytt', '/new', '', 'flagA'),
+            type: 'Breytt',
+            path: '/new',
+            summary: 'Feature flags breytt: A',
+            oldValue: '',
+            newValue: 'flagA',
+          },
+        ],
+        row: {
+          kind: 'update',
+          pageId: 'row-old',
+          page: movedPage,
+          status: 'Virk',
+        },
+      },
+    ])
+  })
 
   it('writes nothing when unchanged', () => {
     const rows: PageListRow[] = [row]
@@ -174,6 +299,16 @@ describe('diffPages', () => {
     expect(plan.writes).toEqual([])
     expect(plan.activeCount).toBe(1)
     expect(plan.removedCount).toBe(0)
+  })
+
+  it('writes nothing when non-empty flags are unchanged', () => {
+    const rows: PageListRow[] = [{ ...row, featureFlags: ['flagA', 'flagB'] }]
+    const plan = diffPages(
+      [{ ...page, featureFlags: ['flagA', 'flagB'] }],
+      rows,
+      RUN_DATE,
+    )
+    expect(plan.writes).toEqual([])
   })
 
   it('creates a new path with a Bætt við event', () => {

@@ -31,6 +31,7 @@ const collectNavigationItems = (
         name: node.name,
         categoryName: category,
         depth,
+        featureFlags: node.featureFlags ?? [],
       })
     }
     collectNavigationItems(node.children ?? [], depth + 1, category, items)
@@ -88,6 +89,11 @@ const readText = (property: NotionProperty | undefined): string =>
 const readSelect = (property: NotionProperty | undefined): string =>
   property?.select?.name ?? ''
 
+const readMultiSelect = (property: NotionProperty | undefined): string[] =>
+  (property?.multi_select ?? []).map((option) => option.name).sort()
+
+const flagsText = (flags: string[]): string => flags.join(', ')
+
 export const toPageListRow = (page: NotionPage): PageListRow => {
   const { properties } = page
   const translationKey = readText(properties['Þýðingarlykill'])
@@ -99,6 +105,7 @@ export const toPageListRow = (page: NotionPage): PageListRow => {
     status:
       readSelect(properties['Staða']) === 'Fjarlægt' ? 'Fjarlægt' : 'Virk',
     translationKey: translationKey === '' ? null : translationKey,
+    featureFlags: readMultiSelect(properties['Feature flags']),
   }
 }
 
@@ -176,6 +183,16 @@ export const diffPages = (
             page.label,
           ),
         )
+      if (flagsText(existing.featureFlags) !== flagsText(page.featureFlags))
+        events.push(
+          event(
+            'Breytt',
+            page.path,
+            `Feature flags breytt: ${page.label}`,
+            flagsText(existing.featureFlags),
+            flagsText(page.featureFlags),
+          ),
+        )
       const changed =
         events.length > 0 ||
         existing.category !== page.category ||
@@ -205,6 +222,16 @@ export const diffPages = (
             `Heiti breytt: ${page.label}`,
             moved.label,
             page.label,
+          ),
+        )
+      if (flagsText(moved.featureFlags) !== flagsText(page.featureFlags))
+        events.push(
+          event(
+            'Breytt',
+            page.path,
+            `Feature flags breytt: ${page.label}`,
+            flagsText(moved.featureFlags),
+            flagsText(page.featureFlags),
           ),
         )
       writes.push({

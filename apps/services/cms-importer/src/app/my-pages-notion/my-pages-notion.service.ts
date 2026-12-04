@@ -41,6 +41,9 @@ const pageListProperties = (
   Flokkur: { select: page.category === '' ? null : { name: page.category } },
   Staða: { select: { name: status } },
   Þýðingarlykill: { rich_text: richText(page.translationKey ?? '') },
+  'Feature flags': {
+    multi_select: page.featureFlags.map((name) => ({ name })),
+  },
 })
 
 const changeEventProperties = (event: ChangeEvent, runDate: string) => ({
@@ -122,6 +125,7 @@ export class MyPagesNotionService {
       label: resolveText(item.name, translations),
       category: resolveText(item.categoryName, translations),
       translationKey: translationKeyOf(item.name),
+      featureFlags: item.featureFlags,
     }))
 
     const rows: PageListRow[] = (

@@ -1,9 +1,9 @@
 import {
-  service,
-  ServiceBuilder,
+  ref,
   scheduledJob,
   ScheduledJobBuilder,
-  ref,
+  service,
+  ServiceBuilder,
 } from '../../../../infra/src/dsl/dsl'
 
 export const workerSetup = (): ScheduledJobBuilder<'cms-importer-worker'> =>
