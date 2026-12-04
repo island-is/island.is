@@ -622,9 +622,11 @@ export const RealEstate = ({
                 const address = property?.address ?? ''
                 const postalCode = property?.postalCode ?? ''
                 const municipality = property?.municipality ?? ''
-                setValue(addressField, address)
-                setValue(postalCodeField, postalCode)
-                setValue(municipalityField, municipality)
+                setValue(addressField, address, { shouldValidate: true })
+                setValue(postalCodeField, postalCode, { shouldValidate: true })
+                setValue(municipalityField, municipality, {
+                  shouldValidate: true,
+                })
                 dispatchAssetValue(
                   propertyNumber,
                   address,

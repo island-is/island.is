@@ -279,6 +279,98 @@ it('invalidates a pending property lookup when selecting a supplied option', asy
   })
 })
 
+it.each(['Restored address', ''])(
+  'revalidates supplied details after a failed lookup (address: "%s")',
+  async (address) => {
+    const error = new Error('Property lookup unavailable')
+    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      mockQuery.mockRejectedValueOnce(error)
+      const Form = ({
+        options,
+      }: {
+        options?: FormSystemPopulationOption[]
+      }) => {
+        const methods = useForm()
+        return (
+          <FormProvider {...methods}>
+            <RealEstate
+              item={{
+                id: 'asset',
+                name: { is: 'Asset' },
+                isRequired: true,
+                fieldSettings: { isDropdown: true },
+                list: [
+                  {
+                    id: 'ordinary',
+                    value: '7654321',
+                    label: { is: 'Ordinary property' },
+                  },
+                ],
+                values: [{ json: {} }],
+              }}
+              populatedOptions={options}
+            />
+            {['address', 'postalCode', 'municipality'].map((detail) => (
+              <output key={detail} data-testid={`${detail}-error`}>
+                {
+                  methods.getFieldState(`asset.0_${detail}`, methods.formState)
+                    .error?.type
+                }
+              </output>
+            ))}
+          </FormProvider>
+        )
+      }
+      const { rerender } = render(<Form />)
+      await act(async () => {
+        fireEvent.change(screen.getByRole('combobox'), {
+          target: { value: 'Ordinary property' },
+        })
+      })
+      expect(log).toHaveBeenCalledWith(
+        '[FormSystemRealEstate] Failed to fetch assetsDetail',
+        expect.objectContaining({ error }),
+      )
+      for (const detail of ['address', 'postalCode', 'municipality']) {
+        expect(screen.getByTestId(`${detail}-error`).textContent).toBe(
+          'validate',
+        )
+      }
+      rerender(
+        <Form
+          options={[
+            {
+              json: {
+                propertyNumber: '1234567',
+                address,
+                postalCode: '200',
+                municipality: 'Example city',
+              },
+              displayMetadata: { label: { is: 'Supplied property' } },
+            },
+          ]}
+        />,
+      )
+      await act(async () => {
+        fireEvent.change(screen.getByRole('combobox'), {
+          target: { value: 'Supplied property' },
+        })
+      })
+      expect(screen.getByTestId('address-error').textContent).toBe(
+        address ? '' : 'required',
+      )
+      expect(screen.getByTestId('postalCode-error').textContent).toBe('')
+      expect(screen.getByTestId('municipality-error').textContent).toBe('')
+      if (address) expect(screen.getByDisplayValue(address)).toBeTruthy()
+      expect(screen.getByDisplayValue('200')).toBeTruthy()
+      expect(screen.getByDisplayValue('Example city')).toBeTruthy()
+    } finally {
+      log.mockRestore()
+    }
+  },
+)
+
 it('updates supplied option and selected form labels when the language changes without changing the saved property', async () => {
   const dispatch = jest.fn()
   const item: FormSystemField = {
@@ -328,7 +420,7 @@ it('updates supplied option and selected form labels when the language changes w
   expect(mockQuery).not.toHaveBeenCalled()
 })
 
-it('fills one set of real-estate inputs from the selected population option', () => {
+it('fills one set of real-estate inputs from the selected population option', async () => {
   const dispatch = jest.fn()
   const Form = () => {
     const methods = useForm()
@@ -361,8 +453,10 @@ it('fills one set of real-estate inputs from the selected population option', ()
   expect(screen.getAllByRole('combobox')).toHaveLength(1)
   expect(screen.getAllByRole('textbox')).toHaveLength(3)
   expect(screen.getByRole('combobox')).toHaveProperty('value', '')
-  fireEvent.change(screen.getByRole('combobox'), {
-    target: { value: '1234568 - Second street' },
+  await act(async () => {
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: '1234568 - Second street' },
+    })
   })
   expect(screen.getByDisplayValue('Second street')).toBeTruthy()
   expect(screen.getByDisplayValue('200')).toBeTruthy()

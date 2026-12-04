@@ -118,6 +118,8 @@ without changing the saved property number.
 When supplied options arrive, ordinary property-list loading is cancelled and
 previous list-fetch failures are cleared. Restoring a supplied selection
 revalidates the property-number field without bypassing required-field checks.
+Supplied address, postal-code, and municipality values are also revalidated
+to clear stale errors; an empty required address remains invalid.
 Selecting a supplied option also invalidates pending property lookups, so their
 responses cannot overwrite the selection. Removing supplied options restores
 the ordinary list-fetch path.
