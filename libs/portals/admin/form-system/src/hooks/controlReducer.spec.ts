@@ -34,7 +34,7 @@ const createState = (sections: FormSystemSection[] = []): ControlState => ({
   isReadOnly: false,
 })
 
-it('saves screen request connections without changing field settings or dependencies', () => {
+it('updates screen request connections without changing dependencies or the previous state', () => {
   const state = createState()
   const screen: FormSystemScreen = {
     id: 'screen',
@@ -44,14 +44,12 @@ it('saves screen request connections without changing field settings or dependen
   }
   state.activeItem = { type: 'Screen', data: screen }
   state.form.screens = [screen]
-  const update = jest.fn()
   const result = controlReducer(state, {
     type: 'SET_SCREEN_INPUT_FIELD_IDS',
-    payload: { value: ['previous-field'], update },
+    payload: { value: ['previous-field'] },
   })
   expect(result.form.screens?.[0]?.inputFieldIds).toEqual(['previous-field'])
   expect(result.activeItem.data).toBe(result.form.screens?.[0])
-  expect(update).toHaveBeenCalledWith(result.activeItem)
   expect(result.form.dependencies).toBe(state.form.dependencies)
   expect(screen.inputFieldIds).toEqual(['old-field'])
 })

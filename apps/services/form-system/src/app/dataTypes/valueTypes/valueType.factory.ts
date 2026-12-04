@@ -108,7 +108,11 @@ export class ValueTypeFactory {
           'municipality',
         ]
       case FieldTypesEnum.FAMILY:
-        if (settings && settings.familyType !== FamilyTypes.SPOUSE) {
+        if (
+          settings?.familyType === FamilyTypes.CHILD ||
+          settings?.familyType === FamilyTypes.NATIONAL_ID_ESTATE ||
+          settings?.familyType === FamilyTypes.APPLICANT_INFO
+        ) {
           return this.getKeys(FieldTypesEnum.CHILD)
         }
         return ['nationalId', 'name', 'maritalStatus']

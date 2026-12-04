@@ -6,6 +6,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   ValidateNested,
 } from 'class-validator'
 import { Type } from 'class-transformer'
@@ -43,7 +44,7 @@ export class UpdateScreenDto {
 
   @IsOptional()
   @IsArray()
-  @IsString({ each: true })
+  @IsUUID('all', { each: true })
   @ApiPropertyOptional({ type: [String] })
   inputFieldIds?: string[]
 }

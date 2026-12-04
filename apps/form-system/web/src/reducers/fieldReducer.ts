@@ -18,6 +18,18 @@ export const fieldReducer = (
   action: Action,
 ): ApplicationState => {
   switch (action.type) {
+    case 'INVALIDATE_POPULATED_OPTIONS': {
+      const { id } = action.payload
+      const populatedOptions = { ...state.populatedOptions }
+      delete populatedOptions[id]
+      return {
+        ...state,
+        populatedOptions,
+        loadingFieldIds: state.loadingFieldIds?.filter(
+          (fieldId) => fieldId !== id,
+        ),
+      }
+    }
     case 'APPLY_POPULATED_VALUES': {
       const { id, screenId, values, options } = action.payload
       const updated = setFieldValues(state, id, values, screenId)

@@ -2063,9 +2063,14 @@ export class ApplicationsService {
         throw new ConflictException('Application is no longer a draft')
       }
       rows = await loadValues(true)
-      if (!entries.length || hasSavedValues(rows)) return rows
+      if (
+        hasSavedValues(rows) ||
+        (!entries.length && field.fieldType !== FieldTypesEnum.NATIONAL_ID)
+      ) {
+        return rows
+      }
 
-      return Promise.all(
+      const populatedRows = await Promise.all(
         entries.map(async ({ json, displayMetadata }, order) => {
           const existing = rows[order]
           if (existing) {
@@ -2086,6 +2091,12 @@ export class ApplicationsService {
           )
         }),
       )
+      if (field.fieldType === FieldTypesEnum.NATIONAL_ID) {
+        await Promise.all(
+          rows.slice(entries.length).map((row) => row.destroy({ transaction })),
+        )
+      }
+      return populatedRows
     })
     if (!Array.isArray(values)) return values
     return {

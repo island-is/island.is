@@ -6,7 +6,7 @@ import {
 } from '@island.is/form-system/enums'
 import { describe, expect, it, jest } from '@jest/globals'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { ReactNode, useContext, useReducer, useState } from 'react'
+import { ReactNode, StrictMode, useContext, useReducer, useState } from 'react'
 import { IntlProvider } from 'react-intl'
 import { ControlContext, IControlContext } from '../../context/ControlContext'
 import { controlReducer } from '../../hooks/controlReducer'
@@ -241,9 +241,11 @@ it.each(['Field', 'Screen'] as const)(
       )
     }
     render(
-      <IntlProvider locale="is" defaultLocale="is">
-        <Form />
-      </IntlProvider>,
+      <StrictMode>
+        <IntlProvider locale="is" defaultLocale="is">
+          <Form />
+        </IntlProvider>
+      </StrictMode>,
     )
     fireEvent.click(
       screen.getByRole('checkbox', {
@@ -279,8 +281,14 @@ it.each(['Field', 'Screen'] as const)(
             },
       ),
     })
+    if (type === 'Screen') {
+      expect(updateActiveItem).toHaveBeenCalledTimes(1)
+    }
     fireEvent.click(previous)
     expect(previous.checked).toBe(false)
+    if (type === 'Screen') {
+      expect(updateActiveItem).toHaveBeenCalledTimes(2)
+    }
     fireEvent.click(
       screen.getByRole('checkbox', {
         name: 'Velja reiti af fyrri skjám til að senda svör með beiðni',

@@ -1,4 +1,5 @@
 import { User } from '@island.is/auth-nest-tools'
+import { validate } from 'class-validator'
 
 import { Form } from '../forms/models/form.model'
 import { ListItem } from '../listItems/models/listItem.model'
@@ -6,6 +7,28 @@ import { Section } from '../sections/models/section.model'
 import { UpdateScreenDto } from './models/dto/updateScreen.dto'
 import { Screen } from './models/screen.model'
 import { ScreensService } from './screens.service'
+
+describe('UpdateScreenDto inputFieldIds', () => {
+  it.each([
+    { inputFieldIds: undefined, valid: true },
+    { inputFieldIds: [], valid: true },
+    {
+      inputFieldIds: ['92b84bd5-f7f9-4dff-a297-5a23594fceb2'],
+      valid: true,
+    },
+    { inputFieldIds: ['not-a-uuid'], valid: false },
+    {
+      inputFieldIds: ['92b84bd5-f7f9-4dff-a297-5a23594fceb2', 'invalid'],
+      valid: false,
+    },
+  ])(
+    'accepts inputFieldIds=$inputFieldIds: $valid',
+    async ({ inputFieldIds, valid }) => {
+      const dto = Object.assign(new UpdateScreenDto(), { inputFieldIds })
+      expect(await validate(dto)).toHaveLength(valid ? 0 : 1)
+    },
+  )
+})
 
 describe('ScreensService.update', () => {
   const user = { nationalId: 'owner', scope: [] } as unknown as User

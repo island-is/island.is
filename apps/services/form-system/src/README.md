@@ -107,6 +107,10 @@ field/value structure. Copies and imports remap stored connections.
 Notification value objects omit properties whose values are null or undefined.
 Values such as zero, false, empty strings, and empty arrays are preserved.
 Stored answers and submission JSON are unchanged.
+Screen input IDs must be UUIDs. Family values without a configured subtype
+retain spouse fields, including marital status. Repopulating cleared national-ID
+values removes surplus cleared rows in the same transaction; meaningful saved
+answers are preserved.
 
 Local runs (`name` unset or `local`) print outgoing POPULATE and VALIDATE
 notification payloads, including selected input values, to the server console.

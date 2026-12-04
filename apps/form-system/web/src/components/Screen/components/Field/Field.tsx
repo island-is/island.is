@@ -87,10 +87,10 @@ export const Field = ({ field, valueIndex = 0, groupNumber }: Props) => {
       : undefined
   const populatedItems =
     field.values?.flatMap((value, index) =>
-      value?.displayMetadata != null ? [{ value, index }] : [],
+      value != null ? [{ value, index }] : [],
     ) ?? []
 
-  if (populatedItems.length) {
+  if (populatedItems.some(({ value }) => value.displayMetadata != null)) {
     return (
       <Box marginTop={4}>
         {field.fieldType !== FieldTypesEnum.MESSAGE && (

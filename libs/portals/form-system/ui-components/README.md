@@ -10,6 +10,9 @@ rendering a second information block. Applicant fields do not display
 `informationText` or `tooltip`, including previously saved tooltip content.
 Populated messages retain their configured URL button beneath the populated
 content when `fieldSettings.hasLink` is enabled.
+Populated fields render every value, including values without item metadata.
+Those values retain the field's labels; an item tooltip takes precedence over
+the field tooltip, which is used when the item omits one.
 Live screen population errors show two recovery bullets: reload the page or try
 again later. They do not show the email-contact bullet used by page-load errors.
 Large checkboxes store their localized
@@ -106,6 +109,8 @@ retaining spacing before address details.
 Vehicle registration and property-number inputs use the full width on mobile.
 Read-only asset details have spacing between rows when stacked, while retaining
 their existing desktop column layout.
+Supplied real-estate options and the selected label follow the active language
+without changing the saved property number.
 
 ## Preview mock data
 

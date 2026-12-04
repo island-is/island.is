@@ -66,6 +66,7 @@ describe('ApplicationsService POPULATE', () => {
       },
     }
     const rows: unknown[] = []
+    const transaction = { LOCK: { UPDATE: 'UPDATE' } }
     const create = jest.fn(async (value) => {
       const row = { ...value, id: `row-${rows.length}` }
       rows.push(row)
@@ -105,9 +106,7 @@ describe('ApplicationsService POPULATE', () => {
         },
         sequelize: {
           query: jest.fn().mockResolvedValue([]),
-          transaction: jest.fn((callback) =>
-            callback({ LOCK: { UPDATE: 'UPDATE' } }),
-          ),
+          transaction: jest.fn((callback) => callback(transaction)),
         },
         valueModel: { findAll: jest.fn(async () => [...rows]), create },
         notifyService: {
@@ -141,6 +140,7 @@ describe('ApplicationsService POPULATE', () => {
       service,
       user,
       application,
+      transaction,
     }
   }
 
@@ -331,6 +331,71 @@ describe('ApplicationsService POPULATE', () => {
     await run()
     expect(update).toHaveBeenCalledTimes(1)
     expect(sendNotification).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([0, 1])(
+    'removes surplus cleared national-ID rows when the provider returns %s people',
+    async (count) => {
+      const { run, rows, transaction, sendNotification } = setup(
+        {
+          items: Array.from({ length: count }, () => ({
+            value: { nationalId: '0101302399', name: 'Test Person' },
+          })),
+        },
+        FieldTypesEnum.NATIONAL_ID,
+      )
+      const savedRows = Array.from({ length: 2 }, (_, order) => {
+        const row = {
+          id: `existing-${order}`,
+          order,
+          json: { nationalId: '', name: '' },
+          displayMetadata: {},
+        }
+        return Object.assign(row, {
+          update: jest.fn(async (changes: Partial<typeof row>) =>
+            Object.assign(row, changes),
+          ),
+          destroy: jest.fn(async () => {
+            rows.splice(rows.indexOf(row), 1)
+          }),
+        })
+      })
+      rows.push(...savedRows)
+
+      const result = await run()
+      expect(result.screen?.fields?.[0]?.values).toHaveLength(count)
+      expect(rows).toHaveLength(count)
+      savedRows
+        .slice(count)
+        .forEach((row) =>
+          expect(row.destroy).toHaveBeenCalledWith({ transaction }),
+        )
+      if (count) {
+        expect(savedRows[0].update).toHaveBeenCalledWith(
+          expect.objectContaining({ order: 0 }),
+          { transaction },
+        )
+        await expect(run()).resolves.toEqual(result)
+        expect(sendNotification).toHaveBeenCalledTimes(1)
+      }
+    },
+  )
+
+  it('preserves all national-ID rows when any meaningful answer is saved', async () => {
+    const { run, rows, sendNotification } = setup(
+      { items: [] },
+      FieldTypesEnum.NATIONAL_ID,
+    )
+    const destroy = jest.fn()
+    rows.push(
+      { id: 'answered', order: 0, json: { nationalId: '0101302399' }, destroy },
+      { id: 'cleared', order: 1, json: {}, displayMetadata: {}, destroy },
+    )
+    const result = await run()
+    expect(result.screen?.fields?.[0]?.values).toHaveLength(2)
+    expect(rows).toHaveLength(2)
+    expect(destroy).not.toHaveBeenCalled()
+    expect(sendNotification).not.toHaveBeenCalled()
   })
 
   it('repopulates cleared real estate despite metadata without replacing partial answers', async () => {
@@ -1446,91 +1511,132 @@ describe.each([
   )
 })
 
-it('saves an explicit date clear without merging unrelated GraphQL value properties', async () => {
-  const field = {
-    id: 'date-field',
-    identifier: 'date-field',
-    screenId: 'screen',
-    name: { is: '', en: '' },
-    displayOrder: 0,
+it.each([
+  {
     fieldType: FieldTypesEnum.DATE_PICKER,
-    informationText: { is: '', en: '' },
-    tooltip: { is: '', en: '' },
-    isPartOfMultiset: false,
-    isHidden: false,
-    isRequired: false,
-    values: [{ id: 'answer', order: 0, json: { date: null, months: null } }],
-  }
-  const update = jest.fn()
-  const escape = jest.fn((json: string) => `'${json}'`)
-  const service = Object.assign(Object.create(ApplicationsService.prototype), {
-    applicationModel: {
-      findByPk: jest.fn().mockResolvedValue({
-        id: 'application',
-        formId: 'form',
-        save: jest.fn(),
-      }),
-    },
-    formModel: { findByPk: jest.fn().mockResolvedValue({}) },
-    getLoginTypes: jest.fn().mockResolvedValue([]),
-    hasDelegation: jest.fn().mockReturnValue(true),
-    doesUserMatchApplication: jest.fn().mockReturnValue(true),
-    valueModel: { update },
-    sequelize: {
-      transaction: jest.fn(async (callback) => callback({})),
-      literal: (sql: string) => sql,
-      escape,
-    },
-  }) as ApplicationsService
-
-  await service.saveScreen(
-    {
-      applicationId: 'application',
-      sectionId: 'section',
+    fieldSettings: undefined,
+    json: { date: null, months: null },
+    keys: ['date'],
+    patch: { date: null },
+  },
+  ...[undefined, {}].map((fieldSettings) => ({
+    fieldType: FieldTypesEnum.FAMILY,
+    fieldSettings,
+    json: { nationalId: '0101302399', months: null },
+    keys: ['nationalId', 'name', 'maritalStatus'],
+    patch: { nationalId: '0101302399' },
+  })),
+])(
+  'saves $fieldType values without dropping allowed stored properties (case %#)',
+  async ({ fieldType, fieldSettings, json, keys, patch }) => {
+    const field = {
+      id: 'date-field',
+      identifier: 'date-field',
       screenId: 'screen',
-      sections: [
-        {
-          id: 'section',
-          name: { is: '', en: '' },
-          sectionType: SectionTypes.INPUT,
-          displayOrder: 0,
-          isHidden: false,
-          isCompleted: false,
-          screens: [
-            {
-              id: 'screen',
-              identifier: 'screen',
-              sectionId: 'section',
-              name: { is: '', en: '' },
-              displayOrder: 0,
-              isHidden: false,
-              isCompleted: false,
-              multiMax: 1,
-              isMulti: false,
-              shouldValidate: false,
-              fields: [field],
-            },
-          ],
+      name: { is: '', en: '' },
+      displayOrder: 0,
+      fieldType,
+      fieldSettings,
+      informationText: { is: '', en: '' },
+      tooltip: { is: '', en: '' },
+      isPartOfMultiset: false,
+      isHidden: false,
+      isRequired: false,
+      values: [{ id: 'answer', order: 0, json }],
+    }
+    const update = jest.fn()
+    const escape = jest.fn((json: string) => `'${json}'`)
+    const service = Object.assign(
+      Object.create(ApplicationsService.prototype),
+      {
+        applicationModel: {
+          findByPk: jest.fn().mockResolvedValue({
+            id: 'application',
+            formId: 'form',
+            values: [
+              {
+                id: 'answer',
+                fieldId: field.id,
+                json: { maritalStatus: 'Married' },
+              },
+            ],
+            save: jest.fn(),
+          }),
         },
-      ],
-    },
-    { nationalId: '0101307789', scope: [], authorization: '', client: 'test' },
-  )
-
-  expect(escape.mock.calls).toEqual([['["date"]'], ['{"date":null}']])
-  expect(update).toHaveBeenCalledTimes(1)
-  expect(update).toHaveBeenCalledWith(
-    { json: expect.stringContaining(`WHERE '["date"]'::jsonb ? key`) },
-    expect.objectContaining({
-      where: {
-        id: 'answer',
-        applicationId: 'application',
-        fieldId: field.id,
-        fieldType: field.fieldType,
+        formModel: { findByPk: jest.fn().mockResolvedValue({}) },
+        getLoginTypes: jest.fn().mockResolvedValue([]),
+        hasDelegation: jest.fn().mockReturnValue(true),
+        doesUserMatchApplication: jest.fn().mockReturnValue(true),
+        valueModel: { update },
+        sequelize: {
+          transaction: jest.fn(async (callback) => callback({})),
+          literal: (sql: string) => sql,
+          escape,
+        },
       },
-    }),
-  )
-})
+    ) as ApplicationsService
+
+    await service.saveScreen(
+      {
+        applicationId: 'application',
+        sectionId: 'section',
+        screenId: 'screen',
+        sections: [
+          {
+            id: 'section',
+            name: { is: '', en: '' },
+            sectionType: SectionTypes.INPUT,
+            displayOrder: 0,
+            isHidden: false,
+            isCompleted: false,
+            screens: [
+              {
+                id: 'screen',
+                identifier: 'screen',
+                sectionId: 'section',
+                name: { is: '', en: '' },
+                displayOrder: 0,
+                isHidden: false,
+                isCompleted: false,
+                multiMax: 1,
+                isMulti: false,
+                shouldValidate: false,
+                fields: [field],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        nationalId: '0101307789',
+        scope: [],
+        authorization: '',
+        client: 'test',
+      },
+    )
+
+    expect(escape.mock.calls).toEqual([
+      [JSON.stringify(keys)],
+      [JSON.stringify(patch)],
+    ])
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(update).toHaveBeenCalledWith(
+      {
+        json: expect.stringContaining(
+          `WHERE '${JSON.stringify(keys)}'::jsonb ? key`,
+        ),
+      },
+      expect.objectContaining({
+        where: {
+          id: 'answer',
+          applicationId: 'application',
+          fieldId: field.id,
+          fieldType: field.fieldType,
+        },
+      }),
+    )
+  },
+)
 
 it.each([
   {

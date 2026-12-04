@@ -6,13 +6,14 @@ import {
   GET_REAL_ESTATE_PROPERTY,
   GET_VEHICLES_LIST_V3,
 } from '@island.is/form-system/graphql'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { InputHTMLAttributes, ReactNode } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { Asset } from './Asset'
 import { RealEstate } from './RealEstate'
 
 const mockQuery = jest.fn(() => new Promise(() => undefined))
+let mockLang = 'is'
 
 jest.mock('@apollo/client', () => ({
   ...jest.requireActual('@apollo/client'),
@@ -20,7 +21,7 @@ jest.mock('@apollo/client', () => ({
 }))
 
 jest.mock('@island.is/localization', () => ({
-  useLocale: () => ({ lang: 'is', formatMessage: () => 'Message' }),
+  useLocale: () => ({ lang: mockLang, formatMessage: () => 'Message' }),
 }))
 
 jest.mock('@island.is/island-ui/core', () => ({
@@ -74,7 +75,59 @@ jest.mock('@island.is/island-ui/core', () => ({
   ),
 }))
 
-beforeEach(() => mockQuery.mockClear())
+beforeEach(() => {
+  mockQuery.mockClear()
+  mockLang = 'is'
+})
+
+it('updates supplied option and selected form labels when the language changes without changing the saved property', async () => {
+  const dispatch = jest.fn()
+  const item: FormSystemField = {
+    id: 'asset',
+    name: { is: 'Asset', en: 'Asset' },
+    fieldSettings: { isDropdown: true },
+    values: [{ json: { propertyNumber: '1234567', address: 'First street' } }],
+  }
+  const options = [
+    {
+      json: { propertyNumber: '1234567', address: 'First street' },
+      displayMetadata: { label: { is: 'Fyrsta eign', en: 'First property' } },
+    },
+    {
+      json: { propertyNumber: '1234568' },
+      displayMetadata: { label: { is: 'Önnur eign', en: 'Second property' } },
+    },
+  ]
+  const Form = () => {
+    const methods = useForm()
+    return (
+      <FormProvider {...methods}>
+        <RealEstate
+          item={item}
+          populatedOptions={options}
+          dispatch={dispatch}
+        />
+        <output data-testid="selected-label">
+          {methods.watch('asset.0_propertyNumber')}
+        </output>
+      </FormProvider>
+    )
+  }
+  const { rerender } = render(<Form />)
+  expect(screen.getByRole('combobox')).toHaveProperty('value', 'Fyrsta eign')
+  await act(async () => {
+    mockLang = 'en'
+    rerender(<Form />)
+  })
+  expect(screen.getByRole('combobox')).toHaveProperty('value', 'First property')
+  expect(screen.getByRole('option', { name: 'Second property' })).toBeTruthy()
+  expect(screen.getByTestId('selected-label').textContent).toBe(
+    'First property',
+  )
+  expect(dispatch).not.toHaveBeenCalled()
+  expect(item.values?.[0]?.json?.propertyNumber).toBe('1234567')
+  expect(mockQuery).not.toHaveBeenCalled()
+})
 
 it('fills one set of real-estate inputs from the selected population option', () => {
   const dispatch = jest.fn()

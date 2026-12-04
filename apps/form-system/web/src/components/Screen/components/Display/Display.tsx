@@ -50,7 +50,7 @@ export const Display = ({
 }: Props) => {
   const items =
     field.values?.flatMap((value, index) =>
-      value?.displayMetadata != null ? [{ value, index }] : [],
+      value != null ? [{ value, index }] : [],
     ) ?? []
   const fieldItems = {
     item: field,
@@ -67,7 +67,7 @@ export const Display = ({
 
   return (
     <Box paddingLeft={2} marginTop={1}>
-      {items.length > 0 ? (
+      {items.some(({ value }) => value.displayMetadata != null) ? (
         items.map(({ value, index }) => {
           const item = populatedItemField(field, index)
           return (

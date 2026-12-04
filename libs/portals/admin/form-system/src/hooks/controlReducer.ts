@@ -238,7 +238,6 @@ type ChangeActions =
       type: 'SET_SCREEN_INPUT_FIELD_IDS'
       payload: {
         value: string[]
-        update: (updatedActiveItem?: ActiveItem) => void
       }
     }
   | {
@@ -1405,7 +1404,6 @@ export const controlReducer = (
         ...activeItem,
         data: { ...currentData, inputFieldIds: action.payload.value },
       }
-      action.payload.update(newActive)
       return {
         ...state,
         activeItem: newActive,

@@ -352,9 +352,10 @@ export const setExternalServiceErrors = (
       )
       const values = field.values?.map((value) => {
         if (!value?.id) return value
-        const metadata = previous?.values?.find(
-          (item) => item?.id === value.id,
-        )?.displayMetadata
+        const metadata =
+          value.displayMetadata ??
+          previous?.values?.find((item) => item?.id === value.id)
+            ?.displayMetadata
         return metadata ? { ...value, displayMetadata: metadata } : value
       })
       return { ...field, values }

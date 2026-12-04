@@ -40,6 +40,7 @@ export function usePopulateFields(fields: FormSystemField[]) {
     fetchPolicy: 'no-cache',
   })
   const attempts = useRef(new Map<string, Status>())
+  const connectedAnswers = useRef(new Map<string, string>())
   const previousScreenId = useRef(screenId)
   const [status, setStatus] = useState<Record<string, Status>>({})
 
@@ -76,8 +77,10 @@ export function usePopulateFields(fields: FormSystemField[]) {
   const populate = useCallback(
     async (fieldId: string, transientOptions: boolean) => {
       if (!screenId || attempts.current.get(fieldId) === 'loading') return
+      const requestAnswers = connectedAnswers.current.get(fieldId)
 
       const updateStatus = (next: Status) => {
+        if (connectedAnswers.current.get(fieldId) !== requestAnswers) return
         attempts.current.set(fieldId, next)
         setStatus((previous) => ({ ...previous, [fieldId]: next }))
       }
@@ -102,6 +105,7 @@ export function usePopulateFields(fields: FormSystemField[]) {
           },
         })
         const response = data?.notifyFormSystemExternalSystem
+        if (connectedAnswers.current.get(fieldId) !== requestAnswers) return
         const updatedField = response?.screen?.fields?.find(
           (field) => field?.id === fieldId,
         )
@@ -130,14 +134,56 @@ export function usePopulateFields(fields: FormSystemField[]) {
       } catch {
         updateStatus('failed')
       } finally {
-        dispatch({
-          type: 'SET_FIELD_LOADING',
-          payload: { id: fieldId, loading: false },
-        })
+        if (connectedAnswers.current.get(fieldId) === requestAnswers) {
+          dispatch({
+            type: 'SET_FIELD_LOADING',
+            payload: { id: fieldId, loading: false },
+          })
+        }
       }
     },
     [screenId, dispatch, notify, id, organizationNationalId, slug, isTest],
   )
+
+  useEffect(() => {
+    const allFields = new Map(
+      [
+        ...state.sections.flatMap((section) =>
+          (section.screens ?? []).flatMap((screen) => screen?.fields ?? []),
+        ),
+        ...fields,
+      ].flatMap((field) => (field ? [[field.id, field] as const] : [])),
+    )
+    for (const field of allFields.values()) {
+      if (
+        !field.fieldSettings?.shouldPopulate ||
+        !usesTransientPopulationOptions(field)
+      ) {
+        continue
+      }
+      const answers = JSON.stringify(
+        (field.fieldSettings.inputFieldIds ?? []).map((id) => [
+          id,
+          allFields.get(id)?.values?.map((value) => value?.json) ?? [],
+        ]),
+        (_key, value) => (value == null ? undefined : value),
+      )
+      const previous = connectedAnswers.current.get(field.id)
+      connectedAnswers.current.set(field.id, answers)
+      if (previous !== undefined && previous !== answers) {
+        attempts.current.delete(field.id)
+        setStatus((previous) => {
+          const next = { ...previous }
+          delete next[field.id]
+          return next
+        })
+        dispatch({
+          type: 'INVALIDATE_POPULATED_OPTIONS',
+          payload: { id: field.id },
+        })
+      }
+    }
+  }, [state.sections, fields, dispatch])
 
   useEffect(() => {
     const newVisit = previousScreenId.current !== screenId

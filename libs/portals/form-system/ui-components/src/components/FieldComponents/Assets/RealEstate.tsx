@@ -495,20 +495,13 @@ export const RealEstate = ({
   )
 
   useEffect(() => {
-    if (
-      !shouldFetch ||
-      providedOptions ||
-      isLoading ||
-      propertiesFetchHasError
-    ) {
-      return
-    }
+    if (!shouldFetch || isLoading || propertiesFetchHasError) return
 
     if (!storedPropertyNumber) {
       return
     }
 
-    const options = mapToSelectItems(propertyList)
+    const options = providedOptions ?? mapToSelectItems(propertyList)
     const initial =
       options.find((opt) => opt.value.value === storedPropertyNumber) ??
       populatedOption

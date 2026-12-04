@@ -111,14 +111,12 @@ it.each([false, true])(
   },
 )
 
-it('toggles POPULATE from the checkbox but not from its visible text', () => {
+it('toggles POPULATE when clicking its visible label', () => {
   const { controlDispatch, updateActiveItem } = renderFieldContent()
-  const label = 'Sækja gögn þegar síða opnast (POPULATE)'
+  const label = 'Sækja gögn þegar skjár opnast (POPULATE)'
 
   fireEvent.click(screen.getByText(label))
-  expect(controlDispatch).not.toHaveBeenCalled()
-
-  fireEvent.click(screen.getByRole('checkbox', { name: label }))
+  expect(controlDispatch).toHaveBeenCalledTimes(1)
   expect(controlDispatch).toHaveBeenCalledWith({
     type: 'SET_ANY_FIELD_SETTING',
     payload: {

@@ -3,6 +3,7 @@ import { FieldTypesEnum } from '@island.is/form-system/enums'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { ReactNode } from 'react'
 import { Field } from './Field'
+import { Display } from '../Display/Display'
 
 jest.mock('../../../../context/ApplicationProvider', () => ({
   useApplicationContext: () => ({}),
@@ -28,11 +29,58 @@ jest.mock('@island.is/form-system/ui', () => ({
   FieldInformation: ({ item }: { item: FormSystemField }) => (
     <span>{item.informationText?.is}</span>
   ),
-  TextInput: () => <input />,
+  TextInput: ({
+    item,
+    valueIndex = 0,
+  }: {
+    item: FormSystemField
+    valueIndex?: number
+  }) => (
+    <input
+      aria-label={item.name?.is ?? ''}
+      defaultValue={item.values?.[valueIndex]?.json?.text ?? ''}
+    />
+  ),
+  DefaultDisplay: ({
+    item,
+    valueIndex = 0,
+  }: {
+    item: FormSystemField
+    valueIndex?: number
+  }) => <span>{item.values?.[valueIndex]?.json?.text}</span>,
   MessageWithLink: jest.requireActual(
     '../../../../../../../../libs/portals/form-system/ui-components/src/components/FieldComponents/MessageWithLink/MessageWithLink',
   ).MessageWithLink,
 }))
+
+const mixedField: FormSystemField = {
+  id: 'mixed-field',
+  fieldType: FieldTypesEnum.TEXTBOX,
+  name: { is: 'Field label' },
+  values: [
+    {
+      id: 'populated',
+      json: { text: 'Populated answer' },
+      displayMetadata: { label: { is: 'Provider label' } },
+    },
+    null,
+    { id: 'ordinary', json: { text: 'Answer without metadata' } },
+  ],
+}
+
+it('renders metadata-less values alongside populated inputs using the field label', () => {
+  render(<Field field={mixedField} />)
+  expect(screen.getByDisplayValue('Populated answer')).toBeTruthy()
+  expect(screen.getByRole('textbox', { name: 'Field label' })).toBe(
+    screen.getByDisplayValue('Answer without metadata'),
+  )
+})
+
+it('displays every populated value even when a sibling omits metadata', () => {
+  render(<Display field={mixedField} />)
+  expect(screen.getByText('Populated answer')).toBeTruthy()
+  expect(screen.getByText('Answer without metadata')).toBeTruthy()
+})
 
 it.each([
   [FieldTypesEnum.MESSAGE, false],

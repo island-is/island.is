@@ -7,7 +7,6 @@ import {
   Divider,
   Input,
   Stack,
-  Text,
   ToggleSwitchCheckbox,
 } from '@island.is/island-ui/core'
 import { useContext } from 'react'
@@ -29,7 +28,7 @@ interface Props {
   setFieldPreviewEnabled: (enabled: boolean) => void
 }
 
-const populateLabel = 'Sækja gögn þegar síða opnast (POPULATE)'
+const populateLabel = 'Sækja gögn þegar skjár opnast (POPULATE)'
 
 export const FieldContent = ({
   identifierEditingEnabled,
@@ -71,7 +70,7 @@ export const FieldContent = ({
           <Box display="flex" alignItems="center">
             <Checkbox
               name="shouldPopulate"
-              ariaLabel={populateLabel}
+              label={populateLabel}
               checked={currentItem.fieldSettings?.shouldPopulate ?? false}
               disabled={
                 control.isReadOnly ||
@@ -88,7 +87,6 @@ export const FieldContent = ({
                 })
               }
             />
-            <Text as="span">{populateLabel}</Text>
           </Box>
         )}
         {showPopulate && currentItem.fieldSettings?.shouldPopulate && (

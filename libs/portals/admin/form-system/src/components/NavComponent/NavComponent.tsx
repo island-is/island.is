@@ -490,7 +490,14 @@ export const NavComponent = ({
                     } else {
                       controlDispatch({
                         type: 'SET_SCREEN_INPUT_FIELD_IDS',
-                        payload: { value, update: updateActiveItem },
+                        payload: { value },
+                      })
+                      updateActiveItem({
+                        ...activeItem,
+                        data: {
+                          ...(activeItem.data as FormSystemScreen),
+                          inputFieldIds: value,
+                        },
                       })
                     }
                     return

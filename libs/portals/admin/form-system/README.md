@@ -12,7 +12,7 @@ yarn nx run portals-admin-form-system:codegen/frontend-client
 
 ## Population and validation request connections
 
-Enabling **Sækja gögn þegar síða opnast (POPULATE)** on a field or
+Enabling **Sækja gögn þegar skjár opnast (POPULATE)** on a field or
 **Senda skjá/umsókn til yfirferðar (e. validation)** on a screen reveals a
 **Velja reiti af fyrri skjám til að senda svör með beiðni** switch. Turn it on to
 select answer fields in the navigation. Only fields on earlier screens are
@@ -28,11 +28,15 @@ request without discarding selections. Copies, editable revisions, and imports
 remap connections to the new field IDs.
 Screen saves are serialized so rapid connection changes cannot be overwritten
 by a delayed earlier request.
+Screen drops renumber the affected sections to keep request-field eligibility
+consistent with the navigation order.
 
 POPULATE requests include the selected saved earlier answers. VALIDATE requests
 include the current screen's answers plus the selected saved earlier answers.
 Hidden sections, screens, fields, and multiset rows are omitted. Deleted fields
 and connections that no longer precede the target after reordering are not sent.
+Changing a connected answer invalidates only its dependent dropdown or
+real-estate options, which are fetched again on returning to their screen.
 
 ## Field text editors
 

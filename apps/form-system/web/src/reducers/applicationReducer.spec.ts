@@ -39,36 +39,45 @@ const createState = (): ApplicationState => {
   }
 }
 
-it('preserves service-owned item metadata when screen validation echoes editable values', () => {
-  const state = createState()
-  const screen = state.currentScreen?.data
-  if (!screen) throw new Error('Missing screen fixture')
-  const metadata = { label: { is: 'Skjal' } }
-  const json = { checkboxValue: true }
-  const editableField = {
-    id: 'checkbox',
-    screenId: screen.id,
-    name: { is: 'Configured label' },
-    isRequired: false,
-    isPartOfMultiset: false,
-    values: [{ id: 'value', json }],
-  }
-  screen.fields = [
-    {
-      ...editableField,
-      values: [{ id: 'value', json, displayMetadata: metadata }],
-    },
-  ]
+it.each([undefined, {}, { label: { is: 'Updated label' } }])(
+  'uses response metadata when supplied and otherwise preserves it on validation',
+  (responseMetadata) => {
+    const state = createState()
+    const screen = state.currentScreen?.data
+    if (!screen) throw new Error('Missing screen fixture')
+    const metadata = { label: { is: 'Skjal' } }
+    const json = { checkboxValue: true }
+    const editableField = {
+      id: 'checkbox',
+      screenId: screen.id,
+      name: { is: 'Configured label' },
+      isRequired: false,
+      isPartOfMultiset: false,
+      values: [
+        {
+          id: 'value',
+          json,
+          ...(responseMetadata && { displayMetadata: responseMetadata }),
+        },
+      ],
+    }
+    screen.fields = [
+      {
+        ...editableField,
+        values: [{ id: 'value', json, displayMetadata: metadata }],
+      },
+    ]
 
-  const result = applicationReducer(state, {
-    type: 'EXTERNAL_SERVICE_NOTIFICATION',
-    payload: { screen: { ...screen, fields: [editableField] } },
-  })
+    const result = applicationReducer(state, {
+      type: 'EXTERNAL_SERVICE_NOTIFICATION',
+      payload: { screen: { ...screen, fields: [editableField] } },
+    })
 
-  expect(result.currentScreen?.data?.fields?.[0]?.values).toEqual([
-    { id: 'value', json, displayMetadata: metadata },
-  ])
-})
+    expect(result.currentScreen?.data?.fields?.[0]?.values).toEqual([
+      { id: 'value', json, displayMetadata: responseMetadata ?? metadata },
+    ])
+  },
+)
 
 it('recalculates dependencies on reopening and when the last selected multiset row is removed', () => {
   const state = createState()
