@@ -12,6 +12,7 @@ import {
 import { Transaction } from 'sequelize'
 import { ApplicationsService } from './applications.service'
 import { SectionDto } from '../sections/models/dto/section.dto'
+import { ScreenDto } from '../screens/models/dto/screen.dto'
 import axios from 'axios'
 import PDFDocument from 'pdfkit'
 import { AuthDelegationType } from '@island.is/shared/types'
@@ -19,8 +20,15 @@ import type { Locale } from '@island.is/shared/types'
 import { Value } from './models/value.model'
 import { ApplicationMapper } from './models/application.mapper'
 import { BadRequestException, ForbiddenException } from '@nestjs/common'
+import { NotifyService } from '../services/notify.service'
 
 describe('ApplicationsService POPULATE', () => {
+  beforeEach(() => {
+    jest.spyOn(console, 'log').mockImplementation(() => undefined)
+  })
+
+  afterEach(() => jest.restoreAllMocks())
+
   const setup = (
     population: unknown,
     fieldType = FieldTypesEnum.FILE,
@@ -67,6 +75,10 @@ describe('ApplicationsService POPULATE', () => {
       operationSuccessful: true,
       population,
     })
+    const mapFormToApplicationDto = jest.fn().mockReturnValue({
+      sections: [{ screens: [{ id: 'screen-id', fields: [field] }] }],
+    })
+    const mapper = new ApplicationMapper()
     const service = Object.assign(
       Object.create(ApplicationsService.prototype),
       {
@@ -85,9 +97,11 @@ describe('ApplicationsService POPULATE', () => {
           ],
         }),
         applicationMapper: {
-          mapFormToApplicationDto: jest.fn().mockReturnValue({
-            sections: [{ screens: [{ id: 'screen-id', fields: [field] }] }],
-          }),
+          mapFormToApplicationDto,
+          mapScreenToNotificationFields:
+            mapper.mapScreenToNotificationFields.bind(mapper),
+          mapConnectedFieldsToApplicationJsonFields:
+            mapper.mapConnectedFieldsToApplicationJsonFields.bind(mapper),
         },
         sequelize: {
           query: jest.fn().mockResolvedValue([]),
@@ -96,7 +110,10 @@ describe('ApplicationsService POPULATE', () => {
           ),
         },
         valueModel: { findAll: jest.fn(async () => [...rows]), create },
-        notifyService: { sendNotification },
+        notifyService: {
+          sendNotification,
+          logRequest: NotifyService.prototype.logRequest,
+        },
       },
     ) as ApplicationsService
     const run = (fieldId = field.id) =>
@@ -114,8 +131,127 @@ describe('ApplicationsService POPULATE', () => {
         user,
       )
 
-    return { run, create, rows, sendNotification }
+    return {
+      run,
+      create,
+      rows,
+      sendNotification,
+      mapFormToApplicationDto,
+      field,
+      service,
+      user,
+      application,
+    }
   }
+
+  it.each([NotificationCommands.POPULATE, NotificationCommands.VALIDATE])(
+    'includes configured earlier answers in %s without accepting client-selected IDs',
+    async (command) => {
+      const {
+        run,
+        sendNotification,
+        mapFormToApplicationDto,
+        field,
+        service,
+        user,
+        application,
+      } = setup({ items: [] })
+      const previous = {
+        id: 'previous-screen',
+        sectionId: 'section',
+        identifier: 'previous',
+        displayOrder: 0,
+        fields: [
+          {
+            id: 'previous-field',
+            identifier: 'previous-answer',
+            fieldType: FieldTypesEnum.TEXTBOX,
+            values: [
+              {
+                order: 0,
+                json: { text: 'Saved answer', number: null, date: null },
+              },
+            ],
+          },
+          {
+            id: 'unselected-field',
+            identifier: 'unselected',
+            fieldType: FieldTypesEnum.TEXTBOX,
+            values: [{ order: 0, json: { text: 'Do not send' } }],
+          },
+        ],
+      }
+      const current = {
+        id: 'screen-id',
+        sectionId: 'section',
+        identifier: 'current',
+        displayOrder: 1,
+        inputFieldIds: ['previous-field'],
+        fields: [
+          {
+            ...field,
+            fieldSettings: {
+              ...field.fieldSettings,
+              inputFieldIds: ['previous-field'],
+            },
+            values: [
+              {
+                order: 0,
+                json: { text: 'Current answer', number: null, date: null },
+              },
+            ],
+          },
+        ],
+      }
+      mapFormToApplicationDto.mockReturnValue({
+        sections: [{ id: 'section', screens: [previous, current] }],
+      })
+
+      if (command === NotificationCommands.POPULATE) {
+        await run()
+      } else {
+        await service.notifyExternalService(
+          {
+            command,
+            applicationId: application.id,
+            nationalId: '',
+            actorNationalId: '',
+            organizationNationalId: '',
+            slug: '',
+            isTest: false,
+            screenDto: Object.assign(new ScreenDto(), {
+              ...current,
+              inputFieldIds: ['unselected-field'],
+            }),
+          },
+          user,
+        )
+      }
+      const request = sendNotification.mock.calls[0][0]
+      expect(
+        request.fields.map(
+          ({ identifier }: { identifier: string }) => identifier,
+        ),
+      ).toEqual(
+        command === NotificationCommands.POPULATE
+          ? ['previous-answer']
+          : ['documents', 'previous-answer'],
+      )
+      expect(request.fields).toContainEqual(
+        expect.objectContaining({
+          identifier: 'previous-answer',
+          screenIdentifier: 'previous',
+          values: [{ order: 0, json: { text: 'Saved answer' } }],
+        }),
+      )
+      expect(request.fields[0].values[0].json).toEqual({
+        text:
+          command === NotificationCommands.POPULATE
+            ? 'Saved answer'
+            : 'Current answer',
+      })
+    },
+  )
 
   it('saves one ordered row per upload slot with its optional value and reuses the rows', async () => {
     const { run, create, sendNotification } = setup({
@@ -358,7 +494,50 @@ describe('ApplicationsService POPULATE', () => {
       })
       jest.useFakeTimers()
       try {
-        const { run, create, sendNotification } = setup(undefined, fieldType)
+        const {
+          run,
+          create,
+          sendNotification,
+          field,
+          mapFormToApplicationDto,
+        } = setup(undefined, fieldType)
+        mapFormToApplicationDto.mockReturnValue({
+          sections: [
+            {
+              id: 'section',
+              screens: [
+                {
+                  id: 'previous-screen',
+                  identifier: 'previous',
+                  sectionId: 'section',
+                  displayOrder: 0,
+                  fields: [
+                    {
+                      id: 'previous-field',
+                      identifier: 'previous-answer',
+                      fieldType: FieldTypesEnum.TEXTBOX,
+                      values: [{ order: 0, json: { text: 'Saved input' } }],
+                    },
+                  ],
+                },
+                {
+                  id: 'screen-id',
+                  sectionId: 'section',
+                  displayOrder: 1,
+                  fields: [
+                    {
+                      ...field,
+                      fieldSettings: {
+                        ...field.fieldSettings,
+                        inputFieldIds: ['previous-field'],
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        })
         const pending = run()
         await jest.advanceTimersByTimeAsync(499)
         expect(create).not.toHaveBeenCalled()
@@ -383,6 +562,25 @@ describe('ApplicationsService POPULATE', () => {
           })),
         )
         expect(sendNotification).not.toHaveBeenCalled()
+        expect(console.log).toHaveBeenCalledTimes(1)
+        const [label, payload] = jest.mocked(console.log).mock.calls[0]
+        expect(label).toBe(
+          'Form system POPULATE request to local mock (/service):',
+        )
+        expect(JSON.parse(payload)).toMatchObject({
+          notification: {
+            command: NotificationCommands.POPULATE,
+            applicationId: 'application-id',
+            fieldIdentifier: 'documents',
+            fields: [
+              {
+                identifier: 'previous-answer',
+                screenIdentifier: 'previous',
+                values: [{ order: 0, json: { text: 'Saved input' } }],
+              },
+            ],
+          },
+        })
       } finally {
         jest.useRealTimers()
         env.restore()

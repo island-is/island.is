@@ -103,6 +103,7 @@ export const BaseInput = () => {
             isDisabled={
               selectStatus === NavbarSelectStatus.NORMAL ||
               selectStatus === NavbarSelectStatus.SUM_FIELDS ||
+              selectStatus === NavbarSelectStatus.REQUEST_FIELDS ||
               isReadOnly
             }
             onChange={(e: SingleValue<Option<string>>) => {

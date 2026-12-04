@@ -5,6 +5,7 @@ import { ListItemFragment } from './listItem'
 export const FieldSettingsFragment = gql`
   fragment FieldSettings on FormSystemFieldSettings {
     shouldPopulate
+    inputFieldIds
     minValue
     maxValue
     isDecimal

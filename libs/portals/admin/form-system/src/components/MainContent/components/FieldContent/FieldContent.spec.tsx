@@ -39,6 +39,11 @@ jest.mock('./components/BaseInput', () => ({ BaseInput: () => null }))
 jest.mock('./components/FieldSettings/FieldSettings', () => ({
   FieldSettings: () => null,
 }))
+jest.mock('./components/FieldSettings/components/ToggleConnection', () => ({
+  ToggleConnection: () => (
+    <span>Velja reiti af fyrri skjám til að senda svör með beiðni</span>
+  ),
+}))
 jest.mock('./components/ListBuilder/ListBuilder', () => ({
   ListBuilder: () => null,
 }))
@@ -49,7 +54,7 @@ jest.mock('./components/ZendeskSettings/ZendeskSettings', () => ({
   ZendeskSettings: () => null,
 }))
 
-it('toggles POPULATE from the checkbox but not from its visible text', () => {
+const renderFieldContent = (shouldPopulate = false) => {
   const controlDispatch = jest.fn()
   const updateActiveItem = jest.fn()
   const noop = () => undefined
@@ -73,6 +78,7 @@ it('toggles POPULATE from the checkbox but not from its visible text', () => {
                 fieldType: FieldTypesEnum.TEXTBOX,
                 isRequired: false,
                 isPartOfMultiset: false,
+                fieldSettings: { shouldPopulate },
               },
             },
           },
@@ -88,6 +94,25 @@ it('toggles POPULATE from the checkbox but not from its visible text', () => {
     )
   }
   render(<TestFieldContent />)
+  return { controlDispatch, updateActiveItem }
+}
+
+it.each([false, true])(
+  'shows request connections only when shouldPopulate=%s is enabled',
+  (shouldPopulate) => {
+    renderFieldContent(shouldPopulate)
+    expect(
+      Boolean(
+        screen.queryByText(
+          'Velja reiti af fyrri skjám til að senda svör með beiðni',
+        ),
+      ),
+    ).toBe(shouldPopulate)
+  },
+)
+
+it('toggles POPULATE from the checkbox but not from its visible text', () => {
+  const { controlDispatch, updateActiveItem } = renderFieldContent()
   const label = 'Sækja gögn þegar síða opnast (POPULATE)'
 
   fireEvent.click(screen.getByText(label))

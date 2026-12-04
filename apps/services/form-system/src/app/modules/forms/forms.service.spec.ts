@@ -1851,6 +1851,52 @@ describe('FormsService import', () => {
     }
   })
 
+  it('remaps population and validation field connections on copy without changing the source', async () => {
+    const { service, form, formModel, fieldModel, screenModel } = setup()
+    const sourceScreen = form.sections[0].screens[0]
+    const sourceField = sourceScreen.fields[0]
+    const previousId = randomUUID()
+    Object.assign(sourceScreen, {
+      inputFieldIds: [previousId, randomUUID()],
+      fields: [
+        { ...sourceField, id: previousId, identifier: 'previous', list: [] },
+        {
+          ...sourceField,
+          identifier: 'populated',
+          fieldSettings: {
+            shouldPopulate: true,
+            inputFieldIds: [previousId, randomUUID()],
+          },
+          list: [],
+        },
+      ],
+    })
+    const source = formModel.build(form) as Form
+    const sourceJson = source.toJSON()
+    const copyService = service as unknown as {
+      copyForm: (...args: unknown[]) => Promise<Form>
+    }
+    await copyService.copyForm(
+      form.id,
+      false,
+      false,
+      'copy',
+      undefined,
+      undefined,
+      source,
+    )
+    const [previous, populated] = fieldModel.bulkCreate.mock.lastCall[0]
+    expect(populated.fieldSettings).toMatchObject({
+      shouldPopulate: true,
+      inputFieldIds: [previous.id],
+    })
+    expect(screenModel.bulkCreate.mock.lastCall[0][0].inputFieldIds).toEqual([
+      previous.id,
+    ])
+    expect(previous.id).not.toBe(previousId)
+    expect(source.toJSON()).toEqual(sourceJson)
+  })
+
   it.each([{ fieldsToSum: [] }, { fieldsToSum: null }, {}])(
     'preserves default sum settings when copying: %j',
     async (fieldSettings) => {

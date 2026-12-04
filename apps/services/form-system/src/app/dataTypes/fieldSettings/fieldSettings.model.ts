@@ -24,6 +24,12 @@ export class FieldSettings {
   shouldPopulate?: boolean
 
   @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @ApiPropertyOptional({ type: [String], nullable: true })
+  inputFieldIds?: string[] | null
+
+  @IsOptional()
   @IsNumber()
   @ApiPropertyOptional({ type: Number })
   minValue?: number

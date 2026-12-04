@@ -1768,10 +1768,35 @@ export class ApplicationsService {
       notificationDto.screenDto
     ) {
       notificationDto.fields =
-        this.applicationMapper.mapScreenToApplicationJsonFields(
+        this.applicationMapper.mapScreenToNotificationFields(
           notificationDto.screenDto,
           application.dependencies,
         )
+      if (notificationDto.command === NotificationCommands.VALIDATE) {
+        const definition = await this.getApplicationForm(
+          form.id,
+          application.id,
+          form.slug,
+        )
+        const applicationDto = this.applicationMapper.mapFormToApplicationDto(
+          definition,
+          application,
+          loginTypes,
+        )
+        const configuredScreen = applicationDto.sections
+          ?.flatMap((section) => section.screens ?? [])
+          .find((item) => item.id === notificationDto.screenDto?.id)
+        if (!configuredScreen) {
+          throw new BadRequestException('Screen is not available for VALIDATE')
+        }
+        notificationDto.fields.push(
+          ...this.applicationMapper.mapConnectedFieldsToApplicationJsonFields(
+            applicationDto,
+            configuredScreen.id,
+            configuredScreen.inputFieldIds ?? [],
+          ),
+        )
+      }
       notificationDto.screenDto = undefined
     }
 
@@ -1903,19 +1928,30 @@ export class ApplicationsService {
             ),
       )
     const fetchPopulation = async () => {
+      const notification: NotificationDto & { fieldIdentifier: string } = {
+        command: NotificationCommands.POPULATE,
+        applicationId: application.id,
+        nationalId: user.nationalId,
+        actorNationalId: user.actor?.nationalId ?? user.nationalId,
+        organizationNationalId: form.organizationNationalId,
+        slug: form.slug,
+        isTest: application.isTest,
+        fieldIdentifier: field.identifier,
+        ...(field.fieldSettings?.inputFieldIds?.length
+          ? {
+              fields:
+                this.applicationMapper.mapConnectedFieldsToApplicationJsonFields(
+                  dto,
+                  screen.id,
+                  field.fieldSettings.inputFieldIds,
+                ),
+            }
+          : {}),
+      }
       let payload: unknown = getLocalPopulationMock(field.fieldType)
       if (payload === undefined) {
         const response = await this.notifyService.sendNotification(
-          {
-            command: NotificationCommands.POPULATE,
-            applicationId: application.id,
-            nationalId: user.nationalId,
-            actorNationalId: user.actor?.nationalId ?? user.nationalId,
-            organizationNationalId: form.organizationNationalId,
-            slug: form.slug,
-            isTest: application.isTest,
-            fieldIdentifier: field.identifier,
-          },
+          notification,
           form.submissionServiceUrl,
         )
         if (!response.operationSuccessful || response.screenError?.hasError) {
@@ -1932,6 +1968,10 @@ export class ApplicationsService {
         }
         payload = response.population
       } else {
+        this.notifyService.logRequest(
+          notification,
+          `local mock (${form.submissionServiceUrl})`,
+        )
         await new Promise((resolve) => setTimeout(resolve, 500))
       }
       return parsePopulation(payload, field.fieldType)

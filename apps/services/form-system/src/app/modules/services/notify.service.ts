@@ -41,6 +41,22 @@ export class NotifyService {
   private readonly xroadBase = this.xRoadConfig.xRoadBasePath
   private readonly xroadClient = this.xRoadConfig.xRoadClient
 
+  logRequest(
+    notificationDto: NotificationDto & { fieldIdentifier?: string },
+    destination: string,
+  ): void {
+    if (
+      (!process.env.name || process.env.name === 'local') &&
+      (notificationDto.command === NotificationCommands.POPULATE ||
+        notificationDto.command === NotificationCommands.VALIDATE)
+    ) {
+      console.log(
+        `Form system ${notificationDto.command} request to ${destination}:`,
+        JSON.stringify({ notification: notificationDto }, null, 2),
+      )
+    }
+  }
+
   async sendNotification(
     notificationDto: NotificationDto & { fieldIdentifier?: string },
     url: string,
@@ -90,6 +106,7 @@ export class NotifyService {
 
     const populate = notificationDto.command === NotificationCommands.POPULATE
     try {
+      this.logRequest(notificationDto, xRoadPath)
       const fetch = populate ? this.populateFetch : this.enhancedFetch
       const response = await fetch(xRoadPath, {
         method: 'POST',

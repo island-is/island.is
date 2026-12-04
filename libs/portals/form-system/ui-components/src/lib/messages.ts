@@ -627,6 +627,12 @@ export const m = defineMessages({
     defaultMessage: 'Tengja',
     description: 'Connect',
   },
+  connectRequestInputs: {
+    id: 'form.system:connect-request-inputs',
+    defaultMessage: 'Velja reiti af fyrri skjám til að senda svör með beiðni',
+    description:
+      'Select fields from earlier screens whose answers are included in population or validation requests',
+  },
   hasConnections: {
     id: 'form.system:has-connections',
     defaultMessage: 'Hefur tengingar',

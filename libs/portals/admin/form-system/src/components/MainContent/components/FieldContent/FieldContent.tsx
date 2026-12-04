@@ -12,10 +12,12 @@ import {
 } from '@island.is/island-ui/core'
 import { useContext } from 'react'
 import { ControlContext } from '../../../../context/ControlContext'
+import { NavbarSelectStatus } from '../../../../lib/utils/interfaces'
 import * as styles from '../../MainContent.css'
 import { Preview } from '../Preview/Preview'
 import { BaseInput } from './components/BaseInput'
 import { FieldSettings } from './components/FieldSettings/FieldSettings'
+import { ToggleConnection } from './components/FieldSettings/components/ToggleConnection'
 import { ListBuilder } from './components/ListBuilder/ListBuilder'
 import { PaymentField } from './components/PaymentField/PaymentField'
 import { ZendeskSettings } from './components/ZendeskSettings/ZendeskSettings'
@@ -88,6 +90,9 @@ export const FieldContent = ({
             />
             <Text as="span">{populateLabel}</Text>
           </Box>
+        )}
+        {showPopulate && currentItem.fieldSettings?.shouldPopulate && (
+          <ToggleConnection status={NavbarSelectStatus.REQUEST_FIELDS} />
         )}
         <Divider />
         <Box display="flex" alignItems="center">

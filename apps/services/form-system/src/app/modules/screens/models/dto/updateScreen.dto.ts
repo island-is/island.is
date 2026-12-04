@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger'
 import { LanguageType } from '../../../../dataTypes/languageType.model'
 import {
+  IsArray,
   IsBoolean,
   IsNumber,
   IsOptional,
@@ -39,4 +40,10 @@ export class UpdateScreenDto {
   @IsBoolean()
   @ApiPropertyOptional()
   shouldValidate?: boolean
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @ApiPropertyOptional({ type: [String] })
+  inputFieldIds?: string[]
 }

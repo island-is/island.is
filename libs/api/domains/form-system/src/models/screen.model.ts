@@ -36,6 +36,9 @@ export class Screen {
   @Field(() => Boolean, { nullable: true })
   shouldValidate?: boolean
 
+  @Field(() => [String], { nullable: true })
+  inputFieldIds?: string[]
+
   @Field(() => ValidationError, { nullable: true })
   screenError?: ValidationError
 

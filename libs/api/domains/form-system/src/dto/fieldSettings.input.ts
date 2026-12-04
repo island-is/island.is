@@ -7,6 +7,9 @@ export class FieldSettingsInput {
   @Field(() => Boolean, { nullable: true })
   shouldPopulate?: boolean
 
+  @Field(() => [String], { nullable: true })
+  inputFieldIds?: string[] | null
+
   @Field(() => Int, { nullable: true })
   minValue?: number
 

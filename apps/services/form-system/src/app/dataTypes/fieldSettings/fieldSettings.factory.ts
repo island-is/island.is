@@ -23,6 +23,9 @@ export class FieldSettingsFactory {
     if (typeof fieldSettings.shouldPopulate === 'boolean') {
       keys.push('shouldPopulate')
     }
+    if (fieldSettings.inputFieldIds) {
+      keys.push('inputFieldIds')
+    }
     switch (type) {
       case FieldTypesEnum.TEXTBOX:
         keys = ['minLength', 'maxLength', 'isLarge', ...keys]
