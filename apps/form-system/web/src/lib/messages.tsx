@@ -12,6 +12,12 @@ export const m = defineMessages({
     description:
       'Screen error when one or more application fields fail to populate',
   },
+  screenPopulateFailedDescription: {
+    id: 'form.system:screenPopulateFailedDescription#markdown',
+    defaultMessage:
+      '* Reyndu að endurhlaða síðunni\n* Ef vandamálið heldur áfram skaltu reyna aftur síðar',
+    description: 'Recovery guidance when application fields fail to populate',
+  },
   loginMessage: {
     id: 'form.system:loginLoading',
     defaultMessage: 'Er að vinna í innskráningu',

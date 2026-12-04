@@ -10,6 +10,8 @@ rendering a second information block. Applicant fields do not display
 `informationText` or `tooltip`, including previously saved tooltip content.
 Populated messages retain their configured URL button beneath the populated
 content when `fieldSettings.hasLink` is enabled.
+Live screen population errors show two recovery bullets: reload the page or try
+again later. They do not show the email-contact bullet used by page-load errors.
 Large checkboxes store their localized
 sublabel in `fieldSettings.subLabel`. Content is displayed only when the active
 language contains non-whitespace text; no `hasDescription` flag is required.

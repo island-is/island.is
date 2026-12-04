@@ -175,8 +175,10 @@ const renderScreen = (
   jest.mocked(useApplicationContext).mockReturnValue({
     state: {
       currentScreen: {
+        index: 0,
         data: {
           id: 'screen',
+          sectionId: 'section',
           name: { is: 'Skref' },
           isMulti,
           multiMax: 3,
@@ -336,9 +338,10 @@ it('requests a cleared national ID again only when the screen is reopened', asyn
       state: {
         ...context.state,
         currentScreen: {
-          ...context.state.currentScreen,
+          index: 0,
           data: {
             id: 'screen',
+            sectionId: 'section',
             fields: [
               { ...nationalIdField, values: [{ ...updatedValue, json }] },
             ],
@@ -395,9 +398,10 @@ it('repopulates cleared real estate on reopening the screen, not while editing',
     state: {
       ...context.state,
       currentScreen: {
-        ...context.state.currentScreen,
+        index: 0,
         data: {
           id: 'screen',
+          sectionId: 'section',
           fields: [{ ...saved, values: [{ displayMetadata: {}, json: {} }] }],
         },
       },
@@ -467,7 +471,7 @@ it('blocks forward navigation after a POPULATE failure and retries only on a new
     'Ekki tókst að sækja öll gögn fyrir þetta skref.',
   )
   expect(screenAlert.textContent).toContain('Reyndu að endurhlaða síðunni')
-  expect(screenAlert.textContent).toContain('island@island.is')
+  expect(screenAlert.textContent).not.toContain('island@island.is')
   expect(
     screen.getByTestId('population-error').getAttribute('data-has-error'),
   ).toBe('true')
@@ -518,6 +522,12 @@ it('shows one screen error when multiple fields fail to populate', async () => {
         .map((alert) => alert.getAttribute('data-type')),
     ).toEqual(['error', 'warning', 'warning'])
   })
+  const errorAlert = screen.getAllByRole('alert')[0]
+  expect(errorAlert.textContent).toContain(
+    '* Reyndu að endurhlaða síðunni\n* Ef vandamálið heldur áfram skaltu reyna aftur síðar',
+  )
+  expect(errorAlert.textContent?.match(/\*/g)).toHaveLength(2)
+  expect(errorAlert.textContent).not.toContain('island@island.is')
 })
 
 it('renders only the matching repeated dependent row while retaining standalone dependents', () => {

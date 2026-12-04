@@ -320,7 +320,7 @@ export const Screen = () => {
               title={formatMessage(webMessages.screenPopulateFailed)}
               message={
                 <Markdown>
-                  {formatMessage(webMessages.unexpectedErrorDescription)}
+                  {formatMessage(webMessages.screenPopulateFailedDescription)}
                 </Markdown>
               }
             />
