@@ -197,8 +197,7 @@ export const companyInformationNavigation: PortalNavigationItem = {
         {
           name: m.signatureCollectionLists,
           navHide: true,
-          path:
-            SignatureCollectionPaths.CompanySignatureCollectionParliamentaryLists,
+          path: SignatureCollectionPaths.CompanySignatureCollectionParliamentaryLists,
           children: [
             {
               name: m.viewSignatureList,

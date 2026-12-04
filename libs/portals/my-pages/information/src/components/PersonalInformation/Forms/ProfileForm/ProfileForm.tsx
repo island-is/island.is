@@ -88,30 +88,24 @@ export const ProfileForm = ({
   const [emailDirty, setEmailDirty] = useState(true)
   const [internalLoading, setInternalLoading] = useState(false)
   const [showDropModal, setShowDropModal] = useState<DropModalType>()
-  const {
-    deleteEmailOrPhoneValue,
-    loading: deleteLoading,
-  } = useDeleteEmailOrPhoneValue()
+  const { deleteEmailOrPhoneValue, loading: deleteLoading } =
+    useDeleteEmailOrPhoneValue()
   const [showEmailForm, setShowEmailForm] = useState(false)
 
   const userInfo = useUserInfo()
 
   const { data: userProfile, loading: userLoading, refetch } = useUserProfile()
 
-  const {
-    isDelegationTypeEnabled,
-    isCheckingFeatureFlag,
-  } = useDelegationTypeFeatureFlag()
+  const { isDelegationTypeEnabled, isCheckingFeatureFlag } =
+    useDelegationTypeFeatureFlag()
 
   const isCompanyUser = isCompany(userInfo)
   const canShowRegisteredDevice = useShowRegisteredDevice()
   const showRegisteredDevice =
     showRegisteredDeviceProp && canShowRegisteredDevice
   const featureFlagClient = useFeatureFlagClient()
-  const [
-    allowCompanyUserProfileEmails,
-    setAllowCompanyUserProfileEmails,
-  ] = useState(false)
+  const [allowCompanyUserProfileEmails, setAllowCompanyUserProfileEmails] =
+    useState(false)
 
   useEffect(() => {
     const checkFeatureFlag = async () => {
