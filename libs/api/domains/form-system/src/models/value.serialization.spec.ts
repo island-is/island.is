@@ -7,5 +7,7 @@ it('serializes saved screen values with null, absent, or populated months', () =
     { months: [{ month: 1, amount: 100, days: [1] }] },
   ]
 
-  expect(JSON.parse(JSON.stringify(values.map(ValueTypeToJSON)))).toEqual(values)
+  expect(JSON.parse(JSON.stringify(values.map(ValueTypeToJSON)))).toEqual(
+    values,
+  )
 })
