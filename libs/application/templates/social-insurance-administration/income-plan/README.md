@@ -12,7 +12,7 @@ This application template allows for submitting an income plan following an appl
 
 This state is a temporary state that all new income plans will be created in. It has a short lifespan and is unlisted.
 
-The purpose of this state is to be a guard into the actual income plan. There is an external data step which fetches data from Þjóðskrá and TR. The applicant cannot advance if they have a previous income plan that has been in progress at TR for fewer than 10 days.
+The purpose of this state is to be a guard into the actual income plan. There is an external data step which fetches data from Þjóðskrá and TR. Whether the applicant may advance is decided entirely by TR, through the `applicant/incomeplan/eligible` endpoint. See [Eligibility](#eligibility).
 
 #### Draft
 
@@ -29,6 +29,25 @@ For the income plan to be in this state, TR needs to make a state change when th
 #### Approved (Processed)
 
 The income plan has been processed by TR.
+
+### Eligibility
+
+TR owns the eligibility rules. The template does not evaluate any of them: it
+only renders the reason behind `isEligible: false`, picked by the `reasonCode`
+TR returns.
+
+| Reason code | Shown to the applicant |
+| --- | --- |
+| `INCOME_PLANS_CLOSED` | TR is not accepting new income plans at the moment |
+| `NOT_RECEIVING_PAYMENTS` | The applicant is not receiving payments from TR |
+| `APPLICANT_TOO_YOUNG` | The applicant has not reached the required age |
+| `UNPROCESSED_INCOME_PLAN_EXISTS` | An income plan is awaiting processing at TR |
+| `NO_ACTIVE_APPLICATIONS` | The applicant has no active application at TR |
+| anything else | A generic message pointing the applicant to tr@tr.is |
+
+When TR adds a reason code, add it to `EligibleReasonCodes` with its own
+message. An unmapped code falls back to the generic message, so the applicant
+is never told a reason that does not apply to them.
 
 ### Localisation
 

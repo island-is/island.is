@@ -35,6 +35,12 @@ class IndictmentCaseData {
   hasRulingBeenServed?: boolean
 
   @ApiProperty({ type: Boolean })
+  hasAppealVerdict?: boolean
+
+  @ApiProperty({ type: Boolean })
+  hasAppealVerdictBeenServed?: boolean
+
+  @ApiProperty({ type: Boolean })
   hasAppealSummons?: boolean
 
   @ApiProperty({ type: Boolean })
@@ -112,6 +118,12 @@ export class CaseResponse {
       ? defendant.verdict
       : undefined
 
+    // Same as the verdict: without the police document id the appeal verdict
+    // does not exist in the mailbox
+    const appealVerdict = defendant.appealVerdict?.externalPoliceDocumentId
+      ? defendant.appealVerdict
+      : undefined
+
     const latestAppealSummonsService = latestMailboxAppealSummonsService(
       internalCase,
       (service) =>
@@ -132,6 +144,10 @@ export class CaseResponse {
         hasRuling: Boolean(verdict),
         hasRulingBeenServed: verdict?.serviceStatus
           ? isSuccessfulServiceStatus(verdict.serviceStatus)
+          : false,
+        hasAppealVerdict: Boolean(appealVerdict),
+        hasAppealVerdictBeenServed: appealVerdict?.serviceStatus
+          ? isSuccessfulVerdictServiceStatus(appealVerdict.serviceStatus)
           : false,
         hasAppealSummons: Boolean(
           latestAppealSummonsService?.externalPoliceDocumentId,

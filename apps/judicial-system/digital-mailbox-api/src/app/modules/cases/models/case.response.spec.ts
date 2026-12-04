@@ -82,6 +82,80 @@ describe('CaseResponse.fromInternalCaseResponse', () => {
     })
   })
 
+  describe('appeal verdict', () => {
+    const caseWithAppealVerdict = (
+      appealVerdict?: NonNullable<
+        InternalCaseResponse['defendants']
+      >[number]['appealVerdict'],
+    ): InternalCaseResponse => ({
+      ...internalCase(null),
+      defendants: [
+        {
+          id: 'defendant-id',
+          nationalId: DEFENDANT_NATIONAL_ID,
+          appealVerdict,
+        },
+      ],
+    })
+
+    it('is available once the police hold the document', () => {
+      const response = CaseResponse.fromInternalCaseResponse(
+        caseWithAppealVerdict({
+          id: 'appeal-verdict-id',
+          created: new Date(),
+          externalPoliceDocumentId: 'police-doc-id',
+          serviceStatus: VerdictServiceStatus.ELECTRONICALLY,
+        }),
+        DEFENDANT_NATIONAL_ID,
+        'is',
+      )
+
+      expect(response.data.hasAppealVerdict).toBe(true)
+      expect(response.data.hasAppealVerdictBeenServed).toBe(true)
+    })
+
+    it('is not available before the police hold the document', () => {
+      const response = CaseResponse.fromInternalCaseResponse(
+        caseWithAppealVerdict({
+          id: 'appeal-verdict-id',
+          created: new Date(),
+          serviceStatus: VerdictServiceStatus.ELECTRONICALLY,
+        }),
+        DEFENDANT_NATIONAL_ID,
+        'is',
+      )
+
+      expect(response.data.hasAppealVerdict).toBe(false)
+      expect(response.data.hasAppealVerdictBeenServed).toBe(false)
+    })
+
+    it('has not been served until the service status is successful', () => {
+      const response = CaseResponse.fromInternalCaseResponse(
+        caseWithAppealVerdict({
+          id: 'appeal-verdict-id',
+          created: new Date(),
+          externalPoliceDocumentId: 'police-doc-id',
+        }),
+        DEFENDANT_NATIONAL_ID,
+        'is',
+      )
+
+      expect(response.data.hasAppealVerdict).toBe(true)
+      expect(response.data.hasAppealVerdictBeenServed).toBe(false)
+    })
+
+    it('is not available when the defendant has none', () => {
+      const response = CaseResponse.fromInternalCaseResponse(
+        caseWithAppealVerdict(),
+        DEFENDANT_NATIONAL_ID,
+        'is',
+      )
+
+      expect(response.data.hasAppealVerdict).toBe(false)
+      expect(response.data.hasAppealVerdictBeenServed).toBe(false)
+    })
+  })
+
   it('flags a served appeal summons for a defendant mailbox read', () => {
     const response = CaseResponse.fromInternalCaseResponse(
       {
