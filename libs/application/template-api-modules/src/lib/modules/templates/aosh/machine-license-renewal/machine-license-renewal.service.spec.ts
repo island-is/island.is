@@ -1,0 +1,313 @@
+import { Test, TestingModule } from '@nestjs/testing'
+import { coreErrorMessages, NO, YES } from '@island.is/application/core'
+import {
+  medicalCertificate,
+  payment,
+  prerequisites,
+} from '@island.is/application/templates/aosh/machine-license-renewal'
+import { createApplication } from '@island.is/application/testing'
+import { ApplicationTypes, FormValue } from '@island.is/application/types'
+import {
+  SeminarsClientService,
+  WorkMachineLicenseDto,
+} from '@island.is/clients/seminars-ver'
+import { createCurrentUser } from '@island.is/testing/fixtures'
+import { AttachmentS3Service } from '../../../shared/services'
+import { NotificationsService } from '../../../../notification/notifications.service'
+import { MachineLicenseRenewalService } from './machine-license-renewal.service'
+
+describe('MachineLicenseRenewalService', () => {
+  let service: MachineLicenseRenewalService
+
+  const applicant = {
+    name: 'Gervimaður Afríka',
+    nationalId: '0101302399',
+    email: 'gervi@example.is',
+    phoneNumber: '5812345',
+  }
+
+  const auth = createCurrentUser({
+    nationalId: applicant.nationalId,
+    scope: ['@island.is/applications:write'],
+  })
+
+  const mockGetWorkMachineLicense = jest.fn()
+  const mockSubmitRenewal = jest.fn()
+  const mockGetPaymentReceived = jest.fn()
+  const mockGetFiles = jest.fn()
+
+  const registryName = 'Gervimaður Færeyjar'
+
+  const identity = {
+    data: { name: registryName, nationalId: applicant.nationalId },
+    date: new Date(),
+    status: 'success' as const,
+  }
+
+  const externalData = {
+    identity,
+    createCharge: {
+      data: { id: 'charge-id' },
+      date: new Date(),
+      status: 'success' as const,
+    },
+  }
+
+  const actionProps = (application = createApplication()) => ({
+    application,
+    auth,
+    currentUserLocale: 'is' as const,
+  })
+
+  const expectTemplateApiError = (
+    promise: Promise<unknown>,
+    errorReason: object,
+  ) => expect(promise).rejects.toMatchObject({ problem: { errorReason } })
+
+  beforeEach(async () => {
+    jest.clearAllMocks()
+    mockGetFiles.mockResolvedValue([
+      { fileName: 'vottord.pdf', fileContent: 'base64-content' },
+    ])
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        MachineLicenseRenewalService,
+        {
+          provide: SeminarsClientService,
+          useValue: {
+            getWorkMachineLicense: mockGetWorkMachineLicense,
+            submitWorkMachineLicenseRenewalApplication: mockSubmitRenewal,
+            getPaymentReceived: mockGetPaymentReceived,
+          },
+        },
+        { provide: AttachmentS3Service, useValue: { getFiles: mockGetFiles } },
+        { provide: NotificationsService, useValue: {} },
+      ],
+    }).compile()
+
+    service = module.get(MachineLicenseRenewalService)
+  })
+
+  describe('getWorkMachineLicense', () => {
+    const fetchLicense = () =>
+      service.getWorkMachineLicense(
+        actionProps(
+          createApplication({
+            typeId: ApplicationTypes.MACHINE_LICENSE_RENEWAL,
+          }),
+        ),
+      )
+
+    const license: WorkMachineLicenseDto = {
+      hasLicenseRightsToRenew: true,
+      workMachineRightsDtos: [
+        { category: 'D', categoryName: 'Körfukranar' },
+        { category: 'E', categoryName: 'Gröfur' },
+      ],
+      workMachineRightsRenewedDtos: [
+        { category: 'D', categoryName: 'Körfukranar' },
+      ],
+    }
+
+    const noRightsToRenew = {
+      title: prerequisites.errors.noRightsToRenewTitle,
+      summary: prerequisites.errors.noRightsToRenew,
+    }
+
+    it('returns the license when it has renewable rights', async () => {
+      mockGetWorkMachineLicense.mockResolvedValue(license)
+
+      await expect(fetchLicense()).resolves.toEqual(license)
+    })
+
+    it('rejects when the license has no rights', async () => {
+      mockGetWorkMachineLicense.mockResolvedValue({
+        ...license,
+        workMachineRightsDtos: [],
+      })
+
+      await expectTemplateApiError(fetchLicense(), {
+        title: prerequisites.errors.noRightsTitle,
+        summary: prerequisites.errors.noRights,
+      })
+    })
+
+    it('rejects when AOSH reports no rights to renew', async () => {
+      mockGetWorkMachineLicense.mockResolvedValue({
+        ...license,
+        hasLicenseRightsToRenew: false,
+      })
+
+      await expectTemplateApiError(fetchLicense(), noRightsToRenew)
+    })
+
+    it.each([
+      ['missing', null],
+      ['empty', []],
+    ])(
+      'rejects when the renewed rights are %s, even if AOSH reports rights to renew',
+      async (_, workMachineRightsRenewedDtos) => {
+        mockGetWorkMachineLicense.mockResolvedValue({
+          ...license,
+          workMachineRightsRenewedDtos,
+        })
+
+        await expectTemplateApiError(fetchLicense(), noRightsToRenew)
+      },
+    )
+  })
+
+  describe('submitApplication', () => {
+    const submit = (license: FormValue) =>
+      service.submitApplication(
+        actionProps(
+          createApplication({
+            typeId: ApplicationTypes.MACHINE_LICENSE_RENEWAL,
+            answers: {
+              applicant,
+              medicalCertificate: [{ name: 'vottord.pdf', key: 'file-key' }],
+              license,
+            },
+            externalData,
+          }),
+        ),
+      )
+
+    const sentApplication = () => mockSubmitRenewal.mock.calls[0][2]
+
+    it('sends no delivery details when no plastic card is requested', async () => {
+      await submit({
+        plasticCard: NO,
+        deliveryMethod: 'otherAddress',
+        address: 'Gömul gata 1',
+        postalCode: '101',
+      })
+
+      expect(mockSubmitRenewal).toHaveBeenCalledWith(auth, expect.any(String), {
+        applicationId: expect.any(String),
+        paymentId: 'charge-id',
+        email: applicant.email,
+        phoneNumber: applicant.phoneNumber,
+        wouldLikePlasticCard: false,
+        sendToLegalAddress: undefined,
+        sendToAddress: undefined,
+        medicalCertificate: {
+          content: 'base64-content',
+          fileName: 'vottord.pdf',
+          extension: 'pdf',
+        },
+      })
+    })
+
+    it('sends the card to the legal domicile, ignoring another address entered earlier', async () => {
+      await submit({
+        plasticCard: YES,
+        deliveryMethod: 'legalDomicile',
+        address: 'Gömul gata 1',
+        postalCode: '101',
+        recipient: 'Jón Jónsson',
+      })
+
+      expect(sentApplication()).toMatchObject({
+        wouldLikePlasticCard: true,
+        sendToLegalAddress: true,
+      })
+      expect(sentApplication().sendToAddress).toBeUndefined()
+    })
+
+    it('sends the card to another address with the given recipient', async () => {
+      await submit({
+        plasticCard: YES,
+        deliveryMethod: 'otherAddress',
+        address: 'Borgartún 6',
+        postalCode: '105',
+        recipient: '  Jón Jónsson  ',
+      })
+
+      expect(sentApplication()).toMatchObject({
+        wouldLikePlasticCard: true,
+        sendToLegalAddress: false,
+      })
+      expect(sentApplication().sendToAddress).toEqual({
+        address: 'Borgartún 6',
+        postalCode: 105,
+        addressedTo: 'Jón Jónsson',
+      })
+    })
+
+    it.each([
+      ['omitted', {}],
+      ['blank', { recipient: '   ' }],
+    ])(
+      'addresses the card to the applicant by their registry name when the recipient is %s',
+      async (_, recipient) => {
+        await submit({
+          plasticCard: YES,
+          deliveryMethod: 'otherAddress',
+          address: 'Borgartún 6',
+          postalCode: '105',
+          ...recipient,
+        })
+
+        expect(sentApplication().sendToAddress).toEqual({
+          address: 'Borgartún 6',
+          postalCode: 105,
+          addressedTo: registryName,
+        })
+      },
+    )
+
+    it('rejects without calling AOSH when the medical certificate is missing', async () => {
+      mockGetFiles.mockResolvedValue([])
+
+      await expectTemplateApiError(
+        submit({ plasticCard: YES, deliveryMethod: 'legalDomicile' }),
+        {
+          title: coreErrorMessages.failedDataProviderSubmit,
+          summary: medicalCertificate.errors.notFound,
+        },
+      )
+      expect(mockSubmitRenewal).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('verifyPaymentReceived', () => {
+    const verify = (data = externalData) =>
+      service.verifyPaymentReceived(
+        actionProps(
+          createApplication({
+            typeId: ApplicationTypes.MACHINE_LICENSE_RENEWAL,
+            externalData: data,
+          }),
+        ),
+      )
+
+    it('returns the payment status when the payment has been received', async () => {
+      mockGetPaymentReceived.mockResolvedValue({ paymentRecieved: true })
+
+      await expect(verify()).resolves.toEqual({ paymentRecieved: true })
+      expect(mockGetPaymentReceived).toHaveBeenCalledWith(
+        auth,
+        expect.any(String),
+        'charge-id',
+      )
+    })
+
+    it('rejects when the payment has not been received', async () => {
+      mockGetPaymentReceived.mockResolvedValue({ paymentRecieved: false })
+
+      await expectTemplateApiError(verify(), {
+        title: coreErrorMessages.failedDataProviderSubmit,
+        summary: payment.errors.paymentNotReceived,
+      })
+    })
+
+    it('rejects without calling AOSH when there is no payment id', async () => {
+      await expect(verify({ identity } as typeof externalData)).rejects.toThrow(
+        'Payment id not found in external data',
+      )
+      expect(mockGetPaymentReceived).not.toHaveBeenCalled()
+    })
+  })
+})
