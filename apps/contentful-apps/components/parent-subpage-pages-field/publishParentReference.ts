@@ -209,6 +209,14 @@ export const publishParentReference = async ({
 
   // Put the editor's draft (with the new reference) back on top. Retry while no
   // one else has changed the entry, so the draft isn't lost to a failed request
+  // Keep a copy of the draft where it can still be recovered from
+  const logDraftCopy = (error?: unknown) =>
+    console.error(
+      `Unpublished changes of subpage ${entryId} that could not be put back`,
+      JSON.stringify({ fields: draftFields, metadata: draft.metadata }),
+      error,
+    )
+
   const restoreDraft = async (
     expectedVersion: number,
     referencePublished: boolean,
@@ -220,8 +228,9 @@ export const publishParentReference = async ({
     for (let attempt = 0; attempt < RESTORE_ATTEMPTS; attempt += 1) {
       const current = await cma.entry.get({ entryId }).catch(() => null)
       if (current && current.sys.version !== expectedVersion) {
+        logDraftCopy()
         throw new PublishParentReferenceError(
-          `${outcome}, but the subpage was changed by someone else in the meantime, so its earlier unpublished changes were not put back. Check the subpage before publishing it.`,
+          `${outcome}, but the subpage was changed by someone else in the meantime, so its earlier unpublished changes were not put back. A copy is in the browser console, check the subpage before publishing it.`,
           referencePublished,
         )
       }
@@ -231,12 +240,7 @@ export const publishParentReference = async ({
         lastError = error
       }
     }
-    // Keep a copy where it can still be recovered from
-    console.error(
-      `Unpublished changes of subpage ${entryId} that could not be put back`,
-      JSON.stringify({ fields: draftFields, metadata: draft.metadata }),
-      lastError,
-    )
+    logDraftCopy(lastError)
     throw new PublishParentReferenceError(
       `${outcome}, but the subpage's other unpublished changes could not be put back. A copy is in the browser console, contact the web team before editing the subpage.`,
       referencePublished,

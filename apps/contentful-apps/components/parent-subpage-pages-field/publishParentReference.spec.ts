@@ -365,6 +365,14 @@ describe('publishParentReference', () => {
       return result as EntryProps
     })
 
+    jest.spyOn(console, 'error').mockImplementation(() => undefined)
+
     await expect(run(cma, 'parent')).rejects.toThrow('changed by someone else')
+    // The overwritten draft can still be recovered from the console
+    expect(console.error).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.stringContaining('Unpublished title'),
+      undefined,
+    )
   })
 })
