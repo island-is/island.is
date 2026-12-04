@@ -13,6 +13,7 @@ import {
 } from '@island.is/application/types'
 import { Events, Roles, States } from '../utils/constants'
 import { CodeOwners } from '@island.is/shared/constants'
+import { Features } from '@island.is/feature-flags'
 import { dataSchema } from './dataSchema'
 import {
   DefaultStateLifeCycle,
@@ -30,6 +31,7 @@ const template: ApplicationTemplate<
   name: m.name,
   codeOwner: CodeOwners.Origo,
   institution: m.institutionName,
+  featureFlag: Features.overnightStaysRegistration,
   translationNamespaces:
     ApplicationConfigurations.OvernightStaysRegistration.translation,
   dataSchema,

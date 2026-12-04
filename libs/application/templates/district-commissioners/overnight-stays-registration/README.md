@@ -249,6 +249,14 @@ Settled product choices. Record who decided and when for each one.
   - Changing a stay with the box changes its per-visit key, so an amount
     already entered for that stay is cleared and entered again.
 
+## Feature flag
+
+`isOvernightStaysRegistrationEnabled` (`Features.overnightStaysRegistration`) is
+the template-level flag set as `featureFlag` on the template. Until it evaluates
+to true for a user the application cannot be started. The flag must also exist
+in the feature flag service (ConfigCat) and be switched on for the people who
+should see the application.
+
 ## Registration in the application system
 
 These steps (from `libs/application/templates/examples/README.md`) are already done for this application:

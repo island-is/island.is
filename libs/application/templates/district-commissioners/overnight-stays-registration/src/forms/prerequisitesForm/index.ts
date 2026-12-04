@@ -1,3 +1,4 @@
+import { DistrictCommissionersLogo } from '@island.is/application/assets/institution-logos'
 import {
   buildDataProviderItem,
   buildExternalDataProvider,
@@ -16,6 +17,7 @@ import { applicationMessages as m } from '../../lib/messages'
 
 export const Prerequisites = buildForm({
   id: 'PrerequisitesDraft',
+  logo: DistrictCommissionersLogo,
   mode: FormModes.NOT_STARTED,
   renderLastScreenButton: true,
   children: [
