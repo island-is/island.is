@@ -87,6 +87,7 @@ import { RegulationsAdminModule } from '@island.is/api/domains/regulations-admin
 import { RightsPortalModule } from '@island.is/api/domains/rights-portal'
 import { SessionsModule } from '@island.is/api/domains/sessions'
 import { ShipRegistryModule } from '@island.is/api/domains/ship-registry'
+import { UosLicensesModule } from '@island.is/api/domains/uos-licenses'
 import { StatisticsModule } from '@island.is/api/domains/statistics'
 import { SyslumennModule } from '@island.is/api/domains/syslumenn'
 import { TaxCalculatorsModule } from '@island.is/api/domains/tax-calculators'
@@ -269,6 +270,7 @@ import { MatildaClientConfig } from '@island.is/clients/matilda'
 import { LyfjastofnunHealthProvidersClientConfig } from '@island.is/clients/lyfjastofnun-health-providers'
 import { HmsConfig } from '@island.is/clients/hms'
 import { NvsPermitsClientConfig } from '@island.is/clients/nvs-permits'
+import { UosLicensesClientConfig } from '@island.is/clients/uos-licenses'
 import { HmsApplicationSystemConfig } from '@island.is/clients/hms-application-system'
 import { HmsRentalAgreementClientConfig } from '@island.is/clients/hms-rental-agreement'
 import { DocumentProviderDashboardClientConfig } from '@island.is/clients/document-provider-dashboard'
@@ -377,6 +379,7 @@ const environment = getConfig
     IcelandicMedicinesAgencyModule,
     AircraftRegistryModule,
     ShipRegistryModule,
+    UosLicensesModule,
     IntellectualPropertiesModule,
     StatisticsModule,
     UniversityCareersModule,
@@ -445,6 +448,7 @@ const environment = getConfig
         WorkMachinesClientConfig,
         SeminarsClientConfig,
         NvsPermitsClientConfig,
+        UosLicensesClientConfig,
         AirDiscountSchemeClientConfig,
         GovernmentInvoicesClientConfig,
         ConsultationPortalClientConfig,

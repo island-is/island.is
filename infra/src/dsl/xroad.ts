@@ -463,6 +463,16 @@ export const NVSPermits = new XroadConf({
   },
 })
 
+export const UOSLicenses = new XroadConf({
+  env: {
+    XROAD_UOS_LICENSES_PATH: {
+      dev: 'IS-DEV/GOV/10084/UOS-Protected/leyfi',
+      staging: 'IS-TEST/GOV/10084/UOS-Protected/leyfi',
+      prod: 'IS/GOV/7009241650/UOS-Protected/leyfi',
+    },
+  },
+})
+
 export const Disability = new XroadConf({
   env: {
     XROAD_DISABILITY_LICENSE_PATH: {

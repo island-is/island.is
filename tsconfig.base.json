@@ -292,6 +292,9 @@
       "@island.is/api/domains/university-gateway": [
         "libs/api/domains/university-gateway/src/index.ts"
       ],
+      "@island.is/api/domains/uos-licenses": [
+        "libs/api/domains/uos-licenses/src/index.ts"
+      ],
       "@island.is/api/domains/user-profile": [
         "libs/api/domains/user-profile/src/index.ts"
       ],
@@ -1097,6 +1100,9 @@
       ],
       "@island.is/clients/university-gateway-api": [
         "libs/clients/university-gateway-api/src/index.ts"
+      ],
+      "@island.is/clients/uos-licenses": [
+        "libs/clients/uos-licenses/src/index.ts"
       ],
       "@island.is/clients/user-notification": [
         "libs/clients/user-notification/src/index.ts"

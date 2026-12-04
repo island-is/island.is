@@ -1,0 +1,495 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "UOS - Útgefin leyfi",
+    "version": "1.0",
+    "description": "Útgefin leyfi Umhverfis- og orkustofnunar (starfsleyfi, virkjunarleyfi o.fl.) úr leyfaskrá stofnunarinnar. Aðeins lestur. Issued licences of the Icelandic Environment and Energy Agency; read only.",
+    "contact": { "name": "Umhverfis- og orkustofnun", "url": "https://uos.is" }
+  },
+  "servers": [{ "url": "/api/v1/external/licenses" }],
+  "tags": [{ "name": "licenses", "description": "Útgefin leyfi" }],
+  "paths": {
+    "/list": {
+      "get": {
+        "tags": ["licenses"],
+        "operationId": "licenses_list",
+        "summary": "Listi yfir útgefin leyfi, nýjustu fyrst (100 í einu)",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "description": "Leit í leyfisnúmeri, heiti, leyfishafa, kennitölu eða landsvæði",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "type_is",
+            "in": "query",
+            "required": false,
+            "description": "Tegund, t.d. Virkjunarleyfi (fleiri aðskilin með kommu)",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "category_is",
+            "in": "query",
+            "required": false,
+            "description": "Flokkur, t.d. Vindafl (fleiri aðskilin með kommu)",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "simplified_category_is",
+            "in": "query",
+            "required": false,
+            "description": "Einfaldaður flokkur / svið, t.d. Hollustuháttasvið (fleiri aðskilin með kommu)",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "in_effect",
+            "in": "query",
+            "required": false,
+            "description": "true = í gildi, false = ekki í gildi",
+            "schema": { "type": "boolean" }
+          },
+          {
+            "name": "offshore",
+            "in": "query",
+            "required": false,
+            "description": "true = á hafi, false = á landi",
+            "schema": { "type": "boolean" }
+          },
+          {
+            "name": "issued_from",
+            "in": "query",
+            "required": false,
+            "description": "Útgáfudagur frá (ÁÁÁÁ-MM-DD)",
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "issued_to",
+            "in": "query",
+            "required": false,
+            "description": "Útgáfudagur til (ÁÁÁÁ-MM-DD)",
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "sortOrder",
+            "in": "query",
+            "required": false,
+            "description": "DESC = nýjustu fyrst (sjálfgefið), ASC = elstu fyrst",
+            "schema": {
+              "type": "string",
+              "enum": ["DESC", "ASC"],
+              "default": "DESC"
+            }
+          },
+          {
+            "name": "hide_kennitala",
+            "in": "query",
+            "required": false,
+            "description": "true = sleppa kennitölu leyfishafa",
+            "schema": { "type": "boolean", "default": false }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Fjöldi leyfa (1–100)",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 100
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Síðuskipting: notið nextFrom úr fyrra svari",
+            "schema": { "type": "integer", "minimum": 0, "default": 0 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Leyfi",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LicenseList" }
+              }
+            }
+          },
+          "400": {
+            "description": "Ógildar færibreytur",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ValidationError" }
+              }
+            }
+          },
+          "403": {
+            "description": "Aðgangi hafnað",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "502": {
+            "description": "Ekki náðist í leyfaskrá",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/details/{license_uid}": {
+      "get": {
+        "tags": ["licenses"],
+        "operationId": "licenses_details",
+        "summary": "Eitt leyfi eftir leyfisnúmeri",
+        "parameters": [
+          {
+            "name": "license_uid",
+            "in": "path",
+            "required": true,
+            "description": "Leyfisnúmer, t.d. UST-2012-L009-03",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "hide_kennitala",
+            "in": "query",
+            "required": false,
+            "description": "true = sleppa kennitölu leyfishafa",
+            "schema": { "type": "boolean", "default": false }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Leyfi",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LicenseDetails" }
+              }
+            }
+          },
+          "403": {
+            "description": "Aðgangi hafnað",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "404": {
+            "description": "Leyfi fannst ekki",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "502": {
+            "description": "Ekki náðist í leyfaskrá",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/by-national-id": {
+      "get": {
+        "tags": ["licenses"],
+        "operationId": "licenses_by_national_id",
+        "summary": "Öll leyfi og skráningar kennitölu, líka óvirk og útrunnin (Mínar síður)",
+        "parameters": [
+          {
+            "name": "X-Query-National-Id",
+            "in": "header",
+            "required": true,
+            "description": "Kennitala aðilans sem málið varðar (lögaðila þegar skráð er inn í umboði)",
+            "schema": { "type": "string", "pattern": "^\\d{6}-?\\d{4}$" },
+            "example": "4901241440"
+          },
+          {
+            "name": "X-Query-Actor-National-Id",
+            "in": "header",
+            "required": false,
+            "description": "Kennitala þess sem skráir sig inn (upplýsingar; ekki notuð til síunar)",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Leyfi kennitölunnar, nýjust fyrst",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicensesByNationalId"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Kennitala vantar eða er ógild",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Aðgangi hafnað",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "502": {
+            "description": "Ekki náðist í leyfaskrá",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/changes": {
+      "get": {
+        "tags": ["licenses"],
+        "operationId": "licenses_changes",
+        "summary": "Leyfi sem hefur verið breytt frá tilteknum tíma, elst fyrst (samstilling)",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": true,
+            "description": "ISO 8601 tími, t.d. 2026-11-17T00:00:00Z",
+            "schema": { "type": "string", "format": "date-time" }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Fjöldi (1–1000)",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 1000
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Síðuskipting: notið nextFrom úr fyrra svari",
+            "schema": { "type": "integer", "minimum": 0, "default": 0 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Breytt leyfi",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LicenseChanges" }
+              }
+            }
+          },
+          "400": {
+            "description": "since vantar eða er ógilt",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Aðgangi hafnað",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "502": {
+            "description": "Ekki náðist í leyfaskrá",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "License": {
+        "title": "License",
+        "description": "Útgefið leyfi",
+        "type": "object",
+        "properties": {
+          "license_uid": {
+            "type": "string",
+            "description": "Leyfisnúmer",
+            "example": "UST-2012-L009-03"
+          },
+          "area_text_is": {
+            "type": "string",
+            "nullable": true,
+            "description": "Landsvæði",
+            "example": "Norðurland eystra"
+          },
+          "title_is": {
+            "type": "string",
+            "nullable": true,
+            "description": "Heiti",
+            "example": "Breyting á starfsleyfi - Kaldvík hf."
+          },
+          "title_en": {
+            "type": "string",
+            "nullable": true,
+            "description": "Heiti á ensku",
+            "example": "Amendment to operating licence - Kaldvík hf."
+          },
+          "offshore": {
+            "type": "boolean",
+            "description": "Á hafi",
+            "example": true
+          },
+          "licensee": {
+            "type": "array",
+            "nullable": true,
+            "description": "Leyfishafar (null ef ekki skráð)",
+            "items": { "type": "string" },
+            "example": ["Kaldvík hf."]
+          },
+          "social_security_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "Kennitala leyfishafa (sleppt ef hide_kennitala=true)",
+            "example": "5204120930"
+          },
+          "type_is": {
+            "type": "array",
+            "nullable": true,
+            "description": "Tegund leyfis (null ef ekki skráð)",
+            "items": { "type": "string" },
+            "example": ["Starfsleyfi"]
+          },
+          "type_en": {
+            "type": "array",
+            "nullable": true,
+            "description": "Tegund leyfis á ensku (null ef ekki skráð)",
+            "items": { "type": "string" },
+            "example": ["Operating licence"]
+          },
+          "category_is": {
+            "type": "array",
+            "nullable": true,
+            "description": "Flokkur (null ef ekki skráð)",
+            "items": { "type": "string" },
+            "example": ["Eldi sjávar- og ferskvatnslífvera"]
+          },
+          "category_en": {
+            "type": "array",
+            "nullable": true,
+            "description": "Flokkur á ensku (null ef ekki skráð)",
+            "items": { "type": "string" },
+            "example": ["Fish farming"]
+          },
+          "issue_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Útgáfudagur",
+            "example": "2026-10-26"
+          },
+          "in_effect": {
+            "type": "boolean",
+            "description": "Í gildi",
+            "example": true
+          },
+          "simplified_category_is": {
+            "type": "string",
+            "nullable": true,
+            "description": "Einfaldaður flokkur eða svið (t.d. Hollustuháttasvið, Matvælasvið, Jarðhiti)",
+            "example": "Mengunar- og umhverfissvið"
+          },
+          "simplified_category_en": {
+            "type": "string",
+            "nullable": true,
+            "description": "Einfaldaður flokkur á ensku (ekki alltaf skráður)",
+            "example": null
+          },
+          "modified_on": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Síðasta breyting í leyfaskrá (fyrir samstillingu)",
+            "example": "2026-11-17T10:46:10Z"
+          }
+        }
+      },
+      "LicenseList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/License" }
+          },
+          "nextFrom": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Gildi fyrir `from` til að sækja næstu síðu; null ef engin fleiri",
+            "example": 100
+          }
+        }
+      },
+      "LicenseDetails": {
+        "type": "object",
+        "properties": { "data": { "$ref": "#/components/schemas/License" } }
+      },
+      "LicensesByNationalId": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/License" }
+          }
+        }
+      },
+      "LicenseChanges": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/License" }
+          },
+          "nextFrom": { "type": "integer", "nullable": true },
+          "total": { "type": "integer" }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": { "error": { "type": "string" } }
+      },
+      "ValidationError": {
+        "type": "object",
+        "properties": {
+          "errors": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

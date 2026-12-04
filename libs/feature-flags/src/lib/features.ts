@@ -112,6 +112,9 @@ export enum Features {
   //Enable user ships page
   isServicePortalUserShipsPageEnabled = 'isServicePortalUserShipsPageEnabled',
 
+  //Enable UOS licenses and registrations page for companies
+  isServicePortalUosLicensesPageEnabled = 'isServicePortalUosLicensesPageEnabled',
+
   //Possible universities
   isUniversityOfAkureyriEnabled = 'isUniversityOfAkureyriEnabled',
   isAgriculturalUniversityOfIcelandEnabled = 'isAgriculturalUniversityOfIcelandEnabled',
