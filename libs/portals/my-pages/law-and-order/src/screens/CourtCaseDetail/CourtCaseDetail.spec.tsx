@@ -58,9 +58,13 @@ jest.mock('../../components/VerdictInfoLines/VerdictInfoLines', () => ({
 const courtCaseMock = ({
   hasAppealSummons = true,
   hasAppealSummonsBeenServed = true,
+  hasAppealVerdict = false,
+  hasAppealVerdictBeenServed = false,
 }: {
   hasAppealSummons?: boolean
   hasAppealSummonsBeenServed?: boolean
+  hasAppealVerdict?: boolean
+  hasAppealVerdictBeenServed?: boolean
 } = {}): MockedResponse => ({
   request: {
     query: GetCourtCaseDocument,
@@ -80,6 +84,8 @@ const courtCaseMock = ({
           hasVerdict: false,
           hasAppealSummons,
           hasAppealSummonsBeenServed,
+          hasAppealVerdict,
+          hasAppealVerdictBeenServed,
           caseNumberTitle: 'S-1/2026',
           groups: [],
         },
@@ -149,6 +155,62 @@ describe('CourtCaseDetail', () => {
 
     expect(
       screen.queryByRole('link', { name: 'Sjá áfrýjunarstefnu' }),
+    ).toBeNull()
+  })
+
+  it('links to the Court of Appeals verdict when it has been served', async () => {
+    renderPage(
+      courtCaseMock({
+        hasAppealVerdict: true,
+        hasAppealVerdictBeenServed: true,
+      }),
+    )
+
+    const link = await screen.findByRole('link', {
+      name: 'Niðurstaða Landsréttar',
+    })
+
+    expect(link.getAttribute('href')).toBe(
+      '/log-og-reglur/domsmal/case-1/nidurstada-landsrettar',
+    )
+  })
+
+  it('links to the mailbox when the Court of Appeals verdict has not been served', async () => {
+    renderPage(courtCaseMock({ hasAppealVerdict: true }))
+
+    const link = await screen.findByRole('link', {
+      name: 'Sjá dóm Landsréttar í pósthólfi',
+    })
+
+    expect(link.getAttribute('href')).toBe('/postholf')
+  })
+
+  it('hides the Court of Appeals verdict button when there is no verdict', async () => {
+    renderPage()
+
+    await screen.findByRole('link', { name: 'Sjá fyrirkall' })
+
+    expect(
+      screen.queryByRole('link', { name: 'Niðurstaða Landsréttar' }),
+    ).toBeNull()
+    expect(
+      screen.queryByRole('link', { name: 'Sjá dóm Landsréttar í pósthólfi' }),
+    ).toBeNull()
+  })
+
+  it('hides the Court of Appeals verdict button when the flag is off', async () => {
+    mockUseFeatureFlag.mockReturnValue({ value: false, loading: false })
+    renderPage(
+      courtCaseMock({
+        hasAppealVerdict: true,
+        hasAppealVerdictBeenServed: true,
+      }),
+    )
+
+    await screen.findByRole('link', { name: 'Sjá fyrirkall' })
+
+    expect(
+      screen.queryByRole('link', { name: 'Niðurstaða Landsréttar' }),
     ).toBeNull()
   })
 })

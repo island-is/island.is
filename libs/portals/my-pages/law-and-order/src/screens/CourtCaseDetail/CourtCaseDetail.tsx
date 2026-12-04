@@ -40,6 +40,7 @@ const CourtCaseDetail = () => {
 
   const hasVerdict = courtCase?.data?.hasVerdict
   const hasVerdictBeenServed = courtCase?.data?.hasVerdictBeenServed
+  const hasAppealVerdictBeenServed = courtCase?.data?.hasAppealVerdictBeenServed
 
   return (
     <IntroWrapper
@@ -106,6 +107,28 @@ const CourtCaseDetail = () => {
               />
             </Box>
           )}
+        {isCourtOfAppealsEnabled && courtCase?.data?.hasAppealVerdict && (
+          <Box paddingRight={2} marginBottom={[1]}>
+            <LinkButton
+              to={
+                hasAppealVerdictBeenServed
+                  ? LawAndOrderPaths.CourtOfAppealsVerdictDetail.replace(
+                      ':id',
+                      id,
+                    )
+                  : formatMessage(messages.mailboxLink)
+              }
+              text={
+                hasAppealVerdictBeenServed
+                  ? formatMessage(messages.courtOfAppealsVerdict)
+                  : formatMessage(messages.openCourtOfAppealsVerdictInMailbox)
+              }
+              icon="receipt"
+              variant="utility"
+              size="default"
+            />
+          </Box>
+        )}
       </Box>
       {error && !loading && <Problem error={error} noBorder={false} />}
       {!error && courtCase && courtCase?.data?.groups && (

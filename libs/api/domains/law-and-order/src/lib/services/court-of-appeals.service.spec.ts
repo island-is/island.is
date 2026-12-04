@@ -2,6 +2,7 @@ import type { User } from '@island.is/auth-nest-tools'
 import {
   AlertMessageTypeEnum,
   AppealSummonsDataCounselTypeEnum,
+  AppealVerdictResponse,
   AppealSummonsDataRecipientRoleEnum,
   AppealSummonsResponse,
   CounselInfoDefenderChoiceEnum,
@@ -10,6 +11,7 @@ import {
   ItemsTypeEnum,
   JudicialSystemSPClientService,
   UpdateAppealSummonsDtoDefenderChoiceEnum,
+  UpdateVerdictAppealDecisionDtoVerdictAppealDecisionEnum,
 } from '@island.is/clients/judicial-system-sp'
 import { IntlService } from '@island.is/cms-translations'
 import { m } from '../messages'
@@ -18,6 +20,7 @@ import {
   AppealSummonsRole,
 } from '../models/law-and-order/appealSummons.model'
 import { ItemType, LinkType } from '../models/law-and-order/item.model'
+import { AppealDecision } from '../models/law-and-order/verdict.model'
 import { CourtOfAppealsService } from './court-of-appeals.service'
 
 const user = { nationalId: '0101302989' } as User
@@ -31,6 +34,42 @@ type CounselOverrides = {
   defenderName?: string
   canEdit?: boolean
 }
+
+const appealVerdictResponse = (
+  overrides: Partial<AppealVerdictResponse> = {},
+): AppealVerdictResponse =>
+  ({
+    caseId: 'case-1',
+    title: 'Dómur Landsréttar',
+    groups: [
+      {
+        label: 'Dómur Landsréttar',
+        items: [
+          {
+            label: 'Málsnúmer',
+            value: '58/2025',
+            type: ItemsTypeEnum.Text,
+          },
+        ],
+      },
+      {
+        label: 'Áfrýjun',
+        items: [
+          {
+            label: 'Ég tek frest',
+            value: 'POSTPONE',
+            type: ItemsTypeEnum.RadioButton,
+          },
+          {
+            label: 'Ég uni dómnum',
+            value: 'ACCEPT',
+            type: ItemsTypeEnum.RadioButton,
+          },
+        ],
+      },
+    ],
+    ...overrides,
+  } as unknown as AppealVerdictResponse)
 
 const appealSummonsResponse = (overrides: CounselOverrides = {}) => {
   const { recipientRole, defenderChoice, defenderName, canEdit } = {
@@ -79,7 +118,11 @@ describe('CourtOfAppealsService', () => {
   let api: jest.Mocked<
     Pick<
       JudicialSystemSPClientService,
-      'getCourtOfAppealsLawyers' | 'getAppealSummons' | 'patchAppealSummons'
+      | 'getCourtOfAppealsLawyers'
+      | 'getAppealSummons'
+      | 'patchAppealSummons'
+      | 'getAppealVerdict'
+      | 'patchAppealVerdict'
     >
   >
   let service: CourtOfAppealsService
@@ -89,6 +132,8 @@ describe('CourtOfAppealsService', () => {
       getCourtOfAppealsLawyers: jest.fn(),
       getAppealSummons: jest.fn(),
       patchAppealSummons: jest.fn(),
+      getAppealVerdict: jest.fn(),
+      patchAppealVerdict: jest.fn(),
     }
     const intlService = {
       useIntl: jest.fn().mockResolvedValue({ formatMessage }),
@@ -311,6 +356,128 @@ describe('CourtOfAppealsService', () => {
         await service.postAppealSummonsChoice(
           user,
           { caseId: 'case-1', choice: AppealSummonsChoice.WAIVE },
+          'is',
+        ),
+      ).toBeNull()
+    })
+  })
+
+  describe('getVerdict', () => {
+    it('returns null when the client returns nothing', async () => {
+      api.getAppealVerdict.mockResolvedValue(
+        null as unknown as AppealVerdictResponse,
+      )
+
+      expect(await service.getVerdict(user, 'case-1', 'is')).toBeNull()
+    })
+
+    it('maps the appeal verdict response', async () => {
+      api.getAppealVerdict.mockResolvedValue(appealVerdictResponse())
+
+      const result = await service.getVerdict(user, 'case-1', 'is')
+
+      expect(api.getAppealVerdict).toHaveBeenCalledWith('case-1', user, 'is')
+      expect(result).toEqual({
+        cacheId: 'case-1-court-of-appeals-is',
+        caseId: 'case-1',
+        title: 'Dómur Landsréttar',
+        subtitle: '',
+        appealDecision: AppealDecision.NO_ANSWER,
+        canAppeal: true,
+        groups: [
+          {
+            label: 'Dómur Landsréttar',
+            items: [
+              {
+                label: 'Málsnúmer',
+                value: '58/2025',
+                type: ItemType.Text,
+                linkType: undefined,
+              },
+            ],
+          },
+          {
+            label: 'Áfrýjun',
+            items: [
+              {
+                label: 'Ég tek frest',
+                value: 'POSTPONE',
+                type: ItemType.RadioButton,
+                linkType: undefined,
+              },
+              {
+                label: 'Ég uni dómnum',
+                value: 'ACCEPT',
+                type: ItemType.RadioButton,
+                linkType: undefined,
+              },
+            ],
+          },
+        ],
+      })
+    })
+
+    it('cannot appeal when there are no radio buttons and keeps the recorded decision', async () => {
+      api.getAppealVerdict.mockResolvedValue(
+        appealVerdictResponse({
+          subtitle: 'Birt 1. desember',
+          appealDecision: 'ACCEPT',
+          groups: [appealVerdictResponse().groups[0]],
+        }),
+      )
+
+      const result = await service.getVerdict(user, 'case-1', 'is')
+
+      expect(result?.canAppeal).toBe(false)
+      expect(result?.appealDecision).toBe(AppealDecision.ACCEPT)
+      expect(result?.subtitle).toBe('Birt 1. desember')
+    })
+  })
+
+  describe('postVerdictAppealDecision', () => {
+    it('sends the decision and maps the response', async () => {
+      api.patchAppealVerdict.mockResolvedValue(
+        appealVerdictResponse({ appealDecision: 'POSTPONE' }),
+      )
+
+      const result = await service.postVerdictAppealDecision(
+        user,
+        { caseId: 'case-1', choice: AppealDecision.POSTPONE },
+        'en',
+      )
+
+      expect(api.patchAppealVerdict).toHaveBeenCalledWith(
+        'case-1',
+        user,
+        'en',
+        UpdateVerdictAppealDecisionDtoVerdictAppealDecisionEnum.POSTPONE,
+      )
+      expect(result?.cacheId).toBe('case-1-court-of-appeals-en')
+      expect(result?.appealDecision).toBe(AppealDecision.POSTPONE)
+      expect(result?.canAppeal).toBe(true)
+    })
+
+    it('passes client errors on', async () => {
+      api.patchAppealVerdict.mockRejectedValue(new Error('Deadline passed'))
+
+      await expect(
+        service.postVerdictAppealDecision(
+          user,
+          { caseId: 'case-1', choice: AppealDecision.ACCEPT },
+          'is',
+        ),
+      ).rejects.toThrow('Deadline passed')
+    })
+
+    it('returns null when the client returns nothing', async () => {
+      api.patchAppealVerdict.mockResolvedValue(
+        null as unknown as AppealVerdictResponse,
+      )
+
+      expect(
+        await service.postVerdictAppealDecision(
+          user,
+          { caseId: 'case-1', choice: AppealDecision.ACCEPT },
           'is',
         ),
       ).toBeNull()

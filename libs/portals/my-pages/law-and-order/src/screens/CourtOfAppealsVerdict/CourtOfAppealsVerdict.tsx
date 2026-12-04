@@ -148,7 +148,7 @@ const CourtOfAppealsVerdict = () => {
         </Modal>
       )}
 
-      {!loading && !error && verdict?.groups?.length === 0 && (
+      {!loading && !error && (!verdict || verdict.groups?.length === 0) && (
         <Problem
           type="no_data"
           noBorder={false}

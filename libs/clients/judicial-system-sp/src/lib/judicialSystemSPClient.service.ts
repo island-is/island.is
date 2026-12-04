@@ -87,6 +87,32 @@ export class JudicialSystemSPClientService {
     })
   }
 
+  async getAppealVerdict(id: string, user: User, locale: string) {
+    return this.casesApiWithAuth(user)
+      .caseControllerGetAppealVerdict({
+        caseId: id,
+        locale: locale,
+      })
+      .catch(handle404)
+  }
+
+  async patchAppealVerdict(
+    id: string,
+    user: User,
+    locale: string,
+    choice: UpdateVerdictAppealDecisionDtoVerdictAppealDecisionEnum,
+  ) {
+    return this.casesApiWithAuth(user)
+      .caseControllerSubmitAppealVerdictAppeal({
+        caseId: id,
+        locale: locale,
+        updateVerdictAppealDecisionDto: {
+          verdictAppealDecision: choice,
+        },
+      })
+      .catch(handle404)
+  }
+
   async patchSummon(input: CaseControllerUpdateSubpoenaRequest, user: User) {
     return this.casesApiWithAuth(user)
       .caseControllerUpdateSubpoena(input)

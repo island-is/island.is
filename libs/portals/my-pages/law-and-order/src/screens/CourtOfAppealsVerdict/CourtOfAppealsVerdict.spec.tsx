@@ -150,6 +150,29 @@ const renderScreen = (mocks: MockedResponse[]) =>
   )
 
 describe('CourtOfAppealsVerdict', () => {
+  it('shows the no data message when there is no verdict', async () => {
+    renderScreen([
+      {
+        request: {
+          query: GetCourtOfAppealsVerdictDocument,
+          variables: { input: { caseId: 'case-1' }, locale: 'is' },
+        },
+        result: { data: { lawAndOrderCourtOfAppealsVerdict: null } },
+      },
+    ])
+
+    expect(await screen.findByText('no-data')).toBeTruthy()
+    expect(screen.queryByTestId('form-decision')).toBeNull()
+  })
+
+  it('does not show the no data message when there is a verdict', async () => {
+    renderScreen([verdictMock()])
+
+    await screen.findByTestId('form-decision')
+
+    expect(screen.queryByText('no-data')).toBeNull()
+  })
+
   it('shows the form without a decision line when the user has not answered', async () => {
     renderScreen([verdictMock()])
 

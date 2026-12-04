@@ -115,7 +115,7 @@ describe('LawAndOrderService', () => {
   })
 
   describe('getCourtCase', () => {
-    it('passes on the served and appeal summons flags', async () => {
+    it('passes on the served, appeal summons and appeal verdict flags', async () => {
       api.getCase.mockResolvedValue({
         caseId: 'case-1',
         data: {
@@ -125,6 +125,8 @@ describe('LawAndOrderService', () => {
           hasRulingBeenServed: false,
           hasAppealSummons: true,
           hasAppealSummonsBeenServed: true,
+          hasAppealVerdict: true,
+          hasAppealVerdictBeenServed: false,
           groups: [],
         },
       } as unknown as CaseResponse)
@@ -140,6 +142,8 @@ describe('LawAndOrderService', () => {
           hasVerdictBeenServed: false,
           hasAppealSummons: true,
           hasAppealSummonsBeenServed: true,
+          hasAppealVerdict: true,
+          hasAppealVerdictBeenServed: false,
         }),
       )
     })

@@ -2,15 +2,19 @@ import type { User } from '@island.is/auth-nest-tools'
 import {
   AlertMessageTypeEnum,
   AppealSummonsResponse,
+  AppealVerdictResponse,
+  ItemsTypeEnum,
   JudicialSystemSPClientService,
 } from '@island.is/clients/judicial-system-sp'
 import type { FormatMessage } from '@island.is/cms-translations'
 import { IntlService } from '@island.is/cms-translations'
 import type { Locale } from '@island.is/shared/types'
 import { isDefined } from '@island.is/shared/utils'
-import { Injectable, NotImplementedException } from '@nestjs/common'
+import { Injectable } from '@nestjs/common'
 import { PostAppealSummonsChoiceInput } from '../dto/postAppealSummonsChoiceInput'
 import {
+  mapAppealDecision,
+  mapAppealDecisionReverse,
   mapAppealSummonsChoiceLabel,
   mapAppealSummonsChoices,
   mapAppealSummonsChoiceToDto,
@@ -27,9 +31,6 @@ import {
 import { Lawyers } from '../models/law-and-order/lawyers.model'
 import { Verdict } from '../models/law-and-order/verdict.model'
 import { NAMESPACE } from '../types/constants'
-
-const AWAITING_CLIENT =
-  'Waiting for the Court of Appeals verdict endpoints in digital-mailbox-api'
 
 @Injectable()
 export class CourtOfAppealsService {
@@ -92,19 +93,53 @@ export class CourtOfAppealsService {
   }
 
   async getVerdict(
-    _user: User,
-    _caseId: string,
-    _locale: Locale,
+    user: User,
+    caseId: string,
+    locale: Locale,
   ): Promise<Verdict | null> {
-    throw new NotImplementedException(AWAITING_CLIENT)
+    const response = await this.api.getAppealVerdict(caseId, user, locale)
+
+    return response ? this.mapVerdict(response, locale) : null
   }
 
   async postVerdictAppealDecision(
-    _user: User,
-    _input: PostAppealDecisionInput,
-    _locale: Locale,
+    user: User,
+    input: PostAppealDecisionInput,
+    locale: Locale,
   ): Promise<Verdict | null> {
-    throw new NotImplementedException(AWAITING_CLIENT)
+    const response = await this.api.patchAppealVerdict(
+      input.caseId,
+      user,
+      locale,
+      mapAppealDecisionReverse(input.choice),
+    )
+
+    return response ? this.mapVerdict(response, locale) : null
+  }
+
+  private mapVerdict(
+    { caseId, title, subtitle, appealDecision, groups }: AppealVerdictResponse,
+    locale: Locale,
+  ): Verdict {
+    return {
+      // Keeps it apart from the district court verdict, which shares the type
+      cacheId: `${caseId}-court-of-appeals-${locale}`,
+      caseId,
+      title,
+      subtitle: subtitle ?? '',
+      appealDecision: mapAppealDecision(appealDecision),
+      canAppeal: groups.some((group) =>
+        group.items.some((item) => item.type === ItemsTypeEnum.RadioButton),
+      ),
+      groups: groups.map((group) => ({
+        ...group,
+        items: group.items.map((item) => ({
+          ...item,
+          type: mapItemTypes(item.type),
+          linkType: mapLinkTypes(item.linkType),
+        })),
+      })),
+    }
   }
 
   private mapAppealSummons(

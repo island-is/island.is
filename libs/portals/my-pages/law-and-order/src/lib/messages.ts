@@ -79,6 +79,14 @@ export const messages = defineMessages({
     id: 'sp.law-and-order:see-appeal-summons',
     defaultMessage: 'Sjá áfrýjunarstefnu',
   },
+  courtOfAppealsVerdict: {
+    id: 'sp.law-and-order:court-of-appeals-verdict',
+    defaultMessage: 'Niðurstaða Landsréttar',
+  },
+  openCourtOfAppealsVerdictInMailbox: {
+    id: 'sp.law-and-order:open-court-of-appeals-verdict-in-mailbox',
+    defaultMessage: 'Sjá dóm Landsréttar í pósthólfi',
+  },
   subpoenaNotFound: {
     id: 'sp.law-and-order:subpoena-not-found',
     defaultMessage: 'Fyrirkall fannst ekki',
