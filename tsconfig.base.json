@@ -429,6 +429,9 @@
       "@island.is/application/templates/district-commissioners/driving-license-additional": [
         "libs/application/templates/district-commissioners/driving-license-additional/src/index.ts"
       ],
+      "@island.is/application/templates/district-commissioners/driving-license-renewal-65": [
+        "libs/application/templates/district-commissioners/driving-license-renewal-65/src/index.ts"
+      ],
       "@island.is/application/templates/document-provider-onboarding": [
         "libs/application/templates/document-provider-onboarding/src/index.ts"
       ],

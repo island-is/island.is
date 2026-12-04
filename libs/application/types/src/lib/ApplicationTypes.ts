@@ -11,6 +11,7 @@ export enum ApplicationTypes {
   DRIVING_LEARNERS_PERMIT = 'DrivingLearnersPermit',
   DRIVING_LICENSE = 'DrivingLicense',
   DISTRICT_COMMISSIONER_DRIVING_LICENSE = 'DistrictCommissionerDrivingLicense',
+  DRIVING_LICENSE_RENEWAL_65 = 'DrivingLicenseRenewal65',
   DRIVING_ASSESSMENT_APPROVAL = 'DrivingAssessmentApproval',
   PARENTAL_LEAVE = 'ParentalLeave',
   PARENTAL_LEAVE_V2 = 'ParentalLeaveV2',
@@ -163,6 +164,10 @@ export const ApplicationConfigurations = {
   [ApplicationTypes.DISTRICT_COMMISSIONER_DRIVING_LICENSE]: {
     slug: 'okuskirteini-syslumadur',
     translation: ['dl.dc.application', 'uiForms.application'],
+  },
+  [ApplicationTypes.DRIVING_LICENSE_RENEWAL_65]: {
+    slug: 'endurnyjun',
+    translation: ['dlr65.application', 'uiForms.application'],
   },
   [ApplicationTypes.DRIVING_ASSESSMENT_APPROVAL]: {
     slug: 'akstursmat',
