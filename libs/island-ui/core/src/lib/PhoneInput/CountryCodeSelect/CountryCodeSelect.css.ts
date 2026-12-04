@@ -1,48 +1,22 @@
 import { style, globalStyle, styleVariants } from '@vanilla-extract/css'
 import { theme, themeUtils } from '@island.is/island-ui/theme'
-import { recipe } from '@vanilla-extract/recipes'
 import * as inputMixins from '../../Input/Input.mixins'
 import { wrapMedia } from '../../../utils/wrapMedia'
+import merge from 'lodash/merge'
+import omit from 'lodash/omit'
 
 export const wrapper = style({}, 'wrapper')
 export const wrapperColor = styleVariants(
   { blue: {}, white: {} },
   'wrapperColor',
 )
-export const valueContainer = recipe(
+export const valueContainer = style(
   {
-    base: {
-      paddingTop: theme.spacing[4],
-      paddingBottom: theme.spacing[2],
-      paddingLeft: 0,
-      marginLeft: 0,
-    },
-    variants: {
-      size: {
-        xs: {
-          paddingTop: 28,
-          ...themeUtils.responsiveStyle({
-            md: {
-              paddingTop: theme.spacing[4],
-            },
-          }),
-        },
-        sm: {},
-        md: {},
-      },
-    },
+    paddingLeft: 0,
+    marginLeft: 0,
   },
   'valueContainer',
 )
-
-export const valueContainerSmall = style({
-  paddingTop: theme.spacing[3],
-  ...themeUtils.responsiveStyle({
-    md: {
-      paddingTop: theme.spacing[3] + theme.spacing[1] / 2,
-    },
-  }),
-})
 
 export const optionFlag = style(
   {
@@ -94,30 +68,7 @@ export const hasError = style({})
 export const containerDisabled = style({
   backgroundColor: 'transparent',
 })
-export const container = style(
-  {
-    height: '100%',
-    ':before': {
-      content: '',
-      position: 'absolute',
-      top: 1,
-      right: 0,
-      width: 1,
-      bottom: 1,
-      backgroundColor: theme.color.blue200,
-    },
-  },
-  'container',
-)
-
-export const containerXS = style(
-  {
-    ':before': {
-      top: theme.spacing[3],
-    },
-  },
-  'container',
-)
+export const container = style({}, 'container')
 
 export const containerSizes = styleVariants(inputMixins.containerSizes)
 
@@ -125,29 +76,11 @@ globalStyle(`${wrapper} .country-code-select__control${container}`, {
   ...inputMixins.container,
   backgroundColor: 'transparent',
   boxShadow: 'inset 0 0 0 1px transparent',
-  width: '120px',
+  width: '100%',
+  paddingRight: theme.spacing[2],
   borderBottomRightRadius: 0,
   borderTopRightRadius: 0,
   border: 0,
-  ...themeUtils.responsiveStyle({
-    xl: {
-      width: '140px',
-    },
-  }),
-})
-globalStyle(
-  `${wrapper} .country-code-select__control--is-disabled${container}`,
-  {
-    width: '110px',
-    ...themeUtils.responsiveStyle({
-      xl: {
-        width: '110px',
-      },
-    }),
-  },
-)
-globalStyle(`${wrapper} .country-code-select__control${containerXS}`, {
-  width: '120px',
 })
 
 globalStyle(
@@ -177,21 +110,6 @@ globalStyle(`${wrapper}  .country-code-select__menu-list`, {
 export const icon = style({
   width: theme.spacing[3],
   height: theme.spacing[3],
-  ...themeUtils.responsiveStyle({
-    md: {
-      width: theme.spacing[4],
-      height: theme.spacing[4],
-    },
-  }),
-})
-
-export const iconExtraSmall = style({
-  ...themeUtils.responsiveStyle({
-    md: {
-      width: theme.spacing[3],
-      height: theme.spacing[3],
-    },
-  }),
 })
 
 export const label = style({
@@ -209,21 +127,30 @@ export const labelSizes = styleVariants({
   md: inputMixins.labelSizes.md,
 })
 export const singleValue = style(
-  {
+  merge({}, inputMixins.input, {
     marginLeft: 0,
     marginRight: 0,
     paddingRight: 0,
-    ...inputMixins.input,
     color: theme.color.dark400,
-  },
+    ...themeUtils.responsiveStyle({ md: { paddingRight: 0 } }),
+  }),
   'singleValue',
 )
 
 export const singleValueSizes = styleVariants(
   {
     xs: wrapMedia(inputMixins.inputSizes.xs, `${wrapper} &`),
-    sm: wrapMedia(inputMixins.inputSizes.sm, `${wrapper} &`),
-    md: wrapMedia(inputMixins.inputSizes.md, `${wrapper} &`),
+    sm: wrapMedia(
+      { ...inputMixins.inputSizes.sm, paddingLeft: theme.spacing[1] },
+      `${wrapper} &`,
+    ),
+    md: wrapMedia(
+      {
+        ...omit(inputMixins.inputSizes.md, 'padding'),
+        paddingLeft: theme.spacing[1],
+      },
+      `${wrapper} &`,
+    ),
   },
   'singleValue',
 )
@@ -232,14 +159,9 @@ export const indicatorsContainer = style(
     cursor: 'pointer',
     selectors: {
       [`${wrapper} &`]: {
-        height: '100%',
-        position: 'absolute',
-        right: theme.spacing[2],
-        top: 0,
-        bottom: 0,
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'center',
+        paddingLeft: theme.spacing[1],
         transition: 'transform .2s',
       },
     },
@@ -258,26 +180,6 @@ export const indicatorsContainerDisabled = style(
   },
   'indicatorsContainer',
 )
-
-export const indicatorContainerWithLabel = style(
-  {
-    selectors: {
-      [`${wrapper} &`]: {
-        top: theme.spacing[1],
-      },
-    },
-  },
-  'indicatorsContainer',
-)
-
-export const indicatorsContainerExtraSmall = style({
-  selectors: {
-    [`${wrapper} &`]: {
-      top: 12,
-      right: 12,
-    },
-  },
-})
 
 export const dropdownIndicator = style(
   {

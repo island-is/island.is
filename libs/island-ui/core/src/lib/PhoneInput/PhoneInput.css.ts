@@ -23,6 +23,9 @@ export const noLabel = style({})
 export const container = style({
   ...omit(inputMixins.container, 'backgroundColor'),
   boxSizing: 'border-box',
+  display: 'grid',
+  gridTemplateColumns: 'fit-content(50%) minmax(0, 1fr) auto',
+  alignItems: 'center',
   selectors: {
     [`&:hover:not(${containerDisabled})`]: inputMixins.containerHover,
   },
@@ -30,44 +33,65 @@ export const container = style({
 
 export const containerSizes = styleVariants(inputMixins.containerSizes)
 
-export const input = recipe({
-  base: {
-    ...inputMixins.input,
-    position: 'relative',
-    marginLeft: '120px',
-    '::placeholder': inputMixins.inputPlaceholder,
-    ':focus': inputMixins.inputFocus,
-    selectors: {
-      [`${noLabel} &::placeholder`]: {
-        color: theme.color.dark400,
-      },
-    },
-    ...themeUtils.responsiveStyle({
-      xl: {
-        marginLeft: '140px',
-      },
-    }),
-  },
-  variants: {
-    xs: {
-      true: {
-        ...themeUtils.responsiveStyle({
-          md: {
-            marginLeft: '120px',
-          },
-        }),
-      },
-    },
-  },
-})
-
-export const inputDisabled = style({
-  marginLeft: '110px',
+export const containerNoLabelMd = style({
+  paddingTop: 12,
+  paddingBottom: 12,
   ...themeUtils.responsiveStyle({
-    xl: {
-      marginLeft: '110px',
+    md: {
+      paddingTop: 11,
+      paddingBottom: 11,
     },
   }),
+})
+
+export const inlineLabel = style({
+  gridColumn: '1',
+  gridRow: '1',
+  paddingLeft: theme.spacing[1],
+  paddingRight: theme.spacing[1],
+})
+
+export const countryCell = style({
+  gridColumn: '1',
+  gridRow: '2',
+  display: 'flex',
+  flexDirection: 'column',
+  justifyContent: 'center',
+  alignItems: 'flex-start',
+  height: 0,
+})
+
+export const divider = style({
+  position: 'absolute',
+  gridColumn: '2',
+  top: 1,
+  bottom: 1,
+  left: 0,
+  width: 1,
+  backgroundColor: theme.color.blue200,
+  pointerEvents: 'none',
+})
+
+export const trailing = style({
+  gridColumn: '3',
+  gridRow: '2',
+  display: 'flex',
+  alignItems: 'center',
+  height: 0,
+})
+
+export const input = style({
+  ...inputMixins.input,
+  gridColumn: '2',
+  gridRow: '2',
+  position: 'relative',
+  '::placeholder': inputMixins.inputPlaceholder,
+  ':focus': inputMixins.inputFocus,
+  selectors: {
+    [`${noLabel} &::placeholder`]: {
+      color: theme.color.dark400,
+    },
+  },
 })
 
 export const inputSize = styleVariants(inputMixins.inputSizes)
@@ -132,6 +156,9 @@ export const label = recipe({
     },
     labelDisabledEmpty: {
       true: inputMixins.labelDisabledEmptyInput,
+    },
+    hasError: {
+      true: inputMixins.labelErrorState,
     },
   },
 })
