@@ -7,7 +7,6 @@ import {
   PhoneInput,
   Stack,
   Text,
-  useBreakpoint,
 } from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
@@ -18,23 +17,48 @@ import {
 } from '@island.is/portals/my-pages/core'
 import { Problem } from '@island.is/react-spa/shared'
 import { sharedMessages } from '@island.is/shared/translations'
+import { ReactNode } from 'react'
+import { MessageDescriptor } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
 import { educationOverviewMessages as om } from '../../lib/messages'
 import { EducationPaths } from '../../lib/paths'
-import * as styles from '../PrimarySchool/PrimarySchoolOverview/keyInfo/edit/editForm.css'
 import { KeyInfoSection } from '../PrimarySchool/PrimarySchoolOverview/keyInfo/KeyInfoSection'
 import { SectionError } from '../PrimarySchool/PrimarySchoolOverview/keyInfo/SectionError'
 import { EducationHistory } from './EducationHistory'
+import * as styles from './EducationOverview.css'
 import { toE164, useOwnContact } from './useOwnContact'
 
 export const EducationOverview = () => {
   useNamespaces(['sp.education-overview', 'sp.education-primary-school'])
   const { formatMessage, lang } = useLocale()
   const navigate = useNavigate()
-  const { sm } = useBreakpoint()
   const { contact, hasContact, loading, error } = useOwnContact()
 
   const goToEdit = () => navigate(EducationPaths.EducationOverviewContactEdit)
+
+  const withEdit = (input: ReactNode, editLabel: MessageDescriptor) => (
+    <Box
+      display="flex"
+      flexDirection={['column', 'column', 'column', 'row']}
+      columnGap={3}
+      rowGap={1}
+    >
+      <Box className={styles.contactField}>{input}</Box>
+      {hasContact && (
+        <Box className={styles.contactEdit}>
+          <Button
+            variant="text"
+            icon="pencil"
+            size="small"
+            onClick={goToEdit}
+            aria-label={formatMessage(editLabel)}
+          >
+            {formatMessage(sharedMessages.edit)}
+          </Button>
+        </Box>
+      )}
+    </Box>
+  )
 
   const renderContent = () => {
     if (loading) return <CardLoader />
@@ -56,21 +80,7 @@ export const EducationOverview = () => {
     const phone = toE164(contact.phone ?? '')
 
     return (
-      <KeyInfoSection
-        title={om.contactTitle}
-        action={
-          hasContact && (
-            <Button
-              variant="text"
-              icon="pencil"
-              size="small"
-              onClick={goToEdit}
-            >
-              {formatMessage(sm ? sharedMessages.edit : om.contactEditTitle)}
-            </Button>
-          )
-        }
-      >
+      <KeyInfoSection title={om.contactTitle}>
         <Text paddingBottom={2}>{formatMessage(om.contactDescription)}</Text>
         {!hasContact && (
           <Box paddingY={2}>
@@ -86,24 +96,30 @@ export const EducationOverview = () => {
             />
           </Box>
         )}
-        <Box className={styles.formContainer} paddingY={2}>
+        <Box paddingY={2}>
           <Stack space={3}>
-            <PhoneInput
-              name="overview-contact-phone"
-              size="xs"
-              locale={lang}
-              label={formatMessage(m.telNumber)}
-              value={phone ?? ''}
-              readOnly
-            />
-            <Input
-              name="overview-contact-email"
-              type="email"
-              size="xs"
-              label={formatMessage(m.email)}
-              value={contact.email ?? ''}
-              readOnly
-            />
+            {withEdit(
+              <PhoneInput
+                name="overview-contact-phone"
+                size="xs"
+                locale={lang}
+                label={formatMessage(m.telNumber)}
+                value={phone ?? ''}
+                readOnly
+              />,
+              om.editPhone,
+            )}
+            {withEdit(
+              <Input
+                name="overview-contact-email"
+                type="email"
+                size="xs"
+                label={formatMessage(m.email)}
+                value={contact.email ?? ''}
+                readOnly
+              />,
+              om.editEmail,
+            )}
           </Stack>
         </Box>
         <Box display="flex" alignItems="center" columnGap={1} paddingTop={2}>
