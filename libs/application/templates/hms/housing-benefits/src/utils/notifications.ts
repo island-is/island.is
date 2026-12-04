@@ -54,7 +54,7 @@ type NotificationApplication = {
 }
 
 /**
- * Address for the prune reminder's reason and the PRUNED HNIPP template.
+ * Address for the PRUNED HNIPP template.
  * Falls back to national registry when the rental contract has no property yet.
  */
 const getNotificationAddress = (
@@ -143,10 +143,7 @@ const applicantReminder = (
       },
       {
         key: 'reason',
-        message: {
-          ...m.miscMessages.pruneReminderReason,
-          values: { address: getNotificationAddress(application) },
-        },
+        message: m.miscMessages.pruneReminderReason,
       },
       {
         key: 'pruneDateIs',

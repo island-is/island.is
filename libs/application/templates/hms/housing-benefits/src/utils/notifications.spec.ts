@@ -40,19 +40,7 @@ describe('housing benefits scheduled notifications', () => {
   describe('getApplicantReminderScheduledNotifications', () => {
     it('should remind 5 days after entering the state and 5 days before pruning', () => {
       const configs = getApplicantReminderScheduledNotifications(
-        createHousingBenefitsApplication({
-          externalData: {
-            nationalRegistry: {
-              data: {
-                address: {
-                  streetAddress: 'Prófunargata 1',
-                  postalCode: '101',
-                  locality: 'Reykjavík',
-                },
-              },
-            },
-          } as unknown as Application['externalData'],
-        }),
+        createHousingBenefitsApplication(),
       )
 
       expect(configs).toHaveLength(2)
@@ -72,9 +60,6 @@ describe('housing benefits scheduled notifications', () => {
       expect(getArg(configs[0], 'pruneDateEn')).toEqual({
         key: 'pruneDateEn',
         value: '30/11/2026 at 10:00 AM',
-      })
-      expect(getArg(configs[0], 'reason')).toMatchObject({
-        message: { values: { address: 'Prófunargata 1, 101 Reykjavík' } },
       })
       expect(configs[1]).toMatchObject({
         template: 'HNIPP.AS.PRUNE.REMINDER',

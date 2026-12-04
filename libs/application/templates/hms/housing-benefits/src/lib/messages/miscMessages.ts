@@ -29,8 +29,7 @@ export const miscMessages = defineMessages({
   pruneReminderReason: {
     id: 'hb.application:misc.pruneReminderReason',
     defaultMessage:
-      'Umsóknin fyrir heimilisfangið {address} þarf að berast HMS innan 45 daga frá því að hún hófst.',
-    description:
-      'Reason in the prune reminder notification, with the rental address',
+      'Umsóknin þarf að berast HMS innan 45 daga frá því að hún hófst.',
+    description: 'Reason in the prune reminder notification',
   },
 })
