@@ -3,6 +3,12 @@ import { HomeApi } from '@island.is/clients/hms-rental-agreement'
 import { TemplateApiModuleActionProps } from '../../../../types'
 import { TemplateApiError } from '@island.is/nest/problem'
 import { RentalAgreementService } from './rental-agreement.service'
+import { fetchFinancialIndexationForMonths } from './utils/utils'
+
+jest.mock('./utils/utils', () => ({
+  ...jest.requireActual('./utils/utils'),
+  fetchFinancialIndexationForMonths: jest.fn(),
+}))
 
 describe('RentalAgreementService start date check', () => {
   const contractPost = jest.fn()
@@ -169,5 +175,67 @@ describe('RentalAgreementService start date check', () => {
       ),
     ).resolves.toBe(draftResult)
     expect(contractSendDraftPost).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('RentalAgreementService.consumerIndex', () => {
+  const service = new RentalAgreementService({} as HomeApi)
+  const fetchIndex = fetchFinancialIndexationForMonths as jest.Mock
+  const storedIndex = [{ month: '2027-01-01T00:00:00.000Z', value: '100' }]
+
+  const consumerIndex = (
+    externalData: ApplicationWithAttachments['externalData'] = {},
+  ) =>
+    service.consumerIndex({
+      application: { externalData },
+    } as TemplateApiModuleActionProps)
+
+  beforeEach(() => {
+    fetchIndex.mockReset()
+  })
+
+  it('returns the fetched index', async () => {
+    const fetched = [{ month: new Date(Date.UTC(2027, 1, 1)), value: '101' }]
+    fetchIndex.mockResolvedValue(fetched)
+
+    await expect(
+      consumerIndex({
+        consumerIndex: {
+          data: storedIndex,
+          date: new Date(),
+          status: 'success',
+        },
+      }),
+    ).resolves.toBe(fetched)
+  })
+
+  it('keeps the stored index when the fetch fails on going back to edit', async () => {
+    fetchIndex.mockRejectedValue(new Error('HTTP error! status: 429'))
+
+    await expect(
+      consumerIndex({
+        consumerIndex: {
+          data: storedIndex,
+          date: new Date(),
+          status: 'success',
+        },
+      }),
+    ).resolves.toEqual(storedIndex)
+  })
+
+  it.each([
+    ['no stored index', {}],
+    [
+      'a stored failure',
+      {
+        consumerIndex: { data: {}, date: new Date(), status: 'failure' },
+      },
+    ],
+  ])('fails when the fetch fails and there is %s', async (_, externalData) => {
+    fetchIndex.mockRejectedValue(new Error('HTTP error! status: 429'))
+
+    await expect(
+      consumerIndex(externalData as ApplicationWithAttachments['externalData']),
+    ).rejects.toThrow('429')
   })
 })

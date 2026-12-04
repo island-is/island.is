@@ -30,10 +30,29 @@ export class RentalAgreementService extends BaseTemplateApiService {
     return this.homeApi.withMiddleware(new AuthMiddleware(auth))
   }
 
-  async consumerIndex(): Promise<FinancialIndexationEntry[]> {
+  // Runs on every entry into DRAFT, and its result is stored even when the
+  // transition then fails. If Hagstofa fails when the applicant goes back
+  // from review to edit, keep the index the application already holds:
+  // otherwise the stored failure would leave the start date check at signing
+  // without it. A new draft holds none, so its entry fails as before.
+  async consumerIndex({
+    application,
+  }: TemplateApiModuleActionProps): Promise<FinancialIndexationEntry[]> {
     const months = listOfLastMonths()
 
-    return await fetchFinancialIndexationForMonths(months)
+    try {
+      return await fetchFinancialIndexationForMonths(months)
+    } catch (error) {
+      const stored = application.externalData?.consumerIndex
+      if (
+        stored?.status === 'success' &&
+        Array.isArray(stored.data) &&
+        stored.data.length > 0
+      ) {
+        return stored.data as FinancialIndexationEntry[]
+      }
+      throw error
+    }
   }
 
   // The data schema only sees the answers sent in each request, so the start
