@@ -13,8 +13,7 @@ export const medicalCertificate = {
       description: 'Medical certificate',
     },
     description: {
-      id:
-        'aosh.mlr.application:medicalCertificate.general.description#markdown',
+      id: 'aosh.mlr.application:medicalCertificate.general.description#markdown',
       defaultMessage:
         'Endurnýjun á réttindum krefst læknisvottorðs. Læknisvottorð má ekki vera eldra en 6 mánaða gamalt. Sjá nánar hér: [Vinnuvélaréttindi | Ísland.is](https://island.is/vinnuvelarettindi)',
       description:
