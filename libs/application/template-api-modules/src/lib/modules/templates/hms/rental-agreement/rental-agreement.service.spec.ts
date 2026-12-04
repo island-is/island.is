@@ -50,14 +50,27 @@ describe('RentalAgreementService.submitApplicationToHmsRentalService', () => {
   })
 
   it.each([
-    ['nested answer', { rentalPeriod: { startDate: '2027-01-01' } }],
+    [
+      'nested answer',
+      { rentalPeriod: { startDate: '2027-01-01' } },
+      ['2026-12-01T00:00:00.000Z'],
+    ],
     // A dotted key bypasses the data schema but is still read as the start date
-    ['dotted answer key', { 'rentalPeriod.startDate': '2027-06-01' }],
+    [
+      'dotted answer key',
+      { 'rentalPeriod.startDate': '2027-06-01' },
+      ['2026-12-01T00:00:00.000Z'],
+    ],
+    [
+      'start date the index has not reached',
+      { rentalPeriod: { startDate: '2026-12-20' } },
+      ['2026-11-01T00:00:00.000Z'],
+    ],
   ])(
     'rejects a start date past the latest published index month (%s) without calling HMS',
-    async (_, answers) => {
+    async (_, answers, months) => {
       await expect(
-        submit(answers, consumerIndex('2026-12-01T00:00:00.000Z')),
+        submit(answers, consumerIndex(...months)),
       ).rejects.toBeInstanceOf(TemplateApiError)
       expect(contractPost).not.toHaveBeenCalled()
     },
