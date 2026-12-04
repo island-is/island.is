@@ -110,12 +110,19 @@ const renderField = (
 }
 
 it('displays a populated national ID and name without another lookup', async () => {
-  const { onSubmit } = renderField(undefined, false, 'onBlur', false, undefined, [
-    {
-      displayMetadata: {},
-      json: { nationalId: '0101302399', name: 'Test Person' },
-    },
-  ])
+  const { onSubmit } = renderField(
+    undefined,
+    false,
+    'onBlur',
+    false,
+    undefined,
+    [
+      {
+        displayMetadata: {},
+        json: { nationalId: '0101302399', name: 'Test Person' },
+      },
+    ],
+  )
   expect(screen.getByDisplayValue('010130-2399')).toBeTruthy()
   expect(screen.getByDisplayValue('Test Person')).toBeTruthy()
   expect(screen.queryByTestId('loading-dots')).toBeNull()

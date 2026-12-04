@@ -60,14 +60,13 @@ export const Summary = ({ state }: Props) => {
           if (field.fieldType === FieldTypesEnum.MESSAGE) continue
           if (!field.isRequired) continue
 
-          const valueCount =
-            field.values?.some(
-              (value) => value?.displayMetadata != null,
-            )
-              ? field.values.length
-              : field.isPartOfMultiset === false
-              ? 1
-              : Math.max(multisetValueCount, field.values?.length ?? 0)
+          const valueCount = field.values?.some(
+            (value) => value?.displayMetadata != null,
+          )
+            ? field.values.length
+            : field.isPartOfMultiset === false
+            ? 1
+            : Math.max(multisetValueCount, field.values?.length ?? 0)
 
           for (let valueIndex = 0; valueIndex < valueCount; valueIndex++) {
             if (
