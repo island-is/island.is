@@ -36,7 +36,7 @@ export default defineConfig({
     }),
     injectDevSiEnvironment(),
     emitIndexSrcHtml(),
-    emitNavigationJson(workspaceRoot),
+    emitNavigationJson(__dirname),
     redirectToBase('/minarsidur/'),
     staticAssetsDir(join(__dirname, 'src/assets'), '/minarsidur/assets/'),
   ],

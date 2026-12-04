@@ -65,10 +65,6 @@ Each module exports its navigation items from `src/lib/navigation.ts`, and the m
 
 Each module implements its own routes (see above). Routes should only be returned if available to the session scope. Items will be rendered into the navigation if a route has been declared for it.
 
-#### Feature flags and navigation.json
-
-Gate a whole module with `featureFlag: Features.x` on the `PortalModule`, and a single page with `key: Features.x` on its top-level route, kept in `routes()`/`companyRoutes()` or a local route array or function they use. The build reads these from source into `/minarsidur/navigation.json`, which feeds the My Pages page list in Notion, and fails with the file and line on any other form.
-
 ### Configuring route search behaviour
 
 Each module is automatically added to the search index, except for modules hidden from navigation or are inaccessible for the user. The currently active route is also filtered out. Each route can opt out of being indexed by setting the `searchHide` property to `true`.
