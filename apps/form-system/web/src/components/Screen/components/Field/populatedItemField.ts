@@ -16,7 +16,10 @@ export function populatedItemField(
 
   return {
     ...field,
-    name: metadata.label ? { is: '', en: '', ...metadata.label } : field.name,
+    name:
+      metadata.label?.is?.trim() || metadata.label?.en?.trim()
+        ? { is: '', en: '', ...metadata.label }
+        : field.name,
     tooltip: metadata.tooltip ?? field.tooltip ?? null,
     fieldSettings: {
       ...field.fieldSettings,

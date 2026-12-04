@@ -35,7 +35,7 @@ jest.mock('@island.is/island-ui/core', () => ({
   GridRow: ({ children }: { children: ReactNode }) => <>{children}</>,
   Stack: ({ children }: { children: ReactNode }) => <>{children}</>,
   Box: ({ children }: { children: ReactNode }) => <>{children}</>,
-  LoadingDots: () => null,
+  LoadingDots: () => <div data-testid="asset-loading" />,
   SkeletonLoader: () => <div data-testid="asset-skeleton" />,
   Select: ({
     label,
@@ -95,8 +95,10 @@ const suppliedOptions = [
 ]
 const ProvidedOptionsForm = ({
   options,
+  isRequired = false,
 }: {
   options?: FormSystemPopulationOption[]
+  isRequired?: boolean
 }) => {
   const methods = useForm()
   return (
@@ -105,6 +107,7 @@ const ProvidedOptionsForm = ({
         item={{
           id: 'asset',
           name: { is: 'Asset' },
+          isRequired,
           fieldSettings: { isDropdown: true },
           values: [
             { json: { propertyNumber: '1234567', address: 'Saved address' } },
@@ -112,6 +115,12 @@ const ProvidedOptionsForm = ({
         }}
         populatedOptions={options}
       />
+      <output data-testid="property-error">
+        {
+          methods.getFieldState('asset.0_propertyNumber', methods.formState)
+            .error?.type
+        }
+      </output>
     </FormProvider>
   )
 }
@@ -154,7 +163,7 @@ it('cancels regular list loading and pagination when supplied options arrive, re
   expect(mockQuery).toHaveBeenCalledTimes(2)
 })
 
-it('clears a prior property-list failure so supplied options can initialize the selected label', async () => {
+it('revalidates a restored supplied selection after list failure while preserving required checks', async () => {
   const error = new Error('Property list unavailable')
   const log = jest.spyOn(console, 'error').mockImplementation(() => undefined)
   try {
@@ -167,6 +176,9 @@ it('clears a prior property-list failure so supplied options can initialize the 
       ),
     )
     await screen.findByRole('combobox')
+    await waitFor(() =>
+      expect(screen.getByTestId('property-error').textContent).toBe('validate'),
+    )
     await act(async () => {
       rerender(<ProvidedOptionsForm options={suppliedOptions} />)
     })
@@ -176,9 +188,95 @@ it('clears a prior property-list failure so supplied options can initialize the 
     )
     expect(mockQuery).toHaveBeenCalledTimes(1)
     expect(screen.queryByTestId('asset-skeleton')).toBeNull()
+    await waitFor(() =>
+      expect(screen.getByTestId('property-error').textContent).toBe(''),
+    )
+    rerender(
+      <ProvidedOptionsForm options={suppliedOptions} isRequired={true} />,
+    )
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: '' },
+    })
+    await waitFor(() =>
+      expect(screen.getByTestId('property-error').textContent).toBe('required'),
+    )
   } finally {
     log.mockRestore()
   }
+})
+
+it('invalidates a pending property lookup when selecting a supplied option', async () => {
+  const dispatch = jest.fn()
+  const oldProperty = {
+    data: {
+      assetsDetail: {
+        propertyNumber: '7654321',
+        defaultAddress: { display: 'Old address' },
+      },
+    },
+  }
+  let resolve: ((value: typeof oldProperty) => void) | undefined
+  mockQuery.mockReturnValueOnce(
+    new Promise<typeof oldProperty>((done) => {
+      resolve = done
+    }),
+  )
+  const Form = ({ options }: { options?: FormSystemPopulationOption[] }) => {
+    const methods = useForm()
+    return (
+      <FormProvider {...methods}>
+        <RealEstate
+          item={{
+            id: 'asset',
+            name: { is: 'Asset' },
+            fieldSettings: { isDropdown: true },
+            list: [
+              {
+                id: 'ordinary',
+                value: '7654321',
+                label: { is: 'Ordinary property' },
+              },
+            ],
+            values: [{ json: {} }],
+          }}
+          populatedOptions={options}
+          dispatch={dispatch}
+        />
+      </FormProvider>
+    )
+  }
+  const { rerender } = render(<Form />)
+  fireEvent.change(screen.getByRole('combobox'), {
+    target: { value: 'Ordinary property' },
+  })
+  expect(mockQuery).toHaveBeenCalledTimes(1)
+  expect(screen.getByTestId('asset-loading')).toBeTruthy()
+  rerender(<Form options={suppliedOptions} />)
+  fireEvent.change(screen.getByRole('combobox'), {
+    target: { value: 'Supplied property' },
+  })
+  expect(screen.queryByTestId('asset-loading')).toBeNull()
+  await act(async () => {
+    if (!resolve) throw new Error('Missing pending property lookup')
+    resolve(oldProperty)
+  })
+  expect(screen.getByRole('combobox')).toHaveProperty(
+    'value',
+    'Supplied property',
+  )
+  expect(screen.getByDisplayValue('Supplied address')).toBeTruthy()
+  expect(screen.queryByDisplayValue('Old address')).toBeNull()
+  expect(dispatch).toHaveBeenLastCalledWith({
+    type: 'SET_ASSET_VALUE',
+    payload: {
+      id: 'asset',
+      valueIndex: 0,
+      propertyNumber: '1234567',
+      address: 'Supplied address',
+      postalCode: '',
+      municipality: '',
+    },
+  })
 })
 
 it('updates supplied option and selected form labels when the language changes without changing the saved property', async () => {
@@ -318,7 +416,7 @@ it.each(['VEHICLE', 'REAL_ESTATE'])(
 
 it.each([false, true])(
   'renders both populated real-estate rows with their own values (dropdown: %s)',
-  (isDropdown) => {
+  async (isDropdown) => {
     const item: FormSystemField = {
       id: 'asset',
       fieldType: FieldTypesEnum.ASSETS,
@@ -348,7 +446,9 @@ it.each([false, true])(
         </FormProvider>
       )
     }
-    render(<Form />)
+    await act(async () => {
+      render(<Form />)
+    })
 
     expect(screen.getByDisplayValue('First address')).toBeTruthy()
     expect(screen.getByDisplayValue('Second address')).toBeTruthy()

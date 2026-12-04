@@ -518,7 +518,7 @@ export const RealEstate = ({
 
     if (initial) {
       setSelectedOption(initial)
-      setValue(propertyNumberField, initial.label)
+      setValue(propertyNumberField, initial.label, { shouldValidate: true })
     }
   }, [
     shouldFetch,
@@ -614,6 +614,8 @@ export const RealEstate = ({
               setSelectedOption(option ?? undefined)
 
               if (providedOptions) {
+                propertyRequestId.current += 1
+                setSearchLoading(false)
                 const property = providedOptions.find(
                   (entry) => entry.value.value === propertyNumber,
                 )?.property

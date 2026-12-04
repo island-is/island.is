@@ -12,7 +12,9 @@ Populated messages retain their configured URL button beneath the populated
 content when `fieldSettings.hasLink` is enabled.
 Populated fields render every value, including values without item metadata.
 Within a multiset group they render only that group's value. Item metadata
-without a label retains the configured field name.
+without non-whitespace label text in either language retains the configured
+field name, even when the item has a tooltip. A label with text in only one
+language still overrides the configured name.
 Those values retain the field's labels; an item tooltip takes precedence over
 the field tooltip, which is used when the item omits one.
 Live screen population errors show two recovery bullets: reload the page or try
@@ -114,8 +116,11 @@ their existing desktop column layout.
 Supplied real-estate options and the selected label follow the active language
 without changing the saved property number.
 When supplied options arrive, ordinary property-list loading is cancelled and
-previous list-fetch failures are cleared. Removing supplied options restores the
-ordinary list-fetch path.
+previous list-fetch failures are cleared. Restoring a supplied selection
+revalidates the property-number field without bypassing required-field checks.
+Selecting a supplied option also invalidates pending property lookups, so their
+responses cannot overwrite the selection. Removing supplied options restores
+the ordinary list-fetch path.
 
 ## Preview mock data
 

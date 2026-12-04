@@ -9,24 +9,41 @@ const field: FormSystemField = {
 }
 
 it.each([
-  {},
-  {
-    label: { is: '', en: ' ' },
-    subLabel: { is: '\n' },
-    tooltip: { en: '' },
+  [{}, {}],
+  [
+    {
+      label: { is: '', en: ' ' },
+      subLabel: { is: '\n' },
+      tooltip: { en: '' },
+    },
+    {},
+  ],
+  [
+    {
+      label: { is: '', en: ' ' },
+      tooltip: { is: 'Item tooltip' },
+    },
+    { tooltip: { is: 'Item tooltip' }, fieldSettings: { subLabel: null } },
+  ],
+])(
+  'uses the field name when item metadata has no label text',
+  (metadata, overrides) => {
+    const item = { ...field, values: [{ displayMetadata: metadata }] }
+    expect(populatedItemField(item, 0)).toEqual({ ...item, ...overrides })
   },
-])('uses the field text when item metadata has no display text', (metadata) => {
-  const item = { ...field, values: [{ displayMetadata: metadata }] }
-  expect(populatedItemField(item, 0)).toEqual(item)
-})
+)
 
-it('falls back to the field tooltip when item metadata omits it', () => {
+it.each([
+  { en: 'Item label' },
+  { is: 'Item label' },
+  { is: ' ', en: 'Item label' },
+])('uses a single-language item label and the field tooltip', (label) => {
   const item = {
     ...field,
-    values: [{ displayMetadata: { label: { en: 'Item label' } } }],
+    values: [{ displayMetadata: { label } }],
   }
   expect(populatedItemField(item, 0)).toMatchObject({
-    name: { is: '', en: 'Item label' },
+    name: { is: '', en: '', ...label },
     tooltip: field.tooltip,
     fieldSettings: { subLabel: null },
   })
