@@ -7,16 +7,21 @@ import {
 } from './utils'
 
 describe('parseConsumerIndexMonth', () => {
-  it('reads the month from the stored UTC instant, not the local one', () => {
-    const month = parseConsumerIndexMonth('2027-01-01T00:00:00.000Z')
-
-    expect(month?.getFullYear()).toBe(2027)
-    expect(month?.getMonth()).toBe(0)
-    expect(month?.getDate()).toBe(1)
+  // Its timezone case is in utils.timezone.spec.ts
+  it('reads the month from the stored instant', () => {
+    expect(parseConsumerIndexMonth('2027-01-01T00:00:00.000Z')).toEqual(
+      new Date(2027, 0, 1),
+    )
   })
 
   it('returns undefined for an unparseable month', () => {
     expect(parseConsumerIndexMonth('not-a-month')).toBeUndefined()
+  })
+
+  it('returns undefined for a month that is not a string', () => {
+    expect(parseConsumerIndexMonth(undefined)).toBeUndefined()
+    expect(parseConsumerIndexMonth(null)).toBeUndefined()
+    expect(parseConsumerIndexMonth(202701)).toBeUndefined()
   })
 })
 
@@ -26,7 +31,7 @@ describe('rental period start date ceiling', () => {
     new Date(year, month, day).toISOString()
 
   const consumerIndex = (...months: Date[]): ExternalData =>
-    ({
+    (({
       consumerIndex: {
         data: months.map((month) => ({
           month: new Date(
@@ -37,7 +42,7 @@ describe('rental period start date ceiling', () => {
         date: now,
         status: 'success',
       },
-    } as unknown as ExternalData)
+    } as unknown) as ExternalData)
 
   describe('getLatestRentalPeriodStartDate', () => {
     it('falls back to the end of next month without consumer index data', () => {
@@ -71,6 +76,38 @@ describe('rental period start date ceiling', () => {
           now,
         ),
       ).toEqual(new Date(2027, 0, 31))
+    })
+
+    it('ignores the data of a failed index fetch', () => {
+      const failed = ({
+        consumerIndex: {
+          ...consumerIndex(new Date(2027, 0, 1)).consumerIndex,
+          status: 'failure',
+        },
+      } as unknown) as ExternalData
+
+      expect(getLatestRentalPeriodStartDate(failed, now)).toEqual(
+        new Date(2026, 11, 31),
+      )
+    })
+
+    it('skips index entries without a readable month', () => {
+      const index = consumerIndex(new Date(2027, 0, 1))
+      const withBadEntries = ({
+        consumerIndex: {
+          ...index.consumerIndex,
+          data: [
+            null,
+            { value: '100' },
+            { month: 202702, value: '100' },
+            ...(index.consumerIndex.data as unknown[]),
+          ],
+        },
+      } as unknown) as ExternalData
+
+      expect(getLatestRentalPeriodStartDate(withBadEntries, now)).toEqual(
+        new Date(2027, 0, 31),
+      )
     })
   })
 

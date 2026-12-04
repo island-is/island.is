@@ -33,7 +33,9 @@ export const EARLIEST_RENTAL_PERIOD_START_DATE = new Date(2023, 0, 1)
 export const GUARANTEED_RENTAL_PERIOD_START_MONTHS_AHEAD = 1
 export const MAX_RENTAL_PERIOD_START_MONTHS_AHEAD = 2
 
-export const parseConsumerIndexMonth = (month: string): Date | undefined => {
+export const parseConsumerIndexMonth = (month: unknown): Date | undefined => {
+  if (typeof month !== 'string') return undefined
+
   if (month.includes('T')) {
     const parsed = new Date(month)
     return isFinite(parsed.getTime())
@@ -50,12 +52,14 @@ export const parseConsumerIndexMonth = (month: string): Date | undefined => {
 export const getLatestPublishedIndexMonth = (
   externalData?: ExternalData,
 ): Date | undefined => {
-  const consumerIndex = externalData?.consumerIndex?.data
+  if (externalData?.consumerIndex?.status !== 'success') return undefined
+
+  const consumerIndex = externalData.consumerIndex.data
 
   if (!Array.isArray(consumerIndex)) return undefined
 
-  return (consumerIndex as ConsumerIndexItem[])
-    .map(({ month }) => parseConsumerIndexMonth(month))
+  return (consumerIndex as Array<ConsumerIndexItem | null | undefined>)
+    .map((item) => parseConsumerIndexMonth(item?.month))
     .filter((month): month is Date => month !== undefined)
     .reduce<Date | undefined>(
       (latest, month) => (!latest || month > latest ? month : latest),
@@ -90,7 +94,7 @@ export const isRentalPeriodStartDateTooFarAhead = (
   now: Date = new Date(),
 ) => {
   if (!startDate) return false
-  const start = new Date(startDate)
+  const start = parseISO(startDate)
   return (
     isFinite(start.getTime()) &&
     startOfDay(start) > getLatestRentalPeriodStartDate(externalData, now)
@@ -102,7 +106,7 @@ export const isRentalPeriodStartDateBeyondCeiling = (
   now: Date = new Date(),
 ) => {
   if (!startDate) return false
-  const start = new Date(startDate)
+  const start = parseISO(startDate)
   const ceiling = startOfDay(
     endOfMonth(addMonths(now, MAX_RENTAL_PERIOD_START_MONTHS_AHEAD)),
   )
