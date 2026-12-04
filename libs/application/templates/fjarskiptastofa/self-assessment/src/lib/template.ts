@@ -11,6 +11,7 @@ import {
   defineTemplateApi,
 } from '@island.is/application/types'
 import { AuthDelegationType } from '@island.is/shared/types'
+import { ApiScope } from '@island.is/auth/scopes'
 import { CodeOwners } from '@island.is/shared/constants'
 import { Features } from '@island.is/feature-flags'
 import {
@@ -55,7 +56,11 @@ const template: ApplicationTemplate<
     {
       type: AuthDelegationType.ProcurationHolder,
     },
+    {
+      type: AuthDelegationType.Custom,
+    },
   ],
+  requiredScopes: [ApiScope.fjarskiptastofa],
   allowMultipleApplicationsInDraft: false,
   stateMachineConfig: {
     initial: States.PREREQUISITES,

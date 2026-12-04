@@ -29,6 +29,7 @@ export const applicationSystemScopes = [
   ApiScope.directorateOfEquality,
   ApiScope.directorateOfEqualitySalary,
   ApiScope.fjsDebts,
+  ApiScope.fjarskiptastofa,
   ApplicationScope.read,
   ApplicationScope.write,
   AuthScope.actorDelegations,

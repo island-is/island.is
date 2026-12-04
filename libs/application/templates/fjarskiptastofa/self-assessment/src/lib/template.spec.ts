@@ -8,6 +8,8 @@ import {
   FormValue,
 } from '@island.is/application/types'
 import { createNationalId } from '@island.is/testing/fixtures'
+import { AuthDelegationType } from '@island.is/shared/types'
+import { ApiScope } from '@island.is/auth/scopes'
 import {
   IS_REGULATED_EXTERNAL_DATA_ID,
   Roles,
@@ -166,6 +168,28 @@ describe('Fjarskiptastofa self-assessment template', () => {
       if (lifecycle?.shouldBePruned === true) {
         expect(lifecycle.whenToPrune).toBe(4 * 3600 * 1000)
       }
+    })
+  })
+
+  describe('delegations', () => {
+    const allowedTypes = template.allowedDelegations?.map(
+      (delegation) => delegation.type,
+    )
+
+    it('should let procuration holders act for the company', () => {
+      expect(allowedTypes).toContain(AuthDelegationType.ProcurationHolder)
+    })
+
+    it('should let the company hand the assessment to someone through a custom delegation', () => {
+      expect(allowedTypes).toContain(AuthDelegationType.Custom)
+    })
+
+    it('should not allow any other delegation type', () => {
+      expect(allowedTypes).toHaveLength(2)
+    })
+
+    it('should require the fjarskiptastofa scope, without which the access service refuses every custom delegation', () => {
+      expect(template.requiredScopes).toEqual([ApiScope.fjarskiptastofa])
     })
   })
 

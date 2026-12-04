@@ -20,6 +20,14 @@ X-Road, and gets a preliminary scoring back on screen and as a downloadable PDF.
   companies (`mapUserToRole`).
 - Actors acting on a company's behalf through procuration
   (`AuthDelegationType.ProcurationHolder`).
+- Actors the company has given a custom delegation (umboð) to
+  (`AuthDelegationType.Custom`). A custom delegation only grants access when it
+  covers the `@island.is/applications/fjarskiptastofa` scope, which is what
+  `requiredScopes` in the template checks. The scope is seeded in
+  `libs/auth-api-lib/seeders/data/scope-fjarskiptastofa.ts` with
+  `delegation.custom: true`, which is what makes it selectable under
+  Aðgangsstýring on Mínar síður. Without that scope the company has nothing to
+  delegate and the application system refuses the delegation outright.
 - Only one draft at a time (`allowMultipleApplicationsInDraft: false`).
 
 On top of that, Fjarskiptastofa decides who is actually eligible: the company
@@ -123,6 +131,9 @@ response body logging and strips `problem+json` bodies out of log entries
 - `AccordionItem` in `island-ui/core` gained optional `checkmark`, `tooltip` and
   `statusPill` props, used by the question accordion.
 - `pruneAfterHours` was added to `@island.is/application/core`.
+- `ApiScope.fjarskiptastofa` (`@island.is/applications/fjarskiptastofa`) was
+  added to `@island.is/auth/scopes` and to `applicationSystemScopes`, and seeded
+  in `libs/auth-api-lib/seeders/data/scope-fjarskiptastofa.ts`.
 
 ## Test data
 
@@ -148,6 +159,11 @@ company both gervimenn can act for, so it is the easier starting point.
 Logging in as a person with no company delegation is worth a look too: that is
 the `notAllowed` role, which shows the "this application is for companies"
 screen instead.
+
+To check the custom-delegation path, log in as the company (through
+procuration), go to Mínar síður → Aðgangsstýring, give another gervimaður an
+umboð that includes Fjarskiptastofa, then log in as that person and switch to
+the company's delegation.
 
 ## Running unit tests
 
