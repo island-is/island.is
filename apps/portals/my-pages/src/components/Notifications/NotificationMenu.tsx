@@ -6,19 +6,21 @@ import {
   Hidden,
   Icon,
   ModalBase,
+  Stack,
   Text,
 } from '@island.is/island-ui/core'
 import { LinkResolver } from '@island.is/portals/my-pages/core'
 import {
   GetUserNotificationsOverviewQuery,
   InformationPaths,
+  NotificationLine,
 } from '@island.is/portals/my-pages/information'
 import { sharedMessages } from '@island.is/shared/translations'
 import { useLocale } from '@island.is/localization'
 import { theme } from '@island.is/island-ui/theme'
 import { useWindowSize } from 'react-use'
 import { m } from '@island.is/portals/my-pages/core'
-import NotificationLine from './NotificationLine'
+import LegacyNotificationLine from './NotificationLine'
 import cn from 'classnames'
 import * as styles from './Notifications.css'
 import * as mStyles from '../Sidemenu/Sidemenu.css'
@@ -29,12 +31,14 @@ interface Props {
   sideMenuOpen: boolean
   rightPosition?: number
   data?: GetUserNotificationsOverviewQuery
+  isNewNotificationLineEnabled: boolean
 }
 const NotificationMenu = ({
   closeNotificationMenu,
   sideMenuOpen,
   rightPosition,
   data,
+  isNewNotificationLineEnabled,
 }: Props): ReactElement | null => {
   const { formatMessage } = useLocale()
   const { width } = useWindowSize()
@@ -45,6 +49,20 @@ const NotificationMenu = ({
   const onClose = () => {
     closeNotificationMenu()
   }
+
+  const Line = isNewNotificationLineEnabled
+    ? NotificationLine
+    : LegacyNotificationLine
+  const notificationLines = (data?.userNotificationsOverview?.data ?? []).map(
+    (item) => (
+      <Line
+        key={item.notificationId}
+        id={item.id}
+        onClickCallback={onClose}
+        data={item}
+      />
+    ),
+  )
 
   const content = (
     <Box display="flex" justifyContent="flexEnd">
@@ -98,14 +116,11 @@ const NotificationMenu = ({
             <Text variant="h4">{formatMessage(m.notifications)}</Text>
           </Box>
           <Box className={styles.navWrapper}>
-            {(data?.userNotificationsOverview?.data ?? []).map((item, i) => (
-              <NotificationLine
-                key={item.metadata.created ?? i}
-                id={item.id}
-                onClickCallback={onClose}
-                data={item}
-              />
-            ))}
+            {isNewNotificationLineEnabled ? (
+              <Stack space={1}>{notificationLines}</Stack>
+            ) : (
+              notificationLines
+            )}
             <Box
               paddingTop={3}
               paddingBottom={2}
