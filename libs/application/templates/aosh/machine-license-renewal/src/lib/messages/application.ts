@@ -32,18 +32,4 @@ export const application = defineMessages({
     description:
       'The application is being processed by the Administration of Occupational Safety and Health.',
   },
-  pendingActionApprovedDescription: {
-    id: 'aosh.mlr.application:pendingActionApprovedDescription',
-    defaultMessage:
-      'Vinnueftirlitið hefur samþykkt umsóknina og endurnýjað réttindin.',
-    description:
-      'The Administration of Occupational Safety and Health has approved the application and renewed the rights.',
-  },
-  pendingActionRejectedDescription: {
-    id: 'aosh.mlr.application:pendingActionRejectedDescription',
-    defaultMessage:
-      'Vinnueftirlitið hefur hafnað umsókninni og mun hafa samband við þig.',
-    description:
-      'The Administration of Occupational Safety and Health has rejected the application and will contact you.',
-  },
 })

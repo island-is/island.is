@@ -228,11 +228,6 @@ const template: ApplicationTemplate<
               label: applicationMessages.actionCardApproved,
               variant: 'mint',
             },
-            pendingAction: {
-              title: coreHistoryMessages.applicationApproved,
-              content: applicationMessages.pendingActionApprovedDescription,
-              displayStatus: 'success',
-            },
           },
           roles: [
             {
@@ -256,11 +251,6 @@ const template: ApplicationTemplate<
             tag: {
               label: applicationMessages.actionCardRejected,
               variant: 'red',
-            },
-            pendingAction: {
-              title: coreHistoryMessages.applicationRejected,
-              content: applicationMessages.pendingActionRejectedDescription,
-              displayStatus: 'error',
             },
           },
           roles: [
