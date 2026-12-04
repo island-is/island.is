@@ -62,8 +62,16 @@ export class SpeechTherapyWaitingListRegistrationService extends BaseTemplateApi
     return childrenAwaitingApproval
   }
 
-  // 404: the child is not on the waiting list.
-  // 403: the child is on the waiting list but the user is not its guardian.
+  // Sjúkratryggingar return 404 when the child has no entry awaiting approval
+  // (not on the list, or already answered) and 403 when the user is not the
+  // child's guardian.
+  private isNotAwaitingApproval(error: unknown) {
+    return (
+      error instanceof FetchError &&
+      (error.status === 404 || error.status === 403)
+    )
+  }
+
   private async isAwaitingApproval(childNationalId: string, auth: User) {
     try {
       await this.digitalIcelandApiWithAuth(
@@ -73,18 +81,16 @@ export class SpeechTherapyWaitingListRegistrationService extends BaseTemplateApi
       })
       return true
     } catch (error) {
-      if (
-        error instanceof FetchError &&
-        (error.status === 404 || error.status === 403)
-      ) {
+      if (this.isNotAwaitingApproval(error)) {
         return false
       }
       throw error
     }
   }
 
-  // Choosing a language and a location is required, so an empty list from
-  // Sjúkratryggingar would leave the applicant stuck in the draft.
+  // Accepting requires a language and a location, and declining requires a
+  // reason, so an empty list from Sjúkratryggingar would leave the applicant
+  // stuck in the draft.
   private throwIfEmpty<T>(options: T[], summary: StaticText): T[] {
     if (options.length === 0) {
       throw new TemplateApiError(
@@ -94,6 +100,19 @@ export class SpeechTherapyWaitingListRegistrationService extends BaseTemplateApi
     }
 
     return options
+  }
+
+  private throwSubmitError(error: unknown): never {
+    if (this.isNotAwaitingApproval(error)) {
+      throw new TemplateApiError(
+        {
+          title: errorMessages.notAwaitingApprovalTitle,
+          summary: errorMessages.notAwaitingApprovalSummary,
+        },
+        400,
+      )
+    }
+    throw error
   }
 
   async getLanguages({ auth }: TemplateApiModuleActionProps) {
@@ -119,9 +138,12 @@ export class SpeechTherapyWaitingListRegistrationService extends BaseTemplateApi
   }
 
   async getRejectionReasons({ auth }: TemplateApiModuleActionProps) {
-    return this.digitalIcelandApiWithAuth(
-      auth,
-    ).getV1DigitalIcelandRejectionReasons()
+    return this.throwIfEmpty(
+      await this.digitalIcelandApiWithAuth(
+        auth,
+      ).getV1DigitalIcelandRejectionReasons(),
+      errorMessages.rejectionReasonsUnavailableSummary,
+    )
   }
 
   async sendApplication({ auth, application }: TemplateApiModuleActionProps) {
@@ -150,10 +172,12 @@ export class SpeechTherapyWaitingListRegistrationService extends BaseTemplateApi
         throw new Error('Missing languages or locations')
       }
 
-      await api.putV1DigitalIcelandEntriesKennitala({
-        kennitala: child.nationalId,
-        updateWaitingListEntryRequestModel,
-      })
+      await api
+        .putV1DigitalIcelandEntriesKennitala({
+          kennitala: child.nationalId,
+          updateWaitingListEntryRequestModel,
+        })
+        .catch((error) => this.throwSubmitError(error))
     } else if (waitingListConsent === NO) {
       const waitingListEntryRejectRequestModel =
         transformApplicationToRejectWaitingListEntry(application)
@@ -165,10 +189,12 @@ export class SpeechTherapyWaitingListRegistrationService extends BaseTemplateApi
         throw new Error('Missing or invalid decline reason')
       }
 
-      await api.putV1DigitalIcelandEntriesKennitalaReject({
-        kennitala: child.nationalId,
-        waitingListEntryRejectRequestModel,
-      })
+      await api
+        .putV1DigitalIcelandEntriesKennitalaReject({
+          kennitala: child.nationalId,
+          waitingListEntryRejectRequestModel,
+        })
+        .catch((error) => this.throwSubmitError(error))
     } else {
       throw new Error('Missing waiting list consent')
     }

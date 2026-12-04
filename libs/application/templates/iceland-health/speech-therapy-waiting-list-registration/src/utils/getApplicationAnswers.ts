@@ -2,14 +2,7 @@ import { getValueViaPath, YesOrNo } from '@island.is/application/core'
 import { FormValue } from '@island.is/application/types'
 
 export const getApplicationAnswers = (answers: FormValue) => {
-  const selectedChildNationalId = getValueViaPath<string>(
-    answers,
-    'childNationalId',
-  )
-
-  const childName = getValueViaPath<string>(answers, 'child.name')
-
-  const childNationalId = getValueViaPath<string>(answers, 'child.nationalId')
+  const childNationalId = getValueViaPath<string>(answers, 'childNationalId')
 
   const waitingListConsent = getValueViaPath<YesOrNo>(
     answers,
@@ -48,8 +41,6 @@ export const getApplicationAnswers = (answers: FormValue) => {
     getValueViaPath<string[]>(answers, 'otherInformation.remoteTherapy') ?? []
 
   return {
-    selectedChildNationalId,
-    childName,
     childNationalId,
     waitingListConsent,
     waitingListDeclineReason,

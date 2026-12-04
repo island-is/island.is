@@ -8,10 +8,10 @@ export const getSelectedChild = (
   answers: FormValue,
   externalData: ExternalData,
 ) => {
-  const { selectedChildNationalId } = getApplicationAnswers(answers)
+  const { childNationalId } = getApplicationAnswers(answers)
   const { children } = getApplicationExternalData(externalData)
 
-  return children.find((child) => child.nationalId === selectedChildNationalId)
+  return children.find((child) => child.nationalId === childNationalId)
 }
 
 export const getLanguageOptions = (externalData: ExternalData) => {

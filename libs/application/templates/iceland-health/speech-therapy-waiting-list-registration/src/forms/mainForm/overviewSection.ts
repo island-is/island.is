@@ -1,13 +1,19 @@
 import {
   buildCheckboxField,
   buildMultiField,
+  buildOverviewField,
   buildSection,
   buildSubmitField,
   YES,
 } from '@island.is/application/core'
 import { DefaultEvents } from '@island.is/application/types'
-import { overviewMessages } from '../../lib/messages'
-import { overviewFields } from '../../utils/overviewFields'
+import {
+  childMessages,
+  otherInformationMessages,
+  overviewMessages,
+} from '../../lib/messages'
+import { getApplicationAnswers } from '../../utils/getApplicationAnswers'
+import { childItems, otherInformationItems } from '../../utils/overviewItems'
 
 export const overviewSection = buildSection({
   id: 'overviewSection',
@@ -18,7 +24,20 @@ export const overviewSection = buildSection({
       title: overviewMessages.sectionTitle,
       description: overviewMessages.description,
       children: [
-        ...overviewFields(true),
+        buildOverviewField({
+          id: 'overview.child',
+          title: childMessages.sectionTitle,
+          backId: 'child',
+          items: childItems,
+        }),
+        buildOverviewField({
+          id: 'overview.otherInformation',
+          title: otherInformationMessages.sectionTitle,
+          backId: 'otherInformation',
+          items: otherInformationItems,
+          condition: (answers) =>
+            getApplicationAnswers(answers).waitingListConsent === YES,
+        }),
         buildCheckboxField({
           id: 'confirmCorrectInfo',
           marginTop: 3,

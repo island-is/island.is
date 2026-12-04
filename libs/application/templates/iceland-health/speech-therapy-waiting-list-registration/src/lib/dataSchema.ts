@@ -8,6 +8,7 @@ const waitingListSchema = z
     declineReason: z.string().nullish(),
   })
   .refine(({ consent, declineReason }) => consent === YES || !!declineReason, {
+    params: errorMessages.declineReasonRequired,
     path: ['declineReason'],
   })
 
@@ -27,6 +28,7 @@ const otherInformationSchema = z
       }),
     chosenSpeechPathologist: z.string().nullish(),
     speechTherapistConfirmation: z.array(z.string()).nullish(),
+    remoteTherapy: z.array(z.string()).nullish(),
   })
   .refine(
     ({ chosenSpeechPathologist, speechTherapistConfirmation }) =>

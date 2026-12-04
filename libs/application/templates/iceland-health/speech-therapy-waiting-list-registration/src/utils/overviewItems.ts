@@ -18,6 +18,7 @@ import {
   getLocationOptions,
   getOptionLabel,
   getRejectionReasonOptions,
+  getSelectedChild,
   getSpeechPathologistOptions,
 } from './speechTherapyWaitingListRegistrationUtils'
 
@@ -27,23 +28,21 @@ export const childItems = (
   _userNationalId: string,
   locale: Locale,
 ): Array<KeyValueItem> => {
-  const {
-    childName,
-    childNationalId,
-    waitingListConsent,
-    waitingListDeclineReason,
-  } = getApplicationAnswers(answers)
+  const { waitingListConsent, waitingListDeclineReason } =
+    getApplicationAnswers(answers)
+
+  const child = getSelectedChild(answers, externalData)
 
   return [
     {
       width: 'half',
       keyText: sharedMessages.fullName,
-      valueText: childName,
+      valueText: child?.fullName,
     },
     {
       width: 'half',
       keyText: sharedMessages.nationalId,
-      valueText: formatKennitala(childNationalId ?? ''),
+      valueText: formatKennitala(child?.nationalId ?? ''),
     },
     {
       width: 'half',

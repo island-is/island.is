@@ -4,9 +4,7 @@
 
 Application for guardians of a child on Sjúkratryggingar Íslands' (Icelandic Health Insurance) waiting list for speech therapy. The guardian either confirms the child's place on the waiting list and chooses preferences for the therapy, or declines the place.
 
-The application is gated behind the `isSpeechTherapyWaitingListRegistrationEnabled` feature flag.
-
-Only the dev environment is connected to Sjúkratryggingar. Keep the feature flag off in staging and production until Sjúkratryggingar connect those environments.
+The application is gated behind the `isSpeechTherapyWaitingListRegistrationEnabled` feature flag. Keep it off in staging and production (see [Decisions](#decisions)).
 
 ## URLs
 
@@ -35,18 +33,22 @@ Calls go through X-Road to Sjúkratryggingar's `speech` service (`IS-DEV/GOV/100
 | `PUT /v1/digital-iceland/entries/{kennitala}`        | Accepts the waiting list entry with the chosen preferences |
 | `PUT /v1/digital-iceland/entries/{kennitala}/reject` | Declines the waiting list entry                            |
 
-Every call needs both:
+Every call needs both (confirmed by Sjúkratryggingar, 12.11.2026):
 
 - a token with the `@sjukra.is/speech-waiting-list` scope, from token exchange
 - an `ApiKey` header, read from `XROAD_HEALTH_INSURANCE_SPEECH_THERAPY_API_KEY`
 
-`verify` returns `204` when the child is on the waiting list and the user is the child's guardian, `404` when the child is not on the waiting list, and `403` when the user is not the child's guardian.
+The key is sent as a static header, not through the generated client's `apiKey` configuration, which would also put it in the query string.
+
+`verify` returns `204` when the child is on the waiting list and the user is the child's guardian, `404` when the child has no entry awaiting approval (not on the waiting list, or already answered), and `403` when the user is not the child's guardian.
 
 ### Þjóðskrá
 
-The applicant's children are fetched from Þjóðskrá (`childrenCustodyInformation`). Only the child's kennitala and name are stored in the application.
+The applicant's children are fetched from Þjóðskrá (`childrenCustodyInformation`). Only the child's kennitala and name are stored, in external data and on the child screen.
 
 ## States
+
+Prerequisites uses `EphemeralStateLifeCycle`: the application is not listed on Mínar síður and is pruned after 24 hours. Draft and completed use `DefaultStateLifeCycle`: the application is listed on Mínar síður and is pruned after 30 days.
 
 ### Prerequisites
 
@@ -54,7 +56,9 @@ Fetches the applicant's children from Þjóðskrá and keeps only those that `ve
 
 An applicant with no child awaiting approval is stopped in this step with the error "Ekkert barn bíður samþykkis".
 
-The applicant is also stopped here if Sjúkratryggingar returns no languages or no locations, because the draft requires at least one of each.
+The applicant is also stopped here if Sjúkratryggingar returns no languages, no locations or no rejection reasons, because accepting requires at least one language and one location, and declining requires a reason. This stops the applicant whichever answer they intend to give. An empty speech pathologist list does not stop the applicant, because choosing a speech pathologist is optional.
+
+If `verify` fails for any child with a status other than `403` or `404`, or any of the option lists fails to load, the whole step fails and the applicant sees the generic error. They can retry.
 
 ### Draft
 
@@ -73,7 +77,15 @@ On entry, the application is sent to Sjúkratryggingar. The waiting list entry i
 
 Only a child that `verify` approved in the prerequisites step is sent. The kennitala is taken from the verified children in external data, not from the answers.
 
-One guardian's answer is enough. Once one guardian has answered, the entry is no longer awaiting approval, so the other guardian gets `404` from Sjúkratryggingar and cannot submit.
+If the call to Sjúkratryggingar fails, the application stays in draft. A `404` (the entry is no longer awaiting the applicant's approval, for example because the other guardian has already answered, see [Decisions](#decisions)) or a `403` (the applicant is no longer the child's guardian) shows "Ekki er hægt að senda svar", which tells the applicant that the child is no longer awaiting their approval and that they can delete the application. Any other failure shows the generic error.
+
+## Decisions
+
+- **One guardian's answer is enough.** There is no assignee step for the other guardian. The first answer, accept or reject, is final: after it, `verify` and both `PUT`s return `404` for the other guardian, so the other guardian cannot submit and a later answer cannot override the first (confirmed by Sjúkratryggingar, 12.11.2026; confirmed again 24.11.2026).
+- **No guardian contact information.** Sjúkratryggingar do not need it, so the application has no guardians section and does not fetch the applicant's details from Þjóðskrá or the user profile (decided 16.11.2026). The Þjóðskrá item stays on the consent screen because the children are still fetched from Þjóðskrá.
+- **The child's own municipality is not sent as a location.** The applicant chooses every location (decided 12.11.2026).
+- **The speech pathologist list is not filtered by the chosen locations** (decided 12.11.2026).
+- **Dev only.** Only the dev environment is connected to Sjúkratryggingar, so the feature flag stays off in staging and production until they connect those environments (12.11.2026).
 
 ## Setup
 

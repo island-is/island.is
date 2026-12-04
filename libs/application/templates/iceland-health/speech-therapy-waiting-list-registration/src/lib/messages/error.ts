@@ -42,6 +42,30 @@ export const errorMessages = defineMessages({
     description:
       'No locations were found at Icelandic Health Insurance. Please try again later.',
   },
+  rejectionReasonsUnavailableSummary: {
+    id: 'stwlr.application:error.rejectionReasonsUnavailableSummary',
+    defaultMessage:
+      'Engar ástæður höfnunar fundust hjá Sjúkratryggingum. Vinsamlegast reyndu aftur síðar.',
+    description:
+      'No rejection reasons were found at Icelandic Health Insurance. Please try again later.',
+  },
+  notAwaitingApprovalTitle: {
+    id: 'stwlr.application:error.notAwaitingApprovalTitle',
+    defaultMessage: 'Ekki er hægt að senda svar',
+    description: 'The answer cannot be sent',
+  },
+  notAwaitingApprovalSummary: {
+    id: 'stwlr.application:error.notAwaitingApprovalSummary',
+    defaultMessage:
+      'Skráning barnsins bíður ekki lengur samþykkis þíns. Þú getur eytt þessari umsókn.',
+    description:
+      "The child's registration is no longer awaiting your approval. You can delete this application.",
+  },
+  declineReasonRequired: {
+    id: 'stwlr.application:error.declineReasonRequired',
+    defaultMessage: 'Vinsamlegast veldu ástæðu',
+    description: 'Please choose a reason',
+  },
   speechTherapistConfirmationRequired: {
     id: 'stwlr.application:error.speechTherapistConfirmationRequired',
     defaultMessage:

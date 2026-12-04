@@ -35,8 +35,8 @@ export const conclusionMessages = defineMessages({
   myPagesMessage: {
     id: 'stwlr.application:conclusion.myPagesMessage',
     defaultMessage:
-      'Á Mínum síðum Ísland.is getur þú nálgast staðfestingu á að skráningin hafi borist.',
+      'Á mínum síðum Ísland.is getur þú nálgast allar þínar skráningar.',
     description:
-      'On My pages on Ísland.is you can find confirmation that the registration has been received.',
+      'On My pages on Ísland.is you can find all your registrations.',
   },
 })
