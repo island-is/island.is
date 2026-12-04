@@ -23,8 +23,7 @@ export const conclusion = {
       description: 'What happens next?',
     },
     expandableDescription: {
-      id:
-        'aosh.mlr.application:conclusion.general.expandableDescription#markdown',
+      id: 'aosh.mlr.application:conclusion.general.expandableDescription#markdown',
       defaultMessage:
         'Uppfært skírteini verður sýnilegt á mínum síðum, í appinu og einnig sent á heimilisfang ef óskað var eftir því. Tilkynning verður send þegar skírteinið hefur verið gert aðgengilegt.',
       description:
