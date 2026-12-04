@@ -6,6 +6,7 @@ import {
 import {
   ApplicationStatus,
   FieldTypesEnum,
+  getHiddenMultisetFieldIds,
   hasNationalIdValue,
   hasRealEstateValue,
   isRealEstateField,
@@ -41,6 +42,7 @@ export function usePopulateFields(fields: FormSystemField[]) {
   })
   const attempts = useRef(new Map<string, Status>())
   const connectedAnswers = useRef(new Map<string, string>())
+  const requestGenerations = useRef(new Map<string, number>())
   const previousScreenId = useRef(screenId)
   const [status, setStatus] = useState<Record<string, Status>>({})
 
@@ -77,10 +79,12 @@ export function usePopulateFields(fields: FormSystemField[]) {
   const populate = useCallback(
     async (fieldId: string, transientOptions: boolean) => {
       if (!screenId || attempts.current.get(fieldId) === 'loading') return
-      const requestAnswers = connectedAnswers.current.get(fieldId)
+      const requestGeneration = requestGenerations.current.get(fieldId) ?? 0
+      const isCurrentRequest = () =>
+        (requestGenerations.current.get(fieldId) ?? 0) === requestGeneration
 
       const updateStatus = (next: Status) => {
-        if (connectedAnswers.current.get(fieldId) !== requestAnswers) return
+        if (!isCurrentRequest()) return
         attempts.current.set(fieldId, next)
         setStatus((previous) => ({ ...previous, [fieldId]: next }))
       }
@@ -105,7 +109,7 @@ export function usePopulateFields(fields: FormSystemField[]) {
           },
         })
         const response = data?.notifyFormSystemExternalSystem
-        if (connectedAnswers.current.get(fieldId) !== requestAnswers) return
+        if (!isCurrentRequest()) return
         const updatedField = response?.screen?.fields?.find(
           (field) => field?.id === fieldId,
         )
@@ -134,7 +138,7 @@ export function usePopulateFields(fields: FormSystemField[]) {
       } catch {
         updateStatus('failed')
       } finally {
-        if (connectedAnswers.current.get(fieldId) === requestAnswers) {
+        if (isCurrentRequest()) {
           dispatch({
             type: 'SET_FIELD_LOADING',
             payload: { id: fieldId, loading: false },
@@ -146,11 +150,33 @@ export function usePopulateFields(fields: FormSystemField[]) {
   )
 
   useEffect(() => {
+    const inputFields = new Map(
+      state.sections.flatMap((section) =>
+        (section.screens ?? []).flatMap((screen) => {
+          if (!screen) return []
+          return (screen.fields ?? []).flatMap((field) =>
+            field
+              ? [
+                  [
+                    field.id,
+                    {
+                      field,
+                      screen,
+                      visible:
+                        !section.isHidden &&
+                        !screen.isHidden &&
+                        !field.isHidden,
+                    },
+                  ] as const,
+                ]
+              : [],
+          )
+        }),
+      ),
+    )
     const allFields = new Map(
       [
-        ...state.sections.flatMap((section) =>
-          (section.screens ?? []).flatMap((screen) => screen?.fields ?? []),
-        ),
+        ...[...inputFields.values()].map(({ field }) => field),
         ...fields,
       ].flatMap((field) => (field ? [[field.id, field] as const] : [])),
     )
@@ -162,15 +188,34 @@ export function usePopulateFields(fields: FormSystemField[]) {
         continue
       }
       const answers = JSON.stringify(
-        (field.fieldSettings.inputFieldIds ?? []).map((id) => [
-          id,
-          allFields.get(id)?.values?.map((value) => value?.json) ?? [],
-        ]),
+        (field.fieldSettings.inputFieldIds ?? []).map((id) => {
+          const input = inputFields.get(id)
+          const visible = input?.visible ?? false
+          const values =
+            visible && input
+              ? (input.field.values ?? [])
+                  .filter(
+                    (_, index) =>
+                      !input.screen.isMulti ||
+                      !getHiddenMultisetFieldIds(
+                        input.screen,
+                        application.dependencies,
+                        index,
+                      ).has(id),
+                  )
+                  .map((value) => value?.json)
+              : []
+          return [id, visible, values]
+        }),
         (_key, value) => (value == null ? undefined : value),
       )
       const previous = connectedAnswers.current.get(field.id)
       connectedAnswers.current.set(field.id, answers)
       if (previous !== undefined && previous !== answers) {
+        requestGenerations.current.set(
+          field.id,
+          (requestGenerations.current.get(field.id) ?? 0) + 1,
+        )
         attempts.current.delete(field.id)
         setStatus((previous) => {
           const next = { ...previous }
@@ -183,7 +228,7 @@ export function usePopulateFields(fields: FormSystemField[]) {
         })
       }
     }
-  }, [state.sections, fields, dispatch])
+  }, [state.sections, fields, dispatch, application.dependencies])
 
   useEffect(() => {
     const newVisit = previousScreenId.current !== screenId

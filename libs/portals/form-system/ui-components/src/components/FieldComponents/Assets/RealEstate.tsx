@@ -230,15 +230,16 @@ export const RealEstate = ({
     }
   }
 
-  const fetchAllProperties = async (): Promise<
-    (FormSystemListItem | null)[]
-  > => {
+  const fetchAllProperties = async (
+    signal: AbortSignal,
+  ): Promise<(FormSystemListItem | null)[]> => {
     let cursor = 1
     let hasNextPage = true
     const allItems: FormSystemListItem[] = []
     const seen = new Set<string>()
 
     while (hasNextPage) {
+      signal.throwIfAborted()
       const cursorValue = cursor.toString()
 
       const result = await client.query<
@@ -252,7 +253,12 @@ export const RealEstate = ({
           },
         },
         fetchPolicy: 'network-only',
+        context: {
+          queryDeduplication: false,
+          fetchOptions: { signal },
+        },
       })
+      signal.throwIfAborted()
 
       const pageData = result.data?.assetsOverview
       if (!pageData) {
@@ -422,9 +428,11 @@ export const RealEstate = ({
 
   useEffect(() => {
     let cancelled = false
+    const controller = new AbortController()
 
     if (isPreview || !shouldFetch || providedOptions) {
       setIsLoading(false)
+      if (providedOptions) setPropertiesFetchHasError(false)
       return
     }
 
@@ -440,7 +448,7 @@ export const RealEstate = ({
     setPropertiesFetchHasError(false)
     ;(async () => {
       try {
-        const list = await fetchAllProperties()
+        const list = await fetchAllProperties(controller.signal)
 
         if (cancelled) {
           return
@@ -457,6 +465,7 @@ export const RealEstate = ({
           },
         })
       } catch (error) {
+        if (cancelled) return
         console.error('[FormSystemRealEstate] Failed to fetch assetsOverview', {
           fieldId: item.id,
           valueIndex,
@@ -476,9 +485,10 @@ export const RealEstate = ({
 
     return () => {
       cancelled = true
+      controller.abort()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [providedOptions])
 
   const mapToSelectItems = useCallback(
     (items: (FormSystemListItem | null)[]): SelectItem[] =>

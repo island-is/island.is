@@ -38,4 +38,5 @@ it('prefers the item tooltip over the field tooltip', () => {
     values: [{ displayMetadata: { tooltip: { is: 'Item tooltip' } } }],
   }
   expect(populatedItemField(item, 0).tooltip).toEqual({ is: 'Item tooltip' })
+  expect(populatedItemField(item, 0).name).toEqual(field.name)
 })

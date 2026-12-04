@@ -1,4 +1,7 @@
-import { FormSystemField } from '@island.is/api/schema'
+import {
+  FormSystemField,
+  FormSystemPopulationOption,
+} from '@island.is/api/schema'
 import { FieldTypesEnum } from '@island.is/form-system/enums'
 import {
   GET_PUBLIC_VEHICLE_SEARCH,
@@ -6,13 +9,16 @@ import {
   GET_REAL_ESTATE_PROPERTY,
   GET_VEHICLES_LIST_V3,
 } from '@island.is/form-system/graphql'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { InputHTMLAttributes, ReactNode } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { Asset } from './Asset'
 import { RealEstate } from './RealEstate'
 
-const mockQuery = jest.fn(() => new Promise(() => undefined))
+const mockQuery = jest.fn(
+  (_options?: { context?: { fetchOptions?: { signal?: AbortSignal } } }) =>
+    new Promise(() => undefined),
+)
 let mockLang = 'is'
 
 jest.mock('@apollo/client', () => ({
@@ -30,7 +36,7 @@ jest.mock('@island.is/island-ui/core', () => ({
   Stack: ({ children }: { children: ReactNode }) => <>{children}</>,
   Box: ({ children }: { children: ReactNode }) => <>{children}</>,
   LoadingDots: () => null,
-  SkeletonLoader: () => null,
+  SkeletonLoader: () => <div data-testid="asset-skeleton" />,
   Select: ({
     label,
     options,
@@ -76,8 +82,103 @@ jest.mock('@island.is/island-ui/core', () => ({
 }))
 
 beforeEach(() => {
-  mockQuery.mockClear()
+  mockQuery.mockReset()
+  mockQuery.mockImplementation(() => new Promise(() => undefined))
   mockLang = 'is'
+})
+
+const suppliedOptions = [
+  {
+    json: { propertyNumber: '1234567', address: 'Supplied address' },
+    displayMetadata: { label: { is: 'Supplied property' } },
+  },
+]
+const ProvidedOptionsForm = ({
+  options,
+}: {
+  options?: FormSystemPopulationOption[]
+}) => {
+  const methods = useForm()
+  return (
+    <FormProvider {...methods}>
+      <RealEstate
+        item={{
+          id: 'asset',
+          name: { is: 'Asset' },
+          fieldSettings: { isDropdown: true },
+          values: [
+            { json: { propertyNumber: '1234567', address: 'Saved address' } },
+          ],
+        }}
+        populatedOptions={options}
+      />
+    </FormProvider>
+  )
+}
+
+it('cancels regular list loading and pagination when supplied options arrive, restarting when they are removed', async () => {
+  const oldList = {
+    data: {
+      assetsOverview: {
+        properties: [{ propertyNumber: '9999999' }],
+        paging: { hasNextPage: true },
+      },
+    },
+  }
+  let resolve: ((value: typeof oldList) => void) | undefined
+  mockQuery.mockReturnValueOnce(
+    new Promise<typeof oldList>((done) => {
+      resolve = done
+    }),
+  )
+  const { rerender } = render(<ProvidedOptionsForm />)
+  const signal = mockQuery.mock.calls[0]?.[0]?.context?.fetchOptions?.signal
+  if (!signal) throw new Error('Missing property-list abort signal')
+  expect(screen.getByTestId('asset-skeleton')).toBeTruthy()
+  await act(async () => {
+    rerender(<ProvidedOptionsForm options={suppliedOptions} />)
+  })
+  expect(signal.aborted).toBe(true)
+  expect(screen.queryByTestId('asset-skeleton')).toBeNull()
+  expect(screen.getByRole('combobox')).toHaveProperty(
+    'value',
+    'Supplied property',
+  )
+  await act(async () => {
+    if (!resolve) throw new Error('Missing pending property-list request')
+    resolve(oldList)
+  })
+  expect(mockQuery).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole('option', { name: '9999999' })).toBeNull()
+  rerender(<ProvidedOptionsForm />)
+  expect(mockQuery).toHaveBeenCalledTimes(2)
+})
+
+it('clears a prior property-list failure so supplied options can initialize the selected label', async () => {
+  const error = new Error('Property list unavailable')
+  const log = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+  try {
+    mockQuery.mockRejectedValueOnce(error)
+    const { rerender } = render(<ProvidedOptionsForm />)
+    await waitFor(() =>
+      expect(log).toHaveBeenCalledWith(
+        '[FormSystemRealEstate] Failed to fetch assetsOverview',
+        expect.objectContaining({ error }),
+      ),
+    )
+    await screen.findByRole('combobox')
+    await act(async () => {
+      rerender(<ProvidedOptionsForm options={suppliedOptions} />)
+    })
+    expect(screen.getByRole('combobox')).toHaveProperty(
+      'value',
+      'Supplied property',
+    )
+    expect(mockQuery).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('asset-skeleton')).toBeNull()
+  } finally {
+    log.mockRestore()
+  }
 })
 
 it('updates supplied option and selected form labels when the language changes without changing the saved property', async () => {

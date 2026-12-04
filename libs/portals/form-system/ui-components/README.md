@@ -11,6 +11,8 @@ rendering a second information block. Applicant fields do not display
 Populated messages retain their configured URL button beneath the populated
 content when `fieldSettings.hasLink` is enabled.
 Populated fields render every value, including values without item metadata.
+Within a multiset group they render only that group's value. Item metadata
+without a label retains the configured field name.
 Those values retain the field's labels; an item tooltip takes precedence over
 the field tooltip, which is used when the item omits one.
 Live screen population errors show two recovery bullets: reload the page or try
@@ -111,6 +113,9 @@ Read-only asset details have spacing between rows when stacked, while retaining
 their existing desktop column layout.
 Supplied real-estate options and the selected label follow the active language
 without changing the saved property number.
+When supplied options arrive, ordinary property-list loading is cancelled and
+previous list-fetch failures are cleared. Removing supplied options restores the
+ordinary list-fetch path.
 
 ## Preview mock data
 

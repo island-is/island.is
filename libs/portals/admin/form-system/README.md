@@ -35,8 +35,12 @@ POPULATE requests include the selected saved earlier answers. VALIDATE requests
 include the current screen's answers plus the selected saved earlier answers.
 Hidden sections, screens, fields, and multiset rows are omitted. Deleted fields
 and connections that no longer precede the target after reordering are not sent.
-Changing a connected answer invalidates only its dependent dropdown or
+Changing a connected answer or its effective visibility invalidates only its
+dependent dropdown or
 real-estate options, which are fetched again on returning to their screen.
+Hidden input answers are treated as absent, including hidden multiset rows.
+Invalidated request generations cannot apply stale results, even if an answer
+changes back to its previous value while a newer request is loading.
 
 ## Field text editors
 

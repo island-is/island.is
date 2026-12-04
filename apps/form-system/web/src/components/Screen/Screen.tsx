@@ -231,6 +231,7 @@ export const Screen = () => {
           field={field}
           valueIndex={itemIndex}
           groupNumber={showGroupNumber ? itemIndex + 1 : undefined}
+          isMultisetItem={Boolean(isMulti && field.isPartOfMultiset)}
         />
       </Box>
     )

@@ -120,9 +120,11 @@ jest.mock('./components/Field/Field', () => ({
     field,
     valueIndex = 0,
     groupNumber,
+    isMultisetItem,
   }: ComponentProps<typeof Field>) => (
     <output
       data-group-number={groupNumber}
+      data-multiset-item={isMultisetItem}
     >{`${field.id}:${valueIndex}`}</output>
   ),
 }))
@@ -574,6 +576,19 @@ it('renders only the matching repeated dependent row while retaining standalone 
 it('keeps leading fields above the multiset and moves interleaved standalone fields below its controls', () => {
   renderScreen()
   expect(
+    screen
+      .getAllByRole('status')
+      .filter(
+        (element) => element.getAttribute('data-multiset-item') === 'true',
+      )
+      .map((element) => element.textContent),
+  ).toEqual([
+    'repeated-first:0',
+    'repeated-second:0',
+    'repeated-first:1',
+    'repeated-second:1',
+  ])
+  expect(
     Array.from(document.querySelectorAll('output, button')).map(
       (element) => element.textContent,
     ),
@@ -608,6 +623,11 @@ it('keeps leading fields above the multiset and moves interleaved standalone fie
 
 it('preserves field order and renders no multiset controls on ordinary screens', () => {
   renderScreen(false)
+  expect(
+    screen
+      .getAllByRole('status')
+      .some((element) => element.getAttribute('data-multiset-item') === 'true'),
+  ).toBe(false)
   expect(
     screen.getAllByRole('status').map((element) => element.textContent),
   ).toEqual([

@@ -83,6 +83,27 @@ it('displays every populated value even when a sibling omits metadata', () => {
 })
 
 it.each([
+  [0, 'Populated answer', 'Answer without metadata'],
+  [2, 'Answer without metadata', 'Populated answer'],
+] as const)(
+  'renders only multiset value %s, including values without metadata',
+  (valueIndex, selected, other) => {
+    render(
+      <Field
+        field={mixedField}
+        valueIndex={valueIndex}
+        isMultisetItem
+        groupNumber={2}
+      />,
+    )
+    expect(screen.getByDisplayValue(selected)).toBeTruthy()
+    expect(screen.queryByDisplayValue(other)).toBeNull()
+    expect(screen.getAllByRole('textbox')).toHaveLength(1)
+    expect(screen.getByText('2.')).toBeTruthy()
+  },
+)
+
+it.each([
   [FieldTypesEnum.MESSAGE, false],
   [FieldTypesEnum.TEXTBOX, true],
 ] as const)(
