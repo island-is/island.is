@@ -1,5 +1,5 @@
-import { Redirect, Stack, useRouter } from 'expo-router'
-import { useCallback, useEffect, useRef } from 'react'
+import { Redirect, Stack } from 'expo-router'
+import { useEffect, useRef } from 'react'
 import { AppState, Keyboard, Platform } from 'react-native'
 
 import {
@@ -7,6 +7,7 @@ import {
   isAppLockEnabled,
   isLockScreenSuppressed,
   isInactiveHeld,
+  pushLockScreen,
   useAuthStore,
 } from '@/stores/auth-store'
 import { useIntl } from 'react-intl'
@@ -21,25 +22,9 @@ export const unstable_settings = {
 
 export default function AuthLayout() {
   const intl = useIntl()
-  const router = useRouter()
   const authorizeResult = useAuthStore((s) => s.authorizeResult)
   const nativeUser = useAuthStore((s) => s.nativeUser)
   const appStateRef = useRef(AppState.currentState)
-
-  const pushLockScreen = useCallback(() => {
-    const state = authStore.getState()
-    if (state.lockScreenComponentId || state.lockScreenPushPending) return
-    authStore.setState({ lockScreenPushPending: true })
-    router.push('/app-lock')
-    // Safety net: clear the pending flag if the mount never commits (push
-    // dropped, layout error, etc.) so future locks can still push.
-    setTimeout(() => {
-      const next = authStore.getState()
-      if (next.lockScreenPushPending && !next.lockScreenComponentId) {
-        authStore.setState({ lockScreenPushPending: false })
-      }
-    }, 2000)
-  }, [router])
 
   // Cold-start: init() in the root layout stamps lockScreenActivatedAt before
   // the auth layout mounts. Trust that stamp — pushing only when it's set
@@ -67,7 +52,7 @@ export default function AuthLayout() {
         pushLockScreen()
       }
     })
-  }, [pushLockScreen])
+  }, [])
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextAppState) => {
@@ -127,7 +112,7 @@ export default function AuthLayout() {
     })
 
     return () => subscription.remove()
-  }, [pushLockScreen])
+  }, [])
 
   // A locked native login has no tokens but stays in, behind the lock.
   if (!authorizeResult && !nativeUser) {

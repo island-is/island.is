@@ -26,6 +26,8 @@ import {
   AppealSummonsRecipientRole,
   AppealSummonsResponse,
 } from './models/appealSummons.response'
+import { getAppealVerdictAvailabilityError } from './models/appealVerdict.availability'
+import { AppealVerdictResponse } from './models/appealVerdict.response'
 import { CaseResponse } from './models/case.response'
 import { CasesResponse } from './models/cases.response'
 import { InternalCaseResponse } from './models/internal/internalCase.response'
@@ -156,6 +158,38 @@ export class CaseService {
     )
   }
 
+  async getAppealVerdict(
+    caseId: string,
+    nationalId: string,
+    lang?: string,
+  ): Promise<AppealVerdictResponse> {
+    return this.auditTrailService.audit(
+      'digital-mailbox-api',
+      AuditedAction.GET_APPEAL_VERDICT,
+      this.getAppealVerdictInfo(caseId, nationalId, lang),
+      nationalId,
+    )
+  }
+
+  async updateAppealVerdictAppeal(
+    caseId: string,
+    nationalId: string,
+    appealVerdictAppeal: UpdateVerdictAppealDecisionDto,
+    lang?: string,
+  ): Promise<AppealVerdictResponse> {
+    return this.auditTrailService.audit(
+      'digital-mailbox-api',
+      AuditedAction.UPDATE_APPEAL_VERDICT_APPEAL_DECISION,
+      this.updateAppealVerdictAppealDecisionInfo(
+        caseId,
+        nationalId,
+        appealVerdictAppeal,
+        lang,
+      ),
+      nationalId,
+    )
+  }
+
   private async getCasesInfo(
     nationalId: string,
     lang?: string,
@@ -169,8 +203,8 @@ export class CaseService {
     nationalId: string,
     lang?: string,
   ): Promise<CaseResponse> {
-    const response = await this.fetchCase(caseId, nationalId)
-    return CaseResponse.fromInternalCaseResponse(response, lang)
+    const response = await this.fetchCaseForMailboxParty(caseId, nationalId)
+    return CaseResponse.fromInternalCaseResponse(response, nationalId, lang)
   }
 
   private async getSubpoenaInfo(
@@ -245,10 +279,7 @@ export class CaseService {
     nationalId: string,
     lang?: string,
   ): Promise<AppealSummonsResponse> {
-    const caseData = await this.fetchCaseForAppealSummonsParty(
-      caseId,
-      nationalId,
-    )
+    const caseData = await this.fetchCaseForMailboxParty(caseId, nationalId)
     const response = AppealSummonsResponse.fromInternalCaseResponse(
       caseData,
       nationalId,
@@ -270,10 +301,7 @@ export class CaseService {
     counselAssignment: UpdateAppealSummonsDto,
     lang?: string,
   ): Promise<AppealSummonsResponse> {
-    const caseData = await this.fetchCaseForAppealSummonsParty(
-      caseId,
-      nationalId,
-    )
+    const caseData = await this.fetchCaseForMailboxParty(caseId, nationalId)
     const existing = AppealSummonsResponse.fromInternalCaseResponse(
       caseData,
       nationalId,
@@ -392,6 +420,54 @@ export class CaseService {
     )
   }
 
+  private assertAppealVerdictAvailable(
+    caseData: InternalCaseResponse,
+    nationalId: string,
+  ) {
+    const error = getAppealVerdictAvailabilityError(caseData, nationalId)
+
+    if (error) {
+      throw new NotFoundException(error)
+    }
+  }
+
+  private async getAppealVerdictInfo(
+    caseId: string,
+    nationalId: string,
+    lang?: string,
+  ): Promise<AppealVerdictResponse> {
+    const caseData = await this.fetchCase(caseId, nationalId)
+
+    this.assertAppealVerdictAvailable(caseData, nationalId)
+
+    return AppealVerdictResponse.fromInternalCaseResponse(
+      caseData,
+      nationalId,
+      lang,
+    )
+  }
+
+  private async updateAppealVerdictAppealDecisionInfo(
+    caseId: string,
+    nationalId: string,
+    appealVerdictAppeal: UpdateVerdictAppealDecisionDto,
+    lang?: string,
+  ): Promise<AppealVerdictResponse> {
+    // A defendant can only decide on an appeal verdict they can see.
+    this.assertAppealVerdictAvailable(
+      await this.fetchCase(caseId, nationalId),
+      nationalId,
+    )
+
+    await this.patchAppealVerdictAppeal(caseId, nationalId, appealVerdictAppeal)
+    const updatedCase = await this.fetchCase(caseId, nationalId)
+    return AppealVerdictResponse.fromInternalCaseResponse(
+      updatedCase,
+      nationalId,
+      lang,
+    )
+  }
+
   private async fetchCases(
     nationalId: string,
   ): Promise<InternalCasesResponse[]> {
@@ -414,7 +490,7 @@ export class CaseService {
   }
 
   // Resolves the authenticated user as defendant first, then civil claimant.
-  private async fetchCaseForAppealSummonsParty(
+  private async fetchCaseForMailboxParty(
     caseId: string,
     nationalId: string,
   ): Promise<InternalCaseResponse> {
@@ -474,6 +550,18 @@ export class CaseService {
       `${this.config.backendUrl}/api/internal/case/${caseId}/defendant/${nationalId}/verdict-appeal`,
       'PATCH',
       { appealDecision: verdictAppeal.verdictAppealDecision },
+    )
+  }
+
+  private async patchAppealVerdictAppeal(
+    caseId: string,
+    nationalId: string,
+    appealVerdictAppeal: UpdateVerdictAppealDecisionDto,
+  ): Promise<void> {
+    await this.makeRequest(
+      `${this.config.backendUrl}/api/internal/case/${caseId}/defendant/${nationalId}/appeal-verdict-appeal`,
+      'PATCH',
+      { appealDecision: appealVerdictAppeal.verdictAppealDecision },
     )
   }
 

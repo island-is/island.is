@@ -58,6 +58,8 @@ export const is = {
   'applock.biometricsLockedOutTitle': 'Slökkt er á {biometricType}',
   'applock.biometricsLockedOutMessage':
     'Of margar tilraunir mistókust. Opnaðu appið með rafrænum skilríkjum.',
+  'applock.offlineMessage':
+    'Þú getur opnað appið með {biometricType} og séð upplýsingar sem eru vistaðar í símanum.',
   'applock.electronicIdFailedTitle': 'Ekki tókst að opna appið',
   'biometrics.enableFailedTitle': 'Ekki tókst að virkja {biometricType}',
   'electronicId.error.tryAgain': 'Reyndu aftur.',
@@ -76,7 +78,7 @@ export const is = {
   'biometrics.openSettings': 'Opna stillingar',
 
   // log in again after the update
-  'relogin.title': 'Skráðu þig inn',
+  'relogin.title': 'Aukið öryggi',
   'relogin.body':
     'Ekki er lengur hægt að nota PIN-númer til að skrá sig inn í <b>Ísland.is appið.</b>',
   'relogin.description':
@@ -789,6 +791,12 @@ export const is = {
   'offline.openAppMessage': 'Tengdu tækið við net til að opna appið.',
   'offline.loginMessage': 'Tengdu tækið við net til að skrá þig inn.',
   'offline.message': 'Upplýsingar hafa ekki verið uppfærðar.',
+  'offline.sessionTitle': 'Án nettengingar',
+  'offline.reconnectedTitle': 'Netsamband komið aftur',
+  'offline.reconnectedMessage':
+    'Staðfestu með {biometricType} til að sækja nýjustu upplýsingar.',
+  'offline.update': 'Uppfæra upplýsingar',
+  'offline.connectMessage': 'Tengdu tækið við net og reyndu aftur.',
 
   // problems
   'problem.error.tag': 'Villa',
@@ -988,7 +996,7 @@ export const is = {
     'Ekki tókst að staðfesta afbókun, reyndu aftur.',
 
   // health - messages
-  'health.messages.screenTitle': 'Skilaboð',
+  'health.messages.screenTitle': 'Skilaboð í heilsu',
   'health.messages.errorMessage':
     'Ekki tókst að sækja skilaboð. Vinsamlegast reyndu aftur síðar.',
   'health.messages.notFoundMessage':
