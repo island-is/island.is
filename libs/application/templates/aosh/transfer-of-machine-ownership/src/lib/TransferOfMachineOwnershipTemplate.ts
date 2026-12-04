@@ -100,6 +100,7 @@ const template: ApplicationTemplate<
         label: information.labels.buyer.title,
       },
       { key: 'buyer.approved', isListed: false },
+      { key: 'buyer.name', isListed: false },
     ],
   },
   stateMachineConfig: {
