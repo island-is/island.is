@@ -1,0 +1,63 @@
+import { defineMessages } from 'react-intl'
+
+export const sameMonth = {
+  check: defineMessages({
+    tabTitle: {
+      id: 'vmst.ub.application:sameMonth.check.tabTitle',
+      defaultMessage: 'Eldri umsókn',
+      description: 'Tab title of the same-month message screen',
+    },
+    title: {
+      id: 'vmst.ub.application:sameMonth.check.title',
+      defaultMessage: 'Eldri umsókn tekin til skoðunar',
+      description: 'Title of the same-month message screen',
+    },
+    description: {
+      id: 'vmst.ub.application:sameMonth.check.description',
+      defaultMessage:
+        'Stutt er síðan að þú sóttir um síðast hjá okkur. Til að flýta fyrir umsóknarferlinu verður eldri umsókn þín frá því fyrr í þessum mánuði tekin til skoðunar.',
+      description: 'Text of the same-month message screen (VMST wording)',
+    },
+    confirmButton: {
+      id: 'vmst.ub.application:sameMonth.check.confirmButton',
+      defaultMessage: 'Staðfesta',
+      description: 'Confirms that the earlier application is reviewed instead',
+    },
+    cancelButton: {
+      id: 'vmst.ub.application:sameMonth.check.cancelButton',
+      defaultMessage: 'Hætta við',
+      description: 'Continues to a new application instead',
+    },
+  }),
+  confirmed: defineMessages({
+    alertTitle: {
+      id: 'vmst.ub.application:sameMonth.confirmed.alertTitle',
+      defaultMessage: 'Beiðni móttekin',
+      description: 'Title of the same-month confirmation alert',
+    },
+    alertMessage: {
+      id: 'vmst.ub.application:sameMonth.confirmed.alertMessage',
+      defaultMessage:
+        'Eldri umsókn þín frá því fyrr í þessum mánuði verður tekin til skoðunar.',
+      description: 'Message of the same-month confirmation alert',
+    },
+    whatHappensNext: {
+      id: 'vmst.ub.application:sameMonth.confirmed.whatHappensNext',
+      defaultMessage:
+        '* Greiðslustofa Vinnumálastofnunar fer yfir eldri umsókn þína.\n* Þú þarft ekki að fylla út nýja umsókn.',
+      description: 'What happens next after the same-month confirmation',
+    },
+    actionCardTag: {
+      id: 'vmst.ub.application:sameMonth.confirmed.actionCardTag',
+      defaultMessage: 'Eldri umsókn til skoðunar',
+      description:
+        'My pages action card tag for the same-month confirmed state',
+    },
+    historyLog: {
+      id: 'vmst.ub.application:sameMonth.confirmed.historyLog',
+      defaultMessage: 'Staðfest að eldri umsókn verði tekin til skoðunar',
+      description:
+        'History log when the applicant confirms the same-month message',
+    },
+  }),
+}
