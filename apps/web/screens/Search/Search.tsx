@@ -30,7 +30,6 @@ import {
   Text,
 } from '@island.is/island-ui/core'
 import { theme } from '@island.is/island-ui/theme'
-import { useMatomoTrackSearch } from '@island.is/matomo'
 import {
   Card,
   CardTagsProps,
@@ -435,12 +434,6 @@ const Search: Screen<CategoryProps> = ({
   const nothingFound = filteredItems.length === 0
   const totalSearchResults = searchResults.total
   const totalPages = Math.ceil(totalSearchResults / PERPAGE)
-
-  const matomoSearchCategory = [query.type, query.category, query.organization]
-    .flat()
-    .filter(Boolean)
-    .join(',')
-  useMatomoTrackSearch(q, matomoSearchCategory, totalSearchResults)
 
   const searchResultsText =
     totalSearchResults === 1

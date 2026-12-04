@@ -1,4 +1,4 @@
-import { Transaction, UpdateOptions } from 'sequelize'
+import { Op, Transaction, UpdateOptions } from 'sequelize'
 
 import {
   Inject,
@@ -11,6 +11,7 @@ import { type Logger, LOGGER_PROVIDER } from '@island.is/logging'
 
 import {
   HashAlgorithm,
+  InformationForDefendant,
   ServiceRequirement,
   VerdictAppealDecision,
   VerdictServiceStatus,
@@ -24,26 +25,38 @@ export type CreateAppealVerdict = {
   defendantId: string
   serviceRequirement?: ServiceRequirement
   sentToServiceDate?: Date
+  isAcquittedByPublicProsecutionOffice?: boolean
+  appealDecision?: VerdictAppealDecision | null
+  serviceInformationForDefendant?: InformationForDefendant[] | null
 }
 
 export type UpdateAppealVerdict = {
   externalPoliceDocumentId?: string
   serviceRequirement?: ServiceRequirement | null
   sentToServiceDate?: Date | null
+  policeDeliveryAttemptedDate?: Date | null
+  serviceDecisionConfirmedDate?: Date | null
   serviceStatus?: VerdictServiceStatus
   serviceDate?: Date | null
   servedBy?: string
   comment?: string
   hash?: string
   hashAlgorithm?: HashAlgorithm
-  appealDecision?: VerdictAppealDecision
+  appealDecision?: VerdictAppealDecision | null
   appealDate?: Date | null
+  serviceInformationForDefendant?: InformationForDefendant[] | null
   deliveredToDefenderNationalId?: string
+  isAcquittedByPublicProsecutionOffice?: boolean | null
 }
 
 export type RecordAppealVerdictServiceStatus = Omit<
   UpdateAppealVerdict,
-  'externalPoliceDocumentId' | 'serviceRequirement' | 'sentToServiceDate'
+  | 'externalPoliceDocumentId'
+  | 'serviceRequirement'
+  | 'sentToServiceDate'
+  | 'policeDeliveryAttemptedDate'
+  | 'serviceDecisionConfirmedDate'
+  | 'isAcquittedByPublicProsecutionOffice'
 >
 
 @Injectable()
@@ -104,6 +117,18 @@ export class AppealVerdictRepositoryService {
     })
   }
 
+  // Locks the row so update cannot race with deliver writing the police id.
+  async findByDefendantIdForUpdate(
+    defendantId: string,
+    options: { transaction: Transaction },
+  ): Promise<AppealVerdict | null> {
+    return this.appealVerdictModel.findOne({
+      where: { defendantId },
+      transaction: options.transaction,
+      lock: options.transaction.LOCK.UPDATE,
+    })
+  }
+
   async create(
     data: CreateAppealVerdict,
     options: { transaction: Transaction },
@@ -158,6 +183,27 @@ export class AppealVerdictRepositoryService {
     }
 
     return rows[0] ?? null
+  }
+
+  // Clears the public prosecution office's acquittal record on every appeal
+  // verdict of the case. The rows themselves are kept: they carry the service
+  // of the court of appeals verdict.
+  async clearAcquittalForCase(
+    caseId: string,
+    options: { transaction: Transaction },
+  ): Promise<number> {
+    const [affected] = await this.appealVerdictModel.update(
+      { isAcquittedByPublicProsecutionOffice: null },
+      {
+        where: {
+          caseId,
+          isAcquittedByPublicProsecutionOffice: { [Op.not]: null },
+        },
+        transaction: options.transaction,
+      },
+    )
+
+    return affected
   }
 
   // The rows reference the defendant without a cascade, as this schema's

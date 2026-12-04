@@ -13,7 +13,9 @@ export {
   isSuccessfulServiceStatus,
   isSuccessfulVerdictServiceStatus,
   isFailedServiceStatus,
+  isDefenderOfRequestCaseDefendant,
   IndictmentCaseReviewDecision,
+  AppealVerdictReviewDecision,
 } from './lib/defendant'
 
 export {
@@ -21,6 +23,10 @@ export {
   VerdictAppealDecision,
   InformationForDefendant,
   informationForDefendantMap,
+  districtCourtOnlyInformationForDefendant,
+  courtOfAppealsOnlyInformationForDefendant,
+  getDistrictCourtInformationForDefendantEntries,
+  getCourtOfAppealsInformationForDefendantEntries,
   mapPoliceVerdictDeliveryStatus,
   canDefendantAppealVerdict,
 } from './lib/verdict'
@@ -126,6 +132,18 @@ export type {
   AppealStatementEvent,
   AppealStatementParty,
 } from './lib/appealStatementDeadline'
+
+export {
+  getStandingVerdictAppealEvents,
+  getVerdictAppellantSide,
+  isAcquittedOnVerdictInEffect,
+  isAppealVerdictInEffect,
+  isStandingVerdictAppellant,
+} from './lib/verdictAppellant'
+export type {
+  VerdictAppealEvent,
+  VerdictAppellantSide,
+} from './lib/verdictAppellant'
 
 export { DateType, dateTypes } from './lib/dateLog'
 

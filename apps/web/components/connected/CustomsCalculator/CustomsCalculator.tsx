@@ -100,7 +100,7 @@ interface CustomsCalculatorProps {
 }
 
 const CustomsCalculator = ({ slice }: CustomsCalculatorProps) => {
-  const { formatMessage } = useIntl()
+  const { formatMessage, messages } = useIntl()
 
   const currencyOptions = useMemo<StringOption[]>(() => {
     return (
@@ -207,6 +207,17 @@ const CustomsCalculator = ({ slice }: CustomsCalculatorProps) => {
       ?.topLevel,
     selectedCategory,
   ])
+
+  // An empty or blank translation in Contentful hides the notice. formatMessage
+  // would fall back to the default message for an empty one, so check the raw
+  // value first. A missing translation still uses the default message.
+  const rawMissingProductNotice =
+    messages[translationStrings.missingProductNotice.id]
+  const missingProductNotice =
+    typeof rawMissingProductNotice === 'string' &&
+    !rawMissingProductNotice.trim()
+      ? ''
+      : formatMessage(translationStrings.missingProductNotice).trim()
 
   const normalizedSearchInput = normalizeSearchInput(inputState.searchInput)
 
@@ -530,6 +541,10 @@ const CustomsCalculator = ({ slice }: CustomsCalculatorProps) => {
                 )
               }
             />
+
+            {Boolean(missingProductNotice) && (
+              <Text variant="small">{missingProductNotice}</Text>
+            )}
 
             {categoryDescriptions.length > 0 && (
               <Text variant="small" as="div">

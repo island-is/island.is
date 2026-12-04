@@ -1,9 +1,15 @@
 import { FormSystemField } from '@island.is/api/schema'
-import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/enums'
+import {
+  ApplicantTypesEnum,
+  FieldTypesEnum,
+  SectionTypes,
+} from '@island.is/form-system/enums'
 import { describe, expect, it, jest } from '@jest/globals'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { ReactNode, useState } from 'react'
-import { ControlContext } from '../../context/ControlContext'
+import { ReactNode, useContext, useReducer, useState } from 'react'
+import { ControlContext, IControlContext } from '../../context/ControlContext'
+import { controlReducer } from '../../hooks/controlReducer'
+import { partiesStep } from '../../lib/utils/customSections'
 import { NavbarSelectStatus } from '../../lib/utils/interfaces'
 import { NavComponent } from './NavComponent'
 import { NavbarSelect } from '../NavbarSelect/NavbarSelect'
@@ -320,6 +326,101 @@ it('does not mark currency fields when no IDs are selected', () => {
 
   expect(screen.queryByRole('checkbox', { name: 'Before sum' })).toBeNull()
   expect(screen.queryByRole('checkbox', { name: 'After sum' })).toBeNull()
+})
+
+it('shows login-specific selection and saves input targets under the applicant type', () => {
+  const formUpdate = jest.fn<IControlContext['formUpdate']>()
+  const parentProp = ApplicantTypesEnum.LEGAL_GUARDIAN
+  const Editor = () => {
+    const context = useContext(ControlContext)
+    const [control, controlDispatch] = useReducer(controlReducer, {
+      ...context.control,
+      activeItem: { type: 'Section', data: partiesStep },
+      form: {
+        ...context.control.form,
+        sections: [
+          { id: 'step', sectionType: SectionTypes.INPUT, name: { is: 'Step' } },
+        ],
+        screens: [{ id: 'screen', sectionId: 'step', name: { is: 'Screen' } }],
+        fields: [createField({ name: { is: 'Answer' } })],
+        dependencies: [
+          { parentProp, childProps: ['screen'], isSelected: false },
+        ],
+      },
+    })
+    return (
+      <ControlContext.Provider
+        value={{
+          ...context,
+          applicantDependencyParent: parentProp,
+          control,
+          controlDispatch,
+          formUpdate,
+          openComponents: { sections: ['step'], screens: ['screen'] },
+        }}
+      >
+        <NavbarSelect />
+      </ControlContext.Provider>
+    )
+  }
+  render(<Editor />)
+  expect(screen.getByText('Aðilar')).toBeTruthy()
+  expect(screen.getByRole('checkbox', { name: 'Step' })).toHaveProperty(
+    'checked',
+    false,
+  )
+  expect(screen.getByRole('checkbox', { name: 'Screen' })).toHaveProperty(
+    'checked',
+    true,
+  )
+  const checkbox = screen.getByRole('checkbox', { name: 'Answer' })
+  fireEvent.click(checkbox)
+  expect(checkbox).toHaveProperty('checked', true)
+  expect(formUpdate).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      dependencies: [
+        { parentProp, childProps: ['screen', 'field'], isSelected: false },
+      ],
+    }),
+  )
+})
+
+it('marks only the selected login type’s saved targets with Tengja off', () => {
+  const field = createField({ name: { is: 'Answer' } })
+  const NavbarItem = ({ parent }: { parent: string }) => {
+    const context = useContext(ControlContext)
+    return (
+      <ControlContext.Provider
+        value={{
+          ...context,
+          selectedApplicantDependencyParent: parent,
+          control: {
+            ...context.control,
+            activeItem: { type: 'Section', data: partiesStep },
+            form: {
+              ...context.control.form,
+              dependencies: [
+                {
+                  parentProp: ApplicantTypesEnum.INDIVIDUAL,
+                  childProps: [field.id],
+                },
+              ],
+            },
+          },
+        }}
+      >
+        <NavComponent type="Field" data={field} active={false} />
+      </ControlContext.Provider>
+    )
+  }
+  const { rerender } = render(
+    <NavbarItem parent={ApplicantTypesEnum.INDIVIDUAL} />,
+  )
+  const indicator = screen.getByRole('checkbox', { name: 'Answer' })
+  expect(indicator).toHaveProperty('checked', true)
+  expect(indicator).toHaveProperty('disabled', true)
+  rerender(<NavbarItem parent={ApplicantTypesEnum.LEGAL_GUARDIAN} />)
+  expect(screen.queryByRole('checkbox', { name: 'Answer' })).toBeNull()
 })
 
 it('leaves selection mode showing saved field IDs as checked indicators', () => {

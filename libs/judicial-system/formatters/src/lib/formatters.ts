@@ -54,6 +54,121 @@ export const stripPdfExtension = (
   fileName: string | null | undefined,
 ): string => (fileName ?? '').replace(/\.pdf$/i, '')
 
+/**
+ * Download / zip entry name for a case file.
+ * Prefer the edited display name, but keep the original file extension when
+ * the display name has none (rename UI often strips ".pdf").
+ */
+export const caseFileDownloadName = (
+  name: string,
+  userGeneratedFilename?: string | null,
+): string => {
+  const display = userGeneratedFilename?.trim()
+
+  if (!display) {
+    return name
+  }
+
+  const extensionMatch = /\.[^.]+$/.exec(name)
+
+  if (!extensionMatch) {
+    return display
+  }
+
+  const extension = extensionMatch[0]
+
+  if (display.toLowerCase().endsWith(extension.toLowerCase())) {
+    return display
+  }
+
+  return `${display}${extension}`
+}
+
+// Built without a regex-literal \x00-\x1F range so eslint no-control-regex passes.
+const WINDOWS_ILLEGAL_FILENAME_CHARS = new RegExp(
+  `[<>:"|?*${String.fromCharCode(0)}-${String.fromCharCode(31)}]`,
+  'g',
+)
+
+// Windows reserves these basenames in every directory (with or without extension).
+const WINDOWS_RESERVED_DEVICE_NAMES = new Set([
+  'CON',
+  'PRN',
+  'AUX',
+  'NUL',
+  'COM1',
+  'COM2',
+  'COM3',
+  'COM4',
+  'COM5',
+  'COM6',
+  'COM7',
+  'COM8',
+  'COM9',
+  'LPT1',
+  'LPT2',
+  'LPT3',
+  'LPT4',
+  'LPT5',
+  'LPT6',
+  'LPT7',
+  'LPT8',
+  'LPT9',
+])
+
+/**
+ * Keep a zip entry as a single path segment so unzip cannot write outside the
+ * extraction directory via `/`, `\` or `..` in a renamed display name.
+ * Also replace characters Windows does not allow in file names, and avoid
+ * reserved device basenames that Windows cannot extract (CON, LPT1, …).
+ */
+export const sanitizeZipEntryName = (name: string): string => {
+  const flattened = name
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter((segment) => segment !== '' && segment !== '.' && segment !== '..')
+    .join('_')
+
+  const cleaned = flattened
+    .replace(WINDOWS_ILLEGAL_FILENAME_CHARS, '_')
+    .replace(/[. ]+$/, '')
+
+  if (!cleaned) {
+    return 'file'
+  }
+
+  const extensionMatch = /\.[^.]+$/.exec(cleaned)
+  const extension = extensionMatch?.[0] ?? ''
+  const stem = extension ? cleaned.slice(0, -extension.length) : cleaned
+
+  if (WINDOWS_RESERVED_DEVICE_NAMES.has(stem.toUpperCase())) {
+    return `_${cleaned}`
+  }
+
+  return cleaned
+}
+
+const NON_PRINTABLE_ASCII = /[^\x20-\x7E]/g
+const BACKSLASH = /\\/g
+const DOUBLE_QUOTE = /"/g
+const RFC_8187_UNSAFE = /['()*]/g
+
+/** S3 ResponseContentDisposition value so Save-as uses the display filename. */
+export const buildInlineContentDisposition = (filename: string): string => {
+  // Quoted-string fallback: escape \ then " so \" cannot end the token early.
+  const fallback = filename
+    .replace(NON_PRINTABLE_ASCII, '_')
+    .replace(BACKSLASH, '\\\\')
+    .replace(DOUBLE_QUOTE, '\\"')
+  // RFC 8187 attr-char excludes ' ( ) *; encodeURIComponent leaves them.
+  const encoded = encodeURIComponent(filename).replace(
+    RFC_8187_UNSAFE,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  )
+
+  return `inline; filename="${fallback}"; filename*=UTF-8''${encoded}`
+}
+
 export const formatDate = (
   date: Date | string | undefined | null,
   formatPattern = 'dd.MM.yyyy',

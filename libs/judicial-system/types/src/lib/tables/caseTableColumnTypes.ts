@@ -49,8 +49,22 @@ const latestAppealCaseNumber: CaseTableColumn = { title: 'Málsnúmer' }
 // appeals beside cases that never went there: the court of appeals' number is
 // shown once it has completed the verdict appeal, and not before.
 const caseNumberAfterVerdictAppeal: CaseTableColumn = { title: 'Málsnúmer' }
+const rulingTypeAfterVerdictAppeal: CaseTableColumn = { title: 'Tegund' }
+const subpoenaServiceStateAfterVerdictAppeal: CaseTableColumn = {
+  title: 'Birtingarstaða',
+}
+const indictmentReviewerAfterVerdictAppeal: CaseTableColumn = {
+  title: 'Saksóknari',
+}
+const indictmentAppealDeadlineAfterVerdictAppeal: CaseTableColumn = {
+  title: 'Frestur',
+}
 const districtCourtRulingDate: CaseTableColumn = { title: 'Dómur héraðsdóms' }
 const verdictAppealAppellant: CaseTableColumn = { title: 'Áfrýjað af' }
+const caseNumberUnderVerdictAppeal: CaseTableColumn = { title: 'Málsnúmer' }
+const verdictAppealProgressUnderVerdictAppeal: CaseTableColumn = {
+  title: 'Staða',
+}
 const verdictAppealState: CaseTableColumn = { title: 'Staða' }
 const verdictAppealHead: CaseTableColumn = { title: 'Dómsformaður' }
 const verdictAppealCompletedDate: CaseTableColumn = { title: 'Máli lokið' }
@@ -103,6 +117,12 @@ export const caseTableColumns = {
   verdictAppealCaseNumber,
   latestAppealCaseNumber,
   caseNumberAfterVerdictAppeal,
+  rulingTypeAfterVerdictAppeal,
+  subpoenaServiceStateAfterVerdictAppeal,
+  indictmentReviewerAfterVerdictAppeal,
+  indictmentAppealDeadlineAfterVerdictAppeal,
+  caseNumberUnderVerdictAppeal,
+  verdictAppealProgressUnderVerdictAppeal,
   districtCourtRulingDate,
   verdictAppealAppellant,
   verdictAppealState,

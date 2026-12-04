@@ -1,0 +1,8 @@
+query EstateFiles($input: EstatesCaseInput!) {
+  estate(input: $input) {
+    id
+    documents {
+      ...EstateDocumentFragment
+    }
+  }
+}

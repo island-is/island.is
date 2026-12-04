@@ -8,7 +8,9 @@ import {
 
 import {
   CaseFileCategory,
+  isCompletedCase,
   isDefenceUser,
+  isDefenderOfRequestCaseDefendant,
   isIndictmentCase,
   isRequestCase,
   User,
@@ -46,15 +48,22 @@ export class LimitedAccessCreateCaseFileGuard implements CanActivate {
     }
 
     if (isRequestCase(theCase.type)) {
-      // Uploaded appeal defendant case files can be created by the defender
-      // Only one defender and no civil claimants in request cases
-      return [
-        CaseFileCategory.DEFENDANT_APPEAL_BRIEF,
-        CaseFileCategory.DEFENDANT_APPEAL_BRIEF_CASE_FILE,
-        CaseFileCategory.DEFENDANT_APPEAL_STATEMENT,
-        CaseFileCategory.DEFENDANT_APPEAL_STATEMENT_CASE_FILE,
-        CaseFileCategory.DEFENDANT_APPEAL_CASE_FILE,
-      ].includes(caseFileCategory)
+      // The defence appeal files of a request case can be created by a
+      // defender of a defendant on the case, once the case is completed - an
+      // appeal brief is uploaded before the appeal itself is filed. The
+      // defence appeals collectively, so the files are shared among the
+      // defenders on the case. No civil claimants in request cases.
+      return (
+        isCompletedCase(theCase.state) &&
+        isDefenderOfRequestCaseDefendant(user.nationalId, theCase.defendants) &&
+        [
+          CaseFileCategory.DEFENDANT_APPEAL_BRIEF,
+          CaseFileCategory.DEFENDANT_APPEAL_BRIEF_CASE_FILE,
+          CaseFileCategory.DEFENDANT_APPEAL_STATEMENT,
+          CaseFileCategory.DEFENDANT_APPEAL_STATEMENT_CASE_FILE,
+          CaseFileCategory.DEFENDANT_APPEAL_CASE_FILE,
+        ].includes(caseFileCategory)
+      )
     }
 
     if (!isIndictmentCase(theCase.type)) {

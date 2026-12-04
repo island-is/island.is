@@ -30,30 +30,6 @@ interface AppointmentsModuleProps {
   error?: ApolloError | undefined
 }
 
-const validateAppointmentsInitialData = ({
-  data,
-  loading,
-  error,
-}: {
-  data: GetAppointmentsQuery | undefined
-  loading: boolean
-  error?: ApolloError
-}) => {
-  if (loading) {
-    return true
-  }
-
-  if (error) {
-    return true
-  }
-
-  if ((data?.healthDirectorateAppointments?.data?.length ?? 0) > 0) {
-    return true
-  }
-
-  return false
-}
-
 const AppointmentsModule = React.memo(
   ({ data, loading, error }: AppointmentsModuleProps) => {
     const theme = useTheme()
@@ -148,8 +124,4 @@ const AppointmentsModule = React.memo(
   },
 )
 
-export {
-  AppointmentsModule,
-  useGetAppointmentsQuery,
-  validateAppointmentsInitialData,
-}
+export { AppointmentsModule, useGetAppointmentsQuery }
