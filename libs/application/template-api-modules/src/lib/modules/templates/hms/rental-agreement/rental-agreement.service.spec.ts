@@ -4,18 +4,19 @@ import { TemplateApiModuleActionProps } from '../../../../types'
 import { TemplateApiError } from '@island.is/nest/problem'
 import { RentalAgreementService } from './rental-agreement.service'
 
-describe('RentalAgreementService.submitApplicationToHmsRentalService', () => {
+describe('RentalAgreementService start date check', () => {
   const contractPost = jest.fn()
-  const homeApi = {
-    withMiddleware: () => ({ contractPost }),
-  } as unknown as HomeApi
+  const contractSendDraftPost = jest.fn()
+  const homeApi = ({
+    withMiddleware: () => ({ contractPost, contractSendDraftPost }),
+  } as unknown) as HomeApi
   const service = new RentalAgreementService(homeApi)
 
-  const submit = (
+  const actionProps = (
     answers: ApplicationWithAttachments['answers'],
     externalData: ApplicationWithAttachments['externalData'] = {},
   ) =>
-    service.submitApplicationToHmsRentalService({
+    ({
       application: {
         id: 'application-id',
         applicant: '0101302989',
@@ -23,18 +24,45 @@ describe('RentalAgreementService.submitApplicationToHmsRentalService', () => {
         externalData,
       },
       auth: {},
+      currentUserLocale: 'is',
     } as TemplateApiModuleActionProps)
+
+  const submit = (
+    answers: ApplicationWithAttachments['answers'],
+    externalData?: ApplicationWithAttachments['externalData'],
+  ) =>
+    service.submitApplicationToHmsRentalService(
+      actionProps(answers, externalData),
+    )
+
+  const sendDraft = (
+    answers: ApplicationWithAttachments['answers'],
+    externalData?: ApplicationWithAttachments['externalData'],
+  ) => service.sendDraft(actionProps(answers, externalData))
+
+  const applicantAnswers = {
+    parties: {
+      applicantsRole: 'tenant',
+      applicant: {
+        nationalId: '0101302989',
+        name: 'Gervimadur Island',
+        phoneNumber: '5812345',
+        email: 'gervimadur@example.is',
+        address: 'Hvassaleiti 1',
+      },
+    },
+  }
 
   const consumerIndex = (
     ...months: string[]
   ): ApplicationWithAttachments['externalData'] =>
-    ({
+    (({
       consumerIndex: {
         data: months.map((month) => ({ month, value: '100' })),
         date: new Date(),
         status: 'success',
       },
-    } as unknown as ApplicationWithAttachments['externalData'])
+    } as unknown) as ApplicationWithAttachments['externalData'])
 
   beforeAll(() => {
     jest.useFakeTimers()
@@ -47,6 +75,7 @@ describe('RentalAgreementService.submitApplicationToHmsRentalService', () => {
 
   beforeEach(() => {
     contractPost.mockReset()
+    contractSendDraftPost.mockReset()
   })
 
   it.each([
@@ -82,19 +111,7 @@ describe('RentalAgreementService.submitApplicationToHmsRentalService', () => {
 
     await expect(
       submit(
-        {
-          parties: {
-            applicantsRole: 'tenant',
-            applicant: {
-              nationalId: '0101302989',
-              name: 'Gervimadur Island',
-              phoneNumber: '5812345',
-              email: 'gervimadur@example.is',
-              address: 'Hvassaleiti 1',
-            },
-          },
-          rentalPeriod: { startDate: '2026-12-20' },
-        },
+        { ...applicantAnswers, rentalPeriod: { startDate: '2026-12-20' } },
         consumerIndex('2026-11-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z'),
       ),
     ).resolves.toBe(contractResult)
@@ -117,5 +134,28 @@ describe('RentalAgreementService.submitApplicationToHmsRentalService', () => {
         }),
       }),
     })
+  })
+
+  it('rejects a draft whose start date the index has not reached without sending it to HMS', async () => {
+    await expect(
+      sendDraft(
+        { ...applicantAnswers, rentalPeriod: { startDate: '2026-12-20' } },
+        consumerIndex('2026-11-01T00:00:00.000Z'),
+      ),
+    ).rejects.toBeInstanceOf(TemplateApiError)
+    expect(contractSendDraftPost).not.toHaveBeenCalled()
+  })
+
+  it('sends a draft whose start date the index has reached to HMS', async () => {
+    const draftResult = { id: 'draft-id' }
+    contractSendDraftPost.mockResolvedValue(draftResult)
+
+    await expect(
+      sendDraft(
+        { ...applicantAnswers, rentalPeriod: { startDate: '2026-12-20' } },
+        consumerIndex('2026-11-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z'),
+      ),
+    ).resolves.toBe(draftResult)
+    expect(contractSendDraftPost).toHaveBeenCalledTimes(1)
   })
 })

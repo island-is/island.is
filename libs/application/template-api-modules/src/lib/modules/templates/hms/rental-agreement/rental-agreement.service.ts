@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common'
-import { ApplicationTypes } from '@island.is/application/types'
+import { ApplicationTypes, ExternalData } from '@island.is/application/types'
 import { Auth, AuthMiddleware } from '@island.is/auth-nest-tools'
 import { HomeApi } from '@island.is/clients/hms-rental-agreement'
 import {
@@ -36,18 +36,35 @@ export class RentalAgreementService extends BaseTemplateApiService {
     return await fetchFinancialIndexationForMonths(months)
   }
 
+  // The data schema only sees the answers sent in each request, so the start
+  // date is checked again against the stored index data before HMS gets it.
+  private assertStartDateHasPublishedIndex(
+    startDate: string | undefined,
+    externalData: ExternalData,
+  ) {
+    if (isRentalPeriodStartDateTooFarAhead(startDate, externalData)) {
+      throw new TemplateApiError(
+        {
+          title: messages.errorMessages.startDateTooFarInFuture,
+          summary: messages.errorMessages.startDateTooFarInFutureSummary,
+        },
+        400,
+      )
+    }
+  }
+
   async sendDraft({
     application,
     currentUserLocale,
     auth,
   }: TemplateApiModuleActionProps) {
-    const { id, answers } = application
+    const { id, answers, externalData } = application
 
-    const draftRequest = draftAnswers(
-      applicationAnswers(answers),
-      id,
-      currentUserLocale,
-    )
+    const mappedAnswers = applicationAnswers(answers)
+
+    this.assertStartDateHasPublishedIndex(mappedAnswers.startDate, externalData)
+
+    const draftRequest = draftAnswers(mappedAnswers, id, currentUserLocale)
 
     return await this.homeApiWithAuth(auth).contractSendDraftPost({
       contractDraftRequest: mapDraftToContractDraftRequest(draftRequest),
@@ -62,17 +79,7 @@ export class RentalAgreementService extends BaseTemplateApiService {
 
     const mappedAnswers = applicationAnswers(answers)
 
-    if (
-      isRentalPeriodStartDateTooFarAhead(mappedAnswers.startDate, externalData)
-    ) {
-      throw new TemplateApiError(
-        {
-          title: messages.errorMessages.startDateTooFarInFuture,
-          summary: messages.errorMessages.startDateTooFarInFutureSummary,
-        },
-        400,
-      )
-    }
+    this.assertStartDateHasPublishedIndex(mappedAnswers.startDate, externalData)
 
     const leaseApplication = mapRentalApplicationData(
       id,
