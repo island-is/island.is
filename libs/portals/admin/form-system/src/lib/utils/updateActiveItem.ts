@@ -39,6 +39,18 @@ export const updateActiveItemFn = async (
   const [updateSection] = sectionMutation
   const [updateScreen] = screenMutation
   const [updateField] = fieldMutation
+  const queueSave = async (id: string, save: () => Promise<void>) => {
+    const previousSave = fieldSaveQueue.get(id)
+    const queuedSave = previousSave ? previousSave.then(save, save) : save()
+    fieldSaveQueue.set(id, queuedSave)
+    try {
+      await queuedSave
+    } finally {
+      if (fieldSaveQueue.get(id) === queuedSave) {
+        fieldSaveQueue.delete(id)
+      }
+    }
+  }
   try {
     if (type === 'Section') {
       const { id, name, waitingText } = currentActiveItem
@@ -56,23 +68,33 @@ export const updateActiveItemFn = async (
         },
       })
     } else if (type === 'Screen') {
-      const { id, identifier, name, multiMax, isMulti, shouldValidate } =
-        currentActiveItem
-          ? (currentActiveItem.data as FormSystemScreen)
-          : (activeItem.data as FormSystemScreen)
-      updateScreen({
-        variables: {
-          input: {
-            id,
-            updateScreenDto: {
-              identifier,
-              name,
-              multiMax: multiMax ? multiMax : 0,
-              isMulti: isMulti ? isMulti : false,
-              shouldValidate: shouldValidate ? shouldValidate : false,
+      const {
+        id,
+        identifier,
+        name,
+        multiMax,
+        isMulti,
+        shouldValidate,
+        inputFieldIds,
+      } = currentActiveItem
+        ? (currentActiveItem.data as FormSystemScreen)
+        : (activeItem.data as FormSystemScreen)
+      await queueSave(id, async () => {
+        await updateScreen({
+          variables: {
+            input: {
+              id,
+              updateScreenDto: {
+                identifier,
+                name,
+                multiMax: multiMax ? multiMax : 0,
+                isMulti: isMulti ? isMulti : false,
+                shouldValidate: shouldValidate ? shouldValidate : false,
+                inputFieldIds,
+              },
             },
           },
-        },
+        })
       })
     } else if (type === 'Field') {
       const {
@@ -109,16 +131,7 @@ export const updateActiveItemFn = async (
           },
         })
       }
-      const previousSave = fieldSaveQueue.get(id)
-      const queuedSave = previousSave ? previousSave.then(save, save) : save()
-      fieldSaveQueue.set(id, queuedSave)
-      try {
-        await queuedSave
-      } finally {
-        if (fieldSaveQueue.get(id) === queuedSave) {
-          fieldSaveQueue.delete(id)
-        }
-      }
+      await queueSave(id, save)
     }
   } catch (e) {
     if (e.GraphQLError) {

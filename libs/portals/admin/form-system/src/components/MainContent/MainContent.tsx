@@ -19,10 +19,12 @@ import { Dispatch, SetStateAction, useContext, useMemo, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { ControlContext } from '../../context/ControlContext'
 import { partiesStep } from '../../lib/utils/customSections'
+import { NavbarSelectStatus } from '../../lib/utils/interfaces'
 import { ApplicantLoginTabs } from './components/ApplicantLoginTabs/ApplicantLoginTabs'
 import { BaseSettings } from './components/BaseSettings/BaseSettings'
 import { Completed } from './components/Completed/Completed'
 import { FieldContent } from './components/FieldContent/FieldContent'
+import { ToggleConnection } from './components/FieldContent/components/FieldSettings/components/ToggleConnection'
 import { Lifetime } from './components/Lifetime/Lifetime'
 import { Payment } from './components/Payment/Payment'
 import { Premises } from './components/Premises/Premises'
@@ -269,6 +271,7 @@ export const MainContent = ({
                         <Box marginTop={2}>
                           <Checkbox
                             name="validate"
+                            disabled={isReadOnly}
                             label={formatMessage(m.screenValidate)}
                             checked={
                               (activeItem.data as FormSystemScreen)
@@ -284,6 +287,13 @@ export const MainContent = ({
                               })
                             }
                           />
+                          {activeScreen?.shouldValidate && (
+                            <Box marginTop={2}>
+                              <ToggleConnection
+                                status={NavbarSelectStatus.REQUEST_FIELDS}
+                              />
+                            </Box>
+                          )}
                         </Box>
                       )}
                       {showIdentifier && (

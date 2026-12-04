@@ -21,6 +21,10 @@ import { BaseInput } from '../../BaseInput'
 import { CheckboxSettings } from './CheckboxSettings'
 import { TextFieldSettings } from './TextFieldSettings'
 
+jest.mock('../../../../../MainContent.css', () => ({
+  identifierToggle: 'toggle',
+}))
+
 jest.mock('@island.is/form-system/ui', () => ({
   m: {
     type: { id: 'type', defaultMessage: 'Type' },
@@ -55,6 +59,7 @@ jest.mock('@island.is/localization', () => ({
 }))
 
 jest.mock('@island.is/island-ui/core', () => ({
+  Box: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   GridColumn: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   GridRow: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
