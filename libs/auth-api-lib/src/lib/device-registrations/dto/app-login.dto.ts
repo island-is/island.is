@@ -5,27 +5,9 @@ export class AppLoginDto {
   @ApiProperty()
   id!: string
 
-  @ApiProperty()
-  clientId!: string
-
-  @ApiPropertyOptional({ nullable: true, type: String })
-  clientName?: string | null
-
-  @ApiProperty()
-  platform!: string
-
   @ApiPropertyOptional({ nullable: true, type: String })
   deviceName?: string | null
 
   @ApiProperty()
-  loginIdp!: string
-
-  @ApiProperty()
-  biometrics!: boolean
-
-  @ApiProperty()
   created!: Date
-
-  @ApiProperty()
-  lastUsed!: Date
 }

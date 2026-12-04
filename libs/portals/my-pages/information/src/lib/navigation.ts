@@ -61,11 +61,6 @@ export const informationNavigation: PortalNavigationItem = {
           searchHide: true,
           path: InformationPaths.SettingsNotifications,
         },
-        {
-          name: m.mySettingsAppLogins,
-          searchHide: true,
-          path: InformationPaths.SettingsAppLogins,
-        },
       ],
     },
     {
@@ -202,7 +197,8 @@ export const companyInformationNavigation: PortalNavigationItem = {
         {
           name: m.signatureCollectionLists,
           navHide: true,
-          path: SignatureCollectionPaths.CompanySignatureCollectionParliamentaryLists,
+          path:
+            SignatureCollectionPaths.CompanySignatureCollectionParliamentaryLists,
           children: [
             {
               name: m.viewSignatureList,

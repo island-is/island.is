@@ -23,7 +23,11 @@ const UserProfile = () => {
       }}
       desktopContentSpan="10/12"
     >
-      <ProfileForm showIntroText={false} title={profile.name || ''} />
+      <ProfileForm
+        showIntroText={false}
+        title={profile.name || ''}
+        showRegisteredDevice
+      />
     </IntroWrapper>
   )
 }

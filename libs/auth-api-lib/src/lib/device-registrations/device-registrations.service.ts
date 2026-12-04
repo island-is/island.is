@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 import { DatabaseError, Op, UniqueConstraintError } from 'sequelize'
 
-import { Client } from '../clients/models/client.model'
 import { DeviceRegistration } from './device-registration.model'
 import { AppLoginDto } from './dto/app-login.dto'
 import {
@@ -24,8 +23,6 @@ export class DeviceRegistrationsService {
   constructor(
     @InjectModel(DeviceRegistration)
     private readonly deviceRegistrationModel: typeof DeviceRegistration,
-    @InjectModel(Client)
-    private readonly clientModel: typeof Client,
   ) {}
 
   async findAllForUser(nationalId: string): Promise<AppLoginDto[]> {
@@ -33,24 +30,11 @@ export class DeviceRegistrationsService {
       where: { nationalId },
       order: [['lastUsed', 'DESC']],
     })
-    if (registrations.length === 0) return []
-
-    const clients = await this.clientModel.findAll({
-      attributes: ['clientId', 'clientName'],
-      where: { clientId: [...new Set(registrations.map((r) => r.clientId))] },
-    })
-    const names = new Map(clients.map((c) => [c.clientId, c.clientName]))
 
     return registrations.map((r) => ({
       id: r.id,
-      clientId: r.clientId,
-      clientName: names.get(r.clientId) ?? null,
-      platform: r.platform,
       deviceName: r.deviceName ?? null,
-      loginIdp: r.loginIdp,
-      biometrics: !!r.biometricKeyThumbprint,
       created: r.created,
-      lastUsed: r.lastUsed,
     }))
   }
 

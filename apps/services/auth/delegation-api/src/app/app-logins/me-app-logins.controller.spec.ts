@@ -8,7 +8,6 @@ import {
 } from '@island.is/auth-api-lib'
 import { User } from '@island.is/auth-nest-tools'
 import { FeatureFlagService } from '@island.is/nest/feature-flags'
-import { FixtureFactory } from '@island.is/services/auth/testing'
 import {
   createCurrentUser,
   createNationalId,
@@ -62,10 +61,6 @@ describe('MeAppLoginsController', () => {
     app = await setup(currentUser)
     server = request(app.getHttpServer())
     registrationModel = app.get(getModelToken(DeviceRegistration))
-    await new FixtureFactory(app).createClient({
-      clientId: '@island.is/app',
-      clientName: 'Ísland.is appið',
-    })
   })
 
   beforeEach(async () => {
@@ -92,14 +87,8 @@ describe('MeAppLoginsController', () => {
       expect(res.body).toEqual([
         {
           id: own.id,
-          clientId: '@island.is/app',
-          clientName: 'Ísland.is appið',
-          platform: 'ios',
           deviceName: 'iPhone',
-          loginIdp: 'audkenni_sim',
-          biometrics: true,
           created: own.created.toISOString(),
-          lastUsed: '2026-11-20T10:00:00.000Z',
         },
       ])
     })
