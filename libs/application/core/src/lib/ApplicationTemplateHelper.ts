@@ -310,10 +310,9 @@ export class ApplicationTemplateHelper<
           application,
           formatMessage,
         ),
-        content:
-          action?.showWhenExpired && action.content
-            ? formatText(action.content, application, formatMessage)
-            : undefined,
+        content: action?.expiredContent
+          ? formatText(action.expiredContent, application, formatMessage)
+          : undefined,
       }
     }
 

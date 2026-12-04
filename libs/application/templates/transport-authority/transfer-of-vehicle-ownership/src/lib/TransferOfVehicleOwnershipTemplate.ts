@@ -17,7 +17,6 @@ import {
   coreHistoryMessages,
   endOfDayFromCreation,
   getReviewStatePendingAction,
-  isExpired,
   getValueViaPath,
   pruneAfterDays,
   schedulePruneReminderBefore,
@@ -266,8 +265,6 @@ const template: ApplicationTemplate<
                 nationalId,
                 getReviewers(application.answers),
                 true,
-                undefined,
-                isExpired(application),
               )
             },
           },

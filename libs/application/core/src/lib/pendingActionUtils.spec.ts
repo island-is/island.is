@@ -40,8 +40,15 @@ describe('isExpired', () => {
 
 describe('getReviewStatePendingAction', () => {
   describe('live', () => {
+    const live = (...args: Parameters<typeof getReviewStatePendingAction>) => {
+      const { expiredContent: _, ...action } = getReviewStatePendingAction(
+        ...args,
+      )
+      return action
+    }
+
     it('asks a pending reviewer to review', () => {
-      expect(getReviewStatePendingAction(reviewerA, reviewers, true)).toEqual({
+      expect(live(reviewerA, reviewers, true)).toEqual({
         title: corePendingActionMessages.waitingForReviewTitle,
         content: corePendingActionMessages.youNeedToReviewDescription,
         displayStatus: 'warning',
@@ -49,7 +56,7 @@ describe('getReviewStatePendingAction', () => {
     })
 
     it('lists the pending reviewers', () => {
-      expect(getReviewStatePendingAction(applicant, reviewers, true)).toEqual({
+      expect(live(applicant, reviewers, true)).toEqual({
         title: corePendingActionMessages.waitingForReviewTitle,
         content: {
           ...corePendingActionMessages.whoNeedsToReviewDescription,
@@ -60,7 +67,7 @@ describe('getReviewStatePendingAction', () => {
     })
 
     it('waits for review when the list is hidden', () => {
-      expect(getReviewStatePendingAction(applicant, reviewers, false)).toEqual({
+      expect(live(applicant, reviewers, false)).toEqual({
         title: corePendingActionMessages.waitingForReviewTitle,
         content: corePendingActionMessages.waitingForReviewDescription,
         displayStatus: 'info',
@@ -68,9 +75,7 @@ describe('getReviewStatePendingAction', () => {
     })
 
     it('uses custom messages', () => {
-      expect(
-        getReviewStatePendingAction(reviewerA, reviewers, true, customMessages),
-      ).toEqual({
+      expect(live(reviewerA, reviewers, true, customMessages)).toEqual({
         title: 'Custom title',
         content: 'Custom you',
         displayStatus: 'warning',
@@ -78,85 +83,44 @@ describe('getReviewStatePendingAction', () => {
     })
   })
 
-  describe('expired', () => {
-    const expired = {
-      title: corePendingActionMessages.applicationExpiredTitle,
-      displayStatus: 'info',
-      showWhenExpired: true,
-    }
+  describe('expired content', () => {
+    const expiredContent = (
+      ...args: Parameters<typeof getReviewStatePendingAction>
+    ) => getReviewStatePendingAction(...args).expiredContent
 
     it('tells a pending reviewer they had not approved', () => {
-      expect(
-        getReviewStatePendingAction(
-          reviewerA,
-          reviewers,
-          false,
-          undefined,
-          true,
-        ),
-      ).toEqual({
-        ...expired,
-        content: corePendingActionMessages.youHadNotApprovedDescription,
-      })
+      expect(expiredContent(reviewerA, reviewers, false)).toEqual(
+        corePendingActionMessages.youHadNotApprovedDescription,
+      )
     })
 
     it('lists who had not approved when the list is shown', () => {
-      expect(
-        getReviewStatePendingAction(
-          applicant,
-          reviewers,
-          true,
-          undefined,
-          true,
-        ),
-      ).toEqual({
-        ...expired,
-        content: {
-          ...corePendingActionMessages.whoHadNotApprovedDescription,
-          values: { value: `Reviewer A, ${reviewerB}` },
-        },
+      expect(expiredContent(applicant, reviewers, true)).toEqual({
+        ...corePendingActionMessages.whoHadNotApprovedDescription,
+        values: { value: `Reviewer A, ${reviewerB}` },
       })
     })
 
-    it('has no content when the list is hidden', () => {
-      expect(
-        getReviewStatePendingAction(
-          applicant,
-          reviewers,
-          false,
-          undefined,
-          true,
-        ),
-      ).toEqual(expired)
+    it('is empty when the list is hidden', () => {
+      expect(expiredContent(applicant, reviewers, false)).toBeUndefined()
     })
 
-    it('has no content when nobody is pending', () => {
+    it('is empty when nobody is pending', () => {
       expect(
-        getReviewStatePendingAction(
+        expiredContent(
           applicant,
           reviewers.map((x) => ({ ...x, hasApproved: true })),
           true,
-          undefined,
-          true,
         ),
-      ).toEqual(expired)
+      ).toBeUndefined()
     })
 
     it('ignores custom messages', () => {
       expect(
-        getReviewStatePendingAction(
-          applicant,
-          reviewers,
-          true,
-          customMessages,
-          true,
-        ),
+        expiredContent(applicant, reviewers, true, customMessages),
       ).toEqual({
-        ...expired,
-        content: {
-          ...corePendingActionMessages.whoHadNotApprovedDescription,
-          values: { value: `Reviewer A, ${reviewerB}` },
-        },
+        ...corePendingActionMessages.whoHadNotApprovedDescription,
+        values: { value: `Reviewer A, ${reviewerB}` },
       })
     })
   })

@@ -530,16 +530,16 @@ describe('ApplicationTemplate', () => {
       })
     })
 
-    it('keeps the content of an opted-in pending action when expired', () => {
+    it('shows the expired content of the pending action when expired', () => {
       expect(
         getPendingAction(
-          () => ({ ...livePendingAction, showWhenExpired: true }),
+          () => ({ ...livePendingAction, expiredContent: 'Expired content' }),
           prunedInReview,
         ),
       ).toEqual({
         displayStatus: 'info',
         title: corePendingActionMessages.applicationExpiredTitle.id,
-        content: 'Live content',
+        content: 'Expired content',
       })
     })
 

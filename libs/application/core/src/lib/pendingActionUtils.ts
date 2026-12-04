@@ -51,34 +51,25 @@ const isCurrentUserReviewPending = (
   return currentReviewer?.hasApproved === false
 }
 
-const getExpiredReviewStatePendingAction = (
+const getExpiredReviewContent = (
   currentUserNationalId: string,
   reviewers: { nationalId: string; name?: string; hasApproved: boolean }[],
   shouldShowReviewerList: boolean,
-): PendingAction => {
-  const expired: PendingAction = {
-    title: corePendingActionMessages.applicationExpiredTitle,
-    displayStatus: 'info',
-    showWhenExpired: true,
-  }
-
+): StaticText | undefined => {
   if (isCurrentUserReviewPending(currentUserNationalId, reviewers)) {
-    return {
-      ...expired,
-      content: corePendingActionMessages.youHadNotApprovedDescription,
-    }
+    return corePendingActionMessages.youHadNotApprovedDescription
   }
 
-  const pendingReviewersContent =
-    shouldShowReviewerList &&
-    getPendingReviewersText(
-      reviewers,
-      corePendingActionMessages.whoHadNotApprovedDescription,
+  if (shouldShowReviewerList) {
+    return (
+      getPendingReviewersText(
+        reviewers,
+        corePendingActionMessages.whoHadNotApprovedDescription,
+      ) ?? undefined
     )
+  }
 
-  return pendingReviewersContent
-    ? { ...expired, content: pendingReviewersContent }
-    : expired
+  return undefined
 }
 
 /**
@@ -92,8 +83,8 @@ const getExpiredReviewStatePendingAction = (
  *   - whoNeedsToReviewDescription: text for the list of pending reviewers;
  *       if provided as a string instead of a text object, the list of reviewer names will not be appended
  *   - waitingForReviewDescription: default text shown if no one needs to review or reviewer list is hidden
- * @param isExpired - whether the application has expired; if true, customMessages are ignored and the expired texts are used
  * @returns a message telling the user to review if they need to, otherwise a list of reviewers yet to review.
+ *   Its expiredContent, shown once the application has expired, ignores customMessages.
  */
 export const getReviewStatePendingAction = (
   currentUserNationalId: string,
@@ -105,15 +96,12 @@ export const getReviewStatePendingAction = (
     whoNeedsToReviewDescription?: StaticText
     waitingForReviewDescription?: StaticText
   },
-  isExpired = false,
 ): PendingAction => {
-  if (isExpired) {
-    return getExpiredReviewStatePendingAction(
-      currentUserNationalId,
-      reviewers,
-      shouldShowReviewerList,
-    )
-  }
+  const expiredContent = getExpiredReviewContent(
+    currentUserNationalId,
+    reviewers,
+    shouldShowReviewerList,
+  )
 
   // If the current user needs to review, return "you need to review" message
   if (isCurrentUserReviewPending(currentUserNationalId, reviewers)) {
@@ -125,6 +113,7 @@ export const getReviewStatePendingAction = (
         customMessages?.youNeedToReviewDescription ??
         corePendingActionMessages.youNeedToReviewDescription,
       displayStatus: 'warning',
+      expiredContent,
     }
   }
 
@@ -142,6 +131,7 @@ export const getReviewStatePendingAction = (
           corePendingActionMessages.waitingForReviewTitle,
         content: pendingReviewersContent,
         displayStatus: 'info',
+        expiredContent,
       }
     }
   }
@@ -155,5 +145,6 @@ export const getReviewStatePendingAction = (
       customMessages?.waitingForReviewDescription ??
       corePendingActionMessages.waitingForReviewDescription,
     displayStatus: 'info',
+    expiredContent,
   }
 }
