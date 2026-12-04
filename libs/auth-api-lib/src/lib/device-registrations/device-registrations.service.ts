@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/sequelize'
 import { DatabaseError, Op, UniqueConstraintError } from 'sequelize'
 
 import { DeviceRegistration } from './device-registration.model'
+import { AppLoginDto } from './dto/app-login.dto'
 import {
   DeviceRegistrationDto,
   SaveDeviceRegistrationDto,
@@ -23,6 +24,28 @@ export class DeviceRegistrationsService {
     @InjectModel(DeviceRegistration)
     private readonly deviceRegistrationModel: typeof DeviceRegistration,
   ) {}
+
+  async findAllForUser(nationalId: string): Promise<AppLoginDto[]> {
+    const registrations = await this.deviceRegistrationModel.findAll({
+      where: { nationalId },
+      order: [['lastUsed', 'DESC']],
+    })
+
+    return registrations.map((r) => ({
+      id: r.id,
+      deviceName: r.deviceName ?? null,
+      created: r.created,
+    }))
+  }
+
+  /** Removes one of the person's own app logins. False when they have none with this id. */
+  async deleteForUser(nationalId: string, id: string): Promise<boolean> {
+    const deleted = await this.deviceRegistrationModel.destroy({
+      where: { id, nationalId },
+    })
+
+    return deleted > 0
+  }
 
   async findByInstallKey(
     clientId: string,

@@ -1,0 +1,11 @@
+query GetAuthAppLogins {
+  authAppLogins {
+    id
+    deviceName
+    created
+  }
+}
+
+mutation RevokeAuthAppLogin($id: ID!) {
+  authRevokeAppLogin(id: $id)
+}
