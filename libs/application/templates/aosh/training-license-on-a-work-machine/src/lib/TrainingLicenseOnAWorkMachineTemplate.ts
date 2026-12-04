@@ -72,7 +72,6 @@ const template: ApplicationTemplate<
     answers: [
       // fields that we need to keep after pruning for pending action to work properly
       { key: 'assigneeInformation.$.assignee.nationalId', isListed: false },
-      { key: 'assigneeInformation.$.assignee.name', isListed: false },
       { key: 'approved', isListed: false },
     ],
   },
