@@ -220,6 +220,7 @@ grantNamespaces:
   - 'services-payments'
   - 'payments'
   - 'contentful-apps'
+  - 'cms-importer'
   - 'envoy-gateway-external'
 grantNamespacesEnabled: true
 healthCheck:
