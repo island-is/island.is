@@ -25,6 +25,34 @@ export interface EducationHistoryItem {
   link: string
 }
 
+interface LevelState {
+  items: EducationHistoryItem[]
+  loading: boolean
+  error?: unknown
+}
+
+export interface EducationHistoryState {
+  primarySchool: LevelState
+  secondarySchool: LevelState
+  university: LevelState & { failedInstitutions: string[] }
+  drivingSchool: LevelState
+}
+
+const levelStates = (state: EducationHistoryState): LevelState[] => [
+  state.primarySchool,
+  state.secondarySchool,
+  state.university,
+  state.drivingSchool,
+]
+
+export const isHistoryLoading = (state: EducationHistoryState) =>
+  levelStates(state).some((level) => level.loading)
+
+export const isHistoryEmpty = (state: EducationHistoryState) =>
+  levelStates(state).every(
+    (level) => !level.loading && !level.error && level.items.length === 0,
+  ) && state.university.failedInstitutions.length === 0
+
 const toTime = (date?: string) => {
   const time = date ? new Date(date).getTime() : NaN
   return Number.isNaN(time) ? 0 : time

@@ -1,4 +1,9 @@
-import { AlertMessage, Box, Text } from '@island.is/island-ui/core'
+import {
+  AlertMessage,
+  Box,
+  Text,
+  VisuallyHidden,
+} from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import {
   formatDate,
@@ -9,19 +14,24 @@ import {
 import { isDefined } from '@island.is/shared/utils'
 import { educationOverviewMessages as om } from '../../lib/messages'
 import { EducationPaths } from '../../lib/paths'
-import { useEducationHistory } from './useEducationHistory'
+import {
+  EducationHistoryState,
+  isHistoryLoading,
+} from './educationHistory.mapper'
+
+const HEADING_ID = 'education-history-heading'
 
 const joinDefined = (parts: Array<string | null | undefined>) =>
   parts.filter(Boolean).join(', ')
 
-export const EducationHistory = () => {
+export const EducationHistory = ({
+  history,
+}: {
+  history: EducationHistoryState
+}) => {
   const { formatMessage } = useLocale()
-  const {
-    primarySchool,
-    secondarySchool,
-    university,
-    drivingSchool,
-  } = useEducationHistory()
+  const { primarySchool, secondarySchool, university, drivingSchool } = history
+  const loading = isHistoryLoading(history)
 
   const withMore = (text: string, total: number) =>
     total > 1
@@ -94,10 +104,26 @@ export const EducationHistory = () => {
   const failedUniversities = university.failedInstitutions.join(', ')
 
   return (
-    <Box marginTop={5}>
-      <Text variant="eyebrow" color="foregroundBrandSecondary" marginBottom={2}>
+    <Box
+      component="section"
+      aria-labelledby={HEADING_ID}
+      aria-busy={loading}
+      marginTop={5}
+    >
+      <Text
+        variant="eyebrow"
+        as="h2"
+        id={HEADING_ID}
+        color="foregroundBrandSecondary"
+        marginBottom={2}
+      >
         {formatMessage(coreMessages.educationCareer)}
       </Text>
+      <Box role="status">
+        <VisuallyHidden>
+          {loading ? formatMessage(om.historyLoading) : ''}
+        </VisuallyHidden>
+      </Box>
       {!university.loading && failedUniversities && (
         <Box marginBottom={2}>
           <AlertMessage

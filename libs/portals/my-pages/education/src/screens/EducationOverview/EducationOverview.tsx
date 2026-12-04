@@ -25,7 +25,9 @@ import { EducationPaths } from '../../lib/paths'
 import { KeyInfoSection } from '../PrimarySchool/PrimarySchoolOverview/keyInfo/KeyInfoSection'
 import { SectionError } from '../PrimarySchool/PrimarySchoolOverview/keyInfo/SectionError'
 import { EducationHistory } from './EducationHistory'
+import { isHistoryEmpty } from './educationHistory.mapper'
 import * as styles from './EducationOverview.css'
+import { useEducationHistory } from './useEducationHistory'
 import { toE164, useOwnContact } from './useOwnContact'
 
 export const EducationOverview = () => {
@@ -33,6 +35,9 @@ export const EducationOverview = () => {
   const { formatMessage, lang } = useLocale()
   const navigate = useNavigate()
   const { contact, hasContact, loading, error } = useOwnContact()
+  const history = useEducationHistory()
+  const showEmptyLanding =
+    !loading && !error && !contact && isHistoryEmpty(history)
 
   const goToEdit = () => navigate(EducationPaths.EducationOverviewContactEdit)
 
@@ -63,19 +68,7 @@ export const EducationOverview = () => {
   const renderContent = () => {
     if (loading) return <CardLoader />
     if (error) return <SectionError error={error} />
-    if (!contact) {
-      return (
-        <Box marginTop={8}>
-          <Problem
-            type="no_data"
-            noBorder={false}
-            title={formatMessage(m.noData)}
-            message={formatMessage(om.noData)}
-            imgSrc="./assets/images/sofa.svg"
-          />
-        </Box>
-      )
-    }
+    if (!contact) return null
 
     const phone = toE164(contact.phone ?? '')
 
@@ -146,8 +139,22 @@ export const EducationOverview = () => {
         tooltip: formatMessage(m.mmsTooltip),
       }}
     >
-      {renderContent()}
-      <EducationHistory />
+      {showEmptyLanding ? (
+        <Box marginTop={8}>
+          <Problem
+            type="no_data"
+            noBorder={false}
+            title={formatMessage(m.noData)}
+            message={formatMessage(om.noData)}
+            imgSrc="./assets/images/sofa.svg"
+          />
+        </Box>
+      ) : (
+        <>
+          {renderContent()}
+          <EducationHistory history={history} />
+        </>
+      )}
     </IntroWrapper>
   )
 }

@@ -1,5 +1,8 @@
 import { UniversityCareersUniversityId } from '@island.is/api/schema'
 import {
+  EducationHistoryState,
+  isHistoryEmpty,
+  isHistoryLoading,
   mapDrivingSchool,
   mapPrimarySchool,
   mapSecondarySchool,
@@ -221,5 +224,73 @@ describe('mapDrivingSchool', () => {
   it('returns nothing without a book', () => {
     expect(mapDrivingSchool({ drivingLicenseBookUserBook: null })).toEqual([])
     expect(mapDrivingSchool(undefined)).toEqual([])
+  })
+})
+
+describe('isHistoryEmpty and isHistoryLoading', () => {
+  const emptyLevel = { items: [], loading: false }
+  const state = (
+    overrides: Partial<EducationHistoryState> = {},
+  ): EducationHistoryState => ({
+    primarySchool: emptyLevel,
+    secondarySchool: emptyLevel,
+    university: { ...emptyLevel, failedInstitutions: [] },
+    drivingSchool: emptyLevel,
+    ...overrides,
+  })
+
+  it('is empty when every level has loaded with nothing', () => {
+    expect(isHistoryEmpty(state())).toBe(true)
+    expect(isHistoryLoading(state())).toBe(false)
+  })
+
+  it('is not empty while a level is still loading', () => {
+    const loading = state({ drivingSchool: { items: [], loading: true } })
+    expect(isHistoryEmpty(loading)).toBe(false)
+    expect(isHistoryLoading(loading)).toBe(true)
+  })
+
+  it('is not empty when a level failed', () => {
+    expect(
+      isHistoryEmpty(
+        state({ secondarySchool: { items: [], loading: false, error: 'x' } }),
+      ),
+    ).toBe(false)
+  })
+
+  it('is not empty when some universities failed', () => {
+    expect(
+      isHistoryEmpty(
+        state({
+          university: {
+            items: [],
+            loading: false,
+            failedInstitutions: ['Háskólinn á Hólum'],
+          },
+        }),
+      ),
+    ).toBe(false)
+  })
+
+  it('is not empty when a level has items', () => {
+    expect(
+      isHistoryEmpty(
+        state({
+          drivingSchool: {
+            items: mapDrivingSchool({
+              drivingLicenseBookUserBook: {
+                book: {
+                  licenseCategory: 'B',
+                  createdOn: '2025-03-10',
+                  statusName: 'Í vinnslu',
+                  drivingSchoolExams: [],
+                },
+              },
+            }),
+            loading: false,
+          },
+        }),
+      ),
+    ).toBe(false)
   })
 })
