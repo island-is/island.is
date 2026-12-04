@@ -4471,6 +4471,9 @@ export interface IProjectSubpageFields {
   /** Project Page */
   projectPage?: IProjectPage | undefined
 
+  /** Project Parent Subpage */
+  projectParentSubpage?: IProjectParentSubpage | undefined
+
   /** Title */
   title: string
 

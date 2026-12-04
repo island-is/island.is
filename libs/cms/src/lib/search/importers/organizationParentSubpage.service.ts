@@ -61,7 +61,9 @@ export class OrganizationParentSubpageSyncService
     return entries
       .map<MappedData | boolean>((entry) => {
         try {
-          const mapped = mapOrganizationParentSubpage(entry)
+          // Search still decides the children from `pages`, moving it to the
+          // subpages' parent reference is done separately
+          const mapped = mapOrganizationParentSubpage(entry, entry.fields.pages)
 
           // Tag the document with the ids of its children so we can later look up what document a child belongs to
           const childEntryIds = extractChildEntryIds(entry)

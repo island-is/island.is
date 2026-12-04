@@ -199,6 +199,14 @@ export const pruneEntryHyperlink = (node: any) => {
           ...target.fields.projectPage,
           fields: extractPrimitiveFields(target.fields.projectPage.fields),
         },
+        projectParentSubpage: target.fields.projectParentSubpage
+          ? {
+              ...target.fields.projectParentSubpage,
+              fields: extractPrimitiveFields(
+                target.fields.projectParentSubpage.fields,
+              ),
+            }
+          : null,
       },
     }
   } else if (contentTypeId === 'price' && target.fields?.organization?.fields) {

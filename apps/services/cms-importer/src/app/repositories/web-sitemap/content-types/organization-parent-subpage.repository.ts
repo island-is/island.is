@@ -19,35 +19,32 @@ export class OrganizationParentSubpageRepository implements SitemapUrlFetcher {
       content_type: 'organizationParentSubpage',
       limit: itemsPerPage,
       skip: pageIndex * itemsPerPage,
-      select:
-        'fields.slug,fields.title,fields.pages,fields.organizationPage,sys',
+      select: 'fields.slug,fields.title,fields.organizationPage,sys',
       'fields.organizationPage.sys.contentType.sys.id': 'organizationPage',
-      'fields.pages[exists]': true,
       'sys.publishedAt[exists]': true,
     })
     if (!parentSubpageResponse.ok) throw parentSubpageResponse.error
 
     const organizationPageIds: string[] = []
-    const organizationSubpageIds: string[] = []
+    const parentSubpageIds: string[] = []
 
     for (const parentSubpage of parentSubpageResponse.data.items) {
-      const subpageIds =
-        parentSubpage.fields.pages?.[LOCALE]?.map(
-          (page: { sys: { id: string } }) => page?.sys?.id,
-        ) ?? []
-      organizationSubpageIds.push(...subpageIds)
+      parentSubpageIds.push(parentSubpage.sys.id)
       const orgPageId = parentSubpage.fields.organizationPage?.[LOCALE]?.sys?.id
       if (orgPageId) organizationPageIds.push(orgPageId)
     }
 
-    const organizationSubpageMap = new Map<
+    // A subpage belongs to the parent subpage its organizationParentSubpage field points to
+    const childrenByParentSubpageId = new Map<
       string,
       {
         slug: { [LOCALE]: string; [EN_LOCALE]: string }
         title: { [LOCALE]: string; [EN_LOCALE]: string }
+        organizationPageId: string | undefined
         publishedAt: string | undefined
-      }
+      }[]
     >()
+
     const organizationPageMap = new Map<
       string,
       {
@@ -73,24 +70,41 @@ export class OrganizationParentSubpageRepository implements SitemapUrlFetcher {
       }
     }
 
-    while (organizationSubpageIds.length > 0) {
-      const ids = organizationSubpageIds.splice(0, 15)
-      const organizationSubpageResponse =
-        await this.managementClient.getEntries({
-          content_type: 'organizationSubpage',
-          select: 'fields.slug,fields.title,sys',
-          'sys.id[in]': ids.join(','),
-          'sys.publishedAt[exists]': true,
-        })
-      if (!organizationSubpageResponse.ok)
-        throw organizationSubpageResponse.error
-      for (const organizationSubpage of organizationSubpageResponse.data
-        .items) {
-        organizationSubpageMap.set(organizationSubpage.sys.id, {
-          slug: organizationSubpage.fields.slug,
-          title: organizationSubpage.fields.title,
-          publishedAt: organizationSubpage.sys.publishedAt,
-        })
+    while (parentSubpageIds.length > 0) {
+      const ids = parentSubpageIds.splice(0, 15)
+      let skip = 0
+      let total = Infinity
+      while (skip < total) {
+        const organizationSubpageResponse =
+          await this.managementClient.getEntries({
+            content_type: 'organizationSubpage',
+            select:
+              'fields.slug,fields.title,fields.organizationPage,fields.organizationParentSubpage,sys',
+            'fields.organizationParentSubpage.sys.id[in]': ids.join(','),
+            'sys.publishedAt[exists]': true,
+            skip,
+          })
+        if (!organizationSubpageResponse.ok)
+          throw organizationSubpageResponse.error
+        const { items } = organizationSubpageResponse.data
+        total = organizationSubpageResponse.data.total
+        skip += items.length
+        if (items.length === 0) break
+        for (const organizationSubpage of items) {
+          const parentSubpageId =
+            organizationSubpage.fields.organizationParentSubpage?.[LOCALE]?.sys
+              ?.id
+          if (!parentSubpageId) continue
+          const children = childrenByParentSubpageId.get(parentSubpageId) ?? []
+          children.push({
+            slug: organizationSubpage.fields.slug,
+            title: organizationSubpage.fields.title,
+            organizationPageId:
+              organizationSubpage.fields.organizationPage?.[LOCALE]?.sys?.id,
+            publishedAt: organizationSubpage.sys.publishedAt,
+          })
+          childrenByParentSubpageId.set(parentSubpageId, children)
+        }
       }
     }
 
@@ -109,9 +123,15 @@ export class OrganizationParentSubpageRepository implements SitemapUrlFetcher {
       const enSlug = parentSubpage.fields.slug?.[EN_LOCALE]
       if (!slug && !enSlug) continue
 
-      for (const subpage of parentSubpage.fields.pages?.[LOCALE] ?? []) {
-        const organizationSubpage = organizationSubpageMap.get(subpage.sys.id)
-        if (!organizationSubpage) continue
+      for (const organizationSubpage of childrenByParentSubpageId.get(
+        parentSubpage.sys.id,
+      ) ?? []) {
+        // Child pages should belong to the same organization page
+        if (
+          organizationSubpage.organizationPageId !==
+          parentSubpage.fields.organizationPage?.[LOCALE]?.sys?.id
+        )
+          continue
         const organizationSubpageSlug = organizationSubpage.slug?.[LOCALE]
         const organizationSubpageEnSlug = organizationSubpage.slug?.[EN_LOCALE]
         if (!organizationSubpageSlug && !organizationSubpageEnSlug) continue

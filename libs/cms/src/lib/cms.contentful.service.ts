@@ -475,25 +475,88 @@ export class CmsContentfulService {
     organizationSlug: string,
     slug: string,
     lang: string,
-  ): Promise<OrganizationSubpage> {
-    const params = {
-      ['content_type']: 'organizationSubpage',
-      include: 5,
-      'fields.slug': slug,
-      'fields.organizationPage.sys.contentType.sys.id': 'organizationPage',
-      'fields.organizationPage.fields.slug': organizationSlug,
-      'fields.organizationParentSubpage[exists]': false,
-      limit: 1,
-    }
-    const result = await this.contentfulRepository
-      .getLocalizedEntries<types.IOrganizationSubpageFields>(lang, params)
-      .catch(errorHandler('getOrganizationSubpage'))
-
-    return (
-      (result.items as types.IOrganizationSubpage[]).map(
-        mapOrganizationSubpage,
-      )[0] ?? null
+  ): Promise<OrganizationSubpage | null> {
+    const subpage = await this.findStandaloneSubpage(
+      lang,
+      {
+        content_type: 'organizationSubpage',
+        'fields.slug': slug,
+        'fields.organizationPage.sys.contentType.sys.id': 'organizationPage',
+        'fields.organizationPage.fields.slug': organizationSlug,
+      },
+      'organizationParentSubpage',
+      5,
+      'getOrganizationSubpage',
     )
+
+    return subpage
+      ? mapOrganizationSubpage(subpage as types.IOrganizationSubpage)
+      : null
+  }
+
+  /**
+   * Finds the subpage that's served at its own short url: one without a parent
+   * reference, or one whose parent subpage isn't published. A subpage of a
+   * published parent subpage is only served under the parent's url. Links to
+   * unpublished, archived and deleted entries are removed from the response.
+   */
+  private async findStandaloneSubpage(
+    lang: string,
+    query: Record<string, string>,
+    parentReferenceFieldId: string,
+    include: number,
+    errorName: string,
+  ) {
+    const withoutParent = await this.contentfulRepository
+      .getLocalizedEntries(
+        lang,
+        {
+          ...query,
+          [`fields.${parentReferenceFieldId}[exists]`]: false,
+          limit: 1,
+        },
+        include,
+      )
+      .catch(errorHandler(errorName))
+    if (withoutParent.items[0]) return withoutParent.items[0]
+
+    const hasParent = (item: { fields: unknown }) =>
+      Boolean((item.fields as Record<string, unknown>)[parentReferenceFieldId])
+
+    const pageSize = 100
+    for (let skip = 0; ; skip += pageSize) {
+      const withParent = await this.contentfulRepository
+        .getLocalizedEntries(
+          lang,
+          {
+            ...query,
+            [`fields.${parentReferenceFieldId}[exists]`]: true,
+            select: `sys,fields.${parentReferenceFieldId}`,
+            limit: pageSize,
+            skip,
+          },
+          1,
+        )
+        .catch(errorHandler(errorName))
+
+      for (const candidate of withParent.items.filter(
+        (item) => !hasParent(item),
+      )) {
+        const response = await this.contentfulRepository
+          .getLocalizedEntries(
+            lang,
+            // The query again, in case the slug or page changed in the meantime
+            { ...query, 'sys.id': candidate.sys.id, limit: 1 },
+            include,
+          )
+          .catch(errorHandler(errorName))
+        // The parent might also have been published between the two requests
+        const subpage = response.items[0]
+        if (subpage && !hasParent(subpage)) return subpage
+      }
+      if (withParent.items.length === 0 || skip + pageSize >= withParent.total)
+        return null
+    }
   }
 
   async getOrganizationSubpageById(
@@ -583,6 +646,7 @@ export class CmsContentfulService {
     slug: string,
     lang: string,
     subpageSlug?: string | null,
+    parentSubpageId?: string | null,
   ): Promise<ProjectPage | null> {
     const params = {
       ['content_type']: 'projectPage',
@@ -604,22 +668,37 @@ export class CmsContentfulService {
       return mapProjectPage(projectPage)
     }
 
-    const subpageResult = await this.contentfulRepository
-      .getLocalizedEntries<types.IProjectSubpageFields>(
-        lang,
-        {
-          ['content_type']: 'projectSubpage',
-          'fields.projectPage.sys.id': projectPage.sys.id,
-          'fields.slug': subpageSlug,
-          limit: 1,
-        },
-        6,
-      )
-      .catch(errorHandler('getProjectPage'))
+    const subpageQuery = {
+      content_type: 'projectSubpage',
+      'fields.projectPage.sys.id': projectPage.sys.id,
+      'fields.slug': subpageSlug,
+    }
+
+    const subpage = parentSubpageId
+      ? (
+          await this.contentfulRepository
+            .getLocalizedEntries<types.IProjectSubpageFields>(
+              lang,
+              {
+                ...subpageQuery,
+                'fields.projectParentSubpage.sys.id': parentSubpageId,
+                limit: 1,
+              },
+              6,
+            )
+            .catch(errorHandler('getProjectPage'))
+        ).items[0]
+      : await this.findStandaloneSubpage(
+          lang,
+          subpageQuery,
+          'projectParentSubpage',
+          6,
+          'getProjectPage',
+        )
 
     return mapProjectPage(
       projectPage,
-      subpageResult.items as types.IProjectSubpage[],
+      subpage ? [subpage as types.IProjectSubpage] : [],
     )
   }
 
@@ -1419,17 +1498,50 @@ export class CmsContentfulService {
       limit: 1,
     }
 
+    // Children are fetched by their parent reference below, `pages` is only
+    // needed for the order. Links are kept unresolved, since resolving them with
+    // include 0 would remove them from the response
     const response = await this.contentfulRepository
       .getLocalizedEntries<types.IOrganizationParentSubpageFields>(
         input.lang,
-        params,
+        {
+          ...params,
+          select:
+            'sys,fields.title,fields.shortTitle,fields.slug,fields.pages,fields.organizationPage',
+          resolveLinks: false,
+        },
+        0,
       )
       .catch(errorHandler('getOrganizationParentSubpage'))
 
-    return (
-      (response.items as types.IOrganizationParentSubpage[]).map(
-        mapOrganizationParentSubpage,
-      )[0] ?? null
+    const parentSubpage = response.items[0] as
+      | types.IOrganizationParentSubpage
+      | undefined
+
+    if (!parentSubpage) {
+      return null
+    }
+
+    // The query matched on this slug, so the unresolved link can carry it
+    parentSubpage.fields.organizationPage = {
+      ...parentSubpage.fields.organizationPage,
+      fields: { slug: input.organizationPageSlug },
+    } as types.IOrganizationPage
+
+    const children =
+      await this.getParentSubpageChildren<types.IOrganizationSubpageFields>(
+        input.lang,
+        {
+          content_type: 'organizationSubpage',
+          'fields.organizationParentSubpage.sys.id': parentSubpage.sys.id,
+          select: 'sys,fields.title,fields.slug,fields.organizationPage',
+        },
+        'getOrganizationParentSubpage.children',
+      )
+
+    return mapOrganizationParentSubpage(
+      parentSubpage,
+      children as types.IOrganizationSubpage[],
     )
   }
 
@@ -1442,18 +1554,71 @@ export class CmsContentfulService {
       limit: 1,
     }
 
+    // Children are fetched by their parent reference below, `pages` is only
+    // needed for the order. Links are kept unresolved, since resolving them with
+    // include 0 would remove them from the response
     const response = await this.contentfulRepository
       .getLocalizedEntries<types.IProjectParentSubpageFields>(
         input.lang,
-        params,
+        {
+          ...params,
+          select:
+            'sys,fields.title,fields.shortTitle,fields.slug,fields.pages,fields.projectPage',
+          resolveLinks: false,
+        },
+        0,
       )
       .catch(errorHandler('getProjectParentSubpage'))
 
-    return (
-      (response.items as types.IProjectParentSubpage[]).map(
-        mapProjectParentSubpage,
-      )[0] ?? null
+    const parentSubpage = response.items[0] as
+      | types.IProjectParentSubpage
+      | undefined
+
+    if (!parentSubpage) {
+      return null
+    }
+
+    // The query matched on this slug, so the unresolved link can carry it
+    parentSubpage.fields.projectPage = {
+      ...parentSubpage.fields.projectPage,
+      fields: { slug: input.projectPageSlug },
+    } as types.IProjectPage
+
+    const children =
+      await this.getParentSubpageChildren<types.IProjectSubpageFields>(
+        input.lang,
+        {
+          content_type: 'projectSubpage',
+          'fields.projectParentSubpage.sys.id': parentSubpage.sys.id,
+          select: 'sys,fields.title,fields.slug,fields.projectPage',
+        },
+        'getProjectParentSubpage.children',
+      )
+
+    return mapProjectParentSubpage(
+      parentSubpage,
+      children as types.IProjectSubpage[],
     )
+  }
+
+  /**
+   * A subpage belongs to the parent subpage its own parent reference field
+   * points to, the parent's `pages` field only decides the order
+   */
+  private async getParentSubpageChildren<Fields>(
+    lang: string,
+    query: Record<string, string>,
+    errorName: string,
+  ) {
+    const response = await this.contentfulRepository
+      .getLocalizedEntries<Fields>(
+        lang,
+        // Unresolved links are kept so the organization/project page id can be compared
+        { ...query, limit: 1000, resolveLinks: false },
+        0,
+      )
+      .catch(errorHandler(errorName))
+    return response.items
   }
 
   private getChildNodeOrder(parentNode: SitemapTree | SitemapTreeNode) {
@@ -1799,7 +1964,8 @@ export class CmsContentfulService {
             'sys.id[in]': entryIdsObject.organizationSubpageEntryIds.join(','),
             content_type: 'organizationSubpage',
             limit: 1000,
-            select: fieldSelect,
+            // The parent reference decides whether the link goes under the parent's url
+            select: `${fieldSelect},fields.organizationParentSubpage`,
           },
           1,
         ),

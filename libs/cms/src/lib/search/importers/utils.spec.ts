@@ -314,4 +314,35 @@ describe('pruning entry hyperlink nodes', () => {
     ).toBe(organizationPageSlug)
     expect(node.data.target.fields.slug).toBe(organizationSubpageSlug)
   })
+
+  it('keeps the parent subpage of a project subpage so the link can point under it', () => {
+    const node = {
+      data: {
+        target: {
+          sys: { contentType: { sys: { id: 'projectSubpage' } } },
+          fields: {
+            slug: 'kafli',
+            projectPage: {
+              sys: { contentType: { sys: { id: 'projectPage' } } },
+              fields: { slug: 'verkefni', content: { nodeType: 'document' } },
+            },
+            projectParentSubpage: {
+              sys: { contentType: { sys: { id: 'projectParentSubpage' } } },
+              fields: { slug: 'yfirsida', pages: [{ sys: { id: 'kafli' } }] },
+            },
+          },
+        },
+      },
+    }
+
+    pruneEntryHyperlink(node)
+
+    const fields = node.data.target.fields as unknown as {
+      projectPage: { fields: Record<string, unknown> }
+      projectParentSubpage: { fields: Record<string, unknown> }
+    }
+    expect(fields.projectPage.fields).toEqual({ slug: 'verkefni' })
+    expect(fields.projectParentSubpage.fields).toEqual({ slug: 'yfirsida' })
+    expect(isCircular(node)).toBe(false)
+  })
 })

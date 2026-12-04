@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ContentTypeProps } from 'contentful-management'
+import { ContentTypeProps, EntryProps } from 'contentful-management'
 import { PageExtensionSDK } from '@contentful/app-sdk'
 import { Button, Flex, Radio, Spinner } from '@contentful/f36-components'
 import { DownloadIcon } from '@contentful/f36-icons'
 import { useCMA, useSDK } from '@contentful/react-apps-toolkit'
 
 import { GridContainer } from '@island.is/island-ui/core'
-import { sortAlpha } from '@island.is/shared/utils'
+import { orderParentSubpageChildren, sortAlpha } from '@island.is/shared/utils'
 
 import { ValueSelect } from '../../components/content-import'
 import { downloadCsv } from '../../components/content-import/utils'
@@ -466,7 +466,7 @@ export const ContentExportScreen = () => {
     }
 
     if (orgSlug) {
-      // Organization subpages (top-level, no parent)
+      // Organization subpages that aren't under a published parent subpage
       skip = 0
       total = Infinity
       while (skip < total) {
@@ -477,13 +477,47 @@ export const ContentExportScreen = () => {
             'metadata.tags.sys.id[in]': tagId,
             limit: chunkSize,
             skip,
-            'fields.organizationParentSubpage[exists]': false,
           },
         })
         total = response.total
         skip += chunkSize
 
+        const parentIds = Array.from(
+          new Set(
+            response.items
+              .map(
+                (entry) =>
+                  entry.fields.organizationParentSubpage?.[DEFAULT_LOCALE]?.sys
+                    ?.id,
+              )
+              .filter(Boolean),
+          ),
+        )
+        const publishedParentIds = new Set(
+          parentIds.length > 0
+            ? (
+                await cma.entry.getMany({
+                  query: {
+                    content_type: 'organizationParentSubpage',
+                    'sys.id[in]': parentIds.join(','),
+                    'sys.publishedAt[exists]': true,
+                    select: 'sys',
+                    limit: 1000,
+                  },
+                })
+              ).items.map((parent) => parent.sys.id)
+            : [],
+        )
+
         for (const entry of response.items) {
+          // Subpages of a published parent subpage are exported under the parent below
+          if (
+            publishedParentIds.has(
+              entry.fields.organizationParentSubpage?.[DEFAULT_LOCALE]?.sys?.id,
+            )
+          )
+            continue
+
           const subpageSlug = entry.fields.slug?.[DEFAULT_LOCALE]
           const subpageSlugEn = entry.fields.slug?.['en']
 
@@ -523,12 +557,36 @@ export const ContentExportScreen = () => {
           const parentSlugEn = parent.fields.slug?.['en']
           if (!parentSlug && !parentSlugEn) continue
 
-          const subpageRefs: { sys: { id: string } }[] =
-            parent.fields.pages?.[DEFAULT_LOCALE] ?? []
-          for (const subpageRef of subpageRefs) {
-            const subpage = await cma.entry.get({ entryId: subpageRef.sys.id })
-            if (!subpage || !subpage.sys.publishedAt) continue
-
+          // A subpage belongs to the parent subpage its organizationParentSubpage
+          // field points to, the parent's pages field only decides the order
+          const children: EntryProps[] = []
+          let childTotal = Infinity
+          while (children.length < childTotal) {
+            const subpageResponse = await cma.entry.getMany({
+              query: {
+                content_type: 'organizationSubpage',
+                'fields.organizationParentSubpage.sys.id': parent.sys.id,
+                'sys.publishedAt[exists]': true,
+                limit: 1000,
+                skip: children.length,
+              },
+            })
+            children.push(...subpageResponse.items)
+            childTotal = subpageResponse.total
+            if (subpageResponse.items.length === 0) break
+          }
+          // Subpages of another organization page aren't shown under this parent
+          const parentOrganizationPageId =
+            parent.fields.organizationPage?.[DEFAULT_LOCALE]?.sys?.id
+          const subpages = orderParentSubpageChildren(
+            parent.fields.pages?.[DEFAULT_LOCALE],
+            children.filter(
+              (subpage) =>
+                subpage.fields.organizationPage?.[DEFAULT_LOCALE]?.sys?.id ===
+                parentOrganizationPageId,
+            ),
+          )
+          for (const subpage of subpages) {
             const subpageSlug = subpage.fields.slug?.[DEFAULT_LOCALE]
             const subpageSlugEn = subpage.fields.slug?.['en']
 
