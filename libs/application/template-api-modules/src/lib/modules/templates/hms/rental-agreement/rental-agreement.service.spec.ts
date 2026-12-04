@@ -101,6 +101,12 @@ describe('RentalAgreementService start date check', () => {
       { 'rentalPeriod.startDate': '12/20/2027' },
       ['2026-12-01T00:00:00.000Z'],
     ],
+    // parseISO reads it as 12 January, new Date() as 1 December
+    [
+      'ordinal start date',
+      { 'rentalPeriod.startDate': '2026-012' },
+      ['2026-11-01T00:00:00.000Z'],
+    ],
   ])(
     'rejects a start date past the latest published index month (%s) without calling HMS',
     async (_, answers, months) => {

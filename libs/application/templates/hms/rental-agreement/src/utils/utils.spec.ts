@@ -27,8 +27,12 @@ describe('parseConsumerIndexMonth', () => {
 
 describe('rental period start date ceiling', () => {
   const now = new Date(2026, 10, 30, 13, 0)
+  // As the date picker stores it
   const date = (year: number, month: number, day: number) =>
-    new Date(year, month, day).toISOString()
+    `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(
+      2,
+      '0',
+    )}`
 
   const consumerIndex = (...months: Date[]): ExternalData =>
     ({
@@ -45,9 +49,9 @@ describe('rental period start date ceiling', () => {
     } as unknown as ExternalData)
 
   describe('getLatestRentalPeriodStartDate', () => {
-    it('falls back to the end of next month without consumer index data', () => {
+    it('falls back to one month from today without consumer index data', () => {
       expect(getLatestRentalPeriodStartDate(undefined, now)).toEqual(
-        new Date(2026, 11, 31),
+        new Date(2026, 11, 30),
       )
     })
 
@@ -60,13 +64,23 @@ describe('rental period start date ceiling', () => {
       ).toEqual(new Date(2027, 0, 31))
     })
 
-    it('never goes below the end of next month on stale index data', () => {
+    it('never goes below one month from today on stale index data', () => {
       expect(
         getLatestRentalPeriodStartDate(
           consumerIndex(new Date(2026, 9, 1)),
           now,
         ),
-      ).toEqual(new Date(2026, 11, 31))
+      ).toEqual(new Date(2026, 11, 30))
+    })
+
+    // A draft fetched before January was published, still open on 2 December
+    it('does not open a month the stale index data lacks past one month from today', () => {
+      expect(
+        getLatestRentalPeriodStartDate(
+          consumerIndex(new Date(2026, 10, 1), new Date(2026, 11, 1)),
+          new Date(2026, 11, 2, 13, 0),
+        ),
+      ).toEqual(new Date(2027, 0, 2))
     })
 
     it('never goes beyond two months ahead', () => {
@@ -87,7 +101,7 @@ describe('rental period start date ceiling', () => {
       } as unknown as ExternalData
 
       expect(getLatestRentalPeriodStartDate(failed, now)).toEqual(
-        new Date(2026, 11, 31),
+        new Date(2026, 11, 30),
       )
     })
 
@@ -142,13 +156,17 @@ describe('rental period start date ceiling', () => {
       ).toBe(false)
     })
 
-    // new Date() reads '12/20/2027', so letting it through would skip the check
-    it('rejects a start date that is not an ISO date', () => {
+    // new Date() reads these too, some as a later day, so letting them
+    // through would skip the check
+    it.each([
+      '12/20/2027',
+      '2026-012',
+      '2027-01-20T00:00:00.000Z',
+      '2027-02-30',
+      'not-a-date',
+    ])('rejects a start date that is not yyyy-MM-dd (%s)', (startDate) => {
       expect(
-        isRentalPeriodStartDateTooFarAhead('12/20/2027', undefined, now),
-      ).toBe(true)
-      expect(
-        isRentalPeriodStartDateTooFarAhead('not-a-date', undefined, now),
+        isRentalPeriodStartDateTooFarAhead(startDate, undefined, now),
       ).toBe(true)
     })
   })
@@ -166,8 +184,11 @@ describe('rental period start date ceiling', () => {
       )
     })
 
-    it('rejects a start date that is not an ISO date', () => {
-      expect(isRentalPeriodStartDateBeyondCeiling('12/20/2027', now)).toBe(true)
-    })
+    it.each(['12/20/2027', '2026-012'])(
+      'rejects a start date that is not yyyy-MM-dd (%s)',
+      (startDate) => {
+        expect(isRentalPeriodStartDateBeyondCeiling(startDate, now)).toBe(true)
+      },
+    )
   })
 })

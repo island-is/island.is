@@ -71,7 +71,10 @@ export const getLatestRentalPeriodStartDate = (
   externalData?: ExternalData,
   now: Date = new Date(),
 ) => {
-  const guaranteed = endOfMonth(
+  // The limit before the index rule: one month from today. A draft's index
+  // data can go stale while it stays in DRAFT, so the published months only
+  // ever extend this, and a month the draft's data lacks is never added.
+  const guaranteed = startOfDay(
     addMonths(now, GUARANTEED_RENTAL_PERIOD_START_MONTHS_AHEAD),
   )
   const ceiling = endOfMonth(
@@ -82,10 +85,19 @@ export const getLatestRentalPeriodStartDate = (
     ? endOfMonth(publishedIndexMonth)
     : guaranteed
 
-  if (latest < guaranteed) return startOfDay(guaranteed)
+  if (latest < guaranteed) return guaranteed
   if (latest > ceiling) return startOfDay(ceiling)
 
   return startOfDay(latest)
+}
+
+// The picker saves yyyy-MM-dd. Anything else is rejected rather than read:
+// parseISO also takes forms like ordinal dates (2026-012), which new Date()
+// in the HMS mapping reads as a different, later day.
+const parseStoredStartDate = (startDate: string): Date | undefined => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return undefined
+  const start = parseISO(startDate)
+  return isFinite(start.getTime()) ? start : undefined
 }
 
 export const isRentalPeriodStartDateTooFarAhead = (
@@ -94,10 +106,8 @@ export const isRentalPeriodStartDateTooFarAhead = (
   now: Date = new Date(),
 ) => {
   if (!startDate) return false
-  const start = parseISO(startDate)
-  // The picker saves yyyy-MM-dd. Anything parseISO can't read is rejected,
-  // since new Date() downstream may still read it as a later date.
-  if (!isFinite(start.getTime())) return true
+  const start = parseStoredStartDate(startDate)
+  if (!start) return true
   return startOfDay(start) > getLatestRentalPeriodStartDate(externalData, now)
 }
 
@@ -106,8 +116,8 @@ export const isRentalPeriodStartDateBeyondCeiling = (
   now: Date = new Date(),
 ) => {
   if (!startDate) return false
-  const start = parseISO(startDate)
-  if (!isFinite(start.getTime())) return true
+  const start = parseStoredStartDate(startDate)
+  if (!start) return true
   const ceiling = startOfDay(
     endOfMonth(addMonths(now, MAX_RENTAL_PERIOD_START_MONTHS_AHEAD)),
   )
