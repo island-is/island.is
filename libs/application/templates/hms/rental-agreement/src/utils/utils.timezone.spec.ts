@@ -13,13 +13,13 @@ import {
 // yyyy-MM-dd. In UTC, local and UTC readings agree, so these cases only
 // fail west of UTC.
 const now = new Date('2026-11-30T13:00:00.000Z')
-const januaryIndex = ({
+const januaryIndex = {
   consumerIndex: {
     data: [{ month: '2027-01-01T00:00:00.000Z', value: '100' }],
     date: now,
     status: 'success',
   },
-} as unknown) as ExternalData
+} as unknown as ExternalData
 
 describe('rental period start date west of UTC', () => {
   it('runs where a UTC midnight is still the previous day', () => {

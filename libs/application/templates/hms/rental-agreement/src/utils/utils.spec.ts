@@ -31,7 +31,7 @@ describe('rental period start date ceiling', () => {
     new Date(year, month, day).toISOString()
 
   const consumerIndex = (...months: Date[]): ExternalData =>
-    (({
+    ({
       consumerIndex: {
         data: months.map((month) => ({
           month: new Date(
@@ -42,7 +42,7 @@ describe('rental period start date ceiling', () => {
         date: now,
         status: 'success',
       },
-    } as unknown) as ExternalData)
+    } as unknown as ExternalData)
 
   describe('getLatestRentalPeriodStartDate', () => {
     it('falls back to the end of next month without consumer index data', () => {
@@ -79,12 +79,12 @@ describe('rental period start date ceiling', () => {
     })
 
     it('ignores the data of a failed index fetch', () => {
-      const failed = ({
+      const failed = {
         consumerIndex: {
           ...consumerIndex(new Date(2027, 0, 1)).consumerIndex,
           status: 'failure',
         },
-      } as unknown) as ExternalData
+      } as unknown as ExternalData
 
       expect(getLatestRentalPeriodStartDate(failed, now)).toEqual(
         new Date(2026, 11, 31),
@@ -93,7 +93,7 @@ describe('rental period start date ceiling', () => {
 
     it('skips index entries without a readable month', () => {
       const index = consumerIndex(new Date(2027, 0, 1))
-      const withBadEntries = ({
+      const withBadEntries = {
         consumerIndex: {
           ...index.consumerIndex,
           data: [
@@ -103,7 +103,7 @@ describe('rental period start date ceiling', () => {
             ...(index.consumerIndex.data as unknown[]),
           ],
         },
-      } as unknown) as ExternalData
+      } as unknown as ExternalData
 
       expect(getLatestRentalPeriodStartDate(withBadEntries, now)).toEqual(
         new Date(2027, 0, 31),
