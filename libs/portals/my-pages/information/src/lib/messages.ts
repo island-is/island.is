@@ -810,7 +810,7 @@ export const mRegisteredDevice = defineMessages({
   intro: {
     id: 'sp.settings:registered-device-intro',
     defaultMessage:
-      'Þetta er tækið sem opnar Ísland.is appið með Face ID eða fingrafari. Aðeins eitt tæki getur verið skráð í einu.',
+      'Þetta er tækið þar sem þú ert skráð(ur) inn í Ísland.is appið. Aðeins eitt tæki getur verið skráð í einu.',
   },
   unknownDevice: {
     id: 'sp.settings:registered-device-unknown',
@@ -826,8 +826,7 @@ export const mRegisteredDevice = defineMessages({
   },
   emptyText: {
     id: 'sp.settings:registered-device-empty-text',
-    defaultMessage:
-      'Tæki skráist þegar þú leyfir Face ID eða fingrafar í Ísland.is appinu.',
+    defaultMessage: 'Tæki skráist þegar þú skráir þig inn í Ísland.is appið.',
   },
   remove: {
     id: 'sp.settings:registered-device-remove',
@@ -836,7 +835,7 @@ export const mRegisteredDevice = defineMessages({
   removeText: {
     id: 'sp.settings:registered-device-remove-text',
     defaultMessage:
-      '{device} getur þá ekki lengur opnað Ísland.is appið með Face ID eða fingrafari. Næst skráir þú þig inn með rafrænum skilríkjum.',
+      'Þú ert að skrá þig út úr Ísland.is appinu á tækinu {device}. Til að nota appið þar aftur skráir þú þig inn með rafrænum skilríkjum.',
   },
   cancel: {
     id: 'sp.settings:registered-device-cancel',
