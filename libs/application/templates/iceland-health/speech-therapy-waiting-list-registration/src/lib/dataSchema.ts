@@ -27,15 +27,16 @@ const otherInformationSchema = z
         path: [0, 'location'],
       }),
     chosenSpeechPathologist: z.string().nullish(),
-    speechTherapistConfirmation: z.array(z.string()).nullish(),
+    speechPathologistConfirmation: z.array(z.string()).nullish(),
     remoteTherapy: z.array(z.string()).nullish(),
   })
   .refine(
-    ({ chosenSpeechPathologist, speechTherapistConfirmation }) =>
-      !chosenSpeechPathologist || !!speechTherapistConfirmation?.includes(YES),
+    ({ chosenSpeechPathologist, speechPathologistConfirmation }) =>
+      !chosenSpeechPathologist ||
+      !!speechPathologistConfirmation?.includes(YES),
     {
-      params: errorMessages.speechTherapistConfirmationRequired,
-      path: ['speechTherapistConfirmation'],
+      params: errorMessages.speechPathologistConfirmationRequired,
+      path: ['speechPathologistConfirmation'],
     },
   )
 

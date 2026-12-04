@@ -26,51 +26,51 @@ export const errorMessages = defineMessages({
   optionsUnavailableTitle: {
     id: 'stwlr.application:error.optionsUnavailableTitle',
     defaultMessage: 'Ekki tókst að sækja gögn',
-    description: 'Could not fetch data',
+    description: 'Failed to retrieve data',
   },
   languagesUnavailableSummary: {
     id: 'stwlr.application:error.languagesUnavailableSummary',
     defaultMessage:
       'Engin tungumál fundust hjá Sjúkratryggingum. Vinsamlegast reyndu aftur síðar.',
     description:
-      'No languages were found at Icelandic Health Insurance. Please try again later.',
+      'No languages were found at Iceland Health. Please try again later.',
   },
   locationsUnavailableSummary: {
     id: 'stwlr.application:error.locationsUnavailableSummary',
     defaultMessage:
       'Engar staðsetningar fundust hjá Sjúkratryggingum. Vinsamlegast reyndu aftur síðar.',
     description:
-      'No locations were found at Icelandic Health Insurance. Please try again later.',
+      'No locations were found at Iceland Health. Please try again later.',
   },
   rejectionReasonsUnavailableSummary: {
     id: 'stwlr.application:error.rejectionReasonsUnavailableSummary',
     defaultMessage:
       'Engar ástæður höfnunar fundust hjá Sjúkratryggingum. Vinsamlegast reyndu aftur síðar.',
     description:
-      'No rejection reasons were found at Icelandic Health Insurance. Please try again later.',
+      'No reasons for declining were found at Iceland Health. Please try again later.',
   },
   notAwaitingApprovalTitle: {
     id: 'stwlr.application:error.notAwaitingApprovalTitle',
     defaultMessage: 'Ekki er hægt að senda svar',
-    description: 'The answer cannot be sent',
+    description: 'The response cannot be sent',
   },
   notAwaitingApprovalSummary: {
     id: 'stwlr.application:error.notAwaitingApprovalSummary',
     defaultMessage:
       'Skráning barnsins bíður ekki lengur samþykkis þíns. Þú getur eytt þessari umsókn.',
     description:
-      "The child's registration is no longer awaiting your approval. You can delete this application.",
+      'The child’s registration is no longer awaiting your approval. You can delete this application.',
   },
   declineReasonRequired: {
     id: 'stwlr.application:error.declineReasonRequired',
     defaultMessage: 'Vinsamlegast veldu ástæðu',
-    description: 'Please choose a reason',
+    description: 'Please select a reason',
   },
-  speechTherapistConfirmationRequired: {
-    id: 'stwlr.application:error.speechTherapistConfirmationRequired',
+  speechPathologistConfirmationRequired: {
+    id: 'stwlr.application:error.speechPathologistConfirmationRequired',
     defaultMessage:
       'Vinsamlegast staðfestu að biðin getur verið lengri ef valinn er talmeinafræðingur',
     description:
-      'Please confirm that the wait can be longer if a speech therapist is chosen',
+      'Please confirm that the wait may be longer if a speech pathologist is selected',
   },
 })

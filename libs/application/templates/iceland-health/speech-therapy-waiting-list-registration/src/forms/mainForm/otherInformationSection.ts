@@ -105,26 +105,26 @@ export const otherInformationSection = buildSection({
 
         buildDescriptionField({
           id: 'otherInformation.chosenSpeechPathologist.title',
-          title: otherInformationMessages.speechTherapist,
-          description: otherInformationMessages.speechTherapistDescription,
+          title: otherInformationMessages.speechPathologist,
+          description: otherInformationMessages.speechPathologistDescription,
           titleVariant: 'h4',
           space: 4,
         }),
         buildSelectField({
           id: 'otherInformation.chosenSpeechPathologist',
-          title: otherInformationMessages.speechTherapistSelectionTitle,
-          placeholder: otherInformationMessages.speechTherapistPlaceholder,
+          title: otherInformationMessages.speechPathologistSelectionTitle,
+          placeholder: otherInformationMessages.speechPathologistPlaceholder,
           options: (application) =>
             getSpeechPathologistOptions(application.externalData),
           isClearable: true,
         }),
         buildCheckboxField({
-          id: 'otherInformation.speechTherapistConfirmation',
+          id: 'otherInformation.speechPathologistConfirmation',
           spacing: 0,
           options: [
             {
               value: YES,
-              label: otherInformationMessages.speechTherapistConfirmation,
+              label: otherInformationMessages.speechPathologistConfirmation,
             },
           ],
           condition: (answers) =>

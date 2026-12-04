@@ -22,19 +22,19 @@ export const prerequisitesMessages = {
       defaultMessage:
         'Nafn og kennitala barnsins, ásamt staðfestingu á forsjá.',
       description:
-        "Your child's name and national ID number, along with custody confirmation.",
+        'The child’s name and national ID, along with confirmation of custody.',
     },
     icelandHealthInformationTitle: {
       id: 'stwlr.application:prerequisites.externalData.icelandHealthInformationTitle',
       defaultMessage: 'Upplýsingar frá Sjúkratryggingum',
-      description: 'Information from the Icelandic Health',
+      description: 'Information from Iceland Health',
     },
     icelandHealthInformationSubTitle: {
       id: 'stwlr.application:prerequisites.externalData.icelandHealthInformationSubTitle',
       defaultMessage:
         'Staða skráningar barnsins á miðlægum biðlista talmeinaþjónustu.',
       description:
-        "Information about the child's registration status on the central speech therapy waiting list will be retrieved from the Icelandic Health Insurance.",
+        'The status of the child’s registration on the central speech therapy waiting list.',
     },
     checkboxProvider: {
       id: 'stwlr.application:prerequisites.externalData.checkboxProvider',

@@ -4,13 +4,14 @@ export const otherInformationMessages = defineMessages({
   sectionTitle: {
     id: 'stwlr.application:otherInformation.sectionTitle',
     defaultMessage: 'Aðrar upplýsingar',
-    description: 'Other Information',
+    description: 'Other information',
   },
   description: {
     id: 'stwlr.application:otherInformation.description#markdown',
     defaultMessage:
       'Til að tryggja sem besta þjónustu biðjum við þig um að fylla út nokkrar viðbótarupplýsingar.\n\nVal á tungumáli og sveitarfélagi er skylda. Val á talmeinafræðingi og fjarþjálfun er valkvætt. Hægt er að velja einn eða fleiri valkosti fyrir þjálfun, þar á meðal sveitarfélag, talmeinafræðing og/eða fjarþjálfun.',
-    description: 'Description',
+    description:
+      'To ensure the best possible service, we ask you to fill in some additional information.\n\nSelecting a language and a municipality is required. Selecting a speech pathologist and remote therapy is optional. You can select one or more options for therapy, including municipality, speech pathologist and/or remote therapy.',
   },
   language: {
     id: 'stwlr.application:otherInformation.language',
@@ -21,7 +22,8 @@ export const otherInformationMessages = defineMessages({
     id: 'stwlr.application:otherInformation.languageDescription',
     defaultMessage:
       'Veldu þau tungumál sem barnið talar. Þú getur valið fleiri en eitt. Ef barnið getur talað íslensku, þótt það tali líka önnur tungumál, er mikilvægt að íslenska sé einnig valin. Upplýsingarnar nýtast til að tryggja að barnið fái viðeigandi talþjálfun.',
-    description: 'Language description',
+    description:
+      'Select the languages the child speaks. You can select more than one. If the child can speak Icelandic, even if they also speak other languages, it is important that Icelandic is also selected. This information is used to ensure that the child receives appropriate speech therapy.',
   },
   languageSelectionTitle: {
     id: 'stwlr.application:otherInformation.languageSelectionTitle',
@@ -31,7 +33,7 @@ export const otherInformationMessages = defineMessages({
   languagePlaceholder: {
     id: 'stwlr.application:otherInformation.languagePlaceholder',
     defaultMessage: 'Veldu tungumál',
-    description: 'Language placeholder',
+    description: 'Select language',
   },
   addLanguage: {
     id: 'stwlr.application:otherInformation.addLanguage',
@@ -47,13 +49,14 @@ export const otherInformationMessages = defineMessages({
   location: {
     id: 'stwlr.application:otherInformation.location',
     defaultMessage: 'Staðsetning þjónustu',
-    description: 'Location of service',
+    description: 'Service location',
   },
   locationDescription: {
     id: 'stwlr.application:otherInformation.locationDescription',
     defaultMessage:
       'Hér getur þú valið eitt eða fleiri sveitarfélög þar sem talþjálfun er í boði og þú óskar eftir að sækja þjónustu.',
-    description: 'Location description',
+    description:
+      'Here you can select one or more municipalities where speech therapy is available and where you wish to receive the service.',
   },
   locationSelectionTitle: {
     id: 'stwlr.application:otherInformation.locationSelectionTitle',
@@ -76,32 +79,34 @@ export const otherInformationMessages = defineMessages({
     description: 'Remove location',
   },
 
-  speechTherapist: {
-    id: 'stwlr.application:otherInformation.speechTherapist',
+  speechPathologist: {
+    id: 'stwlr.application:otherInformation.speechPathologist',
     defaultMessage: 'Val um talmeinafræðing (valkvætt)',
-    description: 'Speech therapist',
+    description: 'Choice of speech pathologist (optional)',
   },
-  speechTherapistDescription: {
-    id: 'stwlr.application:otherInformation.speechTherapistDescription',
+  speechPathologistDescription: {
+    id: 'stwlr.application:otherInformation.speechPathologistDescription',
     defaultMessage:
       'Hér getur þú valið talmeinafræðing, bent er á að ef valinn er ákveðinn talmeinafræðingur þá getur það valdið lengri bið á biðlista.',
-    description: 'Speech therapist description',
+    description:
+      'Here you can select a speech pathologist. Please note that selecting a specific speech pathologist may result in a longer wait on the waiting list.',
   },
-  speechTherapistSelectionTitle: {
-    id: 'stwlr.application:otherInformation.speechTherapistSelectionTitle',
+  speechPathologistSelectionTitle: {
+    id: 'stwlr.application:otherInformation.speechPathologistSelectionTitle',
     defaultMessage: 'Talmeinafræðingur',
-    description: 'Speech therapist',
+    description: 'Speech pathologist',
   },
-  speechTherapistPlaceholder: {
-    id: 'stwlr.application:otherInformation.speechTherapistPlaceholder',
+  speechPathologistPlaceholder: {
+    id: 'stwlr.application:otherInformation.speechPathologistPlaceholder',
     defaultMessage: 'Veldu talmeinafræðing',
-    description: 'Select speech therapist',
+    description: 'Select speech pathologist',
   },
-  speechTherapistConfirmation: {
-    id: 'stwlr.application:otherInformation.speechTherapistConfirmation',
+  speechPathologistConfirmation: {
+    id: 'stwlr.application:otherInformation.speechPathologistConfirmation',
     defaultMessage:
       'Ég samþykki að biðin getur verið lengri ef ég vel talmeinafræðing',
-    description: 'Speech therapist confirmation',
+    description:
+      'I accept that the wait may be longer if I select a speech pathologist',
   },
   remoteTherapy: {
     id: 'stwlr.application:otherInformation.remoteTherapy',
@@ -111,7 +116,8 @@ export const otherInformationMessages = defineMessages({
   remoteTherapyDescription: {
     id: 'stwlr.application:otherInformation.remoteTherapyDescription',
     defaultMessage: 'Fjarþjálfun fer fram í gegnum fjarfundarbúnað í tölvu.',
-    description: 'Description of remote therapy',
+    description:
+      'Remote therapy takes place through video conferencing on a computer.',
   },
   remoteTherapyConfirmation: {
     id: 'stwlr.application:otherInformation.remoteTherapyConfirmation',

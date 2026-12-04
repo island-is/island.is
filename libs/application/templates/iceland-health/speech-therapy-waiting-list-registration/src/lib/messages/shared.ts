@@ -4,7 +4,7 @@ export const sharedMessages = defineMessages({
   applicationName: {
     id: 'stwlr.application:shared.applicationName',
     defaultMessage: 'Skráning á miðlægan biðlista talþjálfunar',
-    description: 'Registration for the centralized speech therapy waiting list',
+    description: 'Registration on the central speech therapy waiting list',
   },
   institution: {
     id: 'stwlr.application:shared.institution',
@@ -29,6 +29,6 @@ export const sharedMessages = defineMessages({
   nationalId: {
     id: 'stwlr.application:shared.nationalId',
     defaultMessage: 'Kennitala',
-    description: 'National id',
+    description: 'National ID',
   },
 })

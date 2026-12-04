@@ -97,7 +97,7 @@ export const otherInformationItems = (
       })),
     {
       width: 'half',
-      keyText: otherInformationMessages.speechTherapistSelectionTitle,
+      keyText: otherInformationMessages.speechPathologistSelectionTitle,
       valueText: getOptionLabel(
         getSpeechPathologistOptions(externalData),
         chosenSpeechPathologist,

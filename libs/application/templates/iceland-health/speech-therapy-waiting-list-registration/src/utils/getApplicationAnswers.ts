@@ -31,10 +31,10 @@ export const getApplicationAnswers = (answers: FormValue) => {
     'otherInformation.chosenSpeechPathologist',
   )
 
-  const speechTherapistConfirmation =
+  const speechPathologistConfirmation =
     getValueViaPath<string[]>(
       answers,
-      'otherInformation.speechTherapistConfirmation',
+      'otherInformation.speechPathologistConfirmation',
     ) ?? []
 
   const remoteTherapy =
@@ -47,7 +47,7 @@ export const getApplicationAnswers = (answers: FormValue) => {
     languages,
     locations,
     chosenSpeechPathologist,
-    speechTherapistConfirmation,
+    speechPathologistConfirmation,
     remoteTherapy,
   }
 }

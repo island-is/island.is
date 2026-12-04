@@ -10,7 +10,8 @@ export const childMessages = defineMessages({
     id: 'stwlr.application:child.description#markdown',
     defaultMessage:
       'Hér staðfestir þú skráningu barnsins á miðlægan biðlista talþjálfunar.\n\nBiðlistinn er sameiginlegur fyrir allt landið. Skráningin tekur gildi þegar forsjáraðili hefur veitt samþykki sitt hér.',
-    description: 'Description',
+    description:
+      'Here you confirm the child’s registration on the central speech therapy waiting list.\n\nThe waiting list is shared across the whole country. The registration takes effect once a legal guardian has given their consent here.',
   },
   waitingListConsentYes: {
     id: 'stwlr.application:child.waitingListConsentYes',
@@ -20,7 +21,7 @@ export const childMessages = defineMessages({
   waitingListConsentNo: {
     id: 'stwlr.application:child.waitingListConsentNo',
     defaultMessage: 'Ég hafna skráningu á biðlista',
-    description: 'I refuse registration on the waiting list',
+    description: 'I decline registration on the waiting list',
   },
   waitingListDeclineReason: {
     id: 'stwlr.application:child.waitingListDeclineReason',
