@@ -520,6 +520,9 @@ export class CmsContentfulService {
       .catch(errorHandler(errorName))
     if (withoutParent.items[0]) return withoutParent.items[0]
 
+    const hasParent = (item: { fields: unknown }) =>
+      Boolean((item.fields as Record<string, unknown>)[parentReferenceFieldId])
+
     const pageSize = 100
     for (let skip = 0; ; skip += pageSize) {
       const withParent = await this.contentfulRepository
@@ -536,26 +539,18 @@ export class CmsContentfulService {
         )
         .catch(errorHandler(errorName))
 
-      const hasParent = (item: { fields: unknown }) =>
-        Boolean(
-          (item.fields as Record<string, unknown>)[parentReferenceFieldId],
-        )
-
       for (const candidate of withParent.items.filter(
         (item) => !hasParent(item),
       )) {
         const response = await this.contentfulRepository
           .getLocalizedEntries(
             lang,
-            {
-              content_type: query.content_type,
-              'sys.id': candidate.sys.id,
-              limit: 1,
-            },
+            // The query again, in case the slug or page changed in the meantime
+            { ...query, 'sys.id': candidate.sys.id, limit: 1 },
             include,
           )
           .catch(errorHandler(errorName))
-        // The parent might have been published between the two requests
+        // The parent might also have been published between the two requests
         const subpage = response.items[0]
         if (subpage && !hasParent(subpage)) return subpage
       }

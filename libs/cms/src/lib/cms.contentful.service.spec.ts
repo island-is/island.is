@@ -70,7 +70,13 @@ describe('CmsContentfulService.getProjectPage', () => {
 
     expect(getLocalizedEntries).toHaveBeenLastCalledWith(
       'is',
-      { content_type: 'projectSubpage', 'sys.id': 'chapter-id', limit: 1 },
+      {
+        content_type: 'projectSubpage',
+        'fields.projectPage.sys.id': 'project-page-id',
+        'fields.slug': 'subpage',
+        'sys.id': 'chapter-id',
+        limit: 1,
+      },
       6,
     )
     expect(mapProjectPage).toHaveBeenCalledWith(projectPage, [subpage])
