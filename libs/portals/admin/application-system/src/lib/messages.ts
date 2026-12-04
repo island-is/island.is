@@ -177,6 +177,10 @@ export const m = defineMessages({
     id: 'admin-portal.application-system:tags.requiresAction',
     defaultMessage: 'Krefst aðgerða',
   },
+  tagsExpired: {
+    id: 'admin-portal.application-system:tags.expired',
+    defaultMessage: 'Útrunnin',
+  },
   tagsAll: {
     id: 'admin-portal.application-system:tags.all',
     defaultMessage: 'Allar',

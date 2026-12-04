@@ -12,7 +12,7 @@ import { defaultCardDataByStatus } from './utils/defaultData'
 import { ApplicationCardFields } from './types'
 import { buildHistoryItems } from './utils/history'
 import { ApplicationStatus } from '@island.is/application/types'
-import { coreMessages } from '@island.is/application/core'
+import { coreMessages, isExpired } from '@island.is/application/core'
 import { useOpenApplication } from '../../hooks/useOpenApplication'
 
 export type ApplicationCardProps = {
@@ -74,11 +74,13 @@ export const ApplicationCard = ({
   const openApplication = onClick
     ? () => onClick(`${slug}/${application.id}`)
     : defaultOpen
+  const expired = isExpired(application)
+  const showCardButtons = shouldShowCardButtons && !application.pruned
   const historyItems = buildHistoryItems(
     application,
     formatMessage,
     { dateTimeFormat, dateOnlyFormat },
-    shouldShowCardButtons ? openApplication : undefined,
+    showCardButtons ? openApplication : undefined,
   )
 
   const MS_PER_DAY = 1000 * 60 * 60 * 24
@@ -152,6 +154,7 @@ export const ApplicationCard = ({
           <ApplicationCardTag
             actionCard={actionCard}
             defaultData={defaultData}
+            expired={expired}
           />
           {actionCard && actionCard.deleteButton && (
             <ApplicationCardDelete
@@ -195,7 +198,7 @@ export const ApplicationCard = ({
         <ApplicationCardProgress
           application={application}
           defaultData={defaultData}
-          shouldShowCardButtons={shouldShowCardButtons}
+          shouldShowCardButtons={showCardButtons}
           onOpenApplication={openApplication}
         />
       ) : showHistory ? (
@@ -204,7 +207,7 @@ export const ApplicationCard = ({
         <ApplicationCardProgress
           application={application}
           defaultData={defaultData}
-          shouldShowCardButtons={shouldShowCardButtons}
+          shouldShowCardButtons={showCardButtons}
           onOpenApplication={openApplication}
           forceDefault
         />

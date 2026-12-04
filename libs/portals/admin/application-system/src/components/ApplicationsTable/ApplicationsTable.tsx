@@ -24,6 +24,7 @@ import copyToClipboard from 'copy-to-clipboard'
 import * as styles from './ApplicationsTable.css'
 import { MouseEvent } from 'react'
 import { ApplicationTypes } from '@island.is/application/types'
+import { isExpired } from '@island.is/application/core'
 import {
   getApplicationsBaseUrl,
   getFormSystemApplicationBaseUrl,
@@ -182,6 +183,7 @@ export const ApplicationsTable = ({
             .slice(pagedDocuments.from, pagedDocuments.to)
             .map((application, index) => {
               const tag = statusMapper[application.status]
+              const expired = isExpired(application)
               const logo = getLogoFromContentfulSlug(
                 organizations,
                 application.institutionContentfulSlug,
@@ -241,8 +243,12 @@ export const ApplicationsTable = ({
                         </T.Data>
                       )}
                       <T.Data>
-                        <Tag disabled variant={tag.variant} truncate>
-                          {formatMessage(tag.label)}
+                        <Tag
+                          disabled
+                          variant={expired ? 'dark' : tag.variant}
+                          truncate
+                        >
+                          {formatMessage(expired ? m.tagsExpired : tag.label)}
                         </Tag>
                       </T.Data>
                       <T.Data>
