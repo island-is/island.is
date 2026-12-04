@@ -95,10 +95,10 @@ export const isRentalPeriodStartDateTooFarAhead = (
 ) => {
   if (!startDate) return false
   const start = parseISO(startDate)
-  return (
-    isFinite(start.getTime()) &&
-    startOfDay(start) > getLatestRentalPeriodStartDate(externalData, now)
-  )
+  // The picker saves yyyy-MM-dd. Anything parseISO can't read is rejected,
+  // since new Date() downstream may still read it as a later date.
+  if (!isFinite(start.getTime())) return true
+  return startOfDay(start) > getLatestRentalPeriodStartDate(externalData, now)
 }
 
 export const isRentalPeriodStartDateBeyondCeiling = (
@@ -107,10 +107,11 @@ export const isRentalPeriodStartDateBeyondCeiling = (
 ) => {
   if (!startDate) return false
   const start = parseISO(startDate)
+  if (!isFinite(start.getTime())) return true
   const ceiling = startOfDay(
     endOfMonth(addMonths(now, MAX_RENTAL_PERIOD_START_MONTHS_AHEAD)),
   )
-  return isFinite(start.getTime()) && startOfDay(start) > ceiling
+  return startOfDay(start) > ceiling
 }
 
 export const pruneAfterDays = (Days: number): StateLifeCycle => {

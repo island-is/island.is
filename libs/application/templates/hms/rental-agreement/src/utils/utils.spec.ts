@@ -141,6 +141,16 @@ describe('rental period start date ceiling', () => {
         isRentalPeriodStartDateTooFarAhead(undefined, undefined, now),
       ).toBe(false)
     })
+
+    // new Date() reads '12/20/2027', so letting it through would skip the check
+    it('rejects a start date that is not an ISO date', () => {
+      expect(
+        isRentalPeriodStartDateTooFarAhead('12/20/2027', undefined, now),
+      ).toBe(true)
+      expect(
+        isRentalPeriodStartDateTooFarAhead('not-a-date', undefined, now),
+      ).toBe(true)
+    })
   })
 
   describe('isRentalPeriodStartDateBeyondCeiling', () => {
@@ -154,6 +164,10 @@ describe('rental period start date ceiling', () => {
       expect(isRentalPeriodStartDateBeyondCeiling(date(2027, 1, 1), now)).toBe(
         true,
       )
+    })
+
+    it('rejects a start date that is not an ISO date', () => {
+      expect(isRentalPeriodStartDateBeyondCeiling('12/20/2027', now)).toBe(true)
     })
   })
 })

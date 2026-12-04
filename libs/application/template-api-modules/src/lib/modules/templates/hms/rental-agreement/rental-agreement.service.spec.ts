@@ -95,6 +95,12 @@ describe('RentalAgreementService start date check', () => {
       { rentalPeriod: { startDate: '2026-12-20' } },
       ['2026-11-01T00:00:00.000Z'],
     ],
+    // parseISO can't read it, but new Date() in the HMS mapping would
+    [
+      'start date that is not an ISO date',
+      { 'rentalPeriod.startDate': '12/20/2027' },
+      ['2026-12-01T00:00:00.000Z'],
+    ],
   ])(
     'rejects a start date past the latest published index month (%s) without calling HMS',
     async (_, answers, months) => {
