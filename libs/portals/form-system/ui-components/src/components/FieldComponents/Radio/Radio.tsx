@@ -150,7 +150,11 @@ export const Radio = ({
 
               return (
                 <Box
-                  className={styles.option}
+                  className={
+                    styles.option[
+                      item.fieldSettings?.isSingleColumn ? 'single' : 'double'
+                    ]
+                  }
                   padding={1}
                   key={rb.id ?? `${item.id}-${valueIndex}-${index}`}
                 >

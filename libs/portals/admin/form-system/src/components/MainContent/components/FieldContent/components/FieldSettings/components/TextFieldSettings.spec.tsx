@@ -27,6 +27,14 @@ import { controlReducer } from '../../../../../../../hooks/controlReducer'
 import { BaseInput } from '../../BaseInput'
 import { CheckboxSettings } from './CheckboxSettings'
 import { TextFieldSettings } from './TextFieldSettings'
+import { ListSettings } from './ListSettings'
+
+jest.mock('@apollo/client', () => ({
+  useLazyQuery: () => [jest.fn()],
+  useMutation: () => [jest.fn()],
+}))
+jest.mock('@island.is/form-system/graphql', () => ({}))
+jest.mock('./ListFromUrl', () => ({ ListFromUrl: () => null }))
 
 jest.mock('../../../../../MainContent.css', () => ({
   identifierToggle: 'toggle',
@@ -53,6 +61,7 @@ jest.mock('@island.is/form-system/ui', () => ({
     },
     largeTextArea: { id: 'largeTextArea', defaultMessage: 'Large text area' },
     largeCheckbox: { id: 'largeCheckbox', defaultMessage: 'Large checkbox' },
+    listBuilder: { id: 'listBuilder', defaultMessage: 'List builder' },
     isPartOfMulti: { id: 'isPartOfMulti', defaultMessage: 'Part of multiset' },
     connect: { id: 'connect', defaultMessage: 'Connect' },
   },
@@ -72,6 +81,9 @@ jest.mock('@island.is/island-ui/core', () => ({
   Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Inline: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Text: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  Button: ({ children }: { children: ReactNode }) => (
+    <button>{children}</button>
+  ),
   Select: () => null,
   ToggleSwitchCheckbox: ({
     label,
@@ -224,6 +236,7 @@ const renderSettings = (
           <BaseInput />
           {fieldType === 'TEXTBOX' && <TextFieldSettings />}
           {fieldType === 'CHECKBOX' && <CheckboxSettings />}
+          {fieldType === 'RADIO_BUTTONS' && <ListSettings />}
         </IntlProvider>
       </ControlContext.Provider>
     )
@@ -241,6 +254,48 @@ const renderSettings = (
       changeOriginalInformation(text),
   }
 }
+
+it.each([undefined, false, true])(
+  'saves radio column changes immediately and preserves other settings (initial: %s)',
+  (isSingleColumn) => {
+    const { updateActiveItem } = renderSettings(
+      'RADIO_BUTTONS',
+      false,
+      undefined,
+      false,
+      {},
+      { fieldSettings: { isSingleColumn, shouldPopulate: true } },
+    )
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'Birta einn valkost í hverri línu',
+    })
+    expect(checkbox).toHaveProperty('checked', isSingleColumn ?? false)
+    fireEvent.click(checkbox)
+    expect(checkbox).toHaveProperty('checked', !isSingleColumn)
+    expect(updateActiveItem).toHaveBeenLastCalledWith({
+      type: 'Field',
+      data: expect.objectContaining({
+        fieldSettings: {
+          isSingleColumn: !isSingleColumn,
+          shouldPopulate: true,
+        },
+      }),
+    })
+    fireEvent.click(checkbox)
+    expect(checkbox).toHaveProperty('checked', isSingleColumn ?? false)
+    expect(updateActiveItem).toHaveBeenCalledTimes(2)
+  },
+)
+
+it('disables the radio layout setting in read-only mode', () => {
+  const { updateActiveItem } = renderSettings('RADIO_BUTTONS', true)
+  const checkbox = screen.getByRole('checkbox', {
+    name: 'Birta einn valkost í hverri línu',
+  })
+  expect(checkbox).toHaveProperty('disabled', true)
+  fireEvent.click(checkbox)
+  expect(updateActiveItem).not.toHaveBeenCalled()
+})
 
 it.each(['CHECKBOX', 'RADIO_BUTTONS', 'DROPDOWN_LIST'])(
   'allows a %s dependency parent to join a multiset',

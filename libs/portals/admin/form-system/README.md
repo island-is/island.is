@@ -221,6 +221,11 @@ navigation state. The iframe uses the existing form-system-web responsive
 breakpoints, grid, footer spacing, and sticky mobile stepper layout. Radio options
 use CSS media queries at the existing `lg` breakpoint, so their layout follows
 the iframe viewport without changes to island-ui/core.
+Radio fields offer **Birta einn valkost í hverri línu**, stored as the boolean
+`fieldSettings.isSingleColumn` (default `false`). Checking it uses one option per
+row on larger screens in both previews and live forms. Smaller screens retain
+their existing single-column layout.
+The layout checkbox and its label are clickable; empty space in the row is not.
 Opening the preview focuses its header without drawing a focus outline around
 the whole header. Interactive controls retain their keyboard-focus styling.
 The sticky mobile stepper stays above the form content while scrolling, so the

@@ -10,6 +10,7 @@ import { FormProvider, useForm } from 'react-hook-form'
 import { IntlProvider } from 'react-intl'
 import { Radio } from './Radio'
 import { m } from '../../../lib/messages'
+import * as styles from './Radio.css'
 
 jest.mock('@island.is/localization', () => ({
   useLocale: () => ({
@@ -85,6 +86,27 @@ const renderPopulationRadio = async (
     },
   }
 }
+
+it('updates the column layout without resetting the selected radio option', async () => {
+  const { rerender } = await renderPopulationRadio(
+    populationField,
+    populationOptions,
+  )
+  for (const isSingleColumn of [undefined, true, false]) {
+    await rerender(
+      {
+        ...populationField,
+        fieldSettings: { ...populationField.fieldSettings, isSingleColumn },
+      },
+      populationOptions,
+    )
+    const radio = screen.getAllByRole('radio')[0]
+    expect(
+      radio.closest(`.${styles.option[isSingleColumn ? 'single' : 'double']}`),
+    ).not.toBeNull()
+    expect(radio).toHaveProperty('checked', true)
+  }
+})
 
 it('applies an arriving population default once and distinguishes equal labels by value', async () => {
   const user = userEvent.setup()

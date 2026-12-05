@@ -86,6 +86,9 @@ export class FieldSettings {
   isLarge?: boolean
 
   @Field(() => Boolean, { nullable: true })
+  isSingleColumn?: boolean
+
+  @Field(() => Boolean, { nullable: true })
   zendeskIsCustomField?: boolean
 
   @Field(() => String, { nullable: true })

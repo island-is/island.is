@@ -7,7 +7,9 @@ import {
 import { FieldTypesEnum, ListTypesEnum } from '@island.is/form-system/enums'
 import { m } from '@island.is/form-system/ui'
 import {
+  Box,
   Button,
+  Checkbox,
   GridColumn as Column,
   GridRow as Row,
   Input,
@@ -196,6 +198,27 @@ export const ListSettings = () => {
 
   return (
     <Stack space={2}>
+      {currentItem.fieldType === FieldTypesEnum.RADIO_BUTTONS && (
+        <Box display="inlineFlex">
+          <Checkbox
+            name="isSingleColumn"
+            label="Birta einn valkost í hverri línu"
+            checked={currentItem.fieldSettings?.isSingleColumn ?? false}
+            disabled={isReadOnly}
+            onChange={(event) => {
+              if (isReadOnly) return
+              controlDispatch({
+                type: 'SET_FIELD_SETTINGS',
+                payload: {
+                  property: 'isSingleColumn',
+                  value: event.target.checked,
+                  update: updateActiveItem,
+                },
+              })
+            }}
+          />
+        </Box>
+      )}
       {currentItem.fieldType === FieldTypesEnum.DROPDOWN_LIST && (
         <>
           <Column span="3/10">

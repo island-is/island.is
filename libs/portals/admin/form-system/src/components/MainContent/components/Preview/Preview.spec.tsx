@@ -34,7 +34,7 @@ jest.mock(
 )
 jest.mock(
   '../../../../../../../form-system/ui-components/src/components/FieldComponents/Radio/Radio.css',
-  () => ({}),
+  () => ({ option: { single: 'radio-single', double: 'radio-double' } }),
 )
 jest.mock('@island.is/form-system/ui', () => ({
   ...jest.requireActual(

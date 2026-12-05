@@ -39,6 +39,10 @@ including empty lists. Selections use the supplied identifiers, so duplicate
 labels and translated labels remain distinct. An optional default applies only
 to unanswered fields; saved selections are preserved and validated against the
 current options. Local admin previews use the same selection behavior.
+Radio options use two columns at the `lg` breakpoint by default.
+`fieldSettings.isSingleColumn: true` displays one option per row at every
+viewport width. Missing or false values retain two columns on larger screens;
+smaller screens always display one option per row.
 Live screen population errors show two recovery bullets: reload the page or try
 again later. They do not show the email-contact bullet used by page-load errors.
 Large checkboxes store their localized
