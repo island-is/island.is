@@ -33,7 +33,7 @@ type CustodyChildrenData = {
   formSystemCustodyChildren: RegistryChild[]
 }
 
-type ChildFormValues = Record<string, (string[] | null)[]>
+type ChildFormValues = Record<string, string[][]>
 
 const ChildTable = ({
   item,
@@ -53,23 +53,17 @@ const ChildTable = ({
   >({
     name: `${item.id}.0`,
     control,
-    defaultValue: isPreview
-      ? null
-      : item.values?.length === 0 || savedIds.length > 0
-      ? savedIds
-      : null,
+    defaultValue: isPreview ? [] : savedIds,
     rules: {
       validate: (ids) =>
         !item.isRequired ||
-        members.some(
-          (member) => ids === null || ids.includes(member.nationalId),
-        ) ||
+        members.some((member) => ids.includes(member.nationalId)) ||
         formatMessage(m.atLeastOneChildRequired),
     },
   })
   const selectedIds = selection.value
-  const selectedMembers = members.filter(
-    (member) => selectedIds === null || selectedIds.includes(member.nationalId),
+  const selectedMembers = members.filter((member) =>
+    selectedIds.includes(member.nationalId),
   )
 
   useEffect(() => {
@@ -116,8 +110,7 @@ const ChildTable = ({
             .filter((member) =>
               member.nationalId === nationalId
                 ? checked
-                : selectedIds === null ||
-                  selectedIds.includes(member.nationalId),
+                : selectedIds.includes(member.nationalId),
             )
             .map((member) => member.nationalId),
         )

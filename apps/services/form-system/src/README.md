@@ -121,12 +121,20 @@ commands and named deployed environments do not log request payloads.
 
 ## Application PDFs
 
+Pages have no decorative blue line along the top edge.
 Application PDFs display the organization's stored `logo.is` in the top-right
 header on the first page only, regardless of the PDF language. Content starts below the
 header and footer positions are unchanged. Logos are loaded from Contentful as
 PNG images; organizations without an Icelandic logo produce PDFs without one.
 Logo download failures are logged and do not block user or X-Road PDF downloads.
 Children are displayed without numbering, with a blank line between each child.
+Information text above ordinary fields has tighter spacing beneath it;
+MESSAGE body spacing is unchanged.
+MESSAGE fields with `fieldSettings.hasLink` enabled display a clickable link
+below their body using the localized `buttonText` label and configured `url`.
+URLs use the same HTTPS formatting as the screen button. Link text is included
+in pagination measurements. Missing URLs or labels are logged and the link
+is omitted without removing the message.
 
 ## Multiset output
 

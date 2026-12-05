@@ -62,7 +62,9 @@ not biological children outside custody, and does not use `logforeldrar`.
 There are no child-source settings. The returned list is cached on the field
 for subsequent renders.
 Child fields always display all custody children in a table with names, national IDs, and a
-checkbox at the end of each row. Children are selected by default; saved
+checkbox at the end of each row. National IDs in the table have a hyphen after
+the first six digits; stored values and selection identifiers remain unchanged.
+Children are unchecked by default; saved
 selections are restored, including an empty selection. Saving the screen
 replaces the field's values with one name/national-ID value per selected child,
 removing values for unchecked children. Reopening an application preserves the
