@@ -1,15 +1,20 @@
 import { FormSystemField } from '@island.is/api/schema'
-import { supportsPopulation } from '@island.is/form-system/shared'
+import {
+  isRealEstateField,
+  isVehicleField,
+  supportsPopulation,
+} from '@island.is/form-system/shared'
 import { FieldTypesEnum } from '@island.is/form-system/ui'
 import {
+  Accordion,
+  AccordionItem,
   Box,
   Checkbox,
-  Divider,
   Input,
   Stack,
   ToggleSwitchCheckbox,
 } from '@island.is/island-ui/core'
-import { useContext } from 'react'
+import { ComponentProps, useContext, useState } from 'react'
 import { ControlContext } from '../../../../context/ControlContext'
 import { NavbarSelectStatus } from '../../../../lib/utils/interfaces'
 import * as styles from '../../MainContent.css'
@@ -26,15 +31,29 @@ interface Props {
   setIdentifierEditingEnabled: (enabled: boolean) => void
   fieldPreviewEnabled: boolean
   setFieldPreviewEnabled: (enabled: boolean) => void
+  identifierExpanded: boolean
+  setIdentifierExpanded: (expanded: boolean) => void
 }
 
 const populateLabel = 'Sækja gögn þegar skjár opnast (POPULATE)'
+
+const InitiallyExpandedAccordionItem = ({
+  startExpanded,
+  ...props
+}: Pick<ComponentProps<typeof AccordionItem>, 'id' | 'label' | 'children'> & {
+  startExpanded: boolean
+}) => {
+  const [expanded, setExpanded] = useState(startExpanded)
+  return <AccordionItem {...props} expanded={expanded} onToggle={setExpanded} />
+}
 
 export const FieldContent = ({
   identifierEditingEnabled,
   setIdentifierEditingEnabled,
   fieldPreviewEnabled,
   setFieldPreviewEnabled,
+  identifierExpanded,
+  setIdentifierExpanded,
 }: Props) => {
   const {
     control,
@@ -66,76 +85,114 @@ export const FieldContent = ({
       <Stack space={2}>
         <BaseInput />
         <FieldSettings />
-        {showPopulate && (
-          <Box display="flex" alignItems="center">
-            <Checkbox
-              name="shouldPopulate"
-              label={populateLabel}
-              checked={currentItem.fieldSettings?.shouldPopulate ?? false}
-              disabled={
-                control.isReadOnly ||
-                (!hasService && !currentItem.fieldSettings?.shouldPopulate)
-              }
-              onChange={(event) =>
-                controlDispatch({
-                  type: 'SET_ANY_FIELD_SETTING',
-                  payload: {
-                    property: 'shouldPopulate',
-                    value: event.target.checked,
-                    update: updateActiveItem,
-                  },
-                })
-              }
-            />
-          </Box>
-        )}
-        {showPopulate && currentItem.fieldSettings?.shouldPopulate && (
-          <ToggleConnection status={NavbarSelectStatus.REQUEST_FIELDS} />
-        )}
-        <Divider />
-        <Box display="flex" alignItems="center">
-          <Checkbox
-            name="enableFieldPreview"
-            label="Sjá sýnishorn"
-            checked={fieldPreviewEnabled}
-            onChange={(event) => setFieldPreviewEnabled(event.target.checked)}
-          />
-        </Box>
-        {fieldPreviewEnabled && (
-          <Preview key={currentItem.id} data={currentItem} />
-        )}
-        {hasZendeskSettings && currentItem.fieldSettings && (
-          <ZendeskSettings fieldSettings={currentItem.fieldSettings} />
-        )}
-        {showIdentifier && (
-          <Box marginTop={2}>
-            <Box marginBottom={2}>
-              <ToggleSwitchCheckbox
-                className={styles.identifierToggle}
-                name="enableIdentifierEditing"
-                label="Gera breytingu á identifier (má vera textastrengur)"
-                checked={identifierEditingEnabled}
-                disabled={control.isReadOnly}
-                onChange={setIdentifierEditingEnabled}
+        <Accordion key={currentItem.id} singleExpand={false}>
+          {showPopulate && (
+            <InitiallyExpandedAccordionItem
+              id={`field-populate-${currentItem.id}`}
+              label="Populate"
+              startExpanded={currentItem.fieldSettings?.shouldPopulate ?? false}
+            >
+              <Stack space={2}>
+                <Checkbox
+                  large
+                  name="shouldPopulate"
+                  label={populateLabel}
+                  subLabel={
+                    fieldType === FieldTypesEnum.DROPDOWN_LIST ||
+                    fieldType === FieldTypesEnum.RADIO_BUTTONS
+                      ? 'Ef populate er valið kemur það í stað listans'
+                      : isRealEstateField(currentItem) &&
+                        currentItem.fieldSettings?.isDropdown
+                      ? 'Ef populate er valið þá kemur það í stað listans af eigin fasteignum og sá listi er ekki sóttur'
+                      : isVehicleField(currentItem) &&
+                        currentItem.fieldSettings?.isDropdown
+                      ? 'Ef populate er valið þá kemur það í stað listans af eigin ökutækjum og sá listi er ekki sóttur'
+                      : undefined
+                  }
+                  checked={currentItem.fieldSettings?.shouldPopulate ?? false}
+                  disabled={
+                    control.isReadOnly ||
+                    (!hasService && !currentItem.fieldSettings?.shouldPopulate)
+                  }
+                  onChange={(event) =>
+                    controlDispatch({
+                      type: 'SET_ANY_FIELD_SETTING',
+                      payload: {
+                        property: 'shouldPopulate',
+                        value: event.target.checked,
+                        update: updateActiveItem,
+                      },
+                    })
+                  }
+                />
+                {currentItem.fieldSettings?.shouldPopulate && (
+                  <ToggleConnection
+                    status={NavbarSelectStatus.REQUEST_FIELDS}
+                  />
+                )}
+              </Stack>
+            </InitiallyExpandedAccordionItem>
+          )}
+          <AccordionItem
+            id={`field-preview-${currentItem.id}`}
+            label="Sýnishorn"
+            expanded={fieldPreviewEnabled}
+            onToggle={setFieldPreviewEnabled}
+          >
+            {fieldPreviewEnabled && (
+              <Preview
+                key={currentItem.id}
+                data={currentItem}
+                populationEnabled={showPopulate}
               />
-            </Box>
-            <Input
-              label="identifier"
-              name="identifier"
-              value={currentItem.identifier ?? ''}
-              backgroundColor="blue"
-              onChange={(e) =>
-                controlDispatch({
-                  type: 'CHANGE_IDENTIFIER',
-                  payload: { newValue: e.target.value },
-                })
+            )}
+          </AccordionItem>
+          {showIdentifier && (
+            <AccordionItem
+              id={`field-identifier-${currentItem.id}`}
+              label="Identifier"
+              expanded={identifierExpanded}
+              onToggle={setIdentifierExpanded}
+            >
+              <Box marginBottom={2}>
+                <ToggleSwitchCheckbox
+                  className={styles.identifierToggle}
+                  name="enableIdentifierEditing"
+                  label="Gera breytingu á identifier (má vera textastrengur)"
+                  checked={identifierEditingEnabled}
+                  disabled={control.isReadOnly}
+                  onChange={setIdentifierEditingEnabled}
+                />
+              </Box>
+              <Input
+                label="identifier"
+                name="identifier"
+                value={currentItem.identifier ?? ''}
+                backgroundColor="blue"
+                onChange={(e) =>
+                  controlDispatch({
+                    type: 'CHANGE_IDENTIFIER',
+                    payload: { newValue: e.target.value },
+                  })
+                }
+                onFocus={(e) => setFocus(e.target.value)}
+                onBlur={(e) => e.target.value !== focus && updateActiveItem()}
+                readOnly={control.isReadOnly || !identifierEditingEnabled}
+              />
+            </AccordionItem>
+          )}
+          {hasZendeskSettings && currentItem.fieldSettings && (
+            <InitiallyExpandedAccordionItem
+              id={`field-zendesk-${currentItem.id}`}
+              label="Zendesk"
+              startExpanded={
+                currentItem.fieldSettings.zendeskIsCustomField ?? false
               }
-              onFocus={(e) => setFocus(e.target.value)}
-              onBlur={(e) => e.target.value !== focus && updateActiveItem()}
-              readOnly={control.isReadOnly || !identifierEditingEnabled}
-            />
-          </Box>
-        )}
+            >
+              <ZendeskSettings fieldSettings={currentItem.fieldSettings} />
+            </InitiallyExpandedAccordionItem>
+          )}
+        </Accordion>
       </Stack>
     )
   }

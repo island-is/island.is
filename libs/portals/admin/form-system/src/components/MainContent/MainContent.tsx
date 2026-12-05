@@ -60,6 +60,7 @@ export const MainContent = ({
   const [identifierEditingEnabled, setIdentifierEditingEnabled] =
     useState(false)
   const [fieldPreviewEnabled, setFieldPreviewEnabled] = useState(false)
+  const [identifierExpanded, setIdentifierExpanded] = useState(false)
 
   const showIdentifier =
     form.submissionServiceUrl !== 'zendesk' && activeItem.type === 'Screen'
@@ -97,6 +98,8 @@ export const MainContent = ({
           setIdentifierEditingEnabled={setIdentifierEditingEnabled}
           fieldPreviewEnabled={fieldPreviewEnabled}
           setFieldPreviewEnabled={setFieldPreviewEnabled}
+          identifierExpanded={identifierExpanded}
+          setIdentifierExpanded={setIdentifierExpanded}
         />
       ) : activeItem.type === 'Section' &&
         (activeItem.data as FormSystemSection).id === 'BaseSettings' ? (

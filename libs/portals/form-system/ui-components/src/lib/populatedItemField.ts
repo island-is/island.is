@@ -1,4 +1,4 @@
-import { FormSystemField } from '@island.is/api/schema'
+import type { FormSystemField } from '@island.is/api/schema'
 
 export function populatedItemField(
   field: FormSystemField,

@@ -1,11 +1,15 @@
-import { FormSystemField } from '@island.is/api/schema'
+import {
+  FormSystemField,
+  FormSystemPopulationOption,
+} from '@island.is/api/schema'
 import '@vanilla-extract/css/disableRuntimeStyles'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import React from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { IntlProvider } from 'react-intl'
 import { Radio } from './Radio'
+import { m } from '../../../lib/messages'
 
 jest.mock('@island.is/localization', () => ({
   useLocale: () => ({
@@ -14,6 +18,156 @@ jest.mock('@island.is/localization', () => ({
       message.defaultMessage,
   }),
 }))
+
+const populationOptions: FormSystemPopulationOption[] = [
+  { json: { value: 'first', label: { is: 'Same label' } }, isSelected: true },
+  { json: { value: 'second', label: { is: 'Same label' } } },
+]
+
+const populationField: FormSystemField = {
+  id: 'radio',
+  fieldType: 'RADIO_BUTTONS',
+  name: { is: 'Choose an option' },
+  fieldSettings: { shouldPopulate: true },
+  list: [
+    {
+      id: 'configured',
+      value: 'configured',
+      label: { is: 'Configured option' },
+      isSelected: true,
+    },
+  ],
+  values: [{ json: {} }],
+}
+
+const renderPopulationRadio = async (
+  item = populationField,
+  options?: FormSystemPopulationOption[],
+) => {
+  const dispatch = jest.fn()
+  const Form = ({
+    item,
+    options,
+  }: {
+    item: FormSystemField
+    options?: FormSystemPopulationOption[]
+  }) => {
+    const methods = useForm()
+    return (
+      <IntlProvider locale="is" defaultLocale="is">
+        <FormProvider {...methods}>
+          <Radio
+            item={item}
+            dispatch={dispatch}
+            state={{
+              populatedOptions: options ? { [item.id]: options } : undefined,
+            }}
+          />
+        </FormProvider>
+      </IntlProvider>
+    )
+  }
+  let result: ReturnType<typeof render> | undefined
+  await act(async () => {
+    result = render(<Form item={item} options={options} />)
+  })
+  if (!result) throw new Error('Missing radio render result')
+  const rendered = result
+  return {
+    dispatch,
+    rerender: async (
+      nextItem: FormSystemField,
+      nextOptions?: FormSystemPopulationOption[],
+    ) => {
+      await act(async () =>
+        rendered.rerender(<Form item={nextItem} options={nextOptions} />),
+      )
+    },
+  }
+}
+
+it('applies an arriving population default once and distinguishes equal labels by value', async () => {
+  const user = userEvent.setup()
+  const { dispatch, rerender } = await renderPopulationRadio()
+  expect(screen.getByRole('radio')).toHaveProperty('checked', false)
+  expect(dispatch).not.toHaveBeenCalled()
+  await rerender(populationField, populationOptions)
+  expect(screen.queryByText('Configured option')).toBeNull()
+  const [first, second] = screen.getAllByRole('radio')
+  expect(first).toHaveProperty('checked', true)
+  expect(second).toHaveProperty('checked', false)
+  expect(dispatch).toHaveBeenCalledWith({
+    type: 'SET_LIST_VALUE',
+    payload: {
+      id: 'radio',
+      value: { label: { is: 'Same label' }, value: 'first' },
+      valueIndex: 0,
+    },
+  })
+  await user.click(second)
+  expect(first).toHaveProperty('checked', false)
+  expect(second).toHaveProperty('checked', true)
+  expect(dispatch).toHaveBeenLastCalledWith({
+    type: 'SET_LIST_VALUE',
+    payload: {
+      id: 'radio',
+      value: { label: { is: 'Same label' }, value: 'second' },
+      valueIndex: 0,
+    },
+  })
+  await rerender(
+    { ...populationField, name: { is: 'Updated heading' } },
+    populationOptions,
+  )
+  expect(screen.getAllByRole('radio')[1]).toHaveProperty('checked', true)
+})
+
+it('restores saved population selections by identifier rather than their old label', async () => {
+  const { dispatch } = await renderPopulationRadio(
+    {
+      ...populationField,
+      values: [{ json: { value: 'second', label: { is: 'Old label' } } }],
+    },
+    populationOptions,
+  )
+  const [first, second] = screen.getAllByRole('radio')
+  expect(first).toHaveProperty('checked', false)
+  expect(second).toHaveProperty('checked', true)
+  expect(dispatch).not.toHaveBeenCalled()
+})
+
+it.each(
+  [
+    [],
+    populationOptions.map((option) => ({ ...option, isSelected: false })),
+  ].map((options) => ({ options })),
+)(
+  'does not fall back to configured choices or defaults for supplied options %j',
+  async ({ options }) => {
+    const { dispatch } = await renderPopulationRadio(populationField, options)
+    expect(screen.queryByText('Configured option')).toBeNull()
+    for (const radio of screen.queryAllByRole('radio')) {
+      expect(radio).toHaveProperty('checked', false)
+    }
+    expect(dispatch).not.toHaveBeenCalled()
+  },
+)
+
+it('preserves but invalidates a saved selection removed by refreshed population options', async () => {
+  const item = {
+    ...populationField,
+    values: [{ json: { value: 'second', label: { is: 'Saved label' } } }],
+  }
+  const { dispatch, rerender } = await renderPopulationRadio(
+    item,
+    populationOptions,
+  )
+  await rerender(item, [populationOptions[0]])
+  expect(screen.getByRole('radio')).toHaveProperty('checked', false)
+  await screen.findByText(m.basicErrorMessage.defaultMessage)
+  expect(dispatch).not.toHaveBeenCalled()
+  expect(item.values[0].json.value).toBe('second')
+})
 
 it.each([false, true])(
   'only selects from the circle or keyboard (other option selected: %s)',

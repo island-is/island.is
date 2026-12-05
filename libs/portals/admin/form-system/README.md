@@ -37,10 +37,66 @@ Hidden sections, screens, fields, and multiset rows are omitted. Deleted fields
 and connections that no longer precede the target after reordering are not sent.
 Changing a connected answer or its effective visibility invalidates only its
 dependent dropdown or
-real-estate options, which are fetched again on returning to their screen.
+real-estate or vehicle options, which are fetched again on returning to their screen.
 Hidden input answers are treated as absent, including hidden multiset rows.
 Invalidated request generations cannot apply stale results, even if an answer
 changes back to its previous value while a newer request is loading.
+
+The inline field preview sits inside the initially collapsed **Sýnishorn**
+accordion instead of a separate **Sjá sýnishorn** checkbox. Its contents mount
+only while the accordion is expanded, without a surrounding border. A single
+divider appears beneath the accordion.
+The identifier input and its editing toggle sit inside a separate, initially
+collapsed **Identifier** accordion. Existing read-only restrictions still apply.
+Both accordion headers have matching top spacing and can be opened independently.
+Their open/closed states are tracked in the parent editor and retained when
+switching fields.
+Zendesk forms show their existing **Zendesk reitur** checkbox and field-ID input
+inside a **Zendesk** accordion, initially open when the checkbox is checked.
+Opening or closing the accordion does not change the mapping. Unchecking the
+checkbox still disables the mapping and clears its field ID.
+Population settings sit inside a **Populate** accordion, initially
+open when the field's POPULATE checkbox is checked. It contains both the checkbox
+and the request-connection selector. Opening or closing it does not change
+population settings or saved request connections.
+The POPULATE checkbox uses the large variant. For real-estate dropdowns, its
+sublabel explains that
+population replaces the own-property list instead of fetching it.
+Vehicle fields also support POPULATE. In own-vehicle dropdown mode, supplied
+population options replace the registry list; the checkbox explains this in its
+sublabel. In manual-entry mode, population supplies registration numbers, models,
+and localized colors, preserving meaningful saved answers.
+ISK_NUMBERBOX fields also support POPULATE and request connections. Their
+preview uses a mock ISK amount while retaining saved amounts, including zero.
+EMAIL, PHONE_NUMBER, and NUMBERBOX fields also support POPULATE and request
+connections. Previews use local sample values and preserve saved answers,
+including numeric zero; cleared values can be populated again.
+RADIO_BUTTONS fields support POPULATE and Tengja connections. Supplied options
+replace the configured list without saving unselected choices. At most one
+option may be the default; a saved selection takes precedence. Preview options
+and edits remain local.
+Dropdown-list fields use the sublabel **Ef populate er valið kemur það í stað
+listans** to explain that population replaces the configured list.
+These four accordions render immediately when initially open; only subsequent
+user toggles animate.
+
+Population works in both the inline field preview and screen/section previews
+using local mock data, without sending POPULATE or registry requests. Enable
+the field's POPULATE checkbox to preview text, messages, national IDs, checkbox
+items, upload slots, dropdown options, and real-estate or vehicle values or options.
+Item labels, sublabels, tooltips, and message URL buttons use the same rendering
+as live fields. Preview answers and choices remain local, survive navigation
+and configuration-label changes, and appear in the summary without modifying
+the editor's field values. Repeating multiset fields remain excluded from
+population, matching live screens.
+The inline preview also respects population eligibility: a checked but hidden
+POPULATE setting does not apply mock answers or options. When a field becomes
+ineligible, local mock answers are reset to its configured values without
+changing the saved POPULATE setting.
+Enabling **Hluti af fjölmengi** is disabled while POPULATE is checked. Its
+small explanation below the standard-size checkbox says that population does not support repeated multiset fields and
+asks the editor to turn POPULATE off first. Existing fields with both settings
+checked can still turn multiset off, so the settings cannot become locked.
 
 ## Field text editors
 
@@ -78,7 +134,7 @@ their custody. This guidance is also visible in read-only mode.
 Child fields always display all custody children in a table; there are no
 display-mode options or child `isDropdown` setting. Asset and payment-quantity
 fields retain their own dropdown settings.
-Each table row ends with a checkbox, initially checked. Saved selections are
+Each table row ends with a checkbox, initially unchecked. Saved selections are
 restored when returning to the screen, including when every child was unchecked.
 Child fields cannot be part of a multiset and do not show the multiset option.
 Selecting the child family type clears multiset membership. Opening editable

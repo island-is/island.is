@@ -14,8 +14,14 @@ import {
   NotificationCommands,
   SectionTypes,
   hasNationalIdValue,
+  hasCurrencyValue,
+  hasEmailValue,
+  hasPhoneNumberValue,
+  hasNumberValue,
   hasRealEstateValue,
+  hasVehicleValue,
   isRealEstateField,
+  isVehicleField,
   supportsPopulation,
   usesTransientPopulationOptions,
 } from '@island.is/form-system/shared'
@@ -1918,8 +1924,18 @@ export class ApplicationsService {
       values.some(({ json, displayMetadata }) =>
         field.fieldType === FieldTypesEnum.NATIONAL_ID
           ? hasNationalIdValue(json)
+          : field.fieldType === FieldTypesEnum.ISK_NUMBERBOX
+          ? hasCurrencyValue(json)
+          : field.fieldType === FieldTypesEnum.EMAIL
+          ? hasEmailValue(json)
+          : field.fieldType === FieldTypesEnum.PHONE_NUMBER
+          ? hasPhoneNumberValue(json)
+          : field.fieldType === FieldTypesEnum.NUMBERBOX
+          ? hasNumberValue(json)
           : isRealEstateField(field)
           ? hasRealEstateValue(json)
+          : isVehicleField(field)
+          ? hasVehicleValue(json)
           : Boolean(displayMetadata) ||
             Object.values(json ?? {}).some((value) =>
               Array.isArray(value)
@@ -1948,7 +1964,10 @@ export class ApplicationsService {
             }
           : {}),
       }
-      let payload: unknown = getLocalPopulationMock(field.fieldType)
+      let payload: unknown = getLocalPopulationMock(
+        field.fieldType,
+        field.fieldSettings?.assetType,
+      )
       if (payload === undefined) {
         const response = await this.notifyService.sendNotification(
           notification,
@@ -1974,7 +1993,11 @@ export class ApplicationsService {
         )
         await new Promise((resolve) => setTimeout(resolve, 500))
       }
-      return parsePopulation(payload, field.fieldType)
+      return parsePopulation(
+        payload,
+        field.fieldType,
+        field.fieldSettings?.assetType,
+      )
     }
 
     if (usesTransientPopulationOptions(field)) {

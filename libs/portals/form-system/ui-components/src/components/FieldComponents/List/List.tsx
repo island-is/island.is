@@ -14,6 +14,7 @@ import { useLocale } from '@island.is/localization'
 import { Dispatch, useEffect, useMemo, useRef, useState } from 'react'
 import { Controller, useFormContext } from 'react-hook-form'
 import { getValue } from '../../../lib/getValue'
+import { getPopulationList } from '../../../lib/getPopulationList'
 import { countriesAsListItems } from '../../../lib/lists/countries.list'
 import { getCurrenciesList } from '../../../lib/lists/currencies.list'
 import { getMunicipalitiesList } from '../../../lib/lists/municipalities.list'
@@ -264,19 +265,7 @@ export const List = ({
   }
 
   const resolvedList = populatedOptions
-    ? populatedOptions.flatMap((option, index) => {
-        const value = option.json?.value
-        if (!value) return []
-        return [
-          {
-            id: String(index),
-            label: option.json?.label ??
-              option.displayMetadata?.label ?? { is: value, en: value },
-            value,
-            isSelected: option.isSelected === true,
-          },
-        ]
-      })
+    ? getPopulationList(populatedOptions)
     : listByType()
 
   const selected =

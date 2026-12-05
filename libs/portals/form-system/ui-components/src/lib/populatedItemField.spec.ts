@@ -1,4 +1,4 @@
-import { FormSystemField } from '@island.is/api/schema'
+import type { FormSystemField } from '@island.is/api/schema'
 import { populatedItemField } from './populatedItemField'
 
 const field: FormSystemField = {

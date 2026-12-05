@@ -1,5 +1,5 @@
 import { BadGatewayException } from '@nestjs/common'
-import { FieldTypesEnum } from '@island.is/form-system/shared'
+import { AssetTypes, FieldTypesEnum } from '@island.is/form-system/shared'
 import { z } from 'zod'
 import { ValueTypeFactory } from '../../dataTypes/valueTypes/valueType.factory'
 
@@ -22,7 +22,24 @@ const scalarValue = z
       .optional(),
     name: z.string().trim().min(1).max(255).optional(),
     text: z.string().trim().min(1).max(4000).optional(),
+    email: z
+      .string()
+      .trim()
+      .max(255)
+      .regex(/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/)
+      .optional(),
+    phoneNumber: z
+      .string()
+      .trim()
+      .regex(/^[0-9+\-() ]{7,20}$/)
+      .optional(),
+    number: z.number().finite().optional(),
     checkboxValue: z.boolean().optional(),
+    iskNumber: z
+      .string()
+      .max(255)
+      .regex(/^\d{1,3}(\.\d{3})*$/)
+      .optional(),
     propertyNumber: z
       .string()
       .regex(/^\d{7}$/)
@@ -30,7 +47,7 @@ const scalarValue = z
     address: z.string().max(255).optional(),
     postalCode: z.string().max(255).optional(),
     municipality: z.string().max(255).optional(),
-    registrationNumber: z.string().max(255).optional(),
+    registrationNumber: z.string().trim().min(1).max(255).optional(),
     model: z.string().max(255).optional(),
     color: language.optional(),
     label: language.optional(),
@@ -54,6 +71,7 @@ const response = z
 
 export function getLocalPopulationMock(
   fieldType: string,
+  assetType?: string | null,
 ): z.input<typeof response> | undefined {
   if (
     process.env.NODE_ENV !== 'development' ||
@@ -71,7 +89,49 @@ export function getLocalPopulationMock(
       return {
         items: [{ value: { text: 'Þetta eru sýniskilaboð.' } }],
       }
+    case FieldTypesEnum.ISK_NUMBERBOX:
+      return {
+        items: [{ value: { iskNumber: '125.000' } }],
+      }
+    case FieldTypesEnum.EMAIL:
+      return {
+        items: [{ value: { email: 'demo@example.com' } }],
+      }
+    case FieldTypesEnum.PHONE_NUMBER:
+      return {
+        items: [{ value: { phoneNumber: '+3545812345' } }],
+      }
+    case FieldTypesEnum.NUMBERBOX:
+      return {
+        items: [{ value: { number: 125 } }],
+      }
     case FieldTypesEnum.ASSETS:
+      if (assetType === AssetTypes.VEHICLE) {
+        return {
+          items: [
+            {
+              value: {
+                registrationNumber: 'AB123',
+                model: 'Toyota Corolla',
+                color: { is: 'Blár', en: 'Blue' },
+              },
+              displayMetadata: {
+                label: { is: 'Ökutæki 1', en: 'Vehicle 1' },
+              },
+            },
+            {
+              value: {
+                registrationNumber: 'CD456',
+                model: 'Volvo XC60',
+                color: { is: 'Grár', en: 'Grey' },
+              },
+              displayMetadata: {
+                label: { is: 'Ökutæki 2', en: 'Vehicle 2' },
+              },
+            },
+          ],
+        }
+      }
       return {
         items: [
           {
@@ -123,11 +183,21 @@ export function getLocalPopulationMock(
         }),
       }
     case FieldTypesEnum.DROPDOWN_LIST:
+    case FieldTypesEnum.RADIO_BUTTONS:
       return {
         items: Array.from({ length: 3 }, (_, index) => {
           const number = index + 1
           return {
             ...(index === 0 && { isSelected: true }),
+            ...(fieldType === FieldTypesEnum.RADIO_BUTTONS &&
+              index === 0 && {
+                displayMetadata: {
+                  tooltip: {
+                    is: 'Nánari upplýsingar um valkost 1.',
+                    en: 'More information about option 1.',
+                  },
+                },
+              }),
             value: {
               value: `option-${number}`,
               label: { is: `Valkostur ${number}`, en: `Option ${number}` },
@@ -162,16 +232,28 @@ const requiredKeys: Partial<
 > = {
   [FieldTypesEnum.NATIONAL_ID]: 'nationalId',
   [FieldTypesEnum.TEXTBOX]: 'text',
+  [FieldTypesEnum.ISK_NUMBERBOX]: 'iskNumber',
+  [FieldTypesEnum.EMAIL]: 'email',
+  [FieldTypesEnum.PHONE_NUMBER]: 'phoneNumber',
+  [FieldTypesEnum.NUMBERBOX]: 'number',
   [FieldTypesEnum.MESSAGE]: 'text',
   [FieldTypesEnum.CHECKBOX]: 'checkboxValue',
   [FieldTypesEnum.DROPDOWN_LIST]: 'value',
+  [FieldTypesEnum.RADIO_BUTTONS]: 'value',
   [FieldTypesEnum.ASSETS]: 'propertyNumber',
   [FieldTypesEnum.FILE]: null,
 }
 
-export function parsePopulation(data: unknown, fieldType: string) {
+export function parsePopulation(
+  data: unknown,
+  fieldType: string,
+  assetType?: string | null,
+) {
   const parsed = response.safeParse(data)
-  const requiredKey = requiredKeys[fieldType]
+  const requiredKey =
+    fieldType === FieldTypesEnum.ASSETS && assetType === AssetTypes.VEHICLE
+      ? 'registrationNumber'
+      : requiredKeys[fieldType]
   const valueKeys = ValueTypeFactory.getKeys(fieldType)
   if (!parsed.success || requiredKey === undefined || !valueKeys) {
     throw new BadGatewayException('Invalid POPULATE response')
@@ -187,11 +269,20 @@ export function parsePopulation(data: unknown, fieldType: string) {
       ({ value, isSelected }) =>
         (requiredKey !== null && value[requiredKey] === undefined) ||
         (isSelected !== undefined &&
-          fieldType !== FieldTypesEnum.DROPDOWN_LIST) ||
+          fieldType !== FieldTypesEnum.DROPDOWN_LIST &&
+          fieldType !== FieldTypesEnum.RADIO_BUTTONS) ||
         Object.keys(value).some((key) => !keys.has(key)),
     )
   ) {
     throw new BadGatewayException('POPULATE value does not match field type')
+  }
+  if (
+    fieldType === FieldTypesEnum.RADIO_BUTTONS &&
+    (parsed.data.items.filter((item) => item.isSelected).length > 1 ||
+      new Set(parsed.data.items.map((item) => item.value.value)).size !==
+        parsed.data.items.length)
+  ) {
+    throw new BadGatewayException('Invalid POPULATE radio options')
   }
   return parsed.data
 }

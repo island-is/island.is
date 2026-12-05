@@ -15,12 +15,21 @@ export function isRealEstateField(field: PopulationField): boolean {
   )
 }
 
+export function isVehicleField(field: PopulationField): boolean {
+  return (
+    field.fieldType === FieldTypesEnum.ASSETS &&
+    field.fieldSettings?.assetType === AssetTypes.VEHICLE
+  )
+}
+
 export function usesTransientPopulationOptions(
   field: PopulationField,
 ): boolean {
   return (
     field.fieldType === FieldTypesEnum.DROPDOWN_LIST ||
-    (isRealEstateField(field) && field.fieldSettings?.isDropdown === true)
+    field.fieldType === FieldTypesEnum.RADIO_BUTTONS ||
+    ((isRealEstateField(field) || isVehicleField(field)) &&
+      field.fieldSettings?.isDropdown === true)
   )
 }
 
@@ -46,6 +55,45 @@ export function hasRealEstateValue(
   )
 }
 
+export function hasVehicleValue(
+  value?: {
+    registrationNumber?: string | null
+    model?: string | null
+    color?: { is?: string | null; en?: string | null } | null
+  } | null,
+): boolean {
+  return Boolean(
+    value?.registrationNumber?.trim() ||
+      value?.model?.trim() ||
+      value?.color?.is?.trim() ||
+      value?.color?.en?.trim(),
+  )
+}
+
+export function hasCurrencyValue(
+  value?: { iskNumber?: string | null } | null,
+): boolean {
+  return Boolean(value?.iskNumber?.trim())
+}
+
+export function hasEmailValue(
+  value?: { email?: string | null } | null,
+): boolean {
+  return Boolean(value?.email?.trim())
+}
+
+export function hasPhoneNumberValue(
+  value?: { phoneNumber?: string | null } | null,
+): boolean {
+  return Boolean(value?.phoneNumber?.trim())
+}
+
+export function hasNumberValue(
+  value?: { number?: number | null } | null,
+): boolean {
+  return typeof value?.number === 'number' && Number.isFinite(value.number)
+}
+
 export function supportsPopulation(field: {
   fieldType?: string | null
   fieldSettings?: { assetType?: string | null } | null
@@ -56,10 +104,15 @@ export function supportsPopulation(field: {
     case FieldTypesEnum.CHECKBOX:
     case FieldTypesEnum.MESSAGE:
     case FieldTypesEnum.TEXTBOX:
+    case FieldTypesEnum.ISK_NUMBERBOX:
+    case FieldTypesEnum.EMAIL:
+    case FieldTypesEnum.PHONE_NUMBER:
+    case FieldTypesEnum.NUMBERBOX:
     case FieldTypesEnum.DROPDOWN_LIST:
+    case FieldTypesEnum.RADIO_BUTTONS:
       return true
     case FieldTypesEnum.ASSETS:
-      return isRealEstateField(field)
+      return isRealEstateField(field) || isVehicleField(field)
     default:
       return false
   }

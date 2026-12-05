@@ -1,6 +1,7 @@
 import { FormSystemForm } from '@island.is/api/schema'
 import {
   ApplicantTypesEnum,
+  AssetTypes,
   FieldTypesEnum,
   SectionTypes,
 } from '@island.is/form-system/enums'
@@ -15,6 +16,9 @@ import {
 import { getHiddenMultisetFieldIds } from '@island.is/form-system/shared'
 
 jest.mock('@island.is/form-system/ui', () => ({
+  getPreviewPopulatedField: jest.requireActual(
+    '../../../../../../../form-system/ui-components/src/lib/previewMockData',
+  ).getPreviewPopulatedField,
   applyDependencyVisibility: jest.requireActual(
     '../../../../../../../form-system/ui-components/src/lib/applyDependencyVisibility',
   ).applyDependencyVisibility,
@@ -174,6 +178,113 @@ const form = {
     { parentProp: 'child', childProps: ['grandchild'], isSelected: false },
   ],
 } as unknown as FormSystemForm
+
+it('initializes population only in preview state, separating options from saved answers', () => {
+  const fields = [
+    {
+      id: 'dropdown',
+      screenId: 'first',
+      fieldType: FieldTypesEnum.DROPDOWN_LIST,
+      fieldSettings: { shouldPopulate: true },
+      values: [{ json: {} }],
+    },
+    {
+      id: 'asset',
+      screenId: 'first',
+      fieldType: FieldTypesEnum.ASSETS,
+      fieldSettings: {
+        shouldPopulate: true,
+        assetType: AssetTypes.REAL_ESTATE,
+        isDropdown: true,
+      },
+      values: [{ json: {} }],
+    },
+    {
+      id: 'saved',
+      screenId: 'first',
+      fieldType: FieldTypesEnum.NATIONAL_ID,
+      fieldSettings: { shouldPopulate: true },
+      values: [{ json: { nationalId: '0101302989', name: 'Saved name' } }],
+    },
+    {
+      id: 'ordinary',
+      screenId: 'first',
+      fieldType: FieldTypesEnum.TEXTBOX,
+      fieldSettings: { shouldPopulate: false },
+    },
+  ]
+  const state = createPreviewState({ ...form, fields })
+  expect(state.fields[0].values?.[0]?.json?.value).toBe('option-1')
+  expect(state.fields[0].values).toHaveLength(1)
+  expect(state.fields[1].values).toEqual([])
+  expect(state.fields[2]).toBe(fields[2])
+  expect(state.fields[3]).toBe(fields[3])
+  expect(fields[0].values).toEqual([{ json: {} }])
+  const edited = updateRestrictedPreview(state, {
+    type: 'SET_LIST_VALUE',
+    payload: {
+      id: 'dropdown',
+      value: { label: { is: 'Valkostur 2' }, value: 'option-2' },
+    },
+  })
+  expect(edited.fields[0].values?.[0]?.json?.value).toBe('option-2')
+  expect(state.fields[0].values?.[0]?.json?.value).toBe('option-1')
+})
+
+it('does not mock unsupported asset types or repeating multiset fields', () => {
+  const fields = [
+    {
+      id: 'unsupported-asset',
+      screenId: 'first',
+      fieldType: FieldTypesEnum.ASSETS,
+      fieldSettings: {
+        shouldPopulate: true,
+        assetType: 'UNSUPPORTED',
+      },
+    },
+    {
+      id: 'repeated',
+      screenId: 'first',
+      fieldType: FieldTypesEnum.TEXTBOX,
+      fieldSettings: { shouldPopulate: true },
+      isPartOfMultiset: true,
+    },
+  ]
+  const state = createPreviewState({
+    ...form,
+    screens: [{ id: 'first', sectionId: 'input', isMulti: true }],
+    fields,
+  })
+  expect(state.fields).toEqual(fields)
+  expect(state.fields[0]).toBe(fields[0])
+  expect(state.fields[1]).toBe(fields[1])
+})
+
+it('initializes vehicle previews without overwriting saved vehicle answers', () => {
+  const fields = [false, true].map((isDropdown) => ({
+    id: `vehicle-${isDropdown}`,
+    screenId: 'first',
+    fieldType: FieldTypesEnum.ASSETS,
+    fieldSettings: {
+      shouldPopulate: true,
+      assetType: AssetTypes.VEHICLE,
+      isDropdown,
+    },
+    values: [{ json: {} }],
+  }))
+  const saved = {
+    ...fields[0],
+    id: 'saved-vehicle',
+    values: [{ json: { registrationNumber: 'ZZ999', model: 'Saved model' } }],
+  }
+  const state = createPreviewState({ ...form, fields: [...fields, saved] })
+  expect(
+    state.fields[0].values?.map((value) => value?.json?.registrationNumber),
+  ).toEqual(['AB123', 'CD456'])
+  expect(state.fields[1].values).toEqual([])
+  expect(state.fields[2]).toBe(saved)
+  expect(fields[0].values).toEqual([{ json: {} }])
+})
 
 it('starts after applicants and skips hidden dependent screens', () => {
   const state = createPreviewState(form)

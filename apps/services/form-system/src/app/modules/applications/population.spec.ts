@@ -1,8 +1,157 @@
 import { BadGatewayException } from '@nestjs/common'
-import { FieldTypesEnum } from '@island.is/form-system/shared'
-import { parsePopulation } from './population'
+import { AssetTypes, FieldTypesEnum } from '@island.is/form-system/shared'
+import { getLocalPopulationMock, parsePopulation } from './population'
 
 describe('parsePopulation', () => {
+  it('accepts radio options with one optional default and localized labels', () => {
+    const items = [
+      {
+        value: { value: 'first', label: { is: 'Fyrsti', en: 'First' } },
+        isSelected: true,
+      },
+      { value: { value: 'second' } },
+    ]
+    expect(parsePopulation({ items }, FieldTypesEnum.RADIO_BUTTONS)).toEqual({
+      items: items.map((item) => ({ ...item, displayMetadata: {} })),
+    })
+    expect(
+      parsePopulation({ items: [] }, FieldTypesEnum.RADIO_BUTTONS),
+    ).toEqual({ items: [] })
+  })
+
+  it.each(
+    [
+      [{ value: {} }],
+      [{ value: { value: '' } }],
+      [{ value: { value: 'first', checkboxValue: false } }],
+      [{ value: { value: 'first' } }, { value: { value: 'first' } }],
+      [
+        { value: { value: 'first' }, isSelected: true },
+        { value: { value: 'second' }, isSelected: true },
+      ],
+    ].map((items) => ({ items })),
+  )('rejects invalid radio options %j', ({ items }) => {
+    expect(() =>
+      parsePopulation({ items }, FieldTypesEnum.RADIO_BUTTONS),
+    ).toThrow(BadGatewayException)
+  })
+
+  it.each([
+    [FieldTypesEnum.EMAIL, { email: 'demo@example.com' }],
+    [FieldTypesEnum.PHONE_NUMBER, { phoneNumber: '+3545812345' }],
+    [FieldTypesEnum.PHONE_NUMBER, { phoneNumber: '5812345' }],
+    [FieldTypesEnum.NUMBERBOX, { number: 0 }],
+    [FieldTypesEnum.NUMBERBOX, { number: -12.5 }],
+  ])('accepts %s population value %j', (fieldType, value) => {
+    expect(parsePopulation({ items: [{ value }] }, fieldType)).toEqual({
+      items: [{ value, displayMetadata: {} }],
+    })
+  })
+
+  it.each([
+    [FieldTypesEnum.EMAIL, {}],
+    [FieldTypesEnum.EMAIL, { email: '' }],
+    [FieldTypesEnum.EMAIL, { email: 'invalid-email' }],
+    [FieldTypesEnum.EMAIL, { email: 123 }],
+    [FieldTypesEnum.EMAIL, { phoneNumber: '5812345' }],
+    [FieldTypesEnum.PHONE_NUMBER, {}],
+    [FieldTypesEnum.PHONE_NUMBER, { phoneNumber: '   ' }],
+    [FieldTypesEnum.PHONE_NUMBER, { phoneNumber: '123' }],
+    [FieldTypesEnum.PHONE_NUMBER, { phoneNumber: 'not-a-phone-number' }],
+    [FieldTypesEnum.PHONE_NUMBER, { phoneNumber: 5812345 }],
+    [FieldTypesEnum.PHONE_NUMBER, { email: 'demo@example.com' }],
+    [FieldTypesEnum.NUMBERBOX, {}],
+    [FieldTypesEnum.NUMBERBOX, { number: null }],
+    [FieldTypesEnum.NUMBERBOX, { number: '125' }],
+    [FieldTypesEnum.NUMBERBOX, { number: NaN }],
+    [FieldTypesEnum.NUMBERBOX, { number: Infinity }],
+    [FieldTypesEnum.NUMBERBOX, { iskNumber: '125' }],
+  ])('rejects invalid %s population value %j', (fieldType, value) => {
+    expect(() => parsePopulation({ items: [{ value }] }, fieldType)).toThrow(
+      BadGatewayException,
+    )
+  })
+
+  it.each(['0', '500', '125.000'])(
+    'accepts formatted ISK amount %s',
+    (iskNumber) => {
+      expect(
+        parsePopulation(
+          { items: [{ value: { iskNumber } }] },
+          FieldTypesEnum.ISK_NUMBERBOX,
+        ),
+      ).toEqual({
+        items: [{ value: { iskNumber }, displayMetadata: {} }],
+      })
+    },
+  )
+
+  it.each([
+    {},
+    { iskNumber: '' },
+    { iskNumber: '12.34' },
+    { iskNumber: '-100' },
+    { iskNumber: '1,5' },
+    { iskNumber: 100 },
+    { text: '100' },
+  ])('rejects invalid ISK population value %j', (value) => {
+    expect(() =>
+      parsePopulation({ items: [{ value }] }, FieldTypesEnum.ISK_NUMBERBOX),
+    ).toThrow(BadGatewayException)
+  })
+
+  it('accepts vehicle registration, model, and localized color without a property number', () => {
+    const value = {
+      registrationNumber: 'AB123',
+      model: 'Toyota Corolla',
+      color: { is: 'Blár', en: 'Blue' },
+    }
+    expect(
+      parsePopulation(
+        { items: [{ value }] },
+        FieldTypesEnum.ASSETS,
+        AssetTypes.VEHICLE,
+      ),
+    ).toEqual({ items: [{ value, displayMetadata: {} }] })
+  })
+
+  it.each([
+    { model: 'Toyota' },
+    { registrationNumber: '  ' },
+    { propertyNumber: '1234567' },
+  ])('rejects invalid vehicle population values %j', (value) => {
+    expect(() =>
+      parsePopulation(
+        { items: [{ value }] },
+        FieldTypesEnum.ASSETS,
+        AssetTypes.VEHICLE,
+      ),
+    ).toThrow(BadGatewayException)
+  })
+
+  it('uses vehicle-shaped local mock data for vehicle assets', () => {
+    const env = jest.replaceProperty(process, 'env', {
+      ...process.env,
+      NODE_ENV: 'development',
+      name: 'local',
+    })
+    try {
+      const mock = getLocalPopulationMock(
+        FieldTypesEnum.ASSETS,
+        AssetTypes.VEHICLE,
+      )
+      expect(
+        parsePopulation(
+          mock,
+          FieldTypesEnum.ASSETS,
+          AssetTypes.VEHICLE,
+        ).items.map((item) => item.value.registrationNumber),
+      ).toEqual(['AB123', 'CD456'])
+    } finally {
+      env.restore()
+    }
+  })
+
   it('accepts a plain prefill and an empty successful item list', () => {
     const value = { nationalId: '1234567890' }
     const empty = { items: [] }

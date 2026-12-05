@@ -34,6 +34,7 @@ describe('ApplicationsService POPULATE', () => {
     fieldType = FieldTypesEnum.FILE,
     applicantType = ApplicantTypesEnum.INDIVIDUAL,
     isDropdown = false,
+    assetType = AssetTypes.REAL_ESTATE,
   ) => {
     const user: User = {
       nationalId: '0101307789',
@@ -61,7 +62,7 @@ describe('ApplicationsService POPULATE', () => {
       values: isDropdown ? [{ id: 'answer', order: 0, json: {} }] : [],
       fieldSettings: {
         shouldPopulate: true,
-        assetType: AssetTypes.REAL_ESTATE,
+        assetType,
         isDropdown,
       },
     }
@@ -425,6 +426,143 @@ describe('ApplicationsService POPULATE', () => {
     expect(update).toHaveBeenCalledTimes(1)
   })
 
+  it.each([false, true])(
+    'populates vehicles as saved values or transient dropdown choices (dropdown: %s)',
+    async (isDropdown) => {
+      const items = ['AB123', 'CD456'].map((registrationNumber) => ({
+        value: {
+          registrationNumber,
+          model: 'Toyota',
+          color: { is: 'Blár', en: 'Blue' },
+        },
+      }))
+      const { run, create, sendNotification } = setup(
+        { items },
+        FieldTypesEnum.ASSETS,
+        ApplicantTypesEnum.INDIVIDUAL,
+        isDropdown,
+        AssetTypes.VEHICLE,
+      )
+      const result = await run()
+      if (isDropdown) {
+        expect(result.populationOptions?.map((option) => option.json)).toEqual(
+          items.map((item) => item.value),
+        )
+        expect(result.screen?.fields?.[0]?.values).toEqual([
+          { id: 'answer', order: 0, json: {} },
+        ])
+        expect(create).not.toHaveBeenCalled()
+      } else {
+        expect(
+          result.screen?.fields?.[0]?.values?.map((value) => value.json),
+        ).toEqual(items.map((item) => item.value))
+        await run()
+        expect(create).toHaveBeenCalledTimes(2)
+        expect(sendNotification).toHaveBeenCalledTimes(1)
+      }
+    },
+  )
+
+  it('preserves partial vehicle answers and repopulates cleared ones despite metadata', async () => {
+    const json = { registrationNumber: 'AB123', model: 'Toyota' }
+    const { run, rows, sendNotification } = setup(
+      { items: [{ value: json }] },
+      FieldTypesEnum.ASSETS,
+      ApplicantTypesEnum.INDIVIDUAL,
+      false,
+      AssetTypes.VEHICLE,
+    )
+    const row = {
+      id: 'existing',
+      order: 0,
+      json: { registrationNumber: '', model: 'Saved model' },
+      displayMetadata: {},
+    }
+    const update = jest.fn(async (changes: Partial<typeof row>) =>
+      Object.assign(row, changes),
+    )
+    rows.push(Object.assign(row, { update }))
+    await run()
+    expect(sendNotification).not.toHaveBeenCalled()
+    row.json.model = ''
+    await expect(run()).resolves.toMatchObject({
+      screen: { fields: [{ values: [{ id: row.id, json }] }] },
+    })
+    expect(sendNotification).toHaveBeenCalledTimes(1)
+  })
+
+  it('preserves saved zero ISK amounts and repopulates cleared currency despite metadata', async () => {
+    const json = { iskNumber: '125.000' }
+    const { run, rows, sendNotification } = setup(
+      { items: [{ value: json }] },
+      FieldTypesEnum.ISK_NUMBERBOX,
+    )
+    const row = {
+      id: 'existing',
+      order: 0,
+      json: { iskNumber: '0' },
+      displayMetadata: {},
+    }
+    const update = jest.fn(async (changes: Partial<typeof row>) =>
+      Object.assign(row, changes),
+    )
+    rows.push(Object.assign(row, { update }))
+    await run()
+    expect(sendNotification).not.toHaveBeenCalled()
+    row.json.iskNumber = ''
+    await expect(run()).resolves.toMatchObject({
+      screen: { fields: [{ values: [{ id: row.id, json }] }] },
+    })
+    expect(sendNotification).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    {
+      fieldType: FieldTypesEnum.EMAIL,
+      savedValue: { email: 'saved@example.com' },
+      populatedValue: { email: 'demo@example.com' },
+    },
+    {
+      fieldType: FieldTypesEnum.PHONE_NUMBER,
+      savedValue: { phoneNumber: '+3545551234' },
+      populatedValue: { phoneNumber: '+3545812345' },
+    },
+    {
+      fieldType: FieldTypesEnum.NUMBERBOX,
+      savedValue: { number: 0 },
+      populatedValue: { number: 125 },
+    },
+  ])(
+    'preserves saved $fieldType answers and repopulates cleared values despite metadata',
+    async ({ fieldType, savedValue, populatedValue }) => {
+      const { run, rows, sendNotification } = setup(
+        { items: [{ value: populatedValue }] },
+        fieldType,
+      )
+      const row: Pick<Value, 'id' | 'order' | 'json' | 'displayMetadata'> = {
+        id: 'existing',
+        order: 0,
+        json: savedValue,
+        displayMetadata: {},
+      }
+      const update = jest.fn(async (changes: Partial<typeof row>) =>
+        Object.assign(row, changes),
+      )
+      rows.push(Object.assign(row, { update }))
+      await expect(run()).resolves.toMatchObject({
+        screen: { fields: [{ values: [{ id: row.id, json: savedValue }] }] },
+      })
+      expect(sendNotification).not.toHaveBeenCalled()
+      row.json = {}
+      await expect(run()).resolves.toMatchObject({
+        screen: {
+          fields: [{ values: [{ id: row.id, json: populatedValue }] }],
+        },
+      })
+      expect(sendNotification).toHaveBeenCalledTimes(1)
+    },
+  )
+
   it('saves more than 50 national IDs as separate ordered items', async () => {
     const items = Array.from({ length: 51 }, (_, index) => ({
       value: {
@@ -452,6 +590,10 @@ describe('ApplicationsService POPULATE', () => {
     ],
     [
       FieldTypesEnum.DROPDOWN_LIST,
+      (index: number) => ({ value: String(index) }),
+    ],
+    [
+      FieldTypesEnum.RADIO_BUTTONS,
       (index: number) => ({ value: String(index) }),
     ],
   ] as const)(
@@ -517,6 +659,10 @@ describe('ApplicationsService POPULATE', () => {
       [{ nationalId: '0101302399', name: 'Dæmi Dæmason' }],
     ],
     [FieldTypesEnum.MESSAGE, [{ text: 'Þetta eru sýniskilaboð.' }]],
+    [FieldTypesEnum.ISK_NUMBERBOX, [{ iskNumber: '125.000' }]],
+    [FieldTypesEnum.EMAIL, [{ email: 'demo@example.com' }]],
+    [FieldTypesEnum.PHONE_NUMBER, [{ phoneNumber: '+3545812345' }]],
+    [FieldTypesEnum.NUMBERBOX, [{ number: 125 }]],
     [
       FieldTypesEnum.ASSETS,
       [
@@ -653,41 +799,49 @@ describe('ApplicationsService POPULATE', () => {
     },
   )
 
-  it('returns the local dropdown default without saving it to the answer row', async () => {
-    const env = jest.replaceProperty(process, 'env', {
-      ...process.env,
-      NODE_ENV: 'development',
-      name: 'local',
-    })
-    jest.useFakeTimers()
-    try {
-      const { run, create, sendNotification } = setup(
-        undefined,
-        FieldTypesEnum.DROPDOWN_LIST,
-        ApplicantTypesEnum.INDIVIDUAL,
-        true,
-      )
-      const pending = run()
-      await jest.advanceTimersByTimeAsync(500)
-      const result = await pending
-      expect(
-        result.populationOptions?.map((option) => option.isSelected),
-      ).toEqual([true, undefined, undefined])
-      expect(result.populationOptions?.map((option) => option.json)).toEqual([
-        { value: 'option-1', label: { is: 'Valkostur 1', en: 'Option 1' } },
-        { value: 'option-2', label: { is: 'Valkostur 2', en: 'Option 2' } },
-        { value: 'option-3', label: { is: 'Valkostur 3', en: 'Option 3' } },
-      ])
-      expect(result.screen?.fields?.[0]?.values).toEqual([
-        { id: 'answer', order: 0, json: {} },
-      ])
-      expect(create).not.toHaveBeenCalled()
-      expect(sendNotification).not.toHaveBeenCalled()
-    } finally {
-      jest.useRealTimers()
-      env.restore()
-    }
-  })
+  it.each([FieldTypesEnum.DROPDOWN_LIST, FieldTypesEnum.RADIO_BUTTONS])(
+    'returns the local %s default without saving it to the answer row',
+    async (fieldType) => {
+      const env = jest.replaceProperty(process, 'env', {
+        ...process.env,
+        NODE_ENV: 'development',
+        name: 'local',
+      })
+      jest.useFakeTimers()
+      try {
+        const { run, create, sendNotification } = setup(
+          undefined,
+          fieldType,
+          ApplicantTypesEnum.INDIVIDUAL,
+          true,
+        )
+        const pending = run()
+        await jest.advanceTimersByTimeAsync(500)
+        const result = await pending
+        expect(
+          result.populationOptions?.map((option) => option.isSelected),
+        ).toEqual([true, undefined, undefined])
+        expect(
+          result.populationOptions?.filter(
+            (option) => option.displayMetadata?.tooltip,
+          ),
+        ).toHaveLength(fieldType === FieldTypesEnum.RADIO_BUTTONS ? 1 : 0)
+        expect(result.populationOptions?.map((option) => option.json)).toEqual([
+          { value: 'option-1', label: { is: 'Valkostur 1', en: 'Option 1' } },
+          { value: 'option-2', label: { is: 'Valkostur 2', en: 'Option 2' } },
+          { value: 'option-3', label: { is: 'Valkostur 3', en: 'Option 3' } },
+        ])
+        expect(result.screen?.fields?.[0]?.values).toEqual([
+          { id: 'answer', order: 0, json: {} },
+        ])
+        expect(create).not.toHaveBeenCalled()
+        expect(sendNotification).not.toHaveBeenCalled()
+      } finally {
+        jest.useRealTimers()
+        env.restore()
+      }
+    },
+  )
 
   it('still contacts the provider in shared development', async () => {
     const env = jest.replaceProperty(process, 'env', {

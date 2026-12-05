@@ -111,6 +111,29 @@ Screen input IDs must be UUIDs. Family values without a configured subtype
 retain spouse fields, including marital status. Repopulating cleared national-ID
 values removes surplus cleared rows in the same transaction; meaningful saved
 answers are preserved.
+ASSETS population supports both REAL_ESTATE and VEHICLE. Vehicle items require
+a nonblank `registrationNumber` and may include `model` and localized `color`;
+real-estate items still require `propertyNumber`. Vehicle dropdown options are
+returned transiently, without saving unselected choices as answers. Manual
+vehicle population preserves meaningful saved registration/model/color values,
+while cleared values can be repopulated. Local development mocks use the
+configured asset type.
+ISK_NUMBERBOX population requires an `iskNumber` string using the existing ISK
+format, for example `{ "iskNumber": "125.000" }`. Amounts are nonnegative whole
+kronur with dot-separated thousands; `"0"` is valid. Saved amounts, including
+zero, are preserved. Cleared amounts can be repopulated despite old metadata.
+EMAIL and PHONE_NUMBER population require `email` and `phoneNumber` strings
+matching the existing input formats, for example `{ "email": "demo@example.com" }`
+and `{ "phoneNumber": "+3545812345" }`. NUMBERBOX requires a finite JSON
+`number`, for example `{ "number": 125 }`; zero, negative numbers, and decimal
+numbers are accepted. Numeric strings are rejected. Saved answers, including
+numeric zero, are preserved; cleared answers can be repopulated despite old
+metadata. Normal field validation still applies to populated answers.
+RADIO_BUTTONS population returns transient options with unique, nonblank
+`value.value` identifiers and optional localized `value.label` or
+`displayMetadata.label`. At most one item may have `isSelected: true`.
+Saved selections are preserved; the default is applied only when unanswered.
+Unselected options are never persisted as answers. Empty option lists are valid.
 
 Local runs (`name` unset or `local`) print outgoing POPULATE and VALIDATE
 notification payloads, including selected input values, to the server console.

@@ -6,7 +6,14 @@ import {
   ToggleSwitchCheckbox,
 } from '@island.is/island-ui/core'
 import { expect, it, jest } from '@jest/globals'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import {
   ComponentProps,
   ReactNode,
@@ -85,6 +92,8 @@ jest.mock('@island.is/island-ui/core', () => ({
   ),
   Checkbox: ({
     label,
+    large,
+    subLabel,
     checked,
     disabled,
     onChange,
@@ -97,6 +106,7 @@ jest.mock('@island.is/island-ui/core', () => ({
         onChange={onChange}
       />
       {label}
+      {large && subLabel && <span>{subLabel}</span>}
     </label>
   ),
   Input: ({
@@ -266,6 +276,71 @@ it.each(['CHECKBOX', 'RADIO_BUTTONS', 'DROPDOWN_LIST'])(
     )
   },
 )
+
+it.each([false, true])(
+  'prevents enabling multiset only while Populate is checked: %s',
+  (shouldPopulate) => {
+    renderSettings(
+      'TEXTBOX',
+      false,
+      undefined,
+      false,
+      {},
+      {
+        screenId: 'screen',
+        isPartOfMultiset: false,
+        fieldSettings: { shouldPopulate },
+      },
+    )
+    expect(
+      screen.getByRole('checkbox', { name: /^Part of multiset/ }),
+    ).toHaveProperty('disabled', shouldPopulate)
+    expect(
+      Boolean(
+        screen.queryByText(
+          'Ekki er hægt að nota Populate fyrir reiti í fjölmengi. Slökktu á Populate til að virkja þennan valkost.',
+        ),
+      ),
+    ).toBe(shouldPopulate)
+    const checkboxLabel = screen
+      .getByRole('checkbox', { name: /^Part of multiset/ })
+      .closest('label')
+    if (!checkboxLabel) throw new Error('Missing multiset checkbox label')
+    expect(
+      within(checkboxLabel).queryByText(
+        'Ekki er hægt að nota Populate fyrir reiti í fjölmengi. Slökktu á Populate til að virkja þennan valkost.',
+      ),
+    ).toBeNull()
+  },
+)
+
+it('allows an existing conflicting multiset setting to be unchecked without clearing Populate', () => {
+  const { updateActiveItem } = renderSettings(
+    'TEXTBOX',
+    false,
+    undefined,
+    false,
+    {},
+    {
+      screenId: 'screen',
+      isPartOfMultiset: true,
+      fieldSettings: { shouldPopulate: true },
+    },
+  )
+  const checkbox = screen.getByRole('checkbox', { name: 'Part of multiset' })
+  expect(checkbox).toHaveProperty('disabled', false)
+  fireEvent.click(checkbox)
+  expect(updateActiveItem).toHaveBeenCalledWith(
+    expect.objectContaining({
+      data: expect.objectContaining({
+        isPartOfMultiset: false,
+        fieldSettings: expect.objectContaining({ shouldPopulate: true }),
+      }),
+    }),
+  )
+  expect(checkbox).toHaveProperty('checked', false)
+  expect(checkbox).toHaveProperty('disabled', true)
+})
 
 it.each([false, true])(
   'allows multiset checkbox connections unless read-only=%s',

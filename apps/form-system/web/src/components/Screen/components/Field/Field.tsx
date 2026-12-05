@@ -21,12 +21,12 @@ import {
   TimeInput,
   Asset,
   Family,
+  populatedItemField,
 } from '@island.is/form-system/ui'
 import { Box, Text, Tooltip } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { useFormContext } from 'react-hook-form'
 import { useApplicationContext } from '../../../../context/ApplicationProvider'
-import { populatedItemField } from './populatedItemField'
 
 interface Props {
   field: FormSystemField
@@ -77,6 +77,7 @@ export const Field = ({
     ...(field.fieldType === FieldTypesEnum.ASSETS && { state, field }),
     ...(field.fieldType === FieldTypesEnum.FAMILY && { state, field }),
     ...(field.fieldType === FieldTypesEnum.FILE && { state }),
+    ...(field.fieldType === FieldTypesEnum.RADIO_BUTTONS && { state }),
     ...(field.fieldType === FieldTypesEnum.DROPDOWN_LIST && {
       slug: state.application.slug,
       isTest: state.application.isTest,

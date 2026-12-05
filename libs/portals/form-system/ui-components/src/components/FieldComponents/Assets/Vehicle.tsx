@@ -2,6 +2,7 @@ import {
   FormSystemField,
   FormSystemLanguageType,
   FormSystemListItem,
+  FormSystemPopulationOption,
 } from '@island.is/api/schema'
 import {
   Box,
@@ -14,7 +15,14 @@ import {
   Stack,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
-import { Dispatch, useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  Dispatch,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { Controller, useFormContext } from 'react-hook-form'
 import { useApolloClient } from '@apollo/client'
 
@@ -33,6 +41,7 @@ interface Props {
   valueIndex?: number
   state?: ApplicationState
   isPreview?: boolean
+  populatedOptions?: FormSystemPopulationOption[]
 }
 
 type SelectItem = {
@@ -88,11 +97,21 @@ type PublicVehicleSearchVars = {
 
 const VEHICLES_PAGE_SIZE = 100
 
+const vehicleLabel = (
+  registrationNumber: string,
+  model?: string | null,
+  color?: string | null,
+) =>
+  model
+    ? `${registrationNumber} - ${model}${color ? ` (${color})` : ''}`
+    : registrationNumber
+
 export const Vehicle = ({
   item,
   dispatch,
   valueIndex = 0,
   isPreview = false,
+  populatedOptions,
 }: Props) => {
   const { lang, formatMessage } = useLocale()
   const { control, trigger, setValue, setError, clearErrors } = useFormContext()
@@ -104,6 +123,50 @@ export const Vehicle = ({
 
   const shouldFetch = item.fieldSettings?.isDropdown ?? false
   const cached = (item.list?.length ?? 0) > 0
+  const savedValue = item.values?.[valueIndex]?.json
+  const storedRegistration = savedValue?.registrationNumber ?? ''
+  const storedModel = savedValue?.model ?? ''
+  const storedColor = savedValue?.color?.[lang] ?? ''
+  const isPopulated = Boolean(item.values?.[valueIndex]?.displayMetadata)
+  const providedOptions = useMemo(
+    () =>
+      populatedOptions?.flatMap(({ json, displayMetadata }) => {
+        if (!json?.registrationNumber) return []
+        return [
+          {
+            label:
+              displayMetadata?.label?.[lang] ||
+              vehicleLabel(
+                json.registrationNumber,
+                json.model,
+                json.color?.[lang],
+              ),
+            value: {
+              label: displayMetadata?.label ?? null,
+              value: json.registrationNumber,
+            },
+            vehicle: json,
+          },
+        ]
+      }),
+    [populatedOptions, lang],
+  )
+  const populatedOption = useMemo((): SelectItem | undefined => {
+    if ((!isPopulated && !providedOptions) || !storedRegistration) {
+      return undefined
+    }
+    const label = vehicleLabel(storedRegistration, storedModel, storedColor)
+    return {
+      label,
+      value: { label: { is: label, en: label }, value: storedRegistration },
+    }
+  }, [
+    isPopulated,
+    providedOptions,
+    storedRegistration,
+    storedModel,
+    storedColor,
+  ])
 
   const toLanguage = (value: string): FormSystemLanguageType => ({
     is: value,
@@ -154,14 +217,17 @@ export const Vehicle = ({
     item.list ?? [],
   )
   const [selectedOption, setSelectedOption] = useState<SelectItem | undefined>(
-    undefined,
+    providedOptions?.find(
+      (option) => option.value.value === storedRegistration,
+    ) ?? populatedOption,
   )
   const [isLoading, setIsLoading] = useState(
-    shouldFetch && !cached && !isPreview,
+    shouldFetch && !providedOptions && !cached && !isPreview,
   )
   const [vehiclesFetchHasError, setVehiclesFetchHasError] = useState(false)
 
   const [searchLoading, setSearchLoading] = useState(false)
+  const vehicleRequestId = useRef(0)
   // const [searchResult, setSearchResult] = useState<
   //   PublicVehicleSearchQuery['publicVehicleSearch'] | null
   // >(null)
@@ -191,13 +257,16 @@ export const Vehicle = ({
     }
   }
 
-  const fetchAllVehicles = async (): Promise<(FormSystemListItem | null)[]> => {
+  const fetchAllVehicles = async (
+    signal: AbortSignal,
+  ): Promise<(FormSystemListItem | null)[]> => {
     let page = 1
     let totalPages = 1
     const allItems: FormSystemListItem[] = []
     const seen = new Set<string>()
 
     while (page <= totalPages) {
+      signal.throwIfAborted()
       const result = await client.query<
         VehiclesListV3Query,
         VehiclesListV3Vars
@@ -211,7 +280,9 @@ export const Vehicle = ({
           },
         },
         fetchPolicy: 'network-only',
+        context: { fetchOptions: { signal } },
       })
+      signal.throwIfAborted()
 
       const pageData = result.data?.vehiclesListV3
       if (!pageData) {
@@ -240,6 +311,10 @@ export const Vehicle = ({
     if (isPreview) return
 
     const normalized = search.trim().toUpperCase()
+    if (isPopulated && normalized === storedRegistration.trim().toUpperCase()) {
+      return
+    }
+    const requestId = ++vehicleRequestId.current
 
     if (!normalized) {
       // setSearchResult(null)
@@ -266,6 +341,7 @@ export const Vehicle = ({
         },
         fetchPolicy: 'network-only',
       })
+      if (requestId !== vehicleRequestId.current) return
 
       const vehicleData = result.data?.publicVehicleSearch
 
@@ -301,7 +377,13 @@ export const Vehicle = ({
           message: '',
         })
       }
-    } catch (_error) {
+    } catch (error) {
+      if (requestId !== vehicleRequestId.current) return
+      console.error('[FormSystemVehicle] Failed to fetch publicVehicleSearch', {
+        fieldId: item.id,
+        registrationNumber: normalized,
+        error,
+      })
       setValue(modelField, '')
       setValue(colorField, '')
       setError(registrationNumberField, {
@@ -317,15 +399,17 @@ export const Vehicle = ({
         message: '',
       })
     } finally {
-      setSearchLoading(false)
+      if (requestId === vehicleRequestId.current) setSearchLoading(false)
     }
   }
 
   useEffect(() => {
     let cancelled = false
+    const controller = new AbortController()
 
-    if (isPreview || !shouldFetch) {
+    if (isPreview || !shouldFetch || providedOptions) {
       setIsLoading(false)
+      if (providedOptions) setVehiclesFetchHasError(false)
       return
     }
 
@@ -341,7 +425,7 @@ export const Vehicle = ({
     setVehiclesFetchHasError(false)
     ;(async () => {
       try {
-        const list = await fetchAllVehicles()
+        const list = await fetchAllVehicles(controller.signal)
 
         if (cancelled) {
           return
@@ -357,8 +441,12 @@ export const Vehicle = ({
             placeholder: null,
           },
         })
-      } catch (_error) {
+      } catch (error) {
         if (!cancelled) {
+          console.error('[FormSystemVehicle] Failed to fetch vehiclesListV3', {
+            fieldId: item.id,
+            error,
+          })
           setVehicleList([])
           setVehiclesFetchHasError(true)
         }
@@ -371,9 +459,9 @@ export const Vehicle = ({
 
     return () => {
       cancelled = true
+      controller.abort()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [isPreview, shouldFetch, providedOptions, cached, item.id])
 
   const mapToSelectItems = useCallback(
     (items: (FormSystemListItem | null)[]): SelectItem[] =>
@@ -394,31 +482,59 @@ export const Vehicle = ({
       return
     }
 
-    const storedRegistration = getValue(item, 'registrationNumber', valueIndex)
     if (!storedRegistration) {
       return
     }
 
-    const options = mapToSelectItems(vehicleList)
-    const initial = options.find(
-      (opt) => opt.value.value === storedRegistration,
-    )
+    const options = providedOptions ?? mapToSelectItems(vehicleList)
+    const initial =
+      options.find((opt) => opt.value.value === storedRegistration) ??
+      populatedOption
 
     if (initial) {
       setSelectedOption(initial)
-      setValue(registrationNumberField, initial.label)
+      setValue(registrationNumberField, initial.label, { shouldValidate: true })
     }
   }, [
     shouldFetch,
     isLoading,
     vehiclesFetchHasError,
-    item,
-    valueIndex,
+    storedRegistration,
+    providedOptions,
+    populatedOption,
     vehicleList,
     registrationNumberField,
     setValue,
     mapToSelectItems,
   ])
+
+  useEffect(() => {
+    if (!isPopulated && !shouldFetch) return
+    if (!shouldFetch) {
+      setValue(registrationNumberField, storedRegistration, {
+        shouldValidate: true,
+      })
+    }
+    setValue(modelField, storedModel, { shouldValidate: true })
+    setValue(colorField, storedColor, { shouldValidate: true })
+  }, [
+    isPopulated,
+    shouldFetch,
+    storedRegistration,
+    storedModel,
+    storedColor,
+    registrationNumberField,
+    modelField,
+    colorField,
+    setValue,
+  ])
+
+  useEffect(
+    () => () => {
+      vehicleRequestId.current += 1
+    },
+    [],
+  )
 
   useEffect(() => {
     if (!shouldFetch) return
@@ -438,124 +554,144 @@ export const Vehicle = ({
     colorField,
   ])
 
-  const selectOptions = useMemo(
-    () => mapToSelectItems(vehicleList),
-    [vehicleList, mapToSelectItems],
-  )
+  const selectOptions = useMemo(() => {
+    const options = mapToSelectItems(vehicleList)
+    return populatedOption &&
+      !options.some(
+        (option) => option.value.value === populatedOption.value.value,
+      )
+      ? [populatedOption, ...options]
+      : options
+  }, [vehicleList, mapToSelectItems, populatedOption])
 
-  if (shouldFetch) {
-    return (
-      <Controller
-        key={item.id + '-' + valueIndex}
-        name={registrationNumberField}
-        control={control}
-        defaultValue={selectedOption?.label ?? ''}
-        rules={{
-          required: {
-            value: item?.isRequired ?? false,
-            message: formatMessage(m.required),
-          },
-          validate: () => {
-            if (shouldFetch && vehiclesFetchHasError) {
-              return formatMessage(m.listFetchFailed)
-            }
-            return true
-          },
-        }}
-        render={({ field, fieldState }) =>
-          isLoading ? (
-            <Box>
-              <SkeletonLoader
-                height={48}
-                display="block"
-                borderRadius="large"
-              />
-              <Box marginLeft={1}>
-                <LoadingDots />
-              </Box>
+  const registrationNumberInput = shouldFetch ? (
+    <Controller
+      key={item.id + '-' + valueIndex}
+      name={registrationNumberField}
+      control={control}
+      defaultValue={selectedOption?.label ?? ''}
+      rules={{
+        required: {
+          value: item?.isRequired ?? false,
+          message: formatMessage(m.required),
+        },
+        validate: () => {
+          if (shouldFetch && vehiclesFetchHasError) {
+            return formatMessage(m.listFetchFailed)
+          }
+          return true
+        },
+      }}
+      render={({ field, fieldState }) =>
+        isLoading ? (
+          <Box>
+            <SkeletonLoader height={48} display="block" borderRadius="large" />
+            <Box marginLeft={1}>
+              <LoadingDots />
             </Box>
-          ) : (
-            <Select
-              name="list"
-              label={item.name?.[lang] ?? ''}
-              options={selectOptions}
-              required={item.isRequired ?? false}
-              placeholder={formatMessage(m.select)}
-              backgroundColor="blue"
-              isClearable={item.isRequired ? false : true}
-              onChange={(option) => {
-                const selectedLabel = option?.label ?? ''
-                const registrationNumber = option?.value?.value ?? ''
-                const { model, color } =
-                  parseModelAndColorFromLabel(selectedLabel)
+          </Box>
+        ) : (
+          <Select
+            name="list"
+            label={item.name?.[lang] ?? ''}
+            options={providedOptions ?? selectOptions}
+            required={item.isRequired ?? false}
+            placeholder={formatMessage(m.select)}
+            backgroundColor="blue"
+            isClearable={item.isRequired ? false : true}
+            onChange={(option) => {
+              vehicleRequestId.current += 1
+              setSearchLoading(false)
+              const selectedLabel = option?.label ?? ''
+              const registrationNumber = option?.value?.value ?? ''
+              const { model, color } =
+                parseModelAndColorFromLabel(selectedLabel)
 
-                field.onChange(selectedLabel)
-                trigger(field.name)
-                setSelectedOption(option ?? undefined)
+              field.onChange(selectedLabel)
+              trigger(field.name)
+              setSelectedOption(option ?? undefined)
 
-                dispatchAssetValue(registrationNumber, model, {
-                  is: color,
-                  en: color,
+              if (providedOptions) {
+                const vehicle = providedOptions.find(
+                  (entry) => entry.value.value === registrationNumber,
+                )?.vehicle
+                const model = vehicle?.model ?? ''
+                const color = vehicle?.color ?? toLanguage('')
+                setValue(modelField, model, { shouldValidate: true })
+                setValue(colorField, color[lang] ?? '', {
+                  shouldValidate: true,
                 })
+                dispatchAssetValue(registrationNumber, model, color)
+                return
+              }
+
+              setValue(modelField, model, { shouldValidate: true })
+              setValue(colorField, color, { shouldValidate: true })
+              dispatchAssetValue(registrationNumber, model, {
+                is: color,
+                en: color,
+              })
+            }}
+            value={selectedOption}
+            hasError={Boolean(fieldState.error)}
+            errorMessage={fieldState.error?.message}
+          />
+        )
+      }
+    />
+  ) : (
+    <Controller
+      key={`${item.id}-${valueIndex}_registrationNumber`}
+      name={registrationNumberField}
+      control={control}
+      defaultValue={getValue(item, 'registrationNumber', valueIndex) ?? ''}
+      rules={{
+        required: {
+          value: item?.isRequired ?? false,
+          message: formatMessage(m.required),
+        },
+      }}
+      render={({ field, fieldState }) => (
+        <GridRow>
+          <GridColumn span={['1/1', '1/1', '6/10']}>
+            <Input
+              label={item.name?.[lang] ?? ''}
+              name="vehicleSearch"
+              value={field.value}
+              backgroundColor="blue"
+              onChange={(e) => {
+                vehicleRequestId.current += 1
+                setSearchLoading(false)
+                const upper = e.target.value.toUpperCase()
+                field.onChange(upper)
+
+                // Clear derived fields immediately when registration changes
+                setValue(modelField, '')
+                setValue(colorField, '')
+                clearErrors(registrationNumberField)
+                clearErrors(modelField)
+                clearErrors(colorField)
+
+                // Keep application state from showing stale model/color
+                dispatchAssetValue('', '', toLanguage(''))
               }}
-              value={selectedOption}
+              onBlur={() => {
+                searchPublicVehicle(field.value)
+              }}
+              placeholder={formatMessage(m.vehiclePlaceholder)}
+              required={item.isRequired ?? false}
               hasError={Boolean(fieldState.error)}
               errorMessage={fieldState.error?.message}
             />
-          )
-        }
-      />
-    )
-  }
+          </GridColumn>
+        </GridRow>
+      )}
+    />
+  )
 
   return (
     <Stack space={[1, 1, 2]}>
-      <Controller
-        key={`${item.id}-${valueIndex}_registrationNumber`}
-        name={registrationNumberField}
-        control={control}
-        defaultValue={getValue(item, 'registrationNumber', valueIndex) ?? ''}
-        rules={{
-          required: {
-            value: item?.isRequired ?? false,
-            message: formatMessage(m.required),
-          },
-        }}
-        render={({ field, fieldState }) => (
-          <GridRow>
-            <GridColumn span={['1/1', '1/1', '6/10']}>
-              <Input
-                label={item.name?.[lang] ?? ''}
-                name="vehicleSearch"
-                value={field.value}
-                backgroundColor="blue"
-                onChange={(e) => {
-                  const upper = e.target.value.toUpperCase()
-                  field.onChange(upper)
-
-                  // Clear derived fields immediately when registration changes
-                  setValue(modelField, '')
-                  setValue(colorField, '')
-                  clearErrors(registrationNumberField)
-                  clearErrors(modelField)
-                  clearErrors(colorField)
-
-                  // Keep application state from showing stale model/color
-                  dispatchAssetValue('', '', toLanguage(''))
-                }}
-                onBlur={() => {
-                  searchPublicVehicle(field.value)
-                }}
-                placeholder={formatMessage(m.vehiclePlaceholder)}
-                required={item.isRequired ?? false}
-                hasError={Boolean(fieldState.error)}
-                errorMessage={fieldState.error?.message}
-              />
-            </GridColumn>
-          </GridRow>
-        )}
-      />
-
+      {registrationNumberInput}
       {searchLoading && <LoadingDots />}
 
       <GridRow rowGap={1}>

@@ -48,6 +48,9 @@ export const BaseInput = () => {
   const screen = control.form.screens?.find(
     (s) => s && s.id === currentItem.screenId,
   )
+  const populationBlocksMultiset = Boolean(
+    currentItem.fieldSettings?.shouldPopulate && !currentItem.isPartOfMultiset,
+  )
 
   const hasAssetLookupPermission = fieldTypes?.some(
     (fieldType) =>
@@ -208,7 +211,7 @@ export const BaseInput = () => {
               <Checkbox
                 label={formatMessage(m.isPartOfMulti)}
                 checked={currentItem.isPartOfMultiset ?? false}
-                disabled={isReadOnly}
+                disabled={isReadOnly || populationBlocksMultiset}
                 onChange={() =>
                   controlDispatch({
                     type: 'CHANGE_IS_PART_OF_MULTI',
@@ -218,6 +221,12 @@ export const BaseInput = () => {
                   })
                 }
               />
+              {populationBlocksMultiset && (
+                <Text variant="small" marginTop={1}>
+                  Ekki er hægt að nota Populate fyrir reiti í fjölmengi. Slökktu
+                  á Populate til að virkja þennan valkost.
+                </Text>
+              )}
             </Column>
           </Row>
         )}
