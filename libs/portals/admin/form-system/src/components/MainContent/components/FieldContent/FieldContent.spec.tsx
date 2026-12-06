@@ -639,14 +639,50 @@ it.each([false, true])(
       { fieldType: FieldTypesEnum.TEXTBOX, isPartOfMultiset: true },
       isMulti,
     )
-    expect(Boolean(screen.queryByRole('button', { name: 'Populate' }))).toBe(
-      !isMulti,
-    )
+    expect(screen.getByRole('button', { name: 'Populate' })).toBeTruthy()
+    expect(
+      screen.getByRole('checkbox', { name: /^Sækja gögn þegar skjár opnast/ }),
+    ).toHaveProperty('disabled', isMulti)
     fireEvent.click(screen.getByRole('button', { name: 'Sýnishorn' }))
     expect(
       screen
         .getByTestId('inline-preview')
         .getAttribute('data-population-enabled'),
     ).toBe(String(!isMulti))
+  },
+)
+
+it.each([false, true])(
+  'explains disabled multiset population above the checkbox without changing the saved flag (checked: %s)',
+  (shouldPopulate) => {
+    const { controlDispatch } = renderFieldContent(
+      shouldPopulate,
+      false,
+      undefined,
+      {},
+      { fieldType: FieldTypesEnum.TEXTBOX, isPartOfMultiset: true },
+      true,
+    )
+    const accordion = screen.getByRole('button', { name: 'Populate' })
+    if (!shouldPopulate) fireEvent.click(accordion)
+    const explanation = screen.getByText(
+      'Ekki er hægt að nota Populate fyrir reiti í fjölmengi. Afveldu Hluti af fjölmengi til að virkja þennan valkost.',
+    )
+    const checkbox = screen.getByRole('checkbox', {
+      name: /^Sækja gögn þegar skjár opnast/,
+    })
+    expect(checkbox).toHaveProperty('disabled', true)
+    expect(checkbox).toHaveProperty('checked', shouldPopulate)
+    expect(
+      explanation.compareDocumentPosition(checkbox) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    fireEvent.click(checkbox)
+    expect(controlDispatch).not.toHaveBeenCalled()
+    expect(
+      screen.queryByText(
+        'Velja reiti af fyrri skjám til að senda svör með beiðni',
+      ),
+    ).toBeNull()
   },
 )

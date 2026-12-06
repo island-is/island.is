@@ -89,7 +89,10 @@ as live fields. Preview answers and choices remain local, survive navigation
 and configuration-label changes, and appear in the summary without modifying
 the editor's field values. Repeating multiset fields remain excluded from
 population, matching live screens.
-The inline preview also respects population eligibility: a checked but hidden
+The Populate accordion stays visible for supported repeated multiset fields,
+but its checkbox is disabled with an explanation above it. Request connections
+are hidden while population is inactive; the saved setting and connections remain.
+The inline preview also respects population eligibility: a checked but disabled
 POPULATE setting does not apply mock answers or options. When a field becomes
 ineligible, local mock answers are reset to its configured values without
 changing the saved POPULATE setting.

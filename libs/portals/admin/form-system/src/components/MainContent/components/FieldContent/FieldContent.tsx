@@ -12,6 +12,7 @@ import {
   Checkbox,
   Input,
   Stack,
+  Text,
   ToggleSwitchCheckbox,
 } from '@island.is/island-ui/core'
 import { ComponentProps, useContext, useState } from 'react'
@@ -71,10 +72,11 @@ export const FieldContent = ({
     (screen) => screen?.id === currentItem.screenId,
   )
   const hasService = Boolean(control.form.submissionServiceUrl?.trim())
-  const showPopulate =
-    !hasZendeskSettings &&
-    supportsPopulation(currentItem) &&
-    !(screen?.isMulti && currentItem.isPartOfMultiset)
+  const showPopulate = !hasZendeskSettings && supportsPopulation(currentItem)
+  const populationBlockedByMultiset = Boolean(
+    screen?.isMulti && currentItem.isPartOfMultiset,
+  )
+  const populationEnabled = showPopulate && !populationBlockedByMultiset
 
   if (inListBuilder) {
     return <ListBuilder />
@@ -93,6 +95,12 @@ export const FieldContent = ({
               startExpanded={currentItem.fieldSettings?.shouldPopulate ?? false}
             >
               <Stack space={2}>
+                {populationBlockedByMultiset && (
+                  <Text variant="small">
+                    Ekki er hægt að nota Populate fyrir reiti í fjölmengi.
+                    Afveldu Hluti af fjölmengi til að virkja þennan valkost.
+                  </Text>
+                )}
                 <Checkbox
                   large
                   name="shouldPopulate"
@@ -112,9 +120,11 @@ export const FieldContent = ({
                   checked={currentItem.fieldSettings?.shouldPopulate ?? false}
                   disabled={
                     control.isReadOnly ||
+                    populationBlockedByMultiset ||
                     (!hasService && !currentItem.fieldSettings?.shouldPopulate)
                   }
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    if (populationBlockedByMultiset) return
                     controlDispatch({
                       type: 'SET_ANY_FIELD_SETTING',
                       payload: {
@@ -123,13 +133,14 @@ export const FieldContent = ({
                         update: updateActiveItem,
                       },
                     })
-                  }
+                  }}
                 />
-                {currentItem.fieldSettings?.shouldPopulate && (
-                  <ToggleConnection
-                    status={NavbarSelectStatus.REQUEST_FIELDS}
-                  />
-                )}
+                {populationEnabled &&
+                  currentItem.fieldSettings?.shouldPopulate && (
+                    <ToggleConnection
+                      status={NavbarSelectStatus.REQUEST_FIELDS}
+                    />
+                  )}
               </Stack>
             </InitiallyExpandedAccordionItem>
           )}
@@ -143,7 +154,7 @@ export const FieldContent = ({
               <Preview
                 key={currentItem.id}
                 data={currentItem}
-                populationEnabled={showPopulate}
+                populationEnabled={populationEnabled}
               />
             )}
           </AccordionItem>
