@@ -2,7 +2,6 @@ import { FormSystemField } from '@island.is/api/schema'
 import { FamilyTypes, FieldTypesEnum } from '@island.is/form-system/enums'
 import { m } from '@island.is/form-system/ui'
 import {
-  Accordion,
   AccordionItem,
   Bullet,
   BulletList,
@@ -24,6 +23,7 @@ import { SingleValue } from 'react-select'
 import { ControlContext } from '../../../../../context/ControlContext'
 import { NavbarSelectStatus } from '../../../../../lib/utils/interfaces'
 import { FieldTextInput } from './FieldTextInput'
+import { SettingsAccordion } from '../../SettingsAccordion'
 
 export const BaseInput = () => {
   const {
@@ -277,7 +277,7 @@ export const BaseInput = () => {
       )}
       {currentItem.fieldType === FieldTypesEnum.DATE_PICKER && (
         <Stack space={2}>
-          <Accordion dividerOnBottom={false}>
+          <SettingsAccordion singleExpand>
             <AccordionItem
               key={currentItem.id}
               id={`date-settings-${currentItem.id}`}
@@ -331,7 +331,7 @@ export const BaseInput = () => {
                 </Column>
               </Row>
             </AccordionItem>
-          </Accordion>
+          </SettingsAccordion>
           <Row>
             {(['minDate', 'maxDate'] as const).map((property) => (
               <Column key={property} span={['10/10', '5/10']}>

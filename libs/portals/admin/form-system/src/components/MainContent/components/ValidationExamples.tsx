@@ -1,12 +1,12 @@
 import type { FormSystemForm, FormSystemScreen } from '@island.is/api/schema'
 import {
-  Accordion,
   AccordionItem,
   Blockquote,
   Stack,
   Text,
 } from '@island.is/island-ui/core'
 import { useState } from 'react'
+import { SettingsAccordion } from './SettingsAccordion'
 import {
   getExampleConnectedFields,
   getExampleNotification,
@@ -59,7 +59,7 @@ export const ValidationExamples = ({
     form,
   )
   return (
-    <Accordion>
+    <SettingsAccordion nested singleExpand>
       <AccordionItem
         id={`validation-examples-${screen.id}`}
         label="Dæmi um beiðni og svar"
@@ -118,6 +118,6 @@ export const ValidationExamples = ({
           </Stack>
         )}
       </AccordionItem>
-    </Accordion>
+    </SettingsAccordion>
   )
 }

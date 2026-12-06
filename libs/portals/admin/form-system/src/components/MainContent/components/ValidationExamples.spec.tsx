@@ -15,6 +15,7 @@ jest.mock('@island.is/island-ui/core', () => {
   )
   return {
     Accordion: Container,
+    Box: Container,
     Stack: Container,
     Text: Container,
     Blockquote: Container,

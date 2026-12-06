@@ -570,7 +570,7 @@ it('opens and closes the inline preview in an accordion without a preview checkb
 })
 
 it.each([false, true])(
-  'gives each field settings accordion its own bordered container for Zendesk=%s',
+  'gives each field settings accordion its own separate container for Zendesk=%s',
   (isZendesk) => {
     renderFieldContent(
       false,

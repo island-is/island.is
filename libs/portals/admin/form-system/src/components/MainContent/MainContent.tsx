@@ -6,7 +6,6 @@ import {
 import { SectionTypes } from '@island.is/form-system/enums'
 import { m } from '@island.is/form-system/ui'
 import {
-  Accordion,
   AccordionItem,
   Box,
   Checkbox,
@@ -28,6 +27,7 @@ import { Completed } from './components/Completed/Completed'
 import { FieldContent } from './components/FieldContent/FieldContent'
 import { InitiallyExpandedAccordionItem } from './components/InitiallyExpandedAccordionItem'
 import { ValidationExamples } from './components/ValidationExamples'
+import { SettingsAccordion } from './components/SettingsAccordion'
 import { ToggleConnection } from './components/FieldContent/components/FieldSettings/components/ToggleConnection'
 import { Lifetime } from './components/Lifetime/Lifetime'
 import { Payment } from './components/Payment/Payment'
@@ -273,10 +273,10 @@ export const MainContent = ({
               <Row>
                 <Column span="12/12">
                   {form.submissionServiceUrl !== 'zendesk' && (
-                    <>
-                      {form.useValidate && (
-                        <Box marginTop={2}>
-                          <Accordion key={activeItem.data.id}>
+                    <Box marginTop={2}>
+                      <Stack space={0}>
+                        {form.useValidate && (
+                          <SettingsAccordion key={activeItem.data.id}>
                             <InitiallyExpandedAccordionItem
                               id={`screen-validate-${activeItem.data.id}`}
                               label="Validate"
@@ -320,12 +320,10 @@ export const MainContent = ({
                                 </Box>
                               )}
                             </InitiallyExpandedAccordionItem>
-                          </Accordion>
-                        </Box>
-                      )}
-                      {showIdentifier && (
-                        <Box marginTop={4}>
-                          <Accordion singleExpand={false}>
+                          </SettingsAccordion>
+                        )}
+                        {showIdentifier && (
+                          <SettingsAccordion>
                             <AccordionItem
                               id={`screen-identifier-${activeItem.data.id}`}
                               label="Identifier"
@@ -365,10 +363,10 @@ export const MainContent = ({
                                 }
                               />
                             </AccordionItem>
-                          </Accordion>
-                        </Box>
-                      )}
-                    </>
+                          </SettingsAccordion>
+                        )}
+                      </Stack>
+                    </Box>
                   )}
                 </Column>
               </Row>

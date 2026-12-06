@@ -5,7 +5,6 @@ import {
 } from '@island.is/form-system/shared'
 import { getPreviewPopulationOptions } from '@island.is/form-system/ui'
 import {
-  Accordion,
   AccordionItem,
   Blockquote,
   Stack,
@@ -17,6 +16,7 @@ import {
   getExampleNotification,
 } from '../../requestExamples'
 import { supportsFieldTooltip } from './FieldTextInput'
+import { SettingsAccordion } from '../../SettingsAccordion'
 
 export const getPopulationExamples = (
   field: FormSystemField,
@@ -93,7 +93,7 @@ export const PopulationExamples = ({
     },
   }
   return (
-    <Accordion>
+    <SettingsAccordion nested singleExpand>
       <AccordionItem
         id={`population-examples-${field.id}`}
         label="Dæmi um beiðni og svar"
@@ -158,6 +158,6 @@ export const PopulationExamples = ({
           </Stack>
         )}
       </AccordionItem>
-    </Accordion>
+    </SettingsAccordion>
   )
 }

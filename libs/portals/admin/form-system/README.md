@@ -54,9 +54,14 @@ changes back to its previous value while a newer request is loading.
 The inline field preview sits inside the initially collapsed **Sýnishorn**
 accordion instead of a separate **Sjá sýnishorn** checkbox. Its contents mount
 only while the accordion is expanded, without a surrounding border.
-Each field-settings accordion (Populate, Sýnishorn, Identifier, and Zendesk)
-has its own top and bottom divider, with a gap between accordions matching the
-screen-settings layout.
+Each field-settings accordion (Populate, Sýnishorn, Identifier, Zendesk, and
+advanced date settings) has a white background with a single top divider and no
+bottom divider.
+The nested population examples accordion is indented with a light-blue background
+and has no dividers.
+Top-level accordions have no extra gap between them, leaving their header labels
+centered between divider lines when collapsed. Nested spacing and existing
+expand/collapse behavior are preserved.
 The identifier input and its editing toggle sit inside a separate, initially
 collapsed **Identifier** accordion. Existing read-only restrictions still apply.
 Both accordion headers have matching top spacing and can be opened independently.
@@ -64,6 +69,9 @@ Their open/closed states are tracked in the parent editor and retained when
 switching fields.
 Screen settings use the same **Identifier** accordion and share its open/closed
 state with field settings, retaining it when switching between screens and fields.
+Screen Identifier and Validate accordions also use white backgrounds, top-only
+dividers, and compact spacing. The nested validation examples accordion is
+indented with a light-blue background and no dividers.
 Switching screens keeps Identifier open without a closing animation; only
 explicit toggling changes its expanded state.
 Screen validation settings are inside a **Validate** accordion, including the

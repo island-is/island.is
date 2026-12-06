@@ -6,7 +6,6 @@ import {
 } from '@island.is/form-system/shared'
 import { FieldTypesEnum } from '@island.is/form-system/ui'
 import {
-  Accordion,
   AccordionItem,
   Box,
   Checkbox,
@@ -22,6 +21,7 @@ import * as styles from '../../MainContent.css'
 import { Preview } from '../Preview/Preview'
 import { InitiallyExpandedAccordionItem } from '../InitiallyExpandedAccordionItem'
 import { BaseInput } from './components/BaseInput'
+import { SettingsAccordion } from '../SettingsAccordion'
 import { PopulationExamples } from './components/PopulationExamples'
 import { FieldSettings } from './components/FieldSettings/FieldSettings'
 import { ToggleConnection } from './components/FieldSettings/components/ToggleConnection'
@@ -79,9 +79,9 @@ export const FieldContent = ({
       <Stack space={2}>
         <BaseInput />
         <FieldSettings />
-        <Stack key={currentItem.id} space={4}>
+        <Stack key={currentItem.id} space={0}>
           {showPopulate && (
-            <Accordion singleExpand={false}>
+            <SettingsAccordion>
               <InitiallyExpandedAccordionItem
                 id={`field-populate-${currentItem.id}`}
                 label="Populate"
@@ -140,9 +140,9 @@ export const FieldContent = ({
                   <PopulationExamples field={currentItem} form={control.form} />
                 </Stack>
               </InitiallyExpandedAccordionItem>
-            </Accordion>
+            </SettingsAccordion>
           )}
-          <Accordion singleExpand={false}>
+          <SettingsAccordion>
             <AccordionItem
               id={`field-preview-${currentItem.id}`}
               label="Sýnishorn"
@@ -157,9 +157,9 @@ export const FieldContent = ({
                 />
               )}
             </AccordionItem>
-          </Accordion>
+          </SettingsAccordion>
           {showIdentifier && (
-            <Accordion singleExpand={false}>
+            <SettingsAccordion>
               <AccordionItem
                 id={`field-identifier-${currentItem.id}`}
                 label="Identifier"
@@ -192,10 +192,10 @@ export const FieldContent = ({
                   readOnly={control.isReadOnly || !identifierEditingEnabled}
                 />
               </AccordionItem>
-            </Accordion>
+            </SettingsAccordion>
           )}
           {hasZendeskSettings && currentItem.fieldSettings && (
-            <Accordion singleExpand={false}>
+            <SettingsAccordion>
               <InitiallyExpandedAccordionItem
                 id={`field-zendesk-${currentItem.id}`}
                 label="Zendesk"
@@ -205,7 +205,7 @@ export const FieldContent = ({
               >
                 <ZendeskSettings fieldSettings={currentItem.fieldSettings} />
               </InitiallyExpandedAccordionItem>
-            </Accordion>
+            </SettingsAccordion>
           )}
         </Stack>
       </Stack>
