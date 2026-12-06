@@ -6,6 +6,8 @@ import {
 import { SectionTypes } from '@island.is/form-system/enums'
 import { m } from '@island.is/form-system/ui'
 import {
+  Accordion,
+  AccordionItem,
   Box,
   Checkbox,
   GridColumn as Column,
@@ -24,6 +26,7 @@ import { ApplicantLoginTabs } from './components/ApplicantLoginTabs/ApplicantLog
 import { BaseSettings } from './components/BaseSettings/BaseSettings'
 import { Completed } from './components/Completed/Completed'
 import { FieldContent } from './components/FieldContent/FieldContent'
+import { InitiallyExpandedAccordionItem } from './components/InitiallyExpandedAccordionItem'
 import { ToggleConnection } from './components/FieldContent/components/FieldSettings/components/ToggleConnection'
 import { Lifetime } from './components/Lifetime/Lifetime'
 import { Payment } from './components/Payment/Payment'
@@ -272,65 +275,86 @@ export const MainContent = ({
                     <>
                       {form.useValidate && (
                         <Box marginTop={2}>
-                          <Checkbox
-                            name="validate"
-                            disabled={isReadOnly}
-                            label={formatMessage(m.screenValidate)}
-                            checked={
-                              (activeItem.data as FormSystemScreen)
-                                .shouldValidate ?? false
-                            }
-                            onChange={(e) =>
-                              controlDispatch({
-                                type: 'TOGGLE_SHOULD_VALIDATE',
-                                payload: {
-                                  checked: e.target.checked,
-                                  update: updateActiveItem,
-                                },
-                              })
-                            }
-                          />
-                          {activeScreen?.shouldValidate && (
-                            <Box marginTop={2}>
-                              <ToggleConnection
-                                status={NavbarSelectStatus.REQUEST_FIELDS}
+                          <Accordion key={activeItem.data.id}>
+                            <InitiallyExpandedAccordionItem
+                              id={`screen-validate-${activeItem.data.id}`}
+                              label="Validate"
+                              startExpanded={
+                                activeScreen?.shouldValidate ?? false
+                              }
+                            >
+                              <Checkbox
+                                name="validate"
+                                disabled={isReadOnly}
+                                label={formatMessage(m.screenValidate)}
+                                checked={
+                                  (activeItem.data as FormSystemScreen)
+                                    .shouldValidate ?? false
+                                }
+                                onChange={(e) =>
+                                  controlDispatch({
+                                    type: 'TOGGLE_SHOULD_VALIDATE',
+                                    payload: {
+                                      checked: e.target.checked,
+                                      update: updateActiveItem,
+                                    },
+                                  })
+                                }
                               />
-                            </Box>
-                          )}
+                              {activeScreen?.shouldValidate && (
+                                <Box marginTop={2}>
+                                  <ToggleConnection
+                                    status={NavbarSelectStatus.REQUEST_FIELDS}
+                                  />
+                                </Box>
+                              )}
+                            </InitiallyExpandedAccordionItem>
+                          </Accordion>
                         </Box>
                       )}
                       {showIdentifier && (
                         <Box marginTop={4}>
-                          <Box marginBottom={2}>
-                            <ToggleSwitchCheckbox
-                              className={styles.identifierToggle}
-                              name="enableIdentifierEditing"
-                              label="Gera breytingu á identifier (má vera textastrengur)"
-                              checked={identifierEditingEnabled}
-                              disabled={isReadOnly}
-                              onChange={setIdentifierEditingEnabled}
-                            />
-                          </Box>
-                          <Input
-                            label="identifier"
-                            name="identifier"
-                            value={
-                              (activeItem.data as FormSystemScreen)
-                                .identifier ?? ''
-                            }
-                            backgroundColor="blue"
-                            onChange={(e) =>
-                              controlDispatch({
-                                type: 'CHANGE_IDENTIFIER',
-                                payload: { newValue: e.target.value },
-                              })
-                            }
-                            onFocus={(e) => setFocus(e.target.value)}
-                            onBlur={(e) =>
-                              e.target.value !== focus && updateActiveItem()
-                            }
-                            readOnly={isReadOnly || !identifierEditingEnabled}
-                          />
+                          <Accordion>
+                            <AccordionItem
+                              id={`screen-identifier-${activeItem.data.id}`}
+                              label="Identifier"
+                              expanded={identifierExpanded}
+                              onToggle={setIdentifierExpanded}
+                            >
+                              <Box marginBottom={2}>
+                                <ToggleSwitchCheckbox
+                                  className={styles.identifierToggle}
+                                  name="enableIdentifierEditing"
+                                  label="Gera breytingu á identifier (má vera textastrengur)"
+                                  checked={identifierEditingEnabled}
+                                  disabled={isReadOnly}
+                                  onChange={setIdentifierEditingEnabled}
+                                />
+                              </Box>
+                              <Input
+                                label="identifier"
+                                name="identifier"
+                                value={
+                                  (activeItem.data as FormSystemScreen)
+                                    .identifier ?? ''
+                                }
+                                backgroundColor="blue"
+                                onChange={(e) =>
+                                  controlDispatch({
+                                    type: 'CHANGE_IDENTIFIER',
+                                    payload: { newValue: e.target.value },
+                                  })
+                                }
+                                onFocus={(e) => setFocus(e.target.value)}
+                                onBlur={(e) =>
+                                  e.target.value !== focus && updateActiveItem()
+                                }
+                                readOnly={
+                                  isReadOnly || !identifierEditingEnabled
+                                }
+                              />
+                            </AccordionItem>
+                          </Accordion>
                         </Box>
                       )}
                     </>

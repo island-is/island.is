@@ -11,13 +11,39 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { ComponentProps, ReactNode, useContext, useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ControlContext } from '../../../../context/ControlContext'
+import { ActiveItem } from '../../../../lib/utils/interfaces'
+import { MainContent } from '../../MainContent'
 import { FieldContent } from './FieldContent'
 
-jest.mock('@island.is/form-system/ui', () =>
-  jest.requireActual('@island.is/form-system/enums'),
-)
+jest.mock('@island.is/form-system/ui', () => ({
+  ...jest.requireActual<typeof import('@island.is/form-system/enums')>(
+    '@island.is/form-system/enums',
+  ),
+  m: {},
+}))
+jest.mock('react-intl', () => ({
+  useIntl: () => ({ formatMessage: () => 'Name' }),
+}))
+jest.mock('../ApplicantLoginTabs/ApplicantLoginTabs', () => ({
+  ApplicantLoginTabs: () => null,
+}))
+jest.mock('../BaseSettings/BaseSettings', () => ({ BaseSettings: () => null }))
+jest.mock('../Completed/Completed', () => ({ Completed: () => null }))
+jest.mock('../Lifetime/Lifetime', () => ({ Lifetime: () => null }))
+jest.mock('../Payment/Payment', () => ({ Payment: () => null }))
+jest.mock('../Premises/Premises', () => ({ Premises: () => null }))
+jest.mock('../PreviewStepOrGroup/PreviewStepOrGroup', () => ({
+  PreviewStepOrGroup: () => null,
+}))
+jest.mock('../RelevantParties/RelevantParties', () => ({
+  RelevantParties: () => null,
+}))
+jest.mock('../Urls/Urls', () => ({ Urls: () => null }))
+jest.mock('../Deadline/Deadline', () => ({ Deadline: () => null }))
 jest.mock('@island.is/island-ui/core', () => ({
-  Accordion: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  Accordion: ({ children }: { children: ReactNode }) => (
+    <div data-testid="accordion">{children}</div>
+  ),
   AccordionItem: ({
     id,
     label,
@@ -128,6 +154,9 @@ jest.mock('../Preview/Preview', () => ({
   ),
 }))
 jest.mock('./components/BaseInput', () => ({ BaseInput: () => null }))
+jest.mock('./components/PopulationExamples', () => ({
+  PopulationExamples: () => <span>Population examples</span>,
+}))
 jest.mock('./components/FieldSettings/FieldSettings', () => ({
   FieldSettings: () => null,
 }))
@@ -219,6 +248,7 @@ const renderFieldContent = (
       </ControlContext.Provider>
     )
   }
+
   const { rerender } = render(<TestFieldContent />)
   return {
     controlDispatch,
@@ -233,6 +263,189 @@ const renderFieldContent = (
       ),
   }
 }
+
+const renderMainContent = (
+  isReadOnly = false,
+  submissionServiceUrl = 'service',
+  useValidate = false,
+  shouldValidate = false,
+) => {
+  const controlDispatch = jest.fn()
+  const updateActiveItem = jest.fn()
+  const TestMainContent = ({ activeItem }: { activeItem: ActiveItem }) => {
+    const context = useContext(ControlContext)
+    return (
+      <ControlContext.Provider
+        value={{
+          ...context,
+          controlDispatch,
+          updateActiveItem,
+          setFocus: jest.fn(),
+          control: {
+            ...context.control,
+            isReadOnly,
+            form: { submissionServiceUrl, useValidate },
+            activeItem,
+          },
+        }}
+      >
+        <MainContent
+          onPreviewScreen={jest.fn()}
+          openPreview={false}
+          setOpenPreview={jest.fn()}
+        />
+      </ControlContext.Provider>
+    )
+  }
+  const screenItem: ActiveItem = {
+    type: 'Screen',
+    data: { id: 'screen', identifier: 'screen-identifier', shouldValidate },
+  }
+  const { rerender } = render(<TestMainContent activeItem={screenItem} />)
+  return {
+    controlDispatch,
+    updateActiveItem,
+    selectItem: (activeItem: ActiveItem) =>
+      rerender(<TestMainContent activeItem={activeItem} />),
+    screenItem,
+  }
+}
+
+it('shares the identifier accordion state between screens and fields without changing settings', () => {
+  const { selectItem, screenItem, controlDispatch, updateActiveItem } =
+    renderMainContent()
+  const identifierToggle = () =>
+    screen.getByRole('button', { name: 'Identifier' })
+  expect(identifierToggle().getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(identifierToggle())
+  expect(identifierToggle().getAttribute('aria-expanded')).toBe('true')
+  selectItem({
+    type: 'Field',
+    data: {
+      id: 'field',
+      screenId: 'screen',
+      fieldType: FieldTypesEnum.TEXTBOX,
+      fieldSettings: {},
+    },
+  })
+  expect(identifierToggle().getAttribute('aria-expanded')).toBe('true')
+  fireEvent.click(identifierToggle())
+  selectItem(screenItem)
+  expect(identifierToggle().getAttribute('aria-expanded')).toBe('false')
+  expect(controlDispatch).not.toHaveBeenCalled()
+  expect(updateActiveItem).not.toHaveBeenCalled()
+})
+
+it.each([false, true])(
+  'preserves screen identifier editing restrictions with readOnly=%s',
+  (isReadOnly) => {
+    const { controlDispatch, updateActiveItem } = renderMainContent(isReadOnly)
+    fireEvent.click(screen.getByRole('button', { name: 'Identifier' }))
+    const input = screen.getByRole('textbox', {
+      name: 'identifier',
+    }) as HTMLInputElement
+    const toggle = screen.getByRole('checkbox', {
+      name: 'Gera breytingu á identifier (má vera textastrengur)',
+    }) as HTMLInputElement
+    expect(input.value).toBe('screen-identifier')
+    expect(input.readOnly).toBe(true)
+    expect(toggle.disabled).toBe(isReadOnly)
+    if (!isReadOnly) {
+      fireEvent.click(toggle)
+      expect(input.readOnly).toBe(false)
+      fireEvent.change(input, { target: { value: 'new-identifier' } })
+      expect(controlDispatch).toHaveBeenCalledWith({
+        type: 'CHANGE_IDENTIFIER',
+        payload: { newValue: 'new-identifier' },
+      })
+      fireEvent.blur(input)
+      expect(updateActiveItem).toHaveBeenCalledTimes(1)
+    }
+  },
+)
+
+it('does not show the screen identifier accordion for Zendesk forms', () => {
+  renderMainContent(false, 'zendesk')
+  expect(screen.queryByRole('button', { name: 'Identifier' })).toBeNull()
+})
+
+it.each([false, true])(
+  'keeps validation settings and connections inside Validate with shouldValidate=%s',
+  (shouldValidate) => {
+    const { controlDispatch, updateActiveItem, selectItem, screenItem } =
+      renderMainContent(false, 'service', true, shouldValidate)
+    const toggle = screen.getByRole('button', { name: 'Validate' })
+    expect(toggle.getAttribute('aria-expanded')).toBe(String(shouldValidate))
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe(String(!shouldValidate))
+    if (shouldValidate) fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    const content = document.getElementById(
+      toggle.getAttribute('aria-controls') ?? '',
+    )
+    if (!content) throw new Error('Missing validation accordion content')
+    const checkbox = within(content).getByRole('checkbox')
+    expect(checkbox).toHaveProperty('checked', shouldValidate)
+    expect(
+      Boolean(
+        within(content).queryByText(
+          'Velja reiti af fyrri skjám til að senda svör með beiðni',
+        ),
+      ),
+    ).toBe(shouldValidate)
+    fireEvent.click(screen.getByRole('button', { name: 'Identifier' }))
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(controlDispatch).not.toHaveBeenCalled()
+    expect(updateActiveItem).not.toHaveBeenCalled()
+    fireEvent.click(checkbox)
+    expect(controlDispatch).toHaveBeenCalledWith({
+      type: 'TOGGLE_SHOULD_VALIDATE',
+      payload: { checked: !shouldValidate, update: updateActiveItem },
+    })
+    selectItem({
+      ...screenItem,
+      data: {
+        ...screenItem.data,
+        id: 'next-screen',
+        shouldValidate: !shouldValidate,
+      },
+    })
+    expect(
+      screen
+        .getByRole('button', { name: 'Validate' })
+        .getAttribute('aria-expanded'),
+    ).toBe(String(!shouldValidate))
+    selectItem(screenItem)
+    expect(
+      screen
+        .getByRole('button', { name: 'Validate' })
+        .getAttribute('aria-expanded'),
+    ).toBe(String(shouldValidate))
+  },
+)
+
+it('preserves read-only validation settings inside the accordion', () => {
+  renderMainContent(true, 'service', true, true)
+  expect(
+    screen
+      .getByRole('button', { name: 'Validate' })
+      .getAttribute('aria-expanded'),
+  ).toBe('true')
+  const content = document.getElementById('screen-validate-screen')
+  if (!content) throw new Error('Missing validation accordion content')
+  expect(within(content).getByRole('checkbox')).toHaveProperty('disabled', true)
+})
+
+it.each([
+  ['zendesk', true],
+  ['service', false],
+])(
+  'hides Validate for submission service %s and useValidate=%s',
+  (service, useValidate) => {
+    renderMainContent(false, service, useValidate)
+    expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull()
+  },
+)
 
 it.each([false, true])(
   'initializes the population accordion and its request connections from shouldPopulate=%s',
@@ -297,6 +510,28 @@ it('opens and closes the inline preview in an accordion without a preview checkb
   expect(screen.queryByTestId('inline-preview')).toBeNull()
   expect(controlDispatch).not.toHaveBeenCalled()
 })
+
+it.each([false, true])(
+  'gives each field settings accordion its own bordered container for Zendesk=%s',
+  (isZendesk) => {
+    renderFieldContent(
+      false,
+      false,
+      isZendesk ? { zendeskIsCustomField: false } : undefined,
+    )
+    const labels = isZendesk
+      ? ['Sýnishorn', 'Zendesk']
+      : ['Populate', 'Sýnishorn', 'Identifier']
+    const containers = labels.map((label) =>
+      screen
+        .getByRole('button', { name: label })
+        .closest('[data-testid="accordion"]'),
+    )
+    expect(containers.every((container) => container !== null)).toBe(true)
+    expect(new Set(containers).size).toBe(labels.length)
+    expect(screen.getAllByTestId('accordion')).toHaveLength(labels.length)
+  },
+)
 
 it('contains the identifier and editing toggle in a separate collapsed accordion', () => {
   const { controlDispatch, updateActiveItem } = renderFieldContent()
@@ -673,6 +908,7 @@ it.each([false, true])(
     })
     expect(checkbox).toHaveProperty('disabled', true)
     expect(checkbox).toHaveProperty('checked', shouldPopulate)
+    expect(screen.getByText('Population examples')).toBeTruthy()
     expect(
       explanation.compareDocumentPosition(checkbox) &
         Node.DOCUMENT_POSITION_FOLLOWING,

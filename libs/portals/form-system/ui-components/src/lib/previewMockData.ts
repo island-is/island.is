@@ -115,7 +115,7 @@ const previewPopulationMockData: Partial<
         municipality: 'Reykjavík',
       },
       displayMetadata: {
-        label: { is: 'Fasteign 1 (mock)', en: 'Property 1 (mock)' },
+        label: { is: 'Sýniheiti', en: 'Example label' },
       },
     },
     {
@@ -125,9 +125,7 @@ const previewPopulationMockData: Partial<
         postalCode: '200',
         municipality: 'Kópavogur',
       },
-      displayMetadata: {
-        label: { is: 'Fasteign 2 (mock)', en: 'Property 2 (mock)' },
-      },
+      displayMetadata: {},
     },
   ],
 }

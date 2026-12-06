@@ -18,6 +18,15 @@ Enabling **Sækja gögn þegar skjár opnast (POPULATE)** on a field or
 select answer fields in the navigation. Only fields on earlier screens are
 selectable, ordered by section and screen display order; fields on the current
 or later screens cannot be connected.
+The Populate/Validate request-input Tengja navigation shows Aðilar and input sections;
+Gagnaöflun, Yfirlit, Greiðsla, and Staðfesting are omitted, including their screens
+and fields. Eligibility still uses the full form order when the target screen is
+in an omitted section.
+The regular field-settings Tengja (outside Populate) and the Aðilar login-type
+Tengja still show Greiðsla as a selectable dependency.
+Aðilar is a heading only in Tengja: it cannot expand, has no checkbox, and does
+not display its screens or fields. This heading is also shown in the regular
+field-settings Tengja outside Populate, without duplicating the Aðilar login-type heading.
 The switch sits to the left of its label, indented beneath its enabling checkbox.
 
 Population selections are stored in `fieldSettings.inputFieldIds`; validation
@@ -44,13 +53,21 @@ changes back to its previous value while a newer request is loading.
 
 The inline field preview sits inside the initially collapsed **Sýnishorn**
 accordion instead of a separate **Sjá sýnishorn** checkbox. Its contents mount
-only while the accordion is expanded, without a surrounding border. A single
-divider appears beneath the accordion.
+only while the accordion is expanded, without a surrounding border.
+Each field-settings accordion (Populate, Sýnishorn, Identifier, and Zendesk)
+has its own top and bottom divider, with a gap between accordions matching the
+screen-settings layout.
 The identifier input and its editing toggle sit inside a separate, initially
 collapsed **Identifier** accordion. Existing read-only restrictions still apply.
 Both accordion headers have matching top spacing and can be opened independently.
 Their open/closed states are tracked in the parent editor and retained when
 switching fields.
+Screen settings use the same **Identifier** accordion and share its open/closed
+state with field settings, retaining it when switching between screens and fields.
+Screen validation settings are inside a **Validate** accordion, including the
+validation checkbox and Tengja controls. When selecting a screen, it starts open
+if `shouldValidate` is true and closed otherwise. Opening or closing it does not
+change validation settings or saved request connections.
 Zendesk forms show their existing **Zendesk reitur** checkbox and field-ID input
 inside a **Zendesk** accordion, initially open when the checkbox is checked.
 Opening or closing the accordion does not change the mapping. Unchecking the
@@ -59,6 +76,23 @@ Population settings sit inside a **Populate** accordion, initially
 open when the field's POPULATE checkbox is checked. It contains both the checkbox
 and the request-connection selector. Opening or closing it does not change
 population settings or saved request connections.
+The collapsed **Dæmi um beiðni og svar** section below Tengja shows read-only
+POPULATE request and response JSON without sending requests. Examples adapt to
+the field type, asset subtype, identifiers, and selected earlier-screen inputs.
+Answers and application/person identifiers are fictional; saved answers are
+never read. Response examples include optional localized display metadata and
+choice defaults, with an explanation of options versus populated values.
+Response examples include tooltips only for field types offering Hjálpartexti
+or radio options offering Upplýsingabóla in Listasmiður.
+Only CHECKBOX response examples include `subLabel`.
+CHECKBOX examples use `value.label`, omitting metadata labels while retaining
+`displayMetadata.tooltip` and `displayMetadata.subLabel`.
+DROPDOWN_LIST examples omit `displayMetadata`; option labels are in `value.label`.
+RADIO_BUTTONS examples also use `value.label`, omitting metadata labels while
+retaining the option tooltip in `displayMetadata`.
+Examples remain available when POPULATE is unchecked, disabled, or read-only.
+Examples use full-width blocks: request first, then a values-only response and
+a detailed response with supported metadata or defaults. Each has its own explanation.
 The POPULATE checkbox uses the large variant. For real-estate dropdowns, its
 sublabel explains that
 population replaces the own-property list instead of fetching it.
