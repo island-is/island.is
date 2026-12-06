@@ -112,8 +112,10 @@ FILE upload-slot titles use `displayMetadata.label`; values contain `s3Key` and 
 optional stable `value` identifier, not a label. Provider-supplied storage keys are
 not allowed. Missing or blank metadata labels use the configured field name.
 Checkbox and file metadata labels are used in the web form, application summaries,
-and PDFs. JSON submissions and notification fields preserve per-value
-`displayMetadata` beside `json`, rather than copying display labels into answers.
+and PDFs. JSON submissions, notification fields, and the downloadable JSON example
+include `displayMetadata: { label }` beside each checkbox/file answer's `json` only when
+the stored metadata label is nonblank in at least one language. This object
+contains only the label, not sublabels or tooltips; stored values remain unchanged.
 Zendesk submission forms do not support POPULATE and do not interpret display metadata.
 ASSETS / REAL_ESTATE and VEHICLE examples and preview options also omit `displayMetadata`.
 Real-estate population-list labels use the property number and address.

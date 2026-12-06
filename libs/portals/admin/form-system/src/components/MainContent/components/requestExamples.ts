@@ -7,6 +7,7 @@ import type {
 import {
   FieldTypesEnum,
   getEarlierScreens,
+  getApplicationValueDisplayMetadata,
 } from '@island.is/form-system/shared'
 import { getPreviewPopulationOptions } from '@island.is/form-system/ui'
 
@@ -91,6 +92,10 @@ export const getExampleScreenFields = (
     const displayMetadata = settings?.shouldPopulate
       ? getPreviewPopulationOptions(input)?.[0]?.displayMetadata
       : undefined
+    const labelMetadata = getApplicationValueDisplayMetadata(
+      input.fieldType,
+      displayMetadata,
+    )
     const fieldSettings =
       input.fieldType === FieldTypesEnum.NUMBERBOX
         ? { isDecimal: settings?.isDecimal ?? false }
@@ -114,7 +119,10 @@ export const getExampleScreenFields = (
           {
             order: 0,
             json: sampleAnswer(input),
-            ...(displayMetadata && { displayMetadata }),
+            ...(labelMetadata && { displayMetadata: labelMetadata }),
+            ...(input.fieldType !== FieldTypesEnum.CHECKBOX &&
+              input.fieldType !== FieldTypesEnum.FILE &&
+              displayMetadata && { displayMetadata }),
           },
         ],
       },

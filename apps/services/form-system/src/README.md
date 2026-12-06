@@ -86,6 +86,14 @@ even when `NODE_ENV=production`.
 Application JSON fetched via X-Road and the sample JSON downloaded from the
 admin portal both include `formName`, containing the form's Icelandic (`is`)
 and English (`en`) names.
+The downloadable sample uses fictional population data for fields configured
+with POPULATE. Checkbox and file answers include `displayMetadata: { label }` beside
+`json` only when their stored `displayMetadata.label` contains nonblank text in
+at least one language. This export metadata contains only the localized label,
+not sublabels or tooltips. Radio buttons, dropdowns, and asset dropdowns show only
+one selected answer, not the transient option list. Radio and dropdown answer
+labels remain in `json.label`. Zendesk forms and repeated multiset fields do
+not receive population examples.
 
 ## Population and validation inputs
 

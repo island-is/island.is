@@ -80,6 +80,13 @@ export function getLocalPopulationMock(
     return undefined
   }
 
+  return getPopulationMock(fieldType, assetType)
+}
+
+export function getPopulationMock(
+  fieldType: string,
+  assetType?: string | null,
+): z.input<typeof response> | undefined {
   switch (fieldType) {
     case FieldTypesEnum.NATIONAL_ID:
       return {

@@ -23,7 +23,7 @@ jest.mock('@island.is/form-system/shared', () => {
 
 describe('ApplicationMapper application JSON', () => {
   it.each([FieldTypesEnum.CHECKBOX, FieldTypesEnum.FILE])(
-    'exports each %s item label as metadata beside its answer',
+    'exports each %s item label as displayMetadata beside its answer',
     (fieldType) => {
       const mapper = new ApplicationMapper()
       const values = [0, 1].map((order) => ({
@@ -36,8 +36,19 @@ describe('ApplicationMapper application JSON', () => {
                 s3Key: [`application/${order}_document.pdf`],
               },
         displayMetadata: {
-          label: { is: `Heiti ${order}`, en: `Label ${order}` },
+          label: {
+            is: order === 0 ? ` Heiti ${order} ` : '',
+            en: order === 0 ? '' : `Label ${order}`,
+          },
+          subLabel: { is: 'Undirtexti', en: 'Sublabel' },
+          tooltip: { is: 'Hjálp', en: 'Help' },
         },
+      }))
+      const original = JSON.stringify(values)
+      const expected = values.map(({ order, json, displayMetadata }) => ({
+        order,
+        json,
+        displayMetadata: { label: displayMetadata.label },
       }))
       const screen = Object.assign(new ScreenDto(), {
         identifier: 'screen',
@@ -50,7 +61,7 @@ describe('ApplicationMapper application JSON', () => {
         ],
       })
       expect(mapper.mapScreenToNotificationFields(screen)[0].values).toEqual(
-        values,
+        expected,
       )
       const application = {
         sections: [Object.assign(new SectionDto(), { screens: [screen] })],
@@ -58,10 +69,42 @@ describe('ApplicationMapper application JSON', () => {
       expect(
         mapper.mapApplicationDtoToApplicationJsonDto(application).fields[0]
           .values,
-      ).toEqual(values)
+      ).toEqual(expected)
+      expect(JSON.stringify(values)).toBe(original)
       for (const value of values) {
         expect(value.json).not.toHaveProperty('label')
       }
+    },
+  )
+
+  it.each([FieldTypesEnum.CHECKBOX, FieldTypesEnum.FILE])(
+    'omits %s export metadata when its label is missing, empty, or whitespace-only',
+    (fieldType) => {
+      const mapper = new ApplicationMapper()
+      const values = [
+        undefined,
+        { is: '', en: '' },
+        { is: ' \n', en: '\t' },
+      ].map((label, order) => ({
+        order,
+        json:
+          fieldType === FieldTypesEnum.CHECKBOX
+            ? { checkboxValue: false }
+            : { s3Key: [] },
+        displayMetadata: { label, tooltip: { is: 'Hjálp', en: 'Help' } },
+      }))
+      const screen = Object.assign(new ScreenDto(), {
+        fields: [Object.assign(new FieldDto(), { fieldType, values })],
+      })
+      const expected = values.map(({ order, json }) => ({ order, json }))
+      expect(mapper.mapScreenToNotificationFields(screen)[0].values).toEqual(
+        expected,
+      )
+      expect(
+        mapper.mapApplicationDtoToApplicationJsonDto({
+          sections: [Object.assign(new SectionDto(), { screens: [screen] })],
+        }).fields[0].values,
+      ).toEqual(expected)
     },
   )
 

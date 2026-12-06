@@ -8,6 +8,21 @@ type PopulationField = {
   } | null
 }
 
+export const getApplicationValueDisplayMetadata = <
+  T extends { is?: string | null; en?: string | null },
+>(
+  fieldType: string | null | undefined,
+  displayMetadata?: { label?: T | null } | null,
+): { label: T } | undefined => {
+  const label = displayMetadata?.label
+  return (fieldType === FieldTypesEnum.CHECKBOX ||
+    fieldType === FieldTypesEnum.FILE) &&
+    label &&
+    (label.is?.trim() || label.en?.trim())
+    ? { label }
+    : undefined
+}
+
 export function isRealEstateField(field: PopulationField): boolean {
   return (
     field.fieldType === FieldTypesEnum.ASSETS &&

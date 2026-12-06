@@ -1,4 +1,4 @@
-import { FamilyTypes } from '@island.is/form-system/enums'
+import { AssetTypes, FamilyTypes } from '@island.is/form-system/enums'
 import {
   ApplicantTypesEnum,
   ApplicationStatus,
@@ -2034,6 +2034,146 @@ describe('FormsService JSON sample', () => {
   const service = Object.create(FormsService.prototype) as {
     mapFormToJsonSample: (form: Partial<Form>) => ApplicationJsonDto
   }
+
+  it.each([
+    [FieldTypesEnum.CHECKBOX, undefined, 6],
+    [FieldTypesEnum.FILE, undefined, 2],
+    [FieldTypesEnum.ASSETS, AssetTypes.REAL_ESTATE, 2],
+    [FieldTypesEnum.ASSETS, AssetTypes.VEHICLE, 2],
+  ] as const)(
+    'shows multiple populated %s / %s answers with the correct metadata contract',
+    (fieldType, assetType, expectedCount) => {
+      const form = {
+        submissionServiceUrl: 'service',
+        sections: [
+          {
+            screens: [
+              {
+                identifier: 'screen',
+                fields: [
+                  {
+                    identifier: 'field',
+                    fieldType,
+                    fieldSettings: {
+                      shouldPopulate: true,
+                      assetType,
+                      isDropdown: false,
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      } as Form
+      const original = JSON.stringify(form)
+      const values = service.mapFormToJsonSample(form).fields[0].values
+      expect(values).toHaveLength(expectedCount)
+      expect(values.map(({ order }) => order)).toEqual(
+        Array.from({ length: expectedCount }, (_, order) => order),
+      )
+      for (const value of values) {
+        expect(value.json).not.toHaveProperty('label')
+        if (fieldType === FieldTypesEnum.ASSETS) {
+          expect(value).not.toHaveProperty('displayMetadata')
+          expect(value).not.toHaveProperty('metadata')
+          expect(value.json).toHaveProperty(
+            assetType === AssetTypes.VEHICLE
+              ? 'registrationNumber'
+              : 'propertyNumber',
+          )
+        } else {
+          expect(value).not.toHaveProperty('metadata')
+          expect(value.displayMetadata).toEqual({
+            label: { is: expect.any(String), en: expect.any(String) },
+          })
+          if (fieldType === FieldTypesEnum.FILE) {
+            expect(value.json.s3Key).toHaveLength(1)
+          }
+        }
+      }
+      if (fieldType === FieldTypesEnum.CHECKBOX) {
+        expect(values[0].json.checkboxValue).toBe(true)
+        expect(values[1].json.checkboxValue).toBe(false)
+      }
+      expect(JSON.stringify(form)).toBe(original)
+    },
+  )
+
+  it.each([
+    [FieldTypesEnum.DROPDOWN_LIST, undefined],
+    [FieldTypesEnum.RADIO_BUTTONS, undefined],
+    [FieldTypesEnum.ASSETS, AssetTypes.REAL_ESTATE],
+    [FieldTypesEnum.ASSETS, AssetTypes.VEHICLE],
+  ] as const)(
+    'exports one selected %s / %s answer rather than population options',
+    (fieldType, assetType) => {
+      const form = {
+        submissionServiceUrl: 'service',
+        sections: [
+          {
+            screens: [
+              {
+                fields: [
+                  {
+                    fieldType,
+                    fieldSettings: {
+                      shouldPopulate: true,
+                      assetType,
+                      isDropdown: true,
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      } as Form
+      const values = service.mapFormToJsonSample(form).fields[0].values
+      expect(values).toHaveLength(1)
+      expect(values[0]).not.toHaveProperty('isSelected')
+      expect(values[0]).not.toHaveProperty('displayMetadata')
+      expect(values[0]).not.toHaveProperty('metadata')
+      if (fieldType !== FieldTypesEnum.ASSETS) {
+        expect(values[0].json).toMatchObject({
+          value: 'option-1',
+          label: { is: 'Valkostur 1', en: 'Option 1' },
+        })
+      }
+    },
+  )
+
+  it.each([
+    { shouldPopulate: false, submissionServiceUrl: 'service', isMulti: false },
+    { shouldPopulate: true, submissionServiceUrl: 'zendesk', isMulti: false },
+    { shouldPopulate: true, submissionServiceUrl: 'service', isMulti: true },
+  ])(
+    'keeps ordinary examples for disabled or ineligible population: %j',
+    ({ shouldPopulate, submissionServiceUrl, isMulti }) => {
+      const form = {
+        submissionServiceUrl,
+        sections: [
+          {
+            screens: [
+              {
+                isMulti,
+                fields: [
+                  {
+                    fieldType: FieldTypesEnum.CHECKBOX,
+                    isPartOfMultiset: true,
+                    fieldSettings: { shouldPopulate },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      } as Form
+      const values = service.mapFormToJsonSample(form).fields[0].values
+      expect(values).toHaveLength(1)
+      expect(values[0]).not.toHaveProperty('displayMetadata')
+    },
+  )
 
   it('includes the localized form name in the sample JSON', () => {
     const form = {

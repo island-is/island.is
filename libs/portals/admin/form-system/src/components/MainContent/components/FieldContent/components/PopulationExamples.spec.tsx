@@ -5,6 +5,7 @@ import { getPreviewPopulationOptions } from '@island.is/form-system/ui'
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { getPopulationExamples, PopulationExamples } from './PopulationExamples'
+import { getExampleScreenFields } from '../../requestExamples'
 
 jest.mock('@island.is/form-system/ui', () => ({
   getPreviewPopulationOptions: jest.requireActual<
@@ -360,6 +361,35 @@ it.each([
       form,
     )
     expect(JSON.stringify(response).includes('"tooltip"')).toBe(supported)
+  },
+)
+
+it.each([FieldTypesEnum.CHECKBOX, FieldTypesEnum.FILE])(
+  'includes only the %s label in request-value displayMetadata',
+  (fieldType) => {
+    const [example] = getExampleScreenFields(
+      { id: 'target' },
+      {
+        ...form,
+        fields: [
+          {
+            ...field,
+            fieldType,
+            fieldSettings: { shouldPopulate: true },
+          },
+        ],
+      },
+    )
+    expect(example.values[0]).toMatchObject({
+      displayMetadata: {
+        label: { is: expect.any(String), en: expect.any(String) },
+      },
+    })
+    expect(Object.keys(example.values[0].displayMetadata ?? {})).toEqual([
+      'label',
+    ])
+    expect(example.values[0]).not.toHaveProperty('metadata')
+    expect(example.values[0].json).not.toHaveProperty('label')
   },
 )
 

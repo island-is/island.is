@@ -5,6 +5,7 @@ import {
   FieldTypesEnum,
   getHiddenMultisetFieldIds,
   getEarlierScreens,
+  getApplicationValueDisplayMetadata,
   isApplicantDependencyParent,
   isDependencyTargetVisible,
   SectionTypes,
@@ -375,7 +376,16 @@ export class ApplicationMapper {
       const jsonValue = new ApplicationJsonValueDto()
       jsonValue.order = value.order
       jsonValue.json = value.json ?? {}
-      if (value.displayMetadata != null) {
+      if (
+        field.fieldType === FieldTypesEnum.CHECKBOX ||
+        field.fieldType === FieldTypesEnum.FILE
+      ) {
+        const displayMetadata = getApplicationValueDisplayMetadata(
+          field.fieldType,
+          value.displayMetadata,
+        )
+        if (displayMetadata) jsonValue.displayMetadata = displayMetadata
+      } else if (value.displayMetadata != null) {
         jsonValue.displayMetadata = value.displayMetadata
       }
       return jsonValue
