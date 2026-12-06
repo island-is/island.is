@@ -1,6 +1,8 @@
 import type { FormSystemField, FormSystemForm } from '@island.is/api/schema'
 import {
   FieldTypesEnum,
+  isRealEstateField,
+  isVehicleField,
   usesTransientPopulationOptions,
 } from '@island.is/form-system/shared'
 import { getPreviewPopulationOptions } from '@island.is/form-system/ui'
@@ -45,33 +47,33 @@ export const getPopulationExamples = (
         items: (options ?? []).map((option, index) => ({
           value: option.json ?? {},
           ...(option.isSelected != null && { isSelected: option.isSelected }),
-          ...(field.fieldType !== FieldTypesEnum.DROPDOWN_LIST && {
-            displayMetadata: {
-              ...option.displayMetadata,
-              tooltip: undefined,
-              subLabel: undefined,
-              ...((field.fieldType === FieldTypesEnum.RADIO_BUTTONS ||
-                field.fieldType === FieldTypesEnum.CHECKBOX) && {
-                label: undefined,
-              }),
-              ...(index === 0 && {
-                ...(field.fieldType !== FieldTypesEnum.RADIO_BUTTONS &&
-                  field.fieldType !== FieldTypesEnum.CHECKBOX && {
+          ...(field.fieldType !== FieldTypesEnum.DROPDOWN_LIST &&
+            !isRealEstateField(field) &&
+            !isVehicleField(field) && {
+              displayMetadata: {
+                ...option.displayMetadata,
+                tooltip: undefined,
+                subLabel: undefined,
+                ...(field.fieldType === FieldTypesEnum.RADIO_BUTTONS && {
+                  label: undefined,
+                }),
+                ...(index === 0 && {
+                  ...(field.fieldType !== FieldTypesEnum.RADIO_BUTTONS && {
                     label: { is: 'Sýniheiti', en: 'Example label' },
                   }),
-                ...(field.fieldType === FieldTypesEnum.CHECKBOX && {
-                  subLabel: { is: 'Sýniundirtexti', en: 'Example sublabel' },
+                  ...(field.fieldType === FieldTypesEnum.CHECKBOX && {
+                    subLabel: { is: 'Sýniundirtexti', en: 'Example sublabel' },
+                  }),
+                  ...((supportsFieldTooltip(field.fieldType) ||
+                    field.fieldType === FieldTypesEnum.RADIO_BUTTONS) && {
+                    tooltip: {
+                      is: 'Nánari upplýsingar um valkostinn.',
+                      en: 'More information about this item.',
+                    },
+                  }),
                 }),
-                ...((supportsFieldTooltip(field.fieldType) ||
-                  field.fieldType === FieldTypesEnum.RADIO_BUTTONS) && {
-                  tooltip: {
-                    is: 'Nánari upplýsingar um valkostinn.',
-                    en: 'More information about this item.',
-                  },
-                }),
-              }),
-            },
-          }),
+              },
+            }),
         })),
       },
     },
@@ -128,6 +130,10 @@ export const PopulationExamples = ({
                   ? 'Atriði í svarinu verða valkostir. Aðeins valið svar er vistað. Þetta dæmi sýnir valkostina án sjálfgefins vals eða viðbótarupplýsinga.'
                   : 'Hvert atriði í svarinu fyllir gildi í þessum reit. Mörg atriði geta birt mörg inntök eða efnisblokkir af sömu tegund, ekki nýjar reitaskilgreiningar. Þetta dæmi sýnir aðeins gildin.'}{' '}
                 Tómur items listi er einnig gilt svar.
+                {isRealEstateField(field) &&
+                  ' Heiti fasteigna eru mynduð úr value.propertyNumber og value.address. Svarið þarf ekki displayMetadata fyrir fasteignir.'}
+                {isVehicleField(field) &&
+                  ' Svarið þarf ekki displayMetadata fyrir ökutæki.'}
               </Text>
               <Blockquote>
                 <Text variant="small" whiteSpace="preWrap" lineHeight="sm">
@@ -135,26 +141,30 @@ export const PopulationExamples = ({
                 </Text>
               </Blockquote>
             </Stack>
-            <Stack space={1}>
-              <Text variant="small">Response body: Ítarlegra svar</Text>
-              <Text variant="small">
-                {field.fieldType === FieldTypesEnum.DROPDOWN_LIST
-                  ? 'Heiti valkosta eru í value.label. isSelected getur merkt sjálfgefið val. Vistað val hefur forgang yfir sjálfgefið val.'
-                  : field.fieldType === FieldTypesEnum.RADIO_BUTTONS
-                  ? 'Heiti valkosta eru í value.label. displayMetadata.tooltip bætir við upplýsingabólu. Einn valkostur má hafa isSelected: true sem sjálfgefið val. Vistað val hefur forgang.'
-                  : field.fieldType === FieldTypesEnum.CHECKBOX
-                  ? 'Heiti valkosta eru í value.label. displayMetadata bætir við undirtexta (subLabel) og hjálpartexta (tooltip) á íslensku og ensku.'
-                  : supportsFieldTooltip(field.fieldType)
-                  ? 'displayMetadata bætir við heiti (label) og hjálpartexta (tooltip) á íslensku og ensku.'
-                  : 'displayMetadata bætir við heiti (label) á íslensku og ensku.'}{' '}
-                Viðbótarupplýsingarnar eru valfrjálsar.
-              </Text>
-              <Blockquote>
-                <Text variant="small" whiteSpace="preWrap" lineHeight="sm">
-                  <code>{JSON.stringify(response, null, 2)}</code>
+            {!isRealEstateField(field) && !isVehicleField(field) && (
+              <Stack space={1}>
+                <Text variant="small">Response body: Ítarlegra svar</Text>
+                <Text variant="small">
+                  {field.fieldType === FieldTypesEnum.DROPDOWN_LIST
+                    ? 'Heiti valkosta eru í value.label. isSelected getur merkt sjálfgefið val. Vistað val hefur forgang yfir sjálfgefið val.'
+                    : field.fieldType === FieldTypesEnum.RADIO_BUTTONS
+                    ? 'Heiti valkosta eru í value.label. displayMetadata.tooltip bætir við upplýsingabólu. Einn valkostur má hafa isSelected: true sem sjálfgefið val. Vistað val hefur forgang.'
+                    : field.fieldType === FieldTypesEnum.CHECKBOX
+                    ? 'displayMetadata inniheldur heiti gátreits (label), undirtexta (subLabel) og hjálpartexta (tooltip) á íslensku og ensku.'
+                    : field.fieldType === FieldTypesEnum.FILE
+                    ? 'displayMetadata.label inniheldur heiti upphleðslureits á íslensku og ensku. value.value auðkennir upphleðslureitinn; þjónustan má ekki senda s3Key.'
+                    : supportsFieldTooltip(field.fieldType)
+                    ? 'displayMetadata bætir við heiti (label) og hjálpartexta (tooltip) á íslensku og ensku.'
+                    : 'displayMetadata bætir við heiti (label) á íslensku og ensku.'}{' '}
+                  Viðbótarupplýsingarnar eru valfrjálsar.
                 </Text>
-              </Blockquote>
-            </Stack>
+                <Blockquote>
+                  <Text variant="small" whiteSpace="preWrap" lineHeight="sm">
+                    <code>{JSON.stringify(response, null, 2)}</code>
+                  </Text>
+                </Blockquote>
+              </Stack>
+            )}
           </Stack>
         )}
       </AccordionItem>

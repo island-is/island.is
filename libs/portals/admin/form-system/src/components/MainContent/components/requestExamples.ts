@@ -88,6 +88,9 @@ export const getExampleScreenFields = (
     )
       return []
     const settings = input.fieldSettings
+    const displayMetadata = settings?.shouldPopulate
+      ? getPreviewPopulationOptions(input)?.[0]?.displayMetadata
+      : undefined
     const fieldSettings =
       input.fieldType === FieldTypesEnum.NUMBERBOX
         ? { isDecimal: settings?.isDecimal ?? false }
@@ -107,7 +110,13 @@ export const getExampleScreenFields = (
         fieldTitle: input.name,
         fieldType: input.fieldType,
         ...(fieldSettings && { fieldSettings }),
-        values: [{ order: 0, json: sampleAnswer(input) }],
+        values: [
+          {
+            order: 0,
+            json: sampleAnswer(input),
+            ...(displayMetadata && { displayMetadata }),
+          },
+        ],
       },
     ]
   })

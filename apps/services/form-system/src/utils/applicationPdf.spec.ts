@@ -24,6 +24,66 @@ describe('buildApplicationPdf layout', () => {
     ],
   })
 
+  it.each(['is', 'en'] as const)(
+    'renders each populated checkbox and file using its metadata label in %s',
+    async (locale) => {
+      const text = jest.spyOn(PDFDocument.prototype, 'text')
+      const checkboxLabels = [
+        { is: 'Fyrsta samþykki', en: 'First consent' },
+        { is: 'Annað samþykki', en: 'Second consent' },
+      ]
+      const fileLabels = [
+        { is: 'Skilríki', en: 'Proof of identity' },
+        { is: 'Fylgiskjal', en: 'Supporting document' },
+      ]
+      const subLabel = { is: 'Lýsing', en: 'Description' }
+      await buildApplicationPdf(
+        applicationWithFields([
+          Object.assign(new FieldDto(), {
+            name: { is: 'Generic checkboxes', en: 'Generic checkboxes' },
+            fieldType: FieldTypesEnum.CHECKBOX,
+            values: checkboxLabels.map((label, order) => ({
+              json: {
+                checkboxValue: order === 0,
+                value: `checkbox-id-${order}`,
+              },
+              displayMetadata: { label, subLabel },
+            })),
+          }),
+          Object.assign(new FieldDto(), {
+            name: { is: 'Generic files', en: 'Generic files' },
+            fieldType: FieldTypesEnum.FILE,
+            values: fileLabels.map((label, order) => ({
+              json: {
+                value: `slot-id-${order}`,
+                s3Key: [`application/${order}_document-${order}.pdf`],
+              },
+              displayMetadata: { label },
+            })),
+          }),
+        ]),
+        locale,
+      )
+      const content = text.mock.calls.map(([value]) => value)
+      expect(content).toEqual(
+        expect.arrayContaining([
+          ...checkboxLabels.map(
+            (label) => `${label[locale]}\n${subLabel[locale]}`,
+          ),
+          ...fileLabels.map((label) => label[locale]),
+          locale === 'is' ? 'Hakað við' : 'checked',
+          locale === 'is' ? 'Ekki hakað við' : 'Not checked',
+          'document-0.pdf',
+          'document-1.pdf',
+        ]),
+      )
+      expect(content.join('\n')).not.toContain('checkbox-id-')
+      expect(content.join('\n')).not.toContain('slot-id-')
+      expect(content).not.toContain('Generic checkboxes')
+      expect(content).not.toContain('Generic files')
+    },
+  )
+
   it.each([
     { locale: 'is', decimal: '3,14', precise: '1.234,56789' },
     { locale: 'en', decimal: '3.14', precise: '1,234.56789' },

@@ -115,18 +115,12 @@ export function getLocalPopulationMock(
                 model: 'Toyota Corolla',
                 color: { is: 'Blár', en: 'Blue' },
               },
-              displayMetadata: {
-                label: { is: 'Ökutæki 1', en: 'Vehicle 1' },
-              },
             },
             {
               value: {
                 registrationNumber: 'CD456',
                 model: 'Volvo XC60',
                 color: { is: 'Grár', en: 'Grey' },
-              },
-              displayMetadata: {
-                label: { is: 'Ökutæki 2', en: 'Vehicle 2' },
               },
             },
           ],
@@ -141,9 +135,6 @@ export function getLocalPopulationMock(
               postalCode: '101',
               municipality: 'Reykjavík',
             },
-            displayMetadata: {
-              label: { is: '', en: '' },
-            },
           },
           {
             value: {
@@ -151,9 +142,6 @@ export function getLocalPopulationMock(
               address: 'Dæmigata 2',
               postalCode: '200',
               municipality: 'Kópavogur',
-            },
-            displayMetadata: {
-              label: { is: 'Fasteign 2', en: 'Property 2' },
             },
           },
         ],
@@ -166,7 +154,6 @@ export function getLocalPopulationMock(
             value: {
               checkboxValue: false,
               value: `option-${number}`,
-              label: { is: `Valkostur ${number}`, en: `Option ${number}` },
             },
             displayMetadata: {
               label: { is: `Valkostur ${number}`, en: `Option ${number}` },
@@ -209,13 +196,17 @@ export function getLocalPopulationMock(
       return {
         items: [
           {
-            value: { value: 'proof-of-identity' },
+            value: {
+              value: 'proof-of-identity',
+            },
             displayMetadata: {
               label: { is: 'Skilríki', en: 'Proof of identity' },
             },
           },
           {
-            value: { value: 'supporting-document' },
+            value: {
+              value: 'supporting-document',
+            },
             displayMetadata: {
               label: { is: 'Fylgiskjal', en: 'Supporting document' },
             },

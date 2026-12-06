@@ -22,6 +22,49 @@ jest.mock('@island.is/form-system/shared', () => {
 })
 
 describe('ApplicationMapper application JSON', () => {
+  it.each([FieldTypesEnum.CHECKBOX, FieldTypesEnum.FILE])(
+    'exports each %s item label as metadata beside its answer',
+    (fieldType) => {
+      const mapper = new ApplicationMapper()
+      const values = [0, 1].map((order) => ({
+        order,
+        json:
+          fieldType === FieldTypesEnum.CHECKBOX
+            ? { checkboxValue: order === 0, value: `option-${order}` }
+            : {
+                value: `slot-${order}`,
+                s3Key: [`application/${order}_document.pdf`],
+              },
+        displayMetadata: {
+          label: { is: `Heiti ${order}`, en: `Label ${order}` },
+        },
+      }))
+      const screen = Object.assign(new ScreenDto(), {
+        identifier: 'screen',
+        fields: [
+          Object.assign(new FieldDto(), {
+            identifier: 'field',
+            fieldType,
+            values,
+          }),
+        ],
+      })
+      expect(mapper.mapScreenToNotificationFields(screen)[0].values).toEqual(
+        values,
+      )
+      const application = {
+        sections: [Object.assign(new SectionDto(), { screens: [screen] })],
+      }
+      expect(
+        mapper.mapApplicationDtoToApplicationJsonDto(application).fields[0]
+          .values,
+      ).toEqual(values)
+      for (const value of values) {
+        expect(value.json).not.toHaveProperty('label')
+      }
+    },
+  )
+
   it.each([
     {
       fieldType: FieldTypesEnum.DROPDOWN_LIST,

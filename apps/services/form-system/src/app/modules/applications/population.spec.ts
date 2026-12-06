@@ -152,6 +152,38 @@ describe('parsePopulation', () => {
     }
   })
 
+  it.each([
+    [FieldTypesEnum.ASSETS, AssetTypes.VEHICLE],
+    [FieldTypesEnum.ASSETS, AssetTypes.REAL_ESTATE],
+    [FieldTypesEnum.DROPDOWN_LIST, undefined],
+    [FieldTypesEnum.RADIO_BUTTONS, undefined],
+  ] as const)(
+    'omits local mock metadata labels for %s / %s',
+    (fieldType, assetType) => {
+      const env = jest.replaceProperty(process, 'env', {
+        ...process.env,
+        NODE_ENV: 'development',
+        name: 'local',
+      })
+      try {
+        const mock = getLocalPopulationMock(fieldType, assetType)
+        expect(mock?.items.length).toBeGreaterThan(0)
+        for (const item of mock?.items ?? []) {
+          expect(item.displayMetadata ?? {}).not.toHaveProperty('label')
+          if (fieldType !== FieldTypesEnum.RADIO_BUTTONS) {
+            expect(item).not.toHaveProperty('displayMetadata')
+          }
+        }
+        if (fieldType === FieldTypesEnum.RADIO_BUTTONS) {
+          expect(mock?.items[0].displayMetadata).toHaveProperty('tooltip')
+        }
+        expect(() => parsePopulation(mock, fieldType, assetType)).not.toThrow()
+      } finally {
+        env.restore()
+      }
+    },
+  )
+
   it('accepts a plain prefill and an empty successful item list', () => {
     const value = { nationalId: '1234567890' }
     const empty = { items: [] }
@@ -161,14 +193,60 @@ describe('parsePopulation', () => {
     expect(parsePopulation(empty, FieldTypesEnum.FILE)).toEqual(empty)
   })
 
-  it('accepts metadata-only upload slots and initializes blank values', () => {
-    const displayMetadata = { label: { is: 'Skjal', en: 'Document' } }
-    expect(
-      parsePopulation({ items: [{ displayMetadata }] }, FieldTypesEnum.FILE),
-    ).toEqual({
-      items: [{ value: {}, displayMetadata }],
+  it('accepts empty upload slots and initializes blank values', () => {
+    expect(parsePopulation({ items: [{}] }, FieldTypesEnum.FILE)).toEqual({
+      items: [{ value: {}, displayMetadata: {} }],
     })
   })
+
+  it.each([FieldTypesEnum.FILE, FieldTypesEnum.CHECKBOX])(
+    'keeps %s mock labels only in metadata',
+    (fieldType) => {
+      const env = jest.replaceProperty(process, 'env', {
+        ...process.env,
+        NODE_ENV: 'development',
+        name: 'local',
+      })
+      try {
+        const mock = getLocalPopulationMock(fieldType)
+        const items = parsePopulation(mock, fieldType).items
+        expect(items.length).toBeGreaterThan(0)
+        for (const item of items) {
+          expect(item.value).not.toHaveProperty('label')
+          expect(item.displayMetadata.label).toEqual({
+            is: expect.any(String),
+            en: expect.any(String),
+          })
+        }
+      } finally {
+        env.restore()
+      }
+    },
+  )
+
+  it.each([FieldTypesEnum.FILE, FieldTypesEnum.CHECKBOX])(
+    'rejects misplaced %s value labels',
+    (fieldType) => {
+      expect(() =>
+        parsePopulation(
+          {
+            items: [
+              {
+                value: {
+                  value: 'option',
+                  ...(fieldType === FieldTypesEnum.CHECKBOX && {
+                    checkboxValue: false,
+                  }),
+                  label: { is: 'Label' },
+                },
+              },
+            ],
+          },
+          fieldType,
+        ),
+      ).toThrow(BadGatewayException)
+    },
+  )
 
   it.each([
     {},

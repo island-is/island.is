@@ -304,7 +304,9 @@ it.each([FieldTypesEnum.DROPDOWN_LIST, FieldTypesEnum.ASSETS])(
     const { requests, rerender } = await renderPreview(data)
     expect(screen.getAllByRole('combobox')).toHaveLength(1)
     const label =
-      fieldType === FieldTypesEnum.ASSETS ? 'Fasteign 2 (mock)' : 'Valkostur 2'
+      fieldType === FieldTypesEnum.ASSETS
+        ? '1234568 - Dæmigata 2'
+        : 'Valkostur 2'
     await act(async () => {
       fireEvent.change(screen.getByRole('combobox'), {
         target: { value: label },
@@ -369,13 +371,13 @@ it.each([false, true])(
     if (isDropdown) {
       await act(async () => {
         fireEvent.change(screen.getByRole('combobox'), {
-          target: { value: 'Ökutæki 2 (mock)' },
+          target: { value: 'CD456 - Volvo XC60 (Grár)' },
         })
       })
       await rerender({ ...data })
       expect(screen.getByRole('combobox')).toHaveProperty(
         'value',
-        'Ökutæki 2 (mock)',
+        'CD456 - Volvo XC60 (Grár)',
       )
       expect(screen.getByDisplayValue('Volvo XC60')).toHaveProperty(
         'readOnly',

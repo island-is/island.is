@@ -375,6 +375,9 @@ export class ApplicationMapper {
       const jsonValue = new ApplicationJsonValueDto()
       jsonValue.order = value.order
       jsonValue.json = value.json ?? {}
+      if (value.displayMetadata != null) {
+        jsonValue.displayMetadata = value.displayMetadata
+      }
       return jsonValue
     })
 

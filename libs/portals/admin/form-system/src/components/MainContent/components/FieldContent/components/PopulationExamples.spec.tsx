@@ -1,13 +1,16 @@
+import { expect, it, jest } from '@jest/globals'
 import type { FormSystemField, FormSystemForm } from '@island.is/api/schema'
 import { AssetTypes, FieldTypesEnum } from '@island.is/form-system/shared'
+import { getPreviewPopulationOptions } from '@island.is/form-system/ui'
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { getPopulationExamples, PopulationExamples } from './PopulationExamples'
 
 jest.mock('@island.is/form-system/ui', () => ({
-  getPreviewPopulationOptions: jest.requireActual(
-    '../../../../../../../../form-system/ui-components/src/lib/previewMockData',
-  ).getPreviewPopulationOptions,
+  getPreviewPopulationOptions: jest.requireActual<
+    typeof import('../../../../../../../../form-system/ui-components/src/lib/previewMockData')
+  >('../../../../../../../../form-system/ui-components/src/lib/previewMockData')
+    .getPreviewPopulationOptions,
 }))
 jest.mock('@island.is/island-ui/core', () => {
   const Container = ({ children }: { children: ReactNode }) => (
@@ -44,6 +47,9 @@ jest.mock('@island.is/island-ui/core', () => {
 
 const field: FormSystemField = {
   id: 'target-field',
+  isPartOfMultiset: false,
+  isRequired: false,
+  name: { is: '', en: '' },
   identifier: 'contact-email',
   screenId: 'target',
   fieldType: FieldTypesEnum.EMAIL,
@@ -53,6 +59,19 @@ const field: FormSystemField = {
   },
 }
 const form: FormSystemForm = {
+  id: 'form',
+  name: { is: '', en: '' },
+  created: '2026-01-01T00:00:00Z',
+  modified: '2026-01-01T00:00:00Z',
+  status: 'DRAFT',
+  allowProceedOnValidationFail: false,
+  draftDaysToLive: 30,
+  submissionDaysToLive: 30,
+  enableApplicationPdfDownload: false,
+  hasSummaryScreen: true,
+  isInaccessible: false,
+  isTranslated: false,
+  validateEligibility: false,
   slug: 'example-form',
   organizationNationalId: '0000000000',
   sections: [{ id: 'section', displayOrder: 0 }],
@@ -71,13 +90,30 @@ const form: FormSystemForm = {
     {
       id: 'earlier',
       screenId: 'earlier',
+      isPartOfMultiset: false,
+      isRequired: false,
+      name: { is: '', en: '' },
       identifier: 'previous-answer',
       fieldType: FieldTypesEnum.NUMBERBOX,
       fieldSettings: { isDecimal: true },
       values: [{ json: { number: 999999 } }],
     },
-    { id: 'same', screenId: 'target', fieldType: FieldTypesEnum.TEXTBOX },
-    { id: 'later', screenId: 'later', fieldType: FieldTypesEnum.TEXTBOX },
+    {
+      id: 'same',
+      screenId: 'target',
+      fieldType: FieldTypesEnum.TEXTBOX,
+      isPartOfMultiset: false,
+      isRequired: false,
+      name: { is: '', en: '' },
+    },
+    {
+      id: 'later',
+      screenId: 'later',
+      fieldType: FieldTypesEnum.TEXTBOX,
+      isPartOfMultiset: false,
+      isRequired: false,
+      name: { is: '', en: '' },
+    },
   ],
 }
 
@@ -137,11 +173,11 @@ it.each([
     )
     if (fieldType === FieldTypesEnum.CHECKBOX) {
       for (const item of response.population.items) {
-        expect(item.value.label).toEqual({
+        expect(item.value).not.toHaveProperty('label')
+        expect(item.displayMetadata?.label).toEqual({
           is: expect.any(String),
           en: expect.any(String),
         })
-        expect(JSON.stringify(item.displayMetadata)).not.toContain('"label"')
       }
       expect(response.population.items[0].displayMetadata?.tooltip).toEqual({
         is: 'Nánari upplýsingar um valkostinn.',
@@ -153,7 +189,14 @@ it.each([
       })
     }
     if (fieldType === FieldTypesEnum.FILE) {
-      expect(response.population.items[0].value).not.toHaveProperty('s3Key')
+      for (const item of response.population.items) {
+        expect(item.value).not.toHaveProperty('s3Key')
+        expect(item.value).not.toHaveProperty('label')
+        expect(item.displayMetadata?.label).toEqual({
+          is: expect.any(String),
+          en: expect.any(String),
+        })
+      }
     }
     if (fieldType === FieldTypesEnum.DROPDOWN_LIST) {
       for (const item of response.population.items) {
@@ -163,14 +206,14 @@ it.each([
           en: expect.any(String),
         })
       }
-      if (fieldType === FieldTypesEnum.RADIO_BUTTONS) {
-        for (const item of response.population.items) {
-          expect(item.displayMetadata?.label).toBeUndefined()
-          expect(item.value.label).toEqual({
-            is: expect.any(String),
-            en: expect.any(String),
-          })
-        }
+    }
+    if (fieldType === FieldTypesEnum.RADIO_BUTTONS) {
+      for (const item of response.population.items) {
+        expect(item.displayMetadata?.label).toBeUndefined()
+        expect(item.value.label).toEqual({
+          is: expect.any(String),
+          en: expect.any(String),
+        })
         expect(response.population.items[0].displayMetadata?.tooltip).toEqual({
           is: 'Nánari upplýsingar um valkostinn.',
           en: 'More information about this item.',
@@ -189,6 +232,34 @@ it.each([
   },
 )
 
+it('shows FILE upload-slot labels only in the detailed response metadata', () => {
+  const fileField = { ...field, fieldType: FieldTypesEnum.FILE }
+  const options = getPreviewPopulationOptions({
+    ...fileField,
+    fieldSettings: { shouldPopulate: true },
+  })
+  expect(options).toHaveLength(2)
+  for (const option of options ?? []) {
+    expect(option.json).not.toHaveProperty('label')
+    expect(option.displayMetadata?.label).toEqual({
+      is: expect.any(String),
+      en: expect.any(String),
+    })
+  }
+  const { container } = render(
+    <PopulationExamples field={fileField} form={form} />,
+  )
+  fireEvent.click(screen.getByRole('button'))
+  expect(screen.getByText('Response body: Einfalt svar')).toBeTruthy()
+  expect(screen.getByText('Response body: Ítarlegra svar')).toBeTruthy()
+  const examples = [...container.querySelectorAll('code')].map((code) =>
+    JSON.parse(code.textContent ?? ''),
+  )
+  expect(examples).toHaveLength(3)
+  expect(JSON.stringify(examples[1])).not.toContain('displayMetadata')
+  expect(examples[2]).toEqual(getPopulationExamples(fileField, form).response)
+})
+
 it.each([
   [AssetTypes.VEHICLE, 'registrationNumber'],
   [AssetTypes.REAL_ESTATE, 'propertyNumber'],
@@ -205,6 +276,66 @@ it.each([
 })
 
 it.each([
+  [
+    AssetTypes.REAL_ESTATE,
+    false,
+    { propertyNumber: expect.any(String), address: expect.any(String) },
+  ],
+  [
+    AssetTypes.REAL_ESTATE,
+    true,
+    { propertyNumber: expect.any(String), address: expect.any(String) },
+  ],
+  [
+    AssetTypes.VEHICLE,
+    false,
+    { registrationNumber: expect.any(String), model: expect.any(String) },
+  ],
+  [
+    AssetTypes.VEHICLE,
+    true,
+    { registrationNumber: expect.any(String), model: expect.any(String) },
+  ],
+] as const)(
+  'omits %s metadata in examples and preview options with dropdown=%s',
+  (assetType, isDropdown, expectedValue) => {
+    const assetField = {
+      ...field,
+      fieldType: FieldTypesEnum.ASSETS,
+      fieldSettings: {
+        assetType,
+        isDropdown,
+        shouldPopulate: true,
+      },
+    }
+    const { response } = getPopulationExamples(assetField, form)
+    expect(response.population.items).toHaveLength(2)
+    for (const item of response.population.items) {
+      expect(item).not.toHaveProperty('displayMetadata')
+      expect(item.value).toMatchObject(expectedValue)
+    }
+    const options = getPreviewPopulationOptions(assetField)
+    expect(options).toHaveLength(2)
+    for (const option of options ?? []) {
+      expect(option).not.toHaveProperty('displayMetadata')
+    }
+    const { container } = render(
+      <PopulationExamples field={assetField} form={form} />,
+    )
+    fireEvent.click(screen.getByRole('button'))
+    expect(screen.getByText('Request body:')).toBeTruthy()
+    expect(screen.getByText('Response body: Einfalt svar')).toBeTruthy()
+    expect(screen.queryByText('Response body: Ítarlegra svar')).toBeNull()
+    const examples = [...container.querySelectorAll('code')].map((code) =>
+      JSON.parse(code.textContent ?? ''),
+    )
+    expect(examples).toHaveLength(2)
+    expect(examples[0].notification.command).toBe('POPULATE')
+    expect(examples[1]).toEqual(response)
+  },
+)
+
+it.each([
   [FieldTypesEnum.TEXTBOX, true],
   [FieldTypesEnum.NUMBERBOX, true],
   [FieldTypesEnum.CHECKBOX, true],
@@ -217,7 +348,7 @@ it.each([
   [FieldTypesEnum.MESSAGE, false],
   [FieldTypesEnum.ISK_NUMBERBOX, false],
   [FieldTypesEnum.ASSETS, false],
-])(
+] as const)(
   'only includes example tooltips when %s offers Hjálpartexti or Upplýsingabóla: %s',
   (fieldType, supported) => {
     const { response } = getPopulationExamples(
@@ -273,6 +404,7 @@ it('starts collapsed, shows read-only examples on demand, and updates with confi
 it.each([
   FieldTypesEnum.EMAIL,
   FieldTypesEnum.CHECKBOX,
+  FieldTypesEnum.FILE,
   FieldTypesEnum.DROPDOWN_LIST,
   FieldTypesEnum.RADIO_BUTTONS,
 ])(
@@ -297,7 +429,9 @@ it.each([
       expect(examples[2]).toContain('"isSelected": true')
     } else {
       expect(examples[2]).toContain('"displayMetadata"')
-      expect(examples[2]).toContain('"tooltip"')
+      if (fieldType !== FieldTypesEnum.FILE) {
+        expect(examples[2]).toContain('"tooltip"')
+      }
     }
   },
 )

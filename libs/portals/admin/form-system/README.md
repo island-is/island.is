@@ -104,19 +104,33 @@ choice defaults, with an explanation of options versus populated values.
 Response examples include tooltips only for field types offering Hjálpartexti
 or radio options offering Upplýsingabóla in Listasmiður.
 Only CHECKBOX response examples include `subLabel`.
-CHECKBOX examples use `value.label`, omitting metadata labels while retaining
-`displayMetadata.tooltip` and `displayMetadata.subLabel`.
+CHECKBOX examples use `displayMetadata.label`, `displayMetadata.tooltip`, and
+`displayMetadata.subLabel`; their values contain `checkboxValue` and an optional
+stable `value` identifier, not a label.
 DROPDOWN_LIST examples omit `displayMetadata`; option labels are in `value.label`.
+FILE upload-slot titles use `displayMetadata.label`; values contain `s3Key` and an
+optional stable `value` identifier, not a label. Provider-supplied storage keys are
+not allowed. Missing or blank metadata labels use the configured field name.
+Checkbox and file metadata labels are used in the web form, application summaries,
+and PDFs. JSON submissions and notification fields preserve per-value
+`displayMetadata` beside `json`, rather than copying display labels into answers.
+Zendesk submission forms do not support POPULATE and do not interpret display metadata.
+ASSETS / REAL_ESTATE and VEHICLE examples and preview options also omit `displayMetadata`.
+Real-estate population-list labels use the property number and address.
 RADIO_BUTTONS examples also use `value.label`, omitting metadata labels while
 retaining the option tooltip in `displayMetadata`.
+Local service population mocks follow these same metadata rules.
 Examples remain available when POPULATE is unchecked, disabled, or read-only.
 Examples use full-width blocks: request first, then a values-only response and
-a detailed response with supported metadata or defaults. Each has its own explanation.
+a detailed response with supported metadata or defaults. Real-estate and vehicle fields show
+only the request and values-only response, since a detailed response adds nothing.
+Each has its own explanation.
 The POPULATE checkbox uses the large variant. For real-estate dropdowns, its
 sublabel explains that
 population replaces the own-property list instead of fetching it.
 Vehicle fields also support POPULATE. In own-vehicle dropdown mode, supplied
-population options replace the registry list; the checkbox explains this in its
+population options replace the registry list and carry the registration number,
+model, and localized color through the notification mutation; the checkbox explains this in its
 sublabel. In manual-entry mode, population supplies registration numbers, models,
 and localized colors, preserving meaningful saved answers.
 ISK_NUMBERBOX fields also support POPULATE and request connections. Their

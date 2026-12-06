@@ -56,7 +56,7 @@ const previewPopulationMockData: Partial<
     const number = index + 1
     const label = { is: `Valkostur ${number}`, en: `Option ${number}` }
     return {
-      json: { checkboxValue: false, value: `option-${number}`, label },
+      json: { checkboxValue: false, value: `option-${number}` },
       displayMetadata: {
         label,
         subLabel: {
@@ -94,13 +94,17 @@ const previewPopulationMockData: Partial<
   })),
   [FieldTypesEnum.FILE]: [
     {
-      json: { value: 'proof-of-identity' },
+      json: {
+        value: 'proof-of-identity',
+      },
       displayMetadata: {
         label: { is: 'Skilríki (mock)', en: 'Proof of identity (mock)' },
       },
     },
     {
-      json: { value: 'supporting-document' },
+      json: {
+        value: 'supporting-document',
+      },
       displayMetadata: {
         label: { is: 'Fylgiskjal (mock)', en: 'Supporting document (mock)' },
       },
@@ -114,9 +118,6 @@ const previewPopulationMockData: Partial<
         postalCode: '101',
         municipality: 'Reykjavík',
       },
-      displayMetadata: {
-        label: { is: 'Sýniheiti', en: 'Example label' },
-      },
     },
     {
       json: {
@@ -125,7 +126,6 @@ const previewPopulationMockData: Partial<
         postalCode: '200',
         municipality: 'Kópavogur',
       },
-      displayMetadata: {},
     },
   ],
 }
@@ -137,18 +137,12 @@ const previewVehiclePopulationMockData: FormSystemPopulationOption[] = [
       model: 'Toyota Corolla',
       color: { is: 'Blár', en: 'Blue' },
     },
-    displayMetadata: {
-      label: { is: 'Ökutæki 1 (mock)', en: 'Vehicle 1 (mock)' },
-    },
   },
   {
     json: {
       registrationNumber: 'CD456',
       model: 'Volvo XC60',
       color: { is: 'Grár', en: 'Grey' },
-    },
-    displayMetadata: {
-      label: { is: 'Ökutæki 2 (mock)', en: 'Vehicle 2 (mock)' },
     },
   },
 ]

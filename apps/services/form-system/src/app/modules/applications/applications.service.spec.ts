@@ -254,14 +254,22 @@ describe('ApplicationsService POPULATE', () => {
     },
   )
 
-  it('saves one ordered row per upload slot with its optional value and reuses the rows', async () => {
+  it('saves upload-slot labels as metadata beside their optional value and reuses the rows', async () => {
     const { run, create, sendNotification } = setup({
       items: [
         {
-          value: { value: 'proof-of-identity' },
-          displayMetadata: { label: { en: 'One' } },
+          value: {
+            value: 'proof-of-identity',
+          },
+          displayMetadata: {
+            label: { is: 'Skilríki', en: 'Proof of identity' },
+          },
         },
-        { displayMetadata: { label: { en: 'Two' } } },
+        {
+          displayMetadata: {
+            label: { is: 'Fylgiskjal', en: 'Supporting document' },
+          },
+        },
       ],
     })
     const first = await run()
@@ -284,13 +292,20 @@ describe('ApplicationsService POPULATE', () => {
     ).toEqual([
       {
         order: 0,
-        json: { value: 'proof-of-identity', s3Key: [] },
-        displayMetadata: { label: { is: '', en: 'One' } },
+        json: {
+          value: 'proof-of-identity',
+          s3Key: [],
+        },
+        displayMetadata: { label: { is: 'Skilríki', en: 'Proof of identity' } },
       },
       {
         order: 1,
-        json: { s3Key: [] },
-        displayMetadata: { label: { is: '', en: 'Two' } },
+        json: {
+          s3Key: [],
+        },
+        displayMetadata: {
+          label: { is: 'Fylgiskjal', en: 'Supporting document' },
+        },
       },
     ])
   })
@@ -683,8 +698,14 @@ describe('ApplicationsService POPULATE', () => {
     [
       FieldTypesEnum.FILE,
       [
-        { value: 'proof-of-identity', s3Key: [] },
-        { value: 'supporting-document', s3Key: [] },
+        {
+          value: 'proof-of-identity',
+          s3Key: [],
+        },
+        {
+          value: 'supporting-document',
+          s3Key: [],
+        },
       ],
     ],
     [
@@ -692,7 +713,6 @@ describe('ApplicationsService POPULATE', () => {
       Array.from({ length: 6 }, (_, index) => ({
         checkboxValue: false,
         value: `option-${index + 1}`,
-        label: { is: `Valkostur ${index + 1}`, en: `Option ${index + 1}` },
       })),
     ],
   ] as const)(
@@ -769,6 +789,8 @@ describe('ApplicationsService POPULATE', () => {
                     subLabel: localizedText,
                     tooltip: localizedText,
                   }
+                : fieldType === FieldTypesEnum.FILE
+                ? { label: localizedText }
                 : {},
           })),
         )
@@ -1204,6 +1226,11 @@ describe('ApplicationsService.createApplicationPdf', () => {
 describe('ApplicationsService.create value JSON', () => {
   it.each([
     {
+      fieldType: FieldTypesEnum.FILE,
+      fieldSettings: {},
+      expectedJson: { s3Key: [], value: null },
+    },
+    {
       fieldType: FieldTypesEnum.ASSETS,
       fieldSettings: { assetType: AssetTypes.REAL_ESTATE },
       expectedJson: {
@@ -1638,7 +1665,7 @@ describe.each([
       expect(escape).toHaveBeenCalledWith(resetJson)
       const allowedKeys =
         fieldType === FieldTypesEnum.CHECKBOX
-          ? ['checkboxValue', 'value', 'label']
+          ? ['checkboxValue', 'value']
           : ['label', 'value']
       expect(update).toHaveBeenCalledTimes(1)
       expect(update).toHaveBeenCalledWith(

@@ -57,7 +57,7 @@ export class ValueTypeFactory {
       case FieldTypesEnum.ISK_SUMBOX:
         return ['iskNumber']
       case FieldTypesEnum.CHECKBOX:
-        return ['checkboxValue', 'value', 'label']
+        return ['checkboxValue', 'value']
       case FieldTypesEnum.PAYER:
       case FieldTypesEnum.NATIONAL_ID_ALL:
       case FieldTypesEnum.CHILD:

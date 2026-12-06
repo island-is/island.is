@@ -11,7 +11,35 @@ import PDFDocument from 'pdfkit'
 import sanitizeHtml from 'sanitize-html'
 import { getLanguageTypeForValueTypeAttribute } from '../app/dataTypes/valueTypes/valueType.helper'
 import { ApplicationDto } from '../app/modules/applications/models/dto/application.dto'
+import { FieldDto } from '../app/modules/fields/models/dto/field.dto'
 import { getApplicationFieldGroups } from './applicationFieldGroups'
+
+const getApplicationFieldItems = (field: FieldDto): FieldDto[] => {
+  if (
+    (field.fieldType !== FieldTypesEnum.CHECKBOX &&
+      field.fieldType !== FieldTypesEnum.FILE) ||
+    !field.values?.some((value) => value.displayMetadata != null)
+  ) {
+    return [field]
+  }
+
+  return field.values.map((value) => {
+    const metadata = value.displayMetadata
+    const label = metadata?.label
+    return {
+      ...field,
+      name:
+        label?.is?.trim() || label?.en?.trim()
+          ? { is: label.is ?? '', en: label.en ?? '' }
+          : field.name,
+      fieldSettings: {
+        ...field.fieldSettings,
+        ...(metadata?.subLabel && { subLabel: metadata.subLabel }),
+      },
+      values: [value],
+    }
+  })
+}
 
 const colors = {
   ink: '#00003C',
@@ -241,6 +269,9 @@ const fieldLines = (
     }
 
     const entries = Object.entries(json).filter(([key]) => {
+      if (field.fieldType === FieldTypesEnum.CHECKBOX) {
+        return key === 'checkboxValue'
+      }
       if (['delegationType', 'isLoggedInUser', 'applicantType'].includes(key)) {
         return false
       }
@@ -688,7 +719,7 @@ export const buildApplicationPdf = (
               })
             document.y += 8
           }
-          for (const field of group.fields) {
+          for (const field of group.fields.flatMap(getApplicationFieldItems)) {
             drawField(
               document,
               field,
