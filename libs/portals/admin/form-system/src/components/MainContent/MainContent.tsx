@@ -27,6 +27,7 @@ import { BaseSettings } from './components/BaseSettings/BaseSettings'
 import { Completed } from './components/Completed/Completed'
 import { FieldContent } from './components/FieldContent/FieldContent'
 import { InitiallyExpandedAccordionItem } from './components/InitiallyExpandedAccordionItem'
+import { ValidationExamples } from './components/ValidationExamples'
 import { ToggleConnection } from './components/FieldContent/components/FieldSettings/components/ToggleConnection'
 import { Lifetime } from './components/Lifetime/Lifetime'
 import { Payment } from './components/Payment/Payment'
@@ -301,11 +302,21 @@ export const MainContent = ({
                                   })
                                 }
                               />
-                              {activeScreen?.shouldValidate && (
+                              {activeScreen && (
                                 <Box marginTop={2}>
-                                  <ToggleConnection
-                                    status={NavbarSelectStatus.REQUEST_FIELDS}
-                                  />
+                                  <Stack space={2}>
+                                    {activeScreen.shouldValidate && (
+                                      <ToggleConnection
+                                        status={
+                                          NavbarSelectStatus.REQUEST_FIELDS
+                                        }
+                                      />
+                                    )}
+                                    <ValidationExamples
+                                      screen={activeScreen}
+                                      form={form}
+                                    />
+                                  </Stack>
                                 </Box>
                               )}
                             </InitiallyExpandedAccordionItem>
@@ -314,7 +325,7 @@ export const MainContent = ({
                       )}
                       {showIdentifier && (
                         <Box marginTop={4}>
-                          <Accordion>
+                          <Accordion singleExpand={false}>
                             <AccordionItem
                               id={`screen-identifier-${activeItem.data.id}`}
                               label="Identifier"

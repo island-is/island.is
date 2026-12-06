@@ -1,6 +1,7 @@
 import { FormSystemField, FormSystemFieldSettings } from '@island.is/api/schema'
 import { AssetTypes, FieldTypesEnum } from '@island.is/form-system/enums'
 import {
+  Accordion,
   AccordionItem,
   Checkbox,
   Input,
@@ -40,108 +41,139 @@ jest.mock('../RelevantParties/RelevantParties', () => ({
 }))
 jest.mock('../Urls/Urls', () => ({ Urls: () => null }))
 jest.mock('../Deadline/Deadline', () => ({ Deadline: () => null }))
-jest.mock('@island.is/island-ui/core', () => ({
-  Accordion: ({ children }: { children: ReactNode }) => (
-    <div data-testid="accordion">{children}</div>
-  ),
-  AccordionItem: ({
-    id,
-    label,
-    expanded,
-    onToggle,
-    startExpanded,
-    children,
-  }: ComponentProps<typeof AccordionItem>) => {
-    const React = jest.requireActual<typeof import('react')>('react')
-    const [expandedFallback, setExpandedFallback] = React.useState(false)
-    React.useEffect(() => {
-      if (startExpanded && expanded === undefined) {
-        setExpandedFallback(true)
-      }
-    }, [startExpanded, expanded])
-    const isExpanded = expanded ?? expandedFallback
-    return (
-      <div>
-        <button
-          aria-controls={id}
-          aria-expanded={isExpanded}
-          onClick={() =>
-            onToggle ? onToggle(!isExpanded) : setExpandedFallback(!isExpanded)
-          }
-        >
-          {label}
-        </button>
-        <div id={id}>{children}</div>
-      </div>
-    )
-  },
-  Box: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  GridRow: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  GridColumn: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
-  Checkbox: ({
-    label,
-    large,
-    subLabel,
-    ariaLabel,
-    checked,
-    disabled,
-    onChange,
-  }: ComponentProps<typeof Checkbox>) => (
-    <label>
-      <input
-        type="checkbox"
-        aria-label={ariaLabel}
-        checked={checked}
-        disabled={disabled}
-        onChange={onChange}
-      />
-      {label}
-      {large && subLabel && <span>{subLabel}</span>}
-    </label>
-  ),
-  Divider: () => null,
-  Input: ({
-    label,
-    name,
-    value,
-    readOnly,
-    placeholder,
-    onChange,
-    onFocus,
-    onBlur,
-  }: ComponentProps<typeof Input>) => (
-    <label>
-      {label}
-      <input
-        name={name}
-        value={value}
-        readOnly={readOnly}
-        placeholder={placeholder}
-        onChange={onChange}
-        onFocus={onFocus}
-        onBlur={onBlur}
-      />
-    </label>
-  ),
-  ToggleSwitchCheckbox: ({
-    label,
-    checked,
-    disabled,
-    onChange,
-  }: ComponentProps<typeof ToggleSwitchCheckbox>) => (
-    <label>
-      <input
-        type="checkbox"
-        checked={checked}
-        disabled={disabled}
-        onChange={() => onChange(!checked)}
-      />
-      {label}
-    </label>
-  ),
+jest.mock('../ValidationExamples', () => ({
+  ValidationExamples: () => <span>Validation examples</span>,
 }))
+jest.mock('@island.is/island-ui/core', () => {
+  const React = jest.requireActual<typeof import('react')>('react')
+  const AccordionContext = React.createContext({
+    toggledId: '',
+    setToggledId: (_id: string): void => undefined,
+  })
+  return {
+    Accordion: ({
+      children,
+      singleExpand = true,
+    }: ComponentProps<typeof Accordion>) => {
+      const [toggledId, setToggledId] = React.useState('')
+      return (
+        <div data-testid="accordion">
+          {singleExpand ? (
+            <AccordionContext.Provider value={{ toggledId, setToggledId }}>
+              {children}
+            </AccordionContext.Provider>
+          ) : (
+            children
+          )}
+        </div>
+      )
+    },
+    AccordionItem: ({
+      id,
+      label,
+      expanded,
+      onToggle,
+      startExpanded,
+      children,
+    }: ComponentProps<typeof AccordionItem>) => {
+      const React = jest.requireActual<typeof import('react')>('react')
+      const [expandedFallback, setExpandedFallback] = React.useState(false)
+      React.useEffect(() => {
+        if (startExpanded && expanded === undefined) {
+          setExpandedFallback(true)
+        }
+      }, [startExpanded, expanded])
+      const { toggledId, setToggledId } = React.useContext(AccordionContext)
+      const isExpanded =
+        toggledId && toggledId !== id ? false : expanded ?? expandedFallback
+      return (
+        <div>
+          <button
+            aria-controls={id}
+            aria-expanded={isExpanded}
+            onClick={() => {
+              if (!isExpanded) setToggledId(id)
+              onToggle
+                ? onToggle(!isExpanded)
+                : setExpandedFallback(!isExpanded)
+            }}
+          >
+            {label}
+          </button>
+          <div id={id}>{children}</div>
+        </div>
+      )
+    },
+    Box: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+    Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+    GridRow: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+    GridColumn: ({ children }: { children: ReactNode }) => (
+      <div>{children}</div>
+    ),
+    Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+    Checkbox: ({
+      label,
+      large,
+      subLabel,
+      ariaLabel,
+      checked,
+      disabled,
+      onChange,
+    }: ComponentProps<typeof Checkbox>) => (
+      <label>
+        <input
+          type="checkbox"
+          aria-label={ariaLabel}
+          checked={checked}
+          disabled={disabled}
+          onChange={onChange}
+        />
+        {label}
+        {large && subLabel && <span>{subLabel}</span>}
+      </label>
+    ),
+    Divider: () => null,
+    Input: ({
+      label,
+      name,
+      value,
+      readOnly,
+      placeholder,
+      onChange,
+      onFocus,
+      onBlur,
+    }: ComponentProps<typeof Input>) => (
+      <label>
+        {label}
+        <input
+          name={name}
+          value={value}
+          readOnly={readOnly}
+          placeholder={placeholder}
+          onChange={onChange}
+          onFocus={onFocus}
+          onBlur={onBlur}
+        />
+      </label>
+    ),
+    ToggleSwitchCheckbox: ({
+      label,
+      checked,
+      disabled,
+      onChange,
+    }: ComponentProps<typeof ToggleSwitchCheckbox>) => (
+      <label>
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={disabled}
+          onChange={() => onChange(!checked)}
+        />
+        {label}
+      </label>
+    ),
+  }
+})
 jest.mock('../../MainContent.css', () => ({ identifierToggle: 'toggle' }))
 jest.mock('../Preview/Preview', () => ({
   Preview: ({ populationEnabled }: { populationEnabled?: boolean }) => (
@@ -320,6 +352,15 @@ it('shares the identifier accordion state between screens and fields without cha
   fireEvent.click(identifierToggle())
   expect(identifierToggle().getAttribute('aria-expanded')).toBe('true')
   selectItem({
+    type: 'Screen',
+    data: { id: 'second-screen', identifier: 'second-identifier' },
+  })
+  expect(identifierToggle().getAttribute('aria-expanded')).toBe('true')
+  expect(screen.getByRole('textbox', { name: 'identifier' })).toHaveProperty(
+    'value',
+    'second-identifier',
+  )
+  selectItem({
     type: 'Field',
     data: {
       id: 'field',
@@ -393,6 +434,7 @@ it.each([false, true])(
         ),
       ),
     ).toBe(shouldValidate)
+    expect(within(content).getByText('Validation examples')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Identifier' }))
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
     expect(controlDispatch).not.toHaveBeenCalled()
@@ -434,6 +476,22 @@ it('preserves read-only validation settings inside the accordion', () => {
   const content = document.getElementById('screen-validate-screen')
   if (!content) throw new Error('Missing validation accordion content')
   expect(within(content).getByRole('checkbox')).toHaveProperty('disabled', true)
+  expect(within(content).getByText('Validation examples')).toBeTruthy()
+})
+
+it('keeps screen validation examples when validation is unchecked', () => {
+  const { selectItem, screenItem } = renderMainContent(
+    false,
+    'service',
+    true,
+    true,
+  )
+  expect(screen.getByText('Validation examples')).toBeTruthy()
+  selectItem({
+    ...screenItem,
+    data: { ...screenItem.data, shouldValidate: false },
+  })
+  expect(screen.getByText('Validation examples')).toBeTruthy()
 })
 
 it.each([

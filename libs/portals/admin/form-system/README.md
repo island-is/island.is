@@ -64,10 +64,21 @@ Their open/closed states are tracked in the parent editor and retained when
 switching fields.
 Screen settings use the same **Identifier** accordion and share its open/closed
 state with field settings, retaining it when switching between screens and fields.
+Switching screens keeps Identifier open without a closing animation; only
+explicit toggling changes its expanded state.
 Screen validation settings are inside a **Validate** accordion, including the
 validation checkbox and Tengja controls. When selecting a screen, it starts open
 if `shouldValidate` is true and closed otherwise. Opening or closing it does not
 change validation settings or saved request connections.
+A collapsed **Dæmi um beiðni og svar**
+section below Tengja shows full-width VALIDATE request, successful response, and
+validation-error response examples with explanations and no copy buttons.
+Requests use current-screen answers followed by selected earlier-screen answers;
+MESSAGE fields are omitted. Example answers and personal/application identifiers
+are fictional and never read saved values. External responses use
+`screenError.hasError`, with localized `title` and `message` for errors, not the
+internal `operationSuccessful` or `screen` response wrappers. The examples remain
+available when validation is unchecked or in read-only mode, without sending requests.
 Zendesk forms show their existing **Zendesk reitur** checkbox and field-ID input
 inside a **Zendesk** accordion, initially open when the checkbox is checked.
 Opening or closing the accordion does not change the mapping. Unchecking the
