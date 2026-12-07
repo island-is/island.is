@@ -61,4 +61,3 @@ no metrics at all rather than a zero value. It counts rows present in
 
 - [Norda](https://github.com/orgs/island-is/teams/norda/members)
 - [Júní](https://github.com/orgs/island-is/teams/juni/members)
-  .
