@@ -1,4 +1,4 @@
-import { ApolloError } from '@apollo/client'
+import { ApolloError, WatchQueryFetchPolicy } from '@apollo/client'
 import { findProblemInApolloError } from '@island.is/shared/problem'
 import {
   EducationOwnContactDocument,
@@ -41,10 +41,10 @@ export const ownContactFieldErrors = (error: unknown): OwnContactField[] => {
   )
 }
 
-export const useOwnContact = () => {
-  const { data, loading, error } = useEducationOwnContactQuery({
-    fetchPolicy: 'cache-and-network',
-  })
+export const useOwnContact = (
+  fetchPolicy: WatchQueryFetchPolicy = 'cache-and-network',
+) => {
+  const { data, loading, error } = useEducationOwnContactQuery({ fetchPolicy })
 
   const [updateMutation, { loading: saving }] =
     useUpdateEducationOwnContactMutation({

@@ -49,21 +49,10 @@ const ContactForm = ({ stored, saving, save, onDone }: ContactFormProps) => {
   const { formatMessage, lang } = useLocale()
   const [phone, setPhone] = useState(stored.phone)
   const [email, setEmail] = useState(stored.email)
-  const [loaded, setLoaded] = useState(stored)
-  const [phoneRefreshes, setPhoneRefreshes] = useState(0)
 
   const [fieldErrors, setFieldErrors] = useState<OwnContactField[]>([])
   const [confirmClear, setConfirmClear] = useState(false)
   const saveButton = useRef<HTMLButtonElement>(null)
-
-  if (stored.phone !== loaded.phone || stored.email !== loaded.email) {
-    if (phone === loaded.phone && stored.phone !== loaded.phone) {
-      setPhone(stored.phone)
-      setPhoneRefreshes((count) => count + 1)
-    }
-    if (email === loaded.email) setEmail(stored.email)
-    setLoaded(stored)
-  }
 
   const isDirty = phone !== stored.phone || email !== stored.email
   const clearedFields = clearedOwnContactFields(stored, { phone, email })
@@ -109,7 +98,6 @@ const ContactForm = ({ stored, saving, save, onDone }: ContactFormProps) => {
     <Box className={styles.formContainer}>
       <Stack space={3}>
         <PhoneInput
-          key={phoneRefreshes}
           backgroundColor="blue"
           name={FIELD_INPUT.phone}
           size="sm"
@@ -192,7 +180,9 @@ const ContactForm = ({ stored, saving, save, onDone }: ContactFormProps) => {
 export const ContactEdit = () => {
   useNamespaces(['sp.education-overview', 'sp.education-primary-school'])
   const navigate = useNavigate()
-  const { contact, loading, error, saving, save } = useOwnContact()
+  const { contact, loading, error, saving, save } = useOwnContact(
+    'network-only',
+  )
 
   const goBack = () => navigate(EducationPaths.EducationOverview)
 
