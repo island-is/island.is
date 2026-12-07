@@ -178,6 +178,8 @@ const NewMedicineDelegation = () => {
       return 'pending'
     }
     const { authReqId } = stepUp
+    // The grants from before must be known before this check can save.
+    await stepUp.savedBefore
 
     let result
     try {
