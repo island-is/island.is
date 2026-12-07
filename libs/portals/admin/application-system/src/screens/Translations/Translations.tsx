@@ -10,7 +10,6 @@ import {
   SkeletonLoader,
   Input,
   Pagination,
-  Divider,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { m } from '../../lib/messages'
@@ -106,8 +105,11 @@ const Translations = () => {
 
       {sharedNamespaces.length > 0 && (
         <Box marginBottom={5}>
-          <Text variant="h4" marginBottom={3}>
+          <Text variant="h4" marginBottom={1}>
             {formatMessage(m.sharedTranslationSpaces)}
+          </Text>
+          <Text marginBottom={3}>
+            {formatMessage(m.sharedTranslationSpacesDescription)}
           </Text>
 
           <T.Table>
@@ -159,11 +161,13 @@ const Translations = () => {
               ))}
             </T.Body>
           </T.Table>
-
-          <Box marginTop={5}>
-            <Divider />
-          </Box>
         </Box>
+      )}
+
+      {sharedNamespaces.length > 0 && (
+        <Text variant="h4" marginBottom={3}>
+          {formatMessage(m.applicationSystemApplications)}
+        </Text>
       )}
 
       <Box marginBottom={3}>
