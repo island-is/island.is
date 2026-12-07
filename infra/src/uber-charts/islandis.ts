@@ -201,6 +201,7 @@ export const Services: EnvironmentServices = {
   prod: [
     appSystemApi,
     appSystemForm,
+    appSystemNext,
     servicePortal,
     servicePortalApi,
     adminPortal,
@@ -250,6 +251,7 @@ export const Services: EnvironmentServices = {
   staging: [
     appSystemApi,
     appSystemForm,
+    appSystemNext,
     servicePortal,
     servicePortalApi,
     adminPortal,
