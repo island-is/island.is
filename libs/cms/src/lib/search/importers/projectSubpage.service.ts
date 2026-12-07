@@ -79,11 +79,9 @@ export class ProjectSubpageSyncService
             contentWordCount: content ? content.split(/\s+/).length : 0,
             type: 'webProjectSubpage',
             response: JSON.stringify({
-              typename: 'ProjectSubpage',
-              id: mapped.id,
-              title: mapped.title,
-              slug: mapped.slug,
+              ...mapped,
               projectSlug,
+              typename: 'ProjectSubpage',
             }),
             tags: [
               { key: mapped.slug, type: 'slug' },

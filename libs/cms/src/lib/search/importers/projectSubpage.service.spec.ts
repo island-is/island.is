@@ -27,14 +27,14 @@ const sys = (id: string, contentType: string) => ({
   },
 })
 
-const projectPage = (id: string, fields: Record<string, unknown> = {}) => ({
-  sys: sys(id, 'projectPage'),
+const projectPage = (slug: string, fields: Record<string, unknown> = {}) => ({
+  sys: sys(`${slug}-id`, 'projectPage'),
   fields: {
-    title: `Project ${id}`,
-    slug: id,
-    intro: `Intro of project ${id}`,
-    content: document(`Content of project ${id}`),
-    sidebarLinks: [{ sys: sys(`${id}-link-group`, 'linkGroup'), fields: {} }],
+    title: `Project ${slug}`,
+    slug,
+    intro: `Intro of project ${slug}`,
+    content: document(`Content of project ${slug}`),
+    sidebarLinks: [{ sys: sys(`${slug}-link-group`, 'linkGroup'), fields: {} }],
     ...fields,
   },
 })
@@ -82,19 +82,21 @@ describe('ProjectSubpageSyncService', () => {
 
     expect(document.type).toBe('webProjectSubpage')
     expect(document.content).toBe('Content of subpage valid')
-    expect(JSON.parse(document.response ?? '')).toEqual({
+    expect(JSON.parse(document.response ?? '')).toMatchObject({
       typename: 'ProjectSubpage',
       id: 'valid',
       title: 'Subpage valid',
       slug: 'valid',
       projectSlug: 'project',
+      renderSlicesAsTabs: false,
+      showTableOfContents: false,
     })
     expect(document.tags).toContainEqual({ key: 'project', type: 'project' })
     // Only the project page itself is a dependency, so a new project slug
     // updates the subpage, but the entries the project page links to are not
     expect(
       document.tags?.filter((tag) => tag.type === 'hasChildEntryWithId'),
-    ).toEqual([{ key: 'project', type: 'hasChildEntryWithId' }])
+    ).toEqual([{ key: 'project-id', type: 'hasChildEntryWithId' }])
   })
 })
 
