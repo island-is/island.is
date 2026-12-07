@@ -56,10 +56,8 @@ const ContactForm = ({ stored, saving, save, onDone }: ContactFormProps) => {
   const saveButton = useRef<HTMLButtonElement>(null)
 
   if (stored.phone !== loaded.phone || stored.email !== loaded.email) {
-    if (phone === loaded.phone && email === loaded.email) {
-      setPhone(stored.phone)
-      setEmail(stored.email)
-    }
+    if (phone === loaded.phone) setPhone(stored.phone)
+    if (email === loaded.email) setEmail(stored.email)
     setLoaded(stored)
   }
 
