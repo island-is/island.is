@@ -3,6 +3,7 @@ import {
   Application,
   AsyncSelectField,
   BankAccountField,
+  BaseField,
   CheckboxField,
   AccordionField,
   CompanySearchField,
@@ -268,6 +269,8 @@ interface SearchFieldOptions<TSchema = unknown>
   options: OptionList | DynamicOptions<TSchema>
   onSelectRefetch?: string[]
   refetchTargets?: string[]
+  clearOnChange?: BaseField['clearOnChange']
+  clearOnChangeDefaultValue?: BaseField['clearOnChangeDefaultValue']
   minQueryLength?: number
 }
 
@@ -665,6 +668,12 @@ export class PageBuilder<TSchema = unknown> {
     }
     if (opts.refetchTargets?.length) {
       field.refetchTargets = opts.refetchTargets
+    }
+    if (opts.clearOnChange !== undefined) {
+      field.clearOnChange = opts.clearOnChange
+    }
+    if (opts.clearOnChangeDefaultValue !== undefined) {
+      field.clearOnChangeDefaultValue = opts.clearOnChangeDefaultValue
     }
     this.fields.push(field)
     return this
