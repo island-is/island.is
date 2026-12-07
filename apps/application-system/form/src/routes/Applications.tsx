@@ -114,11 +114,13 @@ export const Applications: FC<React.PropsWithChildren<unknown>> = () => {
   )
 
   // Redirect a percentage of users starting this application to its SDF
-  // version (when enabled and they have no in-progress legacy application).
+  // version (when enabled and they have no in-progress legacy application),
+  // once the delegation screen has had its say.
   const { redirecting } = useSdfRolloutRedirect(
     slug,
     data?.ApplicationSystemCard,
     loading,
+    delegationsChecked,
   )
 
   const mappedOrganizations = (data?.ApplicationSystemCard ?? []).map(
