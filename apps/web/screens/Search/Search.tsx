@@ -597,7 +597,9 @@ const Search: Screen<CategoryProps> = ({
       })
     }
 
-    for (const project of state.query.project ?? []) {
+    // The search is filtered by the first project only, like on the server
+    const project = state.query.project?.[0]
+    if (project) {
       filterTags.push({
         label: projectTitle ?? project,
         onClick: () => {
