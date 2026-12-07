@@ -117,11 +117,14 @@ export const NavComponent = ({
     isPaymentField && stylePaymentFieldAsSection
 
   const isSectionOrScreen = type === 'Section' || type === 'Screen'
+  const isPartiesSection =
+    type === 'Section' &&
+    (data as FormSystemSection).sectionType === SectionTypes.PARTIES
 
   const isSectionWithoutChevron =
-    !selectingRequestFields &&
-    type === 'Section' &&
-    ((data as FormSystemSection).sectionType === SectionTypes.PARTIES ||
+    isPartiesSection ||
+    (!selectingRequestFields &&
+      type === 'Section' &&
       (data as FormSystemSection).sectionType === SectionTypes.PAYMENT)
 
   const hasChildren =
@@ -235,6 +238,7 @@ export const NavComponent = ({
   }
 
   const showCheckbox = (): boolean =>
+    !isPartiesSection &&
     !selectingRequestFields &&
     !selectingSumFields &&
     (connected() ||
@@ -444,7 +448,7 @@ export const NavComponent = ({
             ) &&
               selectingIsOff && <NavButtons id={data.id} type={type} />}
           </Box>
-          {selectable && (
+          {selectable && !isPartiesSection && (
             <Box
               className={cn(styles.selectableComponent)}
               marginLeft="auto"

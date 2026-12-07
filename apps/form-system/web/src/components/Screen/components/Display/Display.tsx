@@ -9,9 +9,9 @@ import {
   FileUploadDisplay,
   NationalIdDisplay,
   PhoneNumberDisplay,
+  populatedItemField,
 } from '@island.is/form-system/ui'
 import { Box } from '@island.is/island-ui/core'
-import { populatedItemField } from '../Field/populatedItemField'
 import { hasError } from '../../../../utils/validation'
 
 interface Props {

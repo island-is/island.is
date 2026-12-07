@@ -7,9 +7,15 @@ import {
   ApplicationStatus,
   FieldTypesEnum,
   getHiddenMultisetFieldIds,
+  hasCurrencyValue,
+  hasEmailValue,
+  hasPhoneNumberValue,
+  hasNumberValue,
   hasNationalIdValue,
   hasRealEstateValue,
+  hasVehicleValue,
   isRealEstateField,
+  isVehicleField,
   NotificationCommands,
   supportsPopulation,
   usesTransientPopulationOptions,
@@ -24,9 +30,17 @@ import { useApplicationContext } from '../../context/ApplicationProvider'
 type Status = 'loading' | 'done' | 'failed'
 
 function getRefreshableValueCheck(field: FormSystemField) {
+  if (field.fieldType === FieldTypesEnum.EMAIL) return hasEmailValue
+  if (field.fieldType === FieldTypesEnum.PHONE_NUMBER)
+    return hasPhoneNumberValue
+  if (field.fieldType === FieldTypesEnum.NUMBERBOX) return hasNumberValue
+  if (field.fieldType === FieldTypesEnum.ISK_NUMBERBOX) return hasCurrencyValue
   if (field.fieldType === FieldTypesEnum.NATIONAL_ID) return hasNationalIdValue
   if (isRealEstateField(field) && !usesTransientPopulationOptions(field)) {
     return hasRealEstateValue
+  }
+  if (isVehicleField(field) && !usesTransientPopulationOptions(field)) {
+    return hasVehicleValue
   }
 }
 

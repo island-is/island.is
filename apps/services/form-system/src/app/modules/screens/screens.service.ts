@@ -19,6 +19,7 @@ import { User } from '@island.is/auth-nest-tools'
 import { AdminPortalScope } from '@island.is/auth/scopes'
 import { Field } from '../fields/models/field.model'
 import { ListItem } from '../listItems/models/listItem.model'
+import { Sequelize } from 'sequelize-typescript'
 
 @Injectable()
 export class ScreensService {
@@ -29,6 +30,7 @@ export class ScreensService {
     private readonly sectionModel: typeof Section,
     @InjectModel(Form)
     private readonly formModel: typeof Form,
+    private readonly sequelize: Sequelize,
   ) {}
 
   async create(
@@ -88,28 +90,40 @@ export class ScreensService {
       )
     }
 
-    const form = await this.formModel.findByPk(section.formId)
-    if (!form) {
-      throw new NotFoundException(`Form with id '${section.formId}' not found`)
-    }
+    await this.sequelize.transaction(async (transaction) => {
+      const form = await this.formModel.findByPk(section.formId, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      })
+      if (!form) {
+        throw new NotFoundException(
+          `Form with id '${section.formId}' not found`,
+        )
+      }
 
-    const formOwnerNationalId = form.organizationNationalId
-    if (user.nationalId !== formOwnerNationalId && !isAdmin) {
-      throw new UnauthorizedException(
-        `User does not have permission to update screen with id '${id}'`,
-      )
-    }
+      const formOwnerNationalId = form.organizationNationalId
+      if (user.nationalId !== formOwnerNationalId && !isAdmin) {
+        throw new UnauthorizedException(
+          `User does not have permission to update screen with id '${id}'`,
+        )
+      }
 
-    const { identifier, name, ...updates } = updateScreenDto
-    Object.assign(screen, updates)
-    if (identifier != null) {
-      screen.identifier = identifier
-    }
-    if (name != null) {
-      screen.name = name
-    }
+      const { identifier, name, ...updates } = updateScreenDto
+      Object.assign(screen, updates)
+      if (identifier != null) {
+        screen.identifier = identifier
+      }
+      if (name != null) {
+        screen.name = name
+      }
 
-    await screen.save()
+      if (form.submissionServiceUrl === 'zendesk') {
+        screen.shouldValidate = false
+        screen.inputFieldIds = []
+      }
+
+      await screen.save({ transaction })
+    })
   }
 
   async updateDisplayOrder(

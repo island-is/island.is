@@ -61,6 +61,15 @@ export class FieldSettingsFactory {
           ...keys,
         ]
         return this.pickSettings(fieldSettings, keys)
+      case FieldTypesEnum.RADIO_BUTTONS:
+        keys = ['isSingleColumn', ...keys]
+        return this.pickSettings(
+          {
+            ...fieldSettings,
+            isSingleColumn: fieldSettings.isSingleColumn ?? false,
+          },
+          keys,
+        )
       case FieldTypesEnum.ISK_NUMBERBOX:
         keys = ['minAmount', 'maxAmount', ...keys]
         return this.pickSettings(fieldSettings, keys)

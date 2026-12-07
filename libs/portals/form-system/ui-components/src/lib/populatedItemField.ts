@@ -1,10 +1,11 @@
-import { FormSystemField } from '@island.is/api/schema'
+import type { FormSystemField } from '@island.is/api/schema'
 
 export function populatedItemField(
   field: FormSystemField,
   valueIndex: number,
 ): FormSystemField {
-  const metadata = field.values?.[valueIndex]?.displayMetadata
+  const value = field.values?.[valueIndex]
+  const metadata = value?.displayMetadata
   if (!metadata) return field
 
   const hasDisplayText = [
