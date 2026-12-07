@@ -4,6 +4,7 @@ import {
   buildSection,
   buildSelectField,
   buildTextField,
+  coreMessages,
   NO,
   YES,
 } from '@island.is/application/core'
@@ -35,7 +36,7 @@ export const childSection = buildSection({
         }),
         buildTextField({
           id: 'child.nationalId',
-          title: sharedMessages.nationalId,
+          title: coreMessages.nationalId,
           width: 'half',
           format: '######-####',
           disabled: true,

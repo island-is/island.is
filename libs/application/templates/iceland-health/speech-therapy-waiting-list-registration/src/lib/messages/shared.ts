@@ -11,24 +11,9 @@ export const sharedMessages = defineMessages({
     defaultMessage: 'Sjúkratryggingar',
     description: 'Iceland Health',
   },
-  yes: {
-    id: 'stwlr.application:shared.yes',
-    defaultMessage: 'Já',
-    description: 'Yes',
-  },
-  no: {
-    id: 'stwlr.application:shared.no',
-    defaultMessage: 'Nei',
-    description: 'No',
-  },
   fullName: {
     id: 'stwlr.application:shared.fullName',
     defaultMessage: 'Fullt nafn',
     description: 'Full name',
-  },
-  nationalId: {
-    id: 'stwlr.application:shared.nationalId',
-    defaultMessage: 'Kennitala',
-    description: 'National ID',
   },
 })

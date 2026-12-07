@@ -48,9 +48,23 @@ The applicant's children are fetched from Þjóðskrá (`childrenCustodyInformat
 
 ## States
 
-Prerequisites uses `EphemeralStateLifeCycle`: the application is not listed on Mínar síður and is pruned after 24 hours. Draft and completed use `DefaultStateLifeCycle`: the application is listed on Mínar síður and is pruned after 30 days.
+```mermaid
+stateDiagram-v2
+    [*] --> Prerequisites
+    Prerequisites --> Draft: SUBMIT
+    Draft --> Completed: SUBMIT
+
+    classDef applicant fill:#cfe2ff,stroke:#3d8bfd,color:#0a2a5e
+    classDef success fill:#d1e7dd,stroke:#198754,color:#0f5132
+
+    class Prerequisites applicant
+    class Draft applicant
+    class Completed success
+```
 
 ### Prerequisites
+
+Uses `EphemeralStateLifeCycle`: the application is not listed on Mínar síður and is pruned 24 hours after it enters this state.
 
 Fetches the applicant's children from Þjóðskrá and keeps only those that `verify` reports as awaiting approval. Also fetches the lists of languages, locations, speech pathologists and rejection reasons from Sjúkratryggingar. The applicant then selects a child.
 
@@ -62,6 +76,8 @@ If `verify` fails for any child with a status other than `403` or `404`, or any 
 
 ### Draft
 
+Uses `DefaultStateLifeCycle`: the application is listed on Mínar síður and is pruned 30 days after it enters this state.
+
 The applicant reviews the child's information and chooses whether to keep the child's place on the waiting list.
 
 - If yes, the applicant chooses preferences:
@@ -72,6 +88,8 @@ The applicant reviews the child's information and chooses whether to keep the ch
 - If no, the applicant chooses a reason for declining from Sjúkratryggingar's rejection reasons.
 
 ### Completed
+
+Uses `DefaultStateLifeCycle`: the application is listed on Mínar síður and is pruned 30 days after it enters this state.
 
 On entry, the application is sent to Sjúkratryggingar. The waiting list entry is accepted with the chosen preferences, or rejected with the chosen reason. An acceptance without at least one language and one location is not sent.
 
@@ -99,6 +117,7 @@ All localisation can be found on Contentful.
 
 - [Speech therapy waiting list registration translations](https://app.contentful.com/spaces/8k0h54kbe6bj/entries/stwlr.application)
 - [UI forms translations](https://app.contentful.com/spaces/8k0h54kbe6bj/entries/uiForms.application)
+- [Application system translations](https://app.contentful.com/spaces/8k0h54kbe6bj/entries/application.system)
 
 When adding new text strings to the messages files, sync them to Contentful:
 

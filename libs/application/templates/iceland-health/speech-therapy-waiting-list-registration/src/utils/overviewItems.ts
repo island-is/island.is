@@ -1,4 +1,4 @@
-import { NO, YES } from '@island.is/application/core'
+import { coreMessages, NO, YES } from '@island.is/application/core'
 import {
   ExternalData,
   FormValue,
@@ -41,7 +41,7 @@ export const childItems = (
     },
     {
       width: 'half',
-      keyText: sharedMessages.nationalId,
+      keyText: coreMessages.nationalId,
       valueText: formatKennitala(child?.nationalId ?? ''),
     },
     {
@@ -108,8 +108,8 @@ export const otherInformationItems = (
       width: 'full',
       keyText: otherInformationMessages.remoteTherapyConfirmation,
       valueText: remoteTherapy.includes(YES)
-        ? sharedMessages.yes
-        : sharedMessages.no,
+        ? coreMessages.radioYes
+        : coreMessages.radioNo,
     },
   ]
 }
