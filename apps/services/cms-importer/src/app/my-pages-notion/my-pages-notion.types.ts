@@ -48,6 +48,8 @@ export type ChangeType =
   | 'Fjarlægt'
   | 'Endurvakið'
 
+export type ChangeField = 'label' | 'featureFlags' | 'audience'
+
 export interface ChangeEvent {
   id: string
   type: ChangeType

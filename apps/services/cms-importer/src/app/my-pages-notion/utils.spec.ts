@@ -272,6 +272,7 @@ describe('diffPages', () => {
               '/a',
               'Einstaklingur',
               'Einstaklingur, Fyrirtæki',
+              'audience',
             ),
             type: 'Breytt',
             path: '/a',
@@ -308,7 +309,14 @@ describe('diffPages', () => {
             newValue: '/new',
           },
           {
-            id: eventId(RUN_DATE, 'Breytt', '/new', '', 'Fyrirtæki'),
+            id: eventId(
+              RUN_DATE,
+              'Breytt',
+              '/new',
+              '',
+              'Fyrirtæki',
+              'audience',
+            ),
             type: 'Breytt',
             path: '/new',
             summary: 'Aðgengi breytt: A',
@@ -338,6 +346,36 @@ describe('diffPages', () => {
     expect(plan.writes).toEqual([])
   })
 
+  it('writes both a label and an audience event when their old and new values are the same text', () => {
+    const rows: PageListRow[] = [{ ...row, label: '', audience: [] }]
+    const updated = { ...page, label: 'Fyrirtæki', audience: ['Fyrirtæki'] }
+    const plan = diffPages([updated], rows, RUN_DATE)
+    expect(plan.writes).toEqual([
+      {
+        events: [
+          {
+            id: eventId(RUN_DATE, 'Breytt', '/a', '', 'Fyrirtæki', 'label'),
+            type: 'Breytt',
+            path: '/a',
+            summary: 'Heiti breytt: Fyrirtæki',
+            oldValue: '',
+            newValue: 'Fyrirtæki',
+          },
+          {
+            id: eventId(RUN_DATE, 'Breytt', '/a', '', 'Fyrirtæki', 'audience'),
+            type: 'Breytt',
+            path: '/a',
+            summary: 'Aðgengi breytt: Fyrirtæki',
+            oldValue: '',
+            newValue: 'Fyrirtæki',
+          },
+        ],
+        row: { kind: 'update', pageId: 'row-a', page: updated, status: 'Virk' },
+      },
+    ])
+    expect(plan.writes[0].events[0].id).not.toEqual(plan.writes[0].events[1].id)
+  })
+
   it('updates a feature-flag change with a Breytt event', () => {
     const rows: PageListRow[] = [{ ...row, featureFlags: ['flagA'] }]
     const updated = { ...page, featureFlags: ['flagA', 'flagB'] }
@@ -346,7 +384,14 @@ describe('diffPages', () => {
       {
         events: [
           {
-            id: eventId(RUN_DATE, 'Breytt', '/a', 'flagA', 'flagA, flagB'),
+            id: eventId(
+              RUN_DATE,
+              'Breytt',
+              '/a',
+              'flagA',
+              'flagA, flagB',
+              'featureFlags',
+            ),
             type: 'Breytt',
             path: '/a',
             summary: 'Feature flags breytt: A',
@@ -366,7 +411,7 @@ describe('diffPages', () => {
       {
         events: [
           {
-            id: eventId(RUN_DATE, 'Breytt', '/a', '', 'flagA'),
+            id: eventId(RUN_DATE, 'Breytt', '/a', '', 'flagA', 'featureFlags'),
             type: 'Breytt',
             path: '/a',
             summary: 'Feature flags breytt: A',
@@ -402,7 +447,14 @@ describe('diffPages', () => {
             newValue: '/new',
           },
           {
-            id: eventId(RUN_DATE, 'Breytt', '/new', '', 'flagA'),
+            id: eventId(
+              RUN_DATE,
+              'Breytt',
+              '/new',
+              '',
+              'flagA',
+              'featureFlags',
+            ),
             type: 'Breytt',
             path: '/new',
             summary: 'Feature flags breytt: A',
@@ -464,7 +516,7 @@ describe('diffPages', () => {
       {
         events: [
           {
-            id: eventId(RUN_DATE, 'Breytt', '/a', 'Old', 'A'),
+            id: eventId(RUN_DATE, 'Breytt', '/a', 'Old', 'A', 'label'),
             type: 'Breytt',
             path: '/a',
             summary: 'Heiti breytt: A',

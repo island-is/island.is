@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { NotionPage, NotionProperty } from '../repositories/notion/notion.types'
 import {
   ChangeEvent,
+  ChangeField,
   ChangeType,
   DesiredPage,
   FlatNavigationItem,
@@ -85,9 +86,19 @@ export const eventId = (
   path: string,
   oldValue: string,
   newValue: string,
+  field?: ChangeField,
 ): string =>
   createHash('sha256')
-    .update(JSON.stringify([runDate, type, path, oldValue, newValue]))
+    .update(
+      JSON.stringify([
+        runDate,
+        type,
+        path,
+        oldValue,
+        newValue,
+        ...(field ? [field] : []),
+      ]),
+    )
     .digest('hex')
     .slice(0, 32)
 
@@ -157,8 +168,9 @@ export const diffPages = (
     summary: string,
     oldValue: string,
     newValue: string,
+    field?: ChangeField,
   ): ChangeEvent => ({
-    id: eventId(runDate, type, path, oldValue, newValue),
+    id: eventId(runDate, type, path, oldValue, newValue, field),
     type,
     path,
     summary,
@@ -192,6 +204,7 @@ export const diffPages = (
             `Heiti breytt: ${page.label}`,
             existing.label,
             page.label,
+            'label',
           ),
         )
       if (listText(existing.featureFlags) !== listText(page.featureFlags))
@@ -202,6 +215,7 @@ export const diffPages = (
             `Feature flags breytt: ${page.label}`,
             listText(existing.featureFlags),
             listText(page.featureFlags),
+            'featureFlags',
           ),
         )
       if (listText(existing.audience) !== listText(page.audience))
@@ -212,6 +226,7 @@ export const diffPages = (
             `Aðgengi breytt: ${page.label}`,
             listText(existing.audience),
             listText(page.audience),
+            'audience',
           ),
         )
       const changed =
@@ -243,6 +258,7 @@ export const diffPages = (
             `Heiti breytt: ${page.label}`,
             moved.label,
             page.label,
+            'label',
           ),
         )
       if (listText(moved.featureFlags) !== listText(page.featureFlags))
@@ -253,6 +269,7 @@ export const diffPages = (
             `Feature flags breytt: ${page.label}`,
             listText(moved.featureFlags),
             listText(page.featureFlags),
+            'featureFlags',
           ),
         )
       if (listText(moved.audience) !== listText(page.audience))
@@ -263,6 +280,7 @@ export const diffPages = (
             `Aðgengi breytt: ${page.label}`,
             listText(moved.audience),
             listText(page.audience),
+            'audience',
           ),
         )
       writes.push({
