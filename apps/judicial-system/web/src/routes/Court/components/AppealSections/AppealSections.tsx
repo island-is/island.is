@@ -19,6 +19,7 @@ import {
   CaseAppealDecision,
   SessionArrangements,
 } from '@island.is/judicial-system-web/src/graphql/schema'
+import { normalizeBlankString } from '@island.is/judicial-system-web/src/utils/formatters'
 import useCaseAppealDecision from '@island.is/judicial-system-web/src/utils/hooks/useCaseAppealDecision'
 import useSerializedSave from '@island.is/judicial-system-web/src/utils/hooks/useSerializedSave'
 import { stack } from '@island.is/judicial-system-web/src/utils/styles/recipes.css'
@@ -29,6 +30,7 @@ import {
   withCaseLevelAppealDecision,
 } from '@island.is/judicial-system-web/src/utils/utils'
 
+import type { DebouncedAppealAnnouncement } from './useDebouncedAppealAnnouncement'
 import useDebouncedAppealAnnouncement from './useDebouncedAppealAnnouncement'
 import { appealSections as m } from './AppealSections.strings'
 import * as styles from './AppealSections.css'
@@ -54,12 +56,14 @@ interface Props {
     prosecutorAppealDecision?: CaseAppealDecision
     prosecutorAppealAnnouncement?: string
   }) => void
+  onAnnouncementBlur?: () => void
 }
 
 const AppealSections: FC<Props> = ({
   workingCase,
   setWorkingCase,
   onChange,
+  onAnnouncementBlur,
 }) => {
   const { formatMessage } = useIntl()
   const { updateCaseAppealDecision } = useCaseAppealDecision()
@@ -85,6 +89,27 @@ const AppealSections: FC<Props> = ({
   const prosecutorAppealAnnouncementInput = useDebouncedAppealAnnouncement(
     AppealDecisionPartyRole.PROSECUTOR,
   )
+
+  // Blur snaps a whitespace-only announcement to '', so the parent is told
+  // before it flushes text it built from the spaces.
+  const handleAnnouncementBlur = (
+    partyRole: AppealDecisionPartyRole,
+    input: DebouncedAppealAnnouncement,
+  ) => {
+    const value = input.value
+
+    input.onBlur()
+
+    if (value !== '' && normalizeBlankString(value) === '') {
+      onChange?.(
+        partyRole === AppealDecisionPartyRole.DEFENDANT
+          ? { accusedAppealAnnouncement: '' }
+          : { prosecutorAppealAnnouncement: '' },
+      )
+    }
+
+    onAnnouncementBlur?.()
+  }
 
   // The in-court decisions describe what happened at the ruling, so they may
   // only be edited while the court record still governs the appeal they produced
@@ -388,6 +413,12 @@ const AppealSections: FC<Props> = ({
                   onChange({ accusedAppealAnnouncement })
                 }
               }}
+              onBlur={() =>
+                handleAnnouncementBlur(
+                  AppealDecisionPartyRole.DEFENDANT,
+                  accusedAppealAnnouncementInput,
+                )
+              }
               textarea
               rows={7}
             />
@@ -514,6 +545,12 @@ const AppealSections: FC<Props> = ({
                   onChange({ prosecutorAppealAnnouncement })
                 }
               }}
+              onBlur={() =>
+                handleAnnouncementBlur(
+                  AppealDecisionPartyRole.PROSECUTOR,
+                  prosecutorAppealAnnouncementInput,
+                )
+              }
               textarea
               rows={7}
             />

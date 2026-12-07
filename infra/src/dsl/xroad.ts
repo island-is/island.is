@@ -423,6 +423,15 @@ export const DistrictCommissionersLicenses = new XroadConf({
     },
   },
 })
+export const Estates = new XroadConf({
+  env: {
+    XROAD_ESTATES_PATH: {
+      dev: 'IS-DEV/GOV/10016/Syslumenn-Protected/IslandMinarSidur',
+      staging: 'IS-TEST/GOV/10016/Syslumenn-Protected/IslandMinarSidur',
+      prod: 'IS/GOV/5512201410/Syslumenn-Protected/IslandMinarSidur',
+    },
+  },
+})
 
 export const Firearm = new XroadConf({
   env: {
@@ -999,7 +1008,7 @@ export const UniversityGatewayReykjavikUniversity = new XroadConf({
 export const JudicialSystemServicePortal = new XroadConf({
   env: {
     XROAD_JUDICIAL_SYSTEM_SP_PATH: {
-      dev: 'IS-DEV/GOV/10014/Rettarvorslugatt-Private/judicial-system-mailbox-api',
+      dev: 'IS-DEV/GOV/10014/Judicial-Protected/judicial-system-mailbox-api',
       staging:
         'IS-TEST/GOV/10014/Rettarvorslugatt-Private/judicial-system-mailbox-api',
       prod: 'IS/GOV/5804170510/Rettarvorslugatt-Private/judicial-system-mailbox-api',

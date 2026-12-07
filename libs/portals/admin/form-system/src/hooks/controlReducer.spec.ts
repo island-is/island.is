@@ -1,4 +1,8 @@
-import { FormSystemField, FormSystemSection } from '@island.is/api/schema'
+import {
+  FormSystemField,
+  FormSystemScreen,
+  FormSystemSection,
+} from '@island.is/api/schema'
 import {
   FamilyTypes,
   FieldTypesEnum,
@@ -28,6 +32,26 @@ const createState = (sections: FormSystemSection[] = []): ControlState => ({
   },
   organizationNationalId: null,
   isReadOnly: false,
+})
+
+it('updates screen request connections without changing dependencies or the previous state', () => {
+  const state = createState()
+  const screen: FormSystemScreen = {
+    id: 'screen',
+    sectionId: 'section',
+    shouldValidate: true,
+    inputFieldIds: ['old-field'],
+  }
+  state.activeItem = { type: 'Screen', data: screen }
+  state.form.screens = [screen]
+  const result = controlReducer(state, {
+    type: 'SET_SCREEN_INPUT_FIELD_IDS',
+    payload: { value: ['previous-field'] },
+  })
+  expect(result.form.screens?.[0]?.inputFieldIds).toEqual(['previous-field'])
+  expect(result.activeItem.data).toBe(result.form.screens?.[0])
+  expect(result.form.dependencies).toBe(state.form.dependencies)
+  expect(screen.inputFieldIds).toEqual(['old-field'])
 })
 
 describe('CHANGE_FIELD_TEXT', () => {

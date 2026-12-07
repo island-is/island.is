@@ -105,6 +105,9 @@
       "@island.is/api/domains/energy-funds": [
         "libs/api/domains/energy-funds/src/index.ts"
       ],
+      "@island.is/api/domains/estates": [
+        "libs/api/domains/estates/src/index.ts"
+      ],
       "@island.is/api/domains/farmers": [
         "libs/api/domains/farmers/src/index.ts"
       ],
@@ -868,6 +871,7 @@
       "@island.is/clients/energy-funds": [
         "libs/clients/energy-funds/src/index.ts"
       ],
+      "@island.is/clients/estates": ["libs/clients/estates/src/index.ts"],
       "@island.is/clients/farmers": ["libs/clients/farmers/src/index.ts"],
       "@island.is/clients/finance": ["libs/clients/finance/src/index.ts"],
       "@island.is/clients/finance-v2": ["libs/clients/finance-v2/src/index.ts"],
@@ -1233,7 +1237,6 @@
       ],
       "@island.is/localization": ["libs/localization/src/index.ts"],
       "@island.is/logging": ["libs/logging/src/index.ts"],
-      "@island.is/matomo": ["libs/matomo/src/index.ts"],
       "@island.is/message-queue": ["libs/message-queue/src/index.ts"],
       "@island.is/nest/audit": ["libs/nest/audit/src/index.ts"],
       "@island.is/nest/aws": ["libs/nest/aws/src/index.ts"],
@@ -1338,6 +1341,9 @@
       ],
       "@island.is/portals/my-pages/eligibility": [
         "libs/portals/my-pages/eligibility/src/index.ts"
+      ],
+      "@island.is/portals/my-pages/estates": [
+        "libs/portals/my-pages/estates/src/index.ts"
       ],
       "@island.is/portals/my-pages/finance": [
         "libs/portals/my-pages/finance/src/index.ts"

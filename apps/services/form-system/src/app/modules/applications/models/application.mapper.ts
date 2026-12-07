@@ -4,6 +4,7 @@ import {
   applyApplicantDependencySelections,
   FieldTypesEnum,
   getHiddenMultisetFieldIds,
+  getEarlierScreens,
   isApplicantDependencyParent,
   isDependencyTargetVisible,
   SectionTypes,
@@ -140,6 +141,7 @@ export class ApplicationMapper {
               multiMax: screen.multiMax,
               isMulti: screen.isMulti,
               shouldValidate: form.useValidate && screen.shouldValidate,
+              inputFieldIds: screen.inputFieldIds,
               screenError: {
                 hasError: false,
                 title: { is: '', en: '' },
@@ -177,6 +179,7 @@ export class ApplicationMapper {
                       id: value.id,
                       order: value.order,
                       json: value.json,
+                      displayMetadata: value.displayMetadata,
                     } as ValueDto
                   }),
                 } as FieldDto
@@ -251,10 +254,12 @@ export class ApplicationMapper {
   mapScreenToApplicationJsonFields(
     screen: ScreenDto,
     dependencies?: Dependency[],
+    selectedIds?: ReadonlySet<string>,
   ): ApplicationJsonFieldDto[] {
     const hiddenFieldsByIndex = new Map<number, Set<string>>()
     return (screen.fields ?? [])
       .filter((field) => !field.isHidden)
+      .filter((field) => !selectedIds || selectedIds.has(field.id))
       .filter((field) => field.fieldType !== FieldTypesEnum.MESSAGE)
       .map((field) => ({
         ...field,
@@ -279,6 +284,55 @@ export class ApplicationMapper {
           field,
           screen.identifier,
           screen.name,
+        ),
+      )
+  }
+
+  mapScreenToNotificationFields(
+    screen: ScreenDto,
+    dependencies?: Dependency[],
+    selectedIds?: ReadonlySet<string>,
+  ): ApplicationJsonFieldDto[] {
+    return this.mapScreenToApplicationJsonFields(
+      screen,
+      dependencies,
+      selectedIds,
+    ).map((field) => ({
+      ...field,
+      values: field.values.map((value) => ({
+        ...value,
+        json: Object.fromEntries(
+          Object.entries(value.json).filter(([, property]) => property != null),
+        ),
+      })),
+    }))
+  }
+
+  mapConnectedFieldsToApplicationJsonFields(
+    application: ApplicationDto,
+    screenId: string,
+    inputFieldIds: readonly string[],
+  ): ApplicationJsonFieldDto[] {
+    const sections = application.sections ?? []
+    const visibleScreenIds = new Set(
+      sections
+        .filter((section) => !section.isHidden)
+        .flatMap((section) => section.screens ?? [])
+        .filter((screen) => !screen.isHidden)
+        .map((screen) => screen.id),
+    )
+    const selectedIds = new Set(inputFieldIds)
+    return getEarlierScreens(
+      screenId,
+      sections.flatMap((section) => section.screens ?? []),
+      sections,
+    )
+      .filter((screen) => visibleScreenIds.has(screen.id))
+      .flatMap((screen) =>
+        this.mapScreenToNotificationFields(
+          screen,
+          application.dependencies,
+          selectedIds,
         ),
       )
   }

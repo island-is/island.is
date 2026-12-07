@@ -7,6 +7,26 @@ export const NOTIFY_EXTERNAL_SERVICE = gql`
   ) {
     notifyFormSystemExternalSystem(input: $input) {
       operationSuccessful
+      populationOptions {
+        isSelected
+        json {
+          value
+          label {
+            is
+            en
+          }
+          propertyNumber
+          address
+          postalCode
+          municipality
+        }
+        displayMetadata {
+          label {
+            is
+            en
+          }
+        }
+      }
       screen {
         ...Screen
       }

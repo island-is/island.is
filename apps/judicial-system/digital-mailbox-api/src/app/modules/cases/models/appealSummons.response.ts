@@ -13,6 +13,7 @@ import {
 
 import { InternalCaseResponse } from './internal/internalCase.response'
 import { Groups } from './shared/groups.model'
+import { latestMailboxAppealSummonsService } from './utils/latestMailboxAppealSummonsService'
 import { getTranslations } from './utils/translations.strings'
 
 enum AlertMessageType {
@@ -137,7 +138,7 @@ export class AppealSummonsResponse {
       return null
     }
 
-    const service = AppealSummonsResponse.latestMailboxServiceForParty(
+    const service = latestMailboxAppealSummonsService(
       internalCase,
       (item) => item.defendantId === defendant.id,
     )
@@ -145,8 +146,13 @@ export class AppealSummonsResponse {
       return null
     }
 
-    const waivedRight = Boolean(defendant.isAppealDefenderWaived)
-    const hasCounsel = Boolean(defendant.appealDefenderNationalId)
+    // Citizen wish (requested*) is what mailbox edits; court-settled
+    // appealDefender* / waive still lock once confirmed.
+    const waivedRight =
+      defendant.requestedAppealDefenderChoice === DefenderChoice.WAIVE
+    const hasCounsel =
+      defendant.requestedAppealDefenderChoice === DefenderChoice.CHOOSE &&
+      Boolean(defendant.requestedAppealDefenderNationalId)
     const canEdit =
       !defendant.isAppealDefenderConfirmed && !waivedRight && !hasCounsel
 
@@ -160,7 +166,7 @@ export class AppealSummonsResponse {
       waivedRight,
       hasCounsel,
       canEdit,
-      counselName: defendant.appealDefenderName,
+      counselName: defendant.requestedAppealDefenderName,
       infoText: t.appealSummonsInfoText,
       courtContactInfo: t.courtContactInfo,
       lang,
@@ -183,7 +189,7 @@ export class AppealSummonsResponse {
       return null
     }
 
-    const service = AppealSummonsResponse.latestMailboxServiceForParty(
+    const service = latestMailboxAppealSummonsService(
       internalCase,
       (item) => item.civilClaimantId === civilClaimant.id,
     )
@@ -220,32 +226,6 @@ export class AppealSummonsResponse {
       courtContactInfo: t.courtContactInfoSpokesperson,
       lang,
     })
-  }
-
-  // Same presence rule as case-detail flags: only services that exist in the
-  // police mailbox (externalPoliceDocumentId) are exposed to the citizen.
-  private static latestMailboxServiceForParty(
-    internalCase: InternalCaseResponse,
-    matchesParty: (service: {
-      defendantId?: string
-      civilClaimantId?: string
-      sentToServiceDate: Date
-      externalPoliceDocumentId?: string
-    }) => boolean,
-  ) {
-    const summonses = internalCase.verdictAppealCase?.appealSummonses ?? []
-
-    return summonses
-      .flatMap((summons) => summons.services ?? [])
-      .filter(
-        (service) =>
-          Boolean(service.externalPoliceDocumentId) && matchesParty(service),
-      )
-      .sort(
-        (a, b) =>
-          new Date(b.sentToServiceDate).getTime() -
-          new Date(a.sentToServiceDate).getTime(),
-      )[0]
   }
 
   private static buildResponse({

@@ -18,6 +18,11 @@ import {
 } from '@island.is/application/types'
 import { ConfigType } from '@nestjs/config'
 
+const getErrorMessage = (error: Error): string | undefined =>
+  error instanceof FetchError && error.problem
+    ? error.problem.detail
+    : error.message
+
 @Injectable()
 export class ApplicationChargeService {
   constructor(
@@ -96,29 +101,7 @@ export class ApplicationChargeService {
 
       if (requestId) {
         this.logger.info('deleteCharge chargeId', requestId)
-        try {
-          await this.paymentsApi.refundControllerRefund({
-            refundPaymentInput: {
-              paymentFlowId: requestId,
-              reasonForRefund: 'Charge deleted',
-            },
-          })
-        } catch (error) {
-          let errorMessage = error.message
-          if (error instanceof FetchError && error.problem) {
-            errorMessage = error.problem?.detail
-          }
-          if (
-            errorMessage ===
-            PaymentServiceCode.PaymentFlowNotEligibleToBeRefunded
-          ) {
-            this.logger.warn(
-              `Failed to delete charge for application ${application.id}. Problem: ${errorMessage}. Error was not rethrown.`,
-            )
-          } else {
-            throw error
-          }
-        }
+        await this.refundAndDeletePaymentFlow(application.id, requestId)
       } else {
         this.logger.warn('No requestId found, skipping deleteCharge')
       }
@@ -129,6 +112,111 @@ export class ApplicationChargeService {
       )
 
       throw error
+    }
+  }
+
+  /**
+   * Refunds the payment flow if it was paid, then deletes it. A flow stays
+   * payable until it is deleted, also after a refund. Without the delete, a
+   * user can still pay through its link after the application was pruned or
+   * deleted, and the payment then reaches no application.
+   */
+  private async refundAndDeletePaymentFlow(
+    applicationId: string,
+    paymentFlowId: string,
+  ) {
+    let refunded = await this.refundPaymentFlowIfPaid(paymentFlowId)
+    let deletion = await this.tryDeletePaymentFlow(applicationId, paymentFlowId)
+
+    if (deletion === 'paid' && !refunded) {
+      // Paid after the refund check, while the application is being pruned or
+      // deleted. Nothing can receive this payment any more, so refund it now.
+      this.logger.warn(
+        `Payment flow for application ${applicationId} was paid during deletion, refunding it`,
+      )
+      refunded = await this.refundPaymentFlowIfPaid(paymentFlowId)
+      if (!refunded) {
+        throw new Error(
+          `Payment flow for application ${applicationId} reads as paid but was not refunded`,
+        )
+      }
+      deletion = await this.tryDeletePaymentFlow(applicationId, paymentFlowId)
+    }
+
+    if (deletion === 'paid') {
+      // The refund went through, but services-payments restored the
+      // fulfillment because its cleanup failed ("Refund succeeded but cleanup
+      // failed"), so the flow still reads as paid. Don't throw: the caller
+      // would retry, and its refund check would pass again and could pay the
+      // money back twice.
+      this.logger.error(
+        `Payment flow for application ${applicationId} was refunded but still reads as paid, so it was not deleted. Delete it once services-payments has cleaned it up.`,
+      )
+      return
+    }
+
+    if (deletion === 'deleted') {
+      this.logger.info(`Deleted payment flow for application ${applicationId}`)
+    }
+  }
+
+  /** Returns whether a refund was made. */
+  private async refundPaymentFlowIfPaid(
+    paymentFlowId: string,
+  ): Promise<boolean> {
+    try {
+      await this.paymentsApi.refundControllerRefund({
+        refundPaymentInput: {
+          paymentFlowId,
+          reasonForRefund: 'Charge deleted',
+        },
+      })
+      return true
+    } catch (error) {
+      // Not eligible means nothing was paid, so there is nothing to refund
+      if (
+        getErrorMessage(error) ===
+        PaymentServiceCode.PaymentFlowNotEligibleToBeRefunded
+      ) {
+        return false
+      }
+      throw error
+    }
+  }
+
+  /**
+   * Deletes the payment flow. Returns 'paid' when it reads as paid, so it can
+   * not be deleted.
+   *
+   * Best effort otherwise: services-payments looks up FJS (the charge catalog,
+   * the payer's name) before it deletes, and those lookups can fail for good,
+   * for example for a retired charge code. Such a failure is logged, not
+   * thrown, so pruning or deleting the application goes ahead. The flow then
+   * stays payable. Nothing was charged on an unpaid flow, and a refunded
+   * flow's money has already gone back.
+   */
+  private async tryDeletePaymentFlow(
+    applicationId: string,
+    paymentFlowId: string,
+  ): Promise<'deleted' | 'paid' | 'failed'> {
+    try {
+      await this.paymentsApi.paymentFlowControllerDeletePaymentFlow({
+        id: paymentFlowId,
+      })
+      return 'deleted'
+    } catch (error) {
+      const message = getErrorMessage(error)
+      // Already deleted, so there is nothing left to pay
+      if (message === PaymentServiceCode.PaymentFlowNotFound) {
+        return 'deleted'
+      }
+      if (message === PaymentServiceCode.PaymentFlowAlreadyPaid) {
+        return 'paid'
+      }
+      this.logger.error(
+        `Failed to delete payment flow ${paymentFlowId} for application ${applicationId}: ${message}`,
+      )
+      return 'failed'
     }
   }
 

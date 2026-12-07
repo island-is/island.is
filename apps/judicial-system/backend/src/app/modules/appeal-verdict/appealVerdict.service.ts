@@ -1,5 +1,6 @@
 import { Base64 } from 'js-base64'
 import { Transaction } from 'sequelize'
+import { Sequelize } from 'sequelize-typescript'
 
 import {
   BadRequestException,
@@ -7,6 +8,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common'
+import { InjectConnection } from '@nestjs/sequelize'
 
 import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
@@ -17,6 +19,7 @@ import {
   CaseFileCategory,
   DocumentDeliveryReceiverType,
   DocumentDeliverySupplementCode,
+  isStandingVerdictAppellant,
   isVerdictInfoChanged,
   PoliceFileTypeCode,
   ServiceRequirement,
@@ -35,8 +38,31 @@ import {
   Case,
   CaseRepositoryService,
 } from '../repository'
+import { InternalUpdateAppealVerdictDto } from './dto/internalUpdateAppealVerdict.dto'
 import { PoliceUpdateAppealVerdictDto } from './dto/policeUpdateAppealVerdict.dto'
+import { UpdateAppealVerdictDto } from './dto/updateAppealVerdict.dto'
 import { DeliverResponse } from './models/deliver.response'
+
+// A NOT_APPLICABLE row must record the defendant's appeal decision before it
+// can be confirmed. An acquittal-only row has no service decision yet.
+const isServiceDecisionComplete = (appealVerdict: AppealVerdict): boolean => {
+  switch (appealVerdict.serviceRequirement) {
+    case ServiceRequirement.REQUIRED:
+    case ServiceRequirement.NOT_REQUIRED:
+      return true
+    case ServiceRequirement.NOT_APPLICABLE:
+      return Boolean(appealVerdict.appealDecision)
+    default:
+      return false
+  }
+}
+
+// A REQUIRED verdict is handed to service once. A row already stamped as sent,
+// or already with the police, is not queued again.
+const needsHandOffToService = (appealVerdict: AppealVerdict): boolean =>
+  appealVerdict.serviceRequirement === ServiceRequirement.REQUIRED &&
+  !appealVerdict.sentToServiceDate &&
+  !appealVerdict.externalPoliceDocumentId
 
 @Injectable()
 export class AppealVerdictService {
@@ -46,6 +72,7 @@ export class AppealVerdictService {
     private readonly fileService: FileService,
     private readonly policeService: PoliceService,
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
+    @InjectConnection() private readonly sequelize: Sequelize,
   ) {}
 
   findById(appealVerdictId: string, transaction?: Transaction) {
@@ -60,12 +87,292 @@ export class AppealVerdictService {
     )
   }
 
-  async sendToService(
+  // Records whether the court of appeals verdict acquitted the defendant. The
+  // record is independent of the verdict's service, so it may create the row
+  // before a service decision exists and stays writable after it is sent.
+  async updateAcquittal(
     theCase: Case,
-    defendantIds: string[],
+    defendantId: string,
+    isAcquittedByPublicProsecutionOffice: boolean,
+    transaction: Transaction,
+  ): Promise<AppealVerdict | null> {
+    const appealCase = theCase.verdictAppealCase
+
+    if (!appealCase) {
+      throw new BadRequestException(
+        `Case ${theCase.id} has no verdict appeal case`,
+      )
+    }
+
+    if (appealCase.appealState !== AppealCaseState.COMPLETED) {
+      throw new BadRequestException(
+        `Verdict appeal case ${appealCase.id} must be completed before an acquittal can be recorded on the COA verdict`,
+      )
+    }
+
+    // The court of appeals verdict counts only for the defendants party to the
+    // appeal; the others keep the district court verdict and its record.
+    if (!isStandingVerdictAppellant(appealCase.appealEventLogs, defendantId)) {
+      throw new BadRequestException(
+        `Defendant ${defendantId} is not a party to verdict appeal case ${appealCase.id}`,
+      )
+    }
+
+    const existing =
+      await this.appealVerdictRepositoryService.findByDefendantIdForUpdate(
+        defendantId,
+        { transaction },
+      )
+
+    if (existing) {
+      return this.appealVerdictRepositoryService.update(
+        existing.id,
+        { isAcquittedByPublicProsecutionOffice },
+        { transaction },
+      )
+    }
+
+    // No row means no acquittal is recorded, which is what the caller asks
+    // for. Creating one would leave a row with nothing on it.
+    if (!isAcquittedByPublicProsecutionOffice) {
+      return null
+    }
+
+    return this.appealVerdictRepositoryService.create(
+      {
+        caseId: theCase.id,
+        appealCaseId: appealCase.id,
+        defendantId,
+        isAcquittedByPublicProsecutionOffice,
+      },
+      { transaction },
+    )
+  }
+
+  // Staff record the service decision before the verdict is sent. Not-required
+  // outcomes never go to LOKE, so this persists the row without queuing a
+  // delivery; confirmServiceDecision is the only path that hands a verdict to
+  // police.
+  async update(
+    theCase: Case,
+    defendantId: string,
+    dto: UpdateAppealVerdictDto,
+    transaction: Transaction,
+  ): Promise<AppealVerdict> {
+    const appealCase = theCase.verdictAppealCase
+
+    if (!appealCase) {
+      throw new BadRequestException(
+        `Case ${theCase.id} has no verdict appeal case`,
+      )
+    }
+
+    if (appealCase.appealState !== AppealCaseState.COMPLETED) {
+      throw new BadRequestException(
+        `Verdict appeal case ${appealCase.id} must be completed before the COA verdict service decision can be updated`,
+      )
+    }
+
+    const isStandingAppellant = standingVerdictAppellants(appealCase).some(
+      (appellant) => appellant.defendantId === defendantId,
+    )
+
+    if (!isStandingAppellant) {
+      throw new BadRequestException(
+        `Defendant ${defendantId} is not a party to verdict appeal case ${appealCase.id}`,
+      )
+    }
+
+    // Lock before reading externalPoliceDocumentId so a concurrent deliver
+    // that just wrote the police id cannot be overwritten by this update.
+    const existing =
+      await this.appealVerdictRepositoryService.findByDefendantIdForUpdate(
+        defendantId,
+        { transaction },
+      )
+
+    // Once LOKE has the document the police own the row.
+    if (existing?.externalPoliceDocumentId) {
+      throw new BadRequestException(
+        `Appeal verdict for defendant ${defendantId} has already been sent to service and can no longer be updated`,
+      )
+    }
+
+    // The attempt date is committed before LOKE is called. A correction after
+    // that would leave the retry sending a decision staff had just withdrawn.
+    if (existing?.policeDeliveryAttemptedDate) {
+      throw new BadRequestException(
+        `Appeal verdict for defendant ${defendantId} is already being sent to service and can no longer be corrected`,
+      )
+    }
+
+    // Confirmation locks the decision until staff clear it via correct-decision.
+    // The UI disables radios after confirm; this keeps a direct PATCH honest too.
+    if (existing?.serviceDecisionConfirmedDate) {
+      throw new BadRequestException(
+        `Appeal verdict for defendant ${defendantId} has a confirmed service decision and can no longer be updated`,
+      )
+    }
+
+    const serviceRequirement =
+      dto.serviceRequirement ?? existing?.serviceRequirement ?? undefined
+
+    // An appeal decision only applies when the verdict needs no service, and
+    // information for the defendant only applies when it is served.
+    const appealDecision =
+      serviceRequirement &&
+      serviceRequirement !== ServiceRequirement.NOT_APPLICABLE
+        ? null
+        : dto.appealDecision
+    const serviceInformationForDefendant =
+      serviceRequirement && serviceRequirement !== ServiceRequirement.REQUIRED
+        ? null
+        : dto.serviceInformationForDefendant
+
+    // Correcting away from REQUIRED must clear the send stamp so a queued
+    // delivery that later no-ops (see deliver) cannot leave the UI locked.
+    const clearSentToServiceDate =
+      dto.serviceRequirement !== undefined &&
+      dto.serviceRequirement !== ServiceRequirement.REQUIRED &&
+      existing?.sentToServiceDate
+
+    const data = {
+      ...(dto.serviceRequirement !== undefined && {
+        serviceRequirement: dto.serviceRequirement,
+      }),
+      ...(appealDecision !== undefined && { appealDecision }),
+      ...(serviceInformationForDefendant !== undefined && {
+        serviceInformationForDefendant,
+      }),
+    }
+
+    // sentToServiceDate: null is update-only (CreateAppealVerdict rejects null).
+    return existing
+      ? this.appealVerdictRepositoryService.update(
+          existing.id,
+          {
+            ...data,
+            ...(clearSentToServiceDate && { sentToServiceDate: null }),
+          },
+          { transaction },
+        )
+      : this.appealVerdictRepositoryService.create(
+          {
+            caseId: theCase.id,
+            appealCaseId: appealCase.id,
+            defendantId,
+            ...data,
+          },
+          { transaction },
+        )
+  }
+
+  // Confirming stamps every standing appellant's row and, in the same
+  // transaction, hands each REQUIRED verdict that has not been sent yet to
+  // service. Deliveries are only queued after commit, so a failed confirm never
+  // leaves a verdict on its way to police while the decision stays unconfirmed.
+  async confirmServiceDecision(
+    theCase: Case,
     user: User,
     transaction: Transaction,
   ): Promise<AppealVerdict[]> {
+    const standingDefendantIds = this.getStandingDefendantIds(theCase)
+    const confirmedDate = new Date()
+    const confirmed: AppealVerdict[] = []
+
+    for (const defendantId of standingDefendantIds) {
+      const existing =
+        await this.appealVerdictRepositoryService.findByDefendantIdForUpdate(
+          defendantId,
+          { transaction },
+        )
+
+      if (!existing || !isServiceDecisionComplete(existing)) {
+        throw new BadRequestException(
+          `Appeal verdict for defendant ${defendantId} must be decided before the service decision can be confirmed`,
+        )
+      }
+
+      const handOffToService = needsHandOffToService(existing)
+
+      if (handOffToService) {
+        this.assertCanHandOffToService(theCase, defendantId)
+      }
+
+      const updated = await this.appealVerdictRepositoryService.update(
+        existing.id,
+        {
+          serviceDecisionConfirmedDate: confirmedDate,
+          ...(handOffToService && { sentToServiceDate: confirmedDate }),
+        },
+        { transaction },
+      )
+
+      if (handOffToService) {
+        queueMessagesAfterCommit({
+          type: MessageType.DELIVERY_TO_NATIONAL_COMMISSIONERS_OFFICE_APPEAL_VERDICT,
+          user,
+          caseId: theCase.id,
+          elementId: updated.id,
+        })
+      }
+
+      confirmed.push(updated)
+    }
+
+    return confirmed
+  }
+
+  // Clears the confirmation stamp when staff correct the decision so the
+  // overview unlocks again after reload until they re-confirm. For rows not
+  // yet with police, also clear the send stamp so a delivery already queued
+  // at confirm drains without sending, and re-confirm can hand off again.
+  async clearServiceDecisionConfirmation(
+    theCase: Case,
+    transaction: Transaction,
+  ): Promise<AppealVerdict[]> {
+    const standingDefendantIds = this.getStandingDefendantIds(theCase)
+    const cleared: AppealVerdict[] = []
+
+    for (const defendantId of standingDefendantIds) {
+      const existing =
+        await this.appealVerdictRepositoryService.findByDefendantIdForUpdate(
+          defendantId,
+          { transaction },
+        )
+
+      if (existing) {
+        if (
+          existing.policeDeliveryAttemptedDate &&
+          !existing.externalPoliceDocumentId
+        ) {
+          throw new BadRequestException(
+            `Appeal verdict for defendant ${defendantId} is already being sent to service and can no longer be corrected`,
+          )
+        }
+
+        // Once LOKE owns the row the police document id stays. Only cancel a
+        // pending send that has not been handed to LOKE yet.
+        const clearPendingSend =
+          !existing.externalPoliceDocumentId && existing.sentToServiceDate
+
+        cleared.push(
+          await this.appealVerdictRepositoryService.update(
+            existing.id,
+            {
+              serviceDecisionConfirmedDate: null,
+              ...(clearPendingSend && { sentToServiceDate: null }),
+            },
+            { transaction },
+          ),
+        )
+      }
+    }
+
+    return cleared
+  }
+
+  private getStandingDefendantIds(theCase: Case): string[] {
     const appealCase = theCase.verdictAppealCase
 
     if (!appealCase) {
@@ -79,10 +386,24 @@ export class AppealVerdictService {
     // id cannot be re-sent to correct it.
     if (appealCase.appealState !== AppealCaseState.COMPLETED) {
       throw new BadRequestException(
-        `Verdict appeal case ${appealCase.id} must be completed before the COA verdict can be sent to service`,
+        `Verdict appeal case ${appealCase.id} must be completed before the COA verdict service decision can be confirmed`,
       )
     }
 
+    const standingDefendantIds = standingVerdictAppellants(appealCase).map(
+      (appellant) => appellant.defendantId,
+    )
+
+    if (standingDefendantIds.length === 0) {
+      throw new BadRequestException(
+        `Verdict appeal case ${appealCase.id} has no standing appellants to confirm`,
+      )
+    }
+
+    return standingDefendantIds
+  }
+
+  private assertCanHandOffToService(theCase: Case, defendantId: string) {
     const rulingFile = theCase.caseFiles?.find(
       (caseFile) =>
         caseFile.category === CaseFileCategory.VERDICT_APPEAL_RULING,
@@ -94,113 +415,72 @@ export class AppealVerdictService {
       )
     }
 
-    // Same parties that may appear on an appeal summons: defendants with a
-    // standing verdict appeal, not every defendant on the indictment.
-    const appealDefendantIds = new Set(
-      standingVerdictAppellants(appealCase).map(
-        (appellant) => appellant.defendantId,
-      ),
-    )
+    const defendant = theCase.defendants?.find((row) => row.id === defendantId)
 
-    const sentToServiceDate = new Date()
-    const created: AppealVerdict[] = []
-
-    for (const defendantId of defendantIds) {
-      if (!appealDefendantIds.has(defendantId)) {
-        throw new BadRequestException(
-          `Defendant ${defendantId} is not a party to verdict appeal case ${appealCase.id}`,
-        )
-      }
-
-      const defendant = theCase.defendants?.find(
-        (row) => row.id === defendantId,
+    if (!defendant) {
+      throw new BadRequestException(
+        `Defendant ${defendantId} was not found on case ${theCase.id}`,
       )
-
-      if (!defendant) {
-        throw new BadRequestException(
-          `Defendant ${defendantId} was not found on case ${theCase.id}`,
-        )
-      }
-
-      if (defendant.noNationalId || !defendant.nationalId) {
-        throw new BadRequestException(
-          `National id is required for defendant ${defendantId} when sending a COA verdict to service`,
-        )
-      }
-
-      const existing =
-        await this.appealVerdictRepositoryService.findByDefendantId(
-          defendantId,
-          { transaction },
-        )
-
-      // Only a successful CreateDocument hand-off owns the row. A prior
-      // attempt that set sentToServiceDate but never got an external id can
-      // be re-queued; deliver is idempotent on externalPoliceDocumentId.
-      if (existing?.externalPoliceDocumentId) {
-        throw new BadRequestException(
-          `Appeal verdict for defendant ${defendantId} has already been sent to service`,
-        )
-      }
-
-      const ready = existing
-        ? await this.appealVerdictRepositoryService.update(
-            existing.id,
-            {
-              serviceRequirement: ServiceRequirement.REQUIRED,
-              sentToServiceDate,
-            },
-            { transaction },
-          )
-        : await this.appealVerdictRepositoryService.create(
-            {
-              caseId: theCase.id,
-              appealCaseId: appealCase.id,
-              defendantId,
-              serviceRequirement: ServiceRequirement.REQUIRED,
-              sentToServiceDate,
-            },
-            { transaction },
-          )
-
-      created.push(ready)
-
-      queueMessagesAfterCommit({
-        type: MessageType.DELIVERY_TO_NATIONAL_COMMISSIONERS_OFFICE_APPEAL_VERDICT,
-        user,
-        caseId: theCase.id,
-        elementId: ready.id,
-      })
     }
 
-    return created
+    if (defendant.noNationalId || !defendant.nationalId) {
+      throw new BadRequestException(
+        `National id is required for defendant ${defendantId} when sending a COA verdict to service`,
+      )
+    }
   }
 
   async deliverAppealVerdictToNationalCommissionersOffice({
     theCase,
     appealVerdict,
     user,
-    transaction,
   }: {
     theCase: Case
     appealVerdict: AppealVerdict
     user: User
-    transaction: Transaction
   }): Promise<DeliverResponse> {
-    const locked = await this.appealVerdictRepositoryService.findByIdForUpdate(
-      appealVerdict.id,
-      { transaction },
-    )
+    // Read and release the row before the S3 download. A later locked re-check
+    // commits policeDeliveryAttemptedDate immediately before LOKE, so this
+    // read must not still be holding the row.
+    const locked = await this.sequelize.transaction(async (readTransaction) => {
+      const row = await this.appealVerdictRepositoryService.findByIdForUpdate(
+        appealVerdict.id,
+        { transaction: readTransaction },
+      )
+
+      if (!row) {
+        throw new NotFoundException(
+          `Appeal verdict ${appealVerdict.id} was not found`,
+        )
+      }
+
+      if (row.externalPoliceDocumentId) {
+        return null
+      }
+
+      // Staff may correct the decision after confirm queues delivery but
+      // before this read. Drain without sending in that case. The re-check
+      // immediately before LOKE commits policeDeliveryAttemptedDate, and a
+      // retry must call LOKE again even if the decision was corrected or
+      // the police id write rolled back.
+      if (
+        !row.policeDeliveryAttemptedDate &&
+        (row.serviceRequirement !== ServiceRequirement.REQUIRED ||
+          !row.sentToServiceDate)
+      ) {
+        this.logger.info(
+          `Skipping COA verdict delivery for appeal verdict ${row.id}: serviceRequirement=${row.serviceRequirement}, sentToServiceDate=${row.sentToServiceDate}`,
+        )
+        return null
+      }
+
+      return row
+    })
 
     if (!locked) {
-      throw new NotFoundException(
-        `Appeal verdict ${appealVerdict.id} was not found`,
-      )
-    }
-
-    if (locked.externalPoliceDocumentId) {
       return { delivered: true }
     }
+    let deliveryAttemptCommitted = false
 
     if (theCase.verdictAppealCase?.appealState !== AppealCaseState.COMPLETED) {
       throw new BadRequestException(
@@ -251,17 +531,69 @@ export class AppealVerdictService {
         theCase.verdictAppealCase?.appealCaseNumber ?? theCase.courtCaseNumber
       const documentName = `Dómur Landsréttar í máli ${appealCaseNumber}`
 
-      const orderByDate = new Date(
-        locked.sentToServiceDate ?? rulingFile.created,
+      // Own transaction, committed before the attempt-date transaction, so
+      // the ancestor read does not sit on a connection through LOKE.
+      const originalAncestorCaseId = await this.sequelize.transaction(
+        (ancestorTransaction) =>
+          this.caseRepositoryService.findOriginalAncestorId(theCase, {
+            transaction: ancestorTransaction,
+          }),
       )
-      orderByDate.setMonth(orderByDate.getMonth() + 2)
-
-      const originalAncestorCaseId =
-        await this.caseRepositoryService.findOriginalAncestorId(theCase, {
-          transaction,
-        })
 
       const policeCaseNumbers = theCase.policeCaseNumbers?.filter(Boolean) ?? []
+
+      // Re-read under the row lock after the S3 download. A correction that
+      // committed in that gap drains the send. Committing the attempt date in
+      // this same transaction means LOKE is only called once a correction can
+      // no longer clear the send stamp. The order-by date comes from this
+      // row, so a reconfirm during the download is the date police receive.
+      const handedOffAt = await this.sequelize.transaction(
+        async (sendTransaction) => {
+          const current =
+            await this.appealVerdictRepositoryService.findByIdForUpdate(
+              locked.id,
+              { transaction: sendTransaction },
+            )
+
+          if (!current || current.externalPoliceDocumentId) {
+            return null
+          }
+
+          if (
+            !current.policeDeliveryAttemptedDate &&
+            (current.serviceRequirement !== ServiceRequirement.REQUIRED ||
+              !current.sentToServiceDate)
+          ) {
+            this.logger.info(
+              `Skipping COA verdict delivery for appeal verdict ${current.id}: serviceRequirement=${current.serviceRequirement}, sentToServiceDate=${current.sentToServiceDate}`,
+            )
+            return null
+          }
+
+          const attemptedAt = current.policeDeliveryAttemptedDate ?? new Date()
+
+          if (!current.policeDeliveryAttemptedDate) {
+            await this.appealVerdictRepositoryService.update(
+              current.id,
+              { policeDeliveryAttemptedDate: attemptedAt },
+              { transaction: sendTransaction },
+            )
+          }
+
+          // Prefer the confirm stamp. A retry keeps that same stamp because a
+          // correction is rejected once the attempt date is set.
+          return current.sentToServiceDate ?? attemptedAt
+        },
+      )
+
+      if (!handedOffAt) {
+        return { delivered: true }
+      }
+
+      deliveryAttemptCommitted = true
+
+      const orderByDate = new Date(handedOffAt)
+      orderByDate.setMonth(orderByDate.getMonth() + 2)
 
       const createdDocument = await this.policeService.createDocument({
         caseId: theCase.id,
@@ -321,19 +653,36 @@ export class AppealVerdictService {
         ],
       })
 
-      await this.appealVerdictRepositoryService.update(
-        locked.id,
-        {
-          ...createdDocument,
-          hash,
-          hashAlgorithm,
-        },
-        { transaction },
+      // Committed on its own. A failure here leaves the attempt date set, so
+      // the retry calls LOKE again and can record the id.
+      await this.sequelize.transaction((writeTransaction) =>
+        this.appealVerdictRepositoryService.update(
+          locked.id,
+          {
+            ...createdDocument,
+            hash,
+            hashAlgorithm,
+          },
+          { transaction: writeTransaction },
+        ),
       )
 
       return { delivered: true }
     } catch (error) {
       if (isFileTooLargeForPolice(error)) {
+        // LOKE rejected the file, so the pre-call attempt date must not keep
+        // leiðrétta from clearing the send stamp. A failed cleanup must retry:
+        // reporting success would leave the date set and block another send.
+        if (deliveryAttemptCommitted) {
+          await this.sequelize.transaction(async (clearTransaction) => {
+            await this.appealVerdictRepositoryService.update(
+              locked.id,
+              { policeDeliveryAttemptedDate: null },
+              { transaction: clearTransaction },
+            )
+          })
+        }
+
         return { delivered: true }
       }
 
@@ -363,6 +712,21 @@ export class AppealVerdictService {
         deliveredToDefenderNationalId: update.deliveredToDefenderNationalId,
         appealDecision: update.appealDecision,
       },
+      { transaction },
+    )
+  }
+
+  // The defendant's own decision from the app. Unlike update, which staff use
+  // before the verdict is sent, this stays open after the police hold the
+  // document and writes nothing but the appeal decision.
+  async updateAppealDecision(
+    appealVerdict: AppealVerdict,
+    update: InternalUpdateAppealVerdictDto,
+    transaction: Transaction,
+  ): Promise<AppealVerdict> {
+    return this.appealVerdictRepositoryService.update(
+      appealVerdict.id,
+      { appealDecision: update.appealDecision },
       { transaction },
     )
   }

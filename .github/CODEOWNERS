@@ -207,6 +207,7 @@ codemagic.yaml                                                                  
 /libs/api/domains/official-journal-of-iceland/                                                                               @island-is/hugsmidjan
 /libs/api/domains/official-journal-of-iceland-application/                                                                   @island-is/hugsmidjan
 /libs/api/domains/farmers/                                                                                                   @island-is/hugsmidjan
+/libs/api/domains/estates/                                                                                                   @island-is/hugsmidjan
 /libs/api/domains/document-provider/                                                                                         @island-is/hugsmidjan @island-is/core
 /libs/api/domains/housing-benefits/                                                                                          @island-is/hugsmidjan
 /libs/api/domains/law-and-order/                                                                                             @island-is/hugsmidjan
@@ -230,6 +231,7 @@ codemagic.yaml                                                                  
 /libs/clients/national-registry/v3/                                                                                          @island-is/hugsmidjan
 /libs/clients/national-registry/v3-applications/                                                                             @island-is/juni
 /libs/clients/district-commissioners-licenses/                                                                               @island-is/hugsmidjan
+/libs/clients/estates/                                                                                                       @island-is/hugsmidjan
 /libs/clients/regulations/                                                                                                   @island-is/hugsmidjan
 /libs/clients/vehicles/                                                                                                      @island-is/hugsmidjan @island-is/stefna
 /libs/clients/vehicles-mileage/                                                                                              @island-is/hugsmidjan
@@ -335,6 +337,7 @@ codemagic.yaml                                                                  
 /libs/api/domains/health-insurance/                                                                                          @island-is/origo
 /libs/api/domains/payment-schedule/                                                                                          @island-is/origo
 /libs/api/domains/customs-general/                                                                                           @island-is/stefna
+/libs/api/domains/customs-calculator/                                                                                        @island-is/stefna
 
 /libs/shared/form-fields/                                                                                                    @island-is/origo @island-is/island-ui
 

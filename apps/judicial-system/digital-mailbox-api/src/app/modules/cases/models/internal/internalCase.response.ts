@@ -39,7 +39,7 @@ interface CourtSession {
   ruling?: string
 }
 
-interface Defendant {
+export interface Defendant {
   id?: string
   nationalId?: string
   name?: string
@@ -57,6 +57,10 @@ interface Defendant {
   requestedDefenderName?: string
   subpoenaType?: SubpoenaType
   verdict?: Verdict
+  appealVerdict?: AppealVerdict
+  requestedAppealDefenderChoice?: DefenderChoice
+  requestedAppealDefenderNationalId?: string
+  requestedAppealDefenderName?: string
   appealDefenderName?: string
   appealDefenderNationalId?: string
   appealDefenderEmail?: string
@@ -65,10 +69,17 @@ interface Defendant {
   isAppealDefenderConfirmed?: boolean
 }
 
-interface CivilClaimant {
+export interface CivilClaimant {
   id?: string
   nationalId?: string
   name?: string
+  hasSpokesperson?: boolean
+  spokespersonIsLawyer?: boolean
+  spokespersonNationalId?: string
+  spokespersonName?: string
+  spokespersonEmail?: string
+  spokespersonPhoneNumber?: string
+  isSpokespersonConfirmed?: boolean
   hasAppealSpokesperson?: boolean
   appealSpokespersonIsLawyer?: boolean
   appealSpokespersonNationalId?: string
@@ -109,9 +120,23 @@ interface Verdict {
   defendantHasRequestedAppeal?: boolean
 }
 
+interface AppealVerdict {
+  id: string
+  created: Date
+  externalPoliceDocumentId?: string
+  serviceStatus?: VerdictServiceStatus
+  serviceRequirement?: ServiceRequirement
+  serviceDate?: Date
+  appealDecision?: VerdictAppealDecision
+  serviceInformationForDefendant?: InformationForDefendant[]
+  appealDate?: Date
+}
+
 interface VerdictAppealCase {
   id?: string
   appealCaseNumber?: string
+  appealRulingDate?: Date
+  appealConclusion?: string
   appealSummonses?: AppealSummons[]
 }
 
@@ -130,7 +155,7 @@ interface AppealSummonsDefendant {
   claims: string
 }
 
-interface AppealSummonsService {
+export interface AppealSummonsService {
   id: string
   created: Date
   defendantId?: string

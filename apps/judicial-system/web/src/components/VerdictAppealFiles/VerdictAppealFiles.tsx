@@ -455,9 +455,7 @@ const VerdictAppealFiles: FC = () => {
             },
             {
               text: 'Eyða',
-              onClick: () => {
-                void handleConfirmDeleteAppealSummons()
-              },
+              onClick: () => handleConfirmDeleteAppealSummons(),
               colorScheme: 'destructive',
               isLoading: isDeletingAppealSummons,
             },
@@ -478,9 +476,7 @@ const VerdictAppealFiles: FC = () => {
             },
             {
               text: 'Staðfesta',
-              onClick: () => {
-                void handleConfirmAppealSummons()
-              },
+              onClick: () => handleConfirmAppealSummons(),
               isLoading: isConfirmingAppealSummons,
             },
           ]}
@@ -501,9 +497,7 @@ const VerdictAppealFiles: FC = () => {
             },
             {
               text: 'Senda til Landsréttar',
-              onClick: () => {
-                void handleSendAppealSummonsToCourtOfAppeals()
-              },
+              onClick: () => handleSendAppealSummonsToCourtOfAppeals(),
               isLoading: isSendingAppealSummonsToCourtOfAppeals,
             },
           ]}
@@ -529,9 +523,7 @@ const VerdictAppealFiles: FC = () => {
             },
             {
               text: 'Senda í birtingu',
-              onClick: () => {
-                void handleSendAppealSummonsToService()
-              },
+              onClick: () => handleSendAppealSummonsToService(),
               isLoading: isSendingAppealSummonsToService,
               isDisabled:
                 selectedServiceRecipientKeys.filter((key) =>

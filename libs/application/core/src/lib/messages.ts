@@ -146,6 +146,11 @@ export const coreMessages = defineMessages({
     defaultMessage: 'Ekki tókst að búa til umsókn af gerðinni: {type}',
     description: 'Failed to create application of type: {type}',
   },
+  alertBannerCloseLabel: {
+    id: 'application.system:alertBanner.closeLabel',
+    defaultMessage: 'Loka',
+    description: 'Close label for alert banners',
+  },
   nationalId: {
     id: 'application.system:nationalId',
     defaultMessage: 'Kennitala',
@@ -195,6 +200,11 @@ export const coreMessages = defineMessages({
     id: 'application.system:tags.requiresAction',
     defaultMessage: 'Krefst aðgerða',
     description: 'Requires action',
+  },
+  tagsExpired: {
+    id: 'application.system:tags.expired',
+    defaultMessage: 'Útrunnin',
+    description: 'Expired status for an application',
   },
   thanks: {
     id: 'application.system:thanks',
@@ -1306,5 +1316,22 @@ export const corePendingActionMessages = defineMessages({
     id: 'application.system:core.pendingAction.whoNeedsToReviewDescription',
     defaultMessage: 'Beðið er eftir samþykki frá eftirfarandi aðilum: {value}',
     description: 'Pending action list up who needs to review description',
+  },
+  applicationExpiredTitle: {
+    id: 'application.system:core.pendingAction.applicationExpired',
+    defaultMessage: 'Umsóknin er útrunnin',
+    description: 'Pending action application expired',
+  },
+  youHadNotApprovedDescription: {
+    id: 'application.system:core.pendingAction.youHadNotApprovedDescription',
+    defaultMessage: 'Þú áttir eftir að samþykkja þessa umsókn',
+    description:
+      'Pending action you had not approved before expiry description',
+  },
+  whoHadNotApprovedDescription: {
+    id: 'application.system:core.pendingAction.whoHadNotApprovedDescription',
+    defaultMessage: 'Eftirfarandi aðilar áttu eftir að samþykkja: {value}',
+    description:
+      'Pending action list up who had not approved before expiry description',
   },
 })
