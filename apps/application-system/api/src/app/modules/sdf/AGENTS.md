@@ -44,6 +44,11 @@ explanations are in [README.md](./README.md); each rule below names its section.
   texts, display values) must use the filtered answers and external data, never
   the raw application. `read: 'all'` or `write: 'all'` sends everything.
 
+- **Copy an application with `toApplicationSnapshot`, never a spread.** The
+  application comes from Sequelize as a model instance, whose attributes live in
+  getters that `{ ...application }` does not copy (`typeId` and `id` come out
+  `undefined`). Specs that use plain objects will not catch this.
+
 ## Actions and events
 
 - **Every action needs `screen`;** `SUBMIT` also needs `event` and must come from

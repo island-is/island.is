@@ -325,10 +325,31 @@ describe('SdfScreenService getScreen — role filtering holds at the render laye
   })
 })
 
+// A Sequelize model keeps its attributes in getters on the prototype, which a
+// spread does not copy; `toJSON` gives them as a plain object.
+const toModelInstance = (plain: Application): Application => {
+  class ModelInstance {
+    constructor(readonly dataValues: Record<string, unknown>) {}
+    toJSON() {
+      return { ...this.dataValues }
+    }
+  }
+  for (const key of Object.keys(plain)) {
+    Object.defineProperty(ModelInstance.prototype, key, {
+      get(this: ModelInstance) {
+        return this.dataValues[key]
+      },
+    })
+  }
+  return new ModelInstance(
+    plain as unknown as Record<string, unknown>,
+  ) as unknown as Application
+}
+
 describe('SdfScreenService — texts and display values are built from what the role may read', () => {
   const user = { nationalId: '111111-3000' } as never
 
-  const buildScenario = () => {
+  const buildScenario = (asModelInstance = false) => {
     const application = {
       id: '00000000-0000-0000-0000-000000000005',
       typeId: ApplicationTypes.EXAMPLE_COMMON_ACTIONS,
@@ -438,7 +459,11 @@ describe('SdfScreenService — texts and display values are built from what the 
       createLoggerStub() as never,
       applicationService as never,
       {
-        findOneByIdAndNationalId: jest.fn().mockResolvedValue(application),
+        findOneByIdAndNationalId: jest
+          .fn()
+          .mockResolvedValue(
+            asModelInstance ? toModelInstance(application) : application,
+          ),
       } as never,
       { createResolver: createResolverMock } as never,
       {} as never,
@@ -453,6 +478,25 @@ describe('SdfScreenService — texts and display values are built from what the 
 
     return { service, application, resolvedFor }
   }
+
+  it('gives the resolver the whole application when it is loaded as a model instance', async () => {
+    const { service, application, resolvedFor } = buildScenario(true)
+
+    await service.getScreen(application.id, 'page', 'is', user)
+    await service.persistAnswersAndAdvance(
+      application.id,
+      { visibleField: 'changed' },
+      'is',
+      user,
+      'page',
+    )
+
+    expect(resolvedFor().length).toBeGreaterThan(0)
+    for (const forApplication of resolvedFor()) {
+      expect(forApplication.typeId).toBe(application.typeId)
+      expect(forApplication.id).toBe(application.id)
+    }
+  })
 
   it('gives the screen texts and the application name only readable data', async () => {
     const { service, application, resolvedFor } = buildScenario()

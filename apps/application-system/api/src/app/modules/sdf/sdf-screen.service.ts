@@ -343,11 +343,13 @@ export class SdfScreenService {
     // Security-critical: filter answers/external data by role before rendering.
     const { answers: filteredAnswers, externalData: filteredExternalData } =
       this.filterDataByRole(application, roleInState)
-    const filteredApplication: ApplicationWithAttachments = {
-      ...application,
+    // A model instance keeps its attributes in getters, which a spread does not
+    // copy, so the copy is taken from its plain snapshot.
+    const filteredApplication = {
+      ...toApplicationSnapshot(application),
       answers: filteredAnswers,
       externalData: filteredExternalData,
-    }
+    } as ApplicationWithAttachments
 
     const bffUser = this.buildBffUser(user, locale)
     const screens = convertFormToScreens(
@@ -380,7 +382,11 @@ export class SdfScreenService {
       roleInState,
     )
     return this.i18nResolverService.createResolver(
-      { ...application, answers, externalData } as Application,
+      {
+        ...toApplicationSnapshot(application),
+        answers,
+        externalData,
+      } as Application,
       locale,
     )
   }
