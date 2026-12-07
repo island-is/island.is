@@ -53,7 +53,10 @@ describe('DrivingLicenseClient.getLicenses', () => {
   >
   let smartApi: SmartSolutionsApi
   let featureFlagService: FeatureFlagService
-  let penaltyPointsClient: Pick<PenaltyPointsClientService, 'penaltyPointDetails'>
+  let penaltyPointsClient: Pick<
+    PenaltyPointsClientService,
+    'penaltyPointDetails'
+  >
   let logger: ReturnType<typeof createLogger>
 
   const buildClient = () =>
