@@ -233,6 +233,33 @@ it.each([
   },
 )
 
+it('omits labels but preserves tooltips in the NATIONAL_ID detailed response', () => {
+  const nationalIdField = { ...field, fieldType: FieldTypesEnum.NATIONAL_ID }
+  const { container } = render(
+    <PopulationExamples field={nationalIdField} form={form} />,
+  )
+  fireEvent.click(screen.getByRole('button'))
+  const examples = [...container.querySelectorAll('code')].map((code) =>
+    JSON.parse(code.textContent ?? ''),
+  )
+  expect(examples).toHaveLength(3)
+  const detailedResponse = examples[2]
+  expect(detailedResponse.population.items.length).toBeGreaterThan(0)
+  for (const item of detailedResponse.population.items) {
+    expect(item.displayMetadata).not.toHaveProperty('label')
+    expect(item.value).toHaveProperty('nationalId')
+  }
+  expect(detailedResponse.population.items[0].displayMetadata.tooltip).toEqual({
+    is: 'Nánari upplýsingar um valkostinn.',
+    en: 'More information about this item.',
+  })
+  expect(
+    screen.getByText(
+      /displayMetadata bætir við hjálpartexta \(tooltip\) á íslensku og ensku/,
+    ),
+  ).toBeTruthy()
+})
+
 it('shows FILE upload-slot labels only in the detailed response metadata', () => {
   const fileField = { ...field, fieldType: FieldTypesEnum.FILE }
   const options = getPreviewPopulationOptions({
@@ -251,14 +278,15 @@ it('shows FILE upload-slot labels only in the detailed response metadata', () =>
     <PopulationExamples field={fileField} form={form} />,
   )
   fireEvent.click(screen.getByRole('button'))
-  expect(screen.getByText('Response body: Einfalt svar')).toBeTruthy()
-  expect(screen.getByText('Response body: Ítarlegra svar')).toBeTruthy()
+  expect(screen.queryByText('Response body: Einfalt svar')).toBeNull()
+  expect(screen.queryByText('Response body: Ítarlegra svar')).toBeNull()
+  expect(screen.getByText('Response body')).toBeTruthy()
   const examples = [...container.querySelectorAll('code')].map((code) =>
     JSON.parse(code.textContent ?? ''),
   )
-  expect(examples).toHaveLength(3)
-  expect(JSON.stringify(examples[1])).not.toContain('displayMetadata')
-  expect(examples[2]).toEqual(getPopulationExamples(fileField, form).response)
+  expect(examples).toHaveLength(2)
+  expect(examples[0]).toEqual(getPopulationExamples(fileField, form).request)
+  expect(examples[1]).toEqual(getPopulationExamples(fileField, form).response)
 })
 
 it.each([
@@ -325,8 +353,9 @@ it.each([
     )
     fireEvent.click(screen.getByRole('button'))
     expect(screen.getByText('Request body:')).toBeTruthy()
-    expect(screen.getByText('Response body: Einfalt svar')).toBeTruthy()
+    expect(screen.queryByText('Response body: Einfalt svar')).toBeNull()
     expect(screen.queryByText('Response body: Ítarlegra svar')).toBeNull()
+    expect(screen.getByText('Response body')).toBeTruthy()
     const examples = [...container.querySelectorAll('code')].map((code) =>
       JSON.parse(code.textContent ?? ''),
     )
@@ -433,8 +462,6 @@ it('starts collapsed, shows read-only examples on demand, and updates with confi
 
 it.each([
   FieldTypesEnum.EMAIL,
-  FieldTypesEnum.CHECKBOX,
-  FieldTypesEnum.FILE,
   FieldTypesEnum.DROPDOWN_LIST,
   FieldTypesEnum.RADIO_BUTTONS,
 ])(
@@ -459,9 +486,24 @@ it.each([
       expect(examples[2]).toContain('"isSelected": true')
     } else {
       expect(examples[2]).toContain('"displayMetadata"')
-      if (fieldType !== FieldTypesEnum.FILE) {
-        expect(examples[2]).toContain('"tooltip"')
-      }
+      expect(examples[2]).toContain('"tooltip"')
     }
   },
 )
+
+it('shows only the request and detailed response for CHECKBOX', () => {
+  const checkboxField = { ...field, fieldType: FieldTypesEnum.CHECKBOX }
+  const { container } = render(
+    <PopulationExamples field={checkboxField} form={form} />,
+  )
+  fireEvent.click(screen.getByRole('button'))
+
+  expect(screen.queryByText('Response body: Einfalt svar')).toBeNull()
+  expect(screen.queryByText('Response body: Ítarlegra svar')).toBeNull()
+  expect(screen.getByText('Response body')).toBeTruthy()
+  const examples = [...container.querySelectorAll('code')].map((code) =>
+    JSON.parse(code.textContent ?? ''),
+  )
+  const { request, response } = getPopulationExamples(checkboxField, form)
+  expect(examples).toEqual([request, response])
+})

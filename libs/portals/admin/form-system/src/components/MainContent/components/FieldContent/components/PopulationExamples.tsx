@@ -54,13 +54,15 @@ export const getPopulationExamples = (
                 ...option.displayMetadata,
                 tooltip: undefined,
                 subLabel: undefined,
-                ...(field.fieldType === FieldTypesEnum.RADIO_BUTTONS && {
+                ...((field.fieldType === FieldTypesEnum.RADIO_BUTTONS ||
+                  field.fieldType === FieldTypesEnum.NATIONAL_ID) && {
                   label: undefined,
                 }),
                 ...(index === 0 && {
-                  ...(field.fieldType !== FieldTypesEnum.RADIO_BUTTONS && {
-                    label: { is: 'Sýniheiti', en: 'Example label' },
-                  }),
+                  ...(field.fieldType !== FieldTypesEnum.RADIO_BUTTONS &&
+                    field.fieldType !== FieldTypesEnum.NATIONAL_ID && {
+                      label: { is: 'Sýniheiti', en: 'Example label' },
+                    }),
                   ...(field.fieldType === FieldTypesEnum.CHECKBOX && {
                     subLabel: { is: 'Sýniundirtexti', en: 'Example sublabel' },
                   }),
@@ -89,6 +91,11 @@ export const PopulationExamples = ({
 }) => {
   const [expanded, setExpanded] = useState(false)
   const { request, response } = getPopulationExamples(field, form)
+  const showSimpleResponse =
+    field.fieldType !== FieldTypesEnum.CHECKBOX &&
+    field.fieldType !== FieldTypesEnum.FILE
+  const showDetailedResponse =
+    !isRealEstateField(field) && !isVehicleField(field)
   const simpleResponse = {
     population: {
       items: response.population.items.map(({ value }) => ({ value })),
@@ -104,18 +111,13 @@ export const PopulationExamples = ({
       >
         {expanded && (
           <Stack space={2}>
-            <Text variant="small">
-              Þetta eru sýnidæmi, ekki raunveruleg gögn. Tengdir reitir nota
-              tilbúin svör. Í raunverulegri beiðni eru aðeins send svör úr
-              sýnilegum reitum á fyrri skjám. Auðkenni umsóknar og einstaklinga
-              og isTest ráðast af umsókninni.
-            </Text>
             <Stack space={1}>
               <Text variant="small">Request body:</Text>
               <Text variant="small">
                 Beiðnin er send þegar skjárinn opnast. fieldIdentifier auðkennir
                 reitinn sem á að sækja gögn fyrir. fields inniheldur svör úr
-                reitunum sem valdir eru með Tengja, ef einhverjir eru valdir.
+                reitunum sem valdir eru með "Velja reiti af fyrri skjám til að
+                senda svör með beiðni", ef einhverjir eru valdir.
               </Text>
               <Blockquote>
                 <Text variant="small" whiteSpace="preWrap" lineHeight="sm">
@@ -123,27 +125,37 @@ export const PopulationExamples = ({
                 </Text>
               </Blockquote>
             </Stack>
-            <Stack space={1}>
-              <Text variant="small">Response body: Einfalt svar</Text>
-              <Text variant="small">
-                {usesTransientPopulationOptions(field)
-                  ? 'Atriði í svarinu verða valkostir. Aðeins valið svar er vistað. Þetta dæmi sýnir valkostina án sjálfgefins vals eða viðbótarupplýsinga.'
-                  : 'Hvert atriði í svarinu fyllir gildi í þessum reit. Mörg atriði geta birt mörg inntök eða efnisblokkir af sömu tegund, ekki nýjar reitaskilgreiningar. Þetta dæmi sýnir aðeins gildin.'}{' '}
-                Tómur items listi er einnig gilt svar.
-                {isRealEstateField(field) &&
-                  ' Heiti fasteigna eru mynduð úr value.propertyNumber og value.address. Svarið þarf ekki displayMetadata fyrir fasteignir.'}
-                {isVehicleField(field) &&
-                  ' Svarið þarf ekki displayMetadata fyrir ökutæki.'}
-              </Text>
-              <Blockquote>
-                <Text variant="small" whiteSpace="preWrap" lineHeight="sm">
-                  <code>{JSON.stringify(simpleResponse, null, 2)}</code>
-                </Text>
-              </Blockquote>
-            </Stack>
-            {!isRealEstateField(field) && !isVehicleField(field) && (
+            {showSimpleResponse && (
               <Stack space={1}>
-                <Text variant="small">Response body: Ítarlegra svar</Text>
+                <Text variant="small">
+                  {showDetailedResponse
+                    ? 'Response body: Einfalt svar'
+                    : 'Response body'}
+                </Text>
+                <Text variant="small">
+                  {usesTransientPopulationOptions(field)
+                    ? 'Atriði í svarinu verða valkostir. Aðeins valið svar er vistað. Þetta dæmi sýnir valkostina án sjálfgefins vals eða viðbótarupplýsinga.'
+                    : 'Hvert atriði í svarinu fyllir gildi í þessum reit. Mörg atriði geta birt mörg inntök eða efnisblokkir af sömu tegund.'}{' '}
+                  Tómur items listi er einnig gilt svar.
+                  {isRealEstateField(field) &&
+                    ' Heiti fasteigna eru mynduð úr value.propertyNumber og value.address. Svarið þarf ekki displayMetadata fyrir fasteignir.'}
+                  {isVehicleField(field) &&
+                    ' Svarið þarf ekki displayMetadata fyrir ökutæki.'}
+                </Text>
+                <Blockquote>
+                  <Text variant="small" whiteSpace="preWrap" lineHeight="sm">
+                    <code>{JSON.stringify(simpleResponse, null, 2)}</code>
+                  </Text>
+                </Blockquote>
+              </Stack>
+            )}
+            {showDetailedResponse && (
+              <Stack space={1}>
+                <Text variant="small">
+                  {showSimpleResponse
+                    ? 'Response body: Ítarlegra svar'
+                    : 'Response body'}
+                </Text>
                 <Text variant="small">
                   {field.fieldType === FieldTypesEnum.DROPDOWN_LIST
                     ? 'Heiti valkosta eru í value.label. isSelected getur merkt sjálfgefið val. Vistað val hefur forgang yfir sjálfgefið val.'
@@ -153,6 +165,8 @@ export const PopulationExamples = ({
                     ? 'displayMetadata inniheldur heiti gátreits (label), undirtexta (subLabel) og hjálpartexta (tooltip) á íslensku og ensku.'
                     : field.fieldType === FieldTypesEnum.FILE
                     ? 'displayMetadata.label inniheldur heiti upphleðslureits á íslensku og ensku. value.value auðkennir upphleðslureitinn; þjónustan má ekki senda s3Key.'
+                    : field.fieldType === FieldTypesEnum.NATIONAL_ID
+                    ? 'displayMetadata bætir við hjálpartexta (tooltip) á íslensku og ensku.'
                     : supportsFieldTooltip(field.fieldType)
                     ? 'displayMetadata bætir við heiti (label) og hjálpartexta (tooltip) á íslensku og ensku.'
                     : 'displayMetadata bætir við heiti (label) á íslensku og ensku.'}{' '}
