@@ -19,6 +19,7 @@ import {
   flattenNavigation,
   namespaceOf,
   resolveText,
+  toAudienceLabels,
   toPageListRow,
   translationKeyOf,
 } from './utils'
@@ -43,6 +44,9 @@ const pageListProperties = (
   Þýðingarlykill: { rich_text: richText(page.translationKey ?? '') },
   'Feature flags': {
     multi_select: page.featureFlags.map((name) => ({ name })),
+  },
+  Aðgengi: {
+    multi_select: page.audience.map((name) => ({ name })),
   },
 })
 
@@ -126,6 +130,7 @@ export class MyPagesNotionService {
       category: resolveText(item.categoryName, translations),
       translationKey: translationKeyOf(item.name),
       featureFlags: item.featureFlags,
+      audience: toAudienceLabels(item.audience),
     }))
 
     const rows: PageListRow[] = (

@@ -6,6 +6,7 @@ import {
   ChangeType,
   DesiredPage,
   FlatNavigationItem,
+  NavigationAudience,
   NavigationName,
   NavigationNode,
   PageListRow,
@@ -32,6 +33,7 @@ const collectNavigationItems = (
         categoryName: category,
         depth,
         featureFlags: node.featureFlags ?? [],
+        audience: node.audience ?? [],
       })
     }
     collectNavigationItems(node.children ?? [], depth + 1, category, items)
@@ -69,6 +71,14 @@ export const namespaceOf = (id: string): string => {
   return separator === -1 ? id : id.slice(0, separator)
 }
 
+const audienceLabels: Record<NavigationAudience, string> = {
+  person: 'Einstaklingur',
+  company: 'Fyrirtæki',
+}
+
+export const toAudienceLabels = (audience: NavigationAudience[]): string[] =>
+  audience.map((value) => audienceLabels[value]).sort()
+
 export const eventId = (
   runDate: string,
   type: ChangeType,
@@ -92,7 +102,7 @@ const readSelect = (property: NotionProperty | undefined): string =>
 const readMultiSelect = (property: NotionProperty | undefined): string[] =>
   (property?.multi_select ?? []).map((option) => option.name).sort()
 
-const flagsText = (flags: string[]): string => flags.join(', ')
+const listText = (values: string[]): string => values.join(', ')
 
 export const toPageListRow = (page: NotionPage): PageListRow => {
   const { properties } = page
@@ -106,6 +116,7 @@ export const toPageListRow = (page: NotionPage): PageListRow => {
       readSelect(properties['Staða']) === 'Fjarlægt' ? 'Fjarlægt' : 'Virk',
     translationKey: translationKey === '' ? null : translationKey,
     featureFlags: readMultiSelect(properties['Feature flags']),
+    audience: readMultiSelect(properties['Aðgengi']),
   }
 }
 
@@ -183,14 +194,24 @@ export const diffPages = (
             page.label,
           ),
         )
-      if (flagsText(existing.featureFlags) !== flagsText(page.featureFlags))
+      if (listText(existing.featureFlags) !== listText(page.featureFlags))
         events.push(
           event(
             'Breytt',
             page.path,
             `Feature flags breytt: ${page.label}`,
-            flagsText(existing.featureFlags),
-            flagsText(page.featureFlags),
+            listText(existing.featureFlags),
+            listText(page.featureFlags),
+          ),
+        )
+      if (listText(existing.audience) !== listText(page.audience))
+        events.push(
+          event(
+            'Breytt',
+            page.path,
+            `Aðgengi breytt: ${page.label}`,
+            listText(existing.audience),
+            listText(page.audience),
           ),
         )
       const changed =
@@ -224,14 +245,24 @@ export const diffPages = (
             page.label,
           ),
         )
-      if (flagsText(moved.featureFlags) !== flagsText(page.featureFlags))
+      if (listText(moved.featureFlags) !== listText(page.featureFlags))
         events.push(
           event(
             'Breytt',
             page.path,
             `Feature flags breytt: ${page.label}`,
-            flagsText(moved.featureFlags),
-            flagsText(page.featureFlags),
+            listText(moved.featureFlags),
+            listText(page.featureFlags),
+          ),
+        )
+      if (listText(moved.audience) !== listText(page.audience))
+        events.push(
+          event(
+            'Breytt',
+            page.path,
+            `Aðgengi breytt: ${page.label}`,
+            listText(moved.audience),
+            listText(page.audience),
           ),
         )
       writes.push({

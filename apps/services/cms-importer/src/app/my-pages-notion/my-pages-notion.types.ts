@@ -1,11 +1,14 @@
 export type NavigationName = { id: string; defaultMessage: string } | string
 
+export type NavigationAudience = 'person' | 'company'
+
 export interface NavigationNode {
   name: NavigationName
   path?: string
   navHide?: boolean
   external?: boolean
   featureFlags?: string[]
+  audience?: NavigationAudience[]
   children?: NavigationNode[]
 }
 
@@ -15,6 +18,7 @@ export interface FlatNavigationItem {
   categoryName: NavigationName
   depth: number
   featureFlags: string[]
+  audience: NavigationAudience[]
 }
 
 export interface DesiredPage {
@@ -23,6 +27,7 @@ export interface DesiredPage {
   category: string
   translationKey: string | null
   featureFlags: string[]
+  audience: string[]
 }
 
 export interface PageListRow {
@@ -33,6 +38,7 @@ export interface PageListRow {
   status: 'Virk' | 'Fjarlægt'
   translationKey: string | null
   featureFlags: string[]
+  audience: string[]
 }
 
 export type ChangeType =

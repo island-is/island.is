@@ -6,6 +6,7 @@ import {
   exceedsRemovalLimit,
   flattenNavigation,
   resolveText,
+  toAudienceLabels,
   toPageListRow,
 } from './utils'
 
@@ -25,6 +26,18 @@ describe('flattenNavigation', () => {
       ['flagA', 'flagB'],
       [],
     ])
+  })
+
+  it("carries an item's audience, or [] when absent", () => {
+    expect(
+      flattenNavigation({
+        name: 'root',
+        children: [
+          { name: 'Both', path: '/both', audience: ['person', 'company'] },
+          { name: 'None', path: '/none' },
+        ],
+      }).map((item) => item.audience),
+    ).toEqual([['person', 'company'], []])
   })
 
   it('drops hidden, parametrised, external and path-less items but keeps their visible children', () => {
@@ -190,6 +203,38 @@ describe('toPageListRow', () => {
     expect(toPageListRow(page).featureFlags).toEqual(['flagA', 'flagB'])
     expect(toPageListRow(pageWithoutFlags).featureFlags).toEqual([])
   })
+
+  it('reads Aðgengi sorted, and [] when the property is missing', () => {
+    const page: NotionPage = {
+      id: 'p1',
+      properties: {
+        Slóð: { type: 'rich_text', rich_text: [{ plain_text: '/a' }] },
+        Aðgengi: {
+          type: 'multi_select',
+          multi_select: [{ name: 'Fyrirtæki' }, { name: 'Einstaklingur' }],
+        },
+      },
+    }
+    const pageWithoutAudience: NotionPage = {
+      id: 'p1',
+      properties: {
+        Slóð: { type: 'rich_text', rich_text: [{ plain_text: '/a' }] },
+      },
+    }
+
+    expect(toPageListRow(page).audience).toEqual(['Einstaklingur', 'Fyrirtæki'])
+    expect(toPageListRow(pageWithoutAudience).audience).toEqual([])
+  })
+})
+
+describe('toAudienceLabels', () => {
+  it('maps to Notion tags, sorted', () => {
+    expect(toAudienceLabels(['company', 'person'])).toEqual([
+      'Einstaklingur',
+      'Fyrirtæki',
+    ])
+    expect(toAudienceLabels([])).toEqual([])
+  })
 })
 
 describe('diffPages', () => {
@@ -199,6 +244,7 @@ describe('diffPages', () => {
     category: 'Cat',
     translationKey: null,
     featureFlags: [],
+    audience: [],
   }
 
   const row: PageListRow = {
@@ -209,7 +255,88 @@ describe('diffPages', () => {
     status: 'Virk',
     translationKey: null,
     featureFlags: [],
+    audience: [],
   }
+
+  it('updates an audience change with a Breytt event', () => {
+    const rows: PageListRow[] = [{ ...row, audience: ['Einstaklingur'] }]
+    const updated = { ...page, audience: ['Einstaklingur', 'Fyrirtæki'] }
+    const plan = diffPages([updated], rows, RUN_DATE)
+    expect(plan.writes).toEqual([
+      {
+        events: [
+          {
+            id: eventId(
+              RUN_DATE,
+              'Breytt',
+              '/a',
+              'Einstaklingur',
+              'Einstaklingur, Fyrirtæki',
+            ),
+            type: 'Breytt',
+            path: '/a',
+            summary: 'Aðgengi breytt: A',
+            oldValue: 'Einstaklingur',
+            newValue: 'Einstaklingur, Fyrirtæki',
+          },
+        ],
+        row: { kind: 'update', pageId: 'row-a', page: updated, status: 'Virk' },
+      },
+    ])
+  })
+
+  it("writes a Fært and an audience event when a moved page's audience changes", () => {
+    const rows: PageListRow[] = [
+      { ...row, path: '/old', pageId: 'row-old', translationKey: 'sp:key' },
+    ]
+    const movedPage = {
+      ...page,
+      path: '/new',
+      translationKey: 'sp:key',
+      audience: ['Fyrirtæki'],
+    }
+    const plan = diffPages([movedPage], rows, RUN_DATE)
+    expect(plan.writes).toEqual([
+      {
+        events: [
+          {
+            id: eventId(RUN_DATE, 'Fært', '/new', '/old', '/new'),
+            type: 'Fært',
+            path: '/new',
+            summary: 'Fært: A',
+            oldValue: '/old',
+            newValue: '/new',
+          },
+          {
+            id: eventId(RUN_DATE, 'Breytt', '/new', '', 'Fyrirtæki'),
+            type: 'Breytt',
+            path: '/new',
+            summary: 'Aðgengi breytt: A',
+            oldValue: '',
+            newValue: 'Fyrirtæki',
+          },
+        ],
+        row: {
+          kind: 'update',
+          pageId: 'row-old',
+          page: movedPage,
+          status: 'Virk',
+        },
+      },
+    ])
+  })
+
+  it('writes nothing when a non-empty audience is unchanged', () => {
+    const rows: PageListRow[] = [
+      { ...row, audience: ['Einstaklingur', 'Fyrirtæki'] },
+    ]
+    const plan = diffPages(
+      [{ ...page, audience: ['Einstaklingur', 'Fyrirtæki'] }],
+      rows,
+      RUN_DATE,
+    )
+    expect(plan.writes).toEqual([])
+  })
 
   it('updates a feature-flag change with a Breytt event', () => {
     const rows: PageListRow[] = [{ ...row, featureFlags: ['flagA'] }]
