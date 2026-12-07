@@ -215,6 +215,12 @@ export class SdfSelectField {
 
   @Field(() => [String], { nullable: true })
   refetchTargets?: string[]
+
+  @Field(() => [String], { nullable: true })
+  clearOnChange?: string[]
+
+  @Field(() => graphqlTypeJson, { nullable: true })
+  clearOnChangeDefaultValue?: unknown
 }
 
 @ObjectType('SdfSearchField')
@@ -260,6 +266,12 @@ export class SdfSearchField {
 
   @Field(() => [String], { nullable: true })
   refetchTargets?: string[]
+
+  @Field(() => [String], { nullable: true })
+  clearOnChange?: string[]
+
+  @Field(() => graphqlTypeJson, { nullable: true })
+  clearOnChangeDefaultValue?: unknown
 }
 
 @ObjectType('SdfDataTableInput')
@@ -468,6 +480,12 @@ export class SdfDateField {
 
   @Field(() => graphqlTypeJson, { nullable: true })
   clientShowWhen?: Record<string, unknown> | string | number | boolean | null
+
+  @Field(() => [String], { nullable: true })
+  clearOnChange?: string[]
+
+  @Field(() => graphqlTypeJson, { nullable: true })
+  clearOnChangeDefaultValue?: unknown
 }
 
 @ObjectType('SdfFileUploadField')

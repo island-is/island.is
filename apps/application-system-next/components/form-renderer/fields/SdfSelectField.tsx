@@ -5,6 +5,7 @@ import {
   getSdfFieldMargins,
 } from '../../sdfLayoutTokens'
 import type { FieldRendererProps } from '../types'
+import { clearDependentAnswers } from '../utils'
 
 const getSelectedOptions = (
   options: Array<{ label: string; value: string }>,
@@ -23,6 +24,7 @@ export const SdfSelectField = ({
   currentValue,
   error,
   handleChange,
+  onAnswerChange,
   dispatch,
 }: FieldRendererProps) => {
   const options =
@@ -54,6 +56,7 @@ export const SdfSelectField = ({
                 ? selectedOptions.map((opt) => opt.value)
                 : (selectedOptions as Option<string> | null)?.value,
             )
+            clearDependentAnswers(component, onAnswerChange)
             // Fire a screen-rebuild REFETCH when the select either needs new
             // template-API data (`onSelectRefetchTemplateApis`) or only needs
             // dependent fields re-resolved against the new answer

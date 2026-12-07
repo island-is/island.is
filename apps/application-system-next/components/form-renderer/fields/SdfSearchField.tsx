@@ -6,13 +6,18 @@ import {
   getSdfFieldMargins,
 } from '../../sdfLayoutTokens'
 import type { FieldRendererProps } from '../types'
-import { getObjectAnswer, getStringAnswerValue } from '../utils'
+import {
+  clearDependentAnswers,
+  getObjectAnswer,
+  getStringAnswerValue,
+} from '../utils'
 
 export const SdfSearchField = ({
   component,
   currentValue,
   error,
   handleChange,
+  onAnswerChange,
   dispatch,
   pendingRefetchTargets,
 }: FieldRendererProps) => {
@@ -78,6 +83,7 @@ export const SdfSearchField = ({
             // it run would send that answer and overwrite this selection.
             clearPendingSearch()
             publishAnswer(nextValue)
+            clearDependentAnswers(component, onAnswerChange)
             if (component.onSelectRefetchTemplateApis?.length && dispatch) {
               void dispatch(
                 'REFETCH',

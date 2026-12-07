@@ -150,6 +150,19 @@ export class ComponentDto {
 
   @ApiPropertyOptional({
     description:
+      'Answer ids the client resets when this field changes (select, search and date fields).',
+    type: [String],
+  })
+  clearOnChange?: string[]
+
+  @ApiPropertyOptional({
+    description:
+      'Value the client resets the `clearOnChange` answers to. The client uses an empty string when omitted.',
+  })
+  clearOnChangeDefaultValue?: unknown
+
+  @ApiPropertyOptional({
+    description:
       'Template API action to run while searching generic SDF search fields.',
   })
   searchAction?: string

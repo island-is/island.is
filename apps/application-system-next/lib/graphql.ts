@@ -233,6 +233,8 @@ export interface SdfComponentData {
   dataProviders?: { id: string; title: string; subTitle?: string }[]
   onSelectRefetchTemplateApis?: string[]
   refetchTargets?: string[]
+  clearOnChange?: string[]
+  clearOnChangeDefaultValue?: unknown
   searchAction?: string
   minQueryLength?: number
   informationCardItems?: Array<{ label: string; value: string }>
@@ -340,6 +342,8 @@ export const GET_SCREEN_QUERY = `
             width
             onSelectRefetchTemplateApis
             refetchTargets
+            clearOnChange
+            clearOnChangeDefaultValue
             marginTop
             marginBottom
             clientShowWhen
@@ -356,6 +360,8 @@ export const GET_SCREEN_QUERY = `
             width
             onSelectRefetchTemplateApis
             refetchTargets
+            clearOnChange
+            clearOnChangeDefaultValue
             marginTop
             marginBottom
             clientShowWhen
@@ -431,6 +437,8 @@ export const GET_SCREEN_QUERY = `
             marginTop
             marginBottom
             clientShowWhen
+            clearOnChange
+            clearOnChangeDefaultValue
           }
           ... on SdfFileUploadField {
             id
@@ -769,12 +777,12 @@ export const EXECUTE_ACTION_MUTATION = `
         components {
           __typename
           ... on SdfTextField { id label placeholder required disabled maxLength inputVariant textareaRows inputBackgroundColor readOnly rightAlign textFormat textSuffix showMaxLength thousandSeparator allowNegative textNumberMin textNumberMax textStep defaultValue width marginTop marginBottom clientShowWhen }
-          ... on SdfSelectField { id label placeholder required disabled isMulti options { label value } width onSelectRefetchTemplateApis refetchTargets marginTop marginBottom clientShowWhen }
-          ... on SdfSearchField { id label placeholder required disabled options { label value } searchAction minQueryLength width onSelectRefetchTemplateApis refetchTargets marginTop marginBottom clientShowWhen }
+          ... on SdfSelectField { id label placeholder required disabled isMulti options { label value } width onSelectRefetchTemplateApis refetchTargets clearOnChange clearOnChangeDefaultValue marginTop marginBottom clientShowWhen }
+          ... on SdfSearchField { id label placeholder required disabled options { label value } searchAction minQueryLength width onSelectRefetchTemplateApis refetchTargets clearOnChange clearOnChangeDefaultValue marginTop marginBottom clientShowWhen }
           ... on SdfDataTableField { id label header rows { id cells expandable { rows { id label cells hasCheckbox checkboxKey inputs { key label type min max format suffix } payload defaultValues } } } marginTop marginBottom clientShowWhen }
           ... on SdfRadioField { id label required disabled options { label value } width marginTop marginBottom clientShowWhen }
           ... on SdfCheckboxField { id label description required disabled options { label value } width strong large spacing checkboxBackgroundColor marginTop marginBottom clientShowWhen }
-          ... on SdfDateField { id label placeholder required disabled minDate maxDate width marginTop marginBottom clientShowWhen }
+          ... on SdfDateField { id label placeholder required disabled minDate maxDate width marginTop marginBottom clientShowWhen clearOnChange clearOnChangeDefaultValue }
           ... on SdfFileUploadField { id label required disabled maxSize accept uploadHeader uploadDescription uploadButtonLabel uploadMultiple totalMaxSize maxFileCount forImageUpload maxSizeErrorText introduction marginTop marginBottom clientShowWhen }
           ... on SdfPhoneField { id label placeholder required disabled defaultValue width enableCountrySelector allowedCountryCodes marginTop marginBottom clientShowWhen }
           ... on SdfNationalIdField { id label required disabled marginTop marginBottom clientShowWhen }

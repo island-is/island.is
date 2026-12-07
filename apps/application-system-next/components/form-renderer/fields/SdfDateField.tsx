@@ -5,12 +5,14 @@ import {
   getSdfFieldMargins,
 } from '../../sdfLayoutTokens'
 import type { FieldRendererProps } from '../types'
+import { clearDependentAnswers } from '../utils'
 
 export const SdfDateField = ({
   component,
   currentValue,
   error,
   handleChange,
+  onAnswerChange,
 }: FieldRendererProps) => (
   <Box {...getSdfFieldMargins(component)}>
     <Box paddingTop={SDF_FIELD_CONTROL_PADDING_TOP}>
@@ -27,7 +29,9 @@ export const SdfDateField = ({
         selected={parseDateAnswer(currentValue)}
         handleChange={(date) => {
           const answer = toDateAnswer(date)
-          if (answer !== undefined) handleChange(answer)
+          if (answer === undefined) return
+          handleChange(answer)
+          clearDependentAnswers(component, onAnswerChange)
         }}
         size="md"
       />

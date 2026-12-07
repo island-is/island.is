@@ -114,6 +114,12 @@ they can hold what the user searched for.
 - **Reading.** The screen is built from the answers and external data the role
   may read: the keys in `read` and `write`, or all of them for `'all'`. Texts that
   are a function of the application get the same filtered view.
+- **Clearing dependent answers (`clearOnChange`).** The server only passes the
+  ids (and `clearOnChangeDefaultValue`) to the client in the component. The
+  client resets those answers when the field changes, to `''` unless a default is
+  given, before it sends the next request, so the server sees the reset values as
+  ordinary changed answers. A function form is resolved against the application.
+  Only select, search and date fields carry it; see "Not supported yet".
 
 ## State changes and events
 
@@ -212,6 +218,9 @@ take them for bugs.
 
 - Some legacy field types and examples cannot be rendered. `LEGACY_EXAMPLES_NOT_SUPPORTED_IN_SDF` in
   `form-parity.spec.ts` of the v2 example template lists the examples.
+- `clearOnChange` works on select, search and date fields only. On any other
+  field type it is accepted by the builder where the field type allows it, but
+  nothing resets the answers it names.
 - A template's `formLoader` is given a feature-flag client without the user, so a
   flag that targets users cannot match, and the template readiness check
   (`isTemplateReady`) is not run for SDF writes.

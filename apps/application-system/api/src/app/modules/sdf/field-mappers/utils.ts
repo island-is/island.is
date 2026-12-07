@@ -1,6 +1,9 @@
 import format from 'date-fns/format'
-import { FieldTypes } from '@island.is/application/types'
-import { resolveFormItemId } from '@island.is/application/core'
+import { Field, FieldTypes } from '@island.is/application/types'
+import {
+  resolveFieldClearOnChange,
+  resolveFormItemId,
+} from '@island.is/application/core'
 import { FieldDef } from '@island.is/application/screen-compiler'
 
 import { ComponentDto } from '../dto/screen.dto'
@@ -65,6 +68,21 @@ export const applyRefetchMetadata = (
   const refetchTargets = raw.refetchTargets
   if (Array.isArray(refetchTargets) && refetchTargets.length > 0) {
     component.refetchTargets = refetchTargets as string[]
+  }
+}
+
+export const applyClearOnChange = (
+  component: ComponentDto,
+  raw: FieldMapperRaw,
+  { application }: FieldMapperContext,
+): void => {
+  const clearOnChange = resolveFieldClearOnChange(
+    { clearOnChange: raw.clearOnChange } as Pick<Field, 'clearOnChange'>,
+    application,
+  )
+  if (clearOnChange?.length) {
+    component.clearOnChange = clearOnChange
+    component.clearOnChangeDefaultValue = raw.clearOnChangeDefaultValue
   }
 }
 

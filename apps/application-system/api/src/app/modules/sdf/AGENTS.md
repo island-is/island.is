@@ -82,6 +82,9 @@ explanations are in [README.md](./README.md); each rule below names its section.
 - **A `formLoader` gets a feature-flag client without the user,** so a flag that
   targets users cannot match, and the template readiness check is not run for SDF
   writes.
+- **`clearOnChange` resets answers on select, search and date fields only,**
+  and the client does the reset (README, "Answer handling"). On any other field
+  type nothing resets them.
 - **Draft progress is not recorded,** and overview items get the applicant, not
   the logged-in user, as the current user.
 - **Some legacy field types and examples cannot be rendered.** Check
