@@ -39,6 +39,7 @@ TR returns.
 | Reason code | Shown to the applicant |
 | --- | --- |
 | `INCOME_PLANS_CLOSED` | TR is not accepting new income plans at the moment |
+| `INCOME_PLAN_SUBMITTED_RECENTLY` | The latest income plan was taken into processing less than 10 days ago |
 | `NOT_RECEIVING_PAYMENTS` | The applicant is not receiving payments from TR |
 | `APPLICANT_TOO_YOUNG` | The applicant has not reached the required age |
 | `UNPROCESSED_INCOME_PLAN_EXISTS` | An income plan is awaiting processing at TR |
