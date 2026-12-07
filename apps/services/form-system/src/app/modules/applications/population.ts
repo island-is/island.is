@@ -32,6 +32,7 @@ const scalarValue = z
       .string()
       .trim()
       .regex(/^[0-9+\-() ]{7,20}$/)
+      .regex(/\d/)
       .optional(),
     number: z.number().finite().optional(),
     checkboxValue: z.boolean().optional(),
@@ -254,7 +255,12 @@ export function parsePopulation(
     fieldType === FieldTypesEnum.ASSETS && assetType === AssetTypes.VEHICLE
       ? 'registrationNumber'
       : requiredKeys[fieldType]
-  const valueKeys = ValueTypeFactory.getKeys(fieldType)
+  const valueKeys = ValueTypeFactory.getKeys(
+    fieldType,
+    fieldType === FieldTypesEnum.ASSETS && assetType === AssetTypes.VEHICLE
+      ? { assetType }
+      : undefined,
+  )
   if (!parsed.success || requiredKey === undefined || !valueKeys) {
     throw new BadGatewayException('Invalid POPULATE response')
   }

@@ -1,7 +1,8 @@
 import { FormSystemField, FormSystemForm } from '@island.is/api/schema'
+import { UpdateFormResponse } from '@island.is/form-system/shared'
 import { beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { toast } from '@island.is/island-ui/core'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { IntlProvider } from 'react-intl'
 import {
@@ -277,9 +278,15 @@ describe('switching to Zendesk', () => {
         },
       },
     })
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'Zendesk' })).toHaveProperty(
+        'disabled',
+        false,
+      ),
+    )
   })
 
-  it('switches immediately when no configured connections would be lost', () => {
+  it('switches immediately when no configured connections would be lost', async () => {
     const { formUpdate } = renderSubmissionUrls({
       fields: [
         {
@@ -299,6 +306,64 @@ describe('switching to Zendesk', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Zendesk' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(formUpdate).toHaveBeenCalledTimes(1)
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'Zendesk' })).toHaveProperty(
+        'disabled',
+        false,
+      ),
+    )
+  })
+
+  it('blocks competing URL and validation changes until the Zendesk transition completes', async () => {
+    const { controlDispatch, formUpdate } = renderSubmissionUrls(
+      { validateEligibility: true },
+      {
+        submissionUrls: ['external', 'other-service'],
+        submissionUrlInput: 'custom-service',
+      },
+    )
+    let finish!: (response: UpdateFormResponse) => void
+    const pending = new Promise<UpdateFormResponse>((resolve) => {
+      finish = resolve
+    })
+    formUpdate.mockReturnValueOnce(pending)
+    fireEvent.click(screen.getByRole('radio', { name: 'Zendesk' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+
+    const otherUrl = screen.getByRole('radio', { name: 'other-service' })
+    const customUrl = screen.getByRole('radio', { name: 'custom-service' })
+    expect(otherUrl).toHaveProperty('disabled', true)
+    expect(customUrl).toHaveProperty('disabled', true)
+    expect(
+      screen.getByRole('checkbox', { name: 'Use Validate' }),
+    ).toHaveProperty('disabled', true)
+    expect(screen.getByRole('radio', { name: 'Zendesk' })).toHaveProperty(
+      'disabled',
+      true,
+    )
+    otherUrl.click()
+    customUrl.click()
+    expect(formUpdate).toHaveBeenCalledTimes(1)
+    expect(controlDispatch).not.toHaveBeenCalled()
+
+    await act(async () => {
+      finish({})
+      await pending
+    })
+    await waitFor(() => expect(otherUrl).toHaveProperty('disabled', false))
+    expect(controlDispatch).toHaveBeenCalledTimes(1)
+    expect(controlDispatch).toHaveBeenCalledWith({
+      type: 'CHANGE_SUBMISSION_URL',
+      payload: { value: 'zendesk', useValidate: false },
+    })
+    expect(formUpdate).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(otherUrl)
+    expect(controlDispatch).toHaveBeenLastCalledWith({
+      type: 'CHANGE_SUBMISSION_URL',
+      payload: { value: 'other-service' },
+    })
+    expect(formUpdate).toHaveBeenCalledTimes(2)
   })
 
   it.each([false, true])(
@@ -320,6 +385,12 @@ describe('switching to Zendesk', () => {
         )
         expect(controlDispatch).not.toHaveBeenCalled()
         expect(mockMutation).not.toHaveBeenCalled()
+        await waitFor(() =>
+          expect(screen.getByRole('radio', { name: 'Zendesk' })).toHaveProperty(
+            'disabled',
+            false,
+          ),
+        )
       } finally {
         log.mockRestore()
       }

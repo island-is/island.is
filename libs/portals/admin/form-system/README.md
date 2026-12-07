@@ -127,10 +127,15 @@ restore the removed connections or population flags.
 The editor asks for confirmation before switching if any Populate or Validate
 settings or request connections would be removed. Cancelling leaves the form
 unchanged; forms without these connections switch immediately.
+Submission-service choices and validation controls are disabled while the
+Zendesk transition is pending and become available again after success or failure.
 Form updates wait for pending field and screen saves. Saves queued during a
 submission-service change wait for it to finish and omit the removed connection
 settings when Zendesk is active. Field and screen updates also lock the owning
 form while saving, so stale requests cannot restore connections after cleanup.
+Fields are reloaded after the form lock is acquired so name-only edits preserve
+current settings. A failed earlier form request does not cancel later form
+edits, but failed pending field or screen saves still prevent cleanup.
 Application and preview projections disable retained population settings for Zendesk
 forms and repeating multiset fields, without changing the saved form configuration.
 Radio validation uses the resulting effective mode: populated identifiers when
@@ -161,11 +166,15 @@ population options replace the registry list and carry the registration number,
 model, and localized color through the notification mutation; the checkbox explains this in its
 sublabel. In manual-entry mode, population supplies registration numbers, models,
 and localized colors, preserving meaningful saved answers.
+Vehicle population values accept registration, model, and color keys, not
+real-estate keys such as `propertyNumber`.
 ISK_NUMBERBOX fields also support POPULATE and request connections. Their
 preview uses a mock ISK amount while retaining saved amounts, including zero.
 EMAIL, PHONE_NUMBER, and NUMBERBOX fields also support POPULATE and request
 connections. Previews use local sample values and preserve saved answers,
 including numeric zero; cleared values can be populated again.
+Phone population values must contain a digit as well as satisfy the supported
+formatting characters and length; formatting-only strings are rejected.
 RADIO_BUTTONS fields support POPULATE and Tengja connections. Supplied options
 replace the configured list without saving unselected choices. At most one
 option may be the default; a saved selection takes precedence. Preview options

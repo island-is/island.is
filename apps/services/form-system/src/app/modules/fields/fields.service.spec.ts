@@ -83,8 +83,9 @@ describe('FieldsService.update', () => {
     const destroy = jest.fn().mockResolvedValue(1)
     const transaction = { LOCK: { UPDATE: 'UPDATE' } }
     const formModel = { findByPk: jest.fn().mockResolvedValue(form) }
+    const fieldModel = { findByPk: jest.fn().mockResolvedValue(field) }
     const service = Object.assign(Object.create(FieldsService.prototype), {
-      fieldModel: { findByPk: jest.fn().mockResolvedValue(field) },
+      fieldModel,
       screenModel: {
         findByPk: jest.fn().mockResolvedValue({ sectionId: 'section-id' }),
       },
@@ -104,8 +105,69 @@ describe('FieldsService.update', () => {
       destroy,
       transaction,
       formModel,
+      fieldModel,
     }
   }
+
+  it('uses settings read after the form lock for a name-only Zendesk update', async () => {
+    const { service, field, fieldModel, formModel, transaction } = setup(
+      FieldTypesEnum.TEXTBOX,
+      'zendesk',
+    )
+    const stale = {
+      ...field,
+      fieldSettings: {
+        isLarge: false,
+        maxLength: 10,
+        shouldPopulate: true,
+        inputFieldIds: ['previous-field'],
+      },
+    }
+    const current = {
+      ...field,
+      fieldSettings: {
+        isLarge: true,
+        maxLength: 50,
+        shouldPopulate: false,
+        inputFieldIds: [],
+      },
+      save: jest.fn().mockResolvedValue(undefined),
+    }
+    fieldModel.findByPk
+      .mockResolvedValueOnce(stale)
+      .mockResolvedValueOnce(current)
+
+    await service.update(user, field.id, {
+      name: { is: 'Updated name', en: '' },
+    })
+
+    expect(current).toMatchObject({
+      name: { is: 'Updated name', en: '' },
+      fieldSettings: { isLarge: true, maxLength: 50 },
+    })
+    expect(current.fieldSettings).not.toHaveProperty('shouldPopulate')
+    expect(current.fieldSettings).not.toHaveProperty('inputFieldIds')
+    expect(stale.save).not.toHaveBeenCalled()
+    expect(current.save).toHaveBeenCalledWith({ transaction })
+    expect(fieldModel.findByPk).toHaveBeenNthCalledWith(2, field.id, {
+      transaction,
+    })
+    expect(formModel.findByPk.mock.invocationCallOrder[0]).toBeLessThan(
+      fieldModel.findByPk.mock.invocationCallOrder[1],
+    )
+  })
+
+  it('reports a field removed before the locked reload instead of saving its old snapshot', async () => {
+    const { service, field, fieldModel } = setup(
+      FieldTypesEnum.TEXTBOX,
+      'zendesk',
+    )
+    fieldModel.findByPk.mockResolvedValueOnce(field).mockResolvedValueOnce(null)
+    await expect(
+      service.update(user, field.id, { name: { is: 'Updated name', en: '' } }),
+    ).rejects.toThrow(`Field with id '${field.id}' not found`)
+    expect(field.save).not.toHaveBeenCalled()
+  })
 
   it.each(['external', 'zendesk'])(
     'preserves edits without restoring population settings for %s',

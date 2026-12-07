@@ -114,14 +114,13 @@ export class FieldsService {
   ): Promise<void> {
     const isAdmin = user.scope.includes(AdminPortalScope.formSystemAdmin)
 
-    const field = await this.findById(id)
-    const currentFieldType = field.fieldType
+    const initialField = await this.findById(id)
     const newFieldType = updateFieldDto.fieldType
 
-    const screen = await this.screenModel.findByPk(field.screenId)
+    const screen = await this.screenModel.findByPk(initialField.screenId)
     if (!screen) {
       throw new NotFoundException(
-        `Screen with id '${field.screenId}' not found`,
+        `Screen with id '${initialField.screenId}' not found`,
       )
     }
     const section = await this.sectionModel.findByPk(screen.sectionId)
@@ -147,6 +146,12 @@ export class FieldsService {
           `User does not have permission to update field with id '${id}'`,
         )
       }
+
+      const field = await this.fieldModel.findByPk(id, { transaction })
+      if (!field) {
+        throw new NotFoundException(`Field with id '${id}' not found`)
+      }
+      const currentFieldType = field.fieldType
 
       if (
         newFieldType != null &&

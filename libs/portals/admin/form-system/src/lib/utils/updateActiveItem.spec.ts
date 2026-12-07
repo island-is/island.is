@@ -102,7 +102,9 @@ const setup = () => {
 }
 
 describe('submission-service save barrier', () => {
-  afterEach(() => jest.restoreAllMocks())
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
 
   it('drains older field and screen saves and sanitizes snapshots queued during cleanup', async () => {
     const { updateField, save, saveScreen, saveForm, updateForm, queue } =
@@ -127,6 +129,7 @@ describe('submission-service save barrier', () => {
     }
     const screen: FormSystemScreen = {
       id: 'screen',
+      sectionId: 'section',
       shouldValidate: true,
       inputFieldIds: ['old-input'],
     }
@@ -188,6 +191,30 @@ describe('submission-service save barrier', () => {
     expect(queue.submissionServiceUrl).toBe('external')
   })
 
+  it('persists a later form edit after the earlier form request fails', async () => {
+    const { saveForm, updateForm, queue } = setup()
+    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const first = deferredSave()
+    updateForm.mockImplementationOnce(async () => {
+      await first.promise
+      return { data: { updateFormSystemForm: {} } }
+    })
+    try {
+      const failed = expect(saveForm('zendesk')).rejects.toThrow(
+        'Request failed',
+      )
+      const later = saveForm('other-service')
+      await waitFor(() => expect(updateForm).toHaveBeenCalledTimes(1))
+      first.reject(new Error('Request failed'))
+      await Promise.all([failed, later])
+      expect(updateForm).toHaveBeenCalledTimes(2)
+      expect(queue.submissionServiceUrl).toBe('other-service')
+      expect(queue.formSave).toBeUndefined()
+    } finally {
+      log.mockRestore()
+    }
+  })
+
   it('serializes a switch back and restores normal connection saves', async () => {
     const { saveForm, updateForm, saveScreen, updateField } = setup()
     const first = deferredSave()
@@ -199,6 +226,7 @@ describe('submission-service save barrier', () => {
     const back = saveForm('external')
     const screenSave = saveScreen({
       id: 'screen',
+      sectionId: 'section',
       shouldValidate: true,
       inputFieldIds: ['new-input'],
     })
@@ -227,6 +255,7 @@ describe('submission-service save barrier', () => {
     await saveForm('zendesk')
     await saveScreen({
       id: 'screen',
+      sectionId: 'section',
       shouldValidate: true,
       inputFieldIds: ['retained-input'],
     })
@@ -292,7 +321,9 @@ it('preserves the latest screen selections when an earlier save is delayed', asy
 })
 
 describe('full-field save ordering', () => {
-  afterEach(() => jest.restoreAllMocks())
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
 
   it('does not let a delayed translation overwrite a later English edit', async () => {
     const { updateField, save } = setup()

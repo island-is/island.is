@@ -78,6 +78,8 @@ describe('parsePopulation', () => {
   it.each([
     [FieldTypesEnum.EMAIL, { email: 'demo@example.com' }],
     [FieldTypesEnum.PHONE_NUMBER, { phoneNumber: '+3545812345' }],
+    [FieldTypesEnum.PHONE_NUMBER, { phoneNumber: '+354 581-2345' }],
+    [FieldTypesEnum.PHONE_NUMBER, { phoneNumber: '(354) 581-2345' }],
     [FieldTypesEnum.PHONE_NUMBER, { phoneNumber: '5812345' }],
     [FieldTypesEnum.NUMBERBOX, { number: 0 }],
     [FieldTypesEnum.NUMBERBOX, { number: -12.5 }],
@@ -97,6 +99,9 @@ describe('parsePopulation', () => {
     [FieldTypesEnum.PHONE_NUMBER, { phoneNumber: '   ' }],
     [FieldTypesEnum.PHONE_NUMBER, { phoneNumber: '123' }],
     [FieldTypesEnum.PHONE_NUMBER, { phoneNumber: 'not-a-phone-number' }],
+    [FieldTypesEnum.PHONE_NUMBER, { phoneNumber: '-------' }],
+    [FieldTypesEnum.PHONE_NUMBER, { phoneNumber: '+++++++' }],
+    [FieldTypesEnum.PHONE_NUMBER, { phoneNumber: '()()()()' }],
     [FieldTypesEnum.PHONE_NUMBER, { phoneNumber: 5812345 }],
     [FieldTypesEnum.PHONE_NUMBER, { email: 'demo@example.com' }],
     [FieldTypesEnum.NUMBERBOX, {}],
@@ -158,6 +163,7 @@ describe('parsePopulation', () => {
     { model: 'Toyota' },
     { registrationNumber: '  ' },
     { propertyNumber: '1234567' },
+    { registrationNumber: 'AB123', propertyNumber: '1234567' },
   ])('rejects invalid vehicle population values %j', (value) => {
     expect(() =>
       parsePopulation(
@@ -166,6 +172,22 @@ describe('parsePopulation', () => {
         AssetTypes.VEHICLE,
       ),
     ).toThrow(BadGatewayException)
+  })
+
+  it('preserves real-estate population keys', () => {
+    const value = {
+      propertyNumber: '1234567',
+      address: 'Test address',
+      postalCode: '101',
+      municipality: 'Test municipality',
+    }
+    expect(
+      parsePopulation(
+        { items: [{ value }] },
+        FieldTypesEnum.ASSETS,
+        AssetTypes.REAL_ESTATE,
+      ),
+    ).toEqual({ items: [{ value, displayMetadata: {} }] })
   })
 
   it('uses vehicle-shaped local mock data for vehicle assets', () => {

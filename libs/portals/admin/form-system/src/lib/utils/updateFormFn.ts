@@ -102,9 +102,14 @@ export const updateFormFn = async (
   }
   if (!saveQueue) return persist()
 
-  const pendingSaves = [...saveQueue.pending.values(), saveQueue.formSave]
+  const pendingItemSaves = [...saveQueue.pending.values()]
+  const previousFormSave = saveQueue.formSave
   const formSave = (async () => {
-    const results = await Promise.allSettled(pendingSaves)
+    // Earlier form failures must not block later edits; item-save failures do.
+    const [results] = await Promise.all([
+      Promise.allSettled(pendingItemSaves),
+      Promise.allSettled([previousFormSave]),
+    ])
     const failure = results.find((result) => result.status === 'rejected')
     if (failure?.status === 'rejected') throw failure.reason
 
