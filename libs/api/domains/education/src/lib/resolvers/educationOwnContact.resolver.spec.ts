@@ -34,8 +34,8 @@ const setup = () => {
   }
   const logger = { info: jest.fn() }
   const resolver = new EducationOwnContactResolver(
-    (keyInfoClient as unknown) as FriggKeyInfoClientService,
-    (logger as unknown) as Logger,
+    keyInfoClient as unknown as FriggKeyInfoClientService,
+    logger as unknown as Logger,
   )
   return { resolver, keyInfoClient, logger }
 }
@@ -134,7 +134,7 @@ describe('EducationOwnContactResolver', () => {
 
       expect(error).toBeInstanceOf(ProblemError)
       expect(
-        ((error as ProblemError).problem as unknown) as Record<string, unknown>,
+        (error as ProblemError).problem as unknown as Record<string, unknown>,
       ).toMatchObject({ mmsCode: 'VALIDATION', mmsFields: ['phone'] })
     })
   })

@@ -54,7 +54,8 @@ export class EducationOwnContactResolver {
       }
       const problem = toMmsKeyInfoProblem(error)
       if (problem instanceof ProblemError) {
-        const { status, mmsCode } = problem.problem as Partial<MmsKeyInfoProblem>
+        const { status, mmsCode } =
+          problem.problem as Partial<MmsKeyInfoProblem>
         if (mmsCode && NOTHING_TO_SHOW_CODES.includes(mmsCode)) {
           this.logger.info('MMS own contact: nothing to show', {
             status,
