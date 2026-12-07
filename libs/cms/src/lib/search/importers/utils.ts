@@ -262,6 +262,16 @@ export const pruneNonSearchableSliceUnionFields = (
   return slice
 }
 
+// The searchable text of a page's slices
+export const extractStringsFromSlices = (
+  slices: Array<typeof SliceUnion | null | undefined>,
+) =>
+  extractStringsFromObject(
+    slices
+      .filter((slice): slice is typeof SliceUnion => Boolean(slice))
+      .map(pruneNonSearchableSliceUnionFields),
+  )
+
 export const extractChildEntryIds = <T>(rootNode: {
   fields: T
   sys: { id: string }

@@ -5,7 +5,7 @@ import { Entry } from 'contentful'
 import { IProjectPage } from '../../generated/contentfulTypes'
 import { CmsSyncProvider, processSyncDataInput } from '../cmsSync.service'
 import { mapProjectPage } from '../../models/projectPage.model'
-import { extractChildEntryIds } from './utils'
+import { extractChildEntryIds, extractStringsFromSlices } from './utils'
 
 @Injectable()
 export class ProjectPageSyncService implements CmsSyncProvider<IProjectPage> {
@@ -30,11 +30,30 @@ export class ProjectPageSyncService implements CmsSyncProvider<IProjectPage> {
         try {
           const mapped = mapProjectPage(entry)
 
-          const tags = entry.fields?.slug
+          const content = [
+            mapped.subtitle,
+            mapped.intro,
+            extractStringsFromSlices([
+              ...(mapped.content ?? []),
+              ...(mapped.slices ?? []),
+              ...(mapped.bottomSlices ?? []),
+            ]),
+          ]
+            .map((text) => text?.trim())
+            .filter(Boolean)
+            .join(' ')
+
+          const slug = entry.fields?.slug?.trim()
+          const tags = slug
             ? [
                 {
-                  key: entry.fields.slug,
+                  key: slug,
                   type: 'slug',
+                },
+                // Lets a search be filtered by the project, like an organization
+                {
+                  key: slug,
+                  type: 'project',
                 },
               ]
             : []
@@ -51,6 +70,8 @@ export class ProjectPageSyncService implements CmsSyncProvider<IProjectPage> {
           return {
             _id: mapped.id,
             title: mapped.title,
+            content,
+            contentWordCount: content ? content.split(/\s+/).length : 0,
             type: 'webProjectPage',
             response: JSON.stringify({
               ...mapped,

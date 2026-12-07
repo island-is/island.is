@@ -19,6 +19,11 @@ import {
   ElasticsearchIndexLocale,
   getElasticsearchIndex,
 } from '@island.is/content-search-index-manager'
+import {
+  DEFAULT_SEARCHABLE_CONTENT_TYPES,
+  PROJECT_SCOPED_CONTENT_TYPES,
+} from './enums/searchableContentTypes'
+import { SearchableTags } from './enums/searchableTags'
 
 @Injectable()
 export class ContentSearchService {
@@ -71,6 +76,23 @@ export class ContentSearchService {
     }))
   }
 
+  // Project subpages are only search results when the search is filtered by their project
+  private getSearchTypes({ types, tags }: SearcherInput): string[] {
+    const searchTypes: string[] = types?.length
+      ? types
+      : DEFAULT_SEARCHABLE_CONTENT_TYPES
+    const isFilteredByProject = Boolean(
+      tags?.some((tag) => tag.type === SearchableTags.project && tag.key),
+    )
+    if (isFilteredByProject) {
+      return searchTypes
+    }
+    // Types can have a boost appended to them, e.g. 'webArticle^2'
+    return searchTypes.filter(
+      (type) => !PROJECT_SCOPED_CONTENT_TYPES.includes(type.split('^')[0]),
+    )
+  }
+
   async find(input: SearcherInput): Promise<SearchResult> {
     const {
       language,
@@ -88,8 +110,17 @@ export class ContentSearchService {
       sort = [{ popularityScore: { order } }]
     }
 
+    const types = this.getSearchTypes(input)
+
+    // Only project subpages were asked for, without filtering by a project
+    if (!types.length) {
+      return { total: 0, items: [] }
+    }
+
     const query = {
       ...restInput,
+      // Without types the search would also return project subpages
+      types,
       sort,
     }
 
