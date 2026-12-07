@@ -411,15 +411,14 @@ export const inheritanceReportSchema = z.object({
         data: z
           .object({
             description: z.string(),
-            nationalId: z.string().default(''),
+            nationalId: z.string(),
             assetNumber: z.string(),
             propertyValuation: z.string(),
             debtType: z.string(),
-            enabled: z.boolean().optional(),
           })
           .refine(
-            ({ nationalId, enabled }) => {
-              return enabled === false || nationalId === ''
+            ({ nationalId }) => {
+              return nationalId === ''
                 ? true
                 : nationalId && kennitala.isValid(nationalId)
             },
@@ -435,9 +434,7 @@ export const inheritanceReportSchema = z.object({
               propertyValuation,
               assetNumber,
               debtType,
-              enabled,
             }) =>
-              enabled !== false &&
               debtType !== DebtTypes.InsuranceInstitute &&
               [description, nationalId, propertyValuation, debtType].some(
                 (field) => field !== '',
@@ -456,9 +453,7 @@ export const inheritanceReportSchema = z.object({
               propertyValuation,
               assetNumber,
               debtType,
-              enabled,
             }) =>
-              enabled !== false &&
               [description, nationalId, assetNumber, debtType].some(
                 (field) => field !== '',
               )
@@ -475,9 +470,7 @@ export const inheritanceReportSchema = z.object({
               propertyValuation,
               assetNumber,
               debtType,
-              enabled,
             }) =>
-              enabled !== false &&
               [nationalId, propertyValuation, assetNumber, debtType].some(
                 (field) => field !== '',
               )
@@ -494,9 +487,7 @@ export const inheritanceReportSchema = z.object({
               propertyValuation,
               assetNumber,
               debtType,
-              enabled,
             }) =>
-              enabled !== false &&
               [description, nationalId, propertyValuation, assetNumber].some(
                 (field) => field !== '',
               )
