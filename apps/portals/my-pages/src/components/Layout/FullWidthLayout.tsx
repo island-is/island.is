@@ -8,7 +8,6 @@ import {
 } from '@island.is/island-ui/core'
 import {
   GoBack,
-  m,
   ModuleAlertBannerSection,
   SearchPaths,
   TabNavigation,
@@ -26,7 +25,7 @@ import { DocumentsScope } from '@island.is/auth/scopes'
 import cn from 'classnames'
 import { FinancePaths } from '@island.is/portals/my-pages/finance'
 import { useUserInfo } from '@island.is/react-spa/bff'
-import { trimTrailingSlash } from '../ContentBreadcrumbs/ContentBreadcrumbs'
+import { trimTrailingSlash } from '../../utils/trimTrailingSlash'
 
 interface FullWidthLayoutWrapperProps {
   activeParent?: PortalNavigationItem

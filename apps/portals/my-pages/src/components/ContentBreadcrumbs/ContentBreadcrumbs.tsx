@@ -18,6 +18,7 @@ import { theme } from '@island.is/island-ui/theme'
 
 import { isDefined } from '@island.is/shared/utils'
 import { MAIN_NAVIGATION } from '../../lib/masterNavigation'
+import { trimTrailingSlash } from '../../utils/trimTrailingSlash'
 import * as styles from './ContentBreadcrumbs.css'
 interface ContentBreadcrumb {
   name: string | MessageDescriptor
@@ -41,8 +42,6 @@ const parseNavItemName = (
 
   return navItem.name
 }
-
-export const trimTrailingSlash = (path: string) => path.replace(/\/+$/, '')
 
 /**
  * Will explore all paths of the navigation tree
@@ -117,12 +116,21 @@ const ContentBreadcrumbs: FC<React.PropsWithChildren<unknown>> = () => {
   const currentPath = trimTrailingSlash(location.pathname)
   // A landing page can also drop its parent, which only leads back here
   const parentIndex = items[items.length - 1].hideParent ? items.length - 2 : -1
-  const crumbs = items.filter(
+  const filtered = items.filter(
     (item, index) =>
       index === 0 ||
       (index !== parentIndex &&
         (!item.path || trimTrailingSlash(item.path) !== currentPath)),
   )
+
+  const isShown = (item: ContentBreadcrumb) =>
+    isDefined(item.path) && !item.hidden
+  const topLevel = items.slice(1).find(isShown)
+  // Desktop hides the root, so show the top-level parent rather than nothing
+  const crumbs =
+    !isMobile && !filtered.some(isShown) && topLevel
+      ? [items[0], topLevel]
+      : filtered
 
   return (
     <Box

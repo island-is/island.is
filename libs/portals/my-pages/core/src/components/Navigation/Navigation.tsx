@@ -120,6 +120,9 @@ export interface NavigationProps {
    * The menu button has stuck full width, so its row slides out to line up with the open dialog
    */
   isMenuStuck?: boolean
+  /**
+   * Sidebar only: the menu dialog (isMenuDialog) renders a plain title
+   */
   titleLink?: Pick<NavigationItem, 'href' | 'active'>
   items: NavigationItem[]
   baseId: string
