@@ -138,7 +138,7 @@ export const educationModule: PortalModule = {
       element: <EducationOverview />,
     },
     {
-      name: 'Breyta tengiliðaupplýsingum',
+      name: m.educationContactEdit,
       path: EducationPaths.EducationOverviewContactEdit,
       key: KEY_INFO_FLAG,
       enabled:

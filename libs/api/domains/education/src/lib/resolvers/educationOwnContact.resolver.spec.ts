@@ -100,7 +100,7 @@ describe('EducationOwnContactResolver', () => {
     })
   })
 
-  describe('educationUpdateOwnContact', () => {
+  describe('updateEducationOwnContact', () => {
     it('sends both fields, with a missing one as null', async () => {
       const { resolver, keyInfoClient } = setup()
       keyInfoClient.updateOwnContact.mockResolvedValue({
@@ -108,7 +108,7 @@ describe('EducationOwnContactResolver', () => {
         phone: null,
       })
 
-      await resolver.educationUpdateOwnContact(user, { email: 'a@b.is' })
+      await resolver.updateEducationOwnContact(user, { email: 'a@b.is' })
 
       expect(keyInfoClient.updateOwnContact).toHaveBeenCalledWith(user, {
         email: 'a@b.is',
@@ -129,7 +129,7 @@ describe('EducationOwnContactResolver', () => {
       )
 
       const error = await resolver
-        .educationUpdateOwnContact(user, { phone: '123' })
+        .updateEducationOwnContact(user, { phone: '123' })
         .catch((e) => e)
 
       expect(error).toBeInstanceOf(ProblemError)

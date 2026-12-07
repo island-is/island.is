@@ -49,12 +49,25 @@ const ContactForm = ({ stored, saving, save, onDone }: ContactFormProps) => {
   const { formatMessage, lang } = useLocale()
   const [phone, setPhone] = useState(stored.phone)
   const [email, setEmail] = useState(stored.email)
+  const [loaded, setLoaded] = useState(stored)
+
   const [fieldErrors, setFieldErrors] = useState<OwnContactField[]>([])
   const [confirmClear, setConfirmClear] = useState(false)
   const saveButton = useRef<HTMLButtonElement>(null)
 
+  if (stored.phone !== loaded.phone || stored.email !== loaded.email) {
+    if (phone === loaded.phone && email === loaded.email) {
+      setPhone(stored.phone)
+      setEmail(stored.email)
+    }
+    setLoaded(stored)
+  }
+
   const isDirty = phone !== stored.phone || email !== stored.email
   const clearedFields = clearedOwnContactFields(stored, { phone, email })
+
+  const clearFieldError = (field: OwnContactField) =>
+    setFieldErrors((errors) => errors.filter((error) => error !== field))
 
   const handleSubmit = () => {
     if (clearedFields.length > 0) {
@@ -101,7 +114,10 @@ const ContactForm = ({ stored, saving, save, onDone }: ContactFormProps) => {
           label={formatMessage(m.telNumber)}
           value={phone}
           errorMessage={phoneError ? formatMessage(om.phoneInvalid) : undefined}
-          onFormatValueChange={(value?: string) => setPhone(value ?? '')}
+          onFormatValueChange={(value?: string) => {
+            setPhone(value ?? '')
+            clearFieldError('phone')
+          }}
         />
         <Input
           backgroundColor="blue"
@@ -112,7 +128,10 @@ const ContactForm = ({ stored, saving, save, onDone }: ContactFormProps) => {
           value={email}
           hasError={emailError}
           errorMessage={emailError ? formatMessage(om.emailInvalid) : undefined}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => {
+            setEmail(event.target.value)
+            clearFieldError('email')
+          }}
         />
         <Box display="flex" justifyContent="flexEnd" columnGap={2}>
           <Button
@@ -187,7 +206,6 @@ export const ContactEdit = () => {
 
     return (
       <ContactForm
-        key={`${stored.phone}|${stored.email}`}
         stored={stored}
         saving={saving}
         save={save}

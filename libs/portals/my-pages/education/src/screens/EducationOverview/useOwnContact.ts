@@ -3,7 +3,7 @@ import { findProblemInApolloError } from '@island.is/shared/problem'
 import {
   EducationOwnContactDocument,
   useEducationOwnContactQuery,
-  useEducationUpdateOwnContactMutation,
+  useUpdateEducationOwnContactMutation,
 } from './EducationOverview.generated'
 import { toMmsError } from '../PrimarySchool/PrimarySchoolOverview/keyInfo/mmsError'
 
@@ -47,7 +47,7 @@ export const useOwnContact = () => {
   })
 
   const [updateMutation, { loading: saving }] =
-    useEducationUpdateOwnContactMutation({
+    useUpdateEducationOwnContactMutation({
       refetchQueries: [{ query: EducationOwnContactDocument }],
     })
 

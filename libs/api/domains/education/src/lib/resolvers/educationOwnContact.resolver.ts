@@ -9,6 +9,8 @@ import {
   ScopesGuard,
 } from '@island.is/auth-nest-tools'
 import { ApiScope } from '@island.is/auth/scopes'
+import { CodeOwner } from '@island.is/nest/core'
+import { CodeOwners } from '@island.is/shared/constants'
 import {
   FeatureFlag,
   FeatureFlagGuard,
@@ -31,6 +33,7 @@ import {
 @FeatureFlag(Features.isServicePortalPrimarySchoolKeyInfoEnabled)
 @Scopes(ApiScope.education)
 @Resolver()
+@CodeOwner(CodeOwners.Hugsmidjan)
 export class EducationOwnContactResolver {
   constructor(
     private readonly keyInfoClient: FriggKeyInfoClientService,
@@ -69,7 +72,7 @@ export class EducationOwnContactResolver {
   }
 
   @Mutation(() => OwnContact)
-  async educationUpdateOwnContact(
+  async updateEducationOwnContact(
     @CurrentUser() user: User,
     @Args('input') input: UpdateOwnContactInput,
   ): Promise<OwnContact> {

@@ -733,6 +733,10 @@ export const m = defineMessages({
     id: 'service.portal:my-education',
     defaultMessage: 'Mín menntun',
   },
+  educationContactEdit: {
+    id: 'service.portal:education-contact-edit',
+    defaultMessage: 'Breyta tengiliðaupplýsingum',
+  },
   educationDescription: {
     id: 'service.portal:education-description',
     defaultMessage: 'Hér mun birtast námsferill þinn og barnanna þinna',
