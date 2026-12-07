@@ -1,7 +1,6 @@
 import type { ApplicationWithAttachments } from '@island.is/application/types'
 import type { User } from '@island.is/auth-nest-tools'
 import type { Logger } from '@island.is/logging'
-import type { AuditService } from '@island.is/nest/audit'
 import {
   DeliveryStatus,
   employmentCertificateErrors as errors,
@@ -86,8 +85,6 @@ describe('EmploymentCertificateService', () => {
   const warn = jest.fn()
   const error = jest.fn()
   const logger = { info, warn, error } as unknown as Logger
-  const audit = jest.fn()
-  const auditService = { audit } as unknown as AuditService
   const getEligibility = jest.fn()
   const getPreview = jest.fn()
   const submitRequest = jest.fn()
@@ -98,12 +95,7 @@ describe('EmploymentCertificateService', () => {
   } as unknown as EmploymentCertificateClientService
   const createTicket = jest.fn()
   const ticketSender = { createTicket } as EmploymentCertificateTicketSender
-  const service = new EmploymentCertificateService(
-    logger,
-    client,
-    auditService,
-    ticketSender,
-  )
+  const service = new EmploymentCertificateService(logger, client, ticketSender)
   const props = (application = applicationWith()) => ({
     application,
     auth,
@@ -115,8 +107,12 @@ describe('EmploymentCertificateService', () => {
       ...info.mock.calls,
       ...warn.mock.calls,
       ...error.mock.calls,
-      ...audit.mock.calls,
     ])
+
+  const requestedLogs = () =>
+    info.mock.calls.filter(
+      ([message]) => message === 'Employment certificate requested',
+    )
 
   beforeEach(() => {
     jest.resetAllMocks()
@@ -206,7 +202,6 @@ describe('EmploymentCertificateService', () => {
       expect(warn).toHaveBeenCalledTimes(1)
       expect(warn.mock.calls[0][1]).toEqual({
         operation,
-        applicationId: applicationWith().id,
         attempt: 1,
         status: 401,
         code: undefined,
@@ -346,25 +341,14 @@ describe('EmploymentCertificateService', () => {
       expect(getPreview).not.toHaveBeenCalled()
     })
 
-    it('audits and logs the case without the comment', async () => {
+    it('logs the case without the comment', async () => {
       submitRequest.mockResolvedValue(delivered)
 
       await service.submitApplication(
         props(applicationWith({ comment: COMMENT })),
       )
 
-      expect(audit).toHaveBeenCalledWith({
-        auth,
-        action: 'requestEmploymentCertificate',
-        resources: applicationWith().id,
-        meta: {
-          caseId: 'case-1',
-          deliveryStatus: 'sent_to_mailbox',
-          manualProcessing: false,
-        },
-      })
       expect(info).toHaveBeenCalledWith('Employment certificate requested', {
-        applicationId: applicationWith().id,
         caseId: 'case-1',
         deliveryStatus: 'sent_to_mailbox',
         manualProcessing: false,
@@ -372,6 +356,8 @@ describe('EmploymentCertificateService', () => {
       expect(everythingLogged()).not.toContain('Prófunarstofnun D')
       expect(everythingLogged()).not.toContain(FULL_NAME)
       expect(everythingLogged()).not.toContain(EMAIL)
+      // The application controller adds the application ID to every line.
+      expect(everythingLogged()).not.toContain(applicationWith().id)
     })
 
     it('fails with 409 when the history changed, so the applicant can check it again', async () => {
@@ -388,7 +374,7 @@ describe('EmploymentCertificateService', () => {
       })
       expect(submitRequest).toHaveBeenCalledTimes(1)
       expect(createTicket).not.toHaveBeenCalled()
-      expect(audit).not.toHaveBeenCalled()
+      expect(requestedLogs()).toHaveLength(0)
       expect(warn).not.toHaveBeenCalled()
       expect(error).not.toHaveBeenCalled()
     })
@@ -426,7 +412,7 @@ describe('EmploymentCertificateService', () => {
         })
         expect(submitRequest).toHaveBeenCalledTimes(1)
         expect(createTicket).not.toHaveBeenCalled()
-        expect(audit).not.toHaveBeenCalled()
+        expect(requestedLogs()).toHaveLength(0)
       },
     )
 
@@ -514,13 +500,13 @@ describe('EmploymentCertificateService', () => {
       )
     })
 
-    it('never stores manualProcessing, but audits it', async () => {
+    it('never stores manualProcessing, but logs it', async () => {
       submitRequest.mockResolvedValue(manual)
 
       const result = await service.submitApplication(props())
 
       expect(result).not.toHaveProperty('manualProcessing')
-      expect(audit.mock.calls[0][0].meta).toEqual({
+      expect(requestedLogs()[0][1]).toEqual({
         caseId: 'case-1',
         ticketId: 'ticket-1',
         deliveryStatus: DeliveryStatus.PROCESSING,
@@ -597,11 +583,10 @@ describe('EmploymentCertificateService', () => {
         summary: errors.submitFailedSummary,
       })
       expect(createTicket).toHaveBeenCalledTimes(2)
-      expect(audit).not.toHaveBeenCalled()
+      expect(requestedLogs()).toHaveLength(0)
       expect(error).toHaveBeenCalledWith(
         'Employment certificate ticket failed',
         {
-          applicationId: applicationWith().id,
           reason: 'manualProcessing',
           caseId: 'case-1',
           attempt: 2,
@@ -657,14 +642,10 @@ describe('EmploymentCertificateService', () => {
           comment: COMMENT,
         })
         expect(createTicket.mock.calls[0][0]).not.toHaveProperty('caseId')
-        expect(audit).toHaveBeenCalledWith(
-          expect.objectContaining({
-            meta: {
-              ticketId: 'ticket-1',
-              deliveryStatus: DeliveryStatus.PROCESSING,
-            },
-          }),
-        )
+        expect(requestedLogs()[0][1]).toEqual({
+          ticketId: 'ticket-1',
+          deliveryStatus: DeliveryStatus.PROCESSING,
+        })
       },
     )
 
@@ -683,7 +664,7 @@ describe('EmploymentCertificateService', () => {
       createTicket.mockRejectedValue(new TicketCreateError(true))
 
       await expectTemplateApiError(service.submitApplication(props()), 502)
-      expect(audit).not.toHaveBeenCalled()
+      expect(requestedLogs()).toHaveLength(0)
     })
 
     it('skips the ticket in a local run when no sender is configured', async () => {
@@ -698,7 +679,7 @@ describe('EmploymentCertificateService', () => {
       expect(createTicket).toHaveBeenCalledTimes(1)
       expect(warn).toHaveBeenCalledWith(
         'Employment certificate ticket skipped: no sender is configured',
-        expect.objectContaining({ applicationId: applicationWith().id }),
+        expect.objectContaining({ reason: 'manualProcessing', attempt: 1 }),
       )
     })
 

@@ -15,7 +15,6 @@ import {
   isPreviewChanged,
 } from '@island.is/clients/fjs/employment-certificate'
 import type { EmploymentCertificateDeliveryStatus } from '@island.is/clients/fjs/employment-certificate'
-import { AuditService } from '@island.is/nest/audit'
 import { TemplateApiError } from '@island.is/nest/problem'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import type { Logger } from '@island.is/logging'
@@ -84,7 +83,6 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
   constructor(
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
     private readonly client: EmploymentCertificateClientService,
-    private readonly auditService: AuditService,
     @Inject(EMPLOYMENT_CERTIFICATE_TICKET_SENDER)
     private readonly ticketSender: EmploymentCertificateTicketSender,
   ) {
@@ -92,10 +90,9 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
   }
 
   async getEmploymentEligibility({
-    application,
     auth,
   }: TemplateApiModuleActionProps): Promise<EmploymentEligibility> {
-    const eligibility = await this.callApi('eligibility', application.id, () =>
+    const eligibility = await this.callApi('eligibility', () =>
       this.client.getEligibility(auth),
     )
 
@@ -109,12 +106,9 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
   }
 
   async getEmploymentHistoryPreview({
-    application,
     auth,
   }: TemplateApiModuleActionProps): Promise<EmploymentHistoryPreview> {
-    return this.callApi('preview', application.id, () =>
-      this.client.getPreview(auth),
-    )
+    return this.callApi('preview', () => this.client.getPreview(auth))
   }
 
   /**
@@ -136,7 +130,7 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
 
     // One key per application: a retry gets the stored case back instead of
     // creating another one.
-    const submitted = await this.tryApi('submit', application.id, () =>
+    const submitted = await this.tryApi('submit', () =>
       this.client.submitRequest(auth, {
         ...request,
         idempotencyKey: application.id,
@@ -155,7 +149,7 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
       if (!ticketId) {
         throw failure.error
       }
-      return this.accepted(application.id, auth, {
+      return this.accepted({
         ticketId,
         // Staff handle the request by hand.
         deliveryStatus: DeliveryStatus.PROCESSING,
@@ -171,8 +165,6 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
       : undefined
 
     return this.accepted(
-      application.id,
-      auth,
       {
         caseId,
         ...(ticketId ? { ticketId } : {}),
@@ -186,27 +178,15 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
   }
 
   private accepted(
-    applicationId: string,
-    auth: TemplateApiModuleActionProps['auth'],
     result: SubmitApplicationResult,
     manualProcessing?: boolean,
   ): SubmitApplicationResult {
     // `manualProcessing` is logged but never stored: the applicant can read
     // the stored result, and the API says it must not be shown to them. Never
     // the comment: it is free text and can contain personal data.
-    const meta = {
+    this.logger.info('Employment certificate requested', {
       ...result,
       ...(manualProcessing !== undefined ? { manualProcessing } : {}),
-    }
-    this.auditService.audit({
-      auth,
-      action: 'requestEmploymentCertificate',
-      resources: applicationId,
-      meta,
-    })
-    this.logger.info('Employment certificate requested', {
-      applicationId,
-      ...meta,
     })
     return result
   }
@@ -227,7 +207,7 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
   ): Promise<string | undefined> {
     // The institutions' names aren't stored. Without the history, the ticket
     // lists their IDs.
-    const preview = await this.tryApi('ticketPreview', application.id, () =>
+    const preview = await this.tryApi('ticketPreview', () =>
       this.client.getPreview(auth),
     )
     const ticket = getTicket(
@@ -238,7 +218,6 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
       preview.ok ? preview.value : undefined,
     )
     const ids = {
-      applicationId: application.id,
       reason: details.reason,
       ...(details.caseId ? { caseId: details.caseId } : {}),
     }
@@ -292,10 +271,9 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
 
   private async callApi<T>(
     operation: Operation,
-    applicationId: string,
     call: () => Promise<T>,
   ): Promise<T> {
-    const result = await this.tryApi(operation, applicationId, call)
+    const result = await this.tryApi(operation, call)
     if (!result.ok) {
       throw result.failure.error
     }
@@ -311,7 +289,6 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
    */
   private async tryApi<T>(
     operation: Operation,
-    applicationId: string,
     call: () => Promise<T>,
     attempt = 1,
   ): Promise<ApiResult<T>> {
@@ -327,7 +304,6 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
       const isClientError = isUnusableAnswer || isNotConfigured
       const meta = {
         operation,
-        applicationId,
         attempt,
         status: problem?.status,
         code: problem?.code,
@@ -360,7 +336,7 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
       const retryable =
         hadNoAnswer || isUnusableAnswer || (problem?.status ?? 0) >= 500
       if (operation === 'submit' && retryable && attempt === 1) {
-        return this.tryApi(operation, applicationId, call, attempt + 1)
+        return this.tryApi(operation, call, attempt + 1)
       }
 
       return {

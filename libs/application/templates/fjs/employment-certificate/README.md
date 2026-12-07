@@ -99,7 +99,61 @@ Fjársýsla ríkisins' employment-certificate API (v4.0.0), through X-Road once 
 | `submitApplication`           | `POST /employment-history/requests` (`previewVersion`, `institutionIds`, `includeUnion`, `comment?`) | `caseId`, `deliveryStatus` |
 | `submitApplication`, ticket   | `GET /employment-history/preview`, then milli-mála `POST /v1/tickets/create`                         | `ticketId`                 |
 
-`submitApplication` sends the application's ID as the `Idempotency-Key`, so every retry of an application returns the same case. It audits and logs the case ID, ticket ID, delivery status and `manualProcessing`, never the comment. `manualProcessing` isn't stored, because the applicant can read what is stored, and the API says it must never be shown to them.
+`submitApplication` sends the application's ID as the `Idempotency-Key`, so every retry of an application returns the same case. It logs the case ID, ticket ID, delivery status and `manualProcessing`, never the comment. The application controller audits the submit and adds the application ID to every log line. `manualProcessing` isn't stored, because the applicant can read what is stored, and the API says it must never be shown to them.
+
+The calls between the application and the services:
+
+```mermaid
+sequenceDiagram
+    actor Applicant
+    participant Form as Application form
+    participant API as Application-system API
+    participant FJS as Fjársýsla ríkisins' API
+    participant MM as milli-mála (Zendesk)
+
+    Note over Applicant,FJS: Gagnaöflun
+    Applicant->>Form: Confirms the data collection
+    Form->>API: getEmploymentEligibility
+    API->>FJS: GET /employment-history/eligibility
+    FJS-->>API: hasEmploymentHistory
+    alt no history
+        API-->>Form: 400 "Engar upplýsingar fundust" (blocked)
+    else history
+        API-->>Form: eligible
+    end
+
+    Note over Applicant,FJS: Starfsferill (every time the screen opens)
+    Form->>API: getEmploymentHistoryPreview
+    API->>FJS: GET /employment-history/preview
+    FJS-->>API: previewVersion, institutions
+    API-->>Form: history (shown, not stored)
+    Applicant->>Form: Ticks institutions, union, optional comment
+
+    Note over Applicant,MM: Submit
+    Applicant->>Form: Senda umsókn
+    Form->>API: SUBMIT → submitApplication
+    API->>FJS: POST /employment-history/requests (Idempotency-Key = application ID)
+    alt 201/202, manualProcessing: false
+        FJS-->>API: caseId, deliveryStatus
+        API-->>Form: Completed, Processing or Closed
+    else 201/202, manualProcessing: true
+        FJS-->>API: caseId, deliveryStatus
+        API->>FJS: GET /employment-history/preview (institution names)
+        API->>MM: POST /v1/tickets/create (case ID)
+        MM-->>API: ticketId
+        API-->>Form: Completed, Processing or Closed
+    else 5xx or no answer, after one retry with the same key
+        API->>FJS: GET /employment-history/preview (institution names)
+        API->>MM: POST /v1/tickets/create (error, Idempotency-Key)
+        MM-->>API: ticketId
+        API-->>Form: Processing
+    else 409 preview_changed
+        FJS-->>API: 409
+        API-->>Form: Submission failed, "Skoða starfsferil"
+    else other 4xx, or a needed ticket fails twice
+        API-->>Form: Submission failed, "Reyna aftur"
+    end
+```
 
 ### Service desk ticket
 
