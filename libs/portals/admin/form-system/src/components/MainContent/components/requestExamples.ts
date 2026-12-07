@@ -8,6 +8,7 @@ import {
   FieldTypesEnum,
   getEarlierScreens,
   getApplicationValueDisplayMetadata,
+  SectionTypes,
 } from '@island.is/form-system/shared'
 import { getPreviewPopulationOptions } from '@island.is/form-system/ui'
 
@@ -140,7 +141,14 @@ export const getExampleConnectedFields = (
     (form.sections ?? []).filter((section) => section != null),
   )
   const selectedIds = new Set(inputFieldIds)
-  return earlierScreens.flatMap((screen) =>
-    getExampleScreenFields(screen, form, selectedIds),
-  )
+  return earlierScreens
+    .filter(
+      (screen) =>
+        !form.sections?.some(
+          (section) =>
+            section?.id === screen.sectionId &&
+            section.sectionType === SectionTypes.PARTIES,
+        ),
+    )
+    .flatMap((screen) => getExampleScreenFields(screen, form, selectedIds))
 }

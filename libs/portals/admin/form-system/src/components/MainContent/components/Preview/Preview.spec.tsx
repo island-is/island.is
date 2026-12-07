@@ -411,8 +411,10 @@ it('updates inline population when enabled and restores ordinary rendering when 
 
 it('previews populated ISK amounts and preserves edits without external requests', async () => {
   const data = field(FieldTypesEnum.ISK_NUMBERBOX)
+  data.tooltip = { is: 'Currency tooltip' }
   const { requests, rerender } = await renderPreview(data)
   expect(screen.getByDisplayValue('125.000 kr.')).toBeTruthy()
+  expect(screen.getByText('Currency tooltip')).toBeTruthy()
   await act(async () => {
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: '250000' },
@@ -503,6 +505,49 @@ it('preserves saved radio selections instead of the population preview default',
   expect(requests).not.toHaveBeenCalled()
   expect(data.values[0]?.json?.value).toBe('option-2')
 })
+
+it.each([true, false])(
+  'restores radio population selection after toggling population eligibility (saved: %s)',
+  async (hasSavedValue) => {
+    const data = field(FieldTypesEnum.RADIO_BUTTONS)
+    if (hasSavedValue) {
+      data.values = [{ json: { value: 'option-2', label: { en: 'Second' } } }]
+    }
+    const { rerender } = await renderPreview(data)
+    await rerender(data, { populationEnabled: false })
+    await rerender(data, { populationEnabled: true })
+    expect(
+      screen.getByRole('radio', {
+        name: hasSavedValue ? 'Valkostur 2' : 'Valkostur 1',
+      }),
+    ).toHaveProperty('checked', true)
+  },
+)
+
+it.each([
+  { fieldType: FieldTypesEnum.TEXTBOX, json: { text: 'Saved text' } },
+  { fieldType: FieldTypesEnum.CHECKBOX, json: { checkboxValue: true } },
+  { fieldType: FieldTypesEnum.CHECKBOX, json: { checkboxValue: false } },
+])(
+  'preserves saved $fieldType answers without metadata',
+  async ({ fieldType, json }) => {
+    const data = field(fieldType)
+    data.values = [{ json }]
+    const { requests, rerender } = await renderPreview(data)
+    await rerender({ ...data, name: { is: 'Renamed field' } })
+    if (fieldType === FieldTypesEnum.TEXTBOX) {
+      expect(screen.getByRole('textbox')).toHaveProperty('value', json.text)
+    } else {
+      expect(screen.getAllByRole('checkbox')).toHaveLength(1)
+      expect(screen.getByRole('checkbox')).toHaveProperty(
+        'checked',
+        json.checkboxValue,
+      )
+    }
+    expect(requests).not.toHaveBeenCalled()
+    expect(data.values).toEqual([{ json }])
+  },
+)
 
 it.each([
   [FieldTypesEnum.EMAIL, 'demo@example.com', 'edited@example.com'],

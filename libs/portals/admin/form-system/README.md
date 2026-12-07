@@ -83,7 +83,8 @@ section below Tengja shows full-width VALIDATE request, successful response, and
 validation-error response examples with explanations and no copy buttons.
 Requests use current-screen answers followed by selected earlier-screen answers;
 MESSAGE fields are omitted. Example answers and personal/application identifiers
-are fictional and never read saved values. External responses use
+are fictional and never read saved values. Saved PARTIES connections are excluded
+from both VALIDATE and POPULATE requests and their examples. External responses use
 `screenError.hasError`, with localized `title` and `message` for errors, not the
 internal `operationSuccessful` or `screen` response wrappers. The examples remain
 available when validation is unchecked or in read-only mode, without sending requests.
@@ -108,9 +109,10 @@ CHECKBOX examples use `displayMetadata.label`, `displayMetadata.tooltip`, and
 `displayMetadata.subLabel`; their values contain `checkboxValue` and an optional
 stable `value` identifier, not a label.
 DROPDOWN_LIST examples omit `displayMetadata`; option labels are in `value.label`.
-FILE upload-slot titles use `displayMetadata.label`; values contain `s3Key` and an
-optional stable `value` identifier, not a label. Provider-supplied storage keys are
-not allowed. Missing or blank metadata labels use the configured field name.
+FILE upload-slot titles use `displayMetadata.label`; population slot identifiers
+are in `value.value`, not a label. Uploaded answers store storage keys separately
+in `json.s3Key`. Provider-supplied storage keys are not allowed. Missing or blank
+metadata labels use the configured field name.
 Checkbox and file metadata labels are used in the web form, application summaries,
 and PDFs. JSON submissions, notification fields, and the downloadable JSON example
 include `displayMetadata: { label }` beside each checkbox/file answer's `json` only when
@@ -121,11 +123,14 @@ ASSETS / REAL_ESTATE and VEHICLE examples and preview options also omit `display
 Real-estate population-list labels use the property number and address.
 RADIO_BUTTONS examples also use `value.label`, omitting metadata labels while
 retaining the option tooltip in `displayMetadata`.
+NATIONAL_ID detailed examples omit metadata labels while retaining tooltips.
 Local service population mocks follow these same metadata rules.
 Examples remain available when POPULATE is unchecked, disabled, or read-only.
 Examples use full-width blocks: request first, then a values-only response and
-a detailed response with supported metadata or defaults. Real-estate and vehicle fields show
-only the request and values-only response, since a detailed response adds nothing.
+a detailed response with supported metadata or defaults. CHECKBOX and FILE fields
+show only the detailed response. Real-estate and vehicle fields show only the
+values-only response, since a detailed response adds nothing. A single response
+is headed **Response body** without a simple/detailed suffix.
 Each has its own explanation.
 The POPULATE checkbox uses the large variant. For real-estate dropdowns, its
 sublabel explains that

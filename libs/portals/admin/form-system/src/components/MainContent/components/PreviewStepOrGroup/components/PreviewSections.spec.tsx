@@ -154,6 +154,40 @@ it('omits hidden dependent multiset rows and their required errors from the prev
   expect(screen.queryByText('Vantar gildi')).toBeNull()
 })
 
+it('validates populated summary values by their own index', () => {
+  const populated: FormSystemField = {
+    ...field('populated', false, 2),
+    isRequired: true,
+    values: [
+      { json: { text: '' }, displayMetadata: {} },
+      { json: { text: 'Valid later answer' }, displayMetadata: {} },
+    ],
+  }
+  const hasValidationError = jest.fn(
+    (_field: FormSystemField, valueIndex: number) => valueIndex === 0,
+  )
+  render(
+    <PreviewSummary
+      sections={[
+        {
+          id: 'section',
+          sectionType: SectionTypes.INPUT,
+          screens: [
+            { id: 'screen', sectionId: 'section', fields: [populated] },
+          ],
+        },
+      ]}
+      hasValidationError={hasValidationError}
+      onNavigate={jest.fn()}
+    />,
+  )
+  expect(screen.getByText(/populated:0/).textContent).toContain('Vantar gildi')
+  expect(screen.getByText('populated:1').textContent).not.toContain(
+    'Vantar gildi',
+  )
+  expect(hasValidationError).toHaveBeenCalledWith(populated, 1)
+})
+
 it.each([
   { applicantType: ApplicantTypesEnum.INDIVIDUAL, isPhoneRequired: true },
   { applicantType: ApplicantTypesEnum.INDIVIDUAL, isPhoneRequired: false },

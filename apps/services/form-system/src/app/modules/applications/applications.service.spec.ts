@@ -187,13 +187,13 @@ describe('ApplicationsService POPULATE', () => {
         sectionId: 'section',
         identifier: 'current',
         displayOrder: 1,
-        inputFieldIds: ['previous-field'],
+        inputFieldIds: ['previous-field', 'party-field'],
         fields: [
           {
             ...field,
             fieldSettings: {
               ...field.fieldSettings,
-              inputFieldIds: ['previous-field'],
+              inputFieldIds: ['previous-field', 'party-field'],
             },
             values: [
               {
@@ -205,7 +205,28 @@ describe('ApplicationsService POPULATE', () => {
         ],
       }
       mapFormToApplicationDto.mockReturnValue({
-        sections: [{ id: 'section', screens: [previous, current] }],
+        sections: [
+          {
+            id: 'parties',
+            sectionType: SectionTypes.PARTIES,
+            displayOrder: 0,
+            screens: [
+              {
+                id: 'party-screen',
+                sectionId: 'parties',
+                fields: [
+                  {
+                    id: 'party-field',
+                    identifier: 'party-answer',
+                    fieldType: FieldTypesEnum.APPLICANT,
+                    values: [{ order: 0, json: { nationalId: '0101302399' } }],
+                  },
+                ],
+              },
+            ],
+          },
+          { id: 'section', displayOrder: 1, screens: [previous, current] },
+        ],
       })
 
       if (command === NotificationCommands.POPULATE) {
@@ -349,16 +370,28 @@ describe('ApplicationsService POPULATE', () => {
     expect(sendNotification).toHaveBeenCalledTimes(1)
   })
 
-  it.each([0, 1])(
-    'removes surplus cleared national-ID rows when the provider returns %s people',
-    async (count) => {
+  it.each([
+    [FieldTypesEnum.NATIONAL_ID, 0],
+    [FieldTypesEnum.NATIONAL_ID, 1],
+    [FieldTypesEnum.ASSETS, 0],
+    [FieldTypesEnum.ASSETS, 1],
+  ] as const)(
+    'removes surplus cleared %s rows when the provider returns %s entries',
+    async (fieldType, count) => {
+      const json =
+        fieldType === FieldTypesEnum.NATIONAL_ID
+          ? { nationalId: '0101302399', name: 'Test Person' }
+          : { registrationNumber: 'AB123', model: 'Toyota' }
       const { run, rows, transaction, sendNotification } = setup(
         {
           items: Array.from({ length: count }, () => ({
-            value: { nationalId: '0101302399', name: 'Test Person' },
+            value: json,
           })),
         },
-        FieldTypesEnum.NATIONAL_ID,
+        fieldType,
+        ApplicantTypesEnum.INDIVIDUAL,
+        false,
+        AssetTypes.VEHICLE,
       )
       const savedRows = Array.from({ length: 2 }, (_, order) => {
         const row = {
@@ -397,22 +430,36 @@ describe('ApplicationsService POPULATE', () => {
     },
   )
 
-  it('preserves all national-ID rows when any meaningful answer is saved', async () => {
-    const { run, rows, sendNotification } = setup(
-      { items: [] },
-      FieldTypesEnum.NATIONAL_ID,
-    )
-    const destroy = jest.fn()
-    rows.push(
-      { id: 'answered', order: 0, json: { nationalId: '0101302399' }, destroy },
-      { id: 'cleared', order: 1, json: {}, displayMetadata: {}, destroy },
-    )
-    const result = await run()
-    expect(result.screen?.fields?.[0]?.values).toHaveLength(2)
-    expect(rows).toHaveLength(2)
-    expect(destroy).not.toHaveBeenCalled()
-    expect(sendNotification).not.toHaveBeenCalled()
-  })
+  it.each([FieldTypesEnum.NATIONAL_ID, FieldTypesEnum.ASSETS])(
+    'preserves all %s rows when any meaningful answer is saved',
+    async (fieldType) => {
+      const { run, rows, sendNotification } = setup(
+        { items: [] },
+        fieldType,
+        ApplicantTypesEnum.INDIVIDUAL,
+        false,
+        AssetTypes.VEHICLE,
+      )
+      const destroy = jest.fn()
+      rows.push(
+        {
+          id: 'answered',
+          order: 0,
+          json:
+            fieldType === FieldTypesEnum.NATIONAL_ID
+              ? { nationalId: '0101302399' }
+              : { registrationNumber: 'AB123' },
+          destroy,
+        },
+        { id: 'cleared', order: 1, json: {}, displayMetadata: {}, destroy },
+      )
+      const result = await run()
+      expect(result.screen?.fields?.[0]?.values).toHaveLength(2)
+      expect(rows).toHaveLength(2)
+      expect(destroy).not.toHaveBeenCalled()
+      expect(sendNotification).not.toHaveBeenCalled()
+    },
+  )
 
   it('repopulates cleared real estate despite metadata without replacing partial answers', async () => {
     const json = { propertyNumber: '1234567', address: 'First street' }

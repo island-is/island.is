@@ -40,6 +40,14 @@ export const GET_APPLICATION_JSON_SAMPLE = gql`
                 is
                 en
               }
+              tooltip {
+                is
+                en
+              }
+              subLabel {
+                is
+                en
+              }
             }
             json {
               ...Value

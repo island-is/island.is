@@ -131,12 +131,12 @@ const displays: Partial<Record<string, ElementType>> = {
 const SummaryField = ({
   field,
   valueIndex,
-  requiredMissing = false,
+  hasValidationError,
   isMultisetItem = false,
 }: {
   field: FormSystemField
   valueIndex: number
-  requiredMissing?: boolean
+  hasValidationError?: (field: FormSystemField, valueIndex: number) => boolean
   isMultisetItem?: boolean
 }) => {
   const Display = displays[field.fieldType ?? ''] ?? DefaultDisplay
@@ -161,7 +161,7 @@ const SummaryField = ({
           valueIndex={index}
           labelsOnly={field.fieldType === FieldTypesEnum.APPLICANT}
           requiredMissing={
-            requiredMissing ||
+            hasValidationError?.(field, index) ||
             (Boolean(field.isRequired) && hasFieldValueError(field, index))
           }
         />
@@ -244,7 +244,7 @@ export const PreviewSummary = ({
                           key={field.id}
                           field={field}
                           valueIndex={0}
-                          requiredMissing={hasValidationError?.(field, 0)}
+                          hasValidationError={hasValidationError}
                         />
                       ))}
                       {Array.from({ length: itemCount }).map(
@@ -274,10 +274,7 @@ export const PreviewSummary = ({
                                   field={field}
                                   valueIndex={valueIndex}
                                   isMultisetItem
-                                  requiredMissing={hasValidationError?.(
-                                    field,
-                                    valueIndex,
-                                  )}
+                                  hasValidationError={hasValidationError}
                                 />
                               ))}
                           </Box>
@@ -288,7 +285,7 @@ export const PreviewSummary = ({
                           key={field.id}
                           field={field}
                           valueIndex={0}
-                          requiredMissing={hasValidationError?.(field, 0)}
+                          hasValidationError={hasValidationError}
                         />
                       ))}
                     </GridColumn>

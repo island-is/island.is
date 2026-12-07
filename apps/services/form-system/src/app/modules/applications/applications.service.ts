@@ -2088,7 +2088,9 @@ export class ApplicationsService {
       rows = await loadValues(true)
       if (
         hasSavedValues(rows) ||
-        (!entries.length && field.fieldType !== FieldTypesEnum.NATIONAL_ID)
+        (!entries.length &&
+          field.fieldType !== FieldTypesEnum.NATIONAL_ID &&
+          !isVehicleField(field))
       ) {
         return rows
       }
@@ -2114,7 +2116,10 @@ export class ApplicationsService {
           )
         }),
       )
-      if (field.fieldType === FieldTypesEnum.NATIONAL_ID) {
+      if (
+        field.fieldType === FieldTypesEnum.NATIONAL_ID ||
+        isVehicleField(field)
+      ) {
         await Promise.all(
           rows.slice(entries.length).map((row) => row.destroy({ transaction })),
         )

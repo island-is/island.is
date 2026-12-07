@@ -317,7 +317,10 @@ export class ApplicationMapper {
     const sections = application.sections ?? []
     const visibleScreenIds = new Set(
       sections
-        .filter((section) => !section.isHidden)
+        .filter(
+          (section) =>
+            !section.isHidden && section.sectionType !== SectionTypes.PARTIES,
+        )
         .flatMap((section) => section.screens ?? [])
         .filter((screen) => !screen.isHidden)
         .map((screen) => screen.id),

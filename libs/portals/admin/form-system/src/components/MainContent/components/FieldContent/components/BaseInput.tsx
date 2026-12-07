@@ -1,5 +1,6 @@
 import { FormSystemField } from '@island.is/api/schema'
 import { FamilyTypes, FieldTypesEnum } from '@island.is/form-system/enums'
+import { supportsPopulation } from '@island.is/form-system/shared'
 import { m } from '@island.is/form-system/ui'
 import {
   AccordionItem,
@@ -49,7 +50,10 @@ export const BaseInput = () => {
     (s) => s && s.id === currentItem.screenId,
   )
   const populationBlocksMultiset = Boolean(
-    currentItem.fieldSettings?.shouldPopulate && !currentItem.isPartOfMultiset,
+    form.submissionServiceUrl !== 'zendesk' &&
+      supportsPopulation(currentItem) &&
+      currentItem.fieldSettings?.shouldPopulate &&
+      !currentItem.isPartOfMultiset,
   )
 
   const hasAssetLookupPermission = fieldTypes?.some(

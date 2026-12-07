@@ -67,10 +67,11 @@ export const Radio = ({
   }, [])
 
   useEffect(() => {
-    if (
-      !populatedOptions ||
-      initializedPopulationOptions.current === populatedOptions
-    ) {
+    if (!populatedOptions) {
+      initializedPopulationOptions.current = undefined
+      return
+    }
+    if (initializedPopulationOptions.current === populatedOptions) {
       return
     }
     initializedPopulationOptions.current = populatedOptions

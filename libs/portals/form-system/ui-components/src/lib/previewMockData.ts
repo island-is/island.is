@@ -184,6 +184,10 @@ export const getPreviewPopulatedField = (
         ? hasPhoneNumberValue(value?.json)
         : field.fieldType === FieldTypesEnum.NUMBERBOX
         ? hasNumberValue(value?.json)
+        : field.fieldType === FieldTypesEnum.TEXTBOX
+        ? Boolean(value?.json?.text?.trim() || value?.displayMetadata)
+        : field.fieldType === FieldTypesEnum.CHECKBOX
+        ? value?.json?.checkboxValue != null || Boolean(value?.displayMetadata)
         : isRealEstateField(field)
         ? hasRealEstateValue(value?.json)
         : isVehicleField(field)

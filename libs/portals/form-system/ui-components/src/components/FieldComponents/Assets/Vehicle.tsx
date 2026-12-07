@@ -228,6 +228,7 @@ export const Vehicle = ({
 
   const [searchLoading, setSearchLoading] = useState(false)
   const vehicleRequestId = useRef(0)
+  const isEditingRegistration = useRef(false)
   // const [searchResult, setSearchResult] = useState<
   //   PublicVehicleSearchQuery['publicVehicleSearch'] | null
   // >(null)
@@ -510,7 +511,9 @@ export const Vehicle = ({
 
   useEffect(() => {
     if (!isPopulated && !shouldFetch) return
-    if (!shouldFetch) {
+    vehicleRequestId.current += 1
+    setSearchLoading(false)
+    if (!shouldFetch && !isEditingRegistration.current) {
       setValue(registrationNumberField, storedRegistration, {
         shouldValidate: true,
       })
@@ -661,6 +664,7 @@ export const Vehicle = ({
               backgroundColor="blue"
               onChange={(e) => {
                 vehicleRequestId.current += 1
+                isEditingRegistration.current = true
                 setSearchLoading(false)
                 const upper = e.target.value.toUpperCase()
                 field.onChange(upper)
@@ -676,6 +680,7 @@ export const Vehicle = ({
                 dispatchAssetValue('', '', toLanguage(''))
               }}
               onBlur={() => {
+                isEditingRegistration.current = false
                 searchPublicVehicle(field.value)
               }}
               placeholder={formatMessage(m.vehiclePlaceholder)}
@@ -703,7 +708,7 @@ export const Vehicle = ({
             defaultValue={getValue(item, 'model', valueIndex) ?? ''}
             rules={{
               required: {
-                value: item?.isRequired ?? false,
+                value: !shouldFetch && (item?.isRequired ?? false),
                 message: formatMessage(m.required),
               },
             }}
@@ -712,7 +717,7 @@ export const Vehicle = ({
                 label={formatMessage(m.model)}
                 name="vehicleModel"
                 value={field.value}
-                required={item?.isRequired ?? false}
+                required={!shouldFetch && (item?.isRequired ?? false)}
                 readOnly
                 backgroundColor="blue"
                 loading={searchLoading}
@@ -731,7 +736,7 @@ export const Vehicle = ({
             defaultValue={getValue(item, 'color', valueIndex)?.[lang] ?? ''}
             rules={{
               required: {
-                value: item?.isRequired ?? false,
+                value: !shouldFetch && (item?.isRequired ?? false),
                 message: formatMessage(m.required),
               },
             }}
@@ -740,7 +745,7 @@ export const Vehicle = ({
                 label={formatMessage(m.color)}
                 name="vehicleColor"
                 value={field.value}
-                required={item?.isRequired ?? false}
+                required={!shouldFetch && (item?.isRequired ?? false)}
                 readOnly
                 backgroundColor="blue"
                 loading={searchLoading}

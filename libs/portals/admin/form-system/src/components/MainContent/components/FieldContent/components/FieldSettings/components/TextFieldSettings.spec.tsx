@@ -155,6 +155,7 @@ const renderSettings = (
   },
   fieldOverrides: Partial<FormSystemField> = {},
   dependencies: FormSystemDependency[] = [],
+  submissionServiceUrl = 'service',
 ) => {
   const controlDispatch = jest.fn()
   const updateActiveItem = jest.fn()
@@ -183,6 +184,7 @@ const renderSettings = (
       },
       form: {
         ...defaults.control.form,
+        submissionServiceUrl,
         fields: [field, otherField],
         dependencies,
         screens: field.screenId
@@ -396,6 +398,34 @@ it('allows an existing conflicting multiset setting to be unchecked without clea
   expect(checkbox).toHaveProperty('checked', false)
   expect(checkbox).toHaveProperty('disabled', true)
 })
+
+it.each([
+  ['TEXTBOX', 'zendesk'],
+  ['BANK_ACCOUNT', 'service'],
+])(
+  'does not block multiset for unavailable Populate on %s / %s',
+  (fieldType, submissionServiceUrl) => {
+    renderSettings(
+      fieldType,
+      false,
+      undefined,
+      false,
+      {},
+      {
+        screenId: 'screen',
+        isPartOfMultiset: false,
+        fieldSettings: { shouldPopulate: true },
+      },
+      [],
+      submissionServiceUrl,
+    )
+    const checkbox = screen.getByRole('checkbox', { name: 'Part of multiset' })
+    expect(checkbox).toHaveProperty('disabled', false)
+    fireEvent.click(checkbox)
+    expect(checkbox).toHaveProperty('checked', true)
+    expect(screen.queryByText(/Slökktu á Populate/)).toBeNull()
+  },
+)
 
 it.each([false, true])(
   'allows multiset checkbox connections unless read-only=%s',

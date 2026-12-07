@@ -11,6 +11,7 @@ import { IntlProvider } from 'react-intl'
 import { Radio } from './Radio'
 import { m } from '../../../lib/messages'
 import * as styles from './Radio.css'
+import { hasFieldValueError } from '../../../lib/hasFieldValueError'
 
 jest.mock('@island.is/localization', () => ({
   useLocale: () => ({
@@ -40,6 +41,23 @@ const populationField: FormSystemField = {
   ],
   values: [{ json: {} }],
 }
+
+it.each([
+  { json: { value: 'first', label: { en: 'First' } }, missing: false },
+  { json: { value: 'not-in-current-options' }, missing: false },
+  { json: { value: '', label: { is: 'Display only' } }, missing: true },
+])(
+  'validates a populated radio answer by identifier: $json',
+  ({ json, missing }) => {
+    expect(
+      hasFieldValueError({
+        ...populationField,
+        isRequired: true,
+        values: [{ json }],
+      }),
+    ).toBe(missing)
+  },
+)
 
 const renderPopulationRadio = async (
   item = populationField,

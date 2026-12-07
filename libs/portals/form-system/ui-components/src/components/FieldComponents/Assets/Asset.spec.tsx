@@ -150,24 +150,28 @@ const ProvidedVehiclesForm = ({
   isDropdown = true,
   isRequired = false,
   dispatch,
+  item,
 }: {
   options?: FormSystemPopulationOption[]
   isDropdown?: boolean
   isRequired?: boolean
   dispatch?: ComponentProps<typeof Vehicle>['dispatch']
+  item?: FormSystemField
 }) => {
   const methods = useForm()
   return (
     <FormProvider {...methods}>
       <Vehicle
-        item={{
-          id: 'vehicle',
-          name: { is: 'Vehicle' },
-          fieldType: FieldTypesEnum.ASSETS,
-          isRequired,
-          fieldSettings: { assetType: 'VEHICLE', isDropdown },
-          values: [{ json: { registrationNumber: 'AB123', model: 'Saved' } }],
-        }}
+        item={
+          item ?? {
+            id: 'vehicle',
+            name: { is: 'Vehicle' },
+            fieldType: FieldTypesEnum.ASSETS,
+            isRequired,
+            fieldSettings: { assetType: 'VEHICLE', isDropdown },
+            values: [{ json: { registrationNumber: 'AB123', model: 'Saved' } }],
+          }
+        }
         populatedOptions={options}
         dispatch={dispatch}
       />
@@ -179,6 +183,19 @@ const ProvidedVehiclesForm = ({
           ).error?.type
         }
       </output>
+      <output data-testid="model-error">
+        {
+          methods.getFieldState('vehicle.0_model', methods.formState).error
+            ?.type
+        }
+      </output>
+      <output data-testid="color-error">
+        {
+          methods.getFieldState('vehicle.0_color', methods.formState).error
+            ?.type
+        }
+      </output>
+      <button onClick={() => methods.trigger()}>Validate</button>
     </FormProvider>
   )
 }
@@ -417,6 +434,139 @@ it('renders populated vehicle rows with their own details and skips unchanged lo
   fireEvent.blur(screen.getByDisplayValue('CD456'))
   expect(mockQuery).not.toHaveBeenCalled()
 })
+
+it('preserves typed registration while cleared populated values synchronize', async () => {
+  const item: FormSystemField = {
+    id: 'vehicle',
+    screenId: 'screen',
+    isPartOfMultiset: false,
+    isRequired: false,
+    name: { is: 'Vehicle' },
+    fieldSettings: { assetType: 'VEHICLE', isDropdown: false },
+    values: [{ json: suppliedVehicles[0].json, displayMetadata: {} }],
+  }
+  const dispatch = jest.fn()
+  const { rerender } = render(
+    <ProvidedVehiclesForm item={item} dispatch={dispatch} />,
+  )
+  await act(async () => {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Vehicle' }), {
+      target: { value: 'cd' },
+    })
+  })
+  const cleared = {
+    ...item,
+    values: [
+      {
+        json: { registrationNumber: '', model: '', color: { is: '', en: '' } },
+        displayMetadata: {},
+      },
+    ],
+  }
+  await act(async () => {
+    rerender(<ProvidedVehiclesForm item={cleared} dispatch={dispatch} />)
+  })
+  expect(screen.getByRole('textbox', { name: 'Vehicle' })).toHaveProperty(
+    'value',
+    'CD',
+  )
+  const derived = screen
+    .getAllByRole('textbox')
+    .filter((input) => input.getAttribute('aria-label') !== 'Vehicle')
+  for (const input of derived) expect(input).toHaveProperty('value', '')
+  expect(dispatch).toHaveBeenLastCalledWith({
+    type: 'SET_ASSET_VALUE',
+    payload: {
+      id: 'vehicle',
+      valueIndex: 0,
+      registrationNumber: '',
+      model: '',
+      color: { is: '', en: '' },
+    },
+  })
+})
+
+it('invalidates a pending lookup when stored populated vehicle values synchronize', async () => {
+  const oldVehicle = {
+    data: { publicVehicleSearch: { permno: 'OLD12', make: 'Old model' } },
+  }
+  let resolve: ((value: typeof oldVehicle) => void) | undefined
+  mockQuery.mockReturnValueOnce(
+    new Promise<typeof oldVehicle>((done) => {
+      resolve = done
+    }),
+  )
+  const dispatch = jest.fn()
+  const { rerender } = render(
+    <ProvidedVehiclesForm isDropdown={false} dispatch={dispatch} />,
+  )
+  fireEvent.change(screen.getByRole('textbox', { name: 'Vehicle' }), {
+    target: { value: 'OLD12' },
+  })
+  fireEvent.blur(screen.getByRole('textbox', { name: 'Vehicle' }))
+  await act(async () => {
+    rerender(
+      <ProvidedVehiclesForm
+        dispatch={dispatch}
+        item={{
+          id: 'vehicle',
+          screenId: 'screen',
+          isPartOfMultiset: false,
+          isRequired: false,
+          name: { is: 'Vehicle' },
+          fieldSettings: { assetType: 'VEHICLE', isDropdown: false },
+          values: [{ json: suppliedVehicles[1].json, displayMetadata: {} }],
+        }}
+      />,
+    )
+  })
+  dispatch.mockClear()
+  await act(async () => {
+    if (!resolve) throw new Error('Missing pending vehicle lookup')
+    resolve(oldVehicle)
+  })
+  expect(screen.getByRole('textbox', { name: 'Vehicle' })).toHaveProperty(
+    'value',
+    'CD456',
+  )
+  expect(screen.getByDisplayValue('Volvo')).toBeTruthy()
+  expect(screen.getByDisplayValue('Grár')).toBeTruthy()
+  expect(screen.queryByTestId('asset-loading')).toBeNull()
+  expect(dispatch).not.toHaveBeenCalled()
+})
+
+it.each([true, false])(
+  'requires vehicle model and color only for manual entry (dropdown: %s)',
+  async (isDropdown) => {
+    const registrationNumber = 'AB123'
+    await act(async () => {
+      render(
+        <ProvidedVehiclesForm
+          item={{
+            id: 'vehicle',
+            screenId: 'screen',
+            isPartOfMultiset: false,
+            name: { is: 'Vehicle' },
+            isRequired: true,
+            fieldSettings: { assetType: 'VEHICLE', isDropdown },
+            values: [{ json: { registrationNumber }, displayMetadata: {} }],
+          }}
+          options={isDropdown ? [{ json: { registrationNumber } }] : undefined}
+        />,
+      )
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Validate' }))
+    })
+    expect(screen.getByTestId('vehicle-error').textContent).toBe('')
+    expect(screen.getByTestId('model-error').textContent).toBe(
+      isDropdown ? '' : 'required',
+    )
+    expect(screen.getByTestId('color-error').textContent).toBe(
+      isDropdown ? '' : 'required',
+    )
+  },
+)
 
 it('cancels regular list loading and pagination when supplied options arrive, restarting when they are removed', async () => {
   const oldList = {

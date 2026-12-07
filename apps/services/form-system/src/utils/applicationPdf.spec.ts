@@ -85,6 +85,37 @@ describe('buildApplicationPdf layout', () => {
   )
 
   it.each([
+    {
+      locale: 'is',
+      label: { is: '  ', en: ' English label ' },
+      expected: 'English label',
+    },
+    {
+      locale: 'en',
+      label: { is: ' Icelandic label ', en: '  ' },
+      expected: 'Icelandic label',
+    },
+  ] as const)(
+    'falls back from whitespace-only metadata translations in $locale',
+    async ({ locale, label, expected }) => {
+      const text = jest.spyOn(PDFDocument.prototype, 'text')
+      await buildApplicationPdf(
+        applicationWithFields([
+          Object.assign(new FieldDto(), {
+            name: { is: 'Configured label', en: 'Configured label' },
+            fieldType: FieldTypesEnum.CHECKBOX,
+            values: [
+              { json: { checkboxValue: true }, displayMetadata: { label } },
+            ],
+          }),
+        ]),
+        locale,
+      )
+      expect(text.mock.calls.map(([value]) => value)).toContain(expected)
+    },
+  )
+
+  it.each([
     { locale: 'is', decimal: '3,14', precise: '1.234,56789' },
     { locale: 'en', decimal: '3.14', precise: '1,234.56789' },
   ] as const)(

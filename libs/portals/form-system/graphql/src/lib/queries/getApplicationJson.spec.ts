@@ -1,11 +1,22 @@
 import { InMemoryCache } from '@apollo/client'
 import { GET_APPLICATION_JSON_SAMPLE } from './getApplicationJson'
 
-it.each(['CHECKBOX', 'FILE'])(
-  'includes populated %s labels in the downloadable JSON query',
+it.each(['CHECKBOX', 'FILE', 'RADIO_BUTTONS'])(
+  'includes supported %s display metadata in the downloadable JSON query',
   (fieldType) => {
     const cache = new InMemoryCache({ addTypename: false })
     const label = { is: 'Heiti', en: 'Label' }
+    const displayMetadata = {
+      label,
+      tooltip:
+        fieldType === 'RADIO_BUTTONS'
+          ? { is: 'Hjálpartexti', en: 'Tooltip' }
+          : null,
+      subLabel:
+        fieldType === 'RADIO_BUTTONS'
+          ? { is: 'Undirtexti', en: 'Sublabel' }
+          : null,
+    }
     const variables = { input: { id: 'form-id' } }
     cache.writeQuery({
       query: GET_APPLICATION_JSON_SAMPLE,
@@ -32,7 +43,7 @@ it.each(['CHECKBOX', 'FILE'])(
                   {
                     order: 0,
                     json: null,
-                    displayMetadata: { label },
+                    displayMetadata,
                   },
                 ],
               },
@@ -47,7 +58,7 @@ it.each(['CHECKBOX', 'FILE'])(
     ).toMatchObject({
       formSystemApplicationJsonSample: {
         jsonSample: {
-          fields: [{ values: [{ displayMetadata: { label } }] }],
+          fields: [{ values: [{ displayMetadata }] }],
         },
       },
     })

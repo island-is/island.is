@@ -1,11 +1,18 @@
 import { expect, it, jest } from '@jest/globals'
 import type { FormSystemField, FormSystemForm } from '@island.is/api/schema'
-import { AssetTypes, FieldTypesEnum } from '@island.is/form-system/shared'
+import {
+  AssetTypes,
+  FieldTypesEnum,
+  SectionTypes,
+} from '@island.is/form-system/shared'
 import { getPreviewPopulationOptions } from '@island.is/form-system/ui'
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { getPopulationExamples, PopulationExamples } from './PopulationExamples'
-import { getExampleScreenFields } from '../../requestExamples'
+import {
+  getExampleConnectedFields,
+  getExampleScreenFields,
+} from '../../requestExamples'
 
 jest.mock('@island.is/form-system/ui', () => ({
   getPreviewPopulationOptions: jest.requireActual<
@@ -427,6 +434,42 @@ it('omits connected fields when no inputs are selected', () => {
     getPopulationExamples({ ...field, fieldSettings: {} }, form).request
       .notification,
   ).not.toHaveProperty('fields')
+})
+
+it('omits saved PARTIES connections from the shared request examples', () => {
+  const partyField = {
+    ...field,
+    id: 'party-field',
+    screenId: 'party-screen',
+    fieldType: FieldTypesEnum.APPLICANT,
+  }
+  const connectedForm = {
+    ...form,
+    sections: [
+      { id: 'parties', sectionType: SectionTypes.PARTIES, displayOrder: -1 },
+      ...(form.sections ?? []),
+    ],
+    screens: [
+      { id: 'party-screen', sectionId: 'parties', displayOrder: 0 },
+      ...(form.screens ?? []),
+    ],
+    fields: [partyField, ...(form.fields ?? [])],
+  }
+  const ids = ['party-field', 'earlier']
+  expect(
+    getExampleConnectedFields('target', ids, connectedForm).map(
+      (input) => input.identifier,
+    ),
+  ).toEqual(['previous-answer'])
+  expect(
+    getPopulationExamples(
+      {
+        ...field,
+        fieldSettings: { ...field.fieldSettings, inputFieldIds: ids },
+      },
+      connectedForm,
+    ).request.notification.fields,
+  ).toHaveLength(1)
 })
 
 it('starts collapsed, shows read-only examples on demand, and updates with configuration', () => {

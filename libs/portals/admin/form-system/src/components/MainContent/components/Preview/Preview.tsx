@@ -178,6 +178,7 @@ export const Preview = ({
           const subLabel = item.fieldSettings?.subLabel?.[lang]
           const tooltip = item.tooltip?.[lang]
           const showTooltip =
+            data.fieldType === FieldTypesEnum.ISK_NUMBERBOX ||
             data.fieldType === FieldTypesEnum.FILE ||
             data.fieldType === FieldTypesEnum.MESSAGE ||
             data.fieldType === FieldTypesEnum.ASSETS
