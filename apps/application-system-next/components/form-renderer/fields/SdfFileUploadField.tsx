@@ -20,7 +20,7 @@ import {
 import { useLocale } from '@island.is/localization'
 import { MalwareScanStatus } from '@island.is/shared/types'
 
-import { useApplicationId } from '../../ApplicationContext'
+import { useApplicationId, useReportFieldBusy } from '../../ApplicationContext'
 import {
   SDF_FIELD_CONTROL_PADDING_TOP,
   getSdfFieldMargins,
@@ -164,6 +164,12 @@ export const SdfFileUploadField = ({
   const initialFiles = toFileAnswerArray(currentValue).map(answerToUploadFile)
 
   const [state, dispatch] = useReducer(fileReducer, initialFiles)
+  // A file stays `uploading` until the transfer, the attachment request and
+  // the malware scan have all finished, so navigation is held back until then.
+  useReportFieldBusy(
+    fieldId,
+    state.some((file) => file.status === 'uploading'),
+  )
   const [uploadError, setUploadError] = useState<string | undefined>()
   const [sumOfFileSizes, setSumOfFileSizes] = useState(0)
   const [sumOfFileCount, setSumOfFileCount] = useState(initialFiles.length)

@@ -18,6 +18,7 @@ import { useLocale, useNamespaces } from '@island.is/localization'
 import * as institutionLogos from '@island.is/application/assets/institution-logos'
 
 import { useFormActions } from '../hooks/useFormActions'
+import { useBusyFields } from '../hooks/useBusyFields'
 import { useDisplayRecompute } from '../hooks/useDisplayRecompute'
 import { FormRenderer } from './FormRenderer'
 import { useHeaderInfo } from './HeaderInfoProvider'
@@ -48,6 +49,12 @@ export const ApplicationShell = ({
     dispatch,
     goToScreen,
   } = useFormActions(applicationId, initialScreen)
+
+  // `isPending` only covers actions. A busy field, such as a file upload, is
+  // not an action, but leaving the screen or continuing before it finishes
+  // would drop what it is still working on.
+  const { hasBusyField, setFieldBusy } = useBusyFields()
+  const isNavigationBlocked = isPending || hasBusyField
 
   // The back button label is the only client-rendered text on the form shell
   // (the action buttons carry server-resolved `btn.text`), so it needs the
@@ -100,7 +107,10 @@ export const ApplicationShell = ({
   ])
 
   return (
-    <ApplicationContextProvider applicationId={applicationId}>
+    <ApplicationContextProvider
+      applicationId={applicationId}
+      setFieldBusy={setFieldBusy}
+    >
       <Box className={styles.root}>
         <Box
           paddingTop={[0, 4]}
@@ -189,6 +199,7 @@ export const ApplicationShell = ({
                               <Box key={btn.id} marginLeft={1}>
                                 <Button
                                   loading={isPending}
+                                  disabled={isNavigationBlocked}
                                   icon={
                                     btn.actionType === 'NEXT_PAGE'
                                       ? 'arrowForward'
@@ -228,7 +239,7 @@ export const ApplicationShell = ({
                               <Button
                                 variant="ghost"
                                 onClick={prevPage}
-                                disabled={isPending}
+                                disabled={isNavigationBlocked}
                               >
                                 {formatMessage(coreMessages.buttonBack)}
                               </Button>
@@ -245,7 +256,7 @@ export const ApplicationShell = ({
                                 variant="ghost"
                                 icon="arrowBack"
                                 onClick={prevPage}
-                                disabled={isPending}
+                                disabled={isNavigationBlocked}
                               />
                             )}
                           </Box>
