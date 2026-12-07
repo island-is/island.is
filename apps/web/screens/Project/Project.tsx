@@ -46,7 +46,10 @@ import {
   GET_PROJECT_PAGE_QUERY,
   GET_PROJECT_PARENT_SUBPAGE_QUERY,
 } from '@island.is/web/screens/queries/Project'
-import { CustomNextError } from '@island.is/web/units/errors'
+import {
+  CustomNextError,
+  CustomNextRedirect,
+} from '@island.is/web/units/errors'
 import { webRichText } from '@island.is/web/utils/richText'
 
 import { Screen } from '../../types'
@@ -530,6 +533,33 @@ ProjectPage.getProps = async ({ apolloClient, locale, query }) => {
   const subpage = getProjectPage.projectSubpages.find(
     (x) => x.slug === query.subSlug,
   )
+
+  // A chapter of a parent subpage is only served under the parent subpage.
+  // The check for a matching slug prevents a redirect loop, since a subpage
+  // with the same slug as the parent subpage would be found again.
+  if (
+    subpage?.parentSubpageSlug &&
+    subpage.parentSubpageSlug !== subpage.slug
+  ) {
+    const variables = [
+      query.slug as string,
+      subpage.parentSubpageSlug,
+      subpage.slug,
+    ]
+    // A generic list item on the chapter
+    if (query.childSlug) {
+      variables.push(query.childSlug as string)
+    }
+    throw new CustomNextRedirect(
+      linkResolver(
+        query.childSlug
+          ? 'projectparentsubpagechildlistitem'
+          : 'projectparentsubpagechild',
+        variables,
+        locale as Locale,
+      ).href,
+    )
+  }
 
   if (query.subSlug && !subpage) {
     // The slug might belong to a parent subpage that groups several subpages (chapters) together
