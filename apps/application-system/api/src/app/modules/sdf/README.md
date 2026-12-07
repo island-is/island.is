@@ -102,7 +102,11 @@ they can hold what the user searched for.
   `invalid-answers` when they do not. A key that holds a parent object of a
   screen field (`applicant` for `applicant.name`) counts as off the screen, since
   it replaces everything under it. The check fails closed: if zod throws on the
-  shape of an answer, all changed off-screen keys are refused.
+  shape of an answer, all changed off-screen keys are refused. The Next client
+  sends only the answers of the screen it is on, and those its fields reset, with
+  `NEXT_PAGE` and `SUBMIT`, so a stale answer from a screen the user left does not
+  reach this check. It sends no answers with `PREV_PAGE` and every answer it holds
+  with `REFETCH` and `VALIDATE`, which save nothing.
 - **What counts as changed.** A key whose value differs from the stored one. An
   empty string and an absent answer are the same, because a cleared field is sent
   as `''`.

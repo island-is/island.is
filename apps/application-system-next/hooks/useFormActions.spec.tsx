@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { act, renderHook } from '@testing-library/react'
 import { IntlProvider } from 'react-intl'
 
-import type { SdfScreen } from '../lib/graphql'
+import type { SdfComponentData, SdfScreen } from '../lib/graphql'
 import { executeAction, fetchScreen } from '../lib/graphql'
 import { useFormActions } from './useFormActions'
 
@@ -439,6 +439,151 @@ describe('useFormActions', () => {
         null,
         '',
         expect.stringContaining('screen=page-2'),
+      )
+    })
+  })
+
+  describe('which answers an action sends', () => {
+    const textField = (id: string) =>
+      ({ __typename: 'SdfTextField', id } as SdfComponentData)
+    const withName: SdfScreen = {
+      ...screen,
+      page: { ...screen.page, components: [textField('name')] },
+    }
+
+    // The user typed an answer on this screen, and an invalid one on a screen
+    // they left with Back.
+    const holdAnswers = (result: {
+      current: ReturnType<typeof useFormActions>
+    }) =>
+      act(() => {
+        result.current.onAnswerChange('name', 'Anna')
+        result.current.onAnswerChange('fromAnotherScreen', 'not valid')
+      })
+
+    beforeEach(() => {
+      ;(executeAction as jest.Mock).mockResolvedValue(withName)
+    })
+
+    it('sends only the screen answers with NEXT_PAGE', async () => {
+      const { result } = renderHook(() => useFormActions('app-1', withName), {
+        wrapper,
+      })
+      holdAnswers(result)
+
+      await act(async () => {
+        await result.current.nextPage()
+      })
+
+      expect(executeAction).toHaveBeenCalledWith(
+        'app-1',
+        'NEXT_PAGE',
+        'page-1',
+        { name: 'Anna' },
+        'is',
+        undefined,
+        undefined,
+        undefined,
+      )
+    })
+
+    it('sends only the screen answers with SUBMIT', async () => {
+      const { result } = renderHook(() => useFormActions('app-1', withName), {
+        wrapper,
+      })
+      holdAnswers(result)
+
+      await act(async () => {
+        await result.current.submit('SUBMIT_EVENT')
+      })
+
+      expect(executeAction).toHaveBeenCalledWith(
+        'app-1',
+        'SUBMIT',
+        'page-1',
+        { name: 'Anna' },
+        'is',
+        undefined,
+        'SUBMIT_EVENT',
+        undefined,
+      )
+    })
+
+    it('sends no answers with PREV_PAGE', async () => {
+      const { result } = renderHook(() => useFormActions('app-1', withName), {
+        wrapper,
+      })
+      holdAnswers(result)
+
+      await act(async () => {
+        await result.current.prevPage()
+      })
+
+      expect(executeAction).toHaveBeenCalledWith(
+        'app-1',
+        'PREV_PAGE',
+        'page-1',
+        undefined,
+        'is',
+        undefined,
+        undefined,
+        undefined,
+      )
+    })
+
+    it('sends every answer with REFETCH, which saves nothing', async () => {
+      const { result } = renderHook(() => useFormActions('app-1', withName), {
+        wrapper,
+      })
+      holdAnswers(result)
+
+      await act(async () => {
+        await result.current.refetch()
+      })
+
+      expect(executeAction).toHaveBeenCalledWith(
+        'app-1',
+        'REFETCH',
+        'page-1',
+        { name: 'Anna', fromAnotherScreen: 'not valid' },
+        'is',
+        undefined,
+        undefined,
+        undefined,
+      )
+    })
+
+    it('sends the answers of the screen the user moved to', async () => {
+      const page2: SdfScreen = {
+        ...withName,
+        page: {
+          ...withName.page,
+          id: 'page-2',
+          components: [textField('fromAnotherScreen')],
+        },
+      }
+      ;(executeAction as jest.Mock).mockResolvedValue(page2)
+      const { result } = renderHook(() => useFormActions('app-1', withName), {
+        wrapper,
+      })
+      holdAnswers(result)
+
+      await act(async () => {
+        await result.current.nextPage()
+      })
+      await act(async () => {
+        await result.current.nextPage()
+      })
+
+      expect(executeAction).toHaveBeenLastCalledWith(
+        'app-1',
+        'NEXT_PAGE',
+        'page-2',
+        { fromAnotherScreen: 'not valid' },
+        'is',
+        undefined,
+        undefined,
+        undefined,
       )
     })
   })

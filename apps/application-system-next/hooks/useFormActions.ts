@@ -13,6 +13,7 @@ import {
   readScreenIdFromSearch,
   writeScreenHistory,
 } from '../lib/screenNavigation'
+import { answersForAction } from '../lib/screenAnswers'
 
 // Actions that move the user to another screen. The others (REFETCH, ...) only
 // refresh the screen the user is on.
@@ -35,6 +36,8 @@ export const useFormActions = (
   // The screen the user is on. Sent with every action so the server can tell
   // which screen the answers belong to.
   const screenIdRef = useRef(initialScreen.page.id)
+  // The components of that screen, which say which answers belong to it.
+  const componentsRef = useRef(initialScreen.page.components)
   // Orders screen requests so a slow response cannot replace the screen of a
   // later move. A request that moves the user takes a new turn and so
   // supersedes every request before it; one that only refreshes the current
@@ -69,6 +72,7 @@ export const useFormActions = (
   const showScreen = useCallback(
     (result: SdfScreen, historyAction: HistoryAction) => {
       screenIdRef.current = result.page.id
+      componentsRef.current = result.page.components
       localeRef.current = result.locale ?? localeRef.current
       setScreen(result)
       if (historyAction !== 'none') {
@@ -176,7 +180,14 @@ export const useFormActions = (
       refetchTargets?: string[],
     ): Promise<boolean> => {
       setError(null)
-      const mergedAnswers = { ...answersRef.current, ...extraAnswers }
+      const mergedAnswers = {
+        ...answersForAction(
+          actionType,
+          answersRef.current,
+          componentsRef.current,
+        ),
+        ...extraAnswers,
+      }
       const targets =
         actionType === 'REFETCH' && refetchTargets?.length
           ? refetchTargets

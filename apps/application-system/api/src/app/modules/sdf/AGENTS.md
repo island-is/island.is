@@ -32,6 +32,10 @@ explanations are in [README.md](./README.md); each rule below names its section.
   `invalid-answers` when it is not valid, and accepted when it is.** A key that
   holds a parent of a screen field counts as off the screen. The check fails
   closed: do not catch an error from it and carry on.
+- **The Next client sends the current screen's answers only, with `NEXT_PAGE`
+  and `SUBMIT`:** those of the screen's components, and the `clearOnChange`
+  targets of those components. Keep every write under the field's own id, or a
+  value is not sent (README, "Answer handling").
 - **An empty string and an absent answer are the same.** Empty and
   whitespace-only strings are removed when the answers are saved, so a template
   must not tell them apart.
