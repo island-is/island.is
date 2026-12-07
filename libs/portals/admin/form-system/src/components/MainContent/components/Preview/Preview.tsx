@@ -1,5 +1,6 @@
 import { FormSystemField } from '@island.is/api/schema'
 import { FieldTypesEnum } from '@island.is/form-system/enums'
+import { usesTransientPopulationOptions } from '@island.is/form-system/shared'
 import {
   Action,
   ApplicationState,
@@ -23,10 +24,20 @@ import {
   Radio,
   TextInput,
   TimeInput,
+  getPreviewPopulatedField,
+  getPreviewPopulationOptions,
+  populatedItemField,
 } from '@island.is/form-system/ui'
-import { Box, Text } from '@island.is/island-ui/core'
+import { Box, Text, Tooltip } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
-import { Dispatch, ElementType, useEffect, useReducer } from 'react'
+import {
+  Dispatch,
+  ElementType,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+} from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { PreviewApplicant } from '../PreviewStepOrGroup/components/PreviewSections'
 import { updatePreviewFields } from '../PreviewStepOrGroup/previewState'
@@ -36,6 +47,8 @@ interface Props {
   screenOrSection?: boolean
   valueIndex?: number
   groupNumber?: number
+  isMultisetItem?: boolean
+  populationEnabled?: boolean
   dispatch?: Dispatch<Action>
   state?: Pick<ApplicationState, 'currentScreen'>
 }
@@ -63,37 +76,86 @@ const fieldComponents = {
   [FieldTypesEnum.FAMILY]: Family,
 }
 
+const populationConfigurationChanged = (
+  previous: FormSystemField,
+  next: FormSystemField,
+) =>
+  previous.id !== next.id ||
+  getPreviewPopulationOptions(previous) !== getPreviewPopulationOptions(next) ||
+  usesTransientPopulationOptions(previous) !==
+    usesTransientPopulationOptions(next)
+
 const updateSingleFieldPreview = (
   fields: FormSystemField[],
   action: Action,
-): FormSystemField[] =>
-  action.type === 'SYNC_PREVIEW_CONFIGURATION'
-    ? [{ ...action.payload.data, values: fields[0].values }]
-    : updatePreviewFields(fields, action)
+): FormSystemField[] => {
+  if (action.type !== 'SYNC_PREVIEW_CONFIGURATION') {
+    return updatePreviewFields(fields, action)
+  }
+  const next = action.payload.data
+  return [
+    populationConfigurationChanged(fields[0], next)
+      ? getPreviewPopulatedField(next)
+      : { ...next, values: fields[0].values },
+  ]
+}
 
 export const Preview = ({
   data,
   screenOrSection,
   valueIndex = 0,
   groupNumber,
+  isMultisetItem = false,
+  populationEnabled = true,
   dispatch,
   state,
 }: Props) => {
   const methods = useForm()
   const { lang } = useLocale()
+  const configuration = useMemo(
+    () =>
+      populationEnabled && !isMultisetItem
+        ? data
+        : {
+            ...data,
+            fieldSettings: { ...data.fieldSettings, shouldPopulate: false },
+          },
+    [data, populationEnabled, isMultisetItem],
+  )
   const [previewFields, previewDispatch] = useReducer(
     updateSingleFieldPreview,
-    [data],
+    configuration,
+    (initial) => [getPreviewPopulatedField(initial)],
   )
+  const previousConfiguration = useRef(configuration)
   useEffect(() => {
     if (!dispatch) {
+      if (
+        populationConfigurationChanged(
+          previousConfiguration.current,
+          configuration,
+        )
+      ) {
+        methods.reset({})
+      }
       previewDispatch({
         type: 'SYNC_PREVIEW_CONFIGURATION',
-        payload: { data },
+        payload: { data: configuration },
       })
     }
-  }, [data, dispatch])
-  const previewItem = dispatch ? data : previewFields[0]
+    previousConfiguration.current = configuration
+  }, [configuration, dispatch, methods])
+  const previewItem = dispatch ? configuration : previewFields[0]
+  const populationOptions = isMultisetItem
+    ? undefined
+    : getPreviewPopulationOptions(previewItem)
+  const isPopulated =
+    Boolean(populationOptions) &&
+    !usesTransientPopulationOptions(previewItem) &&
+    Boolean(previewItem.values?.some((value) => value?.displayMetadata))
+  const previewState = populationOptions
+    ? { ...state, populatedOptions: { [previewItem.id]: populationOptions } }
+    : state
   const FieldComponent = data.fieldType
     ? (fieldComponents[
         data.fieldType as keyof typeof fieldComponents
@@ -106,15 +168,56 @@ export const Preview = ({
           <Text variant="h4">{groupNumber}.</Text>
         </Box>
       )}
-      <FieldInformation item={previewItem} />
-      <FieldComponent
-        item={previewItem}
-        valueIndex={valueIndex}
-        lang={lang}
-        dispatch={dispatch ?? previewDispatch}
-        state={state}
-        isPreview
-      />
+      {!(isPopulated && data.fieldType === FieldTypesEnum.MESSAGE) && (
+        <FieldInformation item={previewItem} informationOnly={isPopulated} />
+      )}
+      {isPopulated ? (
+        (previewItem.values ?? []).flatMap((value, index) => {
+          if (!value || (isMultisetItem && index !== valueIndex)) return []
+          const item = populatedItemField(previewItem, index)
+          const subLabel = item.fieldSettings?.subLabel?.[lang]
+          const tooltip = item.tooltip?.[lang]
+          const showTooltip =
+            data.fieldType === FieldTypesEnum.ISK_NUMBERBOX ||
+            data.fieldType === FieldTypesEnum.FILE ||
+            data.fieldType === FieldTypesEnum.MESSAGE ||
+            data.fieldType === FieldTypesEnum.ASSETS
+          return [
+            <Box key={value.id ?? index} marginBottom={2}>
+              <FieldComponent
+                item={item}
+                valueIndex={index}
+                lang={lang}
+                dispatch={dispatch ?? previewDispatch}
+                state={previewState}
+                isPreview
+              >
+                {data.fieldType === FieldTypesEnum.MESSAGE ? (
+                  <>
+                    {item.name?.[lang] && (
+                      <Text fontWeight="semiBold">{item.name[lang]}</Text>
+                    )}
+                    <Text whiteSpace="breakSpaces">{value.json?.text}</Text>
+                  </>
+                ) : undefined}
+              </FieldComponent>
+              {subLabel && data.fieldType !== FieldTypesEnum.CHECKBOX && (
+                <Text variant="small">{subLabel}</Text>
+              )}
+              {showTooltip && tooltip && <Tooltip text={tooltip} />}
+            </Box>,
+          ]
+        })
+      ) : (
+        <FieldComponent
+          item={previewItem}
+          valueIndex={valueIndex}
+          lang={lang}
+          dispatch={dispatch ?? previewDispatch}
+          state={previewState}
+          isPreview
+        />
+      )}
     </>
   ) : null
 
@@ -125,9 +228,7 @@ export const Preview = ({
 
   return (
     <FormProvider {...methods}>
-      <Box padding={2} border="standard" borderRadius="large">
-        {fieldContent}
-      </Box>
+      <Box padding={2}>{fieldContent}</Box>
     </FormProvider>
   )
 }

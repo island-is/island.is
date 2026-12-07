@@ -1,4 +1,7 @@
-import { FormSystemField } from '@island.is/api/schema'
+import {
+  FormSystemField,
+  FormSystemPopulationOption,
+} from '@island.is/api/schema'
 import { FieldTypesEnum } from '@island.is/form-system/enums'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { ReactNode } from 'react'
@@ -6,7 +9,11 @@ import { Field } from './Field'
 import { Display } from '../Display/Display'
 
 jest.mock('../../../../context/ApplicationProvider', () => ({
-  useApplicationContext: () => ({}),
+  useApplicationContext: () => ({
+    state: {
+      populatedOptions: { radio: [{ json: { value: 'Supplied option' } }] },
+    },
+  }),
 }))
 jest.mock('react-hook-form', () => ({ useFormContext: () => ({}) }))
 jest.mock('@island.is/localization', () => ({
@@ -24,11 +31,21 @@ jest.mock('@island.is/island-ui/core', () => ({
   }) => <button onClick={onClick}>{children}</button>,
 }))
 jest.mock('@island.is/form-system/ui', () => ({
+  populatedItemField: jest.requireActual(
+    '../../../../../../../../libs/portals/form-system/ui-components/src/lib/populatedItemField',
+  ).populatedItemField,
   FieldTypesEnum: jest.requireActual('@island.is/form-system/enums')
     .FieldTypesEnum,
   FieldInformation: ({ item }: { item: FormSystemField }) => (
     <span>{item.informationText?.is}</span>
   ),
+  Radio: ({
+    item,
+    state,
+  }: {
+    item: FormSystemField
+    state?: { populatedOptions?: Record<string, FormSystemPopulationOption[]> }
+  }) => <span>{state?.populatedOptions?.[item.id]?.[0]?.json?.value}</span>,
   TextInput: ({
     item,
     valueIndex = 0,
@@ -67,6 +84,13 @@ const mixedField: FormSystemField = {
     { id: 'ordinary', json: { text: 'Answer without metadata' } },
   ],
 }
+
+it('passes transient population options to radio fields', () => {
+  render(
+    <Field field={{ id: 'radio', fieldType: FieldTypesEnum.RADIO_BUTTONS }} />,
+  )
+  expect(screen.getByText('Supplied option')).toBeTruthy()
+})
 
 it('renders metadata-less values alongside populated inputs using the field label', () => {
   render(<Field field={mixedField} />)

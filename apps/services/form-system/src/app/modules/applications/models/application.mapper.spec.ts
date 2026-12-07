@@ -22,6 +22,92 @@ jest.mock('@island.is/form-system/shared', () => {
 })
 
 describe('ApplicationMapper application JSON', () => {
+  it.each([FieldTypesEnum.CHECKBOX, FieldTypesEnum.FILE])(
+    'exports each %s item label as displayMetadata beside its answer',
+    (fieldType) => {
+      const mapper = new ApplicationMapper()
+      const values = [0, 1].map((order) => ({
+        order,
+        json:
+          fieldType === FieldTypesEnum.CHECKBOX
+            ? { checkboxValue: order === 0, value: `option-${order}` }
+            : {
+                value: `slot-${order}`,
+                s3Key: [`application/${order}_document.pdf`],
+              },
+        displayMetadata: {
+          label: {
+            is: order === 0 ? ` Heiti ${order} ` : '',
+            en: order === 0 ? '' : `Label ${order}`,
+          },
+          subLabel: { is: 'Undirtexti', en: 'Sublabel' },
+          tooltip: { is: 'Hjálp', en: 'Help' },
+        },
+      }))
+      const original = JSON.stringify(values)
+      const expected = values.map(({ order, json, displayMetadata }) => ({
+        order,
+        json,
+        displayMetadata: { label: displayMetadata.label },
+      }))
+      const screen = Object.assign(new ScreenDto(), {
+        identifier: 'screen',
+        fields: [
+          Object.assign(new FieldDto(), {
+            identifier: 'field',
+            fieldType,
+            values,
+          }),
+        ],
+      })
+      expect(mapper.mapScreenToNotificationFields(screen)[0].values).toEqual(
+        expected,
+      )
+      const application = {
+        sections: [Object.assign(new SectionDto(), { screens: [screen] })],
+      }
+      expect(
+        mapper.mapApplicationDtoToApplicationJsonDto(application).fields[0]
+          .values,
+      ).toEqual(expected)
+      expect(JSON.stringify(values)).toBe(original)
+      for (const value of values) {
+        expect(value.json).not.toHaveProperty('label')
+      }
+    },
+  )
+
+  it.each([FieldTypesEnum.CHECKBOX, FieldTypesEnum.FILE])(
+    'omits %s export metadata when its label is missing, empty, or whitespace-only',
+    (fieldType) => {
+      const mapper = new ApplicationMapper()
+      const values = [
+        undefined,
+        { is: '', en: '' },
+        { is: ' \n', en: '\t' },
+      ].map((label, order) => ({
+        order,
+        json:
+          fieldType === FieldTypesEnum.CHECKBOX
+            ? { checkboxValue: false }
+            : { s3Key: [] },
+        displayMetadata: { label, tooltip: { is: 'Hjálp', en: 'Help' } },
+      }))
+      const screen = Object.assign(new ScreenDto(), {
+        fields: [Object.assign(new FieldDto(), { fieldType, values })],
+      })
+      const expected = values.map(({ order, json }) => ({ order, json }))
+      expect(mapper.mapScreenToNotificationFields(screen)[0].values).toEqual(
+        expected,
+      )
+      expect(
+        mapper.mapApplicationDtoToApplicationJsonDto({
+          sections: [Object.assign(new SectionDto(), { screens: [screen] })],
+        }).fields[0].values,
+      ).toEqual(expected)
+    },
+  )
+
   it.each([
     {
       fieldType: FieldTypesEnum.DROPDOWN_LIST,
@@ -281,6 +367,63 @@ describe('ApplicationMapper application JSON', () => {
       expect.objectContaining({ identifier: 'answer' }),
     ])
   })
+
+  it.each([
+    ['zendesk', false, false, false],
+    ['/service', true, true, false],
+    ['/service', true, false, true],
+    ['/service', false, true, true],
+  ] as const)(
+    'maps effective population mode for %s, multi=%s, multiset=%s',
+    (submissionServiceUrl, isMulti, isPartOfMultiset, shouldPopulate) => {
+      const fieldSettings = {
+        shouldPopulate: true,
+        inputFieldIds: ['connected'],
+      }
+      const values = [
+        {
+          id: 'answer',
+          order: 0,
+          json: { label: { is: 'Configured option' } },
+        },
+      ]
+      const form = {
+        submissionServiceUrl,
+        sections: [
+          {
+            id: 'section',
+            sectionType: SectionTypes.INPUT,
+            screens: [
+              {
+                id: 'screen',
+                isMulti,
+                fields: [
+                  {
+                    id: 'radio',
+                    fieldType: FieldTypesEnum.RADIO_BUTTONS,
+                    fieldSettings,
+                    isPartOfMultiset,
+                    values,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      } as Form
+      const mapped = new ApplicationMapper().mapFormToApplicationDto(
+        form,
+        {} as Application,
+      )
+      const field = mapped.sections?.[0]?.screens?.[0]?.fields?.[0]
+      expect(field?.fieldSettings).toEqual({
+        shouldPopulate,
+        inputFieldIds: ['connected'],
+      })
+      expect(field?.values).toMatchObject(values)
+      expect(fieldSettings.shouldPopulate).toBe(true)
+    },
+  )
 
   it.each([false, true])(
     'filters values and caches row visibility only for multiset=%s',

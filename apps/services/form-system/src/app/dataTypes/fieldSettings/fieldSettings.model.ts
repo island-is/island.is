@@ -118,6 +118,11 @@ export class FieldSettings {
 
   @IsOptional()
   @IsBoolean()
+  @ApiPropertyOptional({ type: Boolean, default: false })
+  isSingleColumn?: boolean
+
+  @IsOptional()
+  @IsBoolean()
   @ApiPropertyOptional({ type: Boolean })
   hasPropertyInput?: boolean
 

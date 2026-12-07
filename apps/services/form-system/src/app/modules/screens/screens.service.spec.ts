@@ -1,11 +1,8 @@
 import { User } from '@island.is/auth-nest-tools'
 import { validate } from 'class-validator'
 
-import { Form } from '../forms/models/form.model'
 import { ListItem } from '../listItems/models/listItem.model'
-import { Section } from '../sections/models/section.model'
 import { UpdateScreenDto } from './models/dto/updateScreen.dto'
-import { Screen } from './models/screen.model'
 import { ScreensService } from './screens.service'
 
 describe('UpdateScreenDto inputFieldIds', () => {
@@ -33,7 +30,7 @@ describe('UpdateScreenDto inputFieldIds', () => {
 describe('ScreensService.update', () => {
   const user = { nationalId: 'owner', scope: [] } as unknown as User
 
-  const setup = () => {
+  const setup = (submissionServiceUrl = 'external') => {
     const screen = {
       id: 'screen-id',
       identifier: 'existing-identifier',
@@ -41,22 +38,48 @@ describe('ScreensService.update', () => {
       name: { is: '', en: '' },
       save: jest.fn().mockResolvedValue(undefined),
     }
-    const service = new ScreensService(
-      {
-        findByPk: jest.fn().mockResolvedValue(screen),
-      } as unknown as typeof Screen,
-      {
+    const transaction = { LOCK: { UPDATE: 'UPDATE' } }
+    const formModel = {
+      findByPk: jest.fn().mockResolvedValue({
+        organizationNationalId: user.nationalId,
+        submissionServiceUrl,
+      }),
+    }
+    const service = Object.assign(Object.create(ScreensService.prototype), {
+      screenModel: { findByPk: jest.fn().mockResolvedValue(screen) },
+      sectionModel: {
         findByPk: jest.fn().mockResolvedValue({ formId: 'form-id' }),
-      } as unknown as typeof Section,
-      {
-        findByPk: jest.fn().mockResolvedValue({
-          organizationNationalId: user.nationalId,
-        }),
-      } as unknown as typeof Form,
-    )
+      },
+      formModel,
+      sequelize: { transaction: jest.fn((callback) => callback(transaction)) },
+    }) as ScreensService
 
-    return { service, screen }
+    return { service, screen, formModel, transaction }
   }
+
+  it.each(['external', 'zendesk'])(
+    'prevents old validation snapshots from restoring connections for %s',
+    async (submissionServiceUrl) => {
+      const { service, screen, formModel, transaction } =
+        setup(submissionServiceUrl)
+      await service.update(user, screen.id, {
+        name: { is: 'Edited name', en: '' },
+        shouldValidate: true,
+        inputFieldIds: ['previous-field'],
+      })
+      expect(screen).toMatchObject({
+        name: { is: 'Edited name', en: '' },
+        shouldValidate: submissionServiceUrl !== 'zendesk',
+        inputFieldIds:
+          submissionServiceUrl === 'zendesk' ? [] : ['previous-field'],
+      })
+      expect(formModel.findByPk).toHaveBeenCalledWith('form-id', {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      })
+      expect(screen.save).toHaveBeenCalledWith({ transaction })
+    },
+  )
 
   it.each([null, undefined])(
     'preserves the name when the update contains %s',
@@ -156,17 +179,17 @@ describe('ScreensService.create', () => {
       jest.fn().mockImplementation(() => screen),
       { findByPk: jest.fn() },
     )
-    const service = new ScreensService(
-      screenModel as unknown as typeof Screen,
-      {
+    const service = Object.assign(Object.create(ScreensService.prototype), {
+      screenModel,
+      sectionModel: {
         findByPk: jest.fn().mockResolvedValue({ formId: 'form-id' }),
-      } as unknown as typeof Section,
-      {
+      },
+      formModel: {
         findByPk: jest.fn().mockResolvedValue({
           organizationNationalId: user.nationalId,
         }),
-      } as unknown as typeof Form,
-    )
+      },
+    }) as ScreensService
 
     const result = await service.create(user, {
       sectionId: screen.sectionId,
@@ -215,17 +238,13 @@ describe('ScreensService.delete', () => {
         ],
         save: jest.fn().mockResolvedValue(undefined),
       }
-      const service = new ScreensService(
-        {
-          findByPk: jest.fn().mockResolvedValue(screen),
-        } as unknown as typeof Screen,
-        {
+      const service = Object.assign(Object.create(ScreensService.prototype), {
+        screenModel: { findByPk: jest.fn().mockResolvedValue(screen) },
+        sectionModel: {
           findByPk: jest.fn().mockResolvedValue({ formId: 'form-id' }),
-        } as unknown as typeof Section,
-        {
-          findByPk: jest.fn().mockResolvedValue(form),
-        } as unknown as typeof Form,
-      )
+        },
+        formModel: { findByPk: jest.fn().mockResolvedValue(form) },
+      }) as ScreensService
 
       await service.delete(user, screen.id)
 

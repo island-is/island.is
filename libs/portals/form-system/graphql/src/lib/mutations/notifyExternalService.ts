@@ -19,9 +19,23 @@ export const NOTIFY_EXTERNAL_SERVICE = gql`
           address
           postalCode
           municipality
+          registrationNumber
+          model
+          color {
+            is
+            en
+          }
         }
         displayMetadata {
           label {
+            is
+            en
+          }
+          subLabel {
+            is
+            en
+          }
+          tooltip {
             is
             en
           }

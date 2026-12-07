@@ -35,6 +35,7 @@ export const FieldSettingsFragment = gql`
     maxFiles
     timeInterval
     isLarge
+    isSingleColumn
     zendeskIsCustomField
     zendeskCustomFieldId
     applicantType

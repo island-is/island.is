@@ -6,7 +6,14 @@ import {
   ToggleSwitchCheckbox,
 } from '@island.is/island-ui/core'
 import { expect, it, jest } from '@jest/globals'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import {
   ComponentProps,
   ReactNode,
@@ -20,6 +27,14 @@ import { controlReducer } from '../../../../../../../hooks/controlReducer'
 import { BaseInput } from '../../BaseInput'
 import { CheckboxSettings } from './CheckboxSettings'
 import { TextFieldSettings } from './TextFieldSettings'
+import { ListSettings } from './ListSettings'
+
+jest.mock('@apollo/client', () => ({
+  useLazyQuery: () => [jest.fn()],
+  useMutation: () => [jest.fn()],
+}))
+jest.mock('@island.is/form-system/graphql', () => ({}))
+jest.mock('./ListFromUrl', () => ({ ListFromUrl: () => null }))
 
 jest.mock('../../../../../MainContent.css', () => ({
   identifierToggle: 'toggle',
@@ -46,6 +61,7 @@ jest.mock('@island.is/form-system/ui', () => ({
     },
     largeTextArea: { id: 'largeTextArea', defaultMessage: 'Large text area' },
     largeCheckbox: { id: 'largeCheckbox', defaultMessage: 'Large checkbox' },
+    listBuilder: { id: 'listBuilder', defaultMessage: 'List builder' },
     isPartOfMulti: { id: 'isPartOfMulti', defaultMessage: 'Part of multiset' },
     connect: { id: 'connect', defaultMessage: 'Connect' },
   },
@@ -65,6 +81,9 @@ jest.mock('@island.is/island-ui/core', () => ({
   Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Inline: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Text: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  Button: ({ children }: { children: ReactNode }) => (
+    <button>{children}</button>
+  ),
   Select: () => null,
   ToggleSwitchCheckbox: ({
     label,
@@ -85,6 +104,8 @@ jest.mock('@island.is/island-ui/core', () => ({
   ),
   Checkbox: ({
     label,
+    large,
+    subLabel,
     checked,
     disabled,
     onChange,
@@ -97,6 +118,7 @@ jest.mock('@island.is/island-ui/core', () => ({
         onChange={onChange}
       />
       {label}
+      {large && subLabel && <span>{subLabel}</span>}
     </label>
   ),
   Input: ({
@@ -133,6 +155,7 @@ const renderSettings = (
   },
   fieldOverrides: Partial<FormSystemField> = {},
   dependencies: FormSystemDependency[] = [],
+  submissionServiceUrl = 'service',
 ) => {
   const controlDispatch = jest.fn()
   const updateActiveItem = jest.fn()
@@ -161,6 +184,7 @@ const renderSettings = (
       },
       form: {
         ...defaults.control.form,
+        submissionServiceUrl,
         fields: [field, otherField],
         dependencies,
         screens: field.screenId
@@ -214,6 +238,7 @@ const renderSettings = (
           <BaseInput />
           {fieldType === 'TEXTBOX' && <TextFieldSettings />}
           {fieldType === 'CHECKBOX' && <CheckboxSettings />}
+          {fieldType === 'RADIO_BUTTONS' && <ListSettings />}
         </IntlProvider>
       </ControlContext.Provider>
     )
@@ -231,6 +256,48 @@ const renderSettings = (
       changeOriginalInformation(text),
   }
 }
+
+it.each([undefined, false, true])(
+  'saves radio column changes immediately and preserves other settings (initial: %s)',
+  (isSingleColumn) => {
+    const { updateActiveItem } = renderSettings(
+      'RADIO_BUTTONS',
+      false,
+      undefined,
+      false,
+      {},
+      { fieldSettings: { isSingleColumn, shouldPopulate: true } },
+    )
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'Birta einn valkost í hverri línu',
+    })
+    expect(checkbox).toHaveProperty('checked', isSingleColumn ?? false)
+    fireEvent.click(checkbox)
+    expect(checkbox).toHaveProperty('checked', !isSingleColumn)
+    expect(updateActiveItem).toHaveBeenLastCalledWith({
+      type: 'Field',
+      data: expect.objectContaining({
+        fieldSettings: {
+          isSingleColumn: !isSingleColumn,
+          shouldPopulate: true,
+        },
+      }),
+    })
+    fireEvent.click(checkbox)
+    expect(checkbox).toHaveProperty('checked', isSingleColumn ?? false)
+    expect(updateActiveItem).toHaveBeenCalledTimes(2)
+  },
+)
+
+it('disables the radio layout setting in read-only mode', () => {
+  const { updateActiveItem } = renderSettings('RADIO_BUTTONS', true)
+  const checkbox = screen.getByRole('checkbox', {
+    name: 'Birta einn valkost í hverri línu',
+  })
+  expect(checkbox).toHaveProperty('disabled', true)
+  fireEvent.click(checkbox)
+  expect(updateActiveItem).not.toHaveBeenCalled()
+})
 
 it.each(['CHECKBOX', 'RADIO_BUTTONS', 'DROPDOWN_LIST'])(
   'allows a %s dependency parent to join a multiset',
@@ -264,6 +331,99 @@ it.each(['CHECKBOX', 'RADIO_BUTTONS', 'DROPDOWN_LIST'])(
         data: expect.objectContaining({ isPartOfMultiset: true }),
       }),
     )
+  },
+)
+
+it.each([false, true])(
+  'prevents enabling multiset only while Populate is checked: %s',
+  (shouldPopulate) => {
+    renderSettings(
+      'TEXTBOX',
+      false,
+      undefined,
+      false,
+      {},
+      {
+        screenId: 'screen',
+        isPartOfMultiset: false,
+        fieldSettings: { shouldPopulate },
+      },
+    )
+    expect(
+      screen.getByRole('checkbox', { name: /^Part of multiset/ }),
+    ).toHaveProperty('disabled', shouldPopulate)
+    expect(
+      Boolean(
+        screen.queryByText(
+          'Ekki er hægt að nota Populate fyrir reiti í fjölmengi. Slökktu á Populate til að virkja þennan valkost.',
+        ),
+      ),
+    ).toBe(shouldPopulate)
+    const checkboxLabel = screen
+      .getByRole('checkbox', { name: /^Part of multiset/ })
+      .closest('label')
+    if (!checkboxLabel) throw new Error('Missing multiset checkbox label')
+    expect(
+      within(checkboxLabel).queryByText(
+        'Ekki er hægt að nota Populate fyrir reiti í fjölmengi. Slökktu á Populate til að virkja þennan valkost.',
+      ),
+    ).toBeNull()
+  },
+)
+
+it('allows an existing conflicting multiset setting to be unchecked without clearing Populate', () => {
+  const { updateActiveItem } = renderSettings(
+    'TEXTBOX',
+    false,
+    undefined,
+    false,
+    {},
+    {
+      screenId: 'screen',
+      isPartOfMultiset: true,
+      fieldSettings: { shouldPopulate: true },
+    },
+  )
+  const checkbox = screen.getByRole('checkbox', { name: 'Part of multiset' })
+  expect(checkbox).toHaveProperty('disabled', false)
+  fireEvent.click(checkbox)
+  expect(updateActiveItem).toHaveBeenCalledWith(
+    expect.objectContaining({
+      data: expect.objectContaining({
+        isPartOfMultiset: false,
+        fieldSettings: expect.objectContaining({ shouldPopulate: true }),
+      }),
+    }),
+  )
+  expect(checkbox).toHaveProperty('checked', false)
+  expect(checkbox).toHaveProperty('disabled', true)
+})
+
+it.each([
+  ['TEXTBOX', 'zendesk'],
+  ['BANK_ACCOUNT', 'service'],
+])(
+  'does not block multiset for unavailable Populate on %s / %s',
+  (fieldType, submissionServiceUrl) => {
+    renderSettings(
+      fieldType,
+      false,
+      undefined,
+      false,
+      {},
+      {
+        screenId: 'screen',
+        isPartOfMultiset: false,
+        fieldSettings: { shouldPopulate: true },
+      },
+      [],
+      submissionServiceUrl,
+    )
+    const checkbox = screen.getByRole('checkbox', { name: 'Part of multiset' })
+    expect(checkbox).toHaveProperty('disabled', false)
+    fireEvent.click(checkbox)
+    expect(checkbox).toHaveProperty('checked', true)
+    expect(screen.queryByText(/Slökktu á Populate/)).toBeNull()
   },
 )
 

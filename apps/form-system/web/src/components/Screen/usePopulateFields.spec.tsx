@@ -1,6 +1,10 @@
 import { useMutation } from '@apollo/client'
 import { FormSystemField, FormSystemScreen } from '@island.is/api/schema'
-import { ApplicationStatus, FieldTypesEnum } from '@island.is/form-system/enums'
+import {
+  ApplicationStatus,
+  AssetTypes,
+  FieldTypesEnum,
+} from '@island.is/form-system/enums'
 import type { Action, ApplicationState } from '@island.is/form-system/ui'
 import { applyDependencyVisibility } from '@island.is/form-system/ui'
 import { act, renderHook, waitFor } from '@testing-library/react'
@@ -121,9 +125,159 @@ const visit = (index: number) => {
   }
 }
 
-it.each(['connected', 'unrelated'])(
-  'refreshes only dropdowns connected to the changed %s answer on revisit',
-  async (id) => {
+it.each(
+  [
+    {
+      fieldType: FieldTypesEnum.ASSETS,
+      savedValue: {
+        registrationNumber: '',
+        model: 'Saved model',
+        color: { is: '', en: '' },
+      },
+      clearedValue: {
+        registrationNumber: '',
+        model: '',
+        color: { is: '', en: '' },
+      },
+      populatedValue: { registrationNumber: 'AB123', model: 'Toyota' },
+    },
+    {
+      fieldType: FieldTypesEnum.ISK_NUMBERBOX,
+      savedValue: { iskNumber: '0' },
+      clearedValue: { iskNumber: '' },
+      populatedValue: { iskNumber: '125.000' },
+    },
+    {
+      fieldType: FieldTypesEnum.EMAIL,
+      savedValue: { email: 'saved@example.com' },
+      clearedValue: { email: ' ' },
+      populatedValue: { email: 'demo@example.com' },
+    },
+    {
+      fieldType: FieldTypesEnum.PHONE_NUMBER,
+      savedValue: { phoneNumber: '+3545551234' },
+      clearedValue: { phoneNumber: '' },
+      populatedValue: { phoneNumber: '+3545812345' },
+    },
+    {
+      fieldType: FieldTypesEnum.NUMBERBOX,
+      savedValue: { number: 0 },
+      clearedValue: { number: null },
+      populatedValue: { number: 125 },
+    },
+  ].flatMap((testCase) =>
+    [false, true].map((hasSavedValue) => ({ ...testCase, hasSavedValue })),
+  ),
+)(
+  'populates cleared $fieldType fields but preserves meaningful saved answers (saved: $hasSavedValue)',
+  async ({
+    fieldType,
+    hasSavedValue,
+    savedValue,
+    clearedValue,
+    populatedValue,
+  }) => {
+    const current = mockState.currentScreen
+    if (!current?.data) throw new Error('Missing current screen')
+    const populatedField: FormSystemField = {
+      id: 'populated-field',
+      screenId: 'target',
+      fieldType,
+      fieldSettings: {
+        shouldPopulate: true,
+        assetType: AssetTypes.VEHICLE,
+        isDropdown: false,
+      },
+      values: [
+        {
+          json: hasSavedValue ? savedValue : clearedValue,
+          displayMetadata: {},
+        },
+      ],
+    }
+    const target = { ...current.data, fields: [populatedField] }
+    mockState = {
+      ...mockState,
+      currentScreen: { ...current, data: target },
+      screens: mockState.screens.map((screen) =>
+        screen?.id === target.id ? target : screen,
+      ),
+      sections: mockState.sections.map((section) => ({
+        ...section,
+        screens: section.screens?.map((screen) =>
+          screen?.id === target.id ? target : screen,
+        ),
+      })),
+    }
+    mockNotify.mockResolvedValue({
+      data: {
+        notifyFormSystemExternalSystem: {
+          operationSuccessful: true,
+          screen: {
+            ...target,
+            fields: [
+              {
+                ...populatedField,
+                values: [
+                  {
+                    json: populatedValue,
+                    displayMetadata: {},
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      },
+    })
+    renderHook(() =>
+      usePopulateFields(
+        mockState.currentScreen?.data?.fields?.flatMap((field) =>
+          field ? [field] : [],
+        ) ?? [],
+      ),
+    )
+    if (hasSavedValue) {
+      expect(mockNotify).not.toHaveBeenCalled()
+    } else {
+      await waitFor(() =>
+        expect(
+          mockState.currentScreen?.data?.fields?.[0]?.values?.[0]?.json,
+        ).toEqual(populatedValue),
+      )
+      expect(mockNotify).toHaveBeenCalledTimes(1)
+    }
+  },
+)
+
+it.each(
+  [FieldTypesEnum.DROPDOWN_LIST, FieldTypesEnum.RADIO_BUTTONS].flatMap(
+    (fieldType) => ['connected', 'unrelated'].map((id) => ({ fieldType, id })),
+  ),
+)(
+  'refreshes only $fieldType options connected to the changed $id answer on revisit',
+  async ({ fieldType, id }) => {
+    const current = mockState.currentScreen
+    if (!current?.data) throw new Error('Missing current screen')
+    const target = {
+      ...current.data,
+      fields: current.data.fields?.map((field) =>
+        field?.id === dropdown.id ? { ...field, fieldType } : field,
+      ),
+    }
+    mockState = {
+      ...mockState,
+      currentScreen: { ...current, data: target },
+      screens: mockState.screens.map((screen) =>
+        screen?.id === target.id ? target : screen,
+      ),
+      sections: mockState.sections.map((section) => ({
+        ...section,
+        screens: section.screens?.map((screen) =>
+          screen?.id === target.id ? target : screen,
+        ),
+      })),
+    }
     const { rerender } = renderHook(() =>
       usePopulateFields(
         mockState.currentScreen?.data?.fields?.flatMap((field) =>
