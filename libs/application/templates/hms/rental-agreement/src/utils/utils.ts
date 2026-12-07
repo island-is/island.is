@@ -1,5 +1,7 @@
 import format from 'date-fns/format'
 import addMonths from 'date-fns/addMonths'
+import endOfMonth from 'date-fns/endOfMonth'
+import parse from 'date-fns/parse'
 import startOfDay from 'date-fns/startOfDay'
 import parseISO from 'date-fns/parseISO'
 import is from 'date-fns/locale/is'
@@ -7,11 +9,17 @@ import { parsePhoneNumberFromString } from 'libphonenumber-js'
 import { EMAIL_REGEX, getValueViaPath } from '@island.is/application/core'
 import {
   Application,
+  ExternalData,
   RepeaterItem,
   RepeaterOptionValue,
   StateLifeCycle,
 } from '@island.is/application/types'
-import { ApplicantsInfo, BankAccount, PropertyUnit } from '../shared'
+import {
+  ApplicantsInfo,
+  BankAccount,
+  ConsumerIndexItem,
+  PropertyUnit,
+} from '../shared'
 
 import * as m from '../lib/messages'
 import { ApplicantsRole } from './enums'
@@ -21,21 +29,98 @@ export const SPECIALPROVISIONS_DESCRIPTION_MAXLENGTH = 1500
 export const minChangedUnitSize = 3
 export const maxChangedUnitSize = 500
 export const EARLIEST_RENTAL_PERIOD_START_DATE = new Date(2023, 0, 1)
-export const MAX_RENTAL_PERIOD_START_MONTHS_AHEAD = 1
+export const GUARANTEED_RENTAL_PERIOD_START_MONTHS_AHEAD = 1
+export const MAX_RENTAL_PERIOD_START_MONTHS_AHEAD = 2
 
-export const getLatestRentalPeriodStartDate = (now: Date = new Date()) =>
-  startOfDay(addMonths(now, MAX_RENTAL_PERIOD_START_MONTHS_AHEAD))
+export const parseConsumerIndexMonth = (month: unknown): Date | undefined => {
+  if (typeof month !== 'string') return undefined
+
+  if (month.includes('T')) {
+    const parsed = new Date(month)
+    return isFinite(parsed.getTime())
+      ? new Date(parsed.getUTCFullYear(), parsed.getUTCMonth(), 1)
+      : undefined
+  }
+
+  const parsed = parse(month, 'yyyyMMM', new Date(), { locale: is })
+  return isFinite(parsed.getTime())
+    ? new Date(parsed.getFullYear(), parsed.getMonth(), 1)
+    : undefined
+}
+
+export const getLatestPublishedIndexMonth = (
+  externalData?: ExternalData,
+): Date | undefined => {
+  if (externalData?.consumerIndex?.status !== 'success') return undefined
+
+  const consumerIndex = externalData.consumerIndex.data
+
+  if (!Array.isArray(consumerIndex)) return undefined
+
+  return (consumerIndex as Array<ConsumerIndexItem | null | undefined>)
+    .map((item) => parseConsumerIndexMonth(item?.month))
+    .filter((month): month is Date => month !== undefined)
+    .reduce<Date | undefined>(
+      (latest, month) => (!latest || month > latest ? month : latest),
+      undefined,
+    )
+}
+
+export const getLatestRentalPeriodStartDate = (
+  externalData?: ExternalData,
+  now: Date = new Date(),
+) => {
+  // The limit before the index rule: one month from today. A draft's index
+  // data can go stale while it stays in DRAFT, so the published months only
+  // ever extend this, and a month the draft's data lacks is never added.
+  const guaranteed = startOfDay(
+    addMonths(now, GUARANTEED_RENTAL_PERIOD_START_MONTHS_AHEAD),
+  )
+  const ceiling = endOfMonth(
+    addMonths(now, MAX_RENTAL_PERIOD_START_MONTHS_AHEAD),
+  )
+  const publishedIndexMonth = getLatestPublishedIndexMonth(externalData)
+  const latest = publishedIndexMonth
+    ? endOfMonth(publishedIndexMonth)
+    : guaranteed
+
+  if (latest < guaranteed) return guaranteed
+  if (latest > ceiling) return startOfDay(ceiling)
+
+  return startOfDay(latest)
+}
+
+// The picker saves yyyy-MM-dd. Anything else is rejected rather than read:
+// parseISO also takes forms like ordinal dates (2026-012), which new Date()
+// in the HMS mapping reads as a different, later day.
+const parseStoredStartDate = (startDate: string): Date | undefined => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return undefined
+  const start = parseISO(startDate)
+  return isFinite(start.getTime()) ? start : undefined
+}
 
 export const isRentalPeriodStartDateTooFarAhead = (
+  startDate: string | undefined,
+  externalData?: ExternalData,
+  now: Date = new Date(),
+) => {
+  if (!startDate) return false
+  const start = parseStoredStartDate(startDate)
+  if (!start) return true
+  return startOfDay(start) > getLatestRentalPeriodStartDate(externalData, now)
+}
+
+export const isRentalPeriodStartDateBeyondCeiling = (
   startDate: string | undefined,
   now: Date = new Date(),
 ) => {
   if (!startDate) return false
-  const start = new Date(startDate)
-  return (
-    isFinite(start.getTime()) &&
-    startOfDay(start) > getLatestRentalPeriodStartDate(now)
+  const start = parseStoredStartDate(startDate)
+  if (!start) return true
+  const ceiling = startOfDay(
+    endOfMonth(addMonths(now, MAX_RENTAL_PERIOD_START_MONTHS_AHEAD)),
   )
+  return startOfDay(start) > ceiling
 }
 
 export const pruneAfterDays = (Days: number): StateLifeCycle => {
