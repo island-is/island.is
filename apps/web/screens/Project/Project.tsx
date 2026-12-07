@@ -531,16 +531,15 @@ ProjectPage.getProps = async ({ apolloClient, locale, query }) => {
   let chapterSlug: string | undefined = undefined
 
   const subpage = getProjectPage.projectSubpages.find(
-    (x) => x.slug === query.subSlug,
+    (x) =>
+      x.slug === query.subSlug &&
+      // A chapter with the same slug as its parent subpage would otherwise
+      // hide the parent subpage, so the url is resolved as the parent subpage
+      x.parentSubpageSlug !== x.slug,
   )
 
-  // A chapter of a parent subpage is only served under the parent subpage.
-  // The check for a matching slug prevents a redirect loop, since a subpage
-  // with the same slug as the parent subpage would be found again.
-  if (
-    subpage?.parentSubpageSlug &&
-    subpage.parentSubpageSlug !== subpage.slug
-  ) {
+  // A chapter of a parent subpage is only served under the parent subpage
+  if (subpage?.parentSubpageSlug) {
     const variables = [
       query.slug as string,
       subpage.parentSubpageSlug,
