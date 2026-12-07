@@ -70,6 +70,7 @@ export const addFieldsRepeaterSubsection = (
               phone: {
                 component: 'phone',
                 label: 'Phone',
+                enableCountrySelector: true,
               },
               selectAsyncPrimary: {
                 component: 'selectAsync',
@@ -113,7 +114,8 @@ export const addFieldsRepeaterSubsection = (
               },
               inputWithIndexinLabel: {
                 component: 'input',
-                label: (index) => `Regular input with index in label: ${index}`,
+                label: ({ index }) =>
+                  `Regular input with index in label: ${index}`,
                 width: 'full',
                 type: 'text',
               },
