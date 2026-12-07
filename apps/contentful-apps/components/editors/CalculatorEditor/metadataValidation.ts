@@ -9,13 +9,16 @@ export const hasMetadataValidationError = (
   inputContract: InputFieldContract,
   outputContract: OutputFieldContract,
 ) => {
+  const inputValueFields = (config.inputSections ?? []).flatMap((section) =>
+    section.fields.filter(isInputValueField),
+  )
+
+  if (inputValueFields.some((field) => field.key && !field.label?.is?.trim())) {
+    return true
+  }
+
   const placedInputKeys = new Set(
-    (config.inputSections ?? []).flatMap((section) =>
-      section.fields
-        .filter(isInputValueField)
-        .map((field) => field.key)
-        .filter(Boolean),
-    ),
+    inputValueFields.map((field) => field.key).filter(Boolean),
   )
 
   if (
@@ -27,10 +30,18 @@ export const hasMetadataValidationError = (
   }
 
   if (
-    (config.inputSections ?? []).some((section) =>
-      section.fields
-        .filter(isInputValueField)
-        .some((field) => field.key && !inputContract.has(field.key)),
+    inputValueFields.some((field) => field.key && !inputContract.has(field.key))
+  ) {
+    return true
+  }
+
+  if (
+    inputValueFields.some(
+      (field) =>
+        field.optionLabelsEnabled &&
+        (inputContract.get(field.key)?.options ?? []).some(
+          (option) => !field.optionLabels?.[option]?.is?.trim(),
+        ),
     )
   ) {
     return true
@@ -47,7 +58,12 @@ export const hasMetadataValidationError = (
       if (!metadata) return true
       const itemFields = field.itemFields ?? []
       if (itemFields.length === 0) return false
-      if (metadata.type !== TaxCalculatorOutputFieldType.Array) return true
+      if (
+        metadata.type !== TaxCalculatorOutputFieldType.Array &&
+        metadata.type !== TaxCalculatorOutputFieldType.Object
+      ) {
+        return true
+      }
       const allowedKeys = new Set(
         (metadata.itemFields ?? []).map((item) => item.key),
       )

@@ -2,6 +2,7 @@ import {
   FormSystemField,
   FormSystemLanguageType,
   FormSystemListItem,
+  FormSystemPopulationOption,
 } from '@island.is/api/schema'
 import {
   Box,
@@ -27,7 +28,7 @@ import { useApolloClient } from '@apollo/client'
 
 import { getValue } from '../../../lib/getValue'
 import { m } from '../../../lib/messages'
-import { Action, ApplicationState } from '../../../lib'
+import { Action } from '../../../lib'
 import {
   removeTypename,
   GET_REAL_ESTATE_PROPERTIES,
@@ -38,7 +39,8 @@ interface Props {
   item: FormSystemField
   dispatch?: Dispatch<Action>
   valueIndex?: number
-  state?: ApplicationState
+  populatedOptions?: FormSystemPopulationOption[]
+  isPreview?: boolean
 }
 
 type SelectItem = {
@@ -104,7 +106,13 @@ const sanitizePropertyNumberInput = (propertyNumber: string) => {
   return sanitized.slice(0, /^F/i.test(sanitized) ? 8 : 7)
 }
 
-export const RealEstate = ({ item, dispatch, valueIndex = 0 }: Props) => {
+export const RealEstate = ({
+  item,
+  dispatch,
+  valueIndex = 0,
+  isPreview = false,
+  populatedOptions,
+}: Props) => {
   const { lang, formatMessage } = useLocale()
   const { control, trigger, setValue, setError, clearErrors } = useFormContext()
   const client = useApolloClient()
@@ -116,6 +124,46 @@ export const RealEstate = ({ item, dispatch, valueIndex = 0 }: Props) => {
 
   const shouldFetch = item.fieldSettings?.isDropdown ?? false
   const cached = (item.list?.length ?? 0) > 0
+  const isPopulated = Boolean(item.values?.[valueIndex]?.displayMetadata)
+  const storedPropertyNumber = getValue(item, 'propertyNumber', valueIndex)
+  const storedAddress = getValue(item, 'address', valueIndex)
+  const hasProvidedOptions = populatedOptions !== undefined
+  const providedOptions = useMemo(
+    () =>
+      populatedOptions?.flatMap(({ json, displayMetadata }) => {
+        if (!json?.propertyNumber) return []
+        const label =
+          displayMetadata?.label?.[lang] ||
+          [json.propertyNumber, json.address].filter(Boolean).join(' - ')
+        return [
+          {
+            label,
+            value: {
+              label: displayMetadata?.label ?? null,
+              value: json.propertyNumber,
+            },
+            property: json,
+          },
+        ]
+      }),
+    [populatedOptions, lang],
+  )
+  const populatedOption = useMemo((): SelectItem | undefined => {
+    if ((!isPopulated && !hasProvidedOptions) || !storedPropertyNumber) {
+      return undefined
+    }
+
+    const label = storedAddress
+      ? `${storedPropertyNumber} - ${storedAddress}`
+      : storedPropertyNumber
+    return {
+      label,
+      value: {
+        label: { is: label, en: label },
+        value: storedPropertyNumber,
+      },
+    }
+  }, [hasProvidedOptions, isPopulated, storedPropertyNumber, storedAddress])
 
   const toLanguage = (value: string): FormSystemLanguageType => ({
     is: value,
@@ -151,9 +199,13 @@ export const RealEstate = ({ item, dispatch, valueIndex = 0 }: Props) => {
     (FormSystemListItem | null)[]
   >(item.list ?? [])
   const [selectedOption, setSelectedOption] = useState<SelectItem | undefined>(
-    undefined,
+    providedOptions?.find(
+      (option) => option.value.value === storedPropertyNumber,
+    ) ?? populatedOption,
   )
-  const [isLoading, setIsLoading] = useState(shouldFetch && !cached)
+  const [isLoading, setIsLoading] = useState(
+    shouldFetch && !providedOptions && !cached && !isPreview,
+  )
   const [propertiesFetchHasError, setPropertiesFetchHasError] = useState(false)
   const [searchLoading, setSearchLoading] = useState(false)
   const [isPropertySearchFocused, setIsPropertySearchFocused] = useState(false)
@@ -178,15 +230,16 @@ export const RealEstate = ({ item, dispatch, valueIndex = 0 }: Props) => {
     }
   }
 
-  const fetchAllProperties = async (): Promise<
-    (FormSystemListItem | null)[]
-  > => {
+  const fetchAllProperties = async (
+    signal: AbortSignal,
+  ): Promise<(FormSystemListItem | null)[]> => {
     let cursor = 1
     let hasNextPage = true
     const allItems: FormSystemListItem[] = []
     const seen = new Set<string>()
 
     while (hasNextPage) {
+      signal.throwIfAborted()
       const cursorValue = cursor.toString()
 
       const result = await client.query<
@@ -200,7 +253,12 @@ export const RealEstate = ({ item, dispatch, valueIndex = 0 }: Props) => {
           },
         },
         fetchPolicy: 'network-only',
+        context: {
+          queryDeduplication: false,
+          fetchOptions: { signal },
+        },
       })
+      signal.throwIfAborted()
 
       const pageData = result.data?.assetsOverview
       if (!pageData) {
@@ -231,6 +289,8 @@ export const RealEstate = ({ item, dispatch, valueIndex = 0 }: Props) => {
   }
 
   const fetchProperty = async (propertyNumber: string) => {
+    if (isPreview) return
+
     const requestId = ++propertyRequestId.current
     const trimmed = propertyNumber.trim()
     const normalized = normalizePropertyNumber(trimmed)
@@ -368,9 +428,11 @@ export const RealEstate = ({ item, dispatch, valueIndex = 0 }: Props) => {
 
   useEffect(() => {
     let cancelled = false
+    const controller = new AbortController()
 
-    if (!shouldFetch) {
+    if (isPreview || !shouldFetch || providedOptions) {
       setIsLoading(false)
+      if (providedOptions) setPropertiesFetchHasError(false)
       return
     }
 
@@ -386,7 +448,7 @@ export const RealEstate = ({ item, dispatch, valueIndex = 0 }: Props) => {
     setPropertiesFetchHasError(false)
     ;(async () => {
       try {
-        const list = await fetchAllProperties()
+        const list = await fetchAllProperties(controller.signal)
 
         if (cancelled) {
           return
@@ -403,6 +465,7 @@ export const RealEstate = ({ item, dispatch, valueIndex = 0 }: Props) => {
           },
         })
       } catch (error) {
+        if (cancelled) return
         console.error('[FormSystemRealEstate] Failed to fetch assetsOverview', {
           fieldId: item.id,
           valueIndex,
@@ -422,9 +485,10 @@ export const RealEstate = ({ item, dispatch, valueIndex = 0 }: Props) => {
 
     return () => {
       cancelled = true
+      controller.abort()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [providedOptions])
 
   const mapToSelectItems = useCallback(
     (items: (FormSystemListItem | null)[]): SelectItem[] =>
@@ -441,30 +505,28 @@ export const RealEstate = ({ item, dispatch, valueIndex = 0 }: Props) => {
   )
 
   useEffect(() => {
-    if (!shouldFetch || isLoading || propertiesFetchHasError) {
-      return
-    }
+    if (!shouldFetch || isLoading || propertiesFetchHasError) return
 
-    const storedPropertyNumber = getValue(item, 'propertyNumber', valueIndex)
     if (!storedPropertyNumber) {
       return
     }
 
-    const options = mapToSelectItems(propertyList)
-    const initial = options.find(
-      (opt) => opt.value.value === storedPropertyNumber,
-    )
+    const options = providedOptions ?? mapToSelectItems(propertyList)
+    const initial =
+      options.find((opt) => opt.value.value === storedPropertyNumber) ??
+      populatedOption
 
     if (initial) {
       setSelectedOption(initial)
-      setValue(propertyNumberField, initial.label)
+      setValue(propertyNumberField, initial.label, { shouldValidate: true })
     }
   }, [
     shouldFetch,
+    providedOptions,
     isLoading,
     propertiesFetchHasError,
-    item,
-    valueIndex,
+    storedPropertyNumber,
+    populatedOption,
     propertyList,
     propertyNumberField,
     setValue,
@@ -491,10 +553,18 @@ export const RealEstate = ({ item, dispatch, valueIndex = 0 }: Props) => {
     municipalityField,
   ])
 
-  const selectOptions = useMemo(
-    () => mapToSelectItems(propertyList),
-    [propertyList, mapToSelectItems],
-  )
+  const selectOptions = useMemo(() => {
+    const options = mapToSelectItems(propertyList)
+    if (
+      populatedOption &&
+      !options.some(
+        (option) => option.value.value === populatedOption.value.value,
+      )
+    ) {
+      return [populatedOption, ...options]
+    }
+    return options
+  }, [propertyList, mapToSelectItems, populatedOption])
 
   const propertyNumberInput = shouldFetch ? (
     <Controller
@@ -508,14 +578,18 @@ export const RealEstate = ({ item, dispatch, valueIndex = 0 }: Props) => {
           message: formatMessage(m.required),
         },
         validate: () => {
-          if (shouldFetch && propertiesFetchHasError) {
+          if (
+            propertiesFetchHasError &&
+            (!populatedOption ||
+              selectedOption?.value.value !== populatedOption.value.value)
+          ) {
             return formatMessage(m.listFetchFailed)
           }
           return true
         },
       }}
       render={({ field, fieldState }) =>
-        isLoading ? (
+        isLoading && !selectedOption ? (
           <Box>
             <SkeletonLoader height={48} display="block" borderRadius="large" />
             <Box marginLeft={1}>
@@ -526,7 +600,7 @@ export const RealEstate = ({ item, dispatch, valueIndex = 0 }: Props) => {
           <Select
             name="list"
             label={item.name?.[lang] ?? ''}
-            options={selectOptions}
+            options={providedOptions ?? selectOptions}
             required={item.isRequired ?? false}
             placeholder={formatMessage(m.select)}
             backgroundColor="blue"
@@ -538,6 +612,29 @@ export const RealEstate = ({ item, dispatch, valueIndex = 0 }: Props) => {
               field.onChange(selectedLabel)
               trigger(field.name)
               setSelectedOption(option ?? undefined)
+
+              if (providedOptions) {
+                propertyRequestId.current += 1
+                setSearchLoading(false)
+                const property = providedOptions.find(
+                  (entry) => entry.value.value === propertyNumber,
+                )?.property
+                const address = property?.address ?? ''
+                const postalCode = property?.postalCode ?? ''
+                const municipality = property?.municipality ?? ''
+                setValue(addressField, address, { shouldValidate: true })
+                setValue(postalCodeField, postalCode, { shouldValidate: true })
+                setValue(municipalityField, municipality, {
+                  shouldValidate: true,
+                })
+                dispatchAssetValue(
+                  propertyNumber,
+                  address,
+                  postalCode,
+                  municipality,
+                )
+                return
+              }
 
               setValue(addressField, '')
               setValue(postalCodeField, '')
@@ -575,7 +672,7 @@ export const RealEstate = ({ item, dispatch, valueIndex = 0 }: Props) => {
       }}
       render={({ field, fieldState }) => (
         <GridRow>
-          <GridColumn span="6/10">
+          <GridColumn span={['1/1', '1/1', '6/10']}>
             <Input
               label={item.name?.[lang] ?? ''}
               name="propertySearch"
@@ -603,6 +700,13 @@ export const RealEstate = ({ item, dispatch, valueIndex = 0 }: Props) => {
               onBlur={() => {
                 setIsPropertySearchFocused(false)
                 field.onBlur()
+                if (
+                  populatedOption &&
+                  storedAddress &&
+                  field.value === storedPropertyNumber
+                ) {
+                  return
+                }
                 fetchProperty(field.value)
               }}
               placeholder={formatMessage(m.enterPropertyNumber)}
@@ -617,12 +721,12 @@ export const RealEstate = ({ item, dispatch, valueIndex = 0 }: Props) => {
   )
 
   return (
-    <Stack space={2}>
+    <Stack space={[1, 1, 2]}>
       {propertyNumberInput}
 
       {searchLoading && <LoadingDots />}
 
-      <GridRow>
+      <GridRow rowGap={1}>
         <GridColumn span={['1/1', '1/1', '1/1', '7/10']}>
           <Controller
             key={`${item.id}-${valueIndex}_address`}

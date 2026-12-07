@@ -30,7 +30,6 @@ import {
   InstitutionType,
   investigationCases,
   RequestCaseNotificationType,
-  RequestSharedWithDefender,
   restrictionCases,
   ServiceStatus,
   StringType,
@@ -53,6 +52,7 @@ import { EventLogService } from '../../../event-log/eventLog.service'
 import { FileService } from '../../../file'
 import {
   AppealCase,
+  AppealVerdictRepositoryService,
   Case,
   CaseRepositoryService,
   CaseStringRepositoryService,
@@ -112,6 +112,7 @@ describe('CaseController - Update', () => {
   let mockDefendantEventLogRepositoryService: DefendantEventLogRepositoryService
   let mockDefendantService: DefendantService
   let mockVerdictService: VerdictService
+  let mockAppealVerdictRepositoryService: AppealVerdictRepositoryService
   let mockCaseStringRepositoryService: CaseStringRepositoryService
   let mockDateLogRepositoryService: DateLogRepositoryService
   let givenWhenThen: GivenWhenThen
@@ -128,6 +129,7 @@ describe('CaseController - Update', () => {
       defendantEventLogRepositoryService,
       defendantService,
       verdictService,
+      appealVerdictRepositoryService,
       caseStringRepositoryService,
       dateLogRepositoryService,
       caseController,
@@ -144,6 +146,7 @@ describe('CaseController - Update', () => {
     mockDefendantEventLogRepositoryService = defendantEventLogRepositoryService
     mockDefendantService = defendantService
     mockVerdictService = verdictService
+    mockAppealVerdictRepositoryService = appealVerdictRepositoryService
     mockCaseStringRepositoryService = caseStringRepositoryService
     mockDateLogRepositoryService = dateLogRepositoryService
 
@@ -794,68 +797,10 @@ describe('CaseController - Update', () => {
             caseId,
           },
           {
-            type: MessageType.DELIVERY_TO_COURT_DEFENDANT,
-            user,
-            caseId,
-            elementId: defendantId1,
-          },
-          {
             type: MessageType.DELIVERY_TO_COURT_REQUEST_DEFENDANT,
             user,
             caseId,
             elementId: defendantId1,
-          },
-          {
-            type: MessageType.DELIVERY_TO_COURT_DEFENDANT,
-            user,
-            caseId,
-            elementId: defendantId2,
-          },
-          {
-            type: MessageType.DELIVERY_TO_COURT_REQUEST_DEFENDANT,
-            user,
-            caseId,
-            elementId: defendantId2,
-          },
-        ])
-      })
-    },
-  )
-
-  describe.each([...restrictionCases, ...investigationCases])(
-    'defender email updated for %s case',
-    (type) => {
-      const defenderEmail = uuid()
-      const caseToUpdate = { defenderEmail }
-      const updatedCase = { ...theCase, type, defenderEmail }
-
-      beforeEach(async () => {
-        const mockFindLiveById =
-          mockCaseRepositoryService.findLiveById as jest.Mock
-        mockFindLiveById.mockResolvedValueOnce(updatedCase)
-
-        await givenWhenThen(caseId, user, theCase, caseToUpdate)
-      })
-
-      it('should post to queue', () => {
-        expect(mockQueuedMessages).toEqual([
-          {
-            type: MessageType.DELIVERY_TO_COURT_DEFENDANT,
-            user,
-            caseId,
-            elementId: defendantId1,
-          },
-          {
-            type: MessageType.DELIVERY_TO_COURT_REQUEST_DEFENDANT,
-            user,
-            caseId,
-            elementId: defendantId1,
-          },
-          {
-            type: MessageType.DELIVERY_TO_COURT_DEFENDANT,
-            user,
-            caseId,
-            elementId: defendantId2,
           },
           {
             type: MessageType.DELIVERY_TO_COURT_REQUEST_DEFENDANT,
@@ -885,6 +830,16 @@ describe('CaseController - Update', () => {
       mockFindLiveById.mockResolvedValueOnce(updatedCase)
 
       await givenWhenThen(caseId, user, theCase, caseToUpdate)
+    })
+
+    // The guard's transaction holds the case row's lock while the prosecutor
+    // is validated, so the read joins it rather than take a pool connection
+    // of its own - under concurrent updates of this case those are held by
+    // requests blocked on that lock.
+    it('should validate the prosecutor in the request transaction', () => {
+      expect(mockUserService.findById).toHaveBeenCalledWith(prosecutorId, {
+        transaction,
+      })
     })
 
     it('should post to queue', () => {
@@ -1646,26 +1601,127 @@ describe('CaseController - Update', () => {
     })
   })
 
+  describe('civil claims turned off', () => {
+    const caseToUpdate = {
+      hasCivilClaims: false,
+      // Stale paired field must not reinsert the string after the delete
+      civilDemands: uuid(),
+    }
+
+    beforeEach(async () => {
+      await givenWhenThen(caseId, user, theCase, caseToUpdate)
+    })
+
+    it('should delete the civil demands case string', () => {
+      expect(
+        mockCaseStringRepositoryService.deleteByCaseAndType,
+      ).toHaveBeenCalledWith(caseId, StringType.CIVIL_DEMANDS, {
+        transaction,
+      })
+    })
+
+    it('should not upsert civil demands from the same update', () => {
+      expect(
+        mockCaseStringRepositoryService.upsertByCaseAndType,
+      ).not.toHaveBeenCalled()
+    })
+  })
+
   describe('merge parent chosen for a received case', () => {
     const receivedCase = {
       ...theCase,
       type: CaseType.INDICTMENT,
       state: CaseState.RECEIVED,
     } as Case
-    const caseToUpdate = { mergeCaseId: uuid() } as UpdateCaseDto
+    const parentCaseId = uuid()
+    const caseToUpdate = { mergeCaseId: parentCaseId } as UpdateCaseDto
+    let mockFindCandidateMergeCases: jest.Mock
+    let then: Then
+
+    beforeEach(() => {
+      mockFindCandidateMergeCases =
+        mockCaseRepositoryService.findCandidateMergeCases as jest.Mock
+    })
+
+    describe('that is one of its candidate merge cases', () => {
+      beforeEach(async () => {
+        mockFindCandidateMergeCases.mockResolvedValueOnce([
+          { id: uuid() },
+          { id: parentCaseId },
+        ])
+
+        then = await givenWhenThen(caseId, user, receivedCase, caseToUpdate)
+      })
+
+      it('should look the candidates up in the request transaction', () => {
+        expect(mockFindCandidateMergeCases).toHaveBeenCalledWith(receivedCase, {
+          transaction,
+        })
+      })
+
+      it('should update the case', () => {
+        expect(then.error).toBeUndefined()
+        expect(mockCaseRepositoryService.update).toHaveBeenCalledWith(
+          caseId,
+          caseToUpdate,
+          { transaction },
+        )
+      })
+    })
+
+    describe('that is not one of its candidate merge cases', () => {
+      beforeEach(async () => {
+        mockFindCandidateMergeCases.mockResolvedValueOnce([{ id: uuid() }])
+
+        then = await givenWhenThen(caseId, user, receivedCase, caseToUpdate)
+      })
+
+      it('should refuse the merge', () => {
+        expect(then.error).toBeInstanceOf(BadRequestException)
+        expect(mockCaseRepositoryService.update).not.toHaveBeenCalled()
+      })
+    })
+
+    describe('when it has no candidate merge cases', () => {
+      beforeEach(async () => {
+        mockFindCandidateMergeCases.mockResolvedValueOnce([])
+
+        then = await givenWhenThen(caseId, user, receivedCase, caseToUpdate)
+      })
+
+      it('should refuse the merge', () => {
+        expect(then.error).toBeInstanceOf(BadRequestException)
+        expect(mockCaseRepositoryService.update).not.toHaveBeenCalled()
+      })
+    })
+  })
+
+  // Only indictment cases are merged, so a request case has no candidates to
+  // look up
+  describe('merge parent chosen for a received request case', () => {
+    const parentCaseId = uuid()
+    const receivedCase = {
+      ...theCase,
+      type: CaseType.CUSTODY,
+      state: CaseState.RECEIVED,
+    } as Case
+    const caseToUpdate = { mergeCaseId: parentCaseId } as UpdateCaseDto
     let then: Then
 
     beforeEach(async () => {
+      const mockFindCandidateMergeCases =
+        mockCaseRepositoryService.findCandidateMergeCases as jest.Mock
+      mockFindCandidateMergeCases.mockResolvedValueOnce([{ id: parentCaseId }])
+
       then = await givenWhenThen(caseId, user, receivedCase, caseToUpdate)
     })
 
-    it('should update the case', () => {
-      expect(then.error).toBeUndefined()
-      expect(mockCaseRepositoryService.update).toHaveBeenCalledWith(
-        caseId,
-        caseToUpdate,
-        { transaction },
-      )
+    it('should refuse the merge', () => {
+      expect(then.error).toBeInstanceOf(BadRequestException)
+      expect(
+        mockCaseRepositoryService.findCandidateMergeCases,
+      ).not.toHaveBeenCalled()
+      expect(mockCaseRepositoryService.update).not.toHaveBeenCalled()
     })
   })
 
@@ -1697,6 +1753,14 @@ describe('CaseController - Update', () => {
           { transaction },
         )
       })
+
+      // The parent is no longer received by then, so it would not be found
+      // among the candidates
+      it('should not look the candidates up', () => {
+        expect(
+          mockCaseRepositoryService.findCandidateMergeCases,
+        ).not.toHaveBeenCalled()
+      })
     })
 
     describe('that is a different parent', () => {
@@ -1709,6 +1773,9 @@ describe('CaseController - Update', () => {
 
       it('should refuse the merge', () => {
         expect(then.error).toBeInstanceOf(BadRequestException)
+        expect(
+          mockCaseRepositoryService.findCandidateMergeCases,
+        ).not.toHaveBeenCalled()
         expect(mockCaseRepositoryService.update).not.toHaveBeenCalled()
       })
     })
@@ -1881,6 +1948,7 @@ describe('CaseController - Update', () => {
         isSentToPrisonAdmin: false,
         isClosedWithoutEnforcement: false,
         indictmentReviewDecision: null,
+        appealVerdictReviewDecision: null,
         publicProsecutorIsRegisteredInPoliceSystem: null,
         isDrivingLicenseSuspended: null,
       }
@@ -1898,6 +1966,12 @@ describe('CaseController - Update', () => {
       )
     })
 
+    it('should clear the acquittal recorded on the appeal verdicts', () => {
+      expect(
+        mockAppealVerdictRepositoryService.clearAcquittalForCase,
+      ).toHaveBeenCalledWith(caseId, { transaction })
+    })
+
     it('should store reopenReason with header prepended', () => {
       const expectedHeader = `${capitalize(formatDate(date, 'PPPPp'))} - ${
         user.name
@@ -1910,6 +1984,61 @@ describe('CaseController - Update', () => {
         `${expectedHeader}\n${originalReopenReason}`,
         { transaction },
       )
+    })
+  })
+
+  describe('indictment ruling decision changed from a ruling', () => {
+    const verdict1 = { id: uuid(), defendantId: defendantId1 } as Verdict
+    const verdict2 = { id: uuid(), defendantId: defendantId2 } as Verdict
+    const rulingCase = {
+      ...theCase,
+      type: CaseType.INDICTMENT,
+      state: CaseState.RECEIVED,
+      indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
+      defendants: [
+        { id: defendantId1, verdicts: [verdict1] },
+        { id: defendantId2, verdicts: [verdict2] },
+      ],
+    } as Case
+    const caseToUpdate = {
+      indictmentRulingDecision: CaseIndictmentRulingDecision.FINE,
+    } as UpdateCaseDto
+    let then: Then
+
+    beforeEach(async () => {
+      then = await givenWhenThen(caseId, user, rulingCase, caseToUpdate)
+    })
+
+    it('should delete the verdicts', () => {
+      expect(then.error).toBeUndefined()
+      expect(mockVerdictService.deleteVerdict).toHaveBeenCalledWith(
+        verdict1,
+        transaction,
+      )
+      expect(mockVerdictService.deleteVerdict).toHaveBeenCalledWith(
+        verdict2,
+        transaction,
+      )
+    })
+
+    it('should clear the acquittal recorded on the appeal verdicts', () => {
+      expect(
+        mockAppealVerdictRepositoryService.clearAcquittalForCase,
+      ).toHaveBeenCalledWith(caseId, { transaction })
+    })
+  })
+
+  describe('case updated without a change of decision', () => {
+    beforeEach(async () => {
+      await givenWhenThen(caseId, user, theCase, {
+        field1: uuid(),
+      } as UpdateCaseDto)
+    })
+
+    it('should not clear the acquittal recorded on the appeal verdicts', () => {
+      expect(
+        mockAppealVerdictRepositoryService.clearAcquittalForCase,
+      ).not.toHaveBeenCalled()
     })
   })
 
@@ -2078,6 +2207,50 @@ describe('CaseController - Update', () => {
     })
   })
 
+  describe('indictment approver assigned', () => {
+    const indictmentApproverId = uuid()
+    const prosecutorsOfficeId = uuid()
+    const originalCase = {
+      ...theCase,
+      type: CaseType.INDICTMENT,
+      prosecutorsOfficeId,
+    } as Case
+    const caseToUpdate = { indictmentApproverId } as UpdateCaseDto
+    const updatedCase = { ...originalCase, indictmentApproverId } as Case
+
+    beforeEach(async () => {
+      ;(mockUserService.findById as jest.Mock).mockResolvedValueOnce({
+        id: indictmentApproverId,
+        active: true,
+        role: UserRole.PROSECUTOR,
+        institutionId: prosecutorsOfficeId,
+      })
+      ;(
+        mockCaseRepositoryService.findLiveById as jest.Mock
+      ).mockResolvedValueOnce(updatedCase)
+
+      await givenWhenThen(caseId, user, originalCase, caseToUpdate)
+    })
+
+    // The guard's transaction holds the case row's lock while the approver is
+    // validated, so the read joins it rather than take a pool connection of
+    // its own.
+    it('should validate the approver in the request transaction', () => {
+      expect(mockUserService.findById).toHaveBeenCalledWith(
+        indictmentApproverId,
+        { transaction },
+      )
+    })
+
+    it('should update the case', () => {
+      expect(mockCaseRepositoryService.update).toHaveBeenCalledWith(
+        caseId,
+        caseToUpdate,
+        { transaction },
+      )
+    })
+  })
+
   describe('appeal prosecutor assigned - queues APPEAL_PROSECUTOR_ASSIGNED', () => {
     const appealProsecutorId = uuid()
     const validAppealProsecutor = {
@@ -2114,6 +2287,13 @@ describe('CaseController - Update', () => {
         ).mockResolvedValueOnce(updatedCase)
 
         await givenWhenThen(caseId, user, originalCase, caseToUpdate)
+      })
+
+      it('should validate the appeal prosecutor in the request transaction', () => {
+        expect(mockUserService.findById).toHaveBeenCalledWith(
+          appealProsecutorId,
+          { transaction },
+        )
       })
 
       it('should queue APPEAL_PROSECUTOR_ASSIGNED notification', () => {
@@ -2301,104 +2481,6 @@ describe('CaseController - Update', () => {
     })
   })
 
-  describe('defender fields on request cases', () => {
-    const requestCase = {
-      ...theCase,
-      type: CaseType.CUSTODY,
-      defenderName: 'Old Name',
-      defenderNationalId: '0000000000',
-      defenderEmail: 'old@example.is',
-      defenderPhoneNumber: '0000000',
-      defendantWaivesRightToCounsel: false,
-    } as Case
-
-    describe.each([
-      [
-        'defender contact fields',
-        {
-          defenderName: 'Jane Doe',
-          defenderNationalId: '1234567890',
-          defenderEmail: 'jane@example.is',
-          defenderPhoneNumber: '5551234',
-        },
-      ],
-      ['a cleared defender name', { defenderName: null }],
-      [
-        'defendantWaivesRightToCounsel',
-        { defendantWaivesRightToCounsel: true },
-      ],
-    ])('when %s change', (_, update) => {
-      beforeEach(async () => {
-        await givenWhenThen(
-          caseId,
-          user,
-          requestCase,
-          update as unknown as UpdateCaseDto,
-        )
-      })
-
-      it('should not fan out to the defendants', () => {
-        expect(
-          mockDefendantService.syncDefenderToAllDefendants,
-        ).not.toHaveBeenCalled()
-      })
-    })
-
-    describe('does not sync for indictment cases', () => {
-      const indictmentCase = {
-        ...theCase,
-        type: CaseType.INDICTMENT,
-      } as Case
-
-      beforeEach(async () => {
-        await givenWhenThen(caseId, user, indictmentCase, {
-          defenderName: 'Someone',
-        } as UpdateCaseDto)
-      })
-
-      it('should not call syncDefenderToAllDefendants', () => {
-        expect(
-          mockDefendantService.syncDefenderToAllDefendants,
-        ).not.toHaveBeenCalled()
-      })
-    })
-
-    describe('does not sync when non-defender fields change', () => {
-      beforeEach(async () => {
-        await givenWhenThen(caseId, user, requestCase, {
-          courtLocation: 'Some court',
-        } as UpdateCaseDto)
-      })
-
-      it('should not call syncDefenderToAllDefendants', () => {
-        expect(
-          mockDefendantService.syncDefenderToAllDefendants,
-        ).not.toHaveBeenCalled()
-      })
-    })
-
-    describe('syncs when requestSharedWithDefender changes on a request case', () => {
-      beforeEach(async () => {
-        await givenWhenThen(caseId, user, requestCase, {
-          requestSharedWithDefender: RequestSharedWithDefender.READY_FOR_COURT,
-        } as UpdateCaseDto)
-      })
-
-      it('should sync only the sharing timing onto the defendants', () => {
-        expect(
-          mockDefendantService.syncDefenderToAllDefendants,
-        ).toHaveBeenCalledWith(
-          caseId,
-          {
-            requestSharedWithDefender:
-              RequestSharedWithDefender.READY_FOR_COURT,
-          },
-          transaction,
-        )
-      })
-    })
-  })
-
   describe.each([
     {
       role: 'judge',
@@ -2530,6 +2612,17 @@ describe('CaseController - Update', () => {
       mockFindLiveById.mockResolvedValueOnce(updatedCase)
 
       await givenWhenThen(caseId, user, originalCase, caseToUpdate)
+    })
+
+    it('should validate both assignees in the request transaction', () => {
+      expect(mockUserService.findById).toHaveBeenNthCalledWith(1, judge.id, {
+        transaction,
+      })
+      expect(mockUserService.findById).toHaveBeenNthCalledWith(
+        2,
+        registrar.id,
+        { transaction },
+      )
     })
 
     // The delivery resolves one role per message, so both assignments must be

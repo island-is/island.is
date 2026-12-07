@@ -1,4 +1,4 @@
-import { getValueViaPath, YES } from '@island.is/application/core'
+import { getValueViaPath } from '@island.is/application/core'
 import {
   ApplicantChildCustodyInformationV3,
   Application,
@@ -9,6 +9,7 @@ import { BffUser } from '@island.is/shared/types'
 import * as kennitala from 'kennitala'
 import { getLandlordOptionsForSelectedContract } from './rentalAgreementUtils'
 import { assigneeExternalDataKey } from './assigneeUtils'
+import { LegalDomicileOption } from './constants'
 import format from 'date-fns/format'
 import parseISO from 'date-fns/parseISO'
 
@@ -311,17 +312,60 @@ export const shouldShowLandlordSelection = (
     externalData,
   } as Application).length > 1
 
-export const isExemptionRequested = (answers: FormValue) => {
-  const exemptionCheckbox = getValueViaPath<string[]>(
-    answers,
-    'exemptionCheckbox',
-  )
-  return Array.isArray(exemptionCheckbox) && exemptionCheckbox.includes(YES)
+export const getLegalDomicileOption = (answers: FormValue) =>
+  getValueViaPath<LegalDomicileOption>(answers, 'legalDomicileOption')
+
+export const isExemptionRequested = (answers: FormValue) =>
+  getLegalDomicileOption(answers) === LegalDomicileOption.EXEMPTION
+
+export const isNationalRegistryRefetchSelected = (answers: FormValue) =>
+  getLegalDomicileOption(answers) === LegalDomicileOption.NATIONAL_REGISTRY
+
+const getAssigneeAnswerPrefix = (
+  userOrNationalId?: BffUser | null | string,
+): string | undefined => {
+  const nationalId =
+    typeof userOrNationalId === 'string'
+      ? userOrNationalId
+      : userOrNationalId?.profile?.nationalId
+  if (!nationalId) return undefined
+  return kennitala.isValid(nationalId)
+    ? kennitala.sanitize(nationalId)
+    : nationalId
 }
 
-export const isExemptionReason = (answers: FormValue, reason: string) =>
-  isExemptionRequested(answers) &&
-  getValueViaPath<string>(answers, 'exemptionReason') === reason
+/** The household member's own legal domicile choice on the wrong-home screen. */
+export const getAssigneeLegalDomicileOption = (
+  answers: FormValue,
+  userOrNationalId?: BffUser | null | string,
+): LegalDomicileOption | undefined => {
+  const prefix = getAssigneeAnswerPrefix(userOrNationalId)
+  if (!prefix) return undefined
+  return getValueViaPath<LegalDomicileOption>(
+    answers,
+    `${prefix}.wrongHome.legalDomicileOption`,
+  )
+}
+
+export const isAssigneeExemptionRequested = (
+  answers: FormValue,
+  userOrNationalId?: BffUser | null | string,
+) =>
+  getAssigneeLegalDomicileOption(answers, userOrNationalId) ===
+  LegalDomicileOption.EXEMPTION
+
+/** Read only when the household member chose to apply for an exemption. */
+export const getAssigneeExemptionReason = (
+  answers: FormValue,
+  userOrNationalId?: BffUser | null | string,
+): string | undefined => {
+  if (!isAssigneeExemptionRequested(answers, userOrNationalId)) return undefined
+  const prefix = getAssigneeAnswerPrefix(userOrNationalId)
+  return (
+    getValueViaPath<string>(answers, `${prefix}.wrongHome.exemptionReason`) ||
+    undefined
+  )
+}
 
 type PersonalTaxReturnData = {
   handedInLastYear?: boolean

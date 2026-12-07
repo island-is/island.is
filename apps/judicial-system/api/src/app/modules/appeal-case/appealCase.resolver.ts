@@ -22,12 +22,15 @@ import { BackendService } from '../backend'
 import { FeatureService } from '../feature/feature.service'
 import { AppealCase } from './dto/appealCase.response'
 import { AppealCourtSession } from './dto/appealCourtSession.response'
+import { AppealEventLog } from './dto/appealEventLog.response'
 import { AppealStatementDeadline } from './dto/appealStatementDeadline.response'
+import { CompleteVerdictAppealsInput } from './dto/completeVerdictAppeals.input'
 import { CreateAppealCaseInput } from './dto/createAppealCase.input'
 import { CreateAppealCourtSessionInput } from './dto/createAppealCourtSession.input'
 import { CreateAppealEventLogInput } from './dto/createAppealEventLog.input'
 import { DeleteAppealCourtSessionInput } from './dto/deleteAppealCourtSession.input'
 import { DeleteAppealCourtSessionResponse } from './dto/deleteAppealCourtSession.response'
+import { FileAppealStatementInput } from './dto/fileAppealStatement.input'
 import { SetAppealStatementDeadlineInput } from './dto/setAppealStatementDeadline.input'
 import { TransitionAppealCaseInput } from './dto/transitionAppealCase.input'
 import { UpdateAppealCaseInput } from './dto/updateAppealCase.input'
@@ -198,12 +201,43 @@ export class AppealCaseResolver {
     )
   }
 
+  // The court of appeals records a party's statement as filed, having
+  // uploaded it on the party's behalf.
+  @Mutation(() => AppealEventLog, { nullable: true })
+  fileAppealStatement(
+    @Args('input', { type: () => FileAppealStatementInput })
+    input: FileAppealStatementInput,
+    @CurrentGraphQlUser() user: User,
+  ): Promise<AppealEventLog> {
+    const { caseId, appealCaseId, ...body } = input
+
+    this.assertVerdictAppealsAvailable()
+
+    this.logger.debug(
+      `Filing a statement on a party's behalf in appeal case ${appealCaseId} of case ${caseId}`,
+    )
+
+    return this.auditTrailService.audit(
+      user.id,
+      AuditedAction.FILE_APPEAL_STATEMENT,
+      this.backendService.fileAppealStatement(caseId, appealCaseId, body),
+      caseId,
+    )
+  }
+
   @Mutation(() => AppealCase, { nullable: true })
   createAppealEventLog(
     @Args('input', { type: () => CreateAppealEventLogInput })
     input: CreateAppealEventLogInput,
   ): Promise<AppealCase> {
-    const { caseId, appealCaseId, eventType } = input
+    const { caseId, appealCaseId, eventType, defendantId, civilClaimantId } =
+      input
+
+    // Backend only accepts party IDs on verdict-appeal statement events, so a
+    // party id is enough to know this write is behind the feature flag.
+    if (defendantId || civilClaimantId) {
+      this.assertVerdictAppealsAvailable()
+    }
 
     this.logger.debug(
       `Creating appeal event log ${eventType} on appeal case ${appealCaseId} of case ${caseId}`,
@@ -213,6 +247,8 @@ export class AppealCaseResolver {
       caseId,
       appealCaseId,
       eventType,
+      defendantId,
+      civilClaimantId,
     )
   }
 
@@ -242,6 +278,28 @@ export class AppealCaseResolver {
         transitionAppealCase,
       ),
       caseId,
+    )
+  }
+
+  // The court of appeals completes many confirmed verdict appeals at once,
+  // all or none of them.
+  @Mutation(() => [AppealCase])
+  completeVerdictAppeals(
+    @Args('input', { type: () => CompleteVerdictAppealsInput })
+    input: CompleteVerdictAppealsInput,
+    @CurrentGraphQlUser() user: User,
+  ): Promise<AppealCase[]> {
+    const { appealCaseIds } = input
+
+    this.assertVerdictAppealsAvailable()
+
+    this.logger.debug(`Completing verdict appeals ${appealCaseIds}`)
+
+    return this.auditTrailService.audit(
+      user.id,
+      AuditedAction.TRANSITION_APPEAL_CASE,
+      this.backendService.completeVerdictAppeals(appealCaseIds),
+      (appealCases) => appealCases.map((appealCase) => appealCase.id),
     )
   }
 }

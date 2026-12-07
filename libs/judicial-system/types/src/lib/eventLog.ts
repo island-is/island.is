@@ -29,6 +29,8 @@ export enum DefendantEventType {
   VERDICT_SERVICE_CERTIFICATE_DELIVERED_TO_POLICE = 'VERDICT_SERVICE_CERTIFICATE_DELIVERED_TO_POLICE',
   VERDICT_DELIVERED_TO_NATIONAL_COMMISSIONERS_OFFICE = 'VERDICT_DELIVERED_TO_NATIONAL_COMMISSIONERS_OFFICE',
   INDICTMENT_REVIEWED = 'INDICTMENT_REVIEWED',
+  // The public prosecution decided on the court of appeals verdict
+  APPEAL_VERDICT_REVIEWED = 'APPEAL_VERDICT_REVIEWED',
   INDICTMENT_DISMISSED = 'INDICTMENT_DISMISSED',
   INDICTMENT_CANCELLED = 'INDICTMENT_CANCELLED',
   CLOSED_WITHOUT_ENFORCEMENT = 'CLOSED_WITHOUT_ENFORCEMENT',
@@ -44,6 +46,8 @@ export enum AppealEventType {
   APPEAL_WITHDRAWN = 'APPEAL_WITHDRAWN',
   APPEAL_SUMMONS_ISSUED = 'APPEAL_SUMMONS_ISSUED',
   APPEAL_SUMMONS_CONFIRMED = 'APPEAL_SUMMONS_CONFIRMED',
+  APPEAL_SUMMONS_SENT_TO_SERVICE = 'APPEAL_SUMMONS_SENT_TO_SERVICE',
+  APPEAL_SUMMONS_SENT_TO_COURT_OF_APPEALS = 'APPEAL_SUMMONS_SENT_TO_COURT_OF_APPEALS',
   // The court of appeals settled who represents a party in the appeal.
   // Confirmed rather than appointed: a civil claimant's lawyer is confirmed
   // the same way but is never formally appointed, and gets no letter.
@@ -54,6 +58,9 @@ export enum AppealEventType {
   // extension, which the mails word differently.
   STATEMENT_DEADLINE_SET = 'STATEMENT_DEADLINE_SET',
   STATEMENT_DEADLINE_EXTENDED = 'STATEMENT_DEADLINE_EXTENDED',
+  // The court of appeals released the outcome of a verdict appeal, completing
+  // it. An act of the court that names no party.
+  APPEAL_COMPLETED = 'APPEAL_COMPLETED',
 }
 
 export const appealEventTypes = Object.values(AppealEventType)

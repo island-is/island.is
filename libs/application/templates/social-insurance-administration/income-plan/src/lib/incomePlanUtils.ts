@@ -8,7 +8,7 @@ import {
 } from '@island.is/application/templates/social-insurance-administration-core/types'
 import { Application, ExternalData } from '@island.is/application/types'
 import { WithholdingTax } from '../types'
-import { INCOME_PLANS_CLOSED, NO_ACTIVE_APPLICATIONS } from './constants'
+import { EligibleReasonCodes } from './constants'
 import { incomePlanFormMessage } from './messages'
 
 export const getApplicationExternalData = (
@@ -106,9 +106,22 @@ export const isEligible = (externalData: ExternalData): boolean => {
 
 export const eligibleText = (externalData: ExternalData) => {
   const { isEligible } = getApplicationExternalData(externalData)
-  return isEligible.reasonCode === INCOME_PLANS_CLOSED
-    ? incomePlanFormMessage.pre.isNotEligibleClosedDescription
-    : isEligible.reasonCode === NO_ACTIVE_APPLICATIONS
-    ? incomePlanFormMessage.pre.isNotEligibleNoActiveApplicationDescription
-    : incomePlanFormMessage.pre.isNotEligibleDescription
+
+  switch (isEligible?.reasonCode) {
+    case EligibleReasonCodes.INCOME_PLANS_CLOSED:
+      return incomePlanFormMessage.pre.isNotEligibleClosedDescription
+    case EligibleReasonCodes.NOT_RECEIVING_PAYMENTS:
+      return incomePlanFormMessage.pre
+        .isNotEligibleNotReceivingPaymentsDescription
+    case EligibleReasonCodes.APPLICANT_TOO_YOUNG:
+      return incomePlanFormMessage.pre.isNotEligibleApplicantTooYoungDescription
+    case EligibleReasonCodes.UNPROCESSED_INCOME_PLAN_EXISTS:
+      return incomePlanFormMessage.pre
+        .isNotEligibleUnprocessedIncomePlanExistsDescription
+    case EligibleReasonCodes.NO_ACTIVE_APPLICATIONS:
+      return incomePlanFormMessage.pre
+        .isNotEligibleNoActiveApplicationDescription
+    default:
+      return incomePlanFormMessage.pre.isNotEligibleUnknownReasonDescription
+  }
 }

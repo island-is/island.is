@@ -4,7 +4,9 @@ import { v4 as uuid } from 'uuid'
 
 import { ForbiddenException } from '@nestjs/common'
 
+import { MessageType } from '@island.is/judicial-system/message'
 import {
+  AppealCaseNotificationType,
   AppealEventType,
   HashAlgorithm,
   InstitutionType,
@@ -15,6 +17,7 @@ import {
 import { createTestingAppealSummonsModule } from './createTestingAppealSummonsModule'
 
 import { getCaseFileHash } from '../../../formatters'
+import { queueMessagesAfterCommit } from '../../../middleware'
 import { PdfService } from '../../case'
 import {
   AppealCase,
@@ -24,6 +27,8 @@ import {
   Case,
 } from '../../repository'
 import { AppealSummonsController } from '../appealSummons.controller'
+
+jest.mock('../../../middleware/queueMessagesAfterCommit')
 
 describe('AppealSummonsController - Confirm', () => {
   const caseId = uuid()
@@ -41,9 +46,10 @@ describe('AppealSummonsController - Confirm', () => {
     },
   } as User
 
+  const caseName = 'Ákæruvaldið gegn Jóni Jónssyni'
   const theCase = {
     id: caseId,
-    verdictAppealCase: { id: appealCaseId } as AppealCase,
+    verdictAppealCase: { id: appealCaseId, caseName } as AppealCase,
   } as Case
 
   const draft = {
@@ -75,10 +81,15 @@ describe('AppealSummonsController - Confirm', () => {
     mockSequelize = sequelize
 
     const mockTransaction = sequelize.transaction as jest.Mock
-    transaction = {} as Transaction
+    transaction = {
+      afterCommit: jest.fn((callback: () => void) => {
+        void callback()
+      }),
+    } as unknown as Transaction
     mockTransaction.mockImplementation(
       (fn: (transaction: Transaction) => Promise<unknown>) => fn(transaction),
     )
+    ;(queueMessagesAfterCommit as jest.Mock).mockClear()
   })
 
   it('confirms a draft, freezes the hash and logs the event', async () => {
@@ -111,6 +122,9 @@ describe('AppealSummonsController - Confirm', () => {
     ;(
       mockAppealEventLogRepositoryService.create as jest.Mock
     ).mockResolvedValueOnce({})
+    ;(mockPdfService.uploadAppealSummonsPdf as jest.Mock).mockResolvedValueOnce(
+      undefined,
+    )
 
     const result = await appealSummonsController.confirm(
       caseId,
@@ -139,12 +153,14 @@ describe('AppealSummonsController - Confirm', () => {
       theCase,
       user,
       afterConfirm,
+      undefined,
+      { cacheInS3: false, caseName },
     )
     expect(mockAppealSummonsRepositoryService.update).toHaveBeenNthCalledWith(
       2,
       summonsId,
       caseId,
-      { hash, hashAlgorithm: HashAlgorithm.SHA256 },
+      { hash, hashAlgorithm: HashAlgorithm.SHA256, caseName },
       { transaction },
     )
     expect(mockAppealEventLogRepositoryService.create).toHaveBeenCalledWith(
@@ -161,7 +177,60 @@ describe('AppealSummonsController - Confirm', () => {
       },
       { transaction },
     )
+    expect(queueMessagesAfterCommit).toHaveBeenCalledWith({
+      type: MessageType.APPEAL_CASE_NOTIFICATION,
+      user,
+      caseId,
+      elementId: appealCaseId,
+      body: {
+        type: AppealCaseNotificationType.APPEAL_SUMMONS_CONFIRMED,
+      },
+    })
+    expect(transaction.afterCommit).toHaveBeenCalled()
+    expect(mockPdfService.uploadAppealSummonsPdf).toHaveBeenCalledWith(
+      theCase,
+      summonsId,
+      pdf,
+    )
     expect(result).toBe(afterHash)
+  })
+
+  it('keeps the confirmation when the post-commit PDF upload fails', async () => {
+    const pdf = Buffer.from('%PDF-confirmed')
+    const { hash, hashAlgorithm } = getCaseFileHash(pdf)
+    const afterConfirm = {
+      id: summonsId,
+      caseId,
+      confirmedById: user.id,
+      confirmedDate: new Date(),
+      confirmedBy: user,
+      defendants: [],
+    } as AppealSummons
+    const afterHash = {
+      ...afterConfirm,
+      hash,
+      hashAlgorithm,
+    } as AppealSummons
+
+    ;(mockAppealSummonsRepositoryService.update as jest.Mock)
+      .mockResolvedValueOnce(afterConfirm)
+      .mockResolvedValueOnce(afterHash)
+    ;(mockAppealSummonsRepositoryService.findByIdAndCaseId as jest.Mock)
+      .mockResolvedValueOnce(afterConfirm)
+      .mockResolvedValueOnce(afterHash)
+    ;(mockPdfService.getAppealSummonsPdf as jest.Mock).mockResolvedValueOnce(
+      pdf,
+    )
+    ;(
+      mockAppealEventLogRepositoryService.create as jest.Mock
+    ).mockResolvedValueOnce({})
+    ;(mockPdfService.uploadAppealSummonsPdf as jest.Mock).mockRejectedValueOnce(
+      new Error('upload failed'),
+    )
+
+    await expect(
+      appealSummonsController.confirm(caseId, summonsId, theCase, draft, user),
+    ).resolves.toBe(afterHash)
   })
 
   it('rejects when the summons is already confirmed', async () => {

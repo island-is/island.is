@@ -11,7 +11,7 @@ import {
   LoadingDots,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
-import { Dispatch, useEffect, useMemo, useState } from 'react'
+import { Dispatch, useEffect, useMemo, useRef, useState } from 'react'
 import { Controller, useFormContext } from 'react-hook-form'
 import { getValue } from '../../../lib/getValue'
 import { countriesAsListItems } from '../../../lib/lists/countries.list'
@@ -34,8 +34,12 @@ interface Props {
   valueIndex?: number
   slug?: string
   isTest?: boolean
+  isPreview?: boolean
   orgNationalId?: string
-  state?: ApplicationState
+  state?: Pick<
+    ApplicationState,
+    'externalListPlaceholders' | 'populatedOptions'
+  >
 }
 
 type ListItem = {
@@ -74,14 +78,18 @@ export const List = ({
   valueIndex = 0,
   slug,
   isTest,
+  isPreview = false,
   orgNationalId,
   state,
 }: Props) => {
   const { lang, formatMessage } = useLocale()
   const { control, trigger, setValue, getValues } = useFormContext()
   const [dataFromUrl] = useMutation(DATA_FROM_URL)
-  const [urlList, setUrlList] = useState<(FormSystemListItem | null)[]>([])
+  const [urlList, setUrlList] = useState<(FormSystemListItem | null)[]>(
+    item.list ?? [],
+  )
   const [dataFromUrlHasError, setDataFromUrlHasError] = useState(false)
+  const populatedOptions = state?.populatedOptions?.[item.id]
 
   const fieldName = `${item.id}.${valueIndex}`
 
@@ -91,11 +99,14 @@ export const List = ({
   }
 
   const shouldFetch =
-    listType === ListTypesEnum.LIST_FROM_URL ||
-    listType === ListTypesEnum.ZENDESK_FIELD_OPTIONS ||
-    listType === ListTypesEnum.ZENDESK_CUSTOM_OBJECT
+    !isPreview &&
+    !populatedOptions &&
+    (listType === ListTypesEnum.LIST_FROM_URL ||
+      listType === ListTypesEnum.ZENDESK_FIELD_OPTIONS ||
+      listType === ListTypesEnum.ZENDESK_CUSTOM_OBJECT)
 
-  const isOrganizations = listType === ListTypesEnum.ORGANIZATIONS
+  const isOrganizations =
+    !populatedOptions && listType === ListTypesEnum.ORGANIZATIONS
 
   const {
     data: organizationsData,
@@ -252,19 +263,40 @@ export const List = ({
     }
   }
 
-  const resolvedList = listByType()
+  const resolvedList = populatedOptions
+    ? populatedOptions.flatMap((option, index) => {
+        const value = option.json?.value
+        if (!value) return []
+        return [
+          {
+            id: String(index),
+            label: option.json?.label ??
+              option.displayMetadata?.label ?? { is: value, en: value },
+            value,
+            isSelected: option.isSelected === true,
+          },
+        ]
+      })
+    : listByType()
 
-  const selected = resolvedList?.find(
-    (listItem) => listItem?.isSelected === true,
-  )
+  const selected =
+    populatedOptions && getValue(item, 'value', valueIndex) != null
+      ? undefined
+      : resolvedList?.find((listItem) => listItem?.isSelected === true)
 
   const selectedLabel = selected?.label?.[lang] ?? ''
+  const initializedPopulationDefault = useRef(false)
 
   useEffect(() => {
+    if (populatedOptions) {
+      if (initializedPopulationDefault.current) return
+      initializedPopulationDefault.current = true
+    }
+
     if (!selected) return
 
     if (dispatch) {
-      if (!getValue(item, 'label', valueIndex)) {
+      if (populatedOptions || !getValue(item, 'label', valueIndex)) {
         dispatch({
           type: 'SET_LIST_VALUE',
           payload: {
@@ -280,7 +312,7 @@ export const List = ({
     }
 
     const current = getValues(fieldName)
-    if (!current) {
+    if (populatedOptions || !current) {
       setValue(fieldName, selectedLabel, { shouldValidate: true })
     }
   }, [
@@ -292,6 +324,7 @@ export const List = ({
     fieldName,
     setValue,
     selectedLabel,
+    populatedOptions,
   ])
 
   useEffect(() => {

@@ -22,6 +22,17 @@ import {
   DraftEmployeesWithStepsResponseModel,
 } from './dto/draftEmployeesResponse.model'
 import { EditEqualityContentInput } from './dto/editEqualityContent.input'
+import {
+  AddEqualityAttachmentInput,
+  DeleteEqualityAttachmentInput,
+  EqualityAttachmentsInput,
+  PresignEqualityAttachmentInput,
+  PresignEqualityPlanInput,
+} from './dto/equalityAttachment.input'
+import {
+  EqualityAttachmentModel,
+  PresignedUploadModel,
+} from './dto/equalityAttachment.model'
 import { SyncSalaryReportDraftInput } from './dto/syncSalaryReportDraft.input'
 import { UpdateEqualityDraftContentInput } from './dto/updateEqualityDraftContent.input'
 import { DirectorateOfEqualityApplicationService } from './directorate-of-equality-application.service'
@@ -30,10 +41,7 @@ import { DirectorateOfEqualityApplicationService } from './directorate-of-equali
 // carry a live page number — neither has a channel through defineTemplateApi
 // providers (those only take a static actionId), hence a resolver of their own.
 // Each handler names its scope: the salary report and the equality report are
-// granted separately. Temporary: the salary handlers also accept the generic
-// scope until custom delegations are copied to the salary scope with a DB write
-// after release, so until then the generic scope also reaches the salary
-// handlers. Remove it from them in a follow-up PR once the copy has run.
+// granted separately.
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @FeatureFlag(Features.isDirectorateOfEqualityApplicationsEnabled)
 @Resolver()
@@ -46,7 +54,7 @@ export class DirectorateOfEqualityApplicationResolver {
   @Mutation(() => Boolean, {
     name: 'directorateOfEqualitySyncSalaryReportDraft',
   })
-  @Scopes(ApiScope.directorateOfEqualitySalary, ApiScope.directorateOfEquality)
+  @Scopes(ApiScope.directorateOfEqualitySalary)
   @Audit()
   syncSalaryReportDraft(
     @Args('input') input: SyncSalaryReportDraftInput,
@@ -61,7 +69,7 @@ export class DirectorateOfEqualityApplicationResolver {
   @Query(() => DraftEmployeesResponseModel, {
     name: 'directorateOfEqualityDraftEmployees',
   })
-  @Scopes(ApiScope.directorateOfEqualitySalary, ApiScope.directorateOfEquality)
+  @Scopes(ApiScope.directorateOfEqualitySalary)
   @Audit()
   draftEmployees(
     @Args('input') input: DraftEmployeesInput,
@@ -76,7 +84,7 @@ export class DirectorateOfEqualityApplicationResolver {
   @Query(() => DraftEmployeesWithStepsResponseModel, {
     name: 'directorateOfEqualityDraftEmployeesWithSteps',
   })
-  @Scopes(ApiScope.directorateOfEqualitySalary, ApiScope.directorateOfEquality)
+  @Scopes(ApiScope.directorateOfEqualitySalary)
   @Audit()
   draftEmployeesWithSteps(
     @Args('input') input: DraftEmployeesInput,
@@ -113,6 +121,86 @@ export class DirectorateOfEqualityApplicationResolver {
     @CurrentUser() user: User,
   ) {
     return this.directorateOfEqualityApplicationService.editEqualityContent(
+      input,
+      user,
+    )
+  }
+
+  // The plan PDF goes from the browser straight to the presigned URL; the key
+  // then comes back on the content mutations above.
+  @Mutation(() => PresignedUploadModel, {
+    name: 'presignDirectorateOfEqualityEqualityPlan',
+  })
+  @Scopes(ApiScope.directorateOfEquality)
+  @Audit()
+  presignEqualityPlan(
+    @Args('input') input: PresignEqualityPlanInput,
+    @CurrentUser() user: User,
+  ) {
+    return this.directorateOfEqualityApplicationService.presignEqualityPlan(
+      input,
+      user,
+    )
+  }
+
+  // Fylgiskjöl: metadata only. The file itself goes from the browser straight
+  // to the presigned URL, never through GraphQL.
+  @Query(() => [EqualityAttachmentModel], {
+    name: 'directorateOfEqualityEqualityAttachments',
+    nullable: true,
+  })
+  @Scopes(ApiScope.directorateOfEquality)
+  @Audit()
+  equalityAttachments(
+    @Args('input') input: EqualityAttachmentsInput,
+    @CurrentUser() user: User,
+  ) {
+    return this.directorateOfEqualityApplicationService.listEqualityAttachments(
+      input,
+      user,
+    )
+  }
+
+  @Mutation(() => PresignedUploadModel, {
+    name: 'directorateOfEqualityPresignEqualityAttachment',
+  })
+  @Scopes(ApiScope.directorateOfEquality)
+  @Audit()
+  presignEqualityAttachment(
+    @Args('input') input: PresignEqualityAttachmentInput,
+    @CurrentUser() user: User,
+  ) {
+    return this.directorateOfEqualityApplicationService.presignEqualityAttachment(
+      input,
+      user,
+    )
+  }
+
+  @Mutation(() => EqualityAttachmentModel, {
+    name: 'directorateOfEqualityAddEqualityAttachment',
+  })
+  @Scopes(ApiScope.directorateOfEquality)
+  @Audit()
+  addEqualityAttachment(
+    @Args('input') input: AddEqualityAttachmentInput,
+    @CurrentUser() user: User,
+  ) {
+    return this.directorateOfEqualityApplicationService.addEqualityAttachment(
+      input,
+      user,
+    )
+  }
+
+  @Mutation(() => Boolean, {
+    name: 'directorateOfEqualityDeleteEqualityAttachment',
+  })
+  @Scopes(ApiScope.directorateOfEquality)
+  @Audit()
+  deleteEqualityAttachment(
+    @Args('input') input: DeleteEqualityAttachmentInput,
+    @CurrentUser() user: User,
+  ) {
+    return this.directorateOfEqualityApplicationService.deleteEqualityAttachment(
       input,
       user,
     )

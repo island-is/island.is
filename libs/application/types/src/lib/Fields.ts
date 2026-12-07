@@ -100,32 +100,26 @@ export type RepeaterFields =
 
 type RepeaterOption = { label: StaticText; value: string; tooltip?: StaticText }
 
-type TableRepeaterOptions =
-  | RepeaterOption[]
-  | ((
-      application: Application,
-      activeField?: Record<string, string>,
-      locale?: Locale,
-      formatMessage?: FormatMessage,
-    ) => RepeaterOption[] | [])
+export type RepeaterFieldContext = {
+  application: Application
+  locale: Locale
+  formatMessage: FormatMessage
+}
 
-type MaybeWithApplicationAndActiveField<T> =
+export type RepeaterRowContext = RepeaterFieldContext & { index: number }
+
+export type RepeaterItemContext = RepeaterRowContext & {
+  row?: Record<string, string>
+  apolloClient: ApolloClient<object>
+}
+
+export type MaybeWithRepeaterItemContext<T> =
   | T
-  | ((application: Application, activeField?: Record<string, string>) => T)
+  | ((ctx: RepeaterItemContext) => T)
 
-type MaybeWithApplicationAndActiveFieldAndIndex<T> =
-  | T
-  | ((
-      application: Application,
-      activeField?: Record<string, string>,
-      index?: number,
-    ) => T)
+type MaybeWithRepeaterFieldContext<T> = T | ((ctx: RepeaterFieldContext) => T)
 
-type MaybeWithIndex<T> = T | ((index: number) => T)
-
-type MaybeWithIndexAndApplication<T> =
-  | T
-  | ((index: number, application: Application) => T)
+type MaybeWithRepeaterRowContext<T> = T | ((ctx: RepeaterRowContext) => T)
 
 export type MaybeWithAnswersAndExternalData<T> =
   | T
@@ -148,22 +142,21 @@ export type RepeaterItem = {
    * Defaults to true
    */
   displayInTable?: boolean
-  label?: MaybeWithIndex<StaticText>
+  label?: StaticText | ((ctx: Pick<RepeaterItemContext, 'index'>) => StaticText)
   phoneLabel?: StaticText
   emailLabel?: StaticText
   customNameLabel?: StaticText
   customNationalIdLabel?: StaticText
-  placeholder?: MaybeWithApplicationAndActiveField<StaticText>
-  options?: TableRepeaterOptions
+  placeholder?: MaybeWithRepeaterItemContext<StaticText>
+  options?: MaybeWithRepeaterItemContext<RepeaterOption[]>
   filterOptions?: (
     options: RepeaterOption[],
-    answers: FormValue,
-    index: number,
+    ctx: RepeaterItemContext,
   ) => RepeaterOption[]
   backgroundColor?: 'blue' | 'white'
   width?: 'half' | 'full' | 'third'
-  required?: MaybeWithApplicationAndActiveField<boolean>
-  condition?: MaybeWithApplicationAndActiveFieldAndIndexAndLocale<boolean>
+  required?: MaybeWithRepeaterItemContext<boolean>
+  condition?: MaybeWithRepeaterItemContext<boolean>
   dataTestId?: string
   showPhoneField?: boolean
   phoneRequired?: boolean
@@ -171,34 +164,29 @@ export type RepeaterItem = {
   emailRequired?: boolean
   searchCompanies?: boolean
   searchPersons?: boolean
-  readonly?: MaybeWithApplicationAndActiveFieldAndIndex<boolean>
-  disabled?: MaybeWithApplicationAndActiveFieldAndIndex<boolean>
-  isClearable?: MaybeWithApplicationAndActiveField<boolean>
-  defaultValue?: MaybeWithApplicationAndActiveFieldAndIndex<unknown>
-  index?: MaybeWithApplicationAndActiveField<number>
+  readonly?: MaybeWithRepeaterItemContext<boolean>
+  disabled?: MaybeWithRepeaterItemContext<boolean>
+  isClearable?: MaybeWithRepeaterItemContext<boolean>
+  defaultValue?:
+    | ((ctx: RepeaterItemContext) => unknown)
+    | string
+    | number
+    | boolean
+    | null
+    | readonly unknown[]
+    | Record<string, unknown>
+  index?: MaybeWithRepeaterItemContext<number>
   updateValueObj?: {
-    valueModifier: (
-      application: Application,
-      activeField?: Record<string, string>,
-    ) => unknown
-    watchValues:
-      | string
-      | string[]
-      | ((
-          activeField?: Record<string, string>,
-        ) => string | string[] | undefined)
+    valueModifier: (ctx: RepeaterItemContext) => unknown
+    watchValues: MaybeWithRepeaterItemContext<string | string[] | undefined>
   }
-  clearOnChange?: MaybeWithIndex<string[]>
+  clearOnChange?: MaybeWithRepeaterItemContext<string[]>
   clearOnChangeDefaultValue?: string | boolean | number | undefined
   setOnChange?:
     | { key: string; value: any }[]
     | ((
         optionValue: RepeaterOptionValue,
-        application: Application,
-        index: number,
-        activeField?: Record<string, string>,
-        apolloClient?: ApolloClient<object>,
-        lang?: Locale,
+        ctx: RepeaterItemContext,
       ) => Promise<{ key: string; value: any }[]>)
 } & (
   | {
@@ -226,8 +214,8 @@ export type RepeaterItem = {
       component: 'date'
       label: StaticText
       locale?: Locale
-      maxDate?: MaybeWithApplicationAndActiveField<Date | undefined>
-      minDate?: MaybeWithApplicationAndActiveField<Date | undefined>
+      maxDate?: MaybeWithRepeaterItemContext<Date | undefined>
+      minDate?: MaybeWithRepeaterItemContext<Date | undefined>
       minYear?: number
       maxYear?: number
       excludeDates?: DatePickerProps['excludeDates']
@@ -261,18 +249,18 @@ export type RepeaterItem = {
       isSearchable?: boolean
       loadOptions(
         c: AsyncSelectContext,
-        lang: Locale,
-        activeField?: Record<string, string>,
-        setValueAtIndex?: (key: string, value: any) => void,
+        ctx: RepeaterItemContext & {
+          setValueAtIndex: (key: string, value: any) => void
+        },
       ): Promise<Option[]>
-      updateOnSelect?: MaybeWithIndex<string[]>
+      updateOnSelect?: MaybeWithRepeaterItemContext<string[]>
       loadingError?: FormText
     }
   | { component: 'hiddenInput' }
   | {
       component: 'alertMessage'
-      title?: MaybeWithApplicationAndActiveField<StaticText>
-      message?: MaybeWithApplicationAndActiveFieldAndIndexAndLocale<StaticText>
+      title?: MaybeWithRepeaterItemContext<StaticText>
+      message?: MaybeWithRepeaterItemContext<StaticText>
       alertType?: AlertType
       marginBottom?: BoxProps['marginBottom']
       marginTop?: BoxProps['marginTop']
@@ -316,6 +304,7 @@ export type AlertMessageLink = {
   title: MessageDescriptor | string
   url: MessageDescriptor | string
   isExternal: boolean
+  icon?: IconProps['icon']
 }
 export interface Option extends TestSupport {
   value: string
@@ -418,6 +407,7 @@ export enum FieldTypes {
   VEHICLE_RADIO = 'VEHICLE_RADIO',
   VEHICLE_SELECT = 'VEHICLE_SELECT',
   STATIC_TABLE = 'STATIC_TABLE',
+  INTERACTIVE_TABLE = 'INTERACTIVE_TABLE',
   PAGINATED_SEARCHABLE_TABLE = 'PAGINATED_SEARCHABLE_TABLE',
   SLIDER = 'SLIDER',
   INFORMATION_CARD = 'INFORMATION_CARD',
@@ -429,6 +419,7 @@ export enum FieldTypes {
   COPY_LINK = 'COPY_LINK',
   VEHICLE_PERMNO_WITH_INFO = 'VEHICLE_PERMNO_WITH_INFO',
   SCALE = 'SCALE',
+  STICKY_FOOTER = 'STICKY_FOOTER',
 }
 
 export enum FieldComponents {
@@ -463,6 +454,7 @@ export enum FieldComponents {
   VEHICLE_RADIO = 'VehicleRadioFormField',
   VEHICLE_SELECT = 'VehicleSelectFormField',
   STATIC_TABLE = 'StaticTableFormField',
+  INTERACTIVE_TABLE = 'InteractiveTableFormField',
   PAGINATED_SEARCHABLE_TABLE = 'PaginatedSearchableTableFormField',
   SLIDER = 'SliderFormField',
   INFORMATION_CARD = 'InformationCardFormField',
@@ -474,6 +466,7 @@ export enum FieldComponents {
   COPY_LINK = 'CopyLinkFormField',
   VEHICLE_PERMNO_WITH_INFO = 'VehiclePermnoWithInfoFormField',
   SCALE = 'ScaleFormField',
+  STICKY_FOOTER = 'StickyFooterFormField',
 }
 
 export interface CheckboxField extends InputField {
@@ -634,6 +627,12 @@ export interface SubmitField extends BaseField {
     | ((event?: string) => boolean)
   readonly renderLongErrors?: boolean
   formatLongErrorMessage?: (message: string) => string
+  /**
+   * When the submit actions are placed in the footer, the footer sticks to the
+   * bottom of the viewport while the screen content is taller than the viewport.
+   * Enabled by default, set to false to opt out.
+   */
+  readonly stickyFooter?: boolean
 }
 
 export interface DividerField extends BaseField {
@@ -733,15 +732,33 @@ export interface PaymentChargeOverviewField extends BaseField {
   readonly type: FieldTypes.PAYMENT_CHARGE_OVERVIEW
   component: FieldComponents.PAYMENT_CHARGE_OVERVIEW
   forPaymentLabel: StaticText
+  forPaymentLabelVariant?: TitleVariants
   totalLabel: StaticText
   unitPriceLabel?: StaticText
   quantityLabel?: StaticText
   quantityUnitLabel?: StaticText
   totalPerUnitLabel?: StaticText
+  /**
+   * When set (true, or an options object), renders each selected charge item
+   * as a single name/price row instead of the default per-item unit-price/
+   * quantity/total-per-unit breakdown. Opt-in — defaults to false/undefined,
+   * existing consumers unaffected.
+   */
+  simplifiedList?:
+    | boolean
+    | {
+        preventAmountWrap?: boolean
+      }
+  additionalSummaryLabel?: StaticText
+  getAdditionalSummaryAmount?: (application: Application) => number
   getSelectedChargeItems: (application: Application) => {
     chargeItemCode: string
     chargeItemQuantity?: number
     extraLabel?: StaticText
+    chargeItemName?: string
+    chargeItemAmount?: number
+    subLabel?: StaticText
+    subAmount?: number
   }[]
 }
 
@@ -827,6 +844,18 @@ export type ApplicationActionCardProps = Modify<
   }
 >
 
+export type TableRepeaterCellContext = RepeaterFieldContext & {
+  row: Record<string, string>
+  displayIndex: number
+}
+
+export type TableRepeaterColumn = {
+  header: StaticText
+  value:
+    | string
+    | ((ctx: TableRepeaterCellContext) => StaticText | StaticText[] | undefined)
+}
+
 export type TableRepeaterField = BaseField & {
   readonly type: FieldTypes.TABLE_REPEATER
   component: FieldComponents.TABLE_REPEATER
@@ -834,32 +863,15 @@ export type TableRepeaterField = BaseField & {
   addItemButtonText?: StaticText
   cancelButtonText?: StaticText
   saveItemButtonText?: StaticText
-  getStaticTableData?: (application: Application) => Record<string, string>[]
+  getStaticTableData?: (ctx: RepeaterFieldContext) => Record<string, string>[]
   removeButtonTooltipText?: StaticText
-  /** Shown on hover when `canRemoveRow` returns false. No tooltip if omitted. */
+  /** Shown on hover when `rowProps` returns `canRemove: false`. No tooltip if omitted. */
   removeButtonDisabledTooltipText?: StaticText
   editButtonTooltipText?: StaticText
-  /** Shown on hover when `canEditRow` returns false. No tooltip if omitted. */
+  /** Shown on hover when `rowProps` returns `canEdit: false`. No tooltip if omitted. */
   editButtonDisabledTooltipText?: StaticText
   editField?: boolean
   titleVariant?: TitleVariants
-  /** Per row gate for the delete button. Defaults to every row being removable. */
-  canRemoveRow?: (
-    application: Application,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    row: Record<string, any>,
-    index: number,
-  ) => boolean
-  /**
-   * Per row gate for the edit button. Only applies when `editField` is true.
-   * Defaults to every row being editable.
-   */
-  canEditRow?: (
-    application: Application,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    row: Record<string, any>,
-    index: number,
-  ) => boolean
   fields: Record<string, RepeaterItem>
   onSubmitLoad?(c: TableContext): Promise<{
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -872,31 +884,14 @@ export type TableRepeaterField = BaseField & {
    */
   maxRows?: number
   table?: {
-    /**
-     * List of strings to render,
-     * or a function (answers, externalData) => StaticText[] for dynamic headers.
-     * If not provided it will be auto generated from the fields.
-     */
-    header?:
-      | StaticText[]
-      | ((answers: FormValue, externalData: ExternalData) => StaticText[])
-    /**
-     * List of field id's to render,
-     * or a function (answers, externalData) => string[] for dynamic rows.
-     * If not provided it will be auto generated from the fields.
-     */
-    rows?:
-      | string[]
-      | ((answers: FormValue, externalData: ExternalData) => string[])
-    format?: Record<
-      string,
-      (
-        value: string,
-        displayIndex: number,
-        application?: Application,
-        row?: Record<string, string>,
-      ) => string | StaticText
-    >
+    columns?: TableRepeaterColumn[]
+    rowProps?: (ctx: TableRepeaterCellContext) => {
+      disabled?: boolean
+      /** Gate for the delete button. Defaults to true. */
+      canRemove?: boolean
+      /** Gate for the edit button. Only applies when `editField` is true. Defaults to true. */
+      canEdit?: boolean
+    }
   }
   initActiveFieldIfEmpty?: boolean
   /**
@@ -909,23 +904,23 @@ export type FieldsRepeaterField = BaseField & {
   readonly type: FieldTypes.FIELDS_REPEATER
   component: FieldComponents.FIELDS_REPEATER
   titleVariant?: TitleVariants
-  formTitle?: MaybeWithIndexAndApplication<StaticText>
+  formTitle?: MaybeWithRepeaterRowContext<StaticText>
   formTitleVariant?: TitleVariants
   formTitleNumbering?: 'prefix' | 'suffix' | 'none'
   removeItemButtonText?: StaticText
   addItemButtonText?: StaticText
   saveItemButtonText?: StaticText
   hideRemoveButton?: boolean
-  hideAddButton?: MaybeWithApplication<boolean>
+  hideAddButton?: MaybeWithRepeaterFieldContext<boolean>
   displayTitleAsAccordion?: boolean
-  itemCondition?: MaybeWithIndexAndApplication<boolean>
+  itemCondition?: MaybeWithRepeaterRowContext<boolean>
   fields: Record<string, RepeaterItem>
   /**
    * Maximum rows that can be added to the table.
    * When the maximum is reached, the button to add a new row is disabled.
    */
-  minRows?: MaybeWithAnswersAndExternalData<number>
-  maxRows?: MaybeWithAnswersAndExternalData<number>
+  minRows?: MaybeWithRepeaterFieldContext<number>
+  maxRows?: MaybeWithRepeaterFieldContext<number>
 }
 
 export type AccordionItemTag = {
@@ -970,7 +965,6 @@ export interface FindVehicleField extends InputField {
   notFoundErrorTitle?: FormText
   fallbackErrorMessage?: FormText
   hasErrorTitle?: FormText
-  isNotDebtLessTag?: FormText
   validationErrors?: Record<string, FormText>
   requiredValidVehicleErrorMessage?: FormText
   isMachine?: boolean
@@ -985,13 +979,11 @@ export interface VehicleRadioField extends InputField {
   itemType: 'VEHICLE' | 'PLATE'
   itemList: unknown[]
   shouldValidateErrorMessages?: boolean
-  shouldValidateDebtStatus?: boolean
   shouldValidateRenewal?: boolean
   alertMessageErrorTitle?: FormText
   validationErrorMessages?: Record<string, FormText>
   validationErrorFallbackMessage?: FormText
   inputErrorMessage: FormText
-  debtStatusErrorMessage?: FormText
   renewalExpiresAtTag?: StaticText
   validateRenewal?: (item: unknown) => boolean
 }
@@ -1003,7 +995,6 @@ export interface VehicleSelectField extends InputField {
   itemList: unknown[]
   getDetails?: (value: string) => Promise<unknown>
   shouldValidateErrorMessages?: boolean
-  shouldValidateDebtStatus?: boolean
   shouldValidateRenewal?: boolean
   inputLabelText?: FormText
   inputPlaceholderText?: FormText
@@ -1011,7 +1002,6 @@ export interface VehicleSelectField extends InputField {
   validationErrorMessages?: Record<string, FormText>
   validationErrorFallbackMessage?: FormText
   inputErrorMessage: FormText
-  debtStatusErrorMessage?: FormText
   renewalExpiresAtTag?: StaticText
   validateRenewal?: (item: unknown) => boolean
 }
@@ -1041,6 +1031,65 @@ export interface StaticTableField extends BaseField {
   summary?:
     | { label: StaticText; value: StaticText }[]
     | ((application: Application) => { label: StaticText; value: StaticText }[])
+}
+
+export type InteractiveTableHeaderCell =
+  | StaticText
+  | {
+      label: StaticText
+      width?: number
+      truncate?: boolean
+      expandable?: boolean
+      link?: boolean
+      tooltip?: StaticText
+    }
+
+export interface InteractiveTableField extends BaseField {
+  readonly type: FieldTypes.INTERACTIVE_TABLE
+  component: FieldComponents.INTERACTIVE_TABLE
+  header:
+    | InteractiveTableHeaderCell[]
+    | ((application: Application) => InteractiveTableHeaderCell[])
+  rows: MaybeWithApplicationAndFieldAndLocale<StaticText[][]>
+  titleVariant?: TitleVariants
+  selectable?: boolean
+  inputColumn?: {
+    id: string
+    getMaxAmount?: (application: Application) => Array<number | undefined>
+    placeholder?: StaticText
+  }
+  rowIds?: {
+    id: string
+    getIds: (application: Application) => string[]
+  }
+  footerRow?: StaticText[] | ((application: Application) => StaticText[])
+  expandedRows?: {
+    header:
+      | InteractiveTableHeaderCell[]
+      | ((application: Application) => InteractiveTableHeaderCell[])
+    rows: StaticText[][][] | ((application: Application) => StaticText[][][])
+    info?:
+      | (StaticText | undefined)[]
+      | ((application: Application) => (StaticText | undefined)[])
+  }
+  isSubmitDisabled?: (params: {
+    selectedRows: boolean[]
+    inputValues: string[]
+    application: Application
+  }) => boolean
+}
+
+export interface StickyFooterField extends BaseField {
+  readonly type: FieldTypes.STICKY_FOOTER
+  component: FieldComponents.STICKY_FOOTER
+  rows:
+    | { label: StaticText; value: StaticText }[]
+    | ((application: Application) => { label: StaticText; value: StaticText }[])
+  widthReferenceTestId: string
+  watchFieldIds: string[]
+  labelOffset?: number
+  labelMinWidth?: number
+  alignToRowTestId?: string
 }
 
 export type PaginatedSearchableTableRow = Record<
@@ -1190,6 +1239,7 @@ export interface OverviewField extends BaseField {
     userNationalId: string,
     apolloClient: ApolloClient<object>,
     locale: Locale,
+    application?: Application,
   ) => Promise<KeyValueItem[]>
   attachments?: (
     answers: FormValue,
@@ -1274,6 +1324,7 @@ export type Field =
   | VehicleRadioField
   | VehicleSelectField
   | StaticTableField
+  | InteractiveTableField
   | PaginatedSearchableTableField
   | SliderField
   | InformationCardField
@@ -1285,3 +1336,4 @@ export type Field =
   | CopyLinkField
   | VehiclePermnoWithInfoField
   | ScaleField
+  | StickyFooterField

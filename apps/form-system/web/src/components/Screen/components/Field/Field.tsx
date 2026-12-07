@@ -7,6 +7,7 @@ import {
   DatePicker,
   Email,
   FieldTypesEnum,
+  FieldInformation,
   FileUpload,
   List,
   MessageWithLink,
@@ -21,13 +22,17 @@ import {
   Asset,
   Family,
 } from '@island.is/form-system/ui'
-import { Box } from '@island.is/island-ui/core'
+import { Box, Text, Tooltip } from '@island.is/island-ui/core'
+import { useLocale } from '@island.is/localization'
 import { useFormContext } from 'react-hook-form'
 import { useApplicationContext } from '../../../../context/ApplicationProvider'
+import { populatedItemField } from './populatedItemField'
 
 interface Props {
   field: FormSystemField
   valueIndex?: number
+  groupNumber?: number
+  isMultisetItem?: boolean
 }
 
 const FIELD_COMPONENT_MAP = {
@@ -52,9 +57,15 @@ const FIELD_COMPONENT_MAP = {
   [FieldTypesEnum.FAMILY]: Family,
 } as const
 
-export const Field = ({ field, valueIndex = 0 }: Props) => {
+export const Field = ({
+  field,
+  valueIndex = 0,
+  groupNumber,
+  isMultisetItem = false,
+}: Props) => {
   const { dispatch, state } = useApplicationContext()
   const { control } = useFormContext()
+  const { lang } = useLocale()
 
   const fieldItems = {
     item: field,
@@ -80,9 +91,65 @@ export const Field = ({ field, valueIndex = 0 }: Props) => {
           field.fieldType as keyof typeof FIELD_COMPONENT_MAP
         ] as React.ElementType)
       : undefined
+  const populatedItems =
+    field.values?.flatMap((value, index) =>
+      value != null ? [{ value, index }] : [],
+    ) ?? []
+  const groupHeading = groupNumber !== undefined && (
+    <Box marginBottom={1}>
+      <Text variant="h4">{groupNumber}.</Text>
+    </Box>
+  )
+
+  if (populatedItems.some(({ value }) => value.displayMetadata != null)) {
+    return (
+      <Box marginTop={4}>
+        {groupHeading}
+        {field.fieldType !== FieldTypesEnum.MESSAGE && (
+          <FieldInformation item={field} informationOnly />
+        )}
+        {populatedItems
+          .filter(({ index }) => !isMultisetItem || index === valueIndex)
+          .map(({ value, index }) => {
+            const item = populatedItemField(field, index)
+            const label = item.name?.[lang]
+            const tooltip = item.tooltip?.[lang]
+            const subLabel = item.fieldSettings?.subLabel?.[lang]
+            const showTooltip =
+              field.fieldType === FieldTypesEnum.FILE ||
+              field.fieldType === FieldTypesEnum.MESSAGE ||
+              field.fieldType === FieldTypesEnum.ASSETS
+            return (
+              <Box key={value.id ?? index} marginBottom={2}>
+                {field.fieldType === FieldTypesEnum.MESSAGE ? (
+                  <MessageWithLink item={item}>
+                    {label && <Text fontWeight="semiBold">{label}</Text>}
+                    <Text whiteSpace="breakSpaces">{value.json?.text}</Text>
+                  </MessageWithLink>
+                ) : (
+                  FieldComponent && (
+                    <FieldComponent
+                      {...fieldItems}
+                      item={item}
+                      valueIndex={index}
+                    />
+                  )
+                )}
+                {subLabel && field.fieldType !== FieldTypesEnum.CHECKBOX && (
+                  <Text variant="small">{subLabel}</Text>
+                )}
+                {showTooltip && tooltip && <Tooltip text={tooltip} />}
+              </Box>
+            )
+          })}
+      </Box>
+    )
+  }
 
   return (
     <Box marginTop={4}>
+      {groupHeading}
+      <FieldInformation item={field} />
       {FieldComponent ? <FieldComponent {...fieldItems} /> : null}
     </Box>
   )

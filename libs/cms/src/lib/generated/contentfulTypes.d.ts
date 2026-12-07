@@ -279,6 +279,37 @@ export interface IAnnualReportChapter
   }
 }
 
+export interface IApplicationSettingsTypeFields {
+  /** Internal Title */
+  internalTitle?: string | undefined
+
+  /** Application Type */
+  applicationType: string
+
+  /** Alert Banner */
+  alertBanner?: IAlertBanner | undefined
+}
+
+/** Per application type settings for the application system (island.is/umsoknir) */
+
+export interface IApplicationSettingsType
+  extends Entry<IApplicationSettingsTypeFields> {
+  sys: {
+    id: string
+    type: string
+    createdAt: string
+    updatedAt: string
+    locale: string
+    contentType: {
+      sys: {
+        id: 'applicationSettingsType'
+        linkType: 'ContentType'
+        type: 'Link'
+      }
+    }
+  }
+}
+
 export interface IAppUriFields {
   /** URI */
   uri: string
@@ -1090,6 +1121,9 @@ export interface ICustomPageFields {
 
   /** Open Graph Image */
   ogImage?: Asset | undefined
+
+  /** Hide from external search engines */
+  hideFromExternalSearchEngines?: boolean | undefined
 }
 
 /** This content type is meant to represent a custom made page. Examples include (/starfatorg, /reglugerdir and many more).
@@ -2331,6 +2365,9 @@ export interface IGrantFields {
 
   /** Type tag */
   grantTypeTag?: IGenericTag | undefined
+
+  /** Type tags */
+  grantTypeTags?: IGenericTag[] | undefined
 }
 
 /** Grant is a part of "Styrkjatorg". */
@@ -2373,6 +2410,21 @@ export interface IGrantCardsListFields {
 
   /** Always display results as cards */
   grantCardsAlwaysDisplayResultsAsCards?: boolean | undefined
+
+  /** Show search input */
+  grantCardsListShowSearchInput?: boolean | undefined
+
+  /** Search input placeholder */
+  grantCardsListSearchInputPlaceholder?: string | undefined
+
+  /** Filter tags */
+  grantCardsListFilterTags?: IGenericTag[] | undefined
+
+  /** Alphabetically order filter tags */
+  grantCardsListAlphabeticallyOrderFilterTags?: boolean | undefined
+
+  /** Show pagination */
+  grantCardsListShowPagination?: boolean | undefined
 }
 
 export interface IGrantCardsList extends Entry<IGrantCardsListFields> {
@@ -4001,6 +4053,9 @@ export interface IOrganizationSubpageFields {
 
   /** Show date of the last review */
   showDateOfTheLastReview?: boolean | undefined
+
+  /** Hide from external search engines */
+  hideFromExternalSearchEngines?: boolean | undefined
 }
 
 export interface IOrganizationSubpage
@@ -4260,6 +4315,9 @@ export interface IProjectPageFields {
   /** Secondary Sidebar */
   secondarySidebar?: ILinkGroup | undefined
 
+  /** Sidebar Cards */
+  sidebarCards?: ISidebarCard[] | undefined
+
   /** Subtitle */
   subtitle?: string | undefined
 
@@ -4347,6 +4405,9 @@ export interface IProjectPageFields {
 
   /** Alert Banner */
   alertBanner?: IAlertBanner | undefined
+
+  /** Plausible Tracking Domain */
+  trackingDomain?: string | undefined
 }
 
 export interface IProjectPage extends Entry<IProjectPageFields> {
@@ -4366,7 +4427,50 @@ export interface IProjectPage extends Entry<IProjectPageFields> {
   }
 }
 
+export interface IProjectParentSubpageFields {
+  /** Project Page */
+  projectPage: IProjectPage
+
+  /** Internal Title */
+  internalTitle: string
+
+  /** Displayed Title */
+  title: string
+
+  /** Short Title */
+  shortTitle?: string | undefined
+
+  /** Slug */
+  slug: string
+
+  /** Chapters */
+  pages: IProjectSubpage[]
+}
+
+/** Navigation page for content that belongs in multiple project subpages */
+
+export interface IProjectParentSubpage
+  extends Entry<IProjectParentSubpageFields> {
+  sys: {
+    id: string
+    type: string
+    createdAt: string
+    updatedAt: string
+    locale: string
+    contentType: {
+      sys: {
+        id: 'projectParentSubpage'
+        linkType: 'ContentType'
+        type: 'Link'
+      }
+    }
+  }
+}
+
 export interface IProjectSubpageFields {
+  /** Project Page */
+  projectPage?: IProjectPage | undefined
+
   /** Title */
   title: string
 
@@ -5842,6 +5946,7 @@ export type CONTENT_TYPE =
   | 'anchorPageList'
   | 'annualReport'
   | 'annualReportChapter'
+  | 'applicationSettingsType'
   | 'appUri'
   | 'article'
   | 'articleCategory'
@@ -5933,6 +6038,7 @@ export type CONTENT_TYPE =
   | 'price'
   | 'processEntry'
   | 'projectPage'
+  | 'projectParentSubpage'
   | 'projectSubpage'
   | 'questionAndAnswer'
   | 'sectionHeading'

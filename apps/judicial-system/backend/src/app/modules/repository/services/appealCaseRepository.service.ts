@@ -13,6 +13,8 @@ import { AppealCaseType } from '@island.is/judicial-system/types'
 
 import { AppealCase } from '../models/appealCase.model'
 import {
+  appealAssistantInclude,
+  appealJudgesInclude,
   CreateAppealCase,
   UpdateAppealCase,
 } from '../types/caseRepository.types'
@@ -25,6 +27,9 @@ export class AppealCaseRepositoryService {
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
   ) {}
 
+  // The assistant and the bench are part of the appeal case: callers that
+  // reload the appeal case after a change read the assistant as a user and
+  // the stored bench, in order, from here.
   async findById(
     id: string,
     options?: { transaction?: Transaction },
@@ -34,6 +39,7 @@ export class AppealCaseRepositoryService {
 
       const result = await this.appealCaseModel.findOne({
         where: { id },
+        include: [appealAssistantInclude(), appealJudgesInclude],
         transaction: options?.transaction,
       })
 
@@ -42,6 +48,32 @@ export class AppealCaseRepositoryService {
       return result
     } catch (error) {
       this.logger.error(`Error finding appeal case ${id}:`, { error })
+
+      throw error
+    }
+  }
+
+  // The appeal cases with the given ids that exist, ordered by id. With
+  // forUpdate their rows are locked for the rest of the transaction, and the
+  // order is what lets two callers lock overlapping sets without deadlocking
+  // on each other.
+  async findByIds(
+    ids: string[],
+    options: { transaction: Transaction; forUpdate?: boolean },
+  ): Promise<AppealCase[]> {
+    try {
+      this.logger.debug(
+        `Finding${options.forUpdate ? ' and locking' : ''} appeal cases ${ids}`,
+      )
+
+      return await this.appealCaseModel.findAll({
+        where: { id: ids },
+        order: [['id', 'ASC']],
+        transaction: options.transaction,
+        ...(options.forUpdate ? { lock: Transaction.LOCK.UPDATE } : {}),
+      })
+    } catch (error) {
+      this.logger.error(`Error finding appeal cases ${ids}:`, { error })
 
       throw error
     }

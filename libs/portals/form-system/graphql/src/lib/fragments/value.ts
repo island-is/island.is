@@ -44,6 +44,7 @@ export const ValueFragment = gql`
     }
     s3Key
     isLoggedInUser
+    paymentCode
   }
 `
 
@@ -51,6 +52,17 @@ export const ValueDtoFragment = gql`
   fragment ValueDto on FormSystemValueDto {
     id
     order
+    displayMetadata {
+      label {
+        ...LanguageFields
+      }
+      subLabel {
+        ...LanguageFields
+      }
+      tooltip {
+        ...LanguageFields
+      }
+    }
     json {
       ...Value
     }

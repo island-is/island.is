@@ -15,6 +15,7 @@ import { NoContentException } from '@island.is/nest/problem'
 import { Notification } from './notification.model'
 import { ActorNotification } from './actor-notification.model'
 import { NotificationDelivery } from './notification-delivery.model'
+import { UserNotificationSender } from './user-notification-sender.model'
 import { ArgumentDto } from './dto/createHnippNotification.dto'
 import { NotificationDeliveryDto } from './dto/notificationDelivery.dto'
 import { HnippTemplate } from './dto/hnippTemplate.response'
@@ -26,6 +27,10 @@ import {
   ExtendedPaginationDto,
   UnseenNotificationsCountDto,
   UnreadNotificationsCountDto,
+  NotificationCategoriesDto,
+  NotificationCategoryLabelDto,
+  NotificationCategoryDto,
+  ActorCategoriesBulkDto,
 } from './dto/notification.dto'
 import type { Locale } from '@island.is/shared/types'
 import {
@@ -33,11 +38,17 @@ import {
   mapToLocale,
   cleanString,
   SmsDelivery,
+  DEFAULT_CATEGORY,
+  DEFAULT_CATEGORY_LABEL,
+  toTemplateCategory,
+  toSourceType,
+  normalizeKennitala,
 } from './utils'
 import {
   CmsService,
   GetTemplateByTemplateId,
   GetTemplates,
+  GetTemplateCategories,
   GetOrganizationByNationalId,
 } from '@island.is/clients/cms'
 import { ApiScope, DocumentsScope } from '@island.is/auth/scopes'
@@ -68,6 +79,8 @@ export class NotificationsService {
     private readonly actorNotificationModel: typeof ActorNotification,
     @InjectModel(NotificationDelivery)
     private readonly notificationDeliveryModel: typeof NotificationDelivery,
+    @InjectModel(UserNotificationSender)
+    private readonly userNotificationSenderModel: typeof UserNotificationSender,
     private readonly cmsService: CmsService,
   ) {}
 
@@ -118,6 +131,13 @@ export class NotificationsService {
     }
   }
 
+  /**
+   * Renders a stored notification using its Hnipp template, including its
+   * priority and source types (falling back to the template's) and category
+   * key and label.
+   * Fetches the template when it is not provided.
+   * @throws InternalServerErrorException if the template cannot be rendered.
+   */
   async formatAndMapNotification(
     notification: Notification,
     templateId: string,
@@ -153,6 +173,16 @@ export class NotificationsService {
         updated: notification.updated,
         read: notification.read,
         seen: notification.seen,
+        wasSent: notification.wasSent,
+        // Notifications created before priorityType was stored fall back to the template
+        priorityType: notification.priorityType ?? template.priorityType,
+        // Notifications created before sourceType was stored fall back to the template
+        sourceType:
+          notification.sourceType ?? toSourceType(template.sourceType),
+        deadline: notification.deadline ?? null,
+        category: toTemplateCategory(template.hnippCategoryIs),
+        categoryLabel:
+          template.hnippCategory?.trim() || DEFAULT_CATEGORY_LABEL[locale],
       }
     } catch (error) {
       this.logger.error('Error formatting notification:', error)
@@ -173,6 +203,7 @@ export class NotificationsService {
     return res.hnippTemplateCollection.items.map((template: HnippTemplate) => ({
       ...template,
       args: template.args || [], // Ensure args is an array
+      sourceType: toSourceType(template.sourceType),
     }))
   }
 
@@ -196,7 +227,11 @@ export class NotificationsService {
     if (items.length > 0) {
       const template = items[0]
 
-      return { ...template, args: template.args || [] } // Ensure args is an array
+      return {
+        ...template,
+        args: template.args || [], // Ensure args is an array
+        sourceType: toSourceType(template.sourceType),
+      }
     } else {
       throw new NotFoundException(`Template not found for ID: ${templateId}`)
     }
@@ -451,6 +486,191 @@ export class NotificationsService {
     }
   }
 
+  async findCategories(nationalId: string): Promise<NotificationCategoriesDto> {
+    const templateRows = await this.userNotificationSenderModel.findAll({
+      attributes: ['senderId', 'templateId', 'category'],
+      where: { recipient: nationalId },
+      order: [
+        ['senderId', 'ASC'],
+        ['category', 'ASC NULLS FIRST'],
+      ],
+    })
+
+    return this.buildCategories(templateRows)
+  }
+
+  /**
+   * Categories a delegate has received notifications in on behalf of a
+   * principal. Derived from the actor notifications themselves so the delegate
+   * never sees categories of notifications they did not receive.
+   */
+  async findActorCategories(
+    toNationalId: string,
+    fromNationalId: string,
+  ): Promise<NotificationCategoriesDto> {
+    const [{ categories }] = (
+      await this.findActorCategoriesBulk(toNationalId, [fromNationalId])
+    ).principals
+    return { categories }
+  }
+
+  /**
+   * findActorCategories for several principals with one query per table and
+   * one CMS label lookup. Returns one entry per requested principal, in order.
+   */
+  async findActorCategoriesBulk(
+    toNationalId: string,
+    fromNationalIds: string[],
+  ): Promise<ActorCategoriesBulkDto> {
+    const principals = [...new Set(fromNationalIds)]
+    if (principals.length === 0) {
+      return { principals: [] }
+    }
+
+    // DISTINCT (recipient, senderId, templateId), done in SQL via GROUP BY
+    const rawTriples = (await this.actorNotificationModel.findAll({
+      attributes: [],
+      where: { recipient: toNationalId },
+      include: [
+        {
+          model: this.notificationModel,
+          as: 'userNotification',
+          attributes: ['recipient', 'senderId', 'templateId'],
+          where: { recipient: principals },
+          required: true,
+        },
+      ],
+      group: [
+        'userNotification.recipient',
+        'userNotification.sender_id',
+        'userNotification.template_id',
+      ],
+      raw: true,
+    })) as unknown as Record<string, string | null>[]
+
+    const received = rawTriples
+      .map((row) => ({
+        recipient: row['userNotification.recipient'],
+        // user_notification keeps the sender id as posted, while
+        // user_notification_sender stores it normalized
+        senderId: row['userNotification.senderId']
+          ? normalizeKennitala(row['userNotification.senderId'])
+          : null,
+        templateId: row['userNotification.templateId'],
+      }))
+      .filter(
+        (
+          triple,
+        ): triple is {
+          recipient: string
+          senderId: string
+          templateId: string
+        } => !!triple.recipient && !!triple.senderId && !!triple.templateId,
+      )
+
+    const templateRows =
+      received.length > 0
+        ? await this.userNotificationSenderModel.findAll({
+            attributes: ['recipient', 'senderId', 'templateId', 'category'],
+            where: { [Op.or]: received },
+            order: [
+              ['senderId', 'ASC'],
+              ['category', 'ASC NULLS FIRST'],
+            ],
+          })
+        : []
+
+    const labels = await this.findCategoryLabels(templateRows)
+    return {
+      principals: principals.map((fromNationalId) => ({
+        fromNationalId,
+        categories: this.toCategories(
+          templateRows.filter(({ recipient }) => recipient === fromNationalId),
+          labels,
+        ),
+      })),
+    }
+  }
+
+  private async buildCategories(
+    templateRows: UserNotificationSender[],
+  ): Promise<NotificationCategoriesDto> {
+    const labels = await this.findCategoryLabels(templateRows)
+    return { categories: this.toCategories(templateRows, labels) }
+  }
+
+  /**
+   * Labels come from the CMS so they are always current. Sorted so the same
+   * templates make the same request, which the CMS client caches by URL.
+   */
+  private async findCategoryLabels(
+    templateRows: UserNotificationSender[],
+  ): Promise<Map<string, NotificationCategoryLabelDto>> {
+    const templateIds = [
+      ...new Set(
+        templateRows
+          .filter(({ category }) => category)
+          .map(({ templateId }) => templateId),
+      ),
+    ].sort()
+    return templateIds.length > 0
+      ? this.getCategoryLabels(templateIds)
+      : new Map<string, NotificationCategoryLabelDto>()
+  }
+
+  private toCategories(
+    templateRows: UserNotificationSender[],
+    labels: Map<string, NotificationCategoryLabelDto>,
+  ): NotificationCategoryDto[] {
+    // Rows are per template, so several templates can share a category
+    const rows = [
+      ...new Map(
+        templateRows.map((row) => [`${row.senderId}-${row.category}`, row]),
+      ).values(),
+    ]
+
+    return rows.map(({ senderId, category }) => ({
+      senderId,
+      category: category ?? DEFAULT_CATEGORY,
+      categoryLabel: category
+        ? labels.get(category) ?? { is: category }
+        : DEFAULT_CATEGORY_LABEL,
+    }))
+  }
+
+  private async getCategoryLabels(
+    templateIds: string[],
+  ): Promise<Map<string, NotificationCategoryLabelDto>> {
+    try {
+      const res = (await this.cmsService.fetchData(GetTemplateCategories, {
+        templateIds,
+      })) as unknown as {
+        hnippTemplateCollection: {
+          items: { categoryIs?: string | null; categoryEn?: string | null }[]
+        }
+      }
+
+      const { items } = res.hnippTemplateCollection
+      const labels = new Map<string, NotificationCategoryLabelDto>()
+      for (const { categoryIs, categoryEn } of items) {
+        const category = toTemplateCategory(categoryIs)
+        if (category) {
+          const enLabel = categoryEn?.trim()
+          labels.set(category, {
+            is: (categoryIs as string).trim(),
+            ...(enLabel && { en: enLabel }),
+          })
+        }
+      }
+      return labels
+    } catch (error) {
+      this.logger.warn('Failed to fetch notification category labels', {
+        error,
+      })
+      return new Map()
+    }
+  }
+
   async getUnseenNotificationsCount(
     user: User,
   ): Promise<UnseenNotificationsCountDto> {
@@ -526,6 +746,7 @@ export class NotificationsService {
         'messageId',
         'userNotificationId',
         'recipient',
+        'wasSent',
         'created',
       ],
     })

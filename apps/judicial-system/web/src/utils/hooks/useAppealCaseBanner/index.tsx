@@ -1,7 +1,5 @@
 import type { ReactElement } from 'react'
 import { useContext } from 'react'
-import type { IntlShape } from 'react-intl'
-import { useIntl } from 'react-intl'
 import router from 'next/router'
 
 import { Box, Button, Text, Tooltip } from '@island.is/island-ui/core'
@@ -52,32 +50,35 @@ const renderLinkButton = (text: string, href: string) => (
 )
 
 export const getAppealDecision = (
-  formatMessage: IntlShape['formatMessage'],
   appealRulingDecision?: AppealCaseRulingDecision | null,
 ) => {
   switch (appealRulingDecision) {
     case AppealCaseRulingDecision.ACCEPTING:
-      return formatMessage(appealRuling.decisionAccept)
+      return appealRuling.decisionAccept
     case AppealCaseRulingDecision.REPEAL:
-      return formatMessage(appealRuling.decisionRepeal)
+      return appealRuling.decisionRepeal
     case AppealCaseRulingDecision.CHANGED:
     case AppealCaseRulingDecision.CHANGED_SIGNIFICANTLY:
-      return formatMessage(appealRuling.decisionChanged)
+      return appealRuling.decisionChanged
     case AppealCaseRulingDecision.DISMISSED_FROM_COURT_OF_APPEAL:
-      return formatMessage(appealRuling.decisionDismissedFromCourtOfAppeal)
+      return appealRuling.decisionDismissedFromCourtOfAppeal
     case AppealCaseRulingDecision.DISMISSED_FROM_COURT:
-      return formatMessage(appealRuling.decisionDismissedFromCourt)
+      return appealRuling.decisionDismissedFromCourt
     case AppealCaseRulingDecision.REMAND:
-      return formatMessage(appealRuling.decisionRemand)
+      return appealRuling.decisionRemand
     case AppealCaseRulingDecision.DISCONTINUED:
-      return formatMessage(appealRuling.decisionDiscontinued)
+      return appealRuling.decisionDiscontinued
     default:
       return undefined
   }
 }
 
-const useAppealCaseBanner = () => {
-  const { formatMessage } = useIntl()
+// hideActions leaves the appeal's status in the banner, status texts included,
+// and drops what the user could do about it, for a user who has access to the
+// case without being a party to the appeal.
+const useAppealCaseBanner = ({
+  hideActions = false,
+}: { hideActions?: boolean } = {}) => {
   const { user } = useContext(UserContext)
   const { workingCase, isLoadingWorkingCase, setWorkingCase, refreshCase } =
     useContext(FormContext)
@@ -122,6 +123,8 @@ const useAppealCaseBanner = () => {
   let title = ''
   let description: string | undefined = undefined
   let child: ReactElement | null = null
+  // Whether child is something the user can do, rather than a status text
+  let isChildAction = false
 
   const {
     hasBeenAppealed,
@@ -164,7 +167,7 @@ const useAppealCaseBanner = () => {
   ) {
     if (appealState === AppealCaseState.COMPLETED) {
       title = `Niðurstaða Landsréttar ${formatDate(appealRulingDate, 'PPP')}`
-      description = getAppealDecision(formatMessage, appealRulingDecision)
+      description = getAppealDecision(appealRulingDecision)
     } else {
       title = 'Úrskurður kærður'
       description = `Frestur til að skila greinargerð ${
@@ -196,6 +199,7 @@ const useAppealCaseBanner = () => {
         </Text>
       )
     } else {
+      isChildAction = true
       child = isStatementDeadlineExpired ? (
         <Button
           variant="text"
@@ -215,13 +219,14 @@ const useAppealCaseBanner = () => {
     }
   } else if (appealState === AppealCaseState.COMPLETED) {
     title = `Niðurstaða Landsréttar ${formatDate(appealRulingDate, 'PPP')}`
-    description = getAppealDecision(formatMessage, appealRulingDecision)
+    description = getAppealDecision(appealRulingDecision)
   }
   // When case has been appealed by prosecutor or defender
   else if (hasBeenAppealed) {
     title = 'Úrskurður kærður'
     description = getAppealActorText(workingCase)
     if (isProsecutionUser(user) || isDefenceUser(user)) {
+      isChildAction = !hasCurrentUserSentStatement
       child = hasCurrentUserSentStatement ? (
         <Text variant="small" color="mint800" fontWeight="semiBold">
           {`Greinargerð send ${formatDate(currentUserStatementDate, 'PPPp')}`}
@@ -237,6 +242,7 @@ const useAppealCaseBanner = () => {
         )
       )
     } else if (isDistrictCourtUser(user)) {
+      isChildAction = true
       child = (
         <Box>
           <Button
@@ -259,6 +265,7 @@ const useAppealCaseBanner = () => {
     title = `Kærufrestur ${
       isAppealDeadlineExpired ? 'rann' : 'rennur'
     } út ${formatDate(appealDeadline, 'PPPp')}`
+    isChildAction = true
     child = isAppealDeadlineExpired ? (
       <Button
         variant="text"
@@ -282,7 +289,7 @@ const useAppealCaseBanner = () => {
   const appealBanner =
     isLoadingWorkingCase || (!title && !description) ? null : (
       <AlertBanner variant="warning" title={title} description={description}>
-        {child}
+        {hideActions && isChildAction ? null : child}
       </AlertBanner>
     )
 

@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common'
 
 import {
+  AppealCaseState,
   AppealDecisionPartyRole,
   AppealEventType,
   CaseAppealDecision,
@@ -37,11 +38,26 @@ import {
   ServiceRequirement,
   User,
   UserRole,
+  verdictAppealStatementFileCategories,
 } from '@island.is/judicial-system/types'
 
-import { hasOutOfCourtAppeal } from '../../appeal-case'
+import { getRequestTransaction } from '../../../middleware'
+import {
+  caseLevelAppealDecisionRow,
+  getCaseLevelAppealInfo,
+  getVerdictAppealOutcomeOverride,
+  hasOutOfCourtAppeal,
+  // Whole-day rule for midnight verdict-appeal statement deadlines. Distinct
+  // from the local `isStatementDeadlineExpired` in getAppealCaseInfo, which
+  // uses an exact-instant comparison for ruling-appeal statement deadlines.
+  isStatementDeadlineExpired as isMidnightStatementDeadlineExpired,
+  resolveDefenceParties,
+} from '../../appeal-case'
 import { getMostPermissiveRequestSharedWithDefenderForNationalId } from '../../defendant/requestSharedWithDefender.logic'
-import { isRulingOrderInConfirmedCourtSession } from '../../file/guards/caseFileCategory'
+import {
+  canUserAccessCaseFileCategory,
+  isRulingOrderInConfirmedCourtSession,
+} from '../../file/guards/caseFileCategory'
 import { canDefenceUserViewCivilClaimCaseFile } from '../../file/guards/civilClaimFileVisibility'
 import {
   AppealCase,
@@ -68,119 +84,6 @@ import {
 // AppealCase row — same shape for both case-level and ruling-order appeals.
 // `hasBeenAppealed` is duplicated on the appealable entity for UI convenience.
 // ---------------------------------------------------------------------------
-
-const isAppealableDecision = (decision?: CaseAppealDecision | null) => {
-  if (!decision) {
-    return false
-  }
-  return [
-    CaseAppealDecision.POSTPONE,
-    CaseAppealDecision.NOT_APPLICABLE,
-  ].includes(decision)
-}
-
-export interface CaseLevelAppealInfo {
-  hasBeenAppealed?: boolean
-  canBeAppealed?: boolean
-  canProsecutorAppeal?: boolean
-  canDefenderAppeal?: boolean
-  appealDeadline?: Date
-  isAppealDeadlineExpired?: boolean
-}
-
-// A case-level party's in-court appeal decision + announcement (the prosecution
-// or the collective defence) now lives on the appeal_decision rows
-// (ruling_file_id NULL) - the accused/prosecutor appeal decision and
-// announcement case columns have been dropped, so read them from there.
-const caseLevelAppealDecisionRow = (
-  theCase: Case,
-  partyRole: AppealDecisionPartyRole,
-) =>
-  theCase.appealDecisions?.find(
-    (decision) => !decision.rulingFileId && decision.partyRole === partyRole,
-  )
-
-export const getRequestCaseLevelAppealInfo = (
-  theCase: Case,
-): CaseLevelAppealInfo => {
-  const { rulingDate, isCompletedWithoutRuling } = theCase
-  const accusedAppealDecision = caseLevelAppealDecisionRow(
-    theCase,
-    AppealDecisionPartyRole.DEFENDANT,
-  )?.decision
-  const prosecutorAppealDecision = caseLevelAppealDecisionRow(
-    theCase,
-    AppealDecisionPartyRole.PROSECUTOR,
-  )?.decision
-  const { appealState } = theCase.appealCase ?? {}
-
-  if (!rulingDate) {
-    return {}
-  }
-
-  const didProsecutorAcceptInCourt =
-    prosecutorAppealDecision === CaseAppealDecision.ACCEPT
-  const didAccusedAcceptInCourt =
-    accusedAppealDecision === CaseAppealDecision.ACCEPT
-  const didAllAcceptInCourt =
-    didProsecutorAcceptInCourt && didAccusedAcceptInCourt
-
-  const hasBeenAppealed = Boolean(appealState) && !didAllAcceptInCourt
-  const canBeAppealed = Boolean(
-    !hasBeenAppealed &&
-      !isCompletedWithoutRuling &&
-      (isAppealableDecision(accusedAppealDecision) ||
-        isAppealableDecision(prosecutorAppealDecision)),
-  )
-  const canProsecutorAppeal =
-    canBeAppealed && isAppealableDecision(prosecutorAppealDecision)
-  const canDefenderAppeal =
-    canBeAppealed && isAppealableDecision(accusedAppealDecision)
-  const appealDeadline = getAppealDeadlineDate(rulingDate)
-  const isAppealDeadlineExpired = Date.now() >= appealDeadline.getTime()
-
-  return {
-    hasBeenAppealed,
-    canBeAppealed,
-    canProsecutorAppeal,
-    canDefenderAppeal,
-    appealDeadline,
-    isAppealDeadlineExpired,
-  }
-}
-
-export const getIndictmentCaseLevelAppealInfo = (
-  theCase: Case,
-): CaseLevelAppealInfo => {
-  if (
-    theCase.indictmentRulingDecision !==
-      CaseIndictmentRulingDecision.DISMISSAL ||
-    !theCase.rulingDate
-  ) {
-    return {}
-  }
-
-  const { appealState } = theCase.appealCase ?? {}
-  const hasBeenAppealed = Boolean(appealState)
-  const canBeAppealed = !hasBeenAppealed
-  const appealDeadline = getAppealDeadlineDate(theCase.rulingDate)
-  const isAppealDeadlineExpired = Date.now() >= appealDeadline.getTime()
-
-  return {
-    hasBeenAppealed,
-    canBeAppealed,
-    canProsecutorAppeal: canBeAppealed,
-    canDefenderAppeal: canBeAppealed,
-    appealDeadline,
-    isAppealDeadlineExpired,
-  }
-}
-
-export const getCaseLevelAppealInfo = (theCase: Case): CaseLevelAppealInfo => {
-  return isRequestCase(theCase.type)
-    ? getRequestCaseLevelAppealInfo(theCase)
-    : getIndictmentCaseLevelAppealInfo(theCase)
-}
 
 export interface AppealCaseInfo {
   appealedByRole?: UserRole
@@ -317,15 +220,14 @@ export const getAppealCaseStatementDates = (
   theCase: Case,
 ): AppealCaseStatementDates => {
   const eventLogs = appealCase.appealEventLogs
-  const prosecutorStatementDate = AppealEventLog.getLatestDateByRole(
-    AppealEventType.APPEAL_STATEMENT_SENT,
-    prosecutionRoles,
-    eventLogs,
-  )
 
   if (isRequestCase(theCase.type)) {
     return {
-      prosecutorStatementDate,
+      prosecutorStatementDate: AppealEventLog.getLatestDateByRole(
+        AppealEventType.APPEAL_STATEMENT_SENT,
+        prosecutionRoles,
+        eventLogs,
+      ),
       defendantStatementDate: AppealEventLog.getLatestDateByRole(
         AppealEventType.APPEAL_STATEMENT_SENT,
         UserRole.DEFENDER,
@@ -334,8 +236,15 @@ export const getAppealCaseStatementDates = (
     }
   }
 
+  // In an indictment case a statement is the party's it names, and the
+  // prosecution's when it names none - the same rule hasFiledAppealStatement
+  // applies - so a statement the court of appeals files on the prosecution's
+  // behalf counts as the prosecution's, whatever role wrote it.
   return {
-    prosecutorStatementDate,
+    prosecutorStatementDate: AppealEventLog.getLatestDateWithoutParty(
+      AppealEventType.APPEAL_STATEMENT_SENT,
+      eventLogs,
+    ),
     defendantStatementDates: AppealEventLog.groupLatestByDefendant(
       AppealEventType.APPEAL_STATEMENT_SENT,
       eventLogs,
@@ -503,6 +412,7 @@ export const canDefenderViewRequest = (
     state &&
       allowedStates?.includes(state) &&
       (requestSharedWithDefender !== RequestSharedWithDefender.COURT_DATE ||
+        isCompletedCase(state) ||
         Boolean(DateLog.arraignmentDate(theCase.dateLogs)?.date)),
   )
 }
@@ -518,8 +428,11 @@ export const transformDefendants = ({
 }) => {
   return defendants?.map((defendant) => {
     // Only the latest verdict is relevant
-    const { verdicts } = defendant
+    const { verdicts, appealVerdicts } = defendant
     const verdict = verdicts?.[0]
+    // Only the latest appeal verdict is relevant. The list stays on the
+    // defendant as well: staff views read appealVerdicts directly.
+    const appealVerdict = appealVerdicts?.[0]
     const isServiceRequired =
       verdict?.serviceRequirement === ServiceRequirement.REQUIRED
     const isFine =
@@ -570,6 +483,7 @@ export const transformDefendants = ({
             },
           }
         : {}),
+      ...(appealVerdict ? { appealVerdict: appealVerdict.toJSON() } : {}),
       verdicts: undefined,
       verdictAppealDeadline: appealDeadline,
       isVerdictAppealDeadlineExpired: isAppealDeadlineExpired,
@@ -603,7 +517,10 @@ export const transformCivilClaimants = ({
   return civilClaimants?.map((civilClaimant) => civilClaimant.toJSON())
 }
 
-const transformCaseRepresentatives = (theCase: Case) => {
+const transformCaseRepresentatives = (
+  theCase: Case,
+  user: User | undefined,
+) => {
   const { prosecutor, civilClaimants } = theCase
   const prosecutorRepresentativeProps =
     prosecutor?.name && prosecutor?.nationalId
@@ -646,11 +563,204 @@ const transformCaseRepresentatives = (theCase: Case) => {
     return defendantAndDefender
   })
 
+  // Only district court users may attribute viðbótargögn to the court.
+  const courtRepresentative = isDistrictCourtUser(user)
+    ? {
+        name: 'Dómari',
+        caseFileCategory: CaseFileCategory.COURT_CASE_FILE,
+      }
+    : undefined
+
   return [
     prosecutorRepresentativeProps,
     ...(civilClaimantSpokespersons ? civilClaimantSpokespersons : []),
     ...(defendantsAndDefenders ? defendantsAndDefenders : []),
+    courtRepresentative,
   ].filter((representative) => !!representative)
+}
+
+const getDefenceUserVerdictAppealPartyIds = (
+  theCase: Case,
+  nationalId: string,
+): { defendantIds: Set<string>; civilClaimantIds: Set<string> } => {
+  const defendantIds = new Set<string>()
+  const civilClaimantIds = new Set<string>()
+
+  for (const party of resolveDefenceParties(theCase, nationalId)) {
+    if (party.defendantId) {
+      defendantIds.add(party.defendantId)
+    }
+    if (party.civilClaimantId) {
+      civilClaimantIds.add(party.civilClaimantId)
+    }
+  }
+
+  return { defendantIds, civilClaimantIds }
+}
+
+const getDefenceUserRepresentedDefendantIds = (
+  theCase: Case,
+  nationalId: string,
+): Set<string> => {
+  const defendantIds = new Set<string>()
+
+  if (!isIndictmentCase(theCase.type)) {
+    return defendantIds
+  }
+
+  for (const defendant of theCase.defendants ?? []) {
+    const isDistrictDefender = defendant.defenderNationalId === nationalId
+    const isAppealDefender = Defendant.isConfirmedAppealDefenderOfDefendant(
+      nationalId,
+      [defendant],
+    )
+
+    if (defendant.id && (isDistrictDefender || isAppealDefender)) {
+      defendantIds.add(defendant.id)
+    }
+  }
+
+  return defendantIds
+}
+
+// Verdict service and prison-admin enforcement history for a defendant the
+// defence user does not represent. Leaving these event logs would recreate
+// the same status the stripped dates hide.
+const DEFENDANT_VERDICT_DETAIL_EVENT_TYPES = new Set<DefendantEventType>([
+  DefendantEventType.VERDICT_SERVICE_CERTIFICATE_DELIVERED_TO_POLICE,
+  DefendantEventType.VERDICT_DELIVERED_TO_NATIONAL_COMMISSIONERS_OFFICE,
+  DefendantEventType.SENT_TO_PRISON_ADMIN,
+  DefendantEventType.OPENED_BY_PRISON_ADMIN,
+  DefendantEventType.CLOSED_WITHOUT_ENFORCEMENT,
+])
+
+const stripDefendantVerdictDetailsForDefenceUser = (
+  defendants: ReturnType<typeof transformDefendants>,
+  representedDefendantIds: Set<string>,
+) =>
+  defendants?.map((defendant) => {
+    if (!defendant.id) {
+      return defendant
+    }
+
+    if (representedDefendantIds.has(defendant.id)) {
+      return defendant
+    }
+
+    return {
+      ...defendant,
+      verdict: undefined,
+      verdictAppealDeadline: undefined,
+      isVerdictAppealDeadlineExpired: undefined,
+      sentToPrisonAdminDate: undefined,
+      openedByPrisonAdminDate: undefined,
+      closedWithoutEnforcementDate: undefined,
+      eventLogs: defendant.eventLogs?.filter(
+        (eventLog: { eventType: DefendantEventType }) =>
+          !DEFENDANT_VERDICT_DETAIL_EVENT_TYPES.has(eventLog.eventType),
+      ),
+    }
+  })
+
+const isVerdictAppealPartyRow = (
+  row: { defendantId?: string | null; civilClaimantId?: string | null },
+  partyIds: { defendantIds: Set<string>; civilClaimantIds: Set<string> },
+): boolean =>
+  Boolean(
+    (row.defendantId && partyIds.defendantIds.has(row.defendantId)) ||
+      (row.civilClaimantId &&
+        partyIds.civilClaimantIds.has(row.civilClaimantId)),
+  )
+
+// Greinargerð overview lists every party's filed statement for defence users
+// who can download appeal files. Deadlines stay own-party only; these SENT
+// rows are the restricted filing-status signal that list needs (including
+// co-defendants and unscoped prosecution filings). Legacy defender backfill
+// names no party and must not count as the prosecution's.
+const isVerdictAppealStatementFilingStatusEvent = (
+  eventLog: AppealEventLog,
+  theCase: Case,
+): boolean => {
+  if (eventLog.eventType !== AppealEventType.APPEAL_STATEMENT_SENT) {
+    return false
+  }
+
+  if (!eventLog.defendantId && !eventLog.civilClaimantId) {
+    return eventLog.userRole !== UserRole.DEFENDER
+  }
+
+  if (
+    eventLog.defendantId &&
+    theCase.defendants?.some(
+      (defendant) => defendant.id === eventLog.defendantId,
+    )
+  ) {
+    return true
+  }
+
+  return Boolean(
+    eventLog.civilClaimantId &&
+      theCase.civilClaimants?.some(
+        (civilClaimant) => civilClaimant.id === eventLog.civilClaimantId,
+      ),
+  )
+}
+
+const shouldKeepVerdictAppealEventLogForDefenceUser = (
+  eventLog: AppealEventLog,
+  theCase: Case,
+  partyIds: { defendantIds: Set<string>; civilClaimantIds: Set<string> },
+): boolean =>
+  isVerdictAppealPartyRow(eventLog, partyIds) ||
+  isVerdictAppealStatementFilingStatusEvent(eventLog, theCase)
+
+const serializeVerdictAppealStatementDeadline = (
+  deadline: NonNullable<AppealCase['statementDeadlines']>[number],
+) => ({
+  ...deadline.toJSON(),
+  // Whole-day rule: midnight rows stay open through the deadline date.
+  isExpired: isMidnightStatementDeadlineExpired(new Date(deadline.deadline)),
+})
+
+const transformVerdictAppealCaseForUser = (
+  appealCase: AppealCase,
+  theCase: Case,
+  defenceUser: User,
+) => {
+  const partyIds = getDefenceUserVerdictAppealPartyIds(
+    theCase,
+    defenceUser.nationalId,
+  )
+
+  return {
+    ...appealCase.toJSON(),
+    statementDeadlines: appealCase.statementDeadlines
+      ?.filter((deadline) => isVerdictAppealPartyRow(deadline, partyIds))
+      .map(serializeVerdictAppealStatementDeadline),
+    // Own-party rows stay full. Co-party / unscoped prosecution SENT rows
+    // are filing-status only — enough for the overview list, without filer
+    // name/title/institution.
+    appealEventLogs: appealCase.appealEventLogs
+      ?.filter((eventLog) =>
+        shouldKeepVerdictAppealEventLogForDefenceUser(
+          eventLog,
+          theCase,
+          partyIds,
+        ),
+      )
+      .map((eventLog) =>
+        isVerdictAppealPartyRow(eventLog, partyIds)
+          ? eventLog
+          : {
+              id: eventLog.id,
+              eventType: eventLog.eventType,
+              created: eventLog.created,
+              userRole: eventLog.userRole,
+              defendantId: eventLog.defendantId,
+              civilClaimantId: eventLog.civilClaimantId,
+            },
+      ),
+  }
 }
 
 const getDefenceUserDefendants = (
@@ -673,11 +783,16 @@ const getDefenceUserDefendants = (
     }
   }
 
+  const isDistrictDefendant = (defendant: Defendant) =>
+    Defendant.isConfirmedDefenderOfDefendant(user.nationalId, [defendant])
+
+  const myDistrictDefendants = theCase.defendants?.filter(isDistrictDefendant)
   const myDefendants = theCase.defendants?.filter(
     (defendant) =>
-      defendant.isDefenderChoiceConfirmed &&
-      defendant.defenderNationalId &&
-      defendant.defenderNationalId === user.nationalId,
+      isDistrictDefendant(defendant) ||
+      Defendant.isConfirmedAppealDefenderOfDefendant(user.nationalId, [
+        defendant,
+      ]),
   )
 
   if (!myDefendants?.length) {
@@ -688,6 +803,9 @@ const getDefenceUserDefendants = (
     }
   }
 
+  // Cancelled/dismissed is evaluated across every represented defendant —
+  // district and appeal. A dismissed district client must not complete the
+  // case while an appeal-only client is still active.
   const cancelledOrDismissedEventLogs = myDefendants.map((defendant) =>
     DefendantEventLog.getEventLogByEventType(
       [
@@ -707,12 +825,48 @@ const getDefenceUserDefendants = (
       }, undefined)
     : undefined
 
+  // Appeal-only advocates must not see co-defendant rows. District defenders
+  // keep the full list until every defendant they represent is cancelled or
+  // dismissed.
+  if (!myDistrictDefendants?.length) {
+    return {
+      defendants: myDefendants,
+      allCancelledOrDismissed,
+      latestCancelledOrDismissedDate,
+    }
+  }
+
+  // A mixed district + appeal portfolio must keep every represented defendant
+  // and drop co-defendants the user does not act for. District-only lawyers
+  // still see the full list until their own clients are all cancelled.
+  const hasAppealOnlyClients = myDefendants.some(
+    (defendant) => !isDistrictDefendant(defendant),
+  )
+
   return {
-    defendants: allCancelledOrDismissed ? myDefendants : theCase.defendants,
+    defendants:
+      allCancelledOrDismissed || hasAppealOnlyClients
+        ? myDefendants
+        : theCase.defendants,
     allCancelledOrDismissed,
     latestCancelledOrDismissedDate,
   }
 }
+
+// The court of appeals saves its ruling on the appeal case while writing it,
+// so until the appeal case is completed the ruling is a draft and is withheld
+// from defence users.
+const getAppealRulingOverride = (appealCase: AppealCase, isDefence: boolean) =>
+  isDefence && appealCase.appealState !== AppealCaseState.COMPLETED
+    ? {
+        appealRulingDecision: undefined,
+        appealConclusion: undefined,
+        appealRulingModifiedHistory: undefined,
+        appealValidToDate: undefined,
+        isAppealCustodyIsolation: undefined,
+        appealIsolationToDate: undefined,
+      }
+    : {}
 
 const transformCase = (
   theCase: Case,
@@ -762,6 +916,7 @@ const transformCase = (
           ...theCase.appealCase.toJSON(),
           ...getAppealCaseStatementDates(theCase.appealCase, theCase),
           ...getAppealCaseInfo(theCase.appealCase, theCase),
+          ...getAppealRulingOverride(theCase.appealCase, isDefence),
           appealEventLogs: undefined,
         },
       }
@@ -773,12 +928,71 @@ const transformCase = (
           ...ac.toJSON(),
           ...getAppealCaseStatementDates(ac, theCase),
           ...getAppealCaseInfo(ac, theCase),
+          ...getAppealRulingOverride(ac, isDefence),
           appealEventLogs: undefined,
         })),
       }
     : {}
 
+  // Defence users only see their own parties' verdict-appeal deadlines and
+  // event logs. An empty party filter would otherwise match prosecution rows
+  // (null/null), and other defendants' greinargerðarfrest is not theirs.
+  // Non-defence keeps every deadline, but still gets server `isExpired` so
+  // the web does not fall back to the browser clock. Outcome masking spreads
+  // last and leaves the statement deadlines as they are.
+  const verdictAppealCaseOverride = theCase.verdictAppealCase
+    ? {
+        verdictAppealCase: {
+          ...(isDefence && user
+            ? transformVerdictAppealCaseForUser(
+                theCase.verdictAppealCase,
+                theCase,
+                user,
+              )
+            : {
+                ...theCase.verdictAppealCase.toJSON(),
+                statementDeadlines:
+                  theCase.verdictAppealCase.statementDeadlines?.map(
+                    serializeVerdictAppealStatementDeadline,
+                  ),
+              }),
+          ...getVerdictAppealOutcomeOverride(theCase.verdictAppealCase, user),
+        },
+      }
+    : {}
+
   const caseLevelAppealInfo = getCaseLevelAppealInfo(theCase)
+  const defenceVerdictAppealPartyIds =
+    isDefence && user
+      ? getDefenceUserVerdictAppealPartyIds(theCase, user.nationalId)
+      : undefined
+  const defenceRepresentedDefendantIds =
+    isDefence && user
+      ? getDefenceUserRepresentedDefendantIds(theCase, user.nationalId)
+      : undefined
+  const defendantsWithDefenceVerdictVisibility =
+    isDefence &&
+    isIndictmentCase(theCase.type) &&
+    defenceRepresentedDefendantIds
+      ? stripDefendantVerdictDetailsForDefenceUser(
+          transformDefendants({
+            defendants: transformedDefendants,
+            indictmentRulingDecision: theCase.indictmentRulingDecision,
+            // Same effective ruling date the case level uses, so defendant
+            // deadlines never fall back to a ruling date the user is not
+            // presented with.
+            rulingDate: stateOverride.rulingDate ?? theCase.rulingDate,
+          }),
+          defenceRepresentedDefendantIds,
+        )
+      : transformDefendants({
+          defendants: transformedDefendants,
+          indictmentRulingDecision: theCase.indictmentRulingDecision,
+          // Same effective ruling date the case level uses, so defendant
+          // deadlines never fall back to a ruling date the user is not
+          // presented with.
+          rulingDate: stateOverride.rulingDate ?? theCase.rulingDate,
+        })
 
   return {
     ...theCase.toJSON(),
@@ -806,18 +1020,14 @@ const transformCase = (
     )?.announcement,
     ...appealCaseOverride,
     ...rulingOrderAppealCasesOverride,
-    defendants: transformDefendants({
-      defendants: transformedDefendants,
-      indictmentRulingDecision: theCase.indictmentRulingDecision,
-      // Same effective ruling date the case level uses, so defendant deadlines
-      // never fall back to a ruling date the user is not presented with.
-      rulingDate: stateOverride.rulingDate ?? theCase.rulingDate,
-    }),
+    ...verdictAppealCaseOverride,
+    defendants: defendantsWithDefenceVerdictVisibility,
     civilClaimants: transformCivilClaimants({
       civilClaimants: theCase.civilClaimants,
     }),
     caseFiles: theCase.caseFiles
-      ?.filter(
+      ?.filter((file) => canUserAccessCaseFileCategory(user, file.category))
+      .filter(
         (file) =>
           // The user must be known
           user &&
@@ -839,7 +1049,9 @@ const transformCase = (
               CivilClaimant.isConfirmedSpokespersonOfCivilClaimant(
                 user.nationalId,
                 theCase.civilClaimants,
-              ))),
+              )) ||
+            (file.category === CaseFileCategory.COURT_CASE_FILE &&
+              isDistrictCourtUser(user))),
       )
       .filter(
         (file) =>
@@ -860,11 +1072,31 @@ const transformCase = (
           isDistrictCourtUser(user) ||
           isRulingOrderInConfirmedCourtSession(file.id, theCase.courtSessions),
       )
-      .map((file) => ({
-        ...file.toJSON(),
-        ...getRulingOrderAppealInfo(file, theCase),
-      })),
-    caseRepresentatives: transformCaseRepresentatives(theCase),
+      .map((file) => {
+        const json = {
+          ...file.toJSON(),
+          ...getRulingOrderAppealInfo(file, theCase),
+        }
+
+        // Co-party / prosecution greinargerð rows are listed for defence users
+        // who can download appeal files. Drop filer identity so the overview
+        // label cannot leak who uploaded another party's statement.
+        if (
+          defenceVerdictAppealPartyIds &&
+          file.category &&
+          verdictAppealStatementFileCategories.includes(file.category) &&
+          !isVerdictAppealPartyRow(file, defenceVerdictAppealPartyIds)
+        ) {
+          return {
+            ...json,
+            submittedBy: undefined,
+            fileRepresentative: undefined,
+          }
+        }
+
+        return json
+      }),
+    caseRepresentatives: transformCaseRepresentatives(theCase, user),
     postponedIndefinitelyExplanation:
       CaseString.postponedIndefinitelyExplanation(theCase.caseStrings),
     civilDemands: CaseString.civilDemands(theCase.caseStrings),
@@ -959,6 +1191,20 @@ const transformCase = (
 export class CaseInterceptor implements NestInterceptor {
   constructor(private readonly caseRepositoryService: CaseRepositoryService) {}
 
+  // Runs after the handler has returned and before the global
+  // TransactionCommitInterceptor commits, so on a route whose guard locked
+  // the case row in the request's transaction, that lock is still held here.
+  // The read joins that transaction: outside it, it would need a second pool
+  // connection while the requests holding the others are blocked on the
+  // lock, and the pool wedges. Undefined on a route without a transaction.
+  private async findOriginalAncestorId(theCase: Case): Promise<string> {
+    const transaction = await getRequestTransaction()
+
+    return this.caseRepositoryService.findOriginalAncestorId(theCase, {
+      transaction,
+    })
+  }
+
   intercept(context: ExecutionContext, next: CallHandler) {
     const request = context.switchToHttp().getRequest()
 
@@ -968,7 +1214,7 @@ export class CaseInterceptor implements NestInterceptor {
       .handle()
       .pipe(
         switchMap((theCase: Case) =>
-          from(this.caseRepositoryService.findOriginalAncestorId(theCase)).pipe(
+          from(this.findOriginalAncestorId(theCase)).pipe(
             map((originalAncestorId) =>
               transformCase(theCase, user, originalAncestorId),
             ),

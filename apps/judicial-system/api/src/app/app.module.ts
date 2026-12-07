@@ -7,7 +7,6 @@ import { Module } from '@nestjs/common'
 import { ConfigModule } from '@nestjs/config'
 import { GraphQLModule } from '@nestjs/graphql'
 
-import { CmsTranslationsModule } from '@island.is/cms-translations'
 import { ProblemModule } from '@island.is/nest/problem'
 
 import {
@@ -22,6 +21,7 @@ import {
 import {
   AppealCaseModule,
   AppealSummonsModule,
+  AppealVerdictModule,
   AuthModule,
   authModuleConfig,
   BackendModule,
@@ -40,6 +40,7 @@ import {
   InstitutionModule,
   MessageSuspensionModule,
   PoliceModule,
+  ServiceInterruptionBannerModule,
   StatisticsModule,
   SubpoenaModule,
   UserModule,
@@ -78,18 +79,20 @@ const autoSchemaFile = production
     DefenderModule,
     SubpoenaModule,
     AppealSummonsModule,
+    AppealVerdictModule,
     IndictmentCountModule,
     CourtSessionModule,
     FileModule,
     InstitutionModule,
     FeatureModule,
-    CmsTranslationsModule,
     PoliceModule,
     EventLogModule,
     VictimModule,
     VerdictModule,
+    AppealVerdictModule,
     CaseTableModule,
     MessageSuspensionModule,
+    ServiceInterruptionBannerModule,
     ProblemModule.forRoot({ logAllErrors: true }),
     ConfigModule.forRoot({
       isGlobal: true,

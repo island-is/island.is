@@ -1,8 +1,7 @@
 import { useApolloClient } from '@apollo/client'
 import * as Application from 'expo-application'
-import { authenticateAsync } from 'expo-local-authentication'
-import { useRouter } from 'expo-router'
-import React, { useEffect, useState } from 'react'
+import { useFocusEffect, useRouter } from 'expo-router'
+import React, { useCallback, useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
 import {
   Image,
@@ -25,6 +24,8 @@ import {
   useDeletePasskeyMutation,
   useGetProfileQuery,
 } from '@/graphql/types/schema'
+import { useEnableBiometrics } from '@/hooks/use-enable-biometrics'
+import { getIasClient } from '@/lib/ias'
 import { authStore } from '@/stores/auth-store'
 import {
   Locale,
@@ -34,7 +35,7 @@ import {
 import { useUiStore } from '@/stores/ui-store'
 import {
   Alert,
-  NavigationBarSheet,
+  Icon,
   TableViewAccessory,
   TableViewCell,
   TableViewGroup,
@@ -46,11 +47,62 @@ import { ensureNotificationsPermission } from '@/utils/permissions'
 import { testIDs } from '@/utils/test-ids'
 
 import chevronForward from '@/ui/assets/icons/chevron-forward.png'
+import chevronUpDown from '@/ui/assets/icons/chevron-up-down.png'
 import editIcon from '@/assets/icons/edit.png'
 import { StackScreen } from '../../../components/stack-screen'
 import { ToastHost } from '@/components/toast'
-import { SelectionMenu } from 'react-native-platform-components'
+import { ContextMenu } from 'react-native-platform-components'
 import { openBrowserAsync } from 'expo-web-browser'
+
+type MenuCellProps = {
+  title: string
+  subtitle?: string
+  value: string
+  options: { id: string; title: string }[]
+  selected: string
+  onSelect: (id: string) => void
+}
+
+// A row that opens a native pull-down menu anchored to it (UIMenu on iOS,
+// PopupMenu on Android). The selected option gets a checkmark.
+function MenuCell({
+  title,
+  subtitle,
+  value,
+  options,
+  selected,
+  onSelect,
+}: MenuCellProps) {
+  const theme = useTheme()
+
+  return (
+    <ContextMenu
+      trigger="tap"
+      actions={options.map((option) => ({
+        id: option.id,
+        title: option.title,
+        state: option.id === selected ? 'on' : 'off',
+      }))}
+      onPressAction={onSelect}
+    >
+      <TableViewCell
+        title={title}
+        subtitle={subtitle}
+        accessory={
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <TableViewAccessory>{value}</TableViewAccessory>
+            <Icon
+              source={chevronUpDown}
+              width={24}
+              height={24}
+              tintColor={theme.tokens.foreground.primaryMinimal}
+            />
+          </View>
+        }
+      />
+    </ContextMenu>
+  )
+}
 
 export default function SettingsScreen() {
   const router = useRouter()
@@ -58,25 +110,49 @@ export default function SettingsScreen() {
   const intl = useIntl()
   const theme = useTheme()
 
-  const {
-    dismiss,
-    dismissed,
-    locale,
-    setLocale,
-    hasAcceptedBiometrics,
-    useBiometrics,
-    setUseBiometrics,
-    appLockTimeout,
-    hasCreatedPasskey,
-  } = usePreferencesStore()
-  const [localeDialogVisible, setLocaleDialogVisible] = useState(false)
-  const [screenLockTimeDialogVisible, setScreenLockTimeDialogVisible] =
-    useState(false)
+  const { dismiss, dismissed, locale, setLocale, hasCreatedPasskey } =
+    usePreferencesStore()
 
   const isInfoDismissed = dismissed.includes('userSettingsInformational')
-  const { authenticationTypes, isEnrolledBiometrics } = useUiStore()
+  const {
+    authenticationTypes,
+    isEnrolledBiometrics,
+    hasBiometricHardware,
+    hasStrongBiometricHardware,
+  } = useUiStore()
   const biometricType = useBiometricType(authenticationTypes)
+  // Turned off for this app in the phone's settings: turning it on here says
+  // where to turn it back on.
+  const isBiometricsTurnedOff =
+    Platform.OS === 'ios' &&
+    authenticationTypes.length > 0 &&
+    !hasBiometricHardware
+  // Biometrics that can unlock the app: on Android not weak ones only.
+  const supportsBiometrics = hasStrongBiometricHardware || isBiometricsTurnedOff
   const isPasskeyEnabled = useFeatureFlag('isPasskeyEnabled', false)
+
+  // Biometrics are a key registered with IAS.
+  const { isEnabling, enableBiometrics } = useEnableBiometrics()
+  const [hasBiometricKey, setHasBiometricKey] = useState(() =>
+    getIasClient().isBiometricsEnabled(),
+  )
+  // The key can go while Settings is under the lock, e.g. one that stopped
+  // working.
+  useFocusEffect(
+    useCallback(() => {
+      setHasBiometricKey(getIasClient().isBiometricsEnabled())
+    }, []),
+  )
+  const onBiometricsChange = async (value: boolean) => {
+    if (value) {
+      await enableBiometrics()
+    } else {
+      await getIasClient()
+        .disableBiometrics()
+        .catch((error) => console.warn('Turning off biometrics failed', error))
+    }
+    setHasBiometricKey(getIasClient().isBiometricsEnabled())
+  }
 
   const userProfile = useGetProfileQuery()
   const [deletePasskey] = useDeletePasskeyMutation()
@@ -418,10 +494,12 @@ export default function SettingsScreen() {
                   }}
                   disabled={userProfile.loading && !userProfile.data}
                   value={emailNotifications}
-                  thumbColor={Platform.select({ android: theme.color.dark100 })}
+                  thumbColor={Platform.select({
+                    android: theme.tokens.app.background.neutral,
+                  })}
                   trackColor={{
-                    false: theme.color.dark200,
-                    true: theme.color.blue400,
+                    false: theme.tokens.app.border.neutral,
+                    true: theme.tokens.interactive.background.primary,
                   }}
                 />
               </View>
@@ -440,10 +518,12 @@ export default function SettingsScreen() {
                   onValueChange={onDocumentNotificationsChange}
                   disabled={userProfile.loading && !userProfile.data}
                   value={documentNotifications}
-                  thumbColor={Platform.select({ android: theme.color.dark100 })}
+                  thumbColor={Platform.select({
+                    android: theme.tokens.app.background.neutral,
+                  })}
                   trackColor={{
-                    false: theme.color.dark200,
-                    true: theme.color.blue400,
+                    false: theme.tokens.app.border.neutral,
+                    true: theme.tokens.interactive.background.primary,
                   }}
                 />
               </View>
@@ -455,73 +535,44 @@ export default function SettingsScreen() {
         <TableViewGroup
           header={intl.formatMessage({ id: 'settings.security.groupTitle' })}
         >
-          <PressableHighlight
-            onPress={() => router.navigate('/onboarding/pin?from=settings')}
-          >
-            <TableViewCell
-              title={intl.formatMessage({
-                id: 'settings.security.changePinLabel',
-              })}
-              subtitle={intl.formatMessage({
-                id: 'settings.security.changePinDescription',
-              })}
-              accessory={
-                <Image
-                  source={chevronForward}
-                  style={{ width: 24, height: 24 }}
-                />
-              }
-            />
-          </PressableHighlight>
           <TableViewCell
             title={intl.formatMessage(
-              { id: 'settings.security.useBiometricsLabel' },
+              { id: 'settings.security.enableBiometricsLabel' },
               { biometricType: biometricType.text },
             )}
             subtitle={
-              authenticationTypes.length === 0
+              !supportsBiometrics
                 ? intl.formatMessage({
                     id: 'onboarding.biometrics.noAuthenticationTypes',
                   })
-                : isEnrolledBiometrics
+                : isEnrolledBiometrics || isBiometricsTurnedOff
                 ? intl.formatMessage(
-                    { id: 'settings.security.useBiometricsDescription' },
+                    { id: 'settings.security.enableBiometricsDescription' },
                     { biometricType: biometricType.text },
                   )
                 : intl.formatMessage(
-                    { id: 'onboarding.biometrics.notEnrolled' },
+                    {
+                      id:
+                        Platform.OS === 'android'
+                          ? 'onboarding.biometrics.strongNotEnrolled'
+                          : 'onboarding.biometrics.notEnrolled',
+                    },
                     { biometricType: biometricType.text },
                   )
             }
             accessory={
               <View>
                 <Switch
-                  onValueChange={(value) => {
-                    if (value && !hasAcceptedBiometrics) {
-                      authenticateAsync({
-                        disableDeviceFallback: true,
-                        fallbackLabel: '',
-                        cancelLabel: intl.formatMessage({
-                          id: 'biometrics.cancel',
-                        }),
-                      }).then((result) => {
-                        if (result.success) {
-                          setUseBiometrics(true)
-                          preferencesStore.setState({
-                            hasAcceptedBiometrics: true,
-                          })
-                        }
-                      })
-                    } else {
-                      setUseBiometrics(value)
-                    }
-                  }}
-                  disabled={!isEnrolledBiometrics}
-                  value={useBiometrics}
-                  thumbColor={Platform.select({ android: theme.color.dark100 })}
+                  onValueChange={(value) => void onBiometricsChange(value)}
+                  // Without biometrics set up, a tap says where to do it.
+                  disabled={!supportsBiometrics || isEnabling}
+                  value={hasBiometricKey}
+                  thumbColor={Platform.select({
+                    android: theme.tokens.app.background.neutral,
+                  })}
                   trackColor={{
-                    false: theme.color.dark200,
-                    true: theme.color.blue400,
+                    false: theme.tokens.app.border.neutral,
+                    true: theme.tokens.interactive.background.primary,
                   }}
                 />
               </View>
@@ -556,76 +607,6 @@ export default function SettingsScreen() {
             </PressableHighlight>
           )}
           <PressableHighlight
-            onPress={() => setScreenLockTimeDialogVisible(true)}
-          >
-            <TableViewCell
-              title={intl.formatMessage({
-                id: 'settings.security.appLockTimeoutLabel',
-              })}
-              subtitle={intl.formatMessage({
-                id: 'settings.security.appLockTimeoutDescription',
-              })}
-              accessory={
-                <TableViewAccessory>
-                  {`${intl.formatNumber(Math.floor(appLockTimeout / 1000), {
-                    style: 'decimal',
-                    unitDisplay: 'short',
-                    unit: 'second',
-                  })} ${intl.formatMessage({
-                    id: 'settings.security.appLockTimeoutSeconds',
-                  })}`}
-                  <SelectionMenu
-                    placeholder={intl.formatMessage({
-                      id: 'settings.security.appLockTimeoutLabel',
-                    })}
-                    options={[
-                      {
-                        data: '5000',
-                        label: `${intl.formatNumber(5, {
-                          style: 'decimal',
-                          unitDisplay: 'long',
-                          unit: 'second',
-                        })} ${intl.formatMessage({
-                          id: 'settings.security.appLockTimeoutSeconds',
-                        })}`,
-                      },
-                      {
-                        data: '10000',
-                        label: `${intl.formatNumber(10, {
-                          style: 'decimal',
-                          unitDisplay: 'long',
-                          unit: 'second',
-                        })} ${intl.formatMessage({
-                          id: 'settings.security.appLockTimeoutSeconds',
-                        })}`,
-                      },
-                      {
-                        data: '15000',
-                        label: `${intl.formatNumber(15, {
-                          style: 'decimal',
-                          unitDisplay: 'long',
-                          unit: 'second',
-                        })} ${intl.formatMessage({
-                          id: 'settings.security.appLockTimeoutSeconds',
-                        })}`,
-                      },
-                    ]}
-                    selected={String(appLockTimeout)}
-                    visible={screenLockTimeDialogVisible}
-                    onSelect={(data) => {
-                      preferencesStore.setState({
-                        appLockTimeout: Number(data),
-                      })
-                      setScreenLockTimeDialogVisible(false)
-                    }}
-                    presentation="modal"
-                    onRequestClose={() => setScreenLockTimeDialogVisible(false)}
-                  />
-                </TableViewAccessory>
-              }
-            />
-          </PressableHighlight>
-          <PressableHighlight
             onPress={() =>
               openBrowserAsync(
                 'https://island.is/personuverndarstefna-stafraent-islands',
@@ -653,36 +634,21 @@ export default function SettingsScreen() {
         <TableViewGroup
           header={intl.formatMessage({ id: 'settings.about.groupTitle' })}
         >
-          <PressableHighlight onPress={() => setLocaleDialogVisible(true)}>
-            <TableViewCell
-              title={intl.formatMessage({
-                id: 'settings.accessibilityLayout.language',
-              })}
-              accessory={
-                <TableViewAccessory>
-                  {locale === 'is-IS' ? 'Íslenska' : 'English'}
-                  <SelectionMenu
-                    placeholder={intl.formatMessage({
-                      id: 'settings.accessibilityLayout.language',
-                    })}
-                    options={[
-                      { label: 'Íslenska', data: 'is-IS' },
-                      { label: 'English', data: 'en-US' },
-                    ]}
-                    selected={locale}
-                    visible={localeDialogVisible}
-                    onSelect={(data) => {
-                      setLocale(data as Locale)
-                      updateLocale(data === 'is-IS' ? 'is' : 'en')
-                      setLocaleDialogVisible(false)
-                    }}
-                    presentation="modal"
-                    onRequestClose={() => setLocaleDialogVisible(false)}
-                  />
-                </TableViewAccessory>
-              }
-            />
-          </PressableHighlight>
+          <MenuCell
+            title={intl.formatMessage({
+              id: 'settings.accessibilityLayout.language',
+            })}
+            value={locale === 'is-IS' ? 'Íslenska' : 'English'}
+            options={[
+              { id: 'is-IS', title: 'Íslenska' },
+              { id: 'en-US', title: 'English' },
+            ]}
+            selected={locale}
+            onSelect={(id) => {
+              setLocale(id as Locale)
+              updateLocale(id === 'is-IS' ? 'is' : 'en')
+            }}
+          />
 
           <TableViewCell
             title={intl.formatMessage({ id: 'settings.about.versionLabel' })}

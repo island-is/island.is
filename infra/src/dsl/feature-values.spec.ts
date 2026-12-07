@@ -45,6 +45,7 @@ const getValues = async (
 describe('Feature-deployment support', () => {
   let values: HelmValueFile
   let dev: EnvironmentConfig
+  let renderValues: (env: EnvironmentConfig) => Promise<HelmValueFile>
 
   beforeEach(async () => {
     const dependencyA = service('service-a').namespace('A')
@@ -87,20 +88,29 @@ describe('Feature-deployment support', () => {
       .env({
         BFF_ALLOWED_EXTERNAL_API_URLS: {
           local: json(['http://localhost:3377/download/v1']),
-          dev: json(['https://api.dev01.devland.is']),
+          dev: ref((ctx) =>
+            json([
+              ctx.featureDeploymentName
+                ? `https://${ctx.featureDeploymentName}-api.${ctx.env.domain}`
+                : `https://api.${ctx.env.domain}`,
+            ]),
+          ),
           staging: json(['https://api.staging01.devland.is']),
           prod: json(['https://api.island.is']),
         },
       })
       .redis()
+    renderValues = async (env: EnvironmentConfig) => {
+      const services1 = await getFeatureAffectedServices(
+        [apiService, dependencyA, dependencyB, bff],
+        [dependencyA, dependencyC, bff],
+        [dependencyC],
+        env,
+      )
+      return getValues(services1.included, env)
+    }
     dev = getEnvironment()
-    const services1 = await getFeatureAffectedServices(
-      [apiService, dependencyA, dependencyB, bff],
-      [dependencyA, dependencyC, bff],
-      [dependencyC],
-      dev,
-    )
-    values = await getValues(services1.included, dev)
+    values = await renderValues(dev)
   })
 
   it('dynamic service name generation', () => {
@@ -119,6 +129,17 @@ describe('Feature-deployment support', () => {
       DB_EXTENSIONS: 'foo',
     })
   })
+  it('uses the feature identity-server issuer only when the feature has its own IDS', async () => {
+    const withIds = await renderValues({ ...dev, ownIds: true })
+    expect(
+      withIds.services['services-bff-portals-admin'].env
+        .IDENTITY_SERVER_ISSUER_URL,
+    ).toEqual('https://feature-A.identity-server.dev01.devland.is')
+    expect(
+      values.services['services-bff-portals-admin'].env
+        .IDENTITY_SERVER_ISSUER_URL,
+    ).toEqual('https://identity-server.dev01.devland.is')
+  })
   it('bff feature env urls', () => {
     expect(values.services['services-bff-portals-admin'].env).toEqual({
       IDENTITY_SERVER_CLIENT_SCOPES: json(getScopes('stjornbord')),
@@ -135,7 +156,9 @@ describe('Feature-deployment support', () => {
       BFF_LOGOUT_REDIRECT_URI: 'https://feature-A-beta.dev01.devland.is',
       BFF_CALLBACKS_BASE_PATH: `https://feature-A-beta.dev01.devland.is/stjornbord/bff/callbacks`,
       BFF_PROXY_API_ENDPOINT: 'http://web-api/api/graphql',
-      BFF_ALLOWED_EXTERNAL_API_URLS: json(['https://api.dev01.devland.is']),
+      BFF_ALLOWED_EXTERNAL_API_URLS: json([
+        'https://feature-A-api.dev01.devland.is',
+      ]),
       BFF_CACHE_USER_PROFILE_TTL_MS: '3595000',
       BFF_LOGIN_ATTEMPT_TTL_MS: '604800000',
       BFF_PROXY_MAX_SOCKETS: '50',

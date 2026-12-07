@@ -9,13 +9,16 @@ import {
   BadGatewayException,
   forwardRef,
   HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   NotFoundException,
+  PayloadTooLargeException,
   ServiceUnavailableException,
 } from '@nestjs/common'
 import { InjectConnection } from '@nestjs/sequelize'
 
+import { EmailService } from '@island.is/email-service'
 import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import type { ConfigType } from '@island.is/nest/config'
@@ -40,6 +43,7 @@ import {
 } from '@island.is/judicial-system/types'
 
 import { nowFactory } from '../../factories'
+import { getRequestTransaction } from '../../middleware'
 import { nationalIdTransformer } from '../../transformers'
 import { AwsS3Service } from '../aws-s3'
 import { EventService } from '../event'
@@ -61,6 +65,7 @@ import { PoliceDefendant } from './models/policeDefendant.model'
 import { PoliceSystemDigitalCaseFile } from './models/PoliceSystemDigitalCaseFile.model'
 import { UploadPoliceCaseFileResponse } from './models/uploadPoliceCaseFile.response'
 import { policeModuleConfig } from './police.config'
+import { isFileTooLargeForPolice } from './police.helpers'
 
 export enum PoliceDocumentType {
   RVKR = 'RVKR', // Krafa í R-málum
@@ -68,7 +73,8 @@ export enum PoliceDocumentType {
   RVUR = 'RVUR', // Úrskurður í R-málum
   RVVI = 'RVVI', // Vistunarseðill í R-málum
   RVUL = 'RVUL', // Úrskurður Landsréttar í R- og S-málum
-  RVDO = 'RVDO', // Dómur og úrskurður í S-málum
+  RVDO = 'RVDO', // Dómur í S-málum
+  RVSUR = 'RVSUR', // Úrskurður í S-málum
   RVAS = 'RVAS', // Ákæra í S-málum
   RVMG = 'RVMG', // Málsgögn/gagnapakki í S-málum - þetta er svolítil ruslakista
   RVMV = 'RVMV', // Viðbótargögn verjanda í S-málum
@@ -115,6 +121,11 @@ interface CreateDocumentResponse {
 
 const tokenUrlResponseStructure = z.object({ url: z.string().min(1) })
 
+// How long the document list of a case is remembered. A batch of uploads is
+// checked against one list instead of asking the police system once per
+// document.
+const POLICE_CASE_FILE_LIST_TTL_MS = 5 * 60 * 1000
+
 const getChapter = (category?: string): number | undefined => {
   if (!category) {
     return undefined
@@ -156,6 +167,10 @@ export class PoliceService {
   private xRoadPath: string
   private agent: Agent
   private throttle = Promise.resolve({} as UploadPoliceCaseFileResponse)
+  private readonly listedPoliceCaseFileIds = new Map<
+    string,
+    { ids: Set<string>; expires: number }
+  >()
 
   private policeCaseFileType = z.object({
     kodi: z.string().nullish(),
@@ -283,6 +298,8 @@ export class PoliceService {
     private readonly caseRepositoryService: CaseRepositoryService,
     @Inject(forwardRef(() => IndictmentCountService))
     private readonly indictmentCountService: IndictmentCountService,
+    @Inject(EmailService)
+    private readonly emailService: EmailService,
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
   ) {
     this.xRoadPath = createXRoadAPIPath(
@@ -370,18 +387,145 @@ export class PoliceService {
     )
   }
 
-  private async throttleUploadPoliceCaseFile(
+  // The police system rejects files that exceed its size limit and no amount of
+  // retrying will change that, so the prosecutor is asked to upload the file by hand.
+  // Returns true only when the email was sent - callers treat 413 as terminal only then.
+  private async notifyProsecutorOfFileTooLarge(
     caseId: string,
-    caseType: CaseType,
+  ): Promise<boolean> {
+    let theCase: Case | null = null
+
+    try {
+      theCase = await this.caseRepositoryService.findByIdWithProsecutor(caseId)
+    } catch (reason) {
+      this.logger.error(
+        `Failed to look up case ${caseId} when notifying that a file was too large for the police system`,
+        { reason },
+      )
+    }
+
+    const prosecutorEmail = theCase?.prosecutor?.email
+
+    if (!prosecutorEmail) {
+      this.logger.error(
+        `No prosecutor email is available for case ${caseId}, so it cannot be notified that a file was too large for the police system`,
+      )
+
+      return false
+    }
+
+    // Index 0 is the main police case number (first registered / locked in the UI).
+    const policeCaseNumber = theCase?.policeCaseNumbers?.[0] ?? ''
+    const subject = `Ekki tókst að hlaða upp skjali í LÖKE í máli ${policeCaseNumber}`
+    const body =
+      'Ekki tókst að hlaða upp skjali í LÖKE vegna stærðartakmarkana. Vinsamlegast hlaðið skjali upp handvirkt í LÖKE.'
+
+    try {
+      await this.emailService.sendEmail({
+        from: {
+          name: this.config.fromName,
+          address: this.config.fromEmail,
+        },
+        replyTo: {
+          name: this.config.replyToName,
+          address: this.config.replyToEmail,
+        },
+        to: [
+          {
+            name: theCase?.prosecutor?.name ?? '',
+            address: prosecutorEmail,
+          },
+        ],
+        subject,
+        text: body,
+        html: body,
+      })
+
+      return true
+    } catch (reason) {
+      this.logger.error(
+        `Failed to notify that a file was too large for the police system for case ${caseId}`,
+        { reason },
+      )
+
+      return false
+    }
+  }
+
+  private rememberListedPoliceCaseFileIds(
+    policeCaseId: string,
+    ids: string[],
+  ): void {
+    const now = Date.now()
+
+    for (const [key, entry] of this.listedPoliceCaseFileIds) {
+      if (entry.expires <= now) {
+        this.listedPoliceCaseFileIds.delete(key)
+      }
+    }
+
+    this.listedPoliceCaseFileIds.set(policeCaseId, {
+      ids: new Set(ids),
+      expires: now + POLICE_CASE_FILE_LIST_TTL_MS,
+    })
+  }
+
+  // A document can only be uploaded to a case when the police system lists it
+  // for that case. The list is the one getAllPoliceCaseFiles returns, and it
+  // lives under the original ancestor of the case.
+  private async isListedPoliceCaseFile(
+    policeCaseId: string,
+    policeCaseFileId: string,
+    user: User,
+  ): Promise<boolean> {
+    const remembered = this.listedPoliceCaseFileIds.get(policeCaseId)
+
+    if (
+      remembered &&
+      remembered.expires > Date.now() &&
+      remembered.ids.has(policeCaseFileId)
+    ) {
+      return true
+    }
+
+    // Not remembered, or the document may have been added since - ask again
+    const policeCaseFiles = await this.getAllPoliceCaseFiles(policeCaseId, user)
+
+    return policeCaseFiles.some((file) => file.id === policeCaseFileId)
+  }
+
+  private async throttleUploadPoliceCaseFile(
+    theCase: Case,
     uploadPoliceCaseFile: UploadPoliceCaseFileDto,
     user: User,
   ): Promise<UploadPoliceCaseFileResponse> {
+    const { id: caseId, type: caseType } = theCase
+
     await this.throttle.catch((reason) => {
       this.logger.info('Previous upload failed', { reason })
     })
 
+    const policeCaseId =
+      await this.caseRepositoryService.findOriginalAncestorId(theCase, {
+        transaction: await getRequestTransaction(),
+      })
+
+    const isListed = await this.isListedPoliceCaseFile(
+      policeCaseId,
+      uploadPoliceCaseFile.id,
+      user,
+    )
+
+    if (!isListed) {
+      throw new NotFoundException(
+        `Police case file ${uploadPoliceCaseFile.id} of case ${caseId} not found`,
+      )
+    }
+
     const pdf = await this.fetchPoliceDocumentApi(
-      `${this.xRoadPath}/V2/GetPDFDocumentByID/${uploadPoliceCaseFile.id}`,
+      `${this.xRoadPath}/V2/GetPDFDocumentByID/${encodeURIComponent(
+        uploadPoliceCaseFile.id,
+      )}`,
     )
       .then(async (res) => {
         if (res.ok) {
@@ -443,7 +587,9 @@ export class PoliceService {
 
     try {
       const res = await this.fetchPoliceDocumentApi(
-        `${this.xRoadPath}/V2/GetDocumentListById/${caseId}`,
+        `${this.xRoadPath}/V2/GetDocumentListById/${encodeURIComponent(
+          caseId,
+        )}`,
       )
 
       if (res.ok) {
@@ -507,7 +653,9 @@ export class PoliceService {
     },
   ) {
     const startTime = nowFactory()
-    const url = `${this.xRoadPath}/V4/GetRVRafraengogn/${caseId}`
+    const url = `${this.xRoadPath}/V4/GetRVRafraengogn/${encodeURIComponent(
+      caseId,
+    )}`
 
     try {
       const res = await this.fetchPoliceDocumentApi(url)
@@ -690,6 +838,11 @@ export class PoliceService {
       }
     })
 
+    this.rememberListedPoliceCaseFileIds(
+      caseId,
+      files.map((file) => file.id),
+    )
+
     return files
   }
 
@@ -737,7 +890,7 @@ export class PoliceService {
     const startTime = nowFactory()
     try {
       const res = await this.fetchPoliceDocumentApi(
-        `${this.xRoadPath}/V4/GetRVAdilarMals/${caseId}`,
+        `${this.xRoadPath}/V4/GetRVAdilarMals/${encodeURIComponent(caseId)}`,
       )
 
       if (!res.ok) {
@@ -800,7 +953,9 @@ export class PoliceService {
     nationalId: string,
   ): Promise<{ nationalId: string; caseUnits: CaseUnit[] }> {
     const res = await this.fetchPoliceDocumentApi(
-      `${this.xRoadPath}/V4/GetRVMalseiningar/${caseId}/${nationalId}`,
+      `${this.xRoadPath}/V4/GetRVMalseiningar/${encodeURIComponent(
+        caseId,
+      )}/${encodeURIComponent(nationalId)}`,
     )
 
     if (!res.ok) {
@@ -951,7 +1106,9 @@ export class PoliceService {
     user?: User,
   ): Promise<SubpoenaPoliceDocumentInfo> {
     return this.fetchPoliceDocumentApi(
-      `${this.xRoadPath}/GetSubpoenaStatus?id=${policeSubpoenaId}`,
+      `${this.xRoadPath}/GetSubpoenaStatus?id=${encodeURIComponent(
+        policeSubpoenaId,
+      )}`,
     )
       .then(async (res: Response) => {
         if (res.ok) {
@@ -1179,14 +1336,12 @@ export class PoliceService {
   }
 
   async uploadPoliceCaseFile(
-    caseId: string,
-    caseType: CaseType,
+    theCase: Case,
     uploadPoliceCaseFile: UploadPoliceCaseFileDto,
     user: User,
   ): Promise<UploadPoliceCaseFileResponse> {
     this.throttle = this.throttleUploadPoliceCaseFile(
-      caseId,
-      caseType,
+      theCase,
       uploadPoliceCaseFile,
       user,
     )
@@ -1205,11 +1360,12 @@ export class PoliceService {
     validToDate: Date,
     caseConclusion: string,
     courtDocuments: PoliceDocument[],
+    caseIdForNotification = caseId,
   ): Promise<boolean> {
     const usesLegacyPoliceCaseUpdate = Boolean(defendantNationalId)
     const url = usesLegacyPoliceCaseUpdate
-      ? `${this.xRoadPath}/V2/UpdateRVCase/${caseId}`
-      : `${this.xRoadPath}/V4/case/${caseId}`
+      ? `${this.xRoadPath}/V2/UpdateRVCase/${encodeURIComponent(caseId)}`
+      : `${this.xRoadPath}/V4/case/${encodeURIComponent(caseId)}`
 
     const body = {
       rvMal_ID: caseId,
@@ -1222,7 +1378,10 @@ export class PoliceService {
       courtVerdict: caseState,
       expiringDate: validToDate?.toISOString(),
       courtVerdictString: caseConclusion,
-      courtDocuments,
+      courtDocuments: courtDocuments.map(({ type, courtDocument }) => ({
+        type,
+        courtDocument,
+      })),
     }
 
     const failureInfo = {
@@ -1257,6 +1416,21 @@ export class PoliceService {
             ? responseBody
             : `Police case update failed with empty response body (HTTP ${res.status})`
 
+        if (
+          res.status === HttpStatus.PAYLOAD_TOO_LARGE &&
+          courtDocuments.length > 0
+        ) {
+          // Size limits are expected; email the prosecutor instead of Slack.
+          // Only terminal (no retry) when the prosecutor was actually notified.
+          const notified = await this.notifyProsecutorOfFileTooLarge(
+            caseIdForNotification,
+          )
+
+          if (notified) {
+            throw new PayloadTooLargeException(message)
+          }
+        }
+
         this.logPoliceFailureAndNotify(
           'Failed to update police case',
           `Failed to update police case ${caseId}`,
@@ -1271,6 +1445,12 @@ export class PoliceService {
           // Do not spam the logs with errors
           // Act as if the case was updated
           return true
+        }
+
+        // Propagate so callers can complete the delivery without retrying
+        // (only thrown after a successful prosecutor notification).
+        if (isFileTooLargeForPolice(reason)) {
+          throw reason
         }
 
         this.logPoliceFailureAndNotify(
@@ -1334,8 +1514,24 @@ export class PoliceService {
         return { externalPoliceDocumentId: policeResponse.id }
       }
 
-      throw await res.text()
+      const responseBody = await res.text()
+
+      if (res.status === HttpStatus.PAYLOAD_TOO_LARGE) {
+        // Only terminal (no retry) when the prosecutor was actually notified.
+        const notified = await this.notifyProsecutorOfFileTooLarge(caseId)
+
+        if (notified) {
+          throw new PayloadTooLargeException(responseBody)
+        }
+      }
+
+      throw responseBody
     } catch (error) {
+      // Prosecutor emailed; callers complete delivery without retry.
+      if (isFileTooLargeForPolice(error)) {
+        throw error
+      }
+
       // Winston only - VerdictService.deliverVerdictToNationalCommissionersOffice
       // posts the Slack error for a failed delivery, so notifying here too would
       // double-post.
@@ -1358,7 +1554,9 @@ export class PoliceService {
     user?: User,
   ): Promise<VerdictPoliceDocumentInfo> {
     return this.fetchPoliceDocumentApi(
-      `${this.xRoadPath}/GetDeliveryStatus?id=${policeDocumentId}`,
+      `${this.xRoadPath}/GetDeliveryStatus?id=${encodeURIComponent(
+        policeDocumentId,
+      )}`,
     )
       .then(async (res: Response) => {
         if (res.ok) {
@@ -1386,7 +1584,7 @@ export class PoliceService {
 
           return {
             serviceStatus: serviceStatus,
-            deliveredToDefenderNationalId:
+            defenderNationalId:
               nationalIdTransformer({ value: response.defenderNationalId }) ??
               undefined,
             comment: response.comment ?? undefined,
@@ -1502,8 +1700,24 @@ export class PoliceService {
         return { policeSubpoenaId: subpoenaResponse.id }
       }
 
-      throw await res.text()
+      const responseBody = await res.text()
+
+      if (res.status === HttpStatus.PAYLOAD_TOO_LARGE) {
+        // Only terminal (no retry) when the prosecutor was actually notified.
+        const notified = await this.notifyProsecutorOfFileTooLarge(theCase.id)
+
+        if (notified) {
+          throw new PayloadTooLargeException(responseBody)
+        }
+      }
+
+      throw responseBody
     } catch (error) {
+      // Prosecutor emailed; callers complete delivery without retry.
+      if (isFileTooLargeForPolice(error)) {
+        throw error
+      }
+
       // Winston only - SubpoenaService.deliverSubpoenaToNationalCommissionersOffice
       // posts the Slack error for a failed delivery, so notifying here too would
       // double-post.
@@ -1530,7 +1744,9 @@ export class PoliceService {
 
     try {
       const res = await this.fetchPoliceCaseApi(
-        `${this.xRoadPath}/InvalidateCourtSummon?sekGuid=${policeSubpoenaId}`,
+        `${this.xRoadPath}/InvalidateCourtSummon?sekGuid=${encodeURIComponent(
+          policeSubpoenaId,
+        )}`,
         {
           method: 'POST',
           headers: {

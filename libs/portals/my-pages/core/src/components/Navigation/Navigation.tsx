@@ -86,6 +86,7 @@ interface MobileNavigationDialogProps {
   isVisible: boolean
   onClick: () => void
   mobileNavigationButtonCloseLabel?: string
+  menuFooter?: ReactNode
 }
 
 interface NavigationTreeProps {
@@ -133,6 +134,7 @@ export interface NavigationProps {
   titleProps?: NavigationItem
   mobileNavigationButtonOpenLabel?: string
   mobileNavigationButtonCloseLabel?: string
+  menuFooter?: ReactNode
 }
 
 // The sidebar nav is not designed to show more than 2 levels.
@@ -164,6 +166,7 @@ export const Navigation: FC<React.PropsWithChildren<NavigationProps>> = ({
   isMenuStuck = false,
   items,
   titleProps,
+  menuFooter,
   baseId,
   asSpan,
   mobileNavigationButtonOpenLabel = 'Open',
@@ -339,6 +342,7 @@ export const Navigation: FC<React.PropsWithChildren<NavigationProps>> = ({
             asSpan={asSpan}
             isVisible={mobileMenuOpen}
             mobileNavigationButtonCloseLabel={mobileNavigationButtonCloseLabel}
+            menuFooter={menuFooter}
             onClick={closeMobileMenu}
           />
         </Box>
@@ -379,6 +383,7 @@ const MobileNavigationDialog = ({
   isVisible,
   asSpan,
   mobileNavigationButtonCloseLabel,
+  menuFooter,
 }: MobileNavigationDialogProps) => {
   return (
     <ModalBase
@@ -394,6 +399,7 @@ const MobileNavigationDialog = ({
         component="nav"
         background={colorSchemeColors[colorScheme]['backgroundColor']}
         paddingBottom={2}
+        className={styles.mobileNavContent}
       >
         <Box className={styles.menuRow}>
           <MobileHeaderRow
@@ -429,6 +435,11 @@ const MobileNavigationDialog = ({
           renderLink={renderLink}
           linkOnClick={onClick}
         />
+        {menuFooter && (
+          <Box className={styles.menuFooter} paddingX={2} paddingTop={3}>
+            {menuFooter}
+          </Box>
+        )}
       </Box>
     </ModalBase>
   )

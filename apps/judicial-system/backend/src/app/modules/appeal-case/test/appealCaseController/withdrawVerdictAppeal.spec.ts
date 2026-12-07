@@ -337,4 +337,67 @@ describe('AppealCaseController - Withdraw verdict appeal', () => {
       expect(mockFileService.deleteCaseFile).not.toHaveBeenCalled()
     })
   })
+
+  // Nobody outside the court of appeals can tell that it has confirmed the
+  // appeal, so the withdrawal is still on offer to them. The refusal is the
+  // same whether the appeal is confirmed or completed.
+  describe.each([
+    [
+      'one of two appellants',
+      [defendantId, otherDefendantId],
+      AppealCaseState.READY_TO_COMPLETE,
+    ],
+    ['the only appellant', [defendantId], AppealCaseState.READY_TO_COMPLETE],
+    [
+      'one of two appellants',
+      [defendantId, otherDefendantId],
+      AppealCaseState.COMPLETED,
+    ],
+    ['the only appellant', [defendantId], AppealCaseState.COMPLETED],
+  ])(
+    'the office withdraws for %s after the court concluded the appeal (%#)',
+    (_, appellants, appealState) => {
+      let then: Then
+
+      beforeEach(async () => {
+        ;(
+          mockAppealCaseRepositoryService.findById as jest.Mock
+        ).mockResolvedValue({
+          ...appealCase,
+          appealState,
+        })
+        ;(
+          mockAppealEventLogRepositoryService.findAllForAppealCase as jest.Mock
+        ).mockResolvedValue(
+          appellants.map((id) => appealedEvent(id, '2026-06-04T13:34:00Z')),
+        )
+
+        then = await givenWhenThen(dto)
+      })
+
+      it('should refuse without saying that the appeal is concluded', () => {
+        expect(then.error).toBeInstanceOf(ForbiddenException)
+        expect(then.error.message).toBe(
+          'The verdict appeal cannot be withdrawn',
+        )
+      })
+
+      it('should read the state of the appeal under the lock', () => {
+        expect(mockAppealCaseRepositoryService.findById).toHaveBeenCalledWith(
+          appealCaseId,
+          { transaction },
+        )
+      })
+
+      it('should change nothing', () => {
+        expect(
+          mockAppealEventLogRepositoryService.create,
+        ).not.toHaveBeenCalled()
+        expect(mockAppealCaseRepositoryService.update).not.toHaveBeenCalled()
+        expect(mockDefendantRepositoryService.update).not.toHaveBeenCalled()
+        expect(mockVerdictRepositoryService.update).not.toHaveBeenCalled()
+        expect(mockFileService.deleteCaseFile).not.toHaveBeenCalled()
+      })
+    },
+  )
 })

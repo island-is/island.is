@@ -48,7 +48,7 @@ const RentalAgreementTemplate: ApplicationTemplate<
   Events
 > = {
   type: ApplicationTypes.RENTAL_AGREEMENT,
-  codeOwner: CodeOwners.NordaApplications,
+  codeOwner: CodeOwners.Origo,
   name: application.name,
   institution: application.institutionName,
   translationNamespaces: ApplicationConfigurations.RentalAgreement.translation,
@@ -257,6 +257,29 @@ const RentalAgreementTemplate: ApplicationTemplate<
               read: 'all',
               delete: true,
               api: [UserProfileApi, IdentityApi],
+            },
+            {
+              // Other parties to the contract may read it but only the applicant can edit or send it to signing
+              id: Roles.ASSIGNEE,
+              formLoader: () =>
+                import('../forms/inReviewForm').then((module) =>
+                  Promise.resolve(module.inReviewAssigneeForm),
+                ),
+              read: {
+                answers: [
+                  'applicant',
+                  'parties',
+                  'registerProperty',
+                  'propertyInfo',
+                  'rentalPeriod',
+                  'rentalAmount',
+                  'securityDeposit',
+                  'specialProvisions',
+                  'condition',
+                  'fireProtections',
+                  'otherFees',
+                ],
+              },
             },
           ],
         },

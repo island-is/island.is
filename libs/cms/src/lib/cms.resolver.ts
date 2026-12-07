@@ -85,6 +85,8 @@ import { GetFeaturedSupportQNAsInput } from './dto/getFeaturedSupportQNAs.input'
 import { Locale } from '@island.is/shared/types'
 import { FeaturedArticles } from './models/featuredArticles.model'
 import { GetServicePortalAlertBannersInput } from './dto/getServicePortalAlertBanners.input'
+import { GetApplicationTypeSettingsInput } from './dto/getApplicationTypeSettings.input'
+import { ApplicationTypeSettings } from './models/applicationTypeSettings.model'
 import { GetTabSectionInput } from './dto/getTabSection.input'
 import { TabSection } from './models/tabSection.model'
 import { GenericTag } from './models/genericTag.model'
@@ -135,6 +137,8 @@ import { GetSingleGrantInput } from './dto/getSingleGrant.input'
 import { GrantList } from './models/grantList.model'
 import { OrganizationParentSubpage } from './models/organizationParentSubpage.model'
 import { GetOrganizationParentSubpageInput } from './dto/getOrganizationParentSubpage.input'
+import { ProjectParentSubpage } from './models/projectParentSubpage.model'
+import { GetProjectParentSubpageInput } from './dto/getProjectParentSubpage.input'
 import {
   OrganizationPageStandaloneSitemap,
   OrganizationPageStandaloneSitemapLevel2,
@@ -224,6 +228,14 @@ export class CmsResolver {
     @Args('input') input: GetServicePortalAlertBannersInput,
   ): Promise<AlertBanner[] | null> {
     return this.cmsContentfulService.getServicePortalAlertBanners(input)
+  }
+
+  @CacheControl({ maxAge: 10 })
+  @Query(() => [ApplicationTypeSettings])
+  getApplicationTypeSettings(
+    @Args('input') input: GetApplicationTypeSettingsInput,
+  ): Promise<ApplicationTypeSettings[]> {
+    return this.cmsContentfulService.getApplicationTypeSettings(input)
   }
 
   @CacheControl(defaultCache)
@@ -391,7 +403,11 @@ export class CmsResolver {
   getProjectPage(
     @Args('input') input: GetProjectPageInput,
   ): Promise<ProjectPage | null> {
-    return this.cmsContentfulService.getProjectPage(input.slug, input.lang)
+    return this.cmsContentfulService.getProjectPage(
+      input.slug,
+      input.lang,
+      input.subpageSlug,
+    )
   }
 
   // TODO: Add filtering support for hasALandingPage
@@ -802,6 +818,14 @@ export class CmsResolver {
   }
 
   @CacheControl(defaultCache)
+  @Query(() => ProjectParentSubpage, { nullable: true })
+  getProjectParentSubpage(
+    @Args('input') input: GetProjectParentSubpageInput,
+  ): Promise<ProjectParentSubpage | null> {
+    return this.cmsContentfulService.getProjectParentSubpage(input)
+  }
+
+  @CacheControl(defaultCache)
   @Query(() => OrganizationPageStandaloneSitemap, { nullable: true })
   getOrganizationPageStandaloneSitemapLevel1(
     @Args('input') input: GetOrganizationPageStandaloneSitemapLevel1Input,
@@ -1044,6 +1068,17 @@ export class GrantCardsListResolver {
       // Fallback to empty object in case something goes wrong when fetching or parsing namespace
       return {}
     }
+  }
+
+  @ResolveField(() => [GenericTag], { nullable: true })
+  async filterTags(
+    @Parent() { filterTags, alphabeticallyOrderFilterTags }: GrantCardsList,
+  ) {
+    const tags = [...(filterTags ?? [])]
+    if (alphabeticallyOrderFilterTags) {
+      tags.sort(sortAlpha('title'))
+    }
+    return tags
   }
 }
 

@@ -1,7 +1,12 @@
 import {
   ApplicationEvents,
   ApplicationStatus,
+  applyApplicantDependencySelections,
   FieldTypesEnum,
+  getHiddenMultisetFieldIds,
+  getEarlierScreens,
+  isApplicantDependencyParent,
+  isDependencyTargetVisible,
   SectionTypes,
 } from '@island.is/form-system/shared'
 import type { Locale } from '@island.is/shared/types'
@@ -32,7 +37,22 @@ export class ApplicationMapper {
   mapFormToApplicationDto(
     form: Form,
     application: Application,
+    loginTypes?: readonly string[],
   ): ApplicationDto {
+    const dependencies =
+      loginTypes && application.dependencies
+        ? applyApplicantDependencySelections(
+            application.dependencies,
+            loginTypes,
+          )
+        : application.dependencies
+    const applicantTargets = new Set(
+      (dependencies ?? []).flatMap((dependency) =>
+        isApplicantDependencyParent(dependency?.parentProp)
+          ? dependency.childProps ?? []
+          : [],
+      ),
+    )
     const normalizedSectionInfo: SectionInfo = {
       title: form.sectionInfo?.title ?? { is: '', en: '' },
       confirmationHeader: form.sectionInfo?.confirmationHeader ?? {
@@ -51,7 +71,7 @@ export class ApplicationMapper {
       id: application.id,
       nationalId: application.nationalId,
       isTest: application.isTest,
-      dependencies: application.dependencies,
+      dependencies,
       completed: application.completed,
       status: application.status,
       pruned: application.pruned,
@@ -89,15 +109,29 @@ export class ApplicationMapper {
         return true
       })
       .map((section) => {
+        const sectionHidden = this.isHidden(section.id, dependencies)
+        const hideSectionChildren =
+          sectionHidden && applicantTargets.has(section.id)
         applicationDto.sections?.push({
           id: section.id,
           name: section.name,
           sectionType: section.sectionType,
           displayOrder: section.displayOrder,
           waitingText: section.waitingText,
-          isHidden: this.isHidden(section.id, application.dependencies),
+          isHidden: sectionHidden,
           isCompleted: this.isCompleted(section.id, application.completed),
           screens: section.screens?.map((screen) => {
+            const screenHidden =
+              hideSectionChildren ||
+              this.isHidden(
+                screen.id,
+                dependencies,
+                section.sectionType,
+                screen.fields,
+              )
+            const hideScreenChildren =
+              hideSectionChildren ||
+              (screenHidden && applicantTargets.has(screen.id))
             return {
               id: screen.id,
               identifier: screen.identifier,
@@ -107,17 +141,13 @@ export class ApplicationMapper {
               multiMax: screen.multiMax,
               isMulti: screen.isMulti,
               shouldValidate: form.useValidate && screen.shouldValidate,
+              inputFieldIds: screen.inputFieldIds,
               screenError: {
                 hasError: false,
                 title: { is: '', en: '' },
                 message: { is: '', en: '' },
               },
-              isHidden: this.isHidden(
-                screen.id,
-                application.dependencies,
-                section.sectionType,
-                screen.fields,
-              ),
+              isHidden: screenHidden,
               isCompleted: this.isCompleted(screen.id, application.completed),
               fields: screen.fields?.map((field) => {
                 return {
@@ -126,12 +156,14 @@ export class ApplicationMapper {
                   screenId: field.screenId,
                   name: field.name,
                   displayOrder: field.displayOrder,
-                  description: field.description,
+                  informationText: field.informationText,
+                  tooltip: field.tooltip,
                   isPartOfMultiset: field.isPartOfMultiset,
                   fieldType: field.fieldType,
                   isRequired: field.isRequired,
                   fieldSettings: field.fieldSettings,
-                  isHidden: this.isHidden(field.id, application.dependencies),
+                  isHidden:
+                    hideScreenChildren || this.isHidden(field.id, dependencies),
                   list: field.list?.map((list) => {
                     return {
                       id: list.id,
@@ -147,6 +179,7 @@ export class ApplicationMapper {
                       id: value.id,
                       order: value.order,
                       json: value.json,
+                      displayMetadata: value.displayMetadata,
                     } as ValueDto
                   }),
                 } as FieldDto
@@ -198,12 +231,18 @@ export class ApplicationMapper {
   ): ApplicationJsonDto {
     const fields: ApplicationJsonFieldDto[] = (applicationDto.sections ?? [])
       .flatMap((section) => section.screens ?? [])
-      .flatMap((screen) => this.mapScreenToApplicationJsonFields(screen))
+      .flatMap((screen) =>
+        this.mapScreenToApplicationJsonFields(
+          screen,
+          applicationDto.dependencies,
+        ),
+      )
 
     const jsonDto = new ApplicationJsonDto()
     jsonDto.id = applicationDto.id ?? ''
     jsonDto.organizationNationalId = applicationDto.organizationNationalId ?? ''
     jsonDto.slug = applicationDto.slug ?? ''
+    jsonDto.formName = applicationDto.formName
     jsonDto.isTest = applicationDto.isTest ?? false
     jsonDto.status = applicationDto.status ?? ''
     jsonDto.submittedAt = applicationDto.submittedAt ?? null
@@ -214,16 +253,86 @@ export class ApplicationMapper {
 
   mapScreenToApplicationJsonFields(
     screen: ScreenDto,
+    dependencies?: Dependency[],
+    selectedIds?: ReadonlySet<string>,
   ): ApplicationJsonFieldDto[] {
+    const hiddenFieldsByIndex = new Map<number, Set<string>>()
     return (screen.fields ?? [])
       .filter((field) => !field.isHidden)
+      .filter((field) => !selectedIds || selectedIds.has(field.id))
       .filter((field) => field.fieldType !== FieldTypesEnum.MESSAGE)
+      .map((field) => ({
+        ...field,
+        values: screen.isMulti
+          ? field.values?.filter((_, index) => {
+              let hiddenFields = hiddenFieldsByIndex.get(index)
+              if (!hiddenFields) {
+                hiddenFields = getHiddenMultisetFieldIds(
+                  screen,
+                  dependencies,
+                  index,
+                )
+                hiddenFieldsByIndex.set(index, hiddenFields)
+              }
+              return !hiddenFields.has(field.id)
+            })
+          : field.values,
+      }))
       .filter((field) => (field.values?.length ?? 0) > 0)
       .map((field) =>
         this.mapFieldToApplicationJsonField(
           field,
           screen.identifier,
           screen.name,
+        ),
+      )
+  }
+
+  mapScreenToNotificationFields(
+    screen: ScreenDto,
+    dependencies?: Dependency[],
+    selectedIds?: ReadonlySet<string>,
+  ): ApplicationJsonFieldDto[] {
+    return this.mapScreenToApplicationJsonFields(
+      screen,
+      dependencies,
+      selectedIds,
+    ).map((field) => ({
+      ...field,
+      values: field.values.map((value) => ({
+        ...value,
+        json: Object.fromEntries(
+          Object.entries(value.json).filter(([, property]) => property != null),
+        ),
+      })),
+    }))
+  }
+
+  mapConnectedFieldsToApplicationJsonFields(
+    application: ApplicationDto,
+    screenId: string,
+    inputFieldIds: readonly string[],
+  ): ApplicationJsonFieldDto[] {
+    const sections = application.sections ?? []
+    const visibleScreenIds = new Set(
+      sections
+        .filter((section) => !section.isHidden)
+        .flatMap((section) => section.screens ?? [])
+        .filter((screen) => !screen.isHidden)
+        .map((screen) => screen.id),
+    )
+    const selectedIds = new Set(inputFieldIds)
+    return getEarlierScreens(
+      screenId,
+      sections.flatMap((section) => section.screens ?? []),
+      sections,
+    )
+      .filter((screen) => visibleScreenIds.has(screen.id))
+      .flatMap((screen) =>
+        this.mapScreenToNotificationFields(
+          screen,
+          application.dependencies,
+          selectedIds,
         ),
       )
   }
@@ -286,23 +395,14 @@ export class ApplicationMapper {
       return true
     }
 
-    const childProps = dependencies.flatMap(
-      (dependency) => dependency?.childProps,
-    )
-
-    if (!childProps.includes(id)) {
-      return false
-    }
-
     const dependencyItems = dependencies.filter((dependency) =>
-      dependency.childProps.includes(id),
+      dependency?.childProps?.includes(id),
     )
 
-    const isHidden = dependencyItems.every(
-      (dependency) => dependency.isSelected === false,
+    return !isDependencyTargetVisible(
+      dependencyItems,
+      (dependency) => dependency.isSelected !== false,
     )
-
-    return isHidden
   }
 
   private isCompleted(id: string, completed: string[] | undefined) {

@@ -1,3 +1,4 @@
+import { Op } from 'sequelize'
 import {
   BelongsTo,
   Column,
@@ -16,9 +17,12 @@ import {
   AppealCaseRulingDecision,
   AppealCaseState,
   AppealCaseType,
+  AppealRulingType,
   UserRole,
+  VerdictAppealStatus,
 } from '@island.is/judicial-system/types'
 
+import { AppealCaseJudge } from './appealCaseJudge.model'
 import { AppealCourtSession } from './appealCourtSession.model'
 import { AppealEventLog } from './appealEventLog.model'
 import { AppealStatementDeadline } from './appealStatementDeadline.model'
@@ -107,11 +111,33 @@ export class AppealCase extends Model {
   appealState!: AppealCaseState
 
   /**********
+   * How far the court of appeals has come with a verdict appeal, as the court
+   * records it - null until it has recorded one, and always null for a ruling
+   * appeal
+   **********/
+  @Column({
+    type: DataType.ENUM,
+    allowNull: true,
+    values: Object.values(VerdictAppealStatus),
+  })
+  @ApiPropertyOptional({ enum: VerdictAppealStatus })
+  verdictAppealStatus?: VerdictAppealStatus
+
+  /**********
    * The appeal case number assigned in the court of appeals
    **********/
   @Column({ type: DataType.STRING, allowNull: true })
   @ApiPropertyOptional({ type: String })
   appealCaseNumber?: string
+
+  /**********
+   * Style-of-cause for the appeal ("Ákæruvaldið gegn …"), entered when the
+   * appeal summons is issued and reused in later documents and CoA headers.
+   * Nullable so older summonses keep working via a computed fallback.
+   **********/
+  @Column({ type: DataType.TEXT, allowNull: true })
+  @ApiPropertyOptional({ type: String })
+  caseName?: string
 
   /**********
    * The time and date that the court marked an appeal as received
@@ -126,6 +152,15 @@ export class AppealCase extends Model {
   @Column({ type: DataType.DATE, allowNull: true })
   @ApiPropertyOptional({ type: Date })
   appealRulingDate?: Date
+
+  /**********
+   * The time and date that the court of appeals released the outcome of a
+   * verdict appeal, completing it. Set for verdict appeals only: the date the
+   * appeal itself ended is the court's own, in appealRulingDate.
+   **********/
+  @Column({ type: DataType.DATE, allowNull: true })
+  @ApiPropertyOptional({ type: Date })
+  appealCompletedDate?: Date
 
   /**********
    * The surrogate key of the assistant assigned to the appeal case
@@ -143,49 +178,12 @@ export class AppealCase extends Model {
   appealAssistant?: User
 
   /**********
-   * The surrogate key of the first judge assigned to the appeal case
+   * The judges assigned to the appeal case, in bench order; the first is the
+   * presiding judge
    **********/
-  @ForeignKey(() => User)
-  @Column({ type: DataType.UUID, allowNull: true })
-  @ApiPropertyOptional({ type: String })
-  appealJudge1Id?: string
-
-  /**********
-   * The first judge assigned to the appeal case
-   **********/
-  @BelongsTo(() => User, 'appealJudge1Id')
-  @ApiPropertyOptional({ type: User })
-  appealJudge1?: User
-
-  /**********
-   * The surrogate key of the second judge assigned to the appeal case
-   **********/
-  @ForeignKey(() => User)
-  @Column({ type: DataType.UUID, allowNull: true })
-  @ApiPropertyOptional({ type: String })
-  appealJudge2Id?: string
-
-  /**********
-   * The second judge assigned to the appeal case
-   **********/
-  @BelongsTo(() => User, 'appealJudge2Id')
-  @ApiPropertyOptional({ type: User })
-  appealJudge2?: User
-
-  /**********
-   * The surrogate key of the third judge assigned to the appeal case
-   **********/
-  @ForeignKey(() => User)
-  @Column({ type: DataType.UUID, allowNull: true })
-  @ApiPropertyOptional({ type: String })
-  appealJudge3Id?: string
-
-  /**********
-   * The third judge assigned to the appeal case
-   **********/
-  @BelongsTo(() => User, 'appealJudge3Id')
-  @ApiPropertyOptional({ type: User })
-  appealJudge3?: User
+  @HasMany(() => AppealCaseJudge, 'appealCaseId')
+  @ApiPropertyOptional({ type: () => AppealCaseJudge, isArray: true })
+  appealJudges?: AppealCaseJudge[]
 
   /**********
    * The case appeal ruling decision
@@ -197,6 +195,18 @@ export class AppealCase extends Model {
   })
   @ApiPropertyOptional({ enum: AppealCaseRulingDecision })
   appealRulingDecision?: AppealCaseRulingDecision
+
+  /**********
+   * Whether the court of appeals concludes a verdict appeal with a judgment or
+   * with a ruling - not set on a ruling appeal
+   **********/
+  @Column({
+    type: DataType.ENUM,
+    allowNull: true,
+    values: Object.values(AppealRulingType),
+  })
+  @ApiPropertyOptional({ enum: AppealRulingType })
+  appealRulingType?: AppealRulingType
 
   /**********
    * The appeal conclusion
@@ -271,6 +281,18 @@ export class AppealCase extends Model {
   @HasMany(() => AppealSummons, 'appealCaseId')
   @ApiPropertyOptional({ type: () => AppealSummons, isArray: true })
   appealSummonses?: AppealSummons[]
+
+  /**********
+   * Summonses that have been sent to the court of appeals. Staff keep the
+   * unscoped association above; Landsréttur only ever joins this one.
+   **********/
+  @HasMany(() => AppealSummons, {
+    foreignKey: 'appealCaseId',
+    as: 'sentAppealSummonses',
+    scope: { sentToCourtOfAppealsDate: { [Op.ne]: null } },
+  })
+  @ApiPropertyOptional({ type: () => AppealSummons, isArray: true })
+  sentAppealSummonses?: AppealSummons[]
 
   /**********
    * Court sessions (þinghöld) the court of appeals has called in this verdict appeal

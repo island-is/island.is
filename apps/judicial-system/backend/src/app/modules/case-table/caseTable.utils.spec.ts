@@ -4,6 +4,7 @@ import {
   AppealEventType,
   CaseActionType,
   CaseState,
+  CaseTableColumnKey,
   CaseType,
   ContextMenuCaseActionType,
   InstitutionType,
@@ -17,6 +18,7 @@ import {
   canDeleteIndictmentCase,
   canDeleteRequestCase,
   getActionOnRowClick,
+  getAllIncludes,
   getAttributes,
   getContextMenuActions,
   getGlobalIncludes,
@@ -86,6 +88,118 @@ describe('caseTable.utils', () => {
     })
   })
 
+  // A column declares the whole path its value needs, down to the attributes of
+  // an association of an association. The model maps say only how each alias
+  // joins; which attributes and associations to read comes from the columns.
+  describe('nested includes', () => {
+    const judge = {
+      id: 'judge_id',
+      role: UserRole.DISTRICT_COURT_JUDGE,
+      institution: { type: InstitutionType.DISTRICT_COURT },
+    } as User
+
+    type IncludeShape = {
+      as?: string
+      attributes?: string[]
+      include?: IncludeShape[]
+    }
+
+    const findInclude = (includes: unknown[], as: string) =>
+      includes.find((include) => (include as IncludeShape).as === as) as
+        | IncludeShape
+        | undefined
+
+    it('builds an association of an association from the declaration', () => {
+      const [includes] = getGlobalIncludes(
+        {
+          appealCase: {
+            attributes: [],
+            includes: {
+              appealJudges: {
+                attributes: ['displayOrder'],
+                includes: { user: { attributes: ['name'] } },
+              },
+            },
+          },
+        },
+        judge,
+      )
+
+      const appealJudges = findInclude(
+        findInclude(includes, 'appealCase')?.include ?? [],
+        'appealJudges',
+      )
+
+      expect(appealJudges).toMatchObject({
+        as: 'appealJudges',
+        separate: true,
+        order: [['displayOrder', 'ASC']],
+        attributes: ['id', 'displayOrder'],
+      })
+      expect(appealJudges?.include).toEqual([
+        expect.objectContaining({
+          as: 'user',
+          separate: false,
+          attributes: ['id', 'name'],
+        }),
+      ])
+    })
+
+    it('merges what two declarations read off the same nested association', () => {
+      const [includes] = getAllIncludes(
+        {
+          appealCase: {
+            attributes: [],
+            includes: {
+              appealJudges: {
+                attributes: [],
+                includes: { user: { attributes: ['title'] } },
+              },
+            },
+          },
+        },
+        ['courtOfAppealsHead' as CaseTableColumnKey],
+        judge,
+      )
+
+      const user = findInclude(
+        findInclude(
+          findInclude(includes, 'appealCase')?.include ?? [],
+          'appealJudges',
+        )?.include ?? [],
+        'user',
+      )
+
+      expect(user?.attributes).toEqual(
+        expect.arrayContaining(['id', 'title', 'name']),
+      )
+    })
+
+    it('names the path of an association the model maps do not reach', () => {
+      expect(() =>
+        getGlobalIncludes(
+          {
+            appealCase: {
+              attributes: [],
+              includes: {
+                appealJudges: {
+                  attributes: [],
+                  includes: {
+                    user: {
+                      attributes: [],
+                      includes: { institution: { attributes: ['name'] } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          judge,
+        ),
+      ).toThrow('appealCase.appealJudges.user.institution')
+    })
+  })
+
   describe('getAttributes', () => {
     // canCancelAppeal (via userIsAppellant) only sees the attributes fetched for
     // the user's role, so every case column it reads must be listed here
@@ -136,6 +250,23 @@ describe('caseTable.utils', () => {
         registrarId: null,
       } as unknown as Case
       expect(isMyCase(theCase, user)).toBe(true)
+    })
+
+    // Arguing the appeal makes a case the user's on the public prosecution's
+    // appealed list only, which has a rule of its own. Everywhere else it would
+    // put a colleague's indictment under "Mín mál".
+    it('returns false for prosecution user who is only the appeal prosecutor', () => {
+      expect(
+        isMyCase(
+          {
+            creatingProsecutorId: 'other',
+            prosecutorId: 'other',
+            indictmentApproverId: 'other',
+            appealProsecutorId: 'user-1',
+          } as Case,
+          prosecutionUser('user-1'),
+        ),
+      ).toBe(false)
     })
 
     it('returns false for prosecution user when neither matches', () => {
@@ -533,6 +664,35 @@ describe('caseTable.utils', () => {
           defenceUser('2222222222'),
         ),
       ).toBe(false)
+    })
+
+    // A verdict list presents the verdict appeal as the row's appeal, and reads
+    // the events that say the prosecution appealed. The case-level check would
+    // pass on those for any prosecution user, but a verdict appeal is withdrawn
+    // per defendant on the case screen, never whole from a list.
+    it('returns false for a verdict appeal row even when the prosecution appealed', () => {
+      const row = {
+        type: CaseType.INDICTMENT,
+        appealSource: 'verdictAppealCase',
+        appeal: {
+          appealState: AppealCaseState.APPEALED,
+          appealEventLogs: [
+            {
+              eventType: AppealEventType.APPEALED,
+              userRole: UserRole.PROSECUTOR,
+              defendantId: 'defendant-1',
+            },
+          ],
+        },
+      } as unknown as Parameters<typeof canCancelAppeal>[0]
+
+      expect(canCancelAppeal(row, prosecutionUser('user-1'))).toBe(false)
+      expect(
+        canCancelAppeal(
+          { ...row, appealSource: 'appealCase' },
+          prosecutionUser('user-1'),
+        ),
+      ).toBe(true)
     })
 
     it('returns false once the appeal has been concluded', () => {

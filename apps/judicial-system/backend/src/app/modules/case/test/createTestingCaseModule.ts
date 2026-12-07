@@ -3,8 +3,6 @@ import { Sequelize } from 'sequelize-typescript'
 
 import { Test } from '@nestjs/testing'
 
-import { IntlService } from '@island.is/cms-translations'
-import { createTestIntl } from '@island.is/cms-translations/test'
 import { signingModuleConfig, SigningService } from '@island.is/dokobit-signing'
 import { Logger, LOGGER_PROVIDER } from '@island.is/logging'
 import { ConfigModule, ConfigType } from '@island.is/nest/config'
@@ -30,6 +28,7 @@ import {
   AppealCaseRepositoryService,
   AppealDecisionRepositoryService,
   AppealEventLogRepositoryService,
+  AppealVerdictRepositoryService,
   Case,
   CaseArchiveRepositoryService,
   CaseDefendantPoliceCaseNumberRepositoryService,
@@ -86,6 +85,7 @@ jest.mock('../../verdict/verdict.service')
 jest.mock('../../repository/services/appealCaseRepository.service')
 jest.mock('../../repository/services/appealDecisionRepository.service')
 jest.mock('../../repository/services/appealEventLogRepository.service')
+jest.mock('../../repository/services/appealVerdictRepository.service')
 jest.mock('../../repository/services/caseRepository.service')
 jest.mock('../../repository/services/caseArchiveRepository.service')
 jest.mock(
@@ -136,6 +136,7 @@ export const createTestingCaseModule = async () => {
       AppealCaseRepositoryService,
       AppealDecisionRepositoryService,
       AppealEventLogRepositoryService,
+      AppealVerdictRepositoryService,
       CaseRepositoryService,
       CaseArchiveRepositoryService,
       CaseDefendantPoliceCaseNumberRepositoryService,
@@ -152,17 +153,6 @@ export const createTestingCaseModule = async () => {
       SubpoenaRepositoryService,
       VerdictRepositoryService,
       VictimRepositoryService,
-      {
-        provide: IntlService,
-        useValue: {
-          useIntl: async () => ({
-            formatMessage: createTestIntl({
-              onError: jest.fn(),
-              locale: 'is-IS',
-            }).formatMessage,
-          }),
-        },
-      },
       {
         provide: LOGGER_PROVIDER,
         useValue: {
@@ -230,6 +220,11 @@ export const createTestingCaseModule = async () => {
   const appealEventLogRepositoryService =
     caseModule.get<AppealEventLogRepositoryService>(
       AppealEventLogRepositoryService,
+    )
+
+  const appealVerdictRepositoryService =
+    caseModule.get<AppealVerdictRepositoryService>(
+      AppealVerdictRepositoryService,
     )
 
   const caseRepositoryService = caseModule.get<CaseRepositoryService>(
@@ -355,6 +350,7 @@ export const createTestingCaseModule = async () => {
     appealCaseRepositoryService,
     appealDecisionRepositoryService,
     appealEventLogRepositoryService,
+    appealVerdictRepositoryService,
     eventLogService,
     eventService,
     courtService,

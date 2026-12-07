@@ -1,10 +1,12 @@
-import { Field, ID, ObjectType, registerEnumType } from '@nestjs/graphql'
+import { Field, ID, Int, ObjectType, registerEnumType } from '@nestjs/graphql'
 
 import {
   AppealCaseRulingDecision,
   AppealCaseState,
   AppealCaseType,
+  AppealRulingType,
   UserRole,
+  VerdictAppealStatus,
 } from '@island.is/judicial-system/types'
 
 import { AppealSummons } from '../../appeal-summons'
@@ -17,6 +19,8 @@ import { AppealStatementDeadline } from './appealStatementDeadline.response'
 registerEnumType(AppealCaseState, { name: 'AppealCaseState' })
 registerEnumType(AppealCaseType, { name: 'AppealCaseType' })
 registerEnumType(AppealCaseRulingDecision, { name: 'AppealCaseRulingDecision' })
+registerEnumType(AppealRulingType, { name: 'AppealRulingType' })
+registerEnumType(VerdictAppealStatus, { name: 'VerdictAppealStatus' })
 
 @ObjectType()
 export class AppealDefendantStatementDate {
@@ -34,6 +38,23 @@ export class AppealCivilClaimantStatementDate {
 
   @Field(() => String)
   readonly statementDate!: string
+}
+
+// A judge on the bench of an appeal case. The bench is ordered by display
+// order; the judge at 0 is the presiding judge.
+@ObjectType()
+export class AppealCaseJudge {
+  @Field(() => ID)
+  readonly id!: string
+
+  @Field(() => Int, { nullable: true })
+  readonly displayOrder?: number
+
+  @Field(() => ID, { nullable: true })
+  readonly userId?: string
+
+  @Field(() => User, { nullable: true })
+  readonly user?: User
 }
 
 @ObjectType()
@@ -54,14 +75,27 @@ export class AppealCase {
   @Field(() => AppealCaseType, { nullable: true })
   readonly appealType?: AppealCaseType
 
+  // How far the court of appeals has come with a verdict appeal, as the court
+  // records it. Null until it has, and for a ruling appeal.
+  @Field(() => VerdictAppealStatus, { nullable: true })
+  readonly verdictAppealStatus?: VerdictAppealStatus
+
   @Field(() => String, { nullable: true })
   readonly appealCaseNumber?: string
+
+  @Field(() => String, { nullable: true })
+  readonly caseName?: string
 
   @Field(() => String, { nullable: true })
   readonly appealReceivedByCourtDate?: string
 
   @Field(() => String, { nullable: true })
   readonly appealRulingDate?: string
+
+  // When the court of appeals released the outcome of a verdict appeal,
+  // completing it. Null for a ruling appeal.
+  @Field(() => String, { nullable: true })
+  readonly appealCompletedDate?: string
 
   @Field(() => String, { nullable: true })
   readonly prosecutorStatementDate?: string
@@ -78,17 +112,16 @@ export class AppealCase {
   @Field(() => User, { nullable: true })
   readonly appealAssistant?: User
 
-  @Field(() => User, { nullable: true })
-  readonly appealJudge1?: User
-
-  @Field(() => User, { nullable: true })
-  readonly appealJudge2?: User
-
-  @Field(() => User, { nullable: true })
-  readonly appealJudge3?: User
+  // The bench in order, presiding judge first.
+  @Field(() => [AppealCaseJudge], { nullable: true })
+  readonly appealJudges?: AppealCaseJudge[]
 
   @Field(() => AppealCaseRulingDecision, { nullable: true })
   readonly appealRulingDecision?: AppealCaseRulingDecision
+
+  // Set on a verdict appeal only: a judgment (VERDICT) or a ruling (RULING).
+  @Field(() => AppealRulingType, { nullable: true })
+  readonly appealRulingType?: AppealRulingType
 
   @Field(() => String, { nullable: true })
   readonly appealConclusion?: string
@@ -149,6 +182,11 @@ export class AppealCase {
   // Only meaningful on a verdict appeal case (áfrýjunarstefna).
   @Field(() => [AppealSummons], { nullable: true })
   readonly appealSummonses?: AppealSummons[]
+
+  // Summonses already sent to Landsréttur. Staff keep appealSummonses; CoA
+  // reads this field only.
+  @Field(() => [AppealSummons], { nullable: true })
+  readonly sentAppealSummonses?: AppealSummons[]
 
   // Only a verdict appeal carries sessions; a ruling appeal is decided on the papers.
   @Field(() => [AppealCourtSession], { nullable: true })

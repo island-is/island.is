@@ -1,4 +1,4 @@
-import { Box, Hidden, Icon, NavigationItem } from '@island.is/island-ui/core'
+import { Box, Icon, NavigationItem } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { PortalNavigationItem } from '@island.is/portals/core'
 import { useHeaderVisibility } from '../../context/HeaderVisibilityContext'
@@ -231,6 +231,7 @@ export const NarrowLayout = ({
             isMenuDialog={true}
             isMenuStuck={isStuck}
             mobileNavigationButtonOpenLabel={formatMessage(m.seeAll)}
+            menuFooter={sidebarFooter}
           />
         </Box>
       )}
@@ -249,9 +250,6 @@ export const NarrowLayout = ({
           {!isMobileTakeover && <ContentBreadcrumbs />}
           <ModuleAlertBannerSection />
           {children}
-          {!isMobileTakeover && sidebarFooter && (
-            <Hidden above="sm">{sidebarFooter}</Hidden>
-          )}
         </Box>
       </SidebarLayout>
     </>

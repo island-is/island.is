@@ -2,9 +2,11 @@ import {
   BadRequestException,
   Body,
   Controller,
+  DefaultValuePipe,
   Get,
   NotFoundException,
   Param,
+  ParseIntPipe,
   Post,
   Query,
   UseGuards,
@@ -25,11 +27,17 @@ import {
   TranslationAccessService,
   type ContentfulTranslationRow,
 } from '@island.is/application/api/core'
-import { getAllowedTranslationTypeIds } from '@island.is/application/utils'
+import {
+  canManageSharedTranslationNamespace,
+  getAllowedTranslationTypeIds,
+} from '@island.is/application/utils'
 import { CmsTranslationCacheService } from '@island.is/cms-translations'
 import { ApplicationTypes } from '@island.is/application/types'
 import { Audit } from '@island.is/nest/audit'
-import { BulkUpdateTranslationsDto } from './dto/translation.dto'
+import {
+  BulkUpdateTranslationsDto,
+  PublishActorDto,
+} from './dto/translation.dto'
 import {
   ApplicationTranslationService,
   type PublishHistoryItem,
@@ -98,8 +106,11 @@ export class TranslationController {
   @Scopes(...TRANSLATION_SCOPES)
   @Get('shared/list')
   async listSharedNamespaces(@CurrentUser() user: User) {
-    this.translationAccessService.assertGlobalTranslationAccess(user)
-    return this.sharedNamespaceIntrospectionService.listSharedNamespaces()
+    return this.sharedNamespaceIntrospectionService
+      .listSharedNamespaces()
+      .filter((entry) =>
+        canManageSharedTranslationNamespace(user, entry.namespace),
+      )
   }
 
   @Scopes(...TRANSLATION_SCOPES)
@@ -112,7 +123,7 @@ export class TranslationController {
       throw new BadRequestException('Query parameter namespace is required')
     }
 
-    this.translationAccessService.assertGlobalTranslationAccess(user)
+    this.translationAccessService.assertSharedNamespaceAccess(user, namespace)
     return this.sharedNamespaceIntrospectionService.introspectSharedNamespace(
       namespace,
     )
@@ -156,9 +167,17 @@ export class TranslationController {
   async getPublishHistory(
     @CurrentUser() user: User,
     @Param('namespace') namespace: string,
+    @Query('limit', new DefaultValuePipe(25), ParseIntPipe) limit: number,
+    @Query('skip', new DefaultValuePipe(0), ParseIntPipe) skip: number,
   ) {
+    if (limit < 1 || limit > 100 || skip < 0) {
+      throw new BadRequestException(
+        'limit must be 1-100 and skip must not be negative',
+      )
+    }
+
     this.translationAccessService.assertNamespaceAccess(user, namespace)
-    return this.translationService.getPublishHistory(namespace)
+    return this.translationService.getPublishHistory(namespace, limit, skip)
   }
 
   @Scopes(...TRANSLATION_SCOPES)
@@ -169,6 +188,7 @@ export class TranslationController {
   @Post(':namespace/publish')
   async publishTranslations(
     @Param('namespace') namespace: string,
+    @Body() body: PublishActorDto,
     @CurrentUser() user: User,
   ) {
     this.translationAccessService.assertNamespaceWriteAccess(user, namespace)
@@ -176,6 +196,7 @@ export class TranslationController {
     const publish = await this.translationService.publishTranslations(
       namespace,
       user,
+      body,
     )
 
     await this.translationCacheService.invalidate(namespace)
@@ -192,6 +213,7 @@ export class TranslationController {
   async rollbackTranslations(
     @Param('namespace') namespace: string,
     @Param('publishId') publishId: string,
+    @Body() body: PublishActorDto,
     @CurrentUser() user: User,
   ) {
     this.translationAccessService.assertNamespaceWriteAccess(user, namespace)
@@ -200,6 +222,7 @@ export class TranslationController {
       publishId,
       namespace,
       user,
+      body,
     )
 
     if (!rollback) {

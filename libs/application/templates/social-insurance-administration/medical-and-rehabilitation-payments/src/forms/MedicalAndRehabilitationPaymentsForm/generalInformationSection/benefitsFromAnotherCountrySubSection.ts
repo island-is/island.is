@@ -66,9 +66,10 @@ export const benefitsFromAnotherCountrySubSection = buildSubSection({
                   .selectCountry,
               width: 'half',
               loadingError: coreErrorMessages.failedDataProvider,
-              loadOptions: async ({ apolloClient }) => {
+              loadOptions: async ({ apolloClient, application }) => {
                 const { data } = await apolloClient.query<Query>({
                   query: siaCountriesQuery,
+                  variables: { applicationId: application.id },
                 })
 
                 // Piggyback the name as part of the value
@@ -92,14 +93,22 @@ export const benefitsFromAnotherCountrySubSection = buildSubSection({
             },
           },
           table: {
-            format: {
-              country: (value) => value?.split('::')[1],
-            },
-            header: [
-              medicalAndRehabilitationPaymentsFormMessage.generalInformation
-                .country,
-              medicalAndRehabilitationPaymentsFormMessage.generalInformation
-                .countryIdNumber,
+            columns: [
+              {
+                header:
+                  medicalAndRehabilitationPaymentsFormMessage.generalInformation
+                    .country,
+                value: ({ row }) => {
+                  const value = row.country ?? ''
+                  return value?.split('::')[1]
+                },
+              },
+              {
+                header:
+                  medicalAndRehabilitationPaymentsFormMessage.generalInformation
+                    .countryIdNumber,
+                value: 'nationalId',
+              },
             ],
           },
         }),

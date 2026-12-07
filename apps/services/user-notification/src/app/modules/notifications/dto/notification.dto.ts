@@ -10,9 +10,19 @@ import {
   IsOptional,
   IsUUID,
   IsBoolean,
+  IsIn,
+  ArrayMaxSize,
 } from 'class-validator'
 import { Type } from 'class-transformer'
 import type { Locale } from '@island.is/shared/types'
+import {
+  HNIPP_TEMPLATE_PRIORITY_TYPES,
+  HNIPP_TEMPLATE_SOURCE_TYPES,
+} from './hnippTemplate.response'
+import type {
+  HnippTemplatePriorityType,
+  HnippTemplateSourceType,
+} from './hnippTemplate.response'
 
 export class ExtendedPaginationDto extends PaginationDto {
   @IsOptional()
@@ -126,6 +136,61 @@ export class RenderedNotificationDto {
   @ApiProperty({ example: false })
   @IsBoolean()
   seen!: boolean
+
+  @ApiProperty({
+    example: true,
+    description:
+      "False only when the recipient's preferences suppressed the notification: they only want actionable notifications and it was neither actionable nor urgent, or they blocked the sender's category and it was not urgent. " +
+      'True otherwise, so it does not guarantee that anything was delivered: it stays true when push and email are turned off or the recipient has no profile. ' +
+      'It describes push, email and opt-in SMS: SMS for templates with smsDelivery ALWAYS bypasses these preferences, while smsDelivery OPT_IN SMS is subject to the same suppression. ' +
+      'Intended for metrics.',
+  })
+  @IsBoolean()
+  wasSent!: boolean
+
+  @ApiPropertyOptional({
+    enum: HNIPP_TEMPLATE_PRIORITY_TYPES,
+    example: 'Actionable',
+  })
+  @IsOptional()
+  @IsIn(HNIPP_TEMPLATE_PRIORITY_TYPES)
+  priorityType?: HnippTemplatePriorityType
+
+  @ApiProperty({
+    enum: HNIPP_TEMPLATE_SOURCE_TYPES,
+    example: 'General',
+  })
+  @IsIn(HNIPP_TEMPLATE_SOURCE_TYPES)
+  sourceType!: HnippTemplateSourceType
+
+  @ApiPropertyOptional({
+    type: Date,
+    nullable: true,
+    example: '2026-12-01T16:00:00.000Z',
+    description:
+      'Deadline related to the notification, for display only. Returned in UTC; display in Icelandic time (Atlantic/Reykjavik, UTC+0 all year).',
+  })
+  @IsOptional()
+  @IsDate()
+  deadline?: Date | null
+
+  @ApiProperty({
+    example: 'heilbrigdismal',
+    description: 'Category key, null for the default category (almennt)',
+    nullable: true,
+    type: String,
+  })
+  @IsOptional()
+  @IsString()
+  category!: string | null
+
+  @ApiProperty({
+    example: 'Heilbrigðismál',
+    description:
+      'Category label from the template, localized to the requested locale',
+  })
+  @IsString()
+  categoryLabel!: string
 }
 
 export class Message {
@@ -195,6 +260,86 @@ export class UnseenNotificationsCountDto {
   unseenCount!: number
 }
 
+export class NotificationCategoryLabelDto {
+  @ApiProperty({ example: 'Heilbrigðismál' })
+  @IsString()
+  is!: string
+
+  @ApiPropertyOptional({ example: 'Health' })
+  @IsOptional()
+  @IsString()
+  en?: string
+}
+
+export class NotificationCategoryDto {
+  @ApiProperty({
+    example: '1234567890',
+    description: 'National id of the notification sender',
+  })
+  @IsString()
+  senderId!: string
+
+  @ApiProperty({
+    example: 'heilbrigdismal',
+    description:
+      "Slugified Icelandic category label, 'almennt' for notifications without a category",
+  })
+  @IsString()
+  category!: string
+
+  @ApiProperty({ type: NotificationCategoryLabelDto })
+  @ValidateNested()
+  @Type(() => NotificationCategoryLabelDto)
+  categoryLabel!: NotificationCategoryLabelDto
+}
+
+export class NotificationCategoriesDto {
+  @ApiProperty({
+    type: [NotificationCategoryDto],
+    description:
+      'Distinct sender categories of notifications the current user has received',
+  })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => NotificationCategoryDto)
+  categories!: NotificationCategoryDto[]
+}
+
+export const MAX_ACTOR_CATEGORIES_PRINCIPALS = 100
+
+export class FindActorCategoriesBulkDto {
+  @ApiProperty({
+    type: [String],
+    example: ['1234567890'],
+    description: 'National ids of the users that granted the delegations',
+  })
+  @IsArray()
+  @ArrayMaxSize(MAX_ACTOR_CATEGORIES_PRINCIPALS)
+  @IsString({ each: true })
+  fromNationalIds!: string[]
+}
+
+export class ActorCategoriesDto extends NotificationCategoriesDto {
+  @ApiProperty({
+    example: '1234567890',
+    description: 'National id of the user that granted the delegation',
+  })
+  @IsString()
+  fromNationalId!: string
+}
+
+export class ActorCategoriesBulkDto {
+  @ApiProperty({
+    type: [ActorCategoriesDto],
+    description:
+      'Categories received as a delegate, one entry per requested principal',
+  })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ActorCategoriesDto)
+  principals!: ActorCategoriesDto[]
+}
+
 export class ActorNotificationDto {
   @ApiProperty({ example: 123 })
   @IsInt()
@@ -225,6 +370,17 @@ export class ActorNotificationDto {
   @ApiProperty({ example: '@island.is/documents' })
   @IsString()
   scope!: string
+
+  @ApiProperty({
+    example: true,
+    description:
+      "False only when the delegate's actor profile suppressed the notification because they only want actionable notifications and it was neither actionable nor urgent. " +
+      'True otherwise, so it does not guarantee that anything was delivered: it stays true when email is turned off or the delegate has no email address. ' +
+      'It records the decision made when the row was first created and is not updated if the message is retried. ' +
+      'Intended for metrics.',
+  })
+  @IsBoolean()
+  wasSent!: boolean
 
   @ApiProperty({ example: new Date().toISOString() })
   @IsDate()

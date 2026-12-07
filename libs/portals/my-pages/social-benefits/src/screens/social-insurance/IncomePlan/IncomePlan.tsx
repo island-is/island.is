@@ -1,5 +1,6 @@
 import { AlertMessage, Box, Inline, Stack } from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
+import { SOCIAL_INSURANCE_NAMESPACE } from '../../../lib/messages'
 import {
   CardLoader,
   IntroWrapper,
@@ -12,7 +13,7 @@ import {
   useGetIncomePlanApplicationQuery,
   useGetIncomePlanQuery,
 } from './IncomePlan.generated'
-import { mapStatus } from './mapper'
+import { getLatestApplicationState, mapStatus } from './mapper'
 import { ApplicationStatus, Status } from './types'
 import { IncomePlanCard } from './IncomePlanCard'
 import { useMemo } from 'react'
@@ -35,7 +36,7 @@ const RENDER_LINK_BUTTON_CONDITIONALS: Status[] = [
 ]
 
 const IncomePlan = () => {
-  useNamespaces('sp.social-insurance-maintenance')
+  useNamespaces(SOCIAL_INSURANCE_NAMESPACE)
   const { formatMessage, locale } = useLocale()
 
   const { data, loading, error } = useGetIncomePlanQuery()
@@ -60,11 +61,9 @@ const IncomePlan = () => {
     if (error || applicationsError) {
       return 'error'
     }
-    const applicationState = applications?.applicationApplications?.length
-      ? applications?.applicationApplications?.[
-          applications?.applicationApplications?.length - 1
-        ].state
-      : undefined
+    const applicationState = getLatestApplicationState(
+      applications?.applicationApplications,
+    )
     return mapStatus(
       data?.socialInsuranceIncomePlan?.status,
       applicationState ? (applicationState as ApplicationStatus) : undefined,

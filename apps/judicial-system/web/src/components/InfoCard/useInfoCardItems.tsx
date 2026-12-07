@@ -15,6 +15,7 @@ import {
   readableIndictmentSubtypes,
 } from '@island.is/judicial-system/formatters'
 import {
+  getAppealJudges,
   isCompletedCase,
   isDefenceUser,
   isIndictmentCase,
@@ -26,6 +27,7 @@ import { FormContext } from '@island.is/judicial-system-web/src/components/FormP
 import { LinkComponent } from '@island.is/judicial-system-web/src/components/MarkdownWrapper/MarkdownWrapper'
 import { UserContext } from '@island.is/judicial-system-web/src/components/UserProvider/UserProvider'
 import type {
+  AppealCase,
   CaseType,
   Defendant,
 } from '@island.is/judicial-system-web/src/graphql/schema'
@@ -33,6 +35,7 @@ import {
   CaseIndictmentRulingDecision,
   IndictmentCaseReviewDecision,
 } from '@island.is/judicial-system-web/src/graphql/schema'
+import { getVerdictAppealRulingDecisionLabel } from '@island.is/judicial-system-web/src/routes/CourtOfAppeal/VerdictAppealSummary/VerdictAppealSummary.logic'
 import { isNonEmptyArray } from '@island.is/judicial-system-web/src/utils/arrayHelpers'
 import useTargetAppealCaseByAppealCaseId from '@island.is/judicial-system-web/src/utils/hooks/useTargetAppealCaseByAppealCaseId'
 import { sortByIcelandicAlphabet } from '@island.is/judicial-system-web/src/utils/sortHelper'
@@ -47,7 +50,6 @@ import { DefendantInfo } from './DefendantInfo/DefendantInfo'
 import RenderPersonalData from './RenderPersonalInfo/RenderPersonalInfo'
 import { VictimInfo } from './VictimInfo/VictimInfo'
 import type { Item } from './InfoCard'
-import { getCaseDefenderFallback } from './useInfoCardItems.logic'
 import { strings } from './useInfoCardItems.strings'
 import * as styles from './InfoCard.css'
 
@@ -55,7 +57,14 @@ type HeadingLevel = 'h2' | 'h3' | 'h4' | 'h5'
 
 // Semantic heading level for the item titles built here. The visual size stays
 // h4 so only the level exposed to assistive technology changes.
-const useInfoCardItems = (titleAs: HeadingLevel = 'h4') => {
+//
+// `appealCase` names the appeal the Court of Appeals items describe. Left
+// undefined, the appeal is resolved from the query string; null means there is
+// no appeal to describe.
+const useInfoCardItems = (
+  titleAs: HeadingLevel = 'h4',
+  appealCase?: AppealCase | null,
+) => {
   const { formatMessage } = useIntl()
   const { workingCase } = useContext(FormContext)
   const { limitedAccess, user } = useContext(UserContext)
@@ -63,7 +72,10 @@ const useInfoCardItems = (titleAs: HeadingLevel = 'h4') => {
   // and an appeal of each ruling order at once, and the Court of Appeals opens
   // one page per appeal, naming it in the query string. Falls back to the case
   // level appeal, which is what every page without that query string wants.
-  const targetAppealCase = useTargetAppealCaseByAppealCaseId()
+  // A page that knows its appeal passes it instead.
+  const appealCaseFromQuery = useTargetAppealCaseByAppealCaseId()
+  const targetAppealCase =
+    appealCase === undefined ? appealCaseFromQuery : appealCase
 
   const defendants = ({
     caseType,
@@ -91,14 +103,23 @@ const useInfoCardItems = (titleAs: HeadingLevel = 'h4') => {
         <Text variant="h4" as={titleAs} marginBottom={2}>
           {capitalize(
             isRequestCase(caseType)
-              ? formatMessage(core.defendant, {
-                  suffix: isMultipleDefendants ? 'ar' : 'i',
-                })
+              ? formatMessage(
+                  { id: core.defendant, defaultMessage: core.defendant },
+                  {
+                    suffix: isMultipleDefendants ? 'ar' : 'i',
+                  },
+                )
               : isMultipleDefendants
-              ? formatMessage(core.indictmentDefendants)
-              : formatMessage(core.indictmentDefendant, {
-                  gender: getDefaultDefendantGender(defendants),
-                }),
+              ? core.indictmentDefendants
+              : formatMessage(
+                  {
+                    id: core.indictmentDefendant,
+                    defaultMessage: core.indictmentDefendant,
+                  },
+                  {
+                    gender: getDefaultDefendantGender(defendants),
+                  },
+                ),
           )}
         </Text>
       ),
@@ -116,7 +137,6 @@ const useInfoCardItems = (titleAs: HeadingLevel = 'h4') => {
                     defendant={defendant}
                     courtId={workingCase.court?.id}
                     defender={{
-                      ...getCaseDefenderFallback(workingCase),
                       sessionArrangement: workingCase.sessionArrangements,
                     }}
                     displayAppealExpirationInfo={displayAppealExpirationInfo}
@@ -126,6 +146,7 @@ const useInfoCardItems = (titleAs: HeadingLevel = 'h4') => {
                     indictmentRulingDecision={
                       workingCase.indictmentRulingDecision
                     }
+                    verdictAppealCase={workingCase.verdictAppealCase}
                   />
                 </div>
               ))}
@@ -161,7 +182,7 @@ const useInfoCardItems = (titleAs: HeadingLevel = 'h4') => {
 
   const indictmentCreated: Item = {
     id: 'indictment-created-item',
-    title: formatMessage(strings.indictmentSentToCourt),
+    title: strings.indictmentSentToCourt,
     values: [formatDate(workingCase.caseSentToCourtDate, 'PP')],
   }
 
@@ -170,9 +191,7 @@ const useInfoCardItems = (titleAs: HeadingLevel = 'h4') => {
     onClick?: () => void,
   ): Item => ({
     id: 'prosecutor-item',
-    title: formatMessage(
-      isRequestCase(caseType) ? core.prosecutorPerson : strings.prosecutor,
-    ),
+    title: isRequestCase(caseType) ? core.prosecutorPerson : strings.prosecutor,
     values: [
       RenderPersonalData({
         name: workingCase.prosecutor?.name,
@@ -190,26 +209,26 @@ const useInfoCardItems = (titleAs: HeadingLevel = 'h4') => {
 
   const policeCaseNumbers: Item = {
     id: 'police-case-number-item',
-    title: formatMessage(core.policeCaseNumber),
+    title: core.policeCaseNumber,
     values:
       workingCase.policeCaseNumbers?.map((n) => <Text key={n}>{n}</Text>) || [],
   }
 
   const court: Item = {
     id: 'court-item',
-    title: formatMessage(core.court),
+    title: core.court,
     values: [workingCase.court?.name || ''],
   }
 
   const courtCaseNumber: Item = {
     id: 'court-case-number-item',
-    title: formatMessage(core.courtCaseNumber),
+    title: core.courtCaseNumber,
     values: [workingCase.courtCaseNumber],
   }
 
   const offenses: Item = {
     id: 'offenses-item',
-    title: formatMessage(strings.offense),
+    title: strings.offense,
     values: [
       <>
         {readableIndictmentSubtypes(
@@ -224,7 +243,7 @@ const useInfoCardItems = (titleAs: HeadingLevel = 'h4') => {
 
   const judge: Item = {
     id: 'judges-item',
-    title: formatMessage(core.judge),
+    title: core.judge,
     values: [
       RenderPersonalData({
         name: workingCase.judge?.name,
@@ -235,13 +254,13 @@ const useInfoCardItems = (titleAs: HeadingLevel = 'h4') => {
 
   const caseType: Item = {
     id: 'case-type-item',
-    title: formatMessage(core.caseType),
+    title: core.caseType,
     values: [capitalize(formatCaseType(workingCase.type))],
   }
 
   const registrar: Item = {
     id: 'registrar-item',
-    title: formatMessage(core.registrar),
+    title: core.registrar,
     values: [
       RenderPersonalData({
         name: workingCase.registrar?.name,
@@ -252,7 +271,7 @@ const useInfoCardItems = (titleAs: HeadingLevel = 'h4') => {
 
   const requestedCourtDate: Item = {
     id: 'requested-court-date-item',
-    title: formatMessage(requestCourtDate.heading),
+    title: requestCourtDate.heading,
     values: [
       `${capitalize(
         formatDate(workingCase.requestedCourtDate, 'PPPP', true) ?? '',
@@ -282,9 +301,15 @@ const useInfoCardItems = (titleAs: HeadingLevel = 'h4') => {
 
     const externalCourtCaseNumber = workingCase.mergeCaseNumber
     if (externalCourtCaseNumber) {
-      return formatMessage(strings.externalMergeCase, {
-        mergeCaseNumber: externalCourtCaseNumber,
-      })
+      return formatMessage(
+        {
+          id: strings.externalMergeCase,
+          defaultMessage: strings.externalMergeCase,
+        },
+        {
+          mergeCaseNumber: externalCourtCaseNumber,
+        },
+      )
     }
 
     return undefined
@@ -292,20 +317,20 @@ const useInfoCardItems = (titleAs: HeadingLevel = 'h4') => {
 
   const mergeCase: Item = {
     id: 'merge-case-item',
-    title: formatMessage(strings.indictmentMergedTitle),
+    title: strings.indictmentMergedTitle,
     values: [getMergeCaseValue()],
   }
 
   const mergedCasePoliceCaseNumbers = (mergedCase: WorkingCase): Item => ({
     id: 'merged-case-police-case-number-item',
-    title: formatMessage(core.policeCaseNumber),
+    title: core.policeCaseNumber,
     values:
       mergedCase.policeCaseNumbers?.map((n) => <Text key={n}>{n}</Text>) || [],
   })
 
   const mergedCaseCourtCaseNumber = (mergedCase: WorkingCase): Item => ({
     id: 'merged-case-court-case-number-item',
-    title: formatMessage(strings.mergedFromTitle),
+    title: strings.mergedFromTitle,
     values: mergedCase.courtCaseNumber
       ? [
           canDefenceUserOpenLinkedCase(user, mergedCase) ? (
@@ -330,13 +355,13 @@ const useInfoCardItems = (titleAs: HeadingLevel = 'h4') => {
 
   const mergedCaseJudge = (mergedCase: WorkingCase): Item => ({
     id: 'merged-case-judge-item',
-    title: formatMessage(core.judge),
+    title: core.judge,
     values: [mergedCase.judge?.name],
   })
 
   const mergedCaseCourt = (mergedCase: WorkingCase): Item => ({
     id: 'merged-case-court-item',
-    title: formatMessage(core.court),
+    title: core.court,
     values: [mergedCase.court?.name],
   })
 
@@ -395,51 +420,75 @@ const useInfoCardItems = (titleAs: HeadingLevel = 'h4') => {
 
   const appealCaseNumber: Item = {
     id: 'appeal-case-number-item',
-    title: formatMessage(core.appealCaseNumberHeading),
+    title: core.appealCaseNumberHeading,
     values: [targetAppealCase?.appealCaseNumber],
   }
 
   const appealAssistant: Item = {
     id: 'appeal-assistant-item',
-    title: formatMessage(core.appealAssistantHeading),
+    title: core.appealAssistantHeading,
     values: [targetAppealCase?.appealAssistant?.name],
+  }
+
+  const appealProsecutor: Item = {
+    id: 'appeal-prosecutor-item',
+    title: 'Saksóknari',
+    values: [workingCase.appealProsecutor?.name],
   }
 
   const appealJudges: Item = {
     id: 'appeal-judges-item',
-    title: formatMessage(core.appealJudgesHeading),
+    title: core.appealJudgesHeading,
     values: [
       <>
-        {sortByIcelandicAlphabet([
-          targetAppealCase?.appealJudge1?.name || '',
-          targetAppealCase?.appealJudge2?.name || '',
-          targetAppealCase?.appealJudge3?.name || '',
-        ]).map((judge, index) => (
+        {sortByIcelandicAlphabet(
+          getAppealJudges(targetAppealCase).map((judge) => judge.name || ''),
+        ).map((judge, index) => (
           <Text key={`${judge}_${index}`}>{judge}</Text>
         ))}
       </>,
     ],
   }
 
+  const appealRulingDecision: Item = {
+    id: 'appeal-ruling-decision-item',
+    title: 'Lyktir',
+    values: [getVerdictAppealRulingDecisionLabel(targetAppealCase)],
+  }
+
+  const appealRulingDate: Item = {
+    id: 'appeal-ruling-date-item',
+    title: 'Dagsetning lykta',
+    values: [formatDate(targetAppealCase?.appealRulingDate, 'PP')],
+  }
+
   const indictmentReviewer: Item = {
     id: 'indictment-reviewer-item',
-    title: formatMessage(strings.indictmentReviewer),
+    title: strings.indictmentReviewer,
     values: [workingCase.indictmentReviewer?.name],
   }
 
   const indictmentReviewDecision: Item = {
     id: 'indictment-review-decision-item',
-    title: formatMessage(strings.indictmentReviewDecision),
+    title: strings.indictmentReviewDecision,
     values: isNonEmptyArray(workingCase.defendants)
       ? workingCase.defendants
           .filter((defendant) => defendant.indictmentReviewDecision)
           .map((defendant) => (
             <Text key={`${defendant.id}-${defendant.indictmentReviewDecision}`}>
               {`${defendant.name} - ${formatMessage(
-                defendant.indictmentReviewDecision ===
-                  IndictmentCaseReviewDecision.ACCEPT
-                  ? strings.reviewTagAccepted
-                  : strings.reviewTagAppealed,
+                {
+                  id:
+                    defendant.indictmentReviewDecision ===
+                    IndictmentCaseReviewDecision.ACCEPT
+                      ? strings.reviewTagAccepted
+                      : strings.reviewTagAppealed,
+                  defaultMessage:
+                    defendant.indictmentReviewDecision ===
+                    IndictmentCaseReviewDecision.ACCEPT
+                      ? strings.reviewTagAccepted
+                      : strings.reviewTagAppealed,
+                },
                 {
                   isFine:
                     workingCase.indictmentRulingDecision ===
@@ -453,17 +502,23 @@ const useInfoCardItems = (titleAs: HeadingLevel = 'h4') => {
 
   const indictmentReviewedDate = (date: string): Item => ({
     id: 'indictment-reviewed-date-item',
-    title: formatMessage(strings.indictmentReviewedDateTitle),
+    title: strings.indictmentReviewedDateTitle,
     values: [formatDate(date, 'PP')],
   })
 
   const parentCaseValidToDate: Item = {
     id: 'parent-case-valid-to-date-item',
     title: workingCase.parentCase
-      ? formatMessage(core.pastRestrictionCase, {
-          caseType: workingCase.type,
-        })
-      : formatMessage(core.arrestDate),
+      ? formatMessage(
+          {
+            id: core.pastRestrictionCase,
+            defaultMessage: core.pastRestrictionCase,
+          },
+          {
+            caseType: workingCase.type,
+          },
+        )
+      : core.arrestDate,
     values: [
       workingCase.parentCase
         ? `${capitalize(
@@ -484,8 +539,8 @@ const useInfoCardItems = (titleAs: HeadingLevel = 'h4') => {
         {capitalize(
           isNonEmptyArray(workingCase.civilClaimants) &&
             workingCase.civilClaimants.length > 1
-            ? formatMessage(strings.civilClaimants)
-            : formatMessage(strings.civilClaimant),
+            ? strings.civilClaimants
+            : strings.civilClaimant,
         )}
       </Text>
     ),
@@ -592,7 +647,10 @@ const useInfoCardItems = (titleAs: HeadingLevel = 'h4') => {
     mergedCaseCourt,
     appealCaseNumber,
     appealAssistant,
+    appealProsecutor,
     appealJudges,
+    appealRulingDecision,
+    appealRulingDate,
     indictmentReviewer,
     indictmentReviewDecision,
     indictmentReviewedDate,

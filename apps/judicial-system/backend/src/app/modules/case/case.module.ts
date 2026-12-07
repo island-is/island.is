@@ -1,9 +1,9 @@
 import { forwardRef, Module } from '@nestjs/common'
 
-import { CmsTranslationsModule } from '@island.is/cms-translations'
 import { SigningModule } from '@island.is/dokobit-signing'
 
 import {
+  AppealCaseModule,
   AwsS3Module,
   CourtModule,
   CourtSessionModule,
@@ -23,6 +23,8 @@ import { CaseInterceptor } from './interceptors/case.interceptor'
 import { CaseController } from './case.controller'
 import { CaseService } from './case.service'
 import { CaseCloningService } from './caseCloning.service'
+import { CaseLifetimeController } from './caseLifetime.controller'
+import { CaseLifetimeService } from './caseLifetime.service'
 import { InternalCaseController } from './internalCase.controller'
 import { InternalCaseService } from './internalCase.service'
 import { LimitedAccessCaseController } from './limitedAccessCase.controller'
@@ -32,7 +34,6 @@ import { PdfService } from './pdf.service'
 @Module({
   imports: [
     SigningModule,
-    CmsTranslationsModule,
     forwardRef(() => RepositoryModule),
     forwardRef(() => DefendantModule),
     forwardRef(() => SubpoenaModule),
@@ -47,17 +48,20 @@ import { PdfService } from './pdf.service'
     forwardRef(() => PoliceModule),
     forwardRef(() => EventLogModule),
     forwardRef(() => VictimModule),
+    forwardRef(() => AppealCaseModule),
   ],
   providers: [
     CaseService,
     CaseCloningService,
     CaseInterceptor,
+    CaseLifetimeService,
     InternalCaseService,
     LimitedAccessCaseService,
     PdfService,
   ],
   controllers: [
     CaseController,
+    CaseLifetimeController,
     InternalCaseController,
     LimitedAccessCaseController,
   ],

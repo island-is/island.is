@@ -1,4 +1,7 @@
 import {
+  Box,
+  Button,
+  Checkbox,
   FormControl,
   IconButton,
   Select,
@@ -12,13 +15,16 @@ import {
   type CalculatorInputValueField,
 } from '@island.is/tax-calculators'
 
+import { TaxCalculatorInputFieldType } from '../../../../graphql/schema'
 import type { InputFieldContract } from '../contract'
+import { MONTH_COUNT, monthOptionLabels } from '../utils'
 import {
   controlForField,
   isSameText,
   placeholderFor,
 } from './inputFieldControl'
 import { LocalizedTextFields } from './LocalizedTextFields'
+import { NumberTypeSelect } from './NumberTypeSelect'
 import * as styles from './CalculatorEditor.css'
 
 interface Props {
@@ -50,6 +56,7 @@ export const InputFieldRow = ({
   const isStaleKey = isMissingFromContract && !isLoading
   const isDraft = !field.key
   const hasError = isStaleKey || isDuplicate || Boolean(issues?.length)
+  const hasOptionLabels = Boolean(field.optionLabelsEnabled)
 
   return (
     <Stack
@@ -71,13 +78,20 @@ export const InputFieldRow = ({
             isDisabled={isLoading || isDisabled}
             onChange={(ev) => {
               const key = ev.target.value
-              const patch: Partial<CalculatorInputValueField> = { key }
+              const patch: Partial<CalculatorInputValueField> = {
+                key,
+                optionLabels: undefined,
+                optionLabelsEnabled: undefined,
+                numberType: undefined,
+              }
               /* Refreshes untouched placeholders from the selected field. */
               if (
                 controlForField(contract.get(key))?.kind === 'choice' ||
                 isSameText(
                   field.placeholder,
-                  field.key ? placeholderFor(field.key, contract) : undefined,
+                  field.key
+                    ? placeholderFor(field.key, contract, field.numberType)
+                    : undefined,
                 )
               ) {
                 patch.placeholder = placeholderFor(key, contract)
@@ -155,31 +169,19 @@ export const InputFieldRow = ({
         </Text>
       )}
 
-      {contractField?.options && contractField.options.length > 0 && (
-        <Text fontColor="gray600" fontSize="fontSizeS">
-          Options: {contractField.options.join(', ')} — set by the calculator,
-          not editable here.
-        </Text>
-      )}
-
-      {contractField?.dependsOn && (
-        <Text fontColor="gray600" fontSize="fontSizeS">
-          Shown only when &quot;{contractField.dependsOn.fieldKey}&quot; is{' '}
-          {String(contractField.dependsOn.equals)} — set by the calculator, not
-          editable here.
-        </Text>
-      )}
-
       {field.key && (
         <>
           <LocalizedTextFields
             label="Field label"
             value={field.label}
             isDisabled={isDisabled}
+            isRequired
+            isInvalid={!field.label?.is?.trim()}
             onChange={(next) => onChange({ label: next })}
             clearWhenEmpty
           />
-          {controlForField(contract.get(field.key))?.kind === 'text' && (
+          {controlForField(contract.get(field.key), field.numberType)?.kind ===
+            'text' && (
             <LocalizedTextFields
               label="Field placeholder"
               value={field.placeholder}
@@ -188,7 +190,88 @@ export const InputFieldRow = ({
               clearWhenEmpty
             />
           )}
+          {contractField?.type === TaxCalculatorInputFieldType.Number && (
+            <NumberTypeSelect
+              fieldKey={field.key}
+              value={field.numberType}
+              inferred={contractField.semantic}
+              isDisabled={isDisabled}
+              onChange={(numberType) => {
+                const patch: Partial<CalculatorInputValueField> = { numberType }
+                if (
+                  controlForField(contractField, numberType)?.kind ===
+                    'choice' ||
+                  isSameText(
+                    field.placeholder,
+                    placeholderFor(field.key, contract, field.numberType),
+                  )
+                ) {
+                  patch.placeholder = placeholderFor(
+                    field.key,
+                    contract,
+                    numberType,
+                  )
+                }
+                onChange(patch)
+              }}
+            />
+          )}
         </>
+      )}
+
+      {contractField?.options && contractField.options.length > 0 && (
+        <Checkbox
+          isChecked={hasOptionLabels}
+          isDisabled={isDisabled}
+          helpText={`Options: ${contractField.options.join(', ')}`}
+          onChange={() => onChange({ optionLabelsEnabled: !hasOptionLabels })}
+        >
+          Translate the options
+        </Checkbox>
+      )}
+
+      {hasOptionLabels && contractField?.options?.length === MONTH_COUNT && (
+        <Box>
+          <Button
+            size="small"
+            variant="secondary"
+            aria-label={`Fill in month names: ${field.key}`}
+            isDisabled={isDisabled}
+            onClick={() =>
+              onChange({
+                optionLabels: monthOptionLabels(contractField.options),
+              })
+            }
+          >
+            Fill in month names
+          </Button>
+        </Box>
+      )}
+
+      {hasOptionLabels &&
+        contractField?.options?.map((option) => (
+          <LocalizedTextFields
+            key={option}
+            label={`${field.key}: option "${option}"`}
+            value={field.optionLabels?.[option]}
+            isDisabled={isDisabled}
+            isInvalid={!isLoading && !field.optionLabels?.[option]?.is?.trim()}
+            isRequired
+            onChange={(next) =>
+              onChange({
+                optionLabels: { ...field.optionLabels, [option]: next },
+              })
+            }
+            clearWhenEmpty
+          />
+        ))}
+
+      {contractField?.dependsOn && (
+        <Text fontColor="gray600" fontSize="fontSizeS">
+          Shown only when &quot;{contractField.dependsOn.fieldKey}&quot; is{' '}
+          {String(contractField.dependsOn.equals)} — set by the calculator, not
+          editable here.
+        </Text>
       )}
     </Stack>
   )

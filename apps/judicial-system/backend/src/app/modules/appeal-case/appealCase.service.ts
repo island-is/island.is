@@ -2,6 +2,7 @@ import { Transaction } from 'sequelize'
 
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   forwardRef,
   Inject,
@@ -28,21 +29,33 @@ import {
   CaseFileState,
   CaseIndictmentRulingDecision,
   CaseOrigin,
+  findAppealStatementDeadline,
+  getAppealJudgeUserIds,
+  hasAllAppealJudges,
+  hasFiledAppealStatement,
   IndictmentCaseNotificationType,
   isCompletedCase,
   isDefenceUser,
+  isDefenderOfRequestCaseDefendant,
   isIndictmentCase,
   isProsecutionUser,
   isPublicProsecutionOfficeUser,
   isPublicProsecutionUser,
+  isSameAppealBench,
+  isSameAppealStatementParty,
+  isStoredVerdictAppealRulingPdf,
+  isVerdictAppealConfirmed,
   verdictAppealDeclarationFileCategories,
+  VerdictAppealStatus,
 } from '@island.is/judicial-system/types'
 
 import { nowFactory } from '../../factories'
 import { queueMessagesAfterCommit } from '../../middleware'
+import { canUserAccessCase } from '../case/filters/case.filter'
 import { FileService } from '../file'
 import {
   AppealCase,
+  AppealCaseJudgeRepositoryService,
   AppealCaseRepositoryService,
   AppealDecisionRepositoryService,
   AppealEventLogRepositoryService,
@@ -66,9 +79,14 @@ import {
 } from './state/appealCase.state'
 import { appealCaseModuleConfig } from './appealCase.config'
 import {
+  changedLockedCompletedVerdictAppealFields,
+  changesConfirmedVerdictAppealOutcome,
   findUserRulingOrderAppealDecision,
+  getRequestCaseLevelAppealInfo,
   hasStandingVerdictAppeal,
   isInCourtRulingOrderAppeal,
+  isVerdictAppealOver,
+  resolveDefenceParties,
   standingVerdictAppellants,
   userRulingOrderAppealDecisions,
   type VerdictAppellantSide,
@@ -92,6 +110,7 @@ export type VerdictAppealRequest = Pick<
 export class AppealCaseService {
   constructor(
     private readonly appealCaseRepositoryService: AppealCaseRepositoryService,
+    private readonly appealCaseJudgeRepositoryService: AppealCaseJudgeRepositoryService,
     @Inject(forwardRef(() => CaseRepositoryService))
     private readonly caseRepositoryService: CaseRepositoryService,
     private readonly appealEventLogRepositoryService: AppealEventLogRepositoryService,
@@ -104,43 +123,6 @@ export class AppealCaseService {
     private readonly config: ConfigType<typeof appealCaseModuleConfig>,
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
   ) {}
-
-  // Every defence party (defendant / civil claimant) the user currently, and
-  // confirmedly, represents on the case. A defence event is recorded once per
-  // party, so a lawyer who represents several clients appeals (or submits a
-  // statement) on behalf of all of them - the backend resolves this, the client
-  // never has to pick. Empty for request cases (collective defence, no party)
-  // and non-defence users.
-  private resolveDefenceParties(
-    theCase: Case,
-    user: User,
-  ): { defendantId?: string; civilClaimantId?: string }[] {
-    if (!isIndictmentCase(theCase.type)) {
-      return []
-    }
-
-    const parties: { defendantId?: string; civilClaimantId?: string }[] = []
-
-    for (const defendant of theCase.defendants ?? []) {
-      if (
-        Defendant.isConfirmedDefenderOfDefendant(user.nationalId, [defendant])
-      ) {
-        parties.push({ defendantId: defendant.id })
-      }
-    }
-
-    for (const civilClaimant of theCase.civilClaimants ?? []) {
-      if (
-        CivilClaimant.isConfirmedSpokespersonOfCivilClaimant(user.nationalId, [
-          civilClaimant,
-        ])
-      ) {
-        parties.push({ civilClaimantId: civilClaimant.id })
-      }
-    }
-
-    return parties
-  }
 
   // Writes appeal event-log rows with an actor snapshot of who performed the
   // event. Defenders are not system users, so userId is null and
@@ -156,7 +138,7 @@ export class AppealCaseService {
     transaction: Transaction,
   ): Promise<void> {
     const parties = isDefenceUser(user)
-      ? this.resolveDefenceParties(theCase, user)
+      ? resolveDefenceParties(theCase, user.nationalId)
       : []
     // Prosecution and request-case collective defence carry no party, but still
     // get a single event row.
@@ -175,7 +157,9 @@ export class AppealCaseService {
   // Writes one appeal event-log row per given party. Callers decide which
   // parties an event applies to: writeEventLog to every party the user
   // represents (an appeal / statement covers all of them), the withdrawal flow
-  // to only the parties actually being withdrawn.
+  // to only the parties actually being withdrawn. An act of the court of
+  // appeals itself - completing a verdict appeal - names no party and is
+  // written as a single row without one.
   private async writeEventLogRows(
     theCase: Case,
     appealCase: AppealCase,
@@ -193,10 +177,10 @@ export class AppealCaseService {
             caseId: theCase.id,
             appealCaseId: appealCase.id,
             eventType,
-            // Everything written here is a party acting outside the court
-            // record; in-court APPEALED events are built by
-            // buildInCourtAppealedEvent instead. Origin is only meaningful for
-            // APPEALED.
+            // An APPEALED event written here is a party appealing outside the
+            // court record; in-court APPEALED events are built by
+            // buildInCourtAppealedEvent instead. No other event has an origin,
+            // whether a party's or the court of appeals' own APPEAL_COMPLETED.
             appealOrigin:
               eventType === AppealEventType.APPEALED
                 ? AppealOrigin.OUT_OF_COURT
@@ -250,17 +234,17 @@ export class AppealCaseService {
     )
   }
 
-  private allAppealRolesAssigned(appealRoles: {
-    appealAssistantId?: string
-    appealJudge1Id?: string
-    appealJudge2Id?: string
-    appealJudge3Id?: string
-  }): boolean {
-    return Boolean(
-      appealRoles.appealAssistantId &&
-        appealRoles.appealJudge1Id &&
-        appealRoles.appealJudge2Id &&
-        appealRoles.appealJudge3Id,
+  // An appeal case is fully assigned once it has an assistant and a complete
+  // bench of judges.
+  private allAppealRolesAssigned(
+    appealAssistantId: string | undefined,
+    appealJudgeIds: string[],
+  ): boolean {
+    return (
+      Boolean(appealAssistantId) &&
+      hasAllAppealJudges({
+        appealJudges: appealJudgeIds.map((userId) => ({ userId })),
+      })
     )
   }
 
@@ -480,7 +464,12 @@ export class AppealCaseService {
       elementId: appealCase.id,
     })
 
-    if (this.allAppealRolesAssigned(appealCase)) {
+    if (
+      this.allAppealRolesAssigned(
+        appealCase.appealAssistantId,
+        getAppealJudgeUserIds(appealCase),
+      )
+    ) {
       this.addMessagesForAssignedAppealRolesToQueue(theCase, appealCase, user)
     }
   }
@@ -498,19 +487,14 @@ export class AppealCaseService {
     })
   }
 
-  // The ids of the appeal roles (assistant + judges) currently assigned.
-  private getAssignedAppealUserIds(appealRoles: {
-    appealAssistantId?: string
-    appealJudge1Id?: string
-    appealJudge2Id?: string
-    appealJudge3Id?: string
-  }): string[] {
-    return [
-      appealRoles.appealAssistantId,
-      appealRoles.appealJudge1Id,
-      appealRoles.appealJudge2Id,
-      appealRoles.appealJudge3Id,
-    ].filter((id): id is string => Boolean(id))
+  // The ids of the users in the appeal roles (assistant + judges).
+  private getAssignedAppealUserIds(
+    appealAssistantId: string | undefined,
+    appealJudgeIds: string[],
+  ): string[] {
+    return [appealAssistantId, ...appealJudgeIds].filter((id): id is string =>
+      Boolean(id),
+    )
   }
 
   private addMessagesForAppealJudgesAssignedToQueue(
@@ -563,6 +547,10 @@ export class AppealCaseService {
       )
     }
 
+    if (!isIndictmentCase(theCase.type)) {
+      this.verifyRequestCaseAppeal(theCase, user)
+    }
+
     const appealCaseData: CreateAppealCase = {
       appealType: AppealCaseType.RULING,
       appealState: AppealCaseState.APPEALED,
@@ -605,6 +593,57 @@ export class AppealCaseService {
     )
 
     return appealCase
+  }
+
+  // The conditions for appealing the ruling of a request case outside the
+  // court record. They are the ones the case payload reports as
+  // canProsecutorAppeal / canDefenderAppeal, which the web offers the appeal
+  // action on, plus who the appellant is. The defence of a request case appeals
+  // collectively, so any defender of a defendant on the case may file. The
+  // appeal deadline is deliberately not among them: a late appeal is accepted
+  // and its admissibility is for the court of appeals to decide.
+  private verifyRequestCaseAppeal(theCase: Case, user: User): void {
+    const isProsecutionAppeal = isProsecutionUser(user)
+
+    if (!isProsecutionAppeal && !this.isRequestCaseDefender(theCase, user)) {
+      throw new ForbiddenException(
+        `Only the prosecution or a defender of a defendant can appeal the ruling of case ${theCase.id}`,
+      )
+    }
+
+    if (
+      !isCompletedCase(theCase.state) ||
+      !theCase.rulingDate ||
+      theCase.isCompletedWithoutRuling
+    ) {
+      throw new ForbiddenException(
+        'Only a completed case with a ruling can be appealed',
+      )
+    }
+
+    // One appeal per case, whatever became of it - a withdrawn or completed
+    // appeal is not followed by a new one.
+    if (theCase.appealCase) {
+      throw new ConflictException(
+        `The ruling of case ${theCase.id} has already been appealed`,
+      )
+    }
+
+    const { canProsecutorAppeal, canDefenderAppeal } =
+      getRequestCaseLevelAppealInfo(theCase)
+
+    if (!(isProsecutionAppeal ? canProsecutorAppeal : canDefenderAppeal)) {
+      throw new ForbiddenException(
+        "The appealing side's decision in court does not allow an appeal of the ruling",
+      )
+    }
+  }
+
+  private isRequestCaseDefender(theCase: Case, user: User): boolean {
+    return (
+      isDefenceUser(user) &&
+      isDefenderOfRequestCaseDefendant(user.nationalId, theCase.defendants)
+    )
   }
 
   private async createRulingOrderAppeal(
@@ -1054,9 +1093,9 @@ export class AppealCaseService {
     )
   }
 
-  // The appeal defender belongs to the appeal: withdrawn, there is no appeal
-  // for them to have filed, and a later registration that names nobody must
-  // not show them again.
+  // The appeal defender belongs to the appeal concerning that defendant.
+  // Cleared once no appeal for them remains on either side — kept while a
+  // prosecution appeal against them still stands after a defence withdrawal.
   private async clearAppealDefender(
     theCase: Case,
     defendantId: string,
@@ -1087,7 +1126,69 @@ export class AppealCaseService {
       `Updating appeal case ${appealCase.id} of case ${theCase.id}`,
     )
 
-    const data: UpdateAppealCase = { ...update }
+    if (
+      update.appealRulingType &&
+      appealCase.appealType !== AppealCaseType.VERDICT
+    ) {
+      throw new BadRequestException(
+        `Appeal case ${appealCase.id} is not a verdict appeal and has no ruling type`,
+      )
+    }
+
+    if (
+      update.verdictAppealStatus &&
+      appealCase.appealType !== AppealCaseType.VERDICT
+    ) {
+      throw new BadRequestException(
+        `Appeal case ${appealCase.id} is not a verdict appeal and has no verdict appeal status`,
+      )
+    }
+
+    // The date an appeal ended is never cleared: a completed appeal and the
+    // stamp on its ruling document both rest on it.
+    if (update.appealRulingDate === null) {
+      throw new BadRequestException(
+        `The ruling date of appeal case ${appealCase.id} cannot be cleared`,
+      )
+    }
+
+    // A ruling appeal is dated when it is completed; only the court of
+    // appeals' conclusion of a verdict appeal is dated by the court itself.
+    if (
+      update.appealRulingDate !== undefined &&
+      appealCase.appealType !== AppealCaseType.VERDICT
+    ) {
+      throw new BadRequestException(
+        `Appeal case ${appealCase.id} is not a verdict appeal and its ruling date is set when it is completed`,
+      )
+    }
+
+    // A completed verdict appeal is over: its outcome has been released to
+    // everyone, and nothing more is delivered or notified for it. Its record
+    // is frozen - the outcome, and the court's case number, bench and
+    // assistant under which it was decided - before anything is written or
+    // queued.
+    if (
+      appealCase.appealType === AppealCaseType.VERDICT &&
+      appealCase.appealState === AppealCaseState.COMPLETED
+    ) {
+      const changedLockedFields = changedLockedCompletedVerdictAppealFields(
+        appealCase,
+        update,
+      )
+
+      if (changedLockedFields.length > 0) {
+        throw new ForbiddenException(
+          `Completed verdict appeal ${
+            appealCase.id
+          } cannot be changed (${changedLockedFields.join(', ')})`,
+        )
+      }
+    }
+
+    // The bench is not a column: it is replaced as rows, below.
+    const { appealJudgeIds, ...columnUpdate } = update
+    const data: UpdateAppealCase = { ...columnUpdate }
 
     if (update.appealRulingModifiedHistory) {
       const existingHistory = appealCase.appealRulingModifiedHistory
@@ -1097,10 +1198,87 @@ export class AppealCaseService {
       data.appealRulingModifiedHistory = `${existingHistory}${today} - ${user.name} ${user.title}\n\n${update.appealRulingModifiedHistory}`
     }
 
-    const updatedAppealCase = await this.appealCaseRepositoryService.update(
-      appealCase.id,
-      data,
-      { transaction },
+    // The court of appeals confirmed a verdict appeal with the outcome on
+    // record then, so a change to it has the appeal confirmed again. It goes
+    // back to APPEALED in the same write, with everything recorded kept.
+    // Nothing is announced: the outcome was never released.
+    const takesConfirmationBack =
+      appealCase.appealType === AppealCaseType.VERDICT &&
+      appealCase.appealState === AppealCaseState.READY_TO_COMPLETE &&
+      changesConfirmedVerdictAppealOutcome(appealCase, update)
+
+    if (takesConfirmationBack) {
+      const { appealCaseUpdate } = transitionAppealCase(
+        AppealCaseTransition.UNMARK_APPEAL_READY_TO_COMPLETE,
+        theCase,
+        appealCase,
+      )
+
+      Object.assign(data, appealCaseUpdate)
+    }
+
+    let updatedAppealCase = appealCase
+
+    // Sequelize reports an empty update as affecting no rows, which the
+    // repository treats as a failure, so skip it when only the bench changes.
+    const columnsChanged = Object.keys(data).length > 0
+
+    if (columnsChanged) {
+      await this.appealCaseRepositoryService.update(appealCase.id, data, {
+        transaction,
+      })
+    }
+
+    // An appeal whose confirmation is taken back is no longer confirmed, so
+    // the stamped copy of its ruling document is not trusted either. That
+    // covers a new date of conclusion, which the copy is stamped with. A
+    // completed appeal keeps its copy: its outcome cannot change.
+    if (takesConfirmationBack) {
+      await this.fileService.invalidateVerdictAppealRulingConfirmation(
+        theCase.id,
+        transaction,
+      )
+    }
+
+    // The api's list is nullable, so a null bench arrives as well as an
+    // omitted one; neither is a change. An empty list clears the bench.
+    const previousJudgeIds = getAppealJudgeUserIds(appealCase)
+    const judgesChanged =
+      Array.isArray(appealJudgeIds) &&
+      !isSameAppealBench(appealJudgeIds, previousJudgeIds)
+    const nextJudgeIds = judgesChanged ? appealJudgeIds : previousJudgeIds
+
+    if (judgesChanged) {
+      await this.appealCaseJudgeRepositoryService.replaceForAppealCase(
+        appealCase.id,
+        appealJudgeIds,
+        { transaction },
+      )
+    }
+
+    // The response carries the appeal case as stored: the bench in order and
+    // the assistant as a user. The row the update returns has neither, only
+    // the assistant's id.
+    if (columnsChanged || judgesChanged) {
+      const reloadedAppealCase =
+        await this.appealCaseRepositoryService.findById(appealCase.id, {
+          transaction,
+        })
+
+      if (!reloadedAppealCase) {
+        throw new NotFoundException(
+          `Appeal case ${appealCase.id} not found after updating it`,
+        )
+      }
+
+      updatedAppealCase = reloadedAppealCase
+    }
+
+    const nextAssistantId =
+      update.appealAssistantId ?? appealCase.appealAssistantId
+    const assistantChanged = Boolean(
+      update.appealAssistantId &&
+        update.appealAssistantId !== appealCase.appealAssistantId,
     )
 
     if (
@@ -1111,21 +1289,8 @@ export class AppealCaseService {
       this.addMessagesForNewAppealCaseNumberToQueue(theCase, appealCase, user)
     } else if (
       appealCase.appealCaseNumber &&
-      this.allAppealRolesAssigned({
-        appealAssistantId:
-          update.appealAssistantId ?? appealCase.appealAssistantId,
-        appealJudge1Id: update.appealJudge1Id ?? appealCase.appealJudge1Id,
-        appealJudge2Id: update.appealJudge2Id ?? appealCase.appealJudge2Id,
-        appealJudge3Id: update.appealJudge3Id ?? appealCase.appealJudge3Id,
-      }) &&
-      ((update.appealAssistantId &&
-        update.appealAssistantId !== appealCase.appealAssistantId) ||
-        (update.appealJudge1Id &&
-          update.appealJudge1Id !== appealCase.appealJudge1Id) ||
-        (update.appealJudge2Id &&
-          update.appealJudge2Id !== appealCase.appealJudge2Id) ||
-        (update.appealJudge3Id &&
-          update.appealJudge3Id !== appealCase.appealJudge3Id))
+      this.allAppealRolesAssigned(nextAssistantId, nextJudgeIds) &&
+      (assistantChanged || judgesChanged)
     ) {
       // Queue messages for assigned roles
       this.addMessagesForAssignedAppealRolesToQueue(theCase, appealCase, user)
@@ -1133,16 +1298,15 @@ export class AppealCaseService {
 
     // Notify any users that are newly assigned to an appeal role, i.e. users
     // that were not already assigned to one of the roles before this update.
-    const previouslyAssignedUserIds = this.getAssignedAppealUserIds(appealCase)
+    const previouslyAssignedUserIds = this.getAssignedAppealUserIds(
+      appealCase.appealAssistantId,
+      previousJudgeIds,
+    )
     const newlyAssignedUserIds = [
       ...new Set(
-        this.getAssignedAppealUserIds({
-          appealAssistantId:
-            update.appealAssistantId ?? appealCase.appealAssistantId,
-          appealJudge1Id: update.appealJudge1Id ?? appealCase.appealJudge1Id,
-          appealJudge2Id: update.appealJudge2Id ?? appealCase.appealJudge2Id,
-          appealJudge3Id: update.appealJudge3Id ?? appealCase.appealJudge3Id,
-        }).filter((id) => !previouslyAssignedUserIds.includes(id)),
+        this.getAssignedAppealUserIds(nextAssistantId, nextJudgeIds).filter(
+          (id) => !previouslyAssignedUserIds.includes(id),
+        ),
       ),
     ]
 
@@ -1164,16 +1328,192 @@ export class AppealCaseService {
     eventType: AppealEventType,
     user: User,
     transaction: Transaction,
+    party?: { defendantId?: string; civilClaimantId?: string },
   ): Promise<AppealCase> {
     this.logger.debug(
       `Recording appeal event ${eventType} for appeal case ${appealCase.id} of case ${theCase.id}`,
     )
 
-    await this.writeEventLog(theCase, appealCase, eventType, user, transaction)
+    const requiresScopedParty =
+      appealCase.appealType === AppealCaseType.VERDICT &&
+      eventType === AppealEventType.APPEAL_STATEMENT_SENT
+
+    // Party IDs select the single-party write path only for verdict-appeal
+    // statements. Ruling-appeal statements stay collective (writeEventLog) —
+    // a stray party ID must not shrink that write to one represented party.
+    if (
+      !requiresScopedParty &&
+      (party?.defendantId || party?.civilClaimantId)
+    ) {
+      throw new BadRequestException(
+        'defendantId and civilClaimantId are only allowed for verdict appeal statement events',
+      )
+    }
+
+    // Verdict-appeal statements are per party. Require an explicit party so we
+    // never fall back to writing one row for every party the defence user
+    // represents. File create requires Landsréttur confirmation for these
+    // categories — the event log must match that bar.
+    if (requiresScopedParty) {
+      if (!party?.defendantId && !party?.civilClaimantId) {
+        throw new BadRequestException(
+          'Verdict appeal statement events require defendantId or civilClaimantId',
+        )
+      }
+
+      if (isVerdictAppealOver(appealCase)) {
+        throw new BadRequestException(
+          `Cannot record a statement for completed or withdrawn appeal case ${appealCase.id} of case ${theCase.id}`,
+        )
+      }
+
+      const partyRow = this.resolveScopedDefenceParty(
+        theCase,
+        user,
+        party ?? {},
+      )
+
+      const statementDeadline = findAppealStatementDeadline(
+        appealCase.statementDeadlines,
+        partyRow,
+      )?.deadline
+
+      if (!statementDeadline) {
+        throw new BadRequestException(
+          `No statement deadline for the party on appeal case ${appealCase.id} of case ${theCase.id}`,
+        )
+      }
+
+      // An expired deadline still allows filing — the court may accept a late
+      // statement; the deadline is informational for the portal, not a hard gate.
+
+      if (hasFiledAppealStatement(appealCase.appealEventLogs, partyRow)) {
+        throw new BadRequestException(
+          `The party has already filed its statement in appeal case ${appealCase.id} of case ${theCase.id}`,
+        )
+      }
+
+      const hasStatementFile = (theCase.caseFiles ?? []).some(
+        (caseFile) =>
+          caseFile.category ===
+            CaseFileCategory.DEFENDANT_VERDICT_APPEAL_STATEMENT &&
+          caseFile.state === CaseFileState.STORED_IN_RVG &&
+          caseFile.isKeyAccessible &&
+          (caseFile.rulingFileId ?? null) === null &&
+          isSameAppealStatementParty(
+            {
+              defendantId: caseFile.defendantId,
+              civilClaimantId: caseFile.civilClaimantId,
+            },
+            partyRow,
+          ),
+      )
+
+      if (!hasStatementFile) {
+        throw new BadRequestException(
+          `No verdict appeal statement file for the party on appeal case ${appealCase.id} of case ${theCase.id}`,
+        )
+      }
+
+      await this.writeEventLogRows(
+        theCase,
+        appealCase,
+        eventType,
+        user,
+        [partyRow],
+        transaction,
+      )
+    } else {
+      // The defence of a request case is its defendants' defenders, the same
+      // as for the appeal itself.
+      if (
+        !isIndictmentCase(theCase.type) &&
+        isDefenceUser(user) &&
+        !this.isRequestCaseDefender(theCase, user)
+      ) {
+        throw new ForbiddenException(
+          `Only a defender of a defendant can record defence events on appeal case ${appealCase.id} of case ${theCase.id}`,
+        )
+      }
+
+      await this.writeEventLog(
+        theCase,
+        appealCase,
+        eventType,
+        user,
+        transaction,
+      )
+    }
 
     this.dispatchEventNotifications(eventType, theCase, appealCase, user)
 
     return appealCase
+  }
+
+  // Validates that the defence user is Landsréttur-confirmed for the named
+  // party and returns a single party row for writeEventLogRows. Used only for
+  // verdict-appeal statement events.
+  private resolveScopedDefenceParty(
+    theCase: Case,
+    user: User,
+    party: { defendantId?: string; civilClaimantId?: string },
+  ): { defendantId?: string; civilClaimantId?: string } {
+    if (party.defendantId && party.civilClaimantId) {
+      throw new BadRequestException(
+        'Provide either defendantId or civilClaimantId, not both',
+      )
+    }
+
+    if (party.defendantId) {
+      const defendant = theCase.defendants?.find(
+        (d) => d.id === party.defendantId,
+      )
+
+      if (!defendant) {
+        throw new BadRequestException(
+          `Defendant ${party.defendantId} of case ${theCase.id} does not exist`,
+        )
+      }
+
+      if (
+        !Defendant.isConfirmedAppealDefenderOfDefendant(user.nationalId, [
+          defendant,
+        ])
+      ) {
+        throw new ForbiddenException(
+          `Current user is not a confirmed appeal defender of defendant ${party.defendantId}`,
+        )
+      }
+
+      return { defendantId: defendant.id }
+    }
+
+    if (party.civilClaimantId) {
+      const civilClaimant = theCase.civilClaimants?.find(
+        (c) => c.id === party.civilClaimantId,
+      )
+
+      if (!civilClaimant) {
+        throw new BadRequestException(
+          `Civil claimant ${party.civilClaimantId} of case ${theCase.id} does not exist`,
+        )
+      }
+
+      if (
+        !CivilClaimant.isConfirmedAppealSpokespersonOfCivilClaimant(
+          user.nationalId,
+          [civilClaimant],
+        )
+      ) {
+        throw new ForbiddenException(
+          `Current user is not a confirmed appeal spokesperson of civil claimant ${party.civilClaimantId}`,
+        )
+      }
+
+      return { civilClaimantId: civilClaimant.id }
+    }
+
+    throw new BadRequestException('Missing defendantId or civilClaimantId')
   }
 
   // Side-effect dispatch keyed on eventType — mirror EventLogService's
@@ -1199,6 +1539,14 @@ export class AppealCaseService {
     transaction: Transaction,
     defendantId?: string,
   ): Promise<AppealTransitionResult & { appealCase: AppealCase }> {
+    // Taking a confirmation back follows from the court changing what it
+    // confirmed, which the backend applies itself; no user requests it.
+    if (transition === AppealCaseTransition.UNMARK_APPEAL_READY_TO_COMPLETE) {
+      throw new ForbiddenException(
+        `The appeal transition ${transition} cannot be requested`,
+      )
+    }
+
     // Withdrawing a verdict appeal is per defendant, the same way filing one is.
     if (
       transition === AppealCaseTransition.WITHDRAW_APPEAL &&
@@ -1213,15 +1561,18 @@ export class AppealCaseService {
       )
     }
 
-    // Withdrawal is the only transition a verdict appeal supports so far. The
-    // ones that carry a ruling appeal to and through the court of appeals were
-    // written for that, and the court of appeals work has to take them on for
-    // verdict appeals deliberately - until then they are refused rather than
-    // applied to a case they were never checked against.
-    if (appealCase.appealType === AppealCaseType.VERDICT) {
-      throw new ForbiddenException(
-        `Verdict appeals cannot be transitioned with ${transition} yet`,
-      )
+    if (
+      transition === AppealCaseTransition.MARK_APPEAL_READY_TO_COMPLETE &&
+      appealCase.appealType === AppealCaseType.VERDICT
+    ) {
+      return this.confirmVerdictAppeal(theCase, appealCase, transaction)
+    }
+
+    if (
+      transition === AppealCaseTransition.COMPLETE_APPEAL &&
+      appealCase.appealType === AppealCaseType.VERDICT
+    ) {
+      return this.releaseVerdictAppeal(theCase, appealCase, user, transaction)
     }
 
     // Withdrawing an in-court ruling-order appeal is per party: only the
@@ -1389,7 +1740,10 @@ export class AppealCaseService {
 
     if (
       actor === 'DEFENDER' &&
-      !Defendant.isConfirmedDefenderOfDefendant(user.nationalId, [defendant])
+      !Defendant.isConfirmedDefenderOfDefendant(user.nationalId, [defendant]) &&
+      !Defendant.isConfirmedAppealDefenderOfDefendant(user.nationalId, [
+        defendant,
+      ])
     ) {
       throw new ForbiddenException(
         `Current user is not the confirmed defender of defendant ${defendantId}`,
@@ -1404,20 +1758,30 @@ export class AppealCaseService {
     // and re-reads the freshly committed events.
     await this.lockCaseForVerdictAppeal(theCase, user, actor, transaction)
 
-    // Once the court of appeals has received the case the prosecution's
-    // decision is made. The guard loaded the appeal case before the
-    // transaction, so the state is read again under the lock.
-    if (actor === 'REVIEWER') {
-      const lockedAppealCase = await this.appealCaseRepositoryService.findById(
-        appealCase.id,
-        { transaction },
-      )
+    // The guard loaded the appeal case before the transaction, so the state is
+    // read again under the lock.
+    const lockedAppealCase = await this.appealCaseRepositoryService.findById(
+      appealCase.id,
+      { transaction },
+    )
 
-      if (lockedAppealCase?.appealState !== AppealCaseState.APPEALED) {
-        throw new ForbiddenException(
-          'The verdict appeal has been received by the court of appeals',
-        )
-      }
+    // Once the court of appeals has received the case the prosecution's
+    // decision is made.
+    if (
+      actor === 'REVIEWER' &&
+      lockedAppealCase?.appealState !== AppealCaseState.APPEALED
+    ) {
+      throw new ForbiddenException(
+        'The verdict appeal has been received by the court of appeals',
+      )
+    }
+
+    // An appeal the court of appeals has confirmed or completed has nothing
+    // left to withdraw, whoever else still stands as an appellant. The outcome
+    // stays with the court until it is released, so the refusal does not say
+    // why, nor tell a confirmed appeal from a completed one.
+    if (isVerdictAppealConfirmed(lockedAppealCase)) {
+      throw new ForbiddenException('The verdict appeal cannot be withdrawn')
     }
 
     const appealEventLogs =
@@ -1449,8 +1813,24 @@ export class AppealCaseService {
       transaction,
     )
 
-    // The defendant's own appeal carries a mirror on the verdict and possibly an
-    // appeal defender; the prosecution's carries neither.
+    // The appeal case stands while any appellant of either side stands.
+    const remainingAppellants = standingAppellants.filter(
+      (appellant) => !isWithdrawn(appellant),
+    )
+
+    // Drop the appeal appointment once nothing remains for this defendant —
+    // including when the prosecution withdraws last after the defence already
+    // did. Leaving it would keep granting the advocate access with no appeal.
+    const defendantStillHasStandingAppeal = remainingAppellants.some(
+      (appellant) => appellant.defendantId === defendantId,
+    )
+
+    if (!defendantStillHasStandingAppeal) {
+      await this.clearAppealDefender(theCase, defendantId, transaction)
+    }
+
+    // The defendant's own appeal carries a mirror on the verdict and declaration
+    // files; the prosecution's carries neither.
     if (side === 'DEFENCE') {
       // Clear the mirror on the verdict, so the public prosecution office's
       // screen stops showing this defendant as having appealed.
@@ -1465,8 +1845,6 @@ export class AppealCaseService {
           { transaction },
         )
       }
-
-      await this.clearAppealDefender(theCase, defendantId, transaction)
 
       // Soft-delete this defendant's áfrýjunaryfirlýsing and accompanying files.
       // They are otherwise locked while a verdict appeal case exists, so leaving
@@ -1483,11 +1861,6 @@ export class AppealCaseService {
       }
     }
 
-    // The appeal case stands while any appellant of either side stands.
-    const remainingAppellants = standingAppellants.filter(
-      (appellant) => !isWithdrawn(appellant),
-    )
-
     if (remainingAppellants.length === 0) {
       return this.applyTransition(
         theCase,
@@ -1501,6 +1874,263 @@ export class AppealCaseService {
     // The appeal still stands for the other appellants - no state change and no
     // notification.
     return { caseUpdate: {}, appealCaseUpdate: {}, appealCase }
+  }
+
+  // Everything about how a verdict appeal ended has to be on record both when
+  // the court confirms it and when its outcome is released: the appeal has
+  // been sent to the court, the court has given it a status of completed, the
+  // outcome, whether it is a judgment or a ruling, the concluding words, the
+  // date it ended and the document itself, stored as a PDF. The court can
+  // still edit the record after confirming, so the release checks it again
+  // rather than publish an empty or contradictory outcome.
+  private assertVerdictAppealRecordComplete(
+    theCase: Case,
+    appealCase: AppealCase,
+  ): void {
+    // The court of appeals can reach the case through another appeal of it
+    // while the public prosecution is still preparing this one.
+    if (!appealCase.sentAppealSummonses?.length) {
+      throw new ForbiddenException(
+        `Verdict appeal ${appealCase.id} has not been sent to the court of appeals`,
+      )
+    }
+
+    const hasRulingFile = (theCase.caseFiles ?? []).some(
+      isStoredVerdictAppealRulingPdf,
+    )
+
+    if (
+      appealCase.verdictAppealStatus !== VerdictAppealStatus.COMPLETED ||
+      !appealCase.appealRulingDecision ||
+      !appealCase.appealRulingType ||
+      !appealCase.appealConclusion?.trim() ||
+      !appealCase.appealRulingDate ||
+      !hasRulingFile
+    ) {
+      throw new BadRequestException(
+        `Verdict appeal ${appealCase.id} cannot be confirmed or completed before its status is completed and its outcome, ruling type, conclusion, date of conclusion and ruling document, a PDF, are in place`,
+      )
+    }
+  }
+
+  // The court of appeals confirms how a verdict appeal ended once its record
+  // is complete. The date it ended is the court's own and is kept as entered.
+  //
+  // Nothing is announced. The outcome stays with the court until it is
+  // released, so no message is queued and nothing is delivered - which is why
+  // this does not go through applyTransition.
+  private async confirmVerdictAppeal(
+    theCase: Case,
+    appealCase: AppealCase,
+    transaction: Transaction,
+  ): Promise<AppealTransitionResult & { appealCase: AppealCase }> {
+    const { caseUpdate, appealCaseUpdate } = transitionAppealCase(
+      AppealCaseTransition.MARK_APPEAL_READY_TO_COMPLETE,
+      theCase,
+      appealCase,
+    )
+
+    this.assertVerdictAppealRecordComplete(theCase, appealCase)
+
+    this.logger.debug(
+      `Confirming verdict appeal ${appealCase.id} of case ${theCase.id}`,
+    )
+
+    const updatedAppealCase = await this.appealCaseRepositoryService.update(
+      appealCase.id,
+      appealCaseUpdate,
+      { transaction },
+    )
+
+    return { caseUpdate, appealCaseUpdate, appealCase: updatedAppealCase }
+  }
+
+  // A confirmed verdict appeal is completed when its outcome is released to
+  // everyone who can open it. The state machine refuses it unless the court has
+  // confirmed the appeal, the record is checked again since the court may have
+  // edited it after confirming, and the date the court entered is kept. The
+  // release is recorded as an event of the court, naming the user who made it.
+  // It does not go through applyTransition, where completing an appeal
+  // notifies the parties and delivers the ruling: the court's ruling document
+  // stays with the court, so nothing is queued or delivered here.
+  //
+  // Completing one appeal and completing many come through here alike.
+  private async releaseVerdictAppeal(
+    theCase: Case,
+    appealCase: AppealCase,
+    user: User,
+    transaction: Transaction,
+  ): Promise<AppealTransitionResult & { appealCase: AppealCase }> {
+    const { caseUpdate, appealCaseUpdate } = transitionAppealCase(
+      AppealCaseTransition.COMPLETE_APPEAL,
+      theCase,
+      appealCase,
+    )
+
+    this.assertVerdictAppealRecordComplete(theCase, appealCase)
+
+    this.logger.debug(
+      `Completing verdict appeal ${appealCase.id} of case ${theCase.id}`,
+    )
+
+    const updatedAppealCase = await this.appealCaseRepositoryService.update(
+      appealCase.id,
+      appealCaseUpdate,
+      { transaction },
+    )
+
+    await this.writeEventLogRows(
+      theCase,
+      appealCase,
+      AppealEventType.APPEAL_COMPLETED,
+      user,
+      [{}],
+      transaction,
+    )
+
+    await this.resetAppellantsPoliceSystemRegistration(
+      theCase,
+      appealCase,
+      transaction,
+    )
+
+    return { caseUpdate, appealCaseUpdate, appealCase: updatedAppealCase }
+  }
+
+  // The public prosecutor's office registered the district court's verdict in
+  // LÖKE for each defendant. Once the court of appeals releases its verdict,
+  // the office has to register that one as well, so the registration is
+  // cleared for every defendant whose appeal stood - on either side, but
+  // once per defendant. Defendants who did not appeal keep theirs.
+  private async resetAppellantsPoliceSystemRegistration(
+    theCase: Case,
+    appealCase: AppealCase,
+    transaction: Transaction,
+  ): Promise<void> {
+    const defendantIds = [
+      ...new Set(
+        standingVerdictAppellants(appealCase).map(
+          (appellant) => appellant.defendantId,
+        ),
+      ),
+    ]
+
+    for (const defendantId of defendantIds) {
+      await this.defendantRepositoryService.update(
+        theCase.id,
+        defendantId,
+        { publicProsecutorIsRegisteredInPoliceSystem: null },
+        { transaction },
+      )
+    }
+  }
+
+  // The court of appeals completes many confirmed verdict appeals at once.
+  // Each goes through releaseVerdictAppeal exactly as a single completion
+  // does, and the request is all or nothing: anything refused - an appeal
+  // that is missing, is not a verdict appeal, is on a case the user cannot
+  // write, is not confirmed or has an incomplete record - throws, and the
+  // transaction rolls back every appeal completed before it.
+  //
+  // The route names no case, so what the per-appeal route's guards do is done
+  // here: the cases are read under FOR UPDATE and the user's write access to
+  // each is checked. The locks are taken in the order the single route takes
+  // them, case row before appeal row, and each kind in id order, so a bulk
+  // completion and a single one on the same appeal wait for each other rather
+  // than deadlock.
+  async completeVerdictAppeals(
+    appealCaseIds: string[],
+    user: User,
+    transaction: Transaction,
+  ): Promise<{ theCase: Case; appealCase: AppealCase }[]> {
+    // Ids are stored in lower case; a uuid sent in upper case names the same
+    // appeal, and is matched and deduplicated as such.
+    const ids = [...new Set(appealCaseIds.map((id) => id.toLowerCase()))].sort()
+
+    this.logger.debug(`Completing verdict appeals ${ids}`)
+
+    const found = await this.appealCaseRepositoryService.findByIds(ids, {
+      transaction,
+    })
+
+    const missingIds = ids.filter((id) => !found.some((a) => a.id === id))
+
+    if (missingIds.length > 0) {
+      throw new NotFoundException(
+        `Appeal cases ${missingIds.join(', ')} do not exist`,
+      )
+    }
+
+    const notVerdictAppealIds = found
+      .filter((a) => a.appealType !== AppealCaseType.VERDICT)
+      .map((a) => a.id)
+
+    if (notVerdictAppealIds.length > 0) {
+      throw new BadRequestException(
+        `Appeal cases ${notVerdictAppealIds.join(
+          ', ',
+        )} are not verdict appeals`,
+      )
+    }
+
+    // A case has at most one verdict appeal, so each case is locked once.
+    const caseIds = [...new Set(found.map((a) => a.caseId))].sort()
+
+    for (const caseId of caseIds) {
+      await this.caseRepositoryService.lockByIdForUpdate(caseId, transaction)
+    }
+
+    await this.appealCaseRepositoryService.findByIds(ids, {
+      transaction,
+      forUpdate: true,
+    })
+
+    // Read with everything the single route's guards read, now that nothing
+    // can change under it.
+    const appeals: { theCase: Case; appealCase: AppealCase }[] = []
+
+    for (const { id, caseId } of found) {
+      const theCase = await this.caseRepositoryService.findLiveById(caseId, {
+        transaction,
+      })
+
+      if (!theCase || theCase.verdictAppealCase?.id !== id) {
+        throw new NotFoundException(
+          `Verdict appeal ${id} of case ${caseId} does not exist`,
+        )
+      }
+
+      appeals.push({ theCase, appealCase: theCase.verdictAppealCase })
+    }
+
+    const inaccessible = appeals.filter(
+      ({ theCase }) => !canUserAccessCase(theCase, user, true),
+    )
+
+    if (inaccessible.length > 0) {
+      throw new ForbiddenException(
+        `User ${
+          user.id
+        } does not have write access to the cases of verdict appeals ${inaccessible
+          .map(({ appealCase }) => appealCase.id)
+          .join(', ')}`,
+      )
+    }
+
+    const completed: { theCase: Case; appealCase: AppealCase }[] = []
+
+    for (const { theCase, appealCase } of appeals) {
+      const result = await this.releaseVerdictAppeal(
+        theCase,
+        appealCase,
+        user,
+        transaction,
+      )
+
+      completed.push({ theCase, appealCase: result.appealCase })
+    }
+
+    return completed
   }
 
   private async applyTransition(

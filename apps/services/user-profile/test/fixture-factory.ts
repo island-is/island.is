@@ -10,6 +10,11 @@ import { UserDeviceTokens } from '../src/app/user-profile/models/userDeviceToken
 import { DataStatus } from '../src/app/user-profile/types/dataStatusTypes'
 import { ActorProfile } from '../src/app/user-profile/models/actor-profile.model'
 import { Emails } from '../src/app/user-profile/models/emails.model'
+import { ActorBlockedNotification } from '../src/app/user-profile/models/actorBlockedNotification.model'
+import {
+  BlockedNotification,
+  CategoryLabel,
+} from '../src/app/user-profile/models/blockedNotification.model'
 import { uuid } from 'uuidv4'
 
 export class FixtureFactory {
@@ -165,16 +170,42 @@ export class FixtureFactory {
     })
   }
 
+  async createBlockedNotification({
+    nationalId,
+    senderId,
+    category = 'almennt',
+    categoryLabel = { is: 'Almennt', en: 'General' },
+    created,
+  }: {
+    nationalId: string
+    senderId: string
+    category?: string
+    categoryLabel?: CategoryLabel
+    created?: Date
+  }) {
+    const blockedNotificationModel = this.get(BlockedNotification)
+
+    return blockedNotificationModel.create<BlockedNotification>({
+      nationalId,
+      senderId,
+      category,
+      categoryLabel,
+      created,
+    })
+  }
+
   async createActorProfile({
     toNationalId,
     fromNationalId,
     emailNotifications,
     emailsId,
+    onlyActionablePriorityNotifications,
   }: {
     toNationalId: string
     fromNationalId: string
     emailNotifications: boolean
     emailsId?: string
+    onlyActionablePriorityNotifications?: boolean
   }) {
     const actorProfileModel = this.get(ActorProfile)
 
@@ -183,6 +214,26 @@ export class FixtureFactory {
       fromNationalId,
       emailNotifications,
       emailsId,
+      onlyActionablePriorityNotifications,
+    })
+  }
+
+  async createActorBlockedNotification({
+    actorProfileId,
+    senderId,
+    category = 'almennt',
+    categoryLabel = { is: 'Almennt', en: 'General' },
+  }: {
+    actorProfileId: string
+    senderId: string
+    category?: string
+    categoryLabel?: CategoryLabel
+  }) {
+    return this.get(ActorBlockedNotification).create<ActorBlockedNotification>({
+      actorProfileId,
+      senderId,
+      category,
+      categoryLabel,
     })
   }
 }

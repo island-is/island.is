@@ -1,4 +1,8 @@
-import { RequestSharedWithDefender } from '@island.is/judicial-system/types'
+import {
+  type CaseState,
+  isCompletedCase,
+  RequestSharedWithDefender,
+} from '@island.is/judicial-system/types'
 
 const REQUEST_SHARED_PERMISSIVENESS: Record<RequestSharedWithDefender, number> =
   {
@@ -24,8 +28,7 @@ const normalizeDefenderEmail = (email?: string | null): string | null => {
 }
 
 /**
- * Most permissive request-sharing timing among defendants that share a
- * defender (or across a case for the case-level dual-write mirror).
+ * Most permissive request-sharing timing among the given values.
  * Order: READY_FOR_COURT > COURT_DATE > NOT_SHARED > null.
  */
 export const getMostPermissiveRequestSharedWithDefender = (
@@ -54,7 +57,7 @@ export const getMostPermissiveRequestSharedWithDefender = (
  * Sharing timing for a defender national id: most permissive among the
  * defendants they represent. If they match nobody (e.g. prison staff peeking
  * at limited-access fields), fall back to most permissive across all
- * defendants — same signal the case-level dual-write mirror carries.
+ * defendants.
  */
 export const getMostPermissiveRequestSharedWithDefenderForNationalId = (
   defendants: DefendantWithRequestSharing[] | null | undefined,
@@ -75,6 +78,43 @@ export const getMostPermissiveRequestSharedWithDefenderForNationalId = (
 
   return getMostPermissiveRequestSharedWithDefender(
     source.map((defendant) => defendant.requestSharedWithDefender),
+  )
+}
+
+/**
+ * Whether the request of a request case is available to the given defender
+ * right now: always once the case is completed, otherwise according to the
+ * sharing timing the prosecutor chose. Shared by the request pdf guard and
+ * the all-files zip so the two cannot drift apart.
+ */
+export const isRequestSharedWithDefender = ({
+  state,
+  defendants,
+  nationalId,
+  hasArraignmentDate,
+}: {
+  state: CaseState
+  defendants: DefendantWithRequestSharing[] | null | undefined
+  nationalId?: string | null
+  hasArraignmentDate: boolean
+}): boolean => {
+  if (isCompletedCase(state)) {
+    return true
+  }
+
+  const requestSharedWithDefender =
+    getMostPermissiveRequestSharedWithDefenderForNationalId(
+      defendants,
+      nationalId,
+    )
+
+  if (requestSharedWithDefender === RequestSharedWithDefender.READY_FOR_COURT) {
+    return true
+  }
+
+  return (
+    requestSharedWithDefender === RequestSharedWithDefender.COURT_DATE &&
+    hasArraignmentDate
   )
 }
 

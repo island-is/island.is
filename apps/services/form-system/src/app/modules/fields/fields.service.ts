@@ -15,7 +15,6 @@ import {
   filterOnlyParents,
 } from '../../../utils/dependenciesHelper'
 import { FieldSettingsFactory } from '../../dataTypes/fieldSettings/fieldSettings.factory'
-import { FieldSettings } from '../../dataTypes/fieldSettings/fieldSettings.model'
 import { Form } from '../forms/models/form.model'
 import { ListItem } from '../listItems/models/listItem.model'
 import { Screen } from '../screens/models/screen.model'
@@ -81,10 +80,7 @@ export class FieldsService {
       screenId: screenId,
       fieldType: fieldType,
       displayOrder: displayOrder,
-      fieldSettings: FieldSettingsFactory.getClass(
-        fieldType,
-        new FieldSettings(),
-      ),
+      fieldSettings: FieldSettingsFactory.getDefaultSettings(fieldType),
     } as Field)
 
     const keys = [
@@ -93,7 +89,8 @@ export class FieldsService {
       'screenId',
       'name',
       'displayOrder',
-      'description',
+      'informationText',
+      'tooltip',
       'isPartOfMultiset',
       'isRequired',
       'fieldType',
@@ -234,7 +231,7 @@ export class FieldsService {
   async delete(user: User, id: string): Promise<void> {
     const isAdmin = user.scope.includes(AdminPortalScope.formSystemAdmin)
 
-    const field = await this.findById(id)
+    const field = await this.fieldModel.findByPk(id, { include: [ListItem] })
 
     if (!field) {
       throw new NotFoundException(`Field with id '${id}' not found`)
@@ -276,7 +273,7 @@ export class FieldsService {
     }
 
     const { dependencies } = form
-    const idsToRemove = listItemIds.length > 0 ? listItemIds : id
+    const idsToRemove = [id, ...listItemIds]
     const newDependencies = filterDependency(dependencies, idsToRemove)
     form.dependencies = newDependencies
     await form.save()

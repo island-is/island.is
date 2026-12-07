@@ -3,6 +3,7 @@ query Case($input: CaseQueryInput!) {
     id
     created
     type
+    originalAncestorId
     splitCases {
       ...SplitCaseFields
     }
@@ -44,6 +45,21 @@ query Case($input: CaseQueryInput!) {
         isAcquittedByPublicProsecutionOffice
         defendantHasRequestedAppeal
       }
+      appealVerdicts {
+        id
+        defendantId
+        serviceRequirement
+        serviceStatus
+        serviceDate
+        sentToServiceDate
+        serviceDecisionConfirmedDate
+        externalPoliceDocumentId
+        appealDecision
+        serviceInformationForDefendant
+        servedBy
+        comment
+        isAcquittedByPublicProsecutionOffice
+      }
       connectedCases {
         id
         courtCaseNumber
@@ -53,11 +69,6 @@ query Case($input: CaseQueryInput!) {
         }
       }
     }
-    defenderName
-    defenderNationalId
-    defenderEmail
-    defenderPhoneNumber
-    requestSharedWithDefender
     isHeightenedSecurityLevel
     court {
       ...InstitutionFields
@@ -183,6 +194,7 @@ query Case($input: CaseQueryInput!) {
     defendantWaivesRightToCounsel
     crimeScenes
     indictmentIntroduction
+    indictmentHash
     indictmentReviewedDate
     indictmentCounts {
       id
@@ -259,8 +271,17 @@ query Case($input: CaseQueryInput!) {
       id
       appealState
       appealType
+      verdictAppealStatus
       appealCaseNumber
+      appealRulingDecision
+      appealRulingType
+      appealRulingDate
+      caseName
       appealConclusion
+      appealAssistant {
+        id
+        name
+      }
       courtSessions {
         id
         created
@@ -275,18 +296,16 @@ query Case($input: CaseQueryInput!) {
         defendantId
         civilClaimantId
         deadline
+        isExpired
       }
-      appealJudge1 {
+      appealJudges {
         id
-        name
-      }
-      appealJudge2 {
-        id
-        name
-      }
-      appealJudge3 {
-        id
-        name
+        displayOrder
+        userId
+        user {
+          id
+          name
+        }
       }
       appealEventLogs {
         id
@@ -310,6 +329,40 @@ query Case($input: CaseQueryInput!) {
           defendantId
           appellantSide
           claims
+        }
+        services {
+          id
+          defendantId
+          civilClaimantId
+          sentToServiceDate
+          externalPoliceDocumentId
+          serviceStatus
+          serviceDate
+          servedBy
+          comment
+        }
+      }
+      sentAppealSummonses {
+        id
+        created
+        confirmedDate
+        sentToCourtOfAppealsDate
+        defendants {
+          id
+          defendantId
+          appellantSide
+          claims
+        }
+        services {
+          id
+          defendantId
+          civilClaimantId
+          sentToServiceDate
+          externalPoliceDocumentId
+          serviceStatus
+          serviceDate
+          servedBy
+          comment
         }
       }
     }
@@ -368,6 +421,9 @@ query Case($input: CaseQueryInput!) {
         id
         defenderNationalId
         isDefenderChoiceConfirmed
+        appealDefenderNationalId
+        isAppealDefenderConfirmed
+        isAppealDefenderWaived
       }
       civilClaimants {
         ...CivilClaimantSpokespersonFields
@@ -427,6 +483,9 @@ query Case($input: CaseQueryInput!) {
         requestedDefenderName
         isDefenderChoiceConfirmed
         caseFilesSharedWithDefender
+        appealDefenderNationalId
+        isAppealDefenderConfirmed
+        isAppealDefenderWaived
         verdictAppealDeadline
         isVerdictAppealDeadlineExpired
         subpoenaType

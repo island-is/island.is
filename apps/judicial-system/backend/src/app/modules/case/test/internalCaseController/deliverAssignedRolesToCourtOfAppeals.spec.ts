@@ -24,6 +24,7 @@ describe('InternalCaseController - Deliver assigned roles to court of appeals', 
   const appealJudge1Id = uuid()
   const appealJudge2Id = uuid()
   const appealJudge3Id = uuid()
+  const appealJudge4Id = uuid()
   const appealAssistantNationalId = uuid()
   const appealAssistantName = uuid()
   const appealJudge1NationalId = uuid()
@@ -32,35 +33,45 @@ describe('InternalCaseController - Deliver assigned roles to court of appeals', 
   const appealJudge2Name = uuid()
   const appealJudge3NationalId = uuid()
   const appealJudge3Name = uuid()
+  const appealJudge4NationalId = uuid()
+  const appealJudge4Name = uuid()
 
   const theCase = {
     id: caseId,
     type: CaseType.CUSTODY,
   } as Case
 
+  // The bench is stored in order; the robot gets every judge, presiding first.
   const appealCase = {
     id: appealCaseId,
     appealCaseNumber,
     appealAssistantId,
-    appealJudge1Id,
-    appealJudge2Id,
-    appealJudge3Id,
     appealAssistant: {
       nationalId: appealAssistantNationalId,
       name: appealAssistantName,
     },
-    appealJudge1: {
-      nationalId: appealJudge1NationalId,
-      name: appealJudge1Name,
-    },
-    appealJudge2: {
-      nationalId: appealJudge2NationalId,
-      name: appealJudge2Name,
-    },
-    appealJudge3: {
-      nationalId: appealJudge3NationalId,
-      name: appealJudge3Name,
-    },
+    appealJudges: [
+      {
+        displayOrder: 2,
+        userId: appealJudge3Id,
+        user: { nationalId: appealJudge3NationalId, name: appealJudge3Name },
+      },
+      {
+        displayOrder: 0,
+        userId: appealJudge1Id,
+        user: { nationalId: appealJudge1NationalId, name: appealJudge1Name },
+      },
+      {
+        displayOrder: 1,
+        userId: appealJudge2Id,
+        user: { nationalId: appealJudge2NationalId, name: appealJudge2Name },
+      },
+      {
+        displayOrder: 3,
+        userId: appealJudge4Id,
+        user: { nationalId: appealJudge4NationalId, name: appealJudge4Name },
+      },
+    ],
   } as unknown as AppealCase
 
   let mockCourtService: CourtService
@@ -102,7 +113,7 @@ describe('InternalCaseController - Deliver assigned roles to court of appeals', 
       then = await givenWhenThen()
     })
 
-    it('should return success', () => {
+    it('should deliver every seated judge in display order', () => {
       expect(
         mockCourtService.updateAppealCaseWithAssignedRoles,
       ).toHaveBeenCalledWith(
@@ -111,12 +122,24 @@ describe('InternalCaseController - Deliver assigned roles to court of appeals', 
         appealCaseNumber,
         appealAssistantNationalId,
         appealAssistantName,
-        appealJudge1NationalId,
-        appealJudge1Name,
-        appealJudge2NationalId,
-        appealJudge2Name,
-        appealJudge3NationalId,
-        appealJudge3Name,
+        [
+          {
+            nationalId: appealJudge1NationalId,
+            name: appealJudge1Name,
+          },
+          {
+            nationalId: appealJudge2NationalId,
+            name: appealJudge2Name,
+          },
+          {
+            nationalId: appealJudge3NationalId,
+            name: appealJudge3Name,
+          },
+          {
+            nationalId: appealJudge4NationalId,
+            name: appealJudge4Name,
+          },
+        ],
       )
       expect(then.result).toEqual({ delivered: true })
     })

@@ -195,6 +195,16 @@ export const RskCarRentalRate = new XroadConf({
   },
 })
 
+export const RskKilometerFee = new XroadConf({
+  env: {
+    XROAD_RSK_KILOMETER_FEE_PATH: {
+      dev: 'IS-DEV/GOV/10006/Skatturinn/Kilometragjald-kilometer-fee',
+      staging: 'IS-TEST/GOV/5402696029/Skatturinn/Kilometragjald-kilometer-fee',
+      prod: 'IS/GOV/5402696029/Skatturinn/Kilometragjald-kilometer-fee',
+    },
+  },
+})
+
 export const Payment = new XroadConf({
   env: {
     XROAD_PAYMENT_PROVIDER_ID: {
@@ -215,6 +225,12 @@ export const Payment = new XroadConf({
   },
 })
 
+const financesV3Path = {
+  dev: 'IS-DEV/GOV/10021/FJS-Public/financeServicesFJS_v3',
+  staging: 'IS-TEST/GOV/10021/FJS-Public/financeServicesFJS_v3',
+  prod: 'IS/GOV/5402697509/FJS-Public/financeServicesFJS_v3',
+}
+
 export const Finance = new XroadConf({
   env: {
     XROAD_FINANCES_PATH: {
@@ -227,11 +243,7 @@ export const Finance = new XroadConf({
       staging: 'IS-TEST/GOV/10021/FJS-Public/financeServicesFJS_v2',
       prod: 'IS/GOV/5402697509/FJS-Public/financeServicesFJS_v2',
     },
-    XROAD_FINANCES_V3_PATH: {
-      dev: 'IS-DEV/GOV/10021/FJS-Public/financeServicesFJS_v3',
-      staging: 'IS-TEST/GOV/10021/FJS-Public/financeServicesFJS_v3',
-      prod: 'IS/GOV/5402697509/FJS-Public/financeServicesFJS_v3',
-    },
+    XROAD_FINANCES_V3_PATH: financesV3Path,
     XROAD_HMS_LOANS_PATH: {
       dev: 'IS-DEV/GOV/10033/HMS-Protected/libra-v1',
       staging: 'IS-TEST/GOV/5812191480/HMS-Protected/libra-v1',
@@ -242,6 +254,12 @@ export const Finance = new XroadConf({
       staging: 'IS-TEST/GOV/5812191480/HMS-Protected/husbot-v1',
       prod: 'IS/GOV/5812191480/Husnaeds-og-mannvirkjastofnun-Protected/husbot-v1',
     },
+  },
+})
+
+export const FinanceV3 = new XroadConf({
+  env: {
+    XROAD_FINANCES_V3_PATH: financesV3Path,
   },
 })
 
@@ -402,6 +420,15 @@ export const DistrictCommissionersLicenses = new XroadConf({
       dev: 'IS-DEV/GOV/10016/Syslumenn-Protected/RettindiIslandis',
       staging: 'IS-TEST/GOV/10016/Syslumenn-Protected/RettindiIslandis',
       prod: 'IS/GOV/5512201410/Syslumenn-Protected/RettindiIslandis',
+    },
+  },
+})
+export const Estates = new XroadConf({
+  env: {
+    XROAD_ESTATES_PATH: {
+      dev: 'IS-DEV/GOV/10016/Syslumenn-Protected/IslandMinarSidur',
+      staging: 'IS-TEST/GOV/10016/Syslumenn-Protected/IslandMinarSidur',
+      prod: 'IS/GOV/5512201410/Syslumenn-Protected/IslandMinarSidur',
     },
   },
 })
@@ -782,16 +809,6 @@ export const EnergyFunds = new XroadConf({
   },
 })
 
-export const VehicleServiceFjsV1 = new XroadConf({
-  env: {
-    XROAD_VEHICLE_SERVICE_FJS_V1_PATH: {
-      dev: 'IS-DEV/GOV/10021/FJS-Public/VehicleServiceFJS_v1',
-      staging: 'IS-TEST/GOV/10021/FJS-Public/VehicleServiceFJS_v1',
-      prod: 'IS/GOV/5402697509/FJS-Public/VehicleServiceFJS_v1',
-    },
-  },
-})
-
 export const TransportAuthority = new XroadConf({
   env: {
     XROAD_VEHICLE_CODETABLES_PATH: {
@@ -991,7 +1008,7 @@ export const UniversityGatewayReykjavikUniversity = new XroadConf({
 export const JudicialSystemServicePortal = new XroadConf({
   env: {
     XROAD_JUDICIAL_SYSTEM_SP_PATH: {
-      dev: 'IS-DEV/GOV/10014/Rettarvorslugatt-Private/judicial-system-mailbox-api',
+      dev: 'IS-DEV/GOV/10014/Judicial-Protected/judicial-system-mailbox-api',
       staging:
         'IS-TEST/GOV/10014/Rettarvorslugatt-Private/judicial-system-mailbox-api',
       prod: 'IS/GOV/5804170510/Rettarvorslugatt-Private/judicial-system-mailbox-api',
@@ -1182,6 +1199,26 @@ export const RecyclingFund = new XroadConf({
       staging:
         'IS-TEST/GOV/5308033680/Urvinnslusjodur-Protected/skilavottord-api',
       prod: 'IS/GOV/5308033680/Urvinnslusjodur-Protected/skilavottord-api',
+    },
+  },
+})
+
+export const FjarskiptastofaSelfAssessment = new XroadConf({
+  env: {
+    XROAD_FJARSKIPTASTOFA_SELF_ASSESSMENT_PATH: {
+      dev: 'IS-DEV/GOV/10100/Fjarskiptastofa-Protected/assessment-v1',
+      staging: 'IS-TEST/GOV/5703972499/Fjarskiptastofa-Protected/assessment-v1',
+      prod: 'IS/GOV/5703972499/Fjarskiptastofa-Protected/assessment-v1',
+    },
+  },
+})
+
+export const RVKFinancialAid = new XroadConf({
+  env: {
+    XROAD_RVK_VEITA_PATH: {
+      dev: 'IS-DEV/MUN/10025/rvik-veita-protected/veita-v1',
+      staging: 'IS-TEST/MUN/5302697609/rvik-veita-protected/veita-v1',
+      prod: 'IS/MUN/5302697609/rvik-veita-protected/veita-v1',
     },
   },
 })

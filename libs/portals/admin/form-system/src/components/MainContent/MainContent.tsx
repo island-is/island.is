@@ -7,7 +7,6 @@ import { SectionTypes } from '@island.is/form-system/enums'
 import { m } from '@island.is/form-system/ui'
 import {
   Box,
-  Button,
   Checkbox,
   GridColumn as Column,
   Input,
@@ -19,9 +18,13 @@ import {
 import { Dispatch, SetStateAction, useContext, useMemo, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { ControlContext } from '../../context/ControlContext'
+import { partiesStep } from '../../lib/utils/customSections'
+import { NavbarSelectStatus } from '../../lib/utils/interfaces'
+import { ApplicantLoginTabs } from './components/ApplicantLoginTabs/ApplicantLoginTabs'
 import { BaseSettings } from './components/BaseSettings/BaseSettings'
 import { Completed } from './components/Completed/Completed'
 import { FieldContent } from './components/FieldContent/FieldContent'
+import { ToggleConnection } from './components/FieldContent/components/FieldSettings/components/ToggleConnection'
 import { Lifetime } from './components/Lifetime/Lifetime'
 import { Payment } from './components/Payment/Payment'
 import { Premises } from './components/Premises/Premises'
@@ -32,11 +35,18 @@ import { Deadline } from './components/Deadline/Deadline'
 import * as styles from './MainContent.css'
 
 interface Props {
+  onPreviewScreen: () => void
   openPreview: boolean
   setOpenPreview: Dispatch<SetStateAction<boolean>>
+  enforcePreviewRestrictions?: boolean
 }
 
-export const MainContent = ({ openPreview, setOpenPreview }: Props) => {
+export const MainContent = ({
+  onPreviewScreen,
+  openPreview,
+  setOpenPreview,
+  enforcePreviewRestrictions,
+}: Props) => {
   const {
     control,
     controlDispatch,
@@ -49,6 +59,7 @@ export const MainContent = ({ openPreview, setOpenPreview }: Props) => {
   const { formatMessage } = useIntl()
   const [identifierEditingEnabled, setIdentifierEditingEnabled] =
     useState(false)
+  const [fieldPreviewEnabled, setFieldPreviewEnabled] = useState(false)
 
   const showIdentifier =
     form.submissionServiceUrl !== 'zendesk' && activeItem.type === 'Screen'
@@ -84,6 +95,8 @@ export const MainContent = ({ openPreview, setOpenPreview }: Props) => {
         <FieldContent
           identifierEditingEnabled={identifierEditingEnabled}
           setIdentifierEditingEnabled={setIdentifierEditingEnabled}
+          fieldPreviewEnabled={fieldPreviewEnabled}
+          setFieldPreviewEnabled={setFieldPreviewEnabled}
         />
       ) : activeItem.type === 'Section' &&
         (activeItem.data as FormSystemSection).id === 'BaseSettings' ? (
@@ -91,16 +104,17 @@ export const MainContent = ({ openPreview, setOpenPreview }: Props) => {
       ) : activeItem.type === 'Section' &&
         (activeItem.data as FormSystemSection).sectionType ===
           SectionTypes.PREMISES ? (
-        <Premises />
+        <Premises onPreview={onPreviewScreen} />
+      ) : activeItem.type === 'Section' &&
+        activeItem.data.id === partiesStep.id ? (
+        <ApplicantLoginTabs form={form} isReadOnly={isReadOnly} />
       ) : activeItem.type === 'Section' &&
         (activeItem.data as FormSystemSection).sectionType ===
           SectionTypes.PARTIES ? (
-        <RelevantParties />
-      ) : openPreview ? (
-        <PreviewStepOrGroup setOpenPreview={setOpenPreview} />
+        <RelevantParties onPreview={onPreviewScreen} />
       ) : (activeItem.data as FormSystemSection).sectionType ===
         SectionTypes.COMPLETED ? (
-        <Completed />
+        <Completed onPreview={onPreviewScreen} />
       ) : activeItem.type === 'Section' &&
         (activeItem.data as FormSystemSection).id === 'Urls' ? (
         <Urls />
@@ -257,6 +271,7 @@ export const MainContent = ({ openPreview, setOpenPreview }: Props) => {
                         <Box marginTop={2}>
                           <Checkbox
                             name="validate"
+                            disabled={isReadOnly}
                             label={formatMessage(m.screenValidate)}
                             checked={
                               (activeItem.data as FormSystemScreen)
@@ -272,6 +287,13 @@ export const MainContent = ({ openPreview, setOpenPreview }: Props) => {
                               })
                             }
                           />
+                          {activeScreen?.shouldValidate && (
+                            <Box marginTop={2}>
+                              <ToggleConnection
+                                status={NavbarSelectStatus.REQUEST_FIELDS}
+                              />
+                            </Box>
+                          )}
                         </Box>
                       )}
                       {showIdentifier && (
@@ -280,7 +302,7 @@ export const MainContent = ({ openPreview, setOpenPreview }: Props) => {
                             <ToggleSwitchCheckbox
                               className={styles.identifierToggle}
                               name="enableIdentifierEditing"
-                              label="Gera breytingu á identifier"
+                              label="Gera breytingu á identifier (má vera textastrengur)"
                               checked={identifierEditingEnabled}
                               disabled={isReadOnly}
                               onChange={setIdentifierEditingEnabled}
@@ -314,16 +336,13 @@ export const MainContent = ({ openPreview, setOpenPreview }: Props) => {
               </Row>
             </>
           )}
-          <Row>
-            <Column>
-              <Box marginTop={4}>
-                <Button variant="ghost" onClick={() => setOpenPreview(true)}>
-                  {formatMessage(m.preview)}
-                </Button>
-              </Box>
-            </Column>
-          </Row>
         </Stack>
+      )}
+      {openPreview && (
+        <PreviewStepOrGroup
+          setOpenPreview={setOpenPreview}
+          enforceRestrictions={enforcePreviewRestrictions}
+        />
       )}
     </Box>
   )

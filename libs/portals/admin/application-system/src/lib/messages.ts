@@ -1,14 +1,16 @@
 import { defineMessages } from 'react-intl'
 
+// Note that no translations exist for this namespace, thus no namespace exists in Contentful.
+// Default messages are displayed to users as is.
 export const m = defineMessages({
   // General
   applicationSystem: {
     id: 'admin-portal.application-system:name',
-    defaultMessage: 'Umsóknarkerfi',
+    defaultMessage: 'Umsóknakerfi',
   },
   applicationSystemDescription: {
     id: 'admin-portal.application-system:description',
-    defaultMessage: 'Tölfræðigögn og umsjá umsóknarkerfis',
+    defaultMessage: 'Tölfræðigögn og umsjá umsóknakerfis',
   },
   overview: {
     id: 'admin-portal.application-system:overview',
@@ -262,6 +264,59 @@ export const m = defineMessages({
     defaultMessage:
       'Þessi hluti umsóknarinnar inniheldur engin svæði sem hægt er að forskoða.',
   },
+  translationWorkspaceLoadFailedTitle: {
+    id: 'admin-portal.application-system:translationWorkspaceLoadFailedTitle',
+    defaultMessage: 'Ekki tókst að sækja þýðingasvæðið',
+  },
+  translationWorkspaceNotFound: {
+    id: 'admin-portal.application-system:translationWorkspaceNotFound',
+    defaultMessage: 'Þýðingasvæðið fannst ekki',
+  },
+  customFieldPreviewEyebrow: {
+    id: 'admin-portal.application-system:customFieldPreviewEyebrow',
+    defaultMessage: 'Forskoðun · {componentName}',
+  },
+  customFieldPreviewFailed: {
+    id: 'admin-portal.application-system:customFieldPreviewFailed',
+    defaultMessage: 'Ekki tókst að forskoða þennan reit með sýnigögnum.',
+  },
+  customFieldPreviewFailedNote: {
+    id: 'admin-portal.application-system:customFieldPreviewFailedNote',
+    defaultMessage:
+      'Þetta hefur ekki áhrif á textastrengina sjálfa, þeir eru áfram sýnilegir og breytanlegir hér til hægri.',
+  },
+  customFieldPreviewShowDetails: {
+    id: 'admin-portal.application-system:customFieldPreviewShowDetails',
+    defaultMessage: 'Sjá tæknilegar upplýsingar',
+  },
+  customFieldPreviewHideDetails: {
+    id: 'admin-portal.application-system:customFieldPreviewHideDetails',
+    defaultMessage: 'Fela tæknilegar upplýsingar',
+  },
+  translationsLoadFailedTitle: {
+    id: 'admin-portal.application-system:translationsLoadFailedTitle',
+    defaultMessage: 'Ekki tókst að sækja vistaða textastrengi',
+  },
+  translationsContentfulTokenRejected: {
+    id: 'admin-portal.application-system:translationsContentfulTokenRejected',
+    defaultMessage:
+      'Aðgangslykill að Contentful kann að vera ógildur. Hafðu samband við Stafrænt Ísland.',
+  },
+  translationsContentfulUnavailable: {
+    id: 'admin-portal.application-system:translationsContentfulUnavailable',
+    defaultMessage:
+      'Ekki tókst að ná sambandi við Contentful, reyndu aftur síðar.',
+  },
+  translationsLoadFailedFallback: {
+    id: 'admin-portal.application-system:translationsLoadFailedFallback',
+    defaultMessage:
+      'Reitirnir sýna sjálfgefna texta og vistun breytinga kann að vera óvirk.',
+  },
+  translationsNamespaceNotExtracted: {
+    id: 'admin-portal.application-system:translationsNamespaceNotExtracted',
+    defaultMessage:
+      'Þetta þýðingasvæði hefur ekki verið sett upp í Contentful. Hafðu samband við Stafrænt Ísland.',
+  },
   translationWorkspacePanelOpen: {
     id: 'admin-portal.application-system:translationWorkspacePanelOpen',
     defaultMessage: 'Opna þýðingaborð',
@@ -310,6 +365,28 @@ export const m = defineMessages({
     id: 'admin-portal.application-system:translationSaveFailed',
     defaultMessage: 'Ekki tókst að vista. {detail}',
   },
+  translationSaveBlockedLoadFailed: {
+    id: 'admin-portal.application-system:translationSaveBlockedLoadFailed',
+    defaultMessage:
+      'Vistaðir textastrengir voru ekki sóttir og því er ekki hægt að vista breytingar.',
+  },
+  translationSaveNoData: {
+    id: 'admin-portal.application-system:translationSaveNoData',
+    defaultMessage: 'Engin gögn komu til baka frá vefþjónustu.',
+  },
+  translationSaveAccessForbidden: {
+    id: 'admin-portal.application-system:translationSaveAccessForbidden',
+    defaultMessage: 'Þú hefur ekki aðgang að því að breyta þessum þýðingum.',
+  },
+  translationWritesDisabled: {
+    id: 'admin-portal.application-system:translationWritesDisabled',
+    defaultMessage: 'Lokað er fyrir breytingar á textastrengjum umsókna.',
+  },
+  sharedTranslationSpacesLoadFailed: {
+    id: 'admin-portal.application-system:sharedTranslationSpacesLoadFailed',
+    defaultMessage:
+      'Ekki tókst að sækja sameiginleg þýðingasvæði, reyndu aftur síðar.',
+  },
   translationValidationErrors: {
     id: 'admin-portal.application-system:translationValidationErrors',
     defaultMessage: 'Villumeldingar',
@@ -326,6 +403,10 @@ export const m = defineMessages({
     id: 'admin-portal.application-system:translationGoogleTranslateAllTooltip',
     defaultMessage:
       'Þýðingar gerðar með Google Translate geta verið ófullkomnar og þarf að yfirfara þær',
+  },
+  translationGoogleTranslateFailed: {
+    id: 'admin-portal.application-system:translationGoogleTranslateFailed',
+    defaultMessage: 'Ekki tókst að þýða með Google',
   },
   translationStringsScopeScreen: {
     id: 'admin-portal.application-system:translationStringsScopeScreen',
@@ -605,11 +686,27 @@ export const m = defineMessages({
   },
   translationPublishedByLabel: {
     id: 'admin-portal.application-system:translationPublishedByLabel',
-    defaultMessage: 'Kennitala: {nationalId}',
+    defaultMessage: 'Útgefandi: {name}',
   },
-  translationActorLabel: {
-    id: 'admin-portal.application-system:translationActorLabel',
-    defaultMessage: 'Umboðsaðili: {actorNationalId}',
+  translationOnBehalfOfLabel: {
+    id: 'admin-portal.application-system:translationOnBehalfOfLabel',
+    defaultMessage: 'Fyrir hönd: {name}',
+  },
+  translationRolledBackToLabel: {
+    id: 'admin-portal.application-system:translationRolledBackToLabel',
+    defaultMessage: 'Endurheimt útgáfa frá {date}',
+  },
+  translationPublisherNameUnavailableLabel: {
+    id: 'admin-portal.application-system:translationPublisherNameUnavailableLabel',
+    defaultMessage: 'Nafn útgefanda ekki fáanlegt',
+  },
+  translationPublishHistoryShowMore: {
+    id: 'admin-portal.application-system:translationPublishHistoryShowMore',
+    defaultMessage: 'Sýna fleiri',
+  },
+  translationPublishedByUnknownLabel: {
+    id: 'admin-portal.application-system:translationPublishedByUnknownLabel',
+    defaultMessage: 'Nafn útgefanda ekki skráð',
   },
   translationWorkspaceOverviewPreviewHint: {
     id: 'admin-portal.application-system:translationWorkspaceOverviewPreviewHint',
@@ -654,10 +751,10 @@ export const m = defineMessages({
   },
   originFormSystem: {
     id: 'admin-portal.application-system:originFormSystem',
-    defaultMessage: 'Umsóknarsmiður',
+    defaultMessage: 'Umsóknasmiður',
   },
   originApplicationSystem: {
     id: 'admin-portal.application-system:originApplicationSystem',
-    defaultMessage: 'Umsóknarkerfi',
+    defaultMessage: 'Umsóknakerfi',
   },
 })

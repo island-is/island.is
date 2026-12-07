@@ -5,7 +5,11 @@ import {
 } from '@island.is/judicial-system/types'
 
 import { verifyGuards } from '../../../../test'
-import { CaseTypeGuard, CaseWriteGuard } from '../../../case'
+import {
+  CaseTypeGuard,
+  CaseWriteGuard,
+  LimitedAccessCaseExistsForUpdateGuard,
+} from '../../../case'
 import { CaseFileExistsGuard } from '../../guards/caseFileExists.guard'
 import { DeleteAppealCaseFileGuard } from '../../guards/deleteAppealCaseFile.guard'
 import { LimitedAccessDeleteCaseFileGuard } from '../../guards/limitedAccessDeleteCaseFile.guard'
@@ -16,6 +20,7 @@ describe('LimitedAccessFileController - Delete case file guards', () => {
     LimitedAccessFileController,
     'deleteCaseFile',
     [
+      LimitedAccessCaseExistsForUpdateGuard,
       CaseTypeGuard,
       CaseWriteGuard,
       CaseFileExistsGuard,

@@ -27,6 +27,9 @@ import {
   getSelectedContract,
   getSelectedLandlordForPayment,
 } from './rentalAgreementUtils'
+import { isExemptionRequested } from './utils'
+import { getAssigneeSubmittableExemptionReason } from './conditions'
+import { getExemptionReasonLabel } from './exemptionOptions'
 
 const formatBankAccount = (
   bankAccount:
@@ -149,12 +152,7 @@ export const exemptionSectionOverviewItems = (
   _locale?: Locale,
 ): Array<KeyValueItem> => {
   const exemptionReason = getValueViaPath<string>(answers, 'exemptionReason')
-  const exemptionCheckbox = getValueViaPath<string[]>(
-    answers,
-    'exemptionCheckbox',
-  )
-  const hasExemption =
-    Array.isArray(exemptionCheckbox) && exemptionCheckbox.includes('yes')
+  const hasExemption = isExemptionRequested(answers)
 
   if (!hasExemption || !exemptionReason) {
     return [
@@ -166,55 +164,15 @@ export const exemptionSectionOverviewItems = (
     ]
   }
 
-  const reasonLabels: Record<
-    string,
-    typeof m.draftMessages.exemptionSection['checkboxLabelStudies']
-  > = {
-    studies: m.draftMessages.exemptionSection.checkboxLabelStudies,
-    health: m.draftMessages.exemptionSection.checkboxLabelHealth,
-    housing: m.draftMessages.exemptionSection.checkboxLabelHousing,
-    work: m.draftMessages.exemptionSection.checkboxLabelWork,
-  }
-
   const items: Array<KeyValueItem> = [
     {
       width: 'full',
       keyText: m.draftMessages.overviewSection.exemptionReason,
-      valueText: reasonLabels[exemptionReason] ?? exemptionReason,
+      valueText: getExemptionReasonLabel(exemptionReason),
     },
   ]
 
   return items
-}
-
-export const exemptionSectionOverviewAttachments = (
-  answers: FormValue,
-  _externalData: ExternalData,
-): Array<AttachmentItem> => {
-  const exemptionReason = getValueViaPath<string>(answers, 'exemptionReason')
-  const exemptionCheckbox = getValueViaPath<string[]>(
-    answers,
-    'exemptionCheckbox',
-  )
-  const hasExemption =
-    Array.isArray(exemptionCheckbox) && exemptionCheckbox.includes('yes')
-
-  if (!hasExemption || !exemptionReason || exemptionReason === 'housing') {
-    return []
-  }
-
-  const files = getValueViaPath<Array<{ key: string; name: string }>>(
-    answers,
-    `exemptionDocuments.${exemptionReason}`,
-  )
-
-  if (!Array.isArray(files) || files.length === 0) return []
-
-  return files.map((file) => ({
-    width: 'full' as const,
-    fileName: file.name,
-    fileType: file.name?.split('.').pop(),
-  }))
 }
 
 type HouseholdMember = {
@@ -1164,6 +1122,27 @@ export const assigneeAddressMatchOverviewItems = (
     externalData,
     userNationalId,
   )
+
+  // Same rule as the submit mapper: an exemption only counts while the address mismatches.
+  const reason = getAssigneeSubmittableExemptionReason(
+    answers,
+    externalData,
+    userNationalId,
+  )
+  if (reason) {
+    return [
+      {
+        width: 'full',
+        keyText: m.assigneeDraftOverview.addressMatchStatus,
+        valueText: m.assigneeDraftOverview.no,
+      },
+      {
+        width: 'full',
+        keyText: m.draftMessages.overviewSection.exemptionReason,
+        valueText: getExemptionReasonLabel(reason),
+      },
+    ]
+  }
 
   return [
     {

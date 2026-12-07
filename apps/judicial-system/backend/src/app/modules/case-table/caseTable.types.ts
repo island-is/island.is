@@ -1,10 +1,18 @@
-import { WhereOptions } from 'sequelize'
+import { Model, ModelStatic, WhereOptions } from 'sequelize'
 
-import { DefendantEventType } from '@island.is/judicial-system/types'
+import {
+  AppealCaseState,
+  DefendantEventType,
+} from '@island.is/judicial-system/types'
 
 import {
   AppealCase,
+  AppealCaseJudge,
+  AppealCourtSession,
   AppealEventLog,
+  AppealStatementDeadline,
+  AppealSummons,
+  AppealVerdict,
   Case,
   CaseFile,
   CivilClaimant,
@@ -34,28 +42,52 @@ export type ObjectKeys<T> = Extract<
 
 type SortDir = 'ASC' | 'DESC'
 
-export type CaseIncludes = Partial<{
-  [K in ObjectKeys<Case>]: {
-    attributes: (keyof DefinedObject<Case[K]>)[]
-    required?: boolean
-    where?: WhereOptions
-    includes?: Partial<{
-      [K2 in ObjectKeys<DefinedObject<Case[K]>>]: {
-        attributes: (keyof DefinedObject<DefinedObject<Case[K]>[K2]>)[]
-        required?: boolean
-        where?: WhereOptions
-      }
-    }>
-  }
+// One association in an include declaration: the attributes to read off it and
+// the associations to follow from it. The shape is the same at every depth, so
+// a column declares exactly the path its value needs and nothing else - the
+// presiding judge's initials are appealCase.appealJudges.user.name, declared as
+// such - and the model maps below stay flat.
+export type IncludeNode<T> = {
+  attributes: (keyof T)[]
+  required?: boolean
+  where?: WhereOptions
+  includes?: IncludesOf<T>
+}
+
+export type IncludesOf<T> = Partial<{
+  [K in ObjectKeys<T>]: IncludeNode<DefinedObject<T[K]>>
 }>
+
+export type CaseIncludes = IncludesOf<Case>
+
+// The same tree without the model types, for the code that copies, merges and
+// builds include trees without knowing which model it is at.
+export type IncludeTreeNode = {
+  attributes: string[]
+  required?: boolean
+  where?: WhereOptions
+  includes?: IncludeTree
+}
+
+export type IncludeTree = Partial<Record<string, IncludeTreeNode>>
 
 type ModelCtor<T> = new (...args: never[]) => T
 
+// Everything a join of one alias needs that the declaration does not say: the
+// model, whether Sequelize fetches it in a query of its own, and its order.
 type ModelDef<M extends ModelCtor<unknown>> = {
   model: M
   separate: boolean
-  order?: [[keyof DefinedObject<InstanceType<M>>, SortDir]]
+  order?: [[Extract<keyof DefinedObject<InstanceType<M>>, string>, SortDir]]
 }
+
+export type AnyModelDef = {
+  model: ModelStatic<Model>
+  separate: boolean
+  order?: [[string, SortDir]]
+}
+
+export type ModelMap = Partial<Record<string, AnyModelDef>>
 
 export const modelMap: {
   dateLogs: ModelDef<typeof DateLog>
@@ -65,6 +97,7 @@ export const modelMap: {
   indictmentReviewer: ModelDef<typeof User>
   judge: ModelDef<typeof User>
   prosecutor: ModelDef<typeof User>
+  appealProsecutor: ModelDef<typeof User>
   registrar: ModelDef<typeof User>
   appealCase: ModelDef<typeof AppealCase>
   verdictAppealCase: ModelDef<typeof AppealCase>
@@ -82,6 +115,7 @@ export const modelMap: {
   indictmentReviewer: { model: User, separate: false },
   judge: { model: User, separate: false },
   prosecutor: { model: User, separate: false },
+  appealProsecutor: { model: User, separate: false },
   registrar: { model: User, separate: false },
   appealCase: { model: AppealCase, separate: false },
   verdictAppealCase: { model: AppealCase, separate: false },
@@ -90,20 +124,49 @@ export const modelMap: {
 }
 
 export const subModelMap: {
-  appealJudge1: ModelDef<typeof User>
+  appealJudges: ModelDef<typeof AppealCaseJudge>
   appealEventLogs: ModelDef<typeof AppealEventLog>
+  sentAppealSummonses: ModelDef<typeof AppealSummons>
+  courtSessions: ModelDef<typeof AppealCourtSession>
+  statementDeadlines: ModelDef<typeof AppealStatementDeadline>
   eventLogs: ModelDef<typeof DefendantEventLog>
   rulingFile: ModelDef<typeof CaseFile>
   subpoenas: ModelDef<typeof Subpoena>
   verdicts: ModelDef<typeof Verdict>
+  appealVerdicts: ModelDef<typeof AppealVerdict>
 } = {
-  appealJudge1: { model: User, separate: false },
+  appealJudges: {
+    model: AppealCaseJudge,
+    separate: true,
+    order: [['displayOrder', 'ASC']],
+  },
   appealEventLogs: { model: AppealEventLog, separate: true },
+  sentAppealSummonses: { model: AppealSummons, separate: true },
+  courtSessions: { model: AppealCourtSession, separate: true },
+  statementDeadlines: { model: AppealStatementDeadline, separate: true },
   eventLogs: { model: DefendantEventLog, separate: true },
   rulingFile: { model: CaseFile, separate: false },
   subpoenas: { model: Subpoena, separate: false, order: [['created', 'DESC']] },
   verdicts: { model: Verdict, separate: false, order: [['created', 'DESC']] },
+  appealVerdicts: { model: AppealVerdict, separate: false },
 }
+
+export const subSubModelMap: {
+  user: ModelDef<typeof User>
+} = {
+  user: { model: User, separate: false },
+}
+
+// The model definitions by depth in an include declaration: the case's own
+// associations, those of the models they reach, and those one level further.
+// Building an include tree walks a declaration down this list, so an
+// association deeper than the maps go is a declaration error, not a silent
+// missing join.
+export const modelMapsByDepth: ModelMap[] = [
+  modelMap,
+  subModelMap,
+  subSubModelMap,
+]
 
 /**
  * A case as a case table row sees it.
@@ -128,12 +191,31 @@ export type CaseTableRowCase = Omit<
   'appealCase' | 'rulingOrderAppealCases' | 'verdictAppealCase'
 > & {
   appeal?: AppealCase | null
+  // Which association `appeal` was taken from. The appeal itself cannot be
+  // asked: its type is only on the row if some column happened to fetch it, and
+  // what depends on this - whether the list may offer to withdraw the appeal -
+  // must not hinge on a column. Every row built here carries it; it is optional
+  // only so that a bare case can still stand in for a row where nothing reads
+  // the appeal.
+  appealSource?: RowAppealSource
+  // The verdict appeal the court of appeals has completed, wherever a column
+  // fetched the verdict appeal and its state. Beside `appeal` rather than in
+  // it: such a row is about the case again, not about the appeal, so it opens
+  // and acts as any other row of its list does - the appeal is only there to be
+  // read.
+  completedVerdictAppeal?: AppealCase | null
+  // The case's verdict appeal, on a list of cases whose verdict is under
+  // appeal. Beside `appeal` for the same reason: the row is about the case.
+  verdictAppeal?: AppealCase | null
 }
 
 export type CaseWhereOptions = {
   includes?: CaseIncludes
   where: WhereOptions
   displayCases?: (cases: Case[]) => CaseTableRowCase[]
+  // What "my cases" means on this list, where the general rule - the user's
+  // role on the case as it went through the district court - is not it.
+  isMyCase?: (theCase: CaseTableRowCase) => boolean
 }
 
 // Which association the row's appeal comes from, named as fields of Case so a
@@ -146,6 +228,12 @@ type RowAppealSource = keyof Pick<Case, 'appealCase' | 'verdictAppealCase'>
 // names. It defaults to the case-level appeal, which is what a list that says
 // nothing means; a list about another proceeding says which, rather than
 // building a row and overwriting it.
+//
+// `completedVerdictAppeal` is the verdict appeal when its fetched state is
+// completed, and is decided here and nowhere else, so nothing that reads the
+// row has to trust how a list joined the association. A row whose appeal state
+// was never fetched gets none: the column that reads it asks for the state
+// itself.
 const toRow = (
   c: Case,
   appealFrom: RowAppealSource = 'appealCase',
@@ -158,7 +246,15 @@ const toRow = (
     ...rest
   } = json
 
-  return { ...rest, appeal: json[appealFrom] } as CaseTableRowCase
+  return {
+    ...rest,
+    appeal: json[appealFrom],
+    appealSource: appealFrom,
+    completedVerdictAppeal:
+      json.verdictAppealCase?.appealState === AppealCaseState.COMPLETED
+        ? json.verdictAppealCase
+        : undefined,
+  } as CaseTableRowCase
 }
 
 /**
@@ -245,13 +341,28 @@ export const mergeAccessIncludes = (
  * where they stay for the lifetime of the process - so what one list fetches
  * comes to depend on which lists were requested before it.
  *
- * The nested level is copied too. An access include carries no nested includes
- * today, but a generator include does, and both go through the same merge.
+ * Every nested level is copied too. An access include carries no nested
+ * includes today, but a generator include does, and both go through the same
+ * merge.
  *
  * `where` is shared, not copied. Nothing merges into it - it is read straight
  * through to Sequelize - and copying it would mean walking the operator symbols
  * a where clause is built from.
  */
+export const copyIncludeNode = (node: IncludeTreeNode): IncludeTreeNode => {
+  const copy: IncludeTreeNode = { ...node, attributes: [...node.attributes] }
+
+  if (node.includes) {
+    copy.includes = Object.fromEntries(
+      Object.entries(node.includes).flatMap(([key, value]) =>
+        value ? [[key, copyIncludeNode(value)]] : [],
+      ),
+    )
+  }
+
+  return copy
+}
+
 export const copyIncludeInto = <K extends keyof CaseIncludes>(
   target: CaseIncludes,
   source: CaseIncludes,
@@ -263,49 +374,47 @@ export const copyIncludeInto = <K extends keyof CaseIncludes>(
     return
   }
 
-  const copy = { ...value, attributes: [...value.attributes] }
+  target[key] = copyIncludeNode(value as IncludeTreeNode) as CaseIncludes[K]
+}
 
-  if (copy.includes) {
-    const nested = { ...copy.includes }
+const expandCaseWithDefendants = (c: Case): CaseTableRowCase[] => {
+  const jsonCase = toRow(c)
 
-    for (const nestedKey of Object.keys(nested) as Array<keyof typeof nested>) {
-      const nestedValue = nested[nestedKey]
-
-      if (!nestedValue) {
-        continue
-      }
-
-      nested[nestedKey] = {
-        ...nestedValue,
-        attributes: [...nestedValue.attributes],
-      }
-    }
-
-    copy.includes = nested
-  }
-
-  target[key] = copy
+  return (c.defendants ?? [])
+    .filter(
+      // Defendants whose indictment was cancelled or dismissed (completed for
+      // some) do not receive a verdict or a review decision, so they should
+      // not get their own row in these per-defendant case tables.
+      (d) =>
+        !DefendantEventLog.getEventLogByEventType(
+          [
+            DefendantEventType.INDICTMENT_CANCELLED,
+            DefendantEventType.INDICTMENT_DISMISSED,
+          ],
+          d.eventLogs,
+        ),
+    )
+    .map((d) => ({ ...jsonCase, defendants: [d] }))
 }
 
 export const expandCasesWithDefendants = (cs: Case[]): CaseTableRowCase[] =>
-  cs.flatMap((c) => {
-    const jsonCase = toRow(c)
+  cs.flatMap(expandCaseWithDefendants)
 
-    return (c.defendants ?? [])
-      .filter(
-        // Defendants whose indictment was cancelled or dismissed (completed for
-        // some) do not receive a verdict or a review decision, so they should
-        // not get their own row in these per-defendant case tables.
-        (d) =>
-          !DefendantEventLog.getEventLogByEventType(
-            [
-              DefendantEventType.INDICTMENT_CANCELLED,
-              DefendantEventType.INDICTMENT_DISMISSED,
-            ],
-            d.eventLogs,
-          ),
-      )
-      .map((d) => ({ ...jsonCase, defendants: [d] }))
+/**
+/**
+ * One row per defendant, each carrying the case's verdict appeal if it has
+ * one, whatever its state.
+ */
+export const expandCasesWithDefendantsUnderVerdictAppeal = (
+  cs: Case[],
+): CaseTableRowCase[] =>
+  cs.flatMap((c) => {
+    const verdictAppeal = c.verdictAppealCase?.toJSON()
+
+    return expandCaseWithDefendants(c).map((row) => ({
+      ...row,
+      verdictAppeal,
+    }))
   })
 
 /**
@@ -329,6 +438,23 @@ export const presentVerdictAppealAsRowAppeal = (
   cs: Case[],
 ): CaseTableRowCase[] => cs.map((c) => toRow(c, 'verdictAppealCase'))
 
+/**
+ * Presents the verdict appeal as the row's appeal where the case has one, and
+ * the case-level appeal otherwise.
+ *
+ * For a list of concluded indictments, which holds both kinds: a dismissal may
+ * have been appealed as a ruling, a judgment as a verdict. A case can carry
+ * both - a dismissal repealed on appeal goes back to the district court and
+ * may end in a judgment that is appealed in turn - and then the verdict appeal
+ * is the later proceeding and the one the row is about.
+ */
+export const presentLatestCaseAppealAsRowAppeal = (
+  cs: Case[],
+): CaseTableRowCase[] =>
+  cs.map((c) =>
+    toRow(c, c.verdictAppealCase ? 'verdictAppealCase' : 'appealCase'),
+  )
+
 // Emits one synthetic case per qualifying appeal — the case-level appeal in
 // `appealCase` (when present) and each entry in `rulingOrderAppealCases`. Each
 // emitted case has the relevant appeal slotted into `appealCase`, so cell
@@ -343,6 +469,8 @@ export const expandCasesWithAppeals = (cs: Case[]): CaseTableRowCase[] =>
       (rulingOrderAppeal: AppealCase) => ({
         ...row,
         appeal: rulingOrderAppeal,
+        // Neither of the case's single appeals, so the row names no source.
+        appealSource: undefined,
       }),
     )
 
