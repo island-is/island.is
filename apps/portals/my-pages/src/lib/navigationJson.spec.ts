@@ -237,7 +237,7 @@ describe('buildNavigationJson', () => {
     ])
   })
 
-  it('sets navHide from a route only when every audience that routes the path hides it', async () => {
+  it('sets navHide only when every audience that routes the path hides it, and leaves hiding audiences out of audience', async () => {
     const result = await build(
       [
         mod([page('/hidden', { navHide: true })], {
@@ -253,8 +253,8 @@ describe('buildNavigationJson', () => {
       ],
     )
     expect(result.children).toEqual([
-      { name: 'Hidden', path: '/hidden', audience: ['person'], navHide: true },
-      { name: 'Split', path: '/split', audience: everyone },
+      { name: 'Hidden', path: '/hidden', navHide: true },
+      { name: 'Split', path: '/split', audience: ['company'] },
     ])
   })
 

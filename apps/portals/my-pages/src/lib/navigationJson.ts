@@ -208,6 +208,9 @@ const toItem = (
       (audience) => routing.get(audience)?.hidden.has(item.path ?? '') === true,
     )
   const navHide = routeHidden ? true : item.navHide
+  const audience = routedFor.filter(
+    (a) => routing.get(a)?.hidden.has(item.path ?? '') !== true,
+  )
   const keep =
     root || routed || item.systemRoute === true || (children?.length ?? 0) > 0
   if (!keep) return undefined
@@ -234,7 +237,7 @@ const toItem = (
     ...(navHide !== undefined && { navHide }),
     ...(item.external !== undefined && { external: item.external }),
     ...(featureFlags.length > 0 && { featureFlags }),
-    ...(routedFor.length > 0 && { audience: routedFor }),
+    ...(audience.length > 0 && { audience }),
     ...(children !== undefined && { children }),
   }
 }
