@@ -283,4 +283,25 @@ describe('buildNavigationJson', () => {
       },
     ])
   })
+
+  it("hides a nested route by its top-level route's navHide, not its own", async () => {
+    const result = await build(
+      [
+        mod([
+          page('/hidden', { navHide: true, children: [page('/hidden/child')] }),
+          page('/shown', {
+            children: [page('/shown/child', { navHide: true })],
+          }),
+        ]),
+      ],
+      [
+        { name: 'HiddenChild', path: '/hidden/child' },
+        { name: 'ShownChild', path: '/shown/child' },
+      ],
+    )
+    expect(result.children).toEqual([
+      { name: 'HiddenChild', path: '/hidden/child', navHide: true },
+      { name: 'ShownChild', path: '/shown/child', audience: everyone },
+    ])
+  })
 })

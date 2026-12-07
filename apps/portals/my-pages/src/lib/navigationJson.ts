@@ -96,10 +96,12 @@ const flagClient = (
 const collectPaths = (
   routes: PortalRoute[],
   into: Map<string, boolean>,
+  containerHidden?: boolean,
 ): Map<string, boolean> => {
   for (const route of routes) {
-    if (!into.has(route.path)) into.set(route.path, route.navHide === true)
-    collectPaths(route.children ?? [], into)
+    const hidden = containerHidden ?? route.navHide === true
+    if (!into.has(route.path)) into.set(route.path, hidden)
+    collectPaths(route.children ?? [], into, hidden)
   }
   return into
 }
