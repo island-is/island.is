@@ -106,9 +106,19 @@ export class DeviceRegistrationsService {
           lock: transaction.LOCK.UPDATE,
         })
 
-        const registration = existing
-          ? await existing.update(values, { transaction })
-          : await this.deviceRegistrationModel.create(values, { transaction })
+        // Another install gets a new id, so removing the old one by a stale id can't remove it.
+        if (
+          existing &&
+          existing.installKeyThumbprint !== input.installKeyThumbprint
+        ) {
+          await existing.destroy({ transaction })
+        }
+
+        const registration =
+          existing &&
+          existing.installKeyThumbprint === input.installKeyThumbprint
+            ? await existing.update(values, { transaction })
+            : await this.deviceRegistrationModel.create(values, { transaction })
 
         return registration.toDto()
       },

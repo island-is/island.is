@@ -19,7 +19,7 @@ import { AppLoginService } from '../services/appLogin.service'
 export class AppLoginResolver {
   constructor(private readonly appLoginService: AppLoginService) {}
 
-  @Query(() => [AppLogin], { name: 'authAppLogins' })
+  @Query(() => [AppLogin], { name: 'authAppLogins', nullable: true })
   getAppLogins(@CurrentUser() user: User): Promise<AppLogin[]> {
     return this.appLoginService.getAppLogins(user)
   }

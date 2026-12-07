@@ -16,7 +16,7 @@ import {
   useRevokeAuthAppLoginMutation,
 } from './RegisteredDevice.generated'
 
-type Device = GetAuthAppLoginsQuery['authAppLogins'][number]
+type Device = NonNullable<GetAuthAppLoginsQuery['authAppLogins']>[number]
 
 /** Only for the person's own session: their devices are not shown while acting for someone. */
 export const useShowRegisteredDevice = () => {
@@ -45,13 +45,14 @@ export const RegisteredDevice = () => {
 
   const remove = async () => {
     if (!toRemove) return
+    const { id } = toRemove
     try {
-      await revoke({ variables: { id: toRemove.id } })
+      await revoke({ variables: { id } })
       toast.success(formatMessage(mRegisteredDevice.removed))
     } catch {
       toast.error(formatMessage(mRegisteredDevice.removeError))
     }
-    setToRemove(undefined)
+    setToRemove((current) => (current?.id === id ? undefined : current))
     refetch()
   }
 
