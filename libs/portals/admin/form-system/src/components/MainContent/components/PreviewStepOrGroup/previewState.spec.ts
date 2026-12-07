@@ -14,8 +14,12 @@ import {
   updateRestrictedPreview,
 } from './previewState'
 import { getHiddenMultisetFieldIds } from '@island.is/form-system/shared'
+import { hasFieldValueError } from '@island.is/form-system/ui'
 
 jest.mock('@island.is/form-system/ui', () => ({
+  hasFieldValueError: jest.requireActual(
+    '../../../../../../../form-system/ui-components/src/lib/hasFieldValueError',
+  ).hasFieldValueError,
   getPreviewPopulatedField: jest.requireActual(
     '../../../../../../../form-system/ui-components/src/lib/previewMockData',
   ).getPreviewPopulatedField,
@@ -255,10 +259,63 @@ it('does not mock unsupported asset types or repeating multiset fields', () => {
     screens: [{ id: 'first', sectionId: 'input', isMulti: true }],
     fields,
   })
-  expect(state.fields).toEqual(fields)
   expect(state.fields[0]).toBe(fields[0])
-  expect(state.fields[1]).toBe(fields[1])
+  expect(state.fields[1]).toEqual({
+    ...fields[1],
+    fieldSettings: { shouldPopulate: false },
+  })
+  expect(fields[1].fieldSettings.shouldPopulate).toBe(true)
 })
+
+it.each([
+  ['zendesk', false, false, false],
+  ['/service', true, true, false],
+  ['/service', true, false, true],
+  ['/service', false, true, true],
+] as const)(
+  'validates preview radio answers in effective population mode for %s, multi=%s, multiset=%s',
+  (submissionServiceUrl, isMulti, isPartOfMultiset, populationActive) => {
+    const field = {
+      id: 'radio',
+      screenId: 'first',
+      name: { is: 'Radio' },
+      fieldType: FieldTypesEnum.RADIO_BUTTONS,
+      isRequired: true,
+      isPartOfMultiset,
+      fieldSettings: { shouldPopulate: true },
+      list: [{ id: 'configured', label: { is: 'Configured option' } }],
+      values: [{ json: { label: { is: 'Configured option' } } }],
+    }
+    const { fields } = createPreviewState({
+      ...form,
+      submissionServiceUrl,
+      screens: [{ id: 'first', sectionId: 'input', isMulti }],
+      fields: [field],
+    })
+    expect(fields[0].fieldSettings?.shouldPopulate).toBe(populationActive)
+    expect(
+      hasFieldValueError({
+        ...fields[0],
+        values: [{ json: { label: { is: 'Configured option' } } }],
+      }),
+    ).toBe(populationActive)
+    expect(
+      hasFieldValueError({
+        ...fields[0],
+        values: [
+          {
+            json: {
+              value: 'provider-option',
+              label: { en: 'Provider option' },
+            },
+          },
+        ],
+      }),
+    ).toBe(!populationActive)
+    if (!populationActive) expect(fields[0].values).toEqual(field.values)
+    expect(field.fieldSettings.shouldPopulate).toBe(true)
+  },
+)
 
 it('initializes vehicle previews without overwriting saved vehicle answers', () => {
   const fields = [false, true].map((isDropdown) => ({

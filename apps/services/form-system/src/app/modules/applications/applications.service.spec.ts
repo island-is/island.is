@@ -373,7 +373,6 @@ describe('ApplicationsService POPULATE', () => {
   it.each([
     [FieldTypesEnum.NATIONAL_ID, 0],
     [FieldTypesEnum.NATIONAL_ID, 1],
-    [FieldTypesEnum.ASSETS, 0],
     [FieldTypesEnum.ASSETS, 1],
   ] as const)(
     'removes surplus cleared %s rows when the provider returns %s entries',
@@ -458,6 +457,60 @@ describe('ApplicationsService POPULATE', () => {
       expect(rows).toHaveLength(2)
       expect(destroy).not.toHaveBeenCalled()
       expect(sendNotification).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([0, 1, 2])(
+    'returns one editable vehicle row with a persisted ID after an empty population (existing rows: %s)',
+    async (count) => {
+      const { run, rows, create, transaction } = setup(
+        { items: [] },
+        FieldTypesEnum.ASSETS,
+        ApplicantTypesEnum.INDIVIDUAL,
+        false,
+        AssetTypes.VEHICLE,
+      )
+      const existing = Array.from({ length: count }, (_, order) => {
+        const row = {
+          id: `existing-${order}`,
+          order,
+          json: { registrationNumber: '', model: '' },
+          displayMetadata: {},
+        }
+        return Object.assign(row, {
+          update: jest.fn(async (changes: Partial<typeof row>) =>
+            Object.assign(row, changes),
+          ),
+          destroy: jest.fn(async () => {
+            rows.splice(rows.indexOf(row), 1)
+          }),
+        })
+      })
+      rows.push(...existing)
+      const response = await run()
+      const values = response.screen?.fields?.[0]?.values
+      expect(values).toEqual([
+        {
+          id: count ? existing[0].id : 'row-0',
+          order: 0,
+          json: {},
+          displayMetadata: {},
+        },
+      ])
+      expect(rows).toHaveLength(1)
+      expect(create).toHaveBeenCalledTimes(count ? 0 : 1)
+      if (count) {
+        expect(existing[0].destroy).not.toHaveBeenCalled()
+        expect(existing[0].update).toHaveBeenCalledWith(
+          { order: 0, json: {}, displayMetadata: {} },
+          { transaction },
+        )
+      }
+      existing
+        .slice(1)
+        .forEach((row) =>
+          expect(row.destroy).toHaveBeenCalledWith({ transaction }),
+        )
     },
   )
 

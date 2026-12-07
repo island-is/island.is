@@ -2077,6 +2077,9 @@ export class ApplicationsService {
             : value,
         displayMetadata,
       }))
+      if (!entries.length && isVehicleField(field)) {
+        entries.push({ json: {}, displayMetadata: {} })
+      }
 
       const draft = await this.applicationModel.findByPk(application.id, {
         transaction,
@@ -2088,9 +2091,7 @@ export class ApplicationsService {
       rows = await loadValues(true)
       if (
         hasSavedValues(rows) ||
-        (!entries.length &&
-          field.fieldType !== FieldTypesEnum.NATIONAL_ID &&
-          !isVehicleField(field))
+        (!entries.length && field.fieldType !== FieldTypesEnum.NATIONAL_ID)
       ) {
         return rows
       }

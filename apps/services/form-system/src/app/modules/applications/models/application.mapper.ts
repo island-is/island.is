@@ -162,7 +162,12 @@ export class ApplicationMapper {
                   isPartOfMultiset: field.isPartOfMultiset,
                   fieldType: field.fieldType,
                   isRequired: field.isRequired,
-                  fieldSettings: field.fieldSettings,
+                  fieldSettings:
+                    field.fieldSettings?.shouldPopulate &&
+                    (form.submissionServiceUrl === 'zendesk' ||
+                      (screen.isMulti && field.isPartOfMultiset))
+                      ? { ...field.fieldSettings, shouldPopulate: false }
+                      : field.fieldSettings,
                   isHidden:
                     hideScreenChildren || this.isHidden(field.id, dependencies),
                   list: field.list?.map((list) => {

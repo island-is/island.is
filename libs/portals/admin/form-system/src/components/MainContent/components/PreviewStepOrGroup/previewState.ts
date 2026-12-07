@@ -104,13 +104,18 @@ export const createPreviewState = (form: FormSystemForm): PreviewState => ({
   fields: (form.fields ?? [])
     .filter((field): field is FormSystemField => !!field)
     .map((field) =>
-      form.screens?.some(
-        (screen) =>
-          screen?.id === field.screenId &&
-          screen.isMulti &&
-          field.isPartOfMultiset,
-      )
-        ? field
+      field.fieldSettings?.shouldPopulate &&
+      (form.submissionServiceUrl === 'zendesk' ||
+        form.screens?.some(
+          (screen) =>
+            screen?.id === field.screenId &&
+            screen.isMulti &&
+            field.isPartOfMultiset,
+        ))
+        ? {
+            ...field,
+            fieldSettings: { ...field.fieldSettings, shouldPopulate: false },
+          }
         : getPreviewPopulatedField(field),
     ),
   dependencies: (form.dependencies ?? []).filter(

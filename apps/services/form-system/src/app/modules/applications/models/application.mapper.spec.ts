@@ -368,6 +368,63 @@ describe('ApplicationMapper application JSON', () => {
     ])
   })
 
+  it.each([
+    ['zendesk', false, false, false],
+    ['/service', true, true, false],
+    ['/service', true, false, true],
+    ['/service', false, true, true],
+  ] as const)(
+    'maps effective population mode for %s, multi=%s, multiset=%s',
+    (submissionServiceUrl, isMulti, isPartOfMultiset, shouldPopulate) => {
+      const fieldSettings = {
+        shouldPopulate: true,
+        inputFieldIds: ['connected'],
+      }
+      const values = [
+        {
+          id: 'answer',
+          order: 0,
+          json: { label: { is: 'Configured option' } },
+        },
+      ]
+      const form = {
+        submissionServiceUrl,
+        sections: [
+          {
+            id: 'section',
+            sectionType: SectionTypes.INPUT,
+            screens: [
+              {
+                id: 'screen',
+                isMulti,
+                fields: [
+                  {
+                    id: 'radio',
+                    fieldType: FieldTypesEnum.RADIO_BUTTONS,
+                    fieldSettings,
+                    isPartOfMultiset,
+                    values,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      } as Form
+      const mapped = new ApplicationMapper().mapFormToApplicationDto(
+        form,
+        {} as Application,
+      )
+      const field = mapped.sections?.[0]?.screens?.[0]?.fields?.[0]
+      expect(field?.fieldSettings).toEqual({
+        shouldPopulate,
+        inputFieldIds: ['connected'],
+      })
+      expect(field?.values).toMatchObject(values)
+      expect(fieldSettings.shouldPopulate).toBe(true)
+    },
+  )
+
   it.each([false, true])(
     'filters values and caches row visibility only for multiset=%s',
     (isMulti) => {

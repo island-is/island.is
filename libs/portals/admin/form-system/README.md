@@ -119,6 +119,10 @@ include `displayMetadata: { label }` beside each checkbox/file answer's `json` o
 the stored metadata label is nonblank in at least one language. This object
 contains only the label, not sublabels or tooltips; stored values remain unchanged.
 Zendesk submission forms do not support POPULATE and do not interpret display metadata.
+Application and preview projections disable retained population settings for Zendesk
+forms and repeating multiset fields, without changing the saved form configuration.
+Radio validation uses the resulting effective mode: populated identifiers when
+active, configured-answer labels otherwise.
 ASSETS / REAL_ESTATE and VEHICLE examples and preview options also omit `displayMetadata`.
 Real-estate population-list labels use the property number and address.
 RADIO_BUTTONS examples also use `value.label`, omitting metadata labels while
@@ -135,6 +139,8 @@ Each has its own explanation.
 The POPULATE checkbox uses the large variant. For real-estate dropdowns, its
 sublabel explains that
 population replaces the own-property list instead of fetching it.
+An empty population response for a standalone vehicle field retains one editable
+saved row and its ID. Non-empty responses still remove surplus cleared rows.
 Vehicle fields also support POPULATE. In own-vehicle dropdown mode, supplied
 population options replace the registry list and carry the registration number,
 model, and localized color through the notification mutation; the checkbox explains this in its
