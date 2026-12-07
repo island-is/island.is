@@ -235,6 +235,16 @@ export class MedicineResolver {
       throw error
     }
 
+    if (outcome.status === 'denied') {
+      this.auditService.audit({
+        auth: user,
+        namespace,
+        action: 'denyMedicineDelegationStepUp',
+        resources: input.delegation.nationalId,
+        meta: { grant: hashGrant(user, input.delegation) },
+      })
+    }
+
     if (outcome.status !== 'confirmed') {
       return {
         status: MedicineDelegationStepUpStatus[outcome.status],
