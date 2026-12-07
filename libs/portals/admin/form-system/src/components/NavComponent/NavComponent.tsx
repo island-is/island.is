@@ -6,6 +6,7 @@ import {
   FormSystemSection,
 } from '@island.is/api/schema'
 import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/enums'
+import { getEarlierScreens } from '@island.is/form-system/shared'
 import { Box, Checkbox, Icon, Text } from '@island.is/island-ui/core'
 import cn from 'classnames'
 import { MouseEvent, useContext } from 'react'
@@ -76,7 +77,31 @@ export const NavComponent = ({
   const selectingIsOff =
     !applicantDependencyParent && selectStatus === NavbarSelectStatus.OFF
   const selectingSumFields = selectStatus === NavbarSelectStatus.SUM_FIELDS
+  const selectingRequestFields =
+    selectStatus === NavbarSelectStatus.REQUEST_FIELDS
   const currentField = activeItem?.data as FormSystemField | undefined
+  const currentScreen = activeItem?.data as FormSystemScreen | undefined
+  const inputFieldIds =
+    activeItem?.type === 'Field'
+      ? currentField?.fieldSettings?.inputFieldIds ?? []
+      : currentScreen?.inputFieldIds ?? []
+  const isSelectedRequestField =
+    type === 'Field' &&
+    inputFieldIds.includes(data.id) &&
+    (activeItem?.type === 'Field'
+      ? currentField?.fieldSettings?.shouldPopulate
+      : currentScreen?.shouldValidate) &&
+    getEarlierScreens(
+      activeItem?.type === 'Field'
+        ? currentField?.screenId ?? ''
+        : currentScreen?.id ?? '',
+      form.screens?.filter(
+        (screen): screen is FormSystemScreen => screen != null,
+      ) ?? [],
+      form.sections?.filter(
+        (section): section is FormSystemSection => section != null,
+      ) ?? [],
+    ).some((screen) => screen.id === field.screenId)
   const fieldsToSum = currentField?.fieldSettings?.fieldsToSum ?? []
   const isSelectedSumField =
     activeItem?.type === 'Field' &&
@@ -94,6 +119,7 @@ export const NavComponent = ({
   const isSectionOrScreen = type === 'Section' || type === 'Screen'
 
   const isSectionWithoutChevron =
+    !selectingRequestFields &&
     type === 'Section' &&
     ((data as FormSystemSection).sectionType === SectionTypes.PARTIES ||
       (data as FormSystemSection).sectionType === SectionTypes.PAYMENT)
@@ -209,8 +235,12 @@ export const NavComponent = ({
   }
 
   const showCheckbox = (): boolean =>
+    !selectingRequestFields &&
     !selectingSumFields &&
-    (connected() || listIsConnected() || isSelectedSumField) &&
+    (connected() ||
+      listIsConnected() ||
+      isSelectedSumField ||
+      !!isSelectedRequestField) &&
     !selectable &&
     !inListBuilder
 
@@ -421,19 +451,57 @@ export const NavComponent = ({
               onClick={(event) => event.stopPropagation()}
             >
               <Checkbox
-                name={selectingSumFields ? `fieldsToSum-${data.id}` : undefined}
+                name={
+                  selectingRequestFields
+                    ? `inputFieldIds-${data.id}`
+                    : selectingSumFields
+                    ? `fieldsToSum-${data.id}`
+                    : undefined
+                }
                 ariaLabel={
-                  selectingSumFields || applicantDependencyParent
+                  selectingRequestFields ||
+                  selectingSumFields ||
+                  applicantDependencyParent
                     ? name
                     : undefined
                 }
                 checked={
-                  selectingSumFields
+                  selectingRequestFields
+                    ? inputFieldIds.includes(data.id)
+                    : selectingSumFields
                     ? fieldsToSum.includes(data.id)
                     : connected()
                 }
                 disabled={isReadOnly}
                 onChange={() => {
+                  if (selectingRequestFields) {
+                    const value = inputFieldIds.includes(data.id)
+                      ? inputFieldIds.filter((id) => id !== data.id)
+                      : [...inputFieldIds, data.id]
+                    if (activeItem.type === 'Field') {
+                      controlDispatch({
+                        type: 'SET_ANY_FIELD_SETTING',
+                        payload: {
+                          property: 'inputFieldIds',
+                          value,
+                          update: updateActiveItem,
+                        },
+                      })
+                    } else {
+                      controlDispatch({
+                        type: 'SET_SCREEN_INPUT_FIELD_IDS',
+                        payload: { value },
+                      })
+                      updateActiveItem({
+                        ...activeItem,
+                        data: {
+                          ...(activeItem.data as FormSystemScreen),
+                          inputFieldIds: value,
+                        },
+                      })
+                    }
+                    return
+                  }
                   if (selectingSumFields) {
                     controlDispatch({
                       type: 'SET_ANY_FIELD_SETTING',
@@ -468,7 +536,9 @@ export const NavComponent = ({
               <Checkbox
                 name={isSelectedSumField ? `fieldsToSum-${data.id}` : undefined}
                 ariaLabel={
-                  isSelectedSumField || applicantIndicatorParent
+                  isSelectedRequestField ||
+                  isSelectedSumField ||
+                  applicantIndicatorParent
                     ? name
                     : undefined
                 }

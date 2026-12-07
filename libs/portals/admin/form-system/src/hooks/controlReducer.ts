@@ -235,6 +235,12 @@ type ChangeActions =
       }
     }
   | {
+      type: 'SET_SCREEN_INPUT_FIELD_IDS'
+      payload: {
+        value: string[]
+      }
+    }
+  | {
       type: 'CHANGE_CERTIFICATION'
       payload: {
         certificate: FormSystemFormCertificationTypeDto
@@ -1387,6 +1393,24 @@ export const controlReducer = (
           ...form,
           screens: screens?.map((g) =>
             g?.id === currentData?.id ? newActive.data : g,
+          ),
+        },
+      }
+    }
+
+    case 'SET_SCREEN_INPUT_FIELD_IDS': {
+      const currentData = activeItem.data as FormSystemScreen
+      const newActive = {
+        ...activeItem,
+        data: { ...currentData, inputFieldIds: action.payload.value },
+      }
+      return {
+        ...state,
+        activeItem: newActive,
+        form: {
+          ...form,
+          screens: screens?.map((screen) =>
+            screen?.id === currentData.id ? newActive.data : screen,
           ),
         },
       }

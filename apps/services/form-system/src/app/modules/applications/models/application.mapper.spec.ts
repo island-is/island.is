@@ -22,6 +22,223 @@ jest.mock('@island.is/form-system/shared', () => {
 })
 
 describe('ApplicationMapper application JSON', () => {
+  it.each([
+    {
+      fieldType: FieldTypesEnum.DROPDOWN_LIST,
+      json: {
+        value: 'option-1',
+        label: { is: 'Valkostur 1', en: 'Option 1' },
+        text: null,
+        number: null,
+        nationalId: null,
+        checkboxValue: null,
+      },
+      expected: {
+        value: 'option-1',
+        label: { is: 'Valkostur 1', en: 'Option 1' },
+      },
+    },
+    {
+      fieldType: FieldTypesEnum.NUMBERBOX,
+      json: {
+        number: 0,
+        checkboxValue: false,
+        text: '',
+        months: [],
+        date: null,
+        label: undefined,
+      },
+      expected: { number: 0, checkboxValue: false, text: '', months: [] },
+    },
+  ])(
+    'omits null placeholders from $fieldType notification values without changing stored or submitted answers',
+    ({ fieldType, json, expected }) => {
+      const mapper = new ApplicationMapper()
+      const screen = Object.assign(new ScreenDto(), {
+        id: 'screen',
+        sectionId: 'section',
+        identifier: 'screen',
+        fields: [
+          Object.assign(new FieldDto(), {
+            id: 'field',
+            identifier: 'field',
+            fieldType,
+            values: [{ order: 0, json }],
+          }),
+        ],
+      })
+      expect(mapper.mapScreenToNotificationFields(screen)[0].values).toEqual([
+        { order: 0, json: expected },
+      ])
+      expect(screen.fields[0].values[0].json).toEqual(json)
+      expect(
+        mapper.mapApplicationDtoToApplicationJsonDto({
+          sections: [Object.assign(new SectionDto(), { screens: [screen] })],
+        }).fields[0].values,
+      ).toEqual([{ order: 0, json }])
+    },
+  )
+
+  it('sends only selected visible earlier answers, with their original screen identifiers', () => {
+    const mapper = new ApplicationMapper()
+    const createScreen = (
+      id: string,
+      sectionId: string,
+      displayOrder: number,
+      isHidden = false,
+    ) =>
+      Object.assign(new ScreenDto(), {
+        id,
+        identifier: `${id}-identifier`,
+        sectionId,
+        displayOrder,
+        isHidden,
+        fields: [
+          Object.assign(new FieldDto(), {
+            id: `${id}-field`,
+            identifier: `${id}-answer`,
+            fieldType: FieldTypesEnum.TEXTBOX,
+            values: [{ order: 0, json: { text: id } }],
+          }),
+          Object.assign(new FieldDto(), {
+            id: `${id}-hidden`,
+            fieldType: FieldTypesEnum.TEXTBOX,
+            isHidden: true,
+            values: [{ order: 0, json: { text: 'Hidden answer' } }],
+          }),
+        ],
+      })
+    const application = {
+      sections: [
+        Object.assign(new SectionDto(), {
+          id: 'current-section',
+          displayOrder: 1,
+          screens: [
+            createScreen('next', 'current-section', 2),
+            createScreen('current', 'current-section', 1),
+            createScreen('previous', 'current-section', 0),
+          ],
+        }),
+        Object.assign(new SectionDto(), {
+          id: 'earlier-section',
+          displayOrder: 0,
+          screens: [
+            createScreen('earlier', 'earlier-section', 9),
+            createScreen('hidden-screen', 'earlier-section', 10, true),
+          ],
+        }),
+        Object.assign(new SectionDto(), {
+          id: 'hidden-section',
+          displayOrder: -1,
+          isHidden: true,
+          screens: [createScreen('hidden-section-screen', 'hidden-section', 0)],
+        }),
+      ],
+    }
+    const fields = mapper.mapConnectedFieldsToApplicationJsonFields(
+      application,
+      'current',
+      [
+        'previous-field',
+        'earlier-field',
+        'current-field',
+        'next-field',
+        'earlier-hidden',
+        'hidden-screen-field',
+        'hidden-section-screen-field',
+        'deleted-field',
+        'previous-field',
+      ],
+    )
+    expect(
+      fields.map(({ identifier, screenIdentifier, values }) => ({
+        identifier,
+        screenIdentifier,
+        values,
+      })),
+    ).toEqual([
+      {
+        identifier: 'earlier-answer',
+        screenIdentifier: 'earlier-identifier',
+        values: [{ order: 0, json: { text: 'earlier' } }],
+      },
+      {
+        identifier: 'previous-answer',
+        screenIdentifier: 'previous-identifier',
+        values: [{ order: 0, json: { text: 'previous' } }],
+      },
+    ])
+    expect(
+      mapper.mapConnectedFieldsToApplicationJsonFields(
+        application,
+        'current',
+        [],
+      ),
+    ).toEqual([])
+  })
+
+  it('evaluates selected multiset answers against unselected parent values', () => {
+    const mapper = new ApplicationMapper()
+    const application = {
+      dependencies: [
+        {
+          parentProp: 'parent',
+          childProps: ['child'],
+          isSelected: true,
+        },
+      ],
+      sections: [
+        Object.assign(new SectionDto(), {
+          id: 'section',
+          screens: [
+            Object.assign(new ScreenDto(), {
+              id: 'previous',
+              sectionId: 'section',
+              displayOrder: 0,
+              isMulti: true,
+              fields: [
+                Object.assign(new FieldDto(), {
+                  id: 'parent',
+                  fieldType: FieldTypesEnum.CHECKBOX,
+                  isPartOfMultiset: true,
+                  values: [
+                    { order: 0, json: { checkboxValue: false } },
+                    { order: 1, json: { checkboxValue: true } },
+                  ],
+                }),
+                Object.assign(new FieldDto(), {
+                  id: 'child',
+                  identifier: 'child',
+                  fieldType: FieldTypesEnum.TEXTBOX,
+                  isPartOfMultiset: true,
+                  values: [
+                    { order: 0, json: { text: 'Hidden' } },
+                    { order: 1, json: { text: 'Visible' } },
+                  ],
+                }),
+              ],
+            }),
+            Object.assign(new ScreenDto(), {
+              id: 'current',
+              sectionId: 'section',
+              displayOrder: 1,
+            }),
+          ],
+        }),
+      ],
+    }
+    expect(
+      mapper.mapConnectedFieldsToApplicationJsonFields(application, 'current', [
+        'child',
+      ]),
+    ).toEqual([
+      expect.objectContaining({
+        identifier: 'child',
+        values: [{ order: 1, json: { text: 'Visible' } }],
+      }),
+    ])
+  })
+
   it('omits answers under a login-restricted section for the wrong login', () => {
     const mapper = new ApplicationMapper()
     const form = {

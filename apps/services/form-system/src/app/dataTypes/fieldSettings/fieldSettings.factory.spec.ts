@@ -3,6 +3,31 @@ import { validateSync } from 'class-validator'
 import { FieldSettingsFactory } from './fieldSettings.factory'
 import { FieldSettings } from './fieldSettings.model'
 
+it.each([
+  FieldTypesEnum.TEXTBOX,
+  FieldTypesEnum.FILE,
+  FieldTypesEnum.ISK_SUMBOX,
+])(
+  'retains request connections separately from sum settings for %s',
+  (type) => {
+    const settings = Object.assign(new FieldSettings(), {
+      shouldPopulate: true,
+      inputFieldIds: ['previous-field'],
+      fieldsToSum: ['currency-field'],
+    })
+    expect(FieldSettingsFactory.getClass(type, settings)).toMatchObject({
+      shouldPopulate: true,
+      inputFieldIds: ['previous-field'],
+    })
+    if (type === FieldTypesEnum.ISK_SUMBOX) {
+      expect(
+        FieldSettingsFactory.getClass(type, settings)?.fieldsToSum,
+      ).toEqual(['currency-field'])
+    }
+    expect(validateSync(settings)).toEqual([])
+  },
+)
+
 it('defaults new FILE fields to one PDF with a ten MiB size limit', () => {
   expect(FieldSettingsFactory.getDefaultSettings(FieldTypesEnum.FILE)).toEqual({
     maxFiles: 1,

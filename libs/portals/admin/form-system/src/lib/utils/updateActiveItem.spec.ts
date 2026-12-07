@@ -1,5 +1,5 @@
 import { ApolloClient, ApolloLink, InMemoryCache } from '@apollo/client'
-import { FormSystemField } from '@island.is/api/schema'
+import { FormSystemField, FormSystemScreen } from '@island.is/api/schema'
 import { afterEach, describe, expect, it, jest } from '@jest/globals'
 import { updateActiveItemFn } from './updateActiveItem'
 
@@ -51,8 +51,63 @@ const setup = () => {
       mutation,
       queue,
     )
-  return { updateField, save }
+  const saveScreen = (data: FormSystemScreen) =>
+    updateActiveItemFn(
+      { type: 'Screen', data },
+      mutation,
+      mutation,
+      mutation,
+      queue,
+    )
+  return { updateField, save, saveScreen }
 }
+
+it('persists selected validation inputs in the screen update mutation', async () => {
+  const { updateField, saveScreen } = setup()
+  await saveScreen({
+    id: 'screen',
+    sectionId: 'section',
+    shouldValidate: true,
+    inputFieldIds: ['previous-field'],
+  })
+  expect(updateField).toHaveBeenCalledWith({
+    variables: {
+      input: {
+        id: 'screen',
+        updateScreenDto: expect.objectContaining({
+          shouldValidate: true,
+          inputFieldIds: ['previous-field'],
+        }),
+      },
+    },
+  })
+})
+
+it('preserves the latest screen selections when an earlier save is delayed', async () => {
+  const { updateField, saveScreen } = setup()
+  const first = deferredSave()
+  let persistedIds: string[] = []
+  updateField.mockImplementation(async (options) => {
+    const ids = options?.variables?.input.updateScreenDto.inputFieldIds
+    if (ids.length === 1) await first.promise
+    persistedIds = ids
+    return { data: {} }
+  })
+  const screen: FormSystemScreen = {
+    id: 'screen',
+    sectionId: 'section',
+    shouldValidate: true,
+  }
+  const firstSave = saveScreen({ ...screen, inputFieldIds: ['first'] })
+  const laterSave = saveScreen({
+    ...screen,
+    inputFieldIds: ['first', 'second'],
+  })
+  expect(updateField).toHaveBeenCalledTimes(1)
+  first.resolve()
+  await Promise.all([firstSave, laterSave])
+  expect(persistedIds).toEqual(['first', 'second'])
+})
 
 describe('full-field save ordering', () => {
   afterEach(() => jest.restoreAllMocks())

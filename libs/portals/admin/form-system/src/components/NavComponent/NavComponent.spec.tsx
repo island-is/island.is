@@ -1,4 +1,4 @@
-import { FormSystemField } from '@island.is/api/schema'
+import { FormSystemField, FormSystemScreen } from '@island.is/api/schema'
 import {
   ApplicantTypesEnum,
   FieldTypesEnum,
@@ -6,7 +6,8 @@ import {
 } from '@island.is/form-system/enums'
 import { describe, expect, it, jest } from '@jest/globals'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { ReactNode, useContext, useReducer, useState } from 'react'
+import { ReactNode, StrictMode, useContext, useReducer, useState } from 'react'
+import { IntlProvider } from 'react-intl'
 import { ControlContext, IControlContext } from '../../context/ControlContext'
 import { controlReducer } from '../../hooks/controlReducer'
 import { partiesStep } from '../../lib/utils/customSections'
@@ -14,6 +15,17 @@ import { NavbarSelectStatus } from '../../lib/utils/interfaces'
 import { NavComponent } from './NavComponent'
 import { NavbarSelect } from '../NavbarSelect/NavbarSelect'
 import { IskSettings } from '../MainContent/components/FieldContent/components/FieldSettings/components/IskSettings'
+import { ToggleConnection } from '../MainContent/components/FieldContent/components/FieldSettings/components/ToggleConnection'
+
+jest.mock('@island.is/form-system/ui', () => ({
+  m: {
+    connect: { id: 'form.system:connect', defaultMessage: 'Tengja' },
+    connectRequestInputs: {
+      id: 'form.system:connect-request-inputs',
+      defaultMessage: 'Velja reiti af fyrri skjám til að senda svör með beiðni',
+    },
+  },
+}))
 
 jest.mock('../MainContent/MainContent.css', () => ({
   identifierToggle: 'toggle',
@@ -89,6 +101,208 @@ const createField = (field: Partial<FormSystemField>): FormSystemField => ({
   isPartOfMultiset: false,
   ...field,
 })
+
+it('disables the request-connection switch in read-only mode', () => {
+  const setSelectStatus = jest.fn()
+  const Form = () => {
+    const context = useContext(ControlContext)
+    return (
+      <ControlContext.Provider
+        value={{
+          ...context,
+          control: {
+            ...context.control,
+            isReadOnly: true,
+            activeItem: { type: 'Field', data: createField({}) },
+          },
+          setSelectStatus,
+        }}
+      >
+        <ToggleConnection status={NavbarSelectStatus.REQUEST_FIELDS} />
+      </ControlContext.Provider>
+    )
+  }
+  render(
+    <IntlProvider locale="is" defaultLocale="is">
+      <Form />
+    </IntlProvider>,
+  )
+  const toggle = screen.getByRole('checkbox', {
+    name: 'Velja reiti af fyrri skjám til að senda svör með beiðni',
+  }) as HTMLInputElement
+  expect(toggle.disabled).toBe(true)
+  toggle.click()
+  expect(setSelectStatus).not.toHaveBeenCalled()
+})
+
+it.each(['Field', 'Screen'] as const)(
+  'connects only earlier-screen fields to the active %s and saves selections independently of dependencies',
+  (type) => {
+    const updateActiveItem = jest.fn()
+    const currentScreen: FormSystemScreen = {
+      id: 'current',
+      sectionId: 'section',
+      displayOrder: 1,
+      shouldValidate: true,
+      inputFieldIds: ['previous-field'],
+    }
+    const currentField = createField({
+      id: 'current-field',
+      screenId: 'current',
+      name: { is: 'Current field' },
+      fieldSettings: {
+        shouldPopulate: true,
+        inputFieldIds: ['previous-field'],
+      },
+    })
+    const fields = [
+      currentField,
+      createField({
+        id: 'previous-field',
+        screenId: 'previous',
+        name: { is: 'Previous answer' },
+      }),
+      createField({
+        id: 'later-field',
+        screenId: 'later',
+        name: { is: 'Later answer' },
+      }),
+      createField({
+        id: 'earlier-field',
+        screenId: 'earlier',
+        name: { is: 'Earlier section answer' },
+      }),
+      createField({
+        id: 'same-screen-field',
+        screenId: 'current',
+        name: { is: 'Same screen answer' },
+      }),
+    ]
+    const Form = () => {
+      const context = useContext(ControlContext)
+      const [control, controlDispatch] = useReducer(controlReducer, {
+        ...context.control,
+        activeItem:
+          type === 'Field'
+            ? { type, data: currentField }
+            : { type, data: currentScreen },
+        form: {
+          ...context.control.form,
+          fields,
+          screens: [
+            { id: 'later', sectionId: 'section', displayOrder: 2 },
+            currentScreen,
+            { id: 'previous', sectionId: 'section', displayOrder: 0 },
+            { id: 'earlier', sectionId: 'earlier-section', displayOrder: 9 },
+          ],
+          sections: [
+            { id: 'section', sectionType: SectionTypes.INPUT, displayOrder: 1 },
+            {
+              id: 'earlier-section',
+              sectionType: SectionTypes.INPUT,
+              displayOrder: 0,
+            },
+          ],
+          dependencies: [],
+        },
+      })
+      const [selectStatus, setSelectStatus] = useState(NavbarSelectStatus.OFF)
+      const [openComponents, setOpenComponents] = useState({
+        sections: ['section', 'earlier-section'],
+        screens: ['current', 'previous', 'later', 'earlier'],
+      })
+      return (
+        <ControlContext.Provider
+          value={{
+            ...context,
+            control,
+            controlDispatch,
+            updateActiveItem,
+            selectStatus,
+            setSelectStatus,
+            openComponents,
+            setOpenComponents,
+          }}
+        >
+          <ToggleConnection status={NavbarSelectStatus.REQUEST_FIELDS} />
+          {selectStatus === NavbarSelectStatus.OFF ? (
+            fields.map((field) => (
+              <NavComponent
+                key={field.id}
+                type="Field"
+                data={field}
+                active={field.id === currentField.id}
+              />
+            ))
+          ) : (
+            <NavbarSelect />
+          )}
+        </ControlContext.Provider>
+      )
+    }
+    render(
+      <StrictMode>
+        <IntlProvider locale="is" defaultLocale="is">
+          <Form />
+        </IntlProvider>
+      </StrictMode>,
+    )
+    fireEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'Velja reiti af fyrri skjám til að senda svör með beiðni',
+      }),
+    )
+    expect(screen.getAllByRole('checkbox')).toHaveLength(3)
+    expect(screen.queryByRole('checkbox', { name: 'Current field' })).toBeNull()
+    expect(
+      screen.queryByRole('checkbox', { name: 'Same screen answer' }),
+    ).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: 'Later answer' })).toBeNull()
+    const previous = screen.getByRole('checkbox', {
+      name: 'Previous answer',
+    }) as HTMLInputElement
+    expect(previous.checked).toBe(true)
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Earlier section answer' }),
+    )
+    expect(updateActiveItem).toHaveBeenLastCalledWith({
+      type,
+      data: expect.objectContaining(
+        type === 'Field'
+          ? {
+              fieldSettings: {
+                shouldPopulate: true,
+                inputFieldIds: ['previous-field', 'earlier-field'],
+              },
+            }
+          : {
+              shouldValidate: true,
+              inputFieldIds: ['previous-field', 'earlier-field'],
+            },
+      ),
+    })
+    if (type === 'Screen') {
+      expect(updateActiveItem).toHaveBeenCalledTimes(1)
+    }
+    fireEvent.click(previous)
+    expect(previous.checked).toBe(false)
+    if (type === 'Screen') {
+      expect(updateActiveItem).toHaveBeenCalledTimes(2)
+    }
+    fireEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'Velja reiti af fyrri skjám til að senda svör með beiðni',
+      }),
+    )
+    expect(
+      (
+        screen.getByRole('checkbox', {
+          name: 'Earlier section answer',
+        }) as HTMLInputElement
+      ).disabled,
+    ).toBe(true)
+  },
+)
 
 const renderItem = (field: Partial<FormSystemField>, active: boolean) =>
   render(

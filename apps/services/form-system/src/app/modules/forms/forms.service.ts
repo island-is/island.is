@@ -1457,6 +1457,7 @@ export class FormsService {
       'multiMax',
       'isMulti',
       'shouldValidate',
+      'inputFieldIds',
     ]
     const fieldKeys = [
       'id',
@@ -1743,6 +1744,7 @@ export class FormsService {
     const screens: Screen[] = []
     const fields: Field[] = []
     const currencyFieldIds = new Map<string, string>()
+    const copiedFieldIds = new Map<string, string>()
     const listItems: ListItem[] = []
     const formCertificationTypes: FormCertificationType[] = []
 
@@ -1767,6 +1769,7 @@ export class FormsService {
         for (const field of screen.fields) {
           const newField = field.toJSON()
           newField.id = uuidV4()
+          copiedFieldIds.set(field.id, newField.id)
           if (field.fieldType === FieldTypesEnum.ISK_NUMBERBOX) {
             currencyFieldIds.set(field.id, newField.id)
           }
@@ -1796,6 +1799,17 @@ export class FormsService {
       }
     }
     for (const field of fields) {
+      if (field.fieldSettings?.inputFieldIds) {
+        field.fieldSettings = {
+          ...field.fieldSettings,
+          inputFieldIds: field.fieldSettings.inputFieldIds.flatMap(
+            (fieldId) => {
+              const copiedFieldId = copiedFieldIds.get(fieldId)
+              return copiedFieldId ? [copiedFieldId] : []
+            },
+          ),
+        }
+      }
       if (
         field.fieldType !== FieldTypesEnum.ISK_SUMBOX ||
         !field.fieldSettings?.fieldsToSum
@@ -1810,6 +1824,12 @@ export class FormsService {
           return copiedFieldId ? [copiedFieldId] : []
         }),
       }
+    }
+    for (const screen of screens) {
+      screen.inputFieldIds = (screen.inputFieldIds ?? []).flatMap((fieldId) => {
+        const copiedFieldId = copiedFieldIds.get(fieldId)
+        return copiedFieldId ? [copiedFieldId] : []
+      })
     }
     newForm.dependencies = deps
 

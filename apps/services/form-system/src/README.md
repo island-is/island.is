@@ -87,6 +87,38 @@ Application JSON fetched via X-Road and the sample JSON downloaded from the
 admin portal both include `formName`, containing the form's Icelandic (`is`)
 and English (`en`) names.
 
+## Population and validation inputs
+
+The request-connection migration adds `screen.input_field_ids` as a JSONB array,
+defaulting to empty. Apply it before starting the updated service:
+
+```bash
+yarn nx run services-form-system-api:migrate
+```
+
+Field population connections use `field_settings.inputFieldIds`, requiring no
+field-table migration. Both REST and GraphQL APIs expose `inputFieldIds`.
+External POPULATE requests send selected saved earlier-screen answers in
+`fields`; VALIDATE adds them to the current screen's answers. The service uses
+persisted configuration, not caller-supplied connected IDs, and filters answers
+by screen order and application visibility, including multiset row visibility.
+Each answer retains its own screen identifier and existing application-JSON
+field/value structure. Copies and imports remap stored connections.
+Notification value objects omit properties whose values are null or undefined.
+Values such as zero, false, empty strings, and empty arrays are preserved.
+Stored answers and submission JSON are unchanged.
+Screen input IDs must be UUIDs. Family values without a configured subtype
+retain spouse fields, including marital status. Repopulating cleared national-ID
+values removes surplus cleared rows in the same transaction; meaningful saved
+answers are preserved.
+
+Local runs (`name` unset or `local`) print outgoing POPULATE and VALIDATE
+notification payloads, including selected input values, to the server console.
+Local POPULATE mock requests are also printed, marked with `local mock`, even
+though they do not contact the external service.
+Authentication headers and `audkenni` are excluded from these logs. Other
+commands and named deployed environments do not log request payloads.
+
 ## Application PDFs
 
 Application PDFs display the organization's stored `logo.is` in the top-right

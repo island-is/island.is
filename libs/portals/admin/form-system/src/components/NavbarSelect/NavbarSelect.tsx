@@ -5,6 +5,7 @@ import {
   Maybe,
 } from '@island.is/api/schema'
 import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/enums'
+import { getEarlierScreens } from '@island.is/form-system/shared'
 import { Box, Button } from '@island.is/island-ui/core'
 import { useContext, useMemo } from 'react'
 import { ControlContext } from '../../context/ControlContext'
@@ -14,6 +15,7 @@ import { NavComponent as SelectNavComponent } from '../NavComponent/NavComponent
 
 const filterSections = (
   sections: Maybe<Maybe<FormSystemSection>[]> | undefined,
+  requestFields: boolean,
 ): FormSystemSection[] => {
   if (!sections) return []
 
@@ -22,7 +24,7 @@ const filterSections = (
       (section): section is FormSystemSection =>
         section !== null &&
         section !== undefined &&
-        section.sectionType === SectionTypes.INPUT,
+        (requestFields || section.sectionType === SectionTypes.INPUT),
     )
     .sort((a, b) => {
       const ao = a.displayOrder ?? Number.MAX_SAFE_INTEGER
@@ -43,8 +45,15 @@ export const NavbarSelect = () => {
   const { activeItem, form } = control
   const { sections, screens, fields } = form
   let selectable = !!applicantDependencyParent
+  const selectingRequestFields =
+    selectStatus === NavbarSelectStatus.REQUEST_FIELDS
+  const selectingFieldsOnly =
+    selectingRequestFields || selectStatus === NavbarSelectStatus.SUM_FIELDS
 
-  const inputSections = useMemo(() => filterSections(sections), [sections])
+  const inputSections = useMemo(
+    () => filterSections(sections, selectingRequestFields),
+    [sections, selectingRequestFields],
+  )
 
   const inputScreens = useMemo(
     () =>
@@ -63,6 +72,20 @@ export const NavbarSelect = () => {
         .map((section) => section.id)
         .filter((id): id is string => Boolean(id)),
     [inputSections],
+  )
+
+  const earlierScreenIds = useMemo(
+    () =>
+      new Set(
+        getEarlierScreens(
+          activeItem.type === 'Screen'
+            ? activeItem.data?.id ?? ''
+            : (activeItem.data as FormSystemField)?.screenId ?? '',
+          inputScreens,
+          inputSections,
+        ).map((screen) => screen.id),
+      ),
+    [activeItem, inputScreens, inputSections],
   )
 
   const inputScreenIds = useMemo(
@@ -121,7 +144,9 @@ export const NavbarSelect = () => {
             data={field as FormSystemField}
             active={activeItem?.data?.id === field?.id}
             selectable={
-              selectStatus === NavbarSelectStatus.SUM_FIELDS
+              selectingRequestFields
+                ? !!field && earlierScreenIds.has(field.screenId)
+                : selectStatus === NavbarSelectStatus.SUM_FIELDS
                 ? field?.fieldType === FieldTypesEnum.ISK_NUMBERBOX &&
                   field?.screenId ===
                     (activeItem.data as FormSystemField)?.screenId
@@ -136,8 +161,10 @@ export const NavbarSelect = () => {
   }
 
   const renderScreensForSection = (section: FormSystemSection) => {
-    if (section.sectionType === SectionTypes.PARTIES) return null
-    if (section.sectionType === SectionTypes.PAYMENT) return null
+    if (!selectingRequestFields) {
+      if (section.sectionType === SectionTypes.PARTIES) return null
+      if (section.sectionType === SectionTypes.PAYMENT) return null
+    }
 
     return screens
       ?.filter((screen) => screen?.sectionId === section.id)
@@ -147,9 +174,7 @@ export const NavbarSelect = () => {
             type="Screen"
             data={screen as FormSystemScreen}
             active={activeItem?.data?.id === screen?.id}
-            selectable={
-              selectStatus !== NavbarSelectStatus.SUM_FIELDS && selectable
-            }
+            selectable={!selectingFieldsOnly && selectable}
           />
           {openComponents.screens.includes(screen?.id as string) &&
             renderFieldsForScreen(screen)}
@@ -172,9 +197,7 @@ export const NavbarSelect = () => {
           type="Field"
           data={field}
           active={activeItem?.data?.id === field.id}
-          selectable={
-            selectStatus !== NavbarSelectStatus.SUM_FIELDS && selectable
-          }
+          selectable={!selectingFieldsOnly && selectable}
           stylePaymentFieldAsSection
         />
       )
@@ -210,9 +233,7 @@ export const NavbarSelect = () => {
               data={section}
               index={applicantDependencyParent ? index + 2 : undefined}
               active={activeItem?.data?.id === section.id}
-              selectable={
-                selectStatus !== NavbarSelectStatus.SUM_FIELDS && selectable
-              }
+              selectable={!selectingFieldsOnly && selectable}
             />
             {openComponents.sections.includes(section.id) &&
               renderScreensForSection(section)}
@@ -220,7 +241,9 @@ export const NavbarSelect = () => {
         ))}
       </Box>
 
-      {form.hasPayment && !applicantDependencyParent ? (
+      {form.hasPayment &&
+      !applicantDependencyParent &&
+      !selectingRequestFields ? (
         <Box>{renderPaymentFields()}</Box>
       ) : null}
     </>

@@ -10,6 +10,38 @@ Run `nx test form-system` to execute the unit tests via [Jest](https://jestjs.io
 
 yarn nx run portals-admin-form-system:codegen/frontend-client
 
+## Population and validation request connections
+
+Enabling **Sækja gögn þegar skjár opnast (POPULATE)** on a field or
+**Senda skjá/umsókn til yfirferðar (e. validation)** on a screen reveals a
+**Velja reiti af fyrri skjám til að senda svör með beiðni** switch. Turn it on to
+select answer fields in the navigation. Only fields on earlier screens are
+selectable, ordered by section and screen display order; fields on the current
+or later screens cannot be connected.
+The switch sits to the left of its label, indented beneath its enabling checkbox.
+
+Population selections are stored in `fieldSettings.inputFieldIds`; validation
+selections are stored in `screen.inputFieldIds`. These are independent of
+visibility dependencies and currency `fieldsToSum`. Turning off the request-input switch
+retains the saved selections. Disabling population or validation prevents its
+request without discarding selections. Copies, editable revisions, and imports
+remap connections to the new field IDs.
+Screen saves are serialized so rapid connection changes cannot be overwritten
+by a delayed earlier request.
+Screen drops renumber the affected sections to keep request-field eligibility
+consistent with the navigation order.
+
+POPULATE requests include the selected saved earlier answers. VALIDATE requests
+include the current screen's answers plus the selected saved earlier answers.
+Hidden sections, screens, fields, and multiset rows are omitted. Deleted fields
+and connections that no longer precede the target after reordering are not sent.
+Changing a connected answer or its effective visibility invalidates only its
+dependent dropdown or
+real-estate options, which are fetched again on returning to their screen.
+Hidden input answers are treated as absent, including hidden multiset rows.
+Invalidated request generations cannot apply stale results, even if an answer
+changes back to its previous value while a newer request is loading.
+
 ## Field text editors
 
 The base field editor has independent toggles for information text and tooltip
