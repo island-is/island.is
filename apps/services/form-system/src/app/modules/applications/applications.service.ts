@@ -1966,6 +1966,7 @@ export class ApplicationsService {
       }
       let payload: unknown = getLocalPopulationMock(
         field.fieldType,
+        application.isTest,
         field.fieldSettings?.assetType,
       )
       if (payload === undefined) {

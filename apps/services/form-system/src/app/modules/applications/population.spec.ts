@@ -2,6 +2,45 @@ import { BadGatewayException } from '@nestjs/common'
 import { AssetTypes, FieldTypesEnum } from '@island.is/form-system/shared'
 import { getLocalPopulationMock, parsePopulation } from './population'
 
+describe('getLocalPopulationMock', () => {
+  it.each([
+    { isTest: true, nodeEnv: 'development', name: 'local', allowed: true },
+    { isTest: false, nodeEnv: 'development', name: 'local', allowed: false },
+    { isTest: true, nodeEnv: 'development', name: undefined, allowed: true },
+    { isTest: false, nodeEnv: 'development', name: undefined, allowed: false },
+    { isTest: true, nodeEnv: 'development', name: 'dev', allowed: false },
+    { isTest: true, nodeEnv: 'production', name: 'local', allowed: false },
+    { isTest: true, nodeEnv: 'test', name: 'local', allowed: false },
+  ])(
+    'allows mocks only for local test applications: %j',
+    ({ isTest, nodeEnv, name, allowed }) => {
+      const environment: NodeJS.ProcessEnv = {
+        ...process.env,
+        NODE_ENV: nodeEnv,
+      }
+      if (name === undefined) {
+        delete environment.name
+      } else {
+        environment.name = name
+      }
+      const env = jest.replaceProperty(process, 'env', environment)
+      try {
+        const mock = getLocalPopulationMock(
+          FieldTypesEnum.RADIO_BUTTONS,
+          isTest,
+        )
+        if (allowed) {
+          expect(mock?.items.length).toBeGreaterThan(0)
+        } else {
+          expect(mock).toBeUndefined()
+        }
+      } finally {
+        env.restore()
+      }
+    },
+  )
+})
+
 describe('parsePopulation', () => {
   it('accepts radio options with one optional default and localized labels', () => {
     const items = [
@@ -138,6 +177,7 @@ describe('parsePopulation', () => {
     try {
       const mock = getLocalPopulationMock(
         FieldTypesEnum.ASSETS,
+        true,
         AssetTypes.VEHICLE,
       )
       expect(
@@ -166,7 +206,7 @@ describe('parsePopulation', () => {
         name: 'local',
       })
       try {
-        const mock = getLocalPopulationMock(fieldType, assetType)
+        const mock = getLocalPopulationMock(fieldType, true, assetType)
         expect(mock?.items.length).toBeGreaterThan(0)
         for (const item of mock?.items ?? []) {
           expect(item.displayMetadata ?? {}).not.toHaveProperty('label')
@@ -208,7 +248,7 @@ describe('parsePopulation', () => {
         name: 'local',
       })
       try {
-        const mock = getLocalPopulationMock(fieldType)
+        const mock = getLocalPopulationMock(fieldType, true)
         const items = parsePopulation(mock, fieldType).items
         expect(items.length).toBeGreaterThan(0)
         for (const item of items) {

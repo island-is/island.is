@@ -1,5 +1,6 @@
 import { FormSystemField, FormSystemForm } from '@island.is/api/schema'
 import { beforeEach, describe, expect, it, jest } from '@jest/globals'
+import { toast } from '@island.is/island-ui/core'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { IntlProvider } from 'react-intl'
@@ -40,6 +41,7 @@ jest.mock('@island.is/form-system/ui', () => ({
       id: 'warning',
       defaultMessage: 'All Populate and Validate connections will be lost.',
     },
+    switchToZendeskError: { id: 'error', defaultMessage: 'Switch failed' },
     cancel: { id: 'cancel', defaultMessage: 'Cancel' },
     confirm: { id: 'confirm', defaultMessage: 'Confirm' },
   },
@@ -71,6 +73,7 @@ jest.mock('@island.is/island-ui/core', () => {
     </label>
   )
   return {
+    toast: { error: jest.fn() },
     Box: Container,
     GridColumn: Container,
     GridRow: Container,
@@ -130,7 +133,9 @@ const renderSubmissionUrls = (
   } = {},
 ) => {
   const controlDispatch = jest.fn<IControlContext['controlDispatch']>()
-  const formUpdate = jest.fn<IControlContext['formUpdate']>()
+  const formUpdate = jest
+    .fn<IControlContext['formUpdate']>()
+    .mockResolvedValue({})
   render(
     <IntlProvider locale="en">
       <ControlContext.Consumer>
@@ -179,7 +184,9 @@ const renderSubmissionUrls = (
   return { controlDispatch, formUpdate }
 }
 
-beforeEach(() => jest.clearAllMocks())
+beforeEach(() => {
+  jest.clearAllMocks()
+})
 
 describe('switching to Zendesk', () => {
   it.each<Partial<FormSystemForm>>([
@@ -192,10 +199,15 @@ describe('switching to Zendesk', () => {
         },
       ],
     },
-    { screens: [{ id: 'screen', shouldValidate: true }] },
+    { screens: [{ id: 'screen', sectionId: 'section', shouldValidate: true }] },
     {
       screens: [
-        { id: 'screen', shouldValidate: false, inputFieldIds: ['input'] },
+        {
+          id: 'screen',
+          sectionId: 'section',
+          shouldValidate: false,
+          inputFieldIds: ['input'],
+        },
       ],
     },
     { validateEligibility: true },
@@ -241,7 +253,8 @@ describe('switching to Zendesk', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Zendesk' }))
     expect(mockMutation).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
-    await waitFor(() => expect(formUpdate).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(mockMutation).toHaveBeenCalledTimes(1))
+    expect(formUpdate).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(controlDispatch).toHaveBeenCalledWith({
       type: 'CHANGE_SUBMISSION_URL',
@@ -274,12 +287,44 @@ describe('switching to Zendesk', () => {
           fieldSettings: { shouldPopulate: false, inputFieldIds: [] },
         },
       ],
-      screens: [{ id: 'screen', shouldValidate: false, inputFieldIds: [] }],
+      screens: [
+        {
+          id: 'screen',
+          sectionId: 'section',
+          shouldValidate: false,
+          inputFieldIds: [],
+        },
+      ],
     })
     fireEvent.click(screen.getByRole('radio', { name: 'Zendesk' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(formUpdate).toHaveBeenCalledTimes(1)
   })
+
+  it.each([false, true])(
+    'leaves the form unchanged and reports a failed transition (request error: %s)',
+    async (requestError) => {
+      const { formUpdate, controlDispatch } = renderSubmissionUrls()
+      const log = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined)
+      try {
+        if (requestError) {
+          formUpdate.mockRejectedValueOnce(new Error('Pending save failed'))
+        } else {
+          formUpdate.mockResolvedValueOnce({ updateSuccess: false })
+        }
+        fireEvent.click(screen.getByRole('radio', { name: 'Zendesk' }))
+        await waitFor(() =>
+          expect(toast.error).toHaveBeenCalledWith('Switch failed'),
+        )
+        expect(controlDispatch).not.toHaveBeenCalled()
+        expect(mockMutation).not.toHaveBeenCalled()
+      } finally {
+        log.mockRestore()
+      }
+    },
+  )
 
   it.each([{ submissionUrlInput: 'zendesk' }, { submissionUrls: ['zendesk'] }])(
     'also warns when selecting Zendesk from another URL input: %j',

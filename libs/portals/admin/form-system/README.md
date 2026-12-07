@@ -127,6 +127,10 @@ restore the removed connections or population flags.
 The editor asks for confirmation before switching if any Populate or Validate
 settings or request connections would be removed. Cancelling leaves the form
 unchanged; forms without these connections switch immediately.
+Form updates wait for pending field and screen saves. Saves queued during a
+submission-service change wait for it to finish and omit the removed connection
+settings when Zendesk is active. Field and screen updates also lock the owning
+form while saving, so stale requests cannot restore connections after cleanup.
 Application and preview projections disable retained population settings for Zendesk
 forms and repeating multiset fields, without changing the saved form configuration.
 Radio validation uses the resulting effective mode: populated identifiers when
@@ -137,6 +141,9 @@ RADIO_BUTTONS examples also use `value.label`, omitting metadata labels while
 retaining the option tooltip in `displayMetadata`.
 NATIONAL_ID detailed examples omit metadata labels while retaining tooltips.
 Local service population mocks follow these same metadata rules.
+They are used only for applications with `isTest === true` when
+`NODE_ENV === 'development'` and the environment name is `local` or unset.
+Non-test applications use the real provider even when running locally.
 Examples remain available when POPULATE is unchecked, disabled, or read-only.
 Examples use full-width blocks: request first, then a values-only response and
 a detailed response with supported metadata or defaults. CHECKBOX and FILE fields

@@ -71,9 +71,11 @@ const response = z
 
 export function getLocalPopulationMock(
   fieldType: string,
+  isTest: boolean,
   assetType?: string | null,
 ): z.input<typeof response> | undefined {
   if (
+    isTest !== true ||
     process.env.NODE_ENV !== 'development' ||
     (process.env.name && process.env.name !== 'local')
   ) {

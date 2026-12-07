@@ -6,6 +6,7 @@ import {
   UPDATE_ORGANIZATION_ZENDESK_INSTANCE,
 } from '@island.is/form-system/graphql'
 import { m } from '@island.is/form-system/ui'
+import { UpdateFormResponse } from '@island.is/form-system/shared'
 import {
   Box,
   Button,
@@ -19,6 +20,7 @@ import {
   Stack,
   Text,
   LinkV2,
+  toast,
 } from '@island.is/island-ui/core'
 import { useContext, useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
@@ -141,15 +143,28 @@ export const SubmissionUrls = () => {
     )
 
   const switchToZendesk = async () => {
+    let response: UpdateFormResponse
+    try {
+      response = await formUpdate({
+        ...form,
+        submissionServiceUrl: 'zendesk',
+        useValidate: false,
+        validateEligibility: false,
+      })
+    } catch (error) {
+      console.error('Error switching to Zendesk:', error)
+      toast.error(formatMessage(m.switchToZendeskError))
+      return
+    }
+    if (response.updateSuccess === false) {
+      toast.error(
+        response.errors?.[0]?.message ?? formatMessage(m.switchToZendeskError),
+      )
+      return
+    }
     controlDispatch({
       type: 'CHANGE_SUBMISSION_URL',
       payload: { value: 'zendesk', useValidate: false },
-    })
-    formUpdate({
-      ...form,
-      submissionServiceUrl: 'zendesk',
-      useValidate: false,
-      validateEligibility: false,
     })
     await persistZendeskApplicantRequirements()
   }

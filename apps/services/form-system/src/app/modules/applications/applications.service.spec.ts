@@ -46,6 +46,7 @@ describe('ApplicationsService POPULATE', () => {
       id: 'application-id',
       formId: 'form-id',
       status: ApplicationStatus.DRAFT,
+      isTest: false,
       nationalId: user.nationalId,
       actorNationalId: user.nationalId,
     }
@@ -831,7 +832,9 @@ describe('ApplicationsService POPULATE', () => {
           sendNotification,
           field,
           mapFormToApplicationDto,
+          application,
         } = setup(undefined, fieldType)
+        application.isTest = true
         mapFormToApplicationDto.mockReturnValue({
           sections: [
             {
@@ -904,6 +907,7 @@ describe('ApplicationsService POPULATE', () => {
           notification: {
             command: NotificationCommands.POPULATE,
             applicationId: 'application-id',
+            isTest: true,
             fieldIdentifier: 'documents',
             fields: [
               {
@@ -931,12 +935,13 @@ describe('ApplicationsService POPULATE', () => {
       })
       jest.useFakeTimers()
       try {
-        const { run, create, sendNotification } = setup(
+        const { run, create, sendNotification, application } = setup(
           undefined,
           fieldType,
           ApplicantTypesEnum.INDIVIDUAL,
           true,
         )
+        application.isTest = true
         const pending = run()
         await jest.advanceTimersByTimeAsync(500)
         const result = await pending
@@ -965,6 +970,22 @@ describe('ApplicationsService POPULATE', () => {
     },
   )
 
+  it('contacts the provider locally for non-test applications', async () => {
+    const env = jest.replaceProperty(process, 'env', {
+      ...process.env,
+      NODE_ENV: 'development',
+      name: 'local',
+    })
+    try {
+      const { run, sendNotification } = setup({ items: [] })
+      const result = await run()
+      expect(sendNotification).toHaveBeenCalledTimes(1)
+      expect(result.screen?.fields?.[0]?.values).toEqual([])
+    } finally {
+      env.restore()
+    }
+  })
+
   it('still contacts the provider in shared development', async () => {
     const env = jest.replaceProperty(process, 'env', {
       ...process.env,
@@ -972,7 +993,8 @@ describe('ApplicationsService POPULATE', () => {
       name: 'dev',
     })
     try {
-      const { run, sendNotification } = setup({ items: [] })
+      const { run, sendNotification, application } = setup({ items: [] })
+      application.isTest = true
       await run()
       expect(sendNotification).toHaveBeenCalledTimes(1)
     } finally {

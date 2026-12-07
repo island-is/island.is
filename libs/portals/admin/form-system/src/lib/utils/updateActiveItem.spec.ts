@@ -1,7 +1,10 @@
 import { ApolloClient, ApolloLink, InMemoryCache } from '@apollo/client'
 import { FormSystemField, FormSystemScreen } from '@island.is/api/schema'
 import { afterEach, describe, expect, it, jest } from '@jest/globals'
-import { updateActiveItemFn } from './updateActiveItem'
+import { waitFor } from '@testing-library/react'
+import { ControlState } from '../../hooks/controlReducer'
+import { ItemSaveQueue, updateActiveItemFn } from './updateActiveItem'
+import { updateFormFn } from './updateFormFn'
 
 type FieldMutation = Parameters<typeof updateActiveItemFn>[3]
 
@@ -42,7 +45,43 @@ const setup = () => {
       }),
     },
   ]
-  const queue = new Map<string, Promise<void>>()
+  const queue: ItemSaveQueue = {
+    pending: new Map(),
+    submissionServiceUrl: 'external',
+  }
+  const control: ControlState = {
+    activeItem: { type: 'Section' },
+    activeListItem: null,
+    organizationNationalId: null,
+    isReadOnly: false,
+    form: {
+      id: 'form',
+      name: { is: '' },
+      status: 'IN_DEVELOPMENT',
+      created: '',
+      modified: '',
+      allowProceedOnValidationFail: false,
+      draftDaysToLive: 0,
+      enableApplicationPdfDownload: false,
+      hasSummaryScreen: false,
+      isInaccessible: false,
+      isTranslated: false,
+      submissionDaysToLive: 0,
+      validateEligibility: false,
+      submissionServiceUrl: 'external',
+    },
+  }
+  const updateForm = jest.fn(async () => ({
+    data: { updateFormSystemForm: {} },
+  }))
+  const saveForm = (submissionServiceUrl: string) =>
+    updateFormFn(
+      control,
+      updateForm,
+      { ...control.form, submissionServiceUrl },
+      undefined,
+      queue,
+    )
   const save = (data: FormSystemField) =>
     updateActiveItemFn(
       { type: 'Field', data },
@@ -59,8 +98,151 @@ const setup = () => {
       mutation,
       queue,
     )
-  return { updateField, save, saveScreen }
+  return { updateField, save, saveScreen, saveForm, updateForm, queue }
 }
+
+describe('submission-service save barrier', () => {
+  afterEach(() => jest.restoreAllMocks())
+
+  it('drains older field and screen saves and sanitizes snapshots queued during cleanup', async () => {
+    const { updateField, save, saveScreen, saveForm, updateForm, queue } =
+      setup()
+    const firstField = deferredSave()
+    const firstScreen = deferredSave()
+    const formRequest = deferredSave()
+    updateField
+      .mockImplementationOnce(() => firstField.promise)
+      .mockImplementationOnce(() => firstScreen.promise)
+    updateForm.mockImplementationOnce(async () => {
+      await formRequest.promise
+      return { data: { updateFormSystemForm: {} } }
+    })
+    const snapshot = {
+      ...field('field', 'Edited text'),
+      fieldSettings: {
+        shouldPopulate: true,
+        inputFieldIds: ['old-input'],
+        isLarge: true,
+      },
+    }
+    const screen: FormSystemScreen = {
+      id: 'screen',
+      shouldValidate: true,
+      inputFieldIds: ['old-input'],
+    }
+    const pendingField = save(snapshot)
+    const pendingScreen = saveScreen(screen)
+    const olderQueuedField = save(snapshot)
+    const olderQueuedScreen = saveScreen(screen)
+    const switching = saveForm('zendesk')
+    const staleField = save(snapshot)
+    const staleScreen = saveScreen(screen)
+
+    expect(updateForm).not.toHaveBeenCalled()
+    expect(updateField).toHaveBeenCalledTimes(2)
+    firstField.resolve()
+    await pendingField
+    expect(updateForm).not.toHaveBeenCalled()
+    firstScreen.resolve()
+    await Promise.all([pendingScreen, olderQueuedField, olderQueuedScreen])
+    await waitFor(() => expect(updateForm).toHaveBeenCalledTimes(1))
+    expect(updateField).toHaveBeenCalledTimes(4)
+
+    formRequest.resolve()
+    await Promise.all([switching, staleField, staleScreen])
+    expect(
+      updateField.mock.calls
+        .slice(4)
+        .map(([options]) => options?.variables?.input),
+    ).toEqual([
+      {
+        id: 'field',
+        updateFieldDto: expect.objectContaining({
+          informationText: { is: 'Source text', en: 'Edited text' },
+          fieldSettings: { isLarge: true },
+        }),
+      },
+      {
+        id: 'screen',
+        updateScreenDto: expect.objectContaining({
+          shouldValidate: false,
+          inputFieldIds: [],
+        }),
+      },
+    ])
+    expect(queue.pending.size).toBe(0)
+    expect(queue.formSave).toBeUndefined()
+    expect(snapshot.fieldSettings.inputFieldIds).toEqual(['old-input'])
+  })
+
+  it('aborts cleanup if a pending save fails', async () => {
+    const { updateField, save, saveForm, updateForm, queue } = setup()
+    jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const pending = deferredSave()
+    updateField.mockImplementationOnce(() => pending.promise)
+    const saving = save(field('field', 'Edit'))
+    const switching = expect(saveForm('zendesk')).rejects.toThrow('Save failed')
+    pending.reject(new Error('Save failed'))
+    await Promise.all([saving, switching])
+    expect(updateForm).not.toHaveBeenCalled()
+    expect(queue.submissionServiceUrl).toBe('external')
+  })
+
+  it('serializes a switch back and restores normal connection saves', async () => {
+    const { saveForm, updateForm, saveScreen, updateField } = setup()
+    const first = deferredSave()
+    updateForm.mockImplementationOnce(async () => {
+      await first.promise
+      return { data: { updateFormSystemForm: {} } }
+    })
+    const toZendesk = saveForm('zendesk')
+    const back = saveForm('external')
+    const screenSave = saveScreen({
+      id: 'screen',
+      shouldValidate: true,
+      inputFieldIds: ['new-input'],
+    })
+    await waitFor(() => expect(updateForm).toHaveBeenCalledTimes(1))
+    first.resolve()
+    await Promise.all([toZendesk, back, screenSave])
+    expect(updateForm).toHaveBeenCalledTimes(2)
+    expect(updateField).toHaveBeenCalledWith({
+      variables: {
+        input: {
+          id: 'screen',
+          updateScreenDto: expect.objectContaining({
+            shouldValidate: true,
+            inputFieldIds: ['new-input'],
+          }),
+        },
+      },
+    })
+  })
+
+  it('keeps the previous population mode when the form update is rejected', async () => {
+    const { saveForm, updateForm, saveScreen, updateField } = setup()
+    updateForm.mockResolvedValueOnce({
+      data: { updateFormSystemForm: { updateSuccess: false } },
+    })
+    await saveForm('zendesk')
+    await saveScreen({
+      id: 'screen',
+      shouldValidate: true,
+      inputFieldIds: ['retained-input'],
+    })
+    expect(updateField).toHaveBeenCalledWith({
+      variables: {
+        input: {
+          id: 'screen',
+          updateScreenDto: expect.objectContaining({
+            shouldValidate: true,
+            inputFieldIds: ['retained-input'],
+          }),
+        },
+      },
+    })
+  })
+})
 
 it('persists selected validation inputs in the screen update mutation', async () => {
   const { updateField, saveScreen } = setup()
