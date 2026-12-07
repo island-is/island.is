@@ -102,6 +102,13 @@ export const generateOrganizationSubpageLink = (
 
   const prefix = getOrganizationPageUrlPrefix(subpage.sys.locale)
 
+  // A subpage of a published parent subpage is served under the parent's url
+  // (links to unpublished parents aren't resolved, so those stay standalone)
+  const parentSubpageSlug =
+    'organizationParentSubpage' in subpage.fields
+      ? subpage.fields.organizationParentSubpage?.fields?.slug
+      : undefined
+
   return mapLink({
     ...subpage,
     sys: {
@@ -115,17 +122,26 @@ export const generateOrganizationSubpageLink = (
     },
     fields: {
       text: subpage.fields.shortTitle || subpage.fields.title,
-      url: `/${prefix}/${subpage.fields.organizationPage.fields.slug}/${subpage.fields.slug}`,
+      url: `/${prefix}/${subpage.fields.organizationPage.fields.slug}/${
+        parentSubpageSlug ? `${parentSubpageSlug}/` : ''
+      }${subpage.fields.slug}`,
     },
   })
 }
 
-const generateProjectSubpageLink = (
+export const generateProjectSubpageLink = (
   subpage: IProjectSubpage | IProjectParentSubpage,
   pageAbove?: PageAbove,
 ) => {
   const prefix = getProjectPageUrlPrefix(subpage.sys.locale)
 
+  // A chapter of a published parent subpage is served under the parent's url
+  // (links to unpublished parents aren't resolved, so those stay standalone)
+  const parentSubpageSlug =
+    'projectParentSubpage' in subpage.fields
+      ? subpage.fields.projectParentSubpage?.fields?.slug?.trim()
+      : undefined
+
   return mapLink({
     ...subpage,
     sys: {
@@ -139,7 +155,9 @@ const generateProjectSubpageLink = (
     },
     fields: {
       text: subpage.fields.shortTitle || subpage.fields.title,
-      url: `/${prefix}/${pageAbove?.fields.slug}/${subpage.fields.slug}`,
+      url: `/${prefix}/${pageAbove?.fields.slug}/${
+        parentSubpageSlug ? `${parentSubpageSlug}/` : ''
+      }${subpage.fields.slug}`,
     },
   })
 }

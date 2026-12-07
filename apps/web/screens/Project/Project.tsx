@@ -577,6 +577,7 @@ ProjectPage.getProps = async ({ apolloClient, locale, query }) => {
           slug: query.slug as string,
           lang: locale as ContentLanguage,
           subpageSlug: chapterSlug,
+          parentSubpageId: parentSubpage.id,
         },
       },
     })
