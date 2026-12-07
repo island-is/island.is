@@ -372,6 +372,11 @@ export const serviceSetup = (services: {
         staging: 'hh_env_staging',
         prod: 'hh_env_prod',
       },
+      FJS_EMPLOYMENT_CERTIFICATE_TICKET_ENV: {
+        dev: 'dev',
+        staging: 'staging',
+        prod: 'prod',
+      },
       PERSONAL_TAX_RETURN_URL: {
         dev: 'https://vefurp.rsk.is/ws/Ums/USStadgreidslaFramtalGogn.svc',
         staging: 'https://vefurp.rsk.is/ws/Ums/USStadgreidslaFramtalGogn.svc',
@@ -500,6 +505,10 @@ export const serviceSetup = (services: {
         '/k8s/application-system-api/ZENDESK_HEILSUGAESLA_HOFUDBORGARSVAEDISINS_CONTACT_FORM_SUBDOMAIN',
       ZENDESK_CONTACT_FORM_EMAIL:
         '/k8s/application-system-api/ZENDESK_HEILSUGAESLA_HOFUDBORGARSVAEDISINS_CONTACT_FORM_TOKEN_EMAIL',
+      FJS_EMPLOYMENT_CERTIFICATE_TICKET_API_KEY:
+        '/k8s/application-system-api/FJS_EMPLOYMENT_CERTIFICATE_TICKET_API_KEY',
+      FJS_EMPLOYMENT_CERTIFICATE_TICKET_BRAND_ID:
+        '/k8s/application-system-api/FJS_EMPLOYMENT_CERTIFICATE_TICKET_BRAND_ID',
       REGULATIONS_API_URL: '/k8s/api/REGULATIONS_API_URL',
       REGULATIONS_FILE_UPLOAD_KEY_DRAFT:
         '/k8s/api/REGULATIONS_FILE_UPLOAD_KEY_DRAFT',
