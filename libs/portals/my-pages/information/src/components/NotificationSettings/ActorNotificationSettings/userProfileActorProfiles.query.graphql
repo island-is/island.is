@@ -1,11 +1,26 @@
-query UserProfileActorProfiles {
+query UserProfileActorProfiles($locale: String = "is") {
   userProfileActorProfiles {
     data {
       fromNationalId
       fromName
       email
-      emailNotifications
       emailsId
+      emailNotifications
+      notificationSettings(locale: $locale) {
+        onlyActionablePriorityNotifications
+        senders {
+          sender {
+            id
+            title
+          }
+          categories {
+            key
+            category
+            label
+            blocked
+          }
+        }
+      }
     }
   }
 }

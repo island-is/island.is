@@ -562,6 +562,10 @@ export const mNotifications = defineMessages({
     defaultMessage:
       'Hér stillir þú tilkynningar sem þú færð í umboði fyrir aðra, ekki þínar eigin. Þú velur hvernig og hvaða tilkynningar þú færð fyrir hvern aðila sem hefur veitt þér umboð. Tilkynningar sem krefjast viðbragða berast þér alltaf á meðan umboðið er í gildi.',
   },
+  actorNoCategories: {
+    id: 'sp.notifications:no-categories',
+    defaultMessage: 'Engar tilkynningar hafa borist sem uppfylla umboð.',
+  },
 })
 
 export const emailsMsg = defineMessages({

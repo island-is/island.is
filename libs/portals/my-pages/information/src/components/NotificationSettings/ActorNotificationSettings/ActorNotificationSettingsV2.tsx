@@ -1,34 +1,69 @@
 import {
   AccordionCard,
+  AlertMessage,
   Box,
   Hidden,
   SkeletonLoader,
   Stack,
   Text,
+  toast,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 
 import { mNotifications } from '../../../lib/messages'
 import { ActorProfileSettingsCard } from '../cards/ActorProfileSettingsCard'
-import { NotificationSettingsCard } from '../cards/NotificationSettingsCard'
+import { NotificationCategorySettings } from '../NotificationCategorySettings'
 
 import { Problem } from '@island.is/react-spa/shared'
 import { ActorProfileEmails } from '../ActorProfileEmails/ActorProfileEmails'
 import * as styles from './ActorNotificationSettings.css'
-import { useUserProfileActorProfilesQuery } from './userProfileActorProfiles.query.generated'
+import {
+  UserProfileActorProfilesDocument,
+  useUserProfileActorProfilesQuery,
+} from './userProfileActorProfiles.query.generated'
+import { useUpdateActorNotificationCategorySettingsMutation } from './updateActorNotificationCategorySettings.mutation.generated'
 import {
   UserProfile,
   useUserProfile,
 } from '@island.is/portals/my-pages/graphql'
 
 export const ActorNotificationSettingsV2 = () => {
-  const { data, loading, error } = useUserProfileActorProfilesQuery()
+  const { formatMessage, locale } = useLocale()
+  const { data, loading, error } = useUserProfileActorProfilesQuery({
+    variables: { locale },
+  })
   const {
     data: userProfile,
     loading: userLoading,
     error: userProfileError,
   } = useUserProfile()
-  const { formatMessage } = useLocale()
+  const [updateActorNotificationCategorySettings] =
+    useUpdateActorNotificationCategorySettingsMutation({
+      refetchQueries: [
+        { query: UserProfileActorProfilesDocument, variables: { locale } },
+      ],
+      awaitRefetchQueries: true,
+    })
+
+  const handleCategoryChange = async (
+    fromNationalId: string,
+    senderId: string,
+    category: string,
+    checked: boolean,
+  ) => {
+    try {
+      await updateActorNotificationCategorySettings({
+        variables: {
+          input: {
+            fromNationalId,
+            categories: [{ senderId, category, blocked: !checked }],
+          },
+        },
+      })
+    } catch {
+      toast.error(formatMessage(mNotifications.updateError))
+    }
+  }
 
   const getContent = () => {
     if (loading) {
@@ -92,7 +127,25 @@ export const ActorNotificationSettingsV2 = () => {
               >
                 <ActorProfileSettingsCard profile={actorProfile} />
               </Box>
-              insert stuff here
+              {actorProfile.notificationSettings?.senders.length ? (
+                <NotificationCategorySettings
+                  senders={actorProfile.notificationSettings.senders}
+                  labelUse="h4"
+                  onCategoryChange={(senderId, category, checked) =>
+                    handleCategoryChange(
+                      actorProfile.fromNationalId,
+                      senderId,
+                      category,
+                      checked,
+                    )
+                  }
+                />
+              ) : (
+                <AlertMessage
+                  type="info"
+                  message={formatMessage(mNotifications.actorNoCategories)}
+                />
+              )}
               {userLoading ? (
                 <SkeletonLoader borderRadius="large" height={88} />
               ) : userProfileError ? (
@@ -105,25 +158,6 @@ export const ActorNotificationSettingsV2 = () => {
               ) : null}
             </Box>
           </AccordionCard>
-          // <NotificationSettingsCard
-          //   title={actorProfile.fromName}
-          //   key={actorProfile.fromNationalId}
-          // >
-          //   <Box display="flex" flexDirection="column" rowGap={3}>
-          //     <ActorProfileSettingsCard profile={actorProfile} />
-          //     insert stuff here
-          //     {userLoading ? (
-          //       <SkeletonLoader borderRadius="large" height={88} />
-          //     ) : userProfileError ? (
-          //       <Problem error={userProfileError} size="small" />
-          //     ) : userProfile ? (
-          //       <ActorProfileEmails
-          //         actorProfile={actorProfile}
-          //         userProfile={userProfile as UserProfile}
-          //       />
-          //     ) : null}
-          //   </Box>
-          // </NotificationSettingsCard>
         ))}
       </Stack>
     )
