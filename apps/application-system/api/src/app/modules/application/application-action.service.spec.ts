@@ -209,6 +209,7 @@ describe('ApplicationActionService', () => {
       expect(result).toEqual({
         updatedApplication: application,
         hasError: false,
+        performed: [],
       })
     })
   })
