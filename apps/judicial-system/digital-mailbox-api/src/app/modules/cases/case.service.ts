@@ -19,8 +19,15 @@ import {
 } from '@island.is/judicial-system/types'
 
 import { appModuleConfig } from '../../app.config'
+import { UpdateAppealSummonsDto } from './dto/appealSummons.dto'
 import { UpdateSubpoenaDto } from './dto/subpoena.dto'
 import { UpdateVerdictAppealDecisionDto } from './dto/verdictAppeal.dto'
+import {
+  AppealSummonsRecipientRole,
+  AppealSummonsResponse,
+} from './models/appealSummons.response'
+import { getAppealVerdictAvailabilityError } from './models/appealVerdict.availability'
+import { AppealVerdictResponse } from './models/appealVerdict.response'
 import { CaseResponse } from './models/case.response'
 import { CasesResponse } from './models/cases.response'
 import { InternalCaseResponse } from './models/internal/internalCase.response'
@@ -28,6 +35,7 @@ import { InternalCasesResponse } from './models/internal/internalCases.response'
 import { InternalDefendantResponse } from './models/internal/internalDefendant.response'
 import { SubpoenaResponse } from './models/subpoena.response'
 import { VerdictResponse } from './models/verdict.response'
+import { withTraceContext } from './traceContext'
 
 @Injectable()
 export class CaseService {
@@ -86,6 +94,38 @@ export class CaseService {
     )
   }
 
+  async getAppealSummons(
+    caseId: string,
+    nationalId: string,
+    lang?: string,
+  ): Promise<AppealSummonsResponse> {
+    return this.auditTrailService.audit(
+      'digital-mailbox-api',
+      AuditedAction.GET_APPEAL_SUMMONS,
+      this.getAppealSummonsInfo(caseId, nationalId, lang),
+      nationalId,
+    )
+  }
+
+  async updateAppealSummons(
+    caseId: string,
+    nationalId: string,
+    updateAppealSummons: UpdateAppealSummonsDto,
+    lang?: string,
+  ): Promise<AppealSummonsResponse> {
+    return this.auditTrailService.audit(
+      'digital-mailbox-api',
+      AuditedAction.UPDATE_APPEAL_SUMMONS_COUNSEL,
+      this.updateAppealSummonsInfo(
+        caseId,
+        nationalId,
+        updateAppealSummons,
+        lang,
+      ),
+      nationalId,
+    )
+  }
+
   async updateVerdictAppeal(
     caseId: string,
     nationalId: string,
@@ -118,6 +158,38 @@ export class CaseService {
     )
   }
 
+  async getAppealVerdict(
+    caseId: string,
+    nationalId: string,
+    lang?: string,
+  ): Promise<AppealVerdictResponse> {
+    return this.auditTrailService.audit(
+      'digital-mailbox-api',
+      AuditedAction.GET_APPEAL_VERDICT,
+      this.getAppealVerdictInfo(caseId, nationalId, lang),
+      nationalId,
+    )
+  }
+
+  async updateAppealVerdictAppeal(
+    caseId: string,
+    nationalId: string,
+    appealVerdictAppeal: UpdateVerdictAppealDecisionDto,
+    lang?: string,
+  ): Promise<AppealVerdictResponse> {
+    return this.auditTrailService.audit(
+      'digital-mailbox-api',
+      AuditedAction.UPDATE_APPEAL_VERDICT_APPEAL_DECISION,
+      this.updateAppealVerdictAppealDecisionInfo(
+        caseId,
+        nationalId,
+        appealVerdictAppeal,
+        lang,
+      ),
+      nationalId,
+    )
+  }
+
   private async getCasesInfo(
     nationalId: string,
     lang?: string,
@@ -131,8 +203,8 @@ export class CaseService {
     nationalId: string,
     lang?: string,
   ): Promise<CaseResponse> {
-    const response = await this.fetchCase(caseId, nationalId)
-    return CaseResponse.fromInternalCaseResponse(response, lang)
+    const response = await this.fetchCaseForMailboxParty(caseId, nationalId)
+    return CaseResponse.fromInternalCaseResponse(response, nationalId, lang)
   }
 
   private async getSubpoenaInfo(
@@ -202,6 +274,109 @@ export class CaseService {
     )
   }
 
+  private async getAppealSummonsInfo(
+    caseId: string,
+    nationalId: string,
+    lang?: string,
+  ): Promise<AppealSummonsResponse> {
+    const caseData = await this.fetchCaseForMailboxParty(caseId, nationalId)
+    const response = AppealSummonsResponse.fromInternalCaseResponse(
+      caseData,
+      nationalId,
+      lang,
+    )
+
+    if (!response) {
+      throw new NotFoundException(
+        `Appeal summons for case ${caseId} and authenticated user not found`,
+      )
+    }
+
+    return response
+  }
+
+  private async updateAppealSummonsInfo(
+    caseId: string,
+    nationalId: string,
+    counselAssignment: UpdateAppealSummonsDto,
+    lang?: string,
+  ): Promise<AppealSummonsResponse> {
+    const caseData = await this.fetchCaseForMailboxParty(caseId, nationalId)
+    const existing = AppealSummonsResponse.fromInternalCaseResponse(
+      caseData,
+      nationalId,
+      lang,
+    )
+
+    if (!existing) {
+      throw new NotFoundException(
+        `Appeal summons for case ${caseId} and authenticated user not found`,
+      )
+    }
+
+    if (existing.counselInfo?.canEdit === false) {
+      throw new ForbiddenException(
+        'Appeal summons counsel choice can no longer be changed',
+      )
+    }
+
+    let chosenLawyer: {
+      name?: string
+      email?: string
+      phoneNumber?: string
+    } | null = null
+
+    if (counselAssignment.defenderChoice === DefenderChoice.CHOOSE) {
+      if (!counselAssignment.defenderNationalId) {
+        throw new BadRequestException(
+          'Defender national id is required for choice',
+        )
+      }
+
+      const res = await this.makeRequest(
+        `${this.config.backendUrl}/api/lawyer-registry/${counselAssignment.defenderNationalId}`,
+        'GET',
+      )
+
+      chosenLawyer = await res.json()
+
+      if (!chosenLawyer) {
+        throw new NotFoundException(
+          'Selected lawyer was not found in the lawyer registry',
+        )
+      }
+    }
+
+    const waived = counselAssignment.defenderChoice === DefenderChoice.WAIVE
+
+    if (
+      existing.data.recipientRole === AppealSummonsRecipientRole.CIVIL_CLAIMANT
+    ) {
+      await this.patchCivilClaimantCounsel(caseId, nationalId, {
+        hasAppealSpokesperson: !waived,
+        appealSpokespersonIsLawyer: waived ? null : false,
+        appealSpokespersonNationalId: waived
+          ? null
+          : counselAssignment.defenderNationalId,
+        appealSpokespersonName: waived ? null : chosenLawyer?.name,
+        appealSpokespersonEmail: waived ? null : chosenLawyer?.email,
+        appealSpokespersonPhoneNumber: waived
+          ? null
+          : chosenLawyer?.phoneNumber,
+      })
+    } else {
+      await this.patchDefendant(caseId, nationalId, {
+        requestedAppealDefenderChoice: counselAssignment.defenderChoice,
+        requestedAppealDefenderNationalId: waived
+          ? null
+          : counselAssignment.defenderNationalId,
+        requestedAppealDefenderName: waived ? null : chosenLawyer?.name,
+      })
+    }
+
+    return this.getAppealSummonsInfo(caseId, nationalId, lang)
+  }
+
   private async getVerdictInfo(
     caseId: string,
     nationalId: string,
@@ -245,6 +420,54 @@ export class CaseService {
     )
   }
 
+  private assertAppealVerdictAvailable(
+    caseData: InternalCaseResponse,
+    nationalId: string,
+  ) {
+    const error = getAppealVerdictAvailabilityError(caseData, nationalId)
+
+    if (error) {
+      throw new NotFoundException(error)
+    }
+  }
+
+  private async getAppealVerdictInfo(
+    caseId: string,
+    nationalId: string,
+    lang?: string,
+  ): Promise<AppealVerdictResponse> {
+    const caseData = await this.fetchCase(caseId, nationalId)
+
+    this.assertAppealVerdictAvailable(caseData, nationalId)
+
+    return AppealVerdictResponse.fromInternalCaseResponse(
+      caseData,
+      nationalId,
+      lang,
+    )
+  }
+
+  private async updateAppealVerdictAppealDecisionInfo(
+    caseId: string,
+    nationalId: string,
+    appealVerdictAppeal: UpdateVerdictAppealDecisionDto,
+    lang?: string,
+  ): Promise<AppealVerdictResponse> {
+    // A defendant can only decide on an appeal verdict they can see.
+    this.assertAppealVerdictAvailable(
+      await this.fetchCase(caseId, nationalId),
+      nationalId,
+    )
+
+    await this.patchAppealVerdictAppeal(caseId, nationalId, appealVerdictAppeal)
+    const updatedCase = await this.fetchCase(caseId, nationalId)
+    return AppealVerdictResponse.fromInternalCaseResponse(
+      updatedCase,
+      nationalId,
+      lang,
+    )
+  }
+
   private async fetchCases(
     nationalId: string,
   ): Promise<InternalCasesResponse[]> {
@@ -261,6 +484,26 @@ export class CaseService {
   ): Promise<InternalCaseResponse> {
     const response = await this.makeRequest(
       `${this.config.backendUrl}/api/internal/case/indictment/${caseId}/defendant/${nationalId}`,
+      'GET',
+    )
+    return response.json()
+  }
+
+  // Resolves the authenticated user as defendant first, then civil claimant.
+  private async fetchCaseForMailboxParty(
+    caseId: string,
+    nationalId: string,
+  ): Promise<InternalCaseResponse> {
+    try {
+      return await this.fetchCase(caseId, nationalId)
+    } catch (error) {
+      if (!(error instanceof NotFoundException)) {
+        throw error
+      }
+    }
+
+    const response = await this.makeRequest(
+      `${this.config.backendUrl}/api/internal/case/indictment/${caseId}/civilClaimant/${nationalId}`,
       'GET',
     )
     return response.json()
@@ -286,6 +529,18 @@ export class CaseService {
     } as InternalDefendantResponse
   }
 
+  private async patchCivilClaimantCounsel(
+    caseId: string,
+    nationalId: string,
+    updates: Record<string, unknown>,
+  ): Promise<void> {
+    await this.makeRequest(
+      `${this.config.backendUrl}/api/internal/case/${caseId}/civil-claimant-counsel/${nationalId}`,
+      'PATCH',
+      updates,
+    )
+  }
+
   private async patchVerdictAppeal(
     caseId: string,
     nationalId: string,
@@ -298,20 +553,37 @@ export class CaseService {
     )
   }
 
+  private async patchAppealVerdictAppeal(
+    caseId: string,
+    nationalId: string,
+    appealVerdictAppeal: UpdateVerdictAppealDecisionDto,
+  ): Promise<void> {
+    await this.makeRequest(
+      `${this.config.backendUrl}/api/internal/case/${caseId}/defendant/${nationalId}/appeal-verdict-appeal`,
+      'PATCH',
+      { appealDecision: appealVerdictAppeal.verdictAppealDecision },
+    )
+  }
+
   private async makeRequest(
     url: string,
     method: 'GET' | 'PATCH',
     body?: unknown,
   ): Promise<Response> {
     try {
-      const response = await fetch(url, {
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-          authorization: `Bearer ${this.config.secretToken}`,
-        },
-        ...(typeof body !== 'undefined' ? { body: JSON.stringify(body) } : {}),
-      })
+      const response = await fetch(
+        url,
+        withTraceContext({
+          method,
+          headers: {
+            'Content-Type': 'application/json',
+            authorization: `Bearer ${this.config.secretToken}`,
+          },
+          ...(typeof body !== 'undefined'
+            ? { body: JSON.stringify(body) }
+            : {}),
+        }),
+      )
 
       if (!response.ok) {
         await this.handleHttpError(response, url)

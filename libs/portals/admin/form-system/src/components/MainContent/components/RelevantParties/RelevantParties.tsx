@@ -5,15 +5,18 @@ import {
   DELETE_APPLICANT,
 } from '@island.is/form-system/graphql'
 import { m } from '@island.is/form-system/ui'
-import { Stack, Text, GridRow as Row, Box } from '@island.is/island-ui/core'
+import { Stack, Text, Box, Button } from '@island.is/island-ui/core'
 import { useContext, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { ControlContext } from '../../../../context/ControlContext'
-import { applicantTypeGroups } from '../../../../lib/utils/applicantTypeGroups'
+import {
+  applicantLoginOptions,
+  applicantTypeGroups,
+} from '../../../../lib/utils/applicantTypeGroups'
 import { removeTypename } from '../../../../lib/utils/removeTypename'
 import { PartyType } from './components/PartyType'
 
-export const RelevantParties = () => {
+export const RelevantParties = ({ onPreview }: { onPreview: () => void }) => {
   const [createApplicant] = useMutation(CREATE_APPLICANT)
   const [deleteApplicant] = useMutation(DELETE_APPLICANT)
   const { control, controlDispatch } = useContext(ControlContext)
@@ -113,56 +116,26 @@ export const RelevantParties = () => {
 
   return (
     <Stack space={2}>
-      <Row>
-        <Box marginLeft={1}>
-          <Text variant="h3">{formatMessage(m.selectIndividuals)}</Text>
+      <Box display="flex" flexDirection="column" rowGap={2}>
+        <Box display="flex" justifyContent="flexStart">
+          <Button variant="ghost" size="small" onClick={onPreview}>
+            {formatMessage(m.preview)}
+          </Button>
         </Box>
-      </Row>
+        <Text variant="h3">{formatMessage(m.selectIndividuals)}</Text>
+      </Box>
 
-      <PartyType
-        groupApplicantTypes={applicantTypeGroups.individual}
-        label={formatMessage(m.individual)}
-        formApplicantFields={applicantFields.filter(
-          (f) => f.fieldType === 'APPLICANT',
-        )}
-        handleCheckboxChange={handleCheckboxChange}
-      />
-
-      <PartyType
-        groupApplicantTypes={applicantTypeGroups.procuration}
-        label={formatMessage(m.individualWithPowerOfAttorney)}
-        formApplicantFields={applicantFields.filter(
-          (f) => f.fieldType === 'APPLICANT',
-        )}
-        handleCheckboxChange={handleCheckboxChange}
-      />
-
-      <PartyType
-        groupApplicantTypes={applicantTypeGroups.individualDelegation}
-        label={formatMessage(m.individualOnBehalfPerson)}
-        formApplicantFields={applicantFields.filter(
-          (f) => f.fieldType === 'APPLICANT',
-        )}
-        handleCheckboxChange={handleCheckboxChange}
-      />
-
-      <PartyType
-        groupApplicantTypes={applicantTypeGroups.legalEntityDelegation}
-        label={formatMessage(m.individualOnBehalfLegalEntity)}
-        formApplicantFields={applicantFields.filter(
-          (f) => f.fieldType === 'APPLICANT',
-        )}
-        handleCheckboxChange={handleCheckboxChange}
-      />
-
-      <PartyType
-        groupApplicantTypes={applicantTypeGroups.legalGuardian}
-        label={formatMessage(m.legalGuardian)}
-        formApplicantFields={applicantFields.filter(
-          (f) => f.fieldType === 'APPLICANT',
-        )}
-        handleCheckboxChange={handleCheckboxChange}
-      />
+      {applicantLoginOptions.map(({ id, label }) => (
+        <PartyType
+          key={id}
+          groupApplicantTypes={applicantTypeGroups[id]}
+          label={formatMessage(m[label])}
+          formApplicantFields={applicantFields.filter(
+            (f) => f.fieldType === 'APPLICANT',
+          )}
+          handleCheckboxChange={handleCheckboxChange}
+        />
+      ))}
     </Stack>
   )
 }

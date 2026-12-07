@@ -8,6 +8,7 @@ export { default as FadeSwap } from './Motion/FadeSwap'
 export { default as PopIn } from './Motion/PopIn'
 export { default as VerdictTimelineCard } from './Cards/VerdictTimelineCard/VerdictTimelineCard'
 export { default as DefenderVerdictTimelineCard } from './Cards/VerdictTimelineCard/DefenderVerdictTimelineCard'
+export { default as PublicProsecutorCourtOfAppealsVerdictCard } from './Cards/VerdictTimelineCard/PublicProsecutorCourtOfAppealsVerdictCard'
 export { default as VerdictAppealFiles } from './VerdictAppealFiles/VerdictAppealFiles'
 export { default as CaseDates } from './CaseDates/CaseDates'
 export { default as CaseFile } from './CaseFile/CaseFile'
@@ -40,6 +41,7 @@ export { default as DateTime } from './DateTime/DateTime'
 export { default as Decision } from './Decision/Decision'
 export { default as RequestCaseDefenderInfo } from './RequestCaseDefenderInfo/RequestCaseDefenderInfo'
 export { default as ErrorBoundary } from './ErrorBoundary/ErrorBoundary'
+export { default as ExplanationText } from './ExplanationText/ExplanationText'
 export {
   default as FeatureProvider,
   FeatureContext,
@@ -113,6 +115,7 @@ export { default as AllIndictmentCaseFiles } from './AllIndictmentCaseFiles/AllI
 export { default as AppealCaseFilesOverview } from './AppealCaseFilesOverview/AppealCaseFilesOverview'
 export { default as Conclusion } from './Conclusion/Conclusion'
 export { conclusion } from './Conclusion/Conclusion.strings'
+export { default as VerdictAppealConclusion } from './VerdictAppealConclusion/VerdictAppealConclusion'
 export { default as CaseResentExplanation } from './CaseResentExplanation/CaseResentExplanation'
 export { AlertBanner } from './AlertBanner'
 export { default as RulingDateLabel } from './DateLabel/RulingDateLabel'

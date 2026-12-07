@@ -43,6 +43,7 @@ env:
   NX_MAX_PARALLEL: '4'
   NODE_IMAGE_VERSION: 20
   AWS_REGION: eu-west-1
+  ECR_ROLE_ARN: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/heads/pre-release/') || startsWith(github.ref, 'refs/heads/gh-readonly-queue/')) && 'arn:aws:iam::821090935708:role/github-action-monorepo-ecr-release' || 'arn:aws:iam::821090935708:role/github-action-monorepo-ecr-pr' }}
   GENERATED_FILES: ${{ github.sha }}.tar.gz
   YARN_ENABLE_HARDENED_MODE: '0'
 
@@ -60,6 +61,10 @@ jobs:
     if: needs.pre-checks.outputs.PRE_CHECK
     needs:
       - pre-checks
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
 
     env:
       AFFECTED_ALL: ${{ secrets.AFFECTED_ALL }}
@@ -73,7 +78,7 @@ jobs:
       NODE_IMAGE_VERSION: ${{ steps.nodejs_image.outputs.NODE_IMAGE_VERSION }}
       BUILD_CHUNKS: ${{ steps.build_map.outputs.BUILD_CHUNKS }}
       IMAGES: ${{ steps.deploy_map.outputs.IMAGES }}
-      DEPLOY_FEATURE: ${{ contains(github.event.pull_request.labels.*.name, 'deploy-feature') }}
+      DEPLOY_FEATURE: ${{ contains(github.event.pull_request.labels.*.name, 'deploy-feature') || contains(github.event.pull_request.labels.*.name, 'ids-deploy-feature') }}
       IDS_FEATURE_DEPLOY: ${{ contains(github.event.pull_request.labels.*.name, 'ids-deploy-feature') }}
 
     steps:
@@ -185,11 +190,23 @@ jobs:
       - name: test-everything
         uses: ./.github/actions/test-everything
 
+      - name: Configure AWS credentials for ECR
+        id: ecr-credentials
+        if: ${{ !github.event.pull_request.head.repo.fork }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.ECR_ROLE_ARN }}
+          role-session-name: push-prepare-${{ github.run_id }}
+          aws-region: eu-west-1
+          output-credentials: true
+          output-env-credentials: false
+
       - name: Docker login to ECR repo
         run: ./scripts/ci/docker-login-ecr.sh
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ steps.ecr-credentials.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.ecr-credentials.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.ecr-credentials.outputs.aws-session-token }}
 
       - name: set BRANCH env var
         id: set-branch-env
@@ -276,6 +293,7 @@ jobs:
     permissions:
       actions: read
       contents: read
+      id-token: write
     outputs:
       json: ${{ needs.prepare.outputs.BUILD_CHUNKS || '' }}
     env:
@@ -329,12 +347,24 @@ jobs:
       - name: load-deps
         uses: ./.github/actions/load-deps
 
+      - name: Configure AWS credentials for ECR
+        id: ecr-credentials
+        if: steps.gather.outcome == 'success' && !github.event.pull_request.head.repo.fork
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.ECR_ROLE_ARN }}
+          role-session-name: push-docker-build-${{ github.run_id }}
+          aws-region: eu-west-1
+          output-credentials: true
+          output-env-credentials: false
+
       - name: Docker login to ECR repo
         if: steps.gather.outcome == 'success'
         run: ./scripts/ci/docker-login-ecr.sh
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ steps.ecr-credentials.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.ecr-credentials.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.ecr-credentials.outputs.aws-session-token }}
 
       - name: Prepare Docker build arguments
         id: dockerargs
@@ -419,6 +449,9 @@ jobs:
     if: needs.prepare.outputs.IMAGES && needs.pre-checks.outputs.PRE_CHECK != 'push'
     runs-on: ${{ startsWith(github.ref, 'refs/heads/pre-release/') && 'arc-mergequeue' || 'arc-shared' }}
     timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
     env:
       FEATURE_NAME: ${{ needs.pre-checks.outputs.FEATURE_NAME }}
       DOCKER_TAG: ${{ needs.prepare.outputs.DOCKER_TAG}}
@@ -427,18 +460,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Configure AWS credentials for ECR
+        id: ecr-credentials
+        if: ${{ !github.event.pull_request.head.repo.fork }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.ECR_ROLE_ARN }}
+          role-session-name: push-helm-docker-build-${{ github.run_id }}
+          aws-region: eu-west-1
+          output-credentials: true
+          output-env-credentials: false
+
       - name: Docker login
         run: ./scripts/ci/docker-login-ecr.sh
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.ECR_AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.ECR_AWS_SECRET_ACCESS_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ steps.ecr-credentials.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.ecr-credentials.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.ecr-credentials.outputs.aws-session-token }}
 
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.ECR_AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.ECR_AWS_SECRET_ACCESS_KEY }}
-          aws-region: eu-west-1
       - name: Setup yarn
         uses: ./.github/actions/setup-yarn
 
@@ -537,9 +576,12 @@ jobs:
           FEATURE_NAME: ${{ needs.pre-checks.outputs.FEATURE_NAME }}
           IMAGES: ${{ needs.prepare.outputs.IMAGES }}
           DOCKER_TAG: ${{ needs.prepare.outputs.DOCKER_TAG }}
+          # Own identity-server stack: opt-in via the ids-deploy-feature label only.
+          # Pre-release branches deploy against the dev identity-server.
+          WITH_IDS: ${{ needs.prepare.outputs.IDS_FEATURE_DEPLOY == 'true' }}
         run: |
           IMAGES=$(echo "$IMAGES" | tr -d "'\\ ")
-          ./scripts/generate-feature-values.sh "$FEATURE_NAME" "$DOCKER_TAG" "$IMAGES" "$DOCKER_REGISTRY"
+          ./scripts/generate-feature-values.sh "$FEATURE_NAME" "$DOCKER_TAG" "$IMAGES" "$DOCKER_REGISTRY" "$WITH_IDS"
 
       - name: Prepare artifact to be uploaded
         working-directory: monorepo
@@ -548,12 +590,16 @@ jobs:
         run: |
           node scripts/ci/docker/write-data.mjs
 
-      - name: Configure AWS credentials
+      - name: Configure AWS credentials for ECR
+        id: ecr-credentials
+        if: ${{ !github.event.pull_request.head.repo.fork }}
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-access-key-id: ${{ secrets.ECR_AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.ECR_AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ env.ECR_ROLE_ARN }}
+          role-session-name: push-deploy-feature-${{ github.run_id }}
           aws-region: eu-west-1
+          output-credentials: true
+          output-env-credentials: false
 
       - name: Get manifest data
         id: manifest
@@ -561,6 +607,9 @@ jobs:
         env:
           FEATURE_NAME: ${{ env.FEATURE_NAME }}
           DOCKER_TAG: ${{ env.DOCKER_TAG }}
+          AWS_ACCESS_KEY_ID: ${{ steps.ecr-credentials.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.ecr-credentials.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.ecr-credentials.outputs.aws-session-token }}
         run: |
           node scripts/ci/docker/feature-deploy-bootstrap.mjs "$FEATURE_NAME"
           node scripts/ci/docker/feature-deploy-get-data.mjs
@@ -588,17 +637,21 @@ jobs:
         env:
           HELM_VALUES_TOKEN: ${{ steps.get-token.outputs.token }}
           FEATURE_NAME: ${{ env.FEATURE_NAME }}
+          # Tells helm-values whether to create the feature's identity-server
+          # application-sets. Same rule as the values generation above.
+          WITH_IDS: ${{ needs.prepare.outputs.IDS_FEATURE_DEPLOY == 'true' }}
         run: |
           repo_owner="island-is"
           repository="helm-values"
-          echo "Dispatch workflow for feature name: $FEATURE_NAME"
+          echo "Dispatch workflow for feature name: $FEATURE_NAME (with_ids: $WITH_IDS)"
           curl -X POST \
           -H "Accept: application/vnd.github+json" \
           -H "Authorization: Bearer $HELM_VALUES_TOKEN" \
           "https://api.github.com/repos/$repo_owner/$repository/dispatches" \
-          -d "{\"event_type\":\"deploy-feature\", \"client_payload\":{ \"feature_name\":\"$FEATURE_NAME\"}}"
+          -d "{\"event_type\":\"deploy-feature\", \"client_payload\":{ \"feature_name\":\"$FEATURE_NAME\", \"with_ids\":\"$WITH_IDS\"}}"
       - name: Get token for identity-server.web
         id: get-ids-token
+        if: ${{ needs.prepare.outputs.IDS_FEATURE_DEPLOY == 'true' }}
         shell: bash
         working-directory: monorepo
         env:
@@ -608,6 +661,7 @@ jobs:
           node ./scripts/ci/docker/get-github-token.mjs
 
       - name: Dispatch IDS feature deploy to identity-server.web
+        if: ${{ needs.prepare.outputs.IDS_FEATURE_DEPLOY == 'true' }}
         env:
           IDS_WEB_TOKEN: ${{ steps.get-ids-token.outputs.token }}
           FEATURE_NAME: ${{ env.FEATURE_NAME }}

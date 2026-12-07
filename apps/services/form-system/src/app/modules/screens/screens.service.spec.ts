@@ -1,4 +1,5 @@
 import { User } from '@island.is/auth-nest-tools'
+import { validate } from 'class-validator'
 
 import { Form } from '../forms/models/form.model'
 import { ListItem } from '../listItems/models/listItem.model'
@@ -6,6 +7,28 @@ import { Section } from '../sections/models/section.model'
 import { UpdateScreenDto } from './models/dto/updateScreen.dto'
 import { Screen } from './models/screen.model'
 import { ScreensService } from './screens.service'
+
+describe('UpdateScreenDto inputFieldIds', () => {
+  it.each([
+    { inputFieldIds: undefined, valid: true },
+    { inputFieldIds: [], valid: true },
+    {
+      inputFieldIds: ['92b84bd5-f7f9-4dff-a297-5a23594fceb2'],
+      valid: true,
+    },
+    { inputFieldIds: ['not-a-uuid'], valid: false },
+    {
+      inputFieldIds: ['92b84bd5-f7f9-4dff-a297-5a23594fceb2', 'invalid'],
+      valid: false,
+    },
+  ])(
+    'accepts inputFieldIds=$inputFieldIds: $valid',
+    async ({ inputFieldIds, valid }) => {
+      const dto = Object.assign(new UpdateScreenDto(), { inputFieldIds })
+      expect(await validate(dto)).toHaveLength(valid ? 0 : 1)
+    },
+  )
+})
 
 describe('ScreensService.update', () => {
   const user = { nationalId: 'owner', scope: [] } as unknown as User
@@ -34,6 +57,52 @@ describe('ScreensService.update', () => {
 
     return { service, screen }
   }
+
+  it.each([null, undefined])(
+    'preserves the name when the update contains %s',
+    async (name) => {
+      const { service, screen } = setup()
+      screen.name = { is: 'Existing screen', en: 'Existing screen' }
+      const update = Object.assign(new UpdateScreenDto(), {
+        name,
+        isMulti: false,
+        multiMax: 0,
+      })
+
+      await service.update(user, screen.id, update)
+
+      expect(screen.name).toEqual({
+        is: 'Existing screen',
+        en: 'Existing screen',
+      })
+      expect(screen).toMatchObject({ isMulti: false, multiMax: 0 })
+      expect(screen.save).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('preserves the name when it is omitted', async () => {
+    const { service, screen } = setup()
+    screen.name = { is: 'Existing screen', en: 'Existing screen' }
+
+    await service.update(user, screen.id, { identifier: 'new-identifier' })
+
+    expect(screen.name).toEqual({
+      is: 'Existing screen',
+      en: 'Existing screen',
+    })
+    expect(screen.identifier).toBe('new-identifier')
+    expect(screen.save).toHaveBeenCalledTimes(1)
+  })
+
+  it('allows clearing both name translations', async () => {
+    const { service, screen } = setup()
+    screen.name = { is: 'Existing screen', en: 'Existing screen' }
+
+    await service.update(user, screen.id, { name: { is: '', en: '' } })
+
+    expect(screen.name).toEqual({ is: '', en: '' })
+    expect(screen.save).toHaveBeenCalledTimes(1)
+  })
 
   it.each([null, undefined])(
     'preserves the identifier when the update contains %s',

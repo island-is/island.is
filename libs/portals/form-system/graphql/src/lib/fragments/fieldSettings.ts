@@ -4,6 +4,8 @@ import { ListItemFragment } from './listItem'
 
 export const FieldSettingsFragment = gql`
   fragment FieldSettings on FormSystemFieldSettings {
+    shouldPopulate
+    inputFieldIds
     minValue
     maxValue
     isDecimal
@@ -38,9 +40,9 @@ export const FieldSettingsFragment = gql`
     applicantType
     assetType
     familyType
-    showBiologicalChildren
-    showChildrenInCustody
-    hasDescription
+    subLabel {
+      ...LanguageFields
+    }
     isAddressRequired
     isPhoneRequired
     isEmailRequired

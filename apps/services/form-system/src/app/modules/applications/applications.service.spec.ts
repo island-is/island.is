@@ -1,17 +1,950 @@
 import { User } from '@island.is/auth-nest-tools'
 import {
+  ApplicantTypesEnum,
   ApplicationStatus,
   AssetTypes,
   FamilyTypes,
   FieldTypesEnum,
   FormStatus,
+  NotificationCommands,
   SectionTypes,
 } from '@island.is/form-system/shared'
 import { Transaction } from 'sequelize'
 import { ApplicationsService } from './applications.service'
 import { SectionDto } from '../sections/models/dto/section.dto'
+import { ScreenDto } from '../screens/models/dto/screen.dto'
 import axios from 'axios'
 import PDFDocument from 'pdfkit'
+import { AuthDelegationType } from '@island.is/shared/types'
+import type { Locale } from '@island.is/shared/types'
+import { Value } from './models/value.model'
+import { ApplicationMapper } from './models/application.mapper'
+import { BadRequestException, ForbiddenException } from '@nestjs/common'
+import { NotifyService } from '../services/notify.service'
+
+describe('ApplicationsService POPULATE', () => {
+  beforeEach(() => {
+    jest.spyOn(console, 'log').mockImplementation(() => undefined)
+  })
+
+  afterEach(() => jest.restoreAllMocks())
+
+  const setup = (
+    population: unknown,
+    fieldType = FieldTypesEnum.FILE,
+    applicantType = ApplicantTypesEnum.INDIVIDUAL,
+    isDropdown = false,
+  ) => {
+    const user: User = {
+      nationalId: '0101307789',
+      scope: [],
+      authorization: '',
+      client: 'test',
+    }
+    const application = {
+      id: 'application-id',
+      formId: 'form-id',
+      status: ApplicationStatus.DRAFT,
+      nationalId: user.nationalId,
+      actorNationalId: user.nationalId,
+    }
+    const form = {
+      id: application.formId,
+      slug: 'form',
+      submissionServiceUrl: '/service',
+      delegations: [],
+    }
+    const field = {
+      id: 'field-id',
+      identifier: 'documents',
+      fieldType,
+      values: isDropdown ? [{ id: 'answer', order: 0, json: {} }] : [],
+      fieldSettings: {
+        shouldPopulate: true,
+        assetType: AssetTypes.REAL_ESTATE,
+        isDropdown,
+      },
+    }
+    const rows: unknown[] = []
+    const transaction = { LOCK: { UPDATE: 'UPDATE' } }
+    const create = jest.fn(async (value) => {
+      const row = { ...value, id: `row-${rows.length}` }
+      rows.push(row)
+      return row
+    })
+    const sendNotification = jest.fn().mockResolvedValue({
+      operationSuccessful: true,
+      population,
+    })
+    const mapFormToApplicationDto = jest.fn().mockReturnValue({
+      sections: [{ screens: [{ id: 'screen-id', fields: [field] }] }],
+    })
+    const mapper = new ApplicationMapper()
+    const service = Object.assign(
+      Object.create(ApplicationsService.prototype),
+      {
+        logger: { error: jest.fn() },
+        applicationModel: {
+          findByPk: jest.fn().mockResolvedValue(application),
+        },
+        formModel: { findByPk: jest.fn().mockResolvedValue(form) },
+        getApplicationForm: jest.fn().mockResolvedValue({
+          ...form,
+          sections: [
+            {
+              sectionType: SectionTypes.PARTIES,
+              screens: [{ fields: [{ fieldSettings: { applicantType } }] }],
+            },
+          ],
+        }),
+        applicationMapper: {
+          mapFormToApplicationDto,
+          mapScreenToNotificationFields:
+            mapper.mapScreenToNotificationFields.bind(mapper),
+          mapConnectedFieldsToApplicationJsonFields:
+            mapper.mapConnectedFieldsToApplicationJsonFields.bind(mapper),
+        },
+        sequelize: {
+          query: jest.fn().mockResolvedValue([]),
+          transaction: jest.fn((callback) => callback(transaction)),
+        },
+        valueModel: { findAll: jest.fn(async () => [...rows]), create },
+        notifyService: {
+          sendNotification,
+          logRequest: NotifyService.prototype.logRequest,
+        },
+      },
+    ) as ApplicationsService
+    const run = (fieldId = field.id) =>
+      service.notifyExternalService(
+        {
+          command: NotificationCommands.POPULATE,
+          fieldId,
+          applicationId: application.id,
+          nationalId: '',
+          actorNationalId: '',
+          organizationNationalId: '',
+          slug: '',
+          isTest: false,
+        },
+        user,
+      )
+
+    return {
+      run,
+      create,
+      rows,
+      sendNotification,
+      mapFormToApplicationDto,
+      field,
+      service,
+      user,
+      application,
+      transaction,
+    }
+  }
+
+  it.each([NotificationCommands.POPULATE, NotificationCommands.VALIDATE])(
+    'includes configured earlier answers in %s without accepting client-selected IDs',
+    async (command) => {
+      const {
+        run,
+        sendNotification,
+        mapFormToApplicationDto,
+        field,
+        service,
+        user,
+        application,
+      } = setup({ items: [] })
+      const previous = {
+        id: 'previous-screen',
+        sectionId: 'section',
+        identifier: 'previous',
+        displayOrder: 0,
+        fields: [
+          {
+            id: 'previous-field',
+            identifier: 'previous-answer',
+            fieldType: FieldTypesEnum.TEXTBOX,
+            values: [
+              {
+                order: 0,
+                json: { text: 'Saved answer', number: null, date: null },
+              },
+            ],
+          },
+          {
+            id: 'unselected-field',
+            identifier: 'unselected',
+            fieldType: FieldTypesEnum.TEXTBOX,
+            values: [{ order: 0, json: { text: 'Do not send' } }],
+          },
+        ],
+      }
+      const current = {
+        id: 'screen-id',
+        sectionId: 'section',
+        identifier: 'current',
+        displayOrder: 1,
+        inputFieldIds: ['previous-field'],
+        fields: [
+          {
+            ...field,
+            fieldSettings: {
+              ...field.fieldSettings,
+              inputFieldIds: ['previous-field'],
+            },
+            values: [
+              {
+                order: 0,
+                json: { text: 'Current answer', number: null, date: null },
+              },
+            ],
+          },
+        ],
+      }
+      mapFormToApplicationDto.mockReturnValue({
+        sections: [{ id: 'section', screens: [previous, current] }],
+      })
+
+      if (command === NotificationCommands.POPULATE) {
+        await run()
+      } else {
+        await service.notifyExternalService(
+          {
+            command,
+            applicationId: application.id,
+            nationalId: '',
+            actorNationalId: '',
+            organizationNationalId: '',
+            slug: '',
+            isTest: false,
+            screenDto: Object.assign(new ScreenDto(), {
+              ...current,
+              inputFieldIds: ['unselected-field'],
+            }),
+          },
+          user,
+        )
+      }
+      const request = sendNotification.mock.calls[0][0]
+      expect(
+        request.fields.map(
+          ({ identifier }: { identifier: string }) => identifier,
+        ),
+      ).toEqual(
+        command === NotificationCommands.POPULATE
+          ? ['previous-answer']
+          : ['documents', 'previous-answer'],
+      )
+      expect(request.fields).toContainEqual(
+        expect.objectContaining({
+          identifier: 'previous-answer',
+          screenIdentifier: 'previous',
+          values: [{ order: 0, json: { text: 'Saved answer' } }],
+        }),
+      )
+      expect(request.fields[0].values[0].json).toEqual({
+        text:
+          command === NotificationCommands.POPULATE
+            ? 'Saved answer'
+            : 'Current answer',
+      })
+    },
+  )
+
+  it('saves one ordered row per upload slot with its optional value and reuses the rows', async () => {
+    const { run, create, sendNotification } = setup({
+      items: [
+        {
+          value: { value: 'proof-of-identity' },
+          displayMetadata: { label: { en: 'One' } },
+        },
+        { displayMetadata: { label: { en: 'Two' } } },
+      ],
+    })
+    const first = await run()
+    const second = await run()
+    expect(second).toEqual(first)
+    expect(sendNotification).toHaveBeenCalledTimes(1)
+    expect(sendNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        command: 'POPULATE',
+        fieldIdentifier: 'documents',
+      }),
+      '/service',
+    )
+    expect(
+      create.mock.calls.map(([row]) => ({
+        order: row.order,
+        json: row.json,
+        displayMetadata: row.displayMetadata,
+      })),
+    ).toEqual([
+      {
+        order: 0,
+        json: { value: 'proof-of-identity', s3Key: [] },
+        displayMetadata: { label: { is: '', en: 'One' } },
+      },
+      {
+        order: 1,
+        json: { s3Key: [] },
+        displayMetadata: { label: { is: '', en: 'Two' } },
+      },
+    ])
+  })
+
+  it('does not persist empty successes or call the provider for an unrelated field', async () => {
+    const { run, create, sendNotification } = setup({
+      items: [],
+    })
+
+    await expect(run('unrelated-field')).rejects.toBeInstanceOf(
+      BadRequestException,
+    )
+    await expect(run()).resolves.toMatchObject({ operationSuccessful: true })
+    await expect(run()).resolves.toMatchObject({ operationSuccessful: true })
+    expect(sendNotification).toHaveBeenCalledTimes(2)
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('refetches a cleared national ID despite its saved population metadata', async () => {
+    const json = { nationalId: '0101302399', name: 'Test Person' }
+    const { run, rows, sendNotification } = setup(
+      { items: [{ value: json }] },
+      FieldTypesEnum.NATIONAL_ID,
+    )
+    const row = {
+      id: 'existing',
+      order: 0,
+      json: { nationalId: '', name: '' },
+      displayMetadata: {},
+    }
+    const update = jest.fn(async (changes: Partial<typeof row>) =>
+      Object.assign(row, changes),
+    )
+    rows.push(Object.assign(row, { update }))
+
+    await expect(run()).resolves.toMatchObject({
+      screen: { fields: [{ values: [{ id: row.id, json }] }] },
+    })
+    await run()
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(sendNotification).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([0, 1])(
+    'removes surplus cleared national-ID rows when the provider returns %s people',
+    async (count) => {
+      const { run, rows, transaction, sendNotification } = setup(
+        {
+          items: Array.from({ length: count }, () => ({
+            value: { nationalId: '0101302399', name: 'Test Person' },
+          })),
+        },
+        FieldTypesEnum.NATIONAL_ID,
+      )
+      const savedRows = Array.from({ length: 2 }, (_, order) => {
+        const row = {
+          id: `existing-${order}`,
+          order,
+          json: { nationalId: '', name: '' },
+          displayMetadata: {},
+        }
+        return Object.assign(row, {
+          update: jest.fn(async (changes: Partial<typeof row>) =>
+            Object.assign(row, changes),
+          ),
+          destroy: jest.fn(async () => {
+            rows.splice(rows.indexOf(row), 1)
+          }),
+        })
+      })
+      rows.push(...savedRows)
+
+      const result = await run()
+      expect(result.screen?.fields?.[0]?.values).toHaveLength(count)
+      expect(rows).toHaveLength(count)
+      savedRows
+        .slice(count)
+        .forEach((row) =>
+          expect(row.destroy).toHaveBeenCalledWith({ transaction }),
+        )
+      if (count) {
+        expect(savedRows[0].update).toHaveBeenCalledWith(
+          expect.objectContaining({ order: 0 }),
+          { transaction },
+        )
+        await expect(run()).resolves.toEqual(result)
+        expect(sendNotification).toHaveBeenCalledTimes(1)
+      }
+    },
+  )
+
+  it('preserves all national-ID rows when any meaningful answer is saved', async () => {
+    const { run, rows, sendNotification } = setup(
+      { items: [] },
+      FieldTypesEnum.NATIONAL_ID,
+    )
+    const destroy = jest.fn()
+    rows.push(
+      { id: 'answered', order: 0, json: { nationalId: '0101302399' }, destroy },
+      { id: 'cleared', order: 1, json: {}, displayMetadata: {}, destroy },
+    )
+    const result = await run()
+    expect(result.screen?.fields?.[0]?.values).toHaveLength(2)
+    expect(rows).toHaveLength(2)
+    expect(destroy).not.toHaveBeenCalled()
+    expect(sendNotification).not.toHaveBeenCalled()
+  })
+
+  it('repopulates cleared real estate despite metadata without replacing partial answers', async () => {
+    const json = { propertyNumber: '1234567', address: 'First street' }
+    const { run, rows, sendNotification } = setup(
+      { items: [{ value: json }] },
+      FieldTypesEnum.ASSETS,
+    )
+    const row = {
+      id: 'existing',
+      order: 0,
+      json: { propertyNumber: '', address: 'An existing address' },
+      displayMetadata: {},
+    }
+    const update = jest.fn(async (changes: Partial<typeof row>) =>
+      Object.assign(row, changes),
+    )
+    rows.push(Object.assign(row, { update }))
+
+    await run()
+    expect(sendNotification).not.toHaveBeenCalled()
+    row.json.address = ''
+    await expect(run()).resolves.toMatchObject({
+      screen: { fields: [{ values: [{ id: row.id, json }] }] },
+    })
+    expect(sendNotification).toHaveBeenCalledTimes(1)
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+
+  it('saves more than 50 national IDs as separate ordered items', async () => {
+    const items = Array.from({ length: 51 }, (_, index) => ({
+      value: {
+        nationalId: String(1000000000 + index),
+        name: `Person ${index}`,
+      },
+    }))
+    const { run } = setup({ items }, FieldTypesEnum.NATIONAL_ID)
+
+    const result = await run()
+    expect(result.screen?.fields?.[0]?.values).toEqual(
+      items.map(({ value }, order) => ({
+        id: `row-${order}`,
+        order,
+        json: value,
+        displayMetadata: {},
+      })),
+    )
+  })
+
+  it.each([
+    [
+      FieldTypesEnum.ASSETS,
+      (index: number) => ({ propertyNumber: String(1234567 + index) }),
+    ],
+    [
+      FieldTypesEnum.DROPDOWN_LIST,
+      (index: number) => ({ value: String(index) }),
+    ],
+  ] as const)(
+    'returns transient %s choices without saving them',
+    async (fieldType, makeValue) => {
+      const items = Array.from({ length: 51 }, (_, index) => ({
+        value: makeValue(index),
+      }))
+      const { run, create, sendNotification } = setup(
+        { items },
+        fieldType,
+        ApplicantTypesEnum.INDIVIDUAL,
+        true,
+      )
+      const result = await run()
+      expect(result.populationOptions?.map((option) => option.json)).toEqual(
+        items.map((item) => item.value),
+      )
+      expect(result.screen?.fields?.[0]?.values).toEqual([
+        { id: 'answer', order: 0, json: {} },
+      ])
+      await run()
+      expect(sendNotification).toHaveBeenCalledTimes(2)
+      expect(create).not.toHaveBeenCalled()
+    },
+  )
+
+  it('rejects POPULATE if the loaded form does not allow the applicant login type', async () => {
+    const { run, sendNotification } = setup(
+      { items: [] },
+      FieldTypesEnum.FILE,
+      ApplicantTypesEnum.LEGAL_ENTITY,
+    )
+    await expect(run()).rejects.toBeInstanceOf(ForbiddenException)
+    expect(sendNotification).not.toHaveBeenCalled()
+  })
+
+  it.each([FieldTypesEnum.FILE, FieldTypesEnum.DROPDOWN_LIST])(
+    'returns the provider screen error without saving values for %s',
+    async (fieldType) => {
+      const { run, create, sendNotification } = setup(undefined, fieldType)
+      const screenError = {
+        hasError: true,
+        title: { is: 'Villa', en: 'Error' },
+        message: { is: 'Reyndu síðar', en: 'Try again later' },
+      }
+      sendNotification.mockResolvedValueOnce({
+        operationSuccessful: false,
+        screenError,
+      })
+
+      await expect(run()).resolves.toEqual({
+        operationSuccessful: false,
+        screenError,
+      })
+      expect(create).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([
+    [
+      FieldTypesEnum.NATIONAL_ID,
+      [{ nationalId: '0101302399', name: 'Dæmi Dæmason' }],
+    ],
+    [FieldTypesEnum.MESSAGE, [{ text: 'Þetta eru sýniskilaboð.' }]],
+    [
+      FieldTypesEnum.ASSETS,
+      [
+        {
+          propertyNumber: '1234567',
+          address: 'Dæmigata 1',
+          postalCode: '101',
+          municipality: 'Reykjavík',
+        },
+        {
+          propertyNumber: '1234568',
+          address: 'Dæmigata 2',
+          postalCode: '200',
+          municipality: 'Kópavogur',
+        },
+      ],
+    ],
+    [
+      FieldTypesEnum.FILE,
+      [
+        { value: 'proof-of-identity', s3Key: [] },
+        { value: 'supporting-document', s3Key: [] },
+      ],
+    ],
+    [
+      FieldTypesEnum.CHECKBOX,
+      Array.from({ length: 6 }, (_, index) => ({
+        checkboxValue: false,
+        value: `option-${index + 1}`,
+        label: { is: `Valkostur ${index + 1}`, en: `Option ${index + 1}` },
+      })),
+    ],
+  ] as const)(
+    'saves %s mock data through the normal POPULATE path without contacting X-Road locally',
+    async (fieldType, expectedValues) => {
+      const env = jest.replaceProperty(process, 'env', {
+        ...process.env,
+        NODE_ENV: 'development',
+        name: 'local',
+      })
+      jest.useFakeTimers()
+      try {
+        const {
+          run,
+          create,
+          sendNotification,
+          field,
+          mapFormToApplicationDto,
+        } = setup(undefined, fieldType)
+        mapFormToApplicationDto.mockReturnValue({
+          sections: [
+            {
+              id: 'section',
+              screens: [
+                {
+                  id: 'previous-screen',
+                  identifier: 'previous',
+                  sectionId: 'section',
+                  displayOrder: 0,
+                  fields: [
+                    {
+                      id: 'previous-field',
+                      identifier: 'previous-answer',
+                      fieldType: FieldTypesEnum.TEXTBOX,
+                      values: [{ order: 0, json: { text: 'Saved input' } }],
+                    },
+                  ],
+                },
+                {
+                  id: 'screen-id',
+                  sectionId: 'section',
+                  displayOrder: 1,
+                  fields: [
+                    {
+                      ...field,
+                      fieldSettings: {
+                        ...field.fieldSettings,
+                        inputFieldIds: ['previous-field'],
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        })
+        const pending = run()
+        await jest.advanceTimersByTimeAsync(499)
+        expect(create).not.toHaveBeenCalled()
+        await jest.advanceTimersByTimeAsync(1)
+        const result = await pending
+        const localizedText = {
+          is: expect.stringMatching(/\S/),
+          en: expect.stringMatching(/\S/),
+        }
+        expect(result.screen?.fields?.[0]?.values).toMatchObject(
+          expectedValues.map((json, order) => ({
+            order,
+            json,
+            displayMetadata:
+              fieldType === FieldTypesEnum.CHECKBOX
+                ? {
+                    label: localizedText,
+                    subLabel: localizedText,
+                    tooltip: localizedText,
+                  }
+                : {},
+          })),
+        )
+        expect(sendNotification).not.toHaveBeenCalled()
+        expect(console.log).toHaveBeenCalledTimes(1)
+        const [label, payload] = jest.mocked(console.log).mock.calls[0]
+        expect(label).toBe(
+          'Form system POPULATE request to local mock (/service):',
+        )
+        expect(JSON.parse(payload)).toMatchObject({
+          notification: {
+            command: NotificationCommands.POPULATE,
+            applicationId: 'application-id',
+            fieldIdentifier: 'documents',
+            fields: [
+              {
+                identifier: 'previous-answer',
+                screenIdentifier: 'previous',
+                values: [{ order: 0, json: { text: 'Saved input' } }],
+              },
+            ],
+          },
+        })
+      } finally {
+        jest.useRealTimers()
+        env.restore()
+      }
+    },
+  )
+
+  it('returns the local dropdown default without saving it to the answer row', async () => {
+    const env = jest.replaceProperty(process, 'env', {
+      ...process.env,
+      NODE_ENV: 'development',
+      name: 'local',
+    })
+    jest.useFakeTimers()
+    try {
+      const { run, create, sendNotification } = setup(
+        undefined,
+        FieldTypesEnum.DROPDOWN_LIST,
+        ApplicantTypesEnum.INDIVIDUAL,
+        true,
+      )
+      const pending = run()
+      await jest.advanceTimersByTimeAsync(500)
+      const result = await pending
+      expect(
+        result.populationOptions?.map((option) => option.isSelected),
+      ).toEqual([true, undefined, undefined])
+      expect(result.populationOptions?.map((option) => option.json)).toEqual([
+        { value: 'option-1', label: { is: 'Valkostur 1', en: 'Option 1' } },
+        { value: 'option-2', label: { is: 'Valkostur 2', en: 'Option 2' } },
+        { value: 'option-3', label: { is: 'Valkostur 3', en: 'Option 3' } },
+      ])
+      expect(result.screen?.fields?.[0]?.values).toEqual([
+        { id: 'answer', order: 0, json: {} },
+      ])
+      expect(create).not.toHaveBeenCalled()
+      expect(sendNotification).not.toHaveBeenCalled()
+    } finally {
+      jest.useRealTimers()
+      env.restore()
+    }
+  })
+
+  it('still contacts the provider in shared development', async () => {
+    const env = jest.replaceProperty(process, 'env', {
+      ...process.env,
+      NODE_ENV: 'development',
+      name: 'dev',
+    })
+    try {
+      const { run, sendNotification } = setup({ items: [] })
+      await run()
+      expect(sendNotification).toHaveBeenCalledTimes(1)
+    } finally {
+      env.restore()
+    }
+  })
+})
+
+describe('ApplicationsService.deleteApplication', () => {
+  const setup = () => {
+    const user: User = {
+      nationalId: '0101307789',
+      scope: [],
+      authorization: '',
+      client: 'test',
+    }
+    const transaction = { id: 'transaction' }
+    const commit = jest.fn().mockResolvedValue(undefined)
+    const application = {
+      id: 'application-id',
+      formId: 'form-id',
+      nationalId: user.nationalId,
+      actorNationalId: user.nationalId,
+      values: [
+        {
+          id: 'array-value',
+          fieldType: FieldTypesEnum.FILE,
+          json: { s3Key: ['first-key', 'second-key', '', null, 42] },
+        },
+        {
+          id: 'scalar-value',
+          fieldType: FieldTypesEnum.FILE,
+          json: { s3Key: 'scalar-key' },
+        },
+        {
+          id: 'serialized-value',
+          fieldType: FieldTypesEnum.FILE,
+          json: JSON.stringify({ s3Key: ['serialized-key'] }),
+        },
+        {
+          id: 'text-value',
+          fieldType: FieldTypesEnum.TEXTBOX,
+          json: { s3Key: ['not-an-attachment'] },
+        },
+      ],
+      destroy: jest.fn().mockResolvedValue(undefined),
+    }
+    const applicationModel = {
+      findByPk: jest.fn().mockResolvedValue(application),
+    }
+    const formModel = {
+      findByPk: jest.fn().mockResolvedValue({ delegations: [] }),
+    }
+    const applicationEventModel = {
+      destroy: jest.fn().mockResolvedValue(1),
+    }
+    const valueModel = {
+      destroy: jest.fn(async () => {
+        application.values = []
+        return 1
+      }),
+    }
+    const fileService = {
+      deleteFileFromStorage: jest.fn().mockResolvedValue(undefined),
+    }
+    const service = Object.assign(
+      Object.create(ApplicationsService.prototype),
+      {
+        applicationModel,
+        formModel,
+        applicationEventModel,
+        valueModel,
+        fileService,
+        logger: { debug: jest.fn(), warn: jest.fn() },
+        sequelize: {
+          transaction: jest.fn(async (callback) => {
+            const result = await callback(transaction)
+            await commit()
+            return result
+          }),
+        },
+      },
+    ) as ApplicationsService
+    const run = () => service.deleteApplication(application.id, user)
+    return {
+      run,
+      user,
+      transaction,
+      commit,
+      application,
+      applicationModel,
+      formModel,
+      applicationEventModel,
+      valueModel,
+      fileService,
+    }
+  }
+
+  it('deletes all attachment objects only after committing application, value and event deletion', async () => {
+    const {
+      run,
+      transaction,
+      commit,
+      application,
+      applicationModel,
+      formModel,
+      applicationEventModel,
+      valueModel,
+      fileService,
+    } = setup()
+
+    await run()
+
+    expect(applicationModel.findByPk).toHaveBeenCalledWith(application.id, {
+      include: [{ model: Value, as: 'values', separate: true }],
+      transaction,
+      lock: Transaction.LOCK.UPDATE,
+    })
+    expect(formModel.findByPk).toHaveBeenCalledWith(application.formId, {
+      transaction,
+    })
+    expect(applicationEventModel.destroy).toHaveBeenCalledWith({
+      where: { applicationId: application.id },
+      transaction,
+    })
+    expect(valueModel.destroy).toHaveBeenCalledWith({
+      where: { applicationId: application.id },
+      transaction,
+    })
+    expect(application.destroy).toHaveBeenCalledWith({ transaction })
+    expect(
+      applicationEventModel.destroy.mock.invocationCallOrder[0],
+    ).toBeLessThan(valueModel.destroy.mock.invocationCallOrder[0])
+    expect(valueModel.destroy.mock.invocationCallOrder[0]).toBeLessThan(
+      application.destroy.mock.invocationCallOrder[0],
+    )
+    expect(application.destroy.mock.invocationCallOrder[0]).toBeLessThan(
+      commit.mock.invocationCallOrder[0],
+    )
+    expect(fileService.deleteFileFromStorage.mock.calls).toEqual([
+      ['first-key'],
+      ['second-key'],
+      ['scalar-key'],
+      ['serialized-key'],
+    ])
+    for (const order of fileService.deleteFileFromStorage.mock
+      .invocationCallOrder) {
+      expect(order).toBeGreaterThan(commit.mock.invocationCallOrder[0])
+    }
+  })
+
+  it('still deletes an application with no attachments', async () => {
+    const { run, application, fileService, commit } = setup()
+    application.values = []
+
+    await run()
+
+    expect(application.destroy).toHaveBeenCalled()
+    expect(commit).toHaveBeenCalledTimes(1)
+    expect(fileService.deleteFileFromStorage).not.toHaveBeenCalled()
+  })
+
+  it.each(['events', 'values', 'application', 'commit'])(
+    'leaves stored attachments intact if %s deletion or commit fails',
+    async (failure) => {
+      const {
+        run,
+        application,
+        applicationEventModel,
+        valueModel,
+        fileService,
+        commit,
+      } = setup()
+      const operation =
+        failure === 'events'
+          ? applicationEventModel.destroy
+          : failure === 'values'
+          ? valueModel.destroy
+          : failure === 'application'
+          ? application.destroy
+          : commit
+      operation.mockRejectedValueOnce(new Error('Database failure'))
+
+      await expect(run()).rejects.toThrow('Database failure')
+
+      expect(fileService.deleteFileFromStorage).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each(['owner', 'actor', 'delegation'])(
+    'does not delete data or stored files if the %s check fails',
+    async (failure) => {
+      const {
+        run,
+        user,
+        application,
+        formModel,
+        applicationEventModel,
+        valueModel,
+        fileService,
+      } = setup()
+      if (failure === 'owner') application.nationalId = 'other-owner'
+      if (failure === 'actor') application.actorNationalId = 'other-actor'
+      if (failure === 'delegation') {
+        user.delegationType = [AuthDelegationType.Custom]
+        formModel.findByPk.mockResolvedValueOnce({
+          delegations: ['required-scope'],
+        })
+      }
+
+      await expect(run()).rejects.toThrow('User does not have permission')
+
+      expect(applicationEventModel.destroy).not.toHaveBeenCalled()
+      expect(valueModel.destroy).not.toHaveBeenCalled()
+      expect(application.destroy).not.toHaveBeenCalled()
+      expect(fileService.deleteFileFromStorage).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each(['application', 'form'])(
+    'does not delete stored files if the %s is missing',
+    async (missing) => {
+      const { run, applicationModel, formModel, fileService } = setup()
+      const model = missing === 'application' ? applicationModel : formModel
+      model.findByPk.mockResolvedValueOnce(null)
+
+      await expect(run()).rejects.toThrow('not found')
+
+      expect(fileService.deleteFileFromStorage).not.toHaveBeenCalled()
+    },
+  )
+
+  it('surfaces storage deletion failures after database cleanup has committed', async () => {
+    const { run, application, fileService, commit } = setup()
+    fileService.deleteFileFromStorage.mockRejectedValueOnce(
+      new Error('Storage unavailable'),
+    )
+
+    await expect(run()).rejects.toThrow('Storage unavailable')
+
+    expect(application.destroy).toHaveBeenCalled()
+    expect(commit).toHaveBeenCalledTimes(1)
+    for (const order of fileService.deleteFileFromStorage.mock
+      .invocationCallOrder) {
+      expect(order).toBeGreaterThan(commit.mock.invocationCallOrder[0])
+    }
+  })
+})
 
 describe('ApplicationsService.createApplicationPdf', () => {
   const nationalId = '1234567890'
@@ -495,7 +1428,8 @@ describe.each([
               identifier: `${id}-${type}`,
               screenId: `${id}-screen`,
               name: { is: '', en: '' },
-              description: { is: '', en: '' },
+              informationText: { is: '', en: '' },
+              tooltip: { is: '', en: '' },
               displayOrder: 0,
               fieldType: type,
               isHidden: id === 'other' && hiddenLevel === 'field',
@@ -548,13 +1482,24 @@ describe.each([
           : { label: null, value: null },
       )
       expect(escape).toHaveBeenCalledWith(resetJson)
+      const allowedKeys =
+        fieldType === FieldTypesEnum.CHECKBOX
+          ? ['checkboxValue', 'value', 'label']
+          : ['label', 'value']
       expect(update).toHaveBeenCalledTimes(1)
       expect(update).toHaveBeenCalledWith(
-        { json: `COALESCE("json", '{}'::jsonb) || '${resetJson}'::jsonb` },
+        {
+          json: expect.stringContaining(
+            `WHERE '${JSON.stringify(
+              allowedKeys,
+            )}'::jsonb ? key) || '${resetJson}'::jsonb`,
+          ),
+        },
         {
           where: {
             applicationId: application.id,
             fieldId: `other-${fieldType}`,
+            fieldType,
           },
           transaction,
         },
@@ -565,6 +1510,350 @@ describe.each([
     },
   )
 })
+
+it.each([
+  {
+    fieldType: FieldTypesEnum.DATE_PICKER,
+    fieldSettings: undefined,
+    json: { date: null, months: null },
+    keys: ['date'],
+    patch: { date: null },
+  },
+  ...[undefined, {}].map((fieldSettings) => ({
+    fieldType: FieldTypesEnum.FAMILY,
+    fieldSettings,
+    json: { nationalId: '0101302399', months: null },
+    keys: ['nationalId', 'name', 'maritalStatus'],
+    patch: { nationalId: '0101302399' },
+  })),
+])(
+  'saves $fieldType values without dropping allowed stored properties (case %#)',
+  async ({ fieldType, fieldSettings, json, keys, patch }) => {
+    const field = {
+      id: 'date-field',
+      identifier: 'date-field',
+      screenId: 'screen',
+      name: { is: '', en: '' },
+      displayOrder: 0,
+      fieldType,
+      fieldSettings,
+      informationText: { is: '', en: '' },
+      tooltip: { is: '', en: '' },
+      isPartOfMultiset: false,
+      isHidden: false,
+      isRequired: false,
+      values: [{ id: 'answer', order: 0, json }],
+    }
+    const update = jest.fn()
+    const escape = jest.fn((json: string) => `'${json}'`)
+    const service = Object.assign(
+      Object.create(ApplicationsService.prototype),
+      {
+        applicationModel: {
+          findByPk: jest.fn().mockResolvedValue({
+            id: 'application',
+            formId: 'form',
+            values: [
+              {
+                id: 'answer',
+                fieldId: field.id,
+                json: { maritalStatus: 'Married' },
+              },
+            ],
+            save: jest.fn(),
+          }),
+        },
+        formModel: { findByPk: jest.fn().mockResolvedValue({}) },
+        getLoginTypes: jest.fn().mockResolvedValue([]),
+        hasDelegation: jest.fn().mockReturnValue(true),
+        doesUserMatchApplication: jest.fn().mockReturnValue(true),
+        valueModel: { update },
+        sequelize: {
+          transaction: jest.fn(async (callback) => callback({})),
+          literal: (sql: string) => sql,
+          escape,
+        },
+      },
+    ) as ApplicationsService
+
+    await service.saveScreen(
+      {
+        applicationId: 'application',
+        sectionId: 'section',
+        screenId: 'screen',
+        sections: [
+          {
+            id: 'section',
+            name: { is: '', en: '' },
+            sectionType: SectionTypes.INPUT,
+            displayOrder: 0,
+            isHidden: false,
+            isCompleted: false,
+            screens: [
+              {
+                id: 'screen',
+                identifier: 'screen',
+                sectionId: 'section',
+                name: { is: '', en: '' },
+                displayOrder: 0,
+                isHidden: false,
+                isCompleted: false,
+                multiMax: 1,
+                isMulti: false,
+                shouldValidate: false,
+                fields: [field],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        nationalId: '0101307789',
+        scope: [],
+        authorization: '',
+        client: 'test',
+      },
+    )
+
+    expect(escape.mock.calls).toEqual([
+      [JSON.stringify(keys)],
+      [JSON.stringify(patch)],
+    ])
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(update).toHaveBeenCalledWith(
+      {
+        json: expect.stringContaining(
+          `WHERE '${JSON.stringify(keys)}'::jsonb ? key`,
+        ),
+      },
+      expect.objectContaining({
+        where: {
+          id: 'answer',
+          applicationId: 'application',
+          fieldId: field.id,
+          fieldType: field.fieldType,
+        },
+      }),
+    )
+  },
+)
+
+it.each([
+  {
+    children: [
+      { name: 'First child', nationalId: '0101202989' },
+      { name: 'Second child', nationalId: '0101212989' },
+    ],
+  },
+  { children: [{ name: 'Second child', nationalId: '0101212989' }] },
+  { children: [] },
+])(
+  'saves and reopens child selections, including an empty selection (case %#)',
+  async ({ children }) => {
+    const transaction = {}
+    const application = {
+      id: 'application',
+      formId: 'form',
+      save: jest.fn().mockResolvedValue(undefined),
+    }
+    const sections: SectionDto[] = [
+      {
+        id: 'section',
+        name: { is: '', en: '' },
+        sectionType: SectionTypes.INPUT,
+        displayOrder: 0,
+        isHidden: false,
+        isCompleted: false,
+        screens: [
+          {
+            id: 'screen',
+            identifier: 'screen',
+            sectionId: 'section',
+            name: { is: '', en: '' },
+            displayOrder: 0,
+            isHidden: false,
+            isCompleted: false,
+            multiMax: 1,
+            isMulti: false,
+            shouldValidate: false,
+            fields: [
+              {
+                id: 'children',
+                identifier: 'children',
+                screenId: 'screen',
+                name: { is: 'Children', en: 'Children' },
+                informationText: { is: '', en: '' },
+                tooltip: { is: '', en: '' },
+                displayOrder: 0,
+                fieldType: FieldTypesEnum.FAMILY,
+                fieldSettings: {
+                  familyType: FamilyTypes.CHILD,
+                },
+                isHidden: false,
+                isPartOfMultiset: false,
+                isRequired: false,
+                values: children.map((json, order) => ({
+                  id: `child-${order}`,
+                  order,
+                  json: { ...json, text: 'Not a child value', months: null },
+                })),
+              },
+            ],
+          },
+        ],
+      },
+    ]
+    let storedValues = [
+      {
+        id: 'previous-child',
+        order: 0,
+        json: { name: 'First child', nationalId: '0101202989' },
+      },
+    ]
+    const destroy = jest.fn(async () => {
+      const count = storedValues.length
+      storedValues = []
+      return count
+    })
+    const create = jest.fn(
+      async (value: {
+        order: number
+        json: { name: string; nationalId: string }
+      }) => {
+        storedValues.push({ id: `saved-${value.order}`, ...value })
+      },
+    )
+    const update = jest.fn()
+    const formModel = {
+      findByPk: jest.fn().mockResolvedValue({}),
+      findOne: jest.fn().mockImplementation(async () => ({
+        id: 'form',
+        slug: 'form-slug',
+        sections: sections.map((section) => ({
+          ...section,
+          screens: section.screens?.map((screen) => ({
+            ...screen,
+            fields: [
+              { ...screen.fields?.[0], values: storedValues },
+              {
+                id: 'empty-spouse',
+                fieldType: FieldTypesEnum.FAMILY,
+                fieldSettings: { familyType: FamilyTypes.SPOUSE },
+                values: [],
+              },
+              {
+                id: 'empty-text',
+                fieldType: FieldTypesEnum.TEXTBOX,
+                values: [],
+              },
+              {
+                id: 'saved-text',
+                fieldType: FieldTypesEnum.TEXTBOX,
+                values: [{ id: 'text-value', json: { text: 'Saved' } }],
+              },
+            ],
+          })),
+        })),
+      })),
+    }
+    const service = Object.assign(
+      Object.create(ApplicationsService.prototype),
+      {
+        applicationModel: {
+          findByPk: jest.fn().mockResolvedValue(application),
+          findOne: jest.fn().mockResolvedValue(application),
+        },
+        formModel,
+        applicationMapper: new ApplicationMapper(),
+        getAllowedLoginTypes: jest.fn().mockResolvedValue([]),
+        getLoginTypes: jest.fn().mockResolvedValue([]),
+        hasDelegation: jest.fn().mockReturnValue(true),
+        doesUserMatchApplication: jest.fn().mockReturnValue(true),
+        valueModel: { destroy, create, update },
+        sequelize: {
+          transaction: jest.fn(async (callback) => callback(transaction)),
+        },
+      },
+    ) as ApplicationsService
+    const user: User = {
+      nationalId: '0101307789',
+      scope: [],
+      authorization: '',
+      client: 'test',
+    }
+
+    await service.saveScreen(
+      {
+        applicationId: application.id,
+        screenId: 'screen',
+        sectionId: 'section',
+        sections,
+      },
+      user,
+    )
+
+    expect(destroy).toHaveBeenCalledWith({
+      where: { fieldId: 'children', applicationId: application.id },
+      transaction,
+    })
+    expect(create).toHaveBeenCalledTimes(children.length)
+    children.forEach((json, order) => {
+      expect(create).toHaveBeenNthCalledWith(
+        order + 1,
+        {
+          fieldId: 'children',
+          fieldType: FieldTypesEnum.FAMILY,
+          applicationId: application.id,
+          order,
+          json,
+        },
+        { transaction },
+      )
+      expect(destroy.mock.invocationCallOrder[0]).toBeLessThan(
+        create.mock.invocationCallOrder[order],
+      )
+    })
+    expect(update).not.toHaveBeenCalled()
+
+    const reopened = await service.getApplication(
+      application.id,
+      'form-slug',
+      null,
+    )
+    const fields = reopened.application?.sections?.[0].screens?.[0].fields
+
+    expect(fields?.map((field) => field.id)).toEqual(['children', 'saved-text'])
+    expect(fields?.[0].values?.map((value) => value.json)).toEqual(children)
+    expect(fields?.[1].values).toEqual([
+      { id: 'text-value', json: { text: 'Saved' } },
+    ])
+    expect(formModel.findOne.mock.calls[0]).toMatchObject([
+      {
+        include: [
+          {
+            include: [
+              {
+                include: [
+                  {
+                    include: [
+                      {},
+                      {
+                        model: Value,
+                        required: false,
+                        where: { applicationId: application.id },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          {},
+        ],
+      },
+    ])
+  },
+)
 
 describe('ApplicationsService.calculateDraftTotalSteps', () => {
   it.each([
@@ -696,6 +1985,7 @@ describe('ApplicationsService.submit payment visibility', () => {
     screenHidden = false,
     sectionHidden = false,
     fulfilled = false,
+    paymentLocale = undefined as Locale | undefined,
     hasSummaryScreen = false,
     fieldType = FieldTypesEnum.PAYMENT as string,
   } = {}) => {
@@ -739,7 +2029,13 @@ describe('ApplicationsService.submit payment visibility', () => {
         },
       }),
       paymentModel: {
-        findOne: jest.fn().mockResolvedValue(fulfilled ? { fulfilled } : null),
+        findOne: jest
+          .fn()
+          .mockResolvedValue(
+            fulfilled
+              ? { fulfilled, definition: { locale: paymentLocale } }
+              : null,
+          ),
       },
       applicationEventModel: {
         create: jest.fn().mockResolvedValue({ destroy: jest.fn() }),
@@ -759,11 +2055,12 @@ describe('ApplicationsService.submit payment visibility', () => {
       service,
       application,
       transaction,
-      submit: (submittingUser?: User) =>
+      submit: (submittingUser?: User, locale?: Locale) =>
         ApplicationsService.prototype.submit.call(
           instance,
           application.id,
           submittingUser,
+          locale,
         ),
     }
   }
@@ -804,10 +2101,33 @@ describe('ApplicationsService.submit payment visibility', () => {
     expect(service.serviceManager.send).not.toHaveBeenCalled()
   })
 
-  it('allows a fulfilled visible payment to submit without user context', async () => {
-    const { submit } = setupSubmission({ fulfilled: true })
+  it('uses the stored locale when a fulfilled payment submits without user context', async () => {
+    const { submit, service } = setupSubmission({
+      fulfilled: true,
+      paymentLocale: 'en',
+    })
 
     await expect(submit()).resolves.toMatchObject({ submissionFailed: false })
+    expect(service.serviceManager.send).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'application-id' }),
+      '',
+      '',
+      'en',
+    )
+  })
+
+  it('passes the requested locale from an authenticated submission', async () => {
+    const { submit, service } = setupSubmission({ fieldHidden: true })
+
+    await expect(submit(user, 'en')).resolves.toMatchObject({
+      submissionFailed: false,
+    })
+    expect(service.serviceManager.send).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'application-id' }),
+      '',
+      '',
+      'en',
+    )
   })
 
   it('still requires user context when every payment is hidden', async () => {
