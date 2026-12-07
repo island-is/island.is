@@ -17,6 +17,29 @@ The Machine License Renewal (Endurnýjun vinnuvélaskírteinis) application allo
 
 ## States
 
+```mermaid
+stateDiagram-v2
+    [*] --> Prerequisites
+    Prerequisites --> Draft: SUBMIT
+    Draft --> Payment: SUBMIT
+    Payment --> Submitted: SUBMIT
+    Payment --> Draft: ABORT
+    Submitted --> Approved: APPROVE (AOSH)
+    Submitted --> Rejected: REJECT (AOSH)
+
+    classDef applicant fill:#cfe2ff,stroke:#3d8bfd,color:#0a2a5e
+    classDef aosh fill:#e2d6ff,stroke:#9366e3,color:#3a1d7a
+    classDef success fill:#d1e7dd,stroke:#198754,color:#0f5132
+    classDef negative fill:#f8d7da,stroke:#dc3545,color:#58151c
+
+    class Prerequisites applicant
+    class Draft applicant
+    class Payment applicant
+    class Submitted aosh
+    class Approved success
+    class Rejected negative
+```
+
 ### Prerequisites
 
 Data fetching from National Registry, User profile, The Administration of Occupational Safety and Health (machine license rights) and the payment catalog. Applicants cannot continue if they have no machine license rights (AOSH returns an empty `workMachineRightsDtos`), or if none of their rights can be renewed yet. Each case has its own error message.
@@ -41,7 +64,7 @@ The application is pruned after 30 days in this state.
 
 Payment for the renewal through the payment state, with the charge item code `VJ261` (`AOSH_MACHINE_LICENSE_RENEWAL_VJ261`). Before the application moves to the submitted state, the payment is verified with island.is and The Administration of Occupational Safety and Health confirms that it has received the payment (`verifyPaymentReceived`).
 
-Until The Administration of Occupational Safety and Health confirms the payment, the applicant stays in this state and sees the `paymentNotReceived` error, and can try again. If submitting the application to The Administration of Occupational Safety and Health fails, the applicant also stays in this state and can try again.
+Until The Administration of Occupational Safety and Health confirms the payment, the applicant stays in this state and sees the `paymentNotReceived` error, and can try again. If submitting the application to The Administration of Occupational Safety and Health fails, the applicant also stays in this state and can try again. The applicant can go back to the draft state (`ABORT`, the `buildPaymentState` default).
 
 The application is pruned 1 day after entering this state (the `buildPaymentState` default). Once the applicant has paid, the payment callback keeps it for one month (two working days for an invoice). If a paid application is still in this state when it is pruned, the payment is refunded.
 
