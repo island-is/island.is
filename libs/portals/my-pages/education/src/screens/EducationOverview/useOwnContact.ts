@@ -17,7 +17,9 @@ export interface OwnContactInput {
 export const toE164 = (phone: string): string | null => {
   const digits = phone.replace(/[\s-]/g, '')
   if (!digits) return null
-  return digits.startsWith('+') ? digits : `+354${digits}`
+  if (digits.startsWith('+')) return digits
+  if (digits.startsWith('00')) return `+${digits.slice(2)}`
+  return `+354${digits}`
 }
 
 export const clearedOwnContactFields = (

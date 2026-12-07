@@ -17,7 +17,7 @@ export const educationNavigation: PortalNavigationItem = {
   },
   children: [
     {
-      name: m.overview,
+      name: m.myEducation,
       searchHide: true,
       path: EducationPaths.EducationOverview,
       children: [

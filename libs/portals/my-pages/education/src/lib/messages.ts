@@ -452,11 +452,6 @@ export const educationOverviewMessages = defineMessages({
       'Hér er yfirlit yfir skólagöngu þína. Einnig sjást hér upplýsingar um skólagöngu barna í þinni forsjá upp að 18 ára aldri. Skólagögn eru ekki öll aðgengileg á rafrænan hátt enn sem komið er en þau munu birtast hér eftir því sem fram vindur.',
     description: 'Education overview (landing page) intro',
   },
-  noData: {
-    id: 'sp.education-overview:no-data',
-    defaultMessage: 'Engar upplýsingar um menntun fundust.',
-    description: 'Education overview message when no data is found',
-  },
   contactTitle: {
     id: 'sp.education-overview:contact-title',
     defaultMessage: 'Ég sem tengiliður',
@@ -522,14 +517,10 @@ export const educationOverviewMessages = defineMessages({
     defaultMessage: 'Skrá upplýsingar',
     description: 'Button that opens the contact information edit screen',
   },
-  editPhone: {
-    id: 'sp.education-overview:edit-phone',
-    defaultMessage: 'Breyta símanúmeri',
-    description: 'Accessible name of the edit button beside the phone number',
-  },
-  editEmail: {
-    id: 'sp.education-overview:edit-email',
-    defaultMessage: 'Breyta netfangi',
-    description: 'Accessible name of the edit button beside the email',
+  notRegistered: {
+    id: 'sp.education-overview:not-registered',
+    defaultMessage: 'Ekkert skráð',
+    description:
+      'Shown in place of a phone number or email that is not recorded',
   },
 })

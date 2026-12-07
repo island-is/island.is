@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import {
   Box,
   Button,
@@ -15,7 +15,6 @@ import {
   m,
   Modal,
 } from '@island.is/portals/my-pages/core'
-import { Problem } from '@island.is/react-spa/shared'
 import {
   educationOverviewMessages as om,
   primarySchoolKeyInfoMessages as kim,
@@ -170,7 +169,6 @@ const ContactForm = ({ stored, saving, save, onDone }: ContactFormProps) => {
 
 export const ContactEdit = () => {
   useNamespaces(['sp.education-overview', 'sp.education-primary-school'])
-  const { formatMessage } = useLocale()
   const navigate = useNavigate()
   const { contact, loading, error, saving, save } = useOwnContact()
 
@@ -179,22 +177,18 @@ export const ContactEdit = () => {
   const renderContent = () => {
     if (loading) return <CardLoader />
     if (error) return <SectionError error={error} />
-    if (!contact) {
-      return (
-        <Problem
-          type="no_data"
-          noBorder={false}
-          title={formatMessage(m.noData)}
-        />
-      )
+    if (!contact)
+      return <Navigate to={EducationPaths.EducationOverview} replace />
+
+    const stored = {
+      phone: toE164(contact.phone ?? '') ?? '',
+      email: contact.email ?? '',
     }
 
     return (
       <ContactForm
-        stored={{
-          phone: toE164(contact.phone ?? '') ?? '',
-          email: contact.email ?? '',
-        }}
+        key={`${stored.phone}|${stored.email}`}
+        stored={stored}
         saving={saving}
         save={save}
         onDone={goBack}

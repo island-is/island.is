@@ -4,6 +4,7 @@ import { Features } from '@island.is/react/feature-flags'
 import { UniversityCareersStudyType } from '@island.is/api/schema'
 import { PortalModule } from '@island.is/portals/core'
 import { EducationPaths } from './lib/paths'
+import { m } from '@island.is/portals/my-pages/core'
 import { primarySchoolKeyInfoMessages as kim } from './lib/messages'
 import { Navigate } from 'react-router-dom'
 import { EducationRootRedirect } from './screens/EducationOverview/EducationRootRedirect'
@@ -126,12 +127,14 @@ export const educationModule: PortalModule = {
     },
 
     {
-      name: 'Yfirlit',
+      name: m.myEducation,
       path: EducationPaths.EducationOverview,
       key: KEY_INFO_FLAG,
       enabled:
         userInfo.scopes.includes(ApiScope.education) && !userInfo.profile.actor,
       requiredScopes: [ApiScope.education],
+      notAvailableForActors: true,
+      navHide: !!userInfo.profile.actor,
       element: <EducationOverview />,
     },
     {
@@ -141,6 +144,7 @@ export const educationModule: PortalModule = {
       enabled:
         userInfo.scopes.includes(ApiScope.education) && !userInfo.profile.actor,
       requiredScopes: [ApiScope.education],
+      notAvailableForActors: true,
       element: <EducationOverviewContactEdit />,
     },
 
