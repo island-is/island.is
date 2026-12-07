@@ -180,9 +180,8 @@ const ContactForm = ({ stored, saving, save, onDone }: ContactFormProps) => {
 export const ContactEdit = () => {
   useNamespaces(['sp.education-overview', 'sp.education-primary-school'])
   const navigate = useNavigate()
-  const { contact, loading, error, saving, save } = useOwnContact(
-    'network-only',
-  )
+  const { contact, loading, error, saving, save } =
+    useOwnContact('network-only')
 
   const goBack = () => navigate(EducationPaths.EducationOverview)
 
