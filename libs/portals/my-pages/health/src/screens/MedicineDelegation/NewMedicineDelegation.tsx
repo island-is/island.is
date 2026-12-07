@@ -41,6 +41,8 @@ type PendingStepUp = {
   authReqId: string
   start: StepUpStart
   input: DelegationInput
+  // A matching grant from before can't tell us this one was saved.
+  savedBefore: Promise<boolean>
 }
 
 const REFETCH_ON_SAVE = ['GetMedicineDelegations']
@@ -105,6 +107,9 @@ const NewMedicineDelegation = () => {
     )
   }
 
+  const savedByThisStepUp = async ({ input, savedBefore }: PendingStepUp) =>
+    !(await savedBefore) && (await wasSaved(input).catch(() => false))
+
   // Once only: a check can confirm after the step-up screen was closed.
   const handleCreated = () => {
     if (created.current) {
@@ -142,7 +147,12 @@ const NewMedicineDelegation = () => {
 
           if (result?.stepUp) {
             const { authReqId, ...start } = result.stepUp
-            setStepUp({ authReqId, start, input })
+            setStepUp({
+              authReqId,
+              start,
+              input,
+              savedBefore: wasSaved(input).catch(() => true),
+            })
           } else if (result?.success) {
             handleCreated()
           } else {
@@ -184,7 +194,7 @@ const NewMedicineDelegation = () => {
         throw 'refused'
       }
       // The answer can be lost after the save; then the next checks fail too.
-      if (await wasSaved(stepUp.input).catch(() => false)) {
+      if (await savedByThisStepUp(stepUp)) {
         handleCreated()
         return 'confirmed'
       }
@@ -206,7 +216,7 @@ const NewMedicineDelegation = () => {
       }
     }
 
-    if (result?.status === 'expired' && (await wasSaved(stepUp.input))) {
+    if (result?.status === 'expired' && (await savedByThisStepUp(stepUp))) {
       handleCreated()
       return 'confirmed'
     }

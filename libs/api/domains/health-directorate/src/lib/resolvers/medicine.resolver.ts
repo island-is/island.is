@@ -240,8 +240,8 @@ export class MedicineResolver {
         auth: user,
         namespace,
         action: 'denyMedicineDelegationStepUp',
-        resources: input.delegation.nationalId,
-        meta: { grant: hashGrant(user, input.delegation) },
+        // No token comes with a denial, so the grant it was for is unverified.
+        meta: { requestedGrant: hashGrant(user, input.delegation) },
       })
     }
 
