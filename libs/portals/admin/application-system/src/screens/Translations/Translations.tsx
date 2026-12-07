@@ -105,7 +105,7 @@ const Translations = () => {
 
       {sharedNamespaces.length > 0 && (
         <Box marginBottom={5}>
-          <Text variant="h4" marginBottom={1}>
+          <Text variant="h4" as="h2" marginBottom={1}>
             {formatMessage(m.sharedTranslationSpaces)}
           </Text>
           <Text marginBottom={3}>
@@ -165,7 +165,7 @@ const Translations = () => {
       )}
 
       {sharedNamespaces.length > 0 && (
-        <Text variant="h4" marginBottom={3}>
+        <Text variant="h4" as="h2" marginBottom={3}>
           {formatMessage(m.applicationSystemApplications)}
         </Text>
       )}
