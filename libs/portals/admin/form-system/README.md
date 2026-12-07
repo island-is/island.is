@@ -119,6 +119,14 @@ include `displayMetadata: { label }` beside each checkbox/file answer's `json` o
 the stored metadata label is nonblank in at least one language. This object
 contains only the label, not sublabels or tooltips; stored values remain unchanged.
 Zendesk submission forms do not support POPULATE and do not interpret display metadata.
+Switching the submission service to Zendesk clears every screen's saved
+`inputFieldIds` to `[]` and removes `shouldPopulate` and `inputFieldIds` from every
+field's settings, preserving other settings. This is saved atomically with the
+submission-service change and mirrored in the editor. Switching back does not
+restore the removed connections or population flags.
+The editor asks for confirmation before switching if any Populate or Validate
+settings or request connections would be removed. Cancelling leaves the form
+unchanged; forms without these connections switch immediately.
 Application and preview projections disable retained population settings for Zendesk
 forms and repeating multiset fields, without changing the saved form configuration.
 Radio validation uses the resulting effective mode: populated identifiers when

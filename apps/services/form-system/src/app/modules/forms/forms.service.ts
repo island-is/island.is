@@ -317,6 +317,9 @@ export class FormsService {
     }
 
     const originalUseValidate = form.useValidate
+    const switchingToZendesk =
+      form.submissionServiceUrl !== 'zendesk' &&
+      updateFormDto.submissionServiceUrl === 'zendesk'
 
     Object.assign(form, updateFormDto)
 
@@ -352,10 +355,9 @@ export class FormsService {
         )
         await form.save({ transaction })
 
-        if (
-          originalUseValidate === true &&
-          updateFormDto.useValidate === false
-        ) {
+        const disablingValidation =
+          originalUseValidate === true && updateFormDto.useValidate === false
+        if (disablingValidation || switchingToZendesk) {
           const sections = await this.sectionModel.findAll({
             attributes: ['id'],
             where: { formId: id },
@@ -363,7 +365,10 @@ export class FormsService {
           })
 
           await this.screenModel.update(
-            { shouldValidate: false },
+            {
+              ...(disablingValidation && { shouldValidate: false }),
+              ...(switchingToZendesk && { inputFieldIds: [] }),
+            },
             {
               where: {
                 sectionId: { [Op.in]: sections.map((section) => section.id) },
@@ -371,13 +376,37 @@ export class FormsService {
               transaction,
             },
           )
-          await this.formModel.update(
-            { validateEligibility: false },
-            {
-              where: { id },
+          if (switchingToZendesk) {
+            const screens = await this.screenModel.findAll({
+              attributes: ['id'],
+              where: {
+                sectionId: { [Op.in]: sections.map((section) => section.id) },
+              },
               transaction,
-            },
-          )
+            })
+            await this.fieldModel.update(
+              {
+                fieldSettings: this.sequelize.literal(
+                  `"field_settings"::jsonb - 'shouldPopulate' - 'inputFieldIds'`,
+                ),
+              },
+              {
+                where: {
+                  screenId: { [Op.in]: screens.map((screen) => screen.id) },
+                },
+                transaction,
+              },
+            )
+          }
+          if (disablingValidation) {
+            await this.formModel.update(
+              { validateEligibility: false },
+              {
+                where: { id },
+                transaction,
+              },
+            )
+          }
         }
       })
     } catch (error) {

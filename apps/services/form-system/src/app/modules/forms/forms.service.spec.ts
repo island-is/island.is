@@ -9,7 +9,7 @@ import {
 } from '@island.is/form-system/shared'
 import { AdminPortalScope } from '@island.is/auth/scopes'
 import { randomUUID } from 'crypto'
-import { Transaction, UniqueConstraintError } from 'sequelize'
+import { literal, Op, Transaction, UniqueConstraintError } from 'sequelize'
 import { Sequelize } from 'sequelize-typescript'
 import { ConflictException, InternalServerErrorException } from '@nestjs/common'
 
@@ -1182,6 +1182,134 @@ describe('FormsService update draft steps', () => {
       expect(form.save).toHaveBeenCalledWith({ transaction })
     },
   )
+})
+
+describe('FormsService Zendesk transitions', () => {
+  const setup = (submissionServiceUrl = 'external') => {
+    const user: User = {
+      nationalId: 'owner',
+      scope: [],
+      authorization: '',
+      client: 'test',
+    }
+    const form = {
+      id: 'form-id',
+      organizationNationalId: user.nationalId,
+      submissionServiceUrl,
+      useValidate: true,
+      save: jest.fn().mockResolvedValue(undefined),
+    }
+    const transaction = { id: 'transaction' }
+    const sectionModel = {
+      count: jest.fn().mockResolvedValue(1),
+      findAll: jest.fn().mockResolvedValue([{ id: 'section-id' }]),
+    }
+    const screenModel = {
+      findAll: jest.fn().mockResolvedValue([{ id: 'screen-id' }]),
+      update: jest.fn().mockResolvedValue([1]),
+    }
+    const fieldModel = { update: jest.fn().mockResolvedValue([2]) }
+    const service = Object.assign(Object.create(FormsService.prototype), {
+      formModel: {
+        findByPk: jest.fn().mockResolvedValue(form),
+        update: jest.fn().mockResolvedValue([1]),
+      },
+      sectionModel,
+      screenModel,
+      fieldModel,
+      sequelize: {
+        transaction: jest.fn((callback) => callback(transaction)),
+        literal,
+      },
+    }) as FormsService
+    return {
+      service,
+      user,
+      form,
+      transaction,
+      sectionModel,
+      screenModel,
+      fieldModel,
+    }
+  }
+
+  it.each([undefined, false])(
+    'clears only the form connections in the same transaction, with useValidate=%s',
+    async (useValidate) => {
+      const {
+        service,
+        user,
+        form,
+        transaction,
+        sectionModel,
+        screenModel,
+        fieldModel,
+      } = setup()
+
+      await service.update(user, form.id, {
+        submissionServiceUrl: 'zendesk',
+        useValidate,
+      })
+
+      expect(form.save).toHaveBeenCalledWith({ transaction })
+      expect(sectionModel.findAll).toHaveBeenCalledWith({
+        attributes: ['id'],
+        where: { formId: form.id },
+        transaction,
+      })
+      expect(screenModel.update).toHaveBeenCalledWith(
+        {
+          inputFieldIds: [],
+          ...(useValidate === false && { shouldValidate: false }),
+        },
+        {
+          where: { sectionId: { [Op.in]: ['section-id'] } },
+          transaction,
+        },
+      )
+      expect(screenModel.findAll).toHaveBeenCalledWith({
+        attributes: ['id'],
+        where: { sectionId: { [Op.in]: ['section-id'] } },
+        transaction,
+      })
+      expect(fieldModel.update).toHaveBeenCalledWith(
+        {
+          fieldSettings: literal(
+            `"field_settings"::jsonb - 'shouldPopulate' - 'inputFieldIds'`,
+          ),
+        },
+        {
+          where: { screenId: { [Op.in]: ['screen-id'] } },
+          transaction,
+        },
+      )
+    },
+  )
+
+  it.each([
+    ['external', 'other-service'],
+    ['zendesk', 'zendesk'],
+    ['zendesk', undefined],
+  ])(
+    'does not clear connections for %s to %s',
+    async (previousUrl, nextUrl) => {
+      const { service, user, form, sectionModel, screenModel, fieldModel } =
+        setup(previousUrl)
+      await service.update(user, form.id, { submissionServiceUrl: nextUrl })
+      expect(sectionModel.findAll).not.toHaveBeenCalled()
+      expect(screenModel.update).not.toHaveBeenCalled()
+      expect(fieldModel.update).not.toHaveBeenCalled()
+    },
+  )
+
+  it('propagates cleanup failures to roll back the form transaction', async () => {
+    const { service, user, form, fieldModel } = setup()
+    const error = new Error('Field cleanup failed')
+    fieldModel.update.mockRejectedValueOnce(error)
+    await expect(
+      service.update(user, form.id, { submissionServiceUrl: 'zendesk' }),
+    ).rejects.toThrow(error)
+  })
 })
 
 describe('FormsService dependency updates', () => {
