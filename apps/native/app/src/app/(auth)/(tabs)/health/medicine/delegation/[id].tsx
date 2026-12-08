@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React from 'react'
 import { useIntl } from 'react-intl'
 import { Alert, SafeAreaView, ScrollView } from 'react-native'
 import { router, Stack, useLocalSearchParams } from 'expo-router'
@@ -7,7 +7,12 @@ import trashIcon from '@/assets/icons/trash.png'
 
 import { Button, token, Typography } from '@/ui'
 import { useDeleteMedicineDelegationMutation } from '@/graphql/types/schema'
+import { toast, ToastHost } from '@/components/toast'
 import { StackScreen } from '../../../../../../components/stack-screen'
+
+const Host = styled.View`
+  flex: 1;
+`
 
 const Content = styled(ScrollView)`
   flex: 1;
@@ -30,12 +35,6 @@ const Row = styled.View`
 const RowContent = styled.View`
   gap: ${({ theme }) => theme.spacing.smallGutter}px;
   margin-vertical: ${({ theme }) => theme.spacing.p4}px;
-`
-
-const ErrorMessage = styled(Typography)`
-  margin-top: ${({ theme }) => theme.spacing[2]}px;
-  margin-bottom: ${({ theme }) => theme.spacing[2]}px;
-  color: ${token((t) => t.feedback.error.foregroundContrast)};
 `
 
 export default function MedicineDelegationDetailScreen() {
@@ -66,7 +65,14 @@ export default function MedicineDelegationDetailScreen() {
   const intl = useIntl()
 
   const close = () => router.back()
-  const [revokeError, setRevokeError] = useState<string | undefined>()
+
+  const showRevokeError = () =>
+    toast.error(
+      intl.formatMessage({
+        id: 'health.medicineDelegation.detail.revokeError',
+      }),
+      { duration: 5000 },
+    )
 
   const [
     revokeMedicineDelegation,
@@ -77,20 +83,10 @@ export default function MedicineDelegationDetailScreen() {
       if (response.healthDirectorateMedicineDelegationDelete.success) {
         close()
       } else {
-        setRevokeError(
-          intl.formatMessage({
-            id: 'health.medicineDelegation.detail.revokeError',
-          }),
-        )
+        showRevokeError()
       }
     },
-    onError: () => {
-      setRevokeError(
-        intl.formatMessage({
-          id: 'health.medicineDelegation.detail.revokeError',
-        }),
-      )
-    },
+    onError: () => showRevokeError(),
   })
 
   const revoke = () => {
@@ -192,41 +188,40 @@ export default function MedicineDelegationDetailScreen() {
   ]
 
   return (
-    <Content>
-      <StackScreen options={{ title: '' }} closeable />
-      <Title variant="heading3">
-        {delegation?.name ??
-          intl.formatMessage({
-            id: 'health.medicineDelegation.screenTitle',
+    <Host>
+      <Content>
+        <StackScreen options={{ title: '' }} closeable />
+        <Title variant="heading3">
+          {delegation?.name ??
+            intl.formatMessage({
+              id: 'health.medicineDelegation.screenTitle',
+            })}
+        </Title>
+        <Button
+          loading={loadingRevokeMedicineDelegation}
+          title={intl.formatMessage({
+            id: 'health.medicineDelegation.detail.revoke',
           })}
-      </Title>
-      <Button
-        loading={loadingRevokeMedicineDelegation}
-        title={intl.formatMessage({
-          id: 'health.medicineDelegation.detail.revoke',
-        })}
-        onPress={confirmRevoke}
-        isUtilityButton
-        isOutlined
-        icon={trashIcon}
-        style={{ alignSelf: 'flex-start' }}
-        disabled={loadingRevokeMedicineDelegation}
-      />
+          onPress={confirmRevoke}
+          isUtilityButton
+          isOutlined
+          icon={trashIcon}
+          style={{ alignSelf: 'flex-start' }}
+          disabled={loadingRevokeMedicineDelegation}
+        />
 
-      {revokeError && (
-        <ErrorMessage variant="body3">{revokeError}</ErrorMessage>
-      )}
-
-      {data.map((item) => (
-        <Row key={item.label}>
-          <RowContent>
-            <Typography variant="body3" style={{ marginBottom: 4 }}>
-              {item.label}
-            </Typography>
-            <Typography variant="heading5">{item.value}</Typography>
-          </RowContent>
-        </Row>
-      ))}
-    </Content>
+        {data.map((item) => (
+          <Row key={item.label}>
+            <RowContent>
+              <Typography variant="body3" style={{ marginBottom: 4 }}>
+                {item.label}
+              </Typography>
+              <Typography variant="heading5">{item.value}</Typography>
+            </RowContent>
+          </Row>
+        ))}
+      </Content>
+      <ToastHost ignoreTabBar />
+    </Host>
   )
 }
