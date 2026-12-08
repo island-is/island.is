@@ -23,7 +23,7 @@ import {
 import { application as applicationMessages, sameMonth } from './messages'
 import { UnemploymentApi, UserProfileApi } from '../dataProviders'
 import { ApiActions } from '../shared/constants'
-import { hasApplicationInLast4Weeks } from '../utils'
+import { hasApplicationInLast4Weeks } from '../utils/hasApplicationInLast4Weeks'
 
 const UnemploymentBenefitsTemplate: ApplicationTemplate<
   ApplicationContext,
