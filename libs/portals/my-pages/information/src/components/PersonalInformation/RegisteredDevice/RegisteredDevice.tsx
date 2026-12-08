@@ -36,10 +36,8 @@ export const RegisteredDevice = () => {
   const { data, loading, error, refetch } = useGetAuthAppLoginsQuery({
     fetchPolicy: 'network-only',
   })
-  const [
-    removeAppLogin,
-    { loading: removing },
-  ] = useRemoveAuthAppLoginMutation()
+  const [removeAppLogin, { loading: removing }] =
+    useRemoveAuthAppLoginMutation()
 
   const devices = data?.authAppLogins ?? []
 
