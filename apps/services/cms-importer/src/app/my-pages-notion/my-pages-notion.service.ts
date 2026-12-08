@@ -82,8 +82,13 @@ export class MyPagesNotionService {
 
   private async fetchNavigation(): Promise<NavigationNode> {
     const response = await fetch(this.config.myPagesNavigationUrl)
-    if (!response.ok)
-      throw new Error(`navigation.json request failed: ${response.status}`)
+    if (
+      !response.ok ||
+      !response.headers.get('content-type')?.includes('application/json')
+    )
+      throw new Error(
+        `navigation.json unavailable (${response.status}); the My Pages build skipped it, see its build log`,
+      )
     const navigation: NavigationNode = await response.json()
     return navigation
   }
