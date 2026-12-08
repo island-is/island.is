@@ -11,6 +11,8 @@ import {
 } from './dto/device-registration.dto'
 
 const SAVE_ATTEMPTS = 3
+// IAS's RegistrationIdleLifetimeInDays: an app login unused this long is logged out.
+const IDLE_LIFETIME_IN_DAYS = 90
 const DEADLOCK_DETECTED = '40P01'
 
 const isConflict = (error: unknown): boolean =>
@@ -27,7 +29,14 @@ export class DeviceRegistrationsService {
 
   async findAllForUser(nationalId: string): Promise<AppLoginDto[]> {
     const registrations = await this.deviceRegistrationModel.findAll({
-      where: { nationalId },
+      where: {
+        nationalId,
+        lastUsed: {
+          [Op.gte]: new Date(
+            Date.now() - IDLE_LIFETIME_IN_DAYS * 24 * 60 * 60 * 1000,
+          ),
+        },
+      },
       order: [['lastUsed', 'DESC']],
     })
 

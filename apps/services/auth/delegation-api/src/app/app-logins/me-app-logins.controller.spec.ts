@@ -37,7 +37,7 @@ const registration = (
     loginIdp: 'audkenni_sim',
     audkenniSimNumber: '7654321',
     developmentBuild: false,
-    lastUsed: new Date('2026-11-20T10:00:00Z'),
+    lastUsed: new Date(),
     ...overrides,
   }
 }
@@ -72,6 +72,19 @@ describe('MeAppLoginsController', () => {
   })
 
   describe('GET /v1/me/app-logins', () => {
+    it('leaves out app logins unused for longer than IAS keeps them', async () => {
+      await registrationModel.create(
+        registration(currentUser.nationalId, {
+          lastUsed: new Date(Date.now() - 91 * 24 * 60 * 60 * 1000),
+        }),
+      )
+
+      const res = await server.get('/v1/me/app-logins')
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual([])
+    })
+
     it('returns the person’s app logins without key material or SIM number', async () => {
       const own = await registrationModel.create(
         registration(currentUser.nationalId, {
