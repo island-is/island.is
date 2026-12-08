@@ -11,9 +11,8 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import styled from 'styled-components/native'
 import { router, useLocalSearchParams } from 'expo-router'
 
-import { Button, Typography } from '@/ui'
+import { Button, Typography, DigitalServicesM1 } from '@/ui'
 import logo from '@/assets/logo/logo-64w.png'
-import illustrationSrc from '@/assets/illustrations/digital-services-m1-dots.png'
 import { isIos } from '@/utils/devices'
 import {
   clearLockScreenSuppression,
@@ -100,11 +99,9 @@ export default function UpdateAppScreen() {
             </Typography>
           </Text>
           {height > 650 && (
-            <Image
-              source={illustrationSrc}
-              style={{ flex: 1, maxWidth: 210, maxHeight: 240 }}
-              resizeMode="contain"
-            />
+            <View style={{ flex: 1, maxWidth: 210, maxHeight: 240 }}>
+              <DigitalServicesM1 />
+            </View>
           )}
         </Host>
         <ButtonWrapper isSmallDevice={isSmallDevice}>

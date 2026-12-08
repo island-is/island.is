@@ -2,13 +2,7 @@ import { useApolloClient } from '@apollo/client'
 import { dismissAllNotificationsAsync } from 'expo-notifications'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useIntl } from 'react-intl'
-import {
-  ActivityIndicator,
-  FlatList,
-  View,
-  Image,
-  Platform,
-} from 'react-native'
+import { ActivityIndicator, FlatList, View, Platform } from 'react-native'
 import { useTheme } from 'styled-components'
 import styled from 'styled-components/native'
 import { router } from 'expo-router'
@@ -21,6 +15,7 @@ import {
   ListItemSkeleton,
   EmptyList,
   token,
+  LeCompanyS3,
 } from '@/ui'
 import {
   GetUserNotificationsQuery,
@@ -37,7 +32,6 @@ import { isAndroid } from '@/utils/devices'
 import { testIDs } from '@/utils/test-ids'
 import settings from '@/assets/icons/settings.png'
 import inboxRead from '@/assets/icons/inbox-read.png'
-import emptyIllustrationSrc from '@/assets/illustrations/le-company-s3.png'
 import { useBrowser } from '@/hooks/use-browser'
 import { useLocale } from '@/hooks/use-locale'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -203,13 +197,7 @@ export default function NotificationsScreen() {
             description={intl.formatMessage({
               id: 'notifications.emptyListDescription',
             })}
-            image={
-              <Image
-                source={emptyIllustrationSrc}
-                style={{ width: 134, height: 176 }}
-                resizeMode="contain"
-              />
-            }
+            image={<LeCompanyS3 width={134} height={176} />}
           />
         </View>
       )

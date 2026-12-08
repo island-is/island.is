@@ -3,7 +3,6 @@ import { useIntl } from 'react-intl'
 import {
   Animated,
   FlatList,
-  Image,
   ListRenderItemInfo,
   RefreshControl,
   TouchableNativeFeedback,
@@ -14,7 +13,6 @@ import styled, { useTheme } from 'styled-components/native'
 import SegmentedControl from '@react-native-segmented-control/segmented-control'
 
 import refreshIcon from '@/assets/icons/refresh.png'
-import illustrationSrc from '@/assets/illustrations/le-retirement-s3.png'
 import { useFeatureFlag } from '@/components/providers/feature-flag-provider'
 import {
   GenericLicenseType,
@@ -32,6 +30,7 @@ import {
   GeneralCardSkeleton,
   TabButtons,
   Typography,
+  LeRetirementS3,
 } from '@/ui'
 import { isIos } from '@/utils/devices'
 import { testIDs } from '@/utils/test-ids'
@@ -271,13 +270,7 @@ export default function WalletScreen() {
               description={intl.formatMessage({
                 id: 'wallet.emptyListDescription',
               })}
-              image={
-                <Image
-                  source={illustrationSrc}
-                  style={{ width: 146, height: 198 }}
-                  resizeMode="contain"
-                />
-              }
+              image={<LeRetirementS3 width={146} height={198} />}
             />
           </View>
         }

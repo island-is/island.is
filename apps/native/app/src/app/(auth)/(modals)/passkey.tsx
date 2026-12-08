@@ -11,10 +11,9 @@ import {
 import styled, { useTheme } from 'styled-components/native'
 import { router, useLocalSearchParams, useNavigation } from 'expo-router'
 
-import { Button, LinkText, token, Typography } from '@/ui'
+import { Button, DigitalServicesM1, LinkText, token, Typography } from '@/ui'
 import logo from '@/assets/logo/logo-64w.png'
 import externalLink from '@/assets/icons/external-link.png'
-import illustrationSrc from '@/assets/illustrations/digital-services-m1-dots.png'
 import { preferencesStore } from '@/stores/preferences-store'
 import { useRegisterPasskey } from '@/lib/passkeys/useRegisterPasskey'
 import { useAuthenticatePasskey } from '@/lib/passkeys/useAuthenticatePasskey'
@@ -151,15 +150,9 @@ export default function PasskeyScreen() {
             </TouchableOpacity>
           </LinkWrapper>
           {height > 650 && (
-            <Image
-              source={illustrationSrc}
-              style={{
-                flex: 1,
-                maxWidth: 174,
-                maxHeight: 204,
-              }}
-              resizeMode="contain"
-            />
+            <View style={{ flex: 1, maxWidth: 174, maxHeight: 204 }}>
+              <DigitalServicesM1 />
+            </View>
           )}
           <SettingsMessage variant="body3" isSmallDevice={isSmallDevice}>
             <FormattedMessage id="passkeys.settings" />
