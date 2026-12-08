@@ -1,11 +1,13 @@
-# Machine License Card Reissue (Endurútgáfa plastkorts) for The Administration of Occupational Safety and Health
+# Machine License Card Reissue
 
 ## Description
 
-Holders of a work machine license (vinnuvélaréttindi) can order a reissued
-plastic license card from Vinnueftirlitið. The card can be sent to the
-applicant's legal domicile or another address. The license is always
-available digitally in the island.is app.
+The Machine License Card Reissue (Umsókn um prentun vinnuvélaskírteinis á
+plastkorti) application allows holders of a work machine license
+(vinnuvélaréttindi) to order a reissued plastic license card from
+The Administration of Occupational Safety and Health (Vinnueftirlitið).
+The card can be sent to the applicant's legal domicile or another address.
+The license is always available digitally in the island.is app.
 
 ## URLs
 
@@ -20,20 +22,78 @@ available digitally in the island.is app.
 
 ## States
 
+```mermaid
+stateDiagram-v2
+    [*] --> Prerequisites
+    Prerequisites --> Draft: SUBMIT
+    Draft --> Completed: SUBMIT
+
+    classDef applicant fill:#cfe2ff,stroke:#3d8bfd,color:#0a2a5e
+    classDef success fill:#d1e7dd,stroke:#198754,color:#0f5132
+
+    class Prerequisites applicant
+    class Draft applicant
+    class Completed success
+```
+
 ### Prerequisites
 
 Data fetching from National Registry, User profile and
 The Administration of Occupational Safety and Health (`GET /api/WorkMachineLicense`).
-The applicant can only continue if `hasLicenseToPurchase` is true.
+The applicant can only continue if `hasLicenseToPurchase` is true. Otherwise the
+applicant sees an error saying that they have no rights to order a card for.
+A separate error is shown if the data cannot be fetched from
+The Administration of Occupational Safety and Health.
+
+The application is not listed on Mínar síður in this state and is pruned after
+24 hours (`EphemeralStateLifeCycle`).
 
 ### Draft
 
-Applicant information, delivery method for the card and an overview.
+The applicant goes through the following screens:
+
+- **Applicant:** name, national ID and address from the National Registry
+  (read only), and email and phone number (both required). Changes to email and
+  phone number only apply to this application.
+- **Delivery method:** the card is sent to the legal domicile or to another
+  address.
+  - The legal domicile option is disabled when the National Registry has no
+    address for the applicant.
+  - Another address requires an address and a postal code. The recipient is
+    optional.
+  - Changing the delivery method clears the other address fields.
+- **Overview:** applicant information and delivery method.
+
+The application is pruned after 30 days in this state.
 
 ### Completed
 
-The card order is submitted to Vinnueftirlitið (`POST /api/WorkMachineLicenseOrderApplication`).
+On entry, the card order is submitted to Vinnueftirlitið
+(`POST /api/WorkMachineLicenseOrderApplication`) with:
+
+- `sendToLegalAddress`: true when the legal domicile is chosen.
+- `sendToAddress`: the address, postal code and recipient when another address
+  is chosen. When no recipient is given, the applicant's name from the National
+  Registry is sent as the recipient.
+- The email and phone number from the application.
+
+If the submission fails, the applicant stays in the draft state, sees an error
+and can try again.
+
 There is no fee for a card reissue.
+
+The application is pruned after 30 days in this state.
+
+## Decisions
+
+- **No delegation.** The card is for the applicant's own license, so the
+  application does not allow delegations (`allowedDelegations` and
+  `requiredScopes` are not set). Only the license holder can order the card.
+
+## Feature flag
+
+The application is behind the `isMachineLicenseCardReissueEnabled` feature flag
+in ConfigCat.
 
 ## Localisation
 
@@ -41,6 +101,7 @@ All localisation can be found on Contentful.
 
 - [Machine License Card Reissue translation](https://app.contentful.com/spaces/8k0h54kbe6bj/entries/aosh.mlcr.application)
 - [Application system translations](https://app.contentful.com/spaces/8k0h54kbe6bj/entries/application.system)
+- [UI forms translations](https://app.contentful.com/spaces/8k0h54kbe6bj/entries/uiForms.application)
 
 ## Codeowners
 
