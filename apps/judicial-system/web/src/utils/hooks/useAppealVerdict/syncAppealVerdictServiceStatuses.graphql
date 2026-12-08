@@ -15,5 +15,6 @@ mutation SyncAppealVerdictServiceStatuses(
     serviceInformationForDefendant
     servedBy
     comment
+    isAcquittedByPublicProsecutionOffice
   }
 }

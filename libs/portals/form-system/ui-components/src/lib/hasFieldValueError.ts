@@ -47,6 +47,9 @@ export const hasFieldValueError = (
       if (!field.fieldSettings?.assetType) return false
       return !validateAssetFields(value, field.fieldSettings?.assetType)
     case FieldTypesEnum.RADIO_BUTTONS:
+      return field.fieldSettings?.shouldPopulate
+        ? !value.value?.trim()
+        : !value.label?.is
     case FieldTypesEnum.DROPDOWN_LIST:
       return !value?.label?.is
     case FieldTypesEnum.DATE_PICKER:

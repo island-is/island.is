@@ -1,5 +1,6 @@
 import { LanguageType } from '../../../../dataTypes/languageType.model'
 import { ValueType } from '../../../../dataTypes/valueTypes/valueType.model'
+import { DisplayMetadataDto } from './displayMetadata.dto'
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
 import {
@@ -21,6 +22,12 @@ export class ApplicationJsonValueDto {
   @ValidateNested()
   @Type(() => ValueType)
   json!: ValueType
+
+  @ApiPropertyOptional({ type: DisplayMetadataDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => DisplayMetadataDto)
+  displayMetadata?: DisplayMetadataDto
 }
 
 export class ApplicationJsonFieldSettingsDto {

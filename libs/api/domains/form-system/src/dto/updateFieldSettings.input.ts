@@ -4,6 +4,12 @@ import { ListItemInput } from './listItem.input'
 
 @InputType('FormSystemUpdateFieldSettingsInput')
 export class UpdateFieldSettingsInput {
+  @Field(() => Boolean, { nullable: true })
+  isReadonly?: boolean
+
+  @Field(() => [String], { nullable: true })
+  inputFieldIds?: string[] | null
+
   @Field(() => Int, { nullable: true })
   minValue?: number
 
@@ -75,6 +81,9 @@ export class UpdateFieldSettingsInput {
 
   @Field(() => Boolean, { nullable: true })
   isLarge?: boolean
+
+  @Field(() => Boolean, { nullable: true })
+  isSingleColumn?: boolean
 
   @Field(() => Boolean, { nullable: true })
   zendeskIsCustomField?: boolean

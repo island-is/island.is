@@ -429,6 +429,9 @@
       "@island.is/application/templates/district-commissioners/driving-license-additional": [
         "libs/application/templates/district-commissioners/driving-license-additional/src/index.ts"
       ],
+      "@island.is/application/templates/district-commissioners/overnight-stays-registration": [
+        "libs/application/templates/district-commissioners/overnight-stays-registration/src/index.ts"
+      ],
       "@island.is/application/templates/document-provider-onboarding": [
         "libs/application/templates/document-provider-onboarding/src/index.ts"
       ],
@@ -742,6 +745,12 @@
       "@island.is/application/ui-components": [
         "libs/application/ui-components/src/index.ts"
       ],
+      "@island.is/application/ui-components/annual-multi-range-calendar": [
+        "libs/application/ui-components/src/components/AnnualMultiRangeCalendar/index.ts"
+      ],
+      "@island.is/application/ui-components/annual-multi-range-calendar/utils": [
+        "libs/application/ui-components/src/components/AnnualMultiRangeCalendar/utils.ts"
+      ],
       "@island.is/application/ui-fields": [
         "libs/application/ui-fields/src/index.ts"
       ],
@@ -824,8 +833,8 @@
       "@island.is/clients/disability-license": [
         "libs/clients/disability-license/src/index.ts"
       ],
-      "@island.is/clients/district-commissioners-licenses": [
-        "libs/clients/district-commissioners-licenses/src/index.ts"
+      "@island.is/clients/district-commissioners": [
+        "libs/clients/district-commissioners/src/index.ts"
       ],
       "@island.is/clients/dmr": ["libs/clients/dmr/src/index.ts"],
       "@island.is/clients/document-provider": [
@@ -969,7 +978,6 @@
         "libs/clients/one-systems/complaints-committee-rulings/src/index.ts"
       ],
       "@island.is/clients/open-data": ["libs/clients/open-data/src/index.ts"],
-      "@island.is/clients/p-card": ["libs/clients/p-card/src/index.ts"],
       "@island.is/clients/passports": ["libs/clients/passports/src/index.ts"],
       "@island.is/clients/payment-schedule": [
         "libs/clients/payment-schedule/src/index.ts"
@@ -1219,7 +1227,6 @@
       ],
       "@island.is/localization": ["libs/localization/src/index.ts"],
       "@island.is/logging": ["libs/logging/src/index.ts"],
-      "@island.is/matomo": ["libs/matomo/src/index.ts"],
       "@island.is/message-queue": ["libs/message-queue/src/index.ts"],
       "@island.is/nest/audit": ["libs/nest/audit/src/index.ts"],
       "@island.is/nest/aws": ["libs/nest/aws/src/index.ts"],

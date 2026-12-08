@@ -4,7 +4,7 @@ import { AlertMessage, Box, Button } from '@island.is/island-ui/core'
 import { FormatMessage } from '@island.is/localization'
 import format from 'date-fns/format'
 import { ApplicationCardFields, ApplicationCardHistoryItem } from '../types'
-import { coreMessages } from '@island.is/application/core'
+import { coreMessages, isExpired } from '@island.is/application/core'
 
 type HistoryDateFormats = {
   dateTimeFormat: string
@@ -25,11 +25,14 @@ export const buildHistoryItems = (
   const lastHistoryItem = actionCardHistory ? actionCardHistory[0] : undefined
   const lastHistoryDate = lastHistoryItem?.date
   if (application.actionCard?.pendingAction?.title) {
+    const expired = isExpired(application)
     const pendingRowComplete =
-      application.status !== ApplicationStatus.IN_PROGRESS
+      expired || application.status !== ApplicationStatus.IN_PROGRESS
+    const pendingRowDate =
+      expired && application.pruneAt ? application.pruneAt : lastHistoryDate
     historyItems.push({
-      date: lastHistoryDate
-        ? format(new Date(lastHistoryDate), dateFormats.dateTimeFormat)
+      date: pendingRowDate
+        ? format(new Date(pendingRowDate), dateFormats.dateTimeFormat)
         : format(new Date(), dateFormats.dateOnlyFormat),
       title: formatMessage(application.actionCard.pendingAction.title ?? ''),
       isComplete: pendingRowComplete,

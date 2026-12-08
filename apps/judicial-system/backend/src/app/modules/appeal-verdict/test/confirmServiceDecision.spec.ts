@@ -385,4 +385,20 @@ describe('AppealVerdictController - Confirm and clear service decision', () => {
     )
     expect(then).toEqual([cleared])
   })
+
+  it('rejects correction once a police delivery has been attempted', async () => {
+    ;(
+      mockAppealVerdictRepositoryService.findByDefendantIdForUpdate as jest.Mock
+    ).mockResolvedValueOnce({
+      id: appealVerdictId,
+      defendantId,
+      serviceRequirement: ServiceRequirement.REQUIRED,
+      serviceDecisionConfirmedDate: new Date('2026-12-02T12:00:00.000Z'),
+      sentToServiceDate: new Date('2026-12-02T12:00:00.000Z'),
+      policeDeliveryAttemptedDate: new Date('2026-12-02T12:05:00.000Z'),
+    } as AppealVerdict)
+
+    await expect(clear()).rejects.toBeInstanceOf(BadRequestException)
+    expect(mockAppealVerdictRepositoryService.update).not.toHaveBeenCalled()
+  })
 })

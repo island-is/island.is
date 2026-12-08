@@ -3,10 +3,6 @@ import { FieldTypesEnum } from '@island.is/form-system/shared'
 import { plainToInstance } from 'class-transformer'
 import { validateSync } from 'class-validator'
 
-import { Form } from '../forms/models/form.model'
-import { ListItem } from '../listItems/models/listItem.model'
-import { Screen } from '../screens/models/screen.model'
-import { Section } from '../sections/models/section.model'
 import { FieldsService } from './fields.service'
 import { Field } from './models/field.model'
 import { UpdateFieldDto } from './models/dto/updateField.dto'
@@ -63,7 +59,7 @@ describe('FieldsService.update', () => {
     FieldTypesEnum.RADIO_BUTTONS,
   ]
 
-  const setup = (fieldType: string) => {
+  const setup = (fieldType: string, submissionServiceUrl = 'external') => {
     const field = {
       id: 'field-id',
       identifier: 'old-identifier',
@@ -81,26 +77,140 @@ describe('FieldsService.update', () => {
     const form = {
       organizationNationalId: user.nationalId,
       dependencies,
+      submissionServiceUrl,
       save: jest.fn().mockResolvedValue(undefined),
     }
     const destroy = jest.fn().mockResolvedValue(1)
-    const service = new FieldsService(
-      {
-        findByPk: jest.fn().mockResolvedValue(field),
-      } as unknown as typeof Field,
-      {
+    const transaction = { LOCK: { UPDATE: 'UPDATE' } }
+    const formModel = { findByPk: jest.fn().mockResolvedValue(form) }
+    const fieldModel = { findByPk: jest.fn().mockResolvedValue(field) }
+    const service = Object.assign(Object.create(FieldsService.prototype), {
+      fieldModel,
+      screenModel: {
         findByPk: jest.fn().mockResolvedValue({ sectionId: 'section-id' }),
-      } as unknown as typeof Screen,
-      {
+      },
+      sectionModel: {
         findByPk: jest.fn().mockResolvedValue({ formId: 'form-id' }),
-      } as unknown as typeof Section,
-      { findByPk: jest.fn().mockResolvedValue(form) } as unknown as typeof Form,
-      { destroy } as unknown as typeof ListItem,
-    )
+      },
+      formModel,
+      listItemModel: { destroy },
+      sequelize: { transaction: jest.fn((callback) => callback(transaction)) },
+    }) as FieldsService
 
-    return { service, field, form, dependencies, destroy }
+    return {
+      service,
+      field,
+      form,
+      dependencies,
+      destroy,
+      transaction,
+      formModel,
+      fieldModel,
+    }
   }
 
+  it('uses settings read after the form lock for a name-only Zendesk update', async () => {
+    const { service, field, fieldModel, formModel, transaction } = setup(
+      FieldTypesEnum.TEXTBOX,
+      'zendesk',
+    )
+    const stale = {
+      ...field,
+      fieldSettings: {
+        isLarge: false,
+        maxLength: 10,
+        shouldPopulate: true,
+        inputFieldIds: ['previous-field'],
+      },
+    }
+    const current = {
+      ...field,
+      fieldSettings: {
+        isLarge: true,
+        maxLength: 50,
+        shouldPopulate: false,
+        inputFieldIds: [],
+      },
+      save: jest.fn().mockResolvedValue(undefined),
+    }
+    fieldModel.findByPk
+      .mockResolvedValueOnce(stale)
+      .mockResolvedValueOnce(current)
+
+    await service.update(user, field.id, {
+      name: { is: 'Updated name', en: '' },
+    })
+
+    expect(current).toMatchObject({
+      name: { is: 'Updated name', en: '' },
+      fieldSettings: { isLarge: true, maxLength: 50 },
+    })
+    expect(current.fieldSettings).not.toHaveProperty('shouldPopulate')
+    expect(current.fieldSettings).not.toHaveProperty('inputFieldIds')
+    expect(stale.save).not.toHaveBeenCalled()
+    expect(current.save).toHaveBeenCalledWith({ transaction })
+    expect(fieldModel.findByPk).toHaveBeenNthCalledWith(2, field.id, {
+      transaction,
+    })
+    expect(formModel.findByPk.mock.invocationCallOrder[0]).toBeLessThan(
+      fieldModel.findByPk.mock.invocationCallOrder[1],
+    )
+  })
+
+  it('reports a field removed before the locked reload instead of saving its old snapshot', async () => {
+    const { service, field, fieldModel } = setup(
+      FieldTypesEnum.TEXTBOX,
+      'zendesk',
+    )
+    fieldModel.findByPk.mockResolvedValueOnce(field).mockResolvedValueOnce(null)
+    await expect(
+      service.update(user, field.id, { name: { is: 'Updated name', en: '' } }),
+    ).rejects.toThrow(`Field with id '${field.id}' not found`)
+    expect(field.save).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['external', true],
+    ['external', false],
+    ['zendesk', true],
+  ])(
+    'preserves edits for %s with populate=%s',
+    async (submissionServiceUrl, shouldPopulate) => {
+      const { service, field, formModel, transaction } = setup(
+        FieldTypesEnum.TEXTBOX,
+        submissionServiceUrl,
+      )
+      const settings = {
+        shouldPopulate,
+        isReadonly: true,
+        inputFieldIds: ['previous-field'],
+        isLarge: true,
+      }
+      await service.update(user, field.id, {
+        name: { is: 'Edited name', en: '' },
+        fieldSettings: settings,
+      })
+      expect(field).toEqual(
+        expect.objectContaining({
+          name: { is: 'Edited name', en: '' },
+          fieldSettings:
+            submissionServiceUrl === 'zendesk'
+              ? { isLarge: true }
+              : {
+                  shouldPopulate,
+                  inputFieldIds: ['previous-field'],
+                  isLarge: true,
+                  ...(shouldPopulate && { isReadonly: true }),
+                },
+        }),
+      )
+      expect(formModel.findByPk).toHaveBeenCalledWith('form-id', {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      })
+      expect(field.save).toHaveBeenCalledWith({ transaction })
+    },
+  )
   it('rejects the removed description property in field updates', () => {
     const input = plainToInstance(UpdateFieldDto, {
       description: { is: 'Legacy description', en: '' },
@@ -201,7 +311,10 @@ describe('FieldsService.update', () => {
       if (fieldType === FieldTypesEnum.CHECKBOX) {
         expect(destroy).not.toHaveBeenCalled()
       } else {
-        expect(destroy).toHaveBeenCalledWith({ where: { fieldId: field.id } })
+        expect(destroy).toHaveBeenCalledWith({
+          where: { fieldId: field.id },
+          transaction: expect.anything(),
+        })
       }
     })
   })
