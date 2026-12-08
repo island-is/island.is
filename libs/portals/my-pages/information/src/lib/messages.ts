@@ -489,6 +489,11 @@ export const mNotifications = defineMessages({
     id: 'sp.notifications:update-error',
     defaultMessage: 'Ekki tókst að vista stillingar',
   },
+  refreshError: {
+    id: 'sp.notifications:refresh-error',
+    defaultMessage:
+      'Stillingarnar voru vistaðar en ekki tókst að endurhlaða þær.',
+  },
   noDelegationsTitle: {
     id: 'sp.notifications:no-delegations-title',
     defaultMessage: 'Engin umboð skráð',

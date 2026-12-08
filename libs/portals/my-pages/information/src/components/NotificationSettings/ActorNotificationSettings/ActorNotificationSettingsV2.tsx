@@ -59,6 +59,14 @@ export const ActorNotificationSettingsV2 = () => {
   const [updateActorNotificationCategorySettings] =
     useUpdateActorNotificationCategorySettingsMutation()
 
+  const refreshCategorySettings = async () => {
+    try {
+      await refetchCategorySettings()
+    } catch {
+      toast.error(formatMessage(mNotifications.refreshError))
+    }
+  }
+
   const handleActionablePriorityChange = async (
     fromNationalId: string,
     checked: boolean,
@@ -72,10 +80,12 @@ export const ActorNotificationSettingsV2 = () => {
           },
         },
       })
-      await refetchCategorySettings()
     } catch {
       toast.error(formatMessage(mNotifications.updateError))
+      return
     }
+
+    await refreshCategorySettings()
   }
 
   const handleCategoryChange = async (
@@ -93,10 +103,12 @@ export const ActorNotificationSettingsV2 = () => {
           },
         },
       })
-      await refetchCategorySettings()
     } catch {
       toast.error(formatMessage(mNotifications.updateError))
+      return
     }
+
+    await refreshCategorySettings()
   }
 
   const categorySettingsByActor = new Map(
