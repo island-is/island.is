@@ -1,8 +1,11 @@
 import React from 'react'
 import { useIntl } from 'react-intl'
 import { TouchableOpacity } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import styled from 'styled-components/native'
+import {
+  initialWindowMetrics,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context'
+import styled, { useTheme } from 'styled-components/native'
 
 import logo from '@/assets/logo/logo-64w.png'
 import { Alert, Button, LinkText, LoadingDots, token, Typography } from '@/ui'
@@ -59,7 +62,8 @@ const FailureBox = styled.View`
 
 const Footer = styled.View`
   gap: ${({ theme }) => theme.spacing[1]}px;
-  padding: ${({ theme }) => theme.spacing[2]}px;
+  padding-horizontal: ${({ theme }) => theme.spacing[2]}px;
+  padding-top: ${({ theme }) => theme.spacing[2]}px;
 `
 
 interface ElectronicIdConfirmationProps {
@@ -116,9 +120,14 @@ export function ElectronicIdConfirmation({
   onAuthenticatorAppPress,
 }: ElectronicIdConfirmationProps) {
   const intl = useIntl()
+  const theme = useTheme()
   // In a full-screen modal SafeAreaView gets no insets on iOS, so pad with
   // the window's. A sheet starts below the top, so it only needs the bottom.
   const insets = useSafeAreaInsets()
+  // Opened from a tab, iOS counts the tab bar in, but the sheet covers it:
+  // only the home indicator needs clearing. Android has no window metrics,
+  // and its tabs don't add to the insets.
+  const bottomInset = initialWindowMetrics?.insets.bottom ?? insets.bottom
   const isFullScreen = fullScreen || purpose === 'login'
 
   return (
@@ -126,7 +135,9 @@ export function ElectronicIdConfirmation({
       contentContainerStyle={{
         flexGrow: 1,
         paddingTop: isFullScreen ? insets.top : 0,
-        paddingBottom: insets.bottom,
+        // The buttons sit right above the home indicator. A device without
+        // one reports 0, so a minimum stands in.
+        paddingBottom: Math.max(bottomInset, theme.spacing[2]),
       }}
     >
       <Content>
