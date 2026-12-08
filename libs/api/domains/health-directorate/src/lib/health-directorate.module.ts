@@ -31,9 +31,14 @@ import { TreatmentsResolver } from './resolvers/treatments.resolver'
         ids: ConfigType<typeof IdsClientConfig>,
         config: ConfigType<typeof MedicineDelegationStepUpConfig>,
       ) => ({
-        issuer: ids.issuer,
-        clientId: ids.clientId,
-        clientSecret: ids.clientSecret,
+        // Unconfigured, e.g. when generating the schema, the client fails on use instead.
+        ...(ids.isConfigured
+          ? {
+              issuer: ids.issuer,
+              clientId: ids.clientId,
+              clientSecret: ids.clientSecret,
+            }
+          : { issuer: '', clientId: '' }),
         scope: config.scope,
         requiredAcr: config.requiredAcr,
       }),

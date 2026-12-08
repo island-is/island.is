@@ -65,7 +65,7 @@ const sentRequest = (): Request => fetchMock.mock.calls[0][0]
 
 // node-fetch's types leave out the signal.
 const sentSignal = () =>
-  (sentRequest() as unknown as { signal: AbortSignal }).signal
+  ((sentRequest() as unknown) as { signal: AbortSignal }).signal
 const sentForm = async () => new URLSearchParams(await sentRequest().text())
 
 describe('sessionLoginMethod', () => {
@@ -151,7 +151,7 @@ describe('CibaClient', () => {
 
     it('gives up on an answer whose body does not arrive', async () => {
       const response = new Response('{}', { status: 200 })
-      response.text = () => Promise.reject(new Error('network timeout'))
+      response.json = () => Promise.reject(new Error('network timeout'))
       fetchMock.mockResolvedValue(response)
 
       await expect(
@@ -161,7 +161,7 @@ describe('CibaClient', () => {
 
     it('aborts a body that stalls past the timeout', async () => {
       const response = new Response('{}', { status: 200 })
-      response.text = () =>
+      response.json = () =>
         new Promise((_, reject) =>
           sentSignal().addEventListener('abort', () =>
             reject(new Error('aborted')),

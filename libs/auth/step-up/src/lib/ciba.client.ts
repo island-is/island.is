@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ForbiddenException,
-  HttpException,
   Inject,
   Injectable,
   ServiceUnavailableException,
@@ -256,35 +255,33 @@ export class CibaClient {
     path: string,
     body: URLSearchParams,
   ): Promise<{ status: number; json: Record<string, unknown> }> {
+    const signal = AbortSignal.timeout(this.timeoutMs)
+    let response: Awaited<ReturnType<EnhancedFetchAPI>>
     try {
-      const response = await this.fetch(`${this.options.issuer}${path}`, {
+      response = await this.fetch(`${this.options.issuer}${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: body.toString(),
         // The fetch timeout leaves a stalled body's socket open; the signal closes it.
-        signal: AbortSignal.timeout(this.timeoutMs),
+        signal,
       })
-      const text = await response.text()
-      try {
-        return {
-          status: response.status,
-          json: toObject(text ? JSON.parse(text) : {}),
-        }
-      } catch {
-        throw new ServiceUnavailableException(
-          'The identity server sent an answer that could not be read.',
-        )
-      }
     } catch (error) {
-      if (error instanceof HttpException) {
-        throw error
-      }
       // OAuth errors, e.g. a pending authentication, are 400s.
       if (error instanceof FetchError) {
         return { status: error.status, json: toObject(error.body) }
       }
       throw new ServiceUnavailableException(
         'The identity server could not be reached.',
+        { cause: error },
+      )
+    }
+
+    try {
+      return { status: response.status, json: toObject(await response.json()) }
+    } catch (error) {
+      throw new ServiceUnavailableException(
+        'The identity server sent an answer that could not be read.',
+        { cause: error },
       )
     }
   }
