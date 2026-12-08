@@ -137,12 +137,6 @@ export const personalInformation = defineMessages({
     defaultMessage: 'Umsækjandi',
     description: 'Subtitle above the applicant fields',
   },
-  emailError: {
-    id: 'fjs.ec.application:personalInformation.emailError',
-    defaultMessage: 'Netfangið er ekki gilt',
-    description:
-      'Error shown when the email from the user profile is not valid',
-  },
   emailReadOnlyAlert: {
     id: 'fjs.ec.application:personalInformation.emailReadOnlyAlert',
     defaultMessage:
@@ -433,7 +427,7 @@ export const conclusion = defineMessages({
   closedWhatNextIntro: {
     id: 'fjs.ec.application:conclusion.closedWhatNextIntro',
     defaultMessage:
-      'Fjársýslan hefur lokið yfirferð og sent þér upplýsingar um niðurstöðuna.',
+      'Fjársýslan hefur lokið yfirferð umsóknarinnar og ekki er hægt að gefa út vottorð.',
     description: 'Intro of the expandable box when the case was closed',
   },
   closedWhatNextDescription: {
@@ -462,7 +456,7 @@ export const conclusion = defineMessages({
   failedMessage: {
     id: 'fjs.ec.application:conclusion.failedMessage',
     defaultMessage:
-      'Villa kom upp og umsóknin þín barst ekki. Valið þitt hefur verið varðveitt. Reyndu aftur.',
+      'Villa kom upp og ekki tókst að ljúka sendingunni. Valið þitt hefur verið varðveitt. Reyndu aftur.',
     description: 'Text when the request could not be sent',
   },
   failedWhatNextHeader: {
@@ -472,8 +466,7 @@ export const conclusion = defineMessages({
   },
   failedWhatNextIntro: {
     id: 'fjs.ec.application:conclusion.failedWhatNextIntro',
-    defaultMessage:
-      'Umsóknin hefur ekki verið móttekin. Þú getur reynt sendinguna aftur.',
+    defaultMessage: 'Sendingunni lauk ekki. Það er óhætt að reyna aftur.',
     description: 'Intro of the expandable box when sending failed',
   },
   failedWhatNextDescription: {
@@ -531,7 +524,7 @@ export const pendingAction = defineMessages({
   processingContent: {
     id: 'fjs.ec.application:pendingAction.processingContent',
     defaultMessage:
-      'Starfsvottorðið verður sent í stafræna pósthólfið þitt þegar það er tilbúið.',
+      'Ef hægt er að gefa út starfsvottorð verður það sent í stafræna pósthólfið þitt.',
     description: 'Overview card: Fjársýsla ríkisins received the request',
   },
   closedTitle: {
@@ -578,7 +571,8 @@ export const errors = defineMessages({
   },
   submitFailedSummary: {
     id: 'fjs.ec.application:errors.submitFailedSummary',
-    defaultMessage: 'Villa kom upp og umsóknin þín barst ekki. Reyndu aftur.',
+    defaultMessage:
+      'Villa kom upp og ekki tókst að ljúka sendingunni. Reyndu aftur.',
     description: 'Text when sending the application failed',
   },
   previewChangedTitle: {

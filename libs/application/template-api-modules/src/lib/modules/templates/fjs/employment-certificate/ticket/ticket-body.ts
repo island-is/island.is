@@ -25,13 +25,21 @@ const paragraph = (label: string, value: string) =>
 
 const text = (value: string) => escapeHtml(value).replace(/\r\n|\r|\n/g, '<br>')
 
+const describeAnswer = (status?: number, unusableAnswer?: boolean): string => {
+  if (unusableAnswer) {
+    return 'Svar barst en án máls (ónothæft svar)'
+  }
+  return status ? `HTTP ${status}` : 'Ekkert svar (tími rann út eða netvilla)'
+}
+
 const describeError = ({
   status,
   code,
   requestId,
+  unusableAnswer,
 }: NonNullable<EmploymentCertificateTicket['apiError']>) =>
   [
-    status ? `HTTP ${status}` : 'Ekkert svar (tími rann út eða netvilla)',
+    describeAnswer(status, unusableAnswer),
     code && `kóði ${code}`,
     requestId && `requestId ${requestId}`,
   ]

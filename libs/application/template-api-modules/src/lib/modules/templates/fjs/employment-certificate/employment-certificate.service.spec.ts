@@ -9,7 +9,11 @@ import {
   EmploymentCertificateClientNotConfiguredError,
   EmploymentCertificateClientResultMissingError,
 } from '@island.is/clients/fjs/employment-certificate'
-import type { EmploymentCertificateClientService } from '@island.is/clients/fjs/employment-certificate'
+import type {
+  EmploymentCertificateClientConfig,
+  EmploymentCertificateClientService,
+} from '@island.is/clients/fjs/employment-certificate'
+import type { ConfigType } from '@island.is/nest/config'
 import { FetchError } from '@island.is/clients/middlewares'
 import { TemplateApiError } from '@island.is/nest/problem'
 import { EmploymentCertificateService } from './employment-certificate.service'
@@ -95,7 +99,15 @@ describe('EmploymentCertificateService', () => {
   } as unknown as EmploymentCertificateClientService
   const createTicket = jest.fn()
   const ticketSender = { createTicket } as EmploymentCertificateTicketSender
-  const service = new EmploymentCertificateService(logger, client, ticketSender)
+  const clientConfig = { fetchTimeout: 20000 } as ConfigType<
+    typeof EmploymentCertificateClientConfig
+  >
+  const service = new EmploymentCertificateService(
+    logger,
+    client,
+    ticketSender,
+    clientConfig,
+  )
   const props = (application = applicationWith()) => ({
     application,
     auth,
@@ -475,7 +487,6 @@ describe('EmploymentCertificateService', () => {
 
       await expect(service.submitApplication(withComment())).resolves.toEqual({
         caseId: 'case-1',
-        ticketId: 'ticket-1',
         deliveryStatus: DeliveryStatus.PROCESSING,
       })
 
@@ -500,12 +511,13 @@ describe('EmploymentCertificateService', () => {
       )
     })
 
-    it('never stores manualProcessing, but logs it', async () => {
+    it('never stores manualProcessing or its ticket, but logs them', async () => {
       submitRequest.mockResolvedValue(manual)
 
       const result = await service.submitApplication(props())
 
       expect(result).not.toHaveProperty('manualProcessing')
+      expect(result).not.toHaveProperty('ticketId')
       expect(requestedLogs()[0][1]).toEqual({
         caseId: 'case-1',
         ticketId: 'ticket-1',
@@ -544,7 +556,7 @@ describe('EmploymentCertificateService', () => {
 
       await expect(
         service.submitApplication(withComment()),
-      ).resolves.toMatchObject({ ticketId: 'ticket-1' })
+      ).resolves.toMatchObject({ caseId: 'case-1' })
       expect(createTicket.mock.calls[0][0].institutions).toEqual([
         { id: 'inst-b' },
         { id: 'inst-c' },
@@ -560,7 +572,8 @@ describe('EmploymentCertificateService', () => {
 
       await expect(
         service.submitApplication(withComment()),
-      ).resolves.toMatchObject({ caseId: 'case-1', ticketId: 'ticket-2' })
+      ).resolves.toMatchObject({ caseId: 'case-1' })
+      expect(requestedLogs()[0][1]).toMatchObject({ ticketId: 'ticket-2' })
       expect(createTicket).toHaveBeenCalledTimes(2)
       expect(createTicket.mock.calls[0][0]).toEqual(
         createTicket.mock.calls[1][0],
@@ -613,20 +626,28 @@ describe('EmploymentCertificateService', () => {
         'a 500',
         async () => apiError(500),
         { status: 500, requestId: 'request-1' },
+        1,
       ],
-      ['no answer', async () => timeoutError(), {}],
+      ['no answer', async () => timeoutError(), {}, 0],
       [
-        'an unusable answer',
+        'an answer without the case',
         async () =>
           new EmploymentCertificateClientResultMissingError(
             'submitRequest',
             'caseId',
           ),
-        {},
+        { unusableAnswer: true },
+        1,
+      ],
+      [
+        'an answer that is not JSON',
+        async () => new SyntaxError('Unexpected token < in JSON'),
+        { unusableAnswer: true },
+        1,
       ],
     ])(
       'creates a ticket with the error when the API fails twice with %s',
-      async (_name, buildError, apiErrorDetails) => {
+      async (_name, buildError, apiErrorDetails, previewCalls) => {
         submitRequest.mockRejectedValue(await buildError())
 
         await expect(service.submitApplication(withComment())).resolves.toEqual(
@@ -642,12 +663,87 @@ describe('EmploymentCertificateService', () => {
           comment: COMMENT,
         })
         expect(createTicket.mock.calls[0][0]).not.toHaveProperty('caseId')
+        // Without an answer the API is likely down: the ticket lists IDs only.
+        expect(getPreview).toHaveBeenCalledTimes(previewCalls)
         expect(requestedLogs()[0][1]).toEqual({
           ticketId: 'ticket-1',
           deliveryStatus: DeliveryStatus.PROCESSING,
         })
       },
     )
+
+    it("never logs the text of an answer that isn't JSON", async () => {
+      submitRequest.mockRejectedValue(
+        new SyntaxError('Unexpected token < in "<html>Gervimaður"'),
+      )
+
+      await service.submitApplication(props())
+
+      expect(everythingLogged()).not.toContain('Gervimaður')
+    })
+
+    describe('within the time budget', () => {
+      let now = 0
+      const hangFor = (ms: number) => async () => {
+        now += ms
+        throw timeoutError()
+      }
+
+      beforeEach(() => {
+        now = 0
+        jest.spyOn(Date, 'now').mockImplementation(() => now)
+      })
+
+      afterEach(() => {
+        jest.restoreAllMocks()
+      })
+
+      it('retries a hanging API, then sends the ticket without fetching the history', async () => {
+        submitRequest.mockImplementation(hangFor(20000))
+
+        await expect(service.submitApplication(props())).resolves.toEqual({
+          ticketId: 'ticket-1',
+          deliveryStatus: DeliveryStatus.PROCESSING,
+        })
+        expect(submitRequest).toHaveBeenCalledTimes(2)
+        expect(getPreview).not.toHaveBeenCalled()
+      })
+
+      it('skips the ticket retry when it could not finish in time', async () => {
+        submitRequest.mockImplementation(hangFor(20000))
+        createTicket.mockImplementation(async () => {
+          now += 10000
+          throw new TicketCreateError(true)
+        })
+
+        await expectTemplateApiError(service.submitApplication(props()), 502)
+        expect(createTicket).toHaveBeenCalledTimes(1)
+      })
+
+      it('skips the API retry when no time would be left for a ticket', async () => {
+        submitRequest.mockImplementation(hangFor(25000))
+
+        await expect(service.submitApplication(props())).resolves.toMatchObject(
+          { ticketId: 'ticket-1' },
+        )
+        expect(submitRequest).toHaveBeenCalledTimes(1)
+      })
+
+      it('skips the history for the ticket when time is short', async () => {
+        submitRequest.mockImplementation(async () => {
+          now += 25000
+          return manual
+        })
+
+        await service.submitApplication(withComment())
+
+        expect(getPreview).not.toHaveBeenCalled()
+        expect(createTicket.mock.calls[0][0].institutions).toEqual([
+          { id: 'inst-b' },
+          { id: 'inst-c' },
+        ])
+      })
+    })
 
     it('creates a ticket after an API failure also without a comment', async () => {
       submitRequest.mockRejectedValue(await apiError(502))

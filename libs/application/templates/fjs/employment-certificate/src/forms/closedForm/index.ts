@@ -7,7 +7,7 @@ import {
 } from '@island.is/application/core'
 import { FormModes } from '@island.is/application/types'
 import { FjarsyslaRikisinsLogo } from '@island.is/application/assets/institution-logos'
-import { conclusion as m, sections } from '../../lib/messages'
+import { application, conclusion as m, sections } from '../../lib/messages'
 import { SUPPORT_EMAIL_LINK } from '../../utils/constants'
 import { buildWhatNextField } from '../whatNextField'
 
@@ -17,6 +17,7 @@ import { buildWhatNextField } from '../whatNextField'
  */
 export const ClosedForm = buildForm({
   id: 'closedForm',
+  title: application.name,
   mode: FormModes.REJECTED,
   logo: FjarsyslaRikisinsLogo,
   children: [

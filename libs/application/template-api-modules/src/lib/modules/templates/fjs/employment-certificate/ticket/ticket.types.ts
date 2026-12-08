@@ -19,6 +19,8 @@ export interface EmploymentCertificateTicket {
     status?: number
     code?: string
     requestId?: string
+    /** The API answered 2xx, but without the case. */
+    unusableAnswer?: boolean
   }
   applicant: {
     name: string
@@ -37,6 +39,9 @@ export interface EmploymentCertificateTicketSender {
     ticket: EmploymentCertificateTicket,
   ): Promise<{ ticketId: string }>
 }
+
+/** The longest one `createTicket` call may take. */
+export const TICKET_SENDER_TIMEOUT = 10000
 
 export const EMPLOYMENT_CERTIFICATE_TICKET_SENDER = Symbol(
   'EMPLOYMENT_CERTIFICATE_TICKET_SENDER',

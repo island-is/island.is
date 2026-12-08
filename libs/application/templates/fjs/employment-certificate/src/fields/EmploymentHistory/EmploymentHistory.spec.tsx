@@ -127,6 +127,7 @@ const renderField = (
   } = {},
 ) => {
   const setSubmitButtonDisabled = jest.fn()
+  const setFieldLoadingState = jest.fn()
   let form: UseFormReturn | undefined
 
   const Wrapper: FC<PropsWithChildren> = ({ children }) => {
@@ -136,7 +137,7 @@ const renderField = (
     return <FormProvider {...form}>{children}</FormProvider>
   }
 
-  render(
+  const { unmount } = render(
     <MockedProvider
       mocks={responses.map((response) => refreshMock(id, response))}
       addTypename={false}
@@ -146,7 +147,7 @@ const renderField = (
           application: applicationWith(id, externalData),
           errors,
           setSubmitButtonDisabled,
-          setFieldLoadingState: jest.fn(),
+          setFieldLoadingState,
         } as unknown as FieldBaseProps)}
       />
     </MockedProvider>,
@@ -155,6 +156,8 @@ const renderField = (
 
   return {
     setSubmitButtonDisabled,
+    setFieldLoadingState,
+    unmount,
     getValue: (name: string) => form?.getValues(name),
   }
 }
@@ -291,18 +294,39 @@ describe('EmploymentHistory', () => {
       previewResult(preview),
     ])
 
-    expect(
-      await screen.findByText('Ekki er hægt að senda umsóknina'),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Ekki er hægt að senda umsóknina',
+    )
     expect(setSubmitButtonDisabled).not.toHaveBeenCalledWith(false)
 
     await userEvent.click(screen.getByRole('button', { name: 'Reyna aftur' }))
 
-    expect(
-      await screen.findByText('3 af 3 stofnunum verða á vottorðinu.'),
-    ).toBeInTheDocument()
+    const count = await screen.findByText(
+      '3 af 3 stofnunum verða á vottorðinu.',
+    )
     await waitFor(() =>
       expect(setSubmitButtonDisabled).toHaveBeenLastCalledWith(false),
     )
+    // The pressed button is gone, so focus moves to the result.
+    expect(document.activeElement).toContainElement(count)
+  })
+
+  it('announces that there is no history', async () => {
+    renderField('none', [previewResult({ ...preview, institutions: [] })])
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Engar upplýsingar fundust',
+    )
+  })
+
+  it('stops the loading state when the screen is left while the history loads', () => {
+    const { setFieldLoadingState, unmount } = renderField('left', [
+      previewResult(preview),
+    ])
+    expect(setFieldLoadingState).toHaveBeenLastCalledWith(true)
+
+    unmount()
+
+    expect(setFieldLoadingState).toHaveBeenLastCalledWith(false)
   })
 })

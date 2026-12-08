@@ -152,7 +152,10 @@ const template: ApplicationTemplate<
           name: m.stateMetaNameSubmissionFailed.defaultMessage,
           progress: 0.8,
           status: FormModes.DRAFT,
-          lifecycle: pruneAfterDays(2),
+          // The request may have reached Fjársýsla ríkisins even so, and only
+          // a retry here creates the ticket staff need. So the application is
+          // kept longer than a draft and can't be deleted.
+          lifecycle: pruneAfterDays(30),
           // Not throwing lets the form fetch the application again, so the
           // screen shows the retry's result, such as a changed history.
           onExit: SubmitApplicationApi,
@@ -187,9 +190,9 @@ const template: ApplicationTemplate<
                   type: 'subtle',
                 },
               ],
-              write: 'all',
+              // A retry must send the same answers.
+              write: { answers: [] },
               read: 'all',
-              delete: true,
             },
           ],
         },

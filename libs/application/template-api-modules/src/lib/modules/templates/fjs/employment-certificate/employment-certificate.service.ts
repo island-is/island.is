@@ -8,6 +8,7 @@ import {
   employmentCertificateErrors as errors,
 } from '@island.is/application/templates/fjs/employment-certificate'
 import {
+  EmploymentCertificateClientConfig,
   EmploymentCertificateClientNotConfiguredError,
   EmploymentCertificateClientResultMissingError,
   EmploymentCertificateClientService,
@@ -15,6 +16,7 @@ import {
   isPreviewChanged,
 } from '@island.is/clients/fjs/employment-certificate'
 import type { EmploymentCertificateDeliveryStatus } from '@island.is/clients/fjs/employment-certificate'
+import type { ConfigType } from '@island.is/nest/config'
 import { TemplateApiError } from '@island.is/nest/problem'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import type { Logger } from '@island.is/logging'
@@ -24,6 +26,7 @@ import { CertificateRequest, getCertificateRequest } from './utils/request'
 import { getTicket } from './utils/ticket'
 import {
   EMPLOYMENT_CERTIFICATE_TICKET_SENDER,
+  TICKET_SENDER_TIMEOUT,
   TicketCreateError,
   TicketSenderNotConfiguredError,
 } from './ticket/ticket.types'
@@ -37,6 +40,22 @@ type Operation = 'eligibility' | 'preview' | 'submit' | 'ticketPreview'
 
 const TICKET_ATTEMPTS = 2
 const TICKET_RETRY_DELAY = 500
+
+/**
+ * The GraphQL API stops waiting for the submit after 60 s. The steps that can
+ * be left out (the submit's retry, the history fetched again for the ticket,
+ * the ticket's retry) only run when they can still finish within this budget,
+ * so the applicant gets the result instead of a timeout.
+ */
+const SUBMIT_BUDGET = 50000
+
+/** True while a step of `ms` can still finish before the budget runs out. */
+type HasTimeFor = (ms: number) => boolean
+
+const startBudget = (budget: number): HasTimeFor => {
+  const deadline = Date.now() + budget
+  return (ms) => Date.now() + ms <= deadline
+}
 
 // Deployed environments run with NODE_ENV=production.
 const isLocalRun = () => process.env.NODE_ENV !== 'production'
@@ -85,6 +104,10 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
     private readonly client: EmploymentCertificateClientService,
     @Inject(EMPLOYMENT_CERTIFICATE_TICKET_SENDER)
     private readonly ticketSender: EmploymentCertificateTicketSender,
+    @Inject(EmploymentCertificateClientConfig.KEY)
+    private readonly clientConfig: ConfigType<
+      typeof EmploymentCertificateClientConfig
+    >,
   ) {
     super(ApplicationTypes.EMPLOYMENT_CERTIFICATE)
   }
@@ -128,13 +151,19 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
       throw new TemplateApiError(submitFailed, 400)
     }
 
+    const hasTimeFor = startBudget(SUBMIT_BUDGET)
+
     // One key per application: a retry gets the stored case back instead of
     // creating another one.
-    const submitted = await this.tryApi('submit', () =>
-      this.client.submitRequest(auth, {
-        ...request,
-        idempotencyKey: application.id,
-      }),
+    const submitted = await this.tryApi(
+      'submit',
+      () =>
+        this.client.submitRequest(auth, {
+          ...request,
+          idempotencyKey: application.id,
+        }),
+      // Leaves time for a ticket after the retry.
+      () => hasTimeFor(this.clientConfig.fetchTimeout + TICKET_SENDER_TIMEOUT),
     )
 
     if (!submitted.ok) {
@@ -142,10 +171,13 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
       if (!failure.retryable) {
         throw failure.error
       }
-      const ticketId = await this.createTicket(application, auth, request, {
-        reason: 'apiFailed',
-        apiError: failure.apiError,
-      })
+      const ticketId = await this.createTicket(
+        application,
+        auth,
+        request,
+        { reason: 'apiFailed', apiError: failure.apiError },
+        hasTimeFor,
+      )
       if (!ticketId) {
         throw failure.error
       }
@@ -158,35 +190,40 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
 
     const { caseId, deliveryStatus, manualProcessing } = submitted.value
     const ticketId = manualProcessing
-      ? await this.createTicket(application, auth, request, {
-          reason: 'manualProcessing',
-          caseId,
-        })
+      ? await this.createTicket(
+          application,
+          auth,
+          request,
+          { reason: 'manualProcessing', caseId },
+          hasTimeFor,
+        )
       : undefined
 
     return this.accepted(
       {
         caseId,
-        ...(ticketId ? { ticketId } : {}),
         // The template treats any accepted request that isn't sent or closed
         // as processing.
         deliveryStatus:
           deliveryStatuses[deliveryStatus] ?? DeliveryStatus.PROCESSING,
       },
-      manualProcessing,
+      { manualProcessing, ...(ticketId ? { ticketId } : {}) },
     )
   }
 
+  /**
+   * `manualProcessing`, and the ticket that comes with it, are logged but never
+   * stored: the applicant can read the stored result, and the API says the
+   * flag must not be shown to them. Never the comment: it is free text and can
+   * contain personal data.
+   */
   private accepted(
     result: SubmitApplicationResult,
-    manualProcessing?: boolean,
+    logged: { manualProcessing?: boolean; ticketId?: string } = {},
   ): SubmitApplicationResult {
-    // `manualProcessing` is logged but never stored: the applicant can read
-    // the stored result, and the API says it must not be shown to them. Never
-    // the comment: it is free text and can contain personal data.
     this.logger.info('Employment certificate requested', {
       ...result,
-      ...(manualProcessing !== undefined ? { manualProcessing } : {}),
+      ...logged,
     })
     return result
   }
@@ -204,18 +241,26 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
       EmploymentCertificateTicket,
       'reason' | 'caseId' | 'apiError'
     >,
+    hasTimeFor: HasTimeFor,
   ): Promise<string | undefined> {
-    // The institutions' names aren't stored. Without the history, the ticket
-    // lists their IDs.
-    const preview = await this.tryApi('ticketPreview', () =>
-      this.client.getPreview(auth),
-    )
+    // The institutions' names aren't stored, so the history is fetched again
+    // for them. Not when the API just didn't answer, or when there is no time
+    // left for it: then the ticket lists their IDs.
+    const apiAnswered =
+      details.reason === 'manualProcessing' ||
+      !!details.apiError?.status ||
+      !!details.apiError?.unusableAnswer
+    const preview =
+      apiAnswered &&
+      hasTimeFor(this.clientConfig.fetchTimeout + TICKET_SENDER_TIMEOUT)
+        ? await this.tryApi('ticketPreview', () => this.client.getPreview(auth))
+        : undefined
     const ticket = getTicket(
       application,
       auth,
       request,
       details,
-      preview.ok ? preview.value : undefined,
+      preview?.ok ? preview.value : undefined,
     )
     const ids = {
       reason: details.reason,
@@ -255,7 +300,8 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
         const retry =
           error instanceof TicketCreateError &&
           error.retryable &&
-          attempt < TICKET_ATTEMPTS
+          attempt < TICKET_ATTEMPTS &&
+          hasTimeFor(TICKET_RETRY_DELAY + TICKET_SENDER_TIMEOUT)
         if (!retry) {
           this.logger.error('Employment certificate ticket failed', meta)
           throw new TemplateApiError(submitFailed, 502)
@@ -284,24 +330,29 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
    * Fails with 409 only when the history changed after the applicant saw it,
    * which the template acts on. Otherwise 502 when the API refused the call or
    * sent an unusable answer, and 503 when there was no answer (not
-   * configured, network error or timeout). A submit without an answer or with
-   * a 5xx is tried once more; the same idempotency key makes that safe.
+   * configured, network error or timeout). A submit without an answer, with a
+   * 5xx or with an unusable answer is tried once more, when `canRetry` allows;
+   * the same idempotency key makes that safe.
    */
   private async tryApi<T>(
     operation: Operation,
     call: () => Promise<T>,
+    canRetry: () => boolean = () => false,
     attempt = 1,
   ): Promise<ApiResult<T>> {
     try {
       return { ok: true, value: await call() }
     } catch (error) {
       const problem = await getEmploymentCertificateClientProblem(error)
+      // A 2xx without a needed field, or with a body that isn't JSON.
       const isUnusableAnswer =
-        error instanceof EmploymentCertificateClientResultMissingError
+        error instanceof EmploymentCertificateClientResultMissingError ||
+        error instanceof SyntaxError
       const isNotConfigured =
         error instanceof EmploymentCertificateClientNotConfiguredError
-      // The client's own errors have fixed messages without user data.
-      const isClientError = isUnusableAnswer || isNotConfigured
+      const isClientError =
+        error instanceof EmploymentCertificateClientResultMissingError ||
+        isNotConfigured
       const meta = {
         operation,
         attempt,
@@ -309,7 +360,12 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
         code: problem?.code,
         requestId: problem?.requestId,
         errorName: error instanceof Error ? error.name : undefined,
-        errorMessage: isClientError ? error.message : undefined,
+        // The client's own errors and the network errors have fixed texts. A
+        // SyntaxError's text can quote the answer, so it is left out.
+        errorMessage:
+          error instanceof Error && !problem && !(error instanceof SyntaxError)
+            ? error.message
+            : undefined,
       }
 
       if (isPreviewChanged(problem)) {
@@ -332,11 +388,11 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
         this.logger.warn('Employment certificate API call failed', meta)
       }
 
-      const hadNoAnswer = !problem && !isClientError
+      const hadNoAnswer = !problem && !isClientError && !isUnusableAnswer
       const retryable =
         hadNoAnswer || isUnusableAnswer || (problem?.status ?? 0) >= 500
-      if (operation === 'submit' && retryable && attempt === 1) {
-        return this.tryApi(operation, call, attempt + 1)
+      if (retryable && attempt === 1 && canRetry()) {
+        return this.tryApi(operation, call, canRetry, attempt + 1)
       }
 
       return {
@@ -351,6 +407,7 @@ export class EmploymentCertificateService extends BaseTemplateApiService {
             ...(problem?.status ? { status: problem.status } : {}),
             ...(problem?.code ? { code: problem.code } : {}),
             ...(problem?.requestId ? { requestId: problem.requestId } : {}),
+            ...(isUnusableAnswer ? { unusableAnswer: true } : {}),
           },
         },
       }

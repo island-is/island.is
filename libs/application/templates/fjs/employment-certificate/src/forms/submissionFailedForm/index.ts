@@ -11,7 +11,7 @@ import {
   FormModes,
 } from '@island.is/application/types'
 import { FjarsyslaRikisinsLogo } from '@island.is/application/assets/institution-logos'
-import { conclusion as m, sections } from '../../lib/messages'
+import { application, conclusion as m, sections } from '../../lib/messages'
 import { submitFailedWithPreviewChanged } from '../../utils/submitResult'
 import { buildWhatNextField } from '../whatNextField'
 
@@ -27,6 +27,7 @@ const otherFailure = (answers: unknown, externalData: ExternalData) =>
  */
 export const SubmissionFailedForm = buildForm({
   id: 'submissionFailedForm',
+  title: application.name,
   mode: FormModes.DRAFT,
   renderLastScreenButton: true,
   logo: FjarsyslaRikisinsLogo,

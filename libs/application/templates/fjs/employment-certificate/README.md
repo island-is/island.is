@@ -40,7 +40,7 @@ The submit action runs when the applicant leaves the draft (`onExit`, `throwOnEr
 | ------------------ | --------------- | ------------------------------------------------- |
 | `prerequisites`    | draft           | ephemeral                                         |
 | `draft`            | draft           | pruned after 2 days                               |
-| `submissionFailed` | draft           | pruned after 2 days                               |
+| `submissionFailed` | draft           | pruned after 30 days, can't be deleted            |
 | `completed`        | completed       | pruned after 90 days                              |
 | `processing`       | completed       | pruned after 90 days                              |
 | `closed`           | rejected        | pruned after 90 days                              |
@@ -53,7 +53,7 @@ The submit action runs when the applicant leaves the draft (`onExit`, `throwOnEr
 
 ### Draft
 
-- **Persónuupplýsingar:** name, national ID and email, all read-only. The email comes from the user profile and may be empty. A box links to Mínar síður for changing it.
+- **Persónuupplýsingar:** name, national ID and email, all read-only. The email comes from the user profile, which has verified it, and may be empty; its format isn't checked again, because the applicant couldn't correct it here. A box links to Mínar síður for changing it.
 - **Starfsferill:**
   - The custom field `EmploymentHistory` fetches the history with `EmploymentHistoryPreviewApi` every time the screen opens, without storing it. It shows one row per institution with a checkbox (cards on mobile), all ticked by default. At least one must stay ticked.
   - The answers keep `previewVersion` and the ticked `institutionIds`. When the history is fetched again, only IDs still in it are kept.
@@ -80,7 +80,9 @@ The submit action maps the API's answers to the statuses the template acts on (s
 | `5xx`, no answer or an unusable answer                          | failed twice                | `502`              | Submission failed                           |
 | any, when a ticket is needed and no sender is configured        | none (deployed environment) | `503`              | Submission failed                           |
 
-In the applications overview, a failed application looks like any draft ("Umsókn í vinnslu hjá þér" with a progress bar): the platform shows no pending action or history on cards of draft-status states (`libs/application/ui-components/src/components/ApplicationCard/utils/history.tsx`). Like a draft, it is pruned after 2 days.
+In the applications overview, a failed application looks like any draft ("Umsókn í vinnslu hjá þér" with a progress bar): the platform shows no pending action or history on cards of draft-status states (`libs/application/ui-components/src/components/ApplicationCard/utils/history.tsx`).
+
+Unlike a draft, a failed application is kept for 30 days, can't be deleted, and its answers can't be changed. The request may have reached Fjársýsla ríkisins anyway: when the API accepted the case but the ticket failed, only a retry in this state creates the ticket staff need, and the API replays the case for the same key and body. So the screen says that sending wasn't completed and that it is safe to try again, not that the application wasn't received. The module logs such a failure as an error, with the case ID.
 
 ### Completed, processing and closed
 
@@ -92,14 +94,14 @@ In the applications overview, a failed application looks like any draft ("Umsók
 
 Fjársýsla ríkisins' employment-certificate API (v4.0.0), through X-Road once the connection exists. The client is `@island.is/clients/fjs/employment-certificate`. Every call is made as the applicant; the API reads the person from the token.
 
-| Template API action           | API call                                                                                             | Stored                     |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------- |
-| `getEmploymentEligibility`    | `GET /employment-history/eligibility`                                                                | No                         |
-| `getEmploymentHistoryPreview` | `GET /employment-history/preview`                                                                    | No                         |
-| `submitApplication`           | `POST /employment-history/requests` (`previewVersion`, `institutionIds`, `includeUnion`, `comment?`) | `caseId`, `deliveryStatus` |
-| `submitApplication`, ticket   | `GET /employment-history/preview`, then milli-mála `POST /v1/tickets/create`                         | `ticketId`                 |
+| Template API action           | API call                                                                                             | Stored                                |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `getEmploymentEligibility`    | `GET /employment-history/eligibility`                                                                | No                                    |
+| `getEmploymentHistoryPreview` | `GET /employment-history/preview`                                                                    | No                                    |
+| `submitApplication`           | `POST /employment-history/requests` (`previewVersion`, `institutionIds`, `includeUnion`, `comment?`) | `caseId`, `deliveryStatus`            |
+| `submitApplication`, ticket   | `GET /employment-history/preview`, then milli-mála `POST /v1/tickets/create`                         | `ticketId`, only after an API failure |
 
-`submitApplication` sends the application's ID as the `Idempotency-Key`, so every retry of an application returns the same case. It logs the case ID, ticket ID, delivery status and `manualProcessing`, never the comment. The application controller audits the submit and adds the application ID to every log line. `manualProcessing` isn't stored, because the applicant can read what is stored, and the API says it must never be shown to them.
+`submitApplication` sends the application's ID as the `Idempotency-Key`, so every retry of an application returns the same case. It logs the case ID, ticket ID, delivery status and `manualProcessing`, never the comment. The application controller audits the submit and adds the application ID to every log line. `manualProcessing` isn't stored, because the applicant can read what is stored, and the API says it must never be shown to them. For the same reason, the ticket ID isn't stored when the API accepted the request: a ticket next to a case would give the flag away. It is stored only after an API failure, where it is what makes the request count as accepted.
 
 The calls between the application and the services:
 
@@ -142,8 +144,8 @@ sequenceDiagram
         API->>MM: POST /v1/tickets/create (case ID)
         MM-->>API: ticketId
         API-->>Form: Completed, Processing or Closed
-    else 5xx or no answer, after one retry with the same key
-        API->>FJS: GET /employment-history/preview (institution names)
+    else 5xx, no answer or an unusable answer, after one retry with the same key
+        API->>FJS: GET /employment-history/preview (institution names; not after no answer)
         API->>MM: POST /v1/tickets/create (error, Idempotency-Key)
         MM-->>API: ticketId
         API-->>Form: Processing
@@ -162,7 +164,9 @@ Staff get a ticket in Fjársýsla ríkisins' brand of Digital Iceland's Zendesk,
 - **The API accepted the request and answered `manualProcessing: true`** (a comment, or a problem in the chosen institutions, such as a negative employment percentage). The ticket carries the case ID.
 - **The API call failed after its retry** with a `5xx`, no answer or an unusable answer. The request may or may not have reached the API, so the ticket carries the error (status, `code`, `requestId`) and the idempotency key, and staff check for a case. The applicant sees the processing screen. A `4xx` creates no ticket.
 
-The submit action fetches the history again for the institutions' names, which aren't stored; if that fails, the ticket lists only their IDs. A ticket is tried twice; only a `5xx` or no answer is retried. If both attempts fail, the submit fails. "Reyna aftur" is then safe: the API replays the case for the same key, and the gateway returns the ticket it already created for the same `Idempotency-Key` and body (for 2 hours). The module derives that key from the application ID and a hash of the ticket body.
+The submit action fetches the history again for the institutions' names, which aren't stored. It doesn't when the API just gave no answer, and if the fetch fails, the ticket lists only the IDs. A ticket is tried twice; only a `5xx` or no answer is retried. If the ticket can't be created, the submit fails.
+
+The GraphQL API stops waiting for the submit after 60 s, and the applicant would see an error although the server carried on. So the submit keeps to a budget of 50 s: the steps that can be left out (the API retry, the history fetched again, the ticket retry) only run when they can still finish within it. With the client's default timeout of 20 s and the ticket's 10 s, a hanging API takes at most about 50 s: the call, its retry and one ticket attempt. Keep `XROAD_FJS_EMPLOYMENT_CERTIFICATE_TIMEOUT` at 40 s or less, so that the call and one ticket attempt still fit. "Reyna aftur" is then safe: the API replays the case for the same key, and the gateway returns the ticket it already created for the same `Idempotency-Key` and body (for 2 hours). The module derives that key from the application ID and a hash of the ticket body.
 
 The ticket (`template-api-modules/.../fjs/employment-certificate/ticket`):
 
@@ -173,12 +177,12 @@ The ticket (`template-api-modules/.../fjs/employment-certificate/ticket`):
 
 Configuration (application-system API):
 
-| Variable                                     | Where                            | Value                                                                   |
-| -------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------- |
-| `FJS_EMPLOYMENT_CERTIFICATE_TICKET_API_KEY`  | Secret (SSM)                     | The gateway's `X-Api-Key` for Fjársýsla ríkisins. Sandbox outside prod. |
-| `FJS_EMPLOYMENT_CERTIFICATE_TICKET_BRAND_ID` | Secret (SSM)                     | Fjársýsla ríkisins' brand in the Zendesk the key belongs to.            |
-| `FJS_EMPLOYMENT_CERTIFICATE_TICKET_ENV`      | Infra (`dev`, `staging`, `prod`) | Subject prefix and environment tag. Unset in a local run (`local`).     |
-| `FJS_EMPLOYMENT_CERTIFICATE_TICKET_URL`      | Local only                       | Overrides the gateway's URL, for example to point at a fake gateway.    |
+| Variable                                     | Where                            | Value                                                                                                         |
+| -------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `FJS_EMPLOYMENT_CERTIFICATE_TICKET_API_KEY`  | Secret (SSM)                     | The gateway's `X-Api-Key` for Fjársýsla ríkisins. Sandbox outside prod.                                       |
+| `FJS_EMPLOYMENT_CERTIFICATE_TICKET_BRAND_ID` | Secret (SSM)                     | Fjársýsla ríkisins' brand in the Zendesk the key belongs to.                                                  |
+| `FJS_EMPLOYMENT_CERTIFICATE_TICKET_ENV`      | Infra (`dev`, `staging`, `prod`) | Subject prefix and environment tag. Unset in a local run (`local`).                                           |
+| `FJS_EMPLOYMENT_CERTIFICATE_TICKET_URL`      | Local only                       | Overrides the gateway's URL, for example to point at a fake gateway. Ignored when `NODE_ENV` is `production`. |
 
 Without the key or the brand, a local run skips the ticket and logs a warning; a deployed environment fails the submit with `503`. For a local run with the sandbox, put both values in your git-ignored `.envrc.private` (direnv loads it after `.env.secret`) and restart `yarn dev`. Never commit them.
 
@@ -205,7 +209,7 @@ Digital Iceland's fake persons (Gervimenn). Refer to them by name, never by nati
 
 - **Individuals only, no delegations.** The API only takes a person's own IAS token. Decided by Fjársýsla ríkisins, 06.11.2026.
 - **The history is fetched for display and never stored.** Only `previewVersion` and the ticked institution IDs are saved; the API binds the request to the version the applicant saw. Decided by Fjársýsla ríkisins and the development team, 06.11.2026.
-- **The email is read-only and optional.** It comes from the user profile, isn't sent to Fjársýsla ríkisins, and a changed email would need verification on Mínar síður. Decided by the development team after a meeting with Fjársýsla ríkisins, 13.11.2026.
+- **The email is read-only and optional.** It comes from the user profile, and a changed email would need verification on Mínar síður. It isn't sent to Fjársýsla ríkisins' API; it only goes into the service-desk ticket, as the requester's email. Decided by the development team after a meeting with Fjársýsla ríkisins, 13.11.2026.
 - **No history blocks the application at data collection.** `GET /eligibility` runs before the application screens, as the API asks. Decided by Fjársýsla ríkisins, 13.11.2026.
 - **Institution selection.** All institutions are ticked by default; at least one must stay ticked, because the API rejects an empty list. Decided by Fjársýsla ríkisins, 13.11.2026.
 - **The trade union is optional.** Unticked by default; the union names appear only on the PDF and never in island.is. Decided by Fjársýsla ríkisins, 13.11.2026.
@@ -217,6 +221,7 @@ Digital Iceland's fake persons (Gervimenn). Refer to them by name, never by nati
 - **When the history lookup fails, the applicant is blocked.** The screen offers a retry and the support email; the design also proposes letting the applicant continue, which isn't decided. Decided by the development team, 09.11.2026.
 - **The API comes first, then the service desk.** A ticket is created when the API answers `manualProcessing: true` (with the case ID), or when the API fails after its retry with a `5xx` or no answer (with the error and the idempotency key). A `4xx` creates no ticket. Only `5xx` and no answer are retried, with the same key, and a `202` counts as success. Decided by Fjársýsla ríkisins, 03.12.2026; it replaces "the ticket first, for comments only" (01.12.2026).
 - **A ticket that can't be created fails the submit,** also when the API already accepted the request. The applicant retries, and both the API and the gateway return what they already created. Decided by the development team, 04.12.2026.
+- **A failed submit is kept for 30 days and can't be deleted,** because the request may have reached Fjársýsla ríkisins and only a retry creates the missing ticket. Decided by the development team, 08.12.2026.
 - **Tickets go through Digital Iceland's milli-mála gateway,** not straight to Zendesk. It holds the Zendesk credentials; we only send its `X-Api-Key`. Set up by Digital Iceland, 04.12.2026.
 - **Duplicate tickets are rare.** The gateway returns the original ticket for the same `Idempotency-Key` and body for 2 hours. A retry after more than 2 hours, or with different content (such as another error), creates a second ticket. Decided by the development team, 04.12.2026.
 - **The ticket content is our proposal.** Subject, tags, internal note and no form or custom fields; Fjársýsla ríkisins can change them. Decided by the development team, 04.12.2026.

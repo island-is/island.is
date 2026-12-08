@@ -94,6 +94,21 @@ describe('getTicketBody', () => {
     expect(html).toContain('Ekkert svar')
   })
 
+  it('says when the API answered without a case', () => {
+    const html = getTicketBody(
+      {
+        ...ticket,
+        reason: 'apiFailed',
+        caseId: undefined,
+        apiError: { unusableAnswer: true },
+      },
+      config,
+    ).ticket.comment.html_body
+
+    expect(html).toContain('ónothæft svar')
+    expect(html).not.toContain('Ekkert svar')
+  })
+
   it('leaves the requester out without an email', () => {
     const { ticket: body } = getTicketBody(
       {

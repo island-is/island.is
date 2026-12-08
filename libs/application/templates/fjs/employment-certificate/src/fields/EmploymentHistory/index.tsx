@@ -1,4 +1,4 @@
-import { FC, useCallback, useEffect, useState } from 'react'
+import { FC, ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { useFormContext } from 'react-hook-form'
 import { useMutation } from '@apollo/client'
 import { getErrorViaPath } from '@island.is/application/core'
@@ -67,6 +67,8 @@ export const EmploymentHistory: FC<FieldBaseProps> = ({
   const [selected, setSelected] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [hasError, setHasError] = useState(false)
+  const containerRef = useRef<HTMLElement>(null)
+  const focusAfterLoading = useRef(false)
 
   const fetchPreview = useCallback(async () => {
     setLoading(true)
@@ -133,9 +135,25 @@ export const EmploymentHistory: FC<FieldBaseProps> = ({
     void fetchPreview()
   }, [])
 
+  // The screen keeps this state after the field is gone, for example when the
+  // applicant goes back while the history loads.
   useEffect(() => {
     setFieldLoadingState?.(loading)
+    return () => setFieldLoadingState?.(false)
   }, [loading, setFieldLoadingState])
+
+  // The retry button disappears when it is pressed, so focus moves to the
+  // result instead of falling back to the top of the page.
+  const retry = () => {
+    focusAfterLoading.current = true
+    void fetchPreview()
+  }
+  useEffect(() => {
+    if (!loading && focusAfterLoading.current) {
+      focusAfterLoading.current = false
+      containerRef.current?.focus()
+    }
+  }, [loading])
 
   const hasHistory = !!preview && preview.institutions.length > 0
   const noneSelected = hasHistory && selected.length === 0
@@ -154,33 +172,43 @@ export const EmploymentHistory: FC<FieldBaseProps> = ({
     setValue(INSTITUTION_IDS_ANSWER, next, { shouldValidate: true })
   }
 
+  const container = (children: ReactNode, busy = false) => (
+    <Box
+      ref={containerRef}
+      tabIndex={-1}
+      marginTop={2}
+      aria-busy={busy || undefined}
+    >
+      {children}
+    </Box>
+  )
+
   if (hasError) {
-    return (
-      <Box marginTop={2}>
-        <AlertMessage
-          type="error"
-          title={formatMessage(m.fetchErrorTitle)}
-          message={
-            <SmallMarkdown>{formatMessage(m.fetchErrorMessage)}</SmallMarkdown>
-          }
-        />
+    return container(
+      <>
+        <Box role="alert">
+          <AlertMessage
+            type="error"
+            title={formatMessage(m.fetchErrorTitle)}
+            message={
+              <SmallMarkdown>
+                {formatMessage(m.fetchErrorMessage)}
+              </SmallMarkdown>
+            }
+          />
+        </Box>
         <Box marginTop={2}>
-          <Button
-            variant="ghost"
-            size="small"
-            icon="reload"
-            onClick={() => void fetchPreview()}
-          >
+          <Button variant="ghost" size="small" icon="reload" onClick={retry}>
             {formatMessage(m.retryButton)}
           </Button>
         </Box>
-      </Box>
+      </>,
     )
   }
 
   if (loading || !preview) {
-    return (
-      <Box marginTop={2} aria-busy="true">
+    return container(
+      <>
         <VisuallyHidden>{formatMessage(m.loading)}</VisuallyHidden>
         <SkeletonLoader
           repeat={4}
@@ -189,14 +217,15 @@ export const EmploymentHistory: FC<FieldBaseProps> = ({
           borderRadius="large"
           display="block"
         />
-      </Box>
+      </>,
+      true,
     )
   }
 
   // Can't happen after the eligibility check, unless the history changed since.
   if (!hasHistory) {
-    return (
-      <Box marginTop={2}>
+    return container(
+      <Box role="alert">
         <AlertMessage
           type="error"
           title={formatMessage(errorMessages.noHistoryTitle)}
@@ -206,7 +235,7 @@ export const EmploymentHistory: FC<FieldBaseProps> = ({
             </SmallMarkdown>
           }
         />
-      </Box>
+      </Box>,
     )
   }
 
@@ -214,8 +243,8 @@ export const EmploymentHistory: FC<FieldBaseProps> = ({
     getErrorViaPath(errors ?? {}, INSTITUTION_IDS_ANSWER) ||
     (noneSelected ? formatMessage(m.noneSelectedError) : undefined)
 
-  return (
-    <Box marginTop={2}>
+  return container(
+    <>
       {submitFailedWithPreviewChanged(application.externalData) && (
         <Box marginBottom={3}>
           <AlertMessage
@@ -232,6 +261,6 @@ export const EmploymentHistory: FC<FieldBaseProps> = ({
         onToggle={onToggle}
         error={selectionError}
       />
-    </Box>
+    </>,
   )
 }

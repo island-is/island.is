@@ -12,10 +12,11 @@ import {
   NationalRegistryV3UserApi,
   UserProfileApi,
 } from '../../dataProviders'
-import { prerequisites as m, sections } from '../../lib/messages'
+import { application, prerequisites as m, sections } from '../../lib/messages'
 
 export const Prerequisites = buildForm({
   id: 'PrerequisitesDraft',
+  title: application.name,
   mode: FormModes.NOT_STARTED,
   renderLastScreenButton: true,
   logo: FjarsyslaRikisinsLogo,

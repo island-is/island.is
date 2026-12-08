@@ -8,12 +8,13 @@ import {
 } from '@island.is/application/core'
 import { FormModes } from '@island.is/application/types'
 import { FjarsyslaRikisinsLogo } from '@island.is/application/assets/institution-logos'
-import { conclusion as m, sections } from '../../lib/messages'
+import { application, conclusion as m, sections } from '../../lib/messages'
 import { MAILBOX_PATH } from '../../utils/constants'
 import { buildWhatNextField } from '../whatNextField'
 
 export const CompletedForm = buildForm({
   id: 'completedForm',
+  title: application.name,
   mode: FormModes.COMPLETED,
   logo: FjarsyslaRikisinsLogo,
   children: [

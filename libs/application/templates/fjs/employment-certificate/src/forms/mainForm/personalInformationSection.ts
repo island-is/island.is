@@ -47,7 +47,6 @@ export const personalInformationSection = buildSection({
         // phone number, which isn't shown here), so this box has its own text.
         buildAlertMessageField({
           id: 'emailReadOnlyAlert',
-          title: '',
           alertType: 'info',
           doesNotRequireAnswer: true,
           message: m.emailReadOnlyAlert,

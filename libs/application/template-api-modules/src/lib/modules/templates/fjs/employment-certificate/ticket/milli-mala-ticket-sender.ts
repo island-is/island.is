@@ -7,11 +7,10 @@ import { getTicketBody } from './ticket-body'
 import {
   EmploymentCertificateTicket,
   EmploymentCertificateTicketSender,
+  TICKET_SENDER_TIMEOUT,
   TicketCreateError,
   TicketSenderNotConfiguredError,
 } from './ticket.types'
-
-const TIMEOUT = 10000
 
 const readError = async (error: FetchError): Promise<string | undefined> => {
   try {
@@ -36,7 +35,7 @@ export class MilliMalaTicketSender
   private readonly fetch = createEnhancedFetch({
     name: 'employment-certificate-ticket',
     organizationSlug: 'fjarsysla-rikisins',
-    timeout: TIMEOUT,
+    timeout: TICKET_SENDER_TIMEOUT,
     // The error bodies hold only fixed texts, read below.
     logErrorResponseBody: false,
   })

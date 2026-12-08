@@ -176,6 +176,19 @@ describe('Employment certificate template', () => {
     expect(template.stateMachineConfig.states[state].meta?.status).toBe(status)
   })
 
+  it('keeps a failed submit for 30 days, undeletable and with fixed answers', () => {
+    const meta =
+      template.stateMachineConfig.states[States.SUBMISSION_FAILED].meta
+    const [applicant] = meta?.roles ?? []
+
+    expect(meta?.lifecycle).toMatchObject({
+      shouldBePruned: true,
+      whenToPrune: 30 * 24 * 3600 * 1000,
+    })
+    expect(applicant.delete).toBeFalsy()
+    expect(applicant.write).toEqual({ answers: [] })
+  })
+
   describe('template API wiring', () => {
     it.each([
       [States.PREREQUISITES, 'getEmploymentEligibility'],
@@ -256,7 +269,7 @@ describe('Employment certificate template', () => {
       expect(history({ comment: 'a'.repeat(4001) }).success).toBe(false)
     })
 
-    it('accepts a missing email but not an invalid one', () => {
+    it('accepts any email from the profile, or none', () => {
       const applicant = (email?: string) =>
         dataSchema.shape.applicant.safeParse({
           name: 'Gervimaður',
@@ -267,7 +280,8 @@ describe('Employment certificate template', () => {
       expect(applicant(undefined)).toBe(true)
       expect(applicant('')).toBe(true)
       expect(applicant('gervi@island.is')).toBe(true)
-      expect(applicant('not-an-email')).toBe(false)
+      // Longer top-level domains than the core email pattern allows.
+      expect(applicant('gervi@firma.consulting')).toBe(true)
     })
   })
 })

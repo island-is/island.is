@@ -1,20 +1,15 @@
 import { z } from 'zod'
-import { EMAIL_REGEX } from '@island.is/application/core'
 import { COMMENT_MAX_LENGTH, YES } from '../utils/constants'
-import { employmentHistory, personalInformation } from './messages'
+import { employmentHistory } from './messages'
 
 export const dataSchema = z.object({
   approveExternalData: z.boolean().refine((v) => v),
   applicant: z.object({
     name: z.string(),
     nationalId: z.string(),
-    // Read-only from the user's profile, which may have no email.
-    email: z
-      .string()
-      .optional()
-      .refine((value) => !value || EMAIL_REGEX.test(value), {
-        params: personalInformation.emailError,
-      }),
+    // Read-only from the user's profile, which has already verified it, and
+    // may have none. Not checked again: the applicant couldn't correct it.
+    email: z.string().optional(),
   }),
   previewVersion: z.string().min(1),
   institutionIds: z.array(z.string()).refine((ids) => ids.length > 0, {

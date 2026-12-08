@@ -9,7 +9,7 @@ import {
 } from '@island.is/application/core'
 import { Application, FormModes } from '@island.is/application/types'
 import { FjarsyslaRikisinsLogo } from '@island.is/application/assets/institution-logos'
-import { conclusion as m, sections } from '../../lib/messages'
+import { application, conclusion as m, sections } from '../../lib/messages'
 import { COMMENT_ANSWER, MY_PAGES_PATH } from '../../utils/constants'
 import { buildWhatNextField } from '../whatNextField'
 
@@ -18,6 +18,7 @@ const hasComment = (answers: Application['answers']) =>
 
 export const ProcessingForm = buildForm({
   id: 'processingForm',
+  title: application.name,
   mode: FormModes.COMPLETED,
   logo: FjarsyslaRikisinsLogo,
   children: [

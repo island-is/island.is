@@ -22,9 +22,12 @@ export const EmploymentCertificateTicketConfig = defineConfig<
   name: 'EmploymentCertificateTicketConfig',
   schema,
   load: (env) => ({
-    // Overridden only to point a local run at a fake gateway.
+    // Overridden only to point a local run at a fake gateway. Deployed
+    // environments run with NODE_ENV=production and ignore it.
     baseUrl:
-      env.optional('FJS_EMPLOYMENT_CERTIFICATE_TICKET_URL') ?? DEFAULT_BASE_URL,
+      (process.env.NODE_ENV !== 'production'
+        ? env.optional('FJS_EMPLOYMENT_CERTIFICATE_TICKET_URL')
+        : undefined) ?? DEFAULT_BASE_URL,
     apiKey: env.optional('FJS_EMPLOYMENT_CERTIFICATE_TICKET_API_KEY'),
     // The brand differs between the Zendesk sandbox and production.
     brandId: env.optional('FJS_EMPLOYMENT_CERTIFICATE_TICKET_BRAND_ID'),
