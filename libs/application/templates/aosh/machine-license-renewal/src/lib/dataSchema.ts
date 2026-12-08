@@ -11,6 +11,12 @@ const FileSchema = z.object({
   url: z.string().optional(),
 })
 
+const MedicalCertificateSchema = z
+  .array(FileSchema)
+  .refine((files) => files.length === 1, {
+    params: medicalCertificate.errors.required,
+  })
+
 const LicenseSchema = z
   .object({
     plasticCard: z.enum([YES, NO]),
@@ -54,11 +60,8 @@ export const dataSchema = z.object({
     emailRequired: true,
     phoneRequired: true,
   }),
-  medicalCertificate: z
-    .array(FileSchema)
-    .refine((files) => files.length === 1, {
-      params: medicalCertificate.errors.required,
-    }),
+  medicalCertificate: MedicalCertificateSchema,
+  newMedicalCertificate: MedicalCertificateSchema,
   license: LicenseSchema,
   overview: z.object({
     agreement: z.array(z.literal(YES)).nonempty(),

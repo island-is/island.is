@@ -39,6 +39,20 @@ export const medicalCertificate = {
       description: 'Upload certificate',
     },
   }),
+  newCertificate: defineMessages({
+    description: {
+      id: 'aosh.mlr.application:medicalCertificate.newCertificate.description#markdown',
+      defaultMessage:
+        'Vinnueftirlitið getur ekki tekið við læknisvottorðinu sem fylgdi umsókninni. Vinsamlegast hlaðið upp nýju læknisvottorði sem er ekki eldra en 6 mánaða. Sjá nánar hér: [Vinnuvélaréttindi | Ísland.is](https://island.is/vinnuvelarettindi)',
+      description:
+        'The Administration of Occupational Safety and Health cannot accept the medical certificate submitted with the application. Please upload a new medical certificate that is no more than 6 months old. See more here: [Work machine rights | Ísland.is](https://island.is/en/work-machine-rights)',
+    },
+    submitButton: {
+      id: 'aosh.mlr.application:medicalCertificate.newCertificate.submitButton',
+      defaultMessage: 'Senda inn umsókn',
+      description: 'Submit application',
+    },
+  }),
   errors: defineMessages({
     required: {
       id: 'aosh.mlr.application:medicalCertificate.errors.required',

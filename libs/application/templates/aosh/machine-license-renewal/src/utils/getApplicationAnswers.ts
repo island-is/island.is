@@ -25,6 +25,12 @@ export const getApplicationAnswers = (answers: Application['answers']) => {
       'medicalCertificate',
     ) ?? []
 
+  const newMedicalCertificate =
+    getValueViaPath<MachineLicenseRenewalAnswers['newMedicalCertificate']>(
+      answers,
+      'newMedicalCertificate',
+    ) ?? []
+
   const plasticCard = getValueViaPath<License['plasticCard']>(
     answers,
     'license.plasticCard',
@@ -53,6 +59,7 @@ export const getApplicationAnswers = (answers: Application['answers']) => {
     applicantEmail,
     applicantPhoneNumber,
     medicalCertificate,
+    newMedicalCertificate,
     plasticCard,
     deliveryMethod,
     deliveryAddress,

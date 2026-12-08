@@ -1,5 +1,18 @@
-import { Injectable } from '@nestjs/common'
-import { coreErrorMessages } from '@island.is/application/core'
+import {
+  coreErrorMessages,
+  getApplicationLink,
+} from '@island.is/application/core'
+import {
+  getApplicationAnswers,
+  getApplicationExternalData,
+  getRenewableRights,
+  isLegalDomicile,
+  isOtherAddress,
+  medicalCertificate,
+  payment,
+  prerequisites,
+  wantsPlasticCard,
+} from '@island.is/application/templates/aosh/machine-license-renewal'
 import {
   ApplicationTypes,
   ApplicationWithAttachments,
@@ -12,23 +25,18 @@ import {
   WorkMachineLicenseDto,
   WorkMachineLicenseRenewalApplicationDto,
 } from '@island.is/clients/seminars-ver'
-import {
-  getApplicationAnswers,
-  getApplicationExternalData,
-  getRenewableRights,
-  isLegalDomicile,
-  isOtherAddress,
-  medicalCertificate,
-  payment,
-  prerequisites,
-  wantsPlasticCard,
-} from '@island.is/application/templates/aosh/machine-license-renewal'
 import { TemplateApiError } from '@island.is/nest/problem'
-import { BaseTemplateApiService } from '../../../base-template-api.service'
-import { AttachmentS3Service } from '../../../shared/services'
+import { Injectable } from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
 import { NotificationsService } from '../../../../notification/notifications.service'
 import { NotificationType } from '../../../../notification/notificationsTemplates'
-import { TemplateApiModuleActionProps } from '../../../../types'
+import {
+  SharedModuleConfig,
+  TemplateApiModuleActionProps,
+} from '../../../../types'
+import { BaseTemplateApiService } from '../../../base-template-api.service'
+import { AttachmentS3Service } from '../../../shared/services'
+import { getConfigValue } from '../../../shared/shared.utils'
 
 @Injectable()
 export class MachineLicenseRenewalService extends BaseTemplateApiService {
@@ -36,6 +44,7 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
     private readonly seminarsClientService: SeminarsClientService,
     private readonly attachmentService: AttachmentS3Service,
     private readonly notificationsService: NotificationsService,
+    private readonly configService: ConfigService<SharedModuleConfig>,
   ) {
     super(ApplicationTypes.MACHINE_LICENSE_RENEWAL)
   }
@@ -92,7 +101,10 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
       application.externalData,
     )
 
-    const medicalCertificate = await this.getMedicalCertificate(application)
+    const medicalCertificate = await this.getMedicalCertificate(
+      application,
+      'medicalCertificate',
+    )
 
     const plasticCard = wantsPlasticCard(application.answers)
 
@@ -166,11 +178,51 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
     })
   }
 
+  async sendMedicalCertificateRequiredNotification({
+    application,
+  }: TemplateApiModuleActionProps): Promise<void> {
+    await this.notificationsService.sendNotification({
+      type: NotificationType.MachineLicenseRenewalMedicalCertificateRequired,
+      messageParties: {
+        recipient: application.applicant,
+        sender: InstitutionNationalIds.VINNUEFTIRLITID,
+      },
+      applicationId: application.id,
+      args: {
+        applicationLink: getApplicationLink(
+          application,
+          getConfigValue(this.configService, 'clientLocationOrigin') as string,
+        ),
+      },
+    })
+  }
+
+  async submitNewMedicalCertificate({
+    application,
+  }: TemplateApiModuleActionProps): Promise<void> {
+    const { newMedicalCertificate } = getApplicationAnswers(application.answers)
+
+    if (newMedicalCertificate.length !== 1) {
+      throw new TemplateApiError(
+        {
+          title: coreErrorMessages.failedDataProviderSubmit,
+          summary: medicalCertificate.errors.required,
+        },
+        400,
+      )
+    }
+
+    // AOSH has not published the endpoint that receives the new certificate,
+    // so it is only checked here and not sent.
+    await this.getMedicalCertificate(application, 'newMedicalCertificate')
+  }
+
   private async getMedicalCertificate(
     application: ApplicationWithAttachments,
+    answerKey: 'medicalCertificate' | 'newMedicalCertificate',
   ): Promise<FileUploadDto> {
     const [file] = await this.attachmentService.getFiles(application, [
-      'medicalCertificate',
+      answerKey,
     ])
 
     if (!file?.fileContent) {

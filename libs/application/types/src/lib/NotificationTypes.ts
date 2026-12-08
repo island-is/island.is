@@ -11,6 +11,7 @@ export enum NotificationType {
   TrainingLicenseOnWorkMachineRejected = 'TrainingLicenseOnWorkMachineRejectedNotification',
   TrainingLicenseOnWorkMachineApproved = 'TrainingLicenseOnWorkMachineApprovedNotification',
   MachineLicenseRenewalApproved = 'MachineLicenseRenewalApprovedNotification',
+  MachineLicenseRenewalMedicalCertificateRequired = 'MachineLicenseRenewalMedicalCertificateRequiredNotification',
   FireCompensationAppraisal = 'FireCompensationAppraisalNotification',
   NewPrimarySchoolAssignOtherGuardian = 'NewPrimarySchoolAssignOtherGuardianNotification',
   NewPrimarySchoolOtherGuardianApproved = 'NewPrimarySchoolOtherGuardianApprovedNotification',
@@ -151,6 +152,9 @@ interface NotificationKeysMap {
     rejectedBy: string
     applicationLink: string
   }
+  [NotificationType.MachineLicenseRenewalMedicalCertificateRequired]: {
+    applicationLink: string
+  }
 }
 
 const defineNotificationConfig = <
@@ -193,6 +197,9 @@ export const NotificationConfig = defineNotificationConfig({
   },
   [NotificationType.MachineLicenseRenewalApproved]: {
     templateId: 'HNIPP.AS.VER.MLR.APPROVED',
+  },
+  [NotificationType.MachineLicenseRenewalMedicalCertificateRequired]: {
+    templateId: 'HNIPP.AS.VER.MLR.CERTIFICATE.REQUIRED',
   },
   [NotificationType.FireCompensationAppraisal]: {
     templateId: 'HNIPP.AS.HMS.FCA.NOTIFICATION',

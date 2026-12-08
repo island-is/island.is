@@ -14,7 +14,7 @@ export enum States {
   PAYMENT = 'payment',
   SUBMITTED = 'submitted',
   APPROVED = 'approved',
-  REJECTED = 'rejected',
+  MEDICAL_CERTIFICATE_REQUIRED = 'medicalCertificateRequired',
 }
 
 export enum Roles {
@@ -27,6 +27,8 @@ export enum ApiActions {
   submitApplication = 'submitApplication',
   verifyPaymentReceived = 'verifyPaymentReceived',
   sendApprovedNotification = 'sendApprovedNotification',
+  sendMedicalCertificateRequiredNotification = 'sendMedicalCertificateRequiredNotification',
+  submitNewMedicalCertificate = 'submitNewMedicalCertificate',
 }
 
 export enum DeliveryMethod {

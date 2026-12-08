@@ -25,19 +25,19 @@ stateDiagram-v2
     Payment --> Submitted: SUBMIT
     Payment --> Draft: ABORT
     Submitted --> Approved: APPROVE (AOSH)
-    Submitted --> Rejected: REJECT (AOSH)
+    Submitted --> MedicalCertificateRequired: REJECT (AOSH)
+    MedicalCertificateRequired --> Submitted: APPROVE
 
     classDef applicant fill:#cfe2ff,stroke:#3d8bfd,color:#0a2a5e
     classDef aosh fill:#e2d6ff,stroke:#9366e3,color:#3a1d7a
     classDef success fill:#d1e7dd,stroke:#198754,color:#0f5132
-    classDef negative fill:#f8d7da,stroke:#dc3545,color:#58151c
 
     class Prerequisites applicant
     class Draft applicant
     class Payment applicant
     class Submitted aosh
     class Approved success
-    class Rejected negative
+    class MedicalCertificateRequired applicant
 ```
 
 ### Prerequisites
@@ -76,9 +76,12 @@ The delivery method (`sendToLegalAddress`) is only sent when the applicant wants
 
 The application stays in this state while The Administration of Occupational Safety and Health processes it, and is pruned after 365 days.
 
-The Administration of Occupational Safety and Health moves it to the approved or rejected state by calling `PUT /applications/{id}/submit` on the application system API with the event `APPROVE` or `REJECT`, authenticated with its own kennitala (`InstitutionNationalIds.VINNUEFTIRLITID`).
+The Administration of Occupational Safety and Health moves it on by calling `PUT /applications/{id}/submit` on the application system API, authenticated with its own kennitala (`InstitutionNationalIds.VINNUEFTIRLITID`), with one of these events:
 
-`mapUserToRole` maps that kennitala to the `organization` role, which can only send these two events. It has no read or write access, so the response to the call contains no answers or external data. A repeated event is refused, because neither event is valid after the first one.
+- `APPROVE`: to the approved state.
+- `REJECT`: to the medical certificate required state.
+
+`mapUserToRole` maps that kennitala to the `organization` role, which can only send these two events. It has no read or write access, so the response to the call contains no answers or external data. A repeated event is refused, because no event is valid in the state that follows.
 
 ### Approved
 
@@ -90,16 +93,24 @@ A failed notification does not stop the application from moving to this state (`
 
 The application is pruned after 30 days in this state.
 
-### Rejected
+### Medical certificate required
 
-The Administration of Occupational Safety and Health has rejected the application, for example because documents are missing. The applicant cannot add documents in the application. The Administration of Occupational Safety and Health contacts the applicant directly.
+The Administration of Occupational Safety and Health cannot accept the medical certificate, for example because it is older than six months, and asks the applicant for a new one.
 
-The application is pruned after 30 days in this state.
+On entry, the applicant receives a Hnipp notification (template `HNIPP.AS.VER.MLR.CERTIFICATE.REQUIRED`, argument `applicationLink`). A failed notification does not stop the application from moving to this state (`throwOnError: false`).
+
+The applicant uploads a new certificate on a single screen. It is stored in `newMedicalCertificate`, the only answer the applicant can write here, and is cleared each time a new certificate is requested. The original certificate is kept, and no new payment is required. When the applicant sends it, the server checks that exactly one file was uploaded and the application returns to the submitted state.
+
+**The new certificate is not yet sent to The Administration of Occupational Safety and Health.** They have not published the endpoint that receives it. Until they do, this state must stay behind the feature flag.
+
+The application is pruned after 90 days in this state.
 
 ## Decisions
 
 - **Rights in the two lists match by category.** The Administration of Occupational Safety and Health has confirmed that every right in `workMachineRightsRenewedDtos` is also in `workMachineRightsDtos`, and that a category appears at most once in each list. `getRenewableRights` and `getOtherRights` rely on this.
 - **Eligibility checks both the flag and the list.** The Administration of Occupational Safety and Health has not confirmed that `hasLicenseRightsToRenew` is true exactly when `workMachineRightsRenewedDtos` is non-empty. The screens and the overview show the rights from the list, so without the second check an applicant could pay for a renewal with no rights to renew. If The Administration of Occupational Safety and Health confirms that the two always agree, the list check can be removed.
+- **An application cannot be rejected outright.** `REJECT` asks the applicant for a new medical certificate instead.
+- **The new medical certificate is sent with `APPROVE`, not `SUBMIT`.** `submitApplication` only runs when the submitted state is entered with `SUBMIT`, so returning from the medical certificate required state does not send the renewal again.
 - **Submitting again is safe.** The Administration of Occupational Safety and Health has confirmed that `POST /api/WorkMachineLicenseRenewalApplication` checks whether an application with the same `applicationId` already exists, and returns `204` without creating another one if it does. When a submission times out after The Administration of Occupational Safety and Health has stored it, the applicant's retry therefore succeeds and does not create a duplicate.
 
 ## Feature flag

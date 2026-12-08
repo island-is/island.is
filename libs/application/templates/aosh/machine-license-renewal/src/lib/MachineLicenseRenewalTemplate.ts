@@ -1,5 +1,8 @@
+import { assign } from 'xstate'
+import unset from 'lodash/unset'
 import {
   coreHistoryMessages,
+  coreMessages,
   corePendingActionMessages,
   EphemeralStateLifeCycle,
   pruneAfterDays,
@@ -31,7 +34,11 @@ import {
 import { ApiActions, Events, Roles, States } from '../utils/constants'
 import { getChargeItems } from '../utils/getChargeItems'
 import { dataSchema } from './dataSchema'
-import { application as applicationMessages, prerequisites } from './messages'
+import {
+  application as applicationMessages,
+  medicalCertificate,
+  prerequisites,
+} from './messages'
 
 const template: ApplicationTemplate<
   ApplicationContext,
@@ -156,6 +163,7 @@ const template: ApplicationTemplate<
           lifecycle: pruneAfterDays(365),
           onEntry: defineTemplateApi({
             action: ApiActions.submitApplication,
+            triggerEvent: DefaultEvents.SUBMIT,
           }),
           actionCard: {
             tag: {
@@ -173,7 +181,8 @@ const template: ApplicationTemplate<
                 onEvent: DefaultEvents.APPROVE,
               },
               {
-                logMessage: coreHistoryMessages.applicationRejected,
+                logMessage:
+                  applicationMessages.historyLogMedicalCertificateRequested,
                 onEvent: DefaultEvents.REJECT,
               },
             ],
@@ -201,7 +210,7 @@ const template: ApplicationTemplate<
                 },
                 {
                   event: DefaultEvents.REJECT,
-                  name: 'Hafna',
+                  name: 'Óska eftir nýju læknisvottorði',
                   type: 'reject',
                 },
               ],
@@ -210,7 +219,10 @@ const template: ApplicationTemplate<
         },
         on: {
           [DefaultEvents.APPROVE]: { target: States.APPROVED },
-          [DefaultEvents.REJECT]: { target: States.REJECTED },
+          [DefaultEvents.REJECT]: {
+            target: States.MEDICAL_CERTIFICATE_REQUIRED,
+            actions: 'clearNewMedicalCertificate',
+          },
         },
       },
       [States.APPROVED]: {
@@ -241,30 +253,72 @@ const template: ApplicationTemplate<
           ],
         },
       },
-      [States.REJECTED]: {
+      [States.MEDICAL_CERTIFICATE_REQUIRED]: {
         meta: {
-          name: States.REJECTED,
+          name: States.MEDICAL_CERTIFICATE_REQUIRED,
           progress: 1,
-          status: FormModes.REJECTED,
-          lifecycle: pruneAfterDays(30),
+          status: FormModes.IN_PROGRESS,
+          lifecycle: pruneAfterDays(90),
+          onEntry: defineTemplateApi({
+            action: ApiActions.sendMedicalCertificateRequiredNotification,
+            throwOnError: false,
+          }),
+          onExit: defineTemplateApi({
+            action: ApiActions.submitNewMedicalCertificate,
+            triggerEvent: DefaultEvents.APPROVE,
+          }),
           actionCard: {
             tag: {
-              label: applicationMessages.actionCardRejected,
+              label: coreMessages.tagsRequiresAction,
               variant: 'red',
             },
+            pendingAction: {
+              title:
+                applicationMessages.pendingActionMedicalCertificateRequiredTitle,
+              content:
+                applicationMessages.pendingActionMedicalCertificateRequiredDescription,
+              displayStatus: 'warning',
+            },
+            historyLogs: [
+              {
+                logMessage:
+                  applicationMessages.historyLogNewMedicalCertificateSent,
+                onEvent: DefaultEvents.APPROVE,
+              },
+            ],
           },
           roles: [
             {
               id: Roles.APPLICANT,
               formLoader: () =>
-                import('../forms/completedForm').then((module) =>
-                  Promise.resolve(module.completedForm),
+                import('../forms/medicalCertificateRequiredForm').then(
+                  (module) =>
+                    Promise.resolve(module.MedicalCertificateRequiredForm),
                 ),
+              actions: [
+                {
+                  event: DefaultEvents.APPROVE,
+                  name: medicalCertificate.newCertificate.submitButton,
+                  type: 'primary',
+                },
+              ],
               read: 'all',
+              write: { answers: ['newMedicalCertificate'] },
             },
           ],
         },
+        on: {
+          [DefaultEvents.APPROVE]: { target: States.SUBMITTED },
+        },
       },
+    },
+  },
+  stateMachineOptions: {
+    actions: {
+      clearNewMedicalCertificate: assign((context) => {
+        unset(context.application.answers, 'newMedicalCertificate')
+        return context
+      }),
     },
   },
   mapUserToRole(

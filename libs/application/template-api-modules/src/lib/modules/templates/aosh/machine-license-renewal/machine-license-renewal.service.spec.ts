@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing'
+import { ConfigService } from '@nestjs/config'
 import { coreErrorMessages, NO, YES } from '@island.is/application/core'
 import {
   medicalCertificate,
@@ -6,7 +7,12 @@ import {
   prerequisites,
 } from '@island.is/application/templates/aosh/machine-license-renewal'
 import { createApplication } from '@island.is/application/testing'
-import { ApplicationTypes, FormValue } from '@island.is/application/types'
+import {
+  ApplicationTypes,
+  FormValue,
+  InstitutionNationalIds,
+  NotificationType,
+} from '@island.is/application/types'
 import {
   SeminarsClientService,
   WorkMachineLicenseDto,
@@ -35,6 +41,7 @@ describe('MachineLicenseRenewalService', () => {
   const mockSubmitRenewal = jest.fn()
   const mockGetPaymentReceived = jest.fn()
   const mockGetFiles = jest.fn()
+  const mockSendNotification = jest.fn()
 
   const registryName = 'Gervimaður Færeyjar'
 
@@ -82,7 +89,19 @@ describe('MachineLicenseRenewalService', () => {
           },
         },
         { provide: AttachmentS3Service, useValue: { getFiles: mockGetFiles } },
-        { provide: NotificationsService, useValue: {} },
+        {
+          provide: NotificationsService,
+          useValue: { sendNotification: mockSendNotification },
+        },
+        {
+          provide: ConfigService,
+          useValue: {
+            get: (key: string) =>
+              key === 'SharedModuleConfig.clientLocationOrigin'
+                ? 'https://island.is/umsoknir'
+                : undefined,
+          },
+        },
       ],
     }).compile()
 
@@ -308,6 +327,64 @@ describe('MachineLicenseRenewalService', () => {
         'Payment id not found in external data',
       )
       expect(mockGetPaymentReceived).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('sendMedicalCertificateRequiredNotification', () => {
+    it('notifies the applicant with a link to the application', async () => {
+      const application = createApplication({
+        id: 'application-id',
+        applicant: applicant.nationalId,
+        typeId: ApplicationTypes.MACHINE_LICENSE_RENEWAL,
+      })
+
+      await service.sendMedicalCertificateRequiredNotification(
+        actionProps(application),
+      )
+
+      expect(mockSendNotification).toHaveBeenCalledWith({
+        type: NotificationType.MachineLicenseRenewalMedicalCertificateRequired,
+        messageParties: {
+          recipient: applicant.nationalId,
+          sender: InstitutionNationalIds.VINNUEFTIRLITID,
+        },
+        applicationId: 'application-id',
+        args: {
+          applicationLink:
+            'https://island.is/umsoknir/endurnyjun-vinnuvelaskirteinis/application-id',
+        },
+      })
+    })
+  })
+
+  describe('submitNewMedicalCertificate', () => {
+    const submitNew = (answers: FormValue) =>
+      service.submitNewMedicalCertificate(
+        actionProps(
+          createApplication({
+            typeId: ApplicationTypes.MACHINE_LICENSE_RENEWAL,
+            answers,
+          }),
+        ),
+      )
+
+    it('reads the new certificate, not the original one', async () => {
+      await submitNew({
+        medicalCertificate: [{ name: 'vottord.pdf', key: 'old-key' }],
+        newMedicalCertificate: [{ name: 'nytt.pdf', key: 'new-key' }],
+      })
+
+      expect(mockGetFiles).toHaveBeenCalledWith(expect.anything(), [
+        'newMedicalCertificate',
+      ])
+    })
+
+    it('rejects when the new certificate is missing', async () => {
+      await expectTemplateApiError(submitNew({}), {
+        title: coreErrorMessages.failedDataProviderSubmit,
+        summary: medicalCertificate.errors.required,
+      })
+      expect(mockGetFiles).not.toHaveBeenCalled()
     })
   })
 })
