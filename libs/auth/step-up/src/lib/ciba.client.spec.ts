@@ -65,7 +65,7 @@ const sentRequest = (): Request => fetchMock.mock.calls[0][0]
 
 // node-fetch's types leave out the signal.
 const sentSignal = () =>
-  ((sentRequest() as unknown) as { signal: AbortSignal }).signal
+  (sentRequest() as unknown as { signal: AbortSignal }).signal
 const sentForm = async () => new URLSearchParams(await sentRequest().text())
 
 describe('sessionLoginMethod', () => {
