@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import {
   Box,
@@ -52,7 +52,14 @@ const ContactForm = ({ stored, saving, save, onDone }: ContactFormProps) => {
 
   const [fieldErrors, setFieldErrors] = useState<OwnContactField[]>([])
   const [confirmClear, setConfirmClear] = useState(false)
+  const [focusField, setFocusField] = useState<OwnContactField>()
   const saveButton = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!focusField || saving) return
+    focusInput(FIELD_INPUT[focusField])
+    setFocusField(undefined)
+  }, [focusField, saving])
 
   const isDirty = phone !== stored.phone || email !== stored.email
   const clearedFields = clearedOwnContactFields(stored, { phone, email })
@@ -84,7 +91,7 @@ const ContactForm = ({ stored, saving, save, onDone }: ContactFormProps) => {
       const fields = ownContactFieldErrors(saveError)
       if (fields.length > 0) {
         setFieldErrors(fields)
-        focusInput(FIELD_INPUT[fields[0]])
+        setFocusField(fields[0])
         return
       }
       toast.error(formatMessage(mmsErrorMessage(saveError)))
