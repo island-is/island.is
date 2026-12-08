@@ -1,6 +1,9 @@
 import { FormSystemField } from '@island.is/api/schema'
 import { FieldTypesEnum } from '@island.is/form-system/enums'
-import { usesTransientPopulationOptions } from '@island.is/form-system/shared'
+import {
+  supportsMultisetPopulation,
+  usesTransientPopulationOptions,
+} from '@island.is/form-system/shared'
 import {
   Action,
   ApplicationState,
@@ -114,7 +117,7 @@ export const Preview = ({
   const { lang } = useLocale()
   const configuration = useMemo(
     () =>
-      populationEnabled && !isMultisetItem
+      populationEnabled && (!isMultisetItem || supportsMultisetPopulation(data))
         ? data
         : {
             ...data,
@@ -146,9 +149,7 @@ export const Preview = ({
     previousConfiguration.current = configuration
   }, [configuration, dispatch, methods])
   const previewItem = dispatch ? configuration : previewFields[0]
-  const populationOptions = isMultisetItem
-    ? undefined
-    : getPreviewPopulationOptions(previewItem)
+  const populationOptions = getPreviewPopulationOptions(previewItem)
   const isPopulated =
     Boolean(populationOptions) &&
     !usesTransientPopulationOptions(previewItem) &&

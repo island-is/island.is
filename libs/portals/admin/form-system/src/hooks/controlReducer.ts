@@ -303,7 +303,11 @@ type InputSettingsActions =
   | {
       type: 'SET_FIELD_SETTINGS'
       payload: {
-        property: 'isLarge' | 'fetchBankAccountFromMyPages' | 'isSingleColumn'
+        property:
+          | 'isLarge'
+          | 'fetchBankAccountFromMyPages'
+          | 'isSingleColumn'
+          | 'isReadonly'
         value: boolean
         update: (updatedActiveItem?: ActiveItem) => void
       }
@@ -359,6 +363,10 @@ type InputSettingsActions =
   | {
       type: 'SET_LIST_ITEMS'
       payload: { listItems: FormSystemListItem[] }
+    }
+  | {
+      type: 'CLEAR_FIELD_POPULATION'
+      payload: { update: (updatedActiveItem?: ActiveItem) => void }
     }
   | {
       type: 'SET_LIST_TYPE'
@@ -1150,6 +1158,7 @@ export const controlReducer = (
                       fieldSettings: omit(field.fieldSettings, [
                         'shouldPopulate',
                         'inputFieldIds',
+                        'isReadonly',
                       ]),
                     }
                   : field
@@ -1613,6 +1622,10 @@ export const controlReducer = (
     case 'SET_ANY_FIELD_SETTING': {
       const field = activeItem.data as FormSystemField
       const { property, value, update } = action.payload
+      const fieldSettings = { ...field.fieldSettings, [property]: value }
+      if (property === 'shouldPopulate' && value === false) {
+        delete fieldSettings.isReadonly
+      }
       const newField = {
         ...field,
         isPartOfMultiset:
@@ -1621,10 +1634,7 @@ export const controlReducer = (
           value === FamilyTypes.CHILD
             ? false
             : field.isPartOfMultiset,
-        fieldSettings: {
-          ...field.fieldSettings,
-          [property]: value,
-        },
+        fieldSettings,
       }
       if (update) {
         update({ type: 'Field', data: newField })
@@ -1849,6 +1859,26 @@ export const controlReducer = (
         form: {
           ...form,
           fields: fields?.map((i) => (i?.id === field.id ? newField : i)),
+        },
+      }
+    }
+    case 'CLEAR_FIELD_POPULATION': {
+      const field = activeItem.data as FormSystemField
+      const fieldSettings: FormSystemFieldSettings = {
+        ...field.fieldSettings,
+        shouldPopulate: false,
+        inputFieldIds: [],
+      }
+      delete fieldSettings.isReadonly
+      const newField = { ...field, fieldSettings }
+      const updatedActiveItem: ActiveItem = { type: 'Field', data: newField }
+      action.payload.update(updatedActiveItem)
+      return {
+        ...state,
+        activeItem: updatedActiveItem,
+        form: {
+          ...form,
+          fields: fields?.map((f) => (f?.id === field.id ? newField : f)),
         },
       }
     }

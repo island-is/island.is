@@ -67,6 +67,7 @@ describe('CHANGE_SUBMISSION_URL', () => {
       fieldSettings: {
         shouldPopulate: true,
         inputFieldIds: ['input'],
+        isReadonly: true,
         isSingleColumn: true,
       },
     }
@@ -329,6 +330,35 @@ describe('CHANGE_FIELD_TYPE', () => {
       expect(update).toHaveBeenCalledWith(result.activeItem)
     },
   )
+})
+
+it('clears read-only when Populate is disabled and does not restore it', () => {
+  const state = createState()
+  const field: FormSystemField = {
+    id: 'email',
+    fieldType: FieldTypesEnum.EMAIL,
+    fieldSettings: { shouldPopulate: true, isReadonly: true },
+  }
+  state.activeItem = { type: 'Field', data: field }
+  state.form.fields = [field]
+  const update = jest.fn()
+
+  const disabled = controlReducer(state, {
+    type: 'SET_ANY_FIELD_SETTING',
+    payload: { property: 'shouldPopulate', value: false, update },
+  })
+  expect(disabled.form.fields?.[0]?.fieldSettings).toEqual({
+    shouldPopulate: false,
+  })
+  expect(update).toHaveBeenCalledWith(disabled.activeItem)
+
+  const enabled = controlReducer(disabled, {
+    type: 'SET_ANY_FIELD_SETTING',
+    payload: { property: 'shouldPopulate', value: true, update },
+  })
+  expect(enabled.form.fields?.[0]?.fieldSettings).toEqual({
+    shouldPopulate: true,
+  })
 })
 
 describe('child multiset membership', () => {

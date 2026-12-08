@@ -23,6 +23,7 @@ import {
   FormStatus,
   isApplicantDependencyParent,
   getApplicationValueDisplayMetadata,
+  supportsMultisetPopulation,
   supportsPopulation,
   usesTransientPopulationOptions,
   SectionTypes,
@@ -387,7 +388,7 @@ export class FormsService {
             await this.fieldModel.update(
               {
                 fieldSettings: this.sequelize.literal(
-                  `"field_settings"::jsonb - 'shouldPopulate' - 'inputFieldIds'`,
+                  `"field_settings"::jsonb - 'shouldPopulate' - 'inputFieldIds' - 'isReadonly'`,
                 ),
               },
               {
@@ -1984,7 +1985,8 @@ export class FormsService {
           field.fieldSettings?.shouldPopulate &&
           supportsPopulation(field) &&
           form.submissionServiceUrl !== 'zendesk' &&
-          !(isMulti && field.isPartOfMultiset)
+          (!(isMulti && field.isPartOfMultiset) ||
+            supportsMultisetPopulation(field))
         const mock = shouldPopulate
           ? getPopulationMock(field.fieldType, field.fieldSettings?.assetType)
           : undefined

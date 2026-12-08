@@ -29,9 +29,7 @@ export const Radio = ({
   const { formatMessage, lang } = useLocale()
   const { control, trigger, setValue } = useFormContext()
   const populatedOptions = state?.populatedOptions?.[item.id]
-  const populationActive =
-    item.fieldSettings?.shouldPopulate &&
-    !(state?.currentScreen?.data?.isMulti && item.isPartOfMultiset)
+  const populationActive = item.fieldSettings?.shouldPopulate
   const initializedPopulationOptions =
     useRef<typeof populatedOptions>(undefined)
 

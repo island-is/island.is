@@ -4,6 +4,9 @@ import { ListItemInput } from './listItem.input'
 
 @InputType('FormSystemUpdateFieldSettingsInput')
 export class UpdateFieldSettingsInput {
+  @Field(() => Boolean, { nullable: true })
+  isReadonly?: boolean
+
   @Field(() => [String], { nullable: true })
   inputFieldIds?: string[] | null
 
