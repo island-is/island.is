@@ -564,7 +564,7 @@ export const mNotifications = defineMessages({
   },
   actorNoCategories: {
     id: 'sp.notifications:no-categories',
-    defaultMessage: 'Engar tilkynningar hafa borist sem uppfylla umboð.',
+    defaultMessage: 'Engar tilkynningar hafa borist fyrir þetta umboð.',
   },
 })
 
