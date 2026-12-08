@@ -262,7 +262,7 @@ export const mapProjectPage = (
       )
       .filter((link) => Boolean(link.primaryLink)),
     secondarySidebar: fields.secondarySidebar
-      ? mapLinkGroup(fields.secondarySidebar)
+      ? mapLinkGroup({ ...fields.secondarySidebar, pageAbove: projectPage })
       : null,
     sidebarCards: (fields.sidebarCards ?? [])
       .filter((card) => card.fields)
