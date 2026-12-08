@@ -7,6 +7,7 @@ import {
 } from '@island.is/application/types'
 import { format as formatKennitala } from 'kennitala'
 import { formatNumber } from 'libphonenumber-js'
+import { MessageDescriptor } from 'react-intl'
 import { Locale } from '@island.is/shared/types'
 import { license as licenseMessages, overview } from '../lib/messages'
 import { formatAddress, getLegalDomicile } from './address'
@@ -15,10 +16,10 @@ import { getApplicationAnswers } from './getApplicationAnswers'
 import { getApplicationExternalData } from './getApplicationExternalData'
 import { formatRightName, getRenewableRights } from './machineLicenseRights'
 
-const withValue = (
-  message: typeof overview.labels[keyof typeof overview.labels],
-  value?: string,
-) => ({ ...message, values: { value: value ?? '' } })
+const withValue = (message: MessageDescriptor, value?: string) => ({
+  ...message,
+  values: { value: value ?? '' },
+})
 
 export const getApplicantOverviewItems = (
   answers: FormValue,
