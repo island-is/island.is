@@ -38,8 +38,7 @@ const template: ApplicationTemplate<
   institution: applicationMessages.institutionName,
   featureFlag: Features.machineLicenseCardReissue,
   translationNamespaces:
-    ApplicationConfigurations[ApplicationTypes.MACHINE_LICENSE_CARD_REISSUE]
-      .translation,
+    ApplicationConfigurations.MachineLicenseCardReissue.translation,
   dataSchema: MachineLicenseCardReissueAnswersSchema,
   stateMachineConfig: {
     initial: States.PREREQUISITES,
