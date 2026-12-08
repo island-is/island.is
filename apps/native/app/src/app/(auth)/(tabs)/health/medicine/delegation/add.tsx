@@ -10,13 +10,13 @@ import {
   useIdentityQueryLazyQuery,
   usePostMedicineDelegationMutation,
 } from '@/graphql/types/schema'
+import { toast, ToastHost } from '@/components/toast'
 import {
   Button,
   Checkbox,
   DatePickerInput,
   FilterChip,
   TextField,
-  token,
   Typography,
 } from '@/ui'
 import addMonths from 'date-fns/addMonths'
@@ -64,12 +64,6 @@ const Actions = styled(View)`
   margin-top: ${({ theme }) => theme.spacing[3]}px;
 `
 
-const ErrorMessage = styled(Typography)`
-  margin-top: ${({ theme }) => theme.spacing[2]}px;
-  margin-bottom: ${({ theme }) => theme.spacing[2]}px;
-  color: ${token((t) => t.feedback.error.foregroundContrast)};
-`
-
 const QUICK_LABEL_TYPE = {
   Months: 'Months',
   Years: 'Years',
@@ -87,7 +81,6 @@ export default function MedicineDelegationFormScreen() {
   const [dateFrom, setDateFrom] = useState<Date | undefined>(new Date())
   const [dateTo, setDateTo] = useState<Date | undefined>()
   const [nameError, setNameError] = useState<string | undefined>()
-  const [delegateError, setDelegateError] = useState<string | undefined>()
   const [lookup, setLookup] = useState(false)
 
   const [
@@ -99,20 +92,10 @@ export default function MedicineDelegationFormScreen() {
       if (response.healthDirectorateMedicineDelegationCreate.success) {
         close()
       } else {
-        setDelegateError(
-          intl.formatMessage({
-            id: 'health.medicineDelegation.form.delegateMedicineDelegationError',
-          }),
-        )
+        showDelegateError()
       }
     },
-    onError: () => {
-      setDelegateError(
-        intl.formatMessage({
-          id: 'health.medicineDelegation.form.delegateMedicineDelegationError',
-        }),
-      )
-    },
+    onError: () => showDelegateError(),
   })
 
   const [getIdentity, { loading: loadingNames }] = useIdentityQueryLazyQuery({
@@ -161,6 +144,14 @@ export default function MedicineDelegationFormScreen() {
     nationalId.trim() !== '' && name.trim() !== '' && !!dateFrom && !!dateTo
 
   const close = () => router.back()
+
+  const showDelegateError = () =>
+    toast.error(
+      intl.formatMessage({
+        id: 'health.medicineDelegation.form.delegateMedicineDelegationError',
+      }),
+      { duration: 5000 },
+    )
 
   const createMedicineDelegation = () => {
     if (isValid) {
@@ -314,9 +305,6 @@ export default function MedicineDelegationFormScreen() {
               onSelectDate={setDateTo}
             />
           </Fields>
-          {delegateError && (
-            <ErrorMessage variant="body3">{delegateError}</ErrorMessage>
-          )}
           <Actions>
             <Button
               title={intl.formatMessage({
@@ -330,6 +318,7 @@ export default function MedicineDelegationFormScreen() {
           </Actions>
         </FormContainer>
       </Content>
+      <ToastHost ignoreTabBar />
     </Host>
   )
 }
