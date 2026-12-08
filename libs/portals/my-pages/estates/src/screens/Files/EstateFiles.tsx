@@ -85,10 +85,9 @@ export const EstateFiles = () => {
         ],
       }}
     >
-      {/* TODO: add "Opna síu" availability filter once agreed on */}
-      <Box marginBottom={2}>
+      <Box marginBottom={3}>
         <GridRow>
-          <GridColumn span={['12/12', '6/12', '4/12']}>
+          <GridColumn span={['12/12', '6/12', '6/12', '6/12', '4/12']}>
             <Input
               icon={{ name: 'search' }}
               backgroundColor="blue"
