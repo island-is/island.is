@@ -303,7 +303,11 @@ type InputSettingsActions =
   | {
       type: 'SET_FIELD_SETTINGS'
       payload: {
-        property: 'isLarge' | 'fetchBankAccountFromMyPages' | 'isSingleColumn'
+        property:
+          | 'isLarge'
+          | 'fetchBankAccountFromMyPages'
+          | 'isSingleColumn'
+          | 'isReadonly'
         value: boolean
         update: (updatedActiveItem?: ActiveItem) => void
       }

@@ -121,6 +121,10 @@ Family values without a configured subtype
 retain spouse fields, including marital status. Repopulating cleared national-ID
 values removes surplus cleared rows in the same transaction; meaningful saved
 answers are preserved.
+For national ID, email, phone number, and ISK amount fields, enabling Populate
+exposes a read-only checkbox in the admin portal. The stored
+`fieldSettings.isReadonly` setting makes the input read-only in both the live
+form and preview.
 ASSETS population supports both REAL_ESTATE and VEHICLE. Vehicle items require
 a nonblank `registrationNumber` and may include `model` and localized `color`;
 real-estate items still require `propertyNumber`. Vehicle dropdown options are

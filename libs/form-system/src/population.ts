@@ -138,3 +138,11 @@ export function supportsPopulation(field: {
       return false
   }
 }
+
+export const supportsReadonlyPopulation = (
+  fieldType?: string | null,
+): boolean =>
+  fieldType === FieldTypesEnum.NATIONAL_ID ||
+  fieldType === FieldTypesEnum.EMAIL ||
+  fieldType === FieldTypesEnum.PHONE_NUMBER ||
+  fieldType === FieldTypesEnum.ISK_NUMBERBOX

@@ -4,6 +4,7 @@ import {
   isVehicleField,
   supportsMultisetPopulation,
   supportsPopulation,
+  supportsReadonlyPopulation,
 } from '@island.is/form-system/shared'
 import { FieldTypesEnum } from '@island.is/form-system/ui'
 import {
@@ -134,6 +135,29 @@ export const FieldContent = ({
                       })
                     }}
                   />
+                  {supportsReadonlyPopulation(fieldType) &&
+                    currentItem.fieldSettings?.shouldPopulate && (
+                      <Box display="flex" paddingLeft={3}>
+                        <Checkbox
+                          name="isReadonly"
+                          label="Ekki hægt að breyta gildi reits (readonly)"
+                          checked={
+                            currentItem.fieldSettings.isReadonly ?? false
+                          }
+                          disabled={control.isReadOnly}
+                          onChange={(event) =>
+                            controlDispatch({
+                              type: 'SET_FIELD_SETTINGS',
+                              payload: {
+                                property: 'isReadonly',
+                                value: event.target.checked,
+                                update: updateActiveItem,
+                              },
+                            })
+                          }
+                        />
+                      </Box>
+                    )}
                   {populationEnabled &&
                     currentItem.fieldSettings?.shouldPopulate && (
                       <ToggleConnection

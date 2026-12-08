@@ -24,6 +24,11 @@ export class FieldSettings {
   shouldPopulate?: boolean
 
   @IsOptional()
+  @IsBoolean()
+  @ApiPropertyOptional({ type: Boolean })
+  isReadonly?: boolean
+
+  @IsOptional()
   @IsArray()
   @IsString({ each: true })
   @ApiPropertyOptional({ type: [String], nullable: true })

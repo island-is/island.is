@@ -51,6 +51,7 @@ export const PhoneNumber = ({ item, dispatch, valueIndex = 0 }: Props) => {
                 required={item.isRequired ?? false}
                 backgroundColor="blue"
                 value={field.value}
+                readOnly={item.fieldSettings?.isReadonly ?? false}
                 onFormatValueChange={(formattedValue: string) => {
                   // This is the full value PhoneInput constructs (e.g. "+3545812345")
                   field.onChange(formattedValue)

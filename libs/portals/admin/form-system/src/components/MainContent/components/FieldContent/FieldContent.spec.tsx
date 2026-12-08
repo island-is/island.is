@@ -211,10 +211,8 @@ const renderFieldContent = (
     'zendeskIsCustomField' | 'zendeskCustomFieldId'
   >,
   initialExpanded: { preview?: boolean; identifier?: boolean } = {},
-  field?: Pick<
-    FormSystemField,
-    'fieldType' | 'fieldSettings' | 'isPartOfMultiset'
-  >,
+  field?: Pick<FormSystemField, 'fieldType' | 'fieldSettings'> &
+    Partial<Pick<FormSystemField, 'isPartOfMultiset'>>,
   isMulti = false,
 ) => {
   const controlDispatch = jest.fn()
@@ -549,6 +547,61 @@ it('toggles POPULATE when clicking its visible label', () => {
     },
   })
 })
+
+it.each([
+  [FieldTypesEnum.NATIONAL_ID, false, false],
+  [FieldTypesEnum.TEXTBOX, true, false],
+  [FieldTypesEnum.NATIONAL_ID, true, true],
+  [FieldTypesEnum.EMAIL, true, true],
+  [FieldTypesEnum.PHONE_NUMBER, true, true],
+  [FieldTypesEnum.ISK_NUMBERBOX, true, true],
+  [FieldTypesEnum.EMAIL, false, false],
+  [FieldTypesEnum.PHONE_NUMBER, false, false],
+  [FieldTypesEnum.ISK_NUMBERBOX, false, false],
+])(
+  'shows the read-only checkbox for %s with Populate=%s: %s',
+  (fieldType, shouldPopulate, visible) => {
+    renderFieldContent(shouldPopulate, false, undefined, {}, { fieldType })
+    if (!shouldPopulate) {
+      fireEvent.click(screen.getByRole('button', { name: 'Populate' }))
+    }
+
+    expect(
+      Boolean(
+        screen.queryByRole('checkbox', {
+          name: 'Ekki hægt að breyta gildi reits (readonly)',
+        }),
+      ),
+    ).toBe(visible)
+  },
+)
+
+it.each([false, true])(
+  'saves the national ID read-only setting (was %s)',
+  (isReadonly) => {
+    const { controlDispatch, updateActiveItem } = renderFieldContent(
+      true,
+      false,
+      undefined,
+      {},
+      { fieldType: FieldTypesEnum.NATIONAL_ID, fieldSettings: { isReadonly } },
+    )
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'Ekki hægt að breyta gildi reits (readonly)',
+    })
+
+    expect(checkbox).toHaveProperty('checked', isReadonly)
+    fireEvent.click(checkbox)
+    expect(controlDispatch).toHaveBeenCalledWith({
+      type: 'SET_FIELD_SETTINGS',
+      payload: {
+        property: 'isReadonly',
+        value: !isReadonly,
+        update: updateActiveItem,
+      },
+    })
+  },
+)
 
 it('opens and closes the inline preview in an accordion without a preview checkbox', () => {
   const { controlDispatch } = renderFieldContent()

@@ -133,17 +133,20 @@ jest.mock('@island.is/island-ui/core', () => {
     PhoneInput: ({
       label,
       value,
+      readOnly,
       onFormatValueChange,
       onBlur,
     }: {
       label: string
       value?: string
+      readOnly?: boolean
       onFormatValueChange: (value: string) => void
       onBlur: () => void
     }) => (
       <input
         aria-label={label}
         value={value ?? ''}
+        readOnly={readOnly}
         onChange={(event) => onFormatValueChange(event.target.value)}
         onBlur={onBlur}
       />
@@ -555,6 +558,31 @@ it.each([
     }
     expect(requests).not.toHaveBeenCalled()
     expect(data.values).toEqual([{ json }])
+  },
+)
+
+it.each([
+  [FieldTypesEnum.EMAIL, 'demo@example.com'],
+  [FieldTypesEnum.PHONE_NUMBER, '+3545812345'],
+  [FieldTypesEnum.ISK_NUMBERBOX, '125.000 kr.'],
+])(
+  'toggles the populated %s preview between editable and read-only without clearing its value',
+  async (fieldType, value) => {
+    const data = field(fieldType)
+    const { rerender } = await renderPreview(data)
+    expect(screen.getByDisplayValue(value)).toHaveProperty('readOnly', false)
+
+    await rerender({
+      ...data,
+      fieldSettings: { ...data.fieldSettings, isReadonly: true },
+    })
+    expect(screen.getByDisplayValue(value)).toHaveProperty('readOnly', true)
+
+    await rerender({
+      ...data,
+      fieldSettings: { ...data.fieldSettings, isReadonly: false },
+    })
+    expect(screen.getByDisplayValue(value)).toHaveProperty('readOnly', false)
   },
 )
 

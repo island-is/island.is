@@ -50,6 +50,7 @@ export const CurrencyField = ({ item, dispatch, valueIndex = 0 }: Props) => {
               label={label ?? ''}
               name={field.name}
               value={field.value ?? ''}
+              readOnly={item.fieldSettings?.isReadonly ?? false}
               suffix=" kr."
               thousandSeparator="."
               decimalSeparator=","
