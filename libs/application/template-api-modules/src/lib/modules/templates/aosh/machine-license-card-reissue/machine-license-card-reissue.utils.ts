@@ -9,7 +9,7 @@ import { WorkMachineLicenseOrderApplicationDto } from '@island.is/clients/semina
 export const getOrderApplicationDto = (
   application: Application,
 ): WorkMachineLicenseOrderApplicationDto => {
-  const { answers } = application
+  const { answers, externalData } = application
   const cardDelivery = getValueViaPath<CardDeliveryAnswers>(
     answers,
     'cardDelivery',
@@ -24,7 +24,9 @@ export const getOrderApplicationDto = (
       : {
           address: cardDelivery?.address?.trim(),
           postalCode: Number(cardDelivery?.postalCode),
-          addressedTo: cardDelivery?.recipient?.trim() || undefined,
+          addressedTo:
+            cardDelivery?.recipient?.trim() ||
+            getValueViaPath<string>(externalData, 'identity.data.name'),
         },
     phoneNumber: getValueViaPath<string>(answers, 'applicant.phoneNumber'),
     email: getValueViaPath<string>(answers, 'applicant.email'),

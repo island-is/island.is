@@ -16,6 +16,9 @@ const createApplication = (cardDelivery: Record<string, unknown>) =>
       },
       cardDelivery,
     },
+    externalData: {
+      identity: { data: { name: 'Jón Pétur Jónsson' } },
+    },
   } as unknown as Application)
 
 describe('getOrderApplicationDto', () => {
@@ -53,7 +56,7 @@ describe('getOrderApplicationDto', () => {
     })
   })
 
-  it('omits addressedTo when no recipient is given', () => {
+  it('addresses the card to the applicant when no recipient is given', () => {
     const dto = getOrderApplicationDto(
       createApplication({
         type: AddressDeliveryType.OTHER,
@@ -62,6 +65,6 @@ describe('getOrderApplicationDto', () => {
         recipient: '  ',
       }),
     )
-    expect(dto.sendToAddress?.addressedTo).toBeUndefined()
+    expect(dto.sendToAddress?.addressedTo).toBe('Jón Pétur Jónsson')
   })
 })
