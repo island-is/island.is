@@ -2,6 +2,7 @@ import { Transaction } from 'sequelize'
 
 import {
   BadRequestException,
+  ForbiddenException,
   forwardRef,
   Inject,
   Injectable,
@@ -39,6 +40,7 @@ import {
   AppealCase,
   AppealEventLogRepositoryService,
   AppealStatementDeadlineRepositoryService,
+  AppealVerdictRepositoryService,
   Case,
   CaseFileRepositoryService,
   Defendant,
@@ -60,6 +62,7 @@ export class DefendantService {
     private readonly defendantEventLogRepositoryService: DefendantEventLogRepositoryService,
     private readonly appealEventLogRepositoryService: AppealEventLogRepositoryService,
     private readonly appealStatementDeadlineRepositoryService: AppealStatementDeadlineRepositoryService,
+    private readonly appealVerdictRepositoryService: AppealVerdictRepositoryService,
     private readonly caseFileRepositoryService: CaseFileRepositoryService,
     private readonly courtService: CourtService,
     @Inject(forwardRef(() => AppealCaseService))
@@ -99,20 +102,12 @@ export class DefendantService {
     defendant: Defendant,
     user: User,
   ): void {
-    queueMessagesAfterCommit(
-      {
-        type: MessageType.DELIVERY_TO_COURT_DEFENDANT,
-        user,
-        caseId: defendant.caseId,
-        elementId: defendant.id,
-      },
-      {
-        type: MessageType.DELIVERY_TO_COURT_REQUEST_DEFENDANT,
-        user,
-        caseId: defendant.caseId,
-        elementId: defendant.id,
-      },
-    )
+    queueMessagesAfterCommit({
+      type: MessageType.DELIVERY_TO_COURT_REQUEST_DEFENDANT,
+      user,
+      caseId: defendant.caseId,
+      elementId: defendant.id,
+    })
   }
 
   private addMessagesForIndictmentToPrisonAdminChangesToQueue(
@@ -341,6 +336,24 @@ export class DefendantService {
           caseId: theCase.id,
           defendantId: defendant.id,
           eventType: DefendantEventType.INDICTMENT_REVIEWED,
+          user,
+        },
+        transaction,
+      )
+    }
+
+    // When the decision on the court of appeals verdict was taken, and by
+    // whom. A changed decision is a new act of review and is recorded again.
+    if (
+      updatedDefendant.appealVerdictReviewDecision &&
+      updatedDefendant.appealVerdictReviewDecision !==
+        defendant.appealVerdictReviewDecision
+    ) {
+      await this.createDefendantEvent(
+        {
+          caseId: theCase.id,
+          defendantId: defendant.id,
+          eventType: DefendantEventType.APPEAL_VERDICT_REVIEWED,
           user,
         },
         transaction,
@@ -629,6 +642,32 @@ export class DefendantService {
       )
     }
 
+    // The decision on the court of appeals verdict belongs to the prosecutor
+    // who argued the appeal - it is not assigned for review the way a district
+    // court verdict is - and there is nothing to decide on until the court has
+    // released its outcome, which is what completes the appeal. Asked only of
+    // a decision that changes, so a client that sends the defendant back as it
+    // read it is not refused.
+    if (
+      update.appealVerdictReviewDecision !== undefined &&
+      update.appealVerdictReviewDecision !==
+        (defendant.appealVerdictReviewDecision ?? null)
+    ) {
+      if (theCase.appealProsecutorId !== user.id) {
+        throw new ForbiddenException(
+          'Only the appeal prosecutor can review the court of appeals verdict',
+        )
+      }
+
+      if (
+        theCase.verdictAppealCase?.appealState !== AppealCaseState.COMPLETED
+      ) {
+        throw new BadRequestException(
+          'The court of appeals verdict cannot be reviewed before the court has completed the verdict appeal',
+        )
+      }
+    }
+
     if (isIndictmentCase(theCase.type)) {
       return this.updateIndictmentCaseDefendant(
         theCase,
@@ -726,6 +765,24 @@ export class DefendantService {
         (update.defenderNationalId &&
           defendant?.defenderNationalId !== update.defenderNationalId))
 
+    // Citizen CoA wish (requestedAppealDefender*): lock once a wish exists or
+    // the court has already confirmed settled appeal counsel. Settled
+    // appealDefender* / waive are not on the internal DTO — only the court
+    // update path writes those.
+    const appealWishUpdateRequested =
+      update.requestedAppealDefenderChoice !== undefined ||
+      update.requestedAppealDefenderNationalId !== undefined ||
+      update.requestedAppealDefenderName !== undefined
+    const appealWishLocked =
+      Boolean(defendant.isAppealDefenderConfirmed) ||
+      Boolean(defendant.requestedAppealDefenderChoice)
+
+    if (appealWishUpdateRequested && appealWishLocked) {
+      throw new ForbiddenException(
+        'Appeal defender choice can no longer be changed',
+      )
+    }
+
     const updatedDefendant = await this.updateDatabaseDefendant(
       theCase.id,
       defendant.id,
@@ -738,7 +795,9 @@ export class DefendantService {
       transaction,
     )
 
-    if (updatedDefendant.defenderChoice === DefenderChoice.DELEGATE) {
+    // Only when this request sets DELEGATE — not when appeal-counsel patches
+    // touch a defendant who already delegated their district defender.
+    if (update.defenderChoice === DefenderChoice.DELEGATE) {
       queueMessagesAfterCommit({
         type: MessageType.DEFENDANT_NOTIFICATION,
         caseId: theCase.id,
@@ -780,9 +839,15 @@ export class DefendantService {
       { transaction },
     )
 
-    // The deadlines reference the defendant without a cascade, so they go
-    // before the row they point at.
+    // The deadlines and appeal verdicts reference the defendant without a
+    // cascade, so they go before the row they point at.
     await this.appealStatementDeadlineRepositoryService.deleteAllForDefendant(
+      theCase.id,
+      defendantId,
+      { transaction },
+    )
+
+    await this.appealVerdictRepositoryService.deleteAllForDefendant(
       theCase.id,
       defendantId,
       { transaction },
@@ -819,12 +884,14 @@ export class DefendantService {
     )
   }
 
-  async deliverDefendantToCourt(
+  async deliverRequestDefendantToCourt(
     theCase: Case,
     defendant: Defendant,
     user: User,
   ): Promise<DeliverResponse> {
     if (!this.hasValidDefendantNationalIdForCourtDelivery(defendant)) {
+      // The court system cannot look the defendant up, so the court is asked
+      // to verify the defendants by hand.
       this.addMessagesForSendDefendantsNotUpdatedAtCourtNotificationToQueue(
         theCase,
         user,
@@ -833,36 +900,8 @@ export class DefendantService {
       return { delivered: true }
     }
 
-    return this.courtService
-      .updateCaseWithDefendant(
-        user,
-        theCase.id,
-        theCase.courtId ?? '',
-        theCase.courtCaseNumber ?? '',
-        defendant.nationalId.replace('-', ''),
-        defendant.defenderEmail,
-      )
-      .then(() => {
-        return { delivered: true }
-      })
-      .catch((reason) => {
-        this.logger.error('Failed to update case with defendant', { reason })
-
-        return { delivered: false }
-      })
-  }
-
-  async deliverRequestDefendantToCourt(
-    theCase: Case,
-    defendant: Defendant,
-    user: User,
-  ): Promise<DeliverResponse> {
-    if (!this.hasValidDefendantNationalIdForCourtDelivery(defendant)) {
-      return { delivered: true }
-    }
-
-    return this.courtService
-      .updateRequestCaseWithDefenderInfo(
+    try {
+      await this.courtService.updateRequestCaseWithDefendant(
         user,
         theCase.id,
         theCase.court?.name,
@@ -871,15 +910,16 @@ export class DefendantService {
         defendant.defenderName,
         defendant.defenderEmail,
       )
-      .then(() => ({ delivered: true }))
-      .catch((reason) => {
-        this.logger.error(
-          `Failed to deliver defender info for defendant ${defendant.id} of request case ${theCase.id}`,
-          { reason },
-        )
 
-        return { delivered: false }
-      })
+      return { delivered: true }
+    } catch (reason) {
+      this.logger.error(
+        `Failed to deliver defendant ${defendant.id} of request case ${theCase.id} to court`,
+        { reason },
+      )
+
+      return { delivered: false }
+    }
   }
 
   async deliverIndictmentDefendantToCourt(

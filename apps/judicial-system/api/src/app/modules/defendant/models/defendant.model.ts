@@ -1,6 +1,7 @@
 import { Field, ID, ObjectType, registerEnumType } from '@nestjs/graphql'
 
 import {
+  AppealVerdictReviewDecision,
   CaseIndictmentRulingDecision,
   DefendantPlea,
   DefenderChoice,
@@ -11,6 +12,7 @@ import {
   SubpoenaType,
 } from '@island.is/judicial-system/types'
 
+import { AppealVerdict } from '../../appeal-verdict'
 import { Case } from '../../case'
 import { Subpoena } from '../../subpoena'
 import { Verdict } from '../../verdict'
@@ -22,6 +24,9 @@ registerEnumType(SubpoenaType, { name: 'SubpoenaType' })
 registerEnumType(PunishmentType, { name: 'PunishmentType' })
 registerEnumType(IndictmentCaseReviewDecision, {
   name: 'IndictmentCaseReviewDecision',
+})
+registerEnumType(AppealVerdictReviewDecision, {
+  name: 'AppealVerdictReviewDecision',
 })
 registerEnumType(RequestSharedWithDefender, {
   name: 'RequestSharedWithDefender',
@@ -115,11 +120,24 @@ export class Defendant {
   @Field(() => Verdict, { nullable: true })
   readonly verdict?: Verdict
 
+  @Field(() => [AppealVerdict], { nullable: true })
+  readonly appealVerdicts?: AppealVerdict[]
+
   @Field(() => Boolean, { nullable: true })
   readonly isDefenderChoiceConfirmed?: boolean
 
   @Field(() => Boolean, { nullable: true })
   readonly caseFilesSharedWithDefender?: boolean
+
+  // Citizen wish for CoA counsel; separate from court-settled appealDefender*.
+  @Field(() => DefenderChoice, { nullable: true })
+  readonly requestedAppealDefenderChoice?: DefenderChoice
+
+  @Field(() => String, { nullable: true })
+  readonly requestedAppealDefenderNationalId?: string
+
+  @Field(() => String, { nullable: true })
+  readonly requestedAppealDefenderName?: string
 
   // The defender who appealed the verdict, when the public prosecution office
   // registered the appeal on their letter. Information only; no access follows
@@ -165,6 +183,9 @@ export class Defendant {
 
   @Field(() => IndictmentCaseReviewDecision, { nullable: true })
   readonly indictmentReviewDecision?: IndictmentCaseReviewDecision
+
+  @Field(() => AppealVerdictReviewDecision, { nullable: true })
+  readonly appealVerdictReviewDecision?: AppealVerdictReviewDecision
 
   @Field(() => Boolean, { nullable: true })
   readonly isDrivingLicenseSuspended?: boolean

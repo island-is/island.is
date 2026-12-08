@@ -5,14 +5,30 @@ import zipObject from 'lodash/zipObject'
 import { FieldSettings } from './fieldSettings.model'
 
 export class FieldSettingsFactory {
+  static getDefaultSettings(type: string) {
+    const settings = new FieldSettings()
+    if (type === FieldTypesEnum.FILE) {
+      settings.maxFiles = 1
+      settings.fileTypes = '.pdf'
+      settings.fileMaxSize = 10485760
+    }
+    return this.getClass(type, settings)
+  }
+
   static getClass(type: string, fieldSettings: FieldSettings | undefined) {
     if (!fieldSettings) {
       return undefined
     }
     let keys: string[] = ['zendeskIsCustomField', 'zendeskCustomFieldId']
+    if (typeof fieldSettings.shouldPopulate === 'boolean') {
+      keys.push('shouldPopulate')
+    }
+    if (fieldSettings.inputFieldIds) {
+      keys.push('inputFieldIds')
+    }
     switch (type) {
       case FieldTypesEnum.TEXTBOX:
-        keys = ['minLength', 'maxLength', 'isLarge', 'hasDescription', ...keys]
+        keys = ['minLength', 'maxLength', 'isLarge', ...keys]
         return this.pickSettings(fieldSettings, keys)
       case FieldTypesEnum.NUMBERBOX:
         keys = [
@@ -20,7 +36,6 @@ export class FieldSettingsFactory {
           'maxValue',
           'minLength',
           'maxLength',
-          'hasDescription',
           'isDecimal',
           ...keys,
         ]
@@ -46,6 +61,15 @@ export class FieldSettingsFactory {
           ...keys,
         ]
         return this.pickSettings(fieldSettings, keys)
+      case FieldTypesEnum.RADIO_BUTTONS:
+        keys = ['isSingleColumn', ...keys]
+        return this.pickSettings(
+          {
+            ...fieldSettings,
+            isSingleColumn: fieldSettings.isSingleColumn ?? false,
+          },
+          keys,
+        )
       case FieldTypesEnum.ISK_NUMBERBOX:
         keys = ['minAmount', 'maxAmount', ...keys]
         return this.pickSettings(fieldSettings, keys)
@@ -85,7 +109,7 @@ export class FieldSettingsFactory {
         ]
         return this.pickSettings(fieldSettings, keys)
       case FieldTypesEnum.CHECKBOX:
-        keys = ['isLarge', 'hasDescription', ...keys]
+        keys = ['isLarge', 'subLabel', ...keys]
         return this.pickSettings(fieldSettings, keys)
       case FieldTypesEnum.NATIONAL_ID: {
         keys = ['showAddress', ...keys]
@@ -109,21 +133,8 @@ export class FieldSettingsFactory {
         return this.pickSettings(fieldSettings, keys)
       case FieldTypesEnum.FAMILY:
       case FieldTypesEnum.CHILD:
-        keys = [
-          'familyType',
-          'showBiologicalChildren',
-          'showChildrenInCustody',
-          ...keys,
-        ]
-        return this.pickSettings(
-          {
-            ...fieldSettings,
-            showBiologicalChildren:
-              fieldSettings.showBiologicalChildren ?? true,
-            showChildrenInCustody: fieldSettings.showChildrenInCustody ?? true,
-          },
-          keys,
-        )
+        keys = ['familyType', ...keys]
+        return this.pickSettings(fieldSettings, keys)
       default:
         return this.pickSettings(fieldSettings, keys)
     }

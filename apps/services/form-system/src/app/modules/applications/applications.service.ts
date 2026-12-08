@@ -1,20 +1,35 @@
 import { User } from '@island.is/auth-nest-tools'
 import {
   ApplicantTypesEnum,
+  applyApplicantDependencySelections,
   ApplicationEvents,
   ApplicationStatus,
   AssetTypes,
   FamilyTypes,
   FieldTypesEnum,
   FormStatus,
+  isApplicantDependencyParent,
+  isDependencyTargetVisible,
   ListTypesEnum,
   NotificationCommands,
   SectionTypes,
+  hasNationalIdValue,
+  hasCurrencyValue,
+  hasEmailValue,
+  hasPhoneNumberValue,
+  hasNumberValue,
+  hasRealEstateValue,
+  hasVehicleValue,
+  isRealEstateField,
+  isVehicleField,
+  supportsPopulation,
+  usesTransientPopulationOptions,
 } from '@island.is/form-system/shared'
 import { LOGGER_PROVIDER, Logger } from '@island.is/logging'
 import type { Locale } from '@island.is/shared/types'
 import { AuthDelegationType } from '@island.is/shared/types'
 import {
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -71,6 +86,10 @@ import { Payment } from '../payment/payment.model'
 import { buildApplicationPdf } from '../../../utils/applicationPdf'
 import { getOrganizationLogoUrl } from '../../../utils/organizationLogo'
 import { ApplicationPdfResponseDto } from './models/dto/applicationPdf.response.dto'
+import { FileService } from '../file/file.service'
+import { getApplicationFiles } from '../../../utils/applicationFiles'
+import { getLocalPopulationMock, parsePopulation } from './population'
+import { DisplayMetadataDto } from './models/dto/displayMetadata.dto'
 
 @Injectable()
 export class ApplicationsService {
@@ -94,6 +113,7 @@ export class ApplicationsService {
     private readonly serviceManager: ServiceManager,
     private readonly notifyService: NotifyService,
     private readonly sequelize: Sequelize,
+    private readonly fileService: FileService,
   ) {}
 
   private isFakeUserAllowed(form: Form, user: User | null): boolean {
@@ -179,7 +199,9 @@ export class ApplicationsService {
             formId: form.id,
             organizationId: form.organizationId,
             isTest: lockedForm.status !== FormStatus.PUBLISHED,
-            dependencies: form.dependencies,
+            dependencies:
+              form.dependencies &&
+              applyApplicantDependencySelections(form.dependencies, loginTypes),
             status: ApplicationStatus.DRAFT,
             nationalId,
             actorNationalId,
@@ -211,36 +233,12 @@ export class ApplicationsService {
                     ) {
                       return
                     }
-                    let valueJson =
+                    const valueJson =
                       ValueTypeFactory.getClass(
                         field.fieldType,
                         new ValueType(),
+                        field.fieldSettings ?? {},
                       ) ?? {}
-                    if (field.fieldType === FieldTypesEnum.ASSETS) {
-                      const assetType = field.fieldSettings?.assetType
-                      if (assetType === AssetTypes.REAL_ESTATE) {
-                        valueJson = pick(valueJson, [
-                          'address',
-                          'postalCode',
-                          'municipality',
-                          'propertyNumber',
-                        ])
-                      } else if (assetType === AssetTypes.VEHICLE) {
-                        valueJson = pick(valueJson, [
-                          'color',
-                          'model',
-                          'registrationNumber',
-                        ])
-                      }
-                    } else if (field.fieldType === FieldTypesEnum.FAMILY) {
-                      const keys = ['nationalId', 'name']
-                      if (
-                        field.fieldSettings?.familyType === FamilyTypes.SPOUSE
-                      ) {
-                        keys.push('maritalStatus')
-                      }
-                      valueJson = pick(valueJson, keys)
-                    }
                     if (field.fieldType === FieldTypesEnum.APPLICANT) {
                       const type = field.fieldSettings?.applicantType
                       if (type === ApplicantTypesEnum.INDIVIDUAL) {
@@ -361,7 +359,18 @@ export class ApplicationsService {
     }
 
     if (updateApplicationDto.dependencies) {
-      application.dependencies = updateApplicationDto.dependencies
+      const applicantDependencies = (application.dependencies ?? []).filter(
+        ({ parentProp }) => isApplicantDependencyParent(parentProp),
+      )
+      application.dependencies = [
+        ...updateApplicationDto.dependencies.filter(
+          ({ parentProp }) => !isApplicantDependencyParent(parentProp),
+        ),
+        ...applyApplicantDependencySelections(
+          applicantDependencies,
+          loginTypes,
+        ),
+      ]
     }
 
     await application.save()
@@ -388,9 +397,13 @@ export class ApplicationsService {
     return form.slug
   }
 
-  async submit(id: string, user?: User): Promise<SubmitApplicationResponseDto> {
+  async submit(
+    id: string,
+    user?: User,
+    locale?: Locale,
+  ): Promise<SubmitApplicationResponseDto> {
     return this.sequelize.transaction((transaction) =>
-      this.submitLocked(id, user, transaction),
+      this.submitLocked(id, user, transaction, locale),
     )
   }
 
@@ -398,6 +411,7 @@ export class ApplicationsService {
     id: string,
     user: User | undefined,
     transaction: Transaction,
+    locale: Locale = 'is',
   ): Promise<SubmitApplicationResponseDto> {
     const application = await this.applicationModel.findByPk(id, {
       transaction,
@@ -482,6 +496,15 @@ export class ApplicationsService {
           )
         }
         paymentIsValid = true
+        const definition = payment.definition
+        if (
+          !user &&
+          definition &&
+          'locale' in definition &&
+          (definition.locale === 'is' || definition.locale === 'en')
+        ) {
+          locale = definition.locale
+        }
       }
     }
 
@@ -529,6 +552,7 @@ export class ApplicationsService {
       applicationDto,
       zendeskInstance,
       zendeskBrandId,
+      locale,
     )
 
     if (success) {
@@ -680,9 +704,10 @@ export class ApplicationsService {
       }
 
       const allowedLoginTypes = await this.getAllowedLoginTypes(form)
+      const loginTypes = user ? await this.getLoginTypes(user) : undefined
       if (user) {
-        const loginTypes = await this.getLoginTypes(user)
         if (
+          !loginTypes ||
           !this.isLoginAllowed(loginTypes, allowedLoginTypes) ||
           !this.doesUserMatchApplication(application, user)
         ) {
@@ -702,6 +727,7 @@ export class ApplicationsService {
       const applicationDto = this.applicationMapper.mapFormToApplicationDto(
         form,
         application,
+        loginTypes,
       )
 
       applicationDto.organizationName = form.organizationDisplayName
@@ -1070,6 +1096,7 @@ export class ApplicationsService {
                     {
                       model: Value,
                       as: 'values',
+                      required: false,
                       where: {
                         applicationId: applicationId,
                       },
@@ -1127,6 +1154,18 @@ export class ApplicationsService {
       throw new NotFoundException(
         `Form with slug '${slug}' not found for application '${applicationId}'`,
       )
+    }
+
+    for (const section of form.sections ?? []) {
+      for (const screen of section.screens ?? []) {
+        screen.fields = screen.fields?.filter(
+          (field) =>
+            (field.values?.length ?? 0) > 0 ||
+            field.fieldSettings?.shouldPopulate === true ||
+            (field.fieldType === FieldTypesEnum.FAMILY &&
+              field.fieldSettings?.familyType === FamilyTypes.CHILD),
+        )
+      }
     }
 
     return form
@@ -1192,10 +1231,8 @@ export class ApplicationsService {
       applicationId,
       screenId: currentScreenId = '',
       sectionId: currentSectionId = '',
-      sections,
+      sections: submittedSections,
     } = submitScreenDto
-    const currentSection = this.getCurrentSection(sections, currentSectionId)
-    const currentScreen = this.getCurrentScreen(currentSection, currentScreenId)
 
     const application = await this.applicationModel.findByPk(applicationId, {
       include: [{ model: Value, as: 'values' }],
@@ -1229,6 +1266,36 @@ export class ApplicationsService {
         `User does not have permission to save screen for application '${applicationId}'`,
       )
     }
+
+    const applicantDependencies = applyApplicantDependencySelections(
+      (application.dependencies ?? []).filter(({ parentProp }) =>
+        isApplicantDependencyParent(parentProp),
+      ),
+      loginTypes,
+    )
+    const hiddenForLogin = (id: string) =>
+      !isDependencyTargetVisible(
+        applicantDependencies.filter(({ childProps }) =>
+          childProps.includes(id),
+        ),
+      )
+    const sections =
+      applicantDependencies.length && submittedSections
+        ? submittedSections.map((section) => ({
+            ...section,
+            isHidden: section.isHidden || hiddenForLogin(section.id),
+            screens: section.screens?.map((screen) => ({
+              ...screen,
+              isHidden: screen.isHidden || hiddenForLogin(screen.id),
+              fields: screen.fields?.map((field) => ({
+                ...field,
+                isHidden: field.isHidden || hiddenForLogin(field.id),
+              })),
+            })),
+          }))
+        : submittedSections
+    const currentSection = this.getCurrentSection(sections, currentSectionId)
+    const currentScreen = this.getCurrentScreen(currentSection, currentScreenId)
 
     let completedArray = application.completed || []
     let draftFinishedSteps = application.draftFinishedSteps || 0
@@ -1336,17 +1403,21 @@ export class ApplicationsService {
               .map((field) =>
                 this.valueModel.update(
                   {
-                    json: this.sequelize.literal(
-                      `COALESCE("json", '{}'::jsonb) || ${this.sequelize.escape(
-                        JSON.stringify(
-                          field.fieldType === FieldTypesEnum.CHECKBOX
-                            ? { checkboxValue: false }
-                            : { label: null, value: null },
-                        ),
-                      )}::jsonb`,
+                    json: this.mergeFieldValue(
+                      ValueTypeFactory.getKeys(field.fieldType) ?? [],
+                      field.fieldType === FieldTypesEnum.CHECKBOX
+                        ? { checkboxValue: false }
+                        : { label: null, value: null },
                     ),
                   },
-                  { where: { applicationId, fieldId: field.id }, transaction },
+                  {
+                    where: {
+                      applicationId,
+                      fieldId: field.id,
+                      fieldType: field.fieldType,
+                    },
+                    transaction,
+                  },
                 ),
               ),
           ),
@@ -1363,12 +1434,30 @@ export class ApplicationsService {
         )
 
         const filteredScreenDto = { ...currentScreen, fields: filteredFields }
+        const populatedFieldIds = new Set(
+          application.values
+            ?.filter(({ displayMetadata }) => displayMetadata != null)
+            .map(({ fieldId }) => fieldId),
+        )
 
         await Promise.all(
           (filteredScreenDto.fields ?? [])
             .filter((field) => field.fieldType !== FieldTypesEnum.FILE)
             .map(async (field) => {
-              if (field.isPartOfMultiset) {
+              const keys = ValueTypeFactory.getKeys(
+                field.fieldType,
+                field.fieldSettings ?? {},
+              )
+              if (!keys) {
+                throw new BadRequestException(
+                  `Unsupported value field type '${field.fieldType}'`,
+                )
+              }
+              if (
+                (field.isPartOfMultiset && !populatedFieldIds.has(field.id)) ||
+                (field.fieldType === FieldTypesEnum.FAMILY &&
+                  field.fieldSettings?.familyType === FamilyTypes.CHILD)
+              ) {
                 await this.valueModel.destroy({
                   where: {
                     fieldId: field.id,
@@ -1385,7 +1474,10 @@ export class ApplicationsService {
                         fieldType: field.fieldType,
                         applicationId,
                         order: index,
-                        json: value.json,
+                        json:
+                          value.json == null
+                            ? value.json
+                            : pick(value.json, keys),
                       } as Value,
                       { transaction },
                     ),
@@ -1394,23 +1486,18 @@ export class ApplicationsService {
               } else {
                 await Promise.all(
                   (field.values ?? [])
-                    .filter((v) => v?.json !== undefined)
+                    .filter((value) => value?.json != null)
                     .map((value) =>
                       this.valueModel.update(
                         {
-                          // Merge existing jsonb with the new payload as jsonb
-                          // COALESCE guards against "json" being NULL
-                          json: this.sequelize.literal(
-                            `COALESCE("json", '{}'::jsonb) || ${this.sequelize.escape(
-                              JSON.stringify(value.json),
-                            )}::jsonb`,
-                          ),
+                          json: this.mergeFieldValue(keys, value.json),
                         },
                         {
                           where: {
                             id: value.id,
                             applicationId,
                             fieldId: field.id,
+                            fieldType: field.fieldType,
                           },
                           transaction,
                         },
@@ -1424,35 +1511,57 @@ export class ApplicationsService {
     })
   }
 
+  private mergeFieldValue(
+    keys: (keyof ValueType)[],
+    value?: Partial<Record<keyof ValueType, unknown>>,
+  ) {
+    const allowed = this.sequelize.escape(JSON.stringify(keys))
+    const patch = this.sequelize.escape(JSON.stringify(pick(value, keys)))
+    // Keep the merge atomic and remove unrelated keys left by earlier saves.
+    return this.sequelize.literal(
+      `(SELECT COALESCE(jsonb_object_agg(key, value), '{}'::jsonb)
+        FROM jsonb_each(CASE WHEN jsonb_typeof("json"::jsonb) = 'object'
+          THEN "json"::jsonb ELSE '{}'::jsonb END)
+        WHERE ${allowed}::jsonb ? key) || ${patch}::jsonb`,
+    )
+  }
+
   async deleteApplication(id: string, user: User): Promise<void> {
-    const application = await this.applicationModel.findByPk(id, {
-      include: [{ model: Value, as: 'values' }],
-    })
+    const fileKeys = await this.sequelize.transaction(async (transaction) => {
+      const application = await this.applicationModel.findByPk(id, {
+        include: [{ model: Value, as: 'values', separate: true }],
+        transaction,
+        lock: Transaction.LOCK.UPDATE,
+      })
 
-    if (!application) {
-      throw new NotFoundException(`Application with id '${id}' not found`)
-    }
+      if (!application) {
+        throw new NotFoundException(`Application with id '${id}' not found`)
+      }
 
-    const form = await this.formModel.findByPk(application.formId)
+      const form = await this.formModel.findByPk(application.formId, {
+        transaction,
+      })
 
-    if (!form) {
-      throw new NotFoundException(
-        `Form with id '${application.formId}' not found`,
+      if (!form) {
+        throw new NotFoundException(
+          `Form with id '${application.formId}' not found`,
+        )
+      }
+
+      const loginTypes = await this.getLoginTypes(user)
+      const hasRequiredDelegation = this.hasDelegation(user, form.delegations)
+      if (
+        !this.doesUserMatchApplication(application, user) ||
+        !hasRequiredDelegation
+      ) {
+        throw new ForbiddenException(
+          `User does not have permission to delete application '${id}'`,
+        )
+      }
+
+      const keys = getApplicationFiles(application, this.logger).map(
+        ({ key }) => key,
       )
-    }
-
-    const loginTypes = await this.getLoginTypes(user)
-    const hasRequiredDelegation = this.hasDelegation(user, form.delegations)
-    if (
-      !this.doesUserMatchApplication(application, user) ||
-      !hasRequiredDelegation
-    ) {
-      throw new ForbiddenException(
-        `User does not have permission to delete application '${id}'`,
-      )
-    }
-
-    await this.sequelize.transaction(async (transaction) => {
       await this.applicationEventModel.destroy({
         where: { applicationId: id },
         transaction,
@@ -1464,7 +1573,12 @@ export class ApplicationsService {
       })
 
       await application.destroy({ transaction })
+      return keys
     })
+
+    await Promise.all(
+      fileKeys.map((key) => this.fileService.deleteFileFromStorage(key)),
+    )
   }
 
   async getDataFromUrl(
@@ -1582,7 +1696,9 @@ export class ApplicationsService {
   ): Promise<NotificationResponseDto> {
     const application = await this.applicationModel.findByPk(
       notificationDto.applicationId,
-      { include: [{ model: Value, as: 'values' }] },
+      notificationDto.command === NotificationCommands.POPULATE
+        ? undefined
+        : { include: [{ model: Value, as: 'values' }] },
     )
 
     if (!application) {
@@ -1621,6 +1737,21 @@ export class ApplicationsService {
       )
     }
 
+    if (notificationDto.command === NotificationCommands.POPULATE) {
+      if (!this.isFakeUserAllowed(form, user)) {
+        throw new ForbiddenException(
+          'User is not allowed to populate this form',
+        )
+      }
+      return this.populateField(
+        application,
+        form,
+        notificationDto.fieldId,
+        user,
+        loginTypes,
+      )
+    }
+
     const nationalId = user.nationalId
     const actorNationalId = user.actor?.nationalId || user.nationalId
 
@@ -1643,9 +1774,35 @@ export class ApplicationsService {
       notificationDto.screenDto
     ) {
       notificationDto.fields =
-        this.applicationMapper.mapScreenToApplicationJsonFields(
+        this.applicationMapper.mapScreenToNotificationFields(
           notificationDto.screenDto,
+          application.dependencies,
         )
+      if (notificationDto.command === NotificationCommands.VALIDATE) {
+        const definition = await this.getApplicationForm(
+          form.id,
+          application.id,
+          form.slug,
+        )
+        const applicationDto = this.applicationMapper.mapFormToApplicationDto(
+          definition,
+          application,
+          loginTypes,
+        )
+        const configuredScreen = applicationDto.sections
+          ?.flatMap((section) => section.screens ?? [])
+          .find((item) => item.id === notificationDto.screenDto?.id)
+        if (!configuredScreen) {
+          throw new BadRequestException('Screen is not available for VALIDATE')
+        }
+        notificationDto.fields.push(
+          ...this.applicationMapper.mapConnectedFieldsToApplicationJsonFields(
+            applicationDto,
+            configuredScreen.id,
+            configuredScreen.inputFieldIds ?? [],
+          ),
+        )
+      }
       notificationDto.screenDto = undefined
     }
 
@@ -1704,6 +1861,291 @@ export class ApplicationsService {
     }
 
     return response
+  }
+
+  private async populateField(
+    application: Application,
+    form: Form,
+    fieldId: string | undefined,
+    user: User,
+    loginTypes: string[],
+  ): Promise<NotificationResponseDto> {
+    if (
+      application.pruned ||
+      application.status !== ApplicationStatus.DRAFT ||
+      !form.submissionServiceUrl.trim() ||
+      form.submissionServiceUrl === 'zendesk'
+    ) {
+      throw new ForbiddenException(
+        'POPULATE is not available for this application',
+      )
+    }
+
+    const definition = await this.getApplicationForm(
+      form.id,
+      application.id,
+      form.slug,
+    )
+    if (
+      !this.isLoginAllowed(
+        loginTypes,
+        await this.getAllowedLoginTypes(definition),
+      )
+    ) {
+      throw new ForbiddenException('User is not allowed to populate this form')
+    }
+
+    const dto = this.applicationMapper.mapFormToApplicationDto(
+      definition,
+      application,
+      loginTypes,
+    )
+    const screen = dto.sections
+      ?.filter((section) => !section.isHidden)
+      .flatMap((section) => section.screens ?? [])
+      .find(
+        (screen) =>
+          !screen.isHidden &&
+          screen.fields?.some((field) => field.id === fieldId),
+      )
+    const field = screen?.fields?.find((field) => field.id === fieldId)
+    if (
+      !screen ||
+      !field ||
+      field.isHidden ||
+      !field.fieldSettings?.shouldPopulate ||
+      !supportsPopulation(field) ||
+      (screen.isMulti && field.isPartOfMultiset)
+    ) {
+      throw new BadRequestException('Field is not available for POPULATE')
+    }
+
+    const hasSavedValues = (values: Value[]) =>
+      values.some(({ json, displayMetadata }) =>
+        field.fieldType === FieldTypesEnum.NATIONAL_ID
+          ? hasNationalIdValue(json)
+          : field.fieldType === FieldTypesEnum.ISK_NUMBERBOX
+          ? hasCurrencyValue(json)
+          : field.fieldType === FieldTypesEnum.EMAIL
+          ? hasEmailValue(json)
+          : field.fieldType === FieldTypesEnum.PHONE_NUMBER
+          ? hasPhoneNumberValue(json)
+          : field.fieldType === FieldTypesEnum.NUMBERBOX
+          ? hasNumberValue(json)
+          : isRealEstateField(field)
+          ? hasRealEstateValue(json)
+          : isVehicleField(field)
+          ? hasVehicleValue(json)
+          : Boolean(displayMetadata) ||
+            Object.values(json ?? {}).some((value) =>
+              Array.isArray(value)
+                ? value.length > 0
+                : value != null && value !== '' && value !== false,
+            ),
+      )
+    const fetchPopulation = async () => {
+      const notification: NotificationDto & { fieldIdentifier: string } = {
+        command: NotificationCommands.POPULATE,
+        applicationId: application.id,
+        nationalId: user.nationalId,
+        actorNationalId: user.actor?.nationalId ?? user.nationalId,
+        organizationNationalId: form.organizationNationalId,
+        slug: form.slug,
+        isTest: application.isTest,
+        fieldIdentifier: field.identifier,
+        ...(field.fieldSettings?.inputFieldIds?.length
+          ? {
+              fields:
+                this.applicationMapper.mapConnectedFieldsToApplicationJsonFields(
+                  dto,
+                  screen.id,
+                  field.fieldSettings.inputFieldIds,
+                ),
+            }
+          : {}),
+      }
+      let payload: unknown = getLocalPopulationMock(
+        field.fieldType,
+        application.isTest,
+        field.fieldSettings?.assetType,
+      )
+      if (payload === undefined) {
+        const response = await this.notifyService.sendNotification(
+          notification,
+          form.submissionServiceUrl,
+        )
+        if (!response.operationSuccessful || response.screenError?.hasError) {
+          if (response.screenError?.hasError) {
+            this.logger.error(
+              `Failed to populate field '${field.id}' for application '${application.id}'`,
+            )
+            return {
+              operationSuccessful: false,
+              screenError: response.screenError,
+            }
+          }
+          throw new BadGatewayException('POPULATE service request failed')
+        }
+        payload = response.population
+      } else {
+        this.notifyService.logRequest(
+          notification,
+          `local mock (${form.submissionServiceUrl})`,
+        )
+        await new Promise((resolve) => setTimeout(resolve, 500))
+      }
+      return parsePopulation(
+        payload,
+        field.fieldType,
+        field.fieldSettings?.assetType,
+      )
+    }
+
+    if (usesTransientPopulationOptions(field)) {
+      const population = await fetchPopulation()
+      if (!('items' in population)) return population
+      const answer = field.values?.[0]
+      const values = answer
+        ? [answer]
+        : await this.sequelize.transaction(async (transaction) => {
+            const draft = await this.applicationModel.findByPk(application.id, {
+              transaction,
+              lock: transaction.LOCK.UPDATE,
+            })
+            if (
+              !draft ||
+              draft.pruned ||
+              draft.status !== ApplicationStatus.DRAFT
+            ) {
+              throw new ConflictException('Application is no longer a draft')
+            }
+            const where = { applicationId: application.id, fieldId: field.id }
+            const rows = await this.valueModel.findAll({ where, transaction })
+            const existing = rows[0]
+            const row =
+              existing ??
+              (await this.valueModel.create(
+                {
+                  ...where,
+                  fieldType: field.fieldType,
+                  order: 0,
+                  json: {},
+                } as Value,
+                { transaction },
+              ))
+            return [{ id: row.id, order: row.order, json: row.json }]
+          })
+      return {
+        operationSuccessful: true,
+        screen: { ...screen, fields: [{ ...field, values }] },
+        populationOptions: population.items.map((option) => ({
+          json: option.value,
+          displayMetadata: option.displayMetadata,
+          isSelected: option.isSelected,
+        })),
+      }
+    }
+
+    const values = await this.sequelize.transaction(async (transaction) => {
+      // Deduplicate simultaneous requests for the same field, not the whole screen.
+      await this.sequelize.query(
+        'SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))',
+        {
+          replacements: { key: `${application.id}:${field.id}` },
+          transaction,
+        },
+      )
+      const where = { applicationId: application.id, fieldId: field.id }
+      const loadValues = (lock = false) =>
+        this.valueModel.findAll({
+          where,
+          order: [['order', 'ASC']],
+          transaction,
+          lock: lock ? transaction.LOCK.UPDATE : undefined,
+        })
+      let rows = await loadValues()
+      if (hasSavedValues(rows)) return rows
+
+      const population = await fetchPopulation()
+      if (!('items' in population)) return population
+      const entries: {
+        json: ValueType
+        displayMetadata: DisplayMetadataDto
+      }[] = population.items.map(({ value, displayMetadata }) => ({
+        json:
+          field.fieldType === FieldTypesEnum.FILE
+            ? { ...value, s3Key: [] }
+            : value,
+        displayMetadata,
+      }))
+      if (!entries.length && isVehicleField(field)) {
+        entries.push({ json: {}, displayMetadata: {} })
+      }
+
+      const draft = await this.applicationModel.findByPk(application.id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      })
+      if (!draft || draft.pruned || draft.status !== ApplicationStatus.DRAFT) {
+        throw new ConflictException('Application is no longer a draft')
+      }
+      rows = await loadValues(true)
+      if (
+        hasSavedValues(rows) ||
+        (!entries.length && field.fieldType !== FieldTypesEnum.NATIONAL_ID)
+      ) {
+        return rows
+      }
+
+      const populatedRows = await Promise.all(
+        entries.map(async ({ json, displayMetadata }, order) => {
+          const existing = rows[order]
+          if (existing) {
+            return existing.update(
+              { json, displayMetadata, order },
+              { transaction },
+            )
+          }
+          return this.valueModel.create(
+            {
+              ...where,
+              fieldType: field.fieldType,
+              order,
+              json,
+              displayMetadata,
+            } as Value,
+            { transaction },
+          )
+        }),
+      )
+      if (
+        field.fieldType === FieldTypesEnum.NATIONAL_ID ||
+        isVehicleField(field)
+      ) {
+        await Promise.all(
+          rows.slice(entries.length).map((row) => row.destroy({ transaction })),
+        )
+      }
+      return populatedRows
+    })
+    if (!Array.isArray(values)) return values
+    return {
+      operationSuccessful: true,
+      screen: {
+        ...screen,
+        fields: [
+          {
+            ...field,
+            values: values.map(({ id, order, json, displayMetadata }) => ({
+              id,
+              order,
+              json,
+              displayMetadata,
+            })),
+          },
+        ],
+      },
+    }
   }
 
   private getDefaultScreenErrorValidate(): ValidationErrorDto {

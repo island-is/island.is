@@ -1,5 +1,6 @@
 import { UniqueIdentifier } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
+import omit from 'lodash/omit'
 import {
   FormSystemDependency,
   FormSystemField,
@@ -12,7 +13,11 @@ import {
   FormSystemScreen,
   FormSystemSection,
 } from '@island.is/api/schema'
-import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/enums'
+import {
+  FamilyTypes,
+  FieldTypesEnum,
+  SectionTypes,
+} from '@island.is/form-system/enums'
 import {
   removeAllDependencies,
   removeParentDependency,
@@ -77,8 +82,13 @@ type FieldActions =
       }
     }
   | {
-      type: 'CHANGE_DESCRIPTION'
-      payload: { lang: 'en' | 'is'; newValue: string }
+      type: 'CHANGE_FIELD_TEXT'
+      payload: {
+        property: 'informationText' | 'tooltip' | 'subLabel'
+        fieldId?: string
+        lang: 'en' | 'is'
+        newValue: string
+      }
     }
   | {
       type: 'CHANGE_IS_REQUIRED'
@@ -226,6 +236,12 @@ type ChangeActions =
       }
     }
   | {
+      type: 'SET_SCREEN_INPUT_FIELD_IDS'
+      payload: {
+        value: string[]
+      }
+    }
+  | {
       type: 'CHANGE_CERTIFICATION'
       payload: {
         certificate: FormSystemFormCertificationTypeDto
@@ -287,7 +303,7 @@ type InputSettingsActions =
   | {
       type: 'SET_FIELD_SETTINGS'
       payload: {
-        property: 'isLarge' | 'hasDescription' | 'fetchBankAccountFromMyPages'
+        property: 'isLarge' | 'fetchBankAccountFromMyPages' | 'isSingleColumn'
         value: boolean
         update: (updatedActiveItem?: ActiveItem) => void
       }
@@ -655,6 +671,14 @@ export const controlReducer = (
           form: {
             ...form,
             fields: newFields,
+            dependencies:
+              removedField?.fieldType === FieldTypesEnum.APPLICANT
+                ? form.dependencies?.filter(
+                    (dependency) =>
+                      dependency?.parentProp !==
+                      removedField.fieldSettings?.applicantType,
+                  )
+                : form.dependencies,
           },
         }
       }
@@ -747,22 +771,37 @@ export const controlReducer = (
         },
       }
     }
-    case 'CHANGE_DESCRIPTION': {
-      const { lang, newValue } = action.payload
-      const currentData = activeItem.data as FormSystemField
+    case 'CHANGE_FIELD_TEXT': {
+      const { property, lang, newValue, fieldId } = action.payload
+      const currentData = fieldId
+        ? fields?.find((field) => field?.id === fieldId)
+        : (activeItem.data as FormSystemField)
+      if (!currentData) {
+        throw new Error(`Cannot update text for missing field '${fieldId}'`)
+      }
+      const text =
+        property === 'subLabel'
+          ? currentData.fieldSettings?.subLabel
+          : currentData[property]
+      const updatedText = { ...text, [lang]: newValue }
       const newActive = {
         ...activeItem,
         data: {
           ...currentData,
-          description: {
-            ...currentData?.description,
-            [lang]: newValue,
-          },
+          ...(property === 'subLabel'
+            ? {
+                fieldSettings: {
+                  ...currentData.fieldSettings,
+                  subLabel: updatedText,
+                },
+              }
+            : { [property]: updatedText }),
         },
       }
       return {
         ...state,
-        activeItem: newActive,
+        activeItem:
+          fieldId && activeItem.data?.id !== fieldId ? activeItem : newActive,
         form: {
           ...form,
           fields: fields?.map((i) =>
@@ -800,7 +839,11 @@ export const controlReducer = (
         ...activeItem,
         data: {
           ...currentData,
-          isPartOfMultiset: !currentData?.isPartOfMultiset,
+          isPartOfMultiset:
+            currentData.fieldType === FieldTypesEnum.FAMILY &&
+            currentData.fieldSettings?.familyType === FamilyTypes.CHILD
+              ? false
+              : !currentData?.isPartOfMultiset,
         },
       }
       action.payload.update(newActive)
@@ -1092,15 +1135,27 @@ export const controlReducer = (
       const useValidate = action.payload.useValidate
       const nextUseValidate =
         useValidate !== undefined ? useValidate : form.useValidate
+      const switchingToZendesk =
+        nextUrl === 'zendesk' && form.submissionServiceUrl !== 'zendesk'
 
       // Only force these flags when switching to Zendesk
       const nextFields =
         nextUrl === 'zendesk'
           ? (fields ?? []).map((field) => {
               if (!field) return field
-              if (field.fieldType !== 'APPLICANT') return field
+              const updatedField =
+                switchingToZendesk && field.fieldSettings
+                  ? {
+                      ...field,
+                      fieldSettings: omit(field.fieldSettings, [
+                        'shouldPopulate',
+                        'inputFieldIds',
+                      ]),
+                    }
+                  : field
+              if (field.fieldType !== 'APPLICANT') return updatedField
 
-              const fs = field.fieldSettings as
+              const fs = updatedField.fieldSettings as
                 | Record<string, unknown>
                 | null
                 | undefined
@@ -1108,26 +1163,52 @@ export const controlReducer = (
               // “has keys then set both to true” => require both to be present (not null/undefined)
               const hasPhone = fs?.['isPhoneRequired'] != null
               const hasEmail = fs?.['isEmailRequired'] != null
-              if (!hasPhone || !hasEmail) return field
+              if (!hasPhone || !hasEmail) return updatedField
 
               return {
-                ...field,
+                ...updatedField,
                 fieldSettings: {
-                  ...(field.fieldSettings ?? {}),
+                  ...(updatedField.fieldSettings ?? {}),
                   isEmailRequired: true,
                 },
               }
             })
           : fields
       const nextScreens =
-        form.useValidate === true && nextUseValidate === false
+        switchingToZendesk ||
+        (form.useValidate === true && nextUseValidate === false)
           ? screens?.map((screen) =>
-              screen ? { ...screen, shouldValidate: false } : screen,
+              screen
+                ? {
+                    ...screen,
+                    ...(form.useValidate === true &&
+                      nextUseValidate === false && { shouldValidate: false }),
+                    ...(switchingToZendesk && { inputFieldIds: [] }),
+                  }
+                : screen,
             )
           : screens
 
       const updatedState = {
         ...state,
+        activeItem:
+          activeItem.type === 'Field' && nextFields !== fields
+            ? {
+                ...activeItem,
+                data:
+                  nextFields?.find(
+                    (field) => field?.id === activeItem.data?.id,
+                  ) ?? activeItem.data,
+              }
+            : activeItem.type === 'Screen' && nextScreens !== screens
+            ? {
+                ...activeItem,
+                data:
+                  nextScreens?.find(
+                    (screen) => screen?.id === activeItem.data?.id,
+                  ) ?? activeItem.data,
+              }
+            : activeItem,
         form: {
           ...form,
           submissionServiceUrl: nextUrl,
@@ -1356,6 +1437,24 @@ export const controlReducer = (
       }
     }
 
+    case 'SET_SCREEN_INPUT_FIELD_IDS': {
+      const currentData = activeItem.data as FormSystemScreen
+      const newActive = {
+        ...activeItem,
+        data: { ...currentData, inputFieldIds: action.payload.value },
+      }
+      return {
+        ...state,
+        activeItem: newActive,
+        form: {
+          ...form,
+          screens: screens?.map((screen) =>
+            screen?.id === currentData.id ? newActive.data : screen,
+          ),
+        },
+      }
+    }
+
     case 'CHANGE_CERTIFICATION': {
       const { certificate, checked } = action.payload
       const updatedCertifications = checked
@@ -1516,6 +1615,12 @@ export const controlReducer = (
       const { property, value, update } = action.payload
       const newField = {
         ...field,
+        isPartOfMultiset:
+          field.fieldType === FieldTypesEnum.FAMILY &&
+          property === 'familyType' &&
+          value === FamilyTypes.CHILD
+            ? false
+            : field.isPartOfMultiset,
         fieldSettings: {
           ...field.fieldSettings,
           [property]: value,

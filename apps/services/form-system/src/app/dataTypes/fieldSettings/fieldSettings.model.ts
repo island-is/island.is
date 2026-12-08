@@ -19,6 +19,17 @@ import { LanguageType } from '../languageType.model'
 
 export class FieldSettings {
   @IsOptional()
+  @IsBoolean()
+  @ApiPropertyOptional({ type: Boolean })
+  shouldPopulate?: boolean
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @ApiPropertyOptional({ type: [String], nullable: true })
+  inputFieldIds?: string[] | null
+
+  @IsOptional()
   @IsNumber()
   @ApiPropertyOptional({ type: Number })
   minValue?: number
@@ -107,6 +118,11 @@ export class FieldSettings {
 
   @IsOptional()
   @IsBoolean()
+  @ApiPropertyOptional({ type: Boolean, default: false })
+  isSingleColumn?: boolean
+
+  @IsOptional()
+  @IsBoolean()
   @ApiPropertyOptional({ type: Boolean })
   hasPropertyInput?: boolean
 
@@ -166,19 +182,10 @@ export class FieldSettings {
   familyType?: string
 
   @IsOptional()
-  @IsBoolean()
-  @ApiPropertyOptional({ type: Boolean })
-  showBiologicalChildren?: boolean
-
-  @IsOptional()
-  @IsBoolean()
-  @ApiPropertyOptional({ type: Boolean })
-  showChildrenInCustody?: boolean
-
-  @IsOptional()
-  @IsBoolean()
-  @ApiPropertyOptional({ type: Boolean })
-  hasDescription?: boolean
+  @ValidateNested()
+  @Type(() => LanguageType)
+  @ApiPropertyOptional({ type: LanguageType })
+  subLabel?: LanguageType
 
   @IsOptional()
   @IsBoolean()

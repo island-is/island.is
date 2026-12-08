@@ -78,6 +78,14 @@ export class Screen extends Model<Screen> {
   })
   shouldValidate!: boolean
 
+  @Column({
+    type: DataType.JSONB,
+    allowNull: false,
+    defaultValue: [],
+    field: 'input_field_ids',
+  })
+  inputFieldIds!: string[]
+
   @HasMany(() => Field)
   fields!: Field[]
 

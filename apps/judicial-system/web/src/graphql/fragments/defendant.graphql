@@ -18,6 +18,9 @@ fragment DefendantFields on Defendant {
   requestedDefenderName
   isDefenderChoiceConfirmed
   caseFilesSharedWithDefender
+  requestedAppealDefenderChoice
+  requestedAppealDefenderNationalId
+  requestedAppealDefenderName
   appealDefenderName
   appealDefenderNationalId
   appealDefenderEmail
@@ -34,9 +37,25 @@ fragment DefendantFields on Defendant {
   isAlternativeService
   alternativeServiceDescription
   indictmentReviewDecision
+  appealVerdictReviewDecision
   policeCaseNumbers
   indictmentCancelledOrDismissedState {
     type
     time
+  }
+  appealVerdicts {
+    id
+    defendantId
+    serviceRequirement
+    serviceStatus
+    serviceDate
+    sentToServiceDate
+    serviceDecisionConfirmedDate
+    externalPoliceDocumentId
+    appealDecision
+    serviceInformationForDefendant
+    servedBy
+    comment
+    isAcquittedByPublicProsecutionOffice
   }
 }

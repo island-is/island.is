@@ -34,6 +34,9 @@ export class UpdateSectionDtoInput {
 
   @Field(() => Boolean, { nullable: true })
   shouldValidate?: boolean
+
+  @Field(() => [String], { nullable: true })
+  inputFieldIds?: string[]
 }
 
 @InputType('FormSystemUpdateScreenInput')
@@ -103,6 +106,9 @@ export class ScreenInput {
 
   @Field(() => Boolean, { nullable: true })
   shouldValidate?: boolean
+
+  @Field(() => [String], { nullable: true })
+  inputFieldIds?: string[]
 
   @Field(() => ValidationErrorInput, { nullable: true })
   screenError?: ValidationErrorInput

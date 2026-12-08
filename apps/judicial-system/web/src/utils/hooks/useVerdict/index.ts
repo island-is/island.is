@@ -14,6 +14,7 @@ import { useCreateVerdictsMutation } from './createVerdicts.generated'
 import { useDeliverCaseVerdictMutation } from './deliverCaseVerdict.generated'
 import { useLimitedAccessAcceptVerdictMutation } from './limitedAccessAcceptVerdict.generated'
 import { useUpdateVerdictMutation } from './updateVerdict.generated'
+import { isVerdictServiceStatusFetchedFromPolice } from './useVerdict.logic'
 import { useVerdictQuery } from './verdict.generated'
 
 const useVerdict = (currentVerdict?: Verdict) => {
@@ -116,10 +117,7 @@ const useVerdict = (currentVerdict?: Verdict) => {
     [updateDefendantVerdictState, updateVerdict],
   )
 
-  const skip =
-    !currentVerdict ||
-    !currentVerdict.externalPoliceDocumentId ||
-    Boolean(currentVerdict.serviceStatus)
+  const skip = !isVerdictServiceStatusFetchedFromPolice(currentVerdict)
   const {
     data,
     loading: verdictLoading,

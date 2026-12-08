@@ -1,5 +1,5 @@
 import { FormSystemField } from '@island.is/api/schema'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { ReactNode } from 'react'
 import { MessageWithLink } from './MessageWithLink'
 
@@ -26,16 +26,20 @@ jest.mock('@island.is/island-ui/core', () => ({
       {children}
     </p>
   ),
-  Button: ({ children }: { children: ReactNode }) => (
-    <button>{children}</button>
-  ),
+  Button: ({
+    children,
+    onClick,
+  }: {
+    children: ReactNode
+    onClick?: () => void
+  }) => <button onClick={onClick}>{children}</button>,
 }))
 
 const renderMessage = (description: string) => {
   const item: FormSystemField = {
     id: 'message',
     name: { is: 'Message', en: 'Message' },
-    description: {
+    informationText: {
       is: description,
       en: 'English <strong>description</strong>',
     },
@@ -107,4 +111,28 @@ it('removes scripts, unsupported elements, and all attributes', () => {
   expect(screen.getByText('Safe').attributes).toHaveLength(0)
   expect(screen.getByText('emphasis').attributes).toHaveLength(0)
   expect(container.textContent).toContain('text')
+})
+
+it('opens the custom-labeled button with shared HTTPS URL formatting', () => {
+  const open = jest.spyOn(window, 'open').mockReturnValue(null)
+  try {
+    mockLang = 'en'
+    render(
+      <MessageWithLink
+        item={{
+          id: 'message',
+          name: { is: 'Message', en: 'Message' },
+          fieldSettings: {
+            hasLink: true,
+            url: 'example.org/info',
+            buttonText: { is: 'Lesa meira', en: 'Read more' },
+          },
+        }}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Read more' }))
+    expect(open).toHaveBeenCalledWith('https://example.org/info', '_blank')
+  } finally {
+    open.mockRestore()
+  }
 })

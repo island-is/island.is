@@ -7,10 +7,19 @@ import {
 } from '@apollo/client'
 import {
   FormSystemField,
+  FormSystemForm,
   FormSystemScreen,
   FormSystemSection,
 } from '@island.is/api/schema'
 import { ActiveItem } from './interfaces'
+import { UpdateFormResponse } from '@island.is/form-system/shared'
+import omit from 'lodash/omit'
+
+export interface ItemSaveQueue {
+  pending: Map<string, Promise<void>>
+  formSave?: Promise<UpdateFormResponse>
+  submissionServiceUrl: FormSystemForm['submissionServiceUrl']
+}
 
 export const updateActiveItemFn = async (
   activeItem: ActiveItem,
@@ -32,12 +41,28 @@ export const updateActiveItemFn = async (
     DefaultContext,
     ApolloCache<any>
   >,
+  saveQueue: ItemSaveQueue,
   currentActiveItem?: ActiveItem,
 ) => {
   const { type } = currentActiveItem ? currentActiveItem : activeItem
   const [updateSection] = sectionMutation
   const [updateScreen] = screenMutation
   const [updateField] = fieldMutation
+  const queueSave = async (id: string, save: () => Promise<void>) => {
+    const previousSave = saveQueue.pending.get(id)
+    const queuedSave =
+      previousSave || saveQueue.formSave
+        ? Promise.allSettled([previousSave, saveQueue.formSave]).then(save)
+        : save()
+    saveQueue.pending.set(id, queuedSave)
+    try {
+      await queuedSave
+    } finally {
+      if (saveQueue.pending.get(id) === queuedSave) {
+        saveQueue.pending.delete(id)
+      }
+    }
+  }
   try {
     if (type === 'Section') {
       const { id, name, waitingText } = currentActiveItem
@@ -55,30 +80,46 @@ export const updateActiveItemFn = async (
         },
       })
     } else if (type === 'Screen') {
-      const { id, identifier, name, multiMax, isMulti, shouldValidate } =
-        currentActiveItem
-          ? (currentActiveItem.data as FormSystemScreen)
-          : (activeItem.data as FormSystemScreen)
-      updateScreen({
-        variables: {
-          input: {
-            id,
-            updateScreenDto: {
-              identifier,
-              name,
-              multiMax: multiMax ? multiMax : 0,
-              isMulti: isMulti ? isMulti : false,
-              shouldValidate: shouldValidate ? shouldValidate : false,
+      const {
+        id,
+        identifier,
+        name,
+        multiMax,
+        isMulti,
+        shouldValidate,
+        inputFieldIds,
+      } = currentActiveItem
+        ? (currentActiveItem.data as FormSystemScreen)
+        : (activeItem.data as FormSystemScreen)
+      await queueSave(id, async () => {
+        await updateScreen({
+          variables: {
+            input: {
+              id,
+              updateScreenDto: {
+                identifier,
+                name,
+                multiMax: multiMax ? multiMax : 0,
+                isMulti: isMulti ? isMulti : false,
+                shouldValidate:
+                  saveQueue.submissionServiceUrl !== 'zendesk' &&
+                  !!shouldValidate,
+                inputFieldIds:
+                  saveQueue.submissionServiceUrl === 'zendesk'
+                    ? []
+                    : inputFieldIds,
+              },
             },
           },
-        },
+        })
       })
     } else if (type === 'Field') {
       const {
         id,
         identifier,
         name,
-        description,
+        informationText,
+        tooltip,
         isPartOfMultiset,
         fieldSettings,
         fieldType,
@@ -87,23 +128,30 @@ export const updateActiveItemFn = async (
       } = currentActiveItem
         ? (currentActiveItem.data as FormSystemField)
         : (activeItem.data as FormSystemField)
-      updateField({
-        variables: {
-          input: {
-            id: id,
-            updateFieldDto: {
-              identifier,
-              name,
-              description,
-              isPartOfMultiset,
-              fieldSettings,
-              fieldType,
-              isRequired: isRequired ? isRequired : false,
-              isHidden: isHidden ? isHidden : false,
+      const save = async () => {
+        await updateField({
+          variables: {
+            input: {
+              id: id,
+              updateFieldDto: {
+                identifier,
+                name,
+                informationText,
+                tooltip,
+                isPartOfMultiset,
+                fieldSettings:
+                  saveQueue.submissionServiceUrl === 'zendesk' && fieldSettings
+                    ? omit(fieldSettings, ['shouldPopulate', 'inputFieldIds'])
+                    : fieldSettings,
+                fieldType,
+                isRequired: isRequired ? isRequired : false,
+                isHidden: isHidden ? isHidden : false,
+              },
             },
           },
-        },
-      })
+        })
+      }
+      await queueSave(id, save)
     }
   } catch (e) {
     if (e.GraphQLError) {

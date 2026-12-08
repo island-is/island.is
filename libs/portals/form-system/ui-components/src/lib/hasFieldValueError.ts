@@ -10,6 +10,13 @@ export const hasFieldValueError = (
   valueIndex = 0,
 ): boolean => {
   const { fieldType } = field
+  if (
+    fieldType === FieldTypesEnum.FAMILY &&
+    field.fieldSettings?.familyType === FamilyTypes.CHILD
+  ) {
+    return !field.values?.some((value) => value?.json?.nationalId)
+  }
+
   const value = field?.values?.[valueIndex]?.json as FormSystemValue
   if (!value) return true
 
@@ -40,6 +47,9 @@ export const hasFieldValueError = (
       if (!field.fieldSettings?.assetType) return false
       return !validateAssetFields(value, field.fieldSettings?.assetType)
     case FieldTypesEnum.RADIO_BUTTONS:
+      return field.fieldSettings?.shouldPopulate
+        ? !value.value?.trim()
+        : !value.label?.is
     case FieldTypesEnum.DROPDOWN_LIST:
       return !value?.label?.is
     case FieldTypesEnum.DATE_PICKER:

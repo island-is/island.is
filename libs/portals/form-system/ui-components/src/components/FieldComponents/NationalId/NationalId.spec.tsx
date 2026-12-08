@@ -37,6 +37,7 @@ jest.mock('@island.is/island-ui/core', () => ({
     readOnly,
     hasError,
     errorMessage,
+    tooltip,
   }: {
     label: string
     name: string
@@ -46,6 +47,7 @@ jest.mock('@island.is/island-ui/core', () => ({
     readOnly: boolean
     hasError: boolean
     errorMessage: string
+    tooltip?: string
   }) => (
     <label>
       {label}
@@ -55,6 +57,7 @@ jest.mock('@island.is/island-ui/core', () => ({
         onChange={onChange}
         onBlur={onBlur}
         readOnly={readOnly}
+        title={tooltip}
       />
       {hasError && errorMessage && <span role="alert">{errorMessage}</span>}
     </label>
@@ -73,6 +76,8 @@ const renderField = (
   showAddress = false,
   mode: 'onBlur' | 'onSubmit' = 'onBlur',
   isPreview = false,
+  tooltip?: FormSystemField['tooltip'],
+  values = item.values,
 ) => {
   const dispatch = jest.fn()
   const onSubmit = jest.fn()
@@ -82,7 +87,7 @@ const renderField = (
       <FormProvider {...methods}>
         <form onSubmit={methods.handleSubmit(onSubmit)}>
           <NationalId
-            item={{ ...item, fieldSettings: { showAddress } }}
+            item={{ ...item, fieldSettings: { showAddress }, tooltip, values }}
             dispatch={dispatch}
             isPreview={isPreview}
           />
@@ -103,6 +108,52 @@ const renderField = (
   )
   return { dispatch, onSubmit }
 }
+
+it('displays a populated national ID and name without another lookup', async () => {
+  const { onSubmit } = renderField(
+    undefined,
+    false,
+    'onBlur',
+    false,
+    undefined,
+    [
+      {
+        displayMetadata: {},
+        json: { nationalId: '0101302399', name: 'Test Person' },
+      },
+    ],
+  )
+  expect(screen.getByDisplayValue('010130-2399')).toBeTruthy()
+  expect(screen.getByDisplayValue('Test Person')).toBeTruthy()
+  expect(screen.queryByTestId('loading-dots')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+})
+
+it.each([
+  { is: '  National ID help  ', en: 'English help' },
+  { is: ' \n ', en: 'English help' },
+  { is: '', en: 'English help' },
+  undefined,
+])(
+  'shows only the current language tooltip on the national ID input: %j',
+  (tooltip) => {
+    renderField(undefined, true, 'onBlur', false, tooltip)
+
+    expect(
+      screen
+        .getByRole('textbox', { name: 'National ID' })
+        .getAttribute('title'),
+    ).toBe(tooltip?.is?.trim() || null)
+    for (const label of [m.namePerson, m.address, m.postalCode, m.city]) {
+      expect(
+        screen
+          .getByRole('textbox', { name: label.defaultMessage })
+          .getAttribute('title'),
+      ).toBeNull()
+    }
+  },
+)
 
 it.each(
   (['onBlur', 'onSubmit'] as const).flatMap((mode) =>

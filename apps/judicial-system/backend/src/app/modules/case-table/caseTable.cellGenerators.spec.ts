@@ -1,18 +1,27 @@
 import {
   AppealCaseRulingDecision,
   AppealCaseState,
+  AppealCaseType,
   AppealCourtSessionType,
   AppealEventType,
+  AppealRulingType,
   CaseIndictmentRulingDecision,
   CaseState,
   DefendantEventType,
   IndictmentCaseReviewDecision,
+  InstitutionType,
   type User,
   UserRole,
   VerdictAppealStatus,
 } from '@island.is/judicial-system/types'
 
-import { Case } from '../repository'
+import {
+  AppealCase,
+  AppealVerdict,
+  Case,
+  Defendant,
+  Verdict,
+} from '../repository'
 import { caseTableCellGenerators } from './caseTable.cellGenerators'
 import type { CaseTableRowCase } from './caseTable.types'
 
@@ -158,23 +167,47 @@ describe('verdict appeal cell generators', () => {
   })
 
   describe('result', () => {
-    it('shows the ruling of a completed appeal', () => {
-      const cell = caseTableCellGenerators.verdictAppealResult.generate(
-        caseWithVerdictAppeal({
-          appealState: AppealCaseState.COMPLETED,
-          appealRulingDecision: AppealCaseRulingDecision.ACCEPTING,
-        }),
-        user,
-      )
+    // The column is the court of appeals' own, so the result shows from the
+    // moment the court confirms the appeal.
+    it.each([AppealCaseState.READY_TO_COMPLETE, AppealCaseState.COMPLETED])(
+      'shows the ruling of a %s appeal',
+      (appealState) => {
+        const cell = caseTableCellGenerators.verdictAppealResult.generate(
+          caseWithVerdictAppeal({
+            appealType: AppealCaseType.VERDICT,
+            appealState,
+            appealRulingDecision: AppealCaseRulingDecision.ACCEPTING,
+          }),
+          user,
+        )
 
-      expect(cell.value).toEqual({ color: 'mint', text: 'Staðfest' })
+        expect(cell.value).toEqual({ color: 'mint', text: 'Staðfest' })
+      },
+    )
+
+    // Whether the appeal is confirmed is read off its type, so the column
+    // fetches the type along with the state.
+    it('fetches the appeal type with the state and the ruling', () => {
+      expect(
+        caseTableCellGenerators.verdictAppealResult.includes?.verdictAppealCase
+          ?.attributes,
+      ).toEqual(
+        expect.arrayContaining([
+          'appealType',
+          'appealState',
+          'appealRulingDecision',
+        ]),
+      )
     })
 
     // A withdrawal ends the appeal without a ruling, and the design puts it in
     // the completed list under the result column.
     it('shows a withdrawal as the result', () => {
       const cell = caseTableCellGenerators.verdictAppealResult.generate(
-        caseWithVerdictAppeal({ appealState: AppealCaseState.WITHDRAWN }),
+        caseWithVerdictAppeal({
+          appealType: AppealCaseType.VERDICT,
+          appealState: AppealCaseState.WITHDRAWN,
+        }),
         user,
       )
 
@@ -183,7 +216,10 @@ describe('verdict appeal cell generators', () => {
 
     it('leaves the result empty while the appeal is still open', () => {
       const cell = caseTableCellGenerators.verdictAppealResult.generate(
-        caseWithVerdictAppeal({ appealState: AppealCaseState.APPEALED }),
+        caseWithVerdictAppeal({
+          appealType: AppealCaseType.VERDICT,
+          appealState: AppealCaseState.APPEALED,
+        }),
         user,
       )
 
@@ -648,8 +684,44 @@ describe('public prosecution appealed verdict cell generators', () => {
       ])
     })
 
+    // The appeal waits for the public prosecution to send it, and sorts ahead
+    // of the ones that have gone.
+    it('tags an appeal that has not been sent as new, with no session', () => {
+      const fields = { appeal: { appealState: AppealCaseState.APPEALED } }
+      const cell = caseTableCellGenerators.verdictAppealProgress.generate(
+        row(fields),
+        user,
+      )
+      const sent = caseTableCellGenerators.verdictAppealProgress.generate(
+        row({ appeal: { sentAppealSummonses: [{ id: 'summons' }] } }),
+        user,
+      )
+
+      expect(cell.value).toEqual({ color: 'purple', text: 'Nýtt' })
+      expect((cell.sortValue as string) < (sent.sortValue as string)).toBe(true)
+      expect(
+        caseTableCellGenerators.verdictAppealCourtSession.generate(
+          row(fields),
+          user,
+        ).value,
+      ).toBeUndefined()
+    })
+
+    // The defence reads the same column on its own list of verdict appeals.
+    it('tags an appeal that has not been sent as new for the defence too', () => {
+      expect(
+        caseTableCellGenerators.verdictAppealProgress.generate(
+          row({ appeal: { appealState: AppealCaseState.APPEALED } }),
+          { role: UserRole.DEFENDER } as User,
+        ).value,
+      ).toEqual({ color: 'purple', text: 'Nýtt' })
+    })
+
     it.each([
-      ['an appeal that has not been sent', { appeal: {} }],
+      [
+        'a withdrawn appeal',
+        { appeal: { appealState: AppealCaseState.WITHDRAWN } },
+      ],
       ['a verdict with no appeal case', { appeal: null }],
     ])('shows no progress and no session for %s', (_, fields) => {
       expect(
@@ -721,7 +793,7 @@ describe('public prosecution appealed verdict cell generators', () => {
       [VerdictAppealStatus.POSTPONED, 'purple', 'Frestað'],
       [VerdictAppealStatus.UNDER_ADVISEMENT, 'mint', 'Dómtekið'],
       // Nothing about the appeal changes outside the court of appeals until
-      // the appeal itself is completed.
+      // its outcome is released.
       [VerdictAppealStatus.COMPLETED, 'mint', 'Dómtekið'],
     ])(
       'tags the appeal by the status the court of appeals recorded: %s',
@@ -742,7 +814,25 @@ describe('public prosecution appealed verdict cell generators', () => {
     )
 
     it.each([undefined, VerdictAppealStatus.COMPLETED])(
-      'tags the appeal as completed once the appeal itself is completed',
+      'keeps a confirmed appeal under advisement until its outcome is released (status %s)',
+      (verdictAppealStatus) => {
+        const cell = caseTableCellGenerators.verdictAppealProgress.generate(
+          row({
+            appeal: {
+              appealState: AppealCaseState.READY_TO_COMPLETE,
+              verdictAppealStatus,
+              appealCaseNumber: '526/2026',
+            },
+          }),
+          user,
+        )
+
+        expect(cell.value).toEqual({ color: 'mint', text: 'Dómtekið' })
+      },
+    )
+
+    it.each([undefined, VerdictAppealStatus.COMPLETED])(
+      'shows a completed appeal as completed (status %s)',
       (verdictAppealStatus) => {
         const cell = caseTableCellGenerators.verdictAppealProgress.generate(
           row({
@@ -756,6 +846,71 @@ describe('public prosecution appealed verdict cell generators', () => {
         )
 
         expect(cell.value).toEqual({ color: 'darkerBlue', text: 'Lokið' })
+      },
+    )
+
+    // Outside the court a confirmed appeal reads as one under advisement,
+    // whatever status the court records on it afterwards.
+    it.each([
+      VerdictAppealStatus.COMPLETED,
+      VerdictAppealStatus.COURT_SESSION_SCHEDULED,
+      VerdictAppealStatus.POSTPONED,
+    ])(
+      'shows the same session and progress for a confirmed appeal recorded as %s as for one under advisement',
+      (verdictAppealStatus) => {
+        const courtSessions = [
+          {
+            sessionType: AppealCourtSessionType.MAIN_HEARING,
+            sessionDate: daysFromNow(3),
+          },
+        ]
+        const underAdvisement =
+          caseTableCellGenerators.verdictAppealCourtSession.generate(
+            row({
+              appeal: {
+                appealState: AppealCaseState.APPEALED,
+                verdictAppealStatus: VerdictAppealStatus.UNDER_ADVISEMENT,
+                courtSessions,
+              },
+            }),
+            user,
+          )
+        const confirmed =
+          caseTableCellGenerators.verdictAppealCourtSession.generate(
+            row({
+              appeal: {
+                appealState: AppealCaseState.READY_TO_COMPLETE,
+                verdictAppealStatus,
+                courtSessions,
+              },
+            }),
+            user,
+          )
+
+        expect(confirmed).toEqual(underAdvisement)
+        expect(confirmed.value).toBeUndefined()
+
+        const progress = (appeal: Record<string, unknown>) =>
+          caseTableCellGenerators.verdictAppealProgress.generate(
+            row({ appeal }),
+            user,
+          )
+
+        expect(
+          progress({
+            appealState: AppealCaseState.READY_TO_COMPLETE,
+            verdictAppealStatus,
+            appealCaseNumber: '526/2026',
+            courtSessions,
+          }),
+        ).toEqual(
+          progress({
+            appealState: AppealCaseState.APPEALED,
+            verdictAppealStatus: VerdictAppealStatus.UNDER_ADVISEMENT,
+            appealCaseNumber: '526/2026',
+            courtSessions,
+          }),
+        )
       },
     )
 
@@ -866,6 +1021,280 @@ describe('public prosecution appealed verdict cell generators', () => {
       )
 
       expect(cell.value).toBeUndefined()
+    })
+  })
+})
+
+describe('verdict appeals ready to complete cell generators', () => {
+  const user = { role: UserRole.COURT_OF_APPEALS_JUDGE } as User
+
+  const rowWithAppeal = (appeal: unknown): CaseTableRowCase =>
+    ({ appeal } as CaseTableRowCase)
+
+  describe('ruling date', () => {
+    // Built in local time, which is what the cell formats in.
+    it('shows the date of a ruling recorded at midnight', () => {
+      const rulingDate = new Date(2026, 10, 3)
+
+      const cell = caseTableCellGenerators.verdictAppealRulingDate.generate(
+        rowWithAppeal({ appealRulingDate: rulingDate }),
+        user,
+      )
+
+      expect(cell.value).toEqual({ str: '3.11.2026' })
+      expect(cell.sortValue).toBe(rulingDate.toISOString())
+    })
+
+    it('shows the date only when the stored value carries a time', () => {
+      const rulingDate = new Date(2026, 10, 3, 14, 5)
+
+      const cell = caseTableCellGenerators.verdictAppealRulingDate.generate(
+        rowWithAppeal({ appealRulingDate: rulingDate }),
+        user,
+      )
+
+      expect(cell.value).toEqual({ str: '3.11.2026' })
+      expect(cell.sortValue).toBe(rulingDate.toISOString())
+    })
+
+    // The page reads the sort value back as a date to warn about a ruling
+    // date that has not come, so it must be one it can parse.
+    it('sorts by a date-time that parses back to the ruling date', () => {
+      const rulingDate = new Date(2026, 10, 3, 9, 30)
+
+      const cell = caseTableCellGenerators.verdictAppealRulingDate.generate(
+        rowWithAppeal({ appealRulingDate: rulingDate }),
+        user,
+      )
+
+      expect(new Date(cell.sortValue ?? '').getTime()).toBe(
+        rulingDate.getTime(),
+      )
+    })
+
+    it('sorts later dates after earlier ones', () => {
+      const sortValue = (rulingDate: Date) =>
+        caseTableCellGenerators.verdictAppealRulingDate.generate(
+          rowWithAppeal({ appealRulingDate: rulingDate }),
+          user,
+        ).sortValue ?? ''
+
+      expect(
+        sortValue(new Date(2026, 8, 30)) < sortValue(new Date(2026, 9, 1)),
+      ).toBe(true)
+    })
+
+    it('leaves the cell empty without a ruling date', () => {
+      const cell = caseTableCellGenerators.verdictAppealRulingDate.generate(
+        rowWithAppeal({}),
+        user,
+      )
+
+      expect(cell).toEqual({ value: undefined, sortValue: undefined })
+    })
+
+    it('reads the ruling date of the verdict appeal', () => {
+      expect(caseTableCellGenerators.verdictAppealRulingDate.includes).toEqual({
+        verdictAppealCase: { attributes: ['appealRulingDate'] },
+      })
+    })
+  })
+
+  describe('ruling type', () => {
+    it('tags a judgment as a confirmed verdict', () => {
+      const cell = caseTableCellGenerators.verdictAppealRulingType.generate(
+        rowWithAppeal({ appealRulingType: AppealRulingType.VERDICT }),
+        user,
+      )
+
+      expect(cell.value).toEqual({ color: 'mint', text: 'Dómur staðfestur' })
+    })
+
+    it('tags a ruling as a confirmed ruling', () => {
+      const cell = caseTableCellGenerators.verdictAppealRulingType.generate(
+        rowWithAppeal({ appealRulingType: AppealRulingType.RULING }),
+        user,
+      )
+
+      expect(cell.value).toEqual({
+        color: 'blueberry',
+        text: 'Úrskurður staðfestur',
+      })
+    })
+
+    it('leaves the cell empty without a ruling type', () => {
+      const cell = caseTableCellGenerators.verdictAppealRulingType.generate(
+        rowWithAppeal({}),
+        user,
+      )
+
+      expect(cell.value).toBeUndefined()
+    })
+
+    it('reads the ruling type of the verdict appeal', () => {
+      expect(caseTableCellGenerators.verdictAppealRulingType.includes).toEqual({
+        verdictAppealCase: { attributes: ['appealRulingType'] },
+      })
+    })
+  })
+})
+
+describe('ruling type cell generator', () => {
+  const officeUser = {
+    role: UserRole.PUBLIC_PROSECUTOR_STAFF,
+    institution: { type: InstitutionType.PUBLIC_PROSECUTORS_OFFICE },
+  } as User
+  const prosecutor = {
+    role: UserRole.PROSECUTOR,
+    institution: { type: InstitutionType.POLICE_PROSECUTORS_OFFICE },
+  } as User
+
+  const defendantId = 'defendant_1'
+  const acquittal = { color: 'mint', text: 'Sýknudómur' }
+  const judgment = { color: 'darkerBlue', text: 'Dómur' }
+
+  const completedAppeal = {
+    appealState: AppealCaseState.COMPLETED,
+    appealEventLogs: [
+      {
+        defendantId,
+        eventType: AppealEventType.APPEALED,
+        userRole: UserRole.DEFENDER,
+        created: new Date('2026-01-01'),
+      },
+    ],
+  } as AppealCase
+
+  const row = ({
+    verdict,
+    appealVerdict,
+    completedVerdictAppeal,
+  }: {
+    verdict?: Partial<Verdict>
+    appealVerdict?: Partial<AppealVerdict>
+    completedVerdictAppeal?: AppealCase
+  }) =>
+    ({
+      indictmentRulingDecision: CaseIndictmentRulingDecision.RULING,
+      defendants: [
+        {
+          id: defendantId,
+          verdicts: verdict ? [verdict] : [],
+          appealVerdicts: appealVerdict ? [appealVerdict] : [],
+        } as Defendant,
+      ],
+      completedVerdictAppeal,
+    } as CaseTableRowCase)
+
+  const generate = (c: CaseTableRowCase, user: User = officeUser) =>
+    caseTableCellGenerators.rulingType.generate(c, user).value
+
+  it('tags an acquittal recorded on the district court verdict', () => {
+    expect(
+      generate(
+        row({ verdict: { isAcquittedByPublicProsecutionOffice: true } }),
+      ),
+    ).toEqual(acquittal)
+  })
+
+  it('tags an acquittal recorded on the court of appeals verdict', () => {
+    expect(
+      generate(
+        row({
+          verdict: { isAcquittedByPublicProsecutionOffice: false },
+          appealVerdict: { isAcquittedByPublicProsecutionOffice: true },
+          completedVerdictAppeal: completedAppeal,
+        }),
+      ),
+    ).toEqual(acquittal)
+  })
+
+  it('ignores the district court acquittal once the court of appeals verdict counts', () => {
+    expect(
+      generate(
+        row({
+          verdict: { isAcquittedByPublicProsecutionOffice: true },
+          appealVerdict: { isAcquittedByPublicProsecutionOffice: false },
+          completedVerdictAppeal: completedAppeal,
+        }),
+      ),
+    ).toEqual(judgment)
+  })
+
+  it('ignores the district court acquittal when no court of appeals verdict is recorded yet', () => {
+    expect(
+      generate(
+        row({
+          verdict: { isAcquittedByPublicProsecutionOffice: true },
+          completedVerdictAppeal: completedAppeal,
+        }),
+      ),
+    ).toEqual(judgment)
+  })
+
+  it('reads the district court verdict for a defendant who is not party to the appeal', () => {
+    expect(
+      generate(
+        row({
+          verdict: { isAcquittedByPublicProsecutionOffice: true },
+          completedVerdictAppeal: {
+            ...completedAppeal,
+            appealEventLogs: [
+              {
+                defendantId: 'defendant_2',
+                eventType: AppealEventType.APPEALED,
+                userRole: UserRole.DEFENDER,
+                created: new Date('2026-01-01'),
+              },
+            ],
+          } as AppealCase,
+        }),
+      ),
+    ).toEqual(acquittal)
+  })
+
+  it('shows no acquittal tag to other users', () => {
+    expect(
+      generate(
+        row({ verdict: { isAcquittedByPublicProsecutionOffice: true } }),
+        prosecutor,
+      ),
+    ).toEqual(judgment)
+    expect(
+      generate(
+        row({
+          appealVerdict: { isAcquittedByPublicProsecutionOffice: true },
+          completedVerdictAppeal: completedAppeal,
+        }),
+        prosecutor,
+      ),
+    ).toEqual(judgment)
+  })
+
+  it('fetches what the verdict that counts needs', () => {
+    expect(caseTableCellGenerators.rulingType.includes).toEqual({
+      defendants: {
+        attributes: [],
+        includes: {
+          verdicts: {
+            attributes: [
+              'isDefaultJudgement',
+              'isAcquittedByPublicProsecutionOffice',
+            ],
+          },
+          appealVerdicts: {
+            attributes: ['isAcquittedByPublicProsecutionOffice'],
+          },
+        },
+      },
+      verdictAppealCase: {
+        attributes: ['appealState'],
+        includes: {
+          appealEventLogs: {
+            attributes: ['eventType', 'defendantId', 'userRole', 'created'],
+          },
+        },
+      },
     })
   })
 })

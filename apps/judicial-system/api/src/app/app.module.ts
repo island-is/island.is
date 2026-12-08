@@ -21,6 +21,7 @@ import {
 import {
   AppealCaseModule,
   AppealSummonsModule,
+  AppealVerdictModule,
   AuthModule,
   authModuleConfig,
   BackendModule,
@@ -78,6 +79,7 @@ const autoSchemaFile = production
     DefenderModule,
     SubpoenaModule,
     AppealSummonsModule,
+    AppealVerdictModule,
     IndictmentCountModule,
     CourtSessionModule,
     FileModule,
@@ -87,6 +89,7 @@ const autoSchemaFile = production
     EventLogModule,
     VictimModule,
     VerdictModule,
+    AppealVerdictModule,
     CaseTableModule,
     MessageSuspensionModule,
     ServiceInterruptionBannerModule,

@@ -4,6 +4,7 @@ import {
   AppealCaseRulingDecision,
   AppealCaseState,
   AppealCaseTransition,
+  AppealCaseType,
   CaseDecision,
   CaseState,
   isRestrictionCase,
@@ -27,8 +28,16 @@ type AppealTransition = (
   appealCase: AppealCase,
 ) => AppealTransitionResult
 
+// A verdict appeal takes its own route: it is never received nor reopened.
+// The court of appeals confirms how it ended from the state it is filed in
+// (APPEALED -> READY_TO_COMPLETE), goes back when the court changes what it
+// confirmed (READY_TO_COMPLETE -> APPEALED), and it is completed when the
+// outcome is released (READY_TO_COMPLETE -> COMPLETED). Each rule therefore names the
+// states it applies from for a verdict appeal separately; an empty list refuses
+// the transition for that kind of appeal altogether.
 interface AppealCaseRule {
   fromAppealStates: AppealCaseState[]
+  fromVerdictAppealStates: AppealCaseState[]
   transition: AppealTransition
 }
 
@@ -38,6 +47,7 @@ const appealCaseStateMachine: Map<AppealCaseTransition, AppealCaseRule> =
       AppealCaseTransition.RECEIVE_APPEAL,
       {
         fromAppealStates: [AppealCaseState.APPEALED],
+        fromVerdictAppealStates: [],
         transition: (): AppealTransitionResult => ({
           caseUpdate: {},
           appealCaseUpdate: {
@@ -48,9 +58,35 @@ const appealCaseStateMachine: Map<AppealCaseTransition, AppealCaseRule> =
       },
     ],
     [
+      AppealCaseTransition.MARK_APPEAL_READY_TO_COMPLETE,
+      {
+        fromAppealStates: [],
+        fromVerdictAppealStates: [AppealCaseState.APPEALED],
+        // The date the court entered for the appeal's end is kept.
+        transition: (): AppealTransitionResult => ({
+          caseUpdate: {},
+          appealCaseUpdate: { appealState: AppealCaseState.READY_TO_COMPLETE },
+        }),
+      },
+    ],
+    [
+      AppealCaseTransition.UNMARK_APPEAL_READY_TO_COMPLETE,
+      {
+        fromAppealStates: [],
+        fromVerdictAppealStates: [AppealCaseState.READY_TO_COMPLETE],
+        // The court changed what it confirmed, so it has to confirm the
+        // appeal again. Everything it recorded is kept.
+        transition: (): AppealTransitionResult => ({
+          caseUpdate: {},
+          appealCaseUpdate: { appealState: AppealCaseState.APPEALED },
+        }),
+      },
+    ],
+    [
       AppealCaseTransition.COMPLETE_APPEAL,
       {
         fromAppealStates: [AppealCaseState.RECEIVED, AppealCaseState.WITHDRAWN],
+        fromVerdictAppealStates: [AppealCaseState.READY_TO_COMPLETE],
         transition: (
           theCase: Case,
           appealCase: AppealCase,
@@ -83,6 +119,20 @@ const appealCaseStateMachine: Map<AppealCaseTransition, AppealCaseRule> =
             }
           }
 
+          // The court of appeals enters the date a verdict appeal ended
+          // itself, so it is kept, and the release is dated on its own; any
+          // other appeal is dated by its completion, also when it is completed
+          // again after being reopened.
+          if (appealCase.appealType === AppealCaseType.VERDICT) {
+            return {
+              caseUpdate,
+              appealCaseUpdate: {
+                appealState: AppealCaseState.COMPLETED,
+                appealCompletedDate: nowFactory(),
+              },
+            }
+          }
+
           return {
             caseUpdate,
             appealCaseUpdate: {
@@ -97,6 +147,7 @@ const appealCaseStateMachine: Map<AppealCaseTransition, AppealCaseRule> =
       AppealCaseTransition.REOPEN_APPEAL,
       {
         fromAppealStates: [AppealCaseState.COMPLETED],
+        fromVerdictAppealStates: [],
         transition: (): AppealTransitionResult => ({
           caseUpdate: {},
           appealCaseUpdate: { appealState: AppealCaseState.RECEIVED },
@@ -107,6 +158,10 @@ const appealCaseStateMachine: Map<AppealCaseTransition, AppealCaseRule> =
       AppealCaseTransition.WITHDRAW_APPEAL,
       {
         fromAppealStates: [AppealCaseState.APPEALED, AppealCaseState.RECEIVED],
+        fromVerdictAppealStates: [
+          AppealCaseState.APPEALED,
+          AppealCaseState.RECEIVED,
+        ],
         transition: (
           _: Case,
           appealCase: AppealCase,
@@ -148,12 +203,16 @@ export const transitionAppealCase = (
     )
   }
 
-  if (
-    !currentAppealState ||
-    !rule.fromAppealStates.includes(currentAppealState)
-  ) {
+  const isVerdictAppeal = appealCase.appealType === AppealCaseType.VERDICT
+  const fromAppealStates = isVerdictAppeal
+    ? rule.fromVerdictAppealStates
+    : rule.fromAppealStates
+
+  if (!currentAppealState || !fromAppealStates.includes(currentAppealState)) {
     throw new ForbiddenException(
-      `The appeal transition ${transition} cannot be applied to an appeal case in state ${currentAppealState}`,
+      `The appeal transition ${transition} cannot be applied to ${
+        isVerdictAppeal ? 'a verdict appeal' : 'an appeal case'
+      } in state ${currentAppealState}`,
     )
   }
 

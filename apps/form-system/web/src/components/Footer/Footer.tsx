@@ -1,6 +1,7 @@
 import { useLazyQuery, useMutation } from '@apollo/client'
 import {
   FormSystemField,
+  FormSystemScreen,
   FormSystemSection,
   PaymentCatalogItem,
 } from '@island.is/api/schema'
@@ -63,45 +64,55 @@ const paymentCatalogError = {
   },
 }
 
-const stripFieldListsFromSections = (
-  sections: FormSystemSection[],
-): FormSystemSection[] =>
+const toScreenInput = (
+  screen: FormSystemScreen,
+  stripLists = false,
+): FormSystemScreen => ({
+  ...screen,
+  fields: screen.fields?.map(
+    (field) =>
+      field && {
+        ...field,
+        ...(stripLists && { list: undefined }),
+        values: field.values?.map((value) => {
+          if (!value) return null
+          const { displayMetadata, ...input } = value
+          return input
+        }),
+      },
+  ),
+})
+
+const toSectionInputs = (sections: FormSystemSection[]): FormSystemSection[] =>
   sections.map((section) => ({
     ...section,
     screens: section.screens?.map((screen) =>
-      screen
-        ? {
-            ...screen,
-            fields: screen.fields?.map((field) => {
-              if (!field) return field
-
-              return {
-                ...field,
-                list: undefined,
-              }
-            }),
-          }
-        : screen,
+      screen ? toScreenInput(screen, true) : screen,
     ),
   }))
 
 interface Props {
   externalDataAgreement: boolean
   isValidateEligibilityError: boolean
+  isPopulating?: boolean
+  hasPopulationError?: boolean
   onConfirmPremises?: () => Promise<boolean>
 }
 
 export const Footer = ({
   externalDataAgreement,
   isValidateEligibilityError,
+  isPopulating = false,
+  hasPopulationError = false,
   onConfirmPremises,
 }: Props) => {
   const { state, dispatch } = useApplicationContext()
-  const { formatMessage } = useLocale()
-  const { trigger, getFieldState } = useFormContext()
+  const { formatMessage, lang } = useLocale()
+  const { trigger } = useFormContext()
   const { currentSection } = state
   const currentSectionType = currentSection?.data?.sectionType
   const isUploading = (state.pendingUploads ?? 0) > 0
+  const isFieldLoading = (state.loadingFieldIds?.length ?? 0) > 0
 
   const submitScreen = useMutation(SAVE_SCREEN)
   const updateDependencies = useMutation(UPDATE_APPLICATION_SETTINGS)
@@ -205,9 +216,7 @@ export const Footer = ({
               screenId: state.currentScreen?.data?.id,
               sectionId: state.currentSection.data.id,
               increment,
-              sections: stripFieldListsFromSections(
-                removeTypename(state.sections),
-              ),
+              sections: toSectionInputs(removeTypename(state.sections)),
             },
           },
         },
@@ -234,15 +243,6 @@ export const Footer = ({
 
     const allowProceed = Boolean(state.application.allowProceedOnValidationFail)
     const isParties = currentSectionType === SectionTypes.PARTIES
-    const hasInvalidNumber = state.currentScreen?.data?.fields?.some(
-      (field) =>
-        field?.fieldType === FieldTypesEnum.NUMBERBOX &&
-        field.isHidden !== true &&
-        field.id != null &&
-        getFieldState(field.id).invalid,
-    )
-
-    if (hasInvalidNumber) return
     if (!isValid && (isParties || !allowProceed)) return
     if ((state.errors?.length ?? 0) > 0) return
 
@@ -352,6 +352,7 @@ export const Footer = ({
             createChargeRequestDto: {
               performingOrganizationID,
               chargeItems,
+              locale: lang,
             },
           },
         },
@@ -379,7 +380,9 @@ export const Footer = ({
               slug: state.application.slug,
               isTest: state.application.isTest,
               command: NotificationCommands.VALIDATE,
-              screenDto: removeTypename(state.currentScreen.data),
+              screenDto: toScreenInput(
+                removeTypename(state.currentScreen.data),
+              ),
             },
           },
         })
@@ -419,7 +422,7 @@ export const Footer = ({
       if (!updatedDependencies) return
 
       const { data } = await submitApplication({
-        variables: { input: { id: state.application.id } },
+        variables: { input: { id: state.application.id, locale: lang } },
       })
       if (data?.submitFormSystemApplication?.submissionFailed) {
         dispatch({
@@ -452,7 +455,14 @@ export const Footer = ({
   }
 
   const handleIncrement = async () => {
-    if (isPaymentLoading || isUploading) return
+    if (
+      isPaymentLoading ||
+      isUploading ||
+      isFieldLoading ||
+      isPopulating ||
+      hasPopulationError
+    )
+      return
     if (isCompletedSection) {
       window.open('/minarsidur', '_blank', 'noopener,noreferrer')
       return
@@ -467,7 +477,7 @@ export const Footer = ({
   }
 
   const handleDecrement = async () => {
-    if (isUploading) return
+    if (isUploading || isPopulating) return
     if (dispatch({ type: 'START_NAVIGATION' }) === false) return
 
     try {
@@ -503,6 +513,9 @@ export const Footer = ({
               onClick={handleIncrement}
               disabled={
                 isUploading ||
+                isFieldLoading ||
+                isPopulating ||
+                hasPopulationError ||
                 state.isNavigating ||
                 !enableContinueButton ||
                 isValidateEligibilityError ||
@@ -525,6 +538,7 @@ export const Footer = ({
                 onClick={handleDecrement}
                 disabled={
                   isUploading ||
+                  isPopulating ||
                   state.isNavigating ||
                   submitLoading ||
                   notifyLoading ||
