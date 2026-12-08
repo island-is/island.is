@@ -220,17 +220,13 @@ describe('EmploymentCertificateClientConfig', () => {
     })
   })
 
-  it('ignores the direct URL in deployed environments', () => {
+  it('reads the direct URL in deployed environments', () => {
     expect(
       load({
         NODE_ENV: 'production',
         FJS_EMPLOYMENT_CERTIFICATE_DIRECT_URL: 'https://api.test',
-        XROAD_FJS_EMPLOYMENT_CERTIFICATE_PATH: 'IS/GOV/1/Test/test-v1',
       }),
-    ).toMatchObject({
-      directBaseUrl: undefined,
-      xRoadServicePath: 'IS/GOV/1/Test/test-v1',
-    })
+    ).toMatchObject({ directBaseUrl: 'https://api.test' })
   })
 
   it.each(['abc', '-5', '0', ''])(

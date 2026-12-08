@@ -56,12 +56,12 @@ All endpoints can also answer `400`, `401` and `500`.
 
 Every variable is optional. The module only needs the standard X-Road base configuration (`XROAD_BASE_PATH`, `XROAD_CLIENT_ID`), which apps that use X-Road already have, so loading it never stops an app from starting.
 
-| Variable                                   | Use                                                                                                                                      |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `XROAD_FJS_EMPLOYMENT_CERTIFICATE_PATH`    | X-Road service path. The service isn't registered in X-Road yet, so there is no default.                                                 |
-| `FJS_EMPLOYMENT_CERTIFICATE_DIRECT_URL`    | Base URL of the API for calling it directly, without X-Road. Local development only; ignored when `NODE_ENV` is `production`.            |
-| `XROAD_FJS_EMPLOYMENT_CERTIFICATE_SCOPE`   | Comma-separated IAS scopes the person's token is exchanged for. Default `@fjs.is/starfsvottord`, which Fjársýsla ríkisins' API requires. |
-| `XROAD_FJS_EMPLOYMENT_CERTIFICATE_TIMEOUT` | Request timeout in milliseconds. Default `20000`.                                                                                        |
+| Variable                                   | Use                                                                                                                                                                                     |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `XROAD_FJS_EMPLOYMENT_CERTIFICATE_PATH`    | X-Road service path. The service isn't registered in X-Road yet, so there is no default.                                                                                                |
+| `FJS_EMPLOYMENT_CERTIFICATE_DIRECT_URL`    | Base URL of the API for calling it directly, without X-Road. Temporary, until the X-Road service exists: set in local development and, for a feature deployment, from a dev SSM secret. |
+| `XROAD_FJS_EMPLOYMENT_CERTIFICATE_SCOPE`   | Comma-separated IAS scopes the person's token is exchanged for. Default `@fjs.is/starfsvottord`, which Fjársýsla ríkisins' API requires.                                                |
+| `XROAD_FJS_EMPLOYMENT_CERTIFICATE_TIMEOUT` | Request timeout in milliseconds. Default `20000`.                                                                                                                                       |
 
 The direct URL wins over the X-Road path. The base URL of the test API isn't in this repository; ask the team that maintains the application.
 
@@ -70,6 +70,7 @@ The direct URL wins over the X-Road path. The base URL of the test API isn't in 
 - Give `XROAD_FJS_EMPLOYMENT_CERTIFICATE_PATH` a dev default in `src/lib/employment-certificate.config.ts`.
 - Add the per-environment paths to the infrastructure of the apps that use the client, and run `yarn charts`.
 - Switch `update-openapi-document` in `project.json` to fetch the spec through X-Road, as other clients do.
+- Remove the direct URL: the `FJS_EMPLOYMENT_CERTIFICATE_DIRECT_URL` secret mapping in `apps/application-system/api/infra/application-system-api.ts` (then `yarn charts`) and, unless local runs still need it, the setting itself.
 
 ## Usage
 

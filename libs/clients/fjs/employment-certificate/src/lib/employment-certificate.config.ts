@@ -33,12 +33,10 @@ export const EmploymentCertificateClientConfig = defineConfig<
   load: (env) => ({
     // No dev fallback: the X-Road service isn't registered yet.
     xRoadServicePath: env.optional('XROAD_FJS_EMPLOYMENT_CERTIFICATE_PATH'),
-    // Calls the API directly instead of through X-Road. Local development
-    // only: deployed environments run with NODE_ENV=production and ignore it.
-    directBaseUrl:
-      process.env.NODE_ENV !== 'production'
-        ? env.optional('FJS_EMPLOYMENT_CERTIFICATE_DIRECT_URL')
-        : undefined,
+    // Calls the API directly instead of through X-Road. Temporary: set by
+    // local runs and by a feature deployment's SSM secret until the X-Road
+    // service exists.
+    directBaseUrl: env.optional('FJS_EMPLOYMENT_CERTIFICATE_DIRECT_URL'),
     // Comma separated. The user's token is always exchanged for one with
     // these scopes; Fjársýsla ríkisins' API accepts only exchanged tokens.
     tokenExchangeScope: parseScope(
