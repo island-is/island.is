@@ -19,11 +19,9 @@ import { NotificationCategorySettings } from '../NotificationCategorySettings'
 import { Problem } from '@island.is/react-spa/shared'
 import { ActorProfileEmails } from '../ActorProfileEmails/ActorProfileEmails'
 import * as styles from './ActorNotificationSettings.css'
-import {
-  UserProfileActorProfilesDocument,
-  useUserProfileActorProfilesQuery,
-} from './userProfileActorProfiles.query.generated'
+import { useActorNotificationCategorySettingsQuery } from './actorNotificationCategorySettings.query.generated'
 import { useUpdateActorNotificationCategorySettingsMutation } from './updateActorNotificationCategorySettings.mutation.generated'
+import { useUserProfileActorProfilesQuery } from './userProfileActorProfiles.query.generated'
 import {
   UserProfile,
   useUserProfile,
@@ -41,8 +39,17 @@ export const ActorNotificationSettingsV2 = () => {
   const isActionablePrioritySettingAvailable =
     isServicePortalOnlyActionablePriorityNotificationsEnabled &&
     isOnlyActionablePriorityNotificationsEnabled
-  const { data, loading, error } = useUserProfileActorProfilesQuery({
+  const { data, loading, error } = useUserProfileActorProfilesQuery()
+  const {
+    data: categoryData,
+    loading: categoryLoading,
+    error: categoryError,
+    refetch: refetchCategorySettings,
+  } = useActorNotificationCategorySettingsQuery({
     variables: { locale },
+    // Both queries read the same list. Keep category results from replacing
+    // the cached actor rows that contain the email fields.
+    fetchPolicy: 'no-cache',
   })
   const {
     data: userProfile,
@@ -50,12 +57,7 @@ export const ActorNotificationSettingsV2 = () => {
     error: userProfileError,
   } = useUserProfile()
   const [updateActorNotificationCategorySettings] =
-    useUpdateActorNotificationCategorySettingsMutation({
-      refetchQueries: [
-        { query: UserProfileActorProfilesDocument, variables: { locale } },
-      ],
-      awaitRefetchQueries: true,
-    })
+    useUpdateActorNotificationCategorySettingsMutation()
 
   const handleActionablePriorityChange = async (
     fromNationalId: string,
@@ -70,6 +72,7 @@ export const ActorNotificationSettingsV2 = () => {
           },
         },
       })
+      await refetchCategorySettings()
     } catch {
       toast.error(formatMessage(mNotifications.updateError))
     }
@@ -90,9 +93,75 @@ export const ActorNotificationSettingsV2 = () => {
           },
         },
       })
+      await refetchCategorySettings()
     } catch {
       toast.error(formatMessage(mNotifications.updateError))
     }
+  }
+
+  const categorySettingsByActor = new Map(
+    categoryData?.userProfileActorProfiles.data.map((profile) => [
+      profile.fromNationalId,
+      profile.notificationSettings,
+    ]),
+  )
+
+  const getCategoryContent = (fromNationalId: string) => {
+    if (categoryLoading) {
+      return <SkeletonLoader borderRadius="large" height={88} />
+    }
+
+    if (categoryError) {
+      return <Problem error={categoryError} size="small" />
+    }
+
+    const settings = categorySettingsByActor.get(fromNationalId)
+    const onlyActionable =
+      settings?.onlyActionablePriorityNotifications ?? false
+
+    return (
+      <>
+        {isActionablePrioritySettingAvailable && settings && (
+          <ActionableOnlySettingsCard
+            title={formatMessage(mNotifications.actionablePriorityOnlyTitle)}
+            subtitle={formatMessage(
+              mNotifications.actionablePriorityOnlyDescription,
+            )}
+            toggleLabel={formatMessage(
+              mNotifications.actionablePriorityOnlyAriaLabel,
+            )}
+            checked={onlyActionable}
+            onChange={(checked) =>
+              handleActionablePriorityChange(fromNationalId, checked)
+            }
+          />
+        )}
+        {isActionablePrioritySettingAvailable && onlyActionable ? (
+          <AlertMessage
+            type="warning"
+            title={formatMessage(
+              mNotifications.actionablePriorityOnlyAlertTitle,
+            )}
+            message={formatMessage(
+              mNotifications.actionablePriorityOnlyAlertMessage,
+            )}
+          />
+        ) : settings?.senders.length ? (
+          <NotificationCategorySettings
+            senders={settings.senders}
+            labelUse="h4"
+            onCategoryChange={(senderId, category, checked) =>
+              handleCategoryChange(fromNationalId, senderId, category, checked)
+            }
+          />
+        ) : (
+          <AlertMessage
+            type="info"
+            message={formatMessage(mNotifications.actorNoCategories)}
+          />
+        )}
+      </>
+    )
   }
 
   const getContent = () => {
@@ -157,61 +226,7 @@ export const ActorNotificationSettingsV2 = () => {
               >
                 <ActorProfileSettingsCard profile={actorProfile} />
               </Box>
-              {isActionablePrioritySettingAvailable &&
-                actorProfile.notificationSettings && (
-                  <ActionableOnlySettingsCard
-                    title={formatMessage(
-                      mNotifications.actionablePriorityOnlyTitle,
-                    )}
-                    subtitle={formatMessage(
-                      mNotifications.actionablePriorityOnlyDescription,
-                    )}
-                    toggleLabel={formatMessage(
-                      mNotifications.actionablePriorityOnlyAriaLabel,
-                    )}
-                    checked={
-                      actorProfile.notificationSettings
-                        .onlyActionablePriorityNotifications ?? false
-                    }
-                    onChange={(checked) =>
-                      handleActionablePriorityChange(
-                        actorProfile.fromNationalId,
-                        checked,
-                      )
-                    }
-                  />
-                )}
-              {isActionablePrioritySettingAvailable &&
-              actorProfile.notificationSettings
-                ?.onlyActionablePriorityNotifications ? (
-                <AlertMessage
-                  type="warning"
-                  title={formatMessage(
-                    mNotifications.actionablePriorityOnlyAlertTitle,
-                  )}
-                  message={formatMessage(
-                    mNotifications.actionablePriorityOnlyAlertMessage,
-                  )}
-                />
-              ) : actorProfile.notificationSettings?.senders.length ? (
-                <NotificationCategorySettings
-                  senders={actorProfile.notificationSettings.senders}
-                  labelUse="h4"
-                  onCategoryChange={(senderId, category, checked) =>
-                    handleCategoryChange(
-                      actorProfile.fromNationalId,
-                      senderId,
-                      category,
-                      checked,
-                    )
-                  }
-                />
-              ) : (
-                <AlertMessage
-                  type="info"
-                  message={formatMessage(mNotifications.actorNoCategories)}
-                />
-              )}
+              {getCategoryContent(actorProfile.fromNationalId)}
               {userLoading ? (
                 <SkeletonLoader borderRadius="large" height={88} />
               ) : userProfileError ? (

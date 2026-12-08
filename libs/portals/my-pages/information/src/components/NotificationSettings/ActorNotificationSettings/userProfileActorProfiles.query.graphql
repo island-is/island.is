@@ -1,4 +1,4 @@
-query UserProfileActorProfiles($locale: String = "is") {
+query UserProfileActorProfiles {
   userProfileActorProfiles {
     data {
       fromNationalId
@@ -6,21 +6,6 @@ query UserProfileActorProfiles($locale: String = "is") {
       email
       emailsId
       emailNotifications
-      notificationSettings(locale: $locale) {
-        onlyActionablePriorityNotifications
-        senders {
-          sender {
-            id
-            title
-          }
-          categories {
-            key
-            category
-            label
-            blocked
-          }
-        }
-      }
     }
   }
 }
