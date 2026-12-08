@@ -4,20 +4,18 @@ import {
   ActivityIndicator,
   Animated,
   FlatList,
-  Image,
   RefreshControl,
   View,
 } from 'react-native'
 import { useTheme } from 'styled-components/native'
 
-import illustrationSrc from '@/assets/illustrations/le-moving-s4.png'
 import {
   ListVehiclesV2Query,
   useListVehiclesV2Query,
 } from '@/graphql/types/schema'
 import { useMyPagesLinks } from '@/lib/my-pages-links'
 import { MoreInfoContainer } from '@/components/more-info-container/more-info-container'
-import { EmptyList, GeneralCardSkeleton, TopLine } from '@/ui'
+import { EmptyList, GeneralCardSkeleton, TopLine, LeMovingS4 } from '@/ui'
 import { testIDs } from '@/utils/test-ids'
 import { VehicleItem } from '../../../../../components/vehicle-item'
 import { StackScreen } from '../../../../../components/stack-screen'
@@ -142,13 +140,7 @@ export default function VehiclesScreen() {
               description={
                 <FormattedMessage id="vehicles.emptyListDescription" />
               }
-              image={
-                <Image
-                  source={illustrationSrc}
-                  style={{ width: 198, height: 146 }}
-                  resizeMode="contain"
-                />
-              }
+              image={<LeMovingS4 width={198} height={146} />}
             />
           </View>
         }
