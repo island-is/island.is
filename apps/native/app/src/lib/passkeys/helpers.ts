@@ -8,6 +8,7 @@ import {
   AuthPasskeyAuthenticationOptions,
   AuthPasskeyRegistrationOptions,
 } from '../../graphql/types/schema'
+import { base64ToBase64url } from '../../utils/base64url'
 
 export const convertRegisterResultsToBase64Url = (
   result: PasskeyCreateResult,
@@ -15,17 +16,13 @@ export const convertRegisterResultsToBase64Url = (
   return {
     ...result,
     type: 'public-key',
-    id: convertBase64StringToBase64Url(result.id),
-    rawId: convertBase64StringToBase64Url(result.rawId),
+    id: base64ToBase64url(result.id),
+    rawId: base64ToBase64url(result.rawId),
     clientExtensionResults: {},
     response: {
       ...result.response,
-      clientDataJSON: convertBase64StringToBase64Url(
-        result.response.clientDataJSON,
-      ),
-      attestationObject: convertBase64StringToBase64Url(
-        result.response.attestationObject,
-      ),
+      clientDataJSON: base64ToBase64url(result.response.clientDataJSON),
+      attestationObject: base64ToBase64url(result.response.attestationObject),
     },
   }
 }
@@ -36,18 +33,14 @@ export const convertAuthenticationResultsToBase64Url = (
   return {
     ...result,
     type: 'public-key',
-    id: convertBase64StringToBase64Url(result.id),
-    rawId: convertBase64StringToBase64Url(result.rawId),
+    id: base64ToBase64url(result.id),
+    rawId: base64ToBase64url(result.rawId),
     clientExtensionResults: {},
     response: {
       ...result.response,
-      authenticatorData: convertBase64StringToBase64Url(
-        result.response.authenticatorData,
-      ),
-      signature: convertBase64StringToBase64Url(result.response.signature),
-      clientDataJSON: convertBase64StringToBase64Url(
-        result.response.clientDataJSON,
-      ),
+      authenticatorData: base64ToBase64url(result.response.authenticatorData),
+      signature: base64ToBase64url(result.response.signature),
+      clientDataJSON: base64ToBase64url(result.response.clientDataJSON),
     },
   }
 }
@@ -104,10 +97,6 @@ export const formatRegisterOptions = (
       : undefined,
   } as PasskeyCreateRequest
   return result
-}
-
-export const convertBase64StringToBase64Url = (base64String: string) => {
-  return base64String.replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
 }
 
 const MY_PAGES_PATH = '/minarsidur'

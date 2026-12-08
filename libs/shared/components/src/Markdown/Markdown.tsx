@@ -1,3 +1,4 @@
+import type { StackProps } from '@island.is/island-ui/core'
 import { compiler } from 'markdown-to-jsx'
 import { getMarkdownOptions } from './markdownOptions'
 
@@ -8,6 +9,7 @@ interface Props {
 
 export interface OptionalOverrides {
   openLinksInNewTab?: boolean
+  space?: StackProps['space']
 }
 
 const defaultOptionalOverrides: OptionalOverrides = {

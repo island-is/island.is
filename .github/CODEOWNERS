@@ -335,6 +335,7 @@ codemagic.yaml                                                                  
 /libs/api/domains/health-insurance/                                                                                          @island-is/origo
 /libs/api/domains/payment-schedule/                                                                                          @island-is/origo
 /libs/api/domains/customs-general/                                                                                           @island-is/stefna
+/libs/api/domains/customs-calculator/                                                                                        @island-is/stefna
 
 /libs/shared/form-fields/                                                                                                    @island-is/origo @island-is/island-ui
 

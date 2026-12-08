@@ -10,6 +10,11 @@ import { ReactNode } from 'react'
 import { PreviewSummary } from './PreviewSections'
 
 jest.mock('@island.is/form-system/ui', () => ({
+  populatedItemField: jest.requireActual<
+    typeof import('../../../../../../../../form-system/ui-components/src/lib/populatedItemField')
+  >(
+    '../../../../../../../../form-system/ui-components/src/lib/populatedItemField',
+  ).populatedItemField,
   ...jest.requireActual<typeof import('@island.is/form-system/enums')>(
     '@island.is/form-system/enums',
   ),
@@ -33,7 +38,7 @@ jest.mock('@island.is/form-system/ui', () => ({
     valueIndex: number
     requiredMissing?: boolean
   }) => (
-    <output>
+    <output data-label={item.name?.is}>
       {`${item.id}:${valueIndex}`}
       {requiredMissing && <span>Vantar gildi</span>}
     </output>
@@ -71,6 +76,42 @@ const field = (
   isPartOfMultiset,
   values: Array.from({ length: count }, () => ({ json: { text: 'value' } })),
 })
+
+it.each([false, true])(
+  'renders each populated summary value once, retaining item labels (multiset: %s)',
+  (isMulti) => {
+    const populated: FormSystemField = {
+      ...field('populated', isMulti, 2),
+      values: [
+        { json: { text: 'First' }, displayMetadata: {} },
+        {
+          json: { text: 'Second' },
+          displayMetadata: { label: { is: 'Second item label' } },
+        },
+      ],
+    }
+    render(
+      <PreviewSummary
+        sections={[
+          {
+            id: 'section',
+            sectionType: SectionTypes.INPUT,
+            screens: [{ id: 'screen', isMulti, fields: [populated] }],
+          },
+        ]}
+        onNavigate={jest.fn()}
+      />,
+    )
+    expect(screen.getAllByText('populated:0')).toHaveLength(1)
+    expect(screen.getAllByText('populated:1')).toHaveLength(1)
+    expect(screen.getByText('populated:0').getAttribute('data-label')).toBe(
+      'populated',
+    )
+    expect(screen.getByText('populated:1').getAttribute('data-label')).toBe(
+      'Second item label',
+    )
+  },
+)
 
 it('omits hidden dependent multiset rows and their required errors from the preview summary', () => {
   const sections: FormSystemSection[] = [
@@ -111,6 +152,40 @@ it('omits hidden dependent multiset rows and their required errors from the prev
   expect(screen.getByText('child:0')).toBeTruthy()
   expect(screen.queryByText('child:1')).toBeNull()
   expect(screen.queryByText('Vantar gildi')).toBeNull()
+})
+
+it('validates populated summary values by their own index', () => {
+  const populated: FormSystemField = {
+    ...field('populated', false, 2),
+    isRequired: true,
+    values: [
+      { json: { text: '' }, displayMetadata: {} },
+      { json: { text: 'Valid later answer' }, displayMetadata: {} },
+    ],
+  }
+  const hasValidationError = jest.fn(
+    (_field: FormSystemField, valueIndex: number) => valueIndex === 0,
+  )
+  render(
+    <PreviewSummary
+      sections={[
+        {
+          id: 'section',
+          sectionType: SectionTypes.INPUT,
+          screens: [
+            { id: 'screen', sectionId: 'section', fields: [populated] },
+          ],
+        },
+      ]}
+      hasValidationError={hasValidationError}
+      onNavigate={jest.fn()}
+    />,
+  )
+  expect(screen.getByText(/populated:0/).textContent).toContain('Vantar gildi')
+  expect(screen.getByText('populated:1').textContent).not.toContain(
+    'Vantar gildi',
+  )
+  expect(hasValidationError).toHaveBeenCalledWith(populated, 1)
 })
 
 it.each([

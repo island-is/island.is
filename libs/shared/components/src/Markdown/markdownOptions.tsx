@@ -18,7 +18,7 @@ export const getMarkdownOptions = (
     wrapper: ({ children }: { children: React.ReactNode }) => (
       //TODO: Currently overriding the default p in markdown is removing link styles, we need to override global styles until we have a solution for overriding p with the Text component
       <div className={styles.container}>
-        <Stack space={1}>{children}</Stack>
+        <Stack space={options.space ?? 1}>{children}</Stack>
       </div>
     ),
     forceBlock: true,

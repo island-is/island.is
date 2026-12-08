@@ -24,6 +24,8 @@ import { FieldDto } from './models/dto/field.dto'
 import { UpdateFieldDto } from './models/dto/updateField.dto'
 import { UpdateFieldsDisplayOrderDto } from './models/dto/updateFieldsDisplayOrder.dto'
 import { Field } from './models/field.model'
+import { Sequelize } from 'sequelize-typescript'
+import omit from 'lodash/omit'
 
 @Injectable()
 export class FieldsService {
@@ -38,6 +40,7 @@ export class FieldsService {
     private readonly formModel: typeof Form,
     @InjectModel(ListItem)
     private readonly listItemModel: typeof ListItem,
+    private readonly sequelize: Sequelize,
   ) {}
 
   async findById(id: string): Promise<Field> {
@@ -111,14 +114,13 @@ export class FieldsService {
   ): Promise<void> {
     const isAdmin = user.scope.includes(AdminPortalScope.formSystemAdmin)
 
-    const field = await this.findById(id)
-    const currentFieldType = field.fieldType
+    const initialField = await this.findById(id)
     const newFieldType = updateFieldDto.fieldType
 
-    const screen = await this.screenModel.findByPk(field.screenId)
+    const screen = await this.screenModel.findByPk(initialField.screenId)
     if (!screen) {
       throw new NotFoundException(
-        `Screen with id '${field.screenId}' not found`,
+        `Screen with id '${initialField.screenId}' not found`,
       )
     }
     const section = await this.sectionModel.findByPk(screen.sectionId)
@@ -127,55 +129,75 @@ export class FieldsService {
         `Section with id '${screen.sectionId}' not found`,
       )
     }
-    const form = await this.formModel.findByPk(section.formId)
-    if (!form) {
-      throw new NotFoundException(`Form with id '${section.formId}' not found`)
-    }
-
-    const formOwnerNationalId = form.organizationNationalId
-    if (user.nationalId !== formOwnerNationalId && !isAdmin) {
-      throw new UnauthorizedException(
-        `User does not have permission to update field with id '${id}'`,
-      )
-    }
-
-    if (
-      newFieldType != null &&
-      newFieldType !== currentFieldType &&
-      (currentFieldType === FieldTypesEnum.DROPDOWN_LIST ||
-        currentFieldType === FieldTypesEnum.RADIO_BUTTONS ||
-        currentFieldType === FieldTypesEnum.CHECKBOX)
-    ) {
-      let listItemIds: string[] = []
-
-      if (
-        currentFieldType === FieldTypesEnum.DROPDOWN_LIST ||
-        currentFieldType === FieldTypesEnum.RADIO_BUTTONS
-      ) {
-        listItemIds = field.list?.map((item) => item.id) || []
-        // TODO: listItems should be deleted from the database as well
-        if (
-          newFieldType !== FieldTypesEnum.DROPDOWN_LIST &&
-          newFieldType !== FieldTypesEnum.RADIO_BUTTONS
-        ) {
-          await this.listItemModel.destroy({
-            where: {
-              fieldId: field.id,
-            },
-          })
-        }
+    await this.sequelize.transaction(async (transaction) => {
+      const form = await this.formModel.findByPk(section.formId, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      })
+      if (!form) {
+        throw new NotFoundException(
+          `Form with id '${section.formId}' not found`,
+        )
       }
 
-      const { dependencies } = form
-      const ids = listItemIds.length > 0 ? listItemIds : id
-      const newDependencies = filterOnlyParents(dependencies, ids)
-      form.dependencies = newDependencies
-      await form.save()
-    }
+      const formOwnerNationalId = form.organizationNationalId
+      if (user.nationalId !== formOwnerNationalId && !isAdmin) {
+        throw new UnauthorizedException(
+          `User does not have permission to update field with id '${id}'`,
+        )
+      }
 
-    Object.assign(field, updateFieldDto)
+      const field = await this.fieldModel.findByPk(id, { transaction })
+      if (!field) {
+        throw new NotFoundException(`Field with id '${id}' not found`)
+      }
+      const currentFieldType = field.fieldType
 
-    await field.save()
+      if (
+        newFieldType != null &&
+        newFieldType !== currentFieldType &&
+        (currentFieldType === FieldTypesEnum.DROPDOWN_LIST ||
+          currentFieldType === FieldTypesEnum.RADIO_BUTTONS ||
+          currentFieldType === FieldTypesEnum.CHECKBOX)
+      ) {
+        let listItemIds: string[] = []
+
+        if (
+          currentFieldType === FieldTypesEnum.DROPDOWN_LIST ||
+          currentFieldType === FieldTypesEnum.RADIO_BUTTONS
+        ) {
+          listItemIds = field.list?.map((item) => item.id) || []
+          // TODO: listItems should be deleted from the database as well
+          if (
+            newFieldType !== FieldTypesEnum.DROPDOWN_LIST &&
+            newFieldType !== FieldTypesEnum.RADIO_BUTTONS
+          ) {
+            await this.listItemModel.destroy({
+              where: {
+                fieldId: field.id,
+              },
+              transaction,
+            })
+          }
+        }
+
+        const { dependencies } = form
+        const ids = listItemIds.length > 0 ? listItemIds : id
+        const newDependencies = filterOnlyParents(dependencies, ids)
+        form.dependencies = newDependencies
+        await form.save({ transaction })
+      }
+
+      Object.assign(field, updateFieldDto)
+
+      if (form.submissionServiceUrl === 'zendesk' && field.fieldSettings) {
+        field.fieldSettings = omit(field.fieldSettings, [
+          'shouldPopulate',
+          'inputFieldIds',
+        ])
+      }
+      await field.save({ transaction })
+    })
   }
 
   async updateDisplayOrder(

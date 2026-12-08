@@ -4,7 +4,7 @@ import { useIntl } from 'react-intl'
 import { AnimatePresence, motion } from 'motion/react'
 import { useRouter } from 'next/router'
 
-import { Box, Button, Icon, Text } from '@island.is/island-ui/core'
+import { Box, Button, Text } from '@island.is/island-ui/core'
 import {
   PUBLIC_PROSECUTOR_STAFF_INDICTMENT_CASE_APPEAL_ROUTE,
   PUBLIC_PROSECUTOR_STAFF_INDICTMENT_CASE_SEND_TO_PRISON_ADMIN_ROUTE,
@@ -12,19 +12,25 @@ import {
 import {
   formatDate,
   getServiceRequirementText,
+  getVerdictAppealDecision,
 } from '@island.is/judicial-system/formatters'
 import {
   Feature,
   getIndictmentAppealDeadline,
+  isPublicProsecutionOfficeUser,
+  isPublicProsecutionUser,
 } from '@island.is/judicial-system/types'
 import { core, errors } from '@island.is/judicial-system-web/messages'
+import BlueBox from '@island.is/judicial-system-web/src/components/BlueBox/BlueBox'
 import ContextMenuCard from '@island.is/judicial-system-web/src/components/Cards/ContextMenuCard/ContextMenuCard'
 import * as styles from '@island.is/judicial-system-web/src/components/Cards/IconCard/IconCard.css'
 import DateTime from '@island.is/judicial-system-web/src/components/DateTime/DateTime'
 import { FeatureContext } from '@island.is/judicial-system-web/src/components/FeatureProvider/FeatureProvider'
 import { FormContext } from '@island.is/judicial-system-web/src/components/FormProvider/FormProvider'
+import IconButton from '@island.is/judicial-system-web/src/components/IconButton/IconButton'
 import { getAppealExpirationInfo } from '@island.is/judicial-system-web/src/components/InfoCard/DefendantInfo/DefendantInfo.logic'
 import Modal from '@island.is/judicial-system-web/src/components/Modals/Modal/Modal'
+import ExpandingSection from '@island.is/judicial-system-web/src/components/Motion/ExpandingSection'
 import SectionHeading from '@island.is/judicial-system-web/src/components/SectionHeading/SectionHeading'
 import { UserContext } from '@island.is/judicial-system-web/src/components/UserProvider/UserProvider'
 import VerdictAppealDecisionChoice from '@island.is/judicial-system-web/src/components/VerdictAppealDecisionChoice/VerdictAppealDecisionChoice'
@@ -37,22 +43,24 @@ import {
 import {
   formatDateForServer,
   useAppealCase,
-  useDefendants,
 } from '@island.is/judicial-system-web/src/utils/hooks'
 import useVerdict from '@island.is/judicial-system-web/src/utils/hooks/useVerdict'
 import { stack } from '@island.is/judicial-system-web/src/utils/styles/recipes.css'
 import { toast } from '@island.is/judicial-system-web/src/utils/toast'
 
 import { getOpenAppealStatementDeadlineItem } from './appealStatementDeadlineItem.logic'
+import DefendantVerdictCardTitle from './DefendantVerdictCardTitle'
 import {
   defendantHasStandingVerdictAppeal,
   getProsecutionVerdictAppealItem,
 } from './prosecutionVerdictAppeal.logic'
+import useVerdictEnforcementActions from './useVerdictEnforcementActions'
 import type { VerdictTimelineItem } from './VerdictTimelineBody'
 import VerdictTimelineBody from './VerdictTimelineBody'
 import {
   canRegisterVerdictAppeal,
   canWithdrawVerdictAppeal,
+  isAcquittedByPublicProsecutionOffice,
   isAfterVerdictAppealDeadline,
   withAppealDefender,
 } from './VerdictTimelineCard.logic'
@@ -61,17 +69,13 @@ import { strings } from './VerdictTimelineCard.strings'
 interface Props {
   defendant: Defendant
   canDefendantAppealVerdict: boolean
+  // 'collapsedReadOnly' shows the district court verdict as history below the
+  // Court of Appeals verdict: no menu and nothing to edit, with the bullets
+  // behind a toggle that starts closed.
+  variant?: 'default' | 'collapsedReadOnly'
 }
 
 type VisibleModal =
-  | {
-      type: 'REVOKE_SEND_TO_PRISON_ADMIN'
-      defendant: Defendant
-    }
-  | {
-      type: 'CLOSE_WITHOUT_ENFORCEMENT'
-      defendant: Defendant
-    }
   | {
       type: 'CONFIRM_APPEAL_AFTER_DEADLINE'
       appealDate: Date
@@ -83,18 +87,19 @@ type VisibleModal =
 
 const VerdictTimelineCard: FC<Props> = (props) => {
   const router = useRouter()
-  const { defendant, canDefendantAppealVerdict } = props
+  const { defendant, canDefendantAppealVerdict, variant = 'default' } = props
+  const isReadOnly = variant === 'collapsedReadOnly'
   const { verdict } = defendant
   const { formatMessage } = useIntl()
   const { workingCase, setWorkingCase, refreshCase } = useContext(FormContext)
   const { user } = useContext(UserContext)
   const { features } = useContext(FeatureContext)
-  const { setAndSendDefendantToServer, updateDefendant, isUpdatingDefendant } =
-    useDefendants()
+  const enforcementActions = useVerdictEnforcementActions(defendant)
   const { setAndSendVerdictToServer } = useVerdict()
   const { transitionAppealCase, isTransitioningAppealCase } = useAppealCase()
 
   const [modalVisible, setModalVisible] = useState<VisibleModal>()
+  const [isExpanded, setIsExpanded] = useState<boolean>(false)
   const [pendingServiceDate, setPendingServiceDate] = useState<Date>()
   const [pendingAppealDate, setPendingAppealDate] = useState<Date>()
   const [isServiceDatePickerClosing, setIsServiceDatePickerClosing] =
@@ -111,6 +116,11 @@ const VerdictTimelineCard: FC<Props> = (props) => {
 
   const isFine =
     workingCase.indictmentRulingDecision === CaseIndictmentRulingDecision.FINE
+
+  const isAcquitted = isAcquittedByPublicProsecutionOffice(
+    workingCase,
+    defendant,
+  )
 
   const isServiceRequired =
     verdict?.serviceRequirement === ServiceRequirement.REQUIRED
@@ -177,6 +187,32 @@ const VerdictTimelineCard: FC<Props> = (props) => {
     [verdict?.serviceRequirement],
   )
 
+  // Landsréttur birtingarákvörðun on the same top card once staff have
+  // confirmed it. Same audience as the service banners: PPO staff and
+  // public-prosecutor office prosecutors. Defenders and Landsréttur also load
+  // appealVerdicts, but are not shown this line. Draft radio choices must not
+  // show here. Appended, never replaces the district-court verdict line.
+  const appealVerdict = defendant.appealVerdicts?.[0]
+  const canSeeAppealVerdictServiceDecision =
+    isPublicProsecutionOfficeUser(user) || isPublicProsecutionUser(user)
+  const appealVerdictServiceRequirementText = useMemo(() => {
+    if (!canSeeAppealVerdictServiceDecision) {
+      return null
+    }
+
+    const requirement = appealVerdict?.serviceRequirement
+    if (!appealVerdict?.serviceDecisionConfirmedDate || !requirement) {
+      return null
+    }
+
+    const text = getServiceRequirementText(requirement)
+    return text ? `Dómur Landsréttar: ${text}` : null
+  }, [
+    appealVerdict?.serviceDecisionConfirmedDate,
+    appealVerdict?.serviceRequirement,
+    canSeeAppealVerdictServiceDecision,
+  ])
+
   const textItems = useMemo(() => {
     const items: VerdictTimelineItem[] = []
 
@@ -186,7 +222,19 @@ const VerdictTimelineCard: FC<Props> = (props) => {
       }
     }
 
+    // The read-only card has no stance choice below the bullets, so the
+    // stance is a bullet of its own.
+    const stanceText = verdict?.appealDecision
+      ? `Afstaða dómfellda: ${getVerdictAppealDecision(verdict.appealDecision)}`
+      : null
+
     pushIf(!!serviceRequirementText, serviceRequirementText)
+    // The read-only card sits below the Court of Appeals verdict card, which
+    // shows that verdict's service itself.
+    pushIf(
+      !isReadOnly && !!appealVerdictServiceRequirementText,
+      appealVerdictServiceRequirementText,
+    )
 
     if (isFine) {
       items.push({
@@ -224,6 +272,8 @@ const VerdictTimelineCard: FC<Props> = (props) => {
         }),
       })
 
+      pushIf(isReadOnly, stanceText)
+
       // Same wording as the defence card (design, 2026-09-10).
       pushIf(
         !!verdict?.appealDate,
@@ -232,6 +282,10 @@ const VerdictTimelineCard: FC<Props> = (props) => {
           defendant.appealDefenderName,
         ),
       )
+    } else {
+      // A defendant present at the ruling takes a stance without the verdict
+      // being served.
+      pushIf(isReadOnly, stanceText)
     }
 
     // The prosecution's own appeal, which does not depend on the verdict having
@@ -264,7 +318,13 @@ const VerdictTimelineCard: FC<Props> = (props) => {
       }
     }
 
-    if (defendant.sentToPrisonAdminDate && defendant.isSentToPrisonAdmin) {
+    // The read-only card sits below the Court of Appeals verdict card, which
+    // shows what the office has done about enforcement.
+    if (
+      !isReadOnly &&
+      defendant.sentToPrisonAdminDate &&
+      defendant.isSentToPrisonAdmin
+    ) {
       items.push({
         text: formatMessage(
           {
@@ -279,6 +339,7 @@ const VerdictTimelineCard: FC<Props> = (props) => {
     }
 
     if (
+      !isReadOnly &&
       defendant.isClosedWithoutEnforcement &&
       defendant.closedWithoutEnforcementDate
     ) {
@@ -296,7 +357,9 @@ const VerdictTimelineCard: FC<Props> = (props) => {
     defendant,
     formatMessage,
     isFine,
+    isReadOnly,
     isServiceRequired,
+    appealVerdictServiceRequirementText,
     serviceRequirementText,
     verdict,
     workingCase.verdictAppealCase,
@@ -405,48 +468,52 @@ const VerdictTimelineCard: FC<Props> = (props) => {
     refreshCase()
   }
 
+  if (isReadOnly) {
+    const toggleLabel = `${isExpanded ? 'Fela' : 'Sýna'} dóm héraðsdóms fyrir ${
+      defendant.name ?? 'dómfellda'
+    }`
+
+    return (
+      <BlueBox>
+        <Box
+          display="flex"
+          justifyContent="spaceBetween"
+          alignItems="center"
+          marginBottom={2}
+        >
+          <SectionHeading
+            title={defendant.name || ''}
+            heading="h4"
+            marginBottom={0}
+          />
+          <IconButton
+            icon={isExpanded ? 'remove' : 'add'}
+            colorScheme="transparent"
+            ariaLabel={toggleLabel}
+            aria-expanded={isExpanded}
+            onClick={() => setIsExpanded((previous) => !previous)}
+          />
+        </Box>
+        <VerdictTimelineBody eyebrow="Dómur héraðsdóms" items={[]} />
+        {/* The history fades in as the card grows. Its bullets are mounted
+            with the block, so they do not slide in one by one as bullets
+            added to an open card do. */}
+        <ExpandingSection show={isExpanded}>
+          <Box paddingTop={2}>
+            <VerdictTimelineBody items={textItems} />
+          </Box>
+        </ExpandingSection>
+      </BlueBox>
+    )
+  }
+
   return (
     <>
       <ContextMenuCard
-        title={
-          <Box display="flex" alignItems="center" columnGap={1}>
-            <SectionHeading
-              title={defendant.name || ''}
-              heading="h4"
-              marginBottom={0}
-            />
-            <AnimatePresence>
-              {defendant.publicProsecutorIsRegisteredInPoliceSystem && (
-                <motion.span
-                  style={{ display: 'flex' }}
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 4 }}
-                >
-                  <Icon icon="checkmark" color="blue400" size="medium" />
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </Box>
-        }
+        title={<DefendantVerdictCardTitle defendant={defendant} />}
         menuLabel={`Valmynd fyrir ${defendant.name}`}
         contextMenuItems={[
-          {
-            title: defendant.publicProsecutorIsRegisteredInPoliceSystem
-              ? 'Afskrá í LÖKE'
-              : 'Skráð í LÖKE',
-            onClick: () => {
-              setAndSendDefendantToServer(
-                {
-                  caseId: workingCase.id,
-                  defendantId: defendant.id,
-                  publicProsecutorIsRegisteredInPoliceSystem:
-                    !defendant.publicProsecutorIsRegisteredInPoliceSystem,
-                },
-                setWorkingCase,
-              )
-            },
-          },
+          enforcementActions.registerInPoliceSystem,
           ...(canWithdrawVerdictAppeal(
             workingCase,
             defendant,
@@ -479,7 +546,7 @@ const VerdictTimelineCard: FC<Props> = (props) => {
                 },
               ]
             : []),
-          ...(!verdict?.isAcquittedByPublicProsecutionOffice &&
+          ...(!isAcquitted &&
           !verdict?.defendantHasRequestedAppeal &&
           !defendant.isSentToPrisonAdmin &&
           !defendant.isClosedWithoutEnforcement &&
@@ -497,80 +564,17 @@ const VerdictTimelineCard: FC<Props> = (props) => {
                 },
               ]
             : []),
-          ...(defendant.isSentToPrisonAdmin
-            ? [
-                {
-                  title: 'Afturkalla úr fullnustu',
-                  onClick: () => {
-                    setModalVisible({
-                      type: 'REVOKE_SEND_TO_PRISON_ADMIN',
-                      defendant,
-                    })
-                  },
-                },
-              ]
+          ...(enforcementActions.revokeSendToPrisonAdmin
+            ? [enforcementActions.revokeSendToPrisonAdmin]
             : []),
-          ...(!defendant.isSentToPrisonAdmin &&
-          !defendant.isClosedWithoutEnforcement
-            ? [
-                {
-                  title: 'Ljúka máli án fullnustu',
-                  onClick: () => {
-                    setModalVisible({
-                      type: 'CLOSE_WITHOUT_ENFORCEMENT',
-                      defendant,
-                    })
-                  },
-                },
-              ]
+          ...(enforcementActions.closeWithoutEnforcement
+            ? [enforcementActions.closeWithoutEnforcement]
             : []),
-          ...(Boolean(verdict) &&
-          !isFine &&
-          !defendant.isSentToPrisonAdmin &&
-          !defendant.isClosedWithoutEnforcement &&
-          !verdict?.defendantHasRequestedAppeal
-            ? [
-                {
-                  title: `${
-                    verdict?.isAcquittedByPublicProsecutionOffice
-                      ? 'Afskrá'
-                      : 'Skrá'
-                  } sýknudóm`,
-                  onClick: () => {
-                    setAndSendVerdictToServer(
-                      {
-                        caseId: workingCase.id,
-                        defendantId: defendant.id,
-                        isAcquittedByPublicProsecutionOffice:
-                          !verdict?.isAcquittedByPublicProsecutionOffice,
-                      },
-                      setWorkingCase,
-                    )
-                  },
-                },
-              ]
+          ...(enforcementActions.acquittal
+            ? [enforcementActions.acquittal]
             : []),
-          ...(Boolean(verdict) &&
-          !verdict?.isAcquittedByPublicProsecutionOffice &&
-          !defendant.isClosedWithoutEnforcement
-            ? [
-                {
-                  title: `${
-                    verdict?.defendantHasRequestedAppeal ? 'Afskrá' : 'Skrá'
-                  } áfrýjunarleyfi`,
-                  onClick: () => {
-                    setAndSendVerdictToServer(
-                      {
-                        caseId: workingCase.id,
-                        defendantId: defendant.id,
-                        defendantHasRequestedAppeal:
-                          !verdict?.defendantHasRequestedAppeal,
-                      },
-                      setWorkingCase,
-                    )
-                  },
-                },
-              ]
+          ...(enforcementActions.appealPermission
+            ? [enforcementActions.appealPermission]
             : []),
           ...(isVerdictAppealRegistrationEnabled &&
           canRegisterVerdictAppeal(workingCase, defendant, user)
@@ -707,83 +711,7 @@ const VerdictTimelineCard: FC<Props> = (props) => {
           )}
         </VerdictTimelineBody>
       </ContextMenuCard>
-      {modalVisible?.type === 'REVOKE_SEND_TO_PRISON_ADMIN' && (
-        <Modal
-          title="Afturkalla úr fullnustu"
-          text={`Mál ${workingCase.courtCaseNumber} verður afturkallað.\nÁkærði: ${modalVisible.defendant.name}.`}
-          buttons={[
-            {
-              text: core.cancel,
-              onClick: () => setModalVisible(undefined),
-              variant: 'ghost',
-            },
-            {
-              text: 'Afturkalla',
-              onClick: () => {
-                setAndSendDefendantToServer(
-                  {
-                    caseId: workingCase.id,
-                    defendantId: defendant.id,
-                    isSentToPrisonAdmin: false,
-                  },
-                  setWorkingCase,
-                )
-
-                setModalVisible(undefined)
-              },
-              isLoading: isUpdatingDefendant,
-            },
-          ]}
-        />
-      )}
-      {modalVisible?.type === 'CLOSE_WITHOUT_ENFORCEMENT' && (
-        <Modal
-          title="Ljúka máli án fullnustu"
-          text={`Máli ${workingCase.courtCaseNumber} verður lokið án fullnustu gagnvart ákærða ${modalVisible.defendant.name}.\nAthugið að ekki er hægt að afturkalla þessa aðgerð.`}
-          buttons={[
-            {
-              text: core.cancel,
-              onClick: () => setModalVisible(undefined),
-              variant: 'ghost',
-            },
-            {
-              text: 'Ljúka máli',
-              onClick: async () => {
-                const updated = await updateDefendant({
-                  caseId: workingCase.id,
-                  defendantId: defendant.id,
-                  isClosedWithoutEnforcement: true,
-                })
-
-                if (!updated) {
-                  return
-                }
-
-                // The closed date is derived from an event log created on the
-                // server, so it only arrives with a case refetch. Set it
-                // optimistically for immediate display - the server records
-                // the same moment.
-                setWorkingCase((prevWorkingCase) => ({
-                  ...prevWorkingCase,
-                  defendants: prevWorkingCase.defendants?.map((d) =>
-                    d.id === defendant.id
-                      ? {
-                          ...d,
-                          isClosedWithoutEnforcement: true,
-                          closedWithoutEnforcementDate:
-                            new Date().toISOString(),
-                        }
-                      : d,
-                  ),
-                }))
-
-                setModalVisible(undefined)
-              },
-              isLoading: isUpdatingDefendant,
-            },
-          ]}
-        />
-      )}
+      {enforcementActions.modal}
       {modalVisible?.type === 'WITHDRAW_VERDICT_APPEAL' && (
         <Modal
           title="Afturkalla áfrýjun"

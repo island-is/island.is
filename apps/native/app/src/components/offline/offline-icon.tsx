@@ -9,19 +9,40 @@ import {
 import { NetworkStatus } from '@apollo/client'
 import { useNetInfo } from '@react-native-community/netinfo'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { LiquidGlass } from 'react-native-platform-components'
 import cloudOfflineIcon from '../../assets/icons/cloud-offline-outline.png'
+import { getIntl } from '../providers/locale-provider'
 import { LoadingIcon } from '../nav-loading-spinner/loading-icon'
 import { Pressable } from '../pressable/pressable'
-import { offlineStore } from '../../stores/offline-store'
+import { offlineStore, useOfflineStore } from '../../stores/offline-store'
+import { theme } from '../../ui'
+
+// A header button like the notifications one on the home screen.
+const BUTTON_SIZE = Platform.select({ ios: 46, default: 48 })
+const buttonStyle = {
+  width: BUTTON_SIZE,
+  height: BUTTON_SIZE,
+  alignItems: 'center',
+  justifyContent: 'center',
+} as const
 
 export const OfflineIcon = ({
   networkStatus,
+  plain,
 }: {
   networkStatus?: NetworkStatus | NetworkStatus[]
+  /**
+   * Among other icons in a header group that has its own background: the
+   * button then has none of its own.
+   */
+  plain?: boolean
 }) => {
   const debug = false // __DEV__;
 
   const netInfo = useNetInfo()
+  const isOfflineSession = useOfflineStore(
+    ({ isOfflineSession }) => isOfflineSession,
+  )
 
   const networkStatuses = (
     Array.isArray(networkStatus) ? networkStatus : [networkStatus]
@@ -156,10 +177,52 @@ export const OfflineIcon = ({
     return <LoadingIcon />
   }
 
-  if (!netInfo.isConnected || !netInfo.isInternetReachable) {
+  const isOffline = !netInfo.isConnected || !netInfo.isInternetReachable
+
+  // Opened without a connection, the app still shows saved data once there
+  // is one: the dot says the banner this opens can now connect it.
+  if (isOffline || isOfflineSession) {
+    // The cloud is drawn flatter than the other header icons, so on its own
+    // it gets a larger box to look their size.
+    const iconSize = plain ? 24 : 28
+    const icon = (
+      <Image
+        style={{ width: iconSize, height: iconSize }}
+        source={cloudOfflineIcon}
+      />
+    )
     return (
-      <Pressable onPress={onOfflinePress}>
-        <Image style={{ width: 24, height: 24 }} source={cloudOfflineIcon} />
+      <Pressable
+        onPress={onOfflinePress}
+        accessibilityRole="button"
+        accessibilityLabel={getIntl().formatMessage({
+          id: isOffline ? 'offline.title' : 'offline.reconnectedTitle',
+        })}
+      >
+        {Platform.OS === 'ios' && !plain ? (
+          <LiquidGlass
+            cornerRadius={BUTTON_SIZE / 2}
+            ios={{ interactive: true, effect: 'regular' }}
+            style={buttonStyle}
+          >
+            {icon}
+          </LiquidGlass>
+        ) : (
+          <View style={buttonStyle}>{icon}</View>
+        )}
+        {!isOffline ? (
+          <View
+            style={{
+              position: 'absolute',
+              top: 3,
+              right: 3,
+              width: 10,
+              height: 10,
+              borderRadius: 5,
+              backgroundColor: theme.tokens.feedback.error.foreground,
+            }}
+          />
+        ) : null}
       </Pressable>
     )
   }

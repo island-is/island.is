@@ -351,18 +351,7 @@ it.each([undefined, null, true, false])(
       type: 'SET_FIELD_VALUES',
       payload: {
         id: 'family',
-        values: [
-          {
-            id: expect.any(String),
-            order: 0,
-            json: { name: 'First custody child', nationalId: '0101202989' },
-          },
-          {
-            id: expect.any(String),
-            order: 1,
-            json: { name: 'Second custody child', nationalId: '0101212989' },
-          },
-        ],
+        values: [],
       },
     })
   },
@@ -421,7 +410,7 @@ it.each([
   },
   { children: [] },
 ])(
-  'displays all custody children with checked selection boxes (case %#)',
+  'displays all custody children with unchecked selection boxes (case %#)',
   async ({ children }) => {
     const { dispatch } = renderFamily(
       FamilyTypes.CHILD,
@@ -457,9 +446,9 @@ it.each([
               .map((cell) => cell.textContent),
           ),
       ).toEqual(
-        children.map((child) => [
+        children.map((child, index) => [
           child.fullName ?? child.nationalId,
-          child.nationalId,
+          ['010120-2989', '010121-2989', '010122-2989'][index],
           '',
         ]),
       )
@@ -472,7 +461,7 @@ it.each([
     expect(screen.queryAllByRole('radio')).toHaveLength(0)
     expect(screen.queryAllByRole('checkbox')).toHaveLength(children.length)
     screen.queryAllByRole('checkbox').forEach((checkbox) => {
-      expect(checkbox).toHaveProperty('checked', true)
+      expect(checkbox).toHaveProperty('checked', false)
     })
     expect(dispatch).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'SET_FIELD_LIST' }),
@@ -481,14 +470,7 @@ it.each([
       type: 'SET_FIELD_VALUES',
       payload: {
         id: 'family',
-        values: children.map((child, order) => ({
-          id: expect.any(String),
-          order,
-          json: {
-            nationalId: child.nationalId,
-            name: child.fullName ?? child.nationalId,
-          },
-        })),
+        values: [],
       },
     })
   },
@@ -514,13 +496,16 @@ it.each([false, true])(
     )
 
     expect(screen.getByRole('table')).toBeTruthy()
+    screen.getAllByRole('checkbox').forEach((checkbox) => {
+      expect(checkbox).toHaveProperty('checked', false)
+    })
     if (isPreview) {
       expect(screen.getByText('Barn í forsjá 1 (mock)')).toBeTruthy()
       expect(screen.getByText('Barn í forsjá 2 (mock)')).toBeTruthy()
       expect(screen.queryByText('Cached child')).toBeNull()
     } else {
       expect(screen.getByText('Cached child')).toBeTruthy()
-      expect(screen.getByText('0101232989')).toBeTruthy()
+      expect(screen.getByText('010123-2989')).toBeTruthy()
     }
     expect(registryRequest).not.toHaveBeenCalled()
     expect(dispatch).not.toHaveBeenCalledWith(
@@ -603,6 +588,23 @@ it.each<{
   },
 )
 
+it('formats custody national IDs without changing selection identifiers', () => {
+  const onSelectionChange = jest.fn()
+  render(
+    <ChildrenTable
+      label="Children"
+      members={[{ name: 'Child', nationalId: '0101202989' }]}
+      selectedNationalIds={['0101202989']}
+      onSelectionChange={onSelectionChange}
+    />,
+  )
+  expect(screen.getByRole('cell', { name: '010120-2989' })).toBeTruthy()
+  const checkbox = screen.getByRole('checkbox')
+  expect(checkbox).toHaveProperty('checked', true)
+  fireEvent.click(checkbox)
+  expect(onSelectionChange).toHaveBeenCalledWith('0101202989', false)
+})
+
 it('associates selection errors with the group and announces updates until validation succeeds', () => {
   const props = {
     label: 'Children',
@@ -660,11 +662,8 @@ it.each([false, true])(
     )
 
     expect(screen.getByText('Family *')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Validate' }))
-    await waitFor(() => expect(validationResult).toHaveBeenLastCalledWith(true))
-
     screen.getAllByRole('checkbox').forEach((checkbox) => {
-      fireEvent.click(checkbox)
+      expect(checkbox).toHaveProperty('checked', false)
     })
     fireEvent.click(screen.getByRole('button', { name: 'Validate' }))
     await waitFor(() =>
@@ -918,6 +917,19 @@ it('updates the values when children are unchecked and rechecked, including clea
       { id: 'first', label: { is: 'First child' }, value: '0101202989' },
       { id: 'second', label: { is: 'Second child' }, value: '0101212989' },
     ],
+    undefined,
+    [
+      {
+        id: 'saved-first',
+        order: 0,
+        json: { name: 'First child', nationalId: '0101202989' },
+      },
+      {
+        id: 'saved-second',
+        order: 1,
+        json: { name: 'Second child', nationalId: '0101212989' },
+      },
+    ],
   )
 
   const first = screen.getByRole('checkbox', {
@@ -982,11 +994,13 @@ it.each([
         json: { name: 'Second child', nationalId: '0101212989' },
       },
     ],
+    secondSelected: true,
   },
-  { values: [] },
+  { values: [], secondSelected: false },
+  { values: [{ json: {} }], secondSelected: false },
 ])(
-  'restores saved selections, including no selected children (case %#)',
-  ({ values }) => {
+  'restores saved selections and defaults missing answers to unchecked (case %#)',
+  ({ values, secondSelected }) => {
     renderFamily(
       FamilyTypes.CHILD,
       false,
@@ -1007,7 +1021,7 @@ it.each([
     ).toHaveProperty('checked', false)
     expect(
       screen.getByRole('checkbox', { name: 'Second child (0101212989)' }),
-    ).toHaveProperty('checked', values.length > 0)
+    ).toHaveProperty('checked', secondSelected)
   },
 )
 
@@ -1084,7 +1098,7 @@ it('keeps using cached real children outside preview', () => {
 
   expect(screen.getByRole('table')).toBeTruthy()
   expect(screen.getByText('Existing child')).toBeTruthy()
-  expect(screen.getByText('0101232989')).toBeTruthy()
+  expect(screen.getByText('010123-2989')).toBeTruthy()
   expect(registryRequest).not.toHaveBeenCalled()
   expect(dispatch).toHaveBeenCalledWith(
     expect.objectContaining({ type: 'SET_FIELD_VALUES' }),

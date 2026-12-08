@@ -20,6 +20,12 @@ export class FieldSettingsFactory {
       return undefined
     }
     let keys: string[] = ['zendeskIsCustomField', 'zendeskCustomFieldId']
+    if (typeof fieldSettings.shouldPopulate === 'boolean') {
+      keys.push('shouldPopulate')
+    }
+    if (fieldSettings.inputFieldIds) {
+      keys.push('inputFieldIds')
+    }
     switch (type) {
       case FieldTypesEnum.TEXTBOX:
         keys = ['minLength', 'maxLength', 'isLarge', ...keys]
@@ -55,6 +61,15 @@ export class FieldSettingsFactory {
           ...keys,
         ]
         return this.pickSettings(fieldSettings, keys)
+      case FieldTypesEnum.RADIO_BUTTONS:
+        keys = ['isSingleColumn', ...keys]
+        return this.pickSettings(
+          {
+            ...fieldSettings,
+            isSingleColumn: fieldSettings.isSingleColumn ?? false,
+          },
+          keys,
+        )
       case FieldTypesEnum.ISK_NUMBERBOX:
         keys = ['minAmount', 'maxAmount', ...keys]
         return this.pickSettings(fieldSettings, keys)

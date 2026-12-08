@@ -19,6 +19,7 @@ type Translations = {
     civilClaimant: string
     completed: string
     court: string
+    courtOfAppeals: string
     courtCaseNumber: string
     courtCeremony: string
     courtContactInfo: string
@@ -26,12 +27,14 @@ type Translations = {
     date: string
     defendant: string
     defender: string
+    spokesperson: string
     email: string
     information: string
     institution: string
     indictment: string
     judge: string
     districtCourtAssistant: string
+    lawyer: string
     location: string
     name: string
     nationalId: string
@@ -78,6 +81,7 @@ const translations: Translations = {
     civilClaimant: 'Civil claimant',
     completed: 'Completed',
     court: 'Court',
+    courtOfAppeals: 'Landsréttur Court',
     courtCaseNumber: 'Case number',
     courtCeremony: 'Court ceremony',
     courtContactInfo:
@@ -87,12 +91,14 @@ const translations: Translations = {
     date: 'Date',
     defendant: 'Defendant',
     defender: 'Defender',
+    spokesperson: 'Legal representative',
     email: 'Email',
     information: 'Information',
     institution: 'Institution',
     indictment: 'Indictment',
     judge: 'Judge',
     districtCourtAssistant: 'Assistant judge',
+    lawyer: 'Lawyer',
     location: 'Location',
     name: 'Name',
     nationalId: 'National ID',
@@ -136,6 +142,7 @@ const translations: Translations = {
     civilClaimant: 'Einkaréttarkröfuhafi',
     completed: 'Lokið',
     court: 'Dómstóll',
+    courtOfAppeals: 'Landsréttur',
     courtCaseNumber: 'Málsnúmer héraðsdóms',
     courtCeremony: 'Dómsathöfn',
     courtContactInfo:
@@ -145,12 +152,14 @@ const translations: Translations = {
     date: 'Dagsetning',
     defendant: 'Varnaraðili',
     defender: 'Verjandi',
+    spokesperson: 'Réttargæslumaður',
     email: 'Netfang',
     information: 'Málsupplýsingar',
     institution: 'Embætti',
     indictment: 'Ákæra',
     judge: 'Dómari',
     districtCourtAssistant: 'Aðstoðarmaður dómara',
+    lawyer: 'Lögmaður',
     location: 'Staður',
     name: 'Nafn',
     nationalId: 'Kennitala',
