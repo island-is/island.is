@@ -36,6 +36,13 @@ export const license = {
       defaultMessage: 'Sent á lögheimili ({address})',
       description: 'Sent to legal domicile ({address})',
     },
+    legalDomicileNotFound: {
+      id: 'aosh.mlr.application:license.labels.legalDomicileNotFound',
+      defaultMessage:
+        'Sent á lögheimili (ekkert lögheimili fannst í Þjóðskrá – veldu annað heimilisfang)',
+      description:
+        'Sent to legal domicile (no legal domicile found in Registers Iceland, choose another address)',
+    },
     otherAddress: {
       id: 'aosh.mlr.application:license.labels.otherAddress',
       defaultMessage: 'Skrá annað heimilisfang',

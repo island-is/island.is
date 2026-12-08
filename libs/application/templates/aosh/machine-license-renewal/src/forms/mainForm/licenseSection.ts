@@ -50,19 +50,26 @@ export const licenseSection = buildSection({
             'license.postalCode',
             'license.recipient',
           ],
-          options: (application) => [
-            {
-              value: DeliveryMethod.LEGAL_DOMICILE,
-              label: {
-                ...license.labels.legalDomicile,
-                values: { address: getLegalDomicile(application.externalData) },
+          options: (application) => {
+            const legalDomicile = getLegalDomicile(application.externalData)
+
+            return [
+              {
+                value: DeliveryMethod.LEGAL_DOMICILE,
+                label: legalDomicile
+                  ? {
+                      ...license.labels.legalDomicile,
+                      values: { address: legalDomicile },
+                    }
+                  : license.labels.legalDomicileNotFound,
+                disabled: !legalDomicile,
               },
-            },
-            {
-              value: DeliveryMethod.OTHER_ADDRESS,
-              label: license.labels.otherAddress,
-            },
-          ],
+              {
+                value: DeliveryMethod.OTHER_ADDRESS,
+                label: license.labels.otherAddress,
+              },
+            ]
+          },
         }),
         buildTextField({
           id: 'license.address',
