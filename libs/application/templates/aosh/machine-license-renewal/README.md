@@ -117,8 +117,8 @@ All localisation can be found on Contentful.
 ## Test users
 
 - **Gervimaður Færeyjar 010130-2399:** has machine license rights that can be renewed
-- **Gervimaður Bandaríkin 010130-5069:** has machine license rights, but none that can be renewed
-- **Gervimaður Útlönd 010130-7789:** has machine license rights, but none that can be renewed
+- **Gervimaður Bandaríkin 010130-5069:** has no machine license rights, and is stopped in prerequisites with the no rights error
+- **Gervimaður Útlönd 010130-7789:** has machine license rights, but none that can be renewed, and is stopped in prerequisites with the no rights to renew error
 - If more test users are required, contact The Administration of Occupational Safety and Health
 
 ## Codeowners
