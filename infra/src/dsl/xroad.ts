@@ -405,9 +405,9 @@ export const OccupationalLicenses = new XroadConf({
   },
 })
 
-export const DistrictCommissionersPCard = new XroadConf({
+export const DistrictCommissioners = new XroadConf({
   env: {
-    XROAD_DISTRICT_COMMISSIONERS_P_CARD_PATH: {
+    XROAD_DISTRICT_COMMISSIONERS_API_PATH: {
       dev: 'IS-DEV/GOV/10016/Syslumenn-Protected/IslandMinarSidur',
       staging: 'IS-TEST/GOV/10016/Syslumenn-Protected/IslandMinarSidur',
       prod: 'IS/GOV/5512201410/Syslumenn-Protected/IslandMinarSidur',
