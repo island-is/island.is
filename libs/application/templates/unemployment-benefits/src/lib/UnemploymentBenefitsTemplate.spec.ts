@@ -75,13 +75,27 @@ describe('UnemploymentBenefitsTemplate', () => {
     ).toBe(States.SAME_MONTH_CONFIRMED)
   })
 
-  it('cancelling continues to the draft', () => {
+  it('cancelling closes the application', () => {
     expect(
       send(
         buildApplication(States.SAME_MONTH_CHECK, withFlag(true)),
         DefaultEvents.ABORT,
       )[1],
-    ).toBe(States.DRAFT)
+    ).toBe(States.SAME_MONTH_CANCELLED)
+  })
+
+  it('a cancelled application cannot continue to the draft', () => {
+    const application = buildApplication(
+      States.SAME_MONTH_CANCELLED,
+      withFlag(true),
+    )
+
+    expect(() => send(application, DefaultEvents.SUBMIT)).toThrow(
+      'SUBMIT is invalid for state sameMonthCancelled',
+    )
+    expect(() => send(application, DefaultEvents.ABORT)).toThrow(
+      'ABORT is invalid for state sameMonthCancelled',
+    )
   })
 
   it('runs the notification on entering the confirmed state', () => {

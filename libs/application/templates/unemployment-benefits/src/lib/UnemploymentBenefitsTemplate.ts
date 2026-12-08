@@ -141,8 +141,28 @@ const UnemploymentBenefitsTemplate: ApplicationTemplate<
             target: States.SAME_MONTH_CONFIRMED,
           },
           [DefaultEvents.ABORT]: {
-            target: States.DRAFT,
+            target: States.SAME_MONTH_CANCELLED,
           },
+        },
+      },
+      [States.SAME_MONTH_CANCELLED]: {
+        meta: {
+          name: 'Hætt við umsókn',
+          progress: 1,
+          status: FormModes.REJECTED,
+          lifecycle: EphemeralStateLifeCycle,
+          roles: [
+            {
+              id: Roles.APPLICANT,
+              formLoader: () =>
+                import('../forms/sameMonthCancelledForm').then((module) =>
+                  Promise.resolve(module.SameMonthCancelledForm),
+                ),
+              read: 'all',
+              write: { answers: [], externalData: [] },
+              delete: false,
+            },
+          ],
         },
       },
       [States.SAME_MONTH_CONFIRMED]: {

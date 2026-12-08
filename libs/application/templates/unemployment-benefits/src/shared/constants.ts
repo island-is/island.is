@@ -17,6 +17,7 @@ export enum States {
   REVIEW = 'review',
   SAME_MONTH_CHECK = 'sameMonthCheck',
   SAME_MONTH_CONFIRMED = 'sameMonthConfirmed',
+  SAME_MONTH_CANCELLED = 'sameMonthCancelled',
 }
 
 export enum Roles {

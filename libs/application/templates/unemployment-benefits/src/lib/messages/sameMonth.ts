@@ -26,7 +26,37 @@ export const sameMonth = {
     cancelButton: {
       id: 'vmst.ub.application:sameMonth.check.cancelButton',
       defaultMessage: 'Hætta við',
-      description: 'Continues to a new application instead',
+      description: 'Cancels and closes the application',
+    },
+  }),
+  cancelled: defineMessages({
+    tabTitle: {
+      id: 'vmst.ub.application:sameMonth.cancelled.tabTitle',
+      defaultMessage: 'Hætt við',
+      description: 'Tab title of the same-month cancelled screen',
+    },
+    title: {
+      id: 'vmst.ub.application:sameMonth.cancelled.title',
+      defaultMessage: 'Hætt við umsókn',
+      description: 'Heading of the same-month cancelled screen',
+    },
+    alertTitle: {
+      id: 'vmst.ub.application:sameMonth.cancelled.alertTitle',
+      defaultMessage: 'Umsókn lokað',
+      description: 'Title of the same-month cancelled alert',
+    },
+    alertMessage: {
+      id: 'vmst.ub.application:sameMonth.cancelled.alertMessage',
+      defaultMessage:
+        'Umsókninni hefur verið lokað og ekki er hægt að halda henni áfram.',
+      description: 'Message of the same-month cancelled alert',
+    },
+    bottomButtonMessage: {
+      id: 'vmst.ub.application:sameMonth.cancelled.bottomButtonMessage',
+      defaultMessage:
+        'Á Mínum síðum Ísland.is getur þú nálgast aðrar umsóknir og upplýsingar.',
+      description:
+        'Text next to the My Pages button; the cancelled application is not listed there',
     },
   }),
   confirmed: defineMessages({
