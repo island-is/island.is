@@ -1,14 +1,9 @@
-import type { ReactNode } from 'react'
 import type { MessageDescriptor } from 'react-intl'
 import { ApolloClient, InMemoryCache } from '@apollo/client'
-import type { SettingTypeOf, SettingValue } from '@configcat/sdk'
+import type { SettingValue } from '@configcat/sdk'
 
 import { servicePortalScopes } from '@island.is/auth/scopes'
-import type {
-  FormatMessage,
-  FormatMessageValues,
-  FormatMessageValuesWReact,
-} from '@island.is/localization'
+import type { FormatMessage } from '@island.is/localization'
 import {
   arrangeRoutes,
   filterEnabledModules,
@@ -37,6 +32,7 @@ export interface NavigationJsonItem {
   children?: NavigationJsonItem[]
 }
 
+// A user with every scope, so routes() exposes every path.
 const stubUser = (subjectType: BffUser['profile']['subjectType']): BffUser => ({
   scopes: [...servicePortalScopes],
   profile: {
@@ -54,45 +50,32 @@ const audiences: { audience: NavigationJsonAudience; user: BffUser }[] = [
   { audience: 'company', user: stubUser('legalEntity') },
 ]
 
-function formatMessage(descriptor: undefined): undefined
-function formatMessage(
-  descriptor: MessageDescriptor | string,
-  values?: FormatMessageValues,
-): string
-function formatMessage(
-  descriptor: MessageDescriptor | string,
-  values?: FormatMessageValuesWReact,
-): ReactNode
-function formatMessage(
+// Returns a message's defaultMessage (or id) without loading translations.
+const stubFormatMessage = ((
   descriptor: MessageDescriptor | string | undefined,
-): string | undefined {
+) => {
   if (descriptor === undefined || typeof descriptor === 'string') {
     return descriptor
   }
   return typeof descriptor.defaultMessage === 'string'
     ? descriptor.defaultMessage
     : String(descriptor.id)
-}
-const stubFormatMessage: FormatMessage = formatMessage
+}) as FormatMessage
 
+// Every boolean flag is on except `off`; records each flag routes() asks for.
 const flagClient = (
   off: string | undefined,
   asked: Set<string>,
-): FeatureFlagClient => {
-  function getValue<T extends SettingValue>(
-    key: string,
-    defaultValue: T,
-  ): Promise<SettingTypeOf<T>>
-  async function getValue(
-    key: string,
-    defaultValue: SettingValue,
-  ): Promise<SettingValue> {
+): FeatureFlagClient => ({
+  getValue: (async (key: string, defaultValue: SettingValue) => {
     asked.add(key)
     return typeof defaultValue === 'boolean' ? key !== off : defaultValue
-  }
-  return { getValue, getAllValues: async () => ({}), dispose: () => undefined }
-}
+  }) as FeatureFlagClient['getValue'],
+  getAllValues: async () => ({}),
+  dispose: () => undefined,
+})
 
+// Flattens a route tree into path → hidden; children inherit their top-level route's navHide.
 const collectPaths = (
   routes: PortalRoute[],
   into: Map<string, boolean>,
@@ -106,6 +89,7 @@ const collectPaths = (
   return into
 }
 
+// Runs every module's routes() once for this user with `off` turned off: the paths, hidden paths and flags asked.
 const routePaths = async (
   modules: PortalModule[],
   user: BffUser,
@@ -141,6 +125,10 @@ interface AudienceRouting {
   hidden: Set<string>
 }
 
+/*
+ * One run with all flags on, then one run per asked flag with only that flag off:
+ * a path that appears or disappears is gated by that flag, and a path is hidden only if every run hides it.
+ */
 const audienceRouting = async (
   modules: PortalModule[],
   user: BffUser,
@@ -172,6 +160,7 @@ const audienceRouting = async (
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+// Narrows a message to { id, defaultMessage }; throws if either is missing.
 const toMessage = (
   value: unknown,
   path: string | undefined,
@@ -190,6 +179,10 @@ const toMessage = (
   )
 }
 
+/*
+ * Maps a nav item to JSON with its audiences and flags. Drops it unless it's the root, routed,
+ * a systemRoute or has kept children; hides it if every audience that routes it hides it.
+ */
 const toItem = (
   item: PortalNavigationItem,
   routing: Map<NavigationJsonAudience, AudienceRouting>,
@@ -244,6 +237,7 @@ const toItem = (
   }
 }
 
+// Builds navigation.json: the nav tree with, per item, which audiences reach it and which flags gate it.
 export const buildNavigationJson = async ({
   modules,
   navigation,
