@@ -432,6 +432,26 @@
             "description": "Einfaldaður flokkur á ensku (ekki alltaf skráður)",
             "example": null
           },
+          "effective_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Í gildi síðan (gildistaka)",
+            "example": "2026-11-01"
+          },
+          "expiration_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Rennur út. null ef enginn gildistími (t.d. skráning)",
+            "example": "2038-10-31"
+          },
+          "issuer": {
+            "type": "string",
+            "nullable": true,
+            "description": "Útgefandi leyfis",
+            "example": "Umhverfis- og orkustofnun"
+          },
           "modified_on": {
             "type": "string",
             "format": "date-time",

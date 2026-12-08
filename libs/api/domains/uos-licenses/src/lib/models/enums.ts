@@ -6,11 +6,14 @@ export enum UosLicenseKind {
 }
 
 /**
- * UOS only exposes whether a license is in effect. Reasons such as expired or
- * revoked are not available until UOS adds a status code / valid-to date.
+ * Derived from UOS `in_effect` and the valid-to date.
+ * NOT_IN_EFFECT covers licenses UOS marks as not in effect without a past
+ * valid-to date, e.g. revoked or replaced.
  */
 export enum UosLicenseStatus {
   IN_EFFECT = 'IN_EFFECT',
+  EXPIRING = 'EXPIRING',
+  EXPIRED = 'EXPIRED',
   NOT_IN_EFFECT = 'NOT_IN_EFFECT',
 }
 

@@ -1,6 +1,6 @@
 import type { License } from '@island.is/clients/uos-licenses'
 import { LocaleEnum } from '@island.is/nest/graphql'
-import { mapUosLicense } from './uosLicense.mapper'
+import { getUosLicenseStatus, mapUosLicense } from './uosLicense.mapper'
 import { UosLicenseKind, UosLicenseStatus } from '../models/enums'
 
 const registration: License = {
@@ -10,7 +10,7 @@ const registration: License = {
   title_en: null,
   offshore: false,
   licensee: ['HEF veitur ehf.'],
-  social_security_number: '4706051110',
+  social_security_number: '1234567890',
   type_is: ['Skráning'],
   type_en: null,
   category_is: ['Niðurrif mannvirkja'],
@@ -20,6 +20,9 @@ const registration: License = {
   simplified_category_is: 'Niðurrif mannvirkja',
   simplified_category_en: null,
   modified_on: new Date('2026-11-16T11:58:10Z'),
+  issuer: 'Umhverfis- og orkustofnun',
+  effective_date: new Date('2026-11-01'),
+  expiration_date: null,
 }
 
 const researchLicense: License = {
@@ -44,7 +47,20 @@ describe('mapUosLicense', () => {
       type: 'Skráning',
       licensees: ['HEF veitur ehf.'],
       area: undefined,
+      issuer: 'Umhverfis- og orkustofnun',
+      validFrom: new Date('2026-11-01'),
+      validTo: undefined,
     })
+  })
+
+  it('marks a license with a past expiration date as expired', () => {
+    const result = mapUosLicense({
+      ...researchLicense,
+      in_effect: true,
+      expiration_date: new Date('2020-01-01'),
+    })
+    expect(result?.status).toBe(UosLicenseStatus.EXPIRED)
+    expect(result?.validTo).toEqual(new Date('2020-01-01'))
   })
 
   it('maps other types as licenses and in_effect=false as not in effect', () => {
@@ -71,5 +87,44 @@ describe('mapUosLicense', () => {
     expect(
       mapUosLicense({ ...registration, license_uid: undefined }),
     ).toBeNull()
+  })
+})
+
+describe('getUosLicenseStatus', () => {
+  const now = new Date('2026-12-08T12:00:00Z')
+  const inDays = (days: number) =>
+    new Date(now.getTime() + days * 24 * 60 * 60 * 1000)
+
+  it('is in effect without a valid-to date', () => {
+    expect(getUosLicenseStatus(true, undefined, now)).toBe(
+      UosLicenseStatus.IN_EFFECT,
+    )
+  })
+
+  it('is in effect when valid-to is more than 60 days away', () => {
+    expect(getUosLicenseStatus(true, inDays(61), now)).toBe(
+      UosLicenseStatus.IN_EFFECT,
+    )
+  })
+
+  it('is expiring when valid-to is within 60 days', () => {
+    expect(getUosLicenseStatus(true, inDays(60), now)).toBe(
+      UosLicenseStatus.EXPIRING,
+    )
+  })
+
+  it('is expired when valid-to has passed, even if flagged in effect', () => {
+    expect(getUosLicenseStatus(true, inDays(-1), now)).toBe(
+      UosLicenseStatus.EXPIRED,
+    )
+  })
+
+  it('is not in effect when UOS says so and valid-to has not passed', () => {
+    expect(getUosLicenseStatus(false, undefined, now)).toBe(
+      UosLicenseStatus.NOT_IN_EFFECT,
+    )
+    expect(getUosLicenseStatus(false, inDays(30), now)).toBe(
+      UosLicenseStatus.NOT_IN_EFFECT,
+    )
   })
 })

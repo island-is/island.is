@@ -2426,6 +2426,22 @@ export const m = defineMessages({
     id: 'service.portal:equality-create-api-key',
     defaultMessage: 'Búa til aðgangslykil',
   },
+  uosLicenses: {
+    id: 'service.portal:uos-licenses',
+    defaultMessage: 'Skráningar og leyfi',
+  },
+  uosLicensesDescription: {
+    id: 'service.portal:uos-licenses-description',
+    defaultMessage: 'Skráningar og leyfi frá Umhverfis- og orkustofnun',
+  },
+  uosRegistrations: {
+    id: 'service.portal:uos-registrations',
+    defaultMessage: 'Skráningar',
+  },
+  uosLicensesList: {
+    id: 'service.portal:uos-licenses-list',
+    defaultMessage: 'Leyfi',
+  },
 })
 
 export const searchTagsMessages = defineMessages({

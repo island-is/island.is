@@ -33,8 +33,17 @@ export class UosLicense {
   @Field(() => [String])
   licensees!: Array<string>
 
+  @Field({ nullable: true, description: 'Issuing authority' })
+  issuer?: string
+
   @Field(() => Date, { nullable: true })
   issuedDate?: Date
+
+  @Field(() => Date, { nullable: true })
+  validFrom?: Date
+
+  @Field(() => Date, { nullable: true })
+  validTo?: Date
 
   @Field(() => Date, { nullable: true })
   lastModified?: Date

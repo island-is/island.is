@@ -45,6 +45,7 @@ export type OrganizationSlugType =
   | 'urvinnslusjodur'
   | 'midstod-menntunar-og-skolathjonustu'
   | 'natturuverndarstofnun'
+  | 'umhverfis-og-orkustofnun'
   | 'vegagerdin'
   | 'landlaeknir'
   | 'hugverkastofan'

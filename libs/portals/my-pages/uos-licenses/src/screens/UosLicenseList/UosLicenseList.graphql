@@ -1,0 +1,12 @@
+query getUosLicenses($input: UosLicensesInput) {
+  uosLicenses(input: $input) {
+    data {
+      id
+      kind
+      status
+      title
+      issuedDate
+    }
+    totalCount
+  }
+}

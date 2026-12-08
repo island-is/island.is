@@ -1,0 +1,15 @@
+query getUosLicense($input: UosLicenseInput!) {
+  uosLicense(input: $input) {
+    id
+    kind
+    status
+    title
+    type
+    offshore
+    licensees
+    issuer
+    issuedDate
+    validFrom
+    validTo
+  }
+}

@@ -1382,6 +1382,9 @@
       "@island.is/portals/my-pages/settings/islykill": [
         "libs/portals/my-pages/settings/islykill/src/index.ts"
       ],
+      "@island.is/portals/my-pages/uos-licenses": [
+        "libs/portals/my-pages/uos-licenses/src/index.ts"
+      ],
       "@island.is/portals/my-pages/signature-collection": [
         "libs/portals/my-pages/signature-collection/src/index.ts"
       ],

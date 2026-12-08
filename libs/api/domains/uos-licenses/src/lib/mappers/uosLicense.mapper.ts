@@ -4,6 +4,32 @@ import { UosLicense } from '../models/uosLicense.model'
 import { UosLicenseKind, UosLicenseStatus } from '../models/enums'
 
 const REGISTRATION_TYPE = 'Skráning'
+export const EXPIRING_THRESHOLD_DAYS = 60
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * A past valid-to date wins over `in_effect`, so stale flags still show as
+ * expired. Without a valid-to date we can only say whether it is in effect.
+ */
+export const getUosLicenseStatus = (
+  inEffect: boolean | undefined,
+  validTo: Date | null | undefined,
+  now: Date = new Date(),
+): UosLicenseStatus => {
+  if (validTo && validTo.getTime() < now.getTime()) {
+    return UosLicenseStatus.EXPIRED
+  }
+  if (!inEffect) {
+    return UosLicenseStatus.NOT_IN_EFFECT
+  }
+  if (
+    validTo &&
+    validTo.getTime() - now.getTime() <= EXPIRING_THRESHOLD_DAYS * DAY_MS
+  ) {
+    return UosLicenseStatus.EXPIRING
+  }
+  return UosLicenseStatus.IN_EFFECT
+}
 
 const join = (values?: Array<string> | null): string | undefined =>
   values?.length ? values.join(', ') : undefined
@@ -25,9 +51,7 @@ export const mapUosLicense = (
     kind: license.type_is?.includes(REGISTRATION_TYPE)
       ? UosLicenseKind.REGISTRATION
       : UosLicenseKind.LICENSE,
-    status: license.in_effect
-      ? UosLicenseStatus.IN_EFFECT
-      : UosLicenseStatus.NOT_IN_EFFECT,
+    status: getUosLicenseStatus(license.in_effect, license.expiration_date),
     title: localize(locale, license.title_is, license.title_en) ?? undefined,
     type: localize(locale, join(license.type_is), join(license.type_en)),
     category: localize(
@@ -44,7 +68,10 @@ export const mapUosLicense = (
     area: license.area_text_is ?? undefined,
     offshore: license.offshore ?? false,
     licensees: license.licensee ?? [],
+    issuer: license.issuer ?? undefined,
     issuedDate: license.issue_date ?? undefined,
+    validFrom: license.effective_date ?? undefined,
+    validTo: license.expiration_date ?? undefined,
     lastModified: license.modified_on ?? undefined,
   }
 }
