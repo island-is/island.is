@@ -6,6 +6,10 @@ import {
 } from '@island.is/financial-aid/shared/lib'
 import { isValidEmail, isValidNationalId, isValidPhone } from './utils'
 import { ApproveOptions } from './types'
+import {
+  ADDITIONAL_DOCUMENTS_COMMENT_MAX_LENGTH,
+  ADDITIONAL_DOCUMENTS_MESSAGE_MAX_LENGTH,
+} from './constants'
 
 const relationshipStatusSchema = z
   .object({
@@ -84,6 +88,31 @@ const File = z.object({
   url: z.string().optional(),
 })
 
+// Written by Veita when it sends ADDITIONALDOCUMENTSREQUIRED. Answers
+// deep-merge, so Veita must send every key on every request (en: '' when
+// there is no English) or values from an earlier request survive. requestId is set by the template, not by Veita.
+const additionalDocumentsRequestSchema = z.object({
+  requestId: z.string().optional(),
+  message: z.object({
+    is: z.string().min(1).max(ADDITIONAL_DOCUMENTS_MESSAGE_MAX_LENGTH),
+    en: z.string().max(ADDITIONAL_DOCUMENTS_MESSAGE_MAX_LENGTH),
+  }),
+})
+
+// Written by the applicant in the additional documents state. Reset by the
+// template each time Veita sends a new request.
+const additionalDocumentsSchema = z.object({
+  files: z.array(File).refine((v) => v.length > 0, {
+    params: error.validation.additionalDocumentsFiles,
+  }),
+  comment: z
+    .string()
+    .optional()
+    .refine((v) => !v || v.length <= ADDITIONAL_DOCUMENTS_COMMENT_MAX_LENGTH, {
+      params: error.validation.additionalDocumentsComment,
+    }),
+})
+
 export const dataSchema = z.object({
   approveExternalData: z.boolean().refine((v) => v, {
     params: error.validation.dataGathering,
@@ -143,6 +172,8 @@ export const dataSchema = z.object({
   }),
   spouseFormComment: z.string().optional(),
   spouseName: z.string().optional(),
+  additionalDocumentsRequest: additionalDocumentsRequestSchema,
+  additionalDocuments: additionalDocumentsSchema,
 })
 
 export type answersSchema = z.infer<typeof dataSchema>

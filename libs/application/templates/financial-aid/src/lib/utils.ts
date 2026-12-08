@@ -3,8 +3,10 @@ import * as kennitala from 'kennitala'
 import { getValueViaPath } from '@island.is/application/core'
 import {
   ApplicantChildCustodyInformation,
+  Application,
   ApplicationContext,
   ExternalData,
+  FormValue,
 } from '@island.is/application/types'
 
 import {
@@ -37,6 +39,58 @@ export const getFinancialAidRouting = (
   return routing?.backend === 'veita'
     ? { backend: 'veita', veitaTenant: routing.veitaTenant }
     : { backend: 'municipalities' }
+}
+
+export const isVeitaRoute = (context: ApplicationContext) =>
+  getFinancialAidRouting(context.application.externalData).backend === 'veita'
+
+export const isNotVeitaRoute = (context: ApplicationContext) =>
+  !isVeitaRoute(context)
+
+// Financial aid is granted per calendar month, so an application that has not
+// been submitted by the end of the month it was created in should be started
+// again with fresh data. Iceland uses UTC all year, so UTC midnight is local
+// midnight. Based on `created`, so re-entering a state never moves the date.
+export const startOfMonthAfterCreation = (
+  application: Pick<Application, 'created'>,
+): Date => {
+  const created = new Date(application.created)
+  return new Date(
+    Date.UTC(created.getUTCFullYear(), created.getUTCMonth() + 1, 1),
+  )
+}
+
+// Starts a new additional documents round: tags Veita's request with an id we
+// generate and clears the applicant's files and comment from earlier rounds.
+// Runs as a transition action, not an entry action, so it runs once per
+// request. Veita's own keys are already merged into `answers` at this point.
+export const startAdditionalDocumentsRound = (
+  answers: FormValue,
+  requestId: string,
+): FormValue => ({
+  ...answers,
+  additionalDocumentsRequest: {
+    ...((answers.additionalDocumentsRequest as FormValue | undefined) ?? {}),
+    requestId,
+  },
+  additionalDocuments: { files: [], comment: '' },
+})
+
+// Veita's message in the viewer's language, falling back to Icelandic. Blank
+// lines separate paragraphs, so single line breaks are kept as paragraphs too.
+export const getAdditionalDocumentsMessage = (
+  answers: FormValue,
+  locale: string,
+): string => {
+  const message = getValueViaPath<{ is?: string; en?: string }>(
+    answers,
+    'additionalDocumentsRequest.message',
+  )
+  const text = ((locale === 'en' && message?.en?.trim()) || message?.is || '')
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+  return text.join('\n\n')
 }
 
 export const isValidEmail = (value: string) => EMAIL_REGEX.test(value)

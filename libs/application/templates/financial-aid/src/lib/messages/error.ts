@@ -2,6 +2,17 @@ import { defineMessages } from 'react-intl'
 
 export const error = {
   validation: defineMessages({
+    additionalDocumentsFiles: {
+      id: 'fa.application:error.additionalDocumentsFiles',
+      defaultMessage: 'Þú þarft að hlaða upp að minnsta kosti einu skjali',
+      description: 'Error message when no additional documents are uploaded',
+    },
+    additionalDocumentsComment: {
+      id: 'fa.application:error.additionalDocumentsComment',
+      defaultMessage: 'Athugasemdin má vera að hámarki 2.000 stafir',
+      description:
+        'Error message when the additional documents comment is too long',
+    },
     dataGathering: {
       id: 'fa.application:error.dataGathering',
       defaultMessage: 'Samþykkja þarf gagnaöflun til að halda áfram',

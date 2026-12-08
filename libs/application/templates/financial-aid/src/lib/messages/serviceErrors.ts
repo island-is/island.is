@@ -25,6 +25,18 @@ export const serviceErrors = {
       description: 'Summary of the veita error',
     },
   }),
+  submitAdditionalDocuments: defineMessages({
+    title: {
+      id: 'fa.application:section.serviceErrors.submitAdditionalDocuments.title',
+      defaultMessage: 'Villa kom upp',
+      description: 'Title of the submitAdditionalDocuments error',
+    },
+    summary: {
+      id: 'fa.application:section.serviceErrors.submitAdditionalDocuments.summary',
+      defaultMessage: 'Ekki tókst að senda inn gögnin. Reyndu aftur síðar.',
+      description: 'Summary of the submitAdditionalDocuments error',
+    },
+  }),
   tax: defineMessages({
     title: {
       id: 'fa.application:section.serviceErrors.tax.title',

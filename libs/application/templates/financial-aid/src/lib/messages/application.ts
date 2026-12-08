@@ -146,6 +146,11 @@ export const stateDescriptions = defineMessages({
     defaultMessage: 'Umsókn móttekin hjá sveitarfélagi',
     description: 'Description for the submitted state',
   },
+  additionalDocuments: {
+    id: 'fa.application:stateDescriptions.additionalDocuments',
+    defaultMessage: 'Sveitarfélagið óskar eftir viðbótargögnum',
+    description: 'Description for the additional documents state',
+  },
 })
 
 export const stateTags = defineMessages({
@@ -153,5 +158,24 @@ export const stateTags = defineMessages({
     id: 'fa.application:stateTags.submitted',
     defaultMessage: 'Móttekin',
     description: 'Action card tag for the submitted state',
+  },
+  additionalDocuments: {
+    id: 'fa.application:stateTags.additionalDocuments',
+    defaultMessage: 'Vantar gögn',
+    description: 'Action card tag for the additional documents state',
+  },
+})
+
+export const pendingActions = defineMessages({
+  additionalDocumentsTitle: {
+    id: 'fa.application:pendingActions.additionalDocumentsTitle',
+    defaultMessage: 'Viðbótargögn vantar',
+    description: 'Pending action title for the additional documents state',
+  },
+  additionalDocumentsContent: {
+    id: 'fa.application:pendingActions.additionalDocumentsContent',
+    defaultMessage:
+      'Sveitarfélagið þarf frekari gögn til að geta unnið umsóknina þína.',
+    description: 'Pending action content for the additional documents state',
   },
 })

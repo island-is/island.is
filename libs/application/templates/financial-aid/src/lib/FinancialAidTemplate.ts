@@ -9,16 +9,24 @@ import {
   NotificationConfig,
   NotificationType,
 } from '@island.is/application/types'
-import { pruneAfterDaysWithMessage } from '@island.is/application/core'
-
+import { uuid } from 'uuidv4'
 import { assign } from 'xstate'
 
-import { Roles, ApplicationStates, ONE_DAY, ONE_MONTH } from './constants'
+import {
+  Roles,
+  ApplicationStates,
+  FinancialAidEvents,
+  ONE_DAY,
+  ONE_MONTH,
+  VEITA_NATIONAL_ID,
+} from './constants'
 
 import {
   aboutForm,
   application,
+  additionalDocuments,
   missingFiles,
+  pendingActions,
   stateDescriptions,
   stateTags,
   summaryForm,
@@ -28,6 +36,10 @@ import {
   isMuncipalityNotRegistered,
   hasActiveCurrentApplication,
   hasSpouseCheck,
+  isNotVeitaRoute,
+  isVeitaRoute,
+  startAdditionalDocumentsRound,
+  startOfMonthAfterCreation,
 } from './utils'
 import { FAApplication } from './types'
 import {
@@ -40,16 +52,28 @@ import {
   TaxDataApi,
   TaxDataSpouseApi,
   SendSpouseEmailApi,
+  SubmitAdditionalDocumentsApi,
 } from '../dataProviders'
 import { CodeOwners } from '@island.is/shared/constants'
 import { corePendingActionMessages } from '@island.is/application/core'
 
-type Events = { type: DefaultEvents.SUBMIT } | { type: DefaultEvents.EDIT }
+type Events =
+  | { type: DefaultEvents.SUBMIT }
+  | { type: DefaultEvents.EDIT }
+  | { type: FinancialAidEvents.ADDITIONALDOCUMENTSREQUIRED }
 
 const oneMonthLifeCycle = {
   shouldBeListed: true,
   shouldBePruned: true,
   whenToPrune: ONE_MONTH,
+}
+
+// Unsubmitted applications belong to the month they were created in and are
+// pruned when the next month starts, in both the Veita and municipalities flow.
+const untilNextMonthLifeCycle = {
+  shouldBeListed: true,
+  shouldBePruned: true as const,
+  whenToPrune: startOfMonthAfterCreation,
 }
 
 const FinancialAidTemplate: ApplicationTemplate<
@@ -121,7 +145,7 @@ const FinancialAidTemplate: ApplicationTemplate<
         meta: {
           name: application.name.defaultMessage,
           status: 'draft',
-          lifecycle: oneMonthLifeCycle,
+          lifecycle: untilNextMonthLifeCycle,
           actionCard: {
             description: stateDescriptions.draft,
           },
@@ -160,7 +184,7 @@ const FinancialAidTemplate: ApplicationTemplate<
         meta: {
           name: application.name.defaultMessage,
           status: 'inprogress',
-          lifecycle: oneMonthLifeCycle,
+          lifecycle: untilNextMonthLifeCycle,
           actionCard: {
             description: stateDescriptions.spouse,
           },
@@ -208,11 +232,14 @@ const FinancialAidTemplate: ApplicationTemplate<
         meta: {
           name: application.name.defaultMessage,
           status: 'inprogress',
-          lifecycle: pruneAfterDaysWithMessage(31, () => ({
-            notificationTemplateId:
-              NotificationConfig[NotificationType.FinancialAidPruned]
-                .templateId,
-          })),
+          lifecycle: {
+            ...untilNextMonthLifeCycle,
+            pruneMessage: () => ({
+              notificationTemplateId:
+                NotificationConfig[NotificationType.FinancialAidPruned]
+                  .templateId,
+            }),
+          },
           actionCard: {
             description: stateDescriptions.spouse,
             pendingAction: (_, role) => {
@@ -308,10 +335,77 @@ const FinancialAidTemplate: ApplicationTemplate<
               read: 'all',
               write: 'all',
             },
+            {
+              id: Roles.ORGANIZATION_REVIEWER,
+              actions: [
+                {
+                  event: FinancialAidEvents.ADDITIONALDOCUMENTSREQUIRED,
+                  name: 'Request additional documents',
+                  type: 'primary',
+                },
+              ],
+              // Veita may only write its own request, and does not need to read
+              // the applicant's answers back.
+              write: { answers: ['additionalDocumentsRequest'] },
+            },
           ],
         },
         on: {
-          EDIT: { target: ApplicationStates.SUBMITTED },
+          // The Veita flow uses the additional documents state instead of the
+          // missing files screen, which is already hidden for Veita.
+          EDIT: { target: ApplicationStates.SUBMITTED, cond: isNotVeitaRoute },
+          [FinancialAidEvents.ADDITIONALDOCUMENTSREQUIRED]: {
+            target: ApplicationStates.ADDITIONALDOCUMENTS,
+            cond: isVeitaRoute,
+            actions: 'startAdditionalDocumentsRound',
+          },
+        },
+      },
+      [ApplicationStates.ADDITIONALDOCUMENTS]: {
+        meta: {
+          name: application.name.defaultMessage,
+          status: 'inprogress',
+          // TODO: Confirm pruning after submission with Veita. Same as SUBMITTED
+          // for now; note that pruneAt restarts on entering this state.
+          lifecycle: oneMonthLifeCycle,
+          actionCard: {
+            description: stateDescriptions.additionalDocuments,
+            tag: {
+              label: stateTags.additionalDocuments,
+              variant: 'red',
+            },
+            pendingAction: {
+              title: pendingActions.additionalDocumentsTitle,
+              content: pendingActions.additionalDocumentsContent,
+              displayStatus: 'warning',
+            },
+          },
+          // onExit, not SUBMITTED's onEntry: SUBMIT has no cond, and SUBMITTED's
+          // onEntry is CreateApplicationApi. A failure keeps the applicant here.
+          onExit: SubmitAdditionalDocumentsApi,
+          roles: [
+            {
+              id: Roles.APPLICANT,
+              formLoader: () =>
+                import('../forms/AdditionalDocuments').then((module) =>
+                  Promise.resolve(module.AdditionalDocuments),
+                ),
+              actions: [
+                {
+                  event: DefaultEvents.SUBMIT,
+                  name: additionalDocuments.general.submit,
+                  type: 'primary',
+                },
+              ],
+              read: 'all',
+              write: { answers: ['additionalDocuments'] },
+            },
+          ],
+        },
+        on: {
+          // Re-entering SUBMITTED re-runs CreateApplicationApi, which returns the
+          // stored currentApplicationId without creating a new application.
+          SUBMIT: { target: ApplicationStates.SUBMITTED },
         },
       },
       [ApplicationStates.MUNCIPALITYNOTREGISTERED]: {
@@ -339,6 +433,16 @@ const FinancialAidTemplate: ApplicationTemplate<
   },
   stateMachineOptions: {
     actions: {
+      startAdditionalDocumentsRound: assign((context) => ({
+        ...context,
+        application: {
+          ...context.application,
+          answers: startAdditionalDocumentsRound(
+            context.application.answers,
+            uuid(),
+          ),
+        },
+      })),
       assignToSpouse: assign((context) => {
         const { externalData, answers } =
           context.application as unknown as FAApplication
@@ -366,6 +470,9 @@ const FinancialAidTemplate: ApplicationTemplate<
     }
     if (application.assignees.includes(id)) {
       return Roles.SPOUSE
+    }
+    if (id === VEITA_NATIONAL_ID) {
+      return Roles.ORGANIZATION_REVIEWER
     }
     return undefined
   },

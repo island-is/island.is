@@ -7,12 +7,29 @@ export enum ApplicationStates {
   SPOUSE = 'spouse',
   PREREQUISITESSPOUSE = 'prerequisitesSpouse',
   MUNCIPALITYNOTREGISTERED = 'muncipalityNotRegistered',
+  // Veita only: the municipality has asked the applicant for more documents.
+  ADDITIONALDOCUMENTS = 'additionalDocuments',
 }
 
 export enum Roles {
   APPLICANT = 'applicant',
   SPOUSE = 'spouse',
+  // Veita's machine client, which requests additional documents.
+  ORGANIZATION_REVIEWER = 'veita',
 }
+
+export enum FinancialAidEvents {
+  ADDITIONALDOCUMENTSREQUIRED = 'ADDITIONALDOCUMENTSREQUIRED',
+}
+
+// eslint-disable-next-line local-rules/disallow-kennitalas
+export const VEITA_NATIONAL_ID = '5302697609'
+
+export const ADDITIONAL_DOCUMENTS_MESSAGE_MAX_LENGTH = 2000
+export const ADDITIONAL_DOCUMENTS_COMMENT_MAX_LENGTH = 2000
+// Every file uploaded in the additional documents state is sent to Veita with
+// this type, because a single uploader cannot tell which file is which.
+export const ADDITIONAL_DOCUMENTS_FILE_TYPE = 'other'
 
 export const ONE_MONTH = 24 * 3600 * 1000 * 31
 export const ONE_DAY = 24 * 3600 * 1000
@@ -72,6 +89,10 @@ export enum Routes {
   SPOUSESTATUS = 'spouseStatus',
   RVKSPOUSESTATUS = 'rvkSpouseStatus',
   SERVICECENTER = 'serviceCenter',
+  ADDITIONALDOCUMENTS = 'additionalDocuments',
+  ADDITIONALDOCUMENTSREQUESTMESSAGE = 'additionalDocumentsRequestMessage',
+  ADDITIONALDOCUMENTSFILES = 'additionalDocuments.files',
+  ADDITIONALDOCUMENTSCOMMENT = 'additionalDocuments.comment',
 }
 
 export enum ApiActions {
@@ -80,6 +101,7 @@ export enum ApiActions {
   MUNICIPALITY = 'municipality',
   TAXDATA = 'taxData',
   SENDSPOUSEEMAIL = 'sendSpouseEmail',
+  SUBMITADDITIONALDOCUMENTS = 'submitAdditionalDocuments',
 }
 
 export const UPLOAD_ACCEPT = [

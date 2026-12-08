@@ -1,0 +1,174 @@
+import { getVeitaTenant } from '@island.is/application/templates/financial-aid'
+import { Features } from '@island.is/feature-flags'
+import type { Logger } from '@island.is/logging'
+import { FinancialAidService } from './financial-aid.service'
+import { fetchVeitaMunicipalitySettings } from './veitaMunicipalitySettings'
+
+jest.mock('@island.is/application/templates/financial-aid', () => ({
+  ...jest.requireActual('@island.is/application/templates/financial-aid'),
+  getVeitaTenant: jest.fn(),
+}))
+jest.mock('./veitaMunicipalitySettings', () => ({
+  fetchVeitaMunicipalitySettings: jest.fn(),
+}))
+
+const MUNICIPALITY_CODE = '1400'
+const auth = { nationalId: '0101302399' }
+
+const createService = () => {
+  const applicationApi = { withMiddleware: jest.fn() }
+  const rvkApplicationsApi = { withMiddleware: jest.fn().mockReturnThis() }
+  const municipalityControllerGetById = jest
+    .fn()
+    .mockResolvedValue({ municipalityId: MUNICIPALITY_CODE, active: true })
+  const municipalityApi = {
+    withMiddleware: jest.fn(() => ({ municipalityControllerGetById })),
+  }
+  const featureFlagService = { getValue: jest.fn() }
+  const logger = { error: jest.fn(), warn: jest.fn(), info: jest.fn() }
+
+  const service = new FinancialAidService(
+    applicationApi as never,
+    rvkApplicationsApi as never,
+    municipalityApi as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    featureFlagService as never,
+    logger as unknown as Logger,
+  )
+
+  return {
+    service,
+    applicationApi,
+    rvkApplicationsApi,
+    municipalityControllerGetById,
+    featureFlagService,
+  }
+}
+
+describe('FinancialAidService.createApplication', () => {
+  // SUBMITTED's onEntry re-runs createApplication on every re-entry, e.g. after
+  // additionalDocuments. It must return the stored id and create nothing.
+  it.each(['veita', 'municipalities'])(
+    'does not create a new application on re-entry (%s)',
+    async (backend) => {
+      const { service, applicationApi, rvkApplicationsApi } = createService()
+
+      const result = await service.createApplication({
+        application: {
+          id: 'application-id',
+          answers: {},
+          externalData: {
+            nationalRegistry: { data: { address: {} } },
+            municipality: { data: { backend, veitaTenant: 'tenant' } },
+            currentApplication: {
+              data: { currentApplicationId: 'existing-id' },
+            },
+          },
+        },
+        auth: {},
+      } as never)
+
+      expect(result).toEqual({ currentApplicationId: 'existing-id' })
+      expect(applicationApi.withMiddleware).not.toHaveBeenCalled()
+      expect(rvkApplicationsApi.withMiddleware).not.toHaveBeenCalled()
+    },
+  )
+})
+
+describe('FinancialAidService.municipality routing', () => {
+  const callMunicipality = (
+    service: FinancialAidService,
+    municipality?: unknown,
+  ) =>
+    service.municipality({
+      application: {
+        externalData: {
+          nationalRegistry: {
+            data: { address: { municipalityCode: MUNICIPALITY_CODE } },
+          },
+          ...(municipality ? { municipality } : {}),
+        },
+      },
+      auth,
+    } as never)
+
+  beforeEach(() => {
+    jest.mocked(getVeitaTenant).mockReset()
+    jest
+      .mocked(fetchVeitaMunicipalitySettings)
+      .mockReset()
+      .mockResolvedValue({ municipalityId: MUNICIPALITY_CODE } as never)
+  })
+
+  it('uses the municipalities backend without asking the flag when the municipality is not on Veita', async () => {
+    jest.mocked(getVeitaTenant).mockReturnValue(undefined)
+    const { service, featureFlagService, municipalityControllerGetById } =
+      createService()
+
+    const result = await callMunicipality(service)
+
+    expect(result).toMatchObject({ backend: 'municipalities' })
+    expect(featureFlagService.getValue).not.toHaveBeenCalled()
+    expect(municipalityControllerGetById).toHaveBeenCalled()
+  })
+
+  it('uses the municipalities backend when the flag is off', async () => {
+    jest.mocked(getVeitaTenant).mockReturnValue('hafnarfjordur')
+    const { service, featureFlagService } = createService()
+    featureFlagService.getValue.mockResolvedValue(false)
+
+    const result = await callMunicipality(service)
+
+    expect(result).toMatchObject({ backend: 'municipalities' })
+    expect(featureFlagService.getValue).toHaveBeenCalledWith(
+      Features.financialAidVeitaEnabled,
+      false,
+      auth,
+    )
+    expect(fetchVeitaMunicipalitySettings).not.toHaveBeenCalled()
+  })
+
+  it('uses Veita when the municipality is on Veita and the flag is on', async () => {
+    jest.mocked(getVeitaTenant).mockReturnValue('hafnarfjordur')
+    const { service, featureFlagService, municipalityControllerGetById } =
+      createService()
+    featureFlagService.getValue.mockResolvedValue(true)
+
+    const result = await callMunicipality(service)
+
+    expect(result).toMatchObject({
+      backend: 'veita',
+      veitaTenant: 'hafnarfjordur',
+    })
+    expect(municipalityControllerGetById).not.toHaveBeenCalled()
+  })
+
+  it('uses the municipalities backend when the flag cannot be read', async () => {
+    jest.mocked(getVeitaTenant).mockReturnValue('hafnarfjordur')
+    const { service, featureFlagService } = createService()
+    featureFlagService.getValue.mockRejectedValue(new Error('ConfigCat down'))
+
+    const result = await callMunicipality(service)
+
+    expect(result).toMatchObject({ backend: 'municipalities' })
+  })
+
+  it.each([
+    { backend: 'veita', veitaTenant: 'hafnarfjordur' },
+    { backend: 'municipalities' },
+  ])('keeps a pinned route without asking the flag (%j)', async (routing) => {
+    const { service, featureFlagService } = createService()
+    const stored = { municipalityId: MUNICIPALITY_CODE, ...routing }
+
+    const result = await callMunicipality(service, {
+      status: 'success',
+      data: stored,
+    })
+
+    expect(result).toEqual(stored)
+    expect(featureFlagService.getValue).not.toHaveBeenCalled()
+    expect(getVeitaTenant).not.toHaveBeenCalled()
+  })
+})
