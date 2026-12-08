@@ -1154,6 +1154,7 @@ export const controlReducer = (
                       fieldSettings: omit(field.fieldSettings, [
                         'shouldPopulate',
                         'inputFieldIds',
+                        'isReadonly',
                       ]),
                     }
                   : field
@@ -1617,6 +1618,10 @@ export const controlReducer = (
     case 'SET_ANY_FIELD_SETTING': {
       const field = activeItem.data as FormSystemField
       const { property, value, update } = action.payload
+      const fieldSettings = { ...field.fieldSettings, [property]: value }
+      if (property === 'shouldPopulate' && value === false) {
+        delete fieldSettings.isReadonly
+      }
       const newField = {
         ...field,
         isPartOfMultiset:
@@ -1625,10 +1630,7 @@ export const controlReducer = (
           value === FamilyTypes.CHILD
             ? false
             : field.isPartOfMultiset,
-        fieldSettings: {
-          ...field.fieldSettings,
-          [property]: value,
-        },
+        fieldSettings,
       }
       if (update) {
         update({ type: 'Field', data: newField })

@@ -120,10 +120,10 @@ the stored metadata label is nonblank in at least one language. This object
 contains only the label, not sublabels or tooltips; stored values remain unchanged.
 Zendesk submission forms do not support POPULATE and do not interpret display metadata.
 Switching the submission service to Zendesk clears every screen's saved
-`inputFieldIds` to `[]` and removes `shouldPopulate` and `inputFieldIds` from every
-field's settings, preserving other settings. This is saved atomically with the
-submission-service change and mirrored in the editor. Switching back does not
-restore the removed connections or population flags.
+`inputFieldIds` to `[]` and removes `shouldPopulate`, `inputFieldIds`, and
+`isReadonly` from every field's settings, preserving other settings. This is
+saved atomically with the submission-service change and mirrored in the editor.
+Switching back does not restore the removed connections or settings.
 The editor asks for confirmation before switching if any Populate or Validate
 settings or request connections would be removed. Cancelling leaves the form
 unchanged; forms without these connections switch immediately.

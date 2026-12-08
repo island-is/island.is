@@ -1275,7 +1275,7 @@ describe('FormsService Zendesk transitions', () => {
       expect(fieldModel.update).toHaveBeenCalledWith(
         {
           fieldSettings: literal(
-            `"field_settings"::jsonb - 'shouldPopulate' - 'inputFieldIds'`,
+            `"field_settings"::jsonb - 'shouldPopulate' - 'inputFieldIds' - 'isReadonly'`,
           ),
         },
         {

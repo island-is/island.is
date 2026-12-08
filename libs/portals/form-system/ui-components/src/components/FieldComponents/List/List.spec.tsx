@@ -129,44 +129,51 @@ it.each([false, true])(
   },
 )
 
-it('rejects a saved label removed by a population refresh', async () => {
-  const saved = { value: 'saved', label: { is: 'Saved choice' } }
-  const item: FormSystemField = {
-    id: 'list',
-    values: [{ json: saved }],
-  }
-  const Form = ({ state }: Pick<ComponentProps<typeof List>, 'state'>) => {
-    const methods = useForm()
-    return (
-      <FormProvider {...methods}>
-        <List item={item} state={state} />
-        <button type="button" onClick={() => methods.trigger('list.0')}>
-          Validate
-        </button>
-      </FormProvider>
+it.each([
+  ['new', 'Same', true],
+  ['new', 'Different', true],
+  ['old', 'Different', false],
+])(
+  'validates the saved option after refresh to %s (%s)',
+  async (value, label, hasError) => {
+    const saved = { value: 'old', label: { is: 'Same' } }
+    const item: FormSystemField = {
+      id: 'list',
+      values: [{ json: saved }],
+    }
+    const Form = ({ state }: Pick<ComponentProps<typeof List>, 'state'>) => {
+      const methods = useForm()
+      return (
+        <FormProvider {...methods}>
+          <List item={item} state={state} />
+          <button type="button" onClick={() => methods.trigger('list.0')}>
+            Validate
+          </button>
+        </FormProvider>
+      )
+    }
+    const form = (option: typeof saved) => (
+      <MockedProvider>
+        <Form state={{ populatedOptions: { list: [{ json: option }] } }} />
+      </MockedProvider>
     )
-  }
-  const form = (option: typeof saved) => (
-    <MockedProvider>
-      <Form state={{ populatedOptions: { list: [{ json: option }] } }} />
-    </MockedProvider>
-  )
-  const { getByRole, rerender } = render(form(saved))
-  const validate = () =>
-    act(async () => {
-      getByRole('button', { name: 'Validate' }).click()
+    const { getByRole, rerender } = render(form(saved))
+    const validate = () =>
+      act(async () => {
+        getByRole('button', { name: 'Validate' }).click()
+      })
+
+    await validate()
+    expect(jest.mocked(Select).mock.calls.at(-1)?.[0].hasError).toBe(false)
+
+    rerender(form({ value, label: { is: label } }))
+    await validate()
+    expect(jest.mocked(Select).mock.calls.at(-1)?.[0]).toMatchObject({
+      hasError,
+      errorMessage: hasError ? m.basicErrorMessage.defaultMessage : undefined,
     })
-
-  await validate()
-  expect(jest.mocked(Select).mock.calls.at(-1)?.[0].hasError).toBe(false)
-
-  rerender(form({ value: 'incoming', label: { is: 'Incoming choice' } }))
-  await validate()
-  expect(jest.mocked(Select).mock.calls.at(-1)?.[0]).toMatchObject({
-    hasError: true,
-    errorMessage: m.basicErrorMessage.defaultMessage,
-  })
-})
+  },
+)
 
 describe.each([
   ListTypesEnum.LIST_FROM_URL,

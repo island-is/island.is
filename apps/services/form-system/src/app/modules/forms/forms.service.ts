@@ -388,7 +388,7 @@ export class FormsService {
             await this.fieldModel.update(
               {
                 fieldSettings: this.sequelize.literal(
-                  `"field_settings"::jsonb - 'shouldPopulate' - 'inputFieldIds'`,
+                  `"field_settings"::jsonb - 'shouldPopulate' - 'inputFieldIds' - 'isReadonly'`,
                 ),
               },
               {

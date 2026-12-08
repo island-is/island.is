@@ -7,6 +7,7 @@ import {
 import { FieldTypesEnum, ListTypesEnum } from '@island.is/form-system/enums'
 import { m } from '@island.is/form-system/ui'
 import {
+  AlertMessage,
   Box,
   Button,
   Checkbox,
@@ -336,6 +337,15 @@ export const ListSettings = () => {
               </Column>
             )}
           </Row>
+
+          {currentItem.fieldType === FieldTypesEnum.DROPDOWN_LIST &&
+            currentItem.fieldSettings?.listType ===
+              ListTypesEnum.LIST_FROM_URL && (
+              <AlertMessage
+                type="warning"
+                message={formatMessage(m.listFromUrlDeprecationWarning)}
+              />
+            )}
 
           {(currentItem.fieldSettings?.listType ===
             ListTypesEnum.ZENDESK_FIELD_OPTIONS ||

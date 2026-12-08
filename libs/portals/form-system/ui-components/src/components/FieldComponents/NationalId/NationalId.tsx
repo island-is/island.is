@@ -303,7 +303,10 @@ export const NationalId = ({
                 required={item?.isRequired ?? false}
                 backgroundColor="blue"
                 value={field.value}
-                readOnly={item.fieldSettings?.isReadonly ?? false}
+                readOnly={
+                  !!item.fieldSettings?.shouldPopulate &&
+                  !!item.fieldSettings.isReadonly
+                }
                 onChange={(e) => {
                   const raw = e.target.value
                   let digits = raw.replace(/\D/g, '')

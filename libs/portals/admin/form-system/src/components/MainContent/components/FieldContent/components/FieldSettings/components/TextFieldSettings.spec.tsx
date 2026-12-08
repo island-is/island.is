@@ -1,6 +1,7 @@
 import { FormSystemDependency, FormSystemField } from '@island.is/api/schema'
-import { FamilyTypes } from '@island.is/form-system/enums'
+import { FamilyTypes, ListTypesEnum } from '@island.is/form-system/enums'
 import {
+  AlertMessage,
   Checkbox,
   Input,
   ToggleSwitchCheckbox,
@@ -62,6 +63,16 @@ jest.mock('@island.is/form-system/ui', () => ({
     largeTextArea: { id: 'largeTextArea', defaultMessage: 'Large text area' },
     largeCheckbox: { id: 'largeCheckbox', defaultMessage: 'Large checkbox' },
     listBuilder: { id: 'listBuilder', defaultMessage: 'List builder' },
+    customList: { id: 'customList', defaultMessage: 'Custom list' },
+    predeterminedLists: {
+      id: 'predeterminedLists',
+      defaultMessage: 'Predetermined lists',
+    },
+    chooseListType: { id: 'chooseListType', defaultMessage: 'Choose list' },
+    listFromUrlDeprecationWarning: {
+      id: 'listFromUrlDeprecationWarning',
+      defaultMessage: 'List from URL will be deprecated. Use Populate instead.',
+    },
     isPartOfMulti: { id: 'isPartOfMulti', defaultMessage: 'Part of multiset' },
     connect: { id: 'connect', defaultMessage: 'Connect' },
   },
@@ -75,6 +86,9 @@ jest.mock('@island.is/localization', () => ({
 }))
 
 jest.mock('@island.is/island-ui/core', () => ({
+  AlertMessage: ({ type, message }: ComponentProps<typeof AlertMessage>) => (
+    <div data-alert-type={type}>{message}</div>
+  ),
   Box: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   GridColumn: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   GridRow: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -85,6 +99,7 @@ jest.mock('@island.is/island-ui/core', () => ({
     <button>{children}</button>
   ),
   Select: () => null,
+  RadioButton: () => null,
   ToggleSwitchCheckbox: ({
     label,
     checked,
@@ -238,7 +253,9 @@ const renderSettings = (
           <BaseInput />
           {fieldType === 'TEXTBOX' && <TextFieldSettings />}
           {fieldType === 'CHECKBOX' && <CheckboxSettings />}
-          {fieldType === 'RADIO_BUTTONS' && <ListSettings />}
+          {(fieldType === 'RADIO_BUTTONS' || fieldType === 'DROPDOWN_LIST') && (
+            <ListSettings />
+          )}
         </IntlProvider>
       </ControlContext.Provider>
     )
@@ -298,6 +315,47 @@ it('disables the radio layout setting in read-only mode', () => {
   fireEvent.click(checkbox)
   expect(updateActiveItem).not.toHaveBeenCalled()
 })
+
+it.each([
+  {
+    fieldType: 'DROPDOWN_LIST',
+    listType: ListTypesEnum.LIST_FROM_URL,
+    showsWarning: true,
+  },
+  {
+    fieldType: 'DROPDOWN_LIST',
+    listType: ListTypesEnum.COUNTRIES,
+    showsWarning: false,
+  },
+  {
+    fieldType: 'RADIO_BUTTONS',
+    listType: ListTypesEnum.LIST_FROM_URL,
+    showsWarning: false,
+  },
+])(
+  'shows the URL list deprecation warning only for dropdown URL lists ($fieldType, $listType)',
+  ({ fieldType, listType, showsWarning }) => {
+    renderSettings(
+      fieldType,
+      false,
+      undefined,
+      false,
+      {},
+      {
+        fieldSettings: { listType },
+      },
+    )
+
+    const warning = screen.queryByText(
+      'List from URL will be deprecated. Use Populate instead.',
+    )
+    if (showsWarning) {
+      expect(warning?.getAttribute('data-alert-type')).toBe('warning')
+    } else {
+      expect(warning).toBeNull()
+    }
+  },
+)
 
 it.each(['CHECKBOX', 'RADIO_BUTTONS', 'DROPDOWN_LIST'])(
   'allows a %s dependency parent to join a multiset',

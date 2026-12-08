@@ -27,6 +27,7 @@ export class FieldSettingsFactory {
       keys.push('shouldPopulate')
     }
     if (
+      fieldSettings.shouldPopulate &&
       supportsReadonlyPopulation(type) &&
       typeof fieldSettings.isReadonly === 'boolean'
     ) {

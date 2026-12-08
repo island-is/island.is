@@ -6,7 +6,10 @@ import { FieldSettings } from './fieldSettings.model'
 it.each([true, false])(
   'preserves isReadonly=%s only for supported field types',
   (isReadonly) => {
-    const settings = Object.assign(new FieldSettings(), { isReadonly })
+    const settings = Object.assign(new FieldSettings(), {
+      shouldPopulate: true,
+      isReadonly,
+    })
 
     for (const fieldType of [
       FieldTypesEnum.NATIONAL_ID,
@@ -24,6 +27,16 @@ it.each([true, false])(
     ).not.toHaveProperty('isReadonly')
   },
 )
+
+it('drops read-only settings for fields without population', () => {
+  const settings = Object.assign(new FieldSettings(), {
+    shouldPopulate: false,
+    isReadonly: true,
+  })
+  expect(
+    FieldSettingsFactory.getClass(FieldTypesEnum.EMAIL, settings),
+  ).not.toHaveProperty('isReadonly')
+})
 
 it.each([undefined, null, false, true])(
   'preserves radio layout preferences and defaults omitted isSingleColumn=%s to false',

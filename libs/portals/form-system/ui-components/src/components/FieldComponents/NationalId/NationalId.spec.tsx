@@ -79,6 +79,7 @@ const renderField = (
   tooltip?: FormSystemField['tooltip'],
   values = item.values,
   isReadonly?: boolean,
+  shouldPopulate = false,
 ) => {
   const dispatch = jest.fn()
   const onSubmit = jest.fn()
@@ -90,7 +91,7 @@ const renderField = (
           <NationalId
             item={{
               ...item,
-              fieldSettings: { showAddress, isReadonly },
+              fieldSettings: { showAddress, isReadonly, shouldPopulate },
               tooltip,
               values,
             }}
@@ -116,13 +117,14 @@ const renderField = (
 }
 
 it.each([
-  [false, undefined],
-  [false, false],
-  [false, true],
-  [true, true],
+  [false, undefined, true],
+  [false, false, true],
+  [false, true, true],
+  [true, true, true],
+  [false, true, false],
 ])(
-  'displays and submits the populated ID without another lookup (preview=%s, read-only=%s)',
-  async (isPreview, isReadonly) => {
+  'displays and submits the saved ID without a lookup (preview=%s, read-only=%s, populate=%s)',
+  async (isPreview, isReadonly, shouldPopulate) => {
     const { onSubmit } = renderField(
       undefined,
       false,
@@ -136,10 +138,11 @@ it.each([
         },
       ],
       isReadonly,
+      shouldPopulate,
     )
     expect(screen.getByDisplayValue('010130-2399')).toHaveProperty(
       'readOnly',
-      isReadonly ?? false,
+      shouldPopulate && (isReadonly ?? false),
     )
     expect(screen.getByDisplayValue('Test Person')).toBeTruthy()
     expect(screen.queryByTestId('loading-dots')).toBeNull()

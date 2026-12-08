@@ -590,6 +590,13 @@ export const m = defineMessages({
     defaultMessage: 'Veldu lista',
     description: 'Choose list',
   },
+  listFromUrlDeprecationWarning: {
+    id: 'form.system:list-from-url-deprecation-warning',
+    defaultMessage:
+      'Valkosturinn „Listi frá slóð“ verður tekinn úr notkun. Notaðu „Sækja gögn þegar skjár opnast (POPULATE)“ í staðinn.',
+    description:
+      'The “List from URL” option will be deprecated. Use the Populate feature instead.',
+  },
   overwriteListConfirm: {
     id: 'form.system:overwrite-list-confirm',
     defaultMessage:
