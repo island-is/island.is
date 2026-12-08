@@ -27,9 +27,9 @@ export const conclusion = {
     accordionText: {
       id: 'aosh.mlcr.application:conclusion.general.accordionText#markdown',
       defaultMessage:
-        'Skírteinið mun vera sett í framleiðslu og verður sent til þín á næstu dögum.',
+        'Skírteinið verður sett í framleiðslu og sent á það heimilisfang sem þú valdir á næstu dögum.',
       description:
-        'The license will be put into production and sent to you in the coming days.',
+        'The license will be put into production and sent to the address you chose in the coming days.',
     },
   }),
 }

@@ -10,7 +10,7 @@ import { MessageDescriptor } from 'react-intl'
 import { ApplicantAnswers, CardDeliveryAnswers } from '../lib/dataSchema'
 import { overview } from '../lib/messages'
 import { AddressDeliveryType } from './constants'
-import { getLegalDomicileAddress } from './getAddressString'
+import { formatAddress, getLegalDomicileAddress } from './address'
 
 const withValue = (message: MessageDescriptor, value?: string) => ({
   ...message,
@@ -23,12 +23,11 @@ export const getApplicantOverviewItems = (
   const applicant = getValueViaPath<ApplicantAnswers>(answers, 'applicant')
 
   const nationalId = formatKennitala(applicant?.nationalId ?? '')
-  const address = [
+  const address = formatAddress(
     applicant?.address,
-    `${applicant?.postalCode ?? ''} ${applicant?.city ?? ''}`.trim(),
-  ]
-    .filter(Boolean)
-    .join(', ')
+    applicant?.postalCode,
+    applicant?.city,
+  )
   const phoneNumber = formatNumber(
     applicant?.phoneNumber ?? '',
     'IS',
@@ -60,9 +59,7 @@ export const getCardDeliveryOverviewItems = (
   )
 
   if (cardDelivery?.type === AddressDeliveryType.OTHER) {
-    const address = [cardDelivery.address, cardDelivery.postalCode]
-      .filter(Boolean)
-      .join(', ')
+    const address = formatAddress(cardDelivery.address, cardDelivery.postalCode)
     const recipient = cardDelivery.recipient
 
     return [

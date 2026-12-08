@@ -12,7 +12,7 @@ const createApplication = (cardDelivery: Record<string, unknown>) =>
         name: 'Jón Jónsson',
         nationalId: '0101302989',
         email: 'jon@example.com',
-        phoneNumber: '5555555',
+        phoneNumber: '+3545555555',
       },
       cardDelivery,
     },
@@ -34,7 +34,7 @@ describe('getOrderApplicationDto', () => {
       applicationId,
       sendToLegalAddress: true,
       sendToAddress: undefined,
-      phoneNumber: '5555555',
+      phoneNumber: '+3545555555',
       email: 'jon@example.com',
     })
   })

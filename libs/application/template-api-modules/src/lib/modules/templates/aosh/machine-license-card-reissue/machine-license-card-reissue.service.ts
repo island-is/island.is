@@ -24,7 +24,7 @@ export class MachineLicenseCardReissueTemplateService extends BaseTemplateApiSer
   async getLicenses({
     auth,
     application,
-  }: TemplateApiModuleActionProps): Promise<WorkMachineLicenseDto> {
+  }: TemplateApiModuleActionProps): Promise<{ hasLicenseToPurchase: boolean }> {
     let license: WorkMachineLicenseDto
     try {
       license = await this.seminarsClientService.getWorkMachineLicense(
@@ -55,7 +55,7 @@ export class MachineLicenseCardReissueTemplateService extends BaseTemplateApiSer
       )
     }
 
-    return license
+    return { hasLicenseToPurchase: license.hasLicenseToPurchase }
   }
 
   async submitApplication({

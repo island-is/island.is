@@ -1,6 +1,6 @@
 import { ExternalData, FormValue } from '@island.is/application/types'
 import { AddressDeliveryType } from './constants'
-import { getLegalDomicileAddress } from './getAddressString'
+import { getLegalDomicileAddress } from './address'
 import {
   getApplicantOverviewItems,
   getCardDeliveryOverviewItems,

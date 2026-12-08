@@ -42,6 +42,7 @@ Data fetching from National Registry, User profile and
 The Administration of Occupational Safety and Health (`GET /api/WorkMachineLicense`).
 The applicant can only continue if `hasLicenseToPurchase` is true. Otherwise the
 applicant sees an error saying that they have no rights to order a card for.
+Vinnueftirlitið requires this, since it decides who has rights to order a card.
 A separate error is shown if the data cannot be fetched from
 The Administration of Occupational Safety and Health.
 
@@ -74,13 +75,15 @@ On entry, the card order is submitted to Vinnueftirlitið
 - `sendToLegalAddress`: true when the legal domicile is chosen.
 - `sendToAddress`: the address, postal code and recipient when another address
   is chosen. When no recipient is given, the applicant's name from the National
-  Registry is sent as the recipient.
+  Registry is sent as the recipient, as required by Vinnueftirlitið.
 - The email and phone number from the application.
 
 If the submission fails, the applicant stays in the draft state, sees an error
-and can try again.
+and can try again. Vinnueftirlitið checks whether an order with the same
+`applicationId` already exists and returns 204 if it does, so a retry after an
+order was received does not create a second order.
 
-There is no fee for a card reissue.
+There is no fee for a card reissue, as decided by Vinnueftirlitið.
 
 The application is pruned after 30 days in this state.
 
@@ -89,6 +92,18 @@ The application is pruned after 30 days in this state.
 - **No delegation.** The card is for the applicant's own license, so the
   application does not allow delegations (`allowedDelegations` and
   `requiredScopes` are not set). Only the license holder can order the card.
+- **No form title.** The forms do not set a `title`, consistent with the other
+  AOSH templates.
+- **Legal domicile from prerequisites.** The address shown is fetched in the
+  prerequisites state and is not refreshed. Vinnueftirlitið sends the card to
+  the legal domicile it holds when the order arrives. An applicant who moves
+  during the draft creates a new application.
+
+## Test users
+
+- **Gervimaður Færeyjar 010130-2399:** can order a card (`hasLicenseToPurchase` is true)
+- **Gervimaður Bandaríkin 010130-5069:** cannot order a card (`hasLicenseToPurchase` is false)
+- **If more users are required contact VER**
 
 ## Feature flag
 

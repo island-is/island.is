@@ -1,2 +1,2 @@
-export * from './getAddressString'
+export * from './address'
 export * from './getOverviewItems'
