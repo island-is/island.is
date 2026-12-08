@@ -5,77 +5,78 @@ export const overview = {
     sectionTitle: {
       id: 'aosh.mlcr.application:overview.general.sectionTitle',
       defaultMessage: 'Yfirlit',
-      description: 'Overview section title',
+      description: 'Overview',
     },
     pageTitle: {
       id: 'aosh.mlcr.application:overview.general.pageTitle',
       defaultMessage: 'Yfirlit skráningar',
-      description: 'Overview page title',
+      description: 'Registration overview',
     },
     description: {
       id: 'aosh.mlcr.application:overview.general.description',
       defaultMessage:
         'Vinsamlegast farðu vel yfir allar upplýsingar hér að neðan áður en skráningin er send.',
-      description: 'Overview page description',
+      description:
+        'Please review all information below carefully before submitting your registration.',
     },
     submit: {
       id: 'aosh.mlcr.application:overview.general.submit',
       defaultMessage: 'Senda inn umsókn',
-      description: 'Submit button label',
+      description: 'Submit application',
     },
   }),
   applicant: defineMessages({
     title: {
       id: 'aosh.mlcr.application:overview.applicant.title',
       defaultMessage: 'Umsækjandi',
-      description: 'Applicant overview title',
+      description: 'Applicant',
     },
     name: {
       id: 'aosh.mlcr.application:overview.applicant.name',
       defaultMessage: 'Nafn: {value}',
-      description: 'Applicant name in overview',
+      description: 'Name: {value}',
     },
     nationalId: {
       id: 'aosh.mlcr.application:overview.applicant.nationalId',
       defaultMessage: 'Kennitala: {value}',
-      description: 'Applicant national id in overview',
+      description: 'National ID: {value}',
     },
     address: {
       id: 'aosh.mlcr.application:overview.applicant.address',
       defaultMessage: 'Lögheimili: {value}',
-      description: 'Applicant address in overview',
+      description: 'Legal domicile: {value}',
     },
     email: {
       id: 'aosh.mlcr.application:overview.applicant.email',
       defaultMessage: 'Netfang: {value}',
-      description: 'Applicant email in overview',
+      description: 'Email: {value}',
     },
     phone: {
       id: 'aosh.mlcr.application:overview.applicant.phone',
       defaultMessage: 'Símanúmer: {value}',
-      description: 'Applicant phone number in overview',
+      description: 'Phone number: {value}',
     },
   }),
   cardDelivery: defineMessages({
     title: {
       id: 'aosh.mlcr.application:overview.cardDelivery.title',
       defaultMessage: 'Afhendingarmáti',
-      description: 'Card delivery overview title',
+      description: 'Delivery method',
     },
     currentAddress: {
       id: 'aosh.mlcr.application:overview.cardDelivery.currentAddress',
       defaultMessage: 'Sent á lögheimili ({value})',
-      description: 'Send to legal domicile in overview',
+      description: 'Sent to legal domicile ({value})',
     },
     otherAddress: {
       id: 'aosh.mlcr.application:overview.cardDelivery.otherAddress',
       defaultMessage: 'Heimilisfang: {value}',
-      description: 'Send to other address in overview',
+      description: 'Address: {value}',
     },
     recipient: {
       id: 'aosh.mlcr.application:overview.cardDelivery.recipient',
       defaultMessage: 'Viðtakandi: {value}',
-      description: 'Recipient in overview',
+      description: 'Recipient: {value}',
     },
   }),
 }

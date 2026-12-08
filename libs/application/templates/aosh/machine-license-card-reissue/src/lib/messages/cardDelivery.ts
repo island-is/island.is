@@ -5,51 +5,53 @@ export const cardDelivery = {
     sectionTitle: {
       id: 'aosh.mlcr.application:cardDelivery.general.sectionTitle',
       defaultMessage: 'Afhendingarmáti',
-      description: 'Card delivery section title',
+      description: 'Delivery method',
     },
     pageTitle: {
       id: 'aosh.mlcr.application:cardDelivery.general.pageTitle',
       defaultMessage: 'Afhendingarmáti',
-      description: 'Card delivery page title',
+      description: 'Delivery method',
     },
     description: {
       id: 'aosh.mlcr.application:cardDelivery.general.description',
       defaultMessage:
         'Vinsamlegast veldu afhendingarmáta. Skírteinið er alltaf aðgengilegt í gegnum island.is appið óháð því hvaða afhendingarmáti er valinn.',
-      description: 'Card delivery page description',
+      description:
+        'Please choose a delivery method. The license is always available in the Ísland.is app, regardless of the delivery method chosen.',
     },
   }),
   labels: defineMessages({
     currentAddress: {
       id: 'aosh.mlcr.application:cardDelivery.labels.currentAddress',
       defaultMessage: 'Sent á lögheimili ({address})',
-      description: 'Send to legal domicile radio option',
+      description: 'Sent to legal domicile ({address})',
     },
     currentAddressNoAddress: {
       id: 'aosh.mlcr.application:cardDelivery.labels.currentAddressNoAddress',
       defaultMessage:
         'Sent á lögheimili (ekkert lögheimili fannst í Þjóðskrá – veldu annað heimilisfang)',
-      description: 'Send to legal domicile radio option (no address found)',
+      description:
+        'Sent to legal domicile (no legal domicile found in Registers Iceland, choose another address)',
     },
     otherAddress: {
       id: 'aosh.mlcr.application:cardDelivery.labels.otherAddress',
       defaultMessage: 'Skrá annað heimilisfang',
-      description: 'Register another address radio option',
+      description: 'Enter another address',
     },
     address: {
       id: 'aosh.mlcr.application:cardDelivery.labels.address',
       defaultMessage: 'Heimilisfang',
-      description: 'Address label',
+      description: 'Address',
     },
     postalCode: {
       id: 'aosh.mlcr.application:cardDelivery.labels.postalCode',
       defaultMessage: 'Póstnúmer',
-      description: 'Postal code label',
+      description: 'Postal code',
     },
     recipient: {
       id: 'aosh.mlcr.application:cardDelivery.labels.recipient',
       defaultMessage: 'Viðtakandi ef annar en skírteinishafi',
-      description: 'Recipient label',
+      description: 'Recipient, if other than the license holder',
     },
   }),
 }

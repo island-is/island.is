@@ -5,29 +5,31 @@ export const conclusion = {
     sectionTitle: {
       id: 'aosh.mlcr.application:conclusion.general.sectionTitle',
       defaultMessage: 'Staðfesting',
-      description: 'Conclusion section title',
+      description: 'Confirmation',
     },
     pageTitle: {
       id: 'aosh.mlcr.application:conclusion.general.pageTitle',
       defaultMessage: 'Umsókn móttekin!',
-      description: 'Conclusion page title',
+      description: 'Application received!',
     },
     alertTitle: {
       id: 'aosh.mlcr.application:conclusion.general.alertTitle',
       defaultMessage:
         'Umsókn um prentun vinnuvélaskírteinis á plastkorti móttekin.',
-      description: 'Conclusion alert title',
+      description:
+        'Application for printing a work machine license on a plastic card received.',
     },
     accordionTitle: {
       id: 'aosh.mlcr.application:conclusion.general.accordionTitle',
       defaultMessage: 'Hvað gerist næst?',
-      description: 'Conclusion accordion title',
+      description: 'What happens next?',
     },
     accordionText: {
       id: 'aosh.mlcr.application:conclusion.general.accordionText#markdown',
       defaultMessage:
         'Skírteinið mun vera sett í framleiðslu og verður sent til þín á næstu dögum.',
-      description: 'Conclusion accordion text',
+      description:
+        'The license will be put into production and sent to you in the coming days.',
     },
   }),
 }

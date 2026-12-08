@@ -5,7 +5,7 @@ export const externalData = {
     pageTitle: {
       id: 'aosh.mlcr.application:externalData.dataProvider.pageTitle',
       defaultMessage: 'Gagnaöflun',
-      description: 'Prerequisites page title',
+      description: 'Data collection',
     },
     subTitle: {
       id: 'aosh.mlcr.application:externalData.dataProvider.subTitle',
@@ -15,81 +15,84 @@ export const externalData = {
     checkboxLabel: {
       id: 'aosh.mlcr.application:externalData.dataProvider.checkboxLabel',
       defaultMessage: 'Ég hef kynnt mér ofangreint varðandi gagnaöflun',
-      description:
-        'Agreement of having read the above statements regarding data fetching',
+      description: 'I have read the above regarding data collection',
     },
     submitButton: {
       id: 'aosh.mlcr.application:externalData.dataProvider.submitButton',
       defaultMessage: 'Staðfesta',
-      description: 'Prerequisites submit button',
+      description: 'Confirm',
     },
   }),
   nationalRegistry: defineMessages({
     title: {
       id: 'aosh.mlcr.application:externalData.nationalRegistry.title',
       defaultMessage: 'Upplýsingar úr Þjóðskrá',
-      description: 'Information from the National Registry',
+      description: 'Information from Registers Iceland',
     },
     subTitle: {
       id: 'aosh.mlcr.application:externalData.nationalRegistry.subTitle',
       defaultMessage:
         'Til þess að auðvelda fyrir sækjum við persónuupplýsingar úr Þjóðskrá til þess að fylla út umsóknina',
       description:
-        'We fetch personal information from the National Registry to fill out the application',
+        'To make things easier, personal data is collected from Registers Iceland to fill in the application',
     },
   }),
   userProfile: defineMessages({
     title: {
       id: 'aosh.mlcr.application:externalData.userProfile.title',
       defaultMessage: 'Netfang og símanúmer úr þínum stillingum',
-      description: 'Your user profile information',
+      description: 'Email address and phone number from your profile settings',
     },
     subTitle: {
       id: 'aosh.mlcr.application:externalData.userProfile.subTitle',
       defaultMessage:
         'Til þess að auðvelda umsóknarferlið er gott að hafa fyllt út netfang og símanúmer á mínum síðum',
       description:
-        'In order to apply for this application we need your email and phone number',
+        'To facilitate the application process, it is a good idea to have filled in your email address and phone number on My Pages',
     },
   }),
   ver: defineMessages({
     title: {
       id: 'aosh.mlcr.application:externalData.ver.title',
       defaultMessage: 'Upplýsingar frá Vinnueftirlitinu',
-      description: 'Information from AOSH',
+      description:
+        'Information from the Administration of Occupational Safety and Health',
     },
     subTitle: {
       id: 'aosh.mlcr.application:externalData.ver.subTitle',
       defaultMessage: 'Sóttar eru upplýsingar um vinnuvélaréttindi.',
-      description: 'We will fetch work machine licenses',
+      description: 'Information about your work machine rights is retrieved.',
     },
     cannotOrderCardTitle: {
       id: 'aosh.mlcr.application:externalData.ver.cannotOrderCardTitle',
       defaultMessage: 'Ekki er hægt að panta plastkort',
-      description: 'Error title when the applicant cannot order a card',
+      description: 'A plastic card cannot be ordered',
     },
     cannotOrderCardSummary: {
       id: 'aosh.mlcr.application:externalData.ver.cannotOrderCardSummary',
       defaultMessage:
         'Samkvæmt skrám Vinnueftirlitsins átt þú ekki vinnuvélaréttindi sem hægt er að panta plastkort fyrir.',
-      description: 'Error summary when the applicant cannot order a card',
+      description:
+        'According to the records of the Administration of Occupational Safety and Health, you have no work machine rights for which a plastic card can be ordered.',
     },
     dataError: {
       id: 'aosh.mlcr.application:externalData.ver.dataError',
       defaultMessage:
         'Ekki tókst að sækja upplýsingar frá Vinnueftirlitinu. Vinsamlegast reyndu aftur síðar.',
-      description: 'Error when fetching data from AOSH fails',
+      description:
+        'Information could not be retrieved from the Administration of Occupational Safety and Health. Please try again later.',
     },
     submitError: {
       id: 'aosh.mlcr.application:externalData.ver.submitError',
       defaultMessage:
         'Ekki tókst að senda umsóknina til Vinnueftirlitsins. Vinsamlegast reyndu aftur síðar.',
-      description: 'Error when submitting the application to AOSH fails',
+      description:
+        'The application could not be sent to the Administration of Occupational Safety and Health. Please try again later.',
     },
     errorTitle: {
       id: 'aosh.mlcr.application:externalData.ver.errorTitle',
       defaultMessage: 'Villa kom upp',
-      description: 'Generic error title',
+      description: 'An error occurred',
     },
   }),
 }
