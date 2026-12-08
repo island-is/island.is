@@ -246,6 +246,7 @@ const processSidebarLinks = (projectPage: IProjectPage) => {
 export const mapProjectPage = (
   projectPage: IProjectPage,
   projectSubpages: IProjectSubpage[] = [],
+  parentSubpageSlug: string | null = null,
 ): ProjectPage => {
   const { sys, fields } = projectPage
 
@@ -282,7 +283,7 @@ export const mapProjectPage = (
       .map(mapGenericTag),
     projectSubpages: projectSubpages
       .filter((p) => p.fields?.title)
-      .map(mapProjectSubpage),
+      .map((p) => mapProjectSubpage(p, parentSubpageSlug)),
     featuredImage: fields.featuredImage ? mapImage(fields.featuredImage) : null,
     defaultHeaderImage: fields.defaultHeaderImage
       ? mapImage(fields.defaultHeaderImage)
