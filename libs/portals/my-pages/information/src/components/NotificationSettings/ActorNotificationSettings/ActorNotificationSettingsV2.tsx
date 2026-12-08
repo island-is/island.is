@@ -181,7 +181,19 @@ export const ActorNotificationSettingsV2 = () => {
                     }
                   />
                 )}
-              {actorProfile.notificationSettings?.senders.length ? (
+              {isActionablePrioritySettingAvailable &&
+              actorProfile.notificationSettings
+                ?.onlyActionablePriorityNotifications ? (
+                <AlertMessage
+                  type="warning"
+                  title={formatMessage(
+                    mNotifications.actionablePriorityOnlyAlertTitle,
+                  )}
+                  message={formatMessage(
+                    mNotifications.actionablePriorityOnlyAlertMessage,
+                  )}
+                />
+              ) : actorProfile.notificationSettings?.senders.length ? (
                 <NotificationCategorySettings
                   senders={actorProfile.notificationSettings.senders}
                   labelUse="h4"

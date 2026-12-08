@@ -525,7 +525,7 @@ export const mNotifications = defineMessages({
   actionablePriorityOnlyAlertMessage: {
     id: 'sp.notifications:actionable-priority-only-alert-message',
     defaultMessage:
-      'Á meðan kveikt er á að fá aðeins viðbragðstilkynningar er ekki hægt að breyta stillingum fyrir einstakar stofnanir.',
+      'Á meðan kveikt er á viðbragðstilkynningum er ekki hægt að breyta stillingum fyrir ákveðnar stofnanir',
   },
   howIntro: {
     id: 'sp.notifications:notifications-how-intro',
