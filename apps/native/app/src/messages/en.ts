@@ -1141,14 +1141,14 @@ export const en: TranslatedMessages = {
   'health.medicineDelegation.noActiveTitle': 'No active authorizations',
   'health.medicineDelegation.noActiveDescription':
     'You have no active authorizations. You can tap "Show inactive" above to view inactive authorizations.',
-  'health.medicineDelegation.labelExpired': 'Expired',
+  'health.medicineDelegation.labelInactive': 'Inactive',
   'health.medicineDelegation.detail.delete': 'Delete authorization',
   'health.medicineDelegation.detail.issuerLabel': 'Issuer',
   'health.medicineDelegation.detail.issuerValue': 'Icelandic Health Insurance',
   'health.medicineDelegation.detail.issuedDate': 'Issue date',
   'health.medicineDelegation.detail.status': 'Status',
   'health.medicineDelegation.detail.statusActive': 'Active',
-  'health.medicineDelegation.detail.statusExpired': 'Expired',
+  'health.medicineDelegation.detail.statusInactive': 'Inactive',
   'health.medicineDelegation.detail.statusAwaitingApproval':
     'Awaiting activation',
   'health.medicineDelegation.detail.validity': 'Validity period',

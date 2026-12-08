@@ -158,10 +158,10 @@ export default function MedicineDelegationDetailScreen() {
       value: intl.formatMessage({
         id: delegation?.isActive
           ? 'health.medicineDelegation.detail.statusActive'
-          : // A permit that has not taken effect yet is not expired.
+          : // A permit that has not taken effect yet is not inactive.
           delegation?.status === 'awaitingApproval'
           ? 'health.medicineDelegation.detail.statusAwaitingApproval'
-          : 'health.medicineDelegation.detail.statusExpired',
+          : 'health.medicineDelegation.detail.statusInactive',
       }),
     },
     {
