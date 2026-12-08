@@ -32,8 +32,10 @@ export const externalData = {
     },
     subTitle: {
       id: 'aosh.mlcr.application:externalData.nationalRegistry.subTitle',
-      defaultMessage: 'Hér sækjum við nafn, kennitölu og heimilisfang',
-      description: 'We will fetch name, national id and address',
+      defaultMessage:
+        'Til þess að auðvelda fyrir sækjum við persónuupplýsingar úr Þjóðskrá til þess að fylla út umsóknina',
+      description:
+        'We fetch personal information from the National Registry to fill out the application',
     },
   }),
   userProfile: defineMessages({

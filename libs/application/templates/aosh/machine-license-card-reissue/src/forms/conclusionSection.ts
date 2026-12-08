@@ -5,7 +5,7 @@ export const conclusionSection = buildFormConclusionSection({
   sectionTitle: conclusion.general.sectionTitle,
   multiFieldTitle: conclusion.general.pageTitle,
   alertTitle: conclusion.general.alertTitle,
-  alertMessage: '',
+  alertMessage: undefined,
   expandableHeader: conclusion.general.accordionTitle,
   expandableIntro: '',
   expandableDescription: conclusion.general.accordionText,

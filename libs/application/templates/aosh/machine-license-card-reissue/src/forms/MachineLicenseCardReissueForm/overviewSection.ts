@@ -1,5 +1,4 @@
 import {
-  buildCustomField,
   buildMultiField,
   buildOverviewField,
   buildSection,
@@ -18,21 +17,16 @@ export const overviewSection = buildSection({
   children: [
     buildMultiField({
       id: 'overviewMultiField',
-      title: '',
+      title: overview.general.pageTitle,
+      description: overview.general.description,
       children: [
-        buildCustomField({
-          id: 'overview.header',
-          doesNotRequireAnswer: true,
-          component: 'OverviewHeader',
-        }),
         buildOverviewField({
           id: 'overview.applicant',
-          title: '',
+          backId: 'applicantInformation',
           items: getApplicantOverviewItems,
         }),
         buildOverviewField({
           id: 'overview.cardDelivery',
-          title: '',
           backId: 'cardDeliveryMultiField',
           items: getCardDeliveryOverviewItems,
         }),

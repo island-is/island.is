@@ -14,11 +14,6 @@ export const applicant = {
     },
   }),
   label: defineMessages({
-    address: {
-      id: 'aosh.mlcr.application:applicant.label.address',
-      defaultMessage: 'Lögheimili',
-      description: 'Label for the address field',
-    },
     alertMessage: {
       id: 'aosh.mlcr.application:applicant.label.alertMessage',
       defaultMessage:

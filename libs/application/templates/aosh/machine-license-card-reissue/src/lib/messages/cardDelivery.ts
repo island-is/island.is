@@ -4,8 +4,8 @@ export const cardDelivery = {
   general: defineMessages({
     sectionTitle: {
       id: 'aosh.mlcr.application:cardDelivery.general.sectionTitle',
-      defaultMessage: 'Skírteini',
-      description: 'Card section title',
+      defaultMessage: 'Afhendingarmáti',
+      description: 'Card delivery section title',
     },
     pageTitle: {
       id: 'aosh.mlcr.application:cardDelivery.general.pageTitle',

@@ -1,3 +1,7 @@
+import { DefaultEvents } from '@island.is/application/types'
+
+export type Events = { type: DefaultEvents.SUBMIT }
+
 export enum States {
   PREREQUISITES = 'prerequisites',
   DRAFT = 'draft',
@@ -16,10 +20,4 @@ export enum ApiActions {
 export enum AddressDeliveryType {
   CURRENT = 'CurrentAddress',
   OTHER = 'OtherAddress',
-}
-
-export type CurrentAddress = {
-  streetAddress?: string
-  postalCode?: string
-  city?: string
 }

@@ -1,5 +1,4 @@
 import {
-  buildHiddenInput,
   buildMultiField,
   buildRadioField,
   buildSection,
@@ -10,7 +9,7 @@ import {
 import { Application, FormValue } from '@island.is/application/types'
 import { postalCodes } from '@island.is/shared/utils'
 import { cardDelivery } from '../../lib/messages'
-import { AddressDeliveryType } from '../../shared'
+import { AddressDeliveryType } from '../../utils/constants'
 import { getLegalDomicileAddress } from '../../utils'
 
 const isOtherAddress = (answers: FormValue) =>
@@ -26,24 +25,9 @@ export const cardDeliverySection = buildSection({
       title: cardDelivery.general.pageTitle,
       description: cardDelivery.general.description,
       children: [
-        buildHiddenInput({
-          id: 'cardDelivery.currentAddress',
-          defaultValue: (application: Application) =>
-            getValueViaPath(
-              application.externalData,
-              'identity.data.address',
-              {},
-            ),
-        }),
         buildRadioField({
           id: 'cardDelivery.type',
-          backgroundColor: 'blue',
-          largeButtons: true,
           required: true,
-          defaultValue: (application: Application) =>
-            getLegalDomicileAddress(application.externalData)
-              ? AddressDeliveryType.CURRENT
-              : AddressDeliveryType.OTHER,
           options: (application: Application) => {
             const address = getLegalDomicileAddress(application.externalData)
             return [
@@ -67,7 +51,6 @@ export const cardDeliverySection = buildSection({
         buildTextField({
           id: 'cardDelivery.address',
           title: cardDelivery.labels.address,
-          backgroundColor: 'blue',
           width: 'half',
           required: true,
           condition: isOtherAddress,
@@ -75,7 +58,6 @@ export const cardDeliverySection = buildSection({
         buildSelectField({
           id: 'cardDelivery.postalCode',
           title: cardDelivery.labels.postalCode,
-          backgroundColor: 'blue',
           width: 'half',
           required: true,
           options: postalCodes.map((code) => ({
@@ -87,7 +69,6 @@ export const cardDeliverySection = buildSection({
         buildTextField({
           id: 'cardDelivery.recipient',
           title: cardDelivery.labels.recipient,
-          backgroundColor: 'blue',
           condition: isOtherAddress,
         }),
       ],

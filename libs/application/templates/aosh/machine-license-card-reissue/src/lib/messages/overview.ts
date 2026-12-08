@@ -18,11 +18,6 @@ export const overview = {
         'Vinsamlegast farðu vel yfir allar upplýsingar hér að neðan áður en skráningin er send.',
       description: 'Overview page description',
     },
-    print: {
-      id: 'aosh.mlcr.application:overview.general.print',
-      defaultMessage: 'Prenta yfirlit',
-      description: 'Print button aria label',
-    },
     submit: {
       id: 'aosh.mlcr.application:overview.general.submit',
       defaultMessage: 'Senda inn umsókn',
@@ -69,12 +64,12 @@ export const overview = {
     },
     currentAddress: {
       id: 'aosh.mlcr.application:overview.cardDelivery.currentAddress',
-      defaultMessage: 'Sent á lögheimili ({address})',
+      defaultMessage: 'Sent á lögheimili ({value})',
       description: 'Send to legal domicile in overview',
     },
     otherAddress: {
       id: 'aosh.mlcr.application:overview.cardDelivery.otherAddress',
-      defaultMessage: 'Sent á {address}',
+      defaultMessage: 'Heimilisfang: {value}',
       description: 'Send to other address in overview',
     },
     recipient: {

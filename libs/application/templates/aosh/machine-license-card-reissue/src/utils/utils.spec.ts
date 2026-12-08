@@ -1,5 +1,5 @@
 import { ExternalData, FormValue } from '@island.is/application/types'
-import { AddressDeliveryType } from '../shared'
+import { AddressDeliveryType } from './constants'
 import { getLegalDomicileAddress } from './getAddressString'
 import {
   getApplicantOverviewItems,
@@ -66,7 +66,7 @@ describe('getApplicantOverviewItems', () => {
         postalCode: '101',
         city: 'Reykjavík',
         email: 'jon@example.com',
-        phoneNumber: '5555555',
+        phoneNumber: '+3545555555',
       },
     }
     const [item] = getApplicantOverviewItems(answers)
@@ -75,11 +75,19 @@ describe('getApplicantOverviewItems', () => {
     )
     expect(values).toEqual([
       'Jón Jónsson',
-      '0101302989',
+      '010130-2989',
       'Laugavegur 1, 101 Reykjavík',
       'jon@example.com',
-      '5555555',
+      '+354 555 5555',
     ])
+  })
+
+  it('formats a phone number from another country', () => {
+    const [item] = getApplicantOverviewItems({
+      applicant: { phoneNumber: '+4512345678' },
+    })
+    const phone = (item.valueText as Array<{ values: { value: string } }>)[4]
+    expect(phone.values.value).toBe('+45 12345678')
   })
 
   it('handles missing applicant answers', () => {
@@ -104,7 +112,7 @@ describe('getCardDeliveryOverviewItems', () => {
     }
     const [item] = getCardDeliveryOverviewItems(answers, externalData)
     expect(item.valueText).toMatchObject({
-      values: { address: 'Laugavegur 1, 101 Reykjavík' },
+      values: { value: 'Laugavegur 1, 101 Reykjavík' },
     })
   })
 
@@ -120,7 +128,7 @@ describe('getCardDeliveryOverviewItems', () => {
     const [item] = getCardDeliveryOverviewItems(answers, externalData)
     expect(item.valueText).toEqual([
       expect.objectContaining({
-        values: { address: 'Skólavörðustígur 2, 101' },
+        values: { value: 'Skólavörðustígur 2, 101' },
       }),
       expect.objectContaining({ values: { value: 'Anna Jónsdóttir' } }),
     ])
@@ -150,7 +158,7 @@ describe('getCardDeliveryOverviewItems', () => {
     const [item] = getCardDeliveryOverviewItems(answers, externalData)
     expect(item.valueText).toEqual([
       expect.objectContaining({
-        values: { address: 'Skólavörðustígur 2' },
+        values: { value: 'Skólavörðustígur 2' },
       }),
     ])
   })
@@ -167,7 +175,7 @@ describe('getCardDeliveryOverviewItems', () => {
     } as unknown as FormValue
     const [item] = getCardDeliveryOverviewItems(answers, externalData)
     expect(item.valueText).toMatchObject({
-      values: { address: 'Laugavegur 1, 101 Reykjavík' },
+      values: { value: 'Laugavegur 1, 101 Reykjavík' },
     })
   })
 })

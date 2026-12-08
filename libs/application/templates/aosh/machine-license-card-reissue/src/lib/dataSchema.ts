@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { applicantInformationSchema } from '@island.is/application/ui-forms'
 import { postalCodes } from '@island.is/shared/utils'
-import { AddressDeliveryType } from '../shared'
+import { AddressDeliveryType } from '../utils/constants'
 
 const isOtherAddressFieldMissing = (
   type: AddressDeliveryType,
@@ -11,13 +11,6 @@ const isOtherAddressFieldMissing = (
 export const CardDeliverySchema = z
   .object({
     type: z.nativeEnum(AddressDeliveryType),
-    currentAddress: z
-      .object({
-        streetAddress: z.string().nullish(),
-        postalCode: z.string().nullish(),
-        city: z.string().nullish(),
-      })
-      .nullish(),
     // Nullish: SelectController sets unmatched values to null, and these fields
     // keep stale values when the user switches back to the current address
     address: z.string().nullish(),
@@ -43,4 +36,5 @@ export const MachineLicenseCardReissueAnswersSchema = z.object({
 export type MachineLicenseCardReissueAnswers = z.TypeOf<
   typeof MachineLicenseCardReissueAnswersSchema
 >
+export type ApplicantAnswers = MachineLicenseCardReissueAnswers['applicant']
 export type CardDeliveryAnswers = z.TypeOf<typeof CardDeliverySchema>

@@ -11,12 +11,6 @@ export const application = defineMessages({
     defaultMessage: 'Vinnueftirlitið',
     description: `Institution's name`,
   },
-  actionCardPrerequisites: {
-    id: 'aosh.mlcr.application:application.actionCardPrerequisites',
-    defaultMessage: 'Gagnaöflun',
-    description:
-      'Description of application state/status when the application is in prerequisites',
-  },
   actionCardDraft: {
     id: 'aosh.mlcr.application:application.actionCardDraft',
     defaultMessage: 'Í vinnslu',

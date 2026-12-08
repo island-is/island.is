@@ -4,32 +4,47 @@ import {
   FormValue,
   KeyValueItem,
 } from '@island.is/application/types'
+import { format as formatKennitala } from 'kennitala'
+import { formatNumber } from 'libphonenumber-js'
+import { MessageDescriptor } from 'react-intl'
+import { ApplicantAnswers, CardDeliveryAnswers } from '../lib/dataSchema'
 import { overview } from '../lib/messages'
-import { AddressDeliveryType } from '../shared'
+import { AddressDeliveryType } from './constants'
 import { getLegalDomicileAddress } from './getAddressString'
+
+const withValue = (message: MessageDescriptor, value?: string) => ({
+  ...message,
+  values: { value: value ?? '' },
+})
 
 export const getApplicantOverviewItems = (
   answers: FormValue,
 ): Array<KeyValueItem> => {
-  const get = (key: string) =>
-    getValueViaPath<string>(answers, `applicant.${key}`) ?? ''
-  const address = [get('address'), `${get('postalCode')} ${get('city')}`.trim()]
+  const applicant = getValueViaPath<ApplicantAnswers>(answers, 'applicant')
+
+  const nationalId = formatKennitala(applicant?.nationalId ?? '')
+  const address = [
+    applicant?.address,
+    `${applicant?.postalCode ?? ''} ${applicant?.city ?? ''}`.trim(),
+  ]
     .filter(Boolean)
     .join(', ')
+  const phoneNumber = formatNumber(
+    applicant?.phoneNumber ?? '',
+    'IS',
+    'INTERNATIONAL',
+  )
 
   return [
     {
       width: 'full',
       keyText: overview.applicant.title,
       valueText: [
-        { ...overview.applicant.name, values: { value: get('name') } },
-        {
-          ...overview.applicant.nationalId,
-          values: { value: get('nationalId') },
-        },
-        { ...overview.applicant.address, values: { value: address } },
-        { ...overview.applicant.email, values: { value: get('email') } },
-        { ...overview.applicant.phone, values: { value: get('phoneNumber') } },
+        withValue(overview.applicant.name, applicant?.name),
+        withValue(overview.applicant.nationalId, nationalId),
+        withValue(overview.applicant.address, address),
+        withValue(overview.applicant.email, applicant?.email),
+        withValue(overview.applicant.phone, phoneNumber),
       ],
     },
   ]
@@ -39,33 +54,25 @@ export const getCardDeliveryOverviewItems = (
   answers: FormValue,
   externalData: ExternalData,
 ): Array<KeyValueItem> => {
-  const type = getValueViaPath<AddressDeliveryType>(
+  const cardDelivery = getValueViaPath<CardDeliveryAnswers>(
     answers,
-    'cardDelivery.type',
+    'cardDelivery',
   )
 
-  if (type === AddressDeliveryType.OTHER) {
-    const address = [
-      getValueViaPath<string>(answers, 'cardDelivery.address'),
-      getValueViaPath<string>(answers, 'cardDelivery.postalCode'),
-    ]
+  if (cardDelivery?.type === AddressDeliveryType.OTHER) {
+    const address = [cardDelivery.address, cardDelivery.postalCode]
       .filter(Boolean)
       .join(', ')
-    const recipient = getValueViaPath<string>(answers, 'cardDelivery.recipient')
+    const recipient = cardDelivery.recipient
 
     return [
       {
         width: 'full',
         keyText: overview.cardDelivery.title,
         valueText: [
-          { ...overview.cardDelivery.otherAddress, values: { address } },
+          withValue(overview.cardDelivery.otherAddress, address),
           ...(recipient
-            ? [
-                {
-                  ...overview.cardDelivery.recipient,
-                  values: { value: recipient },
-                },
-              ]
+            ? [withValue(overview.cardDelivery.recipient, recipient)]
             : []),
         ],
       },
@@ -76,10 +83,10 @@ export const getCardDeliveryOverviewItems = (
     {
       width: 'full',
       keyText: overview.cardDelivery.title,
-      valueText: {
-        ...overview.cardDelivery.currentAddress,
-        values: { address: getLegalDomicileAddress(externalData) },
-      },
+      valueText: withValue(
+        overview.cardDelivery.currentAddress,
+        getLegalDomicileAddress(externalData),
+      ),
     },
   ]
 }

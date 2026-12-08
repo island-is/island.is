@@ -1,6 +1,6 @@
 import { getValueViaPath } from '@island.is/application/core'
 import { ExternalData } from '@island.is/application/types'
-import { CurrentAddress } from '../shared'
+import { CurrentAddress } from './types'
 
 export const getLegalDomicileAddress = (externalData: ExternalData): string => {
   const address = getValueViaPath<CurrentAddress>(

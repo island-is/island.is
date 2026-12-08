@@ -14,17 +14,18 @@ import {
   ApplicationTypes,
   DefaultEvents,
   defineTemplateApi,
+  FormModes,
 } from '@island.is/application/types'
-import { AuthDelegationType } from '@island.is/shared/types'
-import { ApiScope } from '@island.is/auth/scopes'
 import { CodeOwners } from '@island.is/shared/constants'
 import { Features } from '@island.is/feature-flags'
 import { MachineLicenseCardReissueAnswersSchema } from './dataSchema'
-import { application as applicationMessages } from './messages'
+import {
+  application as applicationMessages,
+  externalData,
+  overview,
+} from './messages'
 import { IdentityApi, LicensesApi, UserProfileApi } from '../dataProviders'
-import { ApiActions, Roles, States } from '../shared'
-
-type Events = { type: DefaultEvents.SUBMIT | DefaultEvents.ABORT }
+import { ApiActions, Events, Roles, States } from '../utils/constants'
 
 const template: ApplicationTemplate<
   ApplicationContext,
@@ -40,21 +41,15 @@ const template: ApplicationTemplate<
     ApplicationConfigurations[ApplicationTypes.MACHINE_LICENSE_CARD_REISSUE]
       .translation,
   dataSchema: MachineLicenseCardReissueAnswersSchema,
-  allowedDelegations: [{ type: AuthDelegationType.Custom }],
-  requiredScopes: [ApiScope.vinnueftirlitid],
   stateMachineConfig: {
     initial: States.PREREQUISITES,
     states: {
       [States.PREREQUISITES]: {
         meta: {
-          name: 'Gagnaöflun',
+          name: States.PREREQUISITES,
           progress: 0,
-          status: 'draft',
+          status: FormModes.DRAFT,
           actionCard: {
-            tag: {
-              label: applicationMessages.actionCardPrerequisites,
-              variant: 'blue',
-            },
             historyLogs: [
               {
                 logMessage: coreHistoryMessages.applicationStarted,
@@ -73,7 +68,7 @@ const template: ApplicationTemplate<
               actions: [
                 {
                   event: DefaultEvents.SUBMIT,
-                  name: 'Staðfesta',
+                  name: externalData.dataProvider.submitButton,
                   type: 'primary',
                 },
               ],
@@ -89,8 +84,8 @@ const template: ApplicationTemplate<
       },
       [States.DRAFT]: {
         meta: {
-          name: applicationMessages.name.defaultMessage,
-          status: 'draft',
+          name: States.DRAFT,
+          status: FormModes.DRAFT,
           actionCard: {
             tag: {
               label: applicationMessages.actionCardDraft,
@@ -103,11 +98,7 @@ const template: ApplicationTemplate<
               },
             ],
           },
-          lifecycle: {
-            shouldBeListed: true,
-            shouldBePruned: true,
-            whenToPrune: 30 * 24 * 3600 * 1000, // 30 days
-          },
+          lifecycle: pruneAfterDays(30),
           roles: [
             {
               id: Roles.APPLICANT,
@@ -119,7 +110,7 @@ const template: ApplicationTemplate<
               actions: [
                 {
                   event: DefaultEvents.SUBMIT,
-                  name: 'Staðfesta',
+                  name: overview.general.submit,
                   type: 'primary',
                 },
               ],
@@ -134,8 +125,8 @@ const template: ApplicationTemplate<
       },
       [States.COMPLETED]: {
         meta: {
-          name: 'Completed',
-          status: 'completed',
+          name: States.COMPLETED,
+          status: FormModes.COMPLETED,
           lifecycle: pruneAfterDays(30),
           onEntry: defineTemplateApi({
             action: ApiActions.submitApplication,

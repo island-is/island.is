@@ -2,7 +2,7 @@ import {
   CardDeliverySchema,
   MachineLicenseCardReissueAnswersSchema,
 } from './dataSchema'
-import { AddressDeliveryType } from '../shared'
+import { AddressDeliveryType } from '../utils/constants'
 
 const validApplicant = {
   name: 'Jón Jónsson',
@@ -16,11 +16,6 @@ const validApplicant = {
 
 const validCurrentDelivery = {
   type: AddressDeliveryType.CURRENT,
-  currentAddress: {
-    streetAddress: 'Laugavegur 1',
-    postalCode: '101',
-    city: 'Reykjavík',
-  },
 }
 
 const validOtherDelivery = {
@@ -122,18 +117,6 @@ describe('CardDeliverySchema', () => {
       postalCode: null,
     })
     expect(errorPaths(result)).toEqual(['postalCode'])
-  })
-
-  it('accepts current address when registry returns null fields', () => {
-    const result = CardDeliverySchema.safeParse({
-      type: AddressDeliveryType.CURRENT,
-      currentAddress: {
-        streetAddress: 'Laugavegur 1',
-        postalCode: null,
-        city: null,
-      },
-    })
-    expect(result.success).toBe(true)
   })
 
   it('accepts current address without any other address fields', () => {
