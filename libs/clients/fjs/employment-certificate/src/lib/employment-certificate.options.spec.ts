@@ -7,7 +7,7 @@ const config = (overrides: Partial<Params[0]> = {}): Params[0] => ({
   isConfigured: true,
   xRoadServicePath: undefined,
   directBaseUrl: undefined,
-  tokenExchangeScope: [],
+  tokenExchangeScope: ['@test.is/scope'],
   fetchTimeout: 20000,
   ...overrides,
 })
@@ -112,19 +112,9 @@ describe('getEmploymentCertificateClientOptions', () => {
   })
 
   describe('token', () => {
-    it("forwards the user's own token when no scope is configured", () => {
+    it('exchanges the token for one with the configured scope', () => {
       const options = getEmploymentCertificateClientOptions(
         config(),
-        xroadConfig,
-        idsClientConfig,
-      )
-
-      expect(options.autoAuth).toBeUndefined()
-    })
-
-    it('exchanges the token when a scope is configured', () => {
-      const options = getEmploymentCertificateClientOptions(
-        config({ tokenExchangeScope: ['@test.is/scope'] }),
         xroadConfig,
         idsClientConfig,
       )
@@ -138,12 +128,9 @@ describe('getEmploymentCertificateClientOptions', () => {
       })
     })
 
-    it('refuses to work when a scope is set but the IAS client is not configured', () => {
+    it('refuses to work when the IAS client is not configured', () => {
       const options = getEmploymentCertificateClientOptions(
-        config({
-          directBaseUrl: 'https://api.test',
-          tokenExchangeScope: ['@test.is/scope'],
-        }),
+        config({ directBaseUrl: 'https://api.test' }),
         xroadConfig,
         idsClientNotConfigured,
       )
@@ -152,7 +139,7 @@ describe('getEmploymentCertificateClientOptions', () => {
       expect(options.autoAuth).toBeUndefined()
       expect(options.baseUrl).toBeUndefined()
       expect(options.notConfiguredReason).toBe(
-        'a token exchange scope is set but the IAS client is not configured',
+        'the IAS client is not configured',
       )
     })
   })
@@ -204,7 +191,7 @@ describe('EmploymentCertificateClientConfig', () => {
       isConfigured: true,
       xRoadServicePath: undefined,
       directBaseUrl: undefined,
-      tokenExchangeScope: [],
+      tokenExchangeScope: ['@fjs.is/starfsvottord'],
       fetchTimeout: 20000,
     })
   })

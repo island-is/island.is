@@ -30,12 +30,22 @@ const user = {
 } as unknown as User
 
 const DIRECT_URL = 'FJS_EMPLOYMENT_CERTIFICATE_DIRECT_URL'
+const IAS_ENV = [
+  'IDENTITY_SERVER_ISSUER_URL',
+  'IDENTITY_SERVER_CLIENT_ID',
+  'IDENTITY_SERVER_CLIENT_SECRET',
+]
+const ENV = [DIRECT_URL, ...IAS_ENV]
 
 // The real module, generated client and Enhanced Fetch against a local stub
-// of the API: checks what goes over the wire and into the logs.
+// of the API and of IAS's token endpoint: checks what goes over the wire and
+// into the logs.
 describe('EmploymentCertificateClientModule', () => {
   const received: ReceivedRequest[] = []
-  const originalDirectUrl = process.env[DIRECT_URL]
+  const tokenRequests: URLSearchParams[] = []
+  const originalEnv = Object.fromEntries(
+    ENV.map((name) => [name, process.env[name]]),
+  )
   let server: Server
   let service: EmploymentCertificateClientService
   let log: jest.SpyInstance
@@ -45,6 +55,22 @@ describe('EmploymentCertificateClientModule', () => {
       let body = ''
       req.on('data', (chunk) => (body += chunk))
       req.on('end', () => {
+        if (req.url === '/connect/token') {
+          tokenRequests.push(new URLSearchParams(body))
+          res.writeHead(200, { 'content-type': 'application/json' })
+          res.end(
+            JSON.stringify({
+              access_token: 'exchanged-token',
+              token_type: 'Bearer',
+              issued_token_type:
+                'urn:ietf:params:oauth:token-type:access_token',
+              expires_in: 300,
+              scope: '@fjs.is/starfsvottord',
+            }),
+          )
+          return
+        }
+
         received.push({
           method: req.method,
           url: req.url,
@@ -86,6 +112,9 @@ describe('EmploymentCertificateClientModule', () => {
 
     const { port } = server.address() as AddressInfo
     process.env[DIRECT_URL] = `http://127.0.0.1:${port}`
+    process.env.IDENTITY_SERVER_ISSUER_URL = `http://127.0.0.1:${port}`
+    process.env.IDENTITY_SERVER_CLIENT_ID = '@test.is/clients/test'
+    process.env.IDENTITY_SERVER_CLIENT_SECRET = 'test-secret'
 
     const moduleRef = await Test.createTestingModule({
       imports: [
@@ -102,10 +131,12 @@ describe('EmploymentCertificateClientModule', () => {
   })
 
   afterAll(async () => {
-    if (originalDirectUrl === undefined) {
-      delete process.env[DIRECT_URL]
-    } else {
-      process.env[DIRECT_URL] = originalDirectUrl
+    for (const name of ENV) {
+      if (originalEnv[name] === undefined) {
+        delete process.env[name]
+      } else {
+        process.env[name] = originalEnv[name]
+      }
     }
     log.mockRestore()
     server.closeAllConnections()
@@ -114,24 +145,32 @@ describe('EmploymentCertificateClientModule', () => {
 
   beforeEach(() => {
     received.length = 0
+    tokenRequests.length = 0
     log.mockClear()
   })
 
-  it("sends the user's own token to the API", async () => {
+  it("exchanges the user's token and sends only the exchanged one to the API", async () => {
     await expect(service.getPreview(user)).resolves.toMatchObject({
       previewVersion: 'v2:preview-1',
     })
 
+    expect(tokenRequests).toHaveLength(1)
+    expect(Object.fromEntries(tokenRequests[0])).toMatchObject({
+      grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+      subject_token: 'test-token',
+      client_id: '@test.is/clients/test',
+      scope: '@fjs.is/starfsvottord',
+    })
     expect(received).toHaveLength(1)
     expect(received[0].method).toBe('GET')
     expect(received[0].url).toBe('/employment-history/preview')
-    expect(received[0].headers.authorization).toBe('Bearer test-token')
+    expect(received[0].headers.authorization).toBe('Bearer exchanged-token')
     expect(received[0].headers.accept).toBe('application/json')
     // A direct call doesn't go through X-Road.
     expect(received[0].headers['x-road-client']).toBeUndefined()
   })
 
-  it('asks for eligibility with the same token', async () => {
+  it('asks for eligibility with an exchanged token', async () => {
     await expect(service.getEligibility(user)).resolves.toEqual({
       hasEmploymentHistory: true,
     })
@@ -139,7 +178,7 @@ describe('EmploymentCertificateClientModule', () => {
     expect(received).toHaveLength(1)
     expect(received[0].method).toBe('GET')
     expect(received[0].url).toBe('/employment-history/eligibility')
-    expect(received[0].headers.authorization).toBe('Bearer test-token')
+    expect(received[0].headers.authorization).toBe('Bearer exchanged-token')
   })
 
   it('sends the idempotency key and the choices', async () => {
@@ -156,7 +195,7 @@ describe('EmploymentCertificateClientModule', () => {
     expect(received).toHaveLength(1)
     expect(received[0].method).toBe('POST')
     expect(received[0].url).toBe('/employment-history/requests')
-    expect(received[0].headers.authorization).toBe('Bearer test-token')
+    expect(received[0].headers.authorization).toBe('Bearer exchanged-token')
     expect(received[0].headers['idempotency-key']).toBe('key-1')
     expect(JSON.parse(received[0].body)).toEqual({
       previewVersion: 'v2:preview-1',
@@ -191,6 +230,7 @@ describe('EmploymentCertificateClientModule', () => {
     expect(logged).toContain('clients-fjs-employment-certificate')
     expect(logged).not.toContain('free text')
     expect(logged).not.toContain('test-token')
+    expect(logged).not.toContain('exchanged-token')
     expect(logged).not.toContain('secret comment text')
   })
 })

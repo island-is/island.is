@@ -2,6 +2,7 @@ import { defineConfig } from '@island.is/nest/config'
 import { z } from 'zod'
 
 const DEFAULT_TIMEOUT = 20000
+const DEFAULT_SCOPE = ['@fjs.is/starfsvottord']
 
 const schema = z.object({
   xRoadServicePath: z.string().optional(),
@@ -10,8 +11,10 @@ const schema = z.object({
   fetchTimeout: z.number().int().positive(),
 })
 
-const parseScope = (value?: string): string[] =>
-  (value ?? '').split(/[\s,]+/).filter(Boolean)
+const parseScope = (value?: string): string[] => {
+  const scope = (value ?? '').split(/[\s,]+/).filter(Boolean)
+  return scope.length > 0 ? scope : DEFAULT_SCOPE
+}
 
 const parseTimeout = (value?: string): number => {
   const timeout = Math.trunc(Number(value))
@@ -36,7 +39,8 @@ export const EmploymentCertificateClientConfig = defineConfig<
       process.env.NODE_ENV !== 'production'
         ? env.optional('FJS_EMPLOYMENT_CERTIFICATE_DIRECT_URL')
         : undefined,
-    // Comma separated. Empty means the user's own token is forwarded.
+    // Comma separated. The user's token is always exchanged for one with
+    // these scopes; Fjársýsla ríkisins' API accepts only exchanged tokens.
     tokenExchangeScope: parseScope(
       env.optional('XROAD_FJS_EMPLOYMENT_CERTIFICATE_SCOPE'),
     ),

@@ -50,18 +50,18 @@ All endpoints can also answer `400`, `401` and `500`.
 
 - The helper returns `{ status, code, requestId }`, or `null` when the API gave no answer (timeout, network error, open circuit breaker).
 - The free-text `error` field is left out on purpose, and Enhanced Fetch is set up not to log error bodies. `requestId` is safe to log.
-- `EmploymentCertificateClientNotConfiguredError` is thrown before any request when the configuration can't be used: no base URL, a direct URL that isn't `https` (or `http://localhost`), or a scope without a configured IAS client. The client never falls back to forwarding the person's own token when a scope is set.
+- `EmploymentCertificateClientNotConfiguredError` is thrown before any request when the configuration can't be used: no base URL, a direct URL that isn't `https` (or `http://localhost`), or no configured IAS client (`IDENTITY_SERVER_*`). The client never forwards the person's own token: every call uses a token exchanged for the configured scope.
 
 ## Configuration
 
 Every variable is optional. The module only needs the standard X-Road base configuration (`XROAD_BASE_PATH`, `XROAD_CLIENT_ID`), which apps that use X-Road already have, so loading it never stops an app from starting.
 
-| Variable                                   | Use                                                                                                                                    |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `XROAD_FJS_EMPLOYMENT_CERTIFICATE_PATH`    | X-Road service path. The service isn't registered in X-Road yet, so there is no default.                                               |
-| `FJS_EMPLOYMENT_CERTIFICATE_DIRECT_URL`    | Base URL of the API for calling it directly, without X-Road. Local development only; ignored when `NODE_ENV` is `production`.          |
-| `XROAD_FJS_EMPLOYMENT_CERTIFICATE_SCOPE`   | Comma-separated IAS scopes. When set, the person's token is exchanged for one with these scopes. When empty, their token is forwarded. |
-| `XROAD_FJS_EMPLOYMENT_CERTIFICATE_TIMEOUT` | Request timeout in milliseconds. Default `20000`.                                                                                      |
+| Variable                                   | Use                                                                                                                                      |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `XROAD_FJS_EMPLOYMENT_CERTIFICATE_PATH`    | X-Road service path. The service isn't registered in X-Road yet, so there is no default.                                                 |
+| `FJS_EMPLOYMENT_CERTIFICATE_DIRECT_URL`    | Base URL of the API for calling it directly, without X-Road. Local development only; ignored when `NODE_ENV` is `production`.            |
+| `XROAD_FJS_EMPLOYMENT_CERTIFICATE_SCOPE`   | Comma-separated IAS scopes the person's token is exchanged for. Default `@fjs.is/starfsvottord`, which Fjársýsla ríkisins' API requires. |
+| `XROAD_FJS_EMPLOYMENT_CERTIFICATE_TIMEOUT` | Request timeout in milliseconds. Default `20000`.                                                                                        |
 
 The direct URL wins over the X-Road path. The base URL of the test API isn't in this repository; ask the team that maintains the application.
 

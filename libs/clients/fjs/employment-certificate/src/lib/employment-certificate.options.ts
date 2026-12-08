@@ -16,7 +16,7 @@ export interface EmploymentCertificateClientOptions {
   notConfiguredReason: string | undefined
   headers: Record<string, string>
   timeout: number
-  /** Undefined when the user's own token is forwarded as it is. */
+  /** Undefined only when the client can't be used. */
   autoAuth: EnhancedFetchOptions['autoAuth']
 }
 
@@ -29,8 +29,8 @@ const isSafeDirectUrl = (url: string): boolean =>
  * Decides how the API is reached and which token it gets:
  *
  * - Base URL: the direct URL (local development) wins over X-Road.
- * - Token: exchanged for one with the configured scope, or forwarded as it is
- *   when no scope is configured.
+ * - Token: always exchanged for one with the configured scope. The user's own
+ *   token is never forwarded.
  *
  * A configuration that can't be used gives no base URL and a reason, and the
  * service then refuses every call. That way a half-configured client never
@@ -42,7 +42,6 @@ export const getEmploymentCertificateClientOptions = (
   idsClientConfig: ConfigType<typeof IdsClientConfig>,
 ): EmploymentCertificateClientOptions => {
   const headers: Record<string, string> = { Accept: 'application/json' }
-  const useTokenExchange = config.tokenExchangeScope.length > 0
   let baseUrl: string | undefined
   let notConfiguredReason: string | undefined
 
@@ -59,11 +58,10 @@ export const getEmploymentCertificateClientOptions = (
     notConfiguredReason = 'no base URL'
   }
 
-  if (useTokenExchange && !idsClientConfig.isConfigured) {
+  if (!idsClientConfig.isConfigured) {
     // Forwarding the user's own, broader token instead would be wrong.
     baseUrl = undefined
-    notConfiguredReason =
-      'a token exchange scope is set but the IAS client is not configured'
+    notConfiguredReason = 'the IAS client is not configured'
   }
 
   return {
@@ -71,15 +69,14 @@ export const getEmploymentCertificateClientOptions = (
     notConfiguredReason,
     headers,
     timeout: config.fetchTimeout,
-    autoAuth:
-      useTokenExchange && idsClientConfig.isConfigured
-        ? {
-            mode: 'tokenExchange',
-            issuer: idsClientConfig.issuer,
-            clientId: idsClientConfig.clientId,
-            clientSecret: idsClientConfig.clientSecret,
-            scope: config.tokenExchangeScope,
-          }
-        : undefined,
+    autoAuth: idsClientConfig.isConfigured
+      ? {
+          mode: 'tokenExchange',
+          issuer: idsClientConfig.issuer,
+          clientId: idsClientConfig.clientId,
+          clientSecret: idsClientConfig.clientSecret,
+          scope: config.tokenExchangeScope,
+        }
+      : undefined,
   }
 }

@@ -92,7 +92,7 @@ Unlike a draft, a failed application is kept for 30 days, can't be deleted, and 
 
 ## External services
 
-Fjársýsla ríkisins' employment-certificate API (v4.0.0), through X-Road once the connection exists. The client is `@island.is/clients/fjs/employment-certificate`. Every call is made as the applicant; the API reads the person from the token.
+Fjársýsla ríkisins' employment-certificate API (v4.0.0), through X-Road once the connection exists. The client is `@island.is/clients/fjs/employment-certificate`. Every call is made as the applicant: the application-system API exchanges the applicant's token for one with the scope `@fjs.is/starfsvottord` (its IAS client, `@island.is/clients/application-system`, must have that scope), and the API reads the person from the token.
 
 | Template API action           | API call                                                                                             | Stored                                |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------- |
