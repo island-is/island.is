@@ -402,8 +402,10 @@ it('allows an existing conflicting multiset setting to be unchecked without clea
 it.each([
   ['TEXTBOX', 'zendesk'],
   ['BANK_ACCOUNT', 'service'],
+  ['DROPDOWN_LIST', 'service'],
+  ['RADIO_BUTTONS', 'service'],
 ])(
-  'does not block multiset for unavailable Populate on %s / %s',
+  'allows a field with Populate checked to join a multiset: %s / %s',
   (fieldType, submissionServiceUrl) => {
     renderSettings(
       fieldType,

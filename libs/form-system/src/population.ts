@@ -41,10 +41,16 @@ export function usesTransientPopulationOptions(
   field: PopulationField,
 ): boolean {
   return (
-    field.fieldType === FieldTypesEnum.DROPDOWN_LIST ||
-    field.fieldType === FieldTypesEnum.RADIO_BUTTONS ||
+    supportsMultisetPopulation(field) ||
     ((isRealEstateField(field) || isVehicleField(field)) &&
       field.fieldSettings?.isDropdown === true)
+  )
+}
+
+export function supportsMultisetPopulation(field: PopulationField): boolean {
+  return (
+    field.fieldType === FieldTypesEnum.DROPDOWN_LIST ||
+    field.fieldType === FieldTypesEnum.RADIO_BUTTONS
   )
 }
 

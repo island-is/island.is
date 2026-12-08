@@ -2,6 +2,7 @@ import { FormSystemField } from '@island.is/api/schema'
 import {
   isRealEstateField,
   isVehicleField,
+  supportsMultisetPopulation,
   supportsPopulation,
 } from '@island.is/form-system/shared'
 import { FieldTypesEnum } from '@island.is/form-system/ui'
@@ -66,7 +67,9 @@ export const FieldContent = ({
   const hasService = Boolean(control.form.submissionServiceUrl?.trim())
   const showPopulate = !hasZendeskSettings && supportsPopulation(currentItem)
   const populationBlockedByMultiset = Boolean(
-    screen?.isMulti && currentItem.isPartOfMultiset,
+    screen?.isMulti &&
+      currentItem.isPartOfMultiset &&
+      !supportsMultisetPopulation(currentItem),
   )
   const populationEnabled = showPopulate && !populationBlockedByMultiset
 

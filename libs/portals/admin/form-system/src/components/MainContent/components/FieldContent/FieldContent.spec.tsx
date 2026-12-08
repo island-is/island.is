@@ -945,6 +945,29 @@ it.each([false, true])(
   },
 )
 
+it.each([FieldTypesEnum.DROPDOWN_LIST, FieldTypesEnum.RADIO_BUTTONS])(
+  'allows population for a repeated %s',
+  (fieldType) => {
+    renderFieldContent(
+      true,
+      false,
+      undefined,
+      {},
+      { fieldType, isPartOfMultiset: true },
+      true,
+    )
+    expect(
+      screen.getByRole('checkbox', { name: /^Sækja gögn þegar skjár opnast/ }),
+    ).toHaveProperty('disabled', false)
+    fireEvent.click(screen.getByRole('button', { name: 'Sýnishorn' }))
+    expect(
+      screen
+        .getByTestId('inline-preview')
+        .getAttribute('data-population-enabled'),
+    ).toBe('true')
+  },
+)
+
 it.each([false, true])(
   'explains disabled multiset population above the checkbox without changing the saved flag (checked: %s)',
   (shouldPopulate) => {
