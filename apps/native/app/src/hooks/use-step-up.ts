@@ -34,8 +34,11 @@ export type StepUpState =
   | { name: 'ended'; failure: StepUpFailure }
 
 /** A 4xx is final: the authentication can't be accepted for this action. */
-const isRefused = (error: unknown) => {
-  const status = findProblemInApolloError(error as ApolloError)?.status
+export const isRefused = (error: unknown) => {
+  if (!(error instanceof ApolloError)) {
+    return false
+  }
+  const status = findProblemInApolloError(error)?.status
   return status !== undefined && status >= 400 && status < 500
 }
 

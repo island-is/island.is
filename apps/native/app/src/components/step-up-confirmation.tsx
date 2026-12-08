@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { useIntl } from 'react-intl'
 import { BackHandler } from 'react-native'
 
@@ -58,17 +58,20 @@ export function StepUpConfirmation({
   const state = useStepUp({ stepUp, check, onConfirmed })
 
   // Android's back cancels, as the button does, rather than leaving the
-  // screen the step-up is shown on.
+  // screen the step-up is shown on. Added once: added again on a re-render,
+  // it would run before handlers added since, such as the app lock's.
+  const onCancelRef = useRef(onCancel)
+  onCancelRef.current = onCancel
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
-        onCancel()
+        onCancelRef.current()
         return true
       },
     )
     return () => subscription.remove()
-  }, [onCancel])
+  }, [])
 
   const failure =
     state.name === 'ended'

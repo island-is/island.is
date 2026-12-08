@@ -1,6 +1,6 @@
 import { ApolloError } from '@apollo/client'
 import { findProblemInApolloError } from '@island.is/shared/problem'
-import { router } from 'expo-router'
+import { useNavigation } from 'expo-router'
 import * as kennitala from 'kennitala'
 import React, { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
@@ -18,7 +18,7 @@ import {
   usePostMedicineDelegationMutation,
 } from '@/graphql/types/schema'
 import { useLocale } from '@/hooks/use-locale'
-import { StepUpStart, StepUpStatus } from '@/hooks/use-step-up'
+import { isRefused, StepUpStart, StepUpStatus } from '@/hooks/use-step-up'
 import {
   Button,
   Checkbox,
@@ -101,13 +101,18 @@ type PendingStepUp = {
   savedBefore: Promise<boolean>
 }
 
+// As UTC days, as the dates are sent: abroad, the local time zone can move
+// a date to the day before.
 const sameDay = (a: string | null | undefined, b: string) =>
-  a != null && new Date(a).toDateString() === new Date(b).toDateString()
+  a != null &&
+  new Date(a).toISOString().slice(0, 10) ===
+    new Date(b).toISOString().slice(0, 10)
 
 export default function MedicineDelegationFormScreen() {
   const intl = useIntl()
   const theme = useTheme()
   const insets = useSafeAreaInsets()
+  const navigation = useNavigation()
 
   const [nationalId, setNationalId] = useState('')
   const [name, setName] = useState('')
@@ -128,11 +133,11 @@ export default function MedicineDelegationFormScreen() {
   })
   const [checkMedicineDelegationStepUp] =
     useCheckMedicineDelegationStepUpMutation({
+      // Not awaited: a refetch that fails would fail the check that saved.
       refetchQueries: ({ data }) =>
         data?.healthDirectorateMedicineDelegationCheckStepUp.success
           ? REFETCH_ON_SAVE
           : [],
-      awaitRefetchQueries: true,
     })
   const [getDelegations] = useGetMedicineDelegationsLazyQuery({
     fetchPolicy: 'network-only',
@@ -149,6 +154,13 @@ export default function MedicineDelegationFormScreen() {
       isClosed.current = true
     }
   }, [])
+
+  // One start at a time: a second tap before the answer would send the phone
+  // a second request, and only the last one is watched.
+  const isStarting = useRef(false)
+  // Moves on with each start and cancel, so a late answer to a step-up the
+  // person has left is ignored.
+  const attempt = useRef(0)
 
   const [getIdentity, { loading: loadingNames }] = useIdentityQueryLazyQuery({
     onCompleted: ({ identity }) => {
@@ -200,7 +212,9 @@ export default function MedicineDelegationFormScreen() {
       return
     }
     isClosed.current = true
-    router.back()
+    // This screen, not whatever is on top: a check can confirm while the app
+    // lock covers it.
+    navigation.goBack()
   }
 
   const wasSaved = async (input: DelegationInput) => {
@@ -229,7 +243,7 @@ export default function MedicineDelegationFormScreen() {
     !(await savedBefore) && (await wasSaved(input).catch(() => false))
 
   const createMedicineDelegation = async () => {
-    if (!isValid || !dateFrom || !dateTo) {
+    if (!isValid || !dateFrom || !dateTo || isStarting.current) {
       return
     }
     // Kept as sent: the step-up's checks must send exactly the same.
@@ -239,11 +253,16 @@ export default function MedicineDelegationFormScreen() {
       to: dateTo.toISOString(),
       lookup,
     }
+    const thisAttempt = ++attempt.current
+    isStarting.current = true
 
     try {
       const { data } = await delegateMedicineDelegation({
         variables: { input },
       })
+      if (thisAttempt !== attempt.current) {
+        return
+      }
       const result = data?.healthDirectorateMedicineDelegationCreate
 
       if (result?.stepUp) {
@@ -264,6 +283,9 @@ export default function MedicineDelegationFormScreen() {
         duration: 5000,
       })
     } catch (error) {
+      if (thisAttempt !== attempt.current) {
+        return
+      }
       // A step-up that can't be started, e.g. the identity server doesn't
       // offer it to this person yet.
       const isUnavailable =
@@ -274,8 +296,15 @@ export default function MedicineDelegationFormScreen() {
         }),
         { duration: 5000 },
       )
+    } finally {
+      isStarting.current = false
     }
     // Back to the form with the error, also when retrying a step-up.
+    setPendingStepUp(undefined)
+  }
+
+  const cancelStepUp = () => {
+    attempt.current++
     setPendingStepUp(undefined)
   }
 
@@ -294,7 +323,9 @@ export default function MedicineDelegationFormScreen() {
       })
       result = data?.healthDirectorateMedicineDelegationCheckStepUp
     } catch (error) {
-      if (await savedByThisStepUp(pendingStepUp)) {
+      // A refusal can mean the check that saved lost its answer and this one
+      // found the authentication used. Anything else is just asked again.
+      if (isRefused(error) && (await savedByThisStepUp(pendingStepUp))) {
         close()
         return 'confirmed'
       }
@@ -377,7 +408,7 @@ export default function MedicineDelegationFormScreen() {
           onConfirmed={close}
           onRetry={createMedicineDelegation}
           isRetrying={loadingDelegateMedicineDelegation}
-          onCancel={() => setPendingStepUp(undefined)}
+          onCancel={cancelStepUp}
           failedMessage={intl.formatMessage({ id: DELEGATE_ERROR })}
         />
       </>

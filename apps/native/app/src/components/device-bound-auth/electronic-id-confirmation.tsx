@@ -166,7 +166,9 @@ export function ElectronicIdConfirmation({
           </FailureBox>
         ) : (
           <>
-            {verificationCode !== '' && (
+            {/* A step-up can come without a code. Login shows the box
+                while its code is on the way. */}
+            {(verificationCode !== '' || purpose !== 'stepUp') && (
               <CodeBox
                 accessible
                 accessibilityLiveRegion="polite"
