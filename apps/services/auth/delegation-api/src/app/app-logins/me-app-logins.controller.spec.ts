@@ -82,7 +82,7 @@ describe('MeAppLoginsController', () => {
       const res = await server.get('/v1/me/app-logins')
 
       expect(res.status).toBe(200)
-      expect(res.body).toEqual([])
+      expect(res.body.data).toEqual([])
     })
 
     it('returns the person’s app logins without key material or SIM number', async () => {
@@ -97,7 +97,7 @@ describe('MeAppLoginsController', () => {
       const res = await server.get('/v1/me/app-logins')
 
       expect(res.status).toBe(200)
-      expect(res.body).toEqual([
+      expect(res.body.data).toEqual([
         {
           id: own.id,
           deviceName: 'iPhone',
@@ -110,7 +110,7 @@ describe('MeAppLoginsController', () => {
       const res = await server.get('/v1/me/app-logins')
 
       expect(res.status).toBe(200)
-      expect(res.body).toEqual([])
+      expect(res.body.data).toEqual([])
     })
   })
 

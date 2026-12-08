@@ -6,6 +6,6 @@ query GetAuthAppLogins {
   }
 }
 
-mutation RevokeAuthAppLogin($id: ID!) {
-  authRevokeAppLogin(id: $id)
+mutation RemoveAuthAppLogin($input: RemoveAuthAppLoginInput!) {
+  removeAuthAppLogin(input: $input)
 }

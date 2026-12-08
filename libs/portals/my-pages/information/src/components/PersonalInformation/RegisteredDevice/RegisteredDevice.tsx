@@ -13,7 +13,7 @@ import { InputSection } from '../Forms/ProfileForm/components/InputSection'
 import {
   GetAuthAppLoginsQuery,
   useGetAuthAppLoginsQuery,
-  useRevokeAuthAppLoginMutation,
+  useRemoveAuthAppLoginMutation,
 } from './RegisteredDevice.generated'
 
 type Device = NonNullable<GetAuthAppLoginsQuery['authAppLogins']>[number]
@@ -36,7 +36,10 @@ export const RegisteredDevice = () => {
   const { data, loading, error, refetch } = useGetAuthAppLoginsQuery({
     fetchPolicy: 'network-only',
   })
-  const [revoke, { loading: revoking }] = useRevokeAuthAppLoginMutation()
+  const [
+    removeAppLogin,
+    { loading: removing },
+  ] = useRemoveAuthAppLoginMutation()
 
   const devices = data?.authAppLogins ?? []
 
@@ -47,7 +50,7 @@ export const RegisteredDevice = () => {
     if (!toRemove) return
     const { id } = toRemove
     try {
-      await revoke({ variables: { id } })
+      await removeAppLogin({ variables: { input: { id } } })
       toast.success(formatMessage(mRegisteredDevice.removed))
     } catch {
       toast.error(formatMessage(mRegisteredDevice.removeError))
@@ -164,7 +167,7 @@ export const RegisteredDevice = () => {
               <Button
                 colorScheme="destructive"
                 size="small"
-                loading={revoking}
+                loading={removing}
                 onClick={remove}
               >
                 {formatMessage(mRegisteredDevice.remove)}

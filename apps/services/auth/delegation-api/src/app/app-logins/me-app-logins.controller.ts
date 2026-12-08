@@ -12,7 +12,7 @@ import {
 import { ApiTags } from '@nestjs/swagger'
 
 import {
-  AppLoginDto,
+  AppLoginsPaginatedDto,
   DeviceRegistrationsService,
 } from '@island.is/auth-api-lib'
 import {
@@ -66,15 +66,22 @@ export class MeAppLoginsController {
   @Get()
   @Documentation({
     description: "Gets the current user's app logins.",
-    response: { status: 200, type: [AppLoginDto] },
+    response: { status: 200, type: AppLoginsPaginatedDto },
   })
-  @Audit<AppLoginDto[]>({
-    resources: (appLogins) => appLogins.map((appLogin) => appLogin.id),
+  @Audit<AppLoginsPaginatedDto>({
+    resources: (result) => result.data.map((appLogin) => appLogin.id),
   })
-  findAll(@CurrentUser() user: User): Promise<AppLoginDto[]> {
+  async findAll(@CurrentUser() user: User): Promise<AppLoginsPaginatedDto> {
     assertNotActor(user)
 
-    return this.deviceRegistrationsService.findAllForUser(user.nationalId)
+    const appLogins = await this.deviceRegistrationsService.findAllForUser(
+      user.nationalId,
+    )
+    return {
+      pageInfo: { hasNextPage: false },
+      totalCount: appLogins.length,
+      data: appLogins,
+    }
   }
 
   @Delete(':id')

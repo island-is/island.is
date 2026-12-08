@@ -13,11 +13,14 @@ export class AppLoginService {
     return this.meAppLoginsApi.withMiddleware(new AuthMiddleware(auth))
   }
 
-  getAppLogins(user: User): Promise<AppLogin[]> {
-    return this.meAppLoginsApiWithAuth(user).meAppLoginsControllerFindAll()
+  async getAppLogins(user: User): Promise<AppLogin[]> {
+    const { data } = await this.meAppLoginsApiWithAuth(
+      user,
+    ).meAppLoginsControllerFindAll()
+    return data
   }
 
-  async revokeAppLogin(user: User, id: string): Promise<boolean> {
+  async removeAppLogin(user: User, id: string): Promise<boolean> {
     await this.meAppLoginsApiWithAuth(user).meAppLoginsControllerDelete({ id })
 
     return true

@@ -137,8 +137,8 @@ export class DeviceRegistrationsService {
   /**
    * Updates last use and, when given, the biometric key (null clears it), only
    * while the registration still has the install key the caller read. False when
-   * a login on another install replaced it, or it was removed, so a stale write
-   * can't bring it back. Leaving the biometric fields out leaves the key alone.
+   * it was removed or replaced by a login on another install (a new id), so a
+   * stale write can't bring it back. Leaving the biometric fields out leaves the key alone.
    */
   async update(
     id: string,
@@ -160,8 +160,8 @@ export class DeviceRegistrationsService {
   }
 
   /**
-   * Only while the registration still has the install key the caller read: a
-   * login on another install reuses the row, and a stale delete must not remove it.
+   * Only while the registration still has the install key the caller read, so a
+   * delete racing a login on the same install can't remove the newer login.
    */
   async delete(id: string, installKeyThumbprint?: string): Promise<void> {
     await this.deviceRegistrationModel.destroy({

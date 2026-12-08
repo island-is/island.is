@@ -1,5 +1,5 @@
 import { UseGuards } from '@nestjs/common'
-import { Args, ID, Mutation, Query, Resolver } from '@nestjs/graphql'
+import { Args, Mutation, Query, Resolver } from '@nestjs/graphql'
 
 import {
   CurrentUser,
@@ -10,6 +10,7 @@ import {
 } from '@island.is/auth-nest-tools'
 import { ApiScope } from '@island.is/auth/scopes'
 
+import { RemoveAppLoginInput } from '../dto/appLogin.input'
 import { AppLogin } from '../models/appLogin.model'
 import { AppLoginService } from '../services/appLogin.service'
 
@@ -24,11 +25,11 @@ export class AppLoginResolver {
     return this.appLoginService.getAppLogins(user)
   }
 
-  @Mutation(() => Boolean, { name: 'authRevokeAppLogin' })
-  revokeAppLogin(
+  @Mutation(() => Boolean, { name: 'removeAuthAppLogin' })
+  removeAppLogin(
     @CurrentUser() user: User,
-    @Args('id', { type: () => ID }) id: string,
+    @Args('input') input: RemoveAppLoginInput,
   ): Promise<boolean> {
-    return this.appLoginService.revokeAppLogin(user, id)
+    return this.appLoginService.removeAppLogin(user, input.id)
   }
 }
