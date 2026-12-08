@@ -158,3 +158,4 @@ export * as alertBannerStyles from './lib/AlertBanner/AlertBanner.css'
 // Hooks
 export * from './hooks/useBreakpoint'
 export { ErrorMessage } from './lib/Input/ErrorMessage'
+export * from './lib/ThemeProvider'
