@@ -94,8 +94,27 @@ export const is = {
   'electronicId.codeLabel': 'Öryggistala',
   'electronicId.instructions':
     'Staðfestu ef sama tala birtist í símanum þínum. Öryggistalan er ekki PIN-númer skilríkjanna.',
+  'electronicId.instructions.app':
+    'Staðfestu ef sama tala birtist í Auðkennisappinu. Öryggistalan er ekki PIN-númer skilríkjanna.',
   'electronicId.useAuthenticatorApp': 'Staðfesta með Auðkennisappinu',
   'electronicId.cancel': 'Hætta við',
+  'electronicId.retry': 'Reyna aftur',
+  'electronicId.back': 'Til baka',
+
+  // an action that needs a fresh electronic ID first (step-up)
+  'stepUp.deniedTitle': 'Hætt við auðkenningu',
+  'stepUp.denied': 'Hætt var við auðkenninguna og aðgerðin var ekki framkvæmd.',
+  'stepUp.expiredTitle': 'Tíminn rann út',
+  'stepUp.expired':
+    'Auðkenningin var ekki staðfest í tæka tíð og aðgerðin var ekki framkvæmd.',
+  'stepUp.refusedTitle': 'Auðkenning tókst ekki',
+  'stepUp.refused':
+    'Ekki tókst að staðfesta auðkenninguna og aðgerðin var ekki framkvæmd. Þú getur reynt aftur.',
+  'stepUp.failedTitle': 'Villa kom upp',
+  'stepUp.failed':
+    'Auðkenningin tókst en ekki tókst að ljúka aðgerðinni. Þú getur reynt aftur.',
+  'stepUp.unavailable':
+    'Ekki er hægt að staðfesta með rafrænum skilríkjum eins og er. Aðgerðin var ekki framkvæmd.',
 
   // onboarding
   'onboarding.notifications.title': 'Leyfa tilkynningar',
@@ -1177,6 +1196,7 @@ export const is = {
   'health.medicineDelegation.form.nameError':
     'Villa kom upp við að sækja nafn.',
   'health.medicineDelegation.form.invalidNationalId': 'Ógild kennitala.',
+  'health.medicineDelegation.form.stepUpContext': 'Lyfjaheimild: {name}',
   'health.medicineDelegation.form.lookupLabel':
     'Ofangreindur aðili má einnig fletta upp mínum lyfjaávísunum í apóteki.',
   'health.medicineDelegation.form.xYears': '{years} ár',

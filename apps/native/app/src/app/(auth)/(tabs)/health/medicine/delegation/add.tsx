@@ -1,16 +1,24 @@
+import { ApolloError } from '@apollo/client'
+import { findProblemInApolloError } from '@island.is/shared/problem'
 import { router } from 'expo-router'
 import * as kennitala from 'kennitala'
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Platform, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import styled, { useTheme } from 'styled-components/native'
 
+import { StepUpConfirmation } from '@/components/step-up-confirmation'
+import { toast, ToastHost } from '@/components/toast'
 import {
+  HealthDirectorateMedicineDelegationStepUpStatus,
+  useCheckMedicineDelegationStepUpMutation,
+  useGetMedicineDelegationsLazyQuery,
   useIdentityQueryLazyQuery,
   usePostMedicineDelegationMutation,
 } from '@/graphql/types/schema'
-import { toast, ToastHost } from '@/components/toast'
+import { useLocale } from '@/hooks/use-locale'
+import { StepUpStart, StepUpStatus } from '@/hooks/use-step-up'
 import {
   Button,
   Checkbox,
@@ -71,6 +79,31 @@ const QUICK_LABEL_TYPE = {
 
 type QuickLabelType = typeof QUICK_LABEL_TYPE[keyof typeof QUICK_LABEL_TYPE]
 
+const DELEGATE_ERROR =
+  'health.medicineDelegation.form.delegateMedicineDelegationError'
+
+const REFETCH_ON_SAVE = ['GetMedicineDelegations']
+
+type DelegationInput = {
+  nationalId: string
+  from: string
+  to: string
+  lookup: boolean
+}
+
+/** Waiting for electronic ID: nothing is saved until a check confirms it. */
+type PendingStepUp = {
+  authReqId: string
+  start: StepUpStart
+  /** As it was sent: the confirmation is bound to it, to the millisecond. */
+  input: DelegationInput
+  // A matching delegation from before can't tell us this one was saved.
+  savedBefore: Promise<boolean>
+}
+
+const sameDay = (a: string | null | undefined, b: string) =>
+  a != null && new Date(a).toDateString() === new Date(b).toDateString()
+
 export default function MedicineDelegationFormScreen() {
   const intl = useIntl()
   const theme = useTheme()
@@ -87,16 +120,35 @@ export default function MedicineDelegationFormScreen() {
     delegateMedicineDelegation,
     { loading: loadingDelegateMedicineDelegation },
   ] = usePostMedicineDelegationMutation({
-    refetchQueries: ['GetMedicineDelegations'],
-    onCompleted: (response) => {
-      if (response.healthDirectorateMedicineDelegationCreate.success) {
-        close()
-      } else {
-        showDelegateError()
-      }
-    },
-    onError: () => showDelegateError(),
+    // Not while a step-up waits: nothing is saved until it's confirmed.
+    refetchQueries: ({ data }) =>
+      data?.healthDirectorateMedicineDelegationCreate.success
+        ? REFETCH_ON_SAVE
+        : [],
   })
+  const [checkMedicineDelegationStepUp] =
+    useCheckMedicineDelegationStepUpMutation({
+      refetchQueries: ({ data }) =>
+        data?.healthDirectorateMedicineDelegationCheckStepUp.success
+          ? REFETCH_ON_SAVE
+          : [],
+      awaitRefetchQueries: true,
+    })
+  const [getDelegations] = useGetMedicineDelegationsLazyQuery({
+    fetchPolicy: 'network-only',
+  })
+  const locale = useLocale()
+  const [pendingStepUp, setPendingStepUp] = useState<PendingStepUp>()
+
+  // Closed, or on the way: a check can save after its step-up was cancelled,
+  // and by then this screen may be gone.
+  const isClosed = useRef(false)
+  useEffect(() => {
+    isClosed.current = false
+    return () => {
+      isClosed.current = true
+    }
+  }, [])
 
   const [getIdentity, { loading: loadingNames }] = useIdentityQueryLazyQuery({
     onCompleted: ({ identity }) => {
@@ -143,28 +195,131 @@ export default function MedicineDelegationFormScreen() {
   const isValid =
     nationalId.trim() !== '' && name.trim() !== '' && !!dateFrom && !!dateTo
 
-  const close = () => router.back()
+  const close = () => {
+    if (isClosed.current) {
+      return
+    }
+    isClosed.current = true
+    router.back()
+  }
 
-  const showDelegateError = () =>
-    toast.error(
-      intl.formatMessage({
-        id: 'health.medicineDelegation.form.delegateMedicineDelegationError',
-      }),
-      { duration: 5000 },
+  const wasSaved = async (input: DelegationInput) => {
+    const { data, error } = await getDelegations({
+      variables: {
+        locale,
+        input: { status: ['active', 'awaitingApproval'] },
+      },
+    })
+    if (error) {
+      throw error
+    }
+    return (
+      data?.healthDirectorateMedicineDelegations?.items?.some(
+        (item) =>
+          item.nationalId === input.nationalId &&
+          (item.lookup ?? false) === input.lookup &&
+          sameDay(item.dates?.from, input.from) &&
+          sameDay(item.dates?.to, input.to),
+      ) ?? false
     )
+  }
 
-  const createMedicineDelegation = () => {
-    if (isValid) {
-      delegateMedicineDelegation({
-        variables: {
-          input: {
-            nationalId,
-            from: dateFrom?.toISOString(),
-            to: dateTo?.toISOString(),
-            lookup,
-          },
-        },
+  /** The answer to the check that saved can be lost, and later ones then fail. */
+  const savedByThisStepUp = async ({ input, savedBefore }: PendingStepUp) =>
+    !(await savedBefore) && (await wasSaved(input).catch(() => false))
+
+  const createMedicineDelegation = async () => {
+    if (!isValid || !dateFrom || !dateTo) {
+      return
+    }
+    // Kept as sent: the step-up's checks must send exactly the same.
+    const input: DelegationInput = {
+      nationalId,
+      from: dateFrom.toISOString(),
+      to: dateTo.toISOString(),
+      lookup,
+    }
+
+    try {
+      const { data } = await delegateMedicineDelegation({
+        variables: { input },
       })
+      const result = data?.healthDirectorateMedicineDelegationCreate
+
+      if (result?.stepUp) {
+        const { authReqId, ...start } = result.stepUp
+        setPendingStepUp({
+          authReqId,
+          start,
+          input,
+          savedBefore: wasSaved(input).catch(() => true),
+        })
+        return
+      }
+      if (result?.success) {
+        close()
+        return
+      }
+      toast.error(intl.formatMessage({ id: DELEGATE_ERROR }), {
+        duration: 5000,
+      })
+    } catch (error) {
+      // A step-up that can't be started, e.g. the identity server doesn't
+      // offer it to this person yet.
+      const isUnavailable =
+        findProblemInApolloError(error as ApolloError)?.status === 403
+      toast.error(
+        intl.formatMessage({
+          id: isUnavailable ? 'stepUp.unavailable' : DELEGATE_ERROR,
+        }),
+        { duration: 5000 },
+      )
+    }
+    // Back to the form with the error, also when retrying a step-up.
+    setPendingStepUp(undefined)
+  }
+
+  const checkStepUp = async (): Promise<StepUpStatus> => {
+    if (!pendingStepUp) {
+      return 'pending'
+    }
+    const { authReqId, input } = pendingStepUp
+    // The delegations from before must be known before this check can save.
+    await pendingStepUp.savedBefore
+
+    let result
+    try {
+      const { data } = await checkMedicineDelegationStepUp({
+        variables: { input: { authReqId, delegation: input } },
+      })
+      result = data?.healthDirectorateMedicineDelegationCheckStepUp
+    } catch (error) {
+      if (await savedByThisStepUp(pendingStepUp)) {
+        close()
+        return 'confirmed'
+      }
+      throw error
+    }
+
+    switch (result?.status) {
+      case HealthDirectorateMedicineDelegationStepUpStatus.Confirmed:
+        if (!result.success) {
+          return 'failed'
+        }
+        // Here and not only in onConfirmed, which is skipped once the
+        // step-up has been cancelled.
+        close()
+        return 'confirmed'
+      case HealthDirectorateMedicineDelegationStepUpStatus.Denied:
+        return 'denied'
+      case HealthDirectorateMedicineDelegationStepUpStatus.Expired:
+        if (await savedByThisStepUp(pendingStepUp)) {
+          close()
+          return 'confirmed'
+        }
+        return 'expired'
+      default:
+        return 'pending'
     }
   }
 
@@ -203,6 +358,30 @@ export default function MedicineDelegationFormScreen() {
     return type === QUICK_LABEL_TYPE.Months
       ? addMonths(currentTime, value)
       : addYears(currentTime, value)
+  }
+
+  // In place of the form while the person approves on their phone, as the
+  // root: nested in another view, a sheet sizes it to the whole screen.
+  if (pendingStepUp) {
+    return (
+      <>
+        <StackScreen closeable />
+        <StepUpConfirmation
+          key={pendingStepUp.authReqId}
+          stepUp={pendingStepUp.start}
+          context={intl.formatMessage(
+            { id: 'health.medicineDelegation.form.stepUpContext' },
+            { name },
+          )}
+          check={checkStepUp}
+          onConfirmed={close}
+          onRetry={createMedicineDelegation}
+          isRetrying={loadingDelegateMedicineDelegation}
+          onCancel={() => setPendingStepUp(undefined)}
+          failedMessage={intl.formatMessage({ id: DELEGATE_ERROR })}
+        />
+      </>
+    )
   }
 
   return (
