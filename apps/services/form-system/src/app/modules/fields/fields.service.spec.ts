@@ -169,15 +169,20 @@ describe('FieldsService.update', () => {
     expect(field.save).not.toHaveBeenCalled()
   })
 
-  it.each(['external', 'zendesk'])(
-    'preserves edits without restoring population settings for %s',
-    async (submissionServiceUrl) => {
+  it.each([
+    ['external', true],
+    ['external', false],
+    ['zendesk', true],
+  ])(
+    'preserves edits for %s with populate=%s',
+    async (submissionServiceUrl, shouldPopulate) => {
       const { service, field, formModel, transaction } = setup(
         FieldTypesEnum.TEXTBOX,
         submissionServiceUrl,
       )
       const settings = {
-        shouldPopulate: true,
+        shouldPopulate,
+        isReadonly: true,
         inputFieldIds: ['previous-field'],
         isLarge: true,
       }
@@ -185,12 +190,20 @@ describe('FieldsService.update', () => {
         name: { is: 'Edited name', en: '' },
         fieldSettings: settings,
       })
-      expect(field).toMatchObject({
-        name: { is: 'Edited name', en: '' },
-        fieldSettings:
-          submissionServiceUrl === 'zendesk' ? { isLarge: true } : settings,
-      })
-      expect(settings.shouldPopulate).toBe(true)
+      expect(field).toEqual(
+        expect.objectContaining({
+          name: { is: 'Edited name', en: '' },
+          fieldSettings:
+            submissionServiceUrl === 'zendesk'
+              ? { isLarge: true }
+              : {
+                  shouldPopulate,
+                  inputFieldIds: ['previous-field'],
+                  isLarge: true,
+                  ...(shouldPopulate && { isReadonly: true }),
+                },
+        }),
+      )
       expect(formModel.findByPk).toHaveBeenCalledWith('form-id', {
         transaction,
         lock: transaction.LOCK.UPDATE,

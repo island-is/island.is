@@ -45,6 +45,11 @@ export class UpdateScreenDto {
   @IsOptional()
   @IsArray()
   @IsUUID('all', { each: true })
-  @ApiPropertyOptional({ type: [String] })
-  inputFieldIds?: string[]
+  @ApiPropertyOptional({
+    type: [String],
+    nullable: true,
+    description:
+      'Omitted or null values preserve existing connections. Use an empty array to clear them.',
+  })
+  inputFieldIds?: string[] | null
 }
