@@ -79,7 +79,7 @@ describe('MedicineResolver pharmacy delegations', () => {
     expect(api.postMedicineDelegation).not.toHaveBeenCalled()
   })
 
-  it.each(['pending', 'denied', 'expired'] as const)(
+  it.each(['pending', 'expired'] as const)(
     'saves nothing while the step-up is %s',
     async (status) => {
       const { resolver, api, stepUp, audit } = setup()
@@ -95,6 +95,22 @@ describe('MedicineResolver pharmacy delegations', () => {
       expect(audit.audit).not.toHaveBeenCalled()
     },
   )
+
+  it('saves nothing when the person refuses on the phone, and records it', async () => {
+    const { resolver, api, stepUp, audit } = setup()
+    stepUp.check.mockResolvedValue({ status: 'denied' })
+
+    const result = await resolver.checkMedicineDelegationStepUp(
+      { authReqId: 'req', delegation: input },
+      user,
+    )
+
+    expect(result).toEqual({ status: 'denied', success: false })
+    expect(api.postMedicineDelegation).not.toHaveBeenCalled()
+    expect(audit.audit).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'denyMedicineDelegationStepUp' }),
+    )
+  })
 
   it('saves nothing when the authentication is refused, and records it', async () => {
     const { resolver, api, stepUp, audit } = setup()

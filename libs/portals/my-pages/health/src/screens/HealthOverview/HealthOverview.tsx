@@ -159,7 +159,7 @@ export const HealthOverview = () => {
     error: appointmentsError,
   } = useGetAppointmentsOverviewQuery({
     variables: {
-      input: nextAppointmentsInput(2),
+      input: nextAppointmentsInput(10),
     },
     skip: !showAppointments || !hasAppointmentsAccess,
   })
@@ -168,7 +168,10 @@ export const HealthOverview = () => {
     medicinePaymentOverviewData?.rightsPortalDrugPeriods[0] ?? null
 
   const firstTwoAppointments =
-    appointmentsData?.healthDirectoratePaginatedAppointments?.data ?? []
+    appointmentsData?.healthDirectoratePaginatedAppointments?.data.slice(
+      0,
+      2,
+    ) ?? []
 
   const { data: quickLinksData } = useQuery<Query, QueryGetNamespaceArgs>(
     GET_NAMESPACE_QUERY,

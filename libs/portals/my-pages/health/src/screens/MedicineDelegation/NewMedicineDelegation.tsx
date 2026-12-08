@@ -41,6 +41,8 @@ type PendingStepUp = {
   authReqId: string
   start: StepUpStart
   input: DelegationInput
+  // A matching grant from before can't tell us this one was saved.
+  savedBefore: Promise<boolean>
 }
 
 const REFETCH_ON_SAVE = ['GetMedicineDelegations']
@@ -79,7 +81,13 @@ const NewMedicineDelegation = () => {
   const [getDelegations] = useGetMedicineDelegationsLazyQuery({
     fetchPolicy: 'network-only',
   })
-  const [stepUp, setStepUp] = useState<PendingStepUp>()
+  const [stepUp, setStepUpState] = useState<PendingStepUp>()
+  // A late answer for an earlier request must not touch the one on screen.
+  const currentAuthReqId = useRef<string | undefined>(undefined)
+  const setStepUp = (next?: PendingStepUp) => {
+    currentAuthReqId.current = next?.authReqId
+    setStepUpState(next)
+  }
   const created = useRef(false)
 
   /** The answer to a check can be lost after the save, and the next one then says expired. */
@@ -92,10 +100,15 @@ const NewMedicineDelegation = () => {
         (item) =>
           item.isActive &&
           item.nationalId === input.nationalId &&
+          (item.lookup ?? false) === input.lookup &&
+          sameDay(item.dates?.from, input.from) &&
           sameDay(item.dates?.to, input.to),
       ) ?? false
     )
   }
+
+  const savedByThisStepUp = async ({ input, savedBefore }: PendingStepUp) =>
+    !(await savedBefore) && (await wasSaved(input).catch(() => false))
 
   // Once only: a check can confirm after the step-up screen was closed.
   const handleCreated = () => {
@@ -134,7 +147,12 @@ const NewMedicineDelegation = () => {
 
           if (result?.stepUp) {
             const { authReqId, ...start } = result.stepUp
-            setStepUp({ authReqId, start, input })
+            setStepUp({
+              authReqId,
+              start,
+              input,
+              savedBefore: wasSaved(input).catch(() => true),
+            })
           } else if (result?.success) {
             handleCreated()
           } else {
@@ -159,12 +177,15 @@ const NewMedicineDelegation = () => {
     if (!stepUp) {
       return 'pending'
     }
+    const { authReqId } = stepUp
+    // The grants from before must be known before this check can save.
+    await stepUp.savedBefore
 
     let result
     try {
       const response = await checkStepUp({
         variables: {
-          input: { authReqId: stepUp.authReqId, delegation: stepUp.input },
+          input: { authReqId, delegation: stepUp.input },
         },
       })
       result = response.data?.healthDirectorateMedicineDelegationCheckStepUp
@@ -174,6 +195,11 @@ const NewMedicineDelegation = () => {
       if (status && status >= 400 && status < 500) {
         throw 'refused'
       }
+      // The answer can be lost after the save; then the next checks fail too.
+      if (await savedByThisStepUp(stepUp)) {
+        handleCreated()
+        return 'confirmed'
+      }
       throw error
     }
 
@@ -182,6 +208,9 @@ const NewMedicineDelegation = () => {
         // Here and not only in onConfirmed, which is skipped if the screen was closed meanwhile.
         handleCreated()
       } else {
+        if (currentAuthReqId.current !== authReqId) {
+          return 'pending'
+        }
         // Authenticated, but the delegation could not be saved.
         handleClose()
         toast.error(formatMessage(messages.permitCreatedError, { arg: '' }))
@@ -189,7 +218,7 @@ const NewMedicineDelegation = () => {
       }
     }
 
-    if (result?.status === 'expired' && (await wasSaved(stepUp.input))) {
+    if (result?.status === 'expired' && (await savedByThisStepUp(stepUp))) {
       handleCreated()
       return 'confirmed'
     }

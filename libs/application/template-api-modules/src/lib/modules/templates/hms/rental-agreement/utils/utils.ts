@@ -2,6 +2,7 @@ import differenceInCalendarMonths from 'date-fns/differenceInCalendarMonths'
 import {
   ApplicantsInfo,
   EARLIEST_RENTAL_PERIOD_START_DATE,
+  MAX_RENTAL_PERIOD_START_MONTHS_AHEAD,
   PropertyUnit,
 } from '@island.is/application/templates/hms/rental-agreement'
 import { SecurityDepositType } from '@island.is/clients/hms-rental-agreement'
@@ -116,8 +117,9 @@ export interface FinancialIndexationEntry {
   value: string
 }
 
-// listOfLastMonths starts counting back from this far ahead of "now"
-const FUTURE_LOOKAHEAD_MONTHS = 2
+// listOfLastMonths starts counting back from this far ahead of "now": the
+// furthest month the template lets a rental period start in
+const FUTURE_LOOKAHEAD_MONTHS = MAX_RENTAL_PERIOD_START_MONTHS_AHEAD
 const FINANCIAL_INDEXATION_URL =
   'https://px.hagstofa.is:443/pxis/api/v1/is/Efnahagur/visitolur/1_vnv/1_vnv/VIS01004.px'
 const FINANCIAL_INDEXATION_FETCH_TIMEOUT = 10000
@@ -160,7 +162,7 @@ const parsePXMonth = (monthStr: string): Date => {
   if (!match) throw new Error('Invalid month format: ' + monthStr)
   const year = parseInt(match[1], 10)
   const month = parseInt(match[2], 10) - 1 // JS Date months are 0-based
-  return new Date(year, month, 1)
+  return new Date(Date.UTC(year, month, 1))
 }
 
 const isAbortError = (error: unknown): error is Error => {

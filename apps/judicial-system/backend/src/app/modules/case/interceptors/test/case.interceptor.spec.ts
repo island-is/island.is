@@ -124,6 +124,41 @@ describe('transformDefendants - indictmentCancelledOrDismissedState', () => {
   })
 })
 
+describe('transformDefendants - appealVerdict', () => {
+  const makeAppealVerdict = (id: string) => ({
+    id,
+    toJSON: () => ({ id }),
+  })
+
+  it('exposes the latest appeal verdict and keeps the list', () => {
+    const latest = makeAppealVerdict('latest')
+    const older = makeAppealVerdict('older')
+
+    const appealVerdicts = [latest, older]
+
+    const result = transformDefendants({
+      defendants: [
+        {
+          ...makeDefendant(nationalId, []),
+          toJSON: () => ({ appealVerdicts }),
+          appealVerdicts,
+        },
+      ] as unknown as Defendant[],
+    })
+
+    expect(result?.[0].appealVerdict).toEqual({ id: 'latest' })
+    expect(result?.[0].appealVerdicts).toBe(appealVerdicts)
+  })
+
+  it('leaves appealVerdict out when the defendant has none', () => {
+    const result = transformDefendants({
+      defendants: [makeDefendant(nationalId, [])] as unknown as Defendant[],
+    })
+
+    expect(result?.[0]).not.toHaveProperty('appealVerdict')
+  })
+})
+
 describe('CaseInterceptor - defence verdict detail visibility', () => {
   const mockRequest = jest.fn()
   const mockHandle = jest.fn()

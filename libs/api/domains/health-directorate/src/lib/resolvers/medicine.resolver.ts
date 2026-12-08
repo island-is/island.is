@@ -235,6 +235,16 @@ export class MedicineResolver {
       throw error
     }
 
+    if (outcome.status === 'denied') {
+      this.auditService.audit({
+        auth: user,
+        namespace,
+        action: 'denyMedicineDelegationStepUp',
+        // No token comes with a denial, so the grant it was for is unverified.
+        meta: { requestedGrant: hashGrant(user, input.delegation) },
+      })
+    }
+
     if (outcome.status !== 'confirmed') {
       return {
         status: MedicineDelegationStepUpStatus[outcome.status],

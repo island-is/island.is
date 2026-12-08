@@ -902,7 +902,12 @@ const digitalMailboxAppealSummonsInclude: Includeable = {
   model: AppealCase,
   as: 'verdictAppealCase',
   required: false,
-  attributes: ['id', 'appealCaseNumber'],
+  attributes: [
+    'id',
+    'appealCaseNumber',
+    'appealRulingDate',
+    'appealConclusion',
+  ],
   include: [
     {
       model: AppealSummons,
@@ -980,6 +985,13 @@ export const defendantIndictmentCaseInclude: Includeable[] = [
       {
         model: Verdict,
         as: 'verdicts',
+        required: false,
+        order: [['created', 'DESC']],
+        separate: true,
+      },
+      {
+        model: AppealVerdict,
+        as: 'appealVerdicts',
         required: false,
         order: [['created', 'DESC']],
         separate: true,

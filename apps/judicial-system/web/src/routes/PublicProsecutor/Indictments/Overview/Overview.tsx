@@ -79,7 +79,7 @@ import { strings } from './Overview.strings'
 
 export const Overview = () => {
   const { user } = useContext(UserContext)
-  const { features } = useContext(FeatureContext)
+  const { features, isLoading: isLoadingFeatures } = useContext(FeatureContext)
   const router = useRouter()
   const { formatMessage: fm } = useIntl()
   const { updateCase } = useCase()
@@ -459,7 +459,10 @@ export const Overview = () => {
   return (
     <PageLayout
       workingCase={workingCase}
-      isLoading={isLoadingWorkingCase}
+      // Feature flags start empty. Waiting here keeps "Staðfesta ákvörðun"
+      // on the first paint of the page instead of popping it in once the
+      // indictment-appeal flag arrives.
+      isLoading={isLoadingWorkingCase || isLoadingFeatures}
       notFound={caseNotFound}
       isValid={true}
       onNavigationTo={handleNavigationTo}

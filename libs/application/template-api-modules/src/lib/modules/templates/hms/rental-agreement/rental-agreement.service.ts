@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common'
-import { ApplicationTypes } from '@island.is/application/types'
+import { ApplicationTypes, ExternalData } from '@island.is/application/types'
 import { Auth, AuthMiddleware } from '@island.is/auth-nest-tools'
 import { HomeApi } from '@island.is/clients/hms-rental-agreement'
 import {
@@ -30,10 +30,46 @@ export class RentalAgreementService extends BaseTemplateApiService {
     return this.homeApi.withMiddleware(new AuthMiddleware(auth))
   }
 
-  async consumerIndex(): Promise<FinancialIndexationEntry[]> {
+  // Runs on every entry into DRAFT, and its result is stored even when the
+  // transition then fails. If Hagstofa fails when the applicant goes back
+  // from review to edit, keep the index the application already holds:
+  // otherwise the stored failure would leave the start date check at signing
+  // without it. A new draft holds none, so its entry fails as before.
+  async consumerIndex({
+    application,
+  }: TemplateApiModuleActionProps): Promise<FinancialIndexationEntry[]> {
     const months = listOfLastMonths()
 
-    return await fetchFinancialIndexationForMonths(months)
+    try {
+      return await fetchFinancialIndexationForMonths(months)
+    } catch (error) {
+      const stored = application.externalData?.consumerIndex
+      if (
+        stored?.status === 'success' &&
+        Array.isArray(stored.data) &&
+        stored.data.length > 0
+      ) {
+        return stored.data as FinancialIndexationEntry[]
+      }
+      throw error
+    }
+  }
+
+  // The data schema only sees the answers sent in each request, so the start
+  // date is checked again against the stored index data before HMS gets it.
+  private assertStartDateHasPublishedIndex(
+    startDate: string | undefined,
+    externalData: ExternalData,
+  ) {
+    if (isRentalPeriodStartDateTooFarAhead(startDate, externalData)) {
+      throw new TemplateApiError(
+        {
+          title: messages.errorMessages.startDateTooFarInFuture,
+          summary: messages.errorMessages.startDateTooFarInFutureSummary,
+        },
+        400,
+      )
+    }
   }
 
   async sendDraft({
@@ -41,13 +77,13 @@ export class RentalAgreementService extends BaseTemplateApiService {
     currentUserLocale,
     auth,
   }: TemplateApiModuleActionProps) {
-    const { id, answers } = application
+    const { id, answers, externalData } = application
 
-    const draftRequest = draftAnswers(
-      applicationAnswers(answers),
-      id,
-      currentUserLocale,
-    )
+    const mappedAnswers = applicationAnswers(answers)
+
+    this.assertStartDateHasPublishedIndex(mappedAnswers.startDate, externalData)
+
+    const draftRequest = draftAnswers(mappedAnswers, id, currentUserLocale)
 
     return await this.homeApiWithAuth(auth).contractSendDraftPost({
       contractDraftRequest: mapDraftToContractDraftRequest(draftRequest),
@@ -58,19 +94,11 @@ export class RentalAgreementService extends BaseTemplateApiService {
     application,
     auth,
   }: TemplateApiModuleActionProps) {
-    const { id, applicant, answers } = application
+    const { id, applicant, answers, externalData } = application
 
     const mappedAnswers = applicationAnswers(answers)
 
-    if (isRentalPeriodStartDateTooFarAhead(mappedAnswers.startDate)) {
-      throw new TemplateApiError(
-        {
-          title: messages.errorMessages.startDateTooFarInFuture,
-          summary: messages.errorMessages.startDateTooFarInFutureSummary,
-        },
-        400,
-      )
-    }
+    this.assertStartDateHasPublishedIndex(mappedAnswers.startDate, externalData)
 
     const leaseApplication = mapRentalApplicationData(
       id,

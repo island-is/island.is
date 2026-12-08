@@ -30,13 +30,16 @@ const Pregnancy = () => {
     error: appointmentsError,
   } = useGetAppointmentsOverviewQuery({
     variables: {
-      input: nextAppointmentsInput(2),
+      input: nextAppointmentsInput(10),
     },
     skip: !showAppointments,
   })
 
   const firstTwoAppointments =
-    appointmentsData?.healthDirectoratePaginatedAppointments?.data ?? []
+    appointmentsData?.healthDirectoratePaginatedAppointments?.data.slice(
+      0,
+      2,
+    ) ?? []
 
   return (
     <IntroWrapper

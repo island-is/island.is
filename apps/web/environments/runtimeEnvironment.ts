@@ -20,9 +20,6 @@ export const buildPublicRuntimeEnv = () => {
     DD_LOGS_CLIENT_TOKEN,
     APP_VERSION,
     ENVIRONMENT,
-    MATOMO_SITE_ID,
-    MATOMO_DOMAIN,
-    MATOMO_ENABLED,
   } = process.env
 
   return {
@@ -33,9 +30,6 @@ export const buildPublicRuntimeEnv = () => {
     ddLogsClientToken: DD_LOGS_CLIENT_TOKEN,
     appVersion: APP_VERSION,
     environment: ENVIRONMENT,
-    matomoSiteId: MATOMO_SITE_ID,
-    matomoDomain: MATOMO_DOMAIN,
-    isMatomoEnabled: MATOMO_ENABLED === 'true',
   }
 }
 
