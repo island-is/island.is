@@ -9,6 +9,7 @@ import { SectionTypes } from '@island.is/form-system/enums'
 import {
   applyApplicantDependencySelections,
   isDependencyTargetVisible,
+  supportsMultisetPopulation,
 } from '@island.is/form-system/shared'
 import {
   Action,
@@ -110,7 +111,8 @@ export const createPreviewState = (form: FormSystemForm): PreviewState => ({
           (screen) =>
             screen?.id === field.screenId &&
             screen.isMulti &&
-            field.isPartOfMultiset,
+            field.isPartOfMultiset &&
+            !supportsMultisetPopulation(field),
         ))
         ? {
             ...field,

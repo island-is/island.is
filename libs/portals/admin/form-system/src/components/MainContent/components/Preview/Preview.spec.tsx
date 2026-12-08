@@ -133,17 +133,20 @@ jest.mock('@island.is/island-ui/core', () => {
     PhoneInput: ({
       label,
       value,
+      readOnly,
       onFormatValueChange,
       onBlur,
     }: {
       label: string
       value?: string
+      readOnly?: boolean
       onFormatValueChange: (value: string) => void
       onBlur: () => void
     }) => (
       <input
         aria-label={label}
         value={value ?? ''}
+        readOnly={readOnly}
         onChange={(event) => onFormatValueChange(event.target.value)}
         onBlur={onBlur}
       />
@@ -297,11 +300,15 @@ it('renders every populated checkbox with item labels and preserves edits on rer
   expect(data.values).toEqual([{ json: {} }])
 })
 
-it.each([FieldTypesEnum.DROPDOWN_LIST, FieldTypesEnum.ASSETS])(
-  'provides selectable mock options for %s without ordinary list requests',
-  async (fieldType) => {
+it.each([
+  [FieldTypesEnum.DROPDOWN_LIST, false],
+  [FieldTypesEnum.DROPDOWN_LIST, true],
+  [FieldTypesEnum.ASSETS, false],
+] as const)(
+  'provides selectable mock options for %s without ordinary list requests, repeated=%s',
+  async (fieldType, isMultisetItem) => {
     const data = field(fieldType)
-    const { requests, rerender } = await renderPreview(data)
+    const { requests, rerender } = await renderPreview(data, { isMultisetItem })
     expect(screen.getAllByRole('combobox')).toHaveLength(1)
     const label =
       fieldType === FieldTypesEnum.ASSETS
@@ -460,35 +467,40 @@ it('clears mock answers when population becomes hidden and restores them when el
   expect(data.values).toEqual([{ json: {} }])
 })
 
-it('previews populated radio options and keeps selection edits local', async () => {
-  const data = field(FieldTypesEnum.RADIO_BUTTONS)
-  data.list = [
-    {
-      id: 'configured',
-      value: 'configured',
-      label: { is: 'Configured option' },
-    },
-  ]
-  const { requests, rerender } = await renderPreview(data)
-  expect(screen.queryByRole('radio', { name: 'Configured option' })).toBeNull()
-  expect(screen.getAllByText('Nánari upplýsingar um valkost 1.')).toHaveLength(
-    1,
-  )
-  expect(screen.getByRole('radio', { name: 'Valkostur 1' })).toHaveProperty(
-    'checked',
-    true,
-  )
-  await act(async () =>
-    fireEvent.click(screen.getByRole('radio', { name: 'Valkostur 2' })),
-  )
-  await rerender({ ...data, name: { is: 'Updated label' } })
-  expect(screen.getByRole('radio', { name: 'Valkostur 2' })).toHaveProperty(
-    'checked',
-    true,
-  )
-  expect(requests).not.toHaveBeenCalled()
-  expect(data.values).toEqual([{ json: {} }])
-})
+it.each([false, true])(
+  'previews populated radio options and keeps selection edits local, repeated=%s',
+  async (isMultisetItem) => {
+    const data = field(FieldTypesEnum.RADIO_BUTTONS)
+    data.list = [
+      {
+        id: 'configured',
+        value: 'configured',
+        label: { is: 'Configured option' },
+      },
+    ]
+    const { requests, rerender } = await renderPreview(data, { isMultisetItem })
+    expect(
+      screen.queryByRole('radio', { name: 'Configured option' }),
+    ).toBeNull()
+    expect(
+      screen.getAllByText('Nánari upplýsingar um valkost 1.'),
+    ).toHaveLength(1)
+    expect(screen.getByRole('radio', { name: 'Valkostur 1' })).toHaveProperty(
+      'checked',
+      true,
+    )
+    await act(async () =>
+      fireEvent.click(screen.getByRole('radio', { name: 'Valkostur 2' })),
+    )
+    await rerender({ ...data, name: { is: 'Updated label' } })
+    expect(screen.getByRole('radio', { name: 'Valkostur 2' })).toHaveProperty(
+      'checked',
+      true,
+    )
+    expect(requests).not.toHaveBeenCalled()
+    expect(data.values).toEqual([{ json: {} }])
+  },
+)
 
 it('preserves saved radio selections instead of the population preview default', async () => {
   const data = field(FieldTypesEnum.RADIO_BUTTONS)
@@ -546,6 +558,31 @@ it.each([
     }
     expect(requests).not.toHaveBeenCalled()
     expect(data.values).toEqual([{ json }])
+  },
+)
+
+it.each([
+  [FieldTypesEnum.EMAIL, 'demo@example.com'],
+  [FieldTypesEnum.PHONE_NUMBER, '+3545812345'],
+  [FieldTypesEnum.ISK_NUMBERBOX, '125.000 kr.'],
+])(
+  'toggles the populated %s preview between editable and read-only without clearing its value',
+  async (fieldType, value) => {
+    const data = field(fieldType)
+    const { rerender } = await renderPreview(data)
+    expect(screen.getByDisplayValue(value)).toHaveProperty('readOnly', false)
+
+    await rerender({
+      ...data,
+      fieldSettings: { ...data.fieldSettings, isReadonly: true },
+    })
+    expect(screen.getByDisplayValue(value)).toHaveProperty('readOnly', true)
+
+    await rerender({
+      ...data,
+      fieldSettings: { ...data.fieldSettings, isReadonly: false },
+    })
+    expect(screen.getByDisplayValue(value)).toHaveProperty('readOnly', false)
   },
 )
 
