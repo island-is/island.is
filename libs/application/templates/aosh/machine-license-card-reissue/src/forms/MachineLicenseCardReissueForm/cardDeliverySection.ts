@@ -28,6 +28,11 @@ export const cardDeliverySection = buildSection({
         buildRadioField({
           id: 'cardDelivery.type',
           required: true,
+          clearOnChange: [
+            'cardDelivery.address',
+            'cardDelivery.postalCode',
+            'cardDelivery.recipient',
+          ],
           options: (application: Application) => {
             const address = getLegalDomicileAddress(application.externalData)
             return [

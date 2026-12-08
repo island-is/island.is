@@ -3,23 +3,19 @@ import { applicantInformationSchema } from '@island.is/application/ui-forms'
 import { postalCodes } from '@island.is/shared/utils'
 import { AddressDeliveryType } from '../utils/constants'
 
-const isOtherAddressFieldMissing = (
-  type: AddressDeliveryType,
-  value?: string | null,
-) => type === AddressDeliveryType.OTHER && !value?.trim()
-
 export const CardDeliverySchema = z
   .object({
     type: z.nativeEnum(AddressDeliveryType),
-    // Nullish: SelectController sets unmatched values to null, and these fields
-    // keep stale values when the user switches back to the current address
-    address: z.string().nullish(),
+    address: z.string().optional(),
+    // The select resets a cleared value that is not an option to null
     postalCode: z.string().nullish(),
-    recipient: z.string().nullish(),
+    recipient: z.string().optional(),
   })
-  .refine(({ type, address }) => !isOtherAddressFieldMissing(type, address), {
-    path: ['address'],
-  })
+  .refine(
+    ({ type, address }) =>
+      type !== AddressDeliveryType.OTHER || !!address?.trim(),
+    { path: ['address'] },
+  )
   .refine(
     ({ type, postalCode }) =>
       type !== AddressDeliveryType.OTHER ||
