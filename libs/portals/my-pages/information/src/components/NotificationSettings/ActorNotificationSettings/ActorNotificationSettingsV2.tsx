@@ -140,7 +140,7 @@ export const ActorNotificationSettingsV2 = () => {
     }
 
     return (
-      <Stack space={[3, 4]} component="ul">
+      <Stack space={2} component="ul">
         {data?.userProfileActorProfiles.data.map((actorProfile) => (
           <AccordionCard
             label={actorProfile.fromName}
@@ -231,8 +231,11 @@ export const ActorNotificationSettingsV2 = () => {
 
   return (
     <Box dataTestId="actor-profile-settings-list">
-      <Text variant="h4" as="h2" paddingTop={6} paddingBottom={[2, 3]}>
+      <Text variant="h4" as="h2" paddingTop={6} paddingBottom={1}>
         {formatMessage(mNotifications.delegations)}
+      </Text>
+      <Text as="p" paddingBottom={[2, 3]}>
+        {formatMessage(mNotifications.delegationsDescription)}
       </Text>
       {getContent()}
     </Box>

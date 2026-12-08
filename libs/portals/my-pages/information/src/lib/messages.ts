@@ -480,6 +480,11 @@ export const mNotifications = defineMessages({
     id: 'sp.notifications:delegations',
     defaultMessage: 'Umboð',
   },
+  delegationsDescription: {
+    id: 'sp.notifications:delegations-description',
+    defaultMessage:
+      'Hér að neðan sérðu þú þá aðila, fyrirtæki eða stofnanir sem þú ert með umboð fyrir',
+  },
   updateError: {
     id: 'sp.notifications:update-error',
     defaultMessage: 'Ekki tókst að vista stillingar',
