@@ -1,5 +1,9 @@
 import { FormSystemField, FormSystemFieldSettings } from '@island.is/api/schema'
-import { AssetTypes, FieldTypesEnum } from '@island.is/form-system/enums'
+import {
+  AssetTypes,
+  FieldTypesEnum,
+  ListTypesEnum,
+} from '@island.is/form-system/enums'
 import {
   Accordion,
   AccordionItem,
@@ -190,7 +194,20 @@ jest.mock('./components/PopulationExamples', () => ({
   PopulationExamples: () => <span>Population examples</span>,
 }))
 jest.mock('./components/FieldSettings/FieldSettings', () => ({
-  FieldSettings: () => null,
+  FieldSettings: ({
+    onDropdownModeChange,
+  }: {
+    onDropdownModeChange: (isPredetermined: boolean) => void
+  }) => (
+    <>
+      <button onClick={() => onDropdownModeChange(true)}>
+        Use predetermined list
+      </button>
+      <button onClick={() => onDropdownModeChange(false)}>
+        Use custom list
+      </button>
+    </>
+  ),
 }))
 jest.mock('./components/FieldSettings/components/ToggleConnection', () => ({
   ToggleConnection: () => (
@@ -293,6 +310,49 @@ const renderFieldContent = (
       ),
   }
 }
+
+it('hides Populate while choosing a predetermined dropdown list', () => {
+  const { selectField } = renderFieldContent(
+    false,
+    false,
+    undefined,
+    { preview: true },
+    { fieldType: FieldTypesEnum.DROPDOWN_LIST },
+  )
+  expect(screen.getByRole('button', { name: 'Populate' })).toBeTruthy()
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Use predetermined list' }),
+  )
+  expect(screen.queryByRole('button', { name: 'Populate' })).toBeNull()
+  expect(screen.getByTestId('inline-preview').dataset.populationEnabled).toBe(
+    'false',
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: 'Use custom list' }))
+  expect(screen.getByRole('button', { name: 'Populate' })).toBeTruthy()
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Use predetermined list' }),
+  )
+  selectField('other-field')
+  selectField('field')
+  expect(screen.getByRole('button', { name: 'Populate' })).toBeTruthy()
+})
+
+it('hides Populate on a saved predetermined dropdown even with stale settings', () => {
+  renderFieldContent(
+    true,
+    false,
+    undefined,
+    {},
+    {
+      fieldType: FieldTypesEnum.DROPDOWN_LIST,
+      fieldSettings: { listType: ListTypesEnum.COUNTRIES },
+    },
+  )
+  expect(screen.queryByRole('button', { name: 'Populate' })).toBeNull()
+})
 
 const renderMainContent = (
   isReadOnly = false,

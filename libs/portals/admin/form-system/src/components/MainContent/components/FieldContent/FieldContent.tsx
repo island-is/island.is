@@ -1,4 +1,5 @@
 import { FormSystemField } from '@island.is/api/schema'
+import { FieldTypesEnum, ListTypesEnum } from '@island.is/form-system/enums'
 import {
   isRealEstateField,
   isVehicleField,
@@ -6,7 +7,6 @@ import {
   supportsPopulation,
   supportsReadonlyPopulation,
 } from '@island.is/form-system/shared'
-import { FieldTypesEnum } from '@island.is/form-system/ui'
 import {
   AccordionItem,
   Box,
@@ -16,7 +16,7 @@ import {
   Text,
   ToggleSwitchCheckbox,
 } from '@island.is/island-ui/core'
-import { useContext } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { ControlContext } from '../../../../context/ControlContext'
 import { NavbarSelectStatus } from '../../../../lib/utils/interfaces'
 import * as styles from '../../MainContent.css'
@@ -60,13 +60,27 @@ export const FieldContent = ({
   } = useContext(ControlContext)
   const currentItem = control.activeItem.data as FormSystemField
   const { fieldType } = currentItem
+  const [pendingPredeterminedListId, setPendingPredeterminedListId] =
+    useState<string>()
+  useEffect(() => {
+    setPendingPredeterminedListId(undefined)
+  }, [currentItem.id])
+
+  const listType = currentItem.fieldSettings?.listType
+  const isPredeterminedDropdown =
+    fieldType === FieldTypesEnum.DROPDOWN_LIST &&
+    (pendingPredeterminedListId === currentItem.id ||
+      Boolean(listType && listType !== ListTypesEnum.CUSTOM))
   const hasZendeskSettings = control.form.submissionServiceUrl === 'zendesk'
   const showIdentifier = control.form.submissionServiceUrl !== 'zendesk'
   const screen = control.form.screens?.find(
     (screen) => screen?.id === currentItem.screenId,
   )
   const hasService = Boolean(control.form.submissionServiceUrl?.trim())
-  const showPopulate = !hasZendeskSettings && supportsPopulation(currentItem)
+  const showPopulate =
+    !hasZendeskSettings &&
+    !isPredeterminedDropdown &&
+    supportsPopulation(currentItem)
   const populationBlockedByMultiset = Boolean(
     screen?.isMulti &&
       currentItem.isPartOfMultiset &&
@@ -82,7 +96,14 @@ export const FieldContent = ({
     return (
       <Stack space={2}>
         <BaseInput />
-        <FieldSettings />
+        <FieldSettings
+          isPredeterminedDropdown={isPredeterminedDropdown}
+          onDropdownModeChange={(isPredetermined) =>
+            setPendingPredeterminedListId(
+              isPredetermined ? currentItem.id : undefined,
+            )
+          }
+        />
         <Stack key={currentItem.id} space={0}>
           {showPopulate && (
             <SettingsAccordion>

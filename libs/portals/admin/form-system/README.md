@@ -96,6 +96,11 @@ Population settings sit inside a **Populate** accordion, initially
 open when the field's POPULATE checkbox is checked. It contains both the checkbox
 and the request-connection selector. Opening or closing it does not change
 population settings or saved request connections.
+For dropdown fields, selecting **Tilbúnir fellilistar** asks for confirmation
+if the field has Populate settings or request connections. Confirming clears
+those settings and hides the Populate accordion before a predefined list is
+chosen. Cancelling leaves the field unchanged. If there is nothing to clear,
+the mode switches without confirmation.
 The collapsed **Dæmi um beiðni og svar** section below Tengja shows read-only
 POPULATE request and response JSON without sending requests. Examples adapt to
 the field type, asset subtype, identifiers, and selected earlier-screen inputs.
@@ -192,7 +197,7 @@ items, upload slots, dropdown options, and real-estate or vehicle values or opti
 Item labels, sublabels, tooltips, and message URL buttons use the same rendering
 as live fields. Preview answers and choices remain local, survive navigation
 and configuration-label changes, and appear in the summary without modifying
-the editor's field values. Repeated dropdowns and radio buttons can use
+the editor's field values. Repeated custom dropdowns and radio buttons can use
 population, matching live screens. Each row uses the same options but stores
 its own selection.
 For other fields that support population, the Populate accordion stays visible

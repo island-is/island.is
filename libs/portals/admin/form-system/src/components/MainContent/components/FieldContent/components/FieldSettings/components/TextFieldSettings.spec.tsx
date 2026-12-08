@@ -2,8 +2,10 @@ import { FormSystemDependency, FormSystemField } from '@island.is/api/schema'
 import { FamilyTypes, ListTypesEnum } from '@island.is/form-system/enums'
 import {
   AlertMessage,
+  Button,
   Checkbox,
   Input,
+  RadioButton,
   ToggleSwitchCheckbox,
 } from '@island.is/island-ui/core'
 import { expect, it, jest } from '@jest/globals'
@@ -21,6 +23,7 @@ import {
   useContext,
   useReducer,
   useRef,
+  useState,
 } from 'react'
 import { IntlProvider } from 'react-intl'
 import { ControlContext } from '../../../../../../../context/ControlContext'
@@ -68,6 +71,13 @@ jest.mock('@island.is/form-system/ui', () => ({
       id: 'predeterminedLists',
       defaultMessage: 'Predetermined lists',
     },
+    areYouSure: { id: 'areYouSure', defaultMessage: 'Are you sure?' },
+    clearDropdownPopulationConfirm: {
+      id: 'clearDropdownPopulationConfirm',
+      defaultMessage: 'This will clear the Populate settings.',
+    },
+    cancel: { id: 'cancel', defaultMessage: 'Cancel' },
+    confirm: { id: 'confirm', defaultMessage: 'Confirm' },
     chooseListType: { id: 'chooseListType', defaultMessage: 'Choose list' },
     listFromUrlDeprecationWarning: {
       id: 'listFromUrlDeprecationWarning',
@@ -95,11 +105,46 @@ jest.mock('@island.is/island-ui/core', () => ({
   Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Inline: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Text: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Button: ({ children }: { children: ReactNode }) => (
-    <button>{children}</button>
+  Button: ({ children, disabled, onClick }: ComponentProps<typeof Button>) => (
+    <button disabled={disabled} onClick={onClick}>
+      {children}
+    </button>
   ),
+  ModalBase: ({
+    isVisible,
+    modalLabel,
+    onVisibilityChange,
+    children,
+  }: {
+    isVisible: boolean
+    modalLabel: string
+    onVisibilityChange: (visible: boolean) => void
+    children: (props: { closeModal: () => void }) => ReactNode
+  }) =>
+    isVisible ? (
+      <div role="dialog" aria-label={modalLabel}>
+        {children({ closeModal: () => onVisibilityChange(false) })}
+      </div>
+    ) : null,
   Select: () => null,
-  RadioButton: () => null,
+  RadioButton: ({
+    label,
+    name,
+    checked,
+    disabled,
+    onChange,
+  }: ComponentProps<typeof RadioButton>) => (
+    <label>
+      <input
+        type="radio"
+        name={name}
+        checked={checked}
+        disabled={disabled}
+        onChange={onChange}
+      />
+      {label}
+    </label>
+  ),
   ToggleSwitchCheckbox: ({
     label,
     checked,
@@ -191,6 +236,12 @@ const renderSettings = (
   let changeOriginalInformation: (text: string) => void
   const Settings = () => {
     const defaults = useContext(ControlContext)
+    const [predeterminedMode, setPredeterminedMode] = useState(
+      Boolean(
+        field.fieldSettings?.listType &&
+          field.fieldSettings.listType !== ListTypesEnum.CUSTOM,
+      ),
+    )
     const [control, dispatch] = useReducer(controlReducer, {
       ...defaults.control,
       activeItem: {
@@ -253,8 +304,14 @@ const renderSettings = (
           <BaseInput />
           {fieldType === 'TEXTBOX' && <TextFieldSettings />}
           {fieldType === 'CHECKBOX' && <CheckboxSettings />}
-          {(fieldType === 'RADIO_BUTTONS' || fieldType === 'DROPDOWN_LIST') && (
-            <ListSettings />
+          {fieldType === 'RADIO_BUTTONS' && <ListSettings />}
+          {fieldType === 'DROPDOWN_LIST' && (
+            <ListSettings
+              dropdownMode={{
+                isPredetermined: predeterminedMode,
+                onChange: setPredeterminedMode,
+              }}
+            />
           )}
         </IntlProvider>
       </ControlContext.Provider>
@@ -305,6 +362,80 @@ it.each([undefined, false, true])(
     expect(updateActiveItem).toHaveBeenCalledTimes(2)
   },
 )
+
+it.each([
+  { shouldPopulate: true },
+  { shouldPopulate: false, inputFieldIds: ['previous-field'] },
+  { isReadonly: true },
+])(
+  'only clears Populate settings after confirmation: %j',
+  (populationSettings) => {
+    const { updateActiveItem } = renderSettings(
+      'DROPDOWN_LIST',
+      false,
+      undefined,
+      false,
+      {},
+      {
+        fieldSettings: {
+          listType: ListTypesEnum.CUSTOM,
+          ...populationSettings,
+          zendeskTicketFieldId: '123',
+        },
+      },
+    )
+    const predetermined = screen.getByRole('radio', {
+      name: 'Predetermined lists',
+    })
+    fireEvent.click(predetermined)
+    const dialog = screen.getByRole('dialog', { name: 'Are you sure?' })
+    expect(updateActiveItem).not.toHaveBeenCalled()
+    expect(predetermined).toHaveProperty('checked', false)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(predetermined).toHaveProperty('checked', false)
+    expect(updateActiveItem).not.toHaveBeenCalled()
+
+    fireEvent.click(predetermined)
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Confirm',
+      }),
+    )
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(predetermined).toHaveProperty('checked', true)
+    expect(updateActiveItem).toHaveBeenCalledTimes(1)
+    expect(updateActiveItem).toHaveBeenCalledWith({
+      type: 'Field',
+      data: expect.objectContaining({
+        fieldSettings: {
+          listType: ListTypesEnum.CUSTOM,
+          shouldPopulate: false,
+          inputFieldIds: [],
+          zendeskTicketFieldId: '123',
+        },
+      }),
+    })
+  },
+)
+
+it('switches to predetermined lists without confirmation when there is nothing to clear', () => {
+  const { updateActiveItem } = renderSettings(
+    'DROPDOWN_LIST',
+    false,
+    undefined,
+    false,
+    {},
+    { fieldSettings: { shouldPopulate: false, inputFieldIds: [] } },
+  )
+  const predetermined = screen.getByRole('radio', {
+    name: 'Predetermined lists',
+  })
+  fireEvent.click(predetermined)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(predetermined).toHaveProperty('checked', true)
+  expect(updateActiveItem).not.toHaveBeenCalled()
+})
 
 it('disables the radio layout setting in read-only mode', () => {
   const { updateActiveItem } = renderSettings('RADIO_BUTTONS', true)

@@ -365,6 +365,10 @@ type InputSettingsActions =
       payload: { listItems: FormSystemListItem[] }
     }
   | {
+      type: 'CLEAR_FIELD_POPULATION'
+      payload: { update: (updatedActiveItem?: ActiveItem) => void }
+    }
+  | {
       type: 'SET_LIST_TYPE'
       payload: {
         listType: string
@@ -1855,6 +1859,26 @@ export const controlReducer = (
         form: {
           ...form,
           fields: fields?.map((i) => (i?.id === field.id ? newField : i)),
+        },
+      }
+    }
+    case 'CLEAR_FIELD_POPULATION': {
+      const field = activeItem.data as FormSystemField
+      const fieldSettings: FormSystemFieldSettings = {
+        ...field.fieldSettings,
+        shouldPopulate: false,
+        inputFieldIds: [],
+      }
+      delete fieldSettings.isReadonly
+      const newField = { ...field, fieldSettings }
+      const updatedActiveItem: ActiveItem = { type: 'Field', data: newField }
+      action.payload.update(updatedActiveItem)
+      return {
+        ...state,
+        activeItem: updatedActiveItem,
+        form: {
+          ...form,
+          fields: fields?.map((f) => (f?.id === field.id ? newField : f)),
         },
       }
     }
