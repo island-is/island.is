@@ -87,10 +87,6 @@ const template: ApplicationTemplate<
           name: States.DRAFT,
           status: FormModes.DRAFT,
           actionCard: {
-            tag: {
-              label: applicationMessages.actionCardDraft,
-              variant: 'blue',
-            },
             historyLogs: [
               {
                 logMessage: coreHistoryMessages.applicationSent,
@@ -132,10 +128,6 @@ const template: ApplicationTemplate<
             action: ApiActions.submitApplication,
           }),
           actionCard: {
-            tag: {
-              label: applicationMessages.actionCardDone,
-              variant: 'blueberry',
-            },
             pendingAction: {
               title: corePendingActionMessages.applicationReceivedTitle,
               displayStatus: 'success',
