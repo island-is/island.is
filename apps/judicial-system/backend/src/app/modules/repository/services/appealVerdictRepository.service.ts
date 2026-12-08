@@ -34,6 +34,7 @@ export type UpdateAppealVerdict = {
   externalPoliceDocumentId?: string
   serviceRequirement?: ServiceRequirement | null
   sentToServiceDate?: Date | null
+  policeDeliveryAttemptedDate?: Date | null
   serviceDecisionConfirmedDate?: Date | null
   serviceStatus?: VerdictServiceStatus
   serviceDate?: Date | null
@@ -53,6 +54,7 @@ export type RecordAppealVerdictServiceStatus = Omit<
   | 'externalPoliceDocumentId'
   | 'serviceRequirement'
   | 'sentToServiceDate'
+  | 'policeDeliveryAttemptedDate'
   | 'serviceDecisionConfirmedDate'
   | 'isAcquittedByPublicProsecutionOffice'
 >

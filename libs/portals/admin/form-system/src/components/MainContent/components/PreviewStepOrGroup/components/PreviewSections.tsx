@@ -22,6 +22,7 @@ import {
   m,
   NationalIdDisplay,
   PhoneNumberDisplay,
+  populatedItemField,
   SectionTypes,
 } from '@island.is/form-system/ui'
 import {
@@ -130,24 +131,41 @@ const displays: Partial<Record<string, ElementType>> = {
 const SummaryField = ({
   field,
   valueIndex,
-  requiredMissing = false,
+  hasValidationError,
+  isMultisetItem = false,
 }: {
   field: FormSystemField
   valueIndex: number
-  requiredMissing?: boolean
+  hasValidationError?: (field: FormSystemField, valueIndex: number) => boolean
+  isMultisetItem?: boolean
 }) => {
   const Display = displays[field.fieldType ?? ''] ?? DefaultDisplay
+  const populated = field.values?.some((value) => value?.displayMetadata)
+  const items = populated
+    ? (field.values ?? []).flatMap((value, index) =>
+        value && (!isMultisetItem || index === valueIndex)
+          ? [{ item: populatedItemField(field, index), index, value }]
+          : [],
+      )
+    : [{ item: field, index: valueIndex, value: undefined }]
   return (
     <Box paddingLeft={2} marginTop={1}>
-      <Display
-        item={field}
-        valueIndex={valueIndex}
-        labelsOnly={field.fieldType === FieldTypesEnum.APPLICANT}
-        requiredMissing={
-          requiredMissing ||
-          (Boolean(field.isRequired) && hasFieldValueError(field, valueIndex))
-        }
-      />
+      {items.map(({ item, index, value }) => (
+        <Display
+          key={value?.id ?? index}
+          item={
+            populated && field.fieldType === FieldTypesEnum.FILE && value
+              ? { ...item, values: [value] }
+              : item
+          }
+          valueIndex={index}
+          labelsOnly={field.fieldType === FieldTypesEnum.APPLICANT}
+          requiredMissing={
+            hasValidationError?.(field, index) ||
+            (Boolean(field.isRequired) && hasFieldValueError(field, index))
+          }
+        />
+      ))}
     </Box>
   )
 }
@@ -226,7 +244,7 @@ export const PreviewSummary = ({
                           key={field.id}
                           field={field}
                           valueIndex={0}
-                          requiredMissing={hasValidationError?.(field, 0)}
+                          hasValidationError={hasValidationError}
                         />
                       ))}
                       {Array.from({ length: itemCount }).map(
@@ -255,10 +273,8 @@ export const PreviewSummary = ({
                                   key={field.id}
                                   field={field}
                                   valueIndex={valueIndex}
-                                  requiredMissing={hasValidationError?.(
-                                    field,
-                                    valueIndex,
-                                  )}
+                                  isMultisetItem
+                                  hasValidationError={hasValidationError}
                                 />
                               ))}
                           </Box>
@@ -269,7 +285,7 @@ export const PreviewSummary = ({
                           key={field.id}
                           field={field}
                           valueIndex={0}
-                          requiredMissing={hasValidationError?.(field, 0)}
+                          hasValidationError={hasValidationError}
                         />
                       ))}
                     </GridColumn>

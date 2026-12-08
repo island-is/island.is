@@ -12,9 +12,11 @@ import {
   Box,
   Button,
   GridColumn,
+  SkeletonLoader,
   Text,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
+import { Markdown } from '@island.is/shared/components'
 import { ComponentProps, Fragment, useEffect, useMemo, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { useApplicationContext } from '../../context/ApplicationProvider'
@@ -25,6 +27,8 @@ import { ExternalData } from './components/ExternalData/ExternalData'
 import { Field } from './components/Field/Field'
 import { Payment } from './components/Payment/Payment'
 import { Summary } from './components/Summary/Summary'
+import { usePopulateFields } from './usePopulateFields'
+import { m as webMessages } from '../../lib/messages'
 
 export const Screen = () => {
   const { state, dispatch, validateEligibility } = useApplicationContext()
@@ -41,6 +45,10 @@ export const Screen = () => {
           field != null && !field.isHidden,
       ) ?? [],
     [currentScreen?.data?.fields],
+  )
+  const population = usePopulateFields(visibleFields)
+  const hasPopulationError = visibleFields.some(
+    (field) => population.statusFor(field) === 'failed',
   )
 
   const [numberOfItems, setNumberOfItems] = useState(1)
@@ -195,6 +203,24 @@ export const Screen = () => {
         )
       : undefined
     if (hiddenFields?.has(field.id)) return null
+    const status = population.statusFor(field)
+    if (status === 'loading') {
+      return (
+        <Box marginTop={4} aria-busy>
+          <SkeletonLoader height={56} />
+        </Box>
+      )
+    }
+    if (status === 'failed') {
+      return (
+        <Box marginTop={4}>
+          <AlertMessage
+            type="warning"
+            title={formatMessage(webMessages.populateFailed)}
+          />
+        </Box>
+      )
+    }
     const showGroupNumber =
       isMulti &&
       numberOfItems > 1 &&
@@ -205,6 +231,7 @@ export const Screen = () => {
           field={field}
           valueIndex={itemIndex}
           groupNumber={showGroupNumber ? itemIndex + 1 : undefined}
+          isMultisetItem={Boolean(isMulti && field.isPartOfMultiset)}
         />
       </Box>
     )
@@ -274,7 +301,7 @@ export const Screen = () => {
         span={['12/12', '12/12', '10/12', '7/9']}
         offset={['0', '0', '1/12', '1/9']}
       >
-        {state.screenError && state.screenError.hasError && (
+        {state.screenError?.hasError && (
           <Box marginBottom={[4, 4, 5]}>
             <AlertMessage
               type="error"
@@ -283,6 +310,19 @@ export const Screen = () => {
                 <Text variant="small" whiteSpace="breakSpaces">
                   {state.screenError.message?.[lang]}
                 </Text>
+              }
+            />
+          </Box>
+        )}
+        {hasPopulationError && (
+          <Box marginBottom={[4, 4, 5]}>
+            <AlertMessage
+              type="error"
+              title={formatMessage(webMessages.screenPopulateFailed)}
+              message={
+                <Markdown>
+                  {formatMessage(webMessages.screenPopulateFailedDescription)}
+                </Markdown>
               }
             />
           </Box>
@@ -326,6 +366,10 @@ export const Screen = () => {
       <Footer
         externalDataAgreement={externalDataAgreement}
         isValidateEligibilityError={hasValidateEligibilityError}
+        isPopulating={visibleFields.some(
+          (field) => population.statusFor(field) === 'loading',
+        )}
+        hasPopulationError={hasPopulationError}
         onConfirmPremises={confirmPremises}
       />
     </Box>

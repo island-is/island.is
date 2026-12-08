@@ -39,9 +39,9 @@ export const errorMessages = defineMessages({
     description: 'Start date is too far in the future',
   },
   startDateTooFarInFutureSummary: {
-    id: 'ra.application:errorMessages.startDateTooFarInFutureSummary',
+    id: 'ra.application:errorMessages.startDateTooFarInFutureSummaryV2',
     defaultMessage:
-      'Upphafsdagur samnings má ekki vera lengra en 1 mánuð fram í tímann. Farðu til baka og breyttu upphafsdegi samningsins.',
+      'Vísitala til verðtryggingar fyrir upphafsmánuð samningsins hefur ekki verið birt. Farðu til baka og breyttu upphafsdegi samningsins.',
     description: 'Start date is too far in the future summary',
   },
 })

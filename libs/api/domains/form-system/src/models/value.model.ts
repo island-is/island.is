@@ -60,7 +60,7 @@ export class Value {
   isNullReport?: boolean
 
   @Field(() => [Month], { nullable: 'itemsAndList' })
-  months?: Month[]
+  months?: Month[] | null
 
   @Field(() => String, { nullable: true })
   email?: string
@@ -102,6 +102,18 @@ export class Value {
   color?: LanguageType
 }
 
+@ObjectType('FormSystemDisplayMetadata')
+export class DisplayMetadata {
+  @Field(() => LanguageType, { nullable: true })
+  label?: LanguageType
+
+  @Field(() => LanguageType, { nullable: true })
+  subLabel?: LanguageType
+
+  @Field(() => LanguageType, { nullable: true })
+  tooltip?: LanguageType
+}
+
 @ObjectType('FormSystemValueDto')
 export class ValueDto {
   @Field(() => String, { nullable: true })
@@ -121,6 +133,9 @@ export class ValueDto {
 
   @Field(() => Value, { nullable: true })
   json?: Value
+
+  @Field(() => DisplayMetadata, { nullable: true })
+  displayMetadata?: DisplayMetadata
 
   @Field(() => [ApplicationEventDto], { nullable: 'itemsAndList' })
   events?: ApplicationEventDto[]

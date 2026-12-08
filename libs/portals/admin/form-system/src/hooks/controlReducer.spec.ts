@@ -1,4 +1,8 @@
-import { FormSystemField, FormSystemSection } from '@island.is/api/schema'
+import {
+  FormSystemField,
+  FormSystemScreen,
+  FormSystemSection,
+} from '@island.is/api/schema'
 import {
   FamilyTypes,
   FieldTypesEnum,
@@ -28,6 +32,138 @@ const createState = (sections: FormSystemSection[] = []): ControlState => ({
   },
   organizationNationalId: null,
   isReadOnly: false,
+})
+
+it('updates screen request connections without changing dependencies or the previous state', () => {
+  const state = createState()
+  const screen: FormSystemScreen = {
+    id: 'screen',
+    sectionId: 'section',
+    shouldValidate: true,
+    inputFieldIds: ['old-field'],
+  }
+  state.activeItem = { type: 'Screen', data: screen }
+  state.form.screens = [screen]
+  const result = controlReducer(state, {
+    type: 'SET_SCREEN_INPUT_FIELD_IDS',
+    payload: { value: ['previous-field'] },
+  })
+  expect(result.form.screens?.[0]?.inputFieldIds).toEqual(['previous-field'])
+  expect(result.activeItem.data).toBe(result.form.screens?.[0])
+  expect(result.form.dependencies).toBe(state.form.dependencies)
+  expect(screen.inputFieldIds).toEqual(['old-field'])
+})
+
+describe('CHANGE_SUBMISSION_URL', () => {
+  const setup = () => {
+    const state = createState()
+    const field: FormSystemField = {
+      id: 'field',
+      name: { is: 'Field' },
+      screenId: 'screen',
+      fieldType: FieldTypesEnum.RADIO_BUTTONS,
+      isRequired: false,
+      isPartOfMultiset: false,
+      fieldSettings: {
+        shouldPopulate: true,
+        inputFieldIds: ['input'],
+        isSingleColumn: true,
+      },
+    }
+    const applicant: FormSystemField = {
+      ...field,
+      id: 'applicant',
+      fieldType: FieldTypesEnum.APPLICANT,
+      fieldSettings: {
+        shouldPopulate: false,
+        inputFieldIds: [],
+        isPhoneRequired: false,
+        isEmailRequired: false,
+        applicantType: 'INDIVIDUAL',
+      },
+    }
+    const screen: FormSystemScreen = {
+      id: 'screen',
+      sectionId: 'section',
+      shouldValidate: true,
+      inputFieldIds: ['input'],
+    }
+    state.form.submissionServiceUrl = 'external'
+    state.form.useValidate = true
+    state.form.validateEligibility = true
+    state.form.fields = [
+      field,
+      applicant,
+      { ...field, id: 'no-settings', fieldSettings: null },
+    ]
+    state.form.screens = [screen]
+    return { state, field, applicant, screen }
+  }
+
+  it.each(['Field', 'Screen'] as const)(
+    'removes population settings and connections from the form and active %s without mutating saved data',
+    (type) => {
+      const { state, field, applicant, screen } = setup()
+      state.activeItem = { type, data: type === 'Field' ? field : screen }
+      const result = controlReducer(state, {
+        type: 'CHANGE_SUBMISSION_URL',
+        payload: { value: 'zendesk', useValidate: false },
+      })
+
+      expect(result.form.screens?.[0]).toMatchObject({
+        inputFieldIds: [],
+        shouldValidate: false,
+      })
+      expect(result.form.fields?.[0]?.fieldSettings).toEqual({
+        isSingleColumn: true,
+      })
+      expect(result.form.fields?.[1]?.fieldSettings).toEqual({
+        isPhoneRequired: false,
+        isEmailRequired: true,
+        applicantType: 'INDIVIDUAL',
+      })
+      expect(result.form.fields?.[2]?.fieldSettings).toBeNull()
+      expect(result.activeItem.data).toBe(
+        type === 'Field' ? result.form.fields?.[0] : result.form.screens?.[0],
+      )
+      expect(result.form.validateEligibility).toBe(false)
+      expect(field.fieldSettings?.shouldPopulate).toBe(true)
+      expect(field.fieldSettings?.inputFieldIds).toEqual(['input'])
+      expect(applicant.fieldSettings?.isEmailRequired).toBe(false)
+      expect(screen.inputFieldIds).toEqual(['input'])
+      expect(screen.shouldValidate).toBe(true)
+
+      const switchedBack = controlReducer(result, {
+        type: 'CHANGE_SUBMISSION_URL',
+        payload: { value: 'external' },
+      })
+      expect(switchedBack.form.fields).toBe(result.form.fields)
+      expect(switchedBack.form.screens).toBe(result.form.screens)
+    },
+  )
+
+  it('clears connections even when validation is unchanged', () => {
+    const { state } = setup()
+    const result = controlReducer(state, {
+      type: 'CHANGE_SUBMISSION_URL',
+      payload: { value: 'zendesk' },
+    })
+    expect(result.form.screens?.[0]?.inputFieldIds).toEqual([])
+    expect(result.form.screens?.[0]?.shouldValidate).toBe(true)
+    expect(result.form.fields?.[0]?.fieldSettings).toEqual({
+      isSingleColumn: true,
+    })
+  })
+
+  it('preserves connections when switching between non-Zendesk services', () => {
+    const { state } = setup()
+    const result = controlReducer(state, {
+      type: 'CHANGE_SUBMISSION_URL',
+      payload: { value: 'other-service' },
+    })
+    expect(result.form.fields).toBe(state.form.fields)
+    expect(result.form.screens).toBe(state.form.screens)
+  })
 })
 
 describe('CHANGE_FIELD_TEXT', () => {

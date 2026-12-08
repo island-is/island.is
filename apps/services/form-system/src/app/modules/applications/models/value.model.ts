@@ -12,6 +12,7 @@ import { Field } from '../../fields/models/field.model'
 import { ValueType } from '../../../dataTypes/valueTypes/valueType.model'
 import { Application } from './application.model'
 import { FieldTypesEnum } from '@island.is/form-system/shared'
+import { DisplayMetadataDto } from './dto/displayMetadata.dto'
 
 @Table({ tableName: 'value' })
 export class Value extends Model<Value> {
@@ -34,6 +35,9 @@ export class Value extends Model<Value> {
     allowNull: true,
   })
   json?: ValueType
+
+  @Column({ type: DataType.JSONB, allowNull: true, field: 'display_metadata' })
+  displayMetadata?: DisplayMetadataDto
 
   @Column({
     type: DataType.NUMBER,
