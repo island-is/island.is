@@ -9,6 +9,7 @@ import {
   ScopesGuard,
 } from '@island.is/auth-nest-tools'
 import { ApiScope } from '@island.is/auth/scopes'
+import { Audit } from '@island.is/nest/audit'
 import { CodeOwner } from '@island.is/nest/core'
 import { CodeOwners } from '@island.is/shared/constants'
 import {
@@ -33,6 +34,7 @@ import {
 @FeatureFlag(Features.isServicePortalEducationOverviewPageEnabled)
 @Scopes(ApiScope.education)
 @Resolver()
+@Audit({ namespace: '@island.is/api/education/own-contact' })
 @CodeOwner(CodeOwners.Hugsmidjan)
 export class EducationOwnContactResolver {
   constructor(
@@ -40,6 +42,7 @@ export class EducationOwnContactResolver {
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
   ) {}
 
+  @Audit()
   @Query(() => OwnContact, {
     nullable: true,
     description:
@@ -71,6 +74,7 @@ export class EducationOwnContactResolver {
     }
   }
 
+  @Audit()
   @Mutation(() => OwnContact)
   async updateEducationOwnContact(
     @CurrentUser() user: User,

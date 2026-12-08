@@ -100,6 +100,7 @@ const ContactForm = ({ stored, saving, save, onDone }: ContactFormProps) => {
         <PhoneInput
           backgroundColor="blue"
           name={FIELD_INPUT.phone}
+          disabled={saving}
           size="sm"
           locale={lang}
           label={formatMessage(m.telNumber)}
@@ -113,6 +114,7 @@ const ContactForm = ({ stored, saving, save, onDone }: ContactFormProps) => {
         <Input
           backgroundColor="blue"
           name={FIELD_INPUT.email}
+          disabled={saving}
           type="email"
           size="sm"
           label={formatMessage(m.email)}
