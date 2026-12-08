@@ -766,6 +766,19 @@ export function createIasClient(options: IasClientOptions): IasClient {
       )
     },
 
+    async checkBiometricsOffline(prompt) {
+      try {
+        // What's signed doesn't matter, and nothing checks the signature: a
+        // phone that could fake it could read the saved data anyway.
+        await device.signWithBiometricKey(device.randomUUID(), prompt)
+      } catch (error) {
+        if (isBiometricKeyInvalidated(error)) {
+          device.deleteBiometricKey()
+        }
+        throw error
+      }
+    },
+
     async refresh(refreshToken) {
       return toTokens(
         await token({

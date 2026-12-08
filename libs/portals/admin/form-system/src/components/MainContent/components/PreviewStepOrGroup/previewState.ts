@@ -10,7 +10,11 @@ import {
   applyApplicantDependencySelections,
   isDependencyTargetVisible,
 } from '@island.is/form-system/shared'
-import { Action, applyDependencyVisibility } from '@island.is/form-system/ui'
+import {
+  Action,
+  applyDependencyVisibility,
+  getPreviewPopulatedField,
+} from '@island.is/form-system/ui'
 
 export const PREVIEW_APPLICANT_SCREEN_ID = 'preview-applicant-login'
 
@@ -97,9 +101,23 @@ export interface PreviewState {
 }
 
 export const createPreviewState = (form: FormSystemForm): PreviewState => ({
-  fields: (form.fields ?? []).filter(
-    (field): field is FormSystemField => !!field,
-  ),
+  fields: (form.fields ?? [])
+    .filter((field): field is FormSystemField => !!field)
+    .map((field) =>
+      field.fieldSettings?.shouldPopulate &&
+      (form.submissionServiceUrl === 'zendesk' ||
+        form.screens?.some(
+          (screen) =>
+            screen?.id === field.screenId &&
+            screen.isMulti &&
+            field.isPartOfMultiset,
+        ))
+        ? {
+            ...field,
+            fieldSettings: { ...field.fieldSettings, shouldPopulate: false },
+          }
+        : getPreviewPopulatedField(field),
+    ),
   dependencies: (form.dependencies ?? []).filter(
     (dependency): dependency is FormSystemDependency => !!dependency,
   ),

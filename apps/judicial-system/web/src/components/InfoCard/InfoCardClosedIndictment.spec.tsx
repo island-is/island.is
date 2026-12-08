@@ -508,6 +508,56 @@ describe('InfoCardClosedIndictment', () => {
         })
       })
 
+      it('names the prosecutor of the public prosecution office on a verdict appeal', async () => {
+        renderClosedIndictment({
+          ...caseWithAppeal({
+            ...verdictAppeal,
+            appealState: AppealCaseState.COMPLETED,
+          }),
+          appealProsecutor: {
+            id: 'appeal-prosecutor',
+            name: 'Kolbrún Skáldadóttir',
+          },
+        } as unknown as WorkingCase)
+
+        await screen.findByText('L-300/2026')
+        expect(screen.getByText('Saksóknari')).toBeInTheDocument()
+        expect(screen.getByText('Kolbrún Skáldadóttir')).toBeInTheDocument()
+      })
+
+      it('names no prosecutor on a verdict appeal without one', async () => {
+        renderClosedIndictment(
+          caseWithAppeal({
+            ...verdictAppeal,
+            appealState: AppealCaseState.COMPLETED,
+          }),
+        )
+
+        await screen.findByText('L-300/2026')
+        expect(screen.queryByText('Saksóknari')).toBeNull()
+      })
+
+      it('names no prosecutor on an appeal of a ruling', async () => {
+        mockAppealCaseIdQuery = 'ruling-order-appeal'
+
+        renderClosedIndictment(
+          {
+            ...caseWithAppeal(verdictAppeal),
+            appealProsecutor: {
+              id: 'appeal-prosecutor',
+              name: 'Kolbrún Skáldadóttir',
+            },
+            rulingOrderAppealCases: [
+              { ...rulingOrderAppeal, appealType: AppealCaseType.RULING },
+            ],
+          } as unknown as WorkingCase,
+          UserRole.COURT_OF_APPEALS_JUDGE,
+        )
+
+        await screen.findByText('L-200/2026')
+        expect(screen.queryByText('Kolbrún Skáldadóttir')).toBeNull()
+      })
+
       it('shows no outcome for an appeal of a ruling', async () => {
         mockAppealCaseIdQuery = 'ruling-order-appeal'
 

@@ -8,6 +8,43 @@ Fields store localized `informationText` above their inputs and localized
 `tooltip` help text. `MESSAGE` uses `informationText` as its body instead of
 rendering a second information block. Applicant fields do not display
 `informationText` or `tooltip`, including previously saved tooltip content.
+Populated messages retain their configured URL button beneath the populated
+content when `fieldSettings.hasLink` is enabled.
+Populated fields render every value, including values without item metadata.
+Within a multiset group they render only that group's value. Item metadata
+without non-whitespace label text in either language retains the configured
+field name, even when the item has a tooltip. A label with text in only one
+language still overrides the configured name.
+Those values retain the field's labels; an item tooltip takes precedence over
+the field tooltip, which is used when the item omits one.
+ASSETS / VEHICLE supports populated registration numbers, models, and localized
+colors. Vehicle dropdowns use supplied population options instead of fetching
+the user's vehicle list, including when the supplied list is empty. Selecting an
+option saves its supplied details rather than deriving them from its display
+label. Supplied options cancel obsolete list pagination and lookups.
+Vehicle dropdowns also display read-only model (**Tegund**) and color (**Litur**)
+inputs beneath the selection, restoring saved details and updating both on
+selection or clearing.
+Manual populated values do not trigger lookups unless the registration number changes.
+Admin previews use local vehicle samples without registry requests.
+ISK_NUMBERBOX population displays supplied `iskNumber` strings through the
+existing currency input, including its thousands separators and `kr.` suffix.
+Saved amounts, including zero, are preserved; preview mock amounts remain local.
+EMAIL, PHONE_NUMBER, and NUMBERBOX population uses the existing email, phone,
+and numeric inputs. Their supplied `email`, `phoneNumber`, and numeric `number`
+values remain editable. Saved answers, including numeric zero, are preserved;
+admin previews use local samples without external requests.
+RADIO_BUTTONS population replaces configured choices with transient options,
+including empty lists. Selections use the supplied identifiers, so duplicate
+labels and translated labels remain distinct. An optional default applies only
+to unanswered fields; saved selections are preserved and validated against the
+current options. Local admin previews use the same selection behavior.
+Radio options use two columns at the `lg` breakpoint by default.
+`fieldSettings.isSingleColumn: true` displays one option per row at every
+viewport width. Missing or false values retain two columns on larger screens;
+smaller screens always display one option per row.
+Live screen population errors show two recovery bullets: reload the page or try
+again later. They do not show the email-contact bullet used by page-load errors.
 Large checkboxes store their localized
 sublabel in `fieldSettings.subLabel`. Content is displayed only when the active
 language contains non-whitespace text; no `hasDescription` flag is required.
@@ -51,7 +88,9 @@ not biological children outside custody, and does not use `logforeldrar`.
 There are no child-source settings. The returned list is cached on the field
 for subsequent renders.
 Child fields always display all custody children in a table with names, national IDs, and a
-checkbox at the end of each row. Children are selected by default; saved
+checkbox at the end of each row. National IDs in the table have a hyphen after
+the first six digits; stored values and selection identifiers remain unchanged.
+Children are unchecked by default; saved
 selections are restored, including an empty selection. Saving the screen
 replaces the field's values with one name/national-ID value per selected child,
 removing values for unchecked children. Reopening an application preserves the
@@ -102,6 +141,16 @@ retaining spacing before address details.
 Vehicle registration and property-number inputs use the full width on mobile.
 Read-only asset details have spacing between rows when stacked, while retaining
 their existing desktop column layout.
+Supplied real-estate options and the selected label follow the active language
+without changing the saved property number.
+When supplied options arrive, ordinary property-list loading is cancelled and
+previous list-fetch failures are cleared. Restoring a supplied selection
+revalidates the property-number field without bypassing required-field checks.
+Supplied address, postal-code, and municipality values are also revalidated
+to clear stale errors; an empty required address remains invalid.
+Selecting a supplied option also invalidates pending property lookups, so their
+responses cannot overwrite the selection. Removing supplied options restores
+the ordinary list-fetch path.
 
 ## Preview mock data
 
@@ -111,6 +160,10 @@ components use this data only when `isPreview` is true, which is shared by the
 admin inline preview and preview modal. To support another field type, add its
 data to this file and consume it in that component's preview path instead of
 requesting live data.
+
+Population samples are kept in the same file and applied only to local admin
+preview state when `shouldPopulate` is enabled. They supply item metadata and
+transient options without external requests or edits to the saved configuration.
 
 The CHILD mock includes two custody children. Preview mock lists ignore cached
 real children and are not written to the field configuration.

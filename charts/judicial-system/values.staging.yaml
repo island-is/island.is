@@ -124,7 +124,7 @@ judicial-system-backend:
     LAWYER_REGISTRY_INCLUDE_TEST_LAWYERS: 'true'
     LOG_LEVEL: 'info'
     NODE_OPTIONS: '--max-old-space-size=921 --enable-source-maps -r dd-trace/init'
-    NOVA_SENDER_NAME: 'Island Staging'
+    NOVA_SENDER_NAME: 'RVG STAGING'
     REDIS_NODES: '["clustercfg.general-redis-cluster-group.ab9ckb.euw1.cache.amazonaws.com:6379"]'
     S3_BUCKET: 'island-is-staging-upload-judicial-system'
     S3_REGION: 'eu-west-1'

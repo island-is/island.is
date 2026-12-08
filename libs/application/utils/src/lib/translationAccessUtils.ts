@@ -9,6 +9,13 @@ export const TRANSLATION_NAMESPACE_MAX_LENGTH = 255
 export const TRANSLATION_MESSAGE_KEY_MAX_LENGTH = 512
 export const TRANSLATION_BULK_MAX_ITEMS = 500
 
+export const CONTENTFUL_TOKEN_REJECTED_ERROR =
+  'Contentful rejected the management access token'
+export const CONTENTFUL_UNAVAILABLE_ERROR =
+  'Unable to read translations from Contentful'
+export const TRANSLATION_WRITES_DISABLED_ERROR =
+  'Changes to application translations are disabled'
+
 export interface SharedTranslationNamespaceInfo {
   namespace: string
   usedByCount: number
@@ -90,6 +97,23 @@ export const isTranslationNamespaceAllowed = (
 
   const owningTypeIds = getTypeIdsForNamespace(namespace)
   return owningTypeIds.some((typeId) => allowed.includes(typeId))
+}
+
+export const canManageSharedTranslationNamespace = (
+  user: TranslationAccessContext,
+  namespace: string,
+): boolean => {
+  const allowed = getAllowedTranslationTypeIds(user)
+
+  if (allowed === null) {
+    return true
+  }
+
+  const usedByTypeIds = getTypeIdsForNamespace(namespace)
+  return (
+    usedByTypeIds.length > 0 &&
+    usedByTypeIds.every((typeId) => allowed.includes(typeId))
+  )
 }
 
 const getAllConfiguredTranslationNamespaces = (): string[] => {

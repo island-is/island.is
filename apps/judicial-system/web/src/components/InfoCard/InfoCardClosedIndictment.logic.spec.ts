@@ -9,6 +9,7 @@ import {
 } from '@island.is/judicial-system-web/src/graphql/schema'
 
 import {
+  getCourtOfAppealsMemberItems,
   resolveClosedIndictmentAppealCase,
   shouldShowVerdictAppealOutcome,
 } from './InfoCardClosedIndictment.logic'
@@ -256,5 +257,59 @@ describe('resolveClosedIndictmentAppealCase', () => {
         prosecutor,
       ),
     ).toBeUndefined()
+  })
+})
+
+describe('getCourtOfAppealsMemberItems', () => {
+  const items = {
+    appealCaseNumber: 'number',
+    appealProsecutor: 'prosecutor',
+    appealJudges: 'judges',
+    appealAssistant: 'assistant',
+  }
+
+  const appealJudges = [0, 1, 2].map((displayOrder) => ({
+    displayOrder,
+    userId: `judge-${displayOrder}`,
+  })) as AppealCase['appealJudges']
+
+  it('lists the prosecutor of a verdict appeal before the judges and the assistant', () => {
+    expect(
+      getCourtOfAppealsMemberItems(
+        { appealType: AppealCaseType.VERDICT, appealJudges },
+        'Saksóknari Prófsdóttir',
+        items,
+      ),
+    ).toEqual(['number', 'prosecutor', 'judges', 'assistant'])
+  })
+
+  it('leaves out the prosecutor of a verdict appeal with no prosecutor name', () => {
+    expect(
+      getCourtOfAppealsMemberItems(
+        { appealType: AppealCaseType.VERDICT, appealJudges },
+        undefined,
+        items,
+      ),
+    ).toEqual(['number', 'judges', 'assistant'])
+  })
+
+  it('leaves out the judges until the bench is complete', () => {
+    expect(
+      getCourtOfAppealsMemberItems(
+        { appealType: AppealCaseType.VERDICT, appealJudges: [] },
+        'Saksóknari Prófsdóttir',
+        items,
+      ),
+    ).toEqual(['number', 'prosecutor', 'assistant'])
+  })
+
+  it('keeps the order of other appeals and names no prosecutor', () => {
+    expect(
+      getCourtOfAppealsMemberItems(
+        { appealType: AppealCaseType.RULING, appealJudges },
+        'Saksóknari Prófsdóttir',
+        items,
+      ),
+    ).toEqual(['number', 'assistant', 'judges'])
   })
 })

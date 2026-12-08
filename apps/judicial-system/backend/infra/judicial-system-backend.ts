@@ -68,9 +68,9 @@ export const serviceSetup = (): ServiceBuilder<'judicial-system-backend'> =>
         ]),
       },
       NOVA_SENDER_NAME: {
-        dev: 'Island Dev',
-        staging: 'Island Staging',
-        prod: 'Island.is',
+        dev: 'RVG DEV',
+        staging: 'RVG STAGING',
+        prod: 'RVG',
       },
     })
     .xroad(Base, JudicialSystem)

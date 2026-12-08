@@ -589,8 +589,8 @@ describe('verdict appeal progress', () => {
   const appealCase = (fields: Record<string, unknown> = {}): AppealCase =>
     ({ appealState: AppealCaseState.APPEALED, ...fields } as AppealCase)
 
-  it('has no stage before the appeal has been sent to the court of appeals', () => {
-    expect(verdictAppealProgress(appealCase(), now)).toBeUndefined()
+  it('is new before the appeal has been sent to the court of appeals', () => {
+    expect(verdictAppealProgress(appealCase(), now)).toBe('NEW')
   })
 
   it('is sent once a summons has gone to the court of appeals', () => {

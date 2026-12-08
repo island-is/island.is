@@ -98,7 +98,16 @@ describe('getPublicProsecutionProsecutorVerdictAppealRoute', () => {
       appealState: AppealCaseState.APPEALED,
       appealType: AppealCaseType.VERDICT,
     },
-  } as Pick<WorkingCase, 'verdictAppealCase'>
+  } as Pick<WorkingCase, 'appealProsecutor' | 'verdictAppealCase'>
+
+  const completed = {
+    appealProsecutor: { id: 'appeal-prosecutor' },
+    verdictAppealCase: {
+      id: 'verdict-appeal',
+      appealState: AppealCaseState.COMPLETED,
+      appealType: AppealCaseType.VERDICT,
+    },
+  } as Pick<WorkingCase, 'appealProsecutor' | 'verdictAppealCase'>
 
   it('sends the prosecutor to the staff overview when the feature is on', () => {
     expect(
@@ -112,6 +121,41 @@ describe('getPublicProsecutionProsecutorVerdictAppealRoute', () => {
     expect(
       getPublicProsecutionProsecutorVerdictAppealRoute(appealed, []),
     ).toBeNull()
+  })
+
+  // The decision on the court of appeals verdict is taken on the indictment
+  // overview, so that is the page the list has to open for whoever takes it.
+  it('leaves the appeal prosecutor on the indictment overview once the appeal is completed', () => {
+    expect(
+      getPublicProsecutionProsecutorVerdictAppealRoute(
+        completed,
+        [Feature.INDICTMENT_APPEAL],
+        { id: 'appeal-prosecutor' },
+      ),
+    ).toBeNull()
+  })
+
+  it('still sends the appeal prosecutor to the staff overview while the appeal is open', () => {
+    expect(
+      getPublicProsecutionProsecutorVerdictAppealRoute(
+        { ...appealed, appealProsecutor: { id: 'appeal-prosecutor' } } as Pick<
+          WorkingCase,
+          'appealProsecutor' | 'verdictAppealCase'
+        >,
+        [Feature.INDICTMENT_APPEAL],
+        { id: 'appeal-prosecutor' },
+      ),
+    ).toBe(PUBLIC_PROSECUTOR_STAFF_INDICTMENT_CASE_OVERVIEW_ROUTE)
+  })
+
+  it('sends another prosecutor to the staff overview after the appeal is completed', () => {
+    expect(
+      getPublicProsecutionProsecutorVerdictAppealRoute(
+        completed,
+        [Feature.INDICTMENT_APPEAL],
+        { id: 'another-prosecutor' },
+      ),
+    ).toBe(PUBLIC_PROSECUTOR_STAFF_INDICTMENT_CASE_OVERVIEW_ROUTE)
   })
 
   it('returns null when there is no standing verdict appeal', () => {

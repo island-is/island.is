@@ -23,6 +23,8 @@ const field = node.extend({
   fieldSettings: z
     .object({
       subLabel: language.nullish(),
+      shouldPopulate: z.boolean().nullish(),
+      inputFieldIds: z.array(z.string().uuid()).nullish(),
     })
     .passthrough()
     .nullish(),
@@ -32,6 +34,7 @@ const screen = node.extend({
   name: language,
   displayOrder: z.number().int(),
   fields: z.array(field),
+  inputFieldIds: z.array(z.string().uuid()).optional(),
 })
 const section = node.extend({
   name: language,

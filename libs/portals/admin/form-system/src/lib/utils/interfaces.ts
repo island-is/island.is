@@ -11,6 +11,7 @@ export enum NavbarSelectStatus {
   OFF = 'Off',
   NORMAL = 'Normal',
   SUM_FIELDS = 'SumFields',
+  REQUEST_FIELDS = 'RequestFields',
   LIST_ITEM = 'ListItem',
   ON_WITHOUT_SELECT = 'OnWithoutSelect',
 }

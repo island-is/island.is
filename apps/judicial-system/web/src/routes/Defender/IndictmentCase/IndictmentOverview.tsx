@@ -11,7 +11,10 @@ import {
   DEFENDER_INDICTMENT_CASE_STATEMENT_ROUTE,
   getStandardUserDashboardRoute,
 } from '@island.is/judicial-system/consts'
-import { formatDate } from '@island.is/judicial-system/formatters'
+import {
+  formatDate,
+  normalizeAndFormatNationalId,
+} from '@island.is/judicial-system/formatters'
 import {
   Feature,
   findAppealStatementDeadline,
@@ -79,6 +82,7 @@ import type { VerdictAppealAction } from './verdictAppealActions.logic'
 import {
   canDefenderFileVerdictStatementOf,
   getVerdictAppealActions,
+  isConfirmedAppealDefenderOf,
   isVerdictAppealOpen,
 } from './verdictAppealActions.logic'
 
@@ -152,8 +156,15 @@ const IndictmentOverview: FC = () => {
   } = useAppealCaseModals({ confirmStatementRoute })
   const caseHasBeenReceivedByCourt = workingCase.state === CaseState.RECEIVED
   const latestDate = workingCase.courtDate ?? workingCase.arraignmentDate
-
   const caseIsClosed = isCompletedCase(workingCase.state)
+  const normalizedUserNationalId = normalizeAndFormatNationalId(
+    user?.nationalId,
+  )
+  const canSeeDefendantVerdictServiceInfo = (defendant: Defendant): boolean =>
+    Boolean(
+      defendant.defenderNationalId &&
+        normalizedUserNationalId.includes(defendant.defenderNationalId),
+    ) || isConfirmedAppealDefenderOf(user, defendant)
 
   const displayGeneratedPDFs = shouldDisplayGeneratedPdfFiles(workingCase, user)
 
@@ -190,7 +201,10 @@ const IndictmentOverview: FC = () => {
     Boolean(workingCase.reopenReason) && !isCompletedCase(workingCase.state)
 
   const showVerdictStatusAlerts = Boolean(
-    workingCase.defendants?.some((defendant) => defendant.verdict),
+    workingCase.defendants?.some(
+      (defendant) =>
+        canSeeDefendantVerdictServiceInfo(defendant) && defendant.verdict,
+    ),
   )
 
   const showServiceNotices =
@@ -214,18 +228,33 @@ const IndictmentOverview: FC = () => {
       return false
     }
 
-    if (hasVerdictServiceDecision(defendant.verdict)) {
+    const canFileVerdictStatement = canDefenderFileVerdictStatementOf(
+      workingCase,
+      defendant,
+      user,
+    )
+
+    if (
+      canSeeDefendantVerdictServiceInfo(defendant) &&
+      hasVerdictServiceDecision(defendant.verdict)
+    ) {
       return true
     }
 
     // Statement CTA / filed status without a service decision — keep the card
     // after filing so "Greinargerð send" remains visible.
-    if (canDefenderFileVerdictStatementOf(workingCase, defendant, user)) {
+    if (canFileVerdictStatement) {
       return true
     }
 
     const appeal = workingCase.verdictAppealCase
     if (!isVerdictAppealOpen(appeal)) {
+      return false
+    }
+
+    // District and confirmed appeal defenders keep filed-statement status for
+    // defendants they represent; unrelated defence users stay excluded.
+    if (!canSeeDefendantVerdictServiceInfo(defendant)) {
       return false
     }
 
@@ -396,6 +425,7 @@ const IndictmentOverview: FC = () => {
                 )}
                 {workingCase.defendants?.map(
                   (defendant) =>
+                    canSeeDefendantVerdictServiceInfo(defendant) &&
                     defendant.verdict && (
                       <VerdictStatusAlert
                         key={`${defendant.id}${defendant.verdict.id}`}
@@ -476,7 +506,13 @@ const IndictmentOverview: FC = () => {
             />
             <Box component="section">
               {caseIsClosed ? (
-                <InfoCardClosedIndictment />
+                <InfoCardClosedIndictment
+                  displaySentToPrisonAdminDate={Boolean(
+                    workingCase.defendants?.some((defendant) =>
+                      canSeeDefendantVerdictServiceInfo(defendant),
+                    ),
+                  )}
+                />
               ) : (
                 <InfoCardActiveIndictment displayVerdictViewDate />
               )}

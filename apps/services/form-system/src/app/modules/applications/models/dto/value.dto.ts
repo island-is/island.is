@@ -3,6 +3,7 @@ import { ValueType } from '../../../../dataTypes/valueTypes/valueType.model'
 import { ApplicationEventDto } from '../../../applications/models/dto/applicationEvent.dto'
 import { IsNumber, IsOptional, IsString, ValidateNested } from 'class-validator'
 import { Type } from 'class-transformer'
+import { DisplayMetadataDto } from './displayMetadata.dto'
 
 export class ValueDto {
   @ApiProperty()
@@ -18,6 +19,9 @@ export class ValueDto {
   @Type(() => ValueType)
   @IsOptional()
   json?: ValueType
+
+  @ApiPropertyOptional({ type: DisplayMetadataDto, readOnly: true })
+  displayMetadata?: DisplayMetadataDto
 
   @ApiPropertyOptional({ type: [ApplicationEventDto] })
   @ValidateNested()
