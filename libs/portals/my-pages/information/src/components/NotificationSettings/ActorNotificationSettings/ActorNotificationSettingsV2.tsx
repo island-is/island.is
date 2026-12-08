@@ -9,8 +9,10 @@ import {
   toast,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
+import { Features, useFeatureFlag } from '@island.is/react/feature-flags'
 
 import { mNotifications } from '../../../lib/messages'
+import { ActionableOnlySettingsCard } from '../cards/ActionableOnlySettingsCard'
 import { ActorProfileSettingsCard } from '../cards/ActorProfileSettingsCard'
 import { NotificationCategorySettings } from '../NotificationCategorySettings'
 
@@ -29,6 +31,16 @@ import {
 
 export const ActorNotificationSettingsV2 = () => {
   const { formatMessage, locale } = useLocale()
+  const { value: isServicePortalOnlyActionablePriorityNotificationsEnabled } =
+    useFeatureFlag(
+      Features.isServicePortalOnlyActionablePriorityNotificationsEnabled,
+      false,
+    )
+  const { value: isOnlyActionablePriorityNotificationsEnabled } =
+    useFeatureFlag(Features.isOnlyActionablePriorityNotificationsEnabled, false)
+  const isActionablePrioritySettingAvailable =
+    isServicePortalOnlyActionablePriorityNotificationsEnabled &&
+    isOnlyActionablePriorityNotificationsEnabled
   const { data, loading, error } = useUserProfileActorProfilesQuery({
     variables: { locale },
   })
@@ -44,6 +56,24 @@ export const ActorNotificationSettingsV2 = () => {
       ],
       awaitRefetchQueries: true,
     })
+
+  const handleActionablePriorityChange = async (
+    fromNationalId: string,
+    checked: boolean,
+  ) => {
+    try {
+      await updateActorNotificationCategorySettings({
+        variables: {
+          input: {
+            fromNationalId,
+            onlyActionablePriorityNotifications: checked,
+          },
+        },
+      })
+    } catch {
+      toast.error(formatMessage(mNotifications.updateError))
+    }
+  }
 
   const handleCategoryChange = async (
     fromNationalId: string,
@@ -127,6 +157,30 @@ export const ActorNotificationSettingsV2 = () => {
               >
                 <ActorProfileSettingsCard profile={actorProfile} />
               </Box>
+              {isActionablePrioritySettingAvailable &&
+                actorProfile.notificationSettings && (
+                  <ActionableOnlySettingsCard
+                    title={formatMessage(
+                      mNotifications.actionablePriorityOnlyTitle,
+                    )}
+                    subtitle={formatMessage(
+                      mNotifications.actionablePriorityOnlyDescription,
+                    )}
+                    toggleLabel={formatMessage(
+                      mNotifications.actionablePriorityOnlyAriaLabel,
+                    )}
+                    checked={
+                      actorProfile.notificationSettings
+                        .onlyActionablePriorityNotifications ?? false
+                    }
+                    onChange={(checked) =>
+                      handleActionablePriorityChange(
+                        actorProfile.fromNationalId,
+                        checked,
+                      )
+                    }
+                  />
+                )}
               {actorProfile.notificationSettings?.senders.length ? (
                 <NotificationCategorySettings
                   senders={actorProfile.notificationSettings.senders}
