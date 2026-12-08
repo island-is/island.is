@@ -343,9 +343,14 @@ export const List = ({
           item.isRequired && !isFetching && !fetchHasError
             ? { value: true, message: formatMessage(m.required) }
             : false,
-        validate: () => {
+        validate: (value: string) => {
           if (fetchHasError) return formatMessage(m.listFetchFailed)
-          return true
+          return (
+            !populatedOptions ||
+            !value ||
+            resolvedList.some((option) => option?.label?.[lang] === value) ||
+            formatMessage(m.basicErrorMessage)
+          )
         },
       }}
       render={({ field, fieldState }) =>
