@@ -30,7 +30,7 @@ import {
 } from '../errors/mmsKeyInfoProblem'
 
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
-@FeatureFlag(Features.isServicePortalPrimarySchoolKeyInfoEnabled)
+@FeatureFlag(Features.isServicePortalEducationOverviewPageEnabled)
 @Scopes(ApiScope.education)
 @Resolver()
 @CodeOwner(CodeOwners.Hugsmidjan)

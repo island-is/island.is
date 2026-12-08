@@ -113,6 +113,7 @@ const PRIMARY_SCHOOL_FLAG = 'PrimarySchool'
 // stay unreachable while the rest of the primary-school page is live.
 const KEY_INFO_FLAG = Features.isServicePortalPrimarySchoolKeyInfoEnabled
 const MICRO_CREDENTIALS_FLAG = 'UniversityMicroCredentials'
+const OVERVIEW_FLAG = Features.isServicePortalEducationOverviewPageEnabled
 
 export const educationModule: PortalModule = {
   name: 'Menntun',
@@ -129,7 +130,7 @@ export const educationModule: PortalModule = {
     {
       name: m.myEducation,
       path: EducationPaths.EducationOverview,
-      key: KEY_INFO_FLAG,
+      key: OVERVIEW_FLAG,
       enabled:
         userInfo.scopes.includes(ApiScope.education) && !userInfo.profile.actor,
       requiredScopes: [ApiScope.education],
@@ -140,7 +141,7 @@ export const educationModule: PortalModule = {
     {
       name: m.educationContactEdit,
       path: EducationPaths.EducationOverviewContactEdit,
-      key: KEY_INFO_FLAG,
+      key: OVERVIEW_FLAG,
       enabled:
         userInfo.scopes.includes(ApiScope.education) && !userInfo.profile.actor,
       requiredScopes: [ApiScope.education],

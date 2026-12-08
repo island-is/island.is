@@ -4,7 +4,7 @@ import { EducationPaths } from '../../lib/paths'
 
 export const EducationRootRedirect = ({ isActor }: { isActor: boolean }) => {
   const { value: flagEnabled, loading } = useFeatureFlag(
-    Features.isServicePortalPrimarySchoolKeyInfoEnabled,
+    Features.isServicePortalEducationOverviewPageEnabled,
     false,
   )
 
