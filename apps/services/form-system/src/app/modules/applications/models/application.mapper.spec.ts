@@ -22,6 +22,42 @@ jest.mock('@island.is/form-system/shared', () => {
 })
 
 describe('ApplicationMapper application JSON', () => {
+  it.each([
+    {
+      submissionServiceUrl: 'external',
+      shouldValidate: true,
+    },
+    {
+      submissionServiceUrl: 'zendesk',
+      shouldValidate: false,
+    },
+  ])(
+    'maps per-screen validation for $submissionServiceUrl',
+    ({ submissionServiceUrl, shouldValidate }) => {
+      const form = {
+        submissionServiceUrl,
+        sections: [
+          {
+            id: 'section',
+            sectionType: SectionTypes.INPUT,
+            screens: [
+              { id: 'enabled', shouldValidate: true },
+              { id: 'disabled', shouldValidate: false },
+            ],
+          },
+        ],
+      } as Form
+      const mapped = new ApplicationMapper().mapFormToApplicationDto(
+        form,
+        {} as Application,
+      )
+
+      expect(
+        mapped.sections?.[0]?.screens?.map((s) => s.shouldValidate),
+      ).toEqual([shouldValidate, false])
+    },
+  )
+
   it.each([FieldTypesEnum.CHECKBOX, FieldTypesEnum.FILE])(
     'exports each %s item label as displayMetadata beside its answer',
     (fieldType) => {

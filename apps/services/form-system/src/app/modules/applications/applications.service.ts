@@ -736,7 +736,8 @@ export class ApplicationsService {
       responseDto.application = applicationDto
       responseDto.isLoginTypeAllowed = true
       responseDto.isInaccessible = form.isInaccessible
-      responseDto.validateEligibility = form.validateEligibility
+      responseDto.validateEligibility =
+        form.submissionServiceUrl !== 'zendesk' && form.validateEligibility
       responseDto.enableApplicationPdfDownload =
         form.enableApplicationPdfDownload
 
