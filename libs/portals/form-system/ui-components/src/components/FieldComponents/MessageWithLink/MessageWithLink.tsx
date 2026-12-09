@@ -1,4 +1,5 @@
 import { FormSystemField } from '@island.is/api/schema'
+import { formatMessageLinkUrl } from '@island.is/form-system/shared'
 import { Box, Button, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { Dispatch, ReactNode } from 'react'
@@ -13,14 +14,6 @@ interface Props {
 }
 
 export const MessageWithLink = ({ item, children }: Props) => {
-  const formatUrl = (url: string): string => {
-    if (url.startsWith('http://')) {
-      url = url.replace('http://', 'https://')
-    } else if (!url.startsWith('https://')) {
-      url = 'https://' + url
-    }
-    return url
-  }
   const { lang } = useLocale()
   return (
     <Box
@@ -51,7 +44,10 @@ export const MessageWithLink = ({ item, children }: Props) => {
         <Box display="flex" justifyContent="flexEnd" paddingTop={1}>
           <Button
             onClick={() => {
-              window.open(formatUrl(item.fieldSettings?.url ?? ''), '_blank')
+              window.open(
+                formatMessageLinkUrl(item.fieldSettings?.url ?? ''),
+                '_blank',
+              )
             }}
             size="small"
             icon="open"

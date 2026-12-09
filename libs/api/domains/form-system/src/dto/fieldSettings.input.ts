@@ -7,6 +7,9 @@ export class FieldSettingsInput {
   @Field(() => Boolean, { nullable: true })
   shouldPopulate?: boolean
 
+  @Field(() => Boolean, { nullable: true })
+  isReadonly?: boolean
+
   @Field(() => [String], { nullable: true })
   inputFieldIds?: string[] | null
 
@@ -84,6 +87,9 @@ export class FieldSettingsInput {
 
   @Field(() => Boolean, { nullable: true })
   isLarge?: boolean
+
+  @Field(() => Boolean, { nullable: true })
+  isSingleColumn?: boolean
 
   @Field(() => Boolean, { nullable: true })
   zendeskIsCustomField?: boolean

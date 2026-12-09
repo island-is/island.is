@@ -22,6 +22,7 @@ export const Asset = ({
     return (
       <Vehicle
         state={state}
+        populatedOptions={state?.populatedOptions?.[item.id]}
         item={item}
         valueIndex={valueIndex}
         dispatch={dispatch}

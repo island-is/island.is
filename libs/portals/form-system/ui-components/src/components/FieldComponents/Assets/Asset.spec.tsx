@@ -10,10 +10,11 @@ import {
   GET_VEHICLES_LIST_V3,
 } from '@island.is/form-system/graphql'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { InputHTMLAttributes, ReactNode } from 'react'
+import { ComponentProps, InputHTMLAttributes, ReactNode } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { Asset } from './Asset'
 import { RealEstate } from './RealEstate'
+import { Vehicle } from './Vehicle'
 
 const mockQuery = jest.fn(
   (_options?: { context?: { fetchOptions?: { signal?: AbortSignal } } }) =>
@@ -124,6 +125,448 @@ const ProvidedOptionsForm = ({
     </FormProvider>
   )
 }
+
+const suppliedVehicles: FormSystemPopulationOption[] = [
+  {
+    json: {
+      registrationNumber: 'AB123',
+      model: 'Toyota',
+      color: { is: 'Blár', en: 'Blue' },
+    },
+    displayMetadata: { label: { is: 'First supplied vehicle' } },
+  },
+  {
+    json: {
+      registrationNumber: 'CD456',
+      model: 'Volvo',
+      color: { is: 'Grár', en: 'Grey' },
+    },
+    displayMetadata: { label: { is: 'Second supplied vehicle' } },
+  },
+]
+
+const ProvidedVehiclesForm = ({
+  options,
+  isDropdown = true,
+  isRequired = false,
+  dispatch,
+  item,
+}: {
+  options?: FormSystemPopulationOption[]
+  isDropdown?: boolean
+  isRequired?: boolean
+  dispatch?: ComponentProps<typeof Vehicle>['dispatch']
+  item?: FormSystemField
+}) => {
+  const methods = useForm()
+  return (
+    <FormProvider {...methods}>
+      <Vehicle
+        item={
+          item ?? {
+            id: 'vehicle',
+            name: { is: 'Vehicle' },
+            fieldType: FieldTypesEnum.ASSETS,
+            isRequired,
+            fieldSettings: { assetType: 'VEHICLE', isDropdown },
+            values: [{ json: { registrationNumber: 'AB123', model: 'Saved' } }],
+          }
+        }
+        populatedOptions={options}
+        dispatch={dispatch}
+      />
+      <output data-testid="vehicle-error">
+        {
+          methods.getFieldState(
+            'vehicle.0_registrationNumber',
+            methods.formState,
+          ).error?.type
+        }
+      </output>
+      <output data-testid="model-error">
+        {
+          methods.getFieldState('vehicle.0_model', methods.formState).error
+            ?.type
+        }
+      </output>
+      <output data-testid="color-error">
+        {
+          methods.getFieldState('vehicle.0_color', methods.formState).error
+            ?.type
+        }
+      </output>
+      <button onClick={() => methods.trigger()}>Validate</button>
+    </FormProvider>
+  )
+}
+
+const renderProvidedVehicles = async () => {
+  let result: ReturnType<typeof render> | undefined
+  await act(async () => {
+    result = render(<ProvidedVehiclesForm />)
+  })
+  if (!result) throw new Error('Missing vehicle form render result')
+  return result
+}
+
+it('uses supplied vehicle options and saves their details rather than parsing custom labels', async () => {
+  const dispatch = jest.fn()
+  await act(async () => {
+    render(
+      <ProvidedVehiclesForm options={suppliedVehicles} dispatch={dispatch} />,
+    )
+  })
+  expect(screen.getByRole('combobox')).toHaveProperty(
+    'value',
+    'First supplied vehicle',
+  )
+  expect(screen.getByDisplayValue('Saved')).toHaveProperty('readOnly', true)
+  await act(async () => {
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'Second supplied vehicle' },
+    })
+  })
+  expect(dispatch).toHaveBeenLastCalledWith({
+    type: 'SET_ASSET_VALUE',
+    payload: {
+      id: 'vehicle',
+      valueIndex: 0,
+      registrationNumber: 'CD456',
+      model: 'Volvo',
+      color: { is: 'Grár', en: 'Grey' },
+    },
+  })
+  expect(screen.getByDisplayValue('Volvo')).toHaveProperty('readOnly', true)
+  expect(screen.getByDisplayValue('Grár')).toHaveProperty('readOnly', true)
+  expect(mockQuery).not.toHaveBeenCalled()
+})
+
+it('shows model and color from the ordinary vehicle dropdown and clears both when deselected', async () => {
+  const item: FormSystemField = {
+    id: 'vehicle',
+    name: { is: 'Vehicle' },
+    fieldSettings: { assetType: 'VEHICLE', isDropdown: true },
+    list: [
+      {
+        id: 'AB123',
+        value: 'AB123',
+        label: { is: 'AB123 - Toyota (Blár)' },
+      },
+    ],
+    values: [{ json: {} }],
+  }
+  const Form = () => {
+    const methods = useForm()
+    return (
+      <FormProvider {...methods}>
+        <Asset item={item} />
+      </FormProvider>
+    )
+  }
+  await act(async () => {
+    render(<Form />)
+  })
+  await act(async () => {
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'AB123 - Toyota (Blár)' },
+    })
+  })
+  expect(screen.getByDisplayValue('Toyota')).toHaveProperty('readOnly', true)
+  expect(screen.getByDisplayValue('Blár')).toHaveProperty('readOnly', true)
+  await act(async () => {
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: '' },
+    })
+  })
+  expect(screen.getAllByRole('textbox')).toHaveLength(2)
+  for (const input of screen.getAllByRole('textbox')) {
+    expect(input).toHaveProperty('value', '')
+  }
+  expect(mockQuery).not.toHaveBeenCalled()
+})
+
+it('does not fetch the own-vehicle list when supplied options are empty and preserves required validation', async () => {
+  await act(async () => {
+    render(<ProvidedVehiclesForm options={[]} isRequired />)
+  })
+  await act(async () => {
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '' } })
+  })
+  expect(screen.getByTestId('vehicle-error').textContent).toBe('required')
+  expect(mockQuery).not.toHaveBeenCalled()
+})
+
+it('cancels vehicle-list pagination when supplied options arrive and restarts when they are removed', async () => {
+  const oldList = {
+    data: {
+      vehiclesListV3: {
+        totalPages: 2,
+        vehicleList: [
+          { vehicleId: 'ZZ999', registration: { number: 'ZZ999' } },
+        ],
+      },
+    },
+  }
+  let resolve: ((value: typeof oldList) => void) | undefined
+  mockQuery.mockReturnValueOnce(
+    new Promise<typeof oldList>((done) => {
+      resolve = done
+    }),
+  )
+  const { rerender } = await renderProvidedVehicles()
+  const signal = mockQuery.mock.calls[0]?.[0]?.context?.fetchOptions?.signal
+  if (!signal) throw new Error('Missing vehicle-list abort signal')
+  await act(async () => {
+    rerender(<ProvidedVehiclesForm options={suppliedVehicles} />)
+  })
+  expect(signal.aborted).toBe(true)
+  expect(screen.queryByTestId('asset-skeleton')).toBeNull()
+  await act(async () => {
+    if (!resolve) throw new Error('Missing pending vehicle-list request')
+    resolve(oldList)
+  })
+  expect(mockQuery).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole('option', { name: 'ZZ999' })).toBeNull()
+  rerender(<ProvidedVehiclesForm />)
+  expect(mockQuery).toHaveBeenCalledTimes(2)
+})
+
+it('revalidates a saved vehicle selection when supplied options recover a failed list', async () => {
+  const error = new Error('Vehicle list unavailable')
+  const log = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+  try {
+    mockQuery.mockRejectedValueOnce(error)
+    const { rerender } = await renderProvidedVehicles()
+    await waitFor(() =>
+      expect(screen.getByTestId('vehicle-error').textContent).toBe('validate'),
+    )
+    await act(async () => {
+      rerender(<ProvidedVehiclesForm options={suppliedVehicles} />)
+    })
+    expect(screen.getByRole('combobox')).toHaveProperty(
+      'value',
+      'First supplied vehicle',
+    )
+    await waitFor(() =>
+      expect(screen.getByTestId('vehicle-error').textContent).toBe(''),
+    )
+    expect(log).toHaveBeenCalledWith(
+      '[FormSystemVehicle] Failed to fetch vehiclesListV3',
+      expect.objectContaining({ error }),
+    )
+  } finally {
+    log.mockRestore()
+  }
+})
+
+it('prevents an old vehicle lookup from overwriting a supplied selection', async () => {
+  const oldVehicle = {
+    data: { publicVehicleSearch: { permno: 'OLD12', make: 'Old model' } },
+  }
+  let resolve: ((value: typeof oldVehicle) => void) | undefined
+  mockQuery.mockReturnValueOnce(
+    new Promise<typeof oldVehicle>((done) => {
+      resolve = done
+    }),
+  )
+  const dispatch = jest.fn()
+  const { rerender } = render(
+    <ProvidedVehiclesForm isDropdown={false} dispatch={dispatch} />,
+  )
+  fireEvent.change(screen.getByRole('textbox', { name: 'Vehicle' }), {
+    target: { value: 'OLD12' },
+  })
+  fireEvent.blur(screen.getByRole('textbox', { name: 'Vehicle' }))
+  await act(async () => {
+    rerender(
+      <ProvidedVehiclesForm options={suppliedVehicles} dispatch={dispatch} />,
+    )
+  })
+  await act(async () => {
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'Second supplied vehicle' },
+    })
+  })
+  await act(async () => {
+    if (!resolve) throw new Error('Missing pending vehicle lookup')
+    resolve(oldVehicle)
+  })
+  expect(dispatch).toHaveBeenLastCalledWith({
+    type: 'SET_ASSET_VALUE',
+    payload: {
+      id: 'vehicle',
+      valueIndex: 0,
+      registrationNumber: 'CD456',
+      model: 'Volvo',
+      color: { is: 'Grár', en: 'Grey' },
+    },
+  })
+})
+
+it('renders populated vehicle rows with their own details and skips unchanged lookups', async () => {
+  const item: FormSystemField = {
+    id: 'vehicle',
+    fieldType: FieldTypesEnum.ASSETS,
+    name: { is: 'Vehicle' },
+    fieldSettings: { assetType: 'VEHICLE', isDropdown: false },
+    values: suppliedVehicles.map((option) => ({
+      json: option.json,
+      displayMetadata: {},
+    })),
+  }
+  const Form = () => {
+    const methods = useForm()
+    return (
+      <FormProvider {...methods}>
+        <Asset item={item} valueIndex={0} />
+        <Asset item={item} valueIndex={1} />
+      </FormProvider>
+    )
+  }
+  await act(async () => {
+    render(<Form />)
+  })
+  expect(screen.getByDisplayValue('Toyota')).toBeTruthy()
+  expect(screen.getByDisplayValue('Volvo')).toBeTruthy()
+  expect(screen.getByDisplayValue('Blár')).toBeTruthy()
+  expect(screen.getByDisplayValue('Grár')).toBeTruthy()
+  fireEvent.blur(screen.getByDisplayValue('AB123'))
+  fireEvent.blur(screen.getByDisplayValue('CD456'))
+  expect(mockQuery).not.toHaveBeenCalled()
+})
+
+it('preserves typed registration while cleared populated values synchronize', async () => {
+  const item: FormSystemField = {
+    id: 'vehicle',
+    screenId: 'screen',
+    isPartOfMultiset: false,
+    isRequired: false,
+    name: { is: 'Vehicle' },
+    fieldSettings: { assetType: 'VEHICLE', isDropdown: false },
+    values: [{ json: suppliedVehicles[0].json, displayMetadata: {} }],
+  }
+  const dispatch = jest.fn()
+  const { rerender } = render(
+    <ProvidedVehiclesForm item={item} dispatch={dispatch} />,
+  )
+  await act(async () => {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Vehicle' }), {
+      target: { value: 'cd' },
+    })
+  })
+  const cleared = {
+    ...item,
+    values: [
+      {
+        json: { registrationNumber: '', model: '', color: { is: '', en: '' } },
+        displayMetadata: {},
+      },
+    ],
+  }
+  await act(async () => {
+    rerender(<ProvidedVehiclesForm item={cleared} dispatch={dispatch} />)
+  })
+  expect(screen.getByRole('textbox', { name: 'Vehicle' })).toHaveProperty(
+    'value',
+    'CD',
+  )
+  const derived = screen
+    .getAllByRole('textbox')
+    .filter((input) => input.getAttribute('aria-label') !== 'Vehicle')
+  for (const input of derived) expect(input).toHaveProperty('value', '')
+  expect(dispatch).toHaveBeenLastCalledWith({
+    type: 'SET_ASSET_VALUE',
+    payload: {
+      id: 'vehicle',
+      valueIndex: 0,
+      registrationNumber: '',
+      model: '',
+      color: { is: '', en: '' },
+    },
+  })
+})
+
+it('invalidates a pending lookup when stored populated vehicle values synchronize', async () => {
+  const oldVehicle = {
+    data: { publicVehicleSearch: { permno: 'OLD12', make: 'Old model' } },
+  }
+  let resolve: ((value: typeof oldVehicle) => void) | undefined
+  mockQuery.mockReturnValueOnce(
+    new Promise<typeof oldVehicle>((done) => {
+      resolve = done
+    }),
+  )
+  const dispatch = jest.fn()
+  const { rerender } = render(
+    <ProvidedVehiclesForm isDropdown={false} dispatch={dispatch} />,
+  )
+  fireEvent.change(screen.getByRole('textbox', { name: 'Vehicle' }), {
+    target: { value: 'OLD12' },
+  })
+  fireEvent.blur(screen.getByRole('textbox', { name: 'Vehicle' }))
+  await act(async () => {
+    rerender(
+      <ProvidedVehiclesForm
+        dispatch={dispatch}
+        item={{
+          id: 'vehicle',
+          screenId: 'screen',
+          isPartOfMultiset: false,
+          isRequired: false,
+          name: { is: 'Vehicle' },
+          fieldSettings: { assetType: 'VEHICLE', isDropdown: false },
+          values: [{ json: suppliedVehicles[1].json, displayMetadata: {} }],
+        }}
+      />,
+    )
+  })
+  dispatch.mockClear()
+  await act(async () => {
+    if (!resolve) throw new Error('Missing pending vehicle lookup')
+    resolve(oldVehicle)
+  })
+  expect(screen.getByRole('textbox', { name: 'Vehicle' })).toHaveProperty(
+    'value',
+    'CD456',
+  )
+  expect(screen.getByDisplayValue('Volvo')).toBeTruthy()
+  expect(screen.getByDisplayValue('Grár')).toBeTruthy()
+  expect(screen.queryByTestId('asset-loading')).toBeNull()
+  expect(dispatch).not.toHaveBeenCalled()
+})
+
+it.each([true, false])(
+  'requires vehicle model and color only for manual entry (dropdown: %s)',
+  async (isDropdown) => {
+    const registrationNumber = 'AB123'
+    await act(async () => {
+      render(
+        <ProvidedVehiclesForm
+          item={{
+            id: 'vehicle',
+            screenId: 'screen',
+            isPartOfMultiset: false,
+            name: { is: 'Vehicle' },
+            isRequired: true,
+            fieldSettings: { assetType: 'VEHICLE', isDropdown },
+            values: [{ json: { registrationNumber }, displayMetadata: {} }],
+          }}
+          options={isDropdown ? [{ json: { registrationNumber } }] : undefined}
+        />,
+      )
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Validate' }))
+    })
+    expect(screen.getByTestId('vehicle-error').textContent).toBe('')
+    expect(screen.getByTestId('model-error').textContent).toBe(
+      isDropdown ? '' : 'required',
+    )
+    expect(screen.getByTestId('color-error').textContent).toBe(
+      isDropdown ? '' : 'required',
+    )
+  },
+)
 
 it('cancels regular list loading and pagination when supplied options arrive, restarting when they are removed', async () => {
   const oldList = {
@@ -500,8 +943,8 @@ const renderAsset = (
 
 it.each(['VEHICLE', 'REAL_ESTATE'])(
   'does not fetch the %s dropdown list in preview',
-  (assetType) => {
-    renderAsset(assetType, true, true)
+  async (assetType) => {
+    await act(async () => renderAsset(assetType, true, true))
 
     expect(screen.getByRole('combobox', { name: 'Asset' })).toBeTruthy()
     expect(mockQuery).not.toHaveBeenCalled()
@@ -560,11 +1003,14 @@ it.each([false, true])(
 it.each([
   ['VEHICLE', GET_VEHICLES_LIST_V3],
   ['REAL_ESTATE', GET_REAL_ESTATE_PROPERTIES],
-])('still fetches the %s dropdown list outside preview', (assetType, query) => {
-  renderAsset(assetType as string, true)
+])(
+  'still fetches the %s dropdown list outside preview',
+  async (assetType, query) => {
+    await act(async () => renderAsset(assetType as string, true))
 
-  expect(mockQuery).toHaveBeenCalledWith(expect.objectContaining({ query }))
-})
+    expect(mockQuery).toHaveBeenCalledWith(expect.objectContaining({ query }))
+  },
+)
 
 it.each([
   ['VEHICLE', 'AB123'],

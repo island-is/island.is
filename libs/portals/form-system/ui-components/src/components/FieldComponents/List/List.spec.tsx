@@ -10,6 +10,7 @@ import { Select, SkeletonLoader } from '@island.is/island-ui/core'
 import { act, render, waitFor } from '@testing-library/react'
 import { ComponentProps } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
+import { m } from '../../../lib/messages'
 import { List } from './List'
 
 jest.mock('@island.is/localization', () => ({
@@ -125,6 +126,52 @@ it.each([false, true])(
         payload: { id: 'list', value: initial, valueIndex: 0 },
       })
     }
+  },
+)
+
+it.each([
+  ['new', 'Same', true],
+  ['new', 'Different', true],
+  ['old', 'Different', false],
+])(
+  'validates the saved option after refresh to %s (%s)',
+  async (value, label, hasError) => {
+    const saved = { value: 'old', label: { is: 'Same' } }
+    const item: FormSystemField = {
+      id: 'list',
+      values: [{ json: saved }],
+    }
+    const Form = ({ state }: Pick<ComponentProps<typeof List>, 'state'>) => {
+      const methods = useForm()
+      return (
+        <FormProvider {...methods}>
+          <List item={item} state={state} />
+          <button type="button" onClick={() => methods.trigger('list.0')}>
+            Validate
+          </button>
+        </FormProvider>
+      )
+    }
+    const form = (option: typeof saved) => (
+      <MockedProvider>
+        <Form state={{ populatedOptions: { list: [{ json: option }] } }} />
+      </MockedProvider>
+    )
+    const { getByRole, rerender } = render(form(saved))
+    const validate = () =>
+      act(async () => {
+        getByRole('button', { name: 'Validate' }).click()
+      })
+
+    await validate()
+    expect(jest.mocked(Select).mock.calls.at(-1)?.[0].hasError).toBe(false)
+
+    rerender(form({ value, label: { is: label } }))
+    await validate()
+    expect(jest.mocked(Select).mock.calls.at(-1)?.[0]).toMatchObject({
+      hasError,
+      errorMessage: hasError ? m.basicErrorMessage.defaultMessage : undefined,
+    })
   },
 )
 

@@ -43,6 +43,8 @@ export enum Features {
   isFjarskiptastofaSelfAssessmentEnabled = 'isFjarskiptastofaSelfAssessmentEnabled',
   isConfirmJobOrIncomeEnabled = 'isConfirmJobOrIncomeEnabled',
   parentalLeaveV2 = 'isParentalLeaveV2Enabled',
+  overnightStaysRegistration = 'isOvernightStaysRegistrationEnabled',
+  documentProviderOnboarding = 'isDocumentProviderOnboardingEnabled',
 
   // Application System Delegations active
   applicationSystemDelegations = 'applicationSystemDelegations',
@@ -159,6 +161,9 @@ export enum Features {
   isDelegationNotificationEnabled = 'isDelegationNotificationEnabled',
 
   isDelegationConfirmationEnabled = 'isDelegationConfirmationEnabled',
+
+  // Granting a pharmacy delegation needs an electronic ID step-up
+  isHealthMedicineDelegationStepUpEnabled = 'isHealthMedicineDelegationStepUpEnabled',
 
   shouldSendEmailNotificationsToDelegations = 'shouldSendEmailNotificationsToDelegations',
 
