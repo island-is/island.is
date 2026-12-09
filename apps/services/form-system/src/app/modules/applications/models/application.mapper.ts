@@ -9,6 +9,7 @@ import {
   isApplicantDependencyParent,
   isDependencyTargetVisible,
   SectionTypes,
+  supportsMultisetPopulation,
 } from '@island.is/form-system/shared'
 import type { Locale } from '@island.is/shared/types'
 import { Injectable } from '@nestjs/common'
@@ -165,7 +166,9 @@ export class ApplicationMapper {
                   fieldSettings:
                     field.fieldSettings?.shouldPopulate &&
                     (form.submissionServiceUrl === 'zendesk' ||
-                      (screen.isMulti && field.isPartOfMultiset))
+                      (screen.isMulti &&
+                        field.isPartOfMultiset &&
+                        !supportsMultisetPopulation(field)))
                       ? { ...field.fieldSettings, shouldPopulate: false }
                       : field.fieldSettings,
                   isHidden:

@@ -24,6 +24,7 @@ const field = node.extend({
     .object({
       subLabel: language.nullish(),
       shouldPopulate: z.boolean().nullish(),
+      isReadonly: z.boolean().nullish(),
       inputFieldIds: z.array(z.string().uuid()).nullish(),
     })
     .passthrough()

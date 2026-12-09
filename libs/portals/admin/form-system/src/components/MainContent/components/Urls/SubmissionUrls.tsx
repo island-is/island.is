@@ -113,6 +113,7 @@ export const SubmissionUrls = () => {
                   ...omit(field.fieldSettings ?? {}, [
                     'shouldPopulate',
                     'inputFieldIds',
+                    'isReadonly',
                   ]),
                   isEmailRequired: true,
                 },

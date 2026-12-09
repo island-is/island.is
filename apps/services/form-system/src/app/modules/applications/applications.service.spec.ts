@@ -737,6 +737,41 @@ describe('ApplicationsService POPULATE', () => {
     },
   )
 
+  it.each([FieldTypesEnum.DROPDOWN_LIST, FieldTypesEnum.RADIO_BUTTONS])(
+    'returns transient options for repeated %s without modifying saved rows',
+    async (fieldType) => {
+      const value = { value: 'provider-option' }
+      const { run, create, mapFormToApplicationDto, field } = setup(
+        { items: [{ value }] },
+        fieldType,
+      )
+      const values = [
+        { id: 'first', order: 0, json: { value: 'first-answer' } },
+        { id: 'second', order: 1, json: { value: 'second-answer' } },
+      ]
+      mapFormToApplicationDto.mockReturnValue({
+        sections: [
+          {
+            screens: [
+              {
+                id: 'screen-id',
+                isMulti: true,
+                fields: [{ ...field, isPartOfMultiset: true, values }],
+              },
+            ],
+          },
+        ],
+      })
+
+      const result = await run()
+      expect(result.populationOptions?.map((option) => option.json)).toEqual([
+        value,
+      ])
+      expect(result.screen?.fields?.[0]?.values).toEqual(values)
+      expect(create).not.toHaveBeenCalled()
+    },
+  )
+
   it('rejects POPULATE if the loaded form does not allow the applicant login type', async () => {
     const { run, sendNotification } = setup(
       { items: [] },

@@ -269,7 +269,7 @@ it('does not mock unsupported asset types or repeating multiset fields', () => {
 
 it.each([
   ['zendesk', false, false, false],
-  ['/service', true, true, false],
+  ['/service', true, true, true],
   ['/service', true, false, true],
   ['/service', false, true, true],
 ] as const)(

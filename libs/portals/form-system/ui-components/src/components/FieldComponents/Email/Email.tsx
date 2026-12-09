@@ -44,6 +44,10 @@ export const Email = ({ item, dispatch, valueIndex = 0 }: Props) => {
             label={item.name?.[lang] ?? ''}
             tooltip={item.tooltip?.[lang]?.trim() || undefined}
             value={field.value ?? ''}
+            readOnly={
+              !!item.fieldSettings?.shouldPopulate &&
+              !!item.fieldSettings.isReadonly
+            }
             onChange={(e) => {
               setShowError(false)
               field.onChange(e)

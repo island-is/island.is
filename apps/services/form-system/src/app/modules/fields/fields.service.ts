@@ -194,7 +194,13 @@ export class FieldsService {
         field.fieldSettings = omit(field.fieldSettings, [
           'shouldPopulate',
           'inputFieldIds',
+          'isReadonly',
         ])
+      } else if (
+        updateFieldDto.fieldSettings &&
+        !updateFieldDto.fieldSettings.shouldPopulate
+      ) {
+        field.fieldSettings = omit(updateFieldDto.fieldSettings, ['isReadonly'])
       }
       await field.save({ transaction })
     })
