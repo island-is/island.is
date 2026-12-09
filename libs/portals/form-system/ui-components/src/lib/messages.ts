@@ -1398,22 +1398,6 @@ export const m = defineMessages({
     description:
       'Mark applications as internal/private in Zendesk. This way, the content of the applications will not be included in communication with the applicant from Zendesk.',
   },
-  useValidate: {
-    id: 'form.system:use-validate',
-    defaultMessage: 'Nota þjónustuna til að yfirfara (e. validate) gögnin',
-    description: 'Use the service to validate the data',
-  },
-  disableUseValidateTitle: {
-    id: 'form.system:disable-use-validate-title',
-    defaultMessage: 'Slökkva á yfirferð gagna?',
-    description: 'Disable data validation title',
-  },
-  disableUseValidateMessage: {
-    id: 'form.system:disable-use-validate-message',
-    defaultMessage:
-      'Ef slökkt er á yfirferð gagna verður yfirferð fjarlægð af öllum skjám í forminu.',
-    description: 'Disable data validation confirmation message',
-  },
   switchToZendeskTitle: {
     id: 'form.system:switch-to-zendesk-title',
     defaultMessage: 'Skipta yfir í Zendesk?',

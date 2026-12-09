@@ -36,6 +36,7 @@ jest.mock('@island.is/form-system/ui', () => ({
   m: {
     preview: { defaultMessage: 'Skoða skjá' },
     previewWithRestrictions: { defaultMessage: 'Skoða með tengingum' },
+    screenValidate: { defaultMessage: 'Senda til yfirferðar' },
     delete: { defaultMessage: 'Eyða' },
   },
 }))
@@ -49,6 +50,22 @@ jest.mock('@island.is/island-ui/core', () => {
     Stack: Container,
     GridRow: Container,
     GridColumn: Container,
+    Checkbox: ({
+      label,
+      checked,
+      disabled,
+      onChange,
+    }: React.InputHTMLAttributes<HTMLInputElement> & { label: string }) => (
+      <label>
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={disabled}
+          onChange={onChange}
+        />
+        {label}
+      </label>
+    ),
     Button: ({
       children,
       onClick,
@@ -116,6 +133,37 @@ it('only offers the unrestricted data-collection preview in read-only settings',
   )
   expect(screen.queryByRole('button', { name: 'Skoða skjá' })).toBeNull()
 })
+
+it.each(['external', 'zendesk'])(
+  'only offers eligibility validation for non-Zendesk data collection settings (%s)',
+  (submissionServiceUrl) => {
+    const DataCollectionSettings = () => {
+      const context = useContext(ControlContext)
+      return (
+        <ControlContext.Provider
+          value={{
+            ...context,
+            control: {
+              ...context.control,
+              form: { ...context.control.form, submissionServiceUrl },
+            },
+          }}
+        >
+          <MainContentColumn />
+        </ControlContext.Provider>
+      )
+    }
+    render(<DataCollectionSettings />)
+    const checkbox = screen.queryByRole('checkbox', {
+      name: 'Senda til yfirferðar',
+    })
+    if (submissionServiceUrl === 'zendesk') {
+      expect(checkbox).toBeNull()
+    } else {
+      expect(checkbox).toHaveProperty('disabled', true)
+    }
+  },
+)
 
 it('offers only the restricted preview for the pinned Aðilar step', () => {
   const EditablePartiesStep = () => {

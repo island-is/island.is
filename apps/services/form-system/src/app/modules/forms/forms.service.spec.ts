@@ -1196,7 +1196,7 @@ describe('FormsService Zendesk transitions', () => {
       id: 'form-id',
       organizationNationalId: user.nationalId,
       submissionServiceUrl,
-      useValidate: true,
+      validateEligibility: true,
       save: jest.fn().mockResolvedValue(undefined),
     }
     const transaction = { id: 'transaction' }
@@ -1212,7 +1212,6 @@ describe('FormsService Zendesk transitions', () => {
     const service = Object.assign(Object.create(FormsService.prototype), {
       formModel: {
         findByPk: jest.fn().mockResolvedValue(form),
-        update: jest.fn().mockResolvedValue([1]),
       },
       sectionModel,
       screenModel,
@@ -1233,58 +1232,61 @@ describe('FormsService Zendesk transitions', () => {
     }
   }
 
-  it.each([undefined, false])(
-    'clears only the form connections in the same transaction, with useValidate=%s',
-    async (useValidate) => {
-      const {
-        service,
-        user,
-        form,
-        transaction,
-        sectionModel,
-        screenModel,
-        fieldModel,
-      } = setup()
+  it('clears validation settings and connections in the same transaction', async () => {
+    const {
+      service,
+      user,
+      form,
+      transaction,
+      sectionModel,
+      screenModel,
+      fieldModel,
+    } = setup()
 
-      await service.update(user, form.id, {
-        submissionServiceUrl: 'zendesk',
-        useValidate,
-      })
+    await service.update(user, form.id, { submissionServiceUrl: 'zendesk' })
 
-      expect(form.save).toHaveBeenCalledWith({ transaction })
-      expect(sectionModel.findAll).toHaveBeenCalledWith({
-        attributes: ['id'],
-        where: { formId: form.id },
-        transaction,
-      })
-      expect(screenModel.update).toHaveBeenCalledWith(
-        {
-          inputFieldIds: [],
-          ...(useValidate === false && { shouldValidate: false }),
-        },
-        {
-          where: { sectionId: { [Op.in]: ['section-id'] } },
-          transaction,
-        },
-      )
-      expect(screenModel.findAll).toHaveBeenCalledWith({
-        attributes: ['id'],
+    expect(form.validateEligibility).toBe(false)
+    expect(form.save).toHaveBeenCalledWith({ transaction })
+    expect(sectionModel.findAll).toHaveBeenCalledWith({
+      attributes: ['id'],
+      where: { formId: form.id },
+      transaction,
+    })
+    expect(screenModel.update).toHaveBeenCalledWith(
+      {
+        inputFieldIds: [],
+        shouldValidate: false,
+      },
+      {
         where: { sectionId: { [Op.in]: ['section-id'] } },
         transaction,
-      })
-      expect(fieldModel.update).toHaveBeenCalledWith(
-        {
-          fieldSettings: literal(
-            `"field_settings"::jsonb - 'shouldPopulate' - 'inputFieldIds' - 'isReadonly'`,
-          ),
-        },
-        {
-          where: { screenId: { [Op.in]: ['screen-id'] } },
-          transaction,
-        },
-      )
-    },
-  )
+      },
+    )
+    expect(screenModel.findAll).toHaveBeenCalledWith({
+      attributes: ['id'],
+      where: { sectionId: { [Op.in]: ['section-id'] } },
+      transaction,
+    })
+    expect(fieldModel.update).toHaveBeenCalledWith(
+      {
+        fieldSettings: literal(
+          `"field_settings"::jsonb - 'shouldPopulate' - 'inputFieldIds' - 'isReadonly'`,
+        ),
+      },
+      {
+        where: { screenId: { [Op.in]: ['screen-id'] } },
+        transaction,
+      },
+    )
+  })
+
+  it('updates non-Zendesk eligibility without changing screen settings', async () => {
+    const { service, user, form, screenModel } = setup()
+    form.validateEligibility = false
+    await service.update(user, form.id, { validateEligibility: true })
+    expect(form.validateEligibility).toBe(true)
+    expect(screenModel.update).not.toHaveBeenCalled()
+  })
 
   it.each([
     ['external', 'other-service'],

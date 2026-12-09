@@ -90,7 +90,6 @@ describe('CHANGE_SUBMISSION_URL', () => {
       inputFieldIds: ['input'],
     }
     state.form.submissionServiceUrl = 'external'
-    state.form.useValidate = true
     state.form.validateEligibility = true
     state.form.fields = [
       field,
@@ -108,7 +107,7 @@ describe('CHANGE_SUBMISSION_URL', () => {
       state.activeItem = { type, data: type === 'Field' ? field : screen }
       const result = controlReducer(state, {
         type: 'CHANGE_SUBMISSION_URL',
-        payload: { value: 'zendesk', useValidate: false },
+        payload: { value: 'zendesk' },
       })
 
       expect(result.form.screens?.[0]).toMatchObject({
@@ -142,19 +141,6 @@ describe('CHANGE_SUBMISSION_URL', () => {
       expect(switchedBack.form.screens).toBe(result.form.screens)
     },
   )
-
-  it('clears connections even when validation is unchanged', () => {
-    const { state } = setup()
-    const result = controlReducer(state, {
-      type: 'CHANGE_SUBMISSION_URL',
-      payload: { value: 'zendesk' },
-    })
-    expect(result.form.screens?.[0]?.inputFieldIds).toEqual([])
-    expect(result.form.screens?.[0]?.shouldValidate).toBe(true)
-    expect(result.form.fields?.[0]?.fieldSettings).toEqual({
-      isSingleColumn: true,
-    })
-  })
 
   it('preserves connections when switching between non-Zendesk services', () => {
     const { state } = setup()
