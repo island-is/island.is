@@ -3080,3 +3080,46 @@ export const statesMessages = defineMessages({
     description: 'Application closed',
   },
 })
+
+export const v2NoticeMessages = defineMessages({
+  title: {
+    id: 'pl.application:v2Notice.title',
+    defaultMessage: 'Athugið - breytingar á umsóknarkerfi',
+    description: 'Title of the notice about the new parental leave application',
+  },
+  descriptionChanged: {
+    id: 'pl.application:v2Notice.descriptionChanged',
+    defaultMessage:
+      'Umsóknarkerfi Stafræns Íslands hefur tekið breytingum eftir að umsókn þín var gerð. Til þess að geta gert breytingar á umsókninni þinni þarftu að stofna nýja umsókn svo gögnin þín fari inn í nýja kerfið.',
+    description: 'Why the applicant has to create a new application',
+  },
+  descriptionData: {
+    id: 'pl.application:v2Notice.descriptionData',
+    defaultMessage:
+      'Núverandi upplýsingar færast á milli þannig að þú þarft ekki að gera alla umsóknina upp á nýtt en þær breytingar sem verða gerðar munu stofnast sem ný umsókn í kerfinu.',
+    description: 'Existing information is carried over to the new application',
+  },
+  cardTitle: {
+    id: 'pl.application:v2Notice.cardTitle',
+    defaultMessage: 'Umsókn um fæðingarorlof',
+    description: 'Heading of the card that links to the new application',
+  },
+  cardDescription: {
+    id: 'pl.application:v2Notice.cardDescription',
+    defaultMessage:
+      'Stofnaðu nýja umsókn til að geta gert breytingar á núverandi umsókn þinni um fæðingarorlof.',
+    description: 'Text of the card that links to the new application',
+  },
+  createNewApplication: {
+    id: 'pl.application:v2Notice.createNewApplication',
+    defaultMessage: 'Stofna nýja umsókn',
+    description: 'Go to the new parental leave application',
+  },
+  newApplicationLink: {
+    id: 'pl.application:v2Notice.newApplicationLink',
+    defaultMessage:
+      '/umsoknir/faedingarorlof-v2?previousApplication={applicationId}',
+    description:
+      'Where the "Stofna nýja umsókn" button leads. A path on the same site or a full URL. {applicationId} is the id of the approved application, which the new application is prefilled from',
+  },
+})

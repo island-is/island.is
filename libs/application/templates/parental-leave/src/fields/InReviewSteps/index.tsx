@@ -1,4 +1,4 @@
-import React, { FC } from 'react'
+import React, { FC, useState } from 'react'
 import addMonths from 'date-fns/addMonths'
 import format from 'date-fns/format'
 import { useMutation } from '@apollo/client'
@@ -9,6 +9,7 @@ import { Box, Button, Text, ActionCard } from '@island.is/island-ui/core'
 import { SUBMIT_APPLICATION } from '@island.is/application/graphql'
 import { handleServerError } from '@island.is/application/ui-components'
 import { Review } from '../Review/Review'
+import { V2Notice } from '../V2Notice'
 import { parentalLeaveFormMessages } from '../../lib/messages'
 import {
   getApplicationAnswers,
@@ -37,6 +38,7 @@ const InReviewSteps: FC<React.PropsWithChildren<FieldBaseProps>> = (props) => {
     },
   )
   const { formatMessage } = useLocale()
+  const [showV2Notice, setShowV2Notice] = useState(false)
 
   const dob = getExpectedDateOfBirthOrAdoptionDateOrBirthDate(application)
   const dobDate = dob ? new Date(dob) : null
@@ -57,6 +59,9 @@ const InReviewSteps: FC<React.PropsWithChildren<FieldBaseProps>> = (props) => {
     application.state === ApplicationStates.EMPLOYER_APPROVE_EDITS ||
     application.state === ApplicationStates.VINNUMALASTOFNUN_APPROVE_EDITS
 
+  // Approved applications are changed in the new (V2) application
+  const editInV2 = application.state === ApplicationStates.APPROVED
+
   const handleSubmit = async (event: string) => {
     const res = await submitApplication({
       variables: {
@@ -72,6 +77,10 @@ const InReviewSteps: FC<React.PropsWithChildren<FieldBaseProps>> = (props) => {
       // Takes them to the next state (which loads the relevant form)
       refetch?.()
     }
+  }
+
+  if (showV2Notice) {
+    return <V2Notice applicationId={application.id} />
   }
 
   return (
@@ -131,7 +140,11 @@ const InReviewSteps: FC<React.PropsWithChildren<FieldBaseProps>> = (props) => {
                 icon="pencil"
                 loading={loadingSubmit}
                 disabled={loadingSubmit}
-                onClick={() => handleSubmit(DefaultEvents.EDIT)}
+                onClick={() =>
+                  editInV2
+                    ? setShowV2Notice(true)
+                    : handleSubmit(DefaultEvents.EDIT)
+                }
               >
                 {formatMessage(
                   parentalLeaveFormMessages.reviewScreen.buttonsEdit,

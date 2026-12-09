@@ -1002,30 +1002,6 @@ const ParentalLeaveTemplate: ApplicationTemplate<
               externalDataId: 'dateOfBirth',
               throwOnError: false,
             }),
-            defineTemplateApi({
-              action: ApiModuleActions.setApplicationFundId,
-              triggerEvent: DefaultEvents.EDIT,
-              externalDataId: 'navId',
-              throwOnError: false,
-            }),
-            defineTemplateApi({
-              action: ApiModuleActions.setVMSTPeriods,
-              triggerEvent: DefaultEvents.EDIT,
-              externalDataId: 'VMSTPeriods',
-              throwOnError: false,
-            }),
-            defineTemplateApi({
-              action: ApiModuleActions.setApplicationRights,
-              triggerEvent: DefaultEvents.EDIT,
-              externalDataId: 'VMSTApplicationRights',
-              throwOnError: false,
-            }),
-            defineTemplateApi({
-              action: ApiModuleActions.setOtherParent,
-              triggerEvent: DefaultEvents.EDIT,
-              externalDataId: 'VMSTOtherParent',
-              throwOnError: false,
-            }),
           ],
           roles: [
             {
@@ -1035,11 +1011,6 @@ const ParentalLeaveTemplate: ApplicationTemplate<
                   Promise.resolve(val.InReview),
                 ),
               actions: [
-                {
-                  event: DefaultEvents.EDIT,
-                  name: parentalLeaveFormMessages.reviewScreen.buttonsEdit,
-                  type: 'primary',
-                },
                 {
                   event: DefaultEvents.SUBMIT,
                   name: parentalLeaveFormMessages.residenceGrantMessage
@@ -1063,9 +1034,6 @@ const ParentalLeaveTemplate: ApplicationTemplate<
           ],
         },
         on: {
-          [DefaultEvents.EDIT]: {
-            target: States.EDIT_OR_ADD_EMPLOYERS_AND_PERIODS,
-          },
           SUBMIT: [
             {
               target: States.RESIDENCE_GRANT_APPLICATION,

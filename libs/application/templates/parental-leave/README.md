@@ -61,6 +61,10 @@ When the employer requests edits on changes that have been sent to him for appro
 
 Applications that have been sent to VMST.
 
+#### Approved
+
+Applications approved by VMST. The applicant cannot edit an approved application here. The edit button opens a notice that changes are made in the new parental leave application (`ParentalLeaveV2`), with a button that starts a change application there, prefilled from VMST through the `previousApplication` query parameter.
+
 #### VMST requires action
 
 When Vinnumálastofnun requests edits on changes that have been sent to them for approval. The application updates for the applicant to edit his changes.

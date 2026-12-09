@@ -841,6 +841,16 @@ describe('Parental Leave Application Template', () => {
   })
 
   describe('edit flow', () => {
+    it('should not allow editing an approved application', () => {
+      const helper = new ApplicationTemplateHelper(
+        buildApplication({ state: ApplicationStates.APPROVED }),
+        ParentalLeaveTemplate,
+      )
+      expect(() => helper.changeState({ type: DefaultEvents.EDIT })).toThrow(
+        'EDIT is invalid for state approved',
+      )
+    })
+
     it('should create a temp copy of employers and periods when going into the Edit flow', () => {
       const employers = [
         {
@@ -870,7 +880,7 @@ describe('Parental Leave Application Template', () => {
             employers,
             periods,
           },
-          state: ApplicationStates.APPROVED,
+          state: ApplicationStates.VINNUMALASTOFNUN_APPROVAL,
         }),
         ParentalLeaveTemplate,
       )
@@ -957,7 +967,7 @@ describe('Parental Leave Application Template', () => {
               status: 'success',
             },
           },
-          state: ApplicationStates.APPROVED,
+          state: ApplicationStates.VINNUMALASTOFNUN_APPROVAL,
         }),
         ParentalLeaveTemplate,
       )
@@ -1021,7 +1031,7 @@ describe('Parental Leave Application Template', () => {
             periods: brokenPeriods,
             tempPeriods: brokenPeriods,
             validatedPeriods: brokenPeriods,
-            previousState: States.APPROVED,
+            previousState: States.VINNUMALASTOFNUN_APPROVAL,
           },
           externalData: {
             children: {
@@ -1057,7 +1067,7 @@ describe('Parental Leave Application Template', () => {
       )
 
       expect(hasAborted).toBe(true)
-      expect(abortedState).toBe(ApplicationStates.APPROVED)
+      expect(abortedState).toBe(ApplicationStates.VINNUMALASTOFNUN_APPROVAL)
 
       const reenteredHelper = new ApplicationTemplateHelper(
         abortedApplication,
