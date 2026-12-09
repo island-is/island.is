@@ -1,7 +1,10 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { ErrorShell } from '@island.is/application/ui-shell/error-shell'
 import { useLocale } from '@island.is/localization'
+import { ProblemType } from '@island.is/shared/problem'
+import { useApplicationNamespaces } from '../hooks/useApplicationNamespaces'
 import { fetchScreen, GraphqlHttpError, type SdfScreen } from '../lib/graphql'
 import { getHistoryAction, writeScreenHistory } from '../lib/screenNavigation'
 import { ApplicationShell } from './ApplicationShell'
@@ -13,13 +16,37 @@ interface InitialScreenGateProps {
   screen?: string
 }
 
+type ErrorShellType = 'idNotFound' | 'forbidden' | 'badSubject' | 'notFound'
+
+// The legacy application form's error screens: a delegation problem is a bad
+// subject, a missing application (or one the user does not own) is `idNotFound`,
+// a role that may not open it is `forbidden`, and the rest is `notFound`.
+const errorShellTypeFor = (error: Error): ErrorShellType => {
+  if (!(error instanceof GraphqlHttpError)) {
+    return 'notFound'
+  }
+  if (error.type === ProblemType.BAD_SUBJECT) {
+    return 'badSubject'
+  }
+  if (error.status === 404) {
+    return 'idNotFound'
+  }
+  if (error.status === 403) {
+    return 'forbidden'
+  }
+  return 'notFound'
+}
+
 export const InitialScreenGate = ({
   applicationId,
   screen: requestedScreenId,
 }: InitialScreenGateProps) => {
   const [screen, setScreen] = useState<SdfScreen | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Error | null>(null)
   const [loginTarget, setLoginTarget] = useState<string | null>(null)
+
+  // The error screens' texts are in the `application.system` namespace.
+  useApplicationNamespaces()
 
   // Seed the first fetch with the locale known at mount so there is no Icelandic
   // flash when the user's preferred language is already resolved. Captured in a
@@ -67,8 +94,8 @@ export const InitialScreenGate = ({
 
         setError(
           nextError instanceof Error
-            ? nextError.message
-            : 'Failed to load application',
+            ? nextError
+            : new Error('Failed to load application'),
         )
       })
 
@@ -82,12 +109,13 @@ export const InitialScreenGate = ({
   }
 
   if (!screen) {
+    if (error) {
+      return <ErrorShell errorType={errorShellTypeFor(error)} />
+    }
+
     return (
       <main>
         <ShellSkeleton />
-        {error && (
-          <p style={{ padding: '1rem 2rem', color: '#B30038' }}>{error}</p>
-        )}
       </main>
     )
   }

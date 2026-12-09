@@ -5,6 +5,7 @@
 import type { ReactNode } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import { IntlProvider } from 'react-intl'
+import { ProblemType } from '@island.is/shared/problem'
 import { GraphqlHttpError, fetchScreen } from '../lib/graphql'
 import { InitialScreenGate } from './InitialScreenGate'
 
@@ -25,6 +26,16 @@ jest.mock('../lib/graphql', () => {
     fetchScreen: jest.fn(),
   }
 })
+
+jest.mock('../hooks/useApplicationNamespaces', () => ({
+  useApplicationNamespaces: jest.fn(),
+}))
+
+jest.mock('@island.is/application/ui-shell/error-shell', () => ({
+  ErrorShell: ({ errorType }: { errorType: string }) => (
+    <div>{`error-shell:${errorType}`}</div>
+  ),
+}))
 
 jest.mock('./ApplicationShell', () => ({
   ApplicationShell: ({
@@ -107,6 +118,32 @@ describe('InitialScreenGate', () => {
         `redirect:${window.location.origin}/umsoknir/example-inputs/app-1?screen=page-2`,
       ),
     ).toBeTruthy()
+  })
+
+  it.each([
+    [
+      'an application that is not found',
+      new GraphqlHttpError(404, 'x'),
+      'idNotFound',
+    ],
+    [
+      'a role that may not open it',
+      new GraphqlHttpError(403, 'x'),
+      'forbidden',
+    ],
+    [
+      'a delegation problem',
+      new GraphqlHttpError(400, 'x', undefined, ProblemType.BAD_SUBJECT),
+      'badSubject',
+    ],
+    ['a server error', new GraphqlHttpError(500, 'x'), 'notFound'],
+    ['an error that is not an HTTP error', new Error('x'), 'notFound'],
+  ])('shows the error screen for %s', async (_, failure, errorType) => {
+    mockedFetchScreen.mockRejectedValue(failure)
+
+    render(<InitialScreenGate applicationId="app-1" />, { wrapper })
+
+    expect(await screen.findByText(`error-shell:${errorType}`)).toBeTruthy()
   })
 })
 

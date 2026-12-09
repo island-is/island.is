@@ -16,12 +16,15 @@ const CLIENT_GRAPHQL_ENDPOINT = '/bff/api/graphql'
 export class GraphqlHttpError extends Error {
   status: number
   detail?: string
+  // The problem type URL (`ProblemType`) when the error came from a problem.
+  type?: string
 
-  constructor(status: number, message: string, detail?: string) {
+  constructor(status: number, message: string, detail?: string, type?: string) {
     super(message)
     this.name = 'GraphqlHttpError'
     this.status = status
     this.detail = detail
+    this.type = type
   }
 }
 
@@ -923,10 +926,41 @@ const throwIfHttpError = (res: Response, payload: unknown): void => {
  * `GraphqlHttpError` (for error responses) or a descriptive `Error` (for an
  * unexpected non-JSON success body) that includes a snippet of what we received.
  */
+type GraphqlPayloadError = {
+  message?: string
+  extensions?: {
+    problem?: {
+      status?: number
+      title?: string
+      detail?: string
+      type?: string
+    }
+  }
+}
+
 type GraphqlPayload = {
   data?: Record<string, unknown>
-  errors?: Array<{ message?: string }>
+  errors?: GraphqlPayloadError[]
 } & Record<string, unknown>
+
+/**
+ * The error for a GraphQL error entry. An entry that carries a problem (see
+ * `extensions.problem`) becomes a `GraphqlHttpError` with the problem's status
+ * and type, so a caller can tell a missing application from a forbidden one.
+ */
+const toGraphqlError = (error?: GraphqlPayloadError): Error => {
+  const problem = error?.extensions?.problem
+  if (!problem) {
+    return new Error(error?.message ?? 'GraphQL error')
+  }
+
+  return new GraphqlHttpError(
+    problem.status ?? 500,
+    problem.title ?? error?.message ?? 'GraphQL error',
+    problem.detail,
+    problem.type,
+  )
+}
 
 const parseGraphqlResponse = async (res: Response): Promise<GraphqlPayload> => {
   const text = await res.text()
@@ -979,7 +1013,7 @@ export const fetchScreen = async (
   const json = await parseGraphqlResponse(res)
   throwIfHttpError(res, json)
   if (json.errors) {
-    throw new Error(json.errors[0]?.message ?? 'GraphQL error')
+    throw toGraphqlError(json.errors[0])
   }
   const result = extractOperationResult<SdfScreen>(json, 'applicationSdfScreen')
   if (!result) {

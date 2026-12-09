@@ -127,6 +127,62 @@ describe('graphql SDF queries', () => {
     })
   })
 
+  it('keeps the status and type of a problem in a GraphQL error of the screen', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          data: null,
+          errors: [
+            {
+              message: 'Not Found',
+              extensions: {
+                problem: {
+                  type: 'https://httpstatuses.org/404',
+                  status: 404,
+                  title: 'Not Found',
+                  detail: 'An application with the id app-1 does not exist',
+                },
+              },
+            },
+          ],
+        }),
+    } as Response)
+    ;(
+      globalThis as typeof globalThis & {
+        fetch: typeof fetch
+      }
+    ).fetch = fetchMock as typeof fetch
+
+    await expect(fetchScreen('app-1')).rejects.toMatchObject({
+      name: 'GraphqlHttpError',
+      status: 404,
+      type: 'https://httpstatuses.org/404',
+      detail: 'An application with the id app-1 does not exist',
+    })
+  })
+
+  it('throws a plain error for a GraphQL error of the screen without a problem', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({ errors: [{ message: 'Something broke' }] }),
+    } as Response)
+    ;(
+      globalThis as typeof globalThis & {
+        fetch: typeof fetch
+      }
+    ).fetch = fetchMock as typeof fetch
+
+    const rejection = await fetchScreen('app-1').catch((e) => e)
+
+    expect(rejection).toBeInstanceOf(Error)
+    expect(rejection.name).toBe('Error')
+    expect(rejection.message).toBe('Something broke')
+  })
+
   it('sends the screen id with validate actions', async () => {
     const fetchMock = jest.fn().mockResolvedValue({
       ok: true,
