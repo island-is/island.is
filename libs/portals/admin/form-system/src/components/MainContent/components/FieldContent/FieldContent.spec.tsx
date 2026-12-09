@@ -387,14 +387,14 @@ const renderMainContent = (
     )
   }
   const screenItem = {
-    type: 'Screen',
+    type: 'Screen' as const,
     data: {
       id: 'screen',
       sectionId: 'section',
       identifier: 'screen-identifier',
       shouldValidate,
     },
-  } satisfies ActiveItem
+  }
   const { rerender } = render(<TestMainContent activeItem={screenItem} />)
   return {
     controlDispatch,
