@@ -94,8 +94,8 @@ export const licenceAccent = blue400
 export const licenceWarning = yellow600
 
 export const licenceSkeleton = {
-  background: 'rgba(0, 0, 60, 0.3)',
-  overlay: white,
+  background: { light: '#fbfbfb', dark: 'rgba(0, 0, 60, 0.3)' },
+  overlay: { light: dark400, dark: white },
 }
 
 // For licences with no artwork colours of their own. Light for the same
