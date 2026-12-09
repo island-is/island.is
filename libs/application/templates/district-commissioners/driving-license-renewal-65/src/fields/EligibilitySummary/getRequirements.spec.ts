@@ -5,7 +5,15 @@ const eligibility = {
   isOldEnough: true,
   hasFullBLicense: true,
   hasNoBlockingRemarks: true,
+  registryAllowsRenewal: true,
   isEligible: true,
+}
+
+const refused = {
+  result: false,
+  errorCode: 'HAS_POINTS',
+  messageIs: 'Of margir punktar',
+  messageEn: 'Too many points',
 }
 
 describe('getRequirements', () => {
@@ -14,6 +22,7 @@ describe('getRequirements', () => {
       m.requirementAgeTitle,
       m.requirementFullLicenseTitle,
       m.requirementNoRemarksTitle,
+      m.requirementRegistryTitle,
     ])
   })
 
@@ -23,6 +32,53 @@ describe('getRequirements', () => {
       hasFullBLicense: false,
       isEligible: false,
     })
-    expect(cards.map((r) => r.isMet)).toEqual([true, false, true])
+    expect(cards.map((r) => r.isMet)).toEqual([true, false, true, true])
+  })
+
+  describe('registry card', () => {
+    const notAllowed = {
+      ...eligibility,
+      registryAllowsRenewal: false,
+      isEligible: false,
+    }
+    const registryCard = (...args: Parameters<typeof getRequirements>) =>
+      getRequirements(...args)[3]
+
+    it('shows RLS description in the page language', () => {
+      expect(registryCard(notAllowed, refused, 'is').descriptionText).toBe(
+        'Of margir punktar',
+      )
+      expect(registryCard(notAllowed, refused, 'en').descriptionText).toBe(
+        'Too many points',
+      )
+    })
+
+    it('falls back to our text with the error code', () => {
+      const card = registryCard(
+        notAllowed,
+        { ...refused, messageIs: null, messageEn: null },
+        'is',
+      )
+      expect(card.descriptionText).toBeUndefined()
+      expect(card.description).toBe(m.requirementRegistryDenied)
+      expect(card.descriptionValues).toEqual({ code: 'HAS_POINTS' })
+    })
+
+    it('refuses without a code when RLS gives none', () => {
+      const card = registryCard(notAllowed, {
+        result: false,
+        errorCode: null,
+        messageIs: null,
+        messageEn: null,
+      })
+      expect(card.description).toBe(m.requirementRegistryRefused)
+      expect(card.descriptionValues).toBeUndefined()
+    })
+
+    it('says no answer came when the check is missing', () => {
+      expect(registryCard(notAllowed, undefined).description).toBe(
+        m.requirementRegistryMissing,
+      )
+    })
   })
 })

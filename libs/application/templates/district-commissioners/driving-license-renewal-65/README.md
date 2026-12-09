@@ -19,6 +19,12 @@ modules, and the done state verifies the payment (`VerifyPaymentApi`).
   application, unlike the 65+ renewal in the driving-license template; they
   are only detected (`hasExtendedRights`). Checked on the eligibility screen
   and again by the guard on SUBMIT out of prerequisites.
+- **RLS must also allow the renewal:** Gagnaöflun asks the license registry
+  (`CanApplyForRenewal65Api`, RLS `canapply/renewal65`) and stores its answer
+  at `canApplyForRenewal65`. A refusal or a missing answer fails eligibility,
+  and the eligibility screen shows RLS's own description of the error code,
+  or the code itself when RLS has none. With fake data on, the check passes
+  without asking RLS.
 - **65–74 always answer the health declaration,** right after the photo and
   before choosing the renewal type. A "yes" answer or a vision remark on the
   licence brings up a certificate upload on the declaration screen.
@@ -27,6 +33,9 @@ modules, and the done state verifies the payment (`VerifyPaymentApi`).
   declaration asked for one) or with one (keeps extended rights; the
   certificate upload appears on the same screen once chosen, unless the
   declaration already asked for one: that one certificate covers both).
+- **The renewal type screen lists the current categories** from
+  `currentLicense`, split into general and extended rights, so the applicant
+  sees what each option keeps.
 - **65–74 without extended rights skip the renewal type screen:** they renew
   without a certificate (unless the declaration asks for one), and any stored
   `renewalType` is ignored.

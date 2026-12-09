@@ -9,6 +9,10 @@ import {
 import { m } from '../../lib/messages'
 import { healthCertificateUpload } from './healthCertificateUpload'
 import { RenewalType } from '../../lib/constants'
+import { getCurrentRights } from '../../lib/eligibility'
+
+const rightsOrDash = (codes: string[]) =>
+  codes.length ? codes.join(', ') : '–'
 import {
   choosesRenewalType,
   renewalScreenAsksForHealthCertificate,
@@ -35,6 +39,25 @@ export const renewalTypeSubSection = buildSubSection({
       // which one needs a certificate.
       description: m.renewalTypeChooseRights,
       children: [
+        // The current categories from the license registry (currentLicense),
+        // so the applicant sees what each option keeps.
+        buildAlertMessageField({
+          id: 'renewalTypeCurrentRights',
+          alertType: 'default',
+          title: m.renewalTypeCurrentRights,
+          message: ({ externalData }) => {
+            const { general, extended } = getCurrentRights(externalData)
+            return {
+              ...m.renewalTypeCurrentRightsList,
+              values: {
+                general: rightsOrDash(general),
+                extended: rightsOrDash(extended),
+              },
+            }
+          },
+          marginTop: 0,
+          marginBottom: 4,
+        }),
         buildRadioField({
           id: 'renewalType',
           title: m.renewalTypeQuestion,

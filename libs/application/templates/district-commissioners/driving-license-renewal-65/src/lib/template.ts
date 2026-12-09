@@ -19,6 +19,7 @@ import { CodeOwners } from '@island.is/shared/constants'
 import { FeatureFlagClient, Features } from '@island.is/feature-flags'
 import {
   CurrentLicenseApi,
+  CanApplyForRenewal65Api,
   JurisdictionApi,
   NationalRegistryV3UserApi,
   QualityPhotoAndSignatureApi,
@@ -103,6 +104,7 @@ const template: ApplicationTemplate<
                 CurrentLicenseApi.configure({
                   params: { useLegacyVersion: true },
                 }),
+                CanApplyForRenewal65Api,
                 AllPhotosFromThjodskraApi,
                 QualityPhotoAndSignatureApi,
                 JurisdictionApi,

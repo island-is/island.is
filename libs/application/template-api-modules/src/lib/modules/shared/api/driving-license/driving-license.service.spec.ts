@@ -314,4 +314,59 @@ describe('DrivingLicenseProviderService — fakeData photo modes', () => {
       })
     })
   })
+
+  describe('canApplyForRenewal65', () => {
+    it('passes without asking RLS while fake data is on', async () => {
+      drivingLicenseService.getCanApplyForRenewal65 = jest.fn()
+      const result = await service.canApplyForRenewal65(
+        buildProps({ useFakeData: YES }),
+      )
+      expect(result).toEqual({
+        result: true,
+        errorCode: null,
+        messageIs: null,
+        messageEn: null,
+      })
+      expect(
+        drivingLicenseService.getCanApplyForRenewal65,
+      ).not.toHaveBeenCalled()
+    })
+
+    it('returns RLS description of a refusal', async () => {
+      drivingLicenseService.getCanApplyForRenewal65 = jest.fn(async () => ({
+        result: false,
+        errorCode: 'HAS_POINTS',
+      }))
+      drivingLicenseService.getErrorCodeDescriptions = jest.fn(async () => [
+        {
+          code: 'HAS_POINTS',
+          descriptionIs: 'Of margir punktar',
+          descriptionEn: 'Too many points',
+        },
+      ])
+      expect(await service.canApplyForRenewal65(buildProps())).toEqual({
+        result: false,
+        errorCode: 'HAS_POINTS',
+        messageIs: 'Of margir punktar',
+        messageEn: 'Too many points',
+      })
+    })
+
+    it('still answers when the description lookup fails', async () => {
+      drivingLicenseService.getCanApplyForRenewal65 = jest.fn(async () => ({
+        result: false,
+        errorCode: 'HAS_POINTS',
+      }))
+      drivingLicenseService.getErrorCodeDescriptions = jest.fn(async () => {
+        throw new Error('down')
+      })
+      expect(await service.canApplyForRenewal65(buildProps())).toEqual({
+        result: false,
+        errorCode: 'HAS_POINTS',
+        messageIs: null,
+        messageEn: null,
+      })
+      expect(logger.warn).toHaveBeenCalled()
+    })
+  })
 })

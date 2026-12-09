@@ -6,7 +6,12 @@ import { coreErrorMessages, getValueViaPath } from '@island.is/application/core'
 import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 
-import { StudentAssessment, DrivingLicense, HasQualitySignature } from './types'
+import {
+  StudentAssessment,
+  DrivingLicense,
+  HasQualitySignature,
+  CanApplyForRenewal65,
+} from './types'
 import {
   DrivingLicenseBookService,
   Organization as DrivingLicenseBookSchool,
@@ -200,6 +205,52 @@ export class DrivingLicenseProviderService extends BaseTemplateApiService {
       issued: drivingLicense?.issued,
       expires: drivingLicense?.expires,
       publishPlaceName: drivingLicense?.publishPlaceName,
+    }
+  }
+
+  async canApplyForRenewal65({
+    auth,
+    application,
+  }: TemplateApiModuleActionProps): Promise<CanApplyForRenewal65> {
+    // With fake data on, the license itself is faked, so RLS has nothing to
+    // say about it: eligibility comes from the fake license alone.
+    if (getFakeData(application.answers)) {
+      return { result: true, errorCode: null, messageIs: null, messageEn: null }
+    }
+
+    const { result, errorCode } =
+      await this.drivingLicenseService.getCanApplyForRenewal65({ auth })
+    if (result || !errorCode) {
+      return {
+        result,
+        errorCode: errorCode ?? null,
+        messageIs: null,
+        messageEn: null,
+      }
+    }
+
+    const description = await this.describeErrorCode(errorCode)
+    return {
+      result,
+      errorCode,
+      messageIs: description?.descriptionIs ?? null,
+      messageEn: description?.descriptionEn ?? null,
+    }
+  }
+
+  // Best effort: the description is only display text, so a failed code table
+  // lookup must not fail the data step.
+  private async describeErrorCode(code: string) {
+    try {
+      const descriptions =
+        await this.drivingLicenseService.getErrorCodeDescriptions()
+      return descriptions.find((d) => d.code === code) ?? null
+    } catch (e) {
+      this.logger.warn('Failed to resolve RLS error code description', {
+        code,
+        error: e,
+      })
+      return null
     }
   }
 

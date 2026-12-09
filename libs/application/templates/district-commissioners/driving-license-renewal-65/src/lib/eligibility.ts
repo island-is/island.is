@@ -19,19 +19,43 @@ interface CurrentLicense {
   remarks?: { code: string }[]
 }
 
+// RLS's answer to "may this person apply for the 65+ renewal"
+// (CanApplyForRenewal65Api).
+export interface RegistryCanApply {
+  result: boolean
+  errorCode: string | null
+  messageIs: string | null
+  messageEn: string | null
+}
+
 export interface ApplicantFacts {
   age: number
   hasFullBLicense: boolean
   hasExtendedCategory: boolean
   hasBlockingRemarks: boolean
+  registryAllowsRenewal: boolean
+  registryCanApply?: RegistryCanApply
 }
 
 export interface Eligibility {
   isOldEnough: boolean
   hasFullBLicense: boolean
   hasNoBlockingRemarks: boolean
+  registryAllowsRenewal: boolean
   isEligible: boolean
 }
+
+/** RLS's answer, or undefined when the lookup did not succeed. */
+export const getRegistryCanApply = (
+  externalData: ExternalData,
+): RegistryCanApply | undefined =>
+  getValueViaPath<string>(externalData, 'canApplyForRenewal65.status') ===
+  'success'
+    ? getValueViaPath<RegistryCanApply>(
+        externalData,
+        'canApplyForRenewal65.data',
+      )
+    : undefined
 
 // TEMPORARY: with fake data on, the age comes from the answers, since the
 // national registry lookup is not faked.
@@ -53,6 +77,7 @@ export const getApplicantFacts = (
     'currentLicense.data',
   )
   const categories = license?.categories ?? []
+  const registryCanApply = getRegistryCanApply(externalData)
 
   return {
     age:
@@ -72,6 +97,10 @@ export const getApplicantFacts = (
       license?.remarks?.some((remark) =>
         remarksCannotRenew65.includes(remark.code),
       ) ?? false,
+    // A missing answer (lookup failed, or a draft from before the check)
+    // does not pass: the applicant cannot be shown to be allowed.
+    registryAllowsRenewal: registryCanApply?.result === true,
+    registryCanApply,
   }
 }
 
@@ -86,7 +115,12 @@ export const getEligibility = (facts: ApplicantFacts): Eligibility => {
     isOldEnough,
     hasFullBLicense: facts.hasFullBLicense,
     hasNoBlockingRemarks,
-    isEligible: isOldEnough && facts.hasFullBLicense && hasNoBlockingRemarks,
+    registryAllowsRenewal: facts.registryAllowsRenewal,
+    isEligible:
+      isOldEnough &&
+      facts.hasFullBLicense &&
+      hasNoBlockingRemarks &&
+      facts.registryAllowsRenewal,
   }
 }
 
@@ -94,6 +128,33 @@ export const isEligible = (
   externalData: ExternalData,
   answers: FormValue = {},
 ) => getEligibility(getApplicantFacts(externalData, answers)).isEligible
+
+export interface CurrentRights {
+  general: string[]
+  extended: string[]
+}
+
+/**
+ * The categories on the current license, split into general (almenn) and
+ * extended (aukin) rights, each once and in the registry's order.
+ */
+export const getCurrentRights = (externalData: ExternalData): CurrentRights => {
+  const license = getValueViaPath<CurrentLicense>(
+    externalData,
+    'currentLicense.data',
+  )
+  const codes = [
+    ...new Set(
+      (license?.categories ?? [])
+        .map((category) => category.nr?.toUpperCase())
+        .filter((code): code is string => !!code),
+    ),
+  ]
+  return {
+    general: codes.filter((code) => !extendedLicenseCategories.includes(code)),
+    extended: codes.filter((code) => extendedLicenseCategories.includes(code)),
+  }
+}
 
 /** The current license has an extended category (aukin ökuréttindi). */
 export const hasExtendedRights = (

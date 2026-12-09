@@ -15,11 +15,20 @@ import { m } from '../../lib/messages'
 export interface Requirement {
   title: MessageDescriptor
   description: MessageDescriptor
+  descriptionValues?: Record<string, string>
+  // Text from an outside source (RLS) shown instead of `description`.
+  descriptionText?: string
   isMet: boolean
 }
 
 export const ReviewSection: FC<{ requirement: Requirement }> = ({
-  requirement: { title, description, isMet },
+  requirement: {
+    title,
+    description,
+    descriptionValues,
+    descriptionText,
+    isMet,
+  },
 }) => {
   const { formatMessage } = useLocale()
 
@@ -74,7 +83,7 @@ export const ReviewSection: FC<{ requirement: Requirement }> = ({
       </Box>
       <Box marginTop={[1, 0, 0]} paddingRight={[0, 1, 1]}>
         <Text marginTop={1} variant="default">
-          {formatMessage(description)}
+          {descriptionText ?? formatMessage(description, descriptionValues)}
         </Text>
       </Box>
     </Box>

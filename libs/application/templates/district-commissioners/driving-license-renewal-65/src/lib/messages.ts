@@ -133,6 +133,39 @@ export const m = defineMessages({
     defaultMessage: 'Ökuskírteinaskrá',
     description: 'Requirement card title: no blocking remarks',
   },
+  requirementRegistryTitle: {
+    id: 'dlr65.application:requirement.registryTitle',
+    defaultMessage: 'Heimild í ökuskírteinaskrá',
+    description:
+      'Requirement card title: the license registry allows the renewal',
+  },
+  requirementRegistry: {
+    id: 'dlr65.application:requirement.registry',
+    defaultMessage:
+      'Ökuskírteinaskrá heimilar endurnýjun ökuskírteinis 65 ára og eldri',
+    description: 'Requirement: the license registry allows the renewal',
+  },
+  requirementRegistryDenied: {
+    id: 'dlr65.application:requirement.registryDenied',
+    defaultMessage:
+      'Ökuskírteinaskrá heimilar ekki endurnýjun að svo stöddu (villukóði: {code}). Hafðu samband við sýslumann.',
+    description:
+      'Requirement not met: the license registry refused, and has no description for its error code',
+  },
+  requirementRegistryRefused: {
+    id: 'dlr65.application:requirement.registryRefused',
+    defaultMessage:
+      'Ökuskírteinaskrá heimilar ekki endurnýjun að svo stöddu. Hafðu samband við sýslumann.',
+    description:
+      'Requirement not met: the license registry refused without an error code',
+  },
+  requirementRegistryMissing: {
+    id: 'dlr65.application:requirement.registryMissing',
+    defaultMessage:
+      'Ekki fékkst svar úr ökuskírteinaskrá um hvort endurnýja megi. Reyndu aftur síðar.',
+    description:
+      'Requirement not met: no answer from the license registry check',
+  },
   requirementLookupComplete: {
     id: 'dlr65.application:requirement.lookupComplete',
     defaultMessage: 'Uppfletting í lagi',
@@ -256,6 +289,19 @@ export const m = defineMessages({
     defaultMessage:
       'Til að endurnýja aukin ökuréttindi þarftu að skila læknisvottorði með umsókninni. Ef þú endurnýjar aðeins almenn ökuréttindi falla aukin ökuréttindi á fyrra skírteini niður.',
     description: 'Renewal type screen: explains the choice of rights above it',
+  },
+  renewalTypeCurrentRights: {
+    id: 'dlr65.application:renewalType.currentRights',
+    defaultMessage: 'Núverandi ökuréttindi þín',
+    description:
+      'Renewal type screen: heading above the current license categories',
+  },
+  renewalTypeCurrentRightsList: {
+    id: 'dlr65.application:renewalType.currentRightsList',
+    defaultMessage:
+      'Þú ert með almenn ökuréttindi ({general}) og aukin ökuréttindi ({extended}).',
+    description:
+      'Renewal type screen: the current general and extended license categories',
   },
   renewalTypeQuestion: {
     id: 'dlr65.application:renewalType.question',

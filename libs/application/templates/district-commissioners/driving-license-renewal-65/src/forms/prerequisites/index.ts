@@ -12,6 +12,7 @@ import { DefaultEvents, Form, FormModes } from '@island.is/application/types'
 import { DistrictCommissionersLogo } from '@island.is/application/assets/institution-logos'
 import {
   CurrentLicenseApi,
+  CanApplyForRenewal65Api,
   JurisdictionApi,
   NationalRegistryV3UserApi,
   QualityPhotoAndSignatureApi,
@@ -61,6 +62,9 @@ const getExternalDataSubSection = (skipUserProfile: boolean) =>
             title: m.licenseRegistryTitle,
             subTitle: m.licenseRegistrySubTitle,
           }),
+          // RLS's own "may apply for the 65+ renewal" check; its answer is a
+          // card on the eligibility screen.
+          buildDataProviderItem({ provider: CanApplyForRenewal65Api }),
           buildDataProviderItem({ provider: AllPhotosFromThjodskraApi }),
           buildDataProviderItem({ provider: QualityPhotoAndSignatureApi }),
           buildDataProviderItem({ provider: JurisdictionApi }),

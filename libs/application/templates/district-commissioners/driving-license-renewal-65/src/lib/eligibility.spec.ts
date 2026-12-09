@@ -1,15 +1,23 @@
 import { ExternalData } from '@island.is/application/types'
 import {
   getApplicantFacts,
+  getCurrentRights,
   getEligibility,
   hasExtendedRights,
   isEligible,
+  RegistryCanApply,
 } from './eligibility'
 
 const externalData = ({
   age = 70,
   categories = [{ nr: 'B', validToCode: 9 }],
   remarks = [] as { code: string }[],
+  canApply = {
+    result: true,
+    errorCode: null,
+    messageIs: null,
+    messageEn: null,
+  } as RegistryCanApply | null,
 } = {}): ExternalData =>
   ({
     nationalRegistry: { data: { age }, date: new Date(), status: 'success' },
@@ -18,6 +26,13 @@ const externalData = ({
       date: new Date(),
       status: 'success',
     },
+    ...(canApply && {
+      canApplyForRenewal65: {
+        data: canApply,
+        date: new Date(),
+        status: 'success',
+      },
+    }),
   } as ExternalData)
 
 describe('eligibility', () => {
@@ -33,6 +48,34 @@ describe('eligibility', () => {
     const result = getEligibility(getApplicantFacts(externalData({ age: 64 })))
     expect(result.isOldEnough).toBe(false)
     expect(result.isEligible).toBe(false)
+  })
+
+  it('rejects when RLS refuses the renewal', () => {
+    const data = externalData({
+      canApply: {
+        result: false,
+        errorCode: 'HAS_DEPRIVATION',
+        messageIs: 'Svipting',
+        messageEn: 'Deprivation',
+      },
+    })
+    const result = getEligibility(getApplicantFacts(data))
+    expect(result.registryAllowsRenewal).toBe(false)
+    expect(result.isEligible).toBe(false)
+  })
+
+  it('rejects when the RLS check is missing or failed', () => {
+    expect(isEligible(externalData({ canApply: null }))).toBe(false)
+    const failed = {
+      ...externalData({ canApply: null }),
+      canApplyForRenewal65: {
+        data: {},
+        date: new Date(),
+        status: 'failure',
+        reason: 'down',
+      },
+    } as ExternalData
+    expect(isEligible(failed)).toBe(false)
   })
 
   it('rejects when registry data is missing', () => {
@@ -91,5 +134,31 @@ describe('eligibility', () => {
 
   it('ignores other remarks', () => {
     expect(isEligible(externalData({ remarks: [{ code: '01' }] }))).toBe(true)
+  })
+})
+
+describe('getCurrentRights', () => {
+  it('splits general and extended categories, once each, in order', () => {
+    const data = externalData({
+      categories: [
+        { nr: 'B', validToCode: 9 },
+        { nr: 'C1', validToCode: 9 },
+        { nr: 'AM', validToCode: 9 },
+        { nr: 'c', validToCode: 9 },
+        { nr: 'B', validToCode: 9 },
+        { nr: null as unknown as string, validToCode: 9 },
+      ],
+    })
+    expect(getCurrentRights(data)).toEqual({
+      general: ['B', 'AM'],
+      extended: ['C1', 'C'],
+    })
+  })
+
+  it('is empty without registry data', () => {
+    expect(getCurrentRights({} as ExternalData)).toEqual({
+      general: [],
+      extended: [],
+    })
   })
 })

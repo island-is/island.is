@@ -22,6 +22,16 @@ const externalData = (age = 70, extendedRights = false): ExternalData =>
       date: new Date(),
       status: 'success',
     },
+    canApplyForRenewal65: {
+      data: {
+        result: true,
+        errorCode: null,
+        messageIs: null,
+        messageEn: null,
+      },
+      date: new Date(),
+      status: 'success',
+    },
     allPhotosFromThjodskra: {
       data: {
         images: [

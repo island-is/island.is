@@ -11,6 +11,7 @@ export {
   NationalRegistryV3UserApi,
   UserProfileApi,
   CurrentLicenseApi,
+  CanApplyForRenewal65Api,
   QualityPhotoAndSignatureApi,
   AllPhotosFromThjodskraApi,
   JurisdictionApi,

@@ -27,6 +27,15 @@ export const CurrentLicenseApi = defineTemplateApi<CurrentLicenseParameters>({
   namespace,
 })
 
+// Asks the license registry (RLS) whether the applicant may apply for the
+// 65+ renewal. Stored at `canApplyForRenewal65`: `result`, and when RLS says
+// no, its `errorCode` and RLS's own description of it (`messageIs`,
+// `messageEn`).
+export const CanApplyForRenewal65Api = defineTemplateApi({
+  action: 'canApplyForRenewal65',
+  namespace,
+})
+
 export const QualityPhotoApi = defineTemplateApi({
   action: 'qualityPhoto',
   namespace,
