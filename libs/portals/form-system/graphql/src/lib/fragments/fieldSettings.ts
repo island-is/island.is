@@ -5,6 +5,7 @@ import { ListItemFragment } from './listItem'
 export const FieldSettingsFragment = gql`
   fragment FieldSettings on FormSystemFieldSettings {
     shouldPopulate
+    isReadonly
     inputFieldIds
     minValue
     maxValue

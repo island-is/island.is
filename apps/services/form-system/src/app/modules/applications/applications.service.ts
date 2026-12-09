@@ -22,6 +22,7 @@ import {
   hasVehicleValue,
   isRealEstateField,
   isVehicleField,
+  supportsMultisetPopulation,
   supportsPopulation,
   usesTransientPopulationOptions,
 } from '@island.is/form-system/shared'
@@ -1915,7 +1916,9 @@ export class ApplicationsService {
       field.isHidden ||
       !field.fieldSettings?.shouldPopulate ||
       !supportsPopulation(field) ||
-      (screen.isMulti && field.isPartOfMultiset)
+      (screen.isMulti &&
+        field.isPartOfMultiset &&
+        !supportsMultisetPopulation(field))
     ) {
       throw new BadRequestException('Field is not available for POPULATE')
     }
@@ -2005,36 +2008,42 @@ export class ApplicationsService {
       const population = await fetchPopulation()
       if (!('items' in population)) return population
       const answer = field.values?.[0]
-      const values = answer
-        ? [answer]
-        : await this.sequelize.transaction(async (transaction) => {
-            const draft = await this.applicationModel.findByPk(application.id, {
-              transaction,
-              lock: transaction.LOCK.UPDATE,
-            })
-            if (
-              !draft ||
-              draft.pruned ||
-              draft.status !== ApplicationStatus.DRAFT
-            ) {
-              throw new ConflictException('Application is no longer a draft')
-            }
-            const where = { applicationId: application.id, fieldId: field.id }
-            const rows = await this.valueModel.findAll({ where, transaction })
-            const existing = rows[0]
-            const row =
-              existing ??
-              (await this.valueModel.create(
-                {
-                  ...where,
-                  fieldType: field.fieldType,
-                  order: 0,
-                  json: {},
-                } as Value,
-                { transaction },
-              ))
-            return [{ id: row.id, order: row.order, json: row.json }]
+      const existingValues =
+        screen.isMulti && field.isPartOfMultiset
+          ? field.values ?? []
+          : answer
+          ? [answer]
+          : undefined
+      const values =
+        existingValues ??
+        (await this.sequelize.transaction(async (transaction) => {
+          const draft = await this.applicationModel.findByPk(application.id, {
+            transaction,
+            lock: transaction.LOCK.UPDATE,
           })
+          if (
+            !draft ||
+            draft.pruned ||
+            draft.status !== ApplicationStatus.DRAFT
+          ) {
+            throw new ConflictException('Application is no longer a draft')
+          }
+          const where = { applicationId: application.id, fieldId: field.id }
+          const rows = await this.valueModel.findAll({ where, transaction })
+          const existing = rows[0]
+          const row =
+            existing ??
+            (await this.valueModel.create(
+              {
+                ...where,
+                fieldType: field.fieldType,
+                order: 0,
+                json: {},
+              } as Value,
+              { transaction },
+            ))
+          return [{ id: row.id, order: row.order, json: row.json }]
+        }))
       return {
         operationSuccessful: true,
         screen: { ...screen, fields: [{ ...field, values }] },

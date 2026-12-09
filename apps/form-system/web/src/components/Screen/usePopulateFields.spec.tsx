@@ -125,6 +125,37 @@ const visit = (index: number) => {
   }
 }
 
+it.each([FieldTypesEnum.DROPDOWN_LIST, FieldTypesEnum.RADIO_BUTTONS])(
+  'loads options once for repeated %s without replacing its row answers',
+  async (fieldType) => {
+    const field = {
+      ...dropdown,
+      fieldType,
+      isPartOfMultiset: true,
+      values: [
+        { id: 'answer', json: { value: 'first-row' } },
+        { id: 'second-answer', json: { value: 'second-row' } },
+      ],
+    }
+    const target = {
+      ...mockState.screens[1],
+      isMulti: true,
+      fields: [field],
+    }
+    mockState.sections[1].screens = [target]
+    visit(1)
+
+    const { result } = renderHook(() => usePopulateFields([field]))
+
+    await waitFor(() => expect(result.current.statusFor(field)).toBe('done'))
+    expect(mockNotify).toHaveBeenCalledTimes(1)
+    expect(mockState.populatedOptions?.[field.id]).toEqual(initialOptions)
+    expect(mockState.currentScreen?.data?.fields?.[0]?.values).toEqual(
+      field.values,
+    )
+  },
+)
+
 it.each(
   [
     {

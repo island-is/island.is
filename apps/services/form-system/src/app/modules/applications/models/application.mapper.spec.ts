@@ -369,13 +369,21 @@ describe('ApplicationMapper application JSON', () => {
   })
 
   it.each([
-    ['zendesk', false, false, false],
-    ['/service', true, true, false],
-    ['/service', true, false, true],
-    ['/service', false, true, true],
+    [FieldTypesEnum.RADIO_BUTTONS, 'zendesk', true, true, false],
+    [FieldTypesEnum.RADIO_BUTTONS, '/service', true, true, true],
+    [FieldTypesEnum.DROPDOWN_LIST, '/service', true, true, true],
+    [FieldTypesEnum.TEXTBOX, '/service', true, true, false],
+    [FieldTypesEnum.RADIO_BUTTONS, '/service', true, false, true],
+    [FieldTypesEnum.RADIO_BUTTONS, '/service', false, true, true],
   ] as const)(
-    'maps effective population mode for %s, multi=%s, multiset=%s',
-    (submissionServiceUrl, isMulti, isPartOfMultiset, shouldPopulate) => {
+    'maps effective population mode for %s on %s, multi=%s, multiset=%s',
+    (
+      fieldType,
+      submissionServiceUrl,
+      isMulti,
+      isPartOfMultiset,
+      shouldPopulate,
+    ) => {
       const fieldSettings = {
         shouldPopulate: true,
         inputFieldIds: ['connected'],
@@ -400,7 +408,7 @@ describe('ApplicationMapper application JSON', () => {
                 fields: [
                   {
                     id: 'radio',
-                    fieldType: FieldTypesEnum.RADIO_BUTTONS,
+                    fieldType,
                     fieldSettings,
                     isPartOfMultiset,
                     values,
