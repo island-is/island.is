@@ -581,4 +581,9 @@ export const institutionMapper = {
     slug: InstitutionTypes.FJARSKIPTASTOFA,
     contentfulId: InstitutionContentfulIds.FJARSKIPTASTOFA,
   },
+  [ApplicationTypes.OVERNIGHT_STAYS_REGISTRATION]: {
+    nationalId: InstitutionNationalIds.SYSLUMENN,
+    slug: InstitutionTypes.SYSLUMENN,
+    contentfulId: InstitutionContentfulIds.SYSLUMENN,
+  },
 }

@@ -11,6 +11,12 @@ import { ScreenDto } from '../../../screens/models/dto/screen.dto'
 import { ApplicationJsonFieldDto } from './application.json.dto'
 
 export class NotificationDto {
+  @IsOptional()
+  @IsString()
+  @Expose()
+  @ApiPropertyOptional({ type: String })
+  fieldId?: string
+
   @IsString()
   @Type(() => String)
   @Expose()

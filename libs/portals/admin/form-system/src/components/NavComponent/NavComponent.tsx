@@ -6,12 +6,14 @@ import {
   FormSystemSection,
 } from '@island.is/api/schema'
 import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/enums'
+import { getEarlierScreens } from '@island.is/form-system/shared'
 import { Box, Checkbox, Icon, Text } from '@island.is/island-ui/core'
 import cn from 'classnames'
 import { MouseEvent, useContext } from 'react'
 import HtmlParser from 'react-html-parser'
 import sanitizeHtml from 'sanitize-html'
 import { ControlContext } from '../../context/ControlContext'
+import { partiesStep } from '../../lib/utils/customSections'
 import { ItemType, NavbarSelectStatus } from '../../lib/utils/interfaces'
 import { NavButtons } from './components/NavButtons'
 import * as styles from './NavComponent.css'
@@ -22,6 +24,7 @@ type Props = {
   active: boolean
   index?: number
   selectable?: boolean
+  pinned?: boolean
   stylePaymentFieldAsSection?: boolean
   focusComponent?(type: ItemType, id: UniqueIdentifier): void
 }
@@ -32,6 +35,7 @@ export const NavComponent = ({
   active,
   index,
   selectable,
+  pinned = false,
   stylePaymentFieldAsSection = false,
   focusComponent,
 }: Props) => {
@@ -44,12 +48,20 @@ export const NavComponent = ({
     inListBuilder,
     openComponents,
     setOpenComponents,
+    applicantDependencyParent,
+    selectedApplicantDependencyParent,
   } = useContext(ControlContext)
   const { activeItem, activeListItem, form, isReadOnly } = control
+  const applicantIndicatorParent =
+    activeItem?.type === 'Section' && activeItem.data?.id === partiesStep.id
+      ? selectedApplicantDependencyParent
+      : undefined
   const activeGuid =
-    selectStatus === NavbarSelectStatus.LIST_ITEM
+    applicantDependencyParent ??
+    applicantIndicatorParent ??
+    (selectStatus === NavbarSelectStatus.LIST_ITEM
       ? activeListItem?.id ?? ''
-      : activeItem?.data?.id ?? ''
+      : activeItem?.data?.id ?? '')
   const field = data as FormSystemField
   const name =
     type === 'Field' &&
@@ -62,9 +74,34 @@ export const NavComponent = ({
           }),
         ).join('')
       : data.name?.is ?? ''
-  const selectingIsOff = selectStatus === NavbarSelectStatus.OFF
+  const selectingIsOff =
+    !applicantDependencyParent && selectStatus === NavbarSelectStatus.OFF
   const selectingSumFields = selectStatus === NavbarSelectStatus.SUM_FIELDS
+  const selectingRequestFields =
+    selectStatus === NavbarSelectStatus.REQUEST_FIELDS
   const currentField = activeItem?.data as FormSystemField | undefined
+  const currentScreen = activeItem?.data as FormSystemScreen | undefined
+  const inputFieldIds =
+    activeItem?.type === 'Field'
+      ? currentField?.fieldSettings?.inputFieldIds ?? []
+      : currentScreen?.inputFieldIds ?? []
+  const isSelectedRequestField =
+    type === 'Field' &&
+    inputFieldIds.includes(data.id) &&
+    (activeItem?.type === 'Field'
+      ? currentField?.fieldSettings?.shouldPopulate
+      : currentScreen?.shouldValidate) &&
+    getEarlierScreens(
+      activeItem?.type === 'Field'
+        ? currentField?.screenId ?? ''
+        : currentScreen?.id ?? '',
+      form.screens?.filter(
+        (screen): screen is FormSystemScreen => screen != null,
+      ) ?? [],
+      form.sections?.filter(
+        (section): section is FormSystemSection => section != null,
+      ) ?? [],
+    ).some((screen) => screen.id === field.screenId)
   const fieldsToSum = currentField?.fieldSettings?.fieldsToSum ?? []
   const isSelectedSumField =
     activeItem?.type === 'Field' &&
@@ -80,10 +117,14 @@ export const NavComponent = ({
     isPaymentField && stylePaymentFieldAsSection
 
   const isSectionOrScreen = type === 'Section' || type === 'Screen'
+  const isPartiesSection =
+    type === 'Section' &&
+    (data as FormSystemSection).sectionType === SectionTypes.PARTIES
 
   const isSectionWithoutChevron =
-    type === 'Section' &&
-    ((data as FormSystemSection).sectionType === SectionTypes.PARTIES ||
+    isPartiesSection ||
+    (!selectingRequestFields &&
+      type === 'Section' &&
       (data as FormSystemSection).sectionType === SectionTypes.PAYMENT)
 
   const hasChildren =
@@ -197,8 +238,13 @@ export const NavComponent = ({
   }
 
   const showCheckbox = (): boolean =>
+    !isPartiesSection &&
+    !selectingRequestFields &&
     !selectingSumFields &&
-    (connected() || listIsConnected() || isSelectedSumField) &&
+    (connected() ||
+      listIsConnected() ||
+      isSelectedSumField ||
+      !!isSelectedRequestField) &&
     !selectable &&
     !inListBuilder
 
@@ -226,12 +272,12 @@ export const NavComponent = ({
       type: type,
       data,
     },
-    disabled: isReadOnly,
+    disabled: isReadOnly || pinned,
   })
 
-  const sortableRef = isReadOnly ? undefined : setNodeRef
-  const sortableAttributes = isReadOnly ? undefined : attributes
-  const sortableListeners = isReadOnly ? undefined : listeners
+  const sortableRef = isReadOnly || pinned ? undefined : setNodeRef
+  const sortableAttributes = isReadOnly || pinned ? undefined : attributes
+  const sortableListeners = isReadOnly || pinned ? undefined : listeners
 
   if (isDragging) {
     return (
@@ -289,6 +335,19 @@ export const NavComponent = ({
           !focusComponent,
       })}
       onClick={handleComponentClick}
+      role={pinned ? 'button' : undefined}
+      tabIndex={pinned ? 0 : undefined}
+      aria-current={pinned && active ? true : undefined}
+      onKeyDown={
+        pinned
+          ? (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                handleComponentClick()
+              }
+            }
+          : undefined
+      }
       ref={sortableRef}
     >
       {active ? (
@@ -304,7 +363,7 @@ export const NavComponent = ({
             {...sortableListeners}
             {...sortableAttributes}
           >
-            {focusComponent ? index : ''}
+            {index}
             {renderChevron()}
           </Box>
           <Box
@@ -389,22 +448,64 @@ export const NavComponent = ({
             ) &&
               selectingIsOff && <NavButtons id={data.id} type={type} />}
           </Box>
-          {selectable && (
+          {selectable && !isPartiesSection && (
             <Box
               className={cn(styles.selectableComponent)}
               marginLeft="auto"
               onClick={(event) => event.stopPropagation()}
             >
               <Checkbox
-                name={selectingSumFields ? `fieldsToSum-${data.id}` : undefined}
-                ariaLabel={selectingSumFields ? name : undefined}
+                name={
+                  selectingRequestFields
+                    ? `inputFieldIds-${data.id}`
+                    : selectingSumFields
+                    ? `fieldsToSum-${data.id}`
+                    : undefined
+                }
+                ariaLabel={
+                  selectingRequestFields ||
+                  selectingSumFields ||
+                  applicantDependencyParent
+                    ? name
+                    : undefined
+                }
                 checked={
-                  selectingSumFields
+                  selectingRequestFields
+                    ? inputFieldIds.includes(data.id)
+                    : selectingSumFields
                     ? fieldsToSum.includes(data.id)
                     : connected()
                 }
                 disabled={isReadOnly}
                 onChange={() => {
+                  if (selectingRequestFields) {
+                    const value = inputFieldIds.includes(data.id)
+                      ? inputFieldIds.filter((id) => id !== data.id)
+                      : [...inputFieldIds, data.id]
+                    if (activeItem.type === 'Field') {
+                      controlDispatch({
+                        type: 'SET_ANY_FIELD_SETTING',
+                        payload: {
+                          property: 'inputFieldIds',
+                          value,
+                          update: updateActiveItem,
+                        },
+                      })
+                    } else {
+                      controlDispatch({
+                        type: 'SET_SCREEN_INPUT_FIELD_IDS',
+                        payload: { value },
+                      })
+                      updateActiveItem({
+                        ...activeItem,
+                        data: {
+                          ...(activeItem.data as FormSystemScreen),
+                          inputFieldIds: value,
+                        },
+                      })
+                    }
+                    return
+                  }
                   if (selectingSumFields) {
                     controlDispatch({
                       type: 'SET_ANY_FIELD_SETTING',
@@ -438,7 +539,13 @@ export const NavComponent = ({
             >
               <Checkbox
                 name={isSelectedSumField ? `fieldsToSum-${data.id}` : undefined}
-                ariaLabel={isSelectedSumField ? name : undefined}
+                ariaLabel={
+                  isSelectedRequestField ||
+                  isSelectedSumField ||
+                  applicantIndicatorParent
+                    ? name
+                    : undefined
+                }
                 checked={true}
                 disabled={true}
               />

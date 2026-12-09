@@ -1,5 +1,10 @@
-import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/shared'
+import {
+  FamilyTypes,
+  FieldTypesEnum,
+  SectionTypes,
+} from '@island.is/form-system/shared'
 import PDFDocument from 'pdfkit'
+import { logger } from '@island.is/logging'
 import { ApplicationDto } from '../app/modules/applications/models/dto/application.dto'
 import { buildApplicationPdf } from './applicationPdf'
 import { FieldDto } from '../app/modules/fields/models/dto/field.dto'
@@ -17,6 +22,286 @@ describe('buildApplicationPdf layout', () => {
         screens: [Object.assign(new ScreenDto(), { fields })],
       }),
     ],
+  })
+
+  it.each(['is', 'en'] as const)(
+    'renders each populated checkbox and file using its metadata label in %s',
+    async (locale) => {
+      const text = jest.spyOn(PDFDocument.prototype, 'text')
+      const checkboxLabels = [
+        { is: 'Fyrsta samþykki', en: 'First consent' },
+        { is: 'Annað samþykki', en: 'Second consent' },
+      ]
+      const fileLabels = [
+        { is: 'Skilríki', en: 'Proof of identity' },
+        { is: 'Fylgiskjal', en: 'Supporting document' },
+      ]
+      const subLabel = { is: 'Lýsing', en: 'Description' }
+      await buildApplicationPdf(
+        applicationWithFields([
+          Object.assign(new FieldDto(), {
+            name: { is: 'Generic checkboxes', en: 'Generic checkboxes' },
+            fieldType: FieldTypesEnum.CHECKBOX,
+            values: checkboxLabels.map((label, order) => ({
+              json: {
+                checkboxValue: order === 0,
+                value: `checkbox-id-${order}`,
+              },
+              displayMetadata: { label, subLabel },
+            })),
+          }),
+          Object.assign(new FieldDto(), {
+            name: { is: 'Generic files', en: 'Generic files' },
+            fieldType: FieldTypesEnum.FILE,
+            values: fileLabels.map((label, order) => ({
+              json: {
+                value: `slot-id-${order}`,
+                s3Key: [`application/${order}_document-${order}.pdf`],
+              },
+              displayMetadata: { label },
+            })),
+          }),
+        ]),
+        locale,
+      )
+      const content = text.mock.calls.map(([value]) => value)
+      expect(content).toEqual(
+        expect.arrayContaining([
+          ...checkboxLabels.map(
+            (label) => `${label[locale]}\n${subLabel[locale]}`,
+          ),
+          ...fileLabels.map((label) => label[locale]),
+          locale === 'is' ? 'Hakað við' : 'checked',
+          locale === 'is' ? 'Ekki hakað við' : 'Not checked',
+          'document-0.pdf',
+          'document-1.pdf',
+        ]),
+      )
+      expect(content.join('\n')).not.toContain('checkbox-id-')
+      expect(content.join('\n')).not.toContain('slot-id-')
+      expect(content).not.toContain('Generic checkboxes')
+      expect(content).not.toContain('Generic files')
+    },
+  )
+
+  it.each([
+    {
+      locale: 'is',
+      label: { is: '  ', en: ' English label ' },
+      expected: 'English label',
+    },
+    {
+      locale: 'en',
+      label: { is: ' Icelandic label ', en: '  ' },
+      expected: 'Icelandic label',
+    },
+  ] as const)(
+    'falls back from whitespace-only metadata translations in $locale',
+    async ({ locale, label, expected }) => {
+      const text = jest.spyOn(PDFDocument.prototype, 'text')
+      await buildApplicationPdf(
+        applicationWithFields([
+          Object.assign(new FieldDto(), {
+            name: { is: 'Configured label', en: 'Configured label' },
+            fieldType: FieldTypesEnum.CHECKBOX,
+            values: [
+              { json: { checkboxValue: true }, displayMetadata: { label } },
+            ],
+          }),
+        ]),
+        locale,
+      )
+      expect(text.mock.calls.map(([value]) => value)).toContain(expected)
+    },
+  )
+
+  it.each([
+    { locale: 'is', decimal: '3,14', precise: '1.234,56789' },
+    { locale: 'en', decimal: '3.14', precise: '1,234.56789' },
+  ] as const)(
+    'formats number answers for $locale without rounding off decimals',
+    async ({ locale, decimal, precise }) => {
+      const text = jest.spyOn(PDFDocument.prototype, 'text')
+      await buildApplicationPdf(
+        applicationWithFields(
+          [3.14, 1234.56789].map((number) =>
+            Object.assign(new FieldDto(), {
+              name: { is: 'Tala', en: 'Number' },
+              fieldType: FieldTypesEnum.NUMBERBOX,
+              values: [{ json: { number } }],
+            }),
+          ),
+        ),
+        locale,
+      )
+
+      expect(text.mock.calls.map(([value]) => value)).toEqual(
+        expect.arrayContaining([decimal, precise]),
+      )
+    },
+  )
+
+  it.each([1, 2])(
+    'renders %s multiset groups in summary order with one number per group',
+    async (itemCount) => {
+      const text = jest.spyOn(PDFDocument.prototype, 'text')
+      const field = (name: string, values: string[], repeated = false) =>
+        Object.assign(new FieldDto(), {
+          id: name,
+          name: { is: name },
+          fieldType: FieldTypesEnum.TEXTBOX,
+          isPartOfMultiset: repeated,
+          values: values.map((text) => ({ json: { text } })),
+        })
+      const firstAnswers = Array.from(
+        { length: itemCount },
+        (_, index) => `First answer ${index + 1}`,
+      )
+      const secondAnswers = Array.from(
+        { length: itemCount },
+        (_, index) => `Second answer ${index + 1}`,
+      )
+      const application = applicationWithFields([
+        Object.assign(new FieldDto(), {
+          fieldType: FieldTypesEnum.MESSAGE,
+          isPartOfMultiset: true,
+          informationText: { is: 'Original message content' },
+          values: Array.from({ length: 3 }, () => ({ json: {} })),
+        }),
+        field('Before', ['Before answer']),
+        field('First field', firstAnswers, true),
+        field('Standalone field', ['Only once']),
+        field('Second field', secondAnswers, true),
+        field('After', ['After answer']),
+      ])
+      const screen = application.sections?.[0]?.screens?.[0]
+      if (!screen) throw new Error('Missing screen fixture')
+      screen.isMulti = true
+
+      await buildApplicationPdf(application)
+
+      const expected = [
+        'Before',
+        'Before answer',
+        ...firstAnswers.flatMap((answer, index) => [
+          ...(itemCount > 1 ? [`${index + 1}.`] : []),
+          'First field',
+          answer,
+          'Second field',
+          secondAnswers[index],
+        ]),
+        'Standalone field',
+        'Only once',
+        'After',
+        'After answer',
+      ]
+      const relevant = new Set(expected)
+      expect(
+        text.mock.calls
+          .map(([value]) => value)
+          .filter(
+            (value) =>
+              typeof value === 'string' &&
+              (relevant.has(value) || /^\d+\.\s*$/.test(value)),
+          ),
+      ).toEqual(expected)
+      expect(
+        text.mock.calls.filter(
+          ([value]) => value === 'Original message content',
+        ),
+      ).toHaveLength(1)
+      expect(text.mock.calls.map(([value]) => value)).not.toContain('1. ')
+    },
+  )
+
+  it('omits hidden dependent multiset answers from the PDF', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    const application = applicationWithFields([
+      Object.assign(new FieldDto(), {
+        id: 'parent',
+        fieldType: FieldTypesEnum.CHECKBOX,
+        isPartOfMultiset: true,
+        values: [
+          { json: { checkboxValue: false } },
+          { json: { checkboxValue: true } },
+        ],
+      }),
+      Object.assign(new FieldDto(), {
+        id: 'child',
+        name: { is: 'Answers' },
+        fieldType: FieldTypesEnum.TEXTBOX,
+        isPartOfMultiset: true,
+        values: [
+          { json: { text: 'Hidden answer' } },
+          { json: { text: 'Visible answer' } },
+        ],
+      }),
+    ])
+    const screen = application.sections?.[0]?.screens?.[0]
+    if (!screen) throw new Error('Missing screen fixture')
+    screen.isMulti = true
+    application.dependencies = [
+      { parentProp: 'parent', childProps: ['child'], isSelected: true },
+    ]
+
+    await buildApplicationPdf(application)
+    const content = text.mock.calls.map(([value]) => value)
+    expect(content).toContain('Visible answer')
+    expect(content).not.toContain('Hidden answer')
+  })
+
+  it.each([FieldTypesEnum.FAMILY, FieldTypesEnum.CHILD])(
+    'separates children with a blank line and no numbering for %s fields',
+    async (fieldType) => {
+      const text = jest.spyOn(PDFDocument.prototype, 'text')
+      const height = jest.spyOn(PDFDocument.prototype, 'heightOfString')
+      await buildApplicationPdf(
+        applicationWithFields([
+          Object.assign(new FieldDto(), {
+            name: { is: 'Children' },
+            fieldType,
+            fieldSettings: { familyType: FamilyTypes.CHILD },
+            values: [
+              { json: {} },
+              { json: { name: 'First child', nationalId: '0101232989' } },
+              { json: {} },
+              { json: { name: 'Second child', nationalId: '0101212989' } },
+              { json: {} },
+            ],
+          }),
+        ]),
+      )
+
+      const expected =
+        'Nafn: First child\nKennitala: 0101232989\n\nNafn: Second child\nKennitala: 0101212989'
+      expect(text.mock.calls.map(([value]) => value)).toContain(expected)
+      expect(height.mock.calls.map(([value]) => value)).toContain(expected)
+      expect(
+        text.mock.calls.some(
+          ([value]) => typeof value === 'string' && /^\d+\. /.test(value),
+        ),
+      ).toBe(false)
+    },
+  )
+
+  it('keeps numbering for repeated values in other fields', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    await buildApplicationPdf(
+      applicationWithFields([
+        Object.assign(new FieldDto(), {
+          name: { is: 'Answers' },
+          fieldType: FieldTypesEnum.TEXTBOX,
+          values: [
+            { json: { text: 'First answer' } },
+            { json: { text: 'Second answer' } },
+          ],
+        }),
+      ]),
+    )
+
+    expect(text.mock.calls.map(([value]) => value)).toEqual(
+      expect.arrayContaining(['1. ', 'First answer', '2. ', 'Second answer']),
+    )
   })
 
   it.each(['', ' \n ', undefined])(
@@ -74,6 +359,181 @@ describe('buildApplicationPdf layout', () => {
       expect(height.mock.calls.map(([value]) => value)).toContain(expected)
       expect(text.mock.calls.map(([value]) => value)).not.toContain(markup)
       expect(height.mock.calls.map(([value]) => value)).not.toContain(markup)
+    },
+  )
+
+  it.each([
+    { fieldType: FieldTypesEnum.TEXTBOX, expectedGap: 8 },
+    { fieldType: FieldTypesEnum.MESSAGE, expectedGap: 14 },
+  ])(
+    'uses a $expectedGap-point gap below $fieldType information text',
+    async ({ fieldType, expectedGap }) => {
+      const information = 'First information line\nSecond information line'
+      const originalText = PDFDocument.prototype.text
+      let informationBottom: number | undefined
+      jest
+        .spyOn(PDFDocument.prototype, 'text')
+        .mockImplementation(function (this: PDFKit.PDFDocument, ...args) {
+          const result = originalText.apply(this, args)
+          if (args[0] === information) informationBottom = this.y
+          return result
+        })
+      const roundedRect = jest.spyOn(PDFDocument.prototype, 'roundedRect')
+      const answer = Object.assign(new FieldDto(), {
+        name: { is: 'Answer' },
+        fieldType: FieldTypesEnum.TEXTBOX,
+        values: [{ json: { text: 'Saved answer' } }],
+      })
+      await buildApplicationPdf(
+        applicationWithFields(
+          fieldType === FieldTypesEnum.MESSAGE
+            ? [
+                Object.assign(new FieldDto(), {
+                  name: { is: 'Message' },
+                  fieldType,
+                  informationText: { is: information },
+                }),
+                answer,
+              ]
+            : [
+                Object.assign(answer, {
+                  informationText: { is: information },
+                }),
+              ],
+        ),
+      )
+      if (informationBottom === undefined) {
+        throw new Error('Missing information text in generated PDF')
+      }
+      const bottom = informationBottom
+      const answerBox = roundedRect.mock.calls.find(
+        ([, top]) => typeof top === 'number' && top >= bottom,
+      )
+      expect(answerBox?.[1]).toBeCloseTo(bottom + expectedGap)
+    },
+  )
+
+  it.each([
+    { locale: 'is', url: 'https://example.org/info', label: 'Lesa meira' },
+    { locale: 'en', url: 'example.org/info', label: 'Read more' },
+    { locale: 'en', url: 'http://example.org/info', label: 'Read more' },
+  ] as const)(
+    'renders a clickable message link with the custom $locale label for $url',
+    async ({ locale, url, label }) => {
+      const text = jest.spyOn(PDFDocument.prototype, 'text')
+      const height = jest.spyOn(PDFDocument.prototype, 'heightOfString')
+      const pdf = await buildApplicationPdf(
+        applicationWithFields([
+          Object.assign(new FieldDto(), {
+            name: { is: 'Message', en: 'Message' },
+            fieldType: FieldTypesEnum.MESSAGE,
+            informationText: { is: 'Message body', en: 'Message body' },
+            fieldSettings: {
+              hasLink: true,
+              url,
+              buttonText: { is: 'Lesa meira', en: 'Read more' },
+            },
+          }),
+        ]),
+        locale,
+      )
+      expect(text).toHaveBeenCalledWith(
+        label,
+        expect.any(Number),
+        expect.any(Number),
+        expect.objectContaining({
+          link: 'https://example.org/info',
+          underline: true,
+        }),
+      )
+      expect(height).toHaveBeenCalledWith(
+        label,
+        expect.objectContaining({ width: expect.any(Number) }),
+      )
+      const content = text.mock.calls.map(([value]) => value)
+      expect(content.filter((value) => value === 'Message body')).toHaveLength(
+        1,
+      )
+      expect(content.indexOf(label)).toBeGreaterThan(
+        content.indexOf('Message body'),
+      )
+      expect(pdf.toString('latin1')).toContain('/Subtype /Link')
+      expect(pdf.toString('latin1')).toContain(
+        '/URI (https://example.org/info)',
+      )
+    },
+  )
+
+  it.each([
+    { fieldType: FieldTypesEnum.MESSAGE, hasLink: false },
+    { fieldType: FieldTypesEnum.MESSAGE, hasLink: undefined },
+    { fieldType: FieldTypesEnum.TEXTBOX, hasLink: true },
+  ])(
+    'does not render links for $fieldType with hasLink=$hasLink',
+    async (settings) => {
+      const text = jest.spyOn(PDFDocument.prototype, 'text')
+      const pdf = await buildApplicationPdf(
+        applicationWithFields([
+          Object.assign(new FieldDto(), {
+            name: { is: 'Field' },
+            fieldType: settings.fieldType,
+            fieldSettings: {
+              hasLink: settings.hasLink,
+              url: 'https://example.org/info',
+              buttonText: { is: 'Custom label' },
+            },
+          }),
+        ]),
+      )
+      expect(text.mock.calls.map(([value]) => value)).not.toContain(
+        'Custom label',
+      )
+      expect(pdf.toString('latin1')).not.toContain('/Subtype /Link')
+    },
+  )
+
+  it('renders a link-only message without a heading or body', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    const pdf = await buildApplicationPdf(
+      applicationWithFields([
+        Object.assign(new FieldDto(), {
+          name: { is: '' },
+          fieldType: FieldTypesEnum.MESSAGE,
+          fieldSettings: {
+            hasLink: true,
+            url: 'https://example.org/info',
+            buttonText: { is: 'Custom label' },
+          },
+        }),
+      ]),
+    )
+    expect(text.mock.calls.map(([value]) => value)).toContain('Custom label')
+    expect(pdf.toString('latin1')).toContain('/Subtype /Link')
+  })
+
+  it.each([
+    { url: '', buttonText: { is: 'Custom label' } },
+    { url: 'https://example.org/info', buttonText: { is: ' ', en: '' } },
+  ])(
+    'logs incomplete message-link configuration without dropping the body: %j',
+    async (settings) => {
+      const warn = jest.spyOn(logger, 'warn').mockReturnValue(logger)
+      const text = jest.spyOn(PDFDocument.prototype, 'text')
+      const pdf = await buildApplicationPdf(
+        applicationWithFields([
+          Object.assign(new FieldDto(), {
+            name: { is: 'Message' },
+            fieldType: FieldTypesEnum.MESSAGE,
+            informationText: { is: 'Message body' },
+            fieldSettings: { hasLink: true, ...settings },
+          }),
+        ]),
+      )
+      expect(warn).toHaveBeenCalledWith(
+        'Omitting message PDF link because its URL or button label is missing',
+      )
+      expect(text.mock.calls.map(([value]) => value)).toContain('Message body')
+      expect(pdf.toString('latin1')).not.toContain('/Subtype /Link')
     },
   )
 
@@ -225,6 +685,7 @@ describe('buildApplicationPdf layout', () => {
           return originalText.apply(this, args)
         })
       const image = jest.spyOn(PDFDocument.prototype, 'image')
+      const rect = jest.spyOn(PDFDocument.prototype, 'rect')
       const roundedRect = jest.spyOn(PDFDocument.prototype, 'roundedRect')
       const logo = Buffer.from(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -272,6 +733,12 @@ describe('buildApplicationPdf layout', () => {
       expect(pageNumbers.length).toBeGreaterThan(1)
       expect(pageNumbers).toHaveLength(
         (pdf.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length,
+      )
+      expect(rect).not.toHaveBeenCalledWith(
+        0,
+        0,
+        expect.any(Number),
+        expect.any(Number),
       )
       expect(image).toHaveBeenCalledTimes(1)
       expect(image.mock.invocationCallOrder[0]).toBeLessThan(

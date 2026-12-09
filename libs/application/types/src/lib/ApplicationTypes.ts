@@ -114,6 +114,7 @@ export enum ApplicationTypes {
   PAY_DEBTS = 'PayDebts',
   U2_CERTIFICATE = 'U2Certificate',
   FJARSKIPTASTOFA_SELF_ASSESSMENT = 'FjarskiptastofaSelfAssessment',
+  OVERNIGHT_STAYS_REGISTRATION = 'OvernightStaysRegistration',
 }
 
 export const ApplicationConfigurations = {
@@ -580,5 +581,9 @@ export const ApplicationConfigurations = {
   [ApplicationTypes.FJARSKIPTASTOFA_SELF_ASSESSMENT]: {
     slug: 'sjalfsmat-fjarskiptastofu',
     translation: ['fjs.sa.application', 'uiForms.application'],
+  },
+  [ApplicationTypes.OVERNIGHT_STAYS_REGISTRATION]: {
+    slug: 'skraning-a-nytingu-gistinatta',
+    translation: ['osr.application', 'uiForms.application'],
   },
 }

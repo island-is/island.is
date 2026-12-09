@@ -323,6 +323,10 @@ const templates: Record<ApplicationTypes, () => Promise<unknown>> = {
     import('@island.is/application/templates/vmst/u2-certificate'),
   [ApplicationTypes.FJARSKIPTASTOFA_SELF_ASSESSMENT]: () =>
     import('@island.is/application/templates/fjarskiptastofa/self-assessment'),
+  [ApplicationTypes.OVERNIGHT_STAYS_REGISTRATION]: () =>
+    import(
+      '@island.is/application/templates/district-commissioners/overnight-stays-registration'
+    ),
 }
 
 export default templates

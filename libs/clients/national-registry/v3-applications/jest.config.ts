@@ -2,6 +2,7 @@ module.exports = {
   preset: './jest.preset.js',
   rootDir: '../../../..',
   roots: [__dirname],
+  testEnvironment: 'node',
   globals: {},
   transform: {
     '^.+\\.[tj]sx?$': [

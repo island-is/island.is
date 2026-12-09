@@ -4,6 +4,15 @@ import { ListItem } from './listItem.model'
 
 @ObjectType('FormSystemFieldSettings')
 export class FieldSettings {
+  @Field(() => Boolean, { nullable: true })
+  shouldPopulate?: boolean
+
+  @Field(() => Boolean, { nullable: true })
+  isReadonly?: boolean
+
+  @Field(() => [String], { nullable: true })
+  inputFieldIds?: string[] | null
+
   @Field(() => Int, { nullable: true })
   minValue?: number
 
@@ -80,6 +89,9 @@ export class FieldSettings {
   isLarge?: boolean
 
   @Field(() => Boolean, { nullable: true })
+  isSingleColumn?: boolean
+
+  @Field(() => Boolean, { nullable: true })
   zendeskIsCustomField?: boolean
 
   @Field(() => String, { nullable: true })
@@ -93,12 +105,6 @@ export class FieldSettings {
 
   @Field(() => String, { nullable: true })
   familyType?: string
-
-  @Field(() => Boolean, { nullable: true })
-  showBiologicalChildren?: boolean
-
-  @Field(() => Boolean, { nullable: true })
-  showChildrenInCustody?: boolean
 
   @Field(() => LanguageType, { nullable: true })
   subLabel?: LanguageType
