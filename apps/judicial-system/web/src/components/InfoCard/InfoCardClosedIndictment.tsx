@@ -1,8 +1,8 @@
 import type { FC } from 'react'
 import { useContext } from 'react'
+import { useRouter } from 'next/router'
 
 import {
-  hasAllAppealJudges,
   isCompletedCase,
   isDefenceUser,
   isPrisonAdminUser,
@@ -10,24 +10,42 @@ import {
 } from '@island.is/judicial-system/types'
 import { FormContext } from '@island.is/judicial-system-web/src/components/FormProvider/FormProvider'
 import { UserContext } from '@island.is/judicial-system-web/src/components/UserProvider/UserProvider'
+import type { AppealCase } from '@island.is/judicial-system-web/src/graphql/schema'
 import { isNonEmptyArray } from '@island.is/judicial-system-web/src/utils/arrayHelpers'
-import useTargetAppealCaseByAppealCaseId from '@island.is/judicial-system-web/src/utils/hooks/useTargetAppealCaseByAppealCaseId'
 
 import InfoCard from './InfoCard'
+import {
+  getCourtOfAppealsMemberItems,
+  resolveClosedIndictmentAppealCase,
+  shouldShowVerdictAppealOutcome,
+} from './InfoCardClosedIndictment.logic'
 import useInfoCardItems from './useInfoCardItems'
 
 export interface Props {
   displayAppealExpirationInfo?: boolean
   displayVerdictViewDate?: boolean
   displaySentToPrisonAdminDate?: boolean
+  // The appeal the Court of Appeals section describes. Left undefined, the
+  // card takes the appeal named in the query string, or when none is named the
+  // case level appeal, then a completed verdict appeal; null means there is no
+  // appeal to describe.
+  appealCase?: AppealCase | null
 }
 
 const InfoCardClosedIndictment: FC<Props> = (props) => {
   const { workingCase } = useContext(FormContext)
   const { user } = useContext(UserContext)
+  const router = useRouter()
+  const queryValue = router.query?.appealCaseId
+  const appealCaseId = typeof queryValue === 'string' ? queryValue : undefined
   // The appeal this page is about - the same one the items below read, so the
   // section appears exactly when that appeal has a case number.
-  const targetAppealCase = useTargetAppealCaseByAppealCaseId()
+  const targetAppealCase = resolveClosedIndictmentAppealCase(
+    workingCase,
+    props.appealCase,
+    appealCaseId,
+    user,
+  )
 
   const {
     defendants,
@@ -48,9 +66,12 @@ const InfoCardClosedIndictment: FC<Props> = (props) => {
     registrar,
     appealCaseNumber,
     appealAssistant,
+    appealProsecutor,
     appealJudges,
+    appealRulingDecision,
+    appealRulingDate,
     linkedCaseSections,
-  } = useInfoCardItems()
+  } = useInfoCardItems('h4', targetAppealCase ?? null)
 
   const {
     displayAppealExpirationInfo,
@@ -107,10 +128,23 @@ const InfoCardClosedIndictment: FC<Props> = (props) => {
               {
                 id: 'court-of-appeal-section',
                 items: [
-                  appealCaseNumber,
-                  ...(appealAssistant ? [appealAssistant] : []),
-                  ...(hasAllAppealJudges(targetAppealCase)
-                    ? [appealJudges]
+                  ...getCourtOfAppealsMemberItems(
+                    targetAppealCase,
+                    workingCase.appealProsecutor?.name,
+                    {
+                      appealCaseNumber,
+                      appealProsecutor,
+                      appealJudges,
+                      appealAssistant,
+                    },
+                  ),
+                  ...(shouldShowVerdictAppealOutcome(targetAppealCase, user)
+                    ? [
+                        appealRulingDecision,
+                        ...(targetAppealCase?.appealRulingDate
+                          ? [appealRulingDate]
+                          : []),
+                      ]
                     : []),
                 ],
                 columns: 2,

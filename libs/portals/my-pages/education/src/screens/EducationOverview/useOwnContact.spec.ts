@@ -31,6 +31,8 @@ describe('toE164', () => {
     ['581 2345', '+3545812345'],
     ['581-2345', '+3545812345'],
     ['+45 12 34 56 78', '+4512345678'],
+    ['0045 12 34 56 78', '+4512345678'],
+    ['003545812345', '+3545812345'],
   ])('turns %p into %p', (input, expected) => {
     expect(toE164(input)).toBe(expected)
   })
@@ -40,9 +42,9 @@ describe('clearedOwnContactFields', () => {
   const stored = { phone: '+3545812345', email: 'a@b.is' }
 
   it('names a stored field that was emptied', () => {
-    expect(
-      clearedOwnContactFields(stored, { ...stored, phone: '  ' }),
-    ).toEqual(['phone'])
+    expect(clearedOwnContactFields(stored, { ...stored, phone: '  ' })).toEqual(
+      ['phone'],
+    )
   })
 
   it('names both when both were emptied', () => {

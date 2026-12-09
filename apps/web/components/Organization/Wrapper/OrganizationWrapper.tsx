@@ -31,7 +31,6 @@ import {
   Text,
 } from '@island.is/island-ui/core'
 import { theme } from '@island.is/island-ui/theme'
-import { useMatomoTrackOrganization } from '@island.is/matomo'
 import { shouldLinkBeAnAnchorTag } from '@island.is/shared/utils'
 import {
   DefaultHeaderProps,
@@ -269,11 +268,7 @@ export const OrganizationExternalLinks: React.FC<
               (link.text.includes('Gagna') || link.text.includes('Data'))
 
             return (
-              <Link
-                href={link.url}
-                key={'organization-external-link-' + index}
-                pureChildren={true}
-              >
+              <Link href={link.url} key={'organization-external-link-' + index}>
                 <Button
                   unfocusable
                   icon={buttonHasLockIcon ? 'lockClosed' : 'open'}
@@ -699,7 +694,6 @@ export const OrganizationWrapper: React.FC<
   const router = useRouter()
   const { width } = useWindowSize()
   const [isMobile, setIsMobile] = useState<boolean | undefined>()
-  useMatomoTrackOrganization(organizationPage.organization?.slug)
   usePlausiblePageview(organizationPage.organization?.trackingDomain)
   useEffect(() => {
     setIsMobile(width < theme.breakpoints.md)

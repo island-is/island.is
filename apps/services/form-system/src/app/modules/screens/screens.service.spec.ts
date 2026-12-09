@@ -1,39 +1,156 @@
 import { User } from '@island.is/auth-nest-tools'
+import { validate } from 'class-validator'
 
-import { Form } from '../forms/models/form.model'
 import { ListItem } from '../listItems/models/listItem.model'
-import { Section } from '../sections/models/section.model'
 import { UpdateScreenDto } from './models/dto/updateScreen.dto'
-import { Screen } from './models/screen.model'
 import { ScreensService } from './screens.service'
+
+describe('UpdateScreenDto inputFieldIds', () => {
+  it.each([
+    { inputFieldIds: undefined, valid: true },
+    { inputFieldIds: null, valid: true },
+    { inputFieldIds: [], valid: true },
+    {
+      inputFieldIds: ['92b84bd5-f7f9-4dff-a297-5a23594fceb2'],
+      valid: true,
+    },
+    { inputFieldIds: ['not-a-uuid'], valid: false },
+    {
+      inputFieldIds: ['92b84bd5-f7f9-4dff-a297-5a23594fceb2', 'invalid'],
+      valid: false,
+    },
+  ])(
+    'accepts inputFieldIds=$inputFieldIds: $valid',
+    async ({ inputFieldIds, valid }) => {
+      const dto = Object.assign(new UpdateScreenDto(), { inputFieldIds })
+      expect(await validate(dto)).toHaveLength(valid ? 0 : 1)
+    },
+  )
+})
 
 describe('ScreensService.update', () => {
   const user = { nationalId: 'owner', scope: [] } as unknown as User
 
-  const setup = () => {
+  const setup = (submissionServiceUrl = 'external') => {
     const screen = {
       id: 'screen-id',
       identifier: 'existing-identifier',
       sectionId: 'section-id',
       name: { is: '', en: '' },
+      inputFieldIds: ['previous-field'],
       save: jest.fn().mockResolvedValue(undefined),
     }
-    const service = new ScreensService(
-      {
-        findByPk: jest.fn().mockResolvedValue(screen),
-      } as unknown as typeof Screen,
-      {
+    const transaction = { LOCK: { UPDATE: 'UPDATE' } }
+    const formModel = {
+      findByPk: jest.fn().mockResolvedValue({
+        organizationNationalId: user.nationalId,
+        submissionServiceUrl,
+      }),
+    }
+    const service = Object.assign(Object.create(ScreensService.prototype), {
+      screenModel: { findByPk: jest.fn().mockResolvedValue(screen) },
+      sectionModel: {
         findByPk: jest.fn().mockResolvedValue({ formId: 'form-id' }),
-      } as unknown as typeof Section,
-      {
-        findByPk: jest.fn().mockResolvedValue({
-          organizationNationalId: user.nationalId,
-        }),
-      } as unknown as typeof Form,
-    )
+      },
+      formModel,
+      sequelize: { transaction: jest.fn((callback) => callback(transaction)) },
+    }) as ScreensService
 
-    return { service, screen }
+    return { service, screen, formModel, transaction }
   }
+
+  it.each(['external', 'zendesk'])(
+    'prevents old validation snapshots from restoring connections for %s',
+    async (submissionServiceUrl) => {
+      const { service, screen, formModel, transaction } =
+        setup(submissionServiceUrl)
+      await service.update(user, screen.id, {
+        name: { is: 'Edited name', en: '' },
+        shouldValidate: true,
+        inputFieldIds: ['updated-field'],
+      })
+      expect(screen).toMatchObject({
+        name: { is: 'Edited name', en: '' },
+        shouldValidate: submissionServiceUrl !== 'zendesk',
+        inputFieldIds:
+          submissionServiceUrl === 'zendesk' ? [] : ['updated-field'],
+      })
+      expect(formModel.findByPk).toHaveBeenCalledWith('form-id', {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      })
+      expect(screen.save).toHaveBeenCalledWith({ transaction })
+    },
+  )
+
+  it.each([
+    { name: { is: 'Edited name', en: '' } },
+    { name: { is: 'Edited name', en: '' }, inputFieldIds: undefined },
+    { name: { is: 'Edited name', en: '' }, inputFieldIds: null },
+  ])('preserves saved connections for update %j', async (update) => {
+    const { service, screen } = setup()
+
+    await service.update(user, screen.id, update)
+
+    expect(screen.inputFieldIds).toEqual(['previous-field'])
+    expect(screen.name).toEqual(update.name)
+    expect(screen.save).toHaveBeenCalledTimes(1)
+  })
+
+  it('clears saved connections when given an empty array', async () => {
+    const { service, screen } = setup()
+
+    await service.update(user, screen.id, { inputFieldIds: [] })
+
+    expect(screen.inputFieldIds).toEqual([])
+    expect(screen.save).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([null, undefined])(
+    'preserves the name when the update contains %s',
+    async (name) => {
+      const { service, screen } = setup()
+      screen.name = { is: 'Existing screen', en: 'Existing screen' }
+      const update = Object.assign(new UpdateScreenDto(), {
+        name,
+        isMulti: false,
+        multiMax: 0,
+      })
+
+      await service.update(user, screen.id, update)
+
+      expect(screen.name).toEqual({
+        is: 'Existing screen',
+        en: 'Existing screen',
+      })
+      expect(screen).toMatchObject({ isMulti: false, multiMax: 0 })
+      expect(screen.save).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('preserves the name when it is omitted', async () => {
+    const { service, screen } = setup()
+    screen.name = { is: 'Existing screen', en: 'Existing screen' }
+
+    await service.update(user, screen.id, { identifier: 'new-identifier' })
+
+    expect(screen.name).toEqual({
+      is: 'Existing screen',
+      en: 'Existing screen',
+    })
+    expect(screen.identifier).toBe('new-identifier')
+    expect(screen.save).toHaveBeenCalledTimes(1)
+  })
+
+  it('allows clearing both name translations', async () => {
+    const { service, screen } = setup()
+    screen.name = { is: 'Existing screen', en: 'Existing screen' }
+
+    await service.update(user, screen.id, { name: { is: '', en: '' } })
+
+    expect(screen.name).toEqual({ is: '', en: '' })
+    expect(screen.save).toHaveBeenCalledTimes(1)
+  })
 
   it.each([null, undefined])(
     'preserves the identifier when the update contains %s',
@@ -87,17 +204,17 @@ describe('ScreensService.create', () => {
       jest.fn().mockImplementation(() => screen),
       { findByPk: jest.fn() },
     )
-    const service = new ScreensService(
-      screenModel as unknown as typeof Screen,
-      {
+    const service = Object.assign(Object.create(ScreensService.prototype), {
+      screenModel,
+      sectionModel: {
         findByPk: jest.fn().mockResolvedValue({ formId: 'form-id' }),
-      } as unknown as typeof Section,
-      {
+      },
+      formModel: {
         findByPk: jest.fn().mockResolvedValue({
           organizationNationalId: user.nationalId,
         }),
-      } as unknown as typeof Form,
-    )
+      },
+    }) as ScreensService
 
     const result = await service.create(user, {
       sectionId: screen.sectionId,
@@ -146,17 +263,13 @@ describe('ScreensService.delete', () => {
         ],
         save: jest.fn().mockResolvedValue(undefined),
       }
-      const service = new ScreensService(
-        {
-          findByPk: jest.fn().mockResolvedValue(screen),
-        } as unknown as typeof Screen,
-        {
+      const service = Object.assign(Object.create(ScreensService.prototype), {
+        screenModel: { findByPk: jest.fn().mockResolvedValue(screen) },
+        sectionModel: {
           findByPk: jest.fn().mockResolvedValue({ formId: 'form-id' }),
-        } as unknown as typeof Section,
-        {
-          findByPk: jest.fn().mockResolvedValue(form),
-        } as unknown as typeof Form,
-      )
+        },
+        formModel: { findByPk: jest.fn().mockResolvedValue(form) },
+      }) as ScreensService
 
       await service.delete(user, screen.id)
 

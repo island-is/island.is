@@ -9,6 +9,9 @@ import {
   ScopesGuard,
 } from '@island.is/auth-nest-tools'
 import { ApiScope } from '@island.is/auth/scopes'
+import { Audit } from '@island.is/nest/audit'
+import { CodeOwner } from '@island.is/nest/core'
+import { CodeOwners } from '@island.is/shared/constants'
 import {
   FeatureFlag,
   FeatureFlagGuard,
@@ -28,15 +31,18 @@ import {
 } from '../errors/mmsKeyInfoProblem'
 
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
-@FeatureFlag(Features.isServicePortalPrimarySchoolKeyInfoEnabled)
+@FeatureFlag(Features.isServicePortalEducationOverviewPageEnabled)
 @Scopes(ApiScope.education)
 @Resolver()
+@Audit({ namespace: '@island.is/api/education/own-contact' })
+@CodeOwner(CodeOwners.Hugsmidjan)
 export class EducationOwnContactResolver {
   constructor(
     private readonly keyInfoClient: FriggKeyInfoClientService,
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
   ) {}
 
+  @Audit()
   @Query(() => OwnContact, {
     nullable: true,
     description:
@@ -54,7 +60,8 @@ export class EducationOwnContactResolver {
       }
       const problem = toMmsKeyInfoProblem(error)
       if (problem instanceof ProblemError) {
-        const { status, mmsCode } = problem.problem as Partial<MmsKeyInfoProblem>
+        const { status, mmsCode } =
+          problem.problem as Partial<MmsKeyInfoProblem>
         if (mmsCode && NOTHING_TO_SHOW_CODES.includes(mmsCode)) {
           this.logger.info('MMS own contact: nothing to show', {
             status,
@@ -67,8 +74,9 @@ export class EducationOwnContactResolver {
     }
   }
 
+  @Audit()
   @Mutation(() => OwnContact)
-  async educationUpdateOwnContact(
+  async updateEducationOwnContact(
     @CurrentUser() user: User,
     @Args('input') input: UpdateOwnContactInput,
   ): Promise<OwnContact> {

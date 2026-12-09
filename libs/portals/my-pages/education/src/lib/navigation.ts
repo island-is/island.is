@@ -4,7 +4,6 @@ import { EducationPaths } from './paths'
 import {
   primarySchoolMessages as psm,
   primarySchoolKeyInfoMessages as kim,
-  educationOverviewMessages as om,
 } from './messages'
 
 export const educationNavigation: PortalNavigationItem = {
@@ -17,12 +16,12 @@ export const educationNavigation: PortalNavigationItem = {
   },
   children: [
     {
-      name: m.overview,
+      name: m.myEducation,
       searchHide: true,
       path: EducationPaths.EducationOverview,
       children: [
         {
-          name: om.contactEditTitle,
+          name: m.educationContactEdit,
           navHide: true,
           searchHide: true,
           path: EducationPaths.EducationOverviewContactEdit,

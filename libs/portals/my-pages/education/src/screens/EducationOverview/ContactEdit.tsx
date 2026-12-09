@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Navigate, useNavigate } from 'react-router-dom'
 import {
   Box,
   Button,
@@ -15,7 +15,6 @@ import {
   m,
   Modal,
 } from '@island.is/portals/my-pages/core'
-import { Problem } from '@island.is/react-spa/shared'
 import {
   educationOverviewMessages as om,
   primarySchoolKeyInfoMessages as kim,
@@ -50,12 +49,23 @@ const ContactForm = ({ stored, saving, save, onDone }: ContactFormProps) => {
   const { formatMessage, lang } = useLocale()
   const [phone, setPhone] = useState(stored.phone)
   const [email, setEmail] = useState(stored.email)
+
   const [fieldErrors, setFieldErrors] = useState<OwnContactField[]>([])
   const [confirmClear, setConfirmClear] = useState(false)
+  const [focusField, setFocusField] = useState<OwnContactField>()
   const saveButton = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!focusField || saving) return
+    focusInput(FIELD_INPUT[focusField])
+    setFocusField(undefined)
+  }, [focusField, saving])
 
   const isDirty = phone !== stored.phone || email !== stored.email
   const clearedFields = clearedOwnContactFields(stored, { phone, email })
+
+  const clearFieldError = (field: OwnContactField) =>
+    setFieldErrors((errors) => errors.filter((error) => error !== field))
 
   const handleSubmit = () => {
     if (clearedFields.length > 0) {
@@ -81,7 +91,7 @@ const ContactForm = ({ stored, saving, save, onDone }: ContactFormProps) => {
       const fields = ownContactFieldErrors(saveError)
       if (fields.length > 0) {
         setFieldErrors(fields)
-        focusInput(FIELD_INPUT[fields[0]])
+        setFocusField(fields[0])
         return
       }
       toast.error(formatMessage(mmsErrorMessage(saveError)))
@@ -97,23 +107,31 @@ const ContactForm = ({ stored, saving, save, onDone }: ContactFormProps) => {
         <PhoneInput
           backgroundColor="blue"
           name={FIELD_INPUT.phone}
+          disabled={saving}
           size="sm"
           locale={lang}
           label={formatMessage(m.telNumber)}
           value={phone}
           errorMessage={phoneError ? formatMessage(om.phoneInvalid) : undefined}
-          onFormatValueChange={(value?: string) => setPhone(value ?? '')}
+          onFormatValueChange={(value?: string) => {
+            setPhone(value ?? '')
+            clearFieldError('phone')
+          }}
         />
         <Input
           backgroundColor="blue"
           name={FIELD_INPUT.email}
+          disabled={saving}
           type="email"
           size="sm"
           label={formatMessage(m.email)}
           value={email}
           hasError={emailError}
           errorMessage={emailError ? formatMessage(om.emailInvalid) : undefined}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => {
+            setEmail(event.target.value)
+            clearFieldError('email')
+          }}
         />
         <Box display="flex" justifyContent="flexEnd" columnGap={2}>
           <Button
@@ -170,31 +188,26 @@ const ContactForm = ({ stored, saving, save, onDone }: ContactFormProps) => {
 
 export const ContactEdit = () => {
   useNamespaces(['sp.education-overview', 'sp.education-primary-school'])
-  const { formatMessage } = useLocale()
   const navigate = useNavigate()
-  const { contact, loading, error, saving, save } = useOwnContact()
+  const { contact, loading, error, saving, save } =
+    useOwnContact('network-only')
 
   const goBack = () => navigate(EducationPaths.EducationOverview)
 
   const renderContent = () => {
     if (loading) return <CardLoader />
     if (error) return <SectionError error={error} />
-    if (!contact) {
-      return (
-        <Problem
-          type="no_data"
-          noBorder={false}
-          title={formatMessage(m.noData)}
-        />
-      )
+    if (!contact)
+      return <Navigate to={EducationPaths.EducationOverview} replace />
+
+    const stored = {
+      phone: toE164(contact.phone ?? '') ?? '',
+      email: contact.email ?? '',
     }
 
     return (
       <ContactForm
-        stored={{
-          phone: toE164(contact.phone ?? '') ?? '',
-          email: contact.email ?? '',
-        }}
+        stored={stored}
         saving={saving}
         save={save}
         onDone={goBack}

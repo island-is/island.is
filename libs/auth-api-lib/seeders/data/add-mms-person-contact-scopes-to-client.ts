@@ -6,6 +6,9 @@ import { addScopesToClient, compose } from './helpers'
 export const up = compose(
   addScopesToClient({
     clientId: '@island.is/clients/api',
-    scopeNames: ['@mms.is/person.contact.read', '@mms.is/person.contact.modify'],
+    scopeNames: [
+      '@mms.is/person.contact.read',
+      '@mms.is/person.contact.modify',
+    ],
   }),
 )

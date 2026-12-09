@@ -1,9 +1,13 @@
 import { Sequelize } from 'sequelize-typescript'
 
 import {
+  AppealCaseState,
+  AppealCaseType,
+  AppealEventType,
   DefendantEventType,
   EventType,
   IndictmentCaseReviewDecision,
+  prosecutionRoles,
 } from '@island.is/judicial-system/types'
 
 export const buildSubpoenaExistsCondition = (exists: boolean) =>
@@ -73,7 +77,13 @@ export const buildEventLogOrderCondition = (
     )
   `)
 
-export const buildHasDefendantWithNullReviewDecisionCondition = (
+// The public prosecution reviews a case twice at most: the district court
+// verdict, and the court of appeals verdict if the case went there. Each
+// review ends in a decision per defendant, in a column of its own.
+const buildHasDefendantWithNullDecisionCondition = (
+  decisionColumn:
+    | 'indictment_review_decision'
+    | 'appeal_verdict_review_decision',
   exists: boolean,
 ) =>
   Sequelize.literal(`
@@ -81,7 +91,7 @@ export const buildHasDefendantWithNullReviewDecisionCondition = (
       SELECT 1
       FROM defendant
       WHERE defendant.case_id = "Case".id
-        AND defendant.indictment_review_decision IS NULL
+        AND defendant.${decisionColumn} IS NULL
         -- Defendants whose indictment was cancelled or dismissed (completed for
         -- some) never receive a review decision, so they must not keep a case
         -- in review.
@@ -96,6 +106,26 @@ export const buildHasDefendantWithNullReviewDecisionCondition = (
         )
     )
   `)
+
+export const buildHasDefendantWithNullReviewDecisionCondition = (
+  exists: boolean,
+) =>
+  buildHasDefendantWithNullDecisionCondition(
+    'indictment_review_decision',
+    exists,
+  )
+
+// The same question of the court of appeals verdict. It says nothing about
+// whether there is such a verdict - every defendant of a case that never went
+// to the court of appeals lacks this decision - so it is only meaningful
+// beside buildHasCompletedVerdictAppealCondition.
+export const buildHasDefendantWithNullAppealVerdictReviewDecisionCondition = (
+  exists: boolean,
+) =>
+  buildHasDefendantWithNullDecisionCondition(
+    'appeal_verdict_review_decision',
+    exists,
+  )
 
 // The verdict appeal on this case has had an appeal summons sent to the court
 // of appeals. That is what opens a verdict appeal to the court: until then the
@@ -157,6 +187,121 @@ export const buildHasAppealedVerdictCondition = () =>
                 WHERE v2.defendant_id = defendant.id
               )
           )
+        )
+    )
+  `)
+
+// National ids are embedded in raw SQL literals, so reduce them to digits only
+// to rule out SQL injection. National ids are stored dash-free in the
+// database, so this also normalizes the comparison value.
+export const sanitizeNationalId = (nationalId?: string): string =>
+  nationalId?.replace(/\D/g, '') ?? ''
+
+// The person with this national id holds the case at the court of appeals:
+// confirmed there as the appeal defender of a defendant or the appeal
+// spokesperson of a civil claimant. One of the ways into the defence access
+// options, and the membership rule of the defence list of appealed verdicts -
+// shared so the two cannot drift apart.
+//
+// Correlated to "Case".id rather than expressed as a where on a defendants
+// include, so the predicate survives the subSELECT that a LIMIT forces and
+// leaves the defendants a list shows unfiltered.
+export const buildIsConfirmedVerdictAppealAdvocateCondition = (
+  nationalId?: string,
+) => {
+  const sanitizedNationalId = sanitizeNationalId(nationalId)
+
+  return Sequelize.literal(`
+    (
+      EXISTS (
+        SELECT 1
+        FROM defendant
+        WHERE defendant.case_id = "Case".id
+          AND defendant.appeal_defender_national_id = '${sanitizedNationalId}'
+          AND defendant.is_appeal_defender_confirmed = true
+          AND defendant.is_appeal_defender_waived IS DISTINCT FROM true
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM civil_claimant
+        WHERE civil_claimant.case_id = "Case".id
+          AND civil_claimant.appeal_spokesperson_national_id = '${sanitizedNationalId}'
+          AND civil_claimant.is_appeal_spokesperson_confirmed = true
+          AND civil_claimant.has_appeal_spokesperson IS DISTINCT FROM false
+      )
+    )
+  `)
+}
+
+// The court of appeals has completed the verdict appeal of this case. Completed
+// is the state in which the outcome is out: the court confirms a verdict appeal
+// first and completes it when it releases the outcome, so from here on the
+// public prosecution has a court of appeals verdict to work with.
+//
+// A withdrawn appeal is not a completed one. An appeal of a ruling (appeal
+// type RULING) is kept out by the appeal type; a verdict appeal the court
+// concludes with a ruling rather than a judgment is admitted like any other.
+//
+// Correlated to "Case".id, so it can be asked from a where on the case and
+// from a where on a defendants include alike, and survives the subSELECT that
+// a LIMIT forces.
+export const buildHasCompletedVerdictAppealCondition = (exists: boolean) =>
+  Sequelize.literal(`
+    ${exists ? '' : 'NOT'} EXISTS (
+      SELECT 1
+      FROM "appeal_case" ac
+      WHERE ac."case_id" = "Case"."id"
+        AND ac."appeal_type" = '${AppealCaseType.VERDICT}'
+        AND ac."appeal_state" = '${AppealCaseState.COMPLETED}'
+    )
+  `)
+
+const prosecutionRoleList = prosecutionRoles
+  .map((role) => `'${role}'`)
+  .join(', ')
+
+// The court of appeals verdict, rather than the district court verdict, is
+// the one that counts for the defendant: the verdict appeal of the case is
+// completed and the defendant is a standing appellant of it. The SQL form of
+// isAppealVerdictInEffect, which the web and the case tables apply to the
+// fetched appeal.
+//
+// A defendant stands as an appellant when, on either side, the latest APPEALED
+// or APPEAL_WITHDRAWN event of that side is an APPEALED one. The side is the
+// prosecution for the prosecution roles and the defence for every other role,
+// as getVerdictAppellantSide has it. Where an appeal and a withdrawal of one
+// side carry the same timestamp the withdrawal decides, as it does in
+// getStandingVerdictAppealEvents.
+//
+// Correlated to the defendants include by its alias, so it can be asked from a
+// where on that include.
+export const buildAppealVerdictInEffectCondition = (inEffect: boolean) =>
+  Sequelize.literal(`
+    ${inEffect ? '' : 'NOT'} EXISTS (
+      SELECT 1
+      FROM "appeal_case" ac
+      JOIN "appeal_event_log" appealed ON appealed."appeal_case_id" = ac."id"
+      WHERE ac."case_id" = "defendants"."case_id"
+        AND ac."appeal_type" = '${AppealCaseType.VERDICT}'
+        AND ac."appeal_state" = '${AppealCaseState.COMPLETED}'
+        AND appealed."defendant_id" = "defendants"."id"
+        AND appealed."event_type" = '${AppealEventType.APPEALED}'
+        AND NOT EXISTS (
+          SELECT 1
+          FROM "appeal_event_log" later
+          WHERE later."appeal_case_id" = ac."id"
+            AND later."defendant_id" = appealed."defendant_id"
+            AND later."event_type" IN ('${AppealEventType.APPEALED}', '${
+    AppealEventType.APPEAL_WITHDRAWN
+  }')
+            AND (later."user_role" IN (${prosecutionRoleList})) = (appealed."user_role" IN (${prosecutionRoleList}))
+            AND (
+              later."created" > appealed."created"
+              OR (
+                later."created" = appealed."created"
+                AND later."event_type" = '${AppealEventType.APPEAL_WITHDRAWN}'
+              )
+            )
         )
     )
   `)

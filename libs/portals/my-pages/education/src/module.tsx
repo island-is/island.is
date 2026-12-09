@@ -4,6 +4,7 @@ import { Features } from '@island.is/react/feature-flags'
 import { UniversityCareersStudyType } from '@island.is/api/schema'
 import { PortalModule } from '@island.is/portals/core'
 import { EducationPaths } from './lib/paths'
+import { m } from '@island.is/portals/my-pages/core'
 import { primarySchoolKeyInfoMessages as kim } from './lib/messages'
 import { Navigate } from 'react-router-dom'
 import { EducationRootRedirect } from './screens/EducationOverview/EducationRootRedirect'
@@ -112,6 +113,7 @@ const PRIMARY_SCHOOL_FLAG = 'PrimarySchool'
 // stay unreachable while the rest of the primary-school page is live.
 const KEY_INFO_FLAG = Features.isServicePortalPrimarySchoolKeyInfoEnabled
 const MICRO_CREDENTIALS_FLAG = 'UniversityMicroCredentials'
+const OVERVIEW_FLAG = Features.isServicePortalEducationOverviewPageEnabled
 
 export const educationModule: PortalModule = {
   name: 'Menntun',
@@ -126,21 +128,24 @@ export const educationModule: PortalModule = {
     },
 
     {
-      name: 'Yfirlit',
+      name: m.myEducation,
       path: EducationPaths.EducationOverview,
-      key: KEY_INFO_FLAG,
+      key: OVERVIEW_FLAG,
       enabled:
         userInfo.scopes.includes(ApiScope.education) && !userInfo.profile.actor,
       requiredScopes: [ApiScope.education],
+      notAvailableForActors: true,
+      navHide: !!userInfo.profile.actor,
       element: <EducationOverview />,
     },
     {
-      name: 'Breyta tengiliðaupplýsingum',
+      name: m.educationContactEdit,
       path: EducationPaths.EducationOverviewContactEdit,
-      key: KEY_INFO_FLAG,
+      key: OVERVIEW_FLAG,
       enabled:
         userInfo.scopes.includes(ApiScope.education) && !userInfo.profile.actor,
       requiredScopes: [ApiScope.education],
+      notAvailableForActors: true,
       element: <EducationOverviewContactEdit />,
     },
 

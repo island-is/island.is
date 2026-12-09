@@ -60,11 +60,17 @@ export const NationalId = ({
     message: string
   } | null>(null)
   const nationalIdField = `${item.id}.${valueIndex}`
+  const savedNationalId = getValue(item, 'nationalId', valueIndex) ?? ''
+  const isPopulated = Boolean(item.values?.[valueIndex]?.displayMetadata)
+  const initialNationalId =
+    isPopulated && /^\d{10}$/.test(savedNationalId)
+      ? `${savedNationalId.slice(0, 6)}-${savedNationalId.slice(6)}`
+      : savedNationalId
 
   const watchedValue = useWatch({
     control,
     name: nationalIdField,
-    defaultValue: getValue(item, 'nationalId', valueIndex) ?? '',
+    defaultValue: initialNationalId,
   }) as string
 
   const showAddress = item.fieldSettings?.showAddress ?? false
@@ -80,8 +86,15 @@ export const NationalId = ({
 
   const lastQueriedRef = useRef<string | undefined>(undefined)
 
+  const hasPopulatedDetails =
+    isPopulated &&
+    nationalId === initialNationalId &&
+    Boolean(getValue(item, 'name', valueIndex)?.trim()) &&
+    (!showAddress || Boolean(getValue(item, 'address', valueIndex)?.trim()))
+
   const shouldQueryBase =
     !isPreview &&
+    !hasPopulatedDetails &&
     isCompleteNationalId &&
     isValidFormat &&
     queryId !== undefined &&
@@ -255,7 +268,7 @@ export const NationalId = ({
             key={`${item.id}-${valueIndex}`}
             name={nationalIdField}
             control={control}
-            defaultValue={getValue(item, 'nationalId', valueIndex) ?? ''}
+            defaultValue={initialNationalId}
             rules={{
               required: {
                 value: item?.isRequired ?? false,
@@ -286,9 +299,14 @@ export const NationalId = ({
               <Input
                 label={item.name[lang] ?? formatMessage(m.nationalId)}
                 name="kennitala"
+                tooltip={item.tooltip?.[lang]?.trim() || undefined}
                 required={item?.isRequired ?? false}
                 backgroundColor="blue"
                 value={field.value}
+                readOnly={
+                  !!item.fieldSettings?.shouldPopulate &&
+                  !!item.fieldSettings.isReadonly
+                }
                 onChange={(e) => {
                   const raw = e.target.value
                   let digits = raw.replace(/\D/g, '')

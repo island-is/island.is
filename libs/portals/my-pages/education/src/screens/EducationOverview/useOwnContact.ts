@@ -1,9 +1,9 @@
-import { ApolloError } from '@apollo/client'
+import { ApolloError, WatchQueryFetchPolicy } from '@apollo/client'
 import { findProblemInApolloError } from '@island.is/shared/problem'
 import {
   EducationOwnContactDocument,
   useEducationOwnContactQuery,
-  useEducationUpdateOwnContactMutation,
+  useUpdateEducationOwnContactMutation,
 } from './EducationOverview.generated'
 import { toMmsError } from '../PrimarySchool/PrimarySchoolOverview/keyInfo/mmsError'
 
@@ -17,7 +17,9 @@ export interface OwnContactInput {
 export const toE164 = (phone: string): string | null => {
   const digits = phone.replace(/[\s-]/g, '')
   if (!digits) return null
-  return digits.startsWith('+') ? digits : `+354${digits}`
+  if (digits.startsWith('+')) return digits
+  if (digits.startsWith('00')) return `+${digits.slice(2)}`
+  return `+354${digits}`
 }
 
 export const clearedOwnContactFields = (
@@ -39,17 +41,15 @@ export const ownContactFieldErrors = (error: unknown): OwnContactField[] => {
   )
 }
 
-export const useOwnContact = () => {
-  const { data, loading, error } = useEducationOwnContactQuery({
-    fetchPolicy: 'cache-and-network',
-  })
+export const useOwnContact = (
+  fetchPolicy: WatchQueryFetchPolicy = 'cache-and-network',
+) => {
+  const { data, loading, error } = useEducationOwnContactQuery({ fetchPolicy })
 
-  const [
-    updateMutation,
-    { loading: saving },
-  ] = useEducationUpdateOwnContactMutation({
-    refetchQueries: [{ query: EducationOwnContactDocument }],
-  })
+  const [updateMutation, { loading: saving }] =
+    useUpdateEducationOwnContactMutation({
+      refetchQueries: [{ query: EducationOwnContactDocument }],
+    })
 
   const contact = data?.educationOwnContact ?? null
 

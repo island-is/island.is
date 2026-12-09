@@ -26,9 +26,17 @@ jest.mock(
   }),
 )
 
+const mockAnnouncementOnChange = jest.fn()
+const mockAnnouncementOnBlur = jest.fn()
+let mockAnnouncementValue = ''
+
 jest.mock('./useDebouncedAppealAnnouncement', () => ({
   __esModule: true,
-  default: () => ({ value: '', onChange: jest.fn() }),
+  default: () => ({
+    value: mockAnnouncementValue,
+    onChange: mockAnnouncementOnChange,
+    onBlur: mockAnnouncementOnBlur,
+  }),
 }))
 
 describe('AppealSections', () => {
@@ -142,6 +150,84 @@ describe('AppealSections', () => {
 
     expectAllControlsDisabled(true)
     expect(screen.getByText(progressedMessage)).toBeInTheDocument()
+  })
+
+  describe('announcement input', () => {
+    const renderWithHandlers = () => {
+      const onChange = jest.fn()
+      const onAnnouncementBlur = jest.fn()
+      render(
+        <IntlProviderWrapper>
+          <AppealSections
+            workingCase={baseCase}
+            setWorkingCase={jest.fn()}
+            onChange={onChange}
+            onAnnouncementBlur={onAnnouncementBlur}
+          />
+        </IntlProviderWrapper>,
+      )
+
+      return { onChange, onAnnouncementBlur }
+    }
+
+    beforeEach(() => {
+      mockAnnouncementOnChange.mockReset()
+      mockAnnouncementOnBlur.mockReset()
+      mockAnnouncementValue = ''
+    })
+
+    it.each([['accusedAppealAnnouncement'], ['prosecutorAppealAnnouncement']])(
+      'passes typed %s to the parent on every keystroke',
+      (field) => {
+        const { onChange } = renderWithHandlers()
+
+        fireEvent.change(screen.getByTestId(field), {
+          target: { value: 'Yfirlýsing' },
+        })
+
+        expect(mockAnnouncementOnChange).toHaveBeenCalledWith('Yfirlýsing')
+        expect(onChange).toHaveBeenCalledTimes(1)
+        expect(onChange).toHaveBeenCalledWith({ [field]: 'Yfirlýsing' })
+      },
+    )
+
+    it.each([['accusedAppealAnnouncement'], ['prosecutorAppealAnnouncement']])(
+      'flushes both saves when %s loses focus',
+      (field) => {
+        const { onAnnouncementBlur } = renderWithHandlers()
+
+        fireEvent.blur(screen.getByTestId(field))
+
+        expect(mockAnnouncementOnBlur).toHaveBeenCalledTimes(1)
+        expect(onAnnouncementBlur).toHaveBeenCalledTimes(1)
+      },
+    )
+
+    it.each([['accusedAppealAnnouncement'], ['prosecutorAppealAnnouncement']])(
+      'tells the parent %s is empty before flushing when it is whitespace only',
+      (field) => {
+        mockAnnouncementValue = '   '
+        const { onChange, onAnnouncementBlur } = renderWithHandlers()
+
+        fireEvent.blur(screen.getByTestId(field))
+
+        expect(onChange).toHaveBeenCalledTimes(1)
+        expect(onChange).toHaveBeenCalledWith({ [field]: '' })
+        expect(onChange.mock.invocationCallOrder[0]).toBeLessThan(
+          onAnnouncementBlur.mock.invocationCallOrder[0],
+        )
+      },
+    )
+
+    it('does not tell the parent anything on blur when the announcement has text', () => {
+      mockAnnouncementValue = 'Yfirlýsing'
+      const { onChange, onAnnouncementBlur } = renderWithHandlers()
+
+      fireEvent.blur(screen.getByTestId('prosecutorAppealAnnouncement'))
+
+      expect(onChange).not.toHaveBeenCalled()
+      expect(onAnnouncementBlur).toHaveBeenCalledTimes(1)
+    })
   })
 
   // The court record step is validated against the working case, so a decision

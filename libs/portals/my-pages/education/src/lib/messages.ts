@@ -271,8 +271,7 @@ export const primarySchoolKeyInfoMessages = defineMessages({
     defaultMessage: 'Engar upplýsingar um tungumálaumhverfi eru skráðar.',
   },
   languageProfileEmptyDescription: {
-    id:
-      'sp.education-primary-school:key-info-language-profile-empty-description',
+    id: 'sp.education-primary-school:key-info-language-profile-empty-description',
     defaultMessage: 'Þú getur skráð upplýsingarnar með því að smella á Breyta.',
   },
   healthProfileEmpty: {
@@ -543,14 +542,10 @@ export const educationOverviewMessages = defineMessages({
     defaultMessage: 'Sæki upplýsingar um námsferil',
     description: 'Announced to screen readers while education history loads',
   },
-  editPhone: {
-    id: 'sp.education-overview:edit-phone',
-    defaultMessage: 'Breyta símanúmeri',
-    description: 'Accessible name of the edit button beside the phone number',
-  },
-  editEmail: {
-    id: 'sp.education-overview:edit-email',
-    defaultMessage: 'Breyta netfangi',
-    description: 'Accessible name of the edit button beside the email',
+  notRegistered: {
+    id: 'sp.education-overview:not-registered',
+    defaultMessage: 'Ekkert skráð',
+    description:
+      'Shown in place of a phone number or email that is not recorded',
   },
 })

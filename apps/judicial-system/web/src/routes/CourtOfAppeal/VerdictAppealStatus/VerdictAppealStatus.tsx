@@ -1,15 +1,19 @@
 import { useContext, useRef, useState } from 'react'
-import { useIntl } from 'react-intl'
 import { AnimatePresence } from 'motion/react'
 import { useRouter } from 'next/router'
 
-import { Box, RadioButton, Text } from '@island.is/island-ui/core'
+import {
+  Box,
+  FileUploadStatus,
+  RadioButton,
+  Text,
+} from '@island.is/island-ui/core'
 import {
   COURT_OF_APPEAL_VERDICT_APPEAL_STATEMENT_DEADLINES_ROUTE,
   COURT_OF_APPEAL_VERDICT_APPEAL_SUMMARY_ROUTE,
 } from '@island.is/judicial-system/consts'
 import { sortAppealCourtSessionsByDate } from '@island.is/judicial-system/types'
-import { core } from '@island.is/judicial-system-web/messages'
+import { core, titles } from '@island.is/judicial-system-web/messages'
 import {
   BlueBox,
   ExpandingSection,
@@ -25,14 +29,26 @@ import {
 import RadioGroup from '@island.is/judicial-system-web/src/components/RadioGroup/RadioGroup'
 import {
   type AppealCourtSession,
+  CaseFileCategory,
   VerdictAppealStatus as Status,
 } from '@island.is/judicial-system-web/src/graphql/schema'
+import type { TUploadFile } from '@island.is/judicial-system-web/src/utils/hooks'
+import {
+  useFileList,
+  useS3Upload,
+  useUploadFiles,
+} from '@island.is/judicial-system-web/src/utils/hooks'
 import useAppealCase from '@island.is/judicial-system-web/src/utils/hooks/useAppealCase'
 import useAppealCourtSession from '@island.is/judicial-system-web/src/utils/hooks/useAppealCourtSession'
 import { stack } from '@island.is/judicial-system-web/src/utils/styles/recipes.css'
-import { titleForCase } from '@island.is/judicial-system-web/src/utils/titleForCase/titleForCase'
-import { appendAppealCaseIdQuery } from '@island.is/judicial-system-web/src/utils/utils'
+import {
+  appendAppealCaseIdQuery,
+  applyAppealCaseUpdate,
+} from '@island.is/judicial-system-web/src/utils/utils'
+import { isVerdictAppealConclusionFieldsValid } from '@island.is/judicial-system-web/src/utils/validate'
 
+import { getVerdictAppealDefenderCaseNumber } from '../VerdictAppealDefender/VerdictAppealDefender.logic'
+import RegisterConclusion from './RegisterConclusion'
 import ScheduleCourtSession from './ScheduleCourtSession'
 import type { AppealCourtSessionDraft } from './VerdictAppealStatus.logic'
 import {
@@ -43,6 +59,8 @@ import {
   toAppealCourtSessionDraft,
   verdictAppealStatuses,
   verdictAppealStatusLabels,
+  withReturnedAppealState,
+  withRulingDocumentChanged,
 } from './VerdictAppealStatus.logic'
 
 /**
@@ -62,6 +80,17 @@ import {
  * opens on the saved status; an appeal from before the status was kept has
  * none, and is on "Boða til þinghalds" when it has a session.
  *
+ * An appeal the court marks as finished is where it records how it ended:
+ * the form for that opens under "Lokið", saves each answer as it is given,
+ * and holds the court on the page until all of it is in place. The page
+ * holds the ruling document's uploads, the way the district court's
+ * conclusion does, so a document uploaded or removed under "Lokið" is still
+ * so when the court picks another status and comes back.
+ *
+ * Changing the status, how the appeal ended or its document after the court
+ * has confirmed it on the summary takes the appeal back to be confirmed again,
+ * and the working case follows.
+ *
  * Not gated behind the feature flag, for the reason the defender step gives:
  * the stepper section this page belongs to only renders for a verdict appeal,
  * and none can exist while the feature is hidden.
@@ -74,7 +103,6 @@ const VerdictAppealStatus = () => {
   // appeal when the URL names no appeal, and this page is never about that
   // one.
   const verdictAppealCase = workingCase.verdictAppealCase
-  const { formatMessage } = useIntl()
   const router = useRouter()
   const {
     createAppealCourtSession,
@@ -85,6 +113,17 @@ const VerdictAppealStatus = () => {
     isDeletingAppealCourtSession,
   } = useAppealCourtSession()
   const { updateAppealCase, isUpdatingAppealCase } = useAppealCase()
+  const {
+    uploadFiles,
+    allFilesDoneOrError,
+    addUploadFiles,
+    updateUploadFile,
+    removeUploadFile,
+  } = useUploadFiles(workingCase.caseFiles)
+  const { handleUpload, handleRetry, handleRemove } = useS3Upload(
+    workingCase.id,
+  )
+  const { onOpenFile } = useFileList({ caseId: workingCase.id })
 
   // Earliest session first, like a calendar, the way the parties' agenda card
   // reads too, and sorted here so a session the court books or moves lands by
@@ -112,6 +151,7 @@ const VerdictAppealStatus = () => {
   const status =
     chosenStatus ?? getInitialVerdictAppealStatus(verdictAppealCase)
   const isSchedulingSession = status === Status.COURT_SESSION_SCHEDULED
+  const isRecordingConclusion = status === Status.COMPLETED
   const isEditingSession = editingSessionId !== undefined
   const hasSessionToBook =
     isSchedulingSession &&
@@ -119,6 +159,19 @@ const VerdictAppealStatus = () => {
     isAppealCourtSessionComplete(courtSession)
   const hasChangesToSave =
     isEditingSession && isAppealCourtSessionComplete(courtSession)
+
+  // A ruling appeal on the same case keeps its ruling in a category of its
+  // own, and it has no place among this appeal's documents.
+  const rulingFiles = uploadFiles.filter(
+    (file) => file.category === CaseFileCategory.VERDICT_APPEAL_RULING,
+  )
+  // How the appeal ended is on record once the outcome, its type and the
+  // concluding words are saved, nothing is still uploading and the ruling
+  // document is in.
+  const isConclusionRecorded =
+    allFilesDoneOrError &&
+    isVerdictAppealConclusionFieldsValid(verdictAppealCase) &&
+    rulingFiles.some((file) => file.status === FileUploadStatus.done)
 
   const statementDeadlinesUrl = appendAppealCaseIdQuery(
     `${COURT_OF_APPEAL_VERDICT_APPEAL_STATEMENT_DEADLINES_ROUTE}/${workingCase.id}`,
@@ -135,10 +188,12 @@ const VerdictAppealStatus = () => {
 
   // Calling a session is settled by a complete form, or by one already
   // booked with the form left alone. A form the court has started on is
-  // neither, and nor is one holding a session being changed.
+  // neither, and nor is one holding a session being changed. A finished
+  // appeal is settled once the court has recorded how it ended.
   const stepIsValid =
     status !== undefined &&
     !isEditingSession &&
+    (!isRecordingConclusion || isConclusionRecorded) &&
     (!isSchedulingSession ||
       hasSessionToBook ||
       (bookedSessions.length > 0 && isAppealCourtSessionEmpty(courtSession)))
@@ -154,27 +209,29 @@ const VerdictAppealStatus = () => {
       return true
     }
 
-    const updated = await updateAppealCase(
-      workingCase.id,
-      verdictAppealCase.id,
-      { verdictAppealStatus: status },
-    )
+    const caseId = workingCase.id
+    const appealCaseId = verdictAppealCase.id
+    const updated = await updateAppealCase(caseId, appealCaseId, {
+      verdictAppealStatus: status,
+    })
 
     if (!updated) {
       return false
     }
 
     // Written into the working case so the page opens on it when the court
-    // comes back, without a refetch.
+    // comes back, without a refetch, together with the state the save left
+    // the appeal in.
     setWorkingCase((previous) =>
-      previous.verdictAppealCase
-        ? {
-            ...previous,
-            verdictAppealCase: {
-              ...previous.verdictAppealCase,
+      previous.id === caseId
+        ? withReturnedAppealState(
+            applyAppealCaseUpdate(previous, appealCaseId, {
               verdictAppealStatus: status,
-            },
-          }
+            }),
+            caseId,
+            appealCaseId,
+            updated.appealState,
+          )
         : previous,
     )
 
@@ -386,7 +443,58 @@ const VerdictAppealStatus = () => {
     }
   }
 
+  // The backend takes a confirmed appeal back when its ruling document
+  // changes, and the working case follows without a refetch. The page
+  // outlives a case change, so an operation that ends after the court has
+  // moved on must not touch the other case.
+  const followRulingDocumentChange = (caseId: string) =>
+    setWorkingCase((previous) =>
+      previous.id === caseId ? withRulingDocumentChanged(previous) : previous,
+    )
+
+  // An upload that stored nothing changed nothing on the appeal.
+  const uploadRulingDocument = async (files: File[]) => {
+    // The appeal takes one ruling document. The upload box still accepts a
+    // drop with a document listed, so that is turned away here until the
+    // listed one is removed.
+    if (rulingFiles.length > 0) {
+      return
+    }
+
+    const caseId = workingCase.id
+    const result = await handleUpload(
+      addUploadFiles(files, {
+        category: CaseFileCategory.VERDICT_APPEAL_RULING,
+      }),
+      updateUploadFile,
+    )
+
+    if (result !== 'NONE_SUCCEEDED') {
+      followRulingDocumentChange(caseId)
+    }
+  }
+
+  const retryRulingDocument = async (file: TUploadFile) => {
+    const caseId = workingCase.id
+    const result = await handleRetry(file, updateUploadFile)
+
+    if (result !== 'NONE_SUCCEEDED') {
+      followRulingDocumentChange(caseId)
+    }
+  }
+
+  // The callback runs only once a stored file has been removed.
+  const removeRulingDocument = (file: TUploadFile) => {
+    const caseId = workingCase.id
+
+    return handleRemove(file, (removed) => {
+      removeUploadFile(removed)
+      followRulingDocumentChange(caseId)
+    })
+  }
+
   const headerLines = getVerdictAppealStatusHeaderLines(workingCase)
+  const caseNumber = getVerdictAppealDefenderCaseNumber(workingCase)
 
   return (
     <PageLayout
@@ -396,17 +504,25 @@ const VerdictAppealStatus = () => {
       isValid={stepIsValid}
       onNavigationTo={handleNavigationTo}
     >
-      <PageHeader title={titleForCase(formatMessage, workingCase)} />
+      <PageHeader title={titles.courtOfAppeal.verdictAppeal.status} />
       <FormContentContainer>
         <div className={stack({ gap: 5 })}>
-          {/* No "Mál nr." line: the appeal has no case number of its own. */}
           <Box>
-            <PageTitle marginBottom={1}>Staða og lyktir</PageTitle>
-            {headerLines.map((line) => (
-              <Text key={line} as="h5" variant="h5">
-                {line}
-              </Text>
-            ))}
+            <PageTitle marginBottom={caseNumber ? 5 : 1}>
+              Staða og lyktir
+            </PageTitle>
+            <div className={stack({ gap: 1 })}>
+              {caseNumber && (
+                <Text as="h2" variant="h2">
+                  {caseNumber}
+                </Text>
+              )}
+              {headerLines.map((line) => (
+                <Text key={line} as="h5" variant="h5">
+                  {line}
+                </Text>
+              ))}
+            </div>
           </Box>
           <Box component="section">
             <SectionHeading title="Staða" required />
@@ -444,6 +560,17 @@ const VerdictAppealStatus = () => {
               editingSessionId={editingSessionId}
               onEdit={startEditing}
               onDelete={setSessionToDelete}
+            />
+          </Box>
+        </ExpandingSection>
+        <ExpandingSection show={isRecordingConclusion}>
+          <Box paddingTop={5}>
+            <RegisterConclusion
+              rulingFiles={rulingFiles}
+              onUpload={uploadRulingDocument}
+              onRemove={removeRulingDocument}
+              onRetry={retryRulingDocument}
+              onOpenFile={(file) => onOpenFile(file)}
             />
           </Box>
         </ExpandingSection>

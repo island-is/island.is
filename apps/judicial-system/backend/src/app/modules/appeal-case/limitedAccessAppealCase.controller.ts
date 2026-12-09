@@ -12,6 +12,7 @@ import {
   Post,
   Res,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common'
 import { InjectConnection } from '@nestjs/sequelize'
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
@@ -28,6 +29,7 @@ import {
 } from '@island.is/judicial-system/auth'
 import type { User } from '@island.is/judicial-system/types'
 import {
+  AppealCaseTransition,
   AppealCaseType,
   indictmentCases,
   investigationCases,
@@ -55,6 +57,7 @@ import { CurrentAppealCase } from './guards/appealCase.decorator'
 import { AppealCaseExistsGuard } from './guards/appealCaseExists.guard'
 import { DefenceAdvocateOfPartyGuard } from './guards/defenceAdvocateOfParty.guard'
 import { defenderTransitionRule } from './guards/rolesRules'
+import { VerdictAppealOutcomeInterceptor } from './interceptors/verdictAppealOutcome.interceptor'
 import { AppealAppointmentLetterService } from './appealAppointmentLetter.service'
 import { AppealCaseService } from './appealCase.service'
 
@@ -105,6 +108,7 @@ export class LimitedAccessAppealCaseController {
   )
   @RolesRules(defenderRule)
   @Post('case/:caseId/limitedAccess/appealCase')
+  @UseInterceptors(VerdictAppealOutcomeInterceptor)
   @ApiCreatedResponse({
     type: AppealCase,
     description: 'Creates a new appeal case for limited access user',
@@ -151,6 +155,7 @@ export class LimitedAccessAppealCaseController {
   )
   @RolesRules(defenderRule)
   @Post('case/:caseId/limitedAccess/appealCase/:appealCaseId/eventLog')
+  @UseInterceptors(VerdictAppealOutcomeInterceptor)
   @ApiCreatedResponse({
     type: AppealCase,
     description: 'Records an appeal event and dispatches mapped side effects',
@@ -178,6 +183,10 @@ export class LimitedAccessAppealCaseController {
       dto.eventType,
       user,
       transaction,
+      {
+        defendantId: dto.defendantId,
+        civilClaimantId: dto.civilClaimantId,
+      },
     )
   }
 
@@ -195,6 +204,7 @@ export class LimitedAccessAppealCaseController {
   )
   @RolesRules(defenderTransitionRule)
   @Patch('case/:caseId/limitedAccess/appealCase/:appealCaseId/state')
+  @UseInterceptors(VerdictAppealOutcomeInterceptor)
   @ApiOkResponse({
     type: AppealCase,
     description: 'Transitions a limited access appeal case to a new state',
@@ -230,9 +240,19 @@ export class LimitedAccessAppealCaseController {
     // this handler has returned - as it was when the handler committed a
     // transaction of its own. Still fire and forget: a failed announcement is
     // logged, not returned to the caller.
-    registerAfterCommit(() =>
-      this.eventService.postEvent(dto.transition, theCase),
-    )
+    const transition = dto.transition
+
+    // This check exists only to narrow the transition to the events the event
+    // service accepts: no limited access user may confirm a verdict appeal,
+    // and no user may take a confirmation back.
+    if (
+      transition !== AppealCaseTransition.MARK_APPEAL_READY_TO_COMPLETE &&
+      transition !== AppealCaseTransition.UNMARK_APPEAL_READY_TO_COMPLETE
+    ) {
+      registerAfterCommit(() =>
+        this.eventService.postEvent(transition, theCase),
+      )
+    }
 
     return result.appealCase
   }

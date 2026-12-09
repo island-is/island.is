@@ -94,6 +94,7 @@ import {
   AppealDecision,
   AppealDecisionRepositoryService,
   AppealEventLogRepositoryService,
+  AppealVerdictRepositoryService,
   Case,
   CaseRepositoryService,
   CaseStringRepositoryService,
@@ -183,6 +184,7 @@ export class CaseService {
     private readonly appealCaseRepositoryService: AppealCaseRepositoryService,
     private readonly appealDecisionRepositoryService: AppealDecisionRepositoryService,
     private readonly appealEventLogRepositoryService: AppealEventLogRepositoryService,
+    private readonly appealVerdictRepositoryService: AppealVerdictRepositoryService,
     private readonly defendantEventLogRepositoryService: DefendantEventLogRepositoryService,
     private readonly caseCloningService: CaseCloningService,
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
@@ -412,20 +414,12 @@ export class CaseService {
     user: TUser,
   ): void {
     for (const defendant of theCase.defendants ?? []) {
-      queueMessagesAfterCommit(
-        {
-          type: MessageType.DELIVERY_TO_COURT_DEFENDANT,
-          user,
-          caseId: theCase.id,
-          elementId: defendant.id,
-        },
-        {
-          type: MessageType.DELIVERY_TO_COURT_REQUEST_DEFENDANT,
-          user,
-          caseId: theCase.id,
-          elementId: defendant.id,
-        },
-      )
+      queueMessagesAfterCommit({
+        type: MessageType.DELIVERY_TO_COURT_REQUEST_DEFENDANT,
+        user,
+        caseId: theCase.id,
+        elementId: defendant.id,
+      })
     }
   }
 
@@ -1453,8 +1447,13 @@ export class CaseService {
     return this.caseRepositoryService.findConnectedIndictmentCases(theCase)
   }
 
-  getCandidateMergeCases(theCase: Case): Promise<Case[]> {
-    return this.caseRepositoryService.findCandidateMergeCases(theCase)
+  getCandidateMergeCases(
+    theCase: Case,
+    transaction?: Transaction,
+  ): Promise<Case[]> {
+    return this.caseRepositoryService.findCandidateMergeCases(theCase, {
+      transaction,
+    })
   }
 
   async create(
@@ -2230,6 +2229,10 @@ export class CaseService {
               isSentToPrisonAdmin: false,
               isClosedWithoutEnforcement: false,
               indictmentReviewDecision: null,
+              // The decision on the court of appeals verdict too: the lists
+              // read it whenever the verdict appeal is completed, and it
+              // would otherwise speak for a verdict yet to come.
+              appealVerdictReviewDecision: null,
               publicProsecutorIsRegisteredInPoliceSystem: null,
               isDrivingLicenseSuspended: null,
             },
@@ -2239,6 +2242,13 @@ export class CaseService {
             this.verdictService.resetVerdictDataForReopen(verdict, transaction),
           ),
         ]),
+      )
+
+      // A reopened case is reviewed afresh, so the office's record of an
+      // acquittal on the court of appeals verdict does not carry over.
+      await this.appealVerdictRepositoryService.clearAcquittalForCase(
+        theCase.id,
+        { transaction },
       )
     }
 
@@ -2479,6 +2489,15 @@ export class CaseService {
             }),
           ),
         ),
+      )
+
+      // The appeal verdict rows are kept, but an acquittal recorded against
+      // the verdicts just deleted must not survive on them. This is a
+      // safeguard: a case with a completed verdict appeal only gets here after
+      // being reopened, and reopening has already cleared the record.
+      await this.appealVerdictRepositoryService.clearAcquittalForCase(
+        theCase.id,
+        { transaction },
       )
     }
 

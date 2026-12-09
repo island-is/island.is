@@ -53,14 +53,17 @@ const TreatmentOverview = () => {
     error: appointmentsError,
   } = useGetAppointmentsOverviewQuery({
     variables: {
-      input: nextAppointmentsInput(2),
+      input: nextAppointmentsInput(10),
     },
   })
 
   const treatment = data?.healthDirectorateTreatment
 
   const firstTwoAppointments =
-    appointmentsData?.healthDirectoratePaginatedAppointments?.data ?? []
+    appointmentsData?.healthDirectoratePaginatedAppointments?.data.slice(
+      0,
+      2,
+    ) ?? []
 
   const paths = useTreatmentScopedPaths()
   const educationalContentPath = generatePath(

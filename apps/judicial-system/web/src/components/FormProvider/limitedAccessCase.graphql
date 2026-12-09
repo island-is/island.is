@@ -101,9 +101,15 @@ query LimitedAccessCase($input: CaseQueryInput!) {
       appealState
       appealType
       appealCaseNumber
+      caseName
       appealConclusion
       appealRulingDate
       appealRulingDecision
+      appealRulingType
+      appealAssistant {
+        id
+        name
+      }
       courtSessions {
         id
         created
@@ -119,6 +125,15 @@ query LimitedAccessCase($input: CaseQueryInput!) {
         civilClaimantId
         deadline
         isExpired
+      }
+      appealJudges {
+        id
+        displayOrder
+        userId
+        user {
+          id
+          name
+        }
       }
       appealEventLogs {
         id
