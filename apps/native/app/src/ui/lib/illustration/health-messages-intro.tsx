@@ -15,7 +15,7 @@ export function HealthMessagesIntro(props: SvgProps) {
 
   return (
     <Svg
-      viewBox="0 0 240 240"
+      viewBox="48.3 33.2 143.9 173"
       width="100%"
       height="100%"
       fill="none"

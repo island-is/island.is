@@ -25,6 +25,8 @@ import {
   licenceColours,
   licenceFallback,
   licenceForeground,
+  licenceSkeleton,
+  licenceWarning,
 } from '../../utils/licence-colours'
 import { Typography } from '../typography/typography'
 import { screenWidth } from '../../../utils/dimensions'
@@ -209,12 +211,8 @@ export function LicenseCard({
               <Skeleton
                 active
                 height={16}
-                backgroundColor={
-                  colours?.barcode?.background ?? licenceFallback.background
-                }
-                overlayColor={
-                  colours?.barcode?.overlay ?? licenceFallback.barcodeOverlay
-                }
+                backgroundColor={licenceSkeleton.background}
+                overlayColor={licenceSkeleton.overlay}
                 style={{
                   width: 62,
                   borderRadius: 4,
@@ -236,8 +234,7 @@ export function LicenseCard({
                     width: 15,
                     height: 15,
                     marginRight: 8,
-                    tintColor:
-                      error && theme.tokens.feedback.warning.foreground,
+                    tintColor: error && licenceWarning,
                   }}
                 />
                 <Typography

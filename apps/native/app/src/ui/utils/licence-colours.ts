@@ -1,5 +1,5 @@
 import { GenericLicenseType } from '../../graphql/types/schema'
-import { blue100, blue200, blue400, dark400, white } from './colors'
+import { blue100, blue200, blue400, dark400, white, yellow600 } from './colors'
 
 // Licence artwork colours: the fill under each licence's background image and
 // the barcode skeleton that matches it while loading. They follow the artwork,
@@ -90,6 +90,13 @@ export const licenceForeground = dark400
 
 // Accent on the artwork, for spinners and icons. Fixed for the same reason.
 export const licenceAccent = blue400
+
+export const licenceWarning = yellow600
+
+export const licenceSkeleton = {
+  background: 'rgba(0, 0, 60, 0.3)',
+  overlay: white,
+}
 
 // For licences with no artwork colours of their own. Light for the same
 // reason: a theme token here would turn the card dark under dark text.
