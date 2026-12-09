@@ -39,6 +39,7 @@ export const Premises = ({ onPreview }: { onPreview: () => void }) => {
     control,
     controlDispatch,
     formUpdate,
+    isSwitchingToZendesk,
     focus,
     setFocus,
     getTranslation,
@@ -183,7 +184,7 @@ export const Premises = ({ onPreview }: { onPreview: () => void }) => {
                   name="validateEligibility"
                   label={formatMessage(m.screenValidate)}
                   checked={control.form.validateEligibility ?? false}
-                  disabled={isReadOnly}
+                  disabled={isReadOnly || isSwitchingToZendesk}
                   onChange={(e) =>
                     controlDispatch({
                       type: 'TOGGLE_VALIDATE_ELIGIBILITY',

@@ -51,13 +51,14 @@ export const SubmissionUrls = () => {
     setSubmissionUrls,
     submissionUrlInput,
     setSubmissionUrlInput,
+    isSwitchingToZendesk,
+    setIsSwitchingToZendesk,
   } = useContext(ControlContext)
   const { form, isReadOnly } = control
   const [updateField] = useMutation(UPDATE_FIELD)
   const [showInput, setShowInput] = useState(false)
   const [showSwitchToZendeskModal, setShowSwitchToZendeskModal] =
     useState(false)
-  const [isSwitchingToZendesk, setIsSwitchingToZendesk] = useState(false)
   const submissionServiceDisabled = isReadOnly || isSwitchingToZendesk
   const [getZendeskInstance] = useLazyQuery(GET_ORGANIZATION_ZENDESK_INSTANCE, {
     fetchPolicy: 'no-cache',

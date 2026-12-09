@@ -133,8 +133,8 @@ Switching back does not restore the removed connections or settings.
 The editor asks for confirmation before switching if any Populate or Validate
 settings or request connections would be removed. Cancelling leaves the form
 unchanged; forms without these connections switch immediately.
-Submission-service choices are disabled while the
-Zendesk transition is pending and become available again after success or failure.
+Submission-service choices and the eligibility validation checkbox are disabled
+while the Zendesk transition is pending, even when switching settings tabs.
 Form updates wait for pending field and screen saves. Saves queued during a
 submission-service change wait for it to finish and omit the removed connection
 settings when Zendesk is active. Field and screen updates also lock the owning

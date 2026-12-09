@@ -262,7 +262,7 @@ const renderFieldContent = (
             form: {
               ...context.control.form,
               submissionServiceUrl: zendeskSettings ? 'zendesk' : 'service',
-              screens: [{ id: 'screen', isMulti }],
+              screens: [{ id: 'screen', sectionId: 'section', isMulti }],
             },
             activeItem: {
               ...context.control.activeItem,
