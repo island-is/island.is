@@ -52,4 +52,5 @@ export const serviceSetup = (): ServiceBuilder<'service-portal'> =>
       'islandis',
       'user-notification',
       'identity-server',
+      'cms-importer',
     )

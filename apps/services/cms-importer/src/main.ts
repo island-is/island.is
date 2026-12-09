@@ -63,6 +63,18 @@ switch (job) {
       })
     break
   }
+  case 'my-pages-notion': {
+    import('./app/my-pages-notion/my-pages-notion-worker')
+      .then((app) => app.myPagesNotionWorker())
+      .catch((error) => {
+        console.error(
+          'Failed to import or execute the my pages notion worker:',
+          error,
+        )
+        process.exitCode = 1
+      })
+    break
+  }
   default: {
     console.debug('No argument provided, nothing executed')
   }
