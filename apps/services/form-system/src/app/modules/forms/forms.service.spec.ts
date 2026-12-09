@@ -1275,7 +1275,7 @@ describe('FormsService Zendesk transitions', () => {
       expect(fieldModel.update).toHaveBeenCalledWith(
         {
           fieldSettings: literal(
-            `"field_settings"::jsonb - 'shouldPopulate' - 'inputFieldIds'`,
+            `"field_settings"::jsonb - 'shouldPopulate' - 'inputFieldIds' - 'isReadonly'`,
           ),
         },
         {
@@ -2229,22 +2229,24 @@ describe('FormsService JSON sample', () => {
   )
 
   it.each([
-    [FieldTypesEnum.DROPDOWN_LIST, undefined],
-    [FieldTypesEnum.RADIO_BUTTONS, undefined],
-    [FieldTypesEnum.ASSETS, AssetTypes.REAL_ESTATE],
-    [FieldTypesEnum.ASSETS, AssetTypes.VEHICLE],
+    [FieldTypesEnum.DROPDOWN_LIST, undefined, true],
+    [FieldTypesEnum.RADIO_BUTTONS, undefined, true],
+    [FieldTypesEnum.ASSETS, AssetTypes.REAL_ESTATE, false],
+    [FieldTypesEnum.ASSETS, AssetTypes.VEHICLE, false],
   ] as const)(
-    'exports one selected %s / %s answer rather than population options',
-    (fieldType, assetType) => {
+    'exports one selected %s / %s answer rather than population options, repeated=%s',
+    (fieldType, assetType, isMulti) => {
       const form = {
         submissionServiceUrl: 'service',
         sections: [
           {
             screens: [
               {
+                isMulti,
                 fields: [
                   {
                     fieldType,
+                    isPartOfMultiset: isMulti,
                     fieldSettings: {
                       shouldPopulate: true,
                       assetType,

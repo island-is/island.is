@@ -96,6 +96,11 @@ Population settings sit inside a **Populate** accordion, initially
 open when the field's POPULATE checkbox is checked. It contains both the checkbox
 and the request-connection selector. Opening or closing it does not change
 population settings or saved request connections.
+For dropdown fields, selecting **Tilbúnir fellilistar** asks for confirmation
+if the field has Populate settings or request connections. Confirming clears
+those settings and hides the Populate accordion before a predefined list is
+chosen. Cancelling leaves the field unchanged. If there is nothing to clear,
+the mode switches without confirmation.
 The collapsed **Dæmi um beiðni og svar** section below Tengja shows read-only
 POPULATE request and response JSON without sending requests. Examples adapt to
 the field type, asset subtype, identifiers, and selected earlier-screen inputs.
@@ -120,10 +125,10 @@ the stored metadata label is nonblank in at least one language. This object
 contains only the label, not sublabels or tooltips; stored values remain unchanged.
 Zendesk submission forms do not support POPULATE and do not interpret display metadata.
 Switching the submission service to Zendesk clears every screen's saved
-`inputFieldIds` to `[]` and removes `shouldPopulate` and `inputFieldIds` from every
-field's settings, preserving other settings. This is saved atomically with the
-submission-service change and mirrored in the editor. Switching back does not
-restore the removed connections or population flags.
+`inputFieldIds` to `[]` and removes `shouldPopulate`, `inputFieldIds`, and
+`isReadonly` from every field's settings, preserving other settings. This is
+saved atomically with the submission-service change and mirrored in the editor.
+Switching back does not restore the removed connections or settings.
 The editor asks for confirmation before switching if any Populate or Validate
 settings or request connections would be removed. Cancelling leaves the form
 unchanged; forms without these connections switch immediately.
@@ -137,7 +142,8 @@ Fields are reloaded after the form lock is acquired so name-only edits preserve
 current settings. A failed earlier form request does not cancel later form
 edits, but failed pending field or screen saves still prevent cleanup.
 Application and preview projections disable retained population settings for Zendesk
-forms and repeating multiset fields, without changing the saved form configuration.
+forms and repeating multiset fields other than dropdowns and radio buttons,
+without changing the saved form configuration.
 Radio validation uses the resulting effective mode: populated identifiers when
 active, configured-answer labels otherwise.
 ASSETS / REAL_ESTATE and VEHICLE examples and preview options also omit `displayMetadata`.
@@ -173,6 +179,8 @@ preview uses a mock ISK amount while retaining saved amounts, including zero.
 EMAIL, PHONE_NUMBER, and NUMBERBOX fields also support POPULATE and request
 connections. Previews use local sample values and preserve saved answers,
 including numeric zero; cleared values can be populated again.
+Continuing with an empty required email field shows **Krafist** even if the
+field was never focused.
 Phone population values must contain a digit as well as satisfy the supported
 formatting characters and length; formatting-only strings are rejected.
 RADIO_BUTTONS fields support POPULATE and Tengja connections. Supplied options
@@ -181,6 +189,9 @@ option may be the default; a saved selection takes precedence. Preview options
 and edits remain local.
 Dropdown-list fields use the sublabel **Ef populate er valið kemur það í stað
 listans** to explain that population replaces the configured list.
+For a required custom dropdown without populated options, a configured choice
+with a nonempty Icelandic label satisfies the required rule even if its optional
+backend `value` is blank.
 These four accordions render immediately when initially open; only subsequent
 user toggles animate.
 
@@ -191,19 +202,19 @@ items, upload slots, dropdown options, and real-estate or vehicle values or opti
 Item labels, sublabels, tooltips, and message URL buttons use the same rendering
 as live fields. Preview answers and choices remain local, survive navigation
 and configuration-label changes, and appear in the summary without modifying
-the editor's field values. Repeating multiset fields remain excluded from
-population, matching live screens.
-The Populate accordion stays visible for supported repeated multiset fields,
-but its checkbox is disabled with an explanation above it. Request connections
+the editor's field values. Repeated custom dropdowns and radio buttons can use
+population, matching live screens. Each row uses the same options but stores
+its own selection.
+For other fields that support population, the Populate accordion stays visible
+in a multiset, but its checkbox is disabled with an explanation. Request connections
 are hidden while population is inactive; the saved setting and connections remain.
 The inline preview also respects population eligibility: a checked but disabled
 POPULATE setting does not apply mock answers or options. When a field becomes
 ineligible, local mock answers are reset to its configured values without
 changing the saved POPULATE setting.
-Enabling **Hluti af fjölmengi** is disabled while POPULATE is checked. Its
-small explanation below the standard-size checkbox says that population does not support repeated multiset fields and
-asks the editor to turn POPULATE off first. Existing fields with both settings
-checked can still turn multiset off, so the settings cannot become locked.
+For those other field types, enabling **Hluti af fjölmengi** is disabled while
+POPULATE is checked. The explanation asks the editor to turn POPULATE off first.
+Existing fields with both settings checked can still turn multiset off.
 
 ## Field text editors
 

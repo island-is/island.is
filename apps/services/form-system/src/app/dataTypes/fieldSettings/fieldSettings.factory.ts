@@ -1,4 +1,7 @@
-import { FieldTypesEnum } from '@island.is/form-system/shared'
+import {
+  FieldTypesEnum,
+  supportsReadonlyPopulation,
+} from '@island.is/form-system/shared'
 import defaults from 'lodash/defaults'
 import pick from 'lodash/pick'
 import zipObject from 'lodash/zipObject'
@@ -22,6 +25,13 @@ export class FieldSettingsFactory {
     let keys: string[] = ['zendeskIsCustomField', 'zendeskCustomFieldId']
     if (typeof fieldSettings.shouldPopulate === 'boolean') {
       keys.push('shouldPopulate')
+    }
+    if (
+      fieldSettings.shouldPopulate &&
+      supportsReadonlyPopulation(type) &&
+      typeof fieldSettings.isReadonly === 'boolean'
+    ) {
+      keys.push('isReadonly')
     }
     if (fieldSettings.inputFieldIds) {
       keys.push('inputFieldIds')

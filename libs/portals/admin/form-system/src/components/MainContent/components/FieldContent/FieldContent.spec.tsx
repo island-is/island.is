@@ -1,5 +1,9 @@
 import { FormSystemField, FormSystemFieldSettings } from '@island.is/api/schema'
-import { AssetTypes, FieldTypesEnum } from '@island.is/form-system/enums'
+import {
+  AssetTypes,
+  FieldTypesEnum,
+  ListTypesEnum,
+} from '@island.is/form-system/enums'
 import {
   Accordion,
   AccordionItem,
@@ -190,7 +194,20 @@ jest.mock('./components/PopulationExamples', () => ({
   PopulationExamples: () => <span>Population examples</span>,
 }))
 jest.mock('./components/FieldSettings/FieldSettings', () => ({
-  FieldSettings: () => null,
+  FieldSettings: ({
+    onDropdownModeChange,
+  }: {
+    onDropdownModeChange: (isPredetermined: boolean) => void
+  }) => (
+    <>
+      <button onClick={() => onDropdownModeChange(true)}>
+        Use predetermined list
+      </button>
+      <button onClick={() => onDropdownModeChange(false)}>
+        Use custom list
+      </button>
+    </>
+  ),
 }))
 jest.mock('./components/FieldSettings/components/ToggleConnection', () => ({
   ToggleConnection: () => (
@@ -211,10 +228,8 @@ const renderFieldContent = (
     'zendeskIsCustomField' | 'zendeskCustomFieldId'
   >,
   initialExpanded: { preview?: boolean; identifier?: boolean } = {},
-  field?: Pick<
-    FormSystemField,
-    'fieldType' | 'fieldSettings' | 'isPartOfMultiset'
-  >,
+  field?: Pick<FormSystemField, 'fieldType' | 'fieldSettings'> &
+    Partial<Pick<FormSystemField, 'isPartOfMultiset'>>,
   isMulti = false,
 ) => {
   const controlDispatch = jest.fn()
@@ -295,6 +310,49 @@ const renderFieldContent = (
       ),
   }
 }
+
+it('hides Populate while choosing a predetermined dropdown list', () => {
+  const { selectField } = renderFieldContent(
+    false,
+    false,
+    undefined,
+    { preview: true },
+    { fieldType: FieldTypesEnum.DROPDOWN_LIST },
+  )
+  expect(screen.getByRole('button', { name: 'Populate' })).toBeTruthy()
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Use predetermined list' }),
+  )
+  expect(screen.queryByRole('button', { name: 'Populate' })).toBeNull()
+  expect(screen.getByTestId('inline-preview').dataset.populationEnabled).toBe(
+    'false',
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: 'Use custom list' }))
+  expect(screen.getByRole('button', { name: 'Populate' })).toBeTruthy()
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Use predetermined list' }),
+  )
+  selectField('other-field')
+  selectField('field')
+  expect(screen.getByRole('button', { name: 'Populate' })).toBeTruthy()
+})
+
+it('hides Populate on a saved predetermined dropdown even with stale settings', () => {
+  renderFieldContent(
+    true,
+    false,
+    undefined,
+    {},
+    {
+      fieldType: FieldTypesEnum.DROPDOWN_LIST,
+      fieldSettings: { listType: ListTypesEnum.COUNTRIES },
+    },
+  )
+  expect(screen.queryByRole('button', { name: 'Populate' })).toBeNull()
+})
 
 const renderMainContent = (
   isReadOnly = false,
@@ -549,6 +607,61 @@ it('toggles POPULATE when clicking its visible label', () => {
     },
   })
 })
+
+it.each([
+  [FieldTypesEnum.NATIONAL_ID, false, false],
+  [FieldTypesEnum.TEXTBOX, true, false],
+  [FieldTypesEnum.NATIONAL_ID, true, true],
+  [FieldTypesEnum.EMAIL, true, true],
+  [FieldTypesEnum.PHONE_NUMBER, true, true],
+  [FieldTypesEnum.ISK_NUMBERBOX, true, true],
+  [FieldTypesEnum.EMAIL, false, false],
+  [FieldTypesEnum.PHONE_NUMBER, false, false],
+  [FieldTypesEnum.ISK_NUMBERBOX, false, false],
+])(
+  'shows the read-only checkbox for %s with Populate=%s: %s',
+  (fieldType, shouldPopulate, visible) => {
+    renderFieldContent(shouldPopulate, false, undefined, {}, { fieldType })
+    if (!shouldPopulate) {
+      fireEvent.click(screen.getByRole('button', { name: 'Populate' }))
+    }
+
+    expect(
+      Boolean(
+        screen.queryByRole('checkbox', {
+          name: 'Ekki hægt að breyta gildi reits (readonly)',
+        }),
+      ),
+    ).toBe(visible)
+  },
+)
+
+it.each([false, true])(
+  'saves the national ID read-only setting (was %s)',
+  (isReadonly) => {
+    const { controlDispatch, updateActiveItem } = renderFieldContent(
+      true,
+      false,
+      undefined,
+      {},
+      { fieldType: FieldTypesEnum.NATIONAL_ID, fieldSettings: { isReadonly } },
+    )
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'Ekki hægt að breyta gildi reits (readonly)',
+    })
+
+    expect(checkbox).toHaveProperty('checked', isReadonly)
+    fireEvent.click(checkbox)
+    expect(controlDispatch).toHaveBeenCalledWith({
+      type: 'SET_FIELD_SETTINGS',
+      payload: {
+        property: 'isReadonly',
+        value: !isReadonly,
+        update: updateActiveItem,
+      },
+    })
+  },
+)
 
 it('opens and closes the inline preview in an accordion without a preview checkbox', () => {
   const { controlDispatch } = renderFieldContent()
@@ -942,6 +1055,29 @@ it.each([false, true])(
         .getByTestId('inline-preview')
         .getAttribute('data-population-enabled'),
     ).toBe(String(!isMulti))
+  },
+)
+
+it.each([FieldTypesEnum.DROPDOWN_LIST, FieldTypesEnum.RADIO_BUTTONS])(
+  'allows population for a repeated %s',
+  (fieldType) => {
+    renderFieldContent(
+      true,
+      false,
+      undefined,
+      {},
+      { fieldType, isPartOfMultiset: true },
+      true,
+    )
+    expect(
+      screen.getByRole('checkbox', { name: /^Sækja gögn þegar skjár opnast/ }),
+    ).toHaveProperty('disabled', false)
+    fireEvent.click(screen.getByRole('button', { name: 'Sýnishorn' }))
+    expect(
+      screen
+        .getByTestId('inline-preview')
+        .getAttribute('data-population-enabled'),
+    ).toBe('true')
   },
 )
 

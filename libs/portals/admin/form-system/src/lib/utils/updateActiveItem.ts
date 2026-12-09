@@ -141,7 +141,11 @@ export const updateActiveItemFn = async (
                 isPartOfMultiset,
                 fieldSettings:
                   saveQueue.submissionServiceUrl === 'zendesk' && fieldSettings
-                    ? omit(fieldSettings, ['shouldPopulate', 'inputFieldIds'])
+                    ? omit(fieldSettings, [
+                        'shouldPopulate',
+                        'inputFieldIds',
+                        'isReadonly',
+                      ])
                     : fieldSettings,
                 fieldType,
                 isRequired: isRequired ? isRequired : false,
