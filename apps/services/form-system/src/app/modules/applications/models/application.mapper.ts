@@ -69,6 +69,7 @@ export class ApplicationMapper {
       additionalPremises: form.sectionInfo?.additionalPremises ?? [],
     }
 
+    const supportsValidation = form.submissionServiceUrl !== 'zendesk'
     const applicationDto: ApplicationDto = {
       id: application.id,
       nationalId: application.nationalId,
@@ -84,7 +85,6 @@ export class ApplicationMapper {
       draftFinishedSteps: application.draftFinishedSteps,
       draftTotalSteps: application.draftTotalSteps,
       zendeskInternal: form.zendeskInternal,
-      useValidate: form.useValidate,
       submissionServiceUrl: form.submissionServiceUrl,
       allowProceedOnValidationFail: form.allowProceedOnValidationFail,
       hasPayment: form.hasPayment,
@@ -142,7 +142,7 @@ export class ApplicationMapper {
               displayOrder: screen.displayOrder,
               multiMax: screen.multiMax,
               isMulti: screen.isMulti,
-              shouldValidate: form.useValidate && screen.shouldValidate,
+              shouldValidate: supportsValidation && screen.shouldValidate,
               inputFieldIds: screen.inputFieldIds,
               screenError: {
                 hasError: false,

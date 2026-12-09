@@ -1,7 +1,0 @@
-mutation RegisterVerdictAppeal($input: CreateAppealCaseInput!) {
-  createAppealCase(input: $input) {
-    id
-    appealState
-    appealType
-  }
-}

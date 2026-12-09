@@ -1200,28 +1200,6 @@
       "@island.is/island-ui/vanilla-extract-utils": [
         "libs/island-ui/vanilla-extract-utils/src/index.ts"
       ],
-      "@island.is/judicial-system-web/*": ["apps/judicial-system/web/*"],
-      "@island.is/judicial-system/audit-trail": [
-        "libs/judicial-system/audit-trail/src/index.ts"
-      ],
-      "@island.is/judicial-system/auth": [
-        "libs/judicial-system/auth/src/index.ts"
-      ],
-      "@island.is/judicial-system/consts": [
-        "libs/judicial-system/consts/src/index.ts"
-      ],
-      "@island.is/judicial-system/court-client": [
-        "libs/judicial-system/court-client/src/index.ts"
-      ],
-      "@island.is/judicial-system/formatters": [
-        "libs/judicial-system/formatters/src/index.ts"
-      ],
-      "@island.is/judicial-system/message": [
-        "libs/judicial-system/message/src/index.ts"
-      ],
-      "@island.is/judicial-system/types": [
-        "libs/judicial-system/types/src/index.ts"
-      ],
       "@island.is/libs/portals/form-system": [
         "libs/portals/form-system/src/index.ts"
       ],

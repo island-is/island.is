@@ -1,5 +1,0 @@
-query GetPreprocessedDataUrl($input: CaseDataExportInput!) {
-  getPreprocessedDataCsvSignedUrl(input: $input) {
-    url
-  }
-}
