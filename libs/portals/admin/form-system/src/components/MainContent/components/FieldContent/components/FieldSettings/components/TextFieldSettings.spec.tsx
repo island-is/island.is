@@ -1,18 +1,29 @@
 import { FormSystemDependency, FormSystemField } from '@island.is/api/schema'
-import { FamilyTypes } from '@island.is/form-system/enums'
+import { FamilyTypes, ListTypesEnum } from '@island.is/form-system/enums'
 import {
+  AlertMessage,
+  Button,
   Checkbox,
   Input,
+  RadioButton,
   ToggleSwitchCheckbox,
 } from '@island.is/island-ui/core'
 import { expect, it, jest } from '@jest/globals'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import {
   ComponentProps,
   ReactNode,
   useContext,
   useReducer,
   useRef,
+  useState,
 } from 'react'
 import { IntlProvider } from 'react-intl'
 import { ControlContext } from '../../../../../../../context/ControlContext'
@@ -20,6 +31,18 @@ import { controlReducer } from '../../../../../../../hooks/controlReducer'
 import { BaseInput } from '../../BaseInput'
 import { CheckboxSettings } from './CheckboxSettings'
 import { TextFieldSettings } from './TextFieldSettings'
+import { ListSettings } from './ListSettings'
+
+jest.mock('@apollo/client', () => ({
+  useLazyQuery: () => [jest.fn()],
+  useMutation: () => [jest.fn()],
+}))
+jest.mock('@island.is/form-system/graphql', () => ({}))
+jest.mock('./ListFromUrl', () => ({ ListFromUrl: () => null }))
+
+jest.mock('../../../../../MainContent.css', () => ({
+  identifierToggle: 'toggle',
+}))
 
 jest.mock('@island.is/form-system/ui', () => ({
   m: {
@@ -42,6 +65,24 @@ jest.mock('@island.is/form-system/ui', () => ({
     },
     largeTextArea: { id: 'largeTextArea', defaultMessage: 'Large text area' },
     largeCheckbox: { id: 'largeCheckbox', defaultMessage: 'Large checkbox' },
+    listBuilder: { id: 'listBuilder', defaultMessage: 'List builder' },
+    customList: { id: 'customList', defaultMessage: 'Custom list' },
+    predeterminedLists: {
+      id: 'predeterminedLists',
+      defaultMessage: 'Predetermined lists',
+    },
+    areYouSure: { id: 'areYouSure', defaultMessage: 'Are you sure?' },
+    clearDropdownPopulationConfirm: {
+      id: 'clearDropdownPopulationConfirm',
+      defaultMessage: 'This will clear the Populate settings.',
+    },
+    cancel: { id: 'cancel', defaultMessage: 'Cancel' },
+    confirm: { id: 'confirm', defaultMessage: 'Confirm' },
+    chooseListType: { id: 'chooseListType', defaultMessage: 'Choose list' },
+    listFromUrlDeprecationWarning: {
+      id: 'listFromUrlDeprecationWarning',
+      defaultMessage: 'List from URL will be deprecated. Use Populate instead.',
+    },
     isPartOfMulti: { id: 'isPartOfMulti', defaultMessage: 'Part of multiset' },
     connect: { id: 'connect', defaultMessage: 'Connect' },
   },
@@ -55,12 +96,55 @@ jest.mock('@island.is/localization', () => ({
 }))
 
 jest.mock('@island.is/island-ui/core', () => ({
+  AlertMessage: ({ type, message }: ComponentProps<typeof AlertMessage>) => (
+    <div data-alert-type={type}>{message}</div>
+  ),
+  Box: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   GridColumn: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   GridRow: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Inline: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Text: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  Button: ({ children, disabled, onClick }: ComponentProps<typeof Button>) => (
+    <button disabled={disabled} onClick={onClick}>
+      {children}
+    </button>
+  ),
+  ModalBase: ({
+    isVisible,
+    modalLabel,
+    onVisibilityChange,
+    children,
+  }: {
+    isVisible: boolean
+    modalLabel: string
+    onVisibilityChange: (visible: boolean) => void
+    children: (props: { closeModal: () => void }) => ReactNode
+  }) =>
+    isVisible ? (
+      <div role="dialog" aria-label={modalLabel}>
+        {children({ closeModal: () => onVisibilityChange(false) })}
+      </div>
+    ) : null,
   Select: () => null,
+  RadioButton: ({
+    label,
+    name,
+    checked,
+    disabled,
+    onChange,
+  }: ComponentProps<typeof RadioButton>) => (
+    <label>
+      <input
+        type="radio"
+        name={name}
+        checked={checked}
+        disabled={disabled}
+        onChange={onChange}
+      />
+      {label}
+    </label>
+  ),
   ToggleSwitchCheckbox: ({
     label,
     checked,
@@ -80,6 +164,8 @@ jest.mock('@island.is/island-ui/core', () => ({
   ),
   Checkbox: ({
     label,
+    large,
+    subLabel,
     checked,
     disabled,
     onChange,
@@ -92,6 +178,7 @@ jest.mock('@island.is/island-ui/core', () => ({
         onChange={onChange}
       />
       {label}
+      {large && subLabel && <span>{subLabel}</span>}
     </label>
   ),
   Input: ({
@@ -128,6 +215,7 @@ const renderSettings = (
   },
   fieldOverrides: Partial<FormSystemField> = {},
   dependencies: FormSystemDependency[] = [],
+  submissionServiceUrl = 'service',
 ) => {
   const controlDispatch = jest.fn()
   const updateActiveItem = jest.fn()
@@ -148,6 +236,12 @@ const renderSettings = (
   let changeOriginalInformation: (text: string) => void
   const Settings = () => {
     const defaults = useContext(ControlContext)
+    const [predeterminedMode, setPredeterminedMode] = useState(
+      Boolean(
+        field.fieldSettings?.listType &&
+          field.fieldSettings.listType !== ListTypesEnum.CUSTOM,
+      ),
+    )
     const [control, dispatch] = useReducer(controlReducer, {
       ...defaults.control,
       activeItem: {
@@ -156,6 +250,7 @@ const renderSettings = (
       },
       form: {
         ...defaults.control.form,
+        submissionServiceUrl,
         fields: [field, otherField],
         dependencies,
         screens: field.screenId
@@ -209,6 +304,15 @@ const renderSettings = (
           <BaseInput />
           {fieldType === 'TEXTBOX' && <TextFieldSettings />}
           {fieldType === 'CHECKBOX' && <CheckboxSettings />}
+          {fieldType === 'RADIO_BUTTONS' && <ListSettings />}
+          {fieldType === 'DROPDOWN_LIST' && (
+            <ListSettings
+              dropdownMode={{
+                isPredetermined: predeterminedMode,
+                onChange: setPredeterminedMode,
+              }}
+            />
+          )}
         </IntlProvider>
       </ControlContext.Provider>
     )
@@ -226,6 +330,163 @@ const renderSettings = (
       changeOriginalInformation(text),
   }
 }
+
+it.each([undefined, false, true])(
+  'saves radio column changes immediately and preserves other settings (initial: %s)',
+  (isSingleColumn) => {
+    const { updateActiveItem } = renderSettings(
+      'RADIO_BUTTONS',
+      false,
+      undefined,
+      false,
+      {},
+      { fieldSettings: { isSingleColumn, shouldPopulate: true } },
+    )
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'Birta einn valkost í hverri línu',
+    })
+    expect(checkbox).toHaveProperty('checked', isSingleColumn ?? false)
+    fireEvent.click(checkbox)
+    expect(checkbox).toHaveProperty('checked', !isSingleColumn)
+    expect(updateActiveItem).toHaveBeenLastCalledWith({
+      type: 'Field',
+      data: expect.objectContaining({
+        fieldSettings: {
+          isSingleColumn: !isSingleColumn,
+          shouldPopulate: true,
+        },
+      }),
+    })
+    fireEvent.click(checkbox)
+    expect(checkbox).toHaveProperty('checked', isSingleColumn ?? false)
+    expect(updateActiveItem).toHaveBeenCalledTimes(2)
+  },
+)
+
+it.each([
+  { shouldPopulate: true },
+  { shouldPopulate: false, inputFieldIds: ['previous-field'] },
+  { isReadonly: true },
+])(
+  'only clears Populate settings after confirmation: %j',
+  (populationSettings) => {
+    const { updateActiveItem } = renderSettings(
+      'DROPDOWN_LIST',
+      false,
+      undefined,
+      false,
+      {},
+      {
+        fieldSettings: {
+          listType: ListTypesEnum.CUSTOM,
+          ...populationSettings,
+          zendeskTicketFieldId: '123',
+        },
+      },
+    )
+    const predetermined = screen.getByRole('radio', {
+      name: 'Predetermined lists',
+    })
+    fireEvent.click(predetermined)
+    const dialog = screen.getByRole('dialog', { name: 'Are you sure?' })
+    expect(updateActiveItem).not.toHaveBeenCalled()
+    expect(predetermined).toHaveProperty('checked', false)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(predetermined).toHaveProperty('checked', false)
+    expect(updateActiveItem).not.toHaveBeenCalled()
+
+    fireEvent.click(predetermined)
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Confirm',
+      }),
+    )
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(predetermined).toHaveProperty('checked', true)
+    expect(updateActiveItem).toHaveBeenCalledTimes(1)
+    expect(updateActiveItem).toHaveBeenCalledWith({
+      type: 'Field',
+      data: expect.objectContaining({
+        fieldSettings: {
+          listType: ListTypesEnum.CUSTOM,
+          shouldPopulate: false,
+          inputFieldIds: [],
+          zendeskTicketFieldId: '123',
+        },
+      }),
+    })
+  },
+)
+
+it('switches to predetermined lists without confirmation when there is nothing to clear', () => {
+  const { updateActiveItem } = renderSettings(
+    'DROPDOWN_LIST',
+    false,
+    undefined,
+    false,
+    {},
+    { fieldSettings: { shouldPopulate: false, inputFieldIds: [] } },
+  )
+  const predetermined = screen.getByRole('radio', {
+    name: 'Predetermined lists',
+  })
+  fireEvent.click(predetermined)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(predetermined).toHaveProperty('checked', true)
+  expect(updateActiveItem).not.toHaveBeenCalled()
+})
+
+it('disables the radio layout setting in read-only mode', () => {
+  const { updateActiveItem } = renderSettings('RADIO_BUTTONS', true)
+  const checkbox = screen.getByRole('checkbox', {
+    name: 'Birta einn valkost í hverri línu',
+  })
+  expect(checkbox).toHaveProperty('disabled', true)
+  fireEvent.click(checkbox)
+  expect(updateActiveItem).not.toHaveBeenCalled()
+})
+
+it.each([
+  {
+    fieldType: 'DROPDOWN_LIST',
+    listType: ListTypesEnum.LIST_FROM_URL,
+    showsWarning: true,
+  },
+  {
+    fieldType: 'DROPDOWN_LIST',
+    listType: ListTypesEnum.COUNTRIES,
+    showsWarning: false,
+  },
+  {
+    fieldType: 'RADIO_BUTTONS',
+    listType: ListTypesEnum.LIST_FROM_URL,
+    showsWarning: false,
+  },
+])(
+  'shows the URL list deprecation warning only for dropdown URL lists ($fieldType, $listType)',
+  ({ fieldType, listType, showsWarning }) => {
+    renderSettings(
+      fieldType,
+      false,
+      undefined,
+      false,
+      {},
+      {
+        fieldSettings: { listType },
+      },
+    )
+
+    const warning = screen.queryByText(
+      'List from URL will be deprecated. Use Populate instead.',
+    )
+    if (showsWarning) {
+      expect(warning?.getAttribute('data-alert-type')).toBe('warning')
+    } else {
+      expect(warning).toBeNull()
+    }
+  },
+)
 
 it.each(['CHECKBOX', 'RADIO_BUTTONS', 'DROPDOWN_LIST'])(
   'allows a %s dependency parent to join a multiset',
@@ -259,6 +520,101 @@ it.each(['CHECKBOX', 'RADIO_BUTTONS', 'DROPDOWN_LIST'])(
         data: expect.objectContaining({ isPartOfMultiset: true }),
       }),
     )
+  },
+)
+
+it.each([false, true])(
+  'prevents enabling multiset only while Populate is checked: %s',
+  (shouldPopulate) => {
+    renderSettings(
+      'TEXTBOX',
+      false,
+      undefined,
+      false,
+      {},
+      {
+        screenId: 'screen',
+        isPartOfMultiset: false,
+        fieldSettings: { shouldPopulate },
+      },
+    )
+    expect(
+      screen.getByRole('checkbox', { name: /^Part of multiset/ }),
+    ).toHaveProperty('disabled', shouldPopulate)
+    expect(
+      Boolean(
+        screen.queryByText(
+          'Ekki er hægt að nota Populate fyrir reiti í fjölmengi. Slökktu á Populate til að virkja þennan valkost.',
+        ),
+      ),
+    ).toBe(shouldPopulate)
+    const checkboxLabel = screen
+      .getByRole('checkbox', { name: /^Part of multiset/ })
+      .closest('label')
+    if (!checkboxLabel) throw new Error('Missing multiset checkbox label')
+    expect(
+      within(checkboxLabel).queryByText(
+        'Ekki er hægt að nota Populate fyrir reiti í fjölmengi. Slökktu á Populate til að virkja þennan valkost.',
+      ),
+    ).toBeNull()
+  },
+)
+
+it('allows an existing conflicting multiset setting to be unchecked without clearing Populate', () => {
+  const { updateActiveItem } = renderSettings(
+    'TEXTBOX',
+    false,
+    undefined,
+    false,
+    {},
+    {
+      screenId: 'screen',
+      isPartOfMultiset: true,
+      fieldSettings: { shouldPopulate: true },
+    },
+  )
+  const checkbox = screen.getByRole('checkbox', { name: 'Part of multiset' })
+  expect(checkbox).toHaveProperty('disabled', false)
+  fireEvent.click(checkbox)
+  expect(updateActiveItem).toHaveBeenCalledWith(
+    expect.objectContaining({
+      data: expect.objectContaining({
+        isPartOfMultiset: false,
+        fieldSettings: expect.objectContaining({ shouldPopulate: true }),
+      }),
+    }),
+  )
+  expect(checkbox).toHaveProperty('checked', false)
+  expect(checkbox).toHaveProperty('disabled', true)
+})
+
+it.each([
+  ['TEXTBOX', 'zendesk'],
+  ['BANK_ACCOUNT', 'service'],
+  ['DROPDOWN_LIST', 'service'],
+  ['RADIO_BUTTONS', 'service'],
+])(
+  'allows a field with Populate checked to join a multiset: %s / %s',
+  (fieldType, submissionServiceUrl) => {
+    renderSettings(
+      fieldType,
+      false,
+      undefined,
+      false,
+      {},
+      {
+        screenId: 'screen',
+        isPartOfMultiset: false,
+        fieldSettings: { shouldPopulate: true },
+      },
+      [],
+      submissionServiceUrl,
+    )
+    const checkbox = screen.getByRole('checkbox', { name: 'Part of multiset' })
+    expect(checkbox).toHaveProperty('disabled', false)
+    fireEvent.click(checkbox)
+    expect(checkbox).toHaveProperty('checked', true)
+    expect(screen.queryByText(/Slökktu á Populate/)).toBeNull()
   },
 )
 

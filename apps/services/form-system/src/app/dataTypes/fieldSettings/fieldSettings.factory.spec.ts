@@ -3,6 +3,103 @@ import { validateSync } from 'class-validator'
 import { FieldSettingsFactory } from './fieldSettings.factory'
 import { FieldSettings } from './fieldSettings.model'
 
+it.each([true, false])(
+  'preserves isReadonly=%s only for supported field types',
+  (isReadonly) => {
+    const settings = Object.assign(new FieldSettings(), {
+      shouldPopulate: true,
+      isReadonly,
+    })
+
+    for (const fieldType of [
+      FieldTypesEnum.NATIONAL_ID,
+      FieldTypesEnum.EMAIL,
+      FieldTypesEnum.PHONE_NUMBER,
+      FieldTypesEnum.ISK_NUMBERBOX,
+    ]) {
+      expect(FieldSettingsFactory.getClass(fieldType, settings)).toHaveProperty(
+        'isReadonly',
+        isReadonly,
+      )
+    }
+    expect(
+      FieldSettingsFactory.getClass(FieldTypesEnum.TEXTBOX, settings),
+    ).not.toHaveProperty('isReadonly')
+  },
+)
+
+it('drops read-only settings for fields without population', () => {
+  const settings = Object.assign(new FieldSettings(), {
+    shouldPopulate: false,
+    isReadonly: true,
+  })
+  expect(
+    FieldSettingsFactory.getClass(FieldTypesEnum.EMAIL, settings),
+  ).not.toHaveProperty('isReadonly')
+})
+
+it.each([undefined, null, false, true])(
+  'preserves radio layout preferences and defaults omitted isSingleColumn=%s to false',
+  (isSingleColumn) => {
+    const settings = Object.assign(new FieldSettings(), {
+      isSingleColumn,
+      shouldPopulate: true,
+      inputFieldIds: ['previous-field'],
+    })
+    expect(
+      FieldSettingsFactory.getClass(FieldTypesEnum.RADIO_BUTTONS, settings),
+    ).toMatchObject({
+      isSingleColumn: isSingleColumn ?? false,
+      shouldPopulate: true,
+      inputFieldIds: ['previous-field'],
+    })
+    expect(validateSync(settings)).toEqual([])
+    expect(
+      FieldSettingsFactory.getClass(FieldTypesEnum.DROPDOWN_LIST, settings),
+    ).not.toHaveProperty('isSingleColumn')
+  },
+)
+
+it('defaults new radio fields to two columns and rejects non-boolean layout settings', () => {
+  expect(
+    FieldSettingsFactory.getDefaultSettings(FieldTypesEnum.RADIO_BUTTONS),
+  ).toHaveProperty('isSingleColumn', false)
+  const settings = Object.assign(new FieldSettings(), {
+    isSingleColumn: 'true',
+  })
+  expect(validateSync(settings)).toEqual([
+    expect.objectContaining({
+      property: 'isSingleColumn',
+      constraints: { isBoolean: expect.any(String) },
+    }),
+  ])
+})
+
+it.each([
+  FieldTypesEnum.TEXTBOX,
+  FieldTypesEnum.FILE,
+  FieldTypesEnum.ISK_SUMBOX,
+])(
+  'retains request connections separately from sum settings for %s',
+  (type) => {
+    const settings = Object.assign(new FieldSettings(), {
+      shouldPopulate: true,
+      inputFieldIds: ['previous-field'],
+      fieldsToSum: ['currency-field'],
+    })
+    expect(FieldSettingsFactory.getClass(type, settings)).toMatchObject({
+      shouldPopulate: true,
+      inputFieldIds: ['previous-field'],
+    })
+    if (type === FieldTypesEnum.ISK_SUMBOX) {
+      expect(
+        FieldSettingsFactory.getClass(type, settings)?.fieldsToSum,
+      ).toEqual(['currency-field'])
+    }
+    expect(validateSync(settings)).toEqual([])
+  },
+)
+
 it('defaults new FILE fields to one PDF with a ten MiB size limit', () => {
   expect(FieldSettingsFactory.getDefaultSettings(FieldTypesEnum.FILE)).toEqual({
     maxFiles: 1,

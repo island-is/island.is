@@ -35,7 +35,7 @@ async function markSeen(sub: string) {
 
 /**
  * Introduces the health data on the home screen, once for each person, when
- * any of the health services is on.
+ * health messages, questionnaires or prescriptions are on.
  */
 export function useHealthIntro() {
   const navigation = useNavigation()
@@ -55,18 +55,9 @@ export function useHealthIntro() {
     false,
   )
   const isQuestionnaireEnabled = useFeatureFlag('isQuestionnaireEnabled', false)
-  const isAppointmentsEnabled = useFeatureFlag('isAppointmentsEnabled', false)
   const isPrescriptionsEnabled = useFeatureFlag('isPrescriptionsEnabled', false)
-  const isMedicineDelegationEnabled = useFeatureFlag(
-    'isMedicineDelegationEnabled',
-    false,
-  )
   const isHealthEnabled =
-    isHealthMessagesEnabled ||
-    isQuestionnaireEnabled ||
-    isAppointmentsEnabled ||
-    isPrescriptionsEnabled ||
-    isMedicineDelegationEnabled
+    isHealthMessagesEnabled || isQuestionnaireEnabled || isPrescriptionsEnabled
 
   useEffect(() => {
     setIsSeen(undefined)

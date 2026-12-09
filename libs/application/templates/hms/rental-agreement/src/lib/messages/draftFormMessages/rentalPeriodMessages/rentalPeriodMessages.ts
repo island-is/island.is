@@ -59,9 +59,9 @@ export const rentalPeriod = defineMessages({
     description: 'Error message when start date is not filled',
   },
   errorStartDateTooFarInFuture: {
-    id: 'ra.application:dataSchema.errorStartDateMoreThanOneMonthInFuture',
+    id: 'ra.application:dataSchema.errorStartDateIndexNotPublished',
     defaultMessage:
-      'Upphafsdagur samnings má ekki vera lengra en 1 mánuð fram í tímann',
+      'Ekki er hægt að velja upphafsdag svo langt fram í tímann. Vísitala til verðtryggingar fyrir þann mánuð hefur ekki verið birt.',
     description: 'Error message when start date is too far in the future',
   },
   errorAgreementEndDateNotFilled: {

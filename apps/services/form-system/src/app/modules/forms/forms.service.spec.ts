@@ -1,4 +1,4 @@
-import { FamilyTypes } from '@island.is/form-system/enums'
+import { AssetTypes, FamilyTypes } from '@island.is/form-system/enums'
 import {
   ApplicantTypesEnum,
   ApplicationStatus,
@@ -9,7 +9,7 @@ import {
 } from '@island.is/form-system/shared'
 import { AdminPortalScope } from '@island.is/auth/scopes'
 import { randomUUID } from 'crypto'
-import { Transaction, UniqueConstraintError } from 'sequelize'
+import { literal, Op, Transaction, UniqueConstraintError } from 'sequelize'
 import { Sequelize } from 'sequelize-typescript'
 import { ConflictException, InternalServerErrorException } from '@nestjs/common'
 
@@ -1184,6 +1184,134 @@ describe('FormsService update draft steps', () => {
   )
 })
 
+describe('FormsService Zendesk transitions', () => {
+  const setup = (submissionServiceUrl = 'external') => {
+    const user: User = {
+      nationalId: 'owner',
+      scope: [],
+      authorization: '',
+      client: 'test',
+    }
+    const form = {
+      id: 'form-id',
+      organizationNationalId: user.nationalId,
+      submissionServiceUrl,
+      useValidate: true,
+      save: jest.fn().mockResolvedValue(undefined),
+    }
+    const transaction = { id: 'transaction' }
+    const sectionModel = {
+      count: jest.fn().mockResolvedValue(1),
+      findAll: jest.fn().mockResolvedValue([{ id: 'section-id' }]),
+    }
+    const screenModel = {
+      findAll: jest.fn().mockResolvedValue([{ id: 'screen-id' }]),
+      update: jest.fn().mockResolvedValue([1]),
+    }
+    const fieldModel = { update: jest.fn().mockResolvedValue([2]) }
+    const service = Object.assign(Object.create(FormsService.prototype), {
+      formModel: {
+        findByPk: jest.fn().mockResolvedValue(form),
+        update: jest.fn().mockResolvedValue([1]),
+      },
+      sectionModel,
+      screenModel,
+      fieldModel,
+      sequelize: {
+        transaction: jest.fn((callback) => callback(transaction)),
+        literal,
+      },
+    }) as FormsService
+    return {
+      service,
+      user,
+      form,
+      transaction,
+      sectionModel,
+      screenModel,
+      fieldModel,
+    }
+  }
+
+  it.each([undefined, false])(
+    'clears only the form connections in the same transaction, with useValidate=%s',
+    async (useValidate) => {
+      const {
+        service,
+        user,
+        form,
+        transaction,
+        sectionModel,
+        screenModel,
+        fieldModel,
+      } = setup()
+
+      await service.update(user, form.id, {
+        submissionServiceUrl: 'zendesk',
+        useValidate,
+      })
+
+      expect(form.save).toHaveBeenCalledWith({ transaction })
+      expect(sectionModel.findAll).toHaveBeenCalledWith({
+        attributes: ['id'],
+        where: { formId: form.id },
+        transaction,
+      })
+      expect(screenModel.update).toHaveBeenCalledWith(
+        {
+          inputFieldIds: [],
+          ...(useValidate === false && { shouldValidate: false }),
+        },
+        {
+          where: { sectionId: { [Op.in]: ['section-id'] } },
+          transaction,
+        },
+      )
+      expect(screenModel.findAll).toHaveBeenCalledWith({
+        attributes: ['id'],
+        where: { sectionId: { [Op.in]: ['section-id'] } },
+        transaction,
+      })
+      expect(fieldModel.update).toHaveBeenCalledWith(
+        {
+          fieldSettings: literal(
+            `"field_settings"::jsonb - 'shouldPopulate' - 'inputFieldIds' - 'isReadonly'`,
+          ),
+        },
+        {
+          where: { screenId: { [Op.in]: ['screen-id'] } },
+          transaction,
+        },
+      )
+    },
+  )
+
+  it.each([
+    ['external', 'other-service'],
+    ['zendesk', 'zendesk'],
+    ['zendesk', undefined],
+  ])(
+    'does not clear connections for %s to %s',
+    async (previousUrl, nextUrl) => {
+      const { service, user, form, sectionModel, screenModel, fieldModel } =
+        setup(previousUrl)
+      await service.update(user, form.id, { submissionServiceUrl: nextUrl })
+      expect(sectionModel.findAll).not.toHaveBeenCalled()
+      expect(screenModel.update).not.toHaveBeenCalled()
+      expect(fieldModel.update).not.toHaveBeenCalled()
+    },
+  )
+
+  it('propagates cleanup failures to roll back the form transaction', async () => {
+    const { service, user, form, fieldModel } = setup()
+    const error = new Error('Field cleanup failed')
+    fieldModel.update.mockRejectedValueOnce(error)
+    await expect(
+      service.update(user, form.id, { submissionServiceUrl: 'zendesk' }),
+    ).rejects.toThrow(error)
+  })
+})
+
 describe('FormsService dependency updates', () => {
   const setup = (applicantType?: string) => {
     const user = { nationalId: 'owner', scope: [] } as unknown as User
@@ -1851,6 +1979,52 @@ describe('FormsService import', () => {
     }
   })
 
+  it('remaps population and validation field connections on copy without changing the source', async () => {
+    const { service, form, formModel, fieldModel, screenModel } = setup()
+    const sourceScreen = form.sections[0].screens[0]
+    const sourceField = sourceScreen.fields[0]
+    const previousId = randomUUID()
+    Object.assign(sourceScreen, {
+      inputFieldIds: [previousId, randomUUID()],
+      fields: [
+        { ...sourceField, id: previousId, identifier: 'previous', list: [] },
+        {
+          ...sourceField,
+          identifier: 'populated',
+          fieldSettings: {
+            shouldPopulate: true,
+            inputFieldIds: [previousId, randomUUID()],
+          },
+          list: [],
+        },
+      ],
+    })
+    const source = formModel.build(form) as Form
+    const sourceJson = source.toJSON()
+    const copyService = service as unknown as {
+      copyForm: (...args: unknown[]) => Promise<Form>
+    }
+    await copyService.copyForm(
+      form.id,
+      false,
+      false,
+      'copy',
+      undefined,
+      undefined,
+      source,
+    )
+    const [previous, populated] = fieldModel.bulkCreate.mock.lastCall[0]
+    expect(populated.fieldSettings).toMatchObject({
+      shouldPopulate: true,
+      inputFieldIds: [previous.id],
+    })
+    expect(screenModel.bulkCreate.mock.lastCall[0][0].inputFieldIds).toEqual([
+      previous.id,
+    ])
+    expect(previous.id).not.toBe(previousId)
+    expect(source.toJSON()).toEqual(sourceJson)
+  })
+
   it.each([{ fieldsToSum: [] }, { fieldsToSum: null }, {}])(
     'preserves default sum settings when copying: %j',
     async (fieldSettings) => {
@@ -1988,6 +2162,148 @@ describe('FormsService JSON sample', () => {
   const service = Object.create(FormsService.prototype) as {
     mapFormToJsonSample: (form: Partial<Form>) => ApplicationJsonDto
   }
+
+  it.each([
+    [FieldTypesEnum.CHECKBOX, undefined, 6],
+    [FieldTypesEnum.FILE, undefined, 2],
+    [FieldTypesEnum.ASSETS, AssetTypes.REAL_ESTATE, 2],
+    [FieldTypesEnum.ASSETS, AssetTypes.VEHICLE, 2],
+  ] as const)(
+    'shows multiple populated %s / %s answers with the correct metadata contract',
+    (fieldType, assetType, expectedCount) => {
+      const form = {
+        submissionServiceUrl: 'service',
+        sections: [
+          {
+            screens: [
+              {
+                identifier: 'screen',
+                fields: [
+                  {
+                    identifier: 'field',
+                    fieldType,
+                    fieldSettings: {
+                      shouldPopulate: true,
+                      assetType,
+                      isDropdown: false,
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      } as Form
+      const original = JSON.stringify(form)
+      const values = service.mapFormToJsonSample(form).fields[0].values
+      expect(values).toHaveLength(expectedCount)
+      expect(values.map(({ order }) => order)).toEqual(
+        Array.from({ length: expectedCount }, (_, order) => order),
+      )
+      for (const value of values) {
+        expect(value.json).not.toHaveProperty('label')
+        if (fieldType === FieldTypesEnum.ASSETS) {
+          expect(value).not.toHaveProperty('displayMetadata')
+          expect(value).not.toHaveProperty('metadata')
+          expect(value.json).toHaveProperty(
+            assetType === AssetTypes.VEHICLE
+              ? 'registrationNumber'
+              : 'propertyNumber',
+          )
+        } else {
+          expect(value).not.toHaveProperty('metadata')
+          expect(value.displayMetadata).toEqual({
+            label: { is: expect.any(String), en: expect.any(String) },
+          })
+          if (fieldType === FieldTypesEnum.FILE) {
+            expect(value.json.s3Key).toHaveLength(1)
+          }
+        }
+      }
+      if (fieldType === FieldTypesEnum.CHECKBOX) {
+        expect(values[0].json.checkboxValue).toBe(true)
+        expect(values[1].json.checkboxValue).toBe(false)
+      }
+      expect(JSON.stringify(form)).toBe(original)
+    },
+  )
+
+  it.each([
+    [FieldTypesEnum.DROPDOWN_LIST, undefined, true],
+    [FieldTypesEnum.RADIO_BUTTONS, undefined, true],
+    [FieldTypesEnum.ASSETS, AssetTypes.REAL_ESTATE, false],
+    [FieldTypesEnum.ASSETS, AssetTypes.VEHICLE, false],
+  ] as const)(
+    'exports one selected %s / %s answer rather than population options, repeated=%s',
+    (fieldType, assetType, isMulti) => {
+      const form = {
+        submissionServiceUrl: 'service',
+        sections: [
+          {
+            screens: [
+              {
+                isMulti,
+                fields: [
+                  {
+                    fieldType,
+                    isPartOfMultiset: isMulti,
+                    fieldSettings: {
+                      shouldPopulate: true,
+                      assetType,
+                      isDropdown: true,
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      } as Form
+      const values = service.mapFormToJsonSample(form).fields[0].values
+      expect(values).toHaveLength(1)
+      expect(values[0]).not.toHaveProperty('isSelected')
+      expect(values[0]).not.toHaveProperty('displayMetadata')
+      expect(values[0]).not.toHaveProperty('metadata')
+      if (fieldType !== FieldTypesEnum.ASSETS) {
+        expect(values[0].json).toMatchObject({
+          value: 'option-1',
+          label: { is: 'Valkostur 1', en: 'Option 1' },
+        })
+      }
+    },
+  )
+
+  it.each([
+    { shouldPopulate: false, submissionServiceUrl: 'service', isMulti: false },
+    { shouldPopulate: true, submissionServiceUrl: 'zendesk', isMulti: false },
+    { shouldPopulate: true, submissionServiceUrl: 'service', isMulti: true },
+  ])(
+    'keeps ordinary examples for disabled or ineligible population: %j',
+    ({ shouldPopulate, submissionServiceUrl, isMulti }) => {
+      const form = {
+        submissionServiceUrl,
+        sections: [
+          {
+            screens: [
+              {
+                isMulti,
+                fields: [
+                  {
+                    fieldType: FieldTypesEnum.CHECKBOX,
+                    isPartOfMultiset: true,
+                    fieldSettings: { shouldPopulate },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      } as Form
+      const values = service.mapFormToJsonSample(form).fields[0].values
+      expect(values).toHaveLength(1)
+      expect(values[0]).not.toHaveProperty('displayMetadata')
+    },
+  )
 
   it('includes the localized form name in the sample JSON', () => {
     const form = {

@@ -2,7 +2,7 @@ import React, { useContext } from 'react'
 import { AnimatePresence } from 'motion/react'
 
 import { Box } from '@island.is/island-ui/core'
-import { informationForDefendantMap } from '@island.is/judicial-system/types'
+import { getDistrictCourtInformationForDefendantEntries } from '@island.is/judicial-system/types'
 import {
   CheckboxList,
   FormContext,
@@ -23,13 +23,12 @@ export const InformationForDefendant = ({
   const { verdict } = defendant
   if (!verdict) return null
 
-  const defendantCheckboxes = Array.from(
-    informationForDefendantMap.entries(),
-  ).map(([key, value]) => ({
-    label: value.label,
-    value: key,
-    tooltip: value.detail,
-  }))
+  const defendantCheckboxes =
+    getDistrictCourtInformationForDefendantEntries().map(([key, value]) => ({
+      label: value.label,
+      value: key,
+      tooltip: value.detail,
+    }))
 
   return (
     <AnimatePresence>

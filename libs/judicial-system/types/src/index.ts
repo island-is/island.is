@@ -23,6 +23,10 @@ export {
   VerdictAppealDecision,
   InformationForDefendant,
   informationForDefendantMap,
+  districtCourtOnlyInformationForDefendant,
+  courtOfAppealsOnlyInformationForDefendant,
+  getDistrictCourtInformationForDefendantEntries,
+  getCourtOfAppealsInformationForDefendantEntries,
   mapPoliceVerdictDeliveryStatus,
   canDefendantAppealVerdict,
 } from './lib/verdict'

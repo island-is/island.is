@@ -1,5 +1,6 @@
 import { Base64 } from 'js-base64'
 import { Transaction } from 'sequelize'
+import { Sequelize } from 'sequelize-typescript'
 
 import {
   BadRequestException,
@@ -7,6 +8,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common'
+import { InjectConnection } from '@nestjs/sequelize'
 
 import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
@@ -36,6 +38,7 @@ import {
   Case,
   CaseRepositoryService,
 } from '../repository'
+import { InternalUpdateAppealVerdictDto } from './dto/internalUpdateAppealVerdict.dto'
 import { PoliceUpdateAppealVerdictDto } from './dto/policeUpdateAppealVerdict.dto'
 import { UpdateAppealVerdictDto } from './dto/updateAppealVerdict.dto'
 import { DeliverResponse } from './models/deliver.response'
@@ -69,6 +72,7 @@ export class AppealVerdictService {
     private readonly fileService: FileService,
     private readonly policeService: PoliceService,
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
+    @InjectConnection() private readonly sequelize: Sequelize,
   ) {}
 
   findById(appealVerdictId: string, transaction?: Transaction) {
@@ -191,6 +195,14 @@ export class AppealVerdictService {
     if (existing?.externalPoliceDocumentId) {
       throw new BadRequestException(
         `Appeal verdict for defendant ${defendantId} has already been sent to service and can no longer be updated`,
+      )
+    }
+
+    // The attempt date is committed before LOKE is called. A correction after
+    // that would leave the retry sending a decision staff had just withdrawn.
+    if (existing?.policeDeliveryAttemptedDate) {
+      throw new BadRequestException(
+        `Appeal verdict for defendant ${defendantId} is already being sent to service and can no longer be corrected`,
       )
     }
 
@@ -330,8 +342,17 @@ export class AppealVerdictService {
         )
 
       if (existing) {
-        // Once LOKE owns the row the police document id stays; only cancel a
-        // pending send that has not been accepted yet.
+        if (
+          existing.policeDeliveryAttemptedDate &&
+          !existing.externalPoliceDocumentId
+        ) {
+          throw new BadRequestException(
+            `Appeal verdict for defendant ${defendantId} is already being sent to service and can no longer be corrected`,
+          )
+        }
+
+        // Once LOKE owns the row the police document id stays. Only cancel a
+        // pending send that has not been handed to LOKE yet.
         const clearPendingSend =
           !existing.externalPoliceDocumentId && existing.sentToServiceDate
 
@@ -413,41 +434,53 @@ export class AppealVerdictService {
     theCase,
     appealVerdict,
     user,
-    transaction,
   }: {
     theCase: Case
     appealVerdict: AppealVerdict
     user: User
-    transaction: Transaction
   }): Promise<DeliverResponse> {
-    const locked = await this.appealVerdictRepositoryService.findByIdForUpdate(
-      appealVerdict.id,
-      { transaction },
-    )
+    // Read and release the row before the S3 download. A later locked re-check
+    // commits policeDeliveryAttemptedDate immediately before LOKE, so this
+    // read must not still be holding the row.
+    const locked = await this.sequelize.transaction(async (readTransaction) => {
+      const row = await this.appealVerdictRepositoryService.findByIdForUpdate(
+        appealVerdict.id,
+        { transaction: readTransaction },
+      )
+
+      if (!row) {
+        throw new NotFoundException(
+          `Appeal verdict ${appealVerdict.id} was not found`,
+        )
+      }
+
+      if (row.externalPoliceDocumentId) {
+        return null
+      }
+
+      // Staff may correct the decision after confirm queues delivery but
+      // before this read. Drain without sending in that case. The re-check
+      // immediately before LOKE commits policeDeliveryAttemptedDate, and a
+      // retry must call LOKE again even if the decision was corrected or
+      // the police id write rolled back.
+      if (
+        !row.policeDeliveryAttemptedDate &&
+        (row.serviceRequirement !== ServiceRequirement.REQUIRED ||
+          !row.sentToServiceDate)
+      ) {
+        this.logger.info(
+          `Skipping COA verdict delivery for appeal verdict ${row.id}: serviceRequirement=${row.serviceRequirement}, sentToServiceDate=${row.sentToServiceDate}`,
+        )
+        return null
+      }
+
+      return row
+    })
 
     if (!locked) {
-      throw new NotFoundException(
-        `Appeal verdict ${appealVerdict.id} was not found`,
-      )
-    }
-
-    if (locked.externalPoliceDocumentId) {
       return { delivered: true }
     }
-
-    // Staff may correct the decision after confirm queues delivery but before
-    // LOKE accepts the document. Drain without sending when the decision is no
-    // longer a confirmed REQUIRED send (requirement changed, or the send
-    // stamp was cleared and the row is only a draft again).
-    if (
-      locked.serviceRequirement !== ServiceRequirement.REQUIRED ||
-      !locked.sentToServiceDate
-    ) {
-      this.logger.info(
-        `Skipping COA verdict delivery for appeal verdict ${locked.id}: serviceRequirement=${locked.serviceRequirement}, sentToServiceDate=${locked.sentToServiceDate}`,
-      )
-      return { delivered: true }
-    }
+    let deliveryAttemptCommitted = false
 
     if (theCase.verdictAppealCase?.appealState !== AppealCaseState.COMPLETED) {
       throw new BadRequestException(
@@ -498,15 +531,69 @@ export class AppealVerdictService {
         theCase.verdictAppealCase?.appealCaseNumber ?? theCase.courtCaseNumber
       const documentName = `Dómur Landsréttar í máli ${appealCaseNumber}`
 
-      const orderByDate = new Date(locked.sentToServiceDate)
-      orderByDate.setMonth(orderByDate.getMonth() + 2)
-
-      const originalAncestorCaseId =
-        await this.caseRepositoryService.findOriginalAncestorId(theCase, {
-          transaction,
-        })
+      // Own transaction, committed before the attempt-date transaction, so
+      // the ancestor read does not sit on a connection through LOKE.
+      const originalAncestorCaseId = await this.sequelize.transaction(
+        (ancestorTransaction) =>
+          this.caseRepositoryService.findOriginalAncestorId(theCase, {
+            transaction: ancestorTransaction,
+          }),
+      )
 
       const policeCaseNumbers = theCase.policeCaseNumbers?.filter(Boolean) ?? []
+
+      // Re-read under the row lock after the S3 download. A correction that
+      // committed in that gap drains the send. Committing the attempt date in
+      // this same transaction means LOKE is only called once a correction can
+      // no longer clear the send stamp. The order-by date comes from this
+      // row, so a reconfirm during the download is the date police receive.
+      const handedOffAt = await this.sequelize.transaction(
+        async (sendTransaction) => {
+          const current =
+            await this.appealVerdictRepositoryService.findByIdForUpdate(
+              locked.id,
+              { transaction: sendTransaction },
+            )
+
+          if (!current || current.externalPoliceDocumentId) {
+            return null
+          }
+
+          if (
+            !current.policeDeliveryAttemptedDate &&
+            (current.serviceRequirement !== ServiceRequirement.REQUIRED ||
+              !current.sentToServiceDate)
+          ) {
+            this.logger.info(
+              `Skipping COA verdict delivery for appeal verdict ${current.id}: serviceRequirement=${current.serviceRequirement}, sentToServiceDate=${current.sentToServiceDate}`,
+            )
+            return null
+          }
+
+          const attemptedAt = current.policeDeliveryAttemptedDate ?? new Date()
+
+          if (!current.policeDeliveryAttemptedDate) {
+            await this.appealVerdictRepositoryService.update(
+              current.id,
+              { policeDeliveryAttemptedDate: attemptedAt },
+              { transaction: sendTransaction },
+            )
+          }
+
+          // Prefer the confirm stamp. A retry keeps that same stamp because a
+          // correction is rejected once the attempt date is set.
+          return current.sentToServiceDate ?? attemptedAt
+        },
+      )
+
+      if (!handedOffAt) {
+        return { delivered: true }
+      }
+
+      deliveryAttemptCommitted = true
+
+      const orderByDate = new Date(handedOffAt)
+      orderByDate.setMonth(orderByDate.getMonth() + 2)
 
       const createdDocument = await this.policeService.createDocument({
         caseId: theCase.id,
@@ -566,19 +653,36 @@ export class AppealVerdictService {
         ],
       })
 
-      await this.appealVerdictRepositoryService.update(
-        locked.id,
-        {
-          ...createdDocument,
-          hash,
-          hashAlgorithm,
-        },
-        { transaction },
+      // Committed on its own. A failure here leaves the attempt date set, so
+      // the retry calls LOKE again and can record the id.
+      await this.sequelize.transaction((writeTransaction) =>
+        this.appealVerdictRepositoryService.update(
+          locked.id,
+          {
+            ...createdDocument,
+            hash,
+            hashAlgorithm,
+          },
+          { transaction: writeTransaction },
+        ),
       )
 
       return { delivered: true }
     } catch (error) {
       if (isFileTooLargeForPolice(error)) {
+        // LOKE rejected the file, so the pre-call attempt date must not keep
+        // leiðrétta from clearing the send stamp. A failed cleanup must retry:
+        // reporting success would leave the date set and block another send.
+        if (deliveryAttemptCommitted) {
+          await this.sequelize.transaction(async (clearTransaction) => {
+            await this.appealVerdictRepositoryService.update(
+              locked.id,
+              { policeDeliveryAttemptedDate: null },
+              { transaction: clearTransaction },
+            )
+          })
+        }
+
         return { delivered: true }
       }
 
@@ -608,6 +712,21 @@ export class AppealVerdictService {
         deliveredToDefenderNationalId: update.deliveredToDefenderNationalId,
         appealDecision: update.appealDecision,
       },
+      { transaction },
+    )
+  }
+
+  // The defendant's own decision from the app. Unlike update, which staff use
+  // before the verdict is sent, this stays open after the police hold the
+  // document and writes nothing but the appeal decision.
+  async updateAppealDecision(
+    appealVerdict: AppealVerdict,
+    update: InternalUpdateAppealVerdictDto,
+    transaction: Transaction,
+  ): Promise<AppealVerdict> {
+    return this.appealVerdictRepositoryService.update(
+      appealVerdict.id,
+      { appealDecision: update.appealDecision },
       { transaction },
     )
   }

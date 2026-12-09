@@ -91,6 +91,20 @@ const moveScreenToSection = (
     ...activeScreen,
     sectionId,
   }
+  const withDisplayOrder = (updatedScreens: FormSystemScreen[]) => {
+    const orders = new Map<string, number>()
+    return updatedScreens.map((screen) => {
+      if (
+        screen.sectionId !== activeScreen.sectionId &&
+        screen.sectionId !== sectionId
+      ) {
+        return screen
+      }
+      const displayOrder = orders.get(screen.sectionId) ?? 0
+      orders.set(screen.sectionId, displayOrder + 1)
+      return { ...screen, displayOrder }
+    })
+  }
 
   if (beforeScreenId) {
     const beforeIndex = remainingScreens.findIndex(
@@ -98,11 +112,11 @@ const moveScreenToSection = (
     )
 
     if (beforeIndex >= 0) {
-      return [
+      return withDisplayOrder([
         ...remainingScreens.slice(0, beforeIndex),
         movedScreen,
         ...remainingScreens.slice(beforeIndex),
-      ]
+      ])
     }
   }
 
@@ -112,14 +126,14 @@ const moveScreenToSection = (
     .at(-1)?.index
 
   if (lastScreenInTargetSectionIndex === undefined) {
-    return [...remainingScreens, movedScreen]
+    return withDisplayOrder([...remainingScreens, movedScreen])
   }
 
-  return [
+  return withDisplayOrder([
     ...remainingScreens.slice(0, lastScreenInTargetSectionIndex + 1),
     movedScreen,
     ...remainingScreens.slice(lastScreenInTargetSectionIndex + 1),
-  ]
+  ])
 }
 
 export const moveNavbarItem = (
