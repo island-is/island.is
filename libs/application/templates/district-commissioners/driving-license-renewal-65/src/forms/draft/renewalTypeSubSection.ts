@@ -1,4 +1,5 @@
 import {
+  buildActionCardListField,
   buildAlertMessageField,
   buildCustomField,
   buildDescriptionField,
@@ -9,10 +10,8 @@ import {
 import { m } from '../../lib/messages'
 import { healthCertificateUpload } from './healthCertificateUpload'
 import { RenewalType } from '../../lib/constants'
-import { getCurrentRights } from '../../lib/eligibility'
+import { getCurrentCategories } from '../../lib/eligibility'
 
-const rightsOrDash = (codes: string[]) =>
-  codes.length ? codes.join(', ') : '–'
 import {
   choosesRenewalType,
   renewalScreenAsksForHealthCertificate,
@@ -34,34 +33,46 @@ export const renewalTypeSubSection = buildSubSection({
     buildMultiField({
       id: 'renewalTypeMultiField',
       title: m.renewalTypeTitle,
-      // One explanation above the choice, so the radio buttons stay small and
-      // side by side. The options name the rights renewed; the text says
-      // which one needs a certificate.
-      description: m.renewalTypeChooseRights,
+      // A short, general description; what each option means sits under the
+      // question, next to the choice it explains.
+      description: m.renewalTypeIntro,
       children: [
         // The current categories from the license registry (currentLicense),
-        // so the applicant sees what each option keeps.
-        buildAlertMessageField({
+        // one card each, so the applicant sees what each option keeps.
+        buildDescriptionField({
           id: 'renewalTypeCurrentRights',
-          alertType: 'default',
           title: m.renewalTypeCurrentRights,
-          message: ({ externalData }) => {
-            const { general, extended } = getCurrentRights(externalData)
-            return {
-              ...m.renewalTypeCurrentRightsList,
-              values: {
-                general: rightsOrDash(general),
-                extended: rightsOrDash(extended),
-              },
-            }
-          },
-          marginTop: 0,
+          titleVariant: 'h4',
+        }),
+        buildActionCardListField({
+          id: 'renewalTypeCurrentCategories',
+          marginTop: 2,
           marginBottom: 4,
+          items: ({ externalData }) =>
+            getCurrentCategories(externalData).map(
+              ({ code, name, isExtended }) => ({
+                // The code as the heading and RLS's name for the category as
+                // the card's text under it; without a name, the code alone.
+                heading: code,
+                headingVariant: 'h4',
+                text: name,
+                tag: {
+                  label: isExtended
+                    ? m.renewalTypeExtendedRightsTag
+                    : m.renewalTypeGeneralRightsTag,
+                  variant: isExtended ? 'purple' : 'blue',
+                  outlined: true,
+                },
+              }),
+            ),
         }),
         buildRadioField({
           id: 'renewalType',
           title: m.renewalTypeQuestion,
           titleVariant: 'h4',
+          // The options name the rights renewed; this says which one needs a
+          // certificate.
+          description: m.renewalTypeChooseRights,
           width: 'half',
           largeButtons: true,
           required: true,

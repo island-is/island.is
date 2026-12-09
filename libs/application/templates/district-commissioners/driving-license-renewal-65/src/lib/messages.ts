@@ -284,11 +284,18 @@ export const m = defineMessages({
     defaultMessage: 'Endurnýjun ökuskírteinis',
     description: 'Renewal type screen title',
   },
+  renewalTypeIntro: {
+    id: 'dlr65.application:renewalType.intro',
+    defaultMessage:
+      'Hér sérðu núverandi ökuréttindi þín og velur hvaða ökuréttindi þú vilt endurnýja.',
+    description:
+      'Renewal type screen: short general description under the title',
+  },
   renewalTypeChooseRights: {
     id: 'dlr65.application:renewalType.chooseRights',
     defaultMessage:
       'Til að endurnýja aukin ökuréttindi þarftu að skila læknisvottorði með umsókninni. Ef þú endurnýjar aðeins almenn ökuréttindi falla aukin ökuréttindi á fyrra skírteini niður.',
-    description: 'Renewal type screen: explains the choice of rights above it',
+    description: 'Renewal type screen: explains the choice, under the question',
   },
   renewalTypeCurrentRights: {
     id: 'dlr65.application:renewalType.currentRights',
@@ -296,12 +303,16 @@ export const m = defineMessages({
     description:
       'Renewal type screen: heading above the current license categories',
   },
-  renewalTypeCurrentRightsList: {
-    id: 'dlr65.application:renewalType.currentRightsList',
-    defaultMessage:
-      'Þú ert með almenn ökuréttindi ({general}) og aukin ökuréttindi ({extended}).',
+  renewalTypeGeneralRightsTag: {
+    id: 'dlr65.application:renewalType.generalRightsTag',
+    defaultMessage: 'Almenn ökuréttindi',
+    description: 'Renewal type screen: tag on a general license category card',
+  },
+  renewalTypeExtendedRightsTag: {
+    id: 'dlr65.application:renewalType.extendedRightsTag',
+    defaultMessage: 'Aukin ökuréttindi',
     description:
-      'Renewal type screen: the current general and extended license categories',
+      'Renewal type screen: tag on an extended license category card',
   },
   renewalTypeQuestion: {
     id: 'dlr65.application:renewalType.question',

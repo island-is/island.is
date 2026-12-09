@@ -11,6 +11,8 @@ import {
 interface LicenseCategory {
   nr?: string | null
   validToCode?: number
+  // RLS's name for the category (withCategoryNames on currentLicense).
+  description?: string | null
 }
 
 interface CurrentLicense {
@@ -129,31 +131,44 @@ export const isEligible = (
   answers: FormValue = {},
 ) => getEligibility(getApplicantFacts(externalData, answers)).isEligible
 
-export interface CurrentRights {
-  general: string[]
-  extended: string[]
+export interface CurrentCategory {
+  code: string
+  // RLS's name for the category, when the lookup worked.
+  name?: string
+  isExtended: boolean
 }
 
+// The extended list mixes cases (Bfar, Far, FAR); codes here are upper case.
+const extendedCodes = extendedLicenseCategories.map((code) =>
+  code.toUpperCase(),
+)
+
 /**
- * The categories on the current license, split into general (almenn) and
- * extended (aukin) rights, each once and in the registry's order.
+ * The categories on the current license, each once and in the registry's
+ * order, marked as general (almenn) or extended (aukin) rights.
  */
-export const getCurrentRights = (externalData: ExternalData): CurrentRights => {
+export const getCurrentCategories = (
+  externalData: ExternalData,
+): CurrentCategory[] => {
   const license = getValueViaPath<CurrentLicense>(
     externalData,
     'currentLicense.data',
   )
-  const codes = [
-    ...new Set(
-      (license?.categories ?? [])
-        .map((category) => category.nr?.toUpperCase())
-        .filter((code): code is string => !!code),
-    ),
-  ]
-  return {
-    general: codes.filter((code) => !extendedLicenseCategories.includes(code)),
-    extended: codes.filter((code) => extendedLicenseCategories.includes(code)),
-  }
+  const seen = new Set<string>()
+  return (license?.categories ?? []).flatMap((category) => {
+    const code = category.nr?.toUpperCase()
+    if (!code || seen.has(code)) {
+      return []
+    }
+    seen.add(code)
+    return [
+      {
+        code,
+        name: category.description || undefined,
+        isExtended: extendedCodes.includes(code),
+      },
+    ]
+  })
 }
 
 /** The current license has an extended category (aukin ökuréttindi). */

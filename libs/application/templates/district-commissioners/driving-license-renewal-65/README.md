@@ -34,8 +34,10 @@ modules, and the done state verifies the payment (`VerifyPaymentApi`).
   certificate upload appears on the same screen once chosen, unless the
   declaration already asked for one: that one certificate covers both).
 - **The renewal type screen lists the current categories** from
-  `currentLicense`, split into general and extended rights, so the applicant
-  sees what each option keeps.
+  `currentLicense`, one card each, marked as general or extended rights, so
+  the applicant sees what each option keeps. Each card shows RLS's own name for
+  the category (its categories code table, via `withCategoryNames`), so the
+  names need no Contentful strings; if the lookup fails, only the code shows.
 - **65–74 without extended rights skip the renewal type screen:** they renew
   without a certificate (unless the declaration asks for one), and any stored
   `renewalType` is ignored.

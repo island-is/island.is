@@ -196,15 +196,41 @@ export class DrivingLicenseProviderService extends BaseTemplateApiService {
       )
     }
 
+    const categoryNames = params?.withCategoryNames
+      ? await this.getCategoryNames()
+      : null
+
     return {
       currentLicense: categoryB ? categoryB.nr || categoryB.name : null,
       remarks: drivingLicense?.remarks ?? [],
-      categories: drivingLicense?.categories,
+      categories: categoryNames
+        ? drivingLicense?.categories?.map((category) => {
+            const name = categoryNames.get(category.nr?.toUpperCase() ?? '')
+            return name ? { ...category, description: name } : category
+          })
+        : drivingLicense?.categories,
       id: drivingLicense?.id,
       birthCountry: drivingLicense?.birthCountry,
       issued: drivingLicense?.issued,
       expires: drivingLicense?.expires,
       publishPlaceName: drivingLicense?.publishPlaceName,
+    }
+  }
+
+  // RLS's category names by upper-case code. Best effort: the names are only
+  // display text, so a failed lookup returns null and the categories stay as
+  // they are.
+  private async getCategoryNames(): Promise<Map<string, string> | null> {
+    try {
+      const names = await this.drivingLicenseService.getCategoryNames()
+      return new Map(
+        names.flatMap(({ nr, heiti }) =>
+          nr && heiti ? [[nr.toUpperCase(), heiti] as const] : [],
+        ),
+      )
+    } catch (e) {
+      this.logger.warn('Failed to resolve RLS category names', { error: e })
+      return null
     }
   }
 

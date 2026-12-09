@@ -42,6 +42,8 @@ export type DrivingLicenseCategory = {
   validToText?: string | null
   validToCode?: number | null
   nr?: string | null
+  // RLS's name for the category, when the action is asked for it.
+  description?: string | null
 }
 
 export interface Remark {

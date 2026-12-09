@@ -1,7 +1,7 @@
 import { ExternalData } from '@island.is/application/types'
 import {
   getApplicantFacts,
-  getCurrentRights,
+  getCurrentCategories,
   getEligibility,
   hasExtendedRights,
   isEligible,
@@ -137,28 +137,27 @@ describe('eligibility', () => {
   })
 })
 
-describe('getCurrentRights', () => {
-  it('splits general and extended categories, once each, in order', () => {
+describe('getCurrentCategories', () => {
+  it('marks extended categories, once each, in order', () => {
     const data = externalData({
       categories: [
-        { nr: 'B', validToCode: 9 },
+        { nr: 'B', validToCode: 9, description: 'Fólksbifreið' },
         { nr: 'C1', validToCode: 9 },
-        { nr: 'AM', validToCode: 9 },
         { nr: 'c', validToCode: 9 },
+        { nr: 'Bfar', validToCode: 9 },
         { nr: 'B', validToCode: 9 },
         { nr: null as unknown as string, validToCode: 9 },
       ],
     })
-    expect(getCurrentRights(data)).toEqual({
-      general: ['B', 'AM'],
-      extended: ['C1', 'C'],
-    })
+    expect(getCurrentCategories(data)).toEqual([
+      { code: 'B', name: 'Fólksbifreið', isExtended: false },
+      { code: 'C1', isExtended: true },
+      { code: 'C', isExtended: true },
+      { code: 'BFAR', isExtended: true },
+    ])
   })
 
   it('is empty without registry data', () => {
-    expect(getCurrentRights({} as ExternalData)).toEqual({
-      general: [],
-      extended: [],
-    })
+    expect(getCurrentCategories({} as ExternalData)).toEqual([])
   })
 })

@@ -20,6 +20,9 @@ export const TeachersApi = defineTemplateApi({
 export interface CurrentLicenseParameters {
   validCategories?: string[]
   useLegacyVersion: boolean
+  // Adds RLS's name for each category (`description`, e.g. for B), from
+  // its categories code table. Best effort: left out if the lookup fails.
+  withCategoryNames?: boolean
 }
 
 export const CurrentLicenseApi = defineTemplateApi<CurrentLicenseParameters>({

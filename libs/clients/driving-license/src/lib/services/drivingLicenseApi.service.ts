@@ -208,6 +208,32 @@ export class DrivingLicenseApi {
     return this.errorCodeDescriptionsCache
   }
 
+  // The license categories code table: each code (`nr`) with its name
+  // (`heiti`). Static reference data, memoised like the error codes above.
+  private categoryNamesCache?: Promise<v6.DtoTegundRettindaDto[]>
+
+  public async getCategoryNames(): Promise<v6.DtoTegundRettindaDto[]> {
+    if (!this.categoryNamesCache) {
+      this.categoryNamesCache = this.v6CodeTable
+        .apiCodetablesV6CategoriesGet({
+          apiVersion: v6.DRIVING_LICENSE_API_VERSION_V6,
+          apiVersion2: v6.DRIVING_LICENSE_API_VERSION_V6,
+        })
+        .then((codeTable) => {
+          if (!codeTable || codeTable.length === 0) {
+            this.categoryNamesCache = undefined
+            return []
+          }
+          return codeTable
+        })
+        .catch((e) => {
+          this.categoryNamesCache = undefined
+          throw e
+        })
+    }
+    return this.categoryNamesCache
+  }
+
   // NOTE: name retained for caller stability (license-client PkPass). Now hits
   // v6 (caller-identity via forwarded token); rename to *V6 in the cleanup PR.
   public async getCurrentLicenseV5(input: {

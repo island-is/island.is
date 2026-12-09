@@ -102,7 +102,8 @@ const template: ApplicationTemplate<
                 NationalRegistryV3UserApi,
                 UserProfileApi,
                 CurrentLicenseApi.configure({
-                  params: { useLegacyVersion: true },
+                  // RLS's category names for the renewal type screen.
+                  params: { useLegacyVersion: true, withCategoryNames: true },
                 }),
                 CanApplyForRenewal65Api,
                 AllPhotosFromThjodskraApi,

@@ -369,4 +369,54 @@ describe('DrivingLicenseProviderService — fakeData photo modes', () => {
       expect(logger.warn).toHaveBeenCalled()
     })
   })
+
+  describe('currentLicense withCategoryNames', () => {
+    const license = {
+      id: 1,
+      categories: [
+        { nr: 'B', name: 'B' },
+        { nr: 'c', name: 'C' },
+        { nr: 'X', name: 'X' },
+      ],
+    }
+    const props = (withCategoryNames?: boolean) => ({
+      ...buildProps(),
+      params: { useLegacyVersion: true, withCategoryNames },
+    })
+
+    beforeEach(() => {
+      drivingLicenseService.legacyGetCurrentLicense = jest.fn(
+        async () => license,
+      )
+    })
+
+    it('adds RLS names to the categories it knows', async () => {
+      drivingLicenseService.getCategoryNames = jest.fn(async () => [
+        { nr: 'B', heiti: 'Fólksbifreið' },
+        { nr: 'C', heiti: 'Vörubifreið' },
+      ])
+      const result = await service.currentLicense(props(true))
+      expect(result.categories).toEqual([
+        { nr: 'B', name: 'B', description: 'Fólksbifreið' },
+        { nr: 'c', name: 'C', description: 'Vörubifreið' },
+        { nr: 'X', name: 'X' },
+      ])
+    })
+
+    it('does not look names up unless asked', async () => {
+      drivingLicenseService.getCategoryNames = jest.fn()
+      const result = await service.currentLicense(props())
+      expect(result.categories).toEqual(license.categories)
+      expect(drivingLicenseService.getCategoryNames).not.toHaveBeenCalled()
+    })
+
+    it('keeps the categories when the lookup fails', async () => {
+      drivingLicenseService.getCategoryNames = jest.fn(async () => {
+        throw new Error('down')
+      })
+      const result = await service.currentLicense(props(true))
+      expect(result.categories).toEqual(license.categories)
+      expect(logger.warn).toHaveBeenCalled()
+    })
+  })
 })
