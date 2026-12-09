@@ -1,4 +1,5 @@
 import {
+  AlertMessage,
   Input,
   SkeletonLoader,
   Stack,
@@ -140,8 +141,16 @@ export const NotificationTypeSettings = () => {
         />
       )}
 
-      {(!onlyActionablePriorityNotifications ||
-        !isActionablePrioritySettingAvailable) && (
+      {isActionablePrioritySettingAvailable &&
+      onlyActionablePriorityNotifications ? (
+        <AlertMessage
+          type="warning"
+          title={formatMessage(mNotifications.actionablePriorityOnlyAlertTitle)}
+          message={formatMessage(
+            mNotifications.actionablePriorityOnlyAlertMessage,
+          )}
+        />
+      ) : (
         <>
           <Stack space={1}>
             <Text variant="h4" as="h2">
