@@ -275,53 +275,46 @@ export const MainContent = ({
                   {form.submissionServiceUrl !== 'zendesk' && (
                     <Box marginTop={2}>
                       <Stack space={0}>
-                        {form.useValidate && (
-                          <SettingsAccordion key={activeItem.data.id}>
-                            <InitiallyExpandedAccordionItem
-                              id={`screen-validate-${activeItem.data.id}`}
-                              label="Validate"
-                              startExpanded={
-                                activeScreen?.shouldValidate ?? false
+                        <SettingsAccordion key={activeItem.data.id}>
+                          <InitiallyExpandedAccordionItem
+                            id={`screen-validate-${activeItem.data.id}`}
+                            label="Validate"
+                            startExpanded={
+                              activeScreen?.shouldValidate ?? false
+                            }
+                          >
+                            <Checkbox
+                              name="validate"
+                              disabled={isReadOnly}
+                              label={formatMessage(m.screenValidate)}
+                              checked={activeScreen?.shouldValidate ?? false}
+                              onChange={(e) =>
+                                controlDispatch({
+                                  type: 'TOGGLE_SHOULD_VALIDATE',
+                                  payload: {
+                                    checked: e.target.checked,
+                                    update: updateActiveItem,
+                                  },
+                                })
                               }
-                            >
-                              <Checkbox
-                                name="validate"
-                                disabled={isReadOnly}
-                                label={formatMessage(m.screenValidate)}
-                                checked={
-                                  (activeItem.data as FormSystemScreen)
-                                    .shouldValidate ?? false
-                                }
-                                onChange={(e) =>
-                                  controlDispatch({
-                                    type: 'TOGGLE_SHOULD_VALIDATE',
-                                    payload: {
-                                      checked: e.target.checked,
-                                      update: updateActiveItem,
-                                    },
-                                  })
-                                }
-                              />
-                              {activeScreen && (
-                                <Box marginTop={2}>
-                                  <Stack space={2}>
-                                    {activeScreen.shouldValidate && (
-                                      <ToggleConnection
-                                        status={
-                                          NavbarSelectStatus.REQUEST_FIELDS
-                                        }
-                                      />
-                                    )}
-                                    <ValidationExamples
-                                      screen={activeScreen}
-                                      form={form}
+                            />
+                            {activeScreen && (
+                              <Box marginTop={2}>
+                                <Stack space={2}>
+                                  {activeScreen.shouldValidate && (
+                                    <ToggleConnection
+                                      status={NavbarSelectStatus.REQUEST_FIELDS}
                                     />
-                                  </Stack>
-                                </Box>
-                              )}
-                            </InitiallyExpandedAccordionItem>
-                          </SettingsAccordion>
-                        )}
+                                  )}
+                                  <ValidationExamples
+                                    screen={activeScreen}
+                                    form={form}
+                                  />
+                                </Stack>
+                              </Box>
+                            )}
+                          </InitiallyExpandedAccordionItem>
+                        </SettingsAccordion>
                         {showIdentifier && (
                           <SettingsAccordion>
                             <AccordionItem

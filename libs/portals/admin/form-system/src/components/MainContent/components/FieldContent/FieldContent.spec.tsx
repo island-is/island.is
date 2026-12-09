@@ -262,7 +262,7 @@ const renderFieldContent = (
             form: {
               ...context.control.form,
               submissionServiceUrl: zendeskSettings ? 'zendesk' : 'service',
-              screens: [{ id: 'screen', isMulti }],
+              screens: [{ id: 'screen', sectionId: 'section', isMulti }],
             },
             activeItem: {
               ...context.control.activeItem,
@@ -357,7 +357,6 @@ it('hides Populate on a saved predetermined dropdown even with stale settings', 
 const renderMainContent = (
   isReadOnly = false,
   submissionServiceUrl = 'service',
-  useValidate = false,
   shouldValidate = false,
 ) => {
   const controlDispatch = jest.fn()
@@ -374,7 +373,7 @@ const renderMainContent = (
           control: {
             ...context.control,
             isReadOnly,
-            form: { submissionServiceUrl, useValidate },
+            form: { ...context.control.form, submissionServiceUrl },
             activeItem,
           },
         }}
@@ -387,9 +386,14 @@ const renderMainContent = (
       </ControlContext.Provider>
     )
   }
-  const screenItem: ActiveItem = {
-    type: 'Screen',
-    data: { id: 'screen', identifier: 'screen-identifier', shouldValidate },
+  const screenItem = {
+    type: 'Screen' as const,
+    data: {
+      id: 'screen',
+      sectionId: 'section',
+      identifier: 'screen-identifier',
+      shouldValidate,
+    },
   }
   const { rerender } = render(<TestMainContent activeItem={screenItem} />)
   return {
@@ -472,7 +476,7 @@ it.each([false, true])(
   'keeps validation settings and connections inside Validate with shouldValidate=%s',
   (shouldValidate) => {
     const { controlDispatch, updateActiveItem, selectItem, screenItem } =
-      renderMainContent(false, 'service', true, shouldValidate)
+      renderMainContent(false, 'service', shouldValidate)
     const toggle = screen.getByRole('button', { name: 'Validate' })
     expect(toggle.getAttribute('aria-expanded')).toBe(String(shouldValidate))
     fireEvent.click(toggle)
@@ -525,7 +529,7 @@ it.each([false, true])(
 )
 
 it('preserves read-only validation settings inside the accordion', () => {
-  renderMainContent(true, 'service', true, true)
+  renderMainContent(true, 'service', true)
   expect(
     screen
       .getByRole('button', { name: 'Validate' })
@@ -538,12 +542,7 @@ it('preserves read-only validation settings inside the accordion', () => {
 })
 
 it('keeps screen validation examples when validation is unchecked', () => {
-  const { selectItem, screenItem } = renderMainContent(
-    false,
-    'service',
-    true,
-    true,
-  )
+  const { selectItem, screenItem } = renderMainContent(false, 'service', true)
   expect(screen.getByText('Validation examples')).toBeTruthy()
   selectItem({
     ...screenItem,
@@ -552,16 +551,15 @@ it('keeps screen validation examples when validation is unchecked', () => {
   expect(screen.getByText('Validation examples')).toBeTruthy()
 })
 
-it.each([
-  ['zendesk', true],
-  ['service', false],
-])(
-  'hides Validate for submission service %s and useValidate=%s',
-  (service, useValidate) => {
-    renderMainContent(false, service, useValidate)
-    expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull()
-  },
-)
+it('shows Validate even when no submission URL has been selected', () => {
+  renderMainContent(false, '')
+  expect(screen.getByRole('button', { name: 'Validate' })).toBeTruthy()
+})
+
+it('hides Validate for Zendesk even if screen validation was enabled', () => {
+  renderMainContent(false, 'zendesk', true)
+  expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull()
+})
 
 it.each([false, true])(
   'initializes the population accordion and its request connections from shouldPopulate=%s',

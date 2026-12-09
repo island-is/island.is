@@ -84,3 +84,45 @@ it('copies responsive styles into the iframe and tracks stylesheet updates', asy
     stylesheet.remove()
   }
 })
+
+it('mirrors production runtime rules already present and inserted after the iframe loads', async () => {
+  const stylesheet = document.createElement('style')
+  stylesheet.setAttribute('data-emotion', 'css')
+  stylesheet.appendChild(document.createTextNode(''))
+  document.head.appendChild(stylesheet)
+
+  try {
+    const sheet = stylesheet.sheet
+    if (!sheet) throw new Error('Missing runtime stylesheet')
+    sheet.insertRule('.dropdown-live-region { position: absolute; }', 0)
+
+    render(
+      <PreviewViewport mobile={false} title="Preview" lang="is">
+        <PreviewInput />
+      </PreviewViewport>,
+    )
+    const frame = screen.getByTitle<HTMLIFrameElement>('Preview')
+    fireEvent.load(frame)
+    const frameDocument = frame.contentDocument
+    if (!frameDocument) throw new Error('Missing iframe document')
+    const copiedStyle = frameDocument.head.querySelector<HTMLStyleElement>(
+      'style[data-emotion]',
+    )
+    const copiedRules = () =>
+      Array.from(copiedStyle?.sheet?.cssRules ?? [], (rule) => rule.cssText)
+
+    expect(copiedRules()).toEqual([
+      expect.stringContaining('.dropdown-live-region'),
+    ])
+    sheet.insertRule('.dropdown-required-input { opacity: 0; }', 1)
+    expect(stylesheet.textContent).toBe('')
+    await waitFor(() =>
+      expect(copiedRules()).toEqual([
+        expect.stringContaining('.dropdown-live-region'),
+        expect.stringContaining('.dropdown-required-input'),
+      ]),
+    )
+  } finally {
+    stylesheet.remove()
+  }
+})
