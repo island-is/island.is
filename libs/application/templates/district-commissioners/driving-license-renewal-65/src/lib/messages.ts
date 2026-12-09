@@ -212,7 +212,7 @@ export const m = defineMessages({
   },
   licenseRequestedValue: {
     id: 'dlr65.application:applicant.licenseRequestedValue',
-    defaultMessage: 'Endurnýjun B-réttinda (65 ára og eldri)',
+    defaultMessage: 'Endurnýjun ökuskírteinis fyrir 65 ára og eldri',
     description: 'License requested value',
   },
   applicantAge75Notice: {

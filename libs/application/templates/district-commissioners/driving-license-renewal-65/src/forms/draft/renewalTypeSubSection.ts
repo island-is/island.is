@@ -95,13 +95,14 @@ export const renewalTypeSubSection = buildSubSection({
           component: 'ClearUnneededHealthCertificate',
           doesNotRequireAnswer: true,
         }),
-        // A heading and short text, as above the choice.
+        // A heading and short text, as above the choice, set a little
+        // further apart from the radio buttons.
         buildDescriptionField({
           id: 'renewalTypeCertificateDescription',
           title: m.healthTitle,
           titleVariant: 'h4',
           description: m.healthDescriptionExtendedRights,
-          space: 4,
+          space: 6,
           marginBottom: 2,
           condition: renewalScreenAsksForHealthCertificate,
         }),
