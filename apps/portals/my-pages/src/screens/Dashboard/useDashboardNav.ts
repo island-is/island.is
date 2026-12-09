@@ -7,9 +7,9 @@ import {
   useDynamicRoutesWithNavigation,
 } from '@island.is/portals/my-pages/core'
 import { DocumentsPaths } from '@island.is/portals/my-pages/documents'
-import { MAIN_NAVIGATION } from '../../../lib/masterNavigation'
+import { MAIN_NAVIGATION } from '../../lib/masterNavigation'
 
-const DASHBOARD_V2_NAMESPACE = 'Mínar síður Ísland.is flokkar og röðun'
+const DASHBOARD_NAMESPACE = 'Mínar síður Ísland.is flokkar og röðun'
 const FALLBACK_FEATURED_COUNT = 3
 
 export const useDashboardNav = () => {
@@ -21,13 +21,11 @@ export const useDashboardNav = () => {
       item.path !== DocumentsPaths.ElectronicDocumentsRoot,
   )
 
-  // Temporary handling of the navigation ordering until we can remove DashboardV1
-  // and only use the new Dashboard ordering for everything
   const { data: configData, loading } = useQuery<Query, QueryGetNamespaceArgs>(
     GET_NAMESPACE_QUERY,
     {
       variables: {
-        input: { namespace: DASHBOARD_V2_NAMESPACE, lang: 'is-IS' },
+        input: { namespace: DASHBOARD_NAMESPACE, lang: 'is-IS' },
       },
     },
   )
