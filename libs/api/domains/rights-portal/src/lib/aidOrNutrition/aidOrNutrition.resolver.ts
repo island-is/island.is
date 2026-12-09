@@ -18,8 +18,10 @@ import {
   FeatureFlagGuard,
   Features,
 } from '@island.is/nest/feature-flags'
+import { StepUpRequired } from '@island.is/api/domains/step-up'
 
 @Resolver()
+@StepUpRequired(Features.isHealthPasskeyStepUpRequired)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace: '@island.is/api/rights-portal/aid-and-nutrition' })
 export class AidOrNutritionResolver {

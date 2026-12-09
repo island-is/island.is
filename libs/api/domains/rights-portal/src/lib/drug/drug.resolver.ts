@@ -21,8 +21,11 @@ import { DrugCalculatorResponse } from './models/drugCalculator.model'
 import { DrugCalculatorInput } from './dto/drugCalculator.input'
 import { DrugCertificate } from './models/drugCertificate.model'
 import { DrugCertificateInput } from './dto/drugCertificate.input'
+import { StepUpRequired } from '@island.is/api/domains/step-up'
+import { Features } from '@island.is/nest/feature-flags'
 
 @Resolver()
+@StepUpRequired(Features.isHealthPasskeyStepUpRequired)
 @UseGuards(IdsUserGuard, ScopesGuard)
 @Audit({ namespace: '@island.is/api/rights-portal/drug' })
 export class DrugResolver {

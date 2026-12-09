@@ -29,8 +29,10 @@ import { ConfigType } from '@nestjs/config'
 import { CopaymentStatus } from './models/copaymentStatus.model'
 import { PaymentOverviewTotalsServiceTypeResponse } from './models/paymentOverviewTotalsServiceType.response'
 import { PaymentOverviewTotalsResponse } from './models/paymentOverviewTotals.response'
+import { StepUpRequired } from '@island.is/api/domains/step-up'
 
 @Resolver()
+@StepUpRequired(Features.isHealthPasskeyStepUpRequired)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace: '@island.is/api/rights-portal/payment' })
 export class PaymentResolver {

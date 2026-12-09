@@ -271,6 +271,9 @@
       "@island.is/api/domains/statistics": [
         "libs/api/domains/statistics/src/index.ts"
       ],
+      "@island.is/api/domains/step-up": [
+        "libs/api/domains/step-up/src/index.ts"
+      ],
       "@island.is/api/domains/syslumenn": [
         "libs/api/domains/syslumenn/src/index.ts"
       ],

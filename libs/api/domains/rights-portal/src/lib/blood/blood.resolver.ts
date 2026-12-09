@@ -12,8 +12,11 @@ import { UseGuards } from '@nestjs/common'
 import { Args, Query, Resolver } from '@nestjs/graphql'
 import { BloodService } from './blood.service'
 import { BloodType } from './models/bloodType.model'
+import { StepUpRequired } from '@island.is/api/domains/step-up'
+import { Features } from '@island.is/nest/feature-flags'
 
 @Resolver(() => BloodType)
+@StepUpRequired(Features.isHealthPasskeyStepUpRequired)
 @UseGuards(IdsUserGuard, ScopesGuard)
 @Audit({ namespace: '@island.is/api/rights-portal/blood' })
 export class BloodResolver {

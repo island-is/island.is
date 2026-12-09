@@ -1,6 +1,33 @@
 import { defineMessages } from 'react-intl'
 
 export const messages = defineMessages({
+  stepUpGateTitle: {
+    id: 'sp.health:step-up-gate-title',
+    defaultMessage: 'Staðfestu með rafrænum skilríkjum',
+  },
+  stepUpGateMessage: {
+    id: 'sp.health:step-up-gate-message',
+    defaultMessage:
+      'Þú skráðir þig inn með aðgangslykli. Staðfestu með rafrænum skilríkjum til að sjá heilsufarsupplýsingar.',
+  },
+  stepUpGateConfirm: {
+    id: 'sp.health:step-up-gate-confirm',
+    defaultMessage: 'Staðfesta',
+  },
+  stepUpGateDenied: {
+    id: 'sp.health:step-up-gate-denied',
+    defaultMessage: 'Hætt var við auðkenninguna. Þú getur reynt aftur.',
+  },
+  stepUpGateTimedOut: {
+    id: 'sp.health:step-up-gate-timed-out',
+    defaultMessage:
+      'Auðkenningin var ekki staðfest í tæka tíð. Þú getur reynt aftur.',
+  },
+  stepUpGateRefused: {
+    id: 'sp.health:step-up-gate-refused',
+    defaultMessage:
+      'Ekki tókst að staðfesta auðkenninguna. Þú getur reynt aftur.',
+  },
   addDelegation: {
     defaultMessage: 'Bæta við heimild',
     id: 'sp.health:add-delegation',

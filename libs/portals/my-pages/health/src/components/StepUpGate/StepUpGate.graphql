@@ -1,0 +1,21 @@
+query GetStepUpSession {
+  stepUpSession {
+    required
+    unlocked
+    expiresAt
+  }
+}
+
+mutation StartStepUp {
+  stepUpStart {
+    authReqId
+    method
+    verificationCode
+    interval
+    expiresIn
+  }
+}
+
+mutation CheckStepUp($authReqId: String!) {
+  stepUpCheck(authReqId: $authReqId)
+}

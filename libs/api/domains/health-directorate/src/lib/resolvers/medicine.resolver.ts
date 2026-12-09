@@ -48,9 +48,11 @@ import { PrescriptionDocuments } from '.././models/prescriptionDocuments.model'
 import { Prescriptions } from '.././models/prescriptions.model'
 import { HealthDirectorateRenewalInput } from '.././models/renewal.input'
 import { PrescriptionRenewalTarget } from '.././models/renewalTarget.model'
+import { StepUpRequired } from '@island.is/api/domains/step-up'
 
 const namespace = '@island.is/api/health-directorate'
 
+@StepUpRequired(Features.isHealthPasskeyStepUpRequired)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace })
 @Resolver()

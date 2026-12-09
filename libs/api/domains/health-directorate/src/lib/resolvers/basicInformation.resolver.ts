@@ -48,7 +48,9 @@ import {
 } from '../dto/appointments.input'
 import { HealthDirectoratePaginatedAppointmentsInput } from '../dto/paginatedAppointments.input'
 import { HealthDirectoratePaginatedAppointments } from '../models/paginatedAppointments.model'
+import { StepUpRequired } from '@island.is/api/domains/step-up'
 
+@StepUpRequired(Features.isHealthPasskeyStepUpRequired)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace: '@island.is/api/health-directorate' })
 @Resolver(() => OrganDonation)

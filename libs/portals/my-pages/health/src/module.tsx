@@ -7,6 +7,7 @@ import { Navigate } from 'react-router-dom'
 import { messages as hm } from './lib/messages'
 import { HealthPaths } from './lib/paths'
 import TreatmentScopedRoute from './screens/Treatments/components/TreatmentScopedRoute'
+import { StepUpGate } from './components/StepUpGate/StepUpGate'
 
 const HealthOverview = lazy(() =>
   import('./screens/HealthOverview/HealthOverview'),
@@ -203,7 +204,7 @@ const MEDICINE_LANDLAEKNIR_FLAG = 'HealthMedicineLandlaeknir'
 
 const MEDICINE_DELEGATION_FLAG = 'HealthMedicineDelegation'
 
-export const healthModule: PortalModule = {
+const healthModuleWithoutGate: PortalModule = {
   name: 'Heilsa',
   enabled: ({ isCompany }) => !isCompany,
   routes: ({ userInfo }): PortalRoute[] => [
@@ -900,4 +901,13 @@ export const healthModule: PortalModule = {
       ),
     },
   ],
+}
+
+export const healthModule: PortalModule = {
+  ...healthModuleWithoutGate,
+  routes: async (props) =>
+    (await healthModuleWithoutGate.routes(props)).map((route) => ({
+      ...route,
+      element: route.element && <StepUpGate>{route.element}</StepUpGate>,
+    })),
 }

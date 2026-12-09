@@ -22,8 +22,10 @@ import { HealthDirectorateService } from '../health-directorate.service'
 import { HealthDirectorateTreatment } from '../models/treatment.model'
 import { HealthDirectorateTreatmentDetail } from '../models/treatmentDetail.model'
 import { HealthDirectorateTreatmentDocument } from '../models/treatmentDocument.model'
+import { StepUpRequired } from '@island.is/api/domains/step-up'
 
 @CodeOwner(CodeOwners.Hugsmidjan)
+@StepUpRequired(Features.isHealthPasskeyStepUpRequired)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace: '@island.is/api/health-directorate' })
 @Resolver(() => HealthDirectorateTreatment)

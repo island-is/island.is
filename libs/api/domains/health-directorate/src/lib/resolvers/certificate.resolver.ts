@@ -26,8 +26,10 @@ import { HealthDirectorateCreateCertificateRequestInput } from '../dto/createCer
 import { HealthDirectorateCertificate } from '../models/certificate.model'
 import { HealthDirectorateCertificateRequest } from '../models/certificateRequest.model'
 import { HealthDirectorateCertificatePaymentIntent } from '../models/paymentIntent.model'
+import { StepUpRequired } from '@island.is/api/domains/step-up'
 
 @CodeOwner(CodeOwners.Hugsmidjan)
+@StepUpRequired(Features.isHealthPasskeyStepUpRequired)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace: '@island.is/api/health-directorate' })
 @Resolver()
