@@ -24,12 +24,14 @@ jest.mock('@island.is/shared/form-fields', () => ({
     label,
     error,
     onSelect,
+    required,
   }: {
     label: string
     error?: string
     onSelect: (option: { value: string }) => void
+    required?: boolean
   }) => (
-    <div data-testid="lawyer-select">
+    <div data-testid="lawyer-select" data-required={String(Boolean(required))}>
       <button type="button" onClick={() => onSelect({ value: '1111111119' })}>
         {label}
       </button>
@@ -170,6 +172,17 @@ describe('AppealSummonsChoices', () => {
     fireEvent.click(radio(defendant.CHOOSE))
 
     expect(screen.getByText('Listi af verjendum')).toBeTruthy()
+  })
+
+  it('marks the lawyer list as required', async () => {
+    renderChoices()
+
+    await screen.findByLabelText(defendant.CHOOSE)
+    fireEvent.click(radio(defendant.CHOOSE))
+
+    expect(
+      screen.getByTestId('lawyer-select').getAttribute('data-required'),
+    ).toBe('true')
   })
 
   it('submits WAIVE and refetches on success', async () => {

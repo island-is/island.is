@@ -182,6 +182,7 @@ const AppealSummonsChoices = ({
                           error={
                             methods.formState.errors.lawyersNationalId?.message
                           }
+                          required
                         />
                       </GridColumn>
                     )}
