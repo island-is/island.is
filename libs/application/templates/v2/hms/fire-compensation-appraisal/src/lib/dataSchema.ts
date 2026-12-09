@@ -18,7 +18,7 @@ const applicantSchema = z.object({
   name: z.string().refine((v) => !!v),
   nationalId: z.string().refine((v) => !!v),
   phoneNumber: z.string().refine((v) => !!v),
-  postalCode: z.string().optional(),
+  postalCode: z.string().refine((v) => !!v),
 })
 
 const realEstateSchema = z.string()

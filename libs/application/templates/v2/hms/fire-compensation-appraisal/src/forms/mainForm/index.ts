@@ -93,7 +93,6 @@ export const MainForm = new FormBuilder<typeof dataSchema>('MainForm', '', {
     m.personalInformationMessages.title,
     (section) => {
       const applicantPage = applicantInformationMultiField({
-        postalCodeRequired: false,
         cityRequired: false,
       })
       section.addPage(
