@@ -4,10 +4,7 @@ import { EnvironmentServices, OpsEnvName } from '../dsl/types/charts'
 import { OpsEnv } from '../dsl/types/input-types'
 
 export type ChartName = 'islandis' | 'identity-server'
-export const ChartNames: ChartName[] = [
-  'islandis',
-  'identity-server',
-]
+export const ChartNames: ChartName[] = ['islandis', 'identity-server']
 export const OpsEnvNames: OpsEnv[] = ['dev', 'staging', 'prod']
 export const Charts: { [name in ChartName]: EnvironmentServices } = {
   'identity-server': IDSServices,

@@ -3,10 +3,7 @@ import type {
   ReporterDescription,
 } from '@playwright/test'
 import './addons'
-import {
-  env,
-  urls,
-} from './support/urls'
+import { env, urls } from './support/urls'
 
 /**
  * Read environment variables from file.
