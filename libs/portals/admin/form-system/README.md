@@ -74,9 +74,10 @@ dividers, and compact spacing. The nested validation examples accordion is
 indented with a light-blue background and no dividers.
 Switching screens keeps Identifier open without a closing animation; only
 explicit toggling changes its expanded state.
-Screen validation settings are inside a **Validate** accordion, including the
-validation checkbox and Tengja controls. When selecting a screen, it starts open
-if `shouldValidate` is true and closed otherwise. Opening or closing it does not
+Every editable screen on a non-Zendesk form has a **Validate** accordion with
+its own validation checkbox and Tengja controls. There is no form-wide validation
+setting. When selecting a screen, the accordion starts open if
+`shouldValidate` is true and closed otherwise. Opening or closing it does not
 change validation settings or saved request connections.
 A collapsed **Dæmi um beiðni og svar**
 section below Tengja shows full-width VALIDATE request, successful response, and
@@ -132,7 +133,7 @@ Switching back does not restore the removed connections or settings.
 The editor asks for confirmation before switching if any Populate or Validate
 settings or request connections would be removed. Cancelling leaves the form
 unchanged; forms without these connections switch immediately.
-Submission-service choices and validation controls are disabled while the
+Submission-service choices are disabled while the
 Zendesk transition is pending and become available again after success or failure.
 Form updates wait for pending field and screen saves. Saves queued during a
 submission-service change wait for it to finish and omit the removed connection

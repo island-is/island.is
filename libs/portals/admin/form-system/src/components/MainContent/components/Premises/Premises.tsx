@@ -164,7 +164,7 @@ export const Premises = ({ onPreview }: { onPreview: () => void }) => {
           </Text>
         </Column>
       </Row>
-      {control.form.useValidate && (
+      {control.form.submissionServiceUrl !== 'zendesk' && (
         <>
           <Row>
             <Column span="8/10">

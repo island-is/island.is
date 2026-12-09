@@ -29,11 +29,6 @@ jest.mock('@island.is/form-system/ui', () => ({
     addFormUrl: { id: 'add', defaultMessage: 'Add URL' },
     newFormUrlButton: { id: 'new', defaultMessage: 'New URL' },
     urlReuseEncouragement: { id: 'reuse', defaultMessage: 'Reuse URL' },
-    useValidate: { id: 'validate', defaultMessage: 'Use Validate' },
-    disableUseValidateTitle: {
-      id: 'disable',
-      defaultMessage: 'Disable Validate?',
-    },
     switchToZendeskTitle: {
       id: 'switch',
       defaultMessage: 'Switch to Zendesk?',
@@ -163,7 +158,6 @@ const renderSubmissionUrls = (
                   isTranslated: false,
                   submissionDaysToLive: 0,
                   submissionServiceUrl: 'external',
-                  useValidate: true,
                   validateEligibility: false,
                   fields: [],
                   screens: [],
@@ -187,6 +181,11 @@ const renderSubmissionUrls = (
 
 beforeEach(() => {
   jest.clearAllMocks()
+})
+
+it('does not offer a form-wide Validate checkbox for an external service', () => {
+  renderSubmissionUrls()
+  expect(screen.queryByRole('checkbox')).toBeNull()
 })
 
 describe('switching to Zendesk', () => {
@@ -259,12 +258,11 @@ describe('switching to Zendesk', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(controlDispatch).toHaveBeenCalledWith({
       type: 'CHANGE_SUBMISSION_URL',
-      payload: { value: 'zendesk', useValidate: false },
+      payload: { value: 'zendesk' },
     })
     expect(formUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
         submissionServiceUrl: 'zendesk',
-        useValidate: false,
         validateEligibility: false,
       }),
     )
@@ -314,7 +312,7 @@ describe('switching to Zendesk', () => {
     )
   })
 
-  it('blocks competing URL and validation changes until the Zendesk transition completes', async () => {
+  it('blocks competing URL changes until the Zendesk transition completes', async () => {
     const { controlDispatch, formUpdate } = renderSubmissionUrls(
       { validateEligibility: true },
       {
@@ -334,9 +332,6 @@ describe('switching to Zendesk', () => {
     const customUrl = screen.getByRole('radio', { name: 'custom-service' })
     expect(otherUrl).toHaveProperty('disabled', true)
     expect(customUrl).toHaveProperty('disabled', true)
-    expect(
-      screen.getByRole('checkbox', { name: 'Use Validate' }),
-    ).toHaveProperty('disabled', true)
     expect(screen.getByRole('radio', { name: 'Zendesk' })).toHaveProperty(
       'disabled',
       true,
@@ -354,7 +349,7 @@ describe('switching to Zendesk', () => {
     expect(controlDispatch).toHaveBeenCalledTimes(1)
     expect(controlDispatch).toHaveBeenCalledWith({
       type: 'CHANGE_SUBMISSION_URL',
-      payload: { value: 'zendesk', useValidate: false },
+      payload: { value: 'zendesk' },
     })
     expect(formUpdate).toHaveBeenCalledTimes(1)
 
