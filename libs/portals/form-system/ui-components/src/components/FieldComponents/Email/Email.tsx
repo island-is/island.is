@@ -61,7 +61,12 @@ export const Email = ({ item, dispatch, valueIndex = 0 }: Props) => {
               setShowError(true)
               trigger(field.name)
             }}
-            errorMessage={showError ? fieldState.error?.message : undefined}
+            errorMessage={
+              showError ||
+              (fieldState.error?.type === 'required' && !field.value)
+                ? fieldState.error?.message
+                : undefined
+            }
             required={!!item?.isRequired}
             backgroundColor="blue"
           />
