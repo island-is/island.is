@@ -75,6 +75,16 @@
         "args": ["--job", "cms-cleanup"]
       }
     },
+    "my-pages-notion": {
+      "executor": "@nx/js:node",
+      "options": {
+        "buildTarget": "services-cms-importer:build",
+        "buildTargetOptions": {
+          "outputPath": "dist/apps/services/cms-importer"
+        },
+        "args": ["--job", "my-pages-notion"]
+      }
+    },
     "lint": {
       "executor": "@nx/eslint:lint"
     },
