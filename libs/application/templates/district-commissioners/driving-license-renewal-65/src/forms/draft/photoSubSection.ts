@@ -1,6 +1,5 @@
 import {
   buildAlertMessageField,
-  buildDescriptionField,
   buildMultiField,
   buildRadioField,
   buildSubSection,
@@ -39,7 +38,8 @@ export const photoSubSection = buildSubSection({
         }),
         buildRadioField({
           id: 'selectLicensePhoto',
-          title: '',
+          title: m.photoQuestion,
+          titleVariant: 'h4',
           disabled: false,
           defaultValue: ({ externalData }: Application) => {
             const facialPhotos = getFacialPhotos(externalData)
@@ -77,9 +77,6 @@ export const photoSubSection = buildSubSection({
 
             return options
           },
-        }),
-        buildDescriptionField({
-          id: 'photoDescription',
         }),
       ],
     }),

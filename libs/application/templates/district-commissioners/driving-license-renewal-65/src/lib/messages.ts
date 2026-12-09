@@ -248,10 +248,15 @@ export const m = defineMessages({
     defaultMessage: 'Mynd í ökuskírteini',
     description: 'Photo selection section title',
   },
+  photoQuestion: {
+    id: 'dlr65.application:photo.question',
+    defaultMessage: 'Hvaða mynd viltu nota?',
+    description: 'Photo screen: heading above the choice of photo',
+  },
   photoDescription: {
     id: 'dlr65.application:photoSelection.description',
     defaultMessage:
-      'Hér fyrir neðan eru upplýsingar um þær myndir sem hægt er að nota í ökuskírteinið.',
+      'Hér fyrir neðan eru þær myndir sem hægt er að nota í ökuskírteinið.',
     description: 'Photo selection section description',
   },
   usePassportImage: {
@@ -416,7 +421,7 @@ export const m = defineMessages({
   healthDeclarationCertificateDescription: {
     id: 'dlr65.application:healthDeclaration.certificateDescription',
     defaultMessage:
-      'Þú þarft að hlaða inn læknisvottorði vegna heilbrigðisyfirlýsingar.',
+      'Þú þarft að hlaða upp læknisvottorði vegna heilbrigðisyfirlýsingarinnar.',
     description:
       'Shown above the upload when the declaration needs a certificate',
   },
@@ -453,7 +458,7 @@ export const m = defineMessages({
   healthDescriptionAge75: {
     id: 'dlr65.application:health.descriptionAge75#markdown',
     defaultMessage:
-      'Þar sem þú ert 75 ára eða eldri þarf að skila læknisvottorði frá **heimilislækni** með umsókninni. Vottorðið má ekki vera eldra en 3 mánaða.',
+      'Þar sem þú ert 75 ára eða eldri þarftu að skila læknisvottorði frá **heimilislækni** með umsókninni. Vottorðið má ekki vera eldra en 3 mánaða.',
     description: 'Health certificate description, 75 and over',
   },
   healthDescriptionFromDeclaration: {
@@ -466,7 +471,7 @@ export const m = defineMessages({
   healthDescriptionExtendedRights: {
     id: 'dlr65.application:health.descriptionExtendedRights#markdown',
     defaultMessage:
-      'Til að endurnýja aukin ökuréttindi þarftu að skila læknisvottorði frá **heimilislækni** sem er ekki eldra en 3 mánaða.',
+      'Vottorðið þarf að vera frá **heimilislækni** og má ekki vera eldra en 3 mánaða.',
     description:
       'Renewal type screen, renewing extended rights: asks for a certificate',
   },
@@ -497,10 +502,16 @@ export const m = defineMessages({
     defaultMessage: 'Afhending',
     description: 'Delivery title',
   },
+  deliveryIntro: {
+    id: 'dlr65.application:delivery.intro',
+    defaultMessage:
+      'Þú getur fengið ökuskírteinið sent heim í pósti eða sótt það hjá sýslumanni.',
+    description: 'Delivery screen: short general description under the title',
+  },
   deliveryDescription: {
     id: 'dlr65.application:delivery.description',
-    defaultMessage: 'Hvernig vilt þú fá plastökuskírteinið afhent?',
-    description: 'Delivery description',
+    defaultMessage: 'Hvernig viltu fá nýja ökuskírteinið afhent?',
+    description: 'Delivery screen: heading above the delivery choice',
   },
   deliveryPost: {
     id: 'dlr65.application:delivery.post',
@@ -625,6 +636,7 @@ export const m = defineMessages({
     id: 'dlr65.application:done.description',
     defaultMessage:
       'Takk fyrir. Greiðslan hefur borist. Í frumgerðinni er umsóknin ekki send til RLS.',
-    description: 'Done description',
+    description:
+      'Renewal type screen, renewing extended rights: under the certificate heading',
   },
 })

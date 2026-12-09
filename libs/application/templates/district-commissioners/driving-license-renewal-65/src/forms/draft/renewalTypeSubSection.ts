@@ -95,12 +95,14 @@ export const renewalTypeSubSection = buildSubSection({
           component: 'ClearUnneededHealthCertificate',
           doesNotRequireAnswer: true,
         }),
+        // A heading and short text, as above the choice.
         buildDescriptionField({
           id: 'renewalTypeCertificateDescription',
+          title: m.healthTitle,
+          titleVariant: 'h4',
           description: m.healthDescriptionExtendedRights,
-          // Sets the certificate part apart from the choice above it.
-          space: 6,
-          marginBottom: 1,
+          space: 4,
+          marginBottom: 2,
           condition: renewalScreenAsksForHealthCertificate,
         }),
         healthCertificateUpload(renewalScreenAsksForHealthCertificate),

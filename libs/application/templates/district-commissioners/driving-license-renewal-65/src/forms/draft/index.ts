@@ -19,6 +19,7 @@ import {
   Form,
   FormModes,
 } from '@island.is/application/types'
+import { parsePhoneNumberFromString } from 'libphonenumber-js'
 import { DistrictCommissionersLogo } from '@island.is/application/assets/institution-logos'
 import { m } from '../../lib/messages'
 import { healthCertificateUpload } from './healthCertificateUpload'
@@ -74,6 +75,10 @@ const jurisdictionName = ({ answers, externalData }: Application) => {
     getValueViaPath<Jurisdiction[]>(externalData, 'jurisdictions.data') ?? []
   return jurisdictions.find((j) => `${j.id}` === id)?.name ?? ''
 }
+
+// As stored, "+3546111111"; shown as "611 1111", as in other templates.
+const formatPhoneNumber = (phoneNumber: string) =>
+  parsePhoneNumberFromString(phoneNumber, 'IS')?.formatNational() || phoneNumber
 
 const isPickup = (answers: Application['answers']) =>
   getValueViaPath(answers, 'delivery.deliveryMethod') === Pickup.DISTRICT
@@ -155,12 +160,17 @@ const deliverySubSection = buildSubSection({
     buildMultiField({
       id: 'delivery',
       title: m.deliveryTitle,
-      description: m.deliveryDescription,
+      // A short, general description, with the question as the heading of
+      // the choice, as on the renewal type screen.
+      description: m.deliveryIntro,
       children: [
         buildRadioField({
           id: 'delivery.deliveryMethod',
+          title: m.deliveryDescription,
+          titleVariant: 'h4',
           defaultValue: Pickup.POST,
           width: 'half',
+          largeButtons: true,
           options: [
             { value: Pickup.POST, label: m.deliveryPost },
             { value: Pickup.DISTRICT, label: m.deliveryDistrict },
@@ -215,7 +225,7 @@ const overviewSubSection = buildSubSection({
         buildKeyValueField({
           label: m.phone,
           value: ({ answers }: Application) =>
-            getValueViaPath<string>(answers, 'phone') ?? '',
+            formatPhoneNumber(getValueViaPath<string>(answers, 'phone') ?? ''),
           width: 'half',
         }),
         buildDividerField({}),
