@@ -1,6 +1,4 @@
 import { isDefined } from '@island.is/shared/utils'
-import { EducationPaths } from '../../lib/paths'
-import { mapUniversityToSlug } from '../../utils/mapUniversitySlug'
 import {
   EducationHistoryDrivingSchoolQuery,
   EducationHistoryPrimarySchoolQuery,
@@ -22,7 +20,6 @@ export interface EducationHistoryItem {
   date?: string
   period?: string
   status?: string
-  link: string
 }
 
 interface LevelState {
@@ -72,7 +69,6 @@ export const mapPrimarySchool = (
       title: item.organizationName,
       institution: item.organizationType || undefined,
       period: item.yearInterval || undefined,
-      link: EducationPaths.EducationPrimarySchool,
     }))
 
 export const mapSecondarySchool = (
@@ -85,12 +81,6 @@ export const mapSecondarySchool = (
       title: item.diplomaName || item.diplomaLongName || '',
       institution: item.organisation || undefined,
       date: item.diplomaDate || undefined,
-      link: item.diplomaId
-        ? EducationPaths.EducationFramhskoliGraduationSingle.replace(
-            ':id',
-            String(item.diplomaId),
-          )
-        : EducationPaths.EducationFramhskoliGraduationOverview,
     })),
   )
 
@@ -107,10 +97,6 @@ export const mapUniversity = (
           item.faculty,
         institution: item.institution.displayName || undefined,
         date: item.graduationDate || undefined,
-        link: EducationPaths.EducationHaskoliGraduationDetail.replace(
-          ':uni',
-          mapUniversityToSlug(item.institution.id),
-        ).replace(':id', String(item.trackNumber)),
       }),
     ),
   )
@@ -134,7 +120,6 @@ export const mapDrivingSchool = (
       title: book.licenseCategory,
       status: book.statusName || undefined,
       date: book.createdOn || undefined,
-      link: EducationPaths.EducationDrivingLessons,
     },
   ]
 }

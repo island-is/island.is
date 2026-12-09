@@ -90,10 +90,12 @@ export const EducationHistory = ({
       EducationPaths.EducationDrivingLessons,
       drivingSchool,
       book && {
-        description: formatMessage(om.historyDriving, {
-          category: book.title,
-          date: formatDate(book.date),
-        }),
+        description: book.date
+          ? formatMessage(om.historyDriving, {
+              category: book.title,
+              date: formatDate(book.date),
+            })
+          : formatMessage(om.historyDrivingCategory, { category: book.title }),
         tags: book.status
           ? [{ label: book.status, variant: 'blue' as const }]
           : undefined,

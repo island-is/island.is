@@ -240,6 +240,8 @@ export enum Features {
   isServicePortalPrimarySchoolKeyInfoEnabled = 'isServicePortalPrimarySchoolKeyInfoEnabled',
   // Education overview (Mín menntun) at /menntun/yfirlit
   isServicePortalEducationOverviewPageEnabled = 'isServicePortalEducationOverviewPageEnabled',
+  // Education history section on the education overview (Mín menntun)
+  isServicePortalEducationHistoryEnabled = 'isServicePortalEducationHistoryEnabled',
   // Primary school PDF viewer modal
   isServicePortalPrimarySchoolPdfViewerEnabled = 'isServicePortalPrimarySchoolPdfViewerEnabled',
   // Switches between current and new primary-school PDF implementations in download-service

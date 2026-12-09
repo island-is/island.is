@@ -25,11 +25,9 @@ const transcript = (
     id: UniversityCareersUniversityId.UNIVERSITY_OF_ICELAND,
     displayName: 'Háskóli Íslands',
   },
-  school: 'Félagsvísindasvið',
   faculty: 'Lagadeild',
   studyProgram: 'Lögfræði',
   degree: 'BA',
-  level: 'Grunnstig',
   ...overrides,
 })
 
@@ -61,7 +59,6 @@ describe('mapPrimarySchool', () => {
         title: 'Samræmd könnunarpróf',
         institution: 'Menntamálastofnun',
         period: '2019 - 2022',
-        link: '/menntun/grunnskoli',
       },
     ])
   })
@@ -72,7 +69,7 @@ describe('mapPrimarySchool', () => {
 })
 
 describe('mapSecondarySchool', () => {
-  it('sorts newest first and links each diploma', () => {
+  it('sorts newest first and keys each diploma by its id', () => {
     const items = mapSecondarySchool({
       innaDiplomas: {
         items: [
@@ -96,10 +93,10 @@ describe('mapSecondarySchool', () => {
       'Sveinspróf',
       'Stúdentspróf',
     ])
-    expect(items[0].link).toBe('/menntun/framhaldsskoli/utskrift/102')
+    expect(items[0].id).toBe('secondarySchool-102')
   })
 
-  it('falls back to the long name, and to the overview without an id', () => {
+  it('falls back to the long name', () => {
     const [item] = mapSecondarySchool({
       innaDiplomas: {
         items: [{ diplomaLongName: 'Stúdentspróf af málabraut' }],
@@ -107,7 +104,6 @@ describe('mapSecondarySchool', () => {
     })
 
     expect(item.title).toBe('Stúdentspróf af málabraut')
-    expect(item.link).toBe('/menntun/framhaldsskoli/utskrift')
     expect(item.date).toBeUndefined()
   })
 
@@ -127,7 +123,7 @@ describe('mapSecondarySchool', () => {
 })
 
 describe('mapUniversity', () => {
-  it('maps a transcript and links to its detail page', () => {
+  it('maps a transcript', () => {
     const [item] = mapUniversity({
       universityCareersStudentTrackHistory: { transcripts: [transcript()] },
     })
@@ -138,7 +134,6 @@ describe('mapUniversity', () => {
       title: 'BA Lögfræði',
       institution: 'Háskóli Íslands',
       date: '2021-11-24T00:00:00.000Z',
-      link: '/menntun/haskoli/brautskraning/hi/4',
     })
   })
 
@@ -205,7 +200,6 @@ describe('mapDrivingSchool', () => {
             licenseCategory: 'B',
             createdOn: '2025-03-10',
             statusName: 'Í vinnslu',
-            drivingSchoolExams: [],
           },
         },
       }),
@@ -216,7 +210,6 @@ describe('mapDrivingSchool', () => {
         title: 'B',
         status: 'Í vinnslu',
         date: '2025-03-10',
-        link: '/menntun/okunam',
       },
     ])
   })
@@ -283,7 +276,6 @@ describe('isHistoryEmpty and isHistoryLoading', () => {
                   licenseCategory: 'B',
                   createdOn: '2025-03-10',
                   statusName: 'Í vinnslu',
-                  drivingSchoolExams: [],
                 },
               },
             }),

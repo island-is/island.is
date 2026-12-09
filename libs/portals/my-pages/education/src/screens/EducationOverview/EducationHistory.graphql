@@ -16,7 +16,6 @@ query EducationHistorySecondarySchool {
       diplomaName
       diplomaLongName
       organisation
-      organisationShort
     }
   }
 }
@@ -30,11 +29,9 @@ query EducationHistoryUniversity($input: UniversityCareersStudentInfoInput!) {
         id
         displayName
       }
-      school
       faculty
       studyProgram
       degree
-      level
     }
     errors {
       institution {
@@ -52,12 +49,6 @@ query EducationHistoryDrivingSchool {
       licenseCategory
       createdOn
       statusName
-      drivingSchoolExams {
-        examDate
-        schoolName
-        schoolTypeName
-        status
-      }
     }
   }
 }

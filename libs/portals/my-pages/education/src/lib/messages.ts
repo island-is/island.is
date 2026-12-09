@@ -537,6 +537,11 @@ export const educationOverviewMessages = defineMessages({
     defaultMessage: 'Flokkur {category}, frá {date}',
     description: 'Driving lessons card: licence category and start date',
   },
+  historyDrivingCategory: {
+    id: 'sp.education-overview:history-driving-category',
+    defaultMessage: 'Flokkur {category}',
+    description: 'Driving lessons card when the start date is unknown',
+  },
   historyLoading: {
     id: 'sp.education-overview:history-loading',
     defaultMessage: 'Sæki upplýsingar um námsferil',
