@@ -570,6 +570,13 @@ export const m = defineMessages({
     defaultMessage: 'Tilbúnir fellilistar',
     description: 'Predetermined lists',
   },
+  clearDropdownPopulationConfirm: {
+    id: 'form.system:clear-dropdown-population-confirm',
+    defaultMessage:
+      'Ef þú velur tilbúinn fellilista verða allar Populate-stillingar reitsins hreinsaðar. Ertu viss um að þú viljir halda áfram?',
+    description:
+      'Selecting a predefined dropdown list clears all Populate settings for this field. Are you sure you want to continue?',
+  },
   max30Days: {
     id: 'form.system:max-30-days',
     defaultMessage: 'Hámark 30 dagar',
@@ -589,6 +596,13 @@ export const m = defineMessages({
     id: 'form.system:choose-list-type',
     defaultMessage: 'Veldu lista',
     description: 'Choose list',
+  },
+  listFromUrlDeprecationWarning: {
+    id: 'form.system:list-from-url-deprecation-warning',
+    defaultMessage:
+      'Valkosturinn „Listi frá slóð“ verður tekinn úr notkun. Notaðu „Sækja gögn þegar skjár opnast (POPULATE)“ í staðinn.',
+    description:
+      'The “List from URL” option will be deprecated. Use the Populate feature instead.',
   },
   overwriteListConfirm: {
     id: 'form.system:overwrite-list-confirm',
@@ -626,6 +640,12 @@ export const m = defineMessages({
     id: 'form.system:connect',
     defaultMessage: 'Tengja',
     description: 'Connect',
+  },
+  connectRequestInputs: {
+    id: 'form.system:connect-request-inputs',
+    defaultMessage: 'Velja reiti af fyrri skjám til að senda svör með beiðni',
+    description:
+      'Select fields from earlier screens whose answers are included in population or validation requests',
   },
   hasConnections: {
     id: 'form.system:has-connections',
@@ -1393,6 +1413,23 @@ export const m = defineMessages({
     defaultMessage:
       'Ef slökkt er á yfirferð gagna verður yfirferð fjarlægð af öllum skjám í forminu.',
     description: 'Disable data validation confirmation message',
+  },
+  switchToZendeskTitle: {
+    id: 'form.system:switch-to-zendesk-title',
+    defaultMessage: 'Skipta yfir í Zendesk?',
+    description: 'Switch to Zendesk confirmation title',
+  },
+  switchToZendeskMessage: {
+    id: 'form.system:switch-to-zendesk-message',
+    defaultMessage:
+      'Ef skipt er yfir í Zendesk tapast allar tengingar fyrir Populate og Validate í forminu. Ekki er hægt að endurheimta þær með því að skipta til baka. Viltu halda áfram?',
+    description:
+      'Warn that switching to Zendesk permanently removes all Populate and Validate connections',
+  },
+  switchToZendeskError: {
+    id: 'form.system:switch-to-zendesk-error',
+    defaultMessage: 'Ekki tókst að skipta yfir í Zendesk. Reyndu aftur.',
+    description: 'Error when switching the submission service to Zendesk fails',
   },
   screenValidate: {
     id: 'form.system:screen-validate',

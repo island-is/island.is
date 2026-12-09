@@ -110,6 +110,8 @@ export const eligibleText = (externalData: ExternalData) => {
   switch (isEligible?.reasonCode) {
     case EligibleReasonCodes.INCOME_PLANS_CLOSED:
       return incomePlanFormMessage.pre.isNotEligibleClosedDescription
+    case EligibleReasonCodes.INCOME_PLAN_SUBMITTED_RECENTLY:
+      return incomePlanFormMessage.pre.isNotEligibleDescription
     case EligibleReasonCodes.NOT_RECEIVING_PAYMENTS:
       return incomePlanFormMessage.pre
         .isNotEligibleNotReceivingPaymentsDescription

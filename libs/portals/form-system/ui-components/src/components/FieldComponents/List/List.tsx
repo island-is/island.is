@@ -11,9 +11,10 @@ import {
   LoadingDots,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
-import { Dispatch, useEffect, useMemo, useState } from 'react'
+import { Dispatch, useEffect, useMemo, useRef, useState } from 'react'
 import { Controller, useFormContext } from 'react-hook-form'
 import { getValue } from '../../../lib/getValue'
+import { getPopulationList } from '../../../lib/getPopulationList'
 import { countriesAsListItems } from '../../../lib/lists/countries.list'
 import { getCurrenciesList } from '../../../lib/lists/currencies.list'
 import { getMunicipalitiesList } from '../../../lib/lists/municipalities.list'
@@ -36,12 +37,15 @@ interface Props {
   isTest?: boolean
   isPreview?: boolean
   orgNationalId?: string
-  state?: ApplicationState
+  state?: Pick<
+    ApplicationState,
+    'externalListPlaceholders' | 'populatedOptions'
+  >
 }
 
 type ListItem = {
   label: string
-  value: object
+  value: Pick<FormSystemListItem, 'label' | 'value'>
 }
 
 const listTypePlaceholder = {
@@ -86,6 +90,7 @@ export const List = ({
     item.list ?? [],
   )
   const [dataFromUrlHasError, setDataFromUrlHasError] = useState(false)
+  const populatedOptions = state?.populatedOptions?.[item.id]
 
   const fieldName = `${item.id}.${valueIndex}`
 
@@ -96,11 +101,13 @@ export const List = ({
 
   const shouldFetch =
     !isPreview &&
+    !populatedOptions &&
     (listType === ListTypesEnum.LIST_FROM_URL ||
       listType === ListTypesEnum.ZENDESK_FIELD_OPTIONS ||
       listType === ListTypesEnum.ZENDESK_CUSTOM_OBJECT)
 
-  const isOrganizations = listType === ListTypesEnum.ORGANIZATIONS
+  const isOrganizations =
+    !populatedOptions && listType === ListTypesEnum.ORGANIZATIONS
 
   const {
     data: organizationsData,
@@ -257,19 +264,28 @@ export const List = ({
     }
   }
 
-  const resolvedList = listByType()
+  const resolvedList = populatedOptions
+    ? getPopulationList(populatedOptions)
+    : listByType()
 
-  const selected = resolvedList?.find(
-    (listItem) => listItem?.isSelected === true,
-  )
+  const selected =
+    populatedOptions && getValue(item, 'value', valueIndex) != null
+      ? undefined
+      : resolvedList?.find((listItem) => listItem?.isSelected === true)
 
-  const selectedLabel = selected?.label?.[lang] ?? ''
+  const selectedValue = selected?.value ?? ''
+  const initializedPopulationDefault = useRef(false)
 
   useEffect(() => {
+    if (populatedOptions) {
+      if (initializedPopulationDefault.current) return
+      initializedPopulationDefault.current = true
+    }
+
     if (!selected) return
 
     if (dispatch) {
-      if (!getValue(item, 'label', valueIndex)) {
+      if (populatedOptions || !getValue(item, 'label', valueIndex)) {
         dispatch({
           type: 'SET_LIST_VALUE',
           payload: {
@@ -285,8 +301,8 @@ export const List = ({
     }
 
     const current = getValues(fieldName)
-    if (!current) {
-      setValue(fieldName, selectedLabel, { shouldValidate: true })
+    if (populatedOptions || !current) {
+      setValue(fieldName, selectedValue, { shouldValidate: true })
     }
   }, [
     selected,
@@ -296,7 +312,8 @@ export const List = ({
     getValues,
     fieldName,
     setValue,
-    selectedLabel,
+    selectedValue,
+    populatedOptions,
   ])
 
   useEffect(() => {
@@ -318,17 +335,20 @@ export const List = ({
       key={`${item.id}-${valueIndex}`}
       name={fieldName}
       control={control}
-      defaultValue={
-        getValue(item, 'label', valueIndex)?.[lang] ?? selectedLabel
-      }
+      defaultValue={getValue(item, 'value', valueIndex) ?? selectedValue}
       rules={{
         required:
           item.isRequired && !isFetching && !fetchHasError
             ? { value: true, message: formatMessage(m.required) }
             : false,
-        validate: () => {
+        validate: (value: string) => {
           if (fetchHasError) return formatMessage(m.listFetchFailed)
-          return true
+          return (
+            !populatedOptions ||
+            !value ||
+            resolvedList.some((option) => option?.value === value) ||
+            formatMessage(m.basicErrorMessage)
+          )
         },
       }}
       render={({ field, fieldState }) =>
@@ -340,7 +360,7 @@ export const List = ({
             </Box>
           </Box>
         ) : (
-          <Select
+          <Select<ListItem['value']>
             name="list"
             label={item.name?.[lang] ?? ''}
             options={mapToListItems(resolvedList)}
@@ -356,7 +376,7 @@ export const List = ({
             placeholder={placeholder}
             backgroundColor="blue"
             onChange={(e) => {
-              field.onChange(e?.label ?? '')
+              field.onChange(e?.value.value ?? '')
               trigger(field.name)
               if (!dispatch) return
               dispatch({

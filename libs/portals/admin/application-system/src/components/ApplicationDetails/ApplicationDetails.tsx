@@ -209,6 +209,10 @@ export const ApplicationDetails = ({
             name: application.name,
             progress: application.progress,
             actionCard: application.actionCard as ActionCardMetaData,
+            pruned: application.pruned,
+            pruneAt: application.pruneAt
+              ? new Date(application.pruneAt)
+              : undefined,
           }}
         />
       )}
