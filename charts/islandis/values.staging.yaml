@@ -331,6 +331,7 @@ api:
     - 'services-payments'
     - 'payments'
     - 'contentful-apps'
+    - 'cms-importer'
     - 'envoy-gateway-external'
   grantNamespacesEnabled: true
   healthCheck:
@@ -2370,6 +2371,7 @@ service-portal:
     - 'islandis'
     - 'user-notification'
     - 'identity-server'
+    - 'cms-importer'
     - 'envoy-gateway-internal'
     - 'envoy-gateway-external'
   grantNamespacesEnabled: true
@@ -2582,6 +2584,7 @@ service-portal-metrics:
     - 'islandis'
     - 'user-notification'
     - 'identity-server'
+    - 'cms-importer'
     - 'envoy-gateway-internal'
     - 'envoy-gateway-external'
   grantNamespacesEnabled: true
