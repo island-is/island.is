@@ -20,8 +20,7 @@ export const TeachersApi = defineTemplateApi({
 export interface CurrentLicenseParameters {
   validCategories?: string[]
   useLegacyVersion: boolean
-  // Adds RLS's name for each category (`description`, e.g. for B), from
-  // its categories code table. Best effort: left out if the lookup fails.
+  // Adds RLS's name for each category as `description`, when the lookup works.
   withCategoryNames?: boolean
 }
 
@@ -30,10 +29,8 @@ export const CurrentLicenseApi = defineTemplateApi<CurrentLicenseParameters>({
   namespace,
 })
 
-// Asks the license registry (RLS) whether the applicant may apply for the
-// 65+ renewal. Stored at `canApplyForRenewal65`: `result`, and when RLS says
-// no, its `errorCode` and RLS's own description of it (`messageIs`,
-// `messageEn`).
+// RLS: may the applicant apply for the 65+ renewal? A refusal carries
+// `errorCode` and RLS's description of it.
 export const CanApplyForRenewal65Api = defineTemplateApi({
   action: 'canApplyForRenewal65',
   namespace,

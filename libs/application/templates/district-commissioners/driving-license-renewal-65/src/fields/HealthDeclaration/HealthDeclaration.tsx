@@ -12,10 +12,7 @@ interface Props extends FieldBaseProps {
   field: CustomField
 }
 
-// One yes/no health question, laid out as in the driving-license template's
-// HealthDeclaration field. An answer that leaves no reason for a certificate
-// clears the upload. The glasses warning below the questions works out a
-// vision mismatch itself (glassesMismatchQuestion in lib/health.ts).
+// One yes/no question, as in the driving-license template's HealthDeclaration.
 export const HealthDeclaration: FC<React.PropsWithChildren<Props>> = ({
   field,
   application,
@@ -26,15 +23,11 @@ export const HealthDeclaration: FC<React.PropsWithChildren<Props>> = ({
   const id = field.id as string
   const { label, first } = field.props as {
     label: Parameters<typeof formatMessage>[0]
-    // Every question but the first gets extra space above it.
     first?: boolean
   }
 
-  // Clears the upload in the client form only. Once the upload is hidden it
-  // is not sent, so a stored file stays on the server: that is harmless,
-  // since it is only read through needsHealthCertificate (lib/health.ts).
-  // It cannot be cleared there with `[]`, which the schema rejects so that a
-  // shown upload cannot be saved empty.
+  // Client form only: a stored file is harmless, since it is read only
+  // through needsHealthCertificate.
   const clearHealthCertificateIfNotNeeded = (value: string) => {
     const formValues = getValues()
     const currentAnswers = {
@@ -45,10 +38,7 @@ export const HealthDeclaration: FC<React.PropsWithChildren<Props>> = ({
       },
     }
 
-    if (
-      // Renewing with a certificate, the upload is needed whatever the answers.
-      !needsHealthCertificate(currentAnswers, application.externalData)
-    ) {
+    if (!needsHealthCertificate(currentAnswers, application.externalData)) {
       setValue('healthCertificate', undefined)
     }
   }

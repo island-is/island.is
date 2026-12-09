@@ -77,6 +77,17 @@ export const m = defineMessages({
       'Til þess að auðvelda umsóknarferlið er gott að hafa fyllt út netfang og símanúmer á mínum síðum.',
     description: 'User profile subtitle',
   },
+  identityDocumentRegistryTitle: {
+    id: 'dlr65.application:identityDocumentRegistryTitle',
+    defaultMessage: 'Upplýsingar úr skilríkjaskrá',
+    description: 'Data collection: identity document registry (Þjóðskrá)',
+  },
+  identityDocumentRegistrySubTitle: {
+    id: 'dlr65.application:identityDocumentRegistrySubTitle',
+    defaultMessage:
+      'Mynd og undirskrift úr vegabréfa- og skilríkjaskrá Þjóðskrár, til að nota í ökuskírteinið.',
+    description: 'Data collection: identity document registry subtitle',
+  },
   licenseRegistryTitle: {
     id: 'dlr65.application:licenseRegistry.title',
     defaultMessage: 'Upplýsingar úr ökuskírteinaskrá',
@@ -204,16 +215,6 @@ export const m = defineMessages({
     defaultMessage:
       'Vinsamlegast farðu yfir upplýsingarnar og staðfestu netfang og símanúmer.',
     description: 'Applicant description',
-  },
-  licenseRequested: {
-    id: 'dlr65.application:applicant.licenseRequested',
-    defaultMessage: 'Réttindi sem sótt er um',
-    description: 'License requested',
-  },
-  licenseRequestedValue: {
-    id: 'dlr65.application:applicant.licenseRequestedValue',
-    defaultMessage: 'Endurnýjun ökuskírteinis fyrir 65 ára og eldri',
-    description: 'License requested value',
   },
   applicantAge75Notice: {
     id: 'dlr65.application:applicant.age75Notice',
@@ -613,11 +614,6 @@ export const m = defineMessages({
     defaultMessage: 'Panta ökuskírteini',
     description: 'Order the license (goes to payment)',
   },
-  overviewPrototypeNotice: {
-    id: 'dlr65.application:overview.prototypeNotice',
-    defaultMessage: 'Frumgerð: umsóknin er ekki send til RLS.',
-    description: 'Prototype notice',
-  },
   overviewNotReady: {
     id: 'dlr65.application:overview.notReady',
     defaultMessage:
@@ -632,11 +628,28 @@ export const m = defineMessages({
     defaultMessage: 'Umsókn móttekin',
     description: 'Done title',
   },
-  doneDescription: {
-    id: 'dlr65.application:done.description',
+  doneAlertMessage: {
+    id: 'dlr65.application:done.alertMessage',
     defaultMessage:
-      'Takk fyrir. Greiðslan hefur borist. Í frumgerðinni er umsóknin ekki send til RLS.',
+      'Umsókn þín um endurnýjun ökuskírteinis hefur verið móttekin.',
+    description: 'Done: the success alert under the title',
+  },
+  doneNextStepsTitle: {
+    id: 'dlr65.application:done.nextStepsTitle',
+    defaultMessage: 'Næstu skref',
+    description: 'Done: next steps heading',
+  },
+  doneNextStepsHealthCertificate: {
+    id: 'dlr65.application:done.nextStepsHealthCertificate',
+    defaultMessage:
+      'Læknisvottorðið verður nú yfirfarið. Ef það uppfyllir ekki skilyrði getur umsókninni verið hafnað. Ef umsókn er hafnað þarf að senda beiðni um endurgreiðslu á endurgreidsla@island.is og sækja aftur um.',
     description:
-      'Renewal type screen, renewing extended rights: under the certificate heading',
+      'Done: next steps intro, when the applicant sent a health certificate',
+  },
+  doneNextStepsDescription: {
+    id: 'dlr65.application:done.nextStepsDescription',
+    defaultMessage:
+      'Þegar umsóknin hefur verið samþykkt verður ökuskírteinið pantað og afhent samkvæmt því sem valið var í umsókninni, annað hvort sent heim í pósti eða sótt á valinn afhendingarstað.',
+    description: 'Done: next steps description',
   },
 })

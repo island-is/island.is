@@ -217,9 +217,7 @@ export class DrivingLicenseProviderService extends BaseTemplateApiService {
     }
   }
 
-  // RLS's category names by upper-case code. Best effort: the names are only
-  // display text, so a failed lookup returns null and the categories stay as
-  // they are.
+  // Best effort: display text only, so a failed lookup returns null.
   private async getCategoryNames(): Promise<Map<string, string> | null> {
     try {
       const names = await this.drivingLicenseService.getCategoryNames()
@@ -238,8 +236,7 @@ export class DrivingLicenseProviderService extends BaseTemplateApiService {
     auth,
     application,
   }: TemplateApiModuleActionProps): Promise<CanApplyForRenewal65> {
-    // With fake data on, the license itself is faked, so RLS has nothing to
-    // say about it: eligibility comes from the fake license alone.
+    // The license is faked, so RLS has nothing to check.
     if (getFakeData(application.answers)) {
       return { result: true, errorCode: null, messageIs: null, messageEn: null }
     }
@@ -264,8 +261,7 @@ export class DrivingLicenseProviderService extends BaseTemplateApiService {
     }
   }
 
-  // Best effort: the description is only display text, so a failed code table
-  // lookup must not fail the data step.
+  // Best effort: display text only, so it must not fail the data step.
   private async describeErrorCode(code: string) {
     try {
       const descriptions =

@@ -1,8 +1,7 @@
 import { getValueViaPath } from '@island.is/application/core'
 import { ExternalData } from '@island.is/application/types'
 
-// Same photo lookups and rules as the driving-license template's 65+ photo
-// selector (buildPhotoSelectorSubSection, hasUsableRlsQualityPhoto).
+// Same rules as the driving-license template's 65+ photo selector.
 
 export interface ThjodskraImage {
   biometricId: string
@@ -10,7 +9,6 @@ export interface ThjodskraImage {
   contentSpecification: string
 }
 
-/** The Þjóðskrá facial photos the applicant can pick from. */
 export const getFacialPhotos = (externalData: ExternalData) =>
   (
     getValueViaPath<ThjodskraImage[]>(
@@ -19,17 +17,13 @@ export const getFacialPhotos = (externalData: ExternalData) =>
     ) ?? []
   ).filter((photo) => photo.contentSpecification === 'FACIAL')
 
-/**
- * RLS has a quality photo on record. The binary (`pohto`) can be null for
- * legacy records, so this checks the record's imageId, not the image.
- */
+// The binary can be null for legacy records, so check the imageId.
 export const hasUsableRlsQualityPhoto = (externalData: ExternalData) =>
   getValueViaPath<{ imageId?: number | null }>(
     externalData,
     'qualityPhotoAndSignature.data',
   )?.imageId != null
 
-/** The RLS quality photo, base64 without a data-URL prefix, if any. */
 export const getRlsQualityPhoto = (externalData: ExternalData) =>
   getValueViaPath<{ pohto?: string | null }>(
     externalData,

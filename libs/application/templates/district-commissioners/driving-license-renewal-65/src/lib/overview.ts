@@ -6,7 +6,6 @@ import {
   isRenewingWithHealthCertificate,
 } from './health'
 
-/** The overview's health declaration row: answered, and whether it asks for a certificate. */
 export const healthDeclarationOverview = (
   answers: FormValue,
   externalData: ExternalData,
@@ -19,11 +18,7 @@ export const healthDeclarationOverview = (
     : m.overviewHealthDeclarationAnswered
 }
 
-/**
- * The overview's rights row, for applicants with extended rights: only
- * renewing with a certificate keeps them. A certificate sent because of the
- * health declaration does not.
- */
+// A certificate sent only for the declaration does not keep extended rights.
 export const rightsRenewedOverview = (
   answers: FormValue,
   externalData: ExternalData,

@@ -208,8 +208,7 @@ export class DrivingLicenseApi {
     return this.errorCodeDescriptionsCache
   }
 
-  // The license categories code table: each code (`nr`) with its name
-  // (`heiti`). Static reference data, memoised like the error codes above.
+  // Category codes (`nr`) and names (`heiti`); static, so memoised.
   private categoryNamesCache?: Promise<v6.DtoTegundRettindaDto[]>
 
   public async getCategoryNames(): Promise<v6.DtoTegundRettindaDto[]> {
@@ -731,6 +730,7 @@ export class DrivingLicenseApi {
     contentList?: v6.ContractsRLSApplicationSystemRLSApplicationContentModel[]
     photoBiometricsId?: string | null
     signatureBiometricsId?: string | null
+    healthDeclaration?: v6.ModelsHealthDeclarationModel
   }): Promise<{ success: boolean; applicationGuid: string | null }> {
     const response = await withAuthContext(params.auth, () =>
       this.applicationV6.apiApplicationsV6ApplyforRenewal65Post({
@@ -745,12 +745,9 @@ export class DrivingLicenseApi {
           photoBiometricsId: params.photoBiometricsId,
           signatureBiometricsId: params.signatureBiometricsId,
           userId: v6.DRIVING_LICENSE_API_USER_ID,
-          // v6 requires `healthDeclaration` on this model. The 65+ flow asks no
-          // health questions (the certificate travels in `contentList`), so send
-          // an empty declaration — never all-false, which would assert answers the
-          // applicant was never asked. The model has no required fields, so `{}`
-          // is valid.
-          healthDeclaration: {},
+          // v6 requires `healthDeclaration`. Empty when the applicant was not
+          // asked (e.g. 75+), never all-false: `{}` is valid.
+          healthDeclaration: params.healthDeclaration ?? {},
         },
       }),
     )

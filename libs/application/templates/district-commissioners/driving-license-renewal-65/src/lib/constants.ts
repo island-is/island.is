@@ -12,12 +12,16 @@ export enum States {
   DONE = 'done',
 }
 
+// Actions in this template's module in template-api-modules.
+export enum ApiActions {
+  submitApplication = 'submitApplication',
+}
+
 export enum Roles {
   APPLICANT = 'applicant',
 }
 
-// Sýslumenn charge codes, the same as the driving-license template's 65+
-// renewal (CHARGE_ITEM_CODES there).
+// Same charge codes as the driving-license template's 65+ renewal.
 export const CHARGE_ITEM_CODES = {
   RENEWAL_65: 'AY113',
   DELIVERY_FEE: 'AY145',
@@ -28,30 +32,22 @@ export enum Pickup {
   DISTRICT = 'district',
 }
 
-// `renewalType`: decides the application flow after the photo step.
 export enum RenewalType {
   WITHOUT_HEALTH_CERTIFICATE = 'withoutHealthCertificate',
   WITH_HEALTH_CERTIFICATE = 'withHealthCertificate',
 }
 
-// `selectLicensePhoto` value for the RLS quality photo. A Þjóðskrá photo is
-// stored by its biometricId instead (same values as the driving-license
-// template).
+// `selectLicensePhoto` for the RLS photo; a Þjóðskrá photo uses its id.
 export const RLS_QUALITY_PHOTO = 'qualityPhoto'
 
 export const MINIMUM_AGE = 65
 
-// From this age the applicant always renews with a health certificate: the
-// renewal type screen is skipped.
 export const HEALTH_CERTIFICATE_REQUIRED_AGE = 75
 
-// TEMPORARY: the applicant's age while fake data is on (see
-// forms/prerequisites/fakeDataSubSection.ts).
+// TEMPORARY: the age while fake data is on.
 export const FAKE_AGE = 70
 
-// These remark codes block a 65+ renewal, as in the main driving license
-// template (libs/application/templates/driving-license). Unlike there, an
-// extended category (aukin ökuréttindi) does not: it is only detected.
+// Remarks that block a 65+ renewal, as in the driving-license template.
 export const remarksCannotRenew65 = ['400', '450', '95']
 export const extendedLicenseCategories = [
   'C1',

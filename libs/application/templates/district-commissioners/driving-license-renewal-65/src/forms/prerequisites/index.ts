@@ -25,13 +25,8 @@ import { m } from '../../lib/messages'
 import { isEligible } from '../../lib/eligibility'
 import { fakeDataSubSection } from './fakeDataSubSection'
 
-// TEMPORARY: while fake data is allowed (dev, for customer testing), the
-// user profile lookup is skipped, so FJS bank info (which it always fetches)
-// cannot block Gagnaöflun. The applicant then types phone and email, which
-// otherwise come pre-filled. Turning the flag off before launch brings the
-// lookup back.
-// TODO: after customer testing, drop `skipUserProfile` and always list
-// UserProfileApi, so phone and email come pre-filled again.
+// TEMPORARY: with fake data allowed, the user profile lookup is skipped, since
+// its FJS bank info call can fail Gagnaöflun in dev. Remove before launch.
 const getExternalDataSubSection = (skipUserProfile: boolean) =>
   buildSubSection({
     id: 'externalDataStep',
@@ -58,18 +53,19 @@ const getExternalDataSubSection = (skipUserProfile: boolean) =>
                 }),
               ]),
           buildDataProviderItem({
+            provider: AllPhotosFromThjodskraApi,
+            title: m.identityDocumentRegistryTitle,
+            subTitle: m.identityDocumentRegistrySubTitle,
+          }),
+          buildDataProviderItem({
             provider: CurrentLicenseApi,
             title: m.licenseRegistryTitle,
             subTitle: m.licenseRegistrySubTitle,
           }),
-          // RLS's own "may apply for the 65+ renewal" check; its answer is a
-          // card on the eligibility screen.
           buildDataProviderItem({ provider: CanApplyForRenewal65Api }),
-          buildDataProviderItem({ provider: AllPhotosFromThjodskraApi }),
           buildDataProviderItem({ provider: QualityPhotoAndSignatureApi }),
           buildDataProviderItem({ provider: JurisdictionApi }),
-          // Only one of these runs: the mock one when "use mock payment" is
-          // ticked (dev and local only), otherwise the real catalog.
+          // Only one runs: the mock one when "use mock payment" is ticked.
           buildDataProviderItem({ provider: SyslumadurPaymentCatalogApi }),
           buildDataProviderItem({
             provider: MockableSyslumadurPaymentCatalogApi,
@@ -79,9 +75,7 @@ const getExternalDataSubSection = (skipUserProfile: boolean) =>
     ],
   })
 
-// Same layout as the driving-license template's "Skilyrði umsóknar" screen
-// (sectionRequirements): a card per requirement, and the submit button only
-// when every requirement is met.
+// As the driving-license template's "Skilyrði umsóknar" screen.
 const eligibilitySubSection = buildSubSection({
   id: 'eligibilityStep',
   title: m.eligibilityTitle,
@@ -120,8 +114,6 @@ interface PrerequisitesFormConfig {
   allowFakeData?: boolean
 }
 
-// Built per request, as in the driving-license template's getForm: the
-// formLoader passes in the feature flags.
 export const getForm = ({
   allowFakeData = false,
 }: PrerequisitesFormConfig): Form =>
@@ -138,9 +130,7 @@ export const getForm = ({
           // TEMPORARY: remove fakeDataSubSection before this template ships.
           ...(allowFakeData ? [fakeDataSubSection] : []),
           getExternalDataSubSection(allowFakeData),
-          // Skipped for now: the Stafrænt skírteini screen
-          // (./digitalLicenseSubSection) goes here, between the data
-          // providers and the eligibility check, when it comes back.
+          // digitalLicenseSubSection goes here when it comes back.
           eligibilitySubSection,
         ],
       }),

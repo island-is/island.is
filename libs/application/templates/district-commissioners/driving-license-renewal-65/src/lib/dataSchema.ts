@@ -27,19 +27,13 @@ export const dataSchema = z.object({
   phone: z.string().refine((v) => isValidPhoneNumber(v)),
   // A Þjóðskrá photo's biometricId, or RLS_QUALITY_PHOTO.
   selectLicensePhoto: z.string().min(1),
-  // Chosen after `healthDeclaration`, which everyone under 75 answers (and
-  // uploads `healthCertificate` there if it asks for one), but only by
-  // applicants with extended rights. With a certificate they always upload
-  // `healthCertificate`.
-  // Only the screens shown send their keys; a key from a branch not taken may
-  // hold stale answers, so read them through lib/health.ts.
+  // A skipped branch may keep stale answers: read them through lib/health.ts.
   renewalType: z
     .string()
     .refine((value) => Object.values<string>(RenewalType).includes(value), {
       params: m.renewalTypeRequired,
     }),
-  // Same questions as the driving-license template's healthDeclaration. The
-  // screen sends every question, so an unanswered one fails here.
+  // The screen sends every question, so an unanswered one fails here.
   healthDeclaration: z
     .object({
       usesContactGlasses: z.enum([YES, NO]),
@@ -65,13 +59,10 @@ export const dataSchema = z.object({
       deliveryMethod: z.enum([Pickup.POST, Pickup.DISTRICT]),
       jurisdiction: z.string().nullish(),
     })
-    // Refined on the object itself (not the schema root), so the root keeps
-    // working with `.partial()`; see libs/application/AGENTS.md.
+    // Refined here, not at the root, so `.partial()` still works.
     .refine(
       ({ deliveryMethod, jurisdiction }) =>
         deliveryMethod === Pickup.DISTRICT ? !!jurisdiction : true,
       { path: ['jurisdiction'], params: m.jurisdictionRequired },
     ),
 })
-
-export type DrivingLicenseRenewal65Answers = z.TypeOf<typeof dataSchema>

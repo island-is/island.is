@@ -1,4 +1,4 @@
-import React, { FC } from 'react'
+import { FC } from 'react'
 import cn from 'classnames'
 import { MessageDescriptor } from 'react-intl'
 import { useLocale } from '@island.is/localization'
@@ -8,15 +8,12 @@ import { Box, Icon, Tag, Text } from '@island.is/island-ui/core'
 import * as styles from './ReviewSection.css'
 import { m } from '../../lib/messages'
 
-// Copied from the driving-license template
-// (fields/EligibilitySummary/ReviewSection) so the eligibility screen looks the
-// same: a bordered card with a check or warning badge, a title, a status tag
-// and a description.
+// Copied from the driving-license template's ReviewSection.
 export interface Requirement {
   title: MessageDescriptor
   description: MessageDescriptor
   descriptionValues?: Record<string, string>
-  // Text from an outside source (RLS) shown instead of `description`.
+  // RLS's own text, shown instead of `description`.
   descriptionText?: string
   isMet: boolean
 }

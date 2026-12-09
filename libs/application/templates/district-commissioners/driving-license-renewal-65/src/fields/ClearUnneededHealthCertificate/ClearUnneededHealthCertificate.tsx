@@ -4,15 +4,8 @@ import type { FieldBaseProps } from '@island.is/application/types'
 import { RenewalType } from '../../lib/constants'
 import { shouldClearHealthCertificate } from '../../lib/health'
 
-// Renders nothing. On the renewal type screen, switching to "without" hides
-// the certificate upload. This drops what the upload held when it is no
-// longer wanted (see shouldClearHealthCertificate):
-// - an empty list, left by Continue without a file on "with": the schema
-//   rejects it, and the hidden upload cannot show the error, so Continue
-//   would do nothing;
-// - a file uploaded on "with" that nothing asks for any more, so it is not
-//   submitted.
-// A file the health declaration asks for is kept.
+// Renders nothing: clears the hidden upload when switching to "without"
+// (see shouldClearHealthCertificate).
 export const ClearUnneededHealthCertificate: FC<FieldBaseProps> = ({
   application,
 }) => {

@@ -10,22 +10,6 @@ export const sectionNumber = style({
   width: '32px',
 })
 
-export const sectionNumberText = style({
-  marginLeft: '-1px',
-})
-
-export const sectionNumberNotStarted = style({
-  background: theme.color.white,
-  border: `1px solid ${theme.color.blue200}`,
-  color: theme.color.blue200,
-})
-
-export const sectionNumberInProgress = style({
-  background: theme.color.blue100,
-  border: `1px solid ${theme.color.blue200}`,
-  color: theme.color.blue400,
-})
-
 export const sectionNumberRequiresAction = style({
   background: theme.color.red600,
   color: theme.color.red600,

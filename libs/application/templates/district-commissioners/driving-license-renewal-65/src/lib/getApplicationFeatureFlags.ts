@@ -1,10 +1,7 @@
 import { FeatureFlagClient } from '@island.is/feature-flags'
 
-// Same setup as the driving-license template's getApplicationFeatureFlags.
 export enum DrivingLicenseRenewal65FeatureFlags {
-  // TEMPORARY: remove with forms/prerequisites/fakeDataSubSection.ts. Shares
-  // the driving-license template's flag, so fake data is on wherever it is
-  // on there.
+  // TEMPORARY: the driving-license template's flag; remove with fake data.
   ALLOW_FAKE = 'applicationTemplateDrivingLicenseAllowFakeData',
 }
 

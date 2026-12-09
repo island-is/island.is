@@ -161,11 +161,12 @@ describe('isReadyForPayment', () => {
   })
 
   it('requires the health declaration under 75 when renewing with a certificate', () => {
-    const { healthDeclaration, ...withCert } = {
+    const answers: FormValue = {
       ...complete,
       renewalType: RenewalType.WITH_HEALTH_CERTIFICATE,
       healthCertificate: file,
     }
+    const { healthDeclaration, ...withCert } = answers
     expect(isReadyForPayment(withCert, externalData(70, true))).toBe(false)
     expect(
       isReadyForPayment(

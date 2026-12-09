@@ -76,7 +76,7 @@ const jurisdictionName = ({ answers, externalData }: Application) => {
   return jurisdictions.find((j) => `${j.id}` === id)?.name ?? ''
 }
 
-// As stored, "+3546111111"; shown as "611 1111", as in other templates.
+// "+3546111111" → "611 1111"
 const formatPhoneNumber = (phoneNumber: string) =>
   parsePhoneNumberFromString(phoneNumber, 'IS')?.formatNational() || phoneNumber
 
@@ -93,7 +93,6 @@ const applicantSubSection = buildSubSection({
       description: m.applicantDescription,
       space: 2,
       children: [
-        // 75 and over always need a certificate: say so before they start.
         buildAlertMessageField({
           id: 'age75Notice',
           alertType: 'info',
@@ -101,10 +100,6 @@ const applicantSubSection = buildSubSection({
           condition: mustRenewWithHealthCertificate,
         }),
         buildDividerField({}),
-        buildKeyValueField({
-          label: m.licenseRequested,
-          value: m.licenseRequestedValue,
-        }),
         buildKeyValueField({ label: m.name, value: fullName, width: 'half' }),
         buildKeyValueField({
           label: m.address,
@@ -136,8 +131,7 @@ const applicantSubSection = buildSubSection({
   ],
 })
 
-// 75 and over: they skip the health declaration and renewal type screens and
-// always upload a certificate here. Under 75 the upload is on those screens.
+// 75+ only; under 75 the upload is on the declaration and renewal type screens.
 const healthCertificateSubSection = buildSubSection({
   id: 'healthCertificateStep',
   title: m.healthTitle,
@@ -160,8 +154,6 @@ const deliverySubSection = buildSubSection({
     buildMultiField({
       id: 'delivery',
       title: m.deliveryTitle,
-      // A short, general description, with the question as the heading of
-      // the choice, as on the renewal type screen.
       description: m.deliveryIntro,
       children: [
         buildRadioField({
@@ -206,10 +198,6 @@ const overviewSubSection = buildSubSection({
       space: 2,
       children: [
         buildDividerField({}),
-        buildKeyValueField({
-          label: m.licenseRequested,
-          value: m.licenseRequestedValue,
-        }),
         buildKeyValueField({ label: m.name, value: fullName, width: 'half' }),
         buildKeyValueField({
           label: m.address,
@@ -236,16 +224,12 @@ const overviewSubSection = buildSubSection({
               ? m.overviewPhotoDriversLicense
               : m.overviewPhotoThjodskra,
         }),
-        // Under 75: confirms the health declaration was answered, and whether
-        // the answers ask for a certificate.
         buildKeyValueField({
           label: m.healthDeclarationStepTitle,
           condition: answersHealthDeclaration,
           value: ({ answers, externalData }: Application) =>
             healthDeclarationOverview(answers, externalData),
         }),
-        // Spells out what happens to extended rights (aukin ökuréttindi):
-        // only a certificate keeps them. Shown only to those who have them.
         buildKeyValueField({
           label: m.overviewRightsRenewed,
           condition: (answers, externalData) =>
@@ -284,13 +268,7 @@ const overviewSubSection = buildSubSection({
               'is-IS',
             )} kr.`,
         }),
-        buildAlertMessageField({
-          id: 'prototypeNotice',
-          alertType: 'info',
-          message: m.overviewPrototypeNotice,
-        }),
-        // The upload screens let Continue through without a file, so say
-        // here what is missing. The server guard on PAYMENT enforces it.
+        // Upload screens allow Continue without a file; PAYMENT checks it.
         buildAlertMessageField({
           id: 'healthCertificateMissing',
           alertType: 'error',
@@ -333,7 +311,7 @@ export const Draft: Form = buildForm({
   renderLastScreenButton: true,
   renderLastScreenBackButton: true,
   children: [
-    // Done in the prerequisites form; listed so the stepper shows it as step 1.
+    // Listed so the stepper shows prerequisites as step 1.
     buildSection({
       id: 'prerequisites',
       title: m.prerequisitesSection,

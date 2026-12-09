@@ -16,10 +16,7 @@ import {
 } from '../../lib/photo'
 import { photoIllustration } from './photoIllustration'
 
-// The same screen as the driving-license template's 65+ photo step
-// (subSectionQualityPhoto65, built by buildPhotoSelectorSubSection): a warning
-// when there is no usable photo, then one option per Þjóðskrá facial photo and
-// one for the RLS quality photo, each showing the photo.
+// As the driving-license template's 65+ photo step.
 export const photoSubSection = buildSubSection({
   id: 'photoStep',
   title: m.photoTitle,
@@ -62,9 +59,7 @@ export const photoSubSection = buildSubSection({
               illustration: photoIllustration(toBase64DataUrl(photo.content)),
             }))
 
-            // The binary may be null for legacy RLS records: toBase64DataUrl
-            // then falls back to a placeholder. The option is still offered,
-            // since the photo is resolved by reference.
+            // A legacy record without a binary shows a placeholder.
             if (hasUsableRlsQualityPhoto(externalData)) {
               options.push({
                 value: RLS_QUALITY_PHOTO,

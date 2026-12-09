@@ -10,7 +10,11 @@ import {
 
 const externalData = ({
   age = 70,
-  categories = [{ nr: 'B', validToCode: 9 }],
+  categories = [{ nr: 'B', validToCode: 9 }] as {
+    nr: string
+    validToCode: number
+    description?: string
+  }[],
   remarks = [] as { code: string }[],
   canApply = {
     result: true,

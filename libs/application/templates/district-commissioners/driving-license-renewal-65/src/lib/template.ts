@@ -10,6 +10,7 @@ import {
   ApplicationStateSchema,
   ApplicationTemplate,
   ApplicationTypes,
+  defineTemplateApi,
   DefaultEvents,
   InstitutionNationalIds,
   VerifyPaymentApi,
@@ -28,7 +29,7 @@ import {
   MockableSyslumadurPaymentCatalogApi,
   SyslumadurPaymentCatalogApi,
 } from '../dataProviders'
-import { Events, Roles, States } from './constants'
+import { ApiActions, Events, Roles, States } from './constants'
 import { dataSchema } from './dataSchema'
 import { isEligible } from './eligibility'
 import { m } from './messages'
@@ -42,13 +43,7 @@ import {
 const configuration =
   ApplicationConfigurations[ApplicationTypes.DRIVING_LICENSE_RENEWAL_65]
 
-/**
- * Prototype: a stand-alone 65+ renewal of a B driving license.
- *
- * prerequisites → draft → payment → done. Payment uses the shared payment
- * module (Sýslumenn catalog and charge, mockable in dev). There is no
- * submission to RLS: this template has no template API module of its own.
- */
+// 65+ renewal of a B license: prerequisites → draft → payment → done.
 const template: ApplicationTemplate<
   ApplicationContext,
   ApplicationStateSchema<Events>,
@@ -74,8 +69,7 @@ const template: ApplicationTemplate<
           roles: [
             {
               id: Roles.APPLICANT,
-              // Same as the driving-license template: the fake data screen is
-              // shown only when its feature flag is on.
+              // The fake data screen needs its own flag.
               formLoader: async ({ featureFlagClient }) => {
                 const featureFlags = await getApplicationFeatureFlags(
                   featureFlagClient as FeatureFlagClient,
@@ -124,8 +118,7 @@ const template: ApplicationTemplate<
           },
         },
         on: {
-          // The form hides the button when requirements are not met; the
-          // guard enforces the same rule on the server.
+          // Server-side check of what the form already hides.
           [DefaultEvents.SUBMIT]: {
             target: States.DRAFT,
             cond: ({ application }: ApplicationContext) =>
@@ -166,8 +159,7 @@ const template: ApplicationTemplate<
           },
         },
         on: {
-          // Each save is validated alone, so re-check the whole draft on the
-          // server before the payment state creates the charge.
+          // Saves are validated one at a time, so check the whole draft here.
           [DefaultEvents.PAYMENT]: {
             target: States.PAYMENT,
             cond: ({ application }: ApplicationContext) =>
@@ -175,8 +167,6 @@ const template: ApplicationTemplate<
           },
         },
       },
-      // Same as the driving-license template: the shared payment state creates
-      // the charge on entry, SUBMIT goes to done and ABORT back to draft.
       [States.PAYMENT]: buildPaymentState({
         organizationId: InstitutionNationalIds.SYSLUMENN,
         chargeItems: getChargeItems,
@@ -189,9 +179,15 @@ const template: ApplicationTemplate<
           status: 'completed',
           progress: 1,
           lifecycle: DefaultStateLifeCycle,
-          // The payment state's SUBMIT is sent by the client, so check that
-          // the charge was actually paid before the application is done.
-          onEntry: VerifyPaymentApi.configure({ order: 0 }),
+          // The client sends SUBMIT, so verify payment before sending to RLS.
+          // A failure keeps the application in payment.
+          onEntry: [
+            VerifyPaymentApi.configure({ order: 0 }),
+            defineTemplateApi({
+              action: ApiActions.submitApplication,
+              order: 1,
+            }),
+          ],
           roles: [
             {
               id: Roles.APPLICANT,

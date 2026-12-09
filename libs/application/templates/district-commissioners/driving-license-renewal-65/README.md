@@ -1,15 +1,17 @@
 # driving-license-renewal-65
 
-Prototype: a stand-alone Ísland.is application for renewing a full B driving
-licence at 65 or older, for Sýslumenn.
+A stand-alone Ísland.is application for renewing a full B driving licence at
+65 or older, for Sýslumenn.
 
 The whole application is behind the `applicationTemplateDrivingLicense65Renewal`
 feature flag (`Features.drivingLicenseRenewal65`): with it off, the
 application cannot be opened.
 
-prerequisites → draft → payment → done. There is no submission to RLS and no
-template API module of its own: registry lookups and payment run in shared
-modules, and the done state verifies the payment (`VerifyPaymentApi`).
+prerequisites → draft → payment → done. Registry lookups and payment run in
+shared modules. The done state verifies the payment (`VerifyPaymentApi`) and
+then sends the renewal to RLS with this template's own API module
+(`template-api-modules/.../district-commissioner/driving-license-renewal-65`,
+`submitApplication`).
 
 ## Decisions
 
@@ -57,6 +59,17 @@ modules, and the done state verifies the payment (`VerifyPaymentApi`).
   selected photo, the renewal branch and its answers, the health certificate
   when one is needed, and delivery. The overview hides the pay button and
   says what is missing until the same check passes.
+- **Submission to RLS:** the same endpoint as the driving-license template's
+  65+ renewal (v6 `applyfor/renewal65`, via `DrivingLicenseService.applyForRenewal65`).
+  It sends the phone, email, `sendPlasticToPerson` for post, the chosen
+  district (Kópavogur, 37, when sent by post, as in that template), the
+  Þjóðskrá photo and signature biometric ids (none for the RLS quality
+  photo), and the health certificate as `contentList` only when
+  `needsHealthCertificate`. The health declaration answers go whenever the
+  applicant answered them (under 75), as true/false per question; 75 and
+  over send an empty `healthDeclaration`, which v6 requires. The action checks
+  the payment again, and if RLS refuses, the application stays in payment so
+  the applicant can try again. With fake data on, nothing is sent to RLS.
 - **Temporary:** the fake data screen (`fakeDataSubSection.ts`) must be
   removed before this ships. Until then, as in the driving-license template,
   the screen is shown only when the `applicationTemplateDrivingLicenseAllowFakeData`

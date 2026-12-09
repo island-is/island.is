@@ -5,10 +5,7 @@ import {
 } from '@island.is/application/core'
 import { m } from '../../lib/messages'
 
-// Copied from the driving-license template (sectionDigitalLicense). An
-// informational screen: the licence is issued digitally first (in the
-// Ísland.is app once processing completes), and the plastic card is posted to
-// the applicant's legal domicile afterwards. Nothing is persisted.
+// Copied from the driving-license template (sectionDigitalLicense).
 export const digitalLicenseSubSection = buildSubSection({
   id: 'digitalLicense',
   title: m.digitalLicenseSubSectionTitle,

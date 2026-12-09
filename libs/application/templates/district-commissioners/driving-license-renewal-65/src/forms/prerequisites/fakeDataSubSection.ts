@@ -13,17 +13,12 @@ import {
 import { FormValue } from '@island.is/application/types'
 import { FAKE_AGE } from '../../lib/constants'
 
-// TEMPORARY (local/dev testing only): saves `fakeData` to the answers before
-// the registry lookups run. The shared driving license service then returns a
-// full B license, a Þjóðskrá photo and an RLS photo instead of calling RLS, and eligibility
-// uses FAKE_AGE instead of the national registry age, so every check passes.
-// Remove before this template ships.
+// TEMPORARY (dev only): the shared lookups return fake RLS data when
+// `fakeData` is set. Remove before this template ships.
 
 const usesFakeData = (answers: FormValue) =>
   getValueViaPath(answers, 'fakeData.useFakeData') === YES
 
-// Every question has the same shape: a heading ending in a question mark, an
-// optional short explanation, then the answer, with the same space above.
 const question = (
   id: string,
   title: string,
@@ -55,7 +50,6 @@ export const fakeDataSubSection = buildSubSection({
       description:
         'Tímabundið fyrir prófanir. Með gervigögnum fæst fullt B-skírteini og myndir úr Þjóðskrá og ökuskírteinaskrá án þess að sækja gögn til RLS.',
       children: [
-        // The screen description already leaves space above the first one.
         question('UseFakeData', 'Nota gervigögn?', undefined, undefined, 0),
         buildRadioField({
           id: 'fakeData.useFakeData',
@@ -107,8 +101,7 @@ export const fakeDataSubSection = buildSubSection({
           options: yesNo,
           condition: usesFakeData,
         }),
-        // The shared driving license service reads extended categories from
-        // `advancedCategories`: "Já" adds C to the fake license, next to B.
+        // "Já" adds C to the fake license.
         buildHiddenInputWithWatchedValue({
           id: 'fakeData.advancedCategories',
           watchValue: 'fakeData.hasExtendedRights',

@@ -208,6 +208,8 @@ import { CarRentalDayrateReturnsModule } from './car-rental-dayrate-returns/car-
 import { CarRentalDayrateReturnsService } from './car-rental-dayrate-returns/car-rental-dayrate-returns.service'
 import { DrivingLicenseAdditionalModule } from './district-commissioner/driving-license-additional/driving-license-additional.module'
 import { DrivingLicenseAdditionalService } from './district-commissioner/driving-license-additional/driving-license-additional.service'
+import { DrivingLicenseRenewal65Module } from './district-commissioner/driving-license-renewal-65/driving-license-renewal-65.module'
+import { DrivingLicenseRenewal65Service } from './district-commissioner/driving-license-renewal-65/driving-license-renewal-65.service'
 
 export const dynamicModules = [GeneralPetitionModule]
 
@@ -310,6 +312,7 @@ export const modules = [
   ConfirmTravelModule,
   ConfirmJobOrIncomeModule,
   DrivingLicenseAdditionalModule,
+  DrivingLicenseRenewal65Module,
   DirectorateOfEqualityModule,
   PayDebtsModule,
   U2CertificateModule,
@@ -417,6 +420,7 @@ export const services = [
   ConfirmTravelService,
   ConfirmJobOrIncomeService,
   DrivingLicenseAdditionalService,
+  DrivingLicenseRenewal65Service,
   DirectorateOfEqualityService,
   PayDebtsService,
   U2CertificateService,

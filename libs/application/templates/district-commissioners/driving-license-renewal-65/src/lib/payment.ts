@@ -11,11 +11,7 @@ import { CHARGE_ITEM_CODES, Pickup } from './constants'
 const isSentByPost = (answers: FormValue) =>
   getValueViaPath(answers, 'delivery.deliveryMethod') === Pickup.POST
 
-/**
- * What the applicant pays: the 65+ renewal, plus the delivery fee when the
- * license is sent by post. Same as the driving-license template's getCodes for
- * a 65+ renewal.
- */
+// The renewal, plus the delivery fee when sent by post.
 export const getChargeItems = ({
   answers,
 }: Pick<Application, 'answers'>): BasicChargeItem[] => [
@@ -23,11 +19,7 @@ export const getChargeItems = ({
   ...(isSentByPost(answers) ? [{ code: CHARGE_ITEM_CODES.DELIVERY_FEE }] : []),
 ]
 
-/**
- * The total of the charge items, priced from the payment catalog fetched in
- * prerequisites (the real one, or the mock one in dev). Shown on the overview,
- * so it must stay in step with getChargeItems.
- */
+// Shown on the overview: must match getChargeItems.
 export const getTotalPrice = (
   answers: FormValue,
   externalData: ExternalData,

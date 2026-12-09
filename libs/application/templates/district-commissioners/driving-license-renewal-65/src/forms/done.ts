@@ -1,10 +1,8 @@
-import {
-  buildForm,
-  buildMultiField,
-  buildDescriptionField,
-} from '@island.is/application/core'
+import { buildForm } from '@island.is/application/core'
 import { Form, FormModes } from '@island.is/application/types'
+import { buildFormConclusionSection } from '@island.is/application/ui-forms'
 import { DistrictCommissionersLogo } from '@island.is/application/assets/institution-logos'
+import { needsHealthCertificate } from '../lib/health'
 import { m } from '../lib/messages'
 
 export const Done: Form = buildForm({
@@ -12,15 +10,16 @@ export const Done: Form = buildForm({
   logo: DistrictCommissionersLogo,
   mode: FormModes.COMPLETED,
   children: [
-    buildMultiField({
-      id: 'done',
-      title: m.doneTitle,
-      children: [
-        buildDescriptionField({
-          id: 'doneDescription',
-          description: m.doneDescription,
-        }),
-      ],
+    buildFormConclusionSection({
+      multiFieldTitle: m.doneTitle,
+      alertTitle: m.doneTitle,
+      alertMessage: m.doneAlertMessage,
+      expandableHeader: m.doneNextStepsTitle,
+      expandableIntro: ({ answers, externalData }) =>
+        needsHealthCertificate(answers, externalData)
+          ? m.doneNextStepsHealthCertificate
+          : '',
+      expandableDescription: m.doneNextStepsDescription,
     }),
   ],
 })

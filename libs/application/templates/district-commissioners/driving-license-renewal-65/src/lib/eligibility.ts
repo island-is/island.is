@@ -21,8 +21,7 @@ interface CurrentLicense {
   remarks?: { code: string }[]
 }
 
-// RLS's answer to "may this person apply for the 65+ renewal"
-// (CanApplyForRenewal65Api).
+// CanApplyForRenewal65Api's answer.
 export interface RegistryCanApply {
   result: boolean
   errorCode: string | null
@@ -47,8 +46,7 @@ export interface Eligibility {
   isEligible: boolean
 }
 
-/** RLS's answer, or undefined when the lookup did not succeed. */
-export const getRegistryCanApply = (
+const getRegistryCanApply = (
   externalData: ExternalData,
 ): RegistryCanApply | undefined =>
   getValueViaPath<string>(externalData, 'canApplyForRenewal65.status') ===
@@ -59,8 +57,7 @@ export const getRegistryCanApply = (
       )
     : undefined
 
-// TEMPORARY: with fake data on, the age comes from the answers, since the
-// national registry lookup is not faked.
+// TEMPORARY: the national registry is not faked, so fake data sets the age.
 const getFakeAge = (answers: FormValue): number | undefined => {
   if (getValueViaPath<string>(answers, 'fakeData.useFakeData') !== YES) {
     return undefined
@@ -69,7 +66,6 @@ const getFakeAge = (answers: FormValue): number | undefined => {
   return Number.isFinite(age) && age > 0 ? age : undefined
 }
 
-/** The facts eligibility is decided on, read from the registry lookups. */
 export const getApplicantFacts = (
   externalData: ExternalData,
   answers: FormValue = {},
@@ -99,16 +95,13 @@ export const getApplicantFacts = (
       license?.remarks?.some((remark) =>
         remarksCannotRenew65.includes(remark.code),
       ) ?? false,
-    // A missing answer (lookup failed, or a draft from before the check)
-    // does not pass: the applicant cannot be shown to be allowed.
+    // A missing answer does not pass.
     registryAllowsRenewal: registryCanApply?.result === true,
     registryCanApply,
   }
 }
 
-// Extended categories (aukin ökuréttindi) do not block the application: the
-// applicant can still apply, and `hasExtendedRights` tells the rest of the
-// form whether they have any.
+// Extended categories (aukin ökuréttindi) do not block the renewal.
 export const getEligibility = (facts: ApplicantFacts): Eligibility => {
   const isOldEnough = facts.age >= MINIMUM_AGE
   const hasNoBlockingRemarks = !facts.hasBlockingRemarks
@@ -133,7 +126,6 @@ export const isEligible = (
 
 export interface CurrentCategory {
   code: string
-  // RLS's name for the category, when the lookup worked.
   name?: string
   isExtended: boolean
 }
@@ -143,10 +135,7 @@ const extendedCodes = extendedLicenseCategories.map((code) =>
   code.toUpperCase(),
 )
 
-/**
- * The categories on the current license, each once and in the registry's
- * order, marked as general (almenn) or extended (aukin) rights.
- */
+// Each category once, in the registry's order.
 export const getCurrentCategories = (
   externalData: ExternalData,
 ): CurrentCategory[] => {
@@ -171,7 +160,6 @@ export const getCurrentCategories = (
   })
 }
 
-/** The current license has an extended category (aukin ökuréttindi). */
 export const hasExtendedRights = (
   externalData: ExternalData,
   answers: FormValue = {},

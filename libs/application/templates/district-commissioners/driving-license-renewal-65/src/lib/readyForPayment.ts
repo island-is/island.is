@@ -56,13 +56,8 @@ const hasDelivery = (answers: FormValue) => {
   )
 }
 
-/**
- * The guard on PAYMENT out of draft. Each save is validated alone against
- * the partial schema, so this re-checks, on the server, everything the
- * application needs before a charge is created: eligibility, the applicant's
- * contact details, a usable photo, the renewal branch and its answers, the
- * health certificate when one is needed, and delivery.
- */
+// The PAYMENT guard: saves are validated one at a time, so check everything
+// before the charge is created.
 export const isReadyForPayment = (
   answers: FormValue,
   externalData: ExternalData,

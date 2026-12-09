@@ -3,11 +3,7 @@ import { m } from '../../lib/messages'
 
 type Condition = Parameters<typeof buildFileUploadField>[0]['condition']
 
-/**
- * The health certificate upload. The same field (`healthCertificate`) shows on
- * the health declaration, renewal type and Læknisvottorð screens, whichever
- * asks for the certificate. No heading: each screen's own text says why.
- */
+// One `healthCertificate` field, shown on whichever screen asks for it.
 export const healthCertificateUpload = (condition?: Condition) =>
   buildFileUploadField({
     id: 'healthCertificate',

@@ -2,7 +2,7 @@ import { Eligibility, RegistryCanApply } from '../../lib/eligibility'
 import { m } from '../../lib/messages'
 import type { Requirement } from './ReviewSection'
 
-/** The registry card's text: RLS's own description of a refusal when it has one. */
+// Prefers RLS's own description of a refusal.
 const getRegistryRequirement = (
   eligibility: Eligibility,
   registryCanApply: RegistryCanApply | undefined,
@@ -38,7 +38,6 @@ const getRegistryRequirement = (
     : { ...base, description: m.requirementRegistryRefused }
 }
 
-/** One card per eligibility rule, in the order they are checked. */
 export const getRequirements = (
   eligibility: Eligibility,
   registryCanApply?: RegistryCanApply,

@@ -16,11 +16,7 @@ import {
   showsYesNeedsCertificate,
 } from '../../lib/health'
 
-// The driving-license template's health declaration (the questions in
-// subSectionHealthDeclaration), shown to every applicant under 75 before the
-// renewal type screen; 75 and over skip it. As there, a "yes" answer (or a
-// vision remark on the license) brings up a certificate upload on the same
-// screen.
+// The driving-license template's health declaration, for those under 75.
 export const healthDeclarationSubSection = buildSubSection({
   id: 'healthDeclarationStep',
   title: m.healthDeclarationStepTitle,
@@ -45,8 +41,6 @@ export const healthDeclarationSubSection = buildSubSection({
             },
           ),
         ),
-        // Below all the questions: why a certificate is needed. Each warning
-        // updates as the questions are answered.
         buildAlertMessageField({
           id: 'healthDeclarationGlassesMismatchWarning',
           message: m.healthDeclarationGlassesMismatch,
@@ -64,8 +58,7 @@ export const healthDeclarationSubSection = buildSubSection({
           marginBottom: 0,
           condition: showsYesNeedsCertificate,
         }),
-        // Only before the warnings above can explain it, e.g. a vision remark
-        // on the license before the vision questions are answered.
+        // Until a warning above explains why, e.g. a vision remark.
         buildDescriptionField({
           id: 'healthDeclarationCertificateDescription',
           description: m.healthDeclarationCertificateDescription,

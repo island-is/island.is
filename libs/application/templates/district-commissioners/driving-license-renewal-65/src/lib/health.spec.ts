@@ -1,5 +1,5 @@
 import { NO, YES } from '@island.is/application/core'
-import { ExternalData } from '@island.is/application/types'
+import { ExternalData, FormValue } from '@island.is/application/types'
 import { RenewalType } from './constants'
 import {
   answeredYesToAny,
@@ -263,8 +263,11 @@ describe('glassesMismatchQuestion', () => {
   const answered = (
     usesContactGlasses?: string,
     hasReducedPeripheralVision?: string,
-  ) => ({
-    healthDeclaration: { usesContactGlasses, hasReducedPeripheralVision },
+  ): FormValue => ({
+    healthDeclaration: {
+      ...(usesContactGlasses ? { usesContactGlasses } : {}),
+      ...(hasReducedPeripheralVision ? { hasReducedPeripheralVision } : {}),
+    },
   })
 
   it('is the first vision question that contradicts the license', () => {
