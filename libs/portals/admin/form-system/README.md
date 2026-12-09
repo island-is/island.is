@@ -187,6 +187,9 @@ option may be the default; a saved selection takes precedence. Preview options
 and edits remain local.
 Dropdown-list fields use the sublabel **Ef populate er valið kemur það í stað
 listans** to explain that population replaces the configured list.
+For a required custom dropdown without populated options, a configured choice
+with a label satisfies the required rule even if its optional backend `value`
+is blank.
 These four accordions render immediately when initially open; only subsequent
 user toggles animate.
 
