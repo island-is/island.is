@@ -1516,6 +1516,14 @@ export class SdfScreenService {
     const template = await getApplicationTemplateByTypeId(application.typeId)
 
     return this.withApplicationInfo(application, template, async () => {
+      // Logged before anything is checked, so a request that is refused or fails
+      // later still leaves a record of what was tried.
+      this.logger.info('SDF SUBMIT attempted', {
+        event,
+        state: checkedState,
+        screen: claimedScreenId,
+      })
+
       // Checked against the stored application, so answers in this request
       // cannot change the role
       await this.applicationValidationService.validateIncomingEvent(
@@ -1758,6 +1766,11 @@ export class SdfScreenService {
           before: checkedState,
           after: result.application.state,
         },
+      })
+      this.logger.info('SDF SUBMIT completed', {
+        event,
+        before: checkedState,
+        after: result.application.state,
       })
 
       // The new state may have a different form, so no screen is asked for.

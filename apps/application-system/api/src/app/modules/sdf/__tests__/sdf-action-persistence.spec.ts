@@ -2444,3 +2444,69 @@ describe('SDF screen request by screen id', () => {
     )
   })
 })
+
+// A SUBMIT leaves a record of the attempt before anything is checked, and of
+// the transition once it has happened.
+describe('SDF SUBMIT logging', () => {
+  beforeEach(() => jest.clearAllMocks())
+
+  const submit = async (changeState: Record<string, unknown>) => {
+    const row = createApplicationRow({})
+    getApplicationTemplateByTypeIdMock.mockResolvedValue(
+      createTemplate(onePageForm, permissiveSchema, 'all'),
+    )
+    const { controller, logger } = buildController(row, {
+      persistingAction: succeeded,
+      ephemeralAction: succeeded,
+      changeState,
+    })
+    const request = controller.executeAction(
+      row.id,
+      {
+        actionType: SdfActionType.SUBMIT,
+        event: SUBMIT_EVENT,
+        answers: { field0: 'value' },
+        screen: 'page0',
+        locale: 'is',
+      } as ExecuteActionDto,
+      { nationalId: APPLICANT } as User,
+    )
+    return { request, logger, state: row.state }
+  }
+
+  const infoMessages = (logger: ReturnType<typeof createLoggerStub>) =>
+    logger.info.mock.calls.map(([message]) => message)
+
+  it('logs the attempt and then the transition', async () => {
+    const { request, logger, state } = await submit(transitioned)
+    await request
+
+    expect(logger.info.mock.calls).toEqual(
+      expect.arrayContaining([
+        [
+          'SDF SUBMIT attempted',
+          { event: SUBMIT_EVENT, state, screen: 'page0' },
+        ],
+        [
+          'SDF SUBMIT completed',
+          { event: SUBMIT_EVENT, before: state, after: 'draft' },
+        ],
+      ]),
+    )
+    expect(infoMessages(logger).indexOf('SDF SUBMIT attempted')).toBeLessThan(
+      infoMessages(logger).indexOf('SDF SUBMIT completed'),
+    )
+  })
+
+  it('logs only the attempt when the transition fails', async () => {
+    const { request, logger } = await submit({
+      hasError: true,
+      hasChanged: false,
+      error: 'Provider failed',
+    })
+    await request.catch(() => undefined)
+
+    expect(infoMessages(logger)).toContain('SDF SUBMIT attempted')
+    expect(infoMessages(logger)).not.toContain('SDF SUBMIT completed')
+  })
+})
