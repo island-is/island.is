@@ -18,7 +18,7 @@ import {
   usePostMedicineDelegationMutation,
 } from '@/graphql/types/schema'
 import { useLocale } from '@/hooks/use-locale'
-import { isRefused, StepUpStart, StepUpStatus } from '@/hooks/use-step-up'
+import { StepUpStart, StepUpStatus } from '@/hooks/use-step-up'
 import {
   Button,
   Checkbox,
@@ -97,8 +97,11 @@ type PendingStepUp = {
   start: StepUpStart
   /** As it was sent: the confirmation is bound to it, to the millisecond. */
   input: DelegationInput
+  /** Whom it's for, as sent: the form can be changed until the step-up starts. */
+  name: string
   // A matching delegation from before can't tell us this one was saved.
   savedBefore: Promise<boolean>
+  attempt: number
 }
 
 // As UTC days, as the dates are sent: abroad, the local time zone can move
@@ -271,7 +274,9 @@ export default function MedicineDelegationFormScreen() {
           authReqId,
           start,
           input,
+          name,
           savedBefore: wasSaved(input).catch(() => true),
+          attempt: thisAttempt,
         })
         return
       }
@@ -315,6 +320,10 @@ export default function MedicineDelegationFormScreen() {
     const { authReqId, input } = pendingStepUp
     // The delegations from before must be known before this check can save.
     await pendingStepUp.savedBefore
+    // Cancelled or closed meanwhile: not sent, as it could still save.
+    if (pendingStepUp.attempt !== attempt.current || isClosed.current) {
+      return 'pending'
+    }
 
     let result
     try {
@@ -323,9 +332,9 @@ export default function MedicineDelegationFormScreen() {
       })
       result = data?.healthDirectorateMedicineDelegationCheckStepUp
     } catch (error) {
-      // A refusal can mean the check that saved lost its answer and this one
-      // found the authentication used. Anything else is just asked again.
-      if (isRefused(error) && (await savedByThisStepUp(pendingStepUp))) {
+      // Whatever the error: this may be the check that saved, and the last
+      // check has no later one to find it.
+      if (await savedByThisStepUp(pendingStepUp)) {
         close()
         return 'confirmed'
       }
@@ -402,7 +411,7 @@ export default function MedicineDelegationFormScreen() {
           stepUp={pendingStepUp.start}
           context={intl.formatMessage(
             { id: 'health.medicineDelegation.form.stepUpContext' },
-            { name },
+            { name: pendingStepUp.name },
           )}
           check={checkStepUp}
           onConfirmed={close}

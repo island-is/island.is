@@ -33,8 +33,11 @@ export type StepUpState =
   | { name: 'waiting' }
   | { name: 'ended'; failure: StepUpFailure }
 
+/** How long past the deadline a check that's still out is waited for. */
+const LATE_ANSWER_WAIT = 30 * 1000
+
 /** A 4xx is final: the authentication can't be accepted for this action. */
-export const isRefused = (error: unknown) => {
+const isRefused = (error: unknown) => {
   if (!(error instanceof ApolloError)) {
     return false
   }
@@ -68,8 +71,20 @@ export function useStepUp({
   useEffect(() => {
     const deadline = Date.now() + expiresIn * 1000
     let timer: ReturnType<typeof setTimeout> | undefined
+    let giveUp: ReturnType<typeof setTimeout> | undefined
     let isChecking = false
     let isStopped = false
+
+    // A check can go unanswered, e.g. on Android, where requests have no
+    // timeout. It's given up on a little after the deadline, and with it the
+    // step-up, so no other check is sent while it's still out.
+    const unanswered = () =>
+      new Promise<StepUpStatus>((resolve) => {
+        giveUp = setTimeout(
+          () => resolve('pending'),
+          Math.max(deadline - Date.now(), 0) + LATE_ANSWER_WAIT,
+        )
+      })
 
     const poll = async () => {
       if (isStopped || isChecking) {
@@ -79,12 +94,13 @@ export function useStepUp({
       isChecking = true
       let status: StepUpStatus | 'refused' = 'pending'
       try {
-        status = await checkRef.current()
+        status = await Promise.race([checkRef.current(), unanswered()])
       } catch (error) {
         if (isRefused(error)) {
           status = 'refused'
         }
       } finally {
+        clearTimeout(giveUp)
         isChecking = false
       }
 
@@ -119,6 +135,7 @@ export function useStepUp({
     return () => {
       isStopped = true
       clearTimeout(timer)
+      clearTimeout(giveUp)
       subscription.remove()
     }
   }, [interval, expiresIn])
