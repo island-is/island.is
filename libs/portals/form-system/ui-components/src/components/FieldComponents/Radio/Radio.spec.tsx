@@ -82,6 +82,9 @@ const renderPopulationRadio = async (
               populatedOptions: options ? { [item.id]: options } : undefined,
             }}
           />
+          <button type="button" onClick={() => methods.trigger(`${item.id}.0`)}>
+            Validate
+          </button>
         </FormProvider>
       </IntlProvider>
     )
@@ -104,6 +107,31 @@ const renderPopulationRadio = async (
     },
   }
 }
+
+it('accepts a required configured radio choice without a backend value', async () => {
+  const user = userEvent.setup()
+  const label = { is: 'Configured option' }
+  const { dispatch } = await renderPopulationRadio({
+    ...populationField,
+    screenId: 'screen',
+    isPartOfMultiset: false,
+    isRequired: true,
+    fieldSettings: { shouldPopulate: false },
+    list: [{ id: 'configured', label }],
+  })
+
+  await user.click(screen.getByRole('button', { name: 'Validate' }))
+  await screen.findByText(m.required.defaultMessage)
+  await user.click(screen.getByRole('radio', { name: label.is }))
+
+  await waitFor(() =>
+    expect(screen.queryByText(m.required.defaultMessage)).toBeNull(),
+  )
+  expect(dispatch).toHaveBeenLastCalledWith({
+    type: 'SET_LIST_VALUE',
+    payload: { id: 'radio', value: { label, value: undefined }, valueIndex: 0 },
+  })
+})
 
 it('updates the column layout without resetting the selected radio option', async () => {
   const { rerender } = await renderPopulationRadio(
