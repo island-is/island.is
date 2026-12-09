@@ -339,6 +339,8 @@ navigation state. The iframe uses the existing form-system-web responsive
 breakpoints, grid, footer spacing, and sticky mobile stepper layout. Radio options
 use CSS media queries at the existing `lg` breakpoint, so their layout follows
 the iframe viewport without changes to island-ui/core.
+The iframe also mirrors production runtime styles so dropdowns keep their
+layout and screen-reader-only elements stay visually hidden.
 Radio fields offer **Birta einn valkost í hverri línu**, stored as the boolean
 `fieldSettings.isSingleColumn` (default `false`). Checking it uses one option per
 row on larger screens in both previews and live forms. Smaller screens retain
