@@ -10,11 +10,11 @@ Over roughly the next month, let people finish what they've already started in V
 
 How quickly each V1 state can be retired depends on who the application is waiting for:
 
-| Waiting on | How we retire it |
-|---|---|
-| The applicant | On a date we choose, after giving notice |
-| The other parent or the employer | After a grace period, because the applicant can't speed it up |
-| VMST | VMST finishes it as normal. We never move these by force, so V1 keeps running until VMST's queue is empty |
+| Waiting on                       | How we retire it                                                                                          |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| The applicant                    | On a date we choose, after giving notice                                                                  |
+| The other parent or the employer | After a grace period, because the applicant can't speed it up                                             |
+| VMST                             | VMST finishes it as normal. We never move these by force, so V1 keeps running until VMST's queue is empty |
 
 ## What we have to work with
 
@@ -27,10 +27,12 @@ How quickly each V1 state can be retired depends on who the application is waiti
 ## Phase 0 — at merge (this PR)
 
 **Already done in this PR**
+
 - **Approved applications:** "Breyta umsókn" on an approved V1 application now shows a notice, and the button on it starts a change in V2 (`/umsoknir/faedingarorlof-v2?previousApplication={applicationId}`). The link is a Contentful message.
 - **Server-side block:** `APPROVED` no longer accepts `EDIT`.
 
 **At the same time**
+
 - Turn the `isParentalLeaveV2Enabled` flag on for everyone. Without it, approved applicants can't make changes anywhere.
 - Stop new V1 applications. See [Stopping new V1 applications](#stopping-new-v1-applications).
 - Point the "Sækja um" button on the island.is service page to `/umsoknir/faedingarorlof-v2` (Contentful).
@@ -63,17 +65,17 @@ How quickly each V1 state can be retired depends on who the application is waiti
 
 ## State by state
 
-| Group | States | Waiting on | Action | When |
-|---|---|---|---|---|
-| New application | `PREREQUISITES` | applicant | Block and point to V2 | Phase 0 |
-| Draft | `DRAFT` | applicant | Notice and deadline, then `CLOSED` | Phase 1 notice, Phase 2 close |
-| Applicant must fix | `OTHER_PARENT_ACTION`, `EMPLOYER_ACTION` | applicant | Same as draft | Phase 1 notice, Phase 2 close |
-| Other parent or employer | `OTHER_PARENT_APPROVAL`, `EMPLOYER_WAITING_TO_ASSIGN`, `EMPLOYER_APPROVAL` | other parent or employer | Let them finish, then `CLOSED` and notify | Phase 3 |
-| At VMST | `VINNUMALASTOFNUN_APPROVAL`, `ADDITIONAL_DOCUMENTS_REQUIRED`, `VINNUMALASTOFNUN_APPROVE_EDITS`, `RESIDENCE_GRANT_APPLICATION`, `RESIDENCE_GRANT_APPLICATION_NO_BIRTH_DATE` | VMST | VMST approves or closes as normal | Phase 4 |
-| Rejected by VMST | `VINNUMALASTOFNUN_ACTION` | applicant | Send changes to V2, VMST closes what's left | Phase 1 |
-| Edit flow | `EDIT_OR_ADD_EMPLOYERS_AND_PERIODS`, `EMPLOYER_WAITING_TO_ASSIGN_FOR_EDITS`, `EMPLOYER_APPROVE_EDITS`, `EMPLOYER_EDITS_ACTION`, `VINNUMALASTOFNUN_EDITS_ACTION` | mixed | Let them finish, then `ABORT` and point to V2 | Phase 2 |
-| Approved | `APPROVED` | none | Edits go to V2 (done); residence grant to V2 | Phase 0 / Phase 1 |
-| Closed | `CLOSED` | none | Nothing | n/a |
+| Group                    | States                                                                                                                                                                     | Waiting on               | Action                                        | When                          |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | --------------------------------------------- | ----------------------------- |
+| New application          | `PREREQUISITES`                                                                                                                                                            | applicant                | Block and point to V2                         | Phase 0                       |
+| Draft                    | `DRAFT`                                                                                                                                                                    | applicant                | Notice and deadline, then `CLOSED`            | Phase 1 notice, Phase 2 close |
+| Applicant must fix       | `OTHER_PARENT_ACTION`, `EMPLOYER_ACTION`                                                                                                                                   | applicant                | Same as draft                                 | Phase 1 notice, Phase 2 close |
+| Other parent or employer | `OTHER_PARENT_APPROVAL`, `EMPLOYER_WAITING_TO_ASSIGN`, `EMPLOYER_APPROVAL`                                                                                                 | other parent or employer | Let them finish, then `CLOSED` and notify     | Phase 3                       |
+| At VMST                  | `VINNUMALASTOFNUN_APPROVAL`, `ADDITIONAL_DOCUMENTS_REQUIRED`, `VINNUMALASTOFNUN_APPROVE_EDITS`, `RESIDENCE_GRANT_APPLICATION`, `RESIDENCE_GRANT_APPLICATION_NO_BIRTH_DATE` | VMST                     | VMST approves or closes as normal             | Phase 4                       |
+| Rejected by VMST         | `VINNUMALASTOFNUN_ACTION`                                                                                                                                                  | applicant                | Send changes to V2, VMST closes what's left   | Phase 1                       |
+| Edit flow                | `EDIT_OR_ADD_EMPLOYERS_AND_PERIODS`, `EMPLOYER_WAITING_TO_ASSIGN_FOR_EDITS`, `EMPLOYER_APPROVE_EDITS`, `EMPLOYER_EDITS_ACTION`, `VINNUMALASTOFNUN_EDITS_ACTION`            | mixed                    | Let them finish, then `ABORT` and point to V2 | Phase 2                       |
+| Approved                 | `APPROVED`                                                                                                                                                                 | none                     | Edits go to V2 (done); residence grant to V2  | Phase 0 / Phase 1             |
+| Closed                   | `CLOSED`                                                                                                                                                                   | none                     | Nothing                                       | n/a                           |
 
 ## Stopping new V1 applications
 
@@ -91,12 +93,14 @@ A new V1 application can be created in three ways, so a redirect alone won't sto
 - **Unchanged:** all later states.
 
 **Alongside it**
+
 - Change the "Sækja um" link on island.is to V2.
 - Add a banner on the V1 overview page.
 
 **Known rough edge:** the "Ný umsókn" button on the V1 overview page still creates a V1 application, which then lands on the notice.
 
 **Alternatives considered**
+
 - **Redirecting `/umsoknir/faedingarorlof` to V2.** Rejected: people with drafts or applications in progress would lose their V1 list.
 - **A general "deprecated, use template X" setting in the form shell.** This gives the best experience, because "Ný umsókn" would go straight to V2. It changes shared code, so it needs the platform team's sign-off. It might be worth proposing for later retirements.
 
