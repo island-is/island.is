@@ -3,6 +3,41 @@ import { validateSync } from 'class-validator'
 import { FieldSettingsFactory } from './fieldSettings.factory'
 import { FieldSettings } from './fieldSettings.model'
 
+it.each([true, false])(
+  'preserves isReadonly=%s only for supported field types',
+  (isReadonly) => {
+    const settings = Object.assign(new FieldSettings(), {
+      shouldPopulate: true,
+      isReadonly,
+    })
+
+    for (const fieldType of [
+      FieldTypesEnum.NATIONAL_ID,
+      FieldTypesEnum.EMAIL,
+      FieldTypesEnum.PHONE_NUMBER,
+      FieldTypesEnum.ISK_NUMBERBOX,
+    ]) {
+      expect(FieldSettingsFactory.getClass(fieldType, settings)).toHaveProperty(
+        'isReadonly',
+        isReadonly,
+      )
+    }
+    expect(
+      FieldSettingsFactory.getClass(FieldTypesEnum.TEXTBOX, settings),
+    ).not.toHaveProperty('isReadonly')
+  },
+)
+
+it('drops read-only settings for fields without population', () => {
+  const settings = Object.assign(new FieldSettings(), {
+    shouldPopulate: false,
+    isReadonly: true,
+  })
+  expect(
+    FieldSettingsFactory.getClass(FieldTypesEnum.EMAIL, settings),
+  ).not.toHaveProperty('isReadonly')
+})
+
 it.each([undefined, null, false, true])(
   'preserves radio layout preferences and defaults omitted isSingleColumn=%s to false',
   (isSingleColumn) => {

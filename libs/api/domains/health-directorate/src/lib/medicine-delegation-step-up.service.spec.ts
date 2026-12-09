@@ -16,9 +16,6 @@ import {
 } from './medicine-delegation-step-up.service'
 
 const config = {
-  issuer: 'https://ids',
-  clientId: '@island.is/clients/step-up',
-  clientSecret: 'secret',
   scope: 'openid @island.is/auth/step-up',
   requiredAcr: 'eidas-loa-high',
   allowFakeLogin: false,

@@ -570,6 +570,13 @@ export const m = defineMessages({
     defaultMessage: 'Tilbúnir fellilistar',
     description: 'Predetermined lists',
   },
+  clearDropdownPopulationConfirm: {
+    id: 'form.system:clear-dropdown-population-confirm',
+    defaultMessage:
+      'Ef þú velur tilbúinn fellilista verða allar Populate-stillingar reitsins hreinsaðar. Ertu viss um að þú viljir halda áfram?',
+    description:
+      'Selecting a predefined dropdown list clears all Populate settings for this field. Are you sure you want to continue?',
+  },
   max30Days: {
     id: 'form.system:max-30-days',
     defaultMessage: 'Hámark 30 dagar',
@@ -589,6 +596,13 @@ export const m = defineMessages({
     id: 'form.system:choose-list-type',
     defaultMessage: 'Veldu lista',
     description: 'Choose list',
+  },
+  listFromUrlDeprecationWarning: {
+    id: 'form.system:list-from-url-deprecation-warning',
+    defaultMessage:
+      'Valkosturinn „Listi frá slóð“ verður tekinn úr notkun. Notaðu „Sækja gögn þegar skjár opnast (POPULATE)“ í staðinn.',
+    description:
+      'The “List from URL” option will be deprecated. Use the Populate feature instead.',
   },
   overwriteListConfirm: {
     id: 'form.system:overwrite-list-confirm',
