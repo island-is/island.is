@@ -1,6 +1,5 @@
 import addDays from 'date-fns/addDays'
 import addMilliseconds from 'date-fns/addMilliseconds'
-import addMinutes from 'date-fns/addMinutes'
 import differenceInCalendarDays from 'date-fns/differenceInCalendarDays'
 import format from 'date-fns/format'
 import { getValueViaPath } from '@island.is/application/core'
@@ -8,12 +7,15 @@ import {
   Application,
   ExternalData,
   FormValue,
+  NotificationConfig,
+  NotificationType,
   PruningApplication,
   PruningNotification,
   ScheduledNotificationConfig,
 } from '@island.is/application/types'
-import { dateFormatWithTime } from '@island.is/shared/constants'
+import { dateFormat, timeFormat } from '@island.is/shared/constants'
 import { isRunningOnEnvironment } from '@island.is/shared/utils'
+import * as m from '../lib/messages'
 import { getApplicationCardRentalSummary } from './applicationCardSummary'
 import { getHousingBenefitsPruneDate } from './pruneUtils'
 
@@ -43,8 +45,6 @@ const getScheduledNotificationTestDelayMs = (): number | undefined => {
   return undefined
 }
 
-const HOUSING_BENEFITS_PRUNE_REMINDER_TEMPLATE_ID =
-  'HNIPP.AS.HMS.HB.PRUNE.REMINDER'
 const HOUSING_BENEFITS_PRUNED_TEMPLATE_ID = 'HNIPP.AS.HMS.HB.PRUNED'
 
 type NotificationApplication = {
@@ -54,7 +54,7 @@ type NotificationApplication = {
 }
 
 /**
- * Address for HNIPP templates — required by Contentful for PRUNE.REMINDER.
+ * Address for the PRUNED HNIPP template.
  * Falls back to national registry when the rental contract has no property yet.
  */
 const getNotificationAddress = (
@@ -91,29 +91,14 @@ const getNotificationAddress = (
   return '—'
 }
 
-const buildNotificationArgs = (
-  application: NotificationApplication,
-  daysRemaining?: number,
-): Array<{ key: string; value: string }> => {
-  const pruneDate = getHousingBenefitsPruneDate(application)
-  const args: Array<{ key: string; value: string }> = [
-    {
-      key: 'expiryDate',
-      value: format(
-        addMinutes(pruneDate, pruneDate.getTimezoneOffset()),
-        dateFormatWithTime.is,
-      ),
-    },
-  ]
-
-  args.push({ key: 'address', value: getNotificationAddress(application) })
-
-  if (daysRemaining !== undefined) {
-    args.push({ key: 'daysRemaining', value: String(daysRemaining) })
-  }
-
-  return args
-}
+const toIcelandicTime = (date: Date): Date =>
+  new Date(
+    date.getUTCFullYear(),
+    date.getUTCMonth(),
+    date.getUTCDate(),
+    date.getUTCHours(),
+    date.getUTCMinutes(),
+  )
 
 export const getHousingBenefitsPruneMessage = (
   application: PruningApplication,
@@ -143,18 +128,45 @@ const getStateEntryReminderSendDate = (
 const applicantReminder = (
   application: Application,
   sendDate: Date,
-): ScheduledNotificationConfig => ({
-  template: HOUSING_BENEFITS_PRUNE_REMINDER_TEMPLATE_ID,
-  date: sendDate,
-  args: buildNotificationArgs(
-    application,
-    differenceInCalendarDays(
-      getHousingBenefitsPruneDate(application),
-      sendDate,
-    ),
-  ),
-  includeApplicationLink: true,
-})
+): ScheduledNotificationConfig => {
+  const pruneDate = getHousingBenefitsPruneDate(application)
+  const pruneTime = toIcelandicTime(pruneDate)
+
+  return {
+    template:
+      NotificationConfig[NotificationType.ApplicationPruneReminder].templateId,
+    date: sendDate,
+    args: [
+      {
+        key: 'applicationName',
+        message: m.miscMessages.pruneReminderApplicationName,
+      },
+      {
+        key: 'reason',
+        message: m.miscMessages.pruneReminderReason,
+      },
+      {
+        key: 'pruneDateIs',
+        value: `${format(pruneTime, dateFormat.is)} kl. ${format(
+          pruneTime,
+          timeFormat.is,
+        )}`,
+      },
+      {
+        key: 'pruneDateEn',
+        value: `${format(pruneTime, dateFormat.en)} at ${format(
+          pruneTime,
+          'h:mm a',
+        )}`,
+      },
+      {
+        key: 'daysBeforePrune',
+        value: String(differenceInCalendarDays(pruneDate, sendDate)),
+      },
+    ],
+    includeApplicationLink: true,
+  }
+}
 
 /**
  * Reminds the applicant 5 days after entering the state and again 5 days
