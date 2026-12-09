@@ -15,7 +15,7 @@ AFFECTED_ALL=${AFFECTED_ALL:-} # Could be used for forcing all projects to be af
 BRANCH=${BRANCH:-$GITHUB_HEAD_REF}
 
 LAST_COMMIT_FILES=$(git diff-tree --no-commit-id --name-only -r HEAD)
-if echo "$LAST_COMMIT_FILES" | grep -q ".github/actions/force-build.mjs"; then
+if grep -q ".github/actions/force-build.mjs" <<<"$LAST_COMMIT_FILES"; then
   export TEST_EVERYTHING=true
 fi
 
