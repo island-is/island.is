@@ -2,12 +2,13 @@ import {
   LawAndOrderAppealDecision,
   LawAndOrderItemType,
 } from '@island.is/api/schema'
-import { Divider, toast } from '@island.is/island-ui/core'
+import { Box, Button, Divider, toast } from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   DOMSMALARADUNEYTID_SLUG,
   InfoLine,
   IntroWrapper,
+  LinkResolver,
   m,
   Modal,
 } from '@island.is/portals/my-pages/core'
@@ -17,6 +18,7 @@ import { useParams } from 'react-router-dom'
 import { AppealForm } from '../../components/VerdictInfoLines/AppealForm'
 import VerdictInfoLines from '../../components/VerdictInfoLines/VerdictInfoLines'
 import { messages } from '../../lib/messages'
+import { LawAndOrderPaths } from '../../lib/paths'
 import {
   useGetCourtOfAppealsVerdictQuery,
   useSubmitCourtOfAppealsVerdictAppealDecisionMutation,
@@ -37,6 +39,7 @@ const CourtOfAppealsVerdict = () => {
     skip: !id,
   })
   const verdict = data?.lawAndOrderCourtOfAppealsVerdict
+  const courtCasePath = LawAndOrderPaths.CourtCaseDetail.replace(':id', id)
 
   const [submitDecision, { loading: postLoading, data: postData }] =
     useSubmitCourtOfAppealsVerdictAppealDecisionMutation()
@@ -87,6 +90,24 @@ const CourtOfAppealsVerdict = () => {
       }}
       desktopContentSpan="10/12"
     >
+      {!loading && verdict && (
+        <Box marginTop={3} display="flex" flexWrap="wrap">
+          <LinkResolver href={courtCasePath}>
+            <Button
+              as="span"
+              unfocusable
+              colorScheme="default"
+              preTextIcon="arrowBack"
+              preTextIconType="outline"
+              size="default"
+              variant="utility"
+            >
+              {formatMessage(messages.goBackToCourtCase)}
+            </Button>
+          </LinkResolver>
+        </Box>
+      )}
+
       {error && !loading && <Problem error={error} noBorder={false} />}
 
       {!error && verdict?.groups && (

@@ -46,6 +46,9 @@ jest.mock('@island.is/portals/my-pages/core', () => ({
   Modal: ({ children }: { children: ReactNode }) => (
     <div data-testid="modal">{children}</div>
   ),
+  LinkResolver: ({ href, children }: { href: string; children: ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
   InfoLine: ({
     label,
     content,
@@ -163,6 +166,17 @@ describe('CourtOfAppealsVerdict', () => {
 
     expect(await screen.findByText('no-data')).toBeTruthy()
     expect(screen.queryByTestId('form-decision')).toBeNull()
+    expect(screen.queryByText('Til baka í dómsmál')).toBeNull()
+  })
+
+  it('links back to the court case', async () => {
+    renderScreen([verdictMock()])
+
+    const backLink = await screen.findByText('Til baka í dómsmál')
+
+    expect(backLink.closest('a')?.getAttribute('href')).toBe(
+      LawAndOrderPaths.CourtCaseDetail.replace(':id', 'case-1'),
+    )
   })
 
   it('does not show the no data message when there is a verdict', async () => {
