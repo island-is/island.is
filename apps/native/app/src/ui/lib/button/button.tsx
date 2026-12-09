@@ -308,6 +308,9 @@ export function Button({
               />
             )}
             <View
+              // Never flattened: a moving title crashes Android if its screen
+              // closes at the same time (react-native-screens #4677).
+              collapsable={false}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
