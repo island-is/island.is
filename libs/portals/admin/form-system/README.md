@@ -179,6 +179,8 @@ preview uses a mock ISK amount while retaining saved amounts, including zero.
 EMAIL, PHONE_NUMBER, and NUMBERBOX fields also support POPULATE and request
 connections. Previews use local sample values and preserve saved answers,
 including numeric zero; cleared values can be populated again.
+Continuing with an empty required email field shows **Krafist** even if the
+field was never focused.
 Phone population values must contain a digit as well as satisfy the supported
 formatting characters and length; formatting-only strings are rejected.
 RADIO_BUTTONS fields support POPULATE and Tengja connections. Supplied options
@@ -188,8 +190,8 @@ and edits remain local.
 Dropdown-list fields use the sublabel **Ef populate er valið kemur það í stað
 listans** to explain that population replaces the configured list.
 For a required custom dropdown without populated options, a configured choice
-with a label satisfies the required rule even if its optional backend `value`
-is blank.
+with a nonempty Icelandic label satisfies the required rule even if its optional
+backend `value` is blank.
 These four accordions render immediately when initially open; only subsequent
 user toggles animate.
 
