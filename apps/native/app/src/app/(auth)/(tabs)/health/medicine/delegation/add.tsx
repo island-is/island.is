@@ -1,4 +1,4 @@
-import { ApolloError } from '@apollo/client'
+import { ApolloError, useApolloClient } from '@apollo/client'
 import { findProblemInApolloError } from '@island.is/shared/problem'
 import { useNavigation } from 'expo-router'
 import * as kennitala from 'kennitala'
@@ -116,6 +116,7 @@ export default function MedicineDelegationFormScreen() {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const navigation = useNavigation()
+  const client = useApolloClient()
 
   const [nationalId, setNationalId] = useState('')
   const [name, setName] = useState('')
@@ -245,6 +246,13 @@ export default function MedicineDelegationFormScreen() {
   const savedByThisStepUp = async ({ input, savedBefore }: PendingStepUp) =>
     !(await savedBefore) && (await wasSaved(input).catch(() => false))
 
+  // Saved by a check whose answer was lost, and the list's refetch with it.
+  // Not awaited: a list that fails to load doesn't undo the save.
+  const closeRecovered = () => {
+    client.refetchQueries({ include: REFETCH_ON_SAVE }).catch(() => undefined)
+    close()
+  }
+
   const createMedicineDelegation = async () => {
     if (!isValid || !dateFrom || !dateTo || isStarting.current) {
       return
@@ -335,7 +343,7 @@ export default function MedicineDelegationFormScreen() {
       // Whatever the error: this may be the check that saved, and the last
       // check has no later one to find it.
       if (await savedByThisStepUp(pendingStepUp)) {
-        close()
+        closeRecovered()
         return 'confirmed'
       }
       throw error
@@ -354,7 +362,7 @@ export default function MedicineDelegationFormScreen() {
         return 'denied'
       case HealthDirectorateMedicineDelegationStepUpStatus.Expired:
         if (await savedByThisStepUp(pendingStepUp)) {
-          close()
+          closeRecovered()
           return 'confirmed'
         }
         return 'expired'

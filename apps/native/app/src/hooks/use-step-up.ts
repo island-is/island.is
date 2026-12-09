@@ -74,14 +74,16 @@ export function useStepUp({
     let giveUp: ReturnType<typeof setTimeout> | undefined
     let isChecking = false
     let isStopped = false
+    let isAskedAgain = false
 
     // A check can go unanswered, e.g. on Android, where requests have no
-    // timeout. It's given up on a little after the deadline, and with it the
-    // step-up, so no other check is sent while it's still out.
+    // timeout. A little after the deadline it's asked once more: the action
+    // may have been done with its answer lost, which only a check can tell.
+    // That check can't do it again, as an authentication is given only once.
     const unanswered = () =>
-      new Promise<StepUpStatus>((resolve) => {
+      new Promise<'unanswered'>((resolve) => {
         giveUp = setTimeout(
-          () => resolve('pending'),
+          () => resolve('unanswered'),
           Math.max(deadline - Date.now(), 0) + LATE_ANSWER_WAIT,
         )
       })
@@ -92,7 +94,7 @@ export function useStepUp({
       }
       clearTimeout(timer)
       isChecking = true
-      let status: StepUpStatus | 'refused' = 'pending'
+      let status: StepUpStatus | 'refused' | 'unanswered' = 'pending'
       try {
         status = await Promise.race([checkRef.current(), unanswered()])
       } catch (error) {
@@ -112,6 +114,11 @@ export function useStepUp({
         onConfirmedRef.current()
         return
       }
+      if (status === 'unanswered' && !isAskedAgain) {
+        isAskedAgain = true
+        poll()
+        return
+      }
       if (status === 'pending' && Date.now() < deadline) {
         timer = setTimeout(poll, interval * 1000)
         return
@@ -119,7 +126,8 @@ export function useStepUp({
       isStopped = true
       setState({
         name: 'ended',
-        failure: status === 'pending' ? 'expired' : status,
+        failure:
+          status === 'pending' || status === 'unanswered' ? 'expired' : status,
       })
     }
 
