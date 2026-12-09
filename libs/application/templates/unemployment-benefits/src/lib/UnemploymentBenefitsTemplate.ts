@@ -23,7 +23,7 @@ import {
 import { application as applicationMessages, sameMonth } from './messages'
 import { UnemploymentApi, UserProfileApi } from '../dataProviders'
 import { ApiActions } from '../shared/constants'
-import { hasApplicationInLast4Weeks } from '../utils/hasApplicationInLast4Weeks'
+import { isSameMonthApplicant } from '../shared/sameMonth'
 
 const UnemploymentBenefitsTemplate: ApplicationTemplate<
   ApplicationContext,
@@ -85,7 +85,7 @@ const UnemploymentBenefitsTemplate: ApplicationTemplate<
             {
               target: States.SAME_MONTH_CHECK,
               cond: (context) =>
-                hasApplicationInLast4Weeks(context.application.externalData),
+                isSameMonthApplicant(context.application.externalData),
             },
             {
               target: States.DRAFT,

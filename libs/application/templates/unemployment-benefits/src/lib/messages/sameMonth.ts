@@ -15,7 +15,7 @@ export const sameMonth = {
     description: {
       id: 'vmst.ub.application:sameMonth.check.description',
       defaultMessage:
-        'Stutt er síðan að þú sóttir um síðast hjá okkur. Til að flýta fyrir umsóknarferlinu verður eldri umsókn þín frá því fyrr í þessum mánuði tekin til skoðunar.',
+        'Stutt er síðan þú sóttir um síðast hjá okkur. Til að flýta fyrir umsóknarferlinu verður eldri umsókn þín frá síðustu fjórum vikum tekin til skoðunar. Ef þú velur "Hætta við" verður þessari umsókn lokað og ekki send inn til Vinnumálastofnunar.',
       description: 'Text of the same-month message screen (VMST wording)',
     },
     confirmButton: {
@@ -68,11 +68,11 @@ export const sameMonth = {
     alertMessage: {
       id: 'vmst.ub.application:sameMonth.confirmed.alertMessage',
       defaultMessage:
-        'Eldri umsókn þín frá því fyrr í þessum mánuði verður tekin til skoðunar.',
+        'Eldri umsókn þín frá síðustu fjórum vikum verður tekin til skoðunar.',
       description: 'Message of the same-month confirmation alert',
     },
     whatHappensNext: {
-      id: 'vmst.ub.application:sameMonth.confirmed.whatHappensNext',
+      id: 'vmst.ub.application:sameMonth.confirmed.whatHappensNext#markdown',
       defaultMessage:
         '* Greiðslustofa Vinnumálastofnunar fer yfir eldri umsókn þína.\n* Þú þarft ekki að fylla út nýja umsókn.',
       description: 'What happens next after the same-month confirmation',

@@ -26,9 +26,12 @@ const buildApplication = (
   externalData,
 })
 
-const withFlag = (hasApplicationInLast4Weeks: boolean): ExternalData => ({
+const withFlag = (
+  hasApplicationInLast4Weeks: boolean,
+  sameMonthApplicantId: string | null = 'abc',
+): ExternalData => ({
   unemploymentApplication: {
-    data: { hasApplicationInLast4Weeks, sameMonthApplicantId: 'abc' },
+    data: { hasApplicationInLast4Weeks, sameMonthApplicantId },
     date: new Date(),
     status: 'success',
   },
@@ -63,6 +66,21 @@ describe('UnemploymentBenefitsTemplate', () => {
     ).toBe(States.DRAFT)
     expect(
       send(buildApplication(States.PREREQUISITES), DefaultEvents.SUBMIT)[1],
+    ).toBe(States.DRAFT)
+  })
+
+  it('sends flagged applicants without an applicant id to the draft', () => {
+    expect(
+      send(
+        buildApplication(States.PREREQUISITES, withFlag(true, null)),
+        DefaultEvents.SUBMIT,
+      )[1],
+    ).toBe(States.DRAFT)
+    expect(
+      send(
+        buildApplication(States.PREREQUISITES, withFlag(true, '')),
+        DefaultEvents.SUBMIT,
+      )[1],
     ).toBe(States.DRAFT)
   })
 

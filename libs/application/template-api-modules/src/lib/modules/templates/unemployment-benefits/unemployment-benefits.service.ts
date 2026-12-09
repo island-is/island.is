@@ -47,6 +47,7 @@ import {
   EducationHistoryInAnswers,
   ReasonsForJobSearchInAnswers,
   States,
+  getSameMonthApplicantId,
 } from '@island.is/application/templates/unemployment-benefits'
 import type { Logger } from '@island.is/logging'
 import { TemplateApiError } from '@island.is/nest/problem'
@@ -123,17 +124,9 @@ export class UnemploymentBenefitsService extends BaseTemplateApiService {
       throw sameMonthNotificationError()
     }
 
-    const hasApplicationInLast4Weeks =
-      getValueViaPath<boolean>(
-        application.externalData,
-        'unemploymentApplication.data.hasApplicationInLast4Weeks',
-      ) === true
-    const applicantId = getValueViaPath<string>(
-      application.externalData,
-      'unemploymentApplication.data.sameMonthApplicantId',
-    )
+    const applicantId = getSameMonthApplicantId(application.externalData)
 
-    if (!hasApplicationInLast4Weeks || !applicantId) {
+    if (!applicantId) {
       this.logger.error(
         '[VMST-Unemployment]: Same-month notification refused, applicant not flagged or applicantId missing',
         { applicationId: application.id },
