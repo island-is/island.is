@@ -236,15 +236,13 @@ const InReviewSteps: FC<React.PropsWithChildren<FieldBaseProps>> = (props) => {
                     .residenceGrantApplyTitle,
                 ),
                 // The residence grant is its own action, so it gets its own
-                // application for the same VMST leave. Marking this application
-                // as applied-for is what hides this card from now on.
+                // application for the same VMST leave. The server marks this
+                // application as applied-for, which hides this card, once the
+                // residence grant has reached VMST.
                 onClick: () =>
                   startResidenceGrant({
                     previousApplicationId: getVmstApplicationId(application),
-                    previousAnswersPatch: {
-                      applicationId: application.id,
-                      answers: { hasAppliedForReidenceGrant: YES },
-                    },
+                    sourceApplicationId: application.id,
                   }),
               }}
             />

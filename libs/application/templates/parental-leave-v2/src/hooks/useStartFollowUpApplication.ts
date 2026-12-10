@@ -21,15 +21,12 @@ type Options = {
    */
   previousApplicationId: string
   /**
-   * Answers to write back onto the island.is application the follow-up was
-   * started from. Needed where it tracks that a follow-up was started — e.g.
-   * `hasAppliedForReidenceGrant`, which is what hides its "apply for the
-   * residence grant" card.
+   * The island.is application the follow-up was started from, kept as
+   * `answers.sourceApplicationId`. Once a residence grant has reached VMST,
+   * the server marks this application as applied for, which hides its "apply
+   * for the residence grant" card.
    */
-  previousAnswersPatch?: {
-    applicationId: string
-    answers: Record<string, unknown>
-  }
+  sourceApplicationId?: string
 }
 
 /**
@@ -51,7 +48,7 @@ export const useStartFollowUpApplication = (action: ApplicationAction) => {
   const [createApplication, { loading }] = useMutation(CREATE_APPLICATION)
 
   const start = useCallback(
-    async ({ previousApplicationId, previousAnswersPatch }: Options) => {
+    async ({ previousApplicationId, sourceApplicationId }: Options) => {
       setError(null)
 
       try {
@@ -77,23 +74,14 @@ export const useStartFollowUpApplication = (action: ApplicationAction) => {
           variables: {
             input: {
               id: newApplicationId,
-              answers: { applicationAction: action },
+              answers: {
+                applicationAction: action,
+                ...(sourceApplicationId && { sourceApplicationId }),
+              },
             },
             locale,
           },
         })
-
-        if (previousAnswersPatch) {
-          await updateApplication({
-            variables: {
-              input: {
-                id: previousAnswersPatch.applicationId,
-                answers: previousAnswersPatch.answers,
-              },
-              locale,
-            },
-          })
-        }
 
         // Root-relative rather than relative to the current screen, which would
         // depend on how deep in the form shell the user is. No `/umsoknir` prefix:

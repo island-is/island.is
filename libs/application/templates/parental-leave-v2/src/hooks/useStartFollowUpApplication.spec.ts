@@ -38,7 +38,7 @@ describe('useStartFollowUpApplication', () => {
     jest.clearAllMocks()
   })
 
-  it('creates the follow-up for the leave, marks its action and opens it', async () => {
+  it('creates the follow-up for the leave, marks its action and source and opens it', async () => {
     mockCreateApplication.mockResolvedValue({
       data: { createApplication: { id: 'new-application' } },
     })
@@ -49,10 +49,7 @@ describe('useStartFollowUpApplication', () => {
     await act(() =>
       result.current.start({
         previousApplicationId,
-        previousAnswersPatch: {
-          applicationId: 'current-application',
-          answers: { hasAppliedForReidenceGrant: 'yes' },
-        },
+        sourceApplicationId: 'current-application',
       }),
     )
 
@@ -68,20 +65,16 @@ describe('useStartFollowUpApplication', () => {
       variables: {
         input: {
           id: 'new-application',
-          answers: { applicationAction: ApplicationAction.RESIDENCE_GRANT },
+          answers: {
+            applicationAction: ApplicationAction.RESIDENCE_GRANT,
+            sourceApplicationId: 'current-application',
+          },
         },
         locale: 'is',
       },
     })
-    expect(mockUpdateApplication).toHaveBeenCalledWith({
-      variables: {
-        input: {
-          id: 'current-application',
-          answers: { hasAppliedForReidenceGrant: 'yes' },
-        },
-        locale: 'is',
-      },
-    })
+    // The source is only marked by the server, once the residence grant is sent
+    expect(mockUpdateApplication).toHaveBeenCalledTimes(1)
     expect(mockNavigate).toHaveBeenCalledWith(
       '/faedingarorlof-v2/new-application',
     )

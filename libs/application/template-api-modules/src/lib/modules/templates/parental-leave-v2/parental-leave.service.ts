@@ -1,8 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { S3Service } from '@island.is/nest/aws'
 import { getValueViaPath, NO, YES } from '@island.is/application/core'
+import { ApplicationService as ApplicationApiService } from '@island.is/application/api/core'
 import {
   ADOPTION,
+  ApplicationAction,
   ChildInformation,
   FileType,
   OTHER_NO_CHILDREN_FOUND,
@@ -143,6 +145,7 @@ export class ParentalLeaveV2Service extends BaseTemplateApiService {
     private readonly nationalRegistryV3Service: NationalRegistryV3Service,
     private readonly s3Service: S3Service,
     private readonly notificationsService: NotificationsService,
+    private readonly applicationApiService: ApplicationApiService,
   ) {
     super(ApplicationTypes.PARENTAL_LEAVE_V2)
   }
@@ -1305,6 +1308,105 @@ export class ParentalLeaveV2Service extends BaseTemplateApiService {
     )
 
     return { id: previousId || sentId || null }
+  }
+
+  /**
+   * The application a residence grant was started from. `sourceApplicationId`
+   * is written by the browser, so it only counts when it is another of the
+   * applicant's own V2 applications.
+   */
+  private async getResidenceGrantSource(application: Application) {
+    const { applicationAction } = getApplicationAnswers(application.answers)
+    const sourceApplicationId = getValueViaPath<string>(
+      application.answers,
+      'sourceApplicationId',
+    )
+
+    if (
+      applicationAction !== ApplicationAction.RESIDENCE_GRANT ||
+      !sourceApplicationId ||
+      sourceApplicationId === application.id
+    ) {
+      return null
+    }
+
+    const source = await this.applicationApiService.findOneById(
+      sourceApplicationId,
+    )
+
+    if (
+      !source ||
+      source.applicant !== application.applicant ||
+      source.typeId !== ApplicationTypes.PARENTAL_LEAVE_V2 ||
+      source.pruned
+    ) {
+      return null
+    }
+
+    return source
+  }
+
+  private async setResidenceGrantAppliedOn(
+    application: Application,
+    applied: boolean,
+  ) {
+    const source = await this.getResidenceGrantSource(application)
+
+    if (!source) {
+      return null
+    }
+
+    // `update` replaces all the answers, so the flag is merged into them
+    const answers = { ...(source.answers as Record<string, unknown>) }
+    if (applied) {
+      answers.hasAppliedForReidenceGrant = YES
+    } else {
+      delete answers.hasAppliedForReidenceGrant
+    }
+
+    await this.applicationApiService.update(source.id, { answers })
+
+    return null
+  }
+
+  /**
+   * Runs after `sendApplication` on entry to VINNUMALASTOFNUN_APPROVE_EDITS.
+   * Every action runs even when an earlier one failed, so this checks that the
+   * residence grant really reached VMST before hiding the card it came from.
+   */
+  async setResidenceGrantAppliedOnSource({
+    application,
+  }: TemplateApiModuleActionProps) {
+    const sent =
+      getValueViaPath<string>(
+        application.externalData,
+        'sendApplication.status',
+      ) === 'success'
+
+    if (!sent) {
+      return null
+    }
+
+    return this.setResidenceGrantAppliedOn(application, true)
+  }
+
+  /**
+   * The applicant cancelling a residence grant VMST sent back. Only one that
+   * was submitted marked its source, so only that one unmarks it; another
+   * residence grant from the same source may be the one that reached VMST.
+   */
+  async clearResidenceGrantAppliedOnSource({
+    application,
+  }: TemplateApiModuleActionProps) {
+    const { hasAppliedForReidenceGrant } = getApplicationAnswers(
+      application.answers,
+    )
+
+    if (hasAppliedForReidenceGrant !== YES) {
+      return null
+    }
+
+    return this.setResidenceGrantAppliedOn(application, false)
   }
 
   async validateApplication({ application }: TemplateApiModuleActionProps) {

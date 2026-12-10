@@ -91,6 +91,18 @@ export enum ApiModuleActions {
    * for the applicant.
    */
   verifyFollowUpLeave = 'verifyFollowUpLeave',
+  /**
+   * Marks the application a residence grant was started from
+   * (`answers.sourceApplicationId`) as applied for, which hides its residence
+   * grant card. Only once the residence grant has reached VMST, so a failed or
+   * abandoned attempt can be retried.
+   */
+  setResidenceGrantAppliedOnSource = 'setResidenceGrantAppliedOnSource',
+  /**
+   * Unmarks it again when the applicant cancels a residence grant VMST sent
+   * back, so the card is shown and the applicant can apply again.
+   */
+  clearResidenceGrantAppliedOnSource = 'clearResidenceGrantAppliedOnSource',
 }
 
 export enum ApplicationAction {

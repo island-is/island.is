@@ -129,6 +129,9 @@ export const dataSchema = z.object({
       ])
       .optional(),
   ),
+  // The island.is application a follow-up was started from. Set by the browser,
+  // so the server only acts on it for the applicant's own applications.
+  sourceApplicationId: z.string().optional(),
   applicationType: z.object({
     option: z.enum([PARENTAL_GRANT, PARENTAL_GRANT_STUDENTS, PARENTAL_LEAVE]),
   }),

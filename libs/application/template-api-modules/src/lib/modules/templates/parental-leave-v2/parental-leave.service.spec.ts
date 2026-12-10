@@ -20,6 +20,7 @@ import {
   PeriodEndDateResponse,
 } from '@island.is/clients/vmst'
 import {
+  ApplicationAction,
   Period,
   calculatePeriodLength,
   errorMessages,
@@ -154,9 +155,13 @@ describe('ParentalLeaveV2Service', () => {
   let applicationGetApplication: jest.Mock
   let parentalLeaveGetParentalLeaves: jest.Mock
   let sendNotification: jest.Mock
+  let findOneById: jest.Mock
+  let updateApplication: jest.Mock
 
   beforeEach(async () => {
     sendNotification = jest.fn(() => Promise.resolve({ id: 'notification' }))
+    findOneById = jest.fn(() => Promise.resolve(null))
+    updateApplication = jest.fn(() => Promise.resolve({}))
     applicationGetApplication = jest.fn(() => Promise.reject())
     parentalLeaveGetParentalLeaves = jest.fn(() =>
       Promise.resolve({ parentalLeaves: [] }),
@@ -289,9 +294,8 @@ describe('ParentalLeaveV2Service', () => {
           useValue: {},
         },
         {
-          // Needed by SharedTemplateApiService
           provide: ApplicationService,
-          useValue: {},
+          useValue: { findOneById, update: updateApplication },
         },
         {
           provide: S3Service,
@@ -1364,6 +1368,123 @@ describe('ParentalLeaveV2Service', () => {
           application,
         } as TemplateApiModuleActionProps),
       ).resolves.toBeNull()
+    })
+  })
+
+  describe('residence grant source', () => {
+    const sourceId = 'source-application'
+
+    const residenceGrant = (answers: Record<string, unknown> = {}) => {
+      const application = createApplication()
+      set(
+        application.answers,
+        'applicationAction',
+        ApplicationAction.RESIDENCE_GRANT,
+      )
+      set(application.answers, 'sourceApplicationId', sourceId)
+      Object.entries(answers).forEach(([key, value]) =>
+        set(application.answers, key, value),
+      )
+      return application
+    }
+
+    const sent = (application: Application, status = 'success') => {
+      set(application.externalData, 'sendApplication', {
+        status,
+        date: new Date(),
+        data: {},
+      })
+      return application
+    }
+
+    const source = (overrides: Record<string, unknown> = {}) => ({
+      id: sourceId,
+      applicant: nationalId,
+      typeId: ApplicationTypes.PARENTAL_LEAVE_V2,
+      pruned: false,
+      answers: { selectedChild: '0' },
+      ...overrides,
+    })
+
+    it('marks the source as applied for once the residence grant is sent', async () => {
+      findOneById.mockResolvedValue(source())
+
+      await parentalLeaveService.setResidenceGrantAppliedOnSource({
+        application: sent(residenceGrant()),
+      } as TemplateApiModuleActionProps)
+
+      expect(findOneById).toHaveBeenCalledWith(sourceId)
+      expect(updateApplication).toHaveBeenCalledWith(sourceId, {
+        answers: { selectedChild: '0', hasAppliedForReidenceGrant: YES },
+      })
+    })
+
+    it('leaves the source alone when sending the residence grant failed', async () => {
+      findOneById.mockResolvedValue(source())
+
+      await parentalLeaveService.setResidenceGrantAppliedOnSource({
+        application: sent(residenceGrant(), 'failure'),
+      } as TemplateApiModuleActionProps)
+
+      expect(updateApplication).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['another applicant', source({ applicant: '0101302399' })],
+      ['a V1 application', source({ typeId: ApplicationTypes.PARENTAL_LEAVE })],
+      ['a pruned application', source({ pruned: true })],
+      ['an unknown application', null],
+    ])('does not mark %s', async (_, found) => {
+      findOneById.mockResolvedValue(found)
+
+      await parentalLeaveService.setResidenceGrantAppliedOnSource({
+        application: sent(residenceGrant()),
+      } as TemplateApiModuleActionProps)
+
+      expect(updateApplication).not.toHaveBeenCalled()
+    })
+
+    it('does nothing for an application that is not a residence grant', async () => {
+      findOneById.mockResolvedValue(source())
+
+      await parentalLeaveService.setResidenceGrantAppliedOnSource({
+        application: sent(
+          residenceGrant({ applicationAction: ApplicationAction.CHANGE }),
+        ),
+      } as TemplateApiModuleActionProps)
+
+      expect(findOneById).not.toHaveBeenCalled()
+      expect(updateApplication).not.toHaveBeenCalled()
+    })
+
+    it('unmarks the source when a submitted residence grant is cancelled', async () => {
+      findOneById.mockResolvedValue(
+        source({
+          answers: { selectedChild: '0', hasAppliedForReidenceGrant: YES },
+        }),
+      )
+
+      await parentalLeaveService.clearResidenceGrantAppliedOnSource({
+        application: residenceGrant({ hasAppliedForReidenceGrant: YES }),
+      } as TemplateApiModuleActionProps)
+
+      expect(updateApplication).toHaveBeenCalledWith(sourceId, {
+        answers: { selectedChild: '0' },
+      })
+    })
+
+    it('leaves the source alone when a never-submitted residence grant is cancelled', async () => {
+      findOneById.mockResolvedValue(
+        source({
+          answers: { selectedChild: '0', hasAppliedForReidenceGrant: YES },
+        }),
+      )
+
+      await parentalLeaveService.clearResidenceGrantAppliedOnSource({
+        application: residenceGrant(),
+      } as TemplateApiModuleActionProps)
+
+      expect(updateApplication).not.toHaveBeenCalled()
     })
   })
 

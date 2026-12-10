@@ -999,6 +999,13 @@ const ParentalLeaveTemplate: ApplicationTemplate<
               throwOnError: true,
               order: 1,
             }),
+            // The applicant cancelling a residence grant VMST sent back
+            defineTemplateApi({
+              action: ApiModuleActions.clearResidenceGrantAppliedOnSource,
+              triggerEvent: DefaultEvents.REJECT,
+              shouldPersistToExternalData: false,
+              throwOnError: false,
+            }),
           ],
 
           roles: [
@@ -1608,6 +1615,15 @@ const ParentalLeaveTemplate: ApplicationTemplate<
               externalDataId: 'sentToVMST',
               throwOnError: false,
               order: 1,
+            }),
+            // After sendApplication, whose result it checks: every action runs
+            // even when an earlier one has failed.
+            defineTemplateApi({
+              action: ApiModuleActions.setResidenceGrantAppliedOnSource,
+              triggerEvent: DefaultEvents.APPROVE,
+              shouldPersistToExternalData: false,
+              throwOnError: false,
+              order: 2,
             }),
           ],
           onExit: [

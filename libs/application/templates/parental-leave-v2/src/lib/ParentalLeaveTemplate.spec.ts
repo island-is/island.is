@@ -3080,6 +3080,40 @@ describe('Parental Leave Application Template', () => {
       },
     )
 
+    it('should mark the residence grant source only after sending it to VMST', () => {
+      const onEntry = ParentalLeaveTemplate.stateMachineConfig.states?.[
+        ApplicationStates.VINNUMALASTOFNUN_APPROVE_EDITS
+      ]?.meta?.onEntry as { action: string; order?: number }[]
+      const send = onEntry.find(({ action }) => action === 'sendApplication')
+      const mark = onEntry.find(
+        ({ action }) => action === 'setResidenceGrantAppliedOnSource',
+      )
+
+      expect(mark).toEqual(
+        expect.objectContaining({
+          triggerEvent: DefaultEvents.APPROVE,
+          throwOnError: false,
+          shouldPersistToExternalData: false,
+        }),
+      )
+      expect(mark?.order).toBeGreaterThan(send?.order ?? 0)
+    })
+
+    it('should unmark the residence grant source when the applicant cancels it', () => {
+      const onExit =
+        ParentalLeaveTemplate.stateMachineConfig.states?.[
+          ApplicationStates.RESIDENCE_GRANT_APPLICATION
+        ]?.meta?.onExit
+
+      expect(onExit).toContainEqual(
+        expect.objectContaining({
+          action: 'clearResidenceGrantAppliedOnSource',
+          triggerEvent: DefaultEvents.REJECT,
+          throwOnError: false,
+        }),
+      )
+    })
+
     it('should explain on the draft card who rejected the application', () => {
       expect(draftStateDescription(buildApplication({ answers: {} }))).toBe(
         statesMessages.draftDescription,
