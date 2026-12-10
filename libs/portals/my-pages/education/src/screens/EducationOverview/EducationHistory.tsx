@@ -119,7 +119,7 @@ export const EducationHistory = ({
         color="foregroundBrandSecondary"
         marginBottom={2}
       >
-        {formatMessage(coreMessages.educationCareer)}
+        {formatMessage(om.historyTitle)}
       </Text>
       <Box role="status">
         <VisuallyHidden>

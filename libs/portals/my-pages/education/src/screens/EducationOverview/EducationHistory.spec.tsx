@@ -57,7 +57,6 @@ jest.mock('@island.is/island-ui/core', () => ({
 jest.mock('@island.is/portals/my-pages/core', () => ({
   formatDate: (date?: string) => (date ? `date(${date})` : ''),
   m: {
-    educationCareer: { defaultMessage: 'Námsferill' },
     educationGrunnskoli: { defaultMessage: 'Grunnskóli' },
     educationFramhskoli: { defaultMessage: 'Framhaldsskóli' },
     educationHaskoli: { defaultMessage: 'Háskóli' },

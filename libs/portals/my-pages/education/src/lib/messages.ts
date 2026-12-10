@@ -522,6 +522,11 @@ export const educationOverviewMessages = defineMessages({
     defaultMessage: 'Skrá upplýsingar',
     description: 'Button that opens the contact information edit screen',
   },
+  historyTitle: {
+    id: 'sp.education-overview:history-title',
+    defaultMessage: 'Námsferill',
+    description: 'Heading of the education history section on the overview',
+  },
   historyEmpty: {
     id: 'sp.education-overview:history-empty',
     defaultMessage: 'Engar upplýsingar um námsferil fundust.',
