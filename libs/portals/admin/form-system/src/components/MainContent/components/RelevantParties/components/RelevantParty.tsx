@@ -1,6 +1,7 @@
 import { useMutation } from '@apollo/client'
 import { FormSystemField, FormSystemFormApplicant } from '@island.is/api/schema'
 import { ApplicantTypesEnum } from '@island.is/form-system/enums'
+import { applicantNameDefaults } from '@island.is/form-system/shared'
 import {
   CREATE_FORM_DELEGATION,
   DELETE_FORM_DELEGATION,
@@ -25,62 +26,41 @@ interface Props {
   relevantApplicant: FormSystemField
 }
 
-const applicantInstructions: Record<
-  string,
-  { description: string; example: string; englishExample: string }
-> = {
+const applicantInstructions: Record<string, { description: string }> = {
   [ApplicantTypesEnum.INDIVIDUAL]: {
     description: 'Heiti fyrir innskráðan einstakling sem sækir um fyrir sig.',
-    example: 'Umsækjandi',
-    englishExample: 'Applicant',
   },
   [ApplicantTypesEnum.INDIVIDUAL_WITH_DELEGATION_FROM_INDIVIDUAL]: {
     description:
       'Heiti fyrir innskráðan einstakling sem fyllir út umsókn í umboði annars einstaklings.',
-    example: 'Umboðsaðili',
-    englishExample: 'Authorised representative',
   },
   [ApplicantTypesEnum.INDIVIDUAL_GIVING_DELEGATION]: {
     description:
       'Heiti fyrir einstaklinginn sem veitti umboðið og sótt er um fyrir, ekki þann sem fyllir út umsóknina.',
-    example: 'Umboðsveitandi',
-    englishExample: 'Authorising individual',
   },
   [ApplicantTypesEnum.INDIVIDUAL_WITH_DELEGATION_FROM_LEGAL_ENTITY]: {
     description:
       'Heiti fyrir innskráðan einstakling sem fyllir út umsókn í umboði lögaðila.',
-    example: 'Umboðsaðili fyrirtækis',
-    englishExample: 'Company representative',
   },
   [ApplicantTypesEnum.LEGAL_ENTITY]: {
     description:
       'Heiti fyrir lögaðilann sem veitti umboðið og sótt er um fyrir, ekki umboðsaðilann.',
-    example: 'Fyrirtæki',
-    englishExample: 'Company',
   },
   [ApplicantTypesEnum.INDIVIDUAL_WITH_PROCURATION]: {
     description:
       'Heiti fyrir innskráðan prókúruhafa sem fyllir út umsókn fyrir lögaðila.',
-    example: 'Prókúruhafi',
-    englishExample: 'Procuration holder',
   },
   [ApplicantTypesEnum.LEGAL_ENTITY_OF_PROCURATION_HOLDER]: {
     description:
       'Heiti fyrir lögaðilann sem prókúruhafi sækir um fyrir, ekki prókúruhafann sjálfan.',
-    example: 'Fyrirtæki',
-    englishExample: 'Company',
   },
   [ApplicantTypesEnum.LEGAL_GUARDIAN]: {
     description:
       'Heiti fyrir innskráðan forsjáraðila sem fyllir út umsókn fyrir barn sitt.',
-    example: 'Forsjáraðili',
-    englishExample: 'Legal guardian',
   },
   [ApplicantTypesEnum.WARD_OF_LEGAL_GUARDIAN]: {
     description:
       'Heiti fyrir barnið sem sótt er um fyrir, ekki forsjáraðilann sem fyllir út umsóknina.',
-    example: 'Barn',
-    englishExample: 'Child',
   },
 }
 
@@ -108,6 +88,8 @@ export const RelevantParty = ({ applicantType, relevantApplicant }: Props) => {
     ) ?? relevantApplicant
   const instructions =
     applicantInstructions[currentApplicant.fieldSettings?.applicantType ?? '']
+  const defaultName =
+    applicantNameDefaults[currentApplicant.fieldSettings?.applicantType ?? '']
   const selectedDelegations = control.form.delegations ?? []
   const formRef = useRef(control.form)
   const selectedDelegationsRef = useRef(selectedDelegations)
@@ -219,8 +201,8 @@ export const RelevantParty = ({ applicantType, relevantApplicant }: Props) => {
           {instructions && (
             <Text variant="small" marginBottom={2}>
               {instructions.description} Sláðu inn fyrirsögn á íslensku, til
-              dæmis „{instructions.example}“, en ekki raunverulegt nafn
-              einstaklings eða lögaðila.
+              dæmis „{defaultName.is}“, en ekki raunverulegt nafn einstaklings
+              eða lögaðila.
             </Text>
           )}
           <Input
@@ -280,9 +262,8 @@ export const RelevantParty = ({ applicantType, relevantApplicant }: Props) => {
           {instructions && (
             <Text variant="small" marginBottom={2}>
               Sláðu inn enska þýðingu fyrirsagnarinnar fyrir sama aðila, til
-              dæmis „{instructions.englishExample}“ fyrir „
-              {instructions.example}“. Þessi fyrirsögn birtist þegar umsóknin er
-              á ensku.
+              dæmis „{defaultName.en}“ fyrir „{defaultName.is}“. Þessi fyrirsögn
+              birtist þegar umsóknin er á ensku.
             </Text>
           )}
           <Input

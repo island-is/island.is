@@ -288,6 +288,9 @@ In the **Aðilar** settings, leaving an applicant's Icelandic heading saves both
 the Icelandic heading and its English translation, including browser-autofilled
 values in an English field that has not been focused.
 Both heading inputs retain the cursor position when editing within the text.
+New applicants are created with saved Icelandic and English headings matching
+the examples for their applicant type. These defaults remain editable and do
+not replace headings on existing applicants.
 
 Under **Skref → Aðilar**, select a login type and turn on **Tengja**. Use
 the navigation checkboxes to link input sections, screens, or fields to that
