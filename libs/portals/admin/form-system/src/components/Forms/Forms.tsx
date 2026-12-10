@@ -13,6 +13,7 @@ import {
   FilterInput,
   GridRow,
   Icon,
+  LoadingDots,
   Text,
   toast,
 } from '@island.is/island-ui/core'
@@ -255,25 +256,55 @@ export const Forms = () => {
             rowGap={2}
             width="full"
           >
-            {totalsError ? (
-              <Box role="alert">
-                <Text variant="small">
-                  {formatMessage({
-                    id: 'adminFormStatusTotalsError',
-                    defaultMessage:
-                      'Ekki tókst að sækja heildarfjölda eyðublaða.',
-                  })}
-                </Text>
+            <Box className={styles.totalsSlot}>
+              <Box
+                className={
+                  !totalsByStatus || totalsError
+                    ? styles.hiddenTotals
+                    : undefined
+                }
+                aria-hidden={!totalsByStatus || Boolean(totalsError)}
+              >
+                {renderStatusSummary(
+                  (status) => totalsByStatus?.[status] ?? 0,
+                  {
+                    label: formatMessage({
+                      id: 'adminFormStatusTotalsLabel',
+                      defaultMessage: 'Allar umsóknir',
+                    }),
+                  },
+                )}
               </Box>
-            ) : (
-              totalsByStatus &&
-              renderStatusSummary((status) => totalsByStatus[status], {
-                label: formatMessage({
-                  id: 'adminFormStatusTotalsLabel',
-                  defaultMessage: 'Allar umsóknir',
-                }),
-              })
-            )}
+              {totalsError ? (
+                <Box
+                  className={styles.totalsOverlay}
+                  justifyContent="flexEnd"
+                  role="alert"
+                >
+                  <Text variant="small">
+                    {formatMessage({
+                      id: 'adminFormStatusTotalsError',
+                      defaultMessage:
+                        'Ekki tókst að sækja heildarfjölda eyðublaða.',
+                    })}
+                  </Text>
+                </Box>
+              ) : (
+                !totalsByStatus && (
+                  <Box
+                    className={styles.totalsOverlay}
+                    justifyContent="center"
+                    role="status"
+                    aria-label={formatMessage({
+                      id: 'adminFormStatusTotalsLoading',
+                      defaultMessage: 'Sæki heildarfjölda eyðublaða',
+                    })}
+                  >
+                    <LoadingDots />
+                  </Box>
+                )
+              )}
+            </Box>
             <OrganizationSelect />
           </Box>
         </GridRow>

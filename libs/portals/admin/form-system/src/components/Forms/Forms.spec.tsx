@@ -4,6 +4,7 @@ import { expect, it, jest } from '@jest/globals'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import {
   ButtonHTMLAttributes,
+  HTMLAttributes,
   InputHTMLAttributes,
   ReactNode,
   useContext,
@@ -13,21 +14,20 @@ import { Forms } from './Forms'
 import type { SortColumn } from './components/Table/TableHeader'
 
 const mockLoadStatusTotals = jest.fn()
+const statusTotals = {
+  formSystemFormStatusTotals: {
+    published: 12,
+    inDevelopment: 8,
+    publishedBeingChanged: 0,
+  },
+}
+const mockStatusTotalsResult = jest.fn<() => { data?: typeof statusTotals }>(
+  () => ({ data: statusTotals }),
+)
 
 jest.mock('@apollo/client', () => ({
   useMutation: () => [jest.fn()],
-  useLazyQuery: () => [
-    mockLoadStatusTotals,
-    {
-      data: {
-        formSystemFormStatusTotals: {
-          published: 12,
-          inDevelopment: 8,
-          publishedBeingChanged: 0,
-        },
-      },
-    },
-  ],
+  useLazyQuery: () => [mockLoadStatusTotals, mockStatusTotalsResult()],
 }))
 jest.mock('@island.is/form-system/graphql', () => ({
   CREATE_FORM: 'CREATE_FORM',
@@ -82,10 +82,19 @@ jest.mock('@island.is/island-ui/core', () => {
     Box: ({
       children,
       onClick,
-    }: {
-      children?: ReactNode
-      onClick?: () => void
-    }) => <div onClick={onClick}>{children}</div>,
+      role,
+      'aria-hidden': hidden,
+      'aria-label': label,
+    }: HTMLAttributes<HTMLDivElement>) => (
+      <div
+        onClick={onClick}
+        role={role}
+        aria-hidden={hidden}
+        aria-label={label}
+      >
+        {children}
+      </div>
+    ),
     GridRow: Container,
     GridColumn: Container,
     Text: Container,
@@ -121,6 +130,7 @@ jest.mock('@island.is/island-ui/core', () => {
       />
     ),
     Icon: () => null,
+    LoadingDots: () => <span data-testid="loading-dots" />,
   }
 })
 
@@ -224,6 +234,32 @@ it('shows non-clickable global totals above organization selection only for admi
     <FormsWithContext forms={makeForms([FormStatus.IN_DEVELOPMENT])} isAdmin />,
   )
   expect(mockLoadStatusTotals).toHaveBeenCalledTimes(2)
+})
+
+it('shows loading dots in the reserved totals row until global totals arrive', () => {
+  mockStatusTotalsResult.mockReturnValueOnce({})
+  const forms = makeForms([FormStatus.PUBLISHED])
+  const { rerender } = render(<FormsWithContext forms={forms} isAdmin />)
+  const selection = screen.getByRole('region', {
+    name: 'Organization selection',
+  })
+  const slot = selection.previousElementSibling
+  if (!(slot instanceof HTMLElement)) throw new Error('Missing totals row')
+  expect(
+    within(
+      within(slot).getByRole('status', {
+        name: 'Sæki heildarfjölda eyðublaða',
+      }),
+    ).getByTestId('loading-dots'),
+  ).toBeTruthy()
+  expect(slot.firstElementChild?.getAttribute('aria-hidden')).toBe('true')
+
+  rerender(<FormsWithContext forms={forms} isAdmin />)
+
+  expect(selection.previousElementSibling).toBe(slot)
+  expect(within(slot).queryByRole('status')).toBeNull()
+  expect(slot.firstElementChild?.getAttribute('aria-hidden')).toBe('false')
+  expect(within(slot).getByText('12')).toBeTruthy()
 })
 
 it('shows zero counts for an empty organization and updates when forms change', () => {

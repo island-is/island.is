@@ -306,7 +306,8 @@ Form-system admins see a right-aligned "Allar umsóknir" row with status totals
 across all organizations above the organization picker and its help text.
 These tags are not clickable and have no hover effects. The totals are
 calculated on the server and do not change with keyword search or organization
-selection.
+selection. While totals load, loading dots appear in the reserved row so the
+organization picker and forms list stay in place.
 Status totals for the selected organization's forms appear in a horizontal row
 below the "Sía eftir leitarorði" keyword search, using the table's status
 tags. Totals include all loaded forms, regardless of the search term.
