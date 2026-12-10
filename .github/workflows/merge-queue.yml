@@ -424,33 +424,6 @@ jobs:
           dd-api-key: ${{ secrets.DD_API_KEY }}
           environment: ${{ contains(github.event.merge_group.base_ref || github.ref_name, 'release/') && 'prod' || 'dev' }}
           started-at: ${{ steps.dora-start.outputs.started-at }}
-      - name: Update judicial system
-        id: judicial-system
-        if: ${{ github.event.merge_group.base_ref == 'refs/heads/main' && needs.prepare.outputs.DOCKER_CHUNKS && needs.prepare.outputs.DOCKER_CHUNKS != '[]'  }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SHOULD_DEPLOY_JUDICIAL: true
-        run: |
-          node scripts/ci/docker/get-data.mjs --deploy-judicial
-      - name: Update helm-values repository with judicial system DEV
-        uses: ./.github/actions/update-helm-values
-        if: ${{ steps.judicial-system.outputs.MQ_HAS_OUTPUT == 'true' }}
-        with:
-          files: ${{ steps.judicial-system.outputs.MQ_JUDICIAL_DEV }}
-          ssh-key: ${{ secrets.HELM_VALUES_SSH_KEY }}
-          app-id: ${{ secrets.HELM_VALUES_APP_ID }}
-          commit-msg: ${{ steps.judicial-system.outputs.MQ_COMMIT_MSG }}
-          branch: main
-
-      - name: Update helm-values repository with judicial system PROD
-        uses: ./.github/actions/update-helm-values
-        if: ${{ steps.judicial-system.outputs.MQ_HAS_OUTPUT == 'true' }}
-        with:
-          files: ${{ steps.judicial-system.outputs.MQ_JUDICIAL_PROD }}
-          ssh-key: ${{ secrets.HELM_VALUES_SSH_KEY }}
-          app-id: ${{ secrets.HELM_VALUES_APP_ID }}
-          commit-msg: ${{ steps.judicial-system.outputs.MQ_COMMIT_MSG }}
-          branch: release
 
   # Remove this as a required status check and switch to something more meaningful
   codeowners-check:

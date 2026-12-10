@@ -1,5 +1,0 @@
-mutation SendNotification($input: SendNotificationInput!) {
-  sendNotification(input: $input) {
-    notificationSent
-  }
-}

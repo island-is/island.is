@@ -108,6 +108,7 @@ export const FormProvider: React.FC<{
   const [getGoogleTranslation] = useMutation(GET_GOOGLE_TRANSLATION)
   const [selectedUrls, setSelectedUrls] = useState<string[]>([])
   const [submissionUrlInput, setSubmissionUrlInput] = useState<string>('')
+  const [isSwitchingToZendesk, setIsSwitchingToZendesk] = useState(false)
   const [submissionUrls, setSubmissionUrls] = useState<string[]>(
     formBuilder.submissionUrls ? (formBuilder.submissionUrls as string[]) : [],
   )
@@ -210,6 +211,8 @@ export const FormProvider: React.FC<{
       setOrganizationDelegations,
       submissionUrlInput,
       setSubmissionUrlInput,
+      isSwitchingToZendesk,
+      setIsSwitchingToZendesk,
       setInSettings,
       inSettings,
       updateActiveItem,
@@ -246,6 +249,7 @@ export const FormProvider: React.FC<{
       organizationDelegations,
       setOrganizationDelegations,
       submissionUrlInput,
+      isSwitchingToZendesk,
     ],
   )
   useEffect(() => {

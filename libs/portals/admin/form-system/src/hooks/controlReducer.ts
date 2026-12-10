@@ -252,7 +252,6 @@ type ChangeActions =
       type: 'CHANGE_SUBMISSION_URL'
       payload: {
         value: string
-        useValidate?: boolean
       }
     }
   | {
@@ -265,12 +264,6 @@ type ChangeActions =
     }
   | {
       type: 'CHANGE_ZENDESK_INTERNAL'
-      payload: {
-        value: boolean
-      }
-    }
-  | {
-      type: 'CHANGE_USE_VALIDATE'
       payload: {
         value: boolean
       }
@@ -1140,9 +1133,6 @@ export const controlReducer = (
     }
     case 'CHANGE_SUBMISSION_URL': {
       const nextUrl = action.payload.value
-      const useValidate = action.payload.useValidate
-      const nextUseValidate =
-        useValidate !== undefined ? useValidate : form.useValidate
       const switchingToZendesk =
         nextUrl === 'zendesk' && form.submissionServiceUrl !== 'zendesk'
 
@@ -1183,20 +1173,13 @@ export const controlReducer = (
               }
             })
           : fields
-      const nextScreens =
-        switchingToZendesk ||
-        (form.useValidate === true && nextUseValidate === false)
-          ? screens?.map((screen) =>
-              screen
-                ? {
-                    ...screen,
-                    ...(form.useValidate === true &&
-                      nextUseValidate === false && { shouldValidate: false }),
-                    ...(switchingToZendesk && { inputFieldIds: [] }),
-                  }
-                : screen,
-            )
-          : screens
+      const nextScreens = switchingToZendesk
+        ? screens?.map((screen) =>
+            screen
+              ? { ...screen, shouldValidate: false, inputFieldIds: [] }
+              : screen,
+          )
+        : screens
 
       const updatedState = {
         ...state,
@@ -1223,10 +1206,9 @@ export const controlReducer = (
           submissionServiceUrl: nextUrl,
           fields: nextFields,
           screens: nextScreens,
-          useValidate: nextUseValidate,
-          validateEligibility: nextUseValidate
-            ? form.validateEligibility
-            : false,
+          validateEligibility: switchingToZendesk
+            ? false
+            : form.validateEligibility,
         },
       }
       return updatedState
@@ -1251,27 +1233,6 @@ export const controlReducer = (
         form: {
           ...form,
           zendeskInternal: action.payload.value,
-        },
-      }
-      return updatedState
-    }
-    case 'CHANGE_USE_VALIDATE': {
-      const nextScreens =
-        form.useValidate === true && action.payload.value === false
-          ? screens?.map((screen) =>
-              screen ? { ...screen, shouldValidate: false } : screen,
-            )
-          : screens
-
-      const updatedState = {
-        ...state,
-        form: {
-          ...form,
-          screens: nextScreens,
-          useValidate: action.payload.value,
-          validateEligibility: action.payload.value
-            ? form.validateEligibility
-            : false,
         },
       }
       return updatedState

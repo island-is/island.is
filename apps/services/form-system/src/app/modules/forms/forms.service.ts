@@ -317,14 +317,13 @@ export class FormsService {
       )
     }
 
-    const originalUseValidate = form.useValidate
     const switchingToZendesk =
       form.submissionServiceUrl !== 'zendesk' &&
       updateFormDto.submissionServiceUrl === 'zendesk'
 
     Object.assign(form, updateFormDto)
 
-    if (form.useValidate === false) {
+    if (form.submissionServiceUrl === 'zendesk') {
       form.validateEligibility = false
     }
 
@@ -356,9 +355,7 @@ export class FormsService {
         )
         await form.save({ transaction })
 
-        const disablingValidation =
-          originalUseValidate === true && updateFormDto.useValidate === false
-        if (disablingValidation || switchingToZendesk) {
+        if (switchingToZendesk) {
           const sections = await this.sectionModel.findAll({
             attributes: ['id'],
             where: { formId: id },
@@ -367,8 +364,8 @@ export class FormsService {
 
           await this.screenModel.update(
             {
-              ...(disablingValidation && { shouldValidate: false }),
-              ...(switchingToZendesk && { inputFieldIds: [] }),
+              shouldValidate: false,
+              inputFieldIds: [],
             },
             {
               where: {
@@ -377,37 +374,26 @@ export class FormsService {
               transaction,
             },
           )
-          if (switchingToZendesk) {
-            const screens = await this.screenModel.findAll({
-              attributes: ['id'],
+          const screens = await this.screenModel.findAll({
+            attributes: ['id'],
+            where: {
+              sectionId: { [Op.in]: sections.map((section) => section.id) },
+            },
+            transaction,
+          })
+          await this.fieldModel.update(
+            {
+              fieldSettings: this.sequelize.literal(
+                `"field_settings"::jsonb - 'shouldPopulate' - 'inputFieldIds' - 'isReadonly'`,
+              ),
+            },
+            {
               where: {
-                sectionId: { [Op.in]: sections.map((section) => section.id) },
+                screenId: { [Op.in]: screens.map((screen) => screen.id) },
               },
               transaction,
-            })
-            await this.fieldModel.update(
-              {
-                fieldSettings: this.sequelize.literal(
-                  `"field_settings"::jsonb - 'shouldPopulate' - 'inputFieldIds' - 'isReadonly'`,
-                ),
-              },
-              {
-                where: {
-                  screenId: { [Op.in]: screens.map((screen) => screen.id) },
-                },
-                transaction,
-              },
-            )
-          }
-          if (disablingValidation) {
-            await this.formModel.update(
-              { validateEligibility: false },
-              {
-                where: { id },
-                transaction,
-              },
-            )
-          }
+            },
+          )
         }
       })
     } catch (error) {
@@ -1428,7 +1414,6 @@ export class FormsService {
       'validateEligibility',
       'enableApplicationPdfDownload',
       'zendeskInternal',
-      'useValidate',
       'submissionServiceUrl',
       'zendeskBrandId',
       'hasSummaryScreen',
@@ -1763,9 +1748,6 @@ export class FormsService {
     newForm.zendeskInternal = copyToDifferentOrganization
       ? false
       : existingForm.zendeskInternal
-    newForm.useValidate = copyToDifferentOrganization
-      ? false
-      : existingForm.useValidate
     newForm.lastModifiedBy = copyToDifferentOrganization
       ? undefined
       : existingForm.lastModifiedBy

@@ -51,15 +51,14 @@ export const SubmissionUrls = () => {
     setSubmissionUrls,
     submissionUrlInput,
     setSubmissionUrlInput,
+    isSwitchingToZendesk,
+    setIsSwitchingToZendesk,
   } = useContext(ControlContext)
   const { form, isReadOnly } = control
   const [updateField] = useMutation(UPDATE_FIELD)
   const [showInput, setShowInput] = useState(false)
-  const [showDisableUseValidateModal, setShowDisableUseValidateModal] =
-    useState(false)
   const [showSwitchToZendeskModal, setShowSwitchToZendeskModal] =
     useState(false)
-  const [isSwitchingToZendesk, setIsSwitchingToZendesk] = useState(false)
   const submissionServiceDisabled = isReadOnly || isSwitchingToZendesk
   const [getZendeskInstance] = useLazyQuery(GET_ORGANIZATION_ZENDESK_INSTANCE, {
     fetchPolicy: 'no-cache',
@@ -79,18 +78,6 @@ export const SubmissionUrls = () => {
     useState(false)
 
   const sanitizeId = (url: string) => url.replace(/[^a-zA-Z0-9-_]/g, '-')
-
-  const setUseValidate = (value: boolean) => {
-    controlDispatch({
-      type: 'CHANGE_USE_VALIDATE',
-      payload: { value },
-    })
-    formUpdate({
-      ...form,
-      useValidate: value,
-      validateEligibility: value ? form.validateEligibility : false,
-    })
-  }
 
   const persistZendeskApplicantRequirements = async () => {
     const applicantFields = (control.form.fields ?? []).filter(
@@ -153,7 +140,6 @@ export const SubmissionUrls = () => {
         response = await formUpdate({
           ...form,
           submissionServiceUrl: 'zendesk',
-          useValidate: false,
           validateEligibility: false,
         })
       } catch (error) {
@@ -170,7 +156,7 @@ export const SubmissionUrls = () => {
       }
       controlDispatch({
         type: 'CHANGE_SUBMISSION_URL',
-        payload: { value: 'zendesk', useValidate: false },
+        payload: { value: 'zendesk' },
       })
       await persistZendeskApplicantRequirements()
     } finally {
@@ -410,70 +396,6 @@ export const SubmissionUrls = () => {
                 </Column>
               </Row>
             ),
-        )}
-        {form.submissionServiceUrl && form.submissionServiceUrl !== 'zendesk' && (
-          <Row>
-            <Column span="10/10">
-              <Checkbox
-                label={formatMessage(m.useValidate)}
-                checked={!!form.useValidate}
-                disabled={submissionServiceDisabled}
-                onChange={(e) => {
-                  if (!e.target.checked) {
-                    setShowDisableUseValidateModal(true)
-                    return
-                  }
-
-                  setUseValidate(true)
-                }}
-              />
-              <ModalBase
-                baseId="disable-use-validate-confirm"
-                isVisible={showDisableUseValidateModal}
-                onVisibilityChange={setShowDisableUseValidateModal}
-                modalLabel={formatMessage(m.disableUseValidateTitle)}
-                removeOnClose
-              >
-                {({ closeModal }: { closeModal: () => void }) => (
-                  <Box
-                    background="white"
-                    borderRadius="large"
-                    padding={[3, 6]}
-                    style={{
-                      maxWidth: 480,
-                      margin: '80px auto',
-                      boxShadow: '0px 4px 70px rgba(0, 97, 255, 0.1)',
-                    }}
-                  >
-                    <Text variant="h3" marginBottom={2}>
-                      {formatMessage(m.disableUseValidateTitle)}
-                    </Text>
-                    <Text marginBottom={4}>
-                      {formatMessage(m.disableUseValidateMessage)}
-                    </Text>
-                    <Box
-                      display="flex"
-                      flexDirection="row"
-                      justifyContent="spaceBetween"
-                    >
-                      <Button variant="ghost" onClick={closeModal}>
-                        {formatMessage(m.cancel)}
-                      </Button>
-                      <Button
-                        disabled={submissionServiceDisabled}
-                        onClick={() => {
-                          setUseValidate(false)
-                          closeModal()
-                        }}
-                      >
-                        {formatMessage(m.confirm)}
-                      </Button>
-                    </Box>
-                  </Box>
-                )}
-              </ModalBase>
-            </Column>
-          </Row>
         )}
         <Box marginTop={3} />
 
