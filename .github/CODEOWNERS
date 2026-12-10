@@ -151,8 +151,6 @@ libs/clients/rsk/relationships/                                                 
 codemagic.yaml                                                                                                               @island-is/aranja-app
 /apps/web/public/.well-known/                                                                                                @island-is/aranja-app
 
-/apps/judicial-system/                                                                                                       @island-is/kolibri-justice-league
-/libs/judicial-system/                                                                                                       @island-is/kolibri-justice-league
 /libs/nova-sms/                                                                                                              @island-is/kolibri-justice-league
 /libs/dokobit-signing/                                                                                                       @island-is/kolibri-justice-league
 /libs/email-service/                                                                                                         @island-is/kolibri-justice-league
@@ -229,7 +227,7 @@ codemagic.yaml                                                                  
 /libs/clients/intellectual-properties/                                                                                       @island-is/hugsmidjan
 /libs/clients/national-registry/v3/                                                                                          @island-is/hugsmidjan
 /libs/clients/national-registry/v3-applications/                                                                             @island-is/juni
-/libs/clients/district-commissioners-licenses/                                                                               @island-is/hugsmidjan
+/libs/clients/district-commissioners/                                                                                        @island-is/hugsmidjan @island-is/origo
 /libs/clients/estates/                                                                                                       @island-is/hugsmidjan
 /libs/clients/regulations/                                                                                                   @island-is/hugsmidjan
 /libs/clients/vehicles/                                                                                                      @island-is/hugsmidjan @island-is/stefna
@@ -237,7 +235,6 @@ codemagic.yaml                                                                  
 /libs/clients/user-notification/                                                                                             @island-is/apro
 /libs/clients/passports/                                                                                                     @island-is/hugsmidjan
 /libs/clients/police-cases/                                                                                                  @island-is/hugsmidjan
-/libs/clients/p-card/                                                                                                        @island-is/hugsmidjan
 /libs/clients/assets/                                                                                                        @island-is/hugsmidjan
 /libs/clients/university-careers/                                                                                            @island-is/hugsmidjan
 /libs/clients/regulations-admin/                                                                                             @island-is/hugsmidjan
@@ -603,5 +600,3 @@ libs/portals/my-pages/social-benefits/src/screens/unemployment-benefits/        
 /apps/system-e2e/src/tests/islandis/consultation-portal/                                                                     @island-is/advania
 /apps/system-e2e/src/tests/islandis/service-portal/                                                                          @island-is/hugsmidjan @island-is/juni @island-is/origo
 /apps/system-e2e/src/tests/islandis/web/                                                                                     @island-is/hugsmidjan @island-is/juni @island-is/stefna
-# Judicial system
-/apps/system-e2e/src/tests/judicial-system/                                                                                  @island-is/kolibri-justice-league

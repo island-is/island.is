@@ -1,5 +1,6 @@
 import { UniqueIdentifier } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
+import omit from 'lodash/omit'
 import {
   FormSystemDependency,
   FormSystemField,
@@ -251,7 +252,6 @@ type ChangeActions =
       type: 'CHANGE_SUBMISSION_URL'
       payload: {
         value: string
-        useValidate?: boolean
       }
     }
   | {
@@ -264,12 +264,6 @@ type ChangeActions =
     }
   | {
       type: 'CHANGE_ZENDESK_INTERNAL'
-      payload: {
-        value: boolean
-      }
-    }
-  | {
-      type: 'CHANGE_USE_VALIDATE'
       payload: {
         value: boolean
       }
@@ -302,7 +296,11 @@ type InputSettingsActions =
   | {
       type: 'SET_FIELD_SETTINGS'
       payload: {
-        property: 'isLarge' | 'fetchBankAccountFromMyPages'
+        property:
+          | 'isLarge'
+          | 'fetchBankAccountFromMyPages'
+          | 'isSingleColumn'
+          | 'isReadonly'
         value: boolean
         update: (updatedActiveItem?: ActiveItem) => void
       }
@@ -358,6 +356,10 @@ type InputSettingsActions =
   | {
       type: 'SET_LIST_ITEMS'
       payload: { listItems: FormSystemListItem[] }
+    }
+  | {
+      type: 'CLEAR_FIELD_POPULATION'
+      payload: { update: (updatedActiveItem?: ActiveItem) => void }
     }
   | {
       type: 'SET_LIST_TYPE'
@@ -1131,18 +1133,28 @@ export const controlReducer = (
     }
     case 'CHANGE_SUBMISSION_URL': {
       const nextUrl = action.payload.value
-      const useValidate = action.payload.useValidate
-      const nextUseValidate =
-        useValidate !== undefined ? useValidate : form.useValidate
+      const switchingToZendesk =
+        nextUrl === 'zendesk' && form.submissionServiceUrl !== 'zendesk'
 
       // Only force these flags when switching to Zendesk
       const nextFields =
         nextUrl === 'zendesk'
           ? (fields ?? []).map((field) => {
               if (!field) return field
-              if (field.fieldType !== 'APPLICANT') return field
+              const updatedField =
+                switchingToZendesk && field.fieldSettings
+                  ? {
+                      ...field,
+                      fieldSettings: omit(field.fieldSettings, [
+                        'shouldPopulate',
+                        'inputFieldIds',
+                        'isReadonly',
+                      ]),
+                    }
+                  : field
+              if (field.fieldType !== 'APPLICANT') return updatedField
 
-              const fs = field.fieldSettings as
+              const fs = updatedField.fieldSettings as
                 | Record<string, unknown>
                 | null
                 | undefined
@@ -1150,35 +1162,53 @@ export const controlReducer = (
               // “has keys then set both to true” => require both to be present (not null/undefined)
               const hasPhone = fs?.['isPhoneRequired'] != null
               const hasEmail = fs?.['isEmailRequired'] != null
-              if (!hasPhone || !hasEmail) return field
+              if (!hasPhone || !hasEmail) return updatedField
 
               return {
-                ...field,
+                ...updatedField,
                 fieldSettings: {
-                  ...(field.fieldSettings ?? {}),
+                  ...(updatedField.fieldSettings ?? {}),
                   isEmailRequired: true,
                 },
               }
             })
           : fields
-      const nextScreens =
-        form.useValidate === true && nextUseValidate === false
-          ? screens?.map((screen) =>
-              screen ? { ...screen, shouldValidate: false } : screen,
-            )
-          : screens
+      const nextScreens = switchingToZendesk
+        ? screens?.map((screen) =>
+            screen
+              ? { ...screen, shouldValidate: false, inputFieldIds: [] }
+              : screen,
+          )
+        : screens
 
       const updatedState = {
         ...state,
+        activeItem:
+          activeItem.type === 'Field' && nextFields !== fields
+            ? {
+                ...activeItem,
+                data:
+                  nextFields?.find(
+                    (field) => field?.id === activeItem.data?.id,
+                  ) ?? activeItem.data,
+              }
+            : activeItem.type === 'Screen' && nextScreens !== screens
+            ? {
+                ...activeItem,
+                data:
+                  nextScreens?.find(
+                    (screen) => screen?.id === activeItem.data?.id,
+                  ) ?? activeItem.data,
+              }
+            : activeItem,
         form: {
           ...form,
           submissionServiceUrl: nextUrl,
           fields: nextFields,
           screens: nextScreens,
-          useValidate: nextUseValidate,
-          validateEligibility: nextUseValidate
-            ? form.validateEligibility
-            : false,
+          validateEligibility: switchingToZendesk
+            ? false
+            : form.validateEligibility,
         },
       }
       return updatedState
@@ -1203,27 +1233,6 @@ export const controlReducer = (
         form: {
           ...form,
           zendeskInternal: action.payload.value,
-        },
-      }
-      return updatedState
-    }
-    case 'CHANGE_USE_VALIDATE': {
-      const nextScreens =
-        form.useValidate === true && action.payload.value === false
-          ? screens?.map((screen) =>
-              screen ? { ...screen, shouldValidate: false } : screen,
-            )
-          : screens
-
-      const updatedState = {
-        ...state,
-        form: {
-          ...form,
-          screens: nextScreens,
-          useValidate: action.payload.value,
-          validateEligibility: action.payload.value
-            ? form.validateEligibility
-            : false,
         },
       }
       return updatedState
@@ -1574,6 +1583,10 @@ export const controlReducer = (
     case 'SET_ANY_FIELD_SETTING': {
       const field = activeItem.data as FormSystemField
       const { property, value, update } = action.payload
+      const fieldSettings = { ...field.fieldSettings, [property]: value }
+      if (property === 'shouldPopulate' && value === false) {
+        delete fieldSettings.isReadonly
+      }
       const newField = {
         ...field,
         isPartOfMultiset:
@@ -1582,10 +1595,7 @@ export const controlReducer = (
           value === FamilyTypes.CHILD
             ? false
             : field.isPartOfMultiset,
-        fieldSettings: {
-          ...field.fieldSettings,
-          [property]: value,
-        },
+        fieldSettings,
       }
       if (update) {
         update({ type: 'Field', data: newField })
@@ -1810,6 +1820,26 @@ export const controlReducer = (
         form: {
           ...form,
           fields: fields?.map((i) => (i?.id === field.id ? newField : i)),
+        },
+      }
+    }
+    case 'CLEAR_FIELD_POPULATION': {
+      const field = activeItem.data as FormSystemField
+      const fieldSettings: FormSystemFieldSettings = {
+        ...field.fieldSettings,
+        shouldPopulate: false,
+        inputFieldIds: [],
+      }
+      delete fieldSettings.isReadonly
+      const newField = { ...field, fieldSettings }
+      const updatedActiveItem: ActiveItem = { type: 'Field', data: newField }
+      action.payload.update(updatedActiveItem)
+      return {
+        ...state,
+        activeItem: updatedActiveItem,
+        form: {
+          ...form,
+          fields: fields?.map((f) => (f?.id === field.id ? newField : f)),
         },
       }
     }

@@ -54,6 +54,105 @@ it('updates screen request connections without changing dependencies or the prev
   expect(screen.inputFieldIds).toEqual(['old-field'])
 })
 
+describe('CHANGE_SUBMISSION_URL', () => {
+  const setup = () => {
+    const state = createState()
+    const field: FormSystemField = {
+      id: 'field',
+      name: { is: 'Field' },
+      screenId: 'screen',
+      fieldType: FieldTypesEnum.RADIO_BUTTONS,
+      isRequired: false,
+      isPartOfMultiset: false,
+      fieldSettings: {
+        shouldPopulate: true,
+        inputFieldIds: ['input'],
+        isReadonly: true,
+        isSingleColumn: true,
+      },
+    }
+    const applicant: FormSystemField = {
+      ...field,
+      id: 'applicant',
+      fieldType: FieldTypesEnum.APPLICANT,
+      fieldSettings: {
+        shouldPopulate: false,
+        inputFieldIds: [],
+        isPhoneRequired: false,
+        isEmailRequired: false,
+        applicantType: 'INDIVIDUAL',
+      },
+    }
+    const screen: FormSystemScreen = {
+      id: 'screen',
+      sectionId: 'section',
+      shouldValidate: true,
+      inputFieldIds: ['input'],
+    }
+    state.form.submissionServiceUrl = 'external'
+    state.form.validateEligibility = true
+    state.form.fields = [
+      field,
+      applicant,
+      { ...field, id: 'no-settings', fieldSettings: null },
+    ]
+    state.form.screens = [screen]
+    return { state, field, applicant, screen }
+  }
+
+  it.each(['Field', 'Screen'] as const)(
+    'removes population settings and connections from the form and active %s without mutating saved data',
+    (type) => {
+      const { state, field, applicant, screen } = setup()
+      state.activeItem = { type, data: type === 'Field' ? field : screen }
+      const result = controlReducer(state, {
+        type: 'CHANGE_SUBMISSION_URL',
+        payload: { value: 'zendesk' },
+      })
+
+      expect(result.form.screens?.[0]).toMatchObject({
+        inputFieldIds: [],
+        shouldValidate: false,
+      })
+      expect(result.form.fields?.[0]?.fieldSettings).toEqual({
+        isSingleColumn: true,
+      })
+      expect(result.form.fields?.[1]?.fieldSettings).toEqual({
+        isPhoneRequired: false,
+        isEmailRequired: true,
+        applicantType: 'INDIVIDUAL',
+      })
+      expect(result.form.fields?.[2]?.fieldSettings).toBeNull()
+      expect(result.activeItem.data).toBe(
+        type === 'Field' ? result.form.fields?.[0] : result.form.screens?.[0],
+      )
+      expect(result.form.validateEligibility).toBe(false)
+      expect(field.fieldSettings?.shouldPopulate).toBe(true)
+      expect(field.fieldSettings?.inputFieldIds).toEqual(['input'])
+      expect(applicant.fieldSettings?.isEmailRequired).toBe(false)
+      expect(screen.inputFieldIds).toEqual(['input'])
+      expect(screen.shouldValidate).toBe(true)
+
+      const switchedBack = controlReducer(result, {
+        type: 'CHANGE_SUBMISSION_URL',
+        payload: { value: 'external' },
+      })
+      expect(switchedBack.form.fields).toBe(result.form.fields)
+      expect(switchedBack.form.screens).toBe(result.form.screens)
+    },
+  )
+
+  it('preserves connections when switching between non-Zendesk services', () => {
+    const { state } = setup()
+    const result = controlReducer(state, {
+      type: 'CHANGE_SUBMISSION_URL',
+      payload: { value: 'other-service' },
+    })
+    expect(result.form.fields).toBe(state.form.fields)
+    expect(result.form.screens).toBe(state.form.screens)
+  })
+})
+
 describe('CHANGE_FIELD_TEXT', () => {
   const field: FormSystemField = {
     id: 'field',
@@ -217,6 +316,35 @@ describe('CHANGE_FIELD_TYPE', () => {
       expect(update).toHaveBeenCalledWith(result.activeItem)
     },
   )
+})
+
+it('clears read-only when Populate is disabled and does not restore it', () => {
+  const state = createState()
+  const field: FormSystemField = {
+    id: 'email',
+    fieldType: FieldTypesEnum.EMAIL,
+    fieldSettings: { shouldPopulate: true, isReadonly: true },
+  }
+  state.activeItem = { type: 'Field', data: field }
+  state.form.fields = [field]
+  const update = jest.fn()
+
+  const disabled = controlReducer(state, {
+    type: 'SET_ANY_FIELD_SETTING',
+    payload: { property: 'shouldPopulate', value: false, update },
+  })
+  expect(disabled.form.fields?.[0]?.fieldSettings).toEqual({
+    shouldPopulate: false,
+  })
+  expect(update).toHaveBeenCalledWith(disabled.activeItem)
+
+  const enabled = controlReducer(disabled, {
+    type: 'SET_ANY_FIELD_SETTING',
+    payload: { property: 'shouldPopulate', value: true, update },
+  })
+  expect(enabled.form.fields?.[0]?.fieldSettings).toEqual({
+    shouldPopulate: true,
+  })
 })
 
 describe('child multiset membership', () => {

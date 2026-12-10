@@ -5,9 +5,11 @@ import {
   FieldTypesEnum,
   getHiddenMultisetFieldIds,
   getEarlierScreens,
+  getApplicationValueDisplayMetadata,
   isApplicantDependencyParent,
   isDependencyTargetVisible,
   SectionTypes,
+  supportsMultisetPopulation,
 } from '@island.is/form-system/shared'
 import type { Locale } from '@island.is/shared/types'
 import { Injectable } from '@nestjs/common'
@@ -67,6 +69,7 @@ export class ApplicationMapper {
       additionalPremises: form.sectionInfo?.additionalPremises ?? [],
     }
 
+    const supportsValidation = form.submissionServiceUrl !== 'zendesk'
     const applicationDto: ApplicationDto = {
       id: application.id,
       nationalId: application.nationalId,
@@ -82,7 +85,6 @@ export class ApplicationMapper {
       draftFinishedSteps: application.draftFinishedSteps,
       draftTotalSteps: application.draftTotalSteps,
       zendeskInternal: form.zendeskInternal,
-      useValidate: form.useValidate,
       submissionServiceUrl: form.submissionServiceUrl,
       allowProceedOnValidationFail: form.allowProceedOnValidationFail,
       hasPayment: form.hasPayment,
@@ -140,7 +142,7 @@ export class ApplicationMapper {
               displayOrder: screen.displayOrder,
               multiMax: screen.multiMax,
               isMulti: screen.isMulti,
-              shouldValidate: form.useValidate && screen.shouldValidate,
+              shouldValidate: supportsValidation && screen.shouldValidate,
               inputFieldIds: screen.inputFieldIds,
               screenError: {
                 hasError: false,
@@ -161,7 +163,14 @@ export class ApplicationMapper {
                   isPartOfMultiset: field.isPartOfMultiset,
                   fieldType: field.fieldType,
                   isRequired: field.isRequired,
-                  fieldSettings: field.fieldSettings,
+                  fieldSettings:
+                    field.fieldSettings?.shouldPopulate &&
+                    (form.submissionServiceUrl === 'zendesk' ||
+                      (screen.isMulti &&
+                        field.isPartOfMultiset &&
+                        !supportsMultisetPopulation(field)))
+                      ? { ...field.fieldSettings, shouldPopulate: false }
+                      : field.fieldSettings,
                   isHidden:
                     hideScreenChildren || this.isHidden(field.id, dependencies),
                   list: field.list?.map((list) => {
@@ -316,7 +325,10 @@ export class ApplicationMapper {
     const sections = application.sections ?? []
     const visibleScreenIds = new Set(
       sections
-        .filter((section) => !section.isHidden)
+        .filter(
+          (section) =>
+            !section.isHidden && section.sectionType !== SectionTypes.PARTIES,
+        )
         .flatMap((section) => section.screens ?? [])
         .filter((screen) => !screen.isHidden)
         .map((screen) => screen.id),
@@ -375,6 +387,18 @@ export class ApplicationMapper {
       const jsonValue = new ApplicationJsonValueDto()
       jsonValue.order = value.order
       jsonValue.json = value.json ?? {}
+      if (
+        field.fieldType === FieldTypesEnum.CHECKBOX ||
+        field.fieldType === FieldTypesEnum.FILE
+      ) {
+        const displayMetadata = getApplicationValueDisplayMetadata(
+          field.fieldType,
+          value.displayMetadata,
+        )
+        if (displayMetadata) jsonValue.displayMetadata = displayMetadata
+      } else if (value.displayMetadata != null) {
+        jsonValue.displayMetadata = value.displayMetadata
+      }
       return jsonValue
     })
 

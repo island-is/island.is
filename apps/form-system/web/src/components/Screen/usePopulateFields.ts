@@ -7,10 +7,17 @@ import {
   ApplicationStatus,
   FieldTypesEnum,
   getHiddenMultisetFieldIds,
+  hasCurrencyValue,
+  hasEmailValue,
+  hasPhoneNumberValue,
+  hasNumberValue,
   hasNationalIdValue,
   hasRealEstateValue,
+  hasVehicleValue,
   isRealEstateField,
+  isVehicleField,
   NotificationCommands,
+  supportsMultisetPopulation,
   supportsPopulation,
   usesTransientPopulationOptions,
 } from '@island.is/form-system/shared'
@@ -24,9 +31,17 @@ import { useApplicationContext } from '../../context/ApplicationProvider'
 type Status = 'loading' | 'done' | 'failed'
 
 function getRefreshableValueCheck(field: FormSystemField) {
+  if (field.fieldType === FieldTypesEnum.EMAIL) return hasEmailValue
+  if (field.fieldType === FieldTypesEnum.PHONE_NUMBER)
+    return hasPhoneNumberValue
+  if (field.fieldType === FieldTypesEnum.NUMBERBOX) return hasNumberValue
+  if (field.fieldType === FieldTypesEnum.ISK_NUMBERBOX) return hasCurrencyValue
   if (field.fieldType === FieldTypesEnum.NATIONAL_ID) return hasNationalIdValue
   if (isRealEstateField(field) && !usesTransientPopulationOptions(field)) {
     return hasRealEstateValue
+  }
+  if (isVehicleField(field) && !usesTransientPopulationOptions(field)) {
+    return hasVehicleValue
   }
 }
 
@@ -55,7 +70,8 @@ export function usePopulateFields(fields: FormSystemField[]) {
           application.status === ApplicationStatus.DRAFT &&
           application.submissionServiceUrl?.trim() &&
           application.submissionServiceUrl !== 'zendesk' &&
-          !(isMulti && field.isPartOfMultiset) &&
+          (!(isMulti && field.isPartOfMultiset) ||
+            supportsMultisetPopulation(field)) &&
           field.fieldSettings?.shouldPopulate &&
           supportsPopulation(field) &&
           (usesTransientPopulationOptions(field)
@@ -77,8 +93,11 @@ export function usePopulateFields(fields: FormSystemField[]) {
 
   const { id, organizationNationalId, slug, isTest } = application
   const populate = useCallback(
-    async (fieldId: string, transientOptions: boolean) => {
+    async (field: FormSystemField) => {
+      const fieldId = field.id
       if (!screenId || attempts.current.get(fieldId) === 'loading') return
+      const transientOptions = usesTransientPopulationOptions(field)
+      const optionsOnly = isMulti && field.isPartOfMultiset
       const requestGeneration = requestGenerations.current.get(fieldId) ?? 0
       const isCurrentRequest = () =>
         (requestGenerations.current.get(fieldId) ?? 0) === requestGeneration
@@ -128,7 +147,9 @@ export function usePopulateFields(fields: FormSystemField[]) {
           payload: {
             id: fieldId,
             screenId,
-            values: removeTypename(updatedField.values ?? []),
+            ...(!optionsOnly && {
+              values: removeTypename(updatedField.values ?? []),
+            }),
             ...(transientOptions && {
               options: removeTypename(response.populationOptions),
             }),
@@ -146,7 +167,16 @@ export function usePopulateFields(fields: FormSystemField[]) {
         }
       }
     },
-    [screenId, dispatch, notify, id, organizationNationalId, slug, isTest],
+    [
+      screenId,
+      isMulti,
+      dispatch,
+      notify,
+      id,
+      organizationNationalId,
+      slug,
+      isTest,
+    ],
   )
 
   useEffect(() => {
@@ -255,7 +285,7 @@ export function usePopulateFields(fields: FormSystemField[]) {
         }
       }
       if (shouldPopulate(field) && !attempts.current.has(field.id)) {
-        void populate(field.id, usesTransientPopulationOptions(field))
+        void populate(field)
       }
     }
   }, [fields, populate, screenId, shouldPopulate])

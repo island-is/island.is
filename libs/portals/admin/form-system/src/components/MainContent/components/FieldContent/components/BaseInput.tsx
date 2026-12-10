@@ -1,8 +1,11 @@
 import { FormSystemField } from '@island.is/api/schema'
 import { FamilyTypes, FieldTypesEnum } from '@island.is/form-system/enums'
+import {
+  supportsMultisetPopulation,
+  supportsPopulation,
+} from '@island.is/form-system/shared'
 import { m } from '@island.is/form-system/ui'
 import {
-  Accordion,
   AccordionItem,
   Bullet,
   BulletList,
@@ -24,6 +27,7 @@ import { SingleValue } from 'react-select'
 import { ControlContext } from '../../../../../context/ControlContext'
 import { NavbarSelectStatus } from '../../../../../lib/utils/interfaces'
 import { FieldTextInput } from './FieldTextInput'
+import { SettingsAccordion } from '../../SettingsAccordion'
 
 export const BaseInput = () => {
   const {
@@ -47,6 +51,13 @@ export const BaseInput = () => {
   const { formatMessage } = useIntl()
   const screen = control.form.screens?.find(
     (s) => s && s.id === currentItem.screenId,
+  )
+  const populationBlocksMultiset = Boolean(
+    form.submissionServiceUrl !== 'zendesk' &&
+      supportsPopulation(currentItem) &&
+      !supportsMultisetPopulation(currentItem) &&
+      currentItem.fieldSettings?.shouldPopulate &&
+      !currentItem.isPartOfMultiset,
   )
 
   const hasAssetLookupPermission = fieldTypes?.some(
@@ -208,7 +219,7 @@ export const BaseInput = () => {
               <Checkbox
                 label={formatMessage(m.isPartOfMulti)}
                 checked={currentItem.isPartOfMultiset ?? false}
-                disabled={isReadOnly}
+                disabled={isReadOnly || populationBlocksMultiset}
                 onChange={() =>
                   controlDispatch({
                     type: 'CHANGE_IS_PART_OF_MULTI',
@@ -218,6 +229,12 @@ export const BaseInput = () => {
                   })
                 }
               />
+              {populationBlocksMultiset && (
+                <Text variant="small" marginTop={1}>
+                  Ekki er hægt að nota Populate fyrir reiti í fjölmengi. Slökktu
+                  á Populate til að virkja þennan valkost.
+                </Text>
+              )}
             </Column>
           </Row>
         )}
@@ -268,7 +285,7 @@ export const BaseInput = () => {
       )}
       {currentItem.fieldType === FieldTypesEnum.DATE_PICKER && (
         <Stack space={2}>
-          <Accordion dividerOnBottom={false}>
+          <SettingsAccordion singleExpand>
             <AccordionItem
               key={currentItem.id}
               id={`date-settings-${currentItem.id}`}
@@ -322,7 +339,7 @@ export const BaseInput = () => {
                 </Column>
               </Row>
             </AccordionItem>
-          </Accordion>
+          </SettingsAccordion>
           <Row>
             {(['minDate', 'maxDate'] as const).map((property) => (
               <Column key={property} span={['10/10', '5/10']}>

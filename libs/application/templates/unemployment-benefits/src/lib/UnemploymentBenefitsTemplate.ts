@@ -20,9 +20,10 @@ import {
   EphemeralStateLifeCycle,
   coreHistoryMessages,
 } from '@island.is/application/core'
-import { application as applicationMessages } from './messages'
+import { application as applicationMessages, sameMonth } from './messages'
 import { UnemploymentApi, UserProfileApi } from '../dataProviders'
 import { ApiActions } from '../shared/constants'
+import { isSameMonthApplicant } from '../shared/sameMonth'
 
 const UnemploymentBenefitsTemplate: ApplicationTemplate<
   ApplicationContext,
@@ -80,9 +81,117 @@ const UnemploymentBenefitsTemplate: ApplicationTemplate<
           ],
         },
         on: {
-          [DefaultEvents.SUBMIT]: {
-            target: States.DRAFT,
+          [DefaultEvents.SUBMIT]: [
+            {
+              target: States.SAME_MONTH_CHECK,
+              cond: (context) =>
+                isSameMonthApplicant(context.application.externalData),
+            },
+            {
+              target: States.DRAFT,
+            },
+          ],
+        },
+      },
+      [States.SAME_MONTH_CHECK]: {
+        meta: {
+          name: 'Eldri umsókn',
+          progress: 0.2,
+          status: FormModes.DRAFT,
+          lifecycle: EphemeralStateLifeCycle,
+          actionCard: {
+            tag: {
+              label: applicationMessages.actionCardDraft,
+              variant: 'blue',
+            },
+            historyLogs: [
+              {
+                logMessage: sameMonth.confirmed.historyLog,
+                onEvent: DefaultEvents.SUBMIT,
+              },
+            ],
           },
+          roles: [
+            {
+              id: Roles.APPLICANT,
+              formLoader: () =>
+                import('../forms/sameMonthCheckForm').then((module) =>
+                  Promise.resolve(module.SameMonthCheckForm),
+                ),
+              actions: [
+                {
+                  event: 'SUBMIT',
+                  name: sameMonth.check.confirmButton,
+                  type: 'primary',
+                },
+                {
+                  event: 'ABORT',
+                  name: sameMonth.check.cancelButton,
+                  type: 'subtle',
+                },
+              ],
+              read: 'all',
+              write: 'all',
+              delete: true,
+            },
+          ],
+        },
+        on: {
+          [DefaultEvents.SUBMIT]: {
+            target: States.SAME_MONTH_CONFIRMED,
+          },
+          [DefaultEvents.ABORT]: {
+            target: States.SAME_MONTH_CANCELLED,
+          },
+        },
+      },
+      [States.SAME_MONTH_CANCELLED]: {
+        meta: {
+          name: 'Hætt við umsókn',
+          progress: 1,
+          status: FormModes.REJECTED,
+          lifecycle: EphemeralStateLifeCycle,
+          roles: [
+            {
+              id: Roles.APPLICANT,
+              formLoader: () =>
+                import('../forms/sameMonthCancelledForm').then((module) =>
+                  Promise.resolve(module.SameMonthCancelledForm),
+                ),
+              read: 'all',
+              write: { answers: [], externalData: [] },
+              delete: false,
+            },
+          ],
+        },
+      },
+      [States.SAME_MONTH_CONFIRMED]: {
+        meta: {
+          name: 'Eldri umsókn tekin til skoðunar',
+          progress: 1,
+          status: FormModes.COMPLETED,
+          lifecycle: DefaultStateLifeCycle,
+          onEntry: defineTemplateApi({
+            action: ApiActions.sendSameMonthNotification,
+          }),
+          actionCard: {
+            tag: {
+              label: sameMonth.confirmed.actionCardTag,
+              variant: 'mint',
+            },
+          },
+          roles: [
+            {
+              id: Roles.APPLICANT,
+              formLoader: () =>
+                import('../forms/sameMonthConfirmedForm').then((module) =>
+                  Promise.resolve(module.SameMonthConfirmedForm),
+                ),
+              read: 'all',
+              write: { answers: [], externalData: [] },
+              delete: false,
+            },
+          ],
         },
       },
       [States.DRAFT]: {

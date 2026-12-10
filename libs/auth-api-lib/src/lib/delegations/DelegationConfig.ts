@@ -154,7 +154,7 @@ export const DelegationConfig = defineConfig<z.infer<typeof schema>>({
       ),
     confirmationCibaClientId:
       env.optional('DELEGATION_CONFIRMATION_CIBA_CLIENT_ID') ??
-      '@island.is/clients/delegation-confirmation',
+      '@island.is/clients/auth-delegation-service',
     confirmationCibaClientSecret:
       env.optional('DELEGATION_CONFIRMATION_CIBA_CLIENT_SECRET') ?? '',
     confirmationCibaScope:

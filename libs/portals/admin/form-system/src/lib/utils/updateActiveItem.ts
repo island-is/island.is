@@ -7,10 +7,19 @@ import {
 } from '@apollo/client'
 import {
   FormSystemField,
+  FormSystemForm,
   FormSystemScreen,
   FormSystemSection,
 } from '@island.is/api/schema'
 import { ActiveItem } from './interfaces'
+import { UpdateFormResponse } from '@island.is/form-system/shared'
+import omit from 'lodash/omit'
+
+export interface ItemSaveQueue {
+  pending: Map<string, Promise<void>>
+  formSave?: Promise<UpdateFormResponse>
+  submissionServiceUrl: FormSystemForm['submissionServiceUrl']
+}
 
 export const updateActiveItemFn = async (
   activeItem: ActiveItem,
@@ -32,7 +41,7 @@ export const updateActiveItemFn = async (
     DefaultContext,
     ApolloCache<any>
   >,
-  fieldSaveQueue: Map<string, Promise<void>>,
+  saveQueue: ItemSaveQueue,
   currentActiveItem?: ActiveItem,
 ) => {
   const { type } = currentActiveItem ? currentActiveItem : activeItem
@@ -40,14 +49,17 @@ export const updateActiveItemFn = async (
   const [updateScreen] = screenMutation
   const [updateField] = fieldMutation
   const queueSave = async (id: string, save: () => Promise<void>) => {
-    const previousSave = fieldSaveQueue.get(id)
-    const queuedSave = previousSave ? previousSave.then(save, save) : save()
-    fieldSaveQueue.set(id, queuedSave)
+    const previousSave = saveQueue.pending.get(id)
+    const queuedSave =
+      previousSave || saveQueue.formSave
+        ? Promise.allSettled([previousSave, saveQueue.formSave]).then(save)
+        : save()
+    saveQueue.pending.set(id, queuedSave)
     try {
       await queuedSave
     } finally {
-      if (fieldSaveQueue.get(id) === queuedSave) {
-        fieldSaveQueue.delete(id)
+      if (saveQueue.pending.get(id) === queuedSave) {
+        saveQueue.pending.delete(id)
       }
     }
   }
@@ -89,8 +101,13 @@ export const updateActiveItemFn = async (
                 name,
                 multiMax: multiMax ? multiMax : 0,
                 isMulti: isMulti ? isMulti : false,
-                shouldValidate: shouldValidate ? shouldValidate : false,
-                inputFieldIds,
+                shouldValidate:
+                  saveQueue.submissionServiceUrl !== 'zendesk' &&
+                  !!shouldValidate,
+                inputFieldIds:
+                  saveQueue.submissionServiceUrl === 'zendesk'
+                    ? []
+                    : inputFieldIds,
               },
             },
           },
@@ -122,7 +139,14 @@ export const updateActiveItemFn = async (
                 informationText,
                 tooltip,
                 isPartOfMultiset,
-                fieldSettings,
+                fieldSettings:
+                  saveQueue.submissionServiceUrl === 'zendesk' && fieldSettings
+                    ? omit(fieldSettings, [
+                        'shouldPopulate',
+                        'inputFieldIds',
+                        'isReadonly',
+                      ])
+                    : fieldSettings,
                 fieldType,
                 isRequired: isRequired ? isRequired : false,
                 isHidden: isHidden ? isHidden : false,

@@ -570,6 +570,13 @@ export const m = defineMessages({
     defaultMessage: 'Tilbúnir fellilistar',
     description: 'Predetermined lists',
   },
+  clearDropdownPopulationConfirm: {
+    id: 'form.system:clear-dropdown-population-confirm',
+    defaultMessage:
+      'Ef þú velur tilbúinn fellilista verða allar Populate-stillingar reitsins hreinsaðar. Ertu viss um að þú viljir halda áfram?',
+    description:
+      'Selecting a predefined dropdown list clears all Populate settings for this field. Are you sure you want to continue?',
+  },
   max30Days: {
     id: 'form.system:max-30-days',
     defaultMessage: 'Hámark 30 dagar',
@@ -589,6 +596,13 @@ export const m = defineMessages({
     id: 'form.system:choose-list-type',
     defaultMessage: 'Veldu lista',
     description: 'Choose list',
+  },
+  listFromUrlDeprecationWarning: {
+    id: 'form.system:list-from-url-deprecation-warning',
+    defaultMessage:
+      'Valkosturinn „Listi frá slóð“ verður tekinn úr notkun. Notaðu „Sækja gögn þegar skjár opnast (POPULATE)“ í staðinn.',
+    description:
+      'The “List from URL” option will be deprecated. Use the Populate feature instead.',
   },
   overwriteListConfirm: {
     id: 'form.system:overwrite-list-confirm',
@@ -1384,21 +1398,22 @@ export const m = defineMessages({
     description:
       'Mark applications as internal/private in Zendesk. This way, the content of the applications will not be included in communication with the applicant from Zendesk.',
   },
-  useValidate: {
-    id: 'form.system:use-validate',
-    defaultMessage: 'Nota þjónustuna til að yfirfara (e. validate) gögnin',
-    description: 'Use the service to validate the data',
+  switchToZendeskTitle: {
+    id: 'form.system:switch-to-zendesk-title',
+    defaultMessage: 'Skipta yfir í Zendesk?',
+    description: 'Switch to Zendesk confirmation title',
   },
-  disableUseValidateTitle: {
-    id: 'form.system:disable-use-validate-title',
-    defaultMessage: 'Slökkva á yfirferð gagna?',
-    description: 'Disable data validation title',
-  },
-  disableUseValidateMessage: {
-    id: 'form.system:disable-use-validate-message',
+  switchToZendeskMessage: {
+    id: 'form.system:switch-to-zendesk-message',
     defaultMessage:
-      'Ef slökkt er á yfirferð gagna verður yfirferð fjarlægð af öllum skjám í forminu.',
-    description: 'Disable data validation confirmation message',
+      'Ef skipt er yfir í Zendesk tapast allar tengingar fyrir Populate og Validate í forminu. Ekki er hægt að endurheimta þær með því að skipta til baka. Viltu halda áfram?',
+    description:
+      'Warn that switching to Zendesk permanently removes all Populate and Validate connections',
+  },
+  switchToZendeskError: {
+    id: 'form.system:switch-to-zendesk-error',
+    defaultMessage: 'Ekki tókst að skipta yfir í Zendesk. Reyndu aftur.',
+    description: 'Error when switching the submission service to Zendesk fails',
   },
   screenValidate: {
     id: 'form.system:screen-validate',

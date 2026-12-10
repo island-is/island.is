@@ -30,6 +30,7 @@ node dist/apps/services/cms-importer/main.cjs --job <job> [flags]
 | Lyfjastofnun (disabled) | [Instructions, lists and forms](src/app/organizations/lyfjastofnun/README.md), [news](src/app/organizations/lyfjastofnun/jobs/news/README.md) |
 | RSK (disabled)          | [Double taxation treaties](src/app/organizations/rsk/README.md)                                                                               |
 | Contentful maintenance  | [Web sitemap](src/app/web-sitemap/), [CMS cleanup](src/app/cms-cleanup/)                                                                      |
+| My Pages Notion         | [Page list sync to Notion](src/app/my-pages-notion/)                                                                                          |
 
 Lyfjastofnun and RSK imports are disabled pending testing and have no runnable
 CLI routes or Nx targets.

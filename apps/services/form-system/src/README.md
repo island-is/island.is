@@ -86,6 +86,14 @@ even when `NODE_ENV=production`.
 Application JSON fetched via X-Road and the sample JSON downloaded from the
 admin portal both include `formName`, containing the form's Icelandic (`is`)
 and English (`en`) names.
+The downloadable sample uses fictional population data for fields configured
+with POPULATE. Checkbox and file answers include `displayMetadata: { label }` beside
+`json` only when their stored `displayMetadata.label` contains nonblank text in
+at least one language. This export metadata contains only the localized label,
+not sublabels or tooltips. Radio buttons, dropdowns, and asset dropdowns show only
+one selected answer, not the transient option list. Radio and dropdown answer
+labels remain in `json.label`. Zendesk forms and repeated multiset fields do
+not receive population examples.
 
 ## Population and validation inputs
 
@@ -107,10 +115,39 @@ field/value structure. Copies and imports remap stored connections.
 Notification value objects omit properties whose values are null or undefined.
 Values such as zero, false, empty strings, and empty arrays are preserved.
 Stored answers and submission JSON are unchanged.
-Screen input IDs must be UUIDs. Family values without a configured subtype
+Screen input IDs must be UUIDs. When updating a screen, omit `inputFieldIds`
+or pass `null` to preserve connections, or pass `[]` to clear them.
+Family values without a configured subtype
 retain spouse fields, including marital status. Repopulating cleared national-ID
 values removes surplus cleared rows in the same transaction; meaningful saved
 answers are preserved.
+For national ID, email, phone number, and ISK amount fields, enabling Populate
+exposes a read-only checkbox in the admin portal. Both Populate and Read-only
+must be enabled for the input to be read-only in the live form and preview.
+Turning off Populate clears the Read-only setting.
+ASSETS population supports both REAL_ESTATE and VEHICLE. Vehicle items require
+a nonblank `registrationNumber` and may include `model` and localized `color`;
+real-estate items still require `propertyNumber`. Vehicle dropdown options are
+returned transiently, without saving unselected choices as answers. Manual
+vehicle population preserves meaningful saved registration/model/color values,
+while cleared values can be repopulated. Local development mocks use the
+configured asset type.
+ISK_NUMBERBOX population requires an `iskNumber` string using the existing ISK
+format, for example `{ "iskNumber": "125.000" }`. Amounts are nonnegative whole
+kronur with dot-separated thousands; `"0"` is valid. Saved amounts, including
+zero, are preserved. Cleared amounts can be repopulated despite old metadata.
+EMAIL and PHONE_NUMBER population require `email` and `phoneNumber` strings
+matching the existing input formats, for example `{ "email": "demo@example.com" }`
+and `{ "phoneNumber": "+3545812345" }`. NUMBERBOX requires a finite JSON
+`number`, for example `{ "number": 125 }`; zero, negative numbers, and decimal
+numbers are accepted. Numeric strings are rejected. Saved answers, including
+numeric zero, are preserved; cleared answers can be repopulated despite old
+metadata. Normal field validation still applies to populated answers.
+RADIO_BUTTONS population returns transient options with unique, nonblank
+`value.value` identifiers and optional localized `value.label` or
+`displayMetadata.label`. At most one item may have `isSelected: true`.
+Saved selections are preserved; the default is applied only when unanswered.
+Unselected options are never persisted as answers. Empty option lists are valid.
 
 Local runs (`name` unset or `local`) print outgoing POPULATE and VALIDATE
 notification payloads, including selected input values, to the server console.
@@ -121,12 +158,20 @@ commands and named deployed environments do not log request payloads.
 
 ## Application PDFs
 
+Pages have no decorative blue line along the top edge.
 Application PDFs display the organization's stored `logo.is` in the top-right
 header on the first page only, regardless of the PDF language. Content starts below the
 header and footer positions are unchanged. Logos are loaded from Contentful as
 PNG images; organizations without an Icelandic logo produce PDFs without one.
 Logo download failures are logged and do not block user or X-Road PDF downloads.
 Children are displayed without numbering, with a blank line between each child.
+Information text above ordinary fields has tighter spacing beneath it;
+MESSAGE body spacing is unchanged.
+MESSAGE fields with `fieldSettings.hasLink` enabled display a clickable link
+below their body using the localized `buttonText` label and configured `url`.
+URLs use the same HTTPS formatting as the screen button. Link text is included
+in pagination measurements. Missing URLs or labels are logged and the link
+is omitted without removing the message.
 
 ## Multiset output
 

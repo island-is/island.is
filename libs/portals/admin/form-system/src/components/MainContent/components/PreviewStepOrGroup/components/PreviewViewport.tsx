@@ -23,14 +23,46 @@ export const PreviewViewport = ({ children, mobile, title, lang }: Props) => {
     frameDocument.body.className = source.body.className
     frameDocument.body.style.margin = '0'
     let styleNodes: Node[] = []
+    let runtimeStyles: (() => void)[] = []
+    let animationFrame: number | undefined
+
+    // Production Emotion appends CSSOM rules without mutating the style tag.
+    const syncRuntimeStyles = () => {
+      runtimeStyles.forEach((sync) => sync())
+      animationFrame = runtimeStyles.length
+        ? requestAnimationFrame(syncRuntimeStyles)
+        : undefined
+    }
 
     const syncStyles = () => {
+      if (animationFrame !== undefined) cancelAnimationFrame(animationFrame)
       styleNodes.forEach((node) => node.parentNode?.removeChild(node))
+      runtimeStyles = []
       styleNodes = Array.from(
         source.head.querySelectorAll('style, link[rel="stylesheet"]'),
-        (node) => node.cloneNode(true),
+        (node) => {
+          const clone = node.cloneNode(true)
+          if (
+            node instanceof HTMLStyleElement &&
+            node.hasAttribute('data-emotion') &&
+            !node.textContent
+          ) {
+            let ruleCount = 0
+            runtimeStyles.push(() => {
+              const rules = node.sheet?.cssRules
+              const nextCount = rules?.length ?? 0
+              if (nextCount === ruleCount) return
+              ruleCount = nextCount
+              clone.textContent = rules
+                ? Array.from(rules, (rule) => rule.cssText).join('\n')
+                : ''
+            })
+          }
+          return clone
+        },
       )
       frameDocument.head.append(...styleNodes)
+      syncRuntimeStyles()
     }
 
     syncStyles()
@@ -44,6 +76,7 @@ export const PreviewViewport = ({ children, mobile, title, lang }: Props) => {
 
     return () => {
       observer.disconnect()
+      if (animationFrame !== undefined) cancelAnimationFrame(animationFrame)
       styleNodes.forEach((node) => node.parentNode?.removeChild(node))
       base.remove()
     }
