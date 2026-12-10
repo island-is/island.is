@@ -5,6 +5,8 @@ import { useDebounce } from 'react-use'
 import {
   ActionCard,
   Box,
+  GridColumn,
+  GridRow,
   Input,
   Stack,
   Text,
@@ -83,38 +85,41 @@ export const EstatesOverview = () => {
         ],
       }}
     >
-      <Box
-        marginBottom={3}
-        display="flex"
-        alignItems="flexEnd"
-        justifyContent="spaceBetween"
-      >
-        <Input
-          icon={{ name: 'search' }}
-          backgroundColor="blue"
-          size="xs"
-          label={formatMessage(m.searchLabel)}
-          placeholder={formatMessage(em.searchPlaceholder)}
-          value={search}
-          onChange={(e) => {
-            searchTouched.current = true
-            setSearch(e.target.value)
-          }}
-          name="estates-search"
-        />
-        <ToggleSwitchCheckbox
-          className={styles.toggleSwitch}
-          label={
-            <Text as="span" variant="medium">
-              {formatMessage(em.showFinished)}
-            </Text>
-          }
-          checked={showFinished}
-          onChange={(checked) => {
-            setShowFinished(checked)
-            announceCount(filterEstates(checked).length)
-          }}
-        />
+      <Box marginBottom={3}>
+        <GridRow alignItems="flexEnd" rowGap={2}>
+          <GridColumn span={['12/12', '6/12', '6/12', '6/12', '4/12']}>
+            <Input
+              icon={{ name: 'search' }}
+              backgroundColor="blue"
+              size="xs"
+              label={formatMessage(m.searchLabel)}
+              placeholder={formatMessage(em.searchPlaceholder)}
+              value={search}
+              onChange={(e) => {
+                searchTouched.current = true
+                setSearch(e.target.value)
+              }}
+              name="estates-search"
+            />
+          </GridColumn>
+          <GridColumn span={['12/12', '6/12', '6/12', '6/12', '8/12']}>
+            <Box display="flex" justifyContent={['flexStart', 'flexEnd']}>
+              <ToggleSwitchCheckbox
+                className={styles.toggleSwitch}
+                label={
+                  <Text as="span" variant="medium">
+                    {formatMessage(em.showFinished)}
+                  </Text>
+                }
+                checked={showFinished}
+                onChange={(checked) => {
+                  setShowFinished(checked)
+                  announceCount(filterEstates(checked).length)
+                }}
+              />
+            </Box>
+          </GridColumn>
+        </GridRow>
       </Box>
       <VisuallyHidden>
         <span role="status">{announcement}</span>
