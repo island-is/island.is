@@ -3,7 +3,14 @@ import type {
   WageGapPooledFitDto,
 } from '@island.is/clients/directorate-of-equality'
 
-export type WageGapCounts = { male: number; female: number; excluded: number }
+// `neutral` (calculation v5) is the full kynsegin headcount: they are not part
+// of the men vs women gap. Absent on v4, which counted them in `female`.
+export type WageGapCounts = {
+  male: number
+  female: number
+  neutral?: number
+  excluded: number
+}
 
 /**
  * Why an empty outlier list is not one case: the selection walk declines a

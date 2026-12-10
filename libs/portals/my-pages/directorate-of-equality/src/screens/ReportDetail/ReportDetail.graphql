@@ -27,6 +27,26 @@ query DirectorateOfEqualityReport($input: DirectorateOfEqualityDetailInput!) {
     meanHourlyWage {
       male
       female
+      neutral
+      neutralCount
+    }
+    neutralComparison {
+      available
+      blockers
+      rawGap {
+        percent
+        direction
+      }
+      adjustedGap {
+        percent
+        direction
+      }
+      counts {
+        male
+        neutral
+        excluded
+      }
+      headcount
     }
     distribution {
       points {
@@ -34,8 +54,10 @@ query DirectorateOfEqualityReport($input: DirectorateOfEqualityDetailInput!) {
         wage
         gender
         marked
+        markedWithNeutral
       }
       markedKind
+      markedKindWithNeutral
       expectedLine {
         score
         wage

@@ -9,11 +9,15 @@ import {
   ApplicationReportListItemDto,
   CompanyReportDto,
   PartnerClientKeyDto,
+  NeutralComparisonBlockerEnum,
+  NeutralComparisonDto,
+  NeutralGapDirectionEnum,
   PartnerProviderDto,
   PayDispersionDto,
   ReportEmployeeOutlierDto,
   ReportStatusEnum,
   ReportTypeEnum,
+  SalaryChartPointDto,
   SalaryDataBasisEnum,
   WageGapDecompositionDto,
   WageGapPooledFitDto,
@@ -29,6 +33,8 @@ import {
   DirectorateOfEqualityGapDirection,
   DirectorateOfEqualityGender,
   DirectorateOfEqualityMarkedKind,
+  DirectorateOfEqualityNeutralComparisonBlocker,
+  DirectorateOfEqualityNeutralGapDirection,
   DirectorateOfEqualitySalaryDataBasis,
   DirectorateOfEqualitySubmissionChannel,
   DirectorateOfEqualitySubmissionStatus,
@@ -38,6 +44,7 @@ import { EqualityPlan } from './models/equalityPlan.model'
 import { Gap } from './models/gap.model'
 import { ImprovementAction } from './models/improvementAction.model'
 import { MeanHourlyWage } from './models/meanHourlyWage.model'
+import { NeutralComparison, NeutralGap } from './models/neutralComparison.model'
 import { ReportWithContext } from './models/report.model'
 import { ReportCompany } from './models/reportCompany.model'
 import { ServiceProvider } from './models/serviceProvider.model'
@@ -206,15 +213,168 @@ export const mapRawGap = (d: WageGapDecompositionDto): Gap | undefined =>
 
 export const mapMeanHourlyWage = (
   d: WageGapDecompositionDto,
+  neutralComparison?: NeutralComparisonDto | null,
 ): MeanHourlyWage => ({
   male: d.meanHourlyWageMale ?? undefined,
   female: d.meanHourlyWageFemale ?? undefined,
+  ...(neutralComparison
+    ? {
+        neutral: neutralComparison.meanHourlyWageNeutral ?? undefined,
+        neutralCount: neutralComparison.counts.neutral,
+      }
+    : {}),
 })
+
+const mapNeutralDirection = (
+  direction?: NeutralGapDirectionEnum | null,
+): DirectorateOfEqualityNeutralGapDirection =>
+  direction === NeutralGapDirectionEnum.NEUTRAL
+    ? DirectorateOfEqualityNeutralGapDirection.NEUTRAL
+    : direction === NeutralGapDirectionEnum.MALE
+    ? DirectorateOfEqualityNeutralGapDirection.MALE
+    : DirectorateOfEqualityNeutralGapDirection.NONE
+
+const mapNeutralGap = (
+  percent?: number | null,
+  direction?: NeutralGapDirectionEnum | null,
+): NeutralGap | undefined =>
+  percent != null
+    ? { percent, direction: mapNeutralDirection(direction) }
+    : undefined
+
+const mapNeutralBlocker = (
+  blocker: NeutralComparisonBlockerEnum,
+): DirectorateOfEqualityNeutralComparisonBlocker =>
+  blocker === NeutralComparisonBlockerEnum.EMPTY_MALE_COHORT
+    ? DirectorateOfEqualityNeutralComparisonBlocker.EMPTY_MALE_COHORT
+    : DirectorateOfEqualityNeutralComparisonBlocker.EMPTY_NEUTRAL_COHORT
+
+export const mapNeutralComparison = (
+  neutralComparison: NeutralComparisonDto | null | undefined,
+  d?: WageGapDecompositionDto,
+): NeutralComparison | undefined =>
+  neutralComparison
+    ? {
+        available: neutralComparison.available,
+        blockers: neutralComparison.blockers.map(mapNeutralBlocker),
+        rawGap: mapNeutralGap(
+          neutralComparison.rawGapPercent,
+          neutralComparison.rawGapDirection,
+        ),
+        adjustedGap: mapNeutralGap(
+          neutralComparison.oskyrtPercent,
+          neutralComparison.oskyrtDirection,
+        ),
+        counts: neutralComparison.counts,
+        headcount: d?.counts.neutral ?? undefined,
+      }
+    : undefined
+
+type DistributionSource = {
+  chartPoints?: SalaryChartPointDto[] | null
+  neutralComparison?: NeutralComparisonDto | null
+  payDispersionWithoutNeutral?: PayDispersionDto | null
+}
+
+type MarkedKind = DirectorateOfEqualityMarkedKind | undefined
+
+// v5: marks for one view. The minimum set is the same in both views, the
+// ábendingar come from the view's own dispersion and also apply when the
+// binding gap cannot be computed.
+const markedKindForView = (
+  d: WageGapDecompositionDto,
+  dispersion: PayDispersionDto,
+): MarkedKind =>
+  d.oskyrtWithinBenchmark === false
+    ? DirectorateOfEqualityMarkedKind.MINIMUM_SET
+    : dispersion.available && dispersion.population === 'ALL_EMPLOYEES'
+    ? DirectorateOfEqualityMarkedKind.PAY_DISPERSION
+    : undefined
 
 export const mapDistribution = (
   d: WageGapDecompositionDto,
   payDispersion: PayDispersionDto,
+  source: DistributionSource = {},
 ): Distribution | undefined => {
+  const { chartPoints } = source
+  const fit = d.pooledFit
+  const hasFit = isIdentifiableFit(fit)
+  const predict = (score: number) =>
+    hasFit ? Math.exp(fit.intercept + fit.slope * score) : 0
+  const curve = (scores: number[]) => {
+    if (!hasFit || scores.length === 0) {
+      return {
+        expectedLine: [],
+        increasePer100PointsPercent: undefined,
+        expectedWageAtMeanScore: undefined,
+      }
+    }
+    const from = Math.min(...scores)
+    const to = Math.max(...scores)
+    return {
+      expectedLine: Array.from({ length: CURVE_SAMPLES + 1 }, (_, i) => {
+        const score = from + ((to - from) * i) / CURVE_SAMPLES
+        return { score, wage: predict(score) }
+      }),
+      increasePer100PointsPercent: (Math.exp(fit.slope * 100) - 1) * 100,
+      expectedWageAtMeanScore:
+        fit.xMean != null ? predict(fit.xMean) : undefined,
+    }
+  }
+
+  if (chartPoints != null) {
+    if (chartPoints.length === 0) return undefined
+
+    const minimumSet = new Set(
+      d.employees
+        .filter((employee) => employee.inMinimumSet)
+        .map((employee) => employee.ordinal),
+    )
+    const dispersionOrdinals = (dispersion: PayDispersionDto) =>
+      new Set(dispersion.employees.map((e) => e.employeeOrdinal))
+    const withoutNeutral = source.payDispersionWithoutNeutral ?? payDispersion
+    const kind = markedKindForView(d, withoutNeutral)
+    const kindWithNeutral = markedKindForView(d, payDispersion)
+    const ordinals = dispersionOrdinals(withoutNeutral)
+    const ordinalsWithNeutral = dispersionOrdinals(payDispersion)
+    const isMarked = (
+      markedKind: MarkedKind,
+      ordinal: number,
+      dispersion: Set<number>,
+    ) =>
+      markedKind === DirectorateOfEqualityMarkedKind.MINIMUM_SET
+        ? minimumSet.has(ordinal)
+        : markedKind === DirectorateOfEqualityMarkedKind.PAY_DISPERSION
+        ? dispersion.has(ordinal)
+        : false
+
+    const points = chartPoints.map((point) => ({
+      score: point.score,
+      wage: point.hourlyWage,
+      gender: mapGender(point.gender),
+      marked: isMarked(kind, point.ordinal, ordinals),
+      markedWithNeutral: isMarked(
+        kindWithNeutral,
+        point.ordinal,
+        ordinalsWithNeutral,
+      ),
+    }))
+
+    return {
+      points,
+      markedKind: points.some((point) => point.marked) ? kind : undefined,
+      markedKindWithNeutral: points.some((point) => point.markedWithNeutral)
+        ? kindWithNeutral
+        : undefined,
+      // The curve is the men vs women fit: kynsegin are outside its support
+      ...curve(
+        chartPoints
+          .filter((point) => point.gender !== 'NEUTRAL')
+          .map((point) => point.score),
+      ),
+    }
+  }
+
   if (d.employees.length === 0) return undefined
 
   const markedKind =
@@ -229,40 +389,28 @@ export const mapDistribution = (
     payDispersion.employees.map((employee) => employee.employeeOrdinal),
   )
 
-  const points = d.employees.map((employee) => ({
-    score: employee.score,
-    wage: employee.hourlyWage,
-    gender: mapGender(employee.gender),
-    marked:
+  const points = d.employees.map((employee) => {
+    const marked =
       markedKind === DirectorateOfEqualityMarkedKind.MINIMUM_SET
         ? employee.inMinimumSet
         : markedKind === DirectorateOfEqualityMarkedKind.PAY_DISPERSION
         ? dispersionOrdinals.has(employee.ordinal)
-        : false,
-  }))
-
-  const fit = d.pooledFit
-  const hasFit = isIdentifiableFit(fit)
-  const predict = (score: number) =>
-    hasFit ? Math.exp(fit.intercept + fit.slope * score) : 0
-  const scores = points.map((point) => point.score)
-  const from = Math.min(...scores)
-  const to = Math.max(...scores)
+        : false
+    return {
+      score: employee.score,
+      wage: employee.hourlyWage,
+      gender: mapGender(employee.gender),
+      marked,
+      markedWithNeutral: marked,
+    }
+  })
+  const marked = points.some((point) => point.marked) ? markedKind : undefined
 
   return {
     points,
-    markedKind: points.some((point) => point.marked) ? markedKind : undefined,
-    expectedLine: hasFit
-      ? Array.from({ length: CURVE_SAMPLES + 1 }, (_, i) => {
-          const score = from + ((to - from) * i) / CURVE_SAMPLES
-          return { score, wage: predict(score) }
-        })
-      : [],
-    increasePer100PointsPercent: hasFit
-      ? (Math.exp(fit.slope * 100) - 1) * 100
-      : undefined,
-    expectedWageAtMeanScore:
-      hasFit && fit.xMean != null ? predict(fit.xMean) : undefined,
+    markedKind: marked,
+    markedKindWithNeutral: marked,
+    ...curve(points.map((point) => point.score)),
   }
 }
 
@@ -303,11 +451,20 @@ export const mapReport = (
     adjustedGap: decomposition ? mapAdjustedGap(decomposition) : undefined,
     rawGap: decomposition ? mapRawGap(decomposition) : undefined,
     meanHourlyWage: decomposition
-      ? mapMeanHourlyWage(decomposition)
+      ? mapMeanHourlyWage(decomposition, report.result?.neutralComparison)
       : undefined,
+    neutralComparison: mapNeutralComparison(
+      report.result?.neutralComparison,
+      decomposition,
+    ),
     distribution:
       decomposition && report.result
-        ? mapDistribution(decomposition, report.result.payDispersion)
+        ? mapDistribution(decomposition, report.result.payDispersion, {
+            chartPoints: report.result.chartPoints,
+            neutralComparison: report.result.neutralComparison,
+            payDispersionWithoutNeutral:
+              report.result.payDispersionWithoutNeutral,
+          })
         : undefined,
     pdfUrl: withPdf
       ? reportDownloadUrl(downloadBaseUrl, providerId, 'pdf')

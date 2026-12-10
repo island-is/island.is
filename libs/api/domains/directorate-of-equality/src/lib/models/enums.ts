@@ -37,6 +37,17 @@ export enum DirectorateOfEqualityGapDirection {
   NONE = 'NONE',
 }
 
+export enum DirectorateOfEqualityNeutralGapDirection {
+  NEUTRAL = 'NEUTRAL',
+  MALE = 'MALE',
+  NONE = 'NONE',
+}
+
+export enum DirectorateOfEqualityNeutralComparisonBlocker {
+  EMPTY_MALE_COHORT = 'EMPTY_MALE_COHORT',
+  EMPTY_NEUTRAL_COHORT = 'EMPTY_NEUTRAL_COHORT',
+}
+
 export enum DirectorateOfEqualityGender {
   MALE = 'MALE',
   FEMALE = 'FEMALE',
@@ -57,6 +68,15 @@ export enum DirectorateOfEqualitySalaryDataBasis {
 registerEnumType(DirectorateOfEqualityGapDirection, {
   name: 'DirectorateOfEqualityGapDirection',
   description: 'Which gender the gap is unfavourable to',
+})
+registerEnumType(DirectorateOfEqualityNeutralGapDirection, {
+  name: 'DirectorateOfEqualityNeutralGapDirection',
+  description:
+    'Which group the men vs kynsegin gap is unfavourable to: NEUTRAL (kynsegin), MALE, or NONE',
+})
+registerEnumType(DirectorateOfEqualityNeutralComparisonBlocker, {
+  name: 'DirectorateOfEqualityNeutralComparisonBlocker',
+  description: 'Why the men vs kynsegin comparison cannot be computed',
 })
 registerEnumType(DirectorateOfEqualityGender, {
   name: 'DirectorateOfEqualityGender',

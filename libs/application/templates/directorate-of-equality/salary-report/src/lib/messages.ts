@@ -45,6 +45,11 @@ export const messages = {
       defaultMessage:
         'Engin samþykkt jafnréttisáætlun fannst hjá Jafnréttisstofu. Ekki er hægt að senda inn launagreiningu fyrr en jafnréttisáætlun fyrirtækisins hefur verið samþykkt.',
     },
+    missingChiefExecutive: {
+      id: 'doe.sr.application:errors.missingChiefExecutive',
+      defaultMessage:
+        'Upplýsingar um æðsta stjórnanda vantar. Farðu aftur í skrefið „Æðsti stjórnandi“, fylltu út alla reiti, þar á meðal kyn, og sendu svo inn aftur.',
+    },
     retryButton: {
       id: 'doe.sr.application:errors.retryButton',
       defaultMessage: 'Reyna aftur',
@@ -1334,6 +1339,84 @@ export const messages = {
         id: 'doe.sr.application:salaryAnalysis.results.directionNone',
         defaultMessage: 'enginn munur',
       },
+      // Kynsegin (calculation v5). Shown only when the report has kynsegin.
+      viewSwitchHeading: {
+        id: 'doe.sr.application:salaryAnalysis.results.viewSwitchHeading',
+        defaultMessage: 'Sýna niðurstöður fyrir',
+      },
+      viewMenAndWomen: {
+        id: 'doe.sr.application:salaryAnalysis.results.viewMenAndWomen',
+        defaultMessage: 'Karlar og konur',
+      },
+      viewWithNeutral: {
+        id: 'doe.sr.application:salaryAnalysis.results.viewWithNeutral',
+        defaultMessage: 'Með kynsegin',
+      },
+      viewMenAndWomenHint: {
+        id: 'doe.sr.application:salaryAnalysis.results.viewMenAndWomenHint',
+        defaultMessage:
+          'Niðurstöður karla og kvenna, eins og reglugerðin kveður á um. Kynsegin starfsfólk er ekki með í neinum tölum.',
+      },
+      viewWithNeutralHint: {
+        id: 'doe.sr.application:salaryAnalysis.results.viewWithNeutralHint',
+        defaultMessage:
+          'Kynsegin starfsfólk bætist við meðaltímakaup, dreifingu, aukagreiðslur og viðbótarlaun, samtölur og ábendingar. Launamunur karla og kvenna og niðurstaða gagnvart 3,9% viðmiði eru óbreytt.',
+      },
+      neutralLabel: {
+        id: 'doe.sr.application:salaryAnalysis.results.neutralLabel',
+        defaultMessage: 'Meðaltímakaup kynsegin',
+      },
+      neutralCountSubtext: {
+        id: 'doe.sr.application:salaryAnalysis.results.neutralCountSubtext',
+        defaultMessage:
+          '{count, plural, one {Byggt á # starfsmanni} other {Byggt á # starfsmönnum}}',
+      },
+      warningNeutralExcludedFromGap: {
+        id: 'doe.sr.application:salaryAnalysis.results.warningNeutralExcludedFromGap',
+        defaultMessage:
+          '{count, plural, one {# kynsegin starfsmaður er ekki með í þessum útreikningi.} other {# kynsegin starfsmenn eru ekki með í þessum útreikningi.}} Launamunur er reiknaður milli karla og kvenna.',
+      },
+      neutralComparisonTitle: {
+        id: 'doe.sr.application:salaryAnalysis.results.neutralComparisonTitle',
+        defaultMessage: 'Launamunur karla og kynsegin',
+      },
+      neutralComparisonIntro: {
+        id: 'doe.sr.application:salaryAnalysis.results.neutralComparisonIntro',
+        defaultMessage:
+          'Til upplýsinga. Reiknaður á sama hátt og launamunur karla og kvenna, með laun karla sem viðmið. Hann hefur engin áhrif á niðurstöðu gagnvart 3,9% viðmiði eða á úrbótaáætlun.',
+      },
+      neutralComparisonCounts: {
+        id: 'doe.sr.application:salaryAnalysis.results.neutralComparisonCounts',
+        defaultMessage:
+          '{male, plural, one {# karl} other {# karlar}} og {neutral} kynsegin',
+      },
+      neutralAdjustedGapLabel: {
+        id: 'doe.sr.application:salaryAnalysis.results.neutralAdjustedGapLabel',
+        defaultMessage: 'Leiðréttur launamunur',
+      },
+      neutralRawGapLabel: {
+        id: 'doe.sr.application:salaryAnalysis.results.neutralRawGapLabel',
+        defaultMessage: 'Óleiðréttur launamunur',
+      },
+      directionNeutral: {
+        id: 'doe.sr.application:salaryAnalysis.results.directionNeutral',
+        defaultMessage: 'kynsegin í óhag',
+      },
+      neutralBlockedNoMen: {
+        id: 'doe.sr.application:salaryAnalysis.results.neutralBlockedNoMen',
+        defaultMessage:
+          'Launamunur karla og kynsegin verður ekki reiknaður þar sem engir karlar eru í gögnunum.',
+      },
+      neutralBlockedNoNeutral: {
+        id: 'doe.sr.application:salaryAnalysis.results.neutralBlockedNoNeutral',
+        defaultMessage:
+          'Launamunur karla og kynsegin verður ekki reiknaður þar sem reglulegt tímakaup kynsegin starfsfólks reiknaðist ekki hærra en núll.',
+      },
+      warningNeutralRowsExcluded: {
+        id: 'doe.sr.application:salaryAnalysis.results.warningNeutralRowsExcluded',
+        defaultMessage:
+          '{excluded, plural, one {# kynsegin starfsmaður er undanskilinn þar sem reglulegt tímakaup reiknaðist ekki hærra en núll. Kannaðu greiddar stundir og laun hjá þeim starfsmanni.} other {# kynsegin starfsmenn eru undanskildir þar sem reglulegt tímakaup reiknaðist ekki hærra en núll. Kannaðu greiddar stundir og laun hjá þeim.}}',
+      },
     }),
     chart: defineMessages({
       title: {
@@ -1364,6 +1447,15 @@ export const messages = {
       legendNonMale: {
         id: 'doe.sr.application:salaryAnalysis.chart.legendNonMale',
         defaultMessage: 'Konur',
+      },
+      legendNeutral: {
+        id: 'doe.sr.application:salaryAnalysis.chart.legendNeutral',
+        defaultMessage: 'Kynsegin',
+      },
+      abendingarLineNote: {
+        id: 'doe.sr.application:salaryAnalysis.chart.abendingarLineNote',
+        defaultMessage:
+          'Ábendingar eru mældar frá línu yfir allt starfsfólk, ekki frá viðmiðslínunni.',
       },
     }),
     chartRegression: defineMessages({
@@ -1455,9 +1547,19 @@ export const messages = {
         id: 'doe.sr.application:salaryAnalysis.components.male',
         defaultMessage: 'Karl',
       },
+      // Calculation v4 and previews stored before v5, which counted kynsegin
+      // with women.
       female: {
         id: 'doe.sr.application:salaryAnalysis.components.female',
         defaultMessage: 'Kona/kynsegin',
+      },
+      womenOnly: {
+        id: 'doe.sr.application:salaryAnalysis.components.womenOnly',
+        defaultMessage: 'Kona',
+      },
+      neutral: {
+        id: 'doe.sr.application:salaryAnalysis.components.neutral',
+        defaultMessage: 'Kynsegin',
       },
       overall: {
         id: 'doe.sr.application:salaryAnalysis.components.overall',

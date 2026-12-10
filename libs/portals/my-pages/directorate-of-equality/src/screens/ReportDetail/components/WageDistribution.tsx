@@ -20,12 +20,35 @@ import {
 import { messages } from '../../../lib/messages'
 
 export const WageDistribution = ({
-  distribution,
+  distribution: fullDistribution,
+  hasNeutral = false,
+  showNeutral = false,
 }: {
   distribution?: DirectorateOfEqualityDistribution | null
+  // The report has kynsegin: three gender labels instead of the folded one
+  hasNeutral?: boolean
+  // The "Með kynsegin" view: kynsegin points and the marks of that view
+  showNeutral?: boolean
 }) => {
   const { formatMessage } = useLocale()
   const hourlyWageUnit = formatMessage(messages.hourlyWageUnit)
+  const distribution = fullDistribution
+    ? {
+        ...fullDistribution,
+        points: fullDistribution.points
+          .filter(
+            (p) =>
+              showNeutral || p.gender !== DirectorateOfEqualityGender.NEUTRAL,
+          )
+          .map((p) => ({
+            ...p,
+            marked: showNeutral ? p.markedWithNeutral : p.marked,
+          })),
+        markedKind: showNeutral
+          ? fullDistribution.markedKindWithNeutral
+          : fullDistribution.markedKind,
+      }
+    : undefined
 
   if (!distribution) {
     return (
@@ -58,7 +81,11 @@ export const WageDistribution = ({
       title: formatMessage(
         point.gender === DirectorateOfEqualityGender.MALE
           ? messages.male
-          : messages.female,
+          : !hasNeutral
+          ? messages.female
+          : point.gender === DirectorateOfEqualityGender.NEUTRAL
+          ? messages.genderNeutral
+          : messages.genderFemale,
       ),
       rows: [
         {
@@ -89,7 +116,10 @@ export const WageDistribution = ({
   const female = distribution.points.filter(
     (p) =>
       p.gender === DirectorateOfEqualityGender.FEMALE ||
-      p.gender === DirectorateOfEqualityGender.NEUTRAL,
+      (!showNeutral && p.gender === DirectorateOfEqualityGender.NEUTRAL),
+  )
+  const neutral = distribution.points.filter(
+    (p) => showNeutral && p.gender === DirectorateOfEqualityGender.NEUTRAL,
   )
 
   return (
@@ -117,6 +147,15 @@ export const WageDistribution = ({
             shape: 'diamond',
             points: female.map(toPoint),
           },
+          ...(showNeutral
+            ? [
+                {
+                  name: formatMessage(messages.chartLegendNeutral),
+                  color: 'mint600' as const,
+                  points: neutral.map(toPoint),
+                },
+              ]
+            : []),
         ]}
         line={
           distribution.expectedLine.length > 0
@@ -144,6 +183,13 @@ export const WageDistribution = ({
           width: 95,
         }}
       />
+      {showNeutral && (
+        <Box marginTop={2}>
+          <Text variant="small" color="dark300">
+            {formatMessage(messages.chartNeutralCaption)}
+          </Text>
+        </Box>
+      )}
       <Box marginTop={2}>
         <Text variant="small" color="dark300">
           {formatMessage(messages.chartNote)}

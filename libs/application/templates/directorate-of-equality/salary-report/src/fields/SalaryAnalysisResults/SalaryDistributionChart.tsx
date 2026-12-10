@@ -3,6 +3,7 @@ import { FC } from 'react'
 import type {
   SalaryAnalysisResponseDto,
   SalaryByGenderAndScoreDto,
+  SalaryChartPointDto,
   WageGapDecompositionDto,
   WageGapEmployeeDto,
   WageGapPooledFitDto,
@@ -27,14 +28,30 @@ type PayDispersionDto = SalaryAnalysisResponseDto['payDispersion']
 type Props = {
   data?: SalaryByGenderAndScoreDto | null
   decomposition?: WageGapDecompositionDto | null
+  // The ábendingar of the view on screen: payDispersion in "Með kynsegin",
+  // payDispersionWithoutNeutral in "Karlar og konur".
   payDispersion?: PayDispersionDto | null
+  // Calculation v5 only (null on v4 and on previews stored before it): every
+  // employee with a usable wage. When present it is the only point source.
+  chartPoints?: SalaryChartPointDto[] | null
+  // "Með kynsegin" view: draw the kynsegin series and say which line the
+  // ábendingar are measured from.
+  showNeutral?: boolean
 }
+
+// What a tooltip says about a point beyond its own score and wage. Comes from
+// whichever row decides the point's mark, so it matches the table beside it.
+type TooltipDetail = Pick<
+  WageGapEmployeeDto,
+  'expectedHourlyWage' | 'deviationPercent' | 'payStatus'
+>
 
 type ChartPoint = {
   score: number
   regularHourlyWage: number
   gender: WageGapEmployeeDto['gender']
-  employee: WageGapEmployeeDto | null
+  ordinal: number | null
+  detail: TooltipDetail | null
   marked: boolean
 }
 
@@ -74,6 +91,85 @@ const isMarked = (
   )
 }
 
+/**
+ * Calculation v4, and previews stored before v5: points from the binding
+ * decomposition (kynsegin counted with women there), falling back to the
+ * unmarked scatter when the gap was blocked. Unchanged from before v5.
+ */
+const legacyPoints = (
+  data: SalaryByGenderAndScoreDto,
+  decomposition: WageGapDecompositionDto | null | undefined,
+  payDispersionOrdinals: Set<number> | null,
+): ChartPoint[] =>
+  decomposition?.employees?.length
+    ? decomposition.employees.map((employee) => ({
+        score: employee.score,
+        regularHourlyWage: employee.hourlyWage,
+        gender: employee.gender,
+        ordinal: employee.ordinal,
+        detail: employee,
+        marked: isMarked(employee, decomposition, payDispersionOrdinals),
+      }))
+    : data.dataPoints.map((point) => ({
+        score: point.score,
+        regularHourlyWage: point.regularHourlyWage,
+        gender: point.gender,
+        ordinal: null,
+        detail: null,
+        marked: false,
+      }))
+
+/**
+ * Calculation v5: every usable employee from chartPoints, kynsegin included.
+ * decomposition.employees holds men and women only and is empty whenever the
+ * binding gap is blocked, so it can only mark and describe, never supply.
+ *
+ * Over the benchmark the marks are the lágmarksmengi; otherwise (within it, or
+ * no binding gap at all) they are the view's ábendingar. The tooltip reads the
+ * row behind the mark first, so it agrees with the table that lists it.
+ */
+export const v5Points = (
+  chartPoints: SalaryChartPointDto[],
+  decomposition: WageGapDecompositionDto | null | undefined,
+  payDispersion: PayDispersionDto | null | undefined,
+  payDispersionOrdinals: Set<number> | null,
+): ChartPoint[] => {
+  const bindingRows = new Map(
+    (decomposition?.employees ?? []).map((row) => [row.ordinal, row]),
+  )
+  const dispersionRows = new Map(
+    (payDispersion?.employees ?? []).map((row) => [row.employeeOrdinal, row]),
+  )
+  const overBenchmark = decomposition?.oskyrtWithinBenchmark === false
+  const marksAbendingar = !overBenchmark && marksPayDispersion(decomposition)
+
+  return chartPoints.map((point) => {
+    const bindingRow = bindingRows.get(point.ordinal)
+    const dispersionRow = dispersionRows.get(point.ordinal)
+    return {
+      score: point.score,
+      regularHourlyWage: point.hourlyWage,
+      gender: point.gender,
+      ordinal: point.ordinal,
+      detail: overBenchmark
+        ? bindingRow ?? dispersionRow ?? null
+        : dispersionRow ?? bindingRow ?? null,
+      marked: overBenchmark
+        ? bindingRow?.inMinimumSet === true
+        : marksAbendingar && payDispersionOrdinals?.has(point.ordinal) === true,
+    }
+  })
+}
+
+// Ábendingar are marked when the gap is within the benchmark, and also when
+// there is no binding gap to judge (e.g. men and kynsegin, no women): the
+// ábendingar still exist then and are listed in the table below.
+const marksPayDispersion = (
+  decomposition: WageGapDecompositionDto | null | undefined,
+) =>
+  decomposition?.oskyrtWithinBenchmark === true ||
+  decomposition?.oskyrtAvailable === false
+
 const toScatterPoint = (
   point: ChartPoint,
   markedLabel: string | null,
@@ -81,13 +177,13 @@ const toScatterPoint = (
   formatMessage: ReturnType<typeof useLocale>['formatMessage'],
 ): ScatterChartPoint => {
   const tooltipMessages = messages.salaryAnalysis.chartTooltip
-  const employee = point.employee
+  const { detail, ordinal } = point
   const rows: { label: string; value: string }[] = []
 
-  if (employee) {
+  if (ordinal != null) {
     rows.push({
       label: formatMessage(tooltipMessages.gender),
-      value: formatSalaryAnalysisGenderLabel(employee.gender, formatMessage),
+      value: formatSalaryAnalysisGenderLabel(point.gender, formatMessage),
     })
   }
   rows.push({
@@ -98,10 +194,10 @@ const toScatterPoint = (
     label: formatMessage(tooltipMessages.salary),
     value: formatHourlyWage(point.regularHourlyWage),
   })
-  if (employee) {
+  if (detail) {
     rows.push({
       label: formatMessage(tooltipMessages.expected),
-      value: formatHourlyWage(employee.expectedHourlyWage),
+      value: formatHourlyWage(detail.expectedHourlyWage),
     })
     rows.push({
       label: formatMessage(tooltipMessages.deviation),
@@ -110,8 +206,8 @@ const toScatterPoint = (
       // the same localised `deviationCell` template rather than hardcoding the
       // "{value}% ({status})" shape a third time.
       value: formatDeviationLabel(
-        employee.deviationPercent,
-        employee.payStatus,
+        detail.deviationPercent,
+        detail.payStatus,
         formatMessage,
       ),
     })
@@ -122,9 +218,10 @@ const toScatterPoint = (
     y: point.regularHourlyWage,
     marked: point.marked,
     tooltip: {
-      title: employee
-        ? `${formatMessage(tooltipMessages.employee)} ${employee.ordinal}`
-        : formatMessage(messages.salaryAnalysis.chart.title),
+      title:
+        ordinal != null
+          ? `${formatMessage(tooltipMessages.employee)} ${ordinal}`
+          : formatMessage(messages.salaryAnalysis.chart.title),
       rows,
       note:
         point.marked && markedLabel
@@ -220,6 +317,8 @@ export const SalaryDistributionChart: FC<Props> = ({
   data,
   decomposition,
   payDispersion,
+  chartPoints,
+  showNeutral = false,
 }) => {
   const { formatMessage } = useLocale()
   const m = messages.salaryAnalysis.chart
@@ -236,30 +335,35 @@ export const SalaryDistributionChart: FC<Props> = ({
       ? new Set(payDispersion.employees.map((row) => row.employeeOrdinal))
       : null
 
-  const points: ChartPoint[] = decomposition?.employees?.length
-    ? decomposition.employees.map((employee) => ({
-        score: employee.score,
-        regularHourlyWage: employee.hourlyWage,
-        gender: employee.gender,
-        employee,
-        marked: isMarked(employee, decomposition, payDispersionMarkedOrdinals),
-      }))
-    : data.dataPoints.map((point) => ({
-        score: point.score,
-        regularHourlyWage: point.regularHourlyWage,
-        gender: point.gender,
-        employee: null,
-        marked: false,
-      }))
+  const isV5 = chartPoints != null
+  const allPoints: ChartPoint[] = isV5
+    ? v5Points(
+        chartPoints,
+        decomposition,
+        payDispersion,
+        payDispersionMarkedOrdinals,
+      )
+    : legacyPoints(data, decomposition, payDispersionMarkedOrdinals)
+  // "Karlar og konur" reads as if kynsegin did not exist.
+  const points = allPoints.filter(
+    (point) => showNeutral || !isV5 || point.gender !== 'NEUTRAL',
+  )
 
   if (points.length === 0) return null
 
   const malePoints = points.filter((point) => point.gender === 'MALE')
-  const femalePoints = points.filter((point) => point.gender !== 'MALE')
+  // v4 counted kynsegin with women, so its second series is everyone else.
+  const femalePoints = points.filter((point) =>
+    isV5 ? point.gender === 'FEMALE' : point.gender !== 'MALE',
+  )
+  const neutralPoints = isV5
+    ? points.filter((point) => point.gender === 'NEUTRAL')
+    : []
   const markedIsDeviation = decomposition?.oskyrtWithinBenchmark === false
   const markedLabel = markedIsDeviation
     ? formatMessage(messages.salaryAnalysis.chartMarkedLegend.minimumSet)
-    : decomposition?.oskyrtWithinBenchmark === true
+    : decomposition?.oskyrtWithinBenchmark === true ||
+      (isV5 && marksPayDispersion(decomposition))
     ? formatMessage(messages.salaryAnalysis.chartMarkedLegend.abending)
     : null
   const hasMarked = points.some((point) => point.marked)
@@ -269,7 +373,12 @@ export const SalaryDistributionChart: FC<Props> = ({
       ? Math.max(...data.scoreBuckets.map((bucket) => bucket.rangeTo))
       : Math.max(...points.map((point) => point.score), 0)
   const xAxisMax = Math.max(250, Math.ceil((scoreBucketMax + 100) / 250) * 250)
-  const scores = points.map((point) => point.score)
+  // The curve is the men vs women fit. On v5 it spans men and women only, in
+  // both views: kynsegin scores are outside what it was fitted on, and the line
+  // must not move when the view switches.
+  const scores = (
+    isV5 ? allPoints.filter((point) => point.gender !== 'NEUTRAL') : points
+  ).map((point) => point.score)
   const curveFrom = Math.min(...scores)
   const curveTo = Math.max(...scores)
   const regressionData = hasFit
@@ -320,6 +429,15 @@ export const SalaryDistributionChart: FC<Props> = ({
             shape: 'diamond',
             points: femalePoints.map(toPoint),
           },
+          ...(neutralPoints.length > 0
+            ? [
+                {
+                  name: formatMessage(m.legendNeutral),
+                  color: 'mint600' as const,
+                  points: neutralPoints.map(toPoint),
+                },
+              ]
+            : []),
         ]}
         line={
           regressionData.length > 0
@@ -350,6 +468,12 @@ export const SalaryDistributionChart: FC<Props> = ({
           width: Y_AXIS_WIDTH,
         }}
       />
+
+      {isV5 && showNeutral && (
+        <Text variant="small" color="dark300">
+          {formatMessage(m.abendingarLineNote)}
+        </Text>
+      )}
 
       <RegressionReadout fit={fit} />
 
