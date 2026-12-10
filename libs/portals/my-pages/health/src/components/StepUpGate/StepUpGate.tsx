@@ -1,8 +1,8 @@
-import type { ApolloError } from '@apollo/client'
+import { useApolloClient, type ApolloError } from '@apollo/client'
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { AlertMessage, Box, Button } from '@island.is/island-ui/core'
-import { useLocale } from '@island.is/localization'
+import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   m as coreMessages,
   StepUpAuthentication,
@@ -20,6 +20,9 @@ import {
 
 type Started = StepUpStart & { authReqId: string }
 
+// Checks again this soon when the server still reports an unlock, e.g. when the client clock runs ahead.
+const RECHECK_MS = 30_000
+
 const stepUpMessages = {
   denied: messages.stepUpGateDenied,
   timedOut: messages.stepUpGateTimedOut,
@@ -29,7 +32,9 @@ const stepUpMessages = {
 
 /** A session opened with a passkey confirms with electronic ID before health data is shown. */
 export const StepUpGate = ({ children }: { children: ReactNode }) => {
+  useNamespaces('sp.health')
   const { formatMessage } = useLocale()
+  const client = useApolloClient()
   const { data, loading, refetch } = useGetStepUpSessionQuery({
     fetchPolicy: 'network-only',
   })
@@ -37,6 +42,7 @@ export const StepUpGate = ({ children }: { children: ReactNode }) => {
   const [checkStepUp] = useCheckStepUpMutation()
   const [started, setStarted] = useState<Started>()
   const [unavailable, setUnavailable] = useState(false)
+  const [recheck, setRecheck] = useState(0)
 
   const session = data?.stepUpSession
   const expiresAt = session?.expiresAt
@@ -48,12 +54,14 @@ export const StepUpGate = ({ children }: { children: ReactNode }) => {
     if (!expiresAt) {
       return
     }
-    const timer = setTimeout(
-      () => refetch(),
-      Math.max(expiresAt - Date.now(), 0),
-    )
+    const timer = setTimeout(async () => {
+      const result = await refetch().catch(() => undefined)
+      if (result?.data?.stepUpSession?.unlocked) {
+        setRecheck((count) => count + 1)
+      }
+    }, Math.max(expiresAt - Date.now(), recheck ? RECHECK_MS : 0))
     return () => clearTimeout(timer)
-  }, [expiresAt, refetch])
+  }, [expiresAt, recheck, refetch])
 
   if (loading && !data) {
     return null
@@ -104,7 +112,8 @@ export const StepUpGate = ({ children }: { children: ReactNode }) => {
             check={check}
             onConfirmed={() => {
               setStarted(undefined)
-              refetch()
+              // Also refetches health queries outside the gate, like the navigation's.
+              client.refetchQueries({ include: 'active' })
             }}
             onRetry={start}
             retrying={starting}
