@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import '@tanstack/react-table'
 import type { RowData } from '@tanstack/react-table'
 import {
@@ -7,7 +8,6 @@ import {
   Stack,
   Text,
 } from '@island.is/island-ui/core'
-import { helperStyles } from '@island.is/island-ui/theme'
 import { useLocale } from '@island.is/localization'
 import { m, useIsMobile } from '@island.is/portals/my-pages/core'
 import { InputController } from '@island.is/shared/form-fields'
@@ -52,10 +52,23 @@ export const VehicleBulkMileageActionCell = ({
   const isLoading = postStatus === 'posting' || postStatus === 'waiting'
   const isError = postStatus === 'error'
   const isSuccess = postStatus === 'success'
+  const inputRef = useRef<HTMLInputElement>(null)
+  const successRef = useRef<HTMLElement>(null)
+  const inputLabel = `${formatMessage(vehicleMessage.odometerBulkColumn)} – ${
+    row.original.vehicleId
+  }`
+
+  useEffect(() => {
+    if (isError) inputRef.current?.focus()
+  }, [isError])
+
+  useEffect(() => {
+    if (isSuccess) successRef.current?.focus()
+  }, [isSuccess])
 
   if (isSuccess) {
     return (
-      <Box aria-live="polite" aria-atomic="true">
+      <Box ref={successRef} tabIndex={-1}>
         <AlertMessage
           type="success"
           message={formatMessage(vehicleMessage.mileagePostSuccess)}
@@ -77,10 +90,9 @@ export const VehicleBulkMileageActionCell = ({
 
   if (isMobile) {
     const mobileId = `mobile-${row.original.vehicleId}`
-    const saveLabel = `${formatMessage(m.save)} – ${row.original.vehicleId}`
     return (
       <Stack space={1}>
-        <Text id={`${mobileId}-label`} variant="default" fontWeight="semiBold">
+        <Text variant="default" fontWeight="semiBold">
           {formatMessage(vehicleMessage.odometerBulkColumn)}
         </Text>
         <Box
@@ -102,7 +114,9 @@ export const VehicleBulkMileageActionCell = ({
               control={control}
               id={mobileId}
               name={row.original.vehicleId}
-              aria-labelledby={`${mobileId}-label`}
+              ariaLabel={inputLabel}
+              ref={inputRef}
+              inputMode="numeric"
               backgroundColor={inputBackground}
               placeholder={unit}
               type="number"
@@ -114,8 +128,6 @@ export const VehicleBulkMileageActionCell = ({
               defaultValue={''}
               onChange={onInputChange}
               error={postError ?? undefined}
-              aria-invalid={!!postError}
-              aria-describedby={postError ? `${mobileId}-error` : undefined}
               rules={inputRules}
             />
           </Box>
@@ -129,7 +141,9 @@ export const VehicleBulkMileageActionCell = ({
               disabled={isError}
               icon={isError ? 'closeCircle' : 'pencil'}
               onClick={onSaveButtonClick}
-              aria-label={saveLabel}
+              aria-label={`${
+                isError ? formatMessage(m.errorTitle) : formatMessage(m.save)
+              } – ${row.original.vehicleId}`}
             >
               {isError ? formatMessage(m.errorTitle) : formatMessage(m.save)}
             </Button>
@@ -140,7 +154,6 @@ export const VehicleBulkMileageActionCell = ({
   }
 
   const desktopId = row.original.vehicleId
-  const saveLabel = `${formatMessage(m.save)} – ${desktopId}`
   return (
     <Box
       display="flex"
@@ -157,18 +170,13 @@ export const VehicleBulkMileageActionCell = ({
           }
         }}
       >
-        <Text
-          id={`${desktopId}-label`}
-          className={helperStyles.srOnly}
-          variant="default"
-        >
-          {formatMessage(vehicleMessage.odometerBulkColumn)}
-        </Text>
         <InputController
           control={control}
           id={desktopId}
           name={desktopId}
-          aria-labelledby={`${desktopId}-label`}
+          ariaLabel={inputLabel}
+          ref={inputRef}
+          inputMode="numeric"
           backgroundColor={inputBackground}
           placeholder={unit}
           type="number"
@@ -180,8 +188,6 @@ export const VehicleBulkMileageActionCell = ({
           defaultValue={''}
           onChange={onInputChange}
           error={postError ?? undefined}
-          aria-invalid={!!postError}
-          aria-describedby={postError ? `${desktopId}-error` : undefined}
           rules={inputRules}
         />
       </Box>
@@ -189,7 +195,7 @@ export const VehicleBulkMileageActionCell = ({
         submissionStatus={isError ? 'error' : isLoading ? 'loading' : 'idle'}
         onClick={onSaveButtonClick}
         disabled={isError}
-        ariaLabel={saveLabel}
+        ariaLabelSuffix={desktopId}
       />
     </Box>
   )

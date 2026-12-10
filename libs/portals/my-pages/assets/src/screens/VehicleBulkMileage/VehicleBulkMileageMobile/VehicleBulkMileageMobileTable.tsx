@@ -4,6 +4,7 @@ import { useLocale } from '@island.is/localization'
 import {
   PortalTable,
   createColumnHelper,
+  m,
   useIsMobile,
   type Row,
 } from '@island.is/portals/my-pages/core'
@@ -146,6 +147,7 @@ const VehicleBulkMileageMobileTable = ({
           data={vehicles}
           loading={loading}
           emptyMessage={formatMessage(vehicleMessage.noVehiclesFound)}
+          srCaption={formatMessage(m.vehiclesBulkMileage)}
           mobileTitleKey="vehicleInfo"
           renderExpandedRow={renderExpandedRow}
           getRowId={(v) => v.vehicleId}

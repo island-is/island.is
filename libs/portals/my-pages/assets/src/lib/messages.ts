@@ -1167,6 +1167,11 @@ export const vehicleMessage = defineMessages({
     id: 'sp.vehicles:mileage-errors-input-too-low',
     defaultMessage: 'Verður að vera hærri en síðasta staðfesta skráning',
   },
+  mileageInputTooLowValue: {
+    id: 'sp.vehicles:mileage-errors-input-too-low-value',
+    defaultMessage:
+      'Verður að vera hærri en síðasta staðfesta skráning ({value})',
+  },
   mileageInputPositive: {
     id: 'sp.vehicles:mileage-errors-min-value',
     defaultMessage: 'Skráning þarf að vera að minnsta kosti 1 km',

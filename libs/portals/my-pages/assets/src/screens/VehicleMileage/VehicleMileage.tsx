@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useParams } from 'react-router-dom'
 import format from 'date-fns/format'
@@ -16,6 +16,7 @@ import {
   Text,
   toast,
 } from '@island.is/island-ui/core'
+import { helperStyles } from '@island.is/island-ui/theme'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   createColumnHelper,
@@ -62,13 +63,15 @@ interface ChartProps {
 const VehicleMileage = () => {
   useNamespaces('sp.vehicles')
   const { formatMessage } = useLocale()
-  const [formValue, setFormValue] = useState('')
   const { id } = useParams() as UseParams
+  const inputRef = useRef<HTMLInputElement>(null)
+  const statusRef = useRef<HTMLElement>(null)
   const {
     control,
     handleSubmit,
     formState: { errors },
     reset,
+    setError,
   } = useForm<FormData>()
 
   const { data: co2 } = useGetCo2Query({
@@ -85,6 +88,7 @@ const VehicleMileage = () => {
 
   const [showChart, setShowChart] = useState<boolean>(false)
   const [showMileageFee, setShowMileageFee] = useState<boolean>(false)
+  const [focusStatus, setFocusStatus] = useState(false)
   const featureFlagClient = useFeatureFlagClient()
   useEffect(() => {
     const isFlagEnabled = async () => {
@@ -107,14 +111,32 @@ const VehicleMileage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const clearAll = () => {
+  useEffect(() => {
+    if (!focusStatus) return
+    statusRef.current?.focus()
+    setFocusStatus(false)
+  }, [focusStatus])
+
+  const clearAll = async () => {
     // Clear form, state and errors on success.
-    setFormValue('')
     reset()
-
-    refetch()
-
     toast.success(formatMessage(messages.postSuccess))
+    await refetch().catch(() => undefined)
+    setFocusStatus(true)
+  }
+
+  // InputController doesn't attach RHF's field.ref, so RHF can't focus the field itself.
+  const handleInvalidForm = () => {
+    setTimeout(() => inputRef.current?.focus())
+  }
+
+  const handleServerError = () => {
+    toast.error(formatMessage(m.errorTitle))
+    setError('odometerStatus', {
+      type: 'server',
+      message: formatMessage(m.somethingWrong),
+    })
+    setTimeout(() => inputRef.current?.focus())
   }
 
   const handleSubmitForm = async (submitData: FormData) => {
@@ -151,9 +173,7 @@ const VehicleMileage = () => {
 
   const [putAction, { loading: putActionLoading }] =
     usePutVehicleMileageMutation({
-      onError: () => {
-        toast.error(formatMessage(m.errorTitle))
-      },
+      onError: handleServerError,
       onCompleted: () => {
         clearAll()
       },
@@ -161,9 +181,7 @@ const VehicleMileage = () => {
 
   const [postAction, { loading: postActionLoading, data: updateData }] =
     usePostVehicleMileageMutation({
-      onError: () => {
-        toast.error(formatMessage(m.errorTitle))
-      },
+      onError: handleServerError,
       onCompleted: () => {
         clearAll()
       },
@@ -198,6 +216,8 @@ const VehicleMileage = () => {
   const actionLoading = putActionLoading || postActionLoading
   const hasUserPostAccess =
     data?.vehicleMileageDetails?.canUserRegisterVehicleMileage
+  const inputDisabled =
+    (!isFormEditable && !canRegisterMileage) || !hasUserPostAccess
 
   const parseChartData = (
     data: Array<VehicleMileageDetail>,
@@ -258,7 +278,7 @@ const VehicleMileage = () => {
           <GridContainer>
             <GridRow marginBottom={2}>
               <GridColumn span="1/1">
-                <Text as="h3" variant="h5">
+                <Text as="h2" variant="h5">
                   {formatMessage(m.overview)}
                 </Text>
               </GridColumn>
@@ -321,6 +341,9 @@ const VehicleMileage = () => {
                       className={styles.link}
                     >
                       {str}
+                      <span className={helperStyles.srOnly}>
+                        {` (${formatMessage(m.notificationOpensInNewTab)})`}
+                      </span>
                     </a>
                   </span>
                 ),
@@ -331,7 +354,7 @@ const VehicleMileage = () => {
           serviceProviderTooltip={formatMessage(m.vehiclesTooltip)}
         />
         <Stack space={6}>
-          <form onSubmit={handleSubmit(handleSubmitForm)}>
+          <form onSubmit={handleSubmit(handleSubmitForm, handleInvalidForm)}>
             <GridContainer>
               <GridRow marginBottom={2}>
                 {loading ? (
@@ -340,36 +363,38 @@ const VehicleMileage = () => {
                   </GridColumn>
                 ) : (
                   <GridColumn span={['8/8', '8/8', '8/8', '5/8']}>
-                    {hasUserPostAccess ? (
-                      isFormEditable ? (
-                        <>
-                          <Text as="h3" variant="h5">
-                            {formatMessage(messages.mileageSuccessFormTitle)}
+                    <Box ref={statusRef} tabIndex={-1}>
+                      {hasUserPostAccess ? (
+                        isFormEditable ? (
+                          <>
+                            <Text as="h2" variant="h5">
+                              {formatMessage(messages.mileageSuccessFormTitle)}
+                            </Text>
+                            <Text variant="default" paddingTop={1}>
+                              {formatMessage(messages.mileageSuccessFormText, {
+                                date: icelandLocalTime(
+                                  updateData?.vehicleMileagePost?.readDate ??
+                                    details?.[0].readDate ??
+                                    undefined,
+                                ),
+                              })}
+                            </Text>
+                          </>
+                        ) : canRegisterMileage === true ? (
+                          <Text as="h2" variant="h5">
+                            {formatMessage(messages.vehicleMileageInputTitle)}
                           </Text>
-                          <Text variant="default" paddingTop={1}>
-                            {formatMessage(messages.mileageSuccessFormText, {
-                              date: icelandLocalTime(
-                                updateData?.vehicleMileagePost?.readDate ??
-                                  details?.[0].readDate ??
-                                  undefined,
-                              ),
-                            })}
+                        ) : (
+                          <Text as="h2" variant="h5">
+                            {formatMessage(messages.mileageAlreadyRegistered)}
                           </Text>
-                        </>
-                      ) : canRegisterMileage === true ? (
-                        <Text as="h3" variant="h5">
-                          {formatMessage(messages.vehicleMileageInputTitle)}
-                        </Text>
+                        )
                       ) : (
-                        <Text as="h3" variant="h5">
-                          {formatMessage(messages.mileageAlreadyRegistered)}
+                        <Text as="h2" variant="h5">
+                          {formatMessage(messages.mileageYouAreNotAllowed)}
                         </Text>
-                      )
-                    ) : (
-                      <Text as="h3" variant="h5">
-                        {formatMessage(messages.mileageYouAreNotAllowed)}
-                      </Text>
-                    )}
+                      )}
+                    </Box>
                   </GridColumn>
                 )}
               </GridRow>
@@ -391,12 +416,10 @@ const VehicleMileage = () => {
                     size="xs"
                     maxLength={12}
                     error={errors.odometerStatus?.message}
-                    disabled={
-                      (!isFormEditable && !canRegisterMileage) ||
-                      !hasUserPostAccess
-                    }
+                    disabled={inputDisabled}
                     defaultValue={''}
-                    onChange={(e) => setFormValue(e.target.value)}
+                    ref={inputRef}
+                    inputMode="numeric"
                     rules={{
                       validate: {
                         value: (value: number) => {
@@ -424,7 +447,16 @@ const VehicleMileage = () => {
                               detailArray?.[0]?.mileageNumber ?? 0
 
                             if (latestRegistration > value) {
-                              return formatMessage(messages.mileageInputTooLow)
+                              return formatMessage(
+                                messages.mileageInputTooLowValue,
+                                {
+                                  value: displayWithUnit(
+                                    latestRegistration,
+                                    unit,
+                                    true,
+                                  ),
+                                },
+                              )
                             }
                           }
                         },
@@ -463,7 +495,7 @@ const VehicleMileage = () => {
                       fluid
                       type="submit"
                       loading={actionLoading || loading}
-                      disabled={formValue.length === 0}
+                      disabled={inputDisabled}
                     >
                       {formatMessage(isFormEditable ? m.update : m.register)}
                     </Button>
