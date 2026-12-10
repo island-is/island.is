@@ -7,7 +7,7 @@ import { Navigate } from 'react-router-dom'
 import { messages as hm } from './lib/messages'
 import { HealthPaths } from './lib/paths'
 import TreatmentScopedRoute from './screens/Treatments/components/TreatmentScopedRoute'
-import { StepUpGate } from './components/StepUpGate/StepUpGate'
+import { PasskeyGate } from './components/PasskeyGate/PasskeyGate'
 
 const HealthOverview = lazy(() =>
   import('./screens/HealthOverview/HealthOverview'),
@@ -908,6 +908,6 @@ export const healthModule: PortalModule = {
   routes: async (props) =>
     (await healthModuleWithoutGate.routes(props)).map((route) => ({
       ...route,
-      element: route.element && <StepUpGate>{route.element}</StepUpGate>,
+      element: route.element && <PasskeyGate>{route.element}</PasskeyGate>,
     })),
 }

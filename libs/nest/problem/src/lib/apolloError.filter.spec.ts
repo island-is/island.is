@@ -47,13 +47,13 @@ describe('ApolloErrorFilter', () => {
   })
 })
 
-describe('ApolloErrorFilter with a step-up error code', () => {
+describe('ApolloErrorFilter with a passkey restriction code', () => {
   let request: CreateRequest
   beforeAll(async () => {
     ;[request] = await setup({
       handler: () => {
-        throw new GraphQLError('Confirm with electronic ID to see this.', {
-          extensions: { code: 'STEP_UP_REQUIRED' },
+        throw new GraphQLError('Log in with electronic ID to see this.', {
+          extensions: { code: 'PASSKEY_NOT_ALLOWED' },
         })
       },
     })
@@ -62,9 +62,11 @@ describe('ApolloErrorFilter with a step-up error code', () => {
   it('is a client error and keeps its code', async () => {
     const response = await request('graphql')
 
-    expect(response.body.errors[0].extensions.code).toBe('STEP_UP_REQUIRED')
+    expect(response.body.errors[0].extensions.code).toBe(
+      'PASSKEY_NOT_ALLOWED',
+    )
     expectGraphqlProblem(response, {
-      detail: 'Confirm with electronic ID to see this.',
+      detail: 'Log in with electronic ID to see this.',
       status: 403,
       title: 'Forbidden',
       type: ProblemType.HTTP_FORBIDDEN,

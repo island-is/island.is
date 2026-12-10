@@ -1,32 +1,14 @@
 import { defineMessages } from 'react-intl'
 
 export const messages = defineMessages({
-  stepUpGateTitle: {
-    id: 'sp.health:step-up-gate-title',
-    defaultMessage: 'Staðfestu með rafrænum skilríkjum',
+  passkeyGateTitle: {
+    id: 'sp.health:passkey-gate-title',
+    defaultMessage: 'Skráðu þig inn með rafrænum skilríkjum',
   },
-  stepUpGateMessage: {
-    id: 'sp.health:step-up-gate-message',
+  passkeyGateMessage: {
+    id: 'sp.health:passkey-gate-message',
     defaultMessage:
-      'Þú skráðir þig inn með aðgangslykli. Staðfestu með rafrænum skilríkjum til að sjá heilsufarsupplýsingar.',
-  },
-  stepUpGateConfirm: {
-    id: 'sp.health:step-up-gate-confirm',
-    defaultMessage: 'Staðfesta',
-  },
-  stepUpGateDenied: {
-    id: 'sp.health:step-up-gate-denied',
-    defaultMessage: 'Hætt var við auðkenninguna. Þú getur reynt aftur.',
-  },
-  stepUpGateTimedOut: {
-    id: 'sp.health:step-up-gate-timed-out',
-    defaultMessage:
-      'Auðkenningin var ekki staðfest í tæka tíð. Þú getur reynt aftur.',
-  },
-  stepUpGateRefused: {
-    id: 'sp.health:step-up-gate-refused',
-    defaultMessage:
-      'Ekki tókst að staðfesta auðkenninguna. Þú getur reynt aftur.',
+      'Þú skráðir þig inn með aðgangslykli. Til að sjá heilsufarsupplýsingar þarftu að skrá þig inn með rafrænum skilríkjum.',
   },
   addDelegation: {
     defaultMessage: 'Bæta við heimild',

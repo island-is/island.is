@@ -1,7 +1,7 @@
 {
-  "name": "api-domains-step-up",
+  "name": "api-domains-passkey-restriction",
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
-  "sourceRoot": "libs/api/domains/step-up/src",
+  "sourceRoot": "libs/api/domains/passkey-restriction/src",
   "tags": ["lib:api", "scope:api"],
   "targets": {
     "lint": {
@@ -9,9 +9,9 @@
     },
     "test": {
       "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/libs/api/domains/step-up"],
+      "outputs": ["{workspaceRoot}/coverage/libs/api/domains/passkey-restriction"],
       "options": {
-        "jestConfig": "libs/api/domains/step-up/jest.config.ts"
+        "jestConfig": "libs/api/domains/passkey-restriction/jest.config.ts"
       }
     }
   }

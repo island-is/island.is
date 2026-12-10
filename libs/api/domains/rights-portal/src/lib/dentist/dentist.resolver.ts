@@ -17,11 +17,11 @@ import { DentistRegisterInput } from './dto/register.input'
 import { PaginatedDentistsResponse } from './models/dentist.model'
 import { DentistsInput } from './dto/dentist.input'
 import { DentistRegisterResponse } from './models/registerResponse.model'
-import { StepUpRequired } from '@island.is/api/domains/step-up'
+import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
 import { Features } from '@island.is/nest/feature-flags'
 
 @Resolver()
-@StepUpRequired(Features.isHealthPasskeyStepUpRequired)
+@PasskeyRestricted(Features.isHealthPasskeyStepUpRequired)
 @UseGuards(IdsUserGuard, ScopesGuard)
 @Audit({ namespace: '@island.is/api/rights-portal/dentist' })
 export class DentistResolver {

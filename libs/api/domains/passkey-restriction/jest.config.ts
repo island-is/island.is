@@ -1,5 +1,5 @@
 module.exports = {
-  displayName: 'api-domains-step-up',
+  displayName: 'api-domains-passkey-restriction',
   preset: './jest.preset.js',
   rootDir: '../../../..',
   roots: [__dirname],
@@ -15,5 +15,5 @@ module.exports = {
     ],
   },
   moduleFileExtensions: ['ts', 'js', 'html'],
-  coverageDirectory: '<rootDir>/coverage/libs/api/domains/step-up',
+  coverageDirectory: '<rootDir>/coverage/libs/api/domains/passkey-restriction',
 }

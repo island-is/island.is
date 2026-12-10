@@ -45,10 +45,10 @@ import { HealthDirectoratePaginatedHealthConversations } from '../models/paginat
 import { HealthDirectorateHealthConversationDetail } from '../models/healthConversationDetail.model'
 import { HealthDirectorateHealthConversationRecipient } from '../models/healthConversationRecipient.model'
 import { HealthDirectorateConversationOrganization } from '../models/healthConversationOrganization.model'
-import { StepUpRequired } from '@island.is/api/domains/step-up'
+import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
 
 @CodeOwner(CodeOwners.Hugsmidjan)
-@StepUpRequired(Features.isHealthPasskeyStepUpRequired)
+@PasskeyRestricted(Features.isHealthPasskeyStepUpRequired)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace: '@island.is/api/health-directorate' })
 @Resolver(() => HealthDirectorateHealthConversation)
@@ -216,7 +216,7 @@ export class HealthConversationsResolver {
 }
 
 @CodeOwner(CodeOwners.Hugsmidjan)
-@StepUpRequired(Features.isHealthPasskeyStepUpRequired)
+@PasskeyRestricted(Features.isHealthPasskeyStepUpRequired)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Resolver(() => HealthDirectorateConversationOrganization)
 export class HealthConversationOrganizationResolver {

@@ -28,9 +28,9 @@ import {
 } from './dto/questionnaire.input'
 import { QuestionnairesResponse } from './dto/response.dto'
 import { QuestionnairesService } from './questionnaires.service'
-import { StepUpRequired } from '@island.is/api/domains/step-up'
+import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
 
-@StepUpRequired(Features.isHealthPasskeyStepUpRequired)
+@PasskeyRestricted(Features.isHealthPasskeyStepUpRequired)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Resolver()
 @Audit({ namespace: '@island.is/api/questionnaires' })

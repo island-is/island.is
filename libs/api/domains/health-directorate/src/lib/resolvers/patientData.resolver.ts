@@ -23,9 +23,9 @@ import { HealthDirectorateService } from '.././health-directorate.service'
 import { Countries } from '.././models/permits/country.model'
 import { PermitReturn } from '.././models/permits/permitReturn.model'
 import { Permits } from '.././models/permits/permits.model'
-import { StepUpRequired } from '@island.is/api/domains/step-up'
+import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
 
-@StepUpRequired(Features.isHealthPasskeyStepUpRequired)
+@PasskeyRestricted(Features.isHealthPasskeyStepUpRequired)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace: '@island.is/api/health-directorate' })
 @Resolver()

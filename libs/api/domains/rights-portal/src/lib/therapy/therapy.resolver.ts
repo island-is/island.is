@@ -11,11 +11,11 @@ import {
 import type { User } from '@island.is/auth-nest-tools'
 import { TherapyService } from './therapy.service'
 import { PaginatedTherapyResponse } from './models/therapy.model'
-import { StepUpRequired } from '@island.is/api/domains/step-up'
+import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
 import { Features } from '@island.is/nest/feature-flags'
 
 @Resolver()
-@StepUpRequired(Features.isHealthPasskeyStepUpRequired)
+@PasskeyRestricted(Features.isHealthPasskeyStepUpRequired)
 @UseGuards(IdsUserGuard, ScopesGuard)
 @Audit({ namespace: '@island.is/api/rights-portal/therapy' })
 export class TherapyResolver {

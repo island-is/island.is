@@ -13,30 +13,33 @@ import { GraphQLError } from 'graphql'
 import { getRequest } from '@island.is/auth-nest-tools'
 import type { Features } from '@island.is/nest/feature-flags'
 
-import { StepUpErrorCode, StepUpService } from './step-up.service'
+import {
+  PASSKEY_NOT_ALLOWED,
+  PasskeyRestrictionService,
+} from './passkey-restriction.service'
 
-const STEP_UP_REQUIRED_KEY = 'step-up-required'
+const PASSKEY_RESTRICTED_KEY = 'passkey-restricted'
 
 /**
- * Passkey sessions get this data only after an electronic ID step-up, while
- * the flag is on. Goes above @UseGuards(IdsUserGuard, …), so it runs after it.
+ * Passkey sessions don't get this data while the flag is on. Goes above
+ * @UseGuards(IdsUserGuard, …), so it runs after it.
  */
-export const StepUpRequired = (flag: Features) =>
+export const PasskeyRestricted = (flag: Features) =>
   applyDecorators(
-    SetMetadata(STEP_UP_REQUIRED_KEY, flag),
-    UseGuards(StepUpGuard),
+    SetMetadata(PASSKEY_RESTRICTED_KEY, flag),
+    UseGuards(PasskeyRestrictionGuard),
   )
 
 @Injectable()
-export class StepUpGuard implements CanActivate {
+export class PasskeyRestrictionGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    private readonly stepUpService: StepUpService,
+    private readonly passkeyRestrictionService: PasskeyRestrictionService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const flag = this.reflector.getAllAndOverride<Features | undefined>(
-      STEP_UP_REQUIRED_KEY,
+      PASSKEY_RESTRICTED_KEY,
       [context.getHandler(), context.getClass()],
     )
     if (!flag) {
@@ -48,15 +51,12 @@ export class StepUpGuard implements CanActivate {
       throw new UnauthorizedException()
     }
 
-    if (
-      !(await this.stepUpService.isRequired(user, flag)) ||
-      (await this.stepUpService.isUnlocked(user))
-    ) {
+    if (!(await this.passkeyRestrictionService.isRestricted(user, flag))) {
       return true
     }
 
-    throw new GraphQLError('Confirm with electronic ID to see this.', {
-      extensions: { code: StepUpErrorCode.Required },
+    throw new GraphQLError('Log in with electronic ID to see this.', {
+      extensions: { code: PASSKEY_NOT_ALLOWED },
     })
   }
 }

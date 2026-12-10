@@ -25,9 +25,9 @@ import { PregnancyCommunication } from '../models/pregnancyCommunication.model'
 import { PregnancyCommunicationDetail } from '../models/pregnancyCommunicationDetail.model'
 import { ExaminationMeasurement } from '../models/examinationMeasurement.model'
 import { PregnancyDocument } from '../models/pregnancyDocument.model'
-import { StepUpRequired } from '@island.is/api/domains/step-up'
+import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
 
-@StepUpRequired(Features.isHealthPasskeyStepUpRequired)
+@PasskeyRestricted(Features.isHealthPasskeyStepUpRequired)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace: '@island.is/api/health-directorate' })
 @CodeOwner(CodeOwners.Hugsmidjan)

@@ -12,11 +12,11 @@ import type { User } from '@island.is/auth-nest-tools'
 import { OverviewService } from './overview.service'
 import { InsuranceConfirmation } from './models/insuranceConfirmation.model'
 import { InsuranceOverview } from './models/insuranceOverview.model'
-import { StepUpRequired } from '@island.is/api/domains/step-up'
+import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
 import { Features } from '@island.is/nest/feature-flags'
 
 @Resolver()
-@StepUpRequired(Features.isHealthPasskeyStepUpRequired)
+@PasskeyRestricted(Features.isHealthPasskeyStepUpRequired)
 @UseGuards(IdsUserGuard, ScopesGuard)
 @Audit({ namespace: '@island.is/api/rights-portal/overview' })
 @Scopes(ApiScope.healthRightsStatus)

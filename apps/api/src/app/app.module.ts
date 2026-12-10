@@ -228,7 +228,7 @@ import {
   HealthDirectorateModule,
   MedicineDelegationStepUpConfig,
 } from '@island.is/api/domains/health-directorate'
-import { StepUpConfig, StepUpModule } from '@island.is/api/domains/step-up'
+import { PasskeyRestrictionModule } from '@island.is/api/domains/passkey-restriction'
 
 import { VehiclesMileageClientConfig } from '@island.is/clients/vehicles-mileage'
 
@@ -434,7 +434,7 @@ const environment = getConfig
     LawAndOrderModule,
     UmbodsmadurSkuldaraModule,
     HealthDirectorateModule,
-    StepUpModule,
+    PasskeyRestrictionModule,
     VerdictsModule,
     SecondarySchoolApiModule,
     VmstUnemploymentClientModule,
@@ -523,7 +523,6 @@ const environment = getConfig
         HealthDirectorateVaccinationsClientConfig,
         HealthDirectorateHealthClientConfig,
         MedicineDelegationStepUpConfig,
-        StepUpConfig,
         OfficialJournalOfIcelandClientConfig,
         OfficialJournalOfIcelandApplicationClientConfig,
         LegalGazetteClientConfig,
