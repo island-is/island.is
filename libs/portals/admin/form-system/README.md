@@ -284,6 +284,11 @@ application values keep their original row indexes for reopening.
 
 ## Login type dependencies
 
+In the **Aðilar** settings, leaving an applicant's Icelandic heading saves both
+the Icelandic heading and its English translation, including browser-autofilled
+values in an English field that has not been focused.
+Both heading inputs retain the cursor position when editing within the text.
+
 Under **Skref → Aðilar**, select a login type and turn on **Tengja**. Use
 the navigation checkboxes to link input sections, screens, or fields to that
 login type. Selecting a different login type exits connection mode.

@@ -16,7 +16,7 @@ import {
   Stack,
   Text,
 } from '@island.is/island-ui/core'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef } from 'react'
 import { useIntl } from 'react-intl'
 import { ControlContext } from '../../../../../context/ControlContext'
 
@@ -101,23 +101,18 @@ export const RelevantParty = ({ applicantType, relevantApplicant }: Props) => {
   const [createFormDelegationMutation] = useMutation(CREATE_FORM_DELEGATION)
   const [deleteFormDelegationMutation] = useMutation(DELETE_FORM_DELEGATION)
 
-  const [currentApplicant, setCurrentApplicant] =
-    useState<FormSystemField>(relevantApplicant)
+  const currentApplicant =
+    control.form.fields?.find(
+      (field): field is FormSystemField =>
+        !!field && field.id === relevantApplicant.id,
+    ) ?? relevantApplicant
   const instructions =
     applicantInstructions[currentApplicant.fieldSettings?.applicantType ?? '']
   const selectedDelegations = control.form.delegations ?? []
   const formRef = useRef(control.form)
   const selectedDelegationsRef = useRef(selectedDelegations)
   const saveQueueRef = useRef(Promise.resolve())
-
-  useEffect(() => {
-    const updated = (control.form.fields ?? []).find(
-      (f): f is FormSystemField => !!f && f.id === relevantApplicant.id,
-    )
-    if (updated) {
-      setCurrentApplicant(updated)
-    }
-  }, [control.form.fields, relevantApplicant.id])
+  const englishNameRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     formRef.current = control.form
@@ -246,22 +241,39 @@ export const RelevantParty = ({ applicantType, relevantApplicant }: Props) => {
                 },
               })
             }}
-            onBlur={async (e) =>
-              e.target.value !== focus &&
-              updateField({
+            onBlur={async (e) => {
+              const name = {
+                is: e.target.value,
+                en: englishNameRef.current?.value ?? currentApplicant.name?.en,
+              }
+              if (
+                isReadOnly ||
+                (name.is === focus &&
+                  name.en === (currentApplicant.name?.en ?? ''))
+              ) {
+                return
+              }
+              for (const lang of ['is', 'en'] as const) {
+                controlDispatch({
+                  type: 'CHANGE_APPLICANT_NAME',
+                  payload: {
+                    lang,
+                    newValue: name[lang] ?? '',
+                    id: currentApplicant.id,
+                  },
+                })
+              }
+              await updateField({
                 variables: {
                   input: {
                     id: currentApplicant.id,
                     updateFieldDto: {
-                      name: {
-                        is: e.target.value,
-                        en: currentApplicant.name?.en ?? undefined,
-                      },
+                      name,
                     },
                   },
                 },
               })
-            }
+            }}
           />
         </GridColumn>
         <GridColumn span="5/10">
@@ -274,6 +286,7 @@ export const RelevantParty = ({ applicantType, relevantApplicant }: Props) => {
             </Text>
           )}
           <Input
+            ref={englishNameRef}
             label={formatMessage(m.englishTranslation)}
             required
             name={'en-' + (currentApplicant.fieldSettings?.applicantType ?? '')}
