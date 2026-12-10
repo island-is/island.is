@@ -288,13 +288,28 @@ export class FormsService {
       )
     }
 
-    const sectionInfo = {
-      title: { is: '', en: '' },
-      confirmationHeader: { is: '', en: '' },
-      confirmationText: { is: '', en: '' },
-      additionalInfo: [],
+    const sectionInfo: SectionInfo = {
+      title: { is: 'Staðfesting á umsókn', en: 'Application confirmation' },
+      confirmationHeader: {
+        is: 'Umsókn móttekin',
+        en: 'Application received',
+      },
+      confirmationText: {
+        is: 'Umsókn þín hefur verið móttekin og verður skoðuð.',
+        en: 'Your application has been received and will be reviewed.',
+      },
+      additionalInfo: [
+        {
+          is: 'Við munum fara yfir umsókn þína.',
+          en: 'We will review your application.',
+        },
+        {
+          is: 'Við verðum í sambandi ef okkur vantar frekari upplýsingar.',
+          en: 'We will get in touch if we need further information.',
+        },
+      ],
       additionalPremises: [],
-    } as SectionInfo
+    }
 
     const newForm = await this.formModel.create({
       organizationId: organization.id,

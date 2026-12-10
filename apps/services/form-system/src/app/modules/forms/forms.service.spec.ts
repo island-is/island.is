@@ -81,6 +81,56 @@ it('provides default FILE settings in the field-type options', async () => {
   })
 })
 
+describe('FormsService form creation', () => {
+  it('saves bilingual confirmation page copy for a new form', async () => {
+    const user: User = {
+      nationalId: 'owner',
+      scope: [],
+      authorization: '',
+      client: '',
+    }
+    const create = jest.fn().mockResolvedValue({ id: 'new-form' })
+    const service = Object.assign(Object.create(FormsService.prototype), {
+      organizationModel: {
+        findOne: jest.fn().mockResolvedValue({ id: 'organization' }),
+      },
+      formModel: { create },
+      createFormTemplate: jest.fn(),
+      findById: jest.fn().mockResolvedValue({ id: 'new-form' }),
+      buildFormResponse: jest.fn().mockResolvedValue({}),
+    }) as FormsService
+
+    await service.create(user, user.nationalId)
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sectionInfo: {
+          title: { is: 'Staðfesting á umsókn', en: 'Application confirmation' },
+          confirmationHeader: {
+            is: 'Umsókn móttekin',
+            en: 'Application received',
+          },
+          confirmationText: {
+            is: 'Umsókn þín hefur verið móttekin og verður skoðuð.',
+            en: 'Your application has been received and will be reviewed.',
+          },
+          additionalInfo: [
+            {
+              is: 'Við munum fara yfir umsókn þína.',
+              en: 'We will review your application.',
+            },
+            {
+              is: 'Við verðum í sambandi ef okkur vantar frekari upplýsingar.',
+              en: 'We will get in touch if we need further information.',
+            },
+          ],
+          additionalPremises: [],
+        },
+      }),
+    )
+  })
+})
+
 describe('FormsService form list', () => {
   it('selects and returns only list metadata, including the original form ID for revisions', async () => {
     const user = { nationalId: 'owner', scope: [] } as unknown as User

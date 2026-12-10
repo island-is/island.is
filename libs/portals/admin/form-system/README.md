@@ -348,6 +348,9 @@ This button is left-aligned on its own row above the left-aligned Gagnaöflun he
 other screens retain their existing preview toolbar.
 The Staðfesting settings also offer "Skoða skjá" above the heading,
 opening the confirmation-screen preview without restrictions.
+New forms start with an editable page title, success heading, confirmation
+message, and two "Hvað gerist næst?" bullet points in Icelandic and English for
+the page shown after submission.
 The Aðilar settings offer the same button above the heading to preview applicants
 without restrictions.
 Settings screen headings are left-aligned, including submission URLs, lifetime,
