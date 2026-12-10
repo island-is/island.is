@@ -108,10 +108,13 @@ export const StepUpGate = ({ children }: { children: ReactNode }) => {
             key={started.authReqId}
             stepUp={started}
             check={check}
-            onConfirmed={() => {
-              setStarted(undefined)
+            onConfirmed={async () => {
               // Also refetches health queries outside the gate, like the navigation's.
-              client.refetchQueries({ include: 'active' })
+              // Waits for the session to read unlocked, so the prompt doesn't flash back.
+              await Promise.resolve(
+                client.refetchQueries({ include: 'active' }),
+              ).catch(() => undefined)
+              setStarted(undefined)
             }}
             onRetry={start}
             retrying={starting}
