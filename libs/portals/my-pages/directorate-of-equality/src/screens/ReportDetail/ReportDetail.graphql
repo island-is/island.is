@@ -33,6 +33,7 @@ query DirectorateOfEqualityReport($input: DirectorateOfEqualityDetailInput!) {
     neutralComparison {
       available
       blockers
+      warnings
       rawGap {
         percent
         direction

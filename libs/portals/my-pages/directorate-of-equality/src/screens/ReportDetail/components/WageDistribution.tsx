@@ -17,6 +17,7 @@ import {
   formatPercent,
   formatThousands,
 } from '../../../lib/format'
+import { distributionForView } from '../../../lib/distributionView'
 import { messages } from '../../../lib/messages'
 
 export const WageDistribution = ({
@@ -33,21 +34,7 @@ export const WageDistribution = ({
   const { formatMessage } = useLocale()
   const hourlyWageUnit = formatMessage(messages.hourlyWageUnit)
   const distribution = fullDistribution
-    ? {
-        ...fullDistribution,
-        points: fullDistribution.points
-          .filter(
-            (p) =>
-              showNeutral || p.gender !== DirectorateOfEqualityGender.NEUTRAL,
-          )
-          .map((p) => ({
-            ...p,
-            marked: showNeutral ? p.markedWithNeutral : p.marked,
-          })),
-        markedKind: showNeutral
-          ? fullDistribution.markedKindWithNeutral
-          : fullDistribution.markedKind,
-      }
+    ? distributionForView(fullDistribution, hasNeutral, showNeutral)
     : undefined
 
   if (!distribution) {

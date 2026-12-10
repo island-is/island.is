@@ -40,7 +40,11 @@ import {
   navigationAnswersForAnalysisResult,
 } from '../../utils/salaryAnalysisNavigation'
 import type { ReportEmployeeDto } from '../../utils/types'
-import { deriveWageGapState, formatPercentMagnitude } from '../../utils/wageGap'
+import {
+  deriveWageGapState,
+  formatPercentMagnitude,
+  neutralComparisonWarnings,
+} from '../../utils/wageGap'
 import { formatHourlyWage } from '../EmployeesEditor/utils'
 import { PayComponentsChart } from './PayComponentsChart'
 import { PayDispersionTable } from './PayDispersionTable'
@@ -675,6 +679,15 @@ export const SalaryAnalysisResults: FC<React.PropsWithChildren<Props>> = ({
               neutral: neutralComparison.counts.neutral,
             })}
           </Text>
+          {neutralComparisonWarnings(neutralComparison).map((warning) => (
+            <Text key={warning} variant="small" marginTop={1}>
+              {formatMessage(
+                warning === 'NO_SCORE_OVERLAP'
+                  ? r.neutralWarningNoScoreOverlap
+                  : r.neutralWarningNoScoreVariation,
+              )}
+            </Text>
+          ))}
           {neutralComparison.counts.excluded > 0 && (
             <Text variant="small" marginTop={1}>
               {formatMessage(r.warningNeutralRowsExcluded, {

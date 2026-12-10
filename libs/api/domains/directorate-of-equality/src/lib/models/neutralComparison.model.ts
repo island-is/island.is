@@ -2,6 +2,7 @@ import { Field, Float, Int, ObjectType } from '@nestjs/graphql'
 
 import {
   DirectorateOfEqualityNeutralComparisonBlocker,
+  DirectorateOfEqualityNeutralComparisonWarning,
   DirectorateOfEqualityNeutralGapDirection,
 } from './enums'
 
@@ -37,6 +38,12 @@ export class NeutralComparison {
 
   @Field(() => [DirectorateOfEqualityNeutralComparisonBlocker])
   blockers!: DirectorateOfEqualityNeutralComparisonBlocker[]
+
+  @Field(() => [DirectorateOfEqualityNeutralComparisonWarning], {
+    description:
+      'Caveats on the computed comparison; the comparison is still available',
+  })
+  warnings!: DirectorateOfEqualityNeutralComparisonWarning[]
 
   @Field(() => NeutralGap, {
     nullable: true,

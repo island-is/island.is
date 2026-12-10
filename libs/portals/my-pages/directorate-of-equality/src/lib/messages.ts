@@ -821,6 +821,16 @@ export const messages = defineMessages({
     defaultMessage:
       'Ekki er hægt að bera saman við kynsegin starfsfólk því ekkert þeirra er með gilt tímakaup í gögnunum.',
   },
+  neutralWarningNoScoreOverlap: {
+    id: 'sp.directorate-of-equality:neutral-warning-no-score-overlap',
+    defaultMessage:
+      'Karlar og kynsegin starfsfólk skarast ekki á starfsmatsstigum, sem gerir samanburðinn óvissari.',
+  },
+  neutralWarningNoScoreVariation: {
+    id: 'sp.directorate-of-equality:neutral-warning-no-score-variation',
+    defaultMessage:
+      'Starfsmatsstig eru þau sömu hjá öllum körlum og kynsegin starfsfólki, sem gerir samanburðinn óvissari.',
+  },
   chartLegendPayDispersion: {
     id: 'sp.directorate-of-equality:chart-legend-pay-dispersion',
     defaultMessage: 'Ábending',

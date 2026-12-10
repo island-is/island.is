@@ -31,7 +31,7 @@ export const MeanHourlyWage = ({
       <Text marginBottom={3}>
         {formatMessage(messages.meanHourlyWageIntro)}
       </Text>
-      {male == null && female == null ? (
+      {male == null && female == null && neutral == null ? (
         <Text variant="small" color="dark300">
           {formatMessage(messages.notComputable)}
         </Text>

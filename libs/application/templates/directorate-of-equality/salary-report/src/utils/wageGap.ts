@@ -1,7 +1,25 @@
 import type {
+  NeutralComparisonDto,
   WageGapDecompositionDto,
   WageGapPooledFitDto,
 } from '@island.is/clients/directorate-of-equality'
+
+export type NeutralComparisonWarning = 'NO_SCORE_OVERLAP' | 'NO_SCORE_VARIATION'
+
+/**
+ * The men vs kynsegin comparison's score caveats. They do not block it, so
+ * they show beside its figures. Excluded rows are read off its counts, the
+ * gap exclusion off the kynsegin headcount, and unknown codes are dropped.
+ */
+export const neutralComparisonWarnings = (
+  comparison: Pick<NeutralComparisonDto, 'available' | 'warnings'>,
+): NeutralComparisonWarning[] =>
+  comparison.available
+    ? comparison.warnings.filter(
+        (warning): warning is NeutralComparisonWarning =>
+          warning === 'NO_SCORE_OVERLAP' || warning === 'NO_SCORE_VARIATION',
+      )
+    : []
 
 // `neutral` (calculation v5) is the full kynsegin headcount: they are not part
 // of the men vs women gap. Absent on v4, which counted them in `female`.

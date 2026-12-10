@@ -1417,6 +1417,16 @@ export const messages = {
         defaultMessage:
           '{excluded, plural, one {# kynsegin starfsmaður er undanskilinn þar sem reglulegt tímakaup reiknaðist ekki hærra en núll. Kannaðu greiddar stundir og laun hjá þeim starfsmanni.} other {# kynsegin starfsmenn eru undanskildir þar sem reglulegt tímakaup reiknaðist ekki hærra en núll. Kannaðu greiddar stundir og laun hjá þeim.}}',
       },
+      neutralWarningNoScoreOverlap: {
+        id: 'doe.sr.application:salaryAnalysis.results.neutralWarningNoScoreOverlap',
+        defaultMessage:
+          'Karlar og kynsegin starfsfólk skarast ekki á starfsmatsstigum, sem gerir samanburðinn óvissari.',
+      },
+      neutralWarningNoScoreVariation: {
+        id: 'doe.sr.application:salaryAnalysis.results.neutralWarningNoScoreVariation',
+        defaultMessage:
+          'Starfsmatsstig eru þau sömu hjá öllum körlum og kynsegin starfsfólki, sem gerir samanburðinn óvissari.',
+      },
     }),
     chart: defineMessages({
       title: {

@@ -30,6 +30,7 @@ import {
   DirectorateOfEqualityApiKeyType,
   DirectorateOfEqualityGapDirection,
   DirectorateOfEqualityMarkedKind,
+  DirectorateOfEqualityNeutralComparisonWarning,
   DirectorateOfEqualitySubmissionChannel,
   DirectorateOfEqualitySubmissionStatus,
   DirectorateOfEqualitySubmissionType,
@@ -491,6 +492,67 @@ describe('mapReport neutral fields', () => {
     )
     expect(withoutGate.neutralComparison).toBeUndefined()
     expect(withoutGate.meanHourlyWage?.neutral).toBeUndefined()
+  })
+
+  it('keeps the men and kynsegin means when the men vs women gap is blocked', () => {
+    // Men and kynsegin, no women: DMR leaves the binding means null.
+    const report = mapReport(
+      'id',
+      reportDetail({
+        result: {
+          wageGapDecomposition: decomposition({
+            meanHourlyWageMale: null,
+            meanHourlyWageFemale: null,
+            counts: { male: 2, female: 0, neutral: 1, excluded: 0 },
+          }),
+          payDispersion: payDispersion(),
+          neutralComparison: {
+            available: true,
+            blockers: [],
+            warnings: [],
+            counts: { male: 2, neutral: 1, excluded: 0 },
+            meanHourlyWageMale: 6000,
+            meanHourlyWageNeutral: 5500,
+          },
+        } as unknown as ApplicationReportDetailDto['result'],
+      }),
+      DOWNLOAD_BASE_URL,
+    )
+
+    expect(report.meanHourlyWage).toMatchObject({ male: 6000, neutral: 5500 })
+    expect(report.meanHourlyWage?.female).toBeUndefined()
+  })
+
+  it('maps only the pairwise score warnings of the comparison', () => {
+    const report = mapReport(
+      'id',
+      reportDetail({
+        result: {
+          // The binding decomposition has no score warning of its own.
+          wageGapDecomposition: decomposition({ warnings: [] }),
+          payDispersion: payDispersion(),
+          neutralComparison: {
+            available: true,
+            blockers: [],
+            warnings: [
+              'ROWS_EXCLUDED_NON_POSITIVE_WAGE',
+              'NO_SCORE_OVERLAP',
+              'NEUTRAL_EXCLUDED_FROM_GAP',
+              'SOMETHING_NEW',
+            ],
+            counts: { male: 2, neutral: 1, excluded: 1 },
+            oskyrtPercent: 3,
+            oskyrtDirection: 'NEUTRAL',
+          },
+        } as unknown as ApplicationReportDetailDto['result'],
+      }),
+      DOWNLOAD_BASE_URL,
+    )
+
+    expect(report.neutralComparison?.available).toBe(true)
+    expect(report.neutralComparison?.warnings).toEqual([
+      DirectorateOfEqualityNeutralComparisonWarning.NO_SCORE_OVERLAP,
+    ])
   })
 })
 

@@ -34,6 +34,7 @@ import {
   DirectorateOfEqualityGender,
   DirectorateOfEqualityMarkedKind,
   DirectorateOfEqualityNeutralComparisonBlocker,
+  DirectorateOfEqualityNeutralComparisonWarning,
   DirectorateOfEqualityNeutralGapDirection,
   DirectorateOfEqualitySalaryDataBasis,
   DirectorateOfEqualitySubmissionChannel,
@@ -215,7 +216,11 @@ export const mapMeanHourlyWage = (
   d: WageGapDecompositionDto,
   neutralComparison?: NeutralComparisonDto | null,
 ): MeanHourlyWage => ({
-  male: d.meanHourlyWageMale ?? undefined,
+  // The binding means are null whenever the men vs women gap is blocked (for
+  // example men and kynsegin but no women). The comparison's men are the same
+  // usable men, so their mean still shows.
+  male:
+    d.meanHourlyWageMale ?? neutralComparison?.meanHourlyWageMale ?? undefined,
   female: d.meanHourlyWageFemale ?? undefined,
   ...(neutralComparison
     ? {
@@ -249,6 +254,19 @@ const mapNeutralBlocker = (
     ? DirectorateOfEqualityNeutralComparisonBlocker.EMPTY_MALE_COHORT
     : DirectorateOfEqualityNeutralComparisonBlocker.EMPTY_NEUTRAL_COHORT
 
+// Only the pairwise score caveats. Excluded rows are read off the counts, the
+// gap exclusion is the kynsegin headcount, and unknown codes are dropped.
+const mapNeutralWarnings = (
+  warnings: NeutralComparisonDto['warnings'],
+): DirectorateOfEqualityNeutralComparisonWarning[] =>
+  warnings.flatMap((warning) =>
+    warning === 'NO_SCORE_OVERLAP'
+      ? [DirectorateOfEqualityNeutralComparisonWarning.NO_SCORE_OVERLAP]
+      : warning === 'NO_SCORE_VARIATION'
+      ? [DirectorateOfEqualityNeutralComparisonWarning.NO_SCORE_VARIATION]
+      : [],
+  )
+
 export const mapNeutralComparison = (
   neutralComparison: NeutralComparisonDto | null | undefined,
   d?: WageGapDecompositionDto,
@@ -257,6 +275,7 @@ export const mapNeutralComparison = (
     ? {
         available: neutralComparison.available,
         blockers: neutralComparison.blockers.map(mapNeutralBlocker),
+        warnings: mapNeutralWarnings(neutralComparison.warnings),
         rawGap: mapNeutralGap(
           neutralComparison.rawGapPercent,
           neutralComparison.rawGapDirection,

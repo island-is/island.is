@@ -7,6 +7,7 @@ import {
 import {
   DirectorateOfEqualityNeutralComparison,
   DirectorateOfEqualityNeutralComparisonBlocker,
+  DirectorateOfEqualityNeutralComparisonWarning,
   DirectorateOfEqualityNeutralGap,
   DirectorateOfEqualityNeutralGapDirection,
 } from '@island.is/api/schema'
@@ -86,6 +87,19 @@ export const NeutralComparison = ({
           )}
         </Box>
       )}
+      {comparison.available &&
+        comparison.warnings.map((warning) => (
+          <Box key={warning} marginTop={2}>
+            <Text variant="small">
+              {formatMessage(
+                warning ===
+                  DirectorateOfEqualityNeutralComparisonWarning.NO_SCORE_OVERLAP
+                  ? messages.neutralWarningNoScoreOverlap
+                  : messages.neutralWarningNoScoreVariation,
+              )}
+            </Text>
+          </Box>
+        ))}
       {comparison.headcount != null && (
         <Box marginTop={2}>
           <Text variant="small" color="dark350">
