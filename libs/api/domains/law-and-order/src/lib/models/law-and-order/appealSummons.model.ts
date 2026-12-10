@@ -39,9 +39,6 @@ export class AppealSummons {
   @Field(() => AppealSummonsChoice, { nullable: true })
   choice?: AppealSummonsChoice
 
-  @Field(() => AppealSummonsChoice, { nullable: true })
-  defaultChoice?: AppealSummonsChoice
-
   @Field({ nullable: true })
   chosenLawyer?: string
 

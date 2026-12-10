@@ -56,18 +56,15 @@ const CourtOfAppealsVerdict = () => {
   ): Promise<boolean> => {
     const choice = Object.values(values)[0] as LawAndOrderAppealDecision
 
-    try {
-      const response = await submitDecision({
-        variables: { locale: lang, input: { caseId: id, choice } },
-      })
-      if (response.data?.lawAndOrderCourtOfAppealsVerdictPost?.appealDecision) {
-        toast.success(formatMessage(messages.registrationCompleted))
-        setDecisionPopUp(false)
-        refetch()
-        return true
-      }
-    } catch {
-      // handled below
+    const response = await submitDecision({
+      variables: { locale: lang, input: { caseId: id, choice } },
+    }).catch(() => null)
+
+    if (response?.data?.lawAndOrderCourtOfAppealsVerdictPost?.appealDecision) {
+      toast.success(formatMessage(messages.registrationCompleted))
+      setDecisionPopUp(false)
+      refetch()
+      return true
     }
     toast.error(formatMessage(messages.registrationError))
     return false

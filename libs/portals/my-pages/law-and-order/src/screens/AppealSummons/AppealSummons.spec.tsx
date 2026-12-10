@@ -104,7 +104,6 @@ const summons = (overrides: Record<string, unknown> = {}) => ({
   hasBeenServed: true,
   hasChosen: false,
   choice: null,
-  defaultChoice: LawAndOrderAppealSummonsChoice.WAIVE,
   chosenLawyer: null,
   canEditChoice: true,
   courtContactInfo: 'Hafið samband við Landsrétt',
@@ -152,11 +151,11 @@ const renderScreen = (mock: MockedResponse) =>
   )
 
 describe('AppealSummons', () => {
-  it('shows the summons and the choices with the default choice before the user has chosen', async () => {
+  it('shows the summons and the choices before the user has chosen', async () => {
     renderScreen(summonsMock())
 
     expect((await screen.findByTestId('choices')).textContent).toBe(
-      `${LawAndOrderAppealSummonsRole.DEFENDANT}:${LawAndOrderAppealSummonsChoice.WAIVE}`,
+      `${LawAndOrderAppealSummonsRole.DEFENDANT}:`,
     )
     expect(screen.getByText('Áfrýjunarstefna')).toBeTruthy()
     expect(
@@ -186,6 +185,14 @@ describe('AppealSummons', () => {
     expect((change as HTMLButtonElement).disabled).toBe(true)
     expect(change.getAttribute('title')).toBe('Hafið samband við Landsrétt')
     expect(screen.queryByTestId('choices')).toBeNull()
+  })
+
+  it('shows the court contact info instead of the choices when the court has confirmed counsel without a choice', async () => {
+    renderScreen(summonsMock({ hasChosen: false, canEditChoice: false }))
+
+    expect(await screen.findByText('Hafið samband við Landsrétt')).toBeTruthy()
+    expect(screen.queryByTestId('choices')).toBeNull()
+    expect(screen.queryByTestId('chosen-line')).toBeNull()
   })
 
   it('opens the choices in a pop up with the current choice when changing', async () => {

@@ -279,7 +279,6 @@ describe('CourtOfAppealsService', () => {
 
       expect(result?.choice).toBeUndefined()
       expect(result?.chosenLawyer).toBeUndefined()
-      expect(result?.defaultChoice).toBeUndefined()
     })
 
     it('handles a response without counsel info', async () => {

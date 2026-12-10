@@ -9,7 +9,6 @@ query GetAppealSummons(
     hasBeenServed
     hasChosen
     choice
-    defaultChoice
     chosenLawyer
     canEditChoice
     courtContactInfo

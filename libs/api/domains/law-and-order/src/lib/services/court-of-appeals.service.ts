@@ -122,7 +122,6 @@ export class CourtOfAppealsService {
     locale: Locale,
   ): Verdict {
     return {
-      // Keeps it apart from the district court verdict, which shares the type
       cacheId: `${caseId}-court-of-appeals-${locale}`,
       caseId,
       title,

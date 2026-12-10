@@ -121,11 +121,16 @@ const AppealSummons = () => {
             </Box>
           )}
 
-          {!summons.hasChosen && (
+          {!summons.hasChosen && summons.canEditChoice === false && (
+            <Box paddingRight={[0, 0, 24]} marginTop={5}>
+              <Text>{summons.courtContactInfo}</Text>
+            </Box>
+          )}
+
+          {!summons.hasChosen && summons.canEditChoice !== false && (
             <AppealSummonsChoices
               caseId={id}
               role={summons.role}
-              choice={summons.defaultChoice ?? undefined}
               refetch={refetch}
             />
           )}
@@ -138,7 +143,7 @@ const AppealSummons = () => {
               <AppealSummonsChoices
                 caseId={id}
                 role={summons.role}
-                choice={summons.choice ?? summons.defaultChoice ?? undefined}
+                choice={summons.choice ?? undefined}
                 popUp={{ setPopUp: setChoicePopUp }}
                 refetch={refetch}
               />
