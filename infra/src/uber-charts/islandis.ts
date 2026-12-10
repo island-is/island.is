@@ -8,6 +8,7 @@ import {
   serviceSetup as appSystemApiSetup,
   workerSetup as appSystemApiWorkerSetup,
 } from '../../../apps/application-system/api/infra/application-system-api'
+import { serviceSetup as appSystemNextSetup } from '../../../apps/application-system-next/infra/application-system-next'
 import { serviceSetup as appSystemFormSetup } from '../../../apps/application-system/form/infra/application-system-form'
 
 // Portals
@@ -151,6 +152,10 @@ const api = apiSetup({
   paymentFlowUpdateHandlerService,
 })
 
+const appSystemNext = appSystemNextSetup({
+  api,
+})
+
 const adminPortal = adminPortalSetup()
 const servicePortal = servicePortalSetup()
 const bffAdminPortalService = bffAdminPortalServiceSetup({ api })
@@ -201,6 +206,7 @@ export const Services: EnvironmentServices = {
   prod: [
     appSystemApi,
     appSystemForm,
+    appSystemNext,
     servicePortal,
     servicePortalApi,
     adminPortal,
@@ -251,6 +257,7 @@ export const Services: EnvironmentServices = {
   staging: [
     appSystemApi,
     appSystemForm,
+    appSystemNext,
     servicePortal,
     servicePortalApi,
     adminPortal,
@@ -344,6 +351,7 @@ export const Services: EnvironmentServices = {
     formSystemWorker,
     formSystemWeb,
     paymentFlowUpdateHandlerService,
+    appSystemNext,
   ],
 }
 
