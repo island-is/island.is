@@ -220,9 +220,6 @@
       "@island.is/api/domains/open-data": [
         "libs/api/domains/open-data/src/index.ts"
       ],
-      "@island.is/api/domains/passkey-restriction": [
-        "libs/api/domains/passkey-restriction/src/index.ts"
-      ],
       "@island.is/api/domains/passport": [
         "libs/api/domains/passport/src/index.ts"
       ],

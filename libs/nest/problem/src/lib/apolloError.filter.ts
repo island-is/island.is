@@ -8,8 +8,6 @@ const errorInfo: Record<string, { title: string; status: number }> = {
   UNAUTHENTICATED: { title: 'Unauthorized', status: 401 },
   FORBIDDEN: { title: 'Forbidden', status: 403 },
   BAD_USER_INPUT: { title: 'Bad Request', status: 400 },
-  // A passkey session asked for data that needs electronic ID (@island.is/api/domains/passkey-restriction).
-  PASSKEY_NOT_ALLOWED: { title: 'Forbidden', status: 403 },
 }
 
 // GraphQL errors (including the ones our guards throw) are GraphQLError with

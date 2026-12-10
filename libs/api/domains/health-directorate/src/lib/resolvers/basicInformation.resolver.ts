@@ -48,7 +48,7 @@ import {
 } from '../dto/appointments.input'
 import { HealthDirectoratePaginatedAppointmentsInput } from '../dto/paginatedAppointments.input'
 import { HealthDirectoratePaginatedAppointments } from '../models/paginatedAppointments.model'
-import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
+import { PasskeyRestricted } from '@island.is/auth/step-up'
 
 @PasskeyRestricted(Features.isHealthPasskeyRestricted)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)

@@ -17,7 +17,7 @@ import { DentistRegisterInput } from './dto/register.input'
 import { PaginatedDentistsResponse } from './models/dentist.model'
 import { DentistsInput } from './dto/dentist.input'
 import { DentistRegisterResponse } from './models/registerResponse.model'
-import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
+import { PasskeyRestricted } from '@island.is/auth/step-up'
 import { Features } from '@island.is/nest/feature-flags'
 
 @Resolver()

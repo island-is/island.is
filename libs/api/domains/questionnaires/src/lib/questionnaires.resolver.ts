@@ -28,7 +28,7 @@ import {
 } from './dto/questionnaire.input'
 import { QuestionnairesResponse } from './dto/response.dto'
 import { QuestionnairesService } from './questionnaires.service'
-import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
+import { PasskeyRestricted } from '@island.is/auth/step-up'
 
 @PasskeyRestricted(Features.isHealthPasskeyRestricted)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)

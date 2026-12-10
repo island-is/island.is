@@ -2,25 +2,35 @@ import type { ReactNode } from 'react'
 
 import { Box } from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
+import { Features, useFeatureFlag } from '@island.is/react/feature-flags'
 import { Problem } from '@island.is/react-spa/shared'
+import { useUserInfo } from '@island.is/react-spa/bff'
 
 import { messages } from '../../lib/messages'
-import { useGetHealthPasskeyRestrictedQuery } from './PasskeyGate.generated'
 
-/** A session opened with a passkey sees no health data, only how to get it. */
+/**
+ * A session logged in with a passkey sees no health data, only how to get it.
+ * The API refuses the data either way (PasskeyRestricted in @island.is/auth/step-up).
+ */
 export const PasskeyGate = ({ children }: { children: ReactNode }) => {
   useNamespaces('sp.health')
   const { formatMessage } = useLocale()
-  const { data, loading } = useGetHealthPasskeyRestrictedQuery({
-    fetchPolicy: 'network-only',
-  })
+  const userInfo = useUserInfo()
+  const isPasskey =
+    (userInfo?.profile as { acr?: string } | undefined)?.acr ===
+    'islandis-passkey'
+  const { value: restricted, loading } = useFeatureFlag(
+    Features.isHealthPasskeyRestricted,
+    true,
+  )
 
-  if (loading && !data) {
+  if (!isPasskey) {
+    return children
+  }
+  if (loading) {
     return null
   }
-
-  // The API refuses the data either way; this only explains why.
-  if (!data?.healthPasskeyRestricted) {
+  if (!restricted) {
     return children
   }
 

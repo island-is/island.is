@@ -26,7 +26,7 @@ import { HealthDirectorateCreateCertificateRequestInput } from '../dto/createCer
 import { HealthDirectorateCertificate } from '../models/certificate.model'
 import { HealthDirectorateCertificateRequest } from '../models/certificateRequest.model'
 import { HealthDirectorateCertificatePaymentIntent } from '../models/paymentIntent.model'
-import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
+import { PasskeyRestricted } from '@island.is/auth/step-up'
 
 @CodeOwner(CodeOwners.Hugsmidjan)
 @PasskeyRestricted(Features.isHealthPasskeyRestricted)

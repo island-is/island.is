@@ -18,7 +18,7 @@ import {
   FeatureFlagGuard,
   Features,
 } from '@island.is/nest/feature-flags'
-import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
+import { PasskeyRestricted } from '@island.is/auth/step-up'
 
 @Resolver()
 @PasskeyRestricted(Features.isHealthPasskeyRestricted)

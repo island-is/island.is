@@ -47,33 +47,6 @@ describe('ApolloErrorFilter', () => {
   })
 })
 
-describe('ApolloErrorFilter with a passkey restriction code', () => {
-  let request: CreateRequest
-  beforeAll(async () => {
-    ;[request] = await setup({
-      handler: () => {
-        throw new GraphQLError('Log in with electronic ID to see this.', {
-          extensions: { code: 'PASSKEY_NOT_ALLOWED' },
-        })
-      },
-    })
-  })
-
-  it('is a client error and keeps its code', async () => {
-    const response = await request('graphql')
-
-    expect(response.body.errors[0].extensions.code).toBe(
-      'PASSKEY_NOT_ALLOWED',
-    )
-    expectGraphqlProblem(response, {
-      detail: 'Log in with electronic ID to see this.',
-      status: 403,
-      title: 'Forbidden',
-      type: ProblemType.HTTP_FORBIDDEN,
-    })
-  })
-})
-
 describe('ApolloErrorFilter with unrecognized error code', () => {
   let request: CreateRequest
   beforeAll(async () => {

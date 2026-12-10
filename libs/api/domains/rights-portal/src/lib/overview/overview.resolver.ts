@@ -12,7 +12,7 @@ import type { User } from '@island.is/auth-nest-tools'
 import { OverviewService } from './overview.service'
 import { InsuranceConfirmation } from './models/insuranceConfirmation.model'
 import { InsuranceOverview } from './models/insuranceOverview.model'
-import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
+import { PasskeyRestricted } from '@island.is/auth/step-up'
 import { Features } from '@island.is/nest/feature-flags'
 
 @Resolver()

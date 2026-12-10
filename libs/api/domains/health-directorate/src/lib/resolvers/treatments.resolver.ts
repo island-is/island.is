@@ -22,7 +22,7 @@ import { HealthDirectorateService } from '../health-directorate.service'
 import { HealthDirectorateTreatment } from '../models/treatment.model'
 import { HealthDirectorateTreatmentDetail } from '../models/treatmentDetail.model'
 import { HealthDirectorateTreatmentDocument } from '../models/treatmentDocument.model'
-import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
+import { PasskeyRestricted } from '@island.is/auth/step-up'
 
 @CodeOwner(CodeOwners.Hugsmidjan)
 @PasskeyRestricted(Features.isHealthPasskeyRestricted)

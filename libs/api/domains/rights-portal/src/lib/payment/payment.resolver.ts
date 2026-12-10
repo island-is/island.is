@@ -29,7 +29,7 @@ import { ConfigType } from '@nestjs/config'
 import { CopaymentStatus } from './models/copaymentStatus.model'
 import { PaymentOverviewTotalsServiceTypeResponse } from './models/paymentOverviewTotalsServiceType.response'
 import { PaymentOverviewTotalsResponse } from './models/paymentOverviewTotals.response'
-import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
+import { PasskeyRestricted } from '@island.is/auth/step-up'
 
 @Resolver()
 @PasskeyRestricted(Features.isHealthPasskeyRestricted)

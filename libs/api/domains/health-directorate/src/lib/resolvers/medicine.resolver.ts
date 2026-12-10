@@ -10,6 +10,7 @@ import {
   ScopesGuard,
 } from '@island.is/auth-nest-tools'
 import {
+  PasskeyRestricted,
   StepUpTokenRejectedError,
   type StepUpClaims,
 } from '@island.is/auth/step-up'
@@ -48,7 +49,6 @@ import { PrescriptionDocuments } from '.././models/prescriptionDocuments.model'
 import { Prescriptions } from '.././models/prescriptions.model'
 import { HealthDirectorateRenewalInput } from '.././models/renewal.input'
 import { PrescriptionRenewalTarget } from '.././models/renewalTarget.model'
-import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
 
 const namespace = '@island.is/api/health-directorate'
 

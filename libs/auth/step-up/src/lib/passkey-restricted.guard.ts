@@ -2,39 +2,37 @@ import {
   applyDecorators,
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   SetMetadata,
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
-import { GraphQLError } from 'graphql'
 
 import { getRequest } from '@island.is/auth-nest-tools'
-import type { Features } from '@island.is/nest/feature-flags'
+import { FeatureFlagService, Features } from '@island.is/nest/feature-flags'
 
-import {
-  PASSKEY_NOT_ALLOWED,
-  PasskeyRestrictionService,
-} from './passkey-restriction.service'
+import { sessionLoginMethod } from './types'
 
 const PASSKEY_RESTRICTED_KEY = 'passkey-restricted'
 
 /**
- * Passkey sessions don't get this data while the flag is on. Goes above
- * @UseGuards(IdsUserGuard, …), so it runs after it.
+ * Sessions logged in with a passkey don't get this data while the flag is on.
+ * Goes above @UseGuards(IdsUserGuard, …), so it runs after it. The module
+ * must import FeatureFlagModule.
  */
 export const PasskeyRestricted = (flag: Features) =>
   applyDecorators(
     SetMetadata(PASSKEY_RESTRICTED_KEY, flag),
-    UseGuards(PasskeyRestrictionGuard),
+    UseGuards(PasskeyRestrictedGuard),
   )
 
 @Injectable()
-export class PasskeyRestrictionGuard implements CanActivate {
+export class PasskeyRestrictedGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    private readonly passkeyRestrictionService: PasskeyRestrictionService,
+    private readonly featureFlagService: FeatureFlagService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -50,13 +48,18 @@ export class PasskeyRestrictionGuard implements CanActivate {
     if (!user) {
       throw new UnauthorizedException()
     }
-
-    if (!(await this.passkeyRestrictionService.isRestricted(user, flag))) {
+    if (sessionLoginMethod(user) !== 'passkey') {
       return true
     }
 
-    throw new GraphQLError('Log in with electronic ID to see this.', {
-      extensions: { code: PASSKEY_NOT_ALLOWED },
+    // Defaults to restricted: an outage must not open the data.
+    const restricted = await this.featureFlagService.getValue(flag, true, {
+      ...user,
+      nationalId: user.actor?.nationalId ?? user.nationalId,
     })
+    if (restricted) {
+      throw new ForbiddenException('Log in with electronic ID to see this.')
+    }
+    return true
   }
 }

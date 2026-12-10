@@ -45,7 +45,7 @@ import { HealthDirectoratePaginatedHealthConversations } from '../models/paginat
 import { HealthDirectorateHealthConversationDetail } from '../models/healthConversationDetail.model'
 import { HealthDirectorateHealthConversationRecipient } from '../models/healthConversationRecipient.model'
 import { HealthDirectorateConversationOrganization } from '../models/healthConversationOrganization.model'
-import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
+import { PasskeyRestricted } from '@island.is/auth/step-up'
 
 @CodeOwner(CodeOwners.Hugsmidjan)
 @PasskeyRestricted(Features.isHealthPasskeyRestricted)

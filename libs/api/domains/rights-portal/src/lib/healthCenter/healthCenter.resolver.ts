@@ -17,7 +17,7 @@ import { HealthCenterRegisterResponse } from './models/healthCenterTransfer.mode
 import { HealthCenterRegisterInput } from './dto/healthCenterTransfer.input'
 import { HealthCenterDoctorsInput } from './dto/healthCenterDoctors.input'
 import { HealthCenterDoctors } from './models/healthCenterDoctors.model'
-import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
+import { PasskeyRestricted } from '@island.is/auth/step-up'
 import { Features } from '@island.is/nest/feature-flags'
 @Resolver()
 @PasskeyRestricted(Features.isHealthPasskeyRestricted)

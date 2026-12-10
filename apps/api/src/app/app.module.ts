@@ -228,7 +228,6 @@ import {
   HealthDirectorateModule,
   MedicineDelegationStepUpConfig,
 } from '@island.is/api/domains/health-directorate'
-import { PasskeyRestrictionModule } from '@island.is/api/domains/passkey-restriction'
 
 import { VehiclesMileageClientConfig } from '@island.is/clients/vehicles-mileage'
 
@@ -434,7 +433,6 @@ const environment = getConfig
     LawAndOrderModule,
     UmbodsmadurSkuldaraModule,
     HealthDirectorateModule,
-    PasskeyRestrictionModule,
     VerdictsModule,
     SecondarySchoolApiModule,
     VmstUnemploymentClientModule,
