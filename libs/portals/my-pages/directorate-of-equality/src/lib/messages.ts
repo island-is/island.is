@@ -821,6 +821,11 @@ export const messages = defineMessages({
     defaultMessage:
       'Ekki er hægt að bera saman við kynsegin starfsfólk því ekkert þeirra er með gilt tímakaup í gögnunum.',
   },
+  neutralRowsExcluded: {
+    id: 'sp.directorate-of-equality:neutral-rows-excluded',
+    defaultMessage:
+      '{excluded, plural, one {# kynsegin starfsmaður er undanskilinn þar sem reglulegt tímakaup reiknaðist ekki hærra en núll. Kannaðu greiddar stundir og laun hjá þeim starfsmanni.} other {# kynsegin starfsmenn eru undanskildir þar sem reglulegt tímakaup reiknaðist ekki hærra en núll. Kannaðu greiddar stundir og laun hjá þeim.}}',
+  },
   neutralWarningNoScoreOverlap: {
     id: 'sp.directorate-of-equality:neutral-warning-no-score-overlap',
     defaultMessage:

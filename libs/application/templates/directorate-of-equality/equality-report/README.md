@@ -62,6 +62,9 @@ The template-api module is in
   are left out of the conversion instead of being sent and discarded. The
   applicant is told when a document had images, and pointed to PDF if they
   matter.
+- **The chief executive's gender is required on submit.** Submit is refused,
+  pointing to the "Æðsti stjórnandi" screen, so DMR never gets a gender nobody
+  chose.
 
 ## Running unit tests
 

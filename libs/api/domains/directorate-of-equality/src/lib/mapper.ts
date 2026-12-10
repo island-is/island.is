@@ -291,7 +291,6 @@ export const mapNeutralComparison = (
 
 type DistributionSource = {
   chartPoints?: SalaryChartPointDto[] | null
-  neutralComparison?: NeutralComparisonDto | null
   payDispersionWithoutNeutral?: PayDispersionDto | null
 }
 
@@ -480,7 +479,6 @@ export const mapReport = (
       decomposition && report.result
         ? mapDistribution(decomposition, report.result.payDispersion, {
             chartPoints: report.result.chartPoints,
-            neutralComparison: report.result.neutralComparison,
             payDispersionWithoutNeutral:
               report.result.payDispersionWithoutNeutral,
           })

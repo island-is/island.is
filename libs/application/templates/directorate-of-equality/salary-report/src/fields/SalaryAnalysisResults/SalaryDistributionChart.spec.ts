@@ -4,7 +4,7 @@ import type {
   WageGapDecompositionDto,
   WageGapEmployeeDto,
 } from '@island.is/clients/directorate-of-equality'
-import { v5Points } from './SalaryDistributionChart'
+import { scoreAxisMax, v5Points } from './SalaryDistributionChart'
 
 /**
  * Calculation v5: chartPoints supply every point, kynsegin included, while
@@ -178,5 +178,22 @@ describe('v5Points', () => {
     )
 
     expect(points.every((p) => !p.marked)).toBe(true)
+  })
+})
+
+describe('scoreAxisMax', () => {
+  const buckets = [{ rangeTo: 500 }, { rangeTo: 1000 }]
+
+  it('runs past the top bucket', () => {
+    expect(scoreAxisMax(buckets, [{ score: 400 }], false)).toBe(1250)
+  })
+
+  it('runs past the top visible point when the buckets include hidden kynsegin', () => {
+    // The top bucket is a kynsegin employee's; "Karlar og konur" hides them.
+    expect(scoreAxisMax(buckets, [{ score: 400 }], true)).toBe(500)
+  })
+
+  it('runs past the top point without buckets', () => {
+    expect(scoreAxisMax([], [{ score: 640 }], false)).toBe(750)
   })
 })

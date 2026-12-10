@@ -87,6 +87,12 @@ How kynsegin (`NEUTRAL`) employees are handled from DMR calculation `v5`:
   Analyses stored before `v5` have none, so the review states still derive the
   figures from the stored employee list, with kynsegin counted with women.
 
+Submitting:
+
+- **The chief executive's gender is required on submit.** Submit is refused,
+  pointing to the "Æðsti stjórnandi" screen, so DMR never gets a gender nobody
+  chose.
+
 ## Running unit tests
 
 Run `nx test application-templates-directorate-of-equality-salary-report` to

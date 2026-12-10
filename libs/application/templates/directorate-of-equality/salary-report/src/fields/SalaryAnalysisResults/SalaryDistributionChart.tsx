@@ -166,6 +166,18 @@ export const v5Points = (
   })
 }
 
+export const scoreAxisMax = (
+  scoreBuckets: Array<{ rangeTo: number }>,
+  points: Array<{ score: number }>,
+  bucketsCoverHiddenPoints: boolean,
+): number => {
+  const scoreMax =
+    scoreBuckets.length > 0 && !bucketsCoverHiddenPoints
+      ? Math.max(...scoreBuckets.map((bucket) => bucket.rangeTo))
+      : Math.max(...points.map((point) => point.score), 0)
+  return Math.max(250, Math.ceil((scoreMax + 100) / 250) * 250)
+}
+
 // Ábendingar are marked when the gap is within the benchmark, and also when
 // there is no binding gap to judge (e.g. men and kynsegin, no women): the
 // ábendingar still exist then and are listed in the table below.
@@ -373,11 +385,12 @@ export const SalaryDistributionChart: FC<Props> = ({
     : null
   const hasMarked = points.some((point) => point.marked)
 
-  const scoreBucketMax =
-    data.scoreBuckets.length > 0
-      ? Math.max(...data.scoreBuckets.map((bucket) => bucket.rangeTo))
-      : Math.max(...points.map((point) => point.score), 0)
-  const xAxisMax = Math.max(250, Math.ceil((scoreBucketMax + 100) / 250) * 250)
+  const xAxisMax = scoreAxisMax(
+    data.scoreBuckets,
+    points,
+    // DMR's buckets include kynsegin, so "Karlar og konur" ignores them.
+    isV5 && !showNeutral,
+  )
   // The curve is the men vs women fit. On v5 it spans men and women only, in
   // both views: kynsegin scores are outside what it was fitted on, and the line
   // must not move when the view switches.

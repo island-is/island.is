@@ -434,7 +434,6 @@ describe('mapDistribution on a v5 report', () => {
   it('keeps the v4 path when chartPoints is null', () => {
     const result = mapDistribution(decomposition(), payDispersion(), {
       chartPoints: null,
-      neutralComparison: null,
     })
 
     expect(result?.points.map((p) => p.marked)).toEqual([true, false])

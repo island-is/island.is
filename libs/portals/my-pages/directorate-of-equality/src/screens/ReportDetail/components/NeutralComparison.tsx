@@ -100,6 +100,15 @@ export const NeutralComparison = ({
             </Text>
           </Box>
         ))}
+      {comparison.counts.excluded > 0 && (
+        <Box marginTop={2}>
+          <Text variant="small">
+            {formatMessage(messages.neutralRowsExcluded, {
+              excluded: comparison.counts.excluded,
+            })}
+          </Text>
+        </Box>
+      )}
       {comparison.headcount != null && (
         <Box marginTop={2}>
           <Text variant="small" color="dark350">
