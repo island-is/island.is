@@ -247,9 +247,16 @@ saved edit. Updates to different fields can proceed independently.
 
 ## Family settings
 
+FAMILY fields with type "Umsækjandi" (APPLICANT_INFO) or "Maki" (SPOUSE) do not
+show the "Krafist" checkbox. Applicant information is read-only. Other family types
+retain the required setting. Existing saved required flags are not changed.
+For CHILD fields, the checkbox is labelled "Krafist (Merkir að a.m.k. eitt barn
+þarf að vera valið)" to clarify that at least one child must be selected.
+The child required checkbox uses the full settings-row width for its longer label.
+
 Selecting "Barn" shows guidance below the dropdown explaining that it contains children in
-the applicant's custody according to the National Registry, not children outside
-their custody. This guidance is also visible in read-only mode.
+the applicant's custody, regardless of kinship.
+This guidance is also visible in read-only mode.
 Child fields always display all custody children in a table; there are no
 display-mode options or child `isDropdown` setting. Asset and payment-quantity
 fields retain their own dropdown settings.
