@@ -21,7 +21,7 @@ import {
 import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
 
 @Resolver()
-@PasskeyRestricted(Features.isHealthPasskeyStepUpRequired)
+@PasskeyRestricted(Features.isHealthPasskeyRestricted)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace: '@island.is/api/rights-portal/aid-and-nutrition' })
 export class AidOrNutritionResolver {

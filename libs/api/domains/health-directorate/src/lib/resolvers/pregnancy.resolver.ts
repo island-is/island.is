@@ -27,7 +27,7 @@ import { ExaminationMeasurement } from '../models/examinationMeasurement.model'
 import { PregnancyDocument } from '../models/pregnancyDocument.model'
 import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
 
-@PasskeyRestricted(Features.isHealthPasskeyStepUpRequired)
+@PasskeyRestricted(Features.isHealthPasskeyRestricted)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace: '@island.is/api/health-directorate' })
 @CodeOwner(CodeOwners.Hugsmidjan)

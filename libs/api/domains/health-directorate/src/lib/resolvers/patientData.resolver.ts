@@ -25,7 +25,7 @@ import { PermitReturn } from '.././models/permits/permitReturn.model'
 import { Permits } from '.././models/permits/permits.model'
 import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
 
-@PasskeyRestricted(Features.isHealthPasskeyStepUpRequired)
+@PasskeyRestricted(Features.isHealthPasskeyRestricted)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace: '@island.is/api/health-directorate' })
 @Resolver()

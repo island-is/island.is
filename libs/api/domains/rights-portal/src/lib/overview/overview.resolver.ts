@@ -16,7 +16,7 @@ import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
 import { Features } from '@island.is/nest/feature-flags'
 
 @Resolver()
-@PasskeyRestricted(Features.isHealthPasskeyStepUpRequired)
+@PasskeyRestricted(Features.isHealthPasskeyRestricted)
 @UseGuards(IdsUserGuard, ScopesGuard)
 @Audit({ namespace: '@island.is/api/rights-portal/overview' })
 @Scopes(ApiScope.healthRightsStatus)

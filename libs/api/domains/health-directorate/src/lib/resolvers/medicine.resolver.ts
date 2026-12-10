@@ -52,7 +52,7 @@ import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
 
 const namespace = '@island.is/api/health-directorate'
 
-@PasskeyRestricted(Features.isHealthPasskeyStepUpRequired)
+@PasskeyRestricted(Features.isHealthPasskeyRestricted)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace })
 @Resolver()

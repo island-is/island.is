@@ -14,7 +14,7 @@ import {
   PasskeyRestrictionService,
 } from './passkey-restriction.service'
 
-const flag = Features.isHealthPasskeyStepUpRequired
+const flag = Features.isHealthPasskeyRestricted
 
 const passkeyUser = {
   sub: 'sub-1',

@@ -47,7 +47,7 @@ export class PasskeyRestrictionResolver {
   healthPasskeyRestricted(@CurrentUser() user: User): Promise<boolean> {
     return this.passkeyRestrictionService.isRestricted(
       user,
-      Features.isHealthPasskeyStepUpRequired,
+      Features.isHealthPasskeyRestricted,
     )
   }
 }

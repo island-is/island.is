@@ -50,7 +50,7 @@ import { HealthDirectoratePaginatedAppointmentsInput } from '../dto/paginatedApp
 import { HealthDirectoratePaginatedAppointments } from '../models/paginatedAppointments.model'
 import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
 
-@PasskeyRestricted(Features.isHealthPasskeyStepUpRequired)
+@PasskeyRestricted(Features.isHealthPasskeyRestricted)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace: '@island.is/api/health-directorate' })
 @Resolver(() => OrganDonation)

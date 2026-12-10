@@ -29,7 +29,7 @@ import { HealthDirectorateCertificatePaymentIntent } from '../models/paymentInte
 import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
 
 @CodeOwner(CodeOwners.Hugsmidjan)
-@PasskeyRestricted(Features.isHealthPasskeyStepUpRequired)
+@PasskeyRestricted(Features.isHealthPasskeyRestricted)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace: '@island.is/api/health-directorate' })
 @Resolver()

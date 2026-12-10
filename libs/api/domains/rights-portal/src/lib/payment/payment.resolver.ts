@@ -32,7 +32,7 @@ import { PaymentOverviewTotalsResponse } from './models/paymentOverviewTotals.re
 import { PasskeyRestricted } from '@island.is/api/domains/passkey-restriction'
 
 @Resolver()
-@PasskeyRestricted(Features.isHealthPasskeyStepUpRequired)
+@PasskeyRestricted(Features.isHealthPasskeyRestricted)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace: '@island.is/api/rights-portal/payment' })
 export class PaymentResolver {
