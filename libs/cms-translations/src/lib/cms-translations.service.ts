@@ -50,46 +50,72 @@ export class CmsTranslationsService {
     private readonly cacheManager: CacheManager,
   ) {}
 
-  getNamespaceMessages = async (namespace: string) => {
+  // In-flight fetches keyed by namespace. Concurrent callers (e.g. serializing
+  // many applications in parallel) share one Contentful request on a cache
+  // miss instead of each firing their own.
+  private readonly inFlight = new Map<string, Promise<Messages>>()
+
+  getNamespaceMessages = async (namespace: string): Promise<Messages> => {
     const cache = await this.cacheManager.get(namespace)
     if (cache) {
       return cache as Messages
-    } else {
-      const results = await this.contentfulRepository
-        .getLocalizedEntries<NamespaceFields>('*', {
-          ['content_type']: 'namespace',
-          select: 'fields.strings',
-          'fields.namespace': namespace,
-        })
-        .catch(errorHandler('getNamespace'))
-      const messages = {
-        id: namespace,
-        is: {},
-        en: {},
-      } as Messages
-      for (const item of results.items) {
-        const strings = item.fields.strings ?? {}
-        const defaultStrings = strings[DEFAULT_LOCALE] ?? {}
-        for (const contentfulLocale of Object.keys(strings)) {
-          const locale = locales.find((item) => item.code === contentfulLocale)!
-            .locale as Locale
-          const localeStrings = strings[contentfulLocale] ?? {}
-          for (const key of Object.keys(strings[contentfulLocale])) {
-            messages[locale][key] = localeStrings[key] || defaultStrings[key]
-          }
+    }
+
+    const existing = this.inFlight.get(namespace)
+    if (existing) {
+      return existing
+    }
+
+    const promise = this.fetchNamespaceMessages(namespace).finally(() => {
+      // Remove on success and failure so a rejection is never reused.
+      this.inFlight.delete(namespace)
+    })
+    this.inFlight.set(namespace, promise)
+    return promise
+  }
+
+  private fetchNamespaceMessages = async (
+    namespace: string,
+  ): Promise<Messages> => {
+    const results = await this.contentfulRepository
+      .getLocalizedEntries<NamespaceFields>('*', {
+        ['content_type']: 'namespace',
+        select: 'fields.strings',
+        'fields.namespace': namespace,
+      })
+      .catch(errorHandler('getNamespace'))
+    const messages = {
+      id: namespace,
+      is: {},
+      en: {},
+    } as Messages
+    for (const item of results.items) {
+      const strings = item.fields.strings ?? {}
+      const defaultStrings = strings[DEFAULT_LOCALE] ?? {}
+      for (const contentfulLocale of Object.keys(strings)) {
+        const locale = locales.find(
+          (item) => item.code === contentfulLocale,
+        )?.locale as Locale | undefined
+        // Skip locales we don't support instead of crashing the whole fetch
+        if (!locale) {
+          continue
+        }
+        const localeStrings = strings[contentfulLocale] ?? {}
+        for (const key of Object.keys(strings[contentfulLocale])) {
+          messages[locale][key] = localeStrings[key] || defaultStrings[key]
         }
       }
-      await this.cacheManager.set(
-        namespace,
-        messages,
-        // Random jitter avoids a cache stampede; rounded because Redis
-        // rejects fractional PX values ("value is not an integer").
-        this.config.memCacheExpiryMilliseconds +
-          Math.round(120000 * Math.random()),
-      )
-
-      return messages
     }
+    await this.cacheManager.set(
+      namespace,
+      messages,
+      // Random jitter avoids a cache stampede; rounded because Redis
+      // rejects fractional PX values ("value is not an integer").
+      this.config.memCacheExpiryMilliseconds +
+        Math.round(120000 * Math.random()),
+    )
+
+    return messages
   }
 
   groupMessages = (
