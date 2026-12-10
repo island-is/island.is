@@ -64,7 +64,11 @@ const AppealSummonsChoices = ({
       onError: () => {
         toast.error(formatMessage(messages.registrationError))
       },
-      onCompleted: () => {
+      onCompleted: (result) => {
+        if (!result.lawAndOrderAppealSummonsChoicePost) {
+          toast.error(formatMessage(messages.registrationError))
+          return
+        }
         popUp?.setPopUp(false)
         toast.success(formatMessage(messages.registrationCompleted))
         refetch?.()

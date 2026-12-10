@@ -200,6 +200,36 @@ describe('AppealSummonsChoices', () => {
     expect(result).toHaveBeenCalledTimes(1)
   })
 
+  it('does not report success when nothing was registered', async () => {
+    const result = jest.fn(() => ({
+      data: { lawAndOrderAppealSummonsChoicePost: null },
+    }))
+    const refetch = jest.fn()
+    renderChoices({ refetch }, [
+      lawyersMock(LawAndOrderAppealSummonsRole.DEFENDANT),
+      {
+        request: {
+          query: PostAppealSummonsChoiceDocument,
+          variables: {
+            input: {
+              caseId: 'case-1',
+              choice: LawAndOrderAppealSummonsChoice.WAIVE,
+            },
+            locale: 'is',
+          },
+        },
+        result,
+      },
+    ])
+
+    await screen.findByLabelText(defendant.WAIVE)
+    fireEvent.click(screen.getByRole('button', { name: 'Staðfesta' }))
+
+    await waitFor(() => expect(result).toHaveBeenCalledTimes(1))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(refetch).not.toHaveBeenCalled()
+  })
+
   it('does not submit CHOOSE without a lawyer', async () => {
     const { mock, result } = postMock(LawAndOrderAppealSummonsChoice.CHOOSE)
     renderChoices({}, [

@@ -235,6 +235,7 @@ describe('CourtOfAppealsVerdict', () => {
     }))
     renderScreen([
       verdictMock(),
+      verdictMock({ appealDecision: LawAndOrderAppealDecision.ACCEPT }),
       {
         request: {
           query: SubmitCourtOfAppealsVerdictAppealDecisionDocument,
@@ -258,5 +259,57 @@ describe('CourtOfAppealsVerdict', () => {
     expect((await screen.findByTestId('decision-line')).textContent).toContain(
       'Ég uni dómi',
     )
+  })
+
+  it('refetches the verdict after a successful submission', async () => {
+    const verdictResult = jest
+      .fn()
+      .mockReturnValueOnce({
+        data: { lawAndOrderCourtOfAppealsVerdict: verdict() },
+      })
+      .mockReturnValueOnce({
+        data: {
+          lawAndOrderCourtOfAppealsVerdict: verdict({
+            appealDecision: LawAndOrderAppealDecision.ACCEPT,
+          }),
+        },
+      })
+    const verdictRequest = {
+      query: GetCourtOfAppealsVerdictDocument,
+      variables: { input: { caseId: 'case-1' }, locale: 'is' },
+    }
+    renderScreen([
+      { request: verdictRequest, result: verdictResult },
+      { request: verdictRequest, result: verdictResult },
+      {
+        request: {
+          query: SubmitCourtOfAppealsVerdictAppealDecisionDocument,
+          variables: {
+            input: {
+              caseId: 'case-1',
+              choice: LawAndOrderAppealDecision.ACCEPT,
+            },
+            locale: 'is',
+          },
+        },
+        result: {
+          data: {
+            lawAndOrderCourtOfAppealsVerdictPost: {
+              __typename: 'LawAndOrderVerdict',
+              cacheId: 'case-1-is',
+              caseId: 'case-1',
+              canAppeal: true,
+              appealDecision: LawAndOrderAppealDecision.ACCEPT,
+            },
+          },
+        },
+      },
+    ])
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'submit-accept' }),
+    )
+
+    await waitFor(() => expect(verdictResult).toHaveBeenCalledTimes(2))
   })
 })

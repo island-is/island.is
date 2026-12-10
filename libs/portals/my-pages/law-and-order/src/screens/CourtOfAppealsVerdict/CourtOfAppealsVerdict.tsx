@@ -34,7 +34,7 @@ const CourtOfAppealsVerdict = () => {
   const { id } = useParams() as UseParams
   const [decisionPopUp, setDecisionPopUp] = useState(false)
 
-  const { data, loading, error } = useGetCourtOfAppealsVerdictQuery({
+  const { data, loading, error, refetch } = useGetCourtOfAppealsVerdictQuery({
     variables: { input: { caseId: id }, locale: lang },
     skip: !id,
   })
@@ -63,6 +63,7 @@ const CourtOfAppealsVerdict = () => {
       if (response.data?.lawAndOrderCourtOfAppealsVerdictPost?.appealDecision) {
         toast.success(formatMessage(messages.registrationCompleted))
         setDecisionPopUp(false)
+        refetch()
         return true
       }
     } catch {
