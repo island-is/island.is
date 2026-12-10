@@ -10,6 +10,213 @@ Run `nx test form-system` to execute the unit tests via [Jest](https://jestjs.io
 
 yarn nx run portals-admin-form-system:codegen/frontend-client
 
+## Population and validation request connections
+
+Enabling **Sækja gögn þegar skjár opnast (POPULATE)** on a field or
+**Senda skjá/umsókn til yfirferðar (e. validation)** on a screen reveals a
+**Velja reiti af fyrri skjám til að senda svör með beiðni** switch. Turn it on to
+select answer fields in the navigation. Only fields on earlier screens are
+selectable, ordered by section and screen display order; fields on the current
+or later screens cannot be connected.
+The Populate/Validate request-input Tengja navigation shows Aðilar and input sections;
+Gagnaöflun, Yfirlit, Greiðsla, and Staðfesting are omitted, including their screens
+and fields. Eligibility still uses the full form order when the target screen is
+in an omitted section.
+The regular field-settings Tengja (outside Populate) and the Aðilar login-type
+Tengja still show Greiðsla as a selectable dependency.
+Aðilar is a heading only in Tengja: it cannot expand, has no checkbox, and does
+not display its screens or fields. This heading is also shown in the regular
+field-settings Tengja outside Populate, without duplicating the Aðilar login-type heading.
+The switch sits to the left of its label, indented beneath its enabling checkbox.
+
+Population selections are stored in `fieldSettings.inputFieldIds`; validation
+selections are stored in `screen.inputFieldIds`. These are independent of
+visibility dependencies and currency `fieldsToSum`. Turning off the request-input switch
+retains the saved selections. Disabling population or validation prevents its
+request without discarding selections. Copies, editable revisions, and imports
+remap connections to the new field IDs.
+Screen saves are serialized so rapid connection changes cannot be overwritten
+by a delayed earlier request.
+Screen drops renumber the affected sections to keep request-field eligibility
+consistent with the navigation order.
+
+POPULATE requests include the selected saved earlier answers. VALIDATE requests
+include the current screen's answers plus the selected saved earlier answers.
+Hidden sections, screens, fields, and multiset rows are omitted. Deleted fields
+and connections that no longer precede the target after reordering are not sent.
+Changing a connected answer or its effective visibility invalidates only its
+dependent dropdown or
+real-estate or vehicle options, which are fetched again on returning to their screen.
+Hidden input answers are treated as absent, including hidden multiset rows.
+Invalidated request generations cannot apply stale results, even if an answer
+changes back to its previous value while a newer request is loading.
+
+The inline field preview sits inside the initially collapsed **Sýnishorn**
+accordion instead of a separate **Sjá sýnishorn** checkbox. Its contents mount
+only while the accordion is expanded, without a surrounding border.
+Each field-settings accordion (Populate, Sýnishorn, Identifier, Zendesk, and
+advanced date settings) has a white background with a single top divider and no
+bottom divider.
+The nested population examples accordion is indented with a light-blue background
+and has no dividers.
+Top-level accordions have no extra gap between them, leaving their header labels
+centered between divider lines when collapsed. Nested spacing and existing
+expand/collapse behavior are preserved.
+The identifier input and its editing toggle sit inside a separate, initially
+collapsed **Identifier** accordion. Existing read-only restrictions still apply.
+Both accordion headers have matching top spacing and can be opened independently.
+Their open/closed states are tracked in the parent editor and retained when
+switching fields.
+Screen settings use the same **Identifier** accordion and share its open/closed
+state with field settings, retaining it when switching between screens and fields.
+Screen Identifier and Validate accordions also use white backgrounds, top-only
+dividers, and compact spacing. The nested validation examples accordion is
+indented with a light-blue background and no dividers.
+Switching screens keeps Identifier open without a closing animation; only
+explicit toggling changes its expanded state.
+Every editable screen on a non-Zendesk form has a **Validate** accordion with
+its own validation checkbox and Tengja controls. There is no form-wide validation
+setting. When selecting a screen, the accordion starts open if
+`shouldValidate` is true and closed otherwise. Opening or closing it does not
+change validation settings or saved request connections.
+A collapsed **Dæmi um beiðni og svar**
+section below Tengja shows full-width VALIDATE request, successful response, and
+validation-error response examples with explanations and no copy buttons.
+Requests use current-screen answers followed by selected earlier-screen answers;
+MESSAGE fields are omitted. Example answers and personal/application identifiers
+are fictional and never read saved values. Saved PARTIES connections are excluded
+from both VALIDATE and POPULATE requests and their examples. External responses use
+`screenError.hasError`, with localized `title` and `message` for errors, not the
+internal `operationSuccessful` or `screen` response wrappers. The examples remain
+available when validation is unchecked or in read-only mode, without sending requests.
+Zendesk forms show their existing **Zendesk reitur** checkbox and field-ID input
+inside a **Zendesk** accordion, initially open when the checkbox is checked.
+Opening or closing the accordion does not change the mapping. Unchecking the
+checkbox still disables the mapping and clears its field ID.
+Population settings sit inside a **Populate** accordion, initially
+open when the field's POPULATE checkbox is checked. It contains both the checkbox
+and the request-connection selector. Opening or closing it does not change
+population settings or saved request connections.
+For dropdown fields, selecting **Tilbúnir fellilistar** asks for confirmation
+if the field has Populate settings or request connections. Confirming clears
+those settings and hides the Populate accordion before a predefined list is
+chosen. Cancelling leaves the field unchanged. If there is nothing to clear,
+the mode switches without confirmation.
+The collapsed **Dæmi um beiðni og svar** section below Tengja shows read-only
+POPULATE request and response JSON without sending requests. Examples adapt to
+the field type, asset subtype, identifiers, and selected earlier-screen inputs.
+Answers and application/person identifiers are fictional; saved answers are
+never read. Response examples include optional localized display metadata and
+choice defaults, with an explanation of options versus populated values.
+Response examples include tooltips only for field types offering Hjálpartexti
+or radio options offering Upplýsingabóla in Listasmiður.
+Only CHECKBOX response examples include `subLabel`.
+CHECKBOX examples use `displayMetadata.label`, `displayMetadata.tooltip`, and
+`displayMetadata.subLabel`; their values contain `checkboxValue` and an optional
+stable `value` identifier, not a label.
+DROPDOWN_LIST examples omit `displayMetadata`; option labels are in `value.label`.
+FILE upload-slot titles use `displayMetadata.label`; population slot identifiers
+are in `value.value`, not a label. Uploaded answers store storage keys separately
+in `json.s3Key`. Provider-supplied storage keys are not allowed. Missing or blank
+metadata labels use the configured field name.
+Checkbox and file metadata labels are used in the web form, application summaries,
+and PDFs. JSON submissions, notification fields, and the downloadable JSON example
+include `displayMetadata: { label }` beside each checkbox/file answer's `json` only when
+the stored metadata label is nonblank in at least one language. This object
+contains only the label, not sublabels or tooltips; stored values remain unchanged.
+Zendesk submission forms do not support POPULATE and do not interpret display metadata.
+Switching the submission service to Zendesk clears every screen's saved
+`inputFieldIds` to `[]` and removes `shouldPopulate`, `inputFieldIds`, and
+`isReadonly` from every field's settings, preserving other settings. This is
+saved atomically with the submission-service change and mirrored in the editor.
+Switching back does not restore the removed connections or settings.
+The editor asks for confirmation before switching if any Populate or Validate
+settings or request connections would be removed. Cancelling leaves the form
+unchanged; forms without these connections switch immediately.
+Submission-service choices and the eligibility validation checkbox are disabled
+while the Zendesk transition is pending, even when switching settings tabs.
+Form updates wait for pending field and screen saves. Saves queued during a
+submission-service change wait for it to finish and omit the removed connection
+settings when Zendesk is active. Field and screen updates also lock the owning
+form while saving, so stale requests cannot restore connections after cleanup.
+Fields are reloaded after the form lock is acquired so name-only edits preserve
+current settings. A failed earlier form request does not cancel later form
+edits, but failed pending field or screen saves still prevent cleanup.
+Application and preview projections disable retained population settings for Zendesk
+forms and repeating multiset fields other than dropdowns and radio buttons,
+without changing the saved form configuration.
+Radio validation uses the resulting effective mode: populated identifiers when
+active, configured-answer labels otherwise.
+ASSETS / REAL_ESTATE and VEHICLE examples and preview options also omit `displayMetadata`.
+Real-estate population-list labels use the property number and address.
+RADIO_BUTTONS examples also use `value.label`, omitting metadata labels while
+retaining the option tooltip in `displayMetadata`.
+NATIONAL_ID detailed examples omit metadata labels while retaining tooltips.
+Local service population mocks follow these same metadata rules.
+They are used only for applications with `isTest === true` when
+`NODE_ENV === 'development'` and the environment name is `local` or unset.
+Non-test applications use the real provider even when running locally.
+Examples remain available when POPULATE is unchecked, disabled, or read-only.
+Examples use full-width blocks: request first, then a values-only response and
+a detailed response with supported metadata or defaults. CHECKBOX and FILE fields
+show only the detailed response. Real-estate and vehicle fields show only the
+values-only response, since a detailed response adds nothing. A single response
+is headed **Response body** without a simple/detailed suffix.
+Each has its own explanation.
+The POPULATE checkbox uses the large variant. For real-estate dropdowns, its
+sublabel explains that
+population replaces the own-property list instead of fetching it.
+An empty population response for a standalone vehicle field retains one editable
+saved row and its ID. Non-empty responses still remove surplus cleared rows.
+Vehicle fields also support POPULATE. In own-vehicle dropdown mode, supplied
+population options replace the registry list and carry the registration number,
+model, and localized color through the notification mutation; the checkbox explains this in its
+sublabel. In manual-entry mode, population supplies registration numbers, models,
+and localized colors, preserving meaningful saved answers.
+Vehicle population values accept registration, model, and color keys, not
+real-estate keys such as `propertyNumber`.
+ISK_NUMBERBOX fields also support POPULATE and request connections. Their
+preview uses a mock ISK amount while retaining saved amounts, including zero.
+EMAIL, PHONE_NUMBER, and NUMBERBOX fields also support POPULATE and request
+connections. Previews use local sample values and preserve saved answers,
+including numeric zero; cleared values can be populated again.
+Continuing with an empty required email field shows **Krafist** even if the
+field was never focused.
+Phone population values must contain a digit as well as satisfy the supported
+formatting characters and length; formatting-only strings are rejected.
+RADIO_BUTTONS fields support POPULATE and Tengja connections. Supplied options
+replace the configured list without saving unselected choices. At most one
+option may be the default; a saved selection takes precedence. Preview options
+and edits remain local.
+Dropdown-list fields use the sublabel **Ef populate er valið kemur það í stað
+listans** to explain that population replaces the configured list.
+For a required custom dropdown without populated options, a configured choice
+with a nonempty Icelandic label satisfies the required rule even if its optional
+backend `value` is blank.
+These four accordions render immediately when initially open; only subsequent
+user toggles animate.
+
+Population works in both the inline field preview and screen/section previews
+using local mock data, without sending POPULATE or registry requests. Enable
+the field's POPULATE checkbox to preview text, messages, national IDs, checkbox
+items, upload slots, dropdown options, and real-estate or vehicle values or options.
+Item labels, sublabels, tooltips, and message URL buttons use the same rendering
+as live fields. Preview answers and choices remain local, survive navigation
+and configuration-label changes, and appear in the summary without modifying
+the editor's field values. Repeated custom dropdowns and radio buttons can use
+population, matching live screens. Each row uses the same options but stores
+its own selection.
+For other fields that support population, the Populate accordion stays visible
+in a multiset, but its checkbox is disabled with an explanation. Request connections
+are hidden while population is inactive; the saved setting and connections remain.
+The inline preview also respects population eligibility: a checked but disabled
+POPULATE setting does not apply mock answers or options. When a field becomes
+ineligible, local mock answers are reset to its configured values without
+changing the saved POPULATE setting.
+For those other field types, enabling **Hluti af fjölmengi** is disabled while
+POPULATE is checked. The explanation asks the editor to turn POPULATE off first.
+Existing fields with both settings checked can still turn multiset off.
+
 ## Field text editors
 
 The base field editor has independent toggles for information text and tooltip
@@ -46,7 +253,7 @@ their custody. This guidance is also visible in read-only mode.
 Child fields always display all custody children in a table; there are no
 display-mode options or child `isDropdown` setting. Asset and payment-quantity
 fields retain their own dropdown settings.
-Each table row ends with a checkbox, initially checked. Saved selections are
+Each table row ends with a checkbox, initially unchecked. Saved selections are
 restored when returning to the screen, including when every child was unchecked.
 Child fields cannot be part of a multiset and do not show the multiset option.
 Selecting the child family type clears multiset membership. Opening editable
@@ -133,6 +340,13 @@ navigation state. The iframe uses the existing form-system-web responsive
 breakpoints, grid, footer spacing, and sticky mobile stepper layout. Radio options
 use CSS media queries at the existing `lg` breakpoint, so their layout follows
 the iframe viewport without changes to island-ui/core.
+The iframe also mirrors production runtime styles so dropdowns keep their
+layout and screen-reader-only elements stay visually hidden.
+Radio fields offer **Birta einn valkost í hverri línu**, stored as the boolean
+`fieldSettings.isSingleColumn` (default `false`). Checking it uses one option per
+row on larger screens in both previews and live forms. Smaller screens retain
+their existing single-column layout.
+The layout checkbox and its label are clickable; empty space in the row is not.
 Opening the preview focuses its header without drawing a focus outline around
 the whole header. Interactive controls retain their keyboard-focus styling.
 The sticky mobile stepper stays above the form content while scrolling, so the

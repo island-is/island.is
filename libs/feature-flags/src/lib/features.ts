@@ -43,6 +43,8 @@ export enum Features {
   isFjarskiptastofaSelfAssessmentEnabled = 'isFjarskiptastofaSelfAssessmentEnabled',
   isConfirmJobOrIncomeEnabled = 'isConfirmJobOrIncomeEnabled',
   parentalLeaveV2 = 'isParentalLeaveV2Enabled',
+  overnightStaysRegistration = 'isOvernightStaysRegistrationEnabled',
+  documentProviderOnboarding = 'isDocumentProviderOnboardingEnabled',
 
   // Application System Delegations active
   applicationSystemDelegations = 'applicationSystemDelegations',
@@ -160,6 +162,9 @@ export enum Features {
 
   isDelegationConfirmationEnabled = 'isDelegationConfirmationEnabled',
 
+  // Granting a pharmacy delegation needs an electronic ID step-up
+  isHealthMedicineDelegationStepUpEnabled = 'isHealthMedicineDelegationStepUpEnabled',
+
   shouldSendEmailNotificationsToDelegations = 'shouldSendEmailNotificationsToDelegations',
 
   shouldSendEmailNotificationsToCompanyUserProfiles = 'shouldSendEmailNotificationsToCompanyUserProfiles',
@@ -233,6 +238,8 @@ export enum Features {
   // Primary school key information (lykilupplýsingar). Its own switch, so key
   // info can be held back while the rest of the primary-school page is live.
   isServicePortalPrimarySchoolKeyInfoEnabled = 'isServicePortalPrimarySchoolKeyInfoEnabled',
+  // Education overview (Mín menntun) at /menntun/yfirlit
+  isServicePortalEducationOverviewPageEnabled = 'isServicePortalEducationOverviewPageEnabled',
   // Primary school PDF viewer modal
   isServicePortalPrimarySchoolPdfViewerEnabled = 'isServicePortalPrimarySchoolPdfViewerEnabled',
   // Switches between current and new primary-school PDF implementations in download-service

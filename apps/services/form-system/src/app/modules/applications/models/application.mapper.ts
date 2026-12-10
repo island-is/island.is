@@ -4,9 +4,12 @@ import {
   applyApplicantDependencySelections,
   FieldTypesEnum,
   getHiddenMultisetFieldIds,
+  getEarlierScreens,
+  getApplicationValueDisplayMetadata,
   isApplicantDependencyParent,
   isDependencyTargetVisible,
   SectionTypes,
+  supportsMultisetPopulation,
 } from '@island.is/form-system/shared'
 import type { Locale } from '@island.is/shared/types'
 import { Injectable } from '@nestjs/common'
@@ -66,6 +69,7 @@ export class ApplicationMapper {
       additionalPremises: form.sectionInfo?.additionalPremises ?? [],
     }
 
+    const supportsValidation = form.submissionServiceUrl !== 'zendesk'
     const applicationDto: ApplicationDto = {
       id: application.id,
       nationalId: application.nationalId,
@@ -81,7 +85,6 @@ export class ApplicationMapper {
       draftFinishedSteps: application.draftFinishedSteps,
       draftTotalSteps: application.draftTotalSteps,
       zendeskInternal: form.zendeskInternal,
-      useValidate: form.useValidate,
       submissionServiceUrl: form.submissionServiceUrl,
       allowProceedOnValidationFail: form.allowProceedOnValidationFail,
       hasPayment: form.hasPayment,
@@ -139,7 +142,8 @@ export class ApplicationMapper {
               displayOrder: screen.displayOrder,
               multiMax: screen.multiMax,
               isMulti: screen.isMulti,
-              shouldValidate: form.useValidate && screen.shouldValidate,
+              shouldValidate: supportsValidation && screen.shouldValidate,
+              inputFieldIds: screen.inputFieldIds,
               screenError: {
                 hasError: false,
                 title: { is: '', en: '' },
@@ -159,7 +163,14 @@ export class ApplicationMapper {
                   isPartOfMultiset: field.isPartOfMultiset,
                   fieldType: field.fieldType,
                   isRequired: field.isRequired,
-                  fieldSettings: field.fieldSettings,
+                  fieldSettings:
+                    field.fieldSettings?.shouldPopulate &&
+                    (form.submissionServiceUrl === 'zendesk' ||
+                      (screen.isMulti &&
+                        field.isPartOfMultiset &&
+                        !supportsMultisetPopulation(field)))
+                      ? { ...field.fieldSettings, shouldPopulate: false }
+                      : field.fieldSettings,
                   isHidden:
                     hideScreenChildren || this.isHidden(field.id, dependencies),
                   list: field.list?.map((list) => {
@@ -177,6 +188,7 @@ export class ApplicationMapper {
                       id: value.id,
                       order: value.order,
                       json: value.json,
+                      displayMetadata: value.displayMetadata,
                     } as ValueDto
                   }),
                 } as FieldDto
@@ -251,10 +263,12 @@ export class ApplicationMapper {
   mapScreenToApplicationJsonFields(
     screen: ScreenDto,
     dependencies?: Dependency[],
+    selectedIds?: ReadonlySet<string>,
   ): ApplicationJsonFieldDto[] {
     const hiddenFieldsByIndex = new Map<number, Set<string>>()
     return (screen.fields ?? [])
       .filter((field) => !field.isHidden)
+      .filter((field) => !selectedIds || selectedIds.has(field.id))
       .filter((field) => field.fieldType !== FieldTypesEnum.MESSAGE)
       .map((field) => ({
         ...field,
@@ -279,6 +293,58 @@ export class ApplicationMapper {
           field,
           screen.identifier,
           screen.name,
+        ),
+      )
+  }
+
+  mapScreenToNotificationFields(
+    screen: ScreenDto,
+    dependencies?: Dependency[],
+    selectedIds?: ReadonlySet<string>,
+  ): ApplicationJsonFieldDto[] {
+    return this.mapScreenToApplicationJsonFields(
+      screen,
+      dependencies,
+      selectedIds,
+    ).map((field) => ({
+      ...field,
+      values: field.values.map((value) => ({
+        ...value,
+        json: Object.fromEntries(
+          Object.entries(value.json).filter(([, property]) => property != null),
+        ),
+      })),
+    }))
+  }
+
+  mapConnectedFieldsToApplicationJsonFields(
+    application: ApplicationDto,
+    screenId: string,
+    inputFieldIds: readonly string[],
+  ): ApplicationJsonFieldDto[] {
+    const sections = application.sections ?? []
+    const visibleScreenIds = new Set(
+      sections
+        .filter(
+          (section) =>
+            !section.isHidden && section.sectionType !== SectionTypes.PARTIES,
+        )
+        .flatMap((section) => section.screens ?? [])
+        .filter((screen) => !screen.isHidden)
+        .map((screen) => screen.id),
+    )
+    const selectedIds = new Set(inputFieldIds)
+    return getEarlierScreens(
+      screenId,
+      sections.flatMap((section) => section.screens ?? []),
+      sections,
+    )
+      .filter((screen) => visibleScreenIds.has(screen.id))
+      .flatMap((screen) =>
+        this.mapScreenToNotificationFields(
+          screen,
+          application.dependencies,
+          selectedIds,
         ),
       )
   }
@@ -321,6 +387,18 @@ export class ApplicationMapper {
       const jsonValue = new ApplicationJsonValueDto()
       jsonValue.order = value.order
       jsonValue.json = value.json ?? {}
+      if (
+        field.fieldType === FieldTypesEnum.CHECKBOX ||
+        field.fieldType === FieldTypesEnum.FILE
+      ) {
+        const displayMetadata = getApplicationValueDisplayMetadata(
+          field.fieldType,
+          value.displayMetadata,
+        )
+        if (displayMetadata) jsonValue.displayMetadata = displayMetadata
+      } else if (value.displayMetadata != null) {
+        jsonValue.displayMetadata = value.displayMetadata
+      }
       return jsonValue
     })
 

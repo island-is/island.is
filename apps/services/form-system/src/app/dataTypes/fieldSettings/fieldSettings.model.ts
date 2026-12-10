@@ -19,6 +19,22 @@ import { LanguageType } from '../languageType.model'
 
 export class FieldSettings {
   @IsOptional()
+  @IsBoolean()
+  @ApiPropertyOptional({ type: Boolean })
+  shouldPopulate?: boolean
+
+  @IsOptional()
+  @IsBoolean()
+  @ApiPropertyOptional({ type: Boolean })
+  isReadonly?: boolean
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @ApiPropertyOptional({ type: [String], nullable: true })
+  inputFieldIds?: string[] | null
+
+  @IsOptional()
   @IsNumber()
   @ApiPropertyOptional({ type: Number })
   minValue?: number
@@ -104,6 +120,11 @@ export class FieldSettings {
   @IsBoolean()
   @ApiPropertyOptional({ type: Boolean })
   isLarge?: boolean
+
+  @IsOptional()
+  @IsBoolean()
+  @ApiPropertyOptional({ type: Boolean, default: false })
+  isSingleColumn?: boolean
 
   @IsOptional()
   @IsBoolean()
