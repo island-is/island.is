@@ -50,11 +50,7 @@ describe('PasskeyRestrictedGuard', () => {
     await expect(
       guard.canActivate(contextFor(passkeyUser)),
     ).rejects.toBeInstanceOf(ForbiddenException)
-    expect(flags.getValue).toHaveBeenCalledWith(
-      flag,
-      true,
-      expect.objectContaining({ nationalId: passkeyUser.nationalId }),
-    )
+    expect(flags.getValue).toHaveBeenCalledWith(flag, true, passkeyUser)
   })
 
   it.each([
@@ -77,7 +73,7 @@ describe('PasskeyRestrictedGuard', () => {
     )
   })
 
-  it('reads the flag for the person at the keyboard', async () => {
+  it('refuses a passkey session acting for someone else', async () => {
     const { guard, flags } = setup()
     const acting = {
       ...passkeyUser,
@@ -88,11 +84,7 @@ describe('PasskeyRestrictedGuard', () => {
     await expect(guard.canActivate(contextFor(acting))).rejects.toBeInstanceOf(
       ForbiddenException,
     )
-    expect(flags.getValue).toHaveBeenCalledWith(
-      flag,
-      true,
-      expect.objectContaining({ nationalId: passkeyUser.nationalId }),
-    )
+    expect(flags.getValue).toHaveBeenCalledWith(flag, true, acting)
   })
 
   it('does nothing where data is not restricted', async () => {

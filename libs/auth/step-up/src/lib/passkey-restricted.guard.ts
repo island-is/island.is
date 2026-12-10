@@ -53,10 +53,8 @@ export class PasskeyRestrictedGuard implements CanActivate {
     }
 
     // Defaults to restricted: an outage must not open the data.
-    const restricted = await this.featureFlagService.getValue(flag, true, {
-      ...user,
-      nationalId: user.actor?.nationalId ?? user.nationalId,
-    })
+    // For the same user as the web's flag check, so the two agree.
+    const restricted = await this.featureFlagService.getValue(flag, true, user)
     if (restricted) {
       throw new ForbiddenException('Log in with electronic ID to see this.')
     }
