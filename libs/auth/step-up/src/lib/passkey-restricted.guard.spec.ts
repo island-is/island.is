@@ -68,9 +68,7 @@ describe('PasskeyRestrictedGuard', () => {
   it('lets a passkey session through while the flag is off', async () => {
     const { guard } = setup({ flagOn: false })
 
-    await expect(guard.canActivate(contextFor(passkeyUser))).resolves.toBe(
-      true,
-    )
+    await expect(guard.canActivate(contextFor(passkeyUser))).resolves.toBe(true)
   })
 
   it('refuses a passkey session acting for someone else', async () => {
@@ -90,8 +88,6 @@ describe('PasskeyRestrictedGuard', () => {
   it('does nothing where data is not restricted', async () => {
     const { guard } = setup({ restricted: false })
 
-    await expect(guard.canActivate(contextFor(passkeyUser))).resolves.toBe(
-      true,
-    )
+    await expect(guard.canActivate(contextFor(passkeyUser))).resolves.toBe(true)
   })
 })
