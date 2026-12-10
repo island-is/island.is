@@ -147,6 +147,7 @@ import { ReligiousOrganizationList } from '../components/connected/syslumenn/Car
 import SyslumennDrivingInstructorList from '../components/connected/syslumenn/DrivingInstructorList/DrivingInstructorList'
 import JourneymanList from '../components/connected/syslumenn/TableLists/JourneymanList/JourneymanList'
 import ProfessionRights from '../components/connected/syslumenn/TableLists/ProfessionRights/ProfessionRights'
+import { OrganizationSearch } from '../components/connected/OrganizationSearch/OrganizationSearch'
 import { UmsCostOfLivingCalculator } from '../components/connected/UmbodsmadurSkuldara'
 import { WHODASCalculator } from '../components/connected/WHODAS/Calculator'
 import FeaturedEvents from '../components/FeaturedEvents/FeaturedEvents'
@@ -182,6 +183,9 @@ export const webRenderConnectedComponent = (
   let connectedComponent = null
 
   switch (slice.componentType) {
+    case 'OrganizationSearch':
+      connectedComponent = <OrganizationSearch slice={slice} />
+      break
     case 'Fiskistofa/ShipSearch':
       connectedComponent = <ShipSearch />
       break
