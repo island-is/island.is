@@ -17,6 +17,7 @@ import {
   SeminarsClientService,
   WorkMachineLicenseDto,
 } from '@island.is/clients/seminars-ver'
+import { logger, LOGGER_PROVIDER } from '@island.is/logging'
 import { createCurrentUser } from '@island.is/testing/fixtures'
 import { AttachmentS3Service } from '../../../shared/services'
 import { NotificationsService } from '../../../../notification/notifications.service'
@@ -80,6 +81,7 @@ describe('MachineLicenseRenewalService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MachineLicenseRenewalService,
+        { provide: LOGGER_PROVIDER, useValue: logger },
         {
           provide: SeminarsClientService,
           useValue: {
@@ -288,6 +290,19 @@ describe('MachineLicenseRenewalService', () => {
         },
       )
       expect(mockSubmitRenewal).not.toHaveBeenCalled()
+    })
+
+    it('rejects with a template message when AOSH fails', async () => {
+      mockSubmitRenewal.mockRejectedValue(
+        Object.assign(new Error('Bad Request'), {
+          problem: { status: 400, title: 'One or more validation errors' },
+        }),
+      )
+
+      await expectTemplateApiError(submit({ plasticCard: NO }), {
+        title: coreErrorMessages.defaultTemplateApiError,
+        summary: coreErrorMessages.cantConnectToVer,
+      })
     })
   })
 

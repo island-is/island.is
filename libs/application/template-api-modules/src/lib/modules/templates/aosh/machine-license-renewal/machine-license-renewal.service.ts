@@ -25,8 +25,10 @@ import {
   WorkMachineLicenseDto,
   WorkMachineLicenseRenewalApplicationDto,
 } from '@island.is/clients/seminars-ver'
+import type { Logger } from '@island.is/logging'
+import { LOGGER_PROVIDER } from '@island.is/logging'
 import { TemplateApiError } from '@island.is/nest/problem'
-import { Injectable } from '@nestjs/common'
+import { Inject, Injectable } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { NotificationsService } from '../../../../notification/notifications.service'
 import { NotificationType } from '../../../../notification/notificationsTemplates'
@@ -41,6 +43,7 @@ import { getConfigValue } from '../../../shared/shared.utils'
 @Injectable()
 export class MachineLicenseRenewalService extends BaseTemplateApiService {
   constructor(
+    @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
     private readonly seminarsClientService: SeminarsClientService,
     private readonly attachmentService: AttachmentS3Service,
     private readonly notificationsService: NotificationsService,
@@ -129,11 +132,25 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
       medicalCertificate,
     }
 
-    await this.seminarsClientService.submitWorkMachineLicenseRenewalApplication(
-      auth,
-      application.id,
-      renewalApplication,
-    )
+    try {
+      await this.seminarsClientService.submitWorkMachineLicenseRenewalApplication(
+        auth,
+        application.id,
+        renewalApplication,
+      )
+    } catch (error) {
+      this.logger.error(
+        '[machine-license-renewal.service]: Error submitting the renewal to AOSH',
+        { applicationId: application.id, error },
+      )
+      throw new TemplateApiError(
+        {
+          title: coreErrorMessages.defaultTemplateApiError,
+          summary: coreErrorMessages.cantConnectToVer,
+        },
+        400,
+      )
+    }
   }
 
   async verifyPaymentReceived({
