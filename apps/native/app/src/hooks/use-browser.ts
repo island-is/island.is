@@ -15,14 +15,70 @@ import {
 } from '../lib/passkeys/helpers'
 import { AppState } from 'react-native'
 import * as WebBrowser from 'expo-web-browser'
+import { APP_LOCK_TIMEOUT_MS } from '@/constants/auth'
+import { isDeviceUnlocked } from '@/utils/device-unlock-canary'
 
+// How long the app has to stay active before a return within the time limit
+// counts. With Always-On Display, iOS says 'active' for a moment while the
+// phone is locked.
+const RETURN_CONFIRM_MS = 500
+
+// On iOS the browser is part of the app, and time in it counts as time in the
+// app. On Android openBrowserAsync resolves as soon as the tab opens: the tab
+// is a separate app, and the app's own lock applies.
 export const openAndSuppressBrowser = async (url: string) => {
-  // Capture the first background timestamp during the session so the grace
-  // check measures time-spent-backgrounded, not total session duration.
-  let backgroundedAt: number | null = null
+  // When the app left with the browser open. A return within the time limit
+  // clears it, so time spent in the browser doesn't count as time away.
+  let leftAt: number | null = null
+  let isClosed = false
+  let returnTimer: ReturnType<typeof setTimeout> | undefined
+
+  const confirmReturn = async () => {
+    if (!(await isDeviceUnlocked())) {
+      return
+    }
+    // The browser may have closed, or the app left again, during the check.
+    if (isClosed || AppState.currentState !== 'active') {
+      return
+    }
+    leftAt = null
+  }
+
+  // The lock goes up below once the browser has closed: iOS can't show it
+  // over the browser. Stamped first, so the tabs are covered by the time the
+  // browser slides away.
+  const closeForLock = (lockedAt: number) => {
+    authStore.setState({ lockScreenActivatedAt: lockedAt })
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (!isClosed) {
+          void WebBrowser.dismissBrowser()?.catch(() => void 0)
+        }
+      })
+    })
+  }
+
+  const comeBack = () => {
+    if (leftAt === null) {
+      return
+    }
+    // Back later than the time limit, the browser closes, as the rest of the
+    // app locks. At once, even on a false 'active': the lock checks for
+    // itself before it asks.
+    if (isAppLockEnabled() && Date.now() - leftAt >= APP_LOCK_TIMEOUT_MS) {
+      closeForLock(leftAt)
+      return
+    }
+    returnTimer = setTimeout(() => void confirmReturn(), RETURN_CONFIRM_MS)
+  }
+
   const sub = AppState.addEventListener('change', (state) => {
-    if (state === 'background' && backgroundedAt === null) {
-      backgroundedAt = Date.now()
+    clearTimeout(returnTimer)
+    if (state === 'background' && leftAt === null) {
+      leftAt = Date.now()
+    }
+    if (state === 'active') {
+      comeBack()
     }
   })
   suppressLockScreen()
@@ -34,15 +90,17 @@ export const openAndSuppressBrowser = async (url: string) => {
   } catch (error) {
     console.error('Error opening browser:', error)
   } finally {
+    isClosed = true
+    clearTimeout(returnTimer)
     sub.remove()
     clearLockScreenSuppression()
     // iOS' SFSafariViewController doesn't toggle host AppState on close, so
     // the AuthLayout listener won't fire — push the lock ourselves. Only
     // when there's a login to lock: logged out, the lock would never mount
     // and its pending push would block every lock after the next login.
-    if (backgroundedAt !== null && isAppLockEnabled()) {
+    if (leftAt !== null && isAppLockEnabled()) {
       authStore.setState({
-        lockScreenActivatedAt: backgroundedAt,
+        lockScreenActivatedAt: leftAt,
         biometricAutoPromptedForCurrentLock: false,
       })
       const state = authStore.getState()

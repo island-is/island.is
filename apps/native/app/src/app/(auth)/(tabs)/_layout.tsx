@@ -2,6 +2,7 @@ import { NativeTabs } from 'expo-router/unstable-native-tabs'
 import React, { useState } from 'react'
 
 import { Redirect, useNavigation, usePathname } from 'expo-router'
+import { LockSplash } from '@/components/device-bound-auth/lock-splash'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePreferencesStore } from '@/stores/preferences-store'
 import { getUnfinishedOnboardingStep } from '@/utils/onboarding'
@@ -142,6 +143,11 @@ export default function TabLayout() {
           />
         </NativeTabs.Trigger>
       </NativeTabs>
+      {/* Under the lock. It shows as the in-app browser closes for the lock:
+          iOS puts the lock up only once the browser has gone. */}
+      {isLocked && Platform.OS === 'ios' ? (
+        <LockSplash style={StyleSheet.absoluteFill} />
+      ) : null}
       {/* @todo migration We can draw over the tabbar on android */}
       {/* <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <View
