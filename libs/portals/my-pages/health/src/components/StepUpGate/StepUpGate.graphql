@@ -2,7 +2,7 @@ query GetStepUpSession {
   stepUpSession {
     required
     unlocked
-    expiresAt
+    expiresIn
   }
 }
 

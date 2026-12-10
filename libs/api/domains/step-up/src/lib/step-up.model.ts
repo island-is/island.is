@@ -41,6 +41,9 @@ export class StepUpSession {
   @Field(() => Boolean)
   unlocked!: boolean
 
-  @Field(() => Date, { nullable: true })
-  expiresAt?: Date
+  @Field(() => Int, {
+    nullable: true,
+    description: 'Seconds until the session locks again.',
+  })
+  expiresIn?: number
 }

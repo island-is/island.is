@@ -20,7 +20,7 @@ import {
 
 type Started = StepUpStart & { authReqId: string }
 
-// Checks again this soon when the server still reports an unlock, e.g. when the client clock runs ahead.
+// Checks again this soon when the server still reports an unlock.
 const RECHECK_MS = 30_000
 
 const stepUpMessages = {
@@ -45,13 +45,11 @@ export const StepUpGate = ({ children }: { children: ReactNode }) => {
   const [recheck, setRecheck] = useState(0)
 
   const session = data?.stepUpSession
-  const expiresAt = session?.expiresAt
-    ? new Date(session.expiresAt).getTime()
-    : undefined
+  const expiresIn = session?.expiresIn
 
-  // Locks again when the unlock runs out.
+  // Locks again when the unlock runs out, counted from the server's answer.
   useEffect(() => {
-    if (!expiresAt) {
+    if (expiresIn == null) {
       return
     }
     const timer = setTimeout(async () => {
@@ -59,9 +57,9 @@ export const StepUpGate = ({ children }: { children: ReactNode }) => {
       if (result?.data?.stepUpSession?.unlocked) {
         setRecheck((count) => count + 1)
       }
-    }, Math.max(expiresAt - Date.now(), recheck ? RECHECK_MS : 0))
+    }, Math.max(expiresIn * 1000, recheck ? RECHECK_MS : 0))
     return () => clearTimeout(timer)
-  }, [expiresAt, recheck, refetch])
+  }, [expiresIn, recheck, refetch])
 
   if (loading && !data) {
     return null

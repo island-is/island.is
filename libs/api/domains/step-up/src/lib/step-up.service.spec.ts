@@ -200,6 +200,17 @@ describe('StepUpService', () => {
       expect(await service.isUnlocked(passkeyUser)).toBe(false)
     })
 
+    it('tells how many seconds are left of the unlock', async () => {
+      const { service, confirm } = setup()
+      await confirm(passkeyUser)
+
+      expect(await service.session(passkeyUser, flag)).toEqual({
+        required: true,
+        unlocked: true,
+        expiresIn: 900,
+      })
+    })
+
     it('does not unlock another session of the same person', async () => {
       const { service, confirm } = setup()
       await confirm(passkeyUser)

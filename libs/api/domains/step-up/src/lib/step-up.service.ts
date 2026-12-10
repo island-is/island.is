@@ -32,7 +32,8 @@ export type StepUpCheckStatus = 'pending' | 'confirmed' | 'denied' | 'expired'
 export interface StepUpSessionState {
   required: boolean
   unlocked: boolean
-  expiresAt?: Date
+  /** Seconds left, so the client's clock doesn't matter. */
+  expiresIn?: number
 }
 
 /**
@@ -69,7 +70,9 @@ export class StepUpService {
     return {
       required: true,
       unlocked: !!unlock,
-      expiresAt: unlock ? new Date(unlock.expiresAt) : undefined,
+      expiresIn: unlock
+        ? Math.ceil((unlock.expiresAt - Date.now()) / 1000)
+        : undefined,
     }
   }
 

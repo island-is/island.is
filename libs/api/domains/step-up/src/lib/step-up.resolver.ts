@@ -11,6 +11,8 @@ import {
 import { ApiScope } from '@island.is/auth/scopes'
 import { StepUpTokenRejectedError } from '@island.is/auth/step-up'
 import { AuditService } from '@island.is/nest/audit'
+import { CodeOwner } from '@island.is/nest/core'
+import { CodeOwners } from '@island.is/shared/constants'
 import { Features } from '@island.is/nest/feature-flags'
 
 import {
@@ -43,6 +45,7 @@ const flag = Features.isHealthPasskeyStepUpRequired
   ApiScope.healthTherapies,
 )
 @Resolver()
+@CodeOwner(CodeOwners.Aranja)
 export class StepUpResolver {
   constructor(
     private readonly stepUpService: StepUpService,
