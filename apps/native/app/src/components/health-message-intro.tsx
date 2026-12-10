@@ -178,6 +178,7 @@ export const HealthMessageIntro = ({
               <View
                 style={{
                   flex: 1,
+                  width: '100%',
                   maxWidth: ILLUSTRATION_WIDTH,
                   maxHeight: ILLUSTRATION_HEIGHT,
                 }}

@@ -150,7 +150,14 @@ export default function PasskeyScreen() {
             </TouchableOpacity>
           </LinkWrapper>
           {height > 650 && (
-            <View style={{ flex: 1, maxWidth: 174, maxHeight: 204 }}>
+            <View
+              style={{
+                flex: 1,
+                width: '100%',
+                maxWidth: 174,
+                maxHeight: 204,
+              }}
+            >
               <DigitalServicesM1 />
             </View>
           )}

@@ -99,7 +99,14 @@ export default function UpdateAppScreen() {
             </Typography>
           </Text>
           {height > 650 && (
-            <View style={{ flex: 1, maxWidth: 210, maxHeight: 240 }}>
+            <View
+              style={{
+                flex: 1,
+                width: '100%',
+                maxWidth: 210,
+                maxHeight: 240,
+              }}
+            >
               <DigitalServicesM1 />
             </View>
           )}
