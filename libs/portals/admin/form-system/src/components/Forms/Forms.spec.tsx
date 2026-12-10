@@ -224,7 +224,7 @@ it('shows non-clickable global totals above organization selection only for admi
   const totals = selection.previousElementSibling
   if (!(totals instanceof HTMLElement)) throw new Error('Missing global totals')
   expect(totals.textContent).toBe(
-    'Allar umsóknirÚtgefið12Í vinnslu8Útgefið í vinnslu0',
+    'Allar stofnanirÚtgefið12Í vinnslu8Útgefið í vinnslu0',
   )
   expect(within(totals).queryAllByRole('button')).toHaveLength(0)
   expect(screen.getByRole('button', { name: 'Útgefið' })).toBeTruthy()

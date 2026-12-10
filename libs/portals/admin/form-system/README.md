@@ -302,7 +302,7 @@ form ID. The service selects only those columns, without loading form content,
 settings, or dependencies. Organization options remain available.
 Opening the editor or validating publication still fetches the complete form
 on demand.
-Form-system admins see a right-aligned "Allar umsóknir" row with status totals
+Form-system admins see a right-aligned "Allar stofnanir" row with status totals
 across all organizations above the organization picker and its help text.
 These tags are not clickable and have no hover effects. The totals are
 calculated on the server and do not change with keyword search or organization

@@ -270,7 +270,7 @@ export const Forms = () => {
                   {
                     label: formatMessage({
                       id: 'adminFormStatusTotalsLabel',
-                      defaultMessage: 'Allar umsóknir',
+                      defaultMessage: 'Allar stofnanir',
                     }),
                   },
                 )}
