@@ -11,7 +11,11 @@ import { AdminPortalScope } from '@island.is/auth/scopes'
 import { randomUUID } from 'crypto'
 import { literal, Op, Transaction, UniqueConstraintError } from 'sequelize'
 import { Sequelize } from 'sequelize-typescript'
-import { ConflictException, InternalServerErrorException } from '@nestjs/common'
+import {
+  ConflictException,
+  ForbiddenException,
+  InternalServerErrorException,
+} from '@nestjs/common'
 
 import { FormsService } from './forms.service'
 import { Form } from './models/form.model'
@@ -119,6 +123,58 @@ describe('FormsService form list', () => {
         order: [['modified', 'DESC']],
       }),
     )
+  })
+})
+
+describe('FormsService global form totals', () => {
+  const user: User = {
+    nationalId: 'owner',
+    scope: [AdminPortalScope.formSystem],
+    authorization: '',
+    client: '',
+  }
+
+  it('counts active forms across organizations and returns zero for a missing status', async () => {
+    const count = jest.fn().mockResolvedValue([
+      { status: FormStatus.PUBLISHED, count: 12 },
+      { status: FormStatus.PUBLISHED_BEING_CHANGED, count: 3 },
+    ])
+    const service = Object.assign(Object.create(FormsService.prototype), {
+      formModel: { count },
+    }) as FormsService
+
+    await expect(
+      service.getStatusTotals({
+        ...user,
+        scope: [...user.scope, AdminPortalScope.formSystemAdmin],
+      }),
+    ).resolves.toEqual({
+      published: 12,
+      inDevelopment: 0,
+      publishedBeingChanged: 3,
+    })
+    expect(count).toHaveBeenCalledWith({
+      group: ['status'],
+      where: {
+        status: [
+          FormStatus.PUBLISHED,
+          FormStatus.IN_DEVELOPMENT,
+          FormStatus.PUBLISHED_BEING_CHANGED,
+        ],
+      },
+    })
+  })
+
+  it('rejects organization users before querying any totals', async () => {
+    const count = jest.fn()
+    const service = Object.assign(Object.create(FormsService.prototype), {
+      formModel: { count },
+    }) as FormsService
+
+    await expect(service.getStatusTotals(user)).rejects.toThrow(
+      ForbiddenException,
+    )
+    expect(count).not.toHaveBeenCalled()
   })
 })
 

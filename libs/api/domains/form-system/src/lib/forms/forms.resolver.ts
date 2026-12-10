@@ -30,6 +30,7 @@ import {
   UpdateFormStatusInput,
 } from '@island.is/form-system/shared'
 import { Form, FormResponse } from '../../models/form.model'
+import { FormStatusTotals } from '../../models/formStatusTotals.model'
 import {
   type OrganizationTitleByNationalIdDataLoader,
   OrganizationTitleByNationalIdLoader,
@@ -114,6 +115,13 @@ export class FormsResolver {
     @CurrentUser() user: User,
   ): Promise<FormResponse> {
     return this.formsService.getJsonSample(user, id)
+  }
+
+  @Query(() => FormStatusTotals, {
+    name: 'formSystemFormStatusTotals',
+  })
+  async getStatusTotals(@CurrentUser() user: User): Promise<FormStatusTotals> {
+    return this.formsService.getStatusTotals(user)
   }
 
   @Query(() => FormResponse, {

@@ -302,15 +302,20 @@ form ID. The service selects only those columns, without loading form content,
 settings, or dependencies. Organization options remain available.
 Opening the editor or validating publication still fetches the complete form
 on demand.
+Form-system admins see a right-aligned "Allar umsóknir" row with status totals
+across all organizations above the organization picker and its help text.
+These tags are not clickable and have no hover effects. The totals are
+calculated on the server and do not change with keyword search or organization
+selection.
 Status totals for the selected organization's forms appear in a horizontal row
-above the "Opna síu" and "Sía eftir leitarorði" controls, using the table's status
-tags. Totals include all loaded forms, regardless of the active filters.
+below the "Sía eftir leitarorði" keyword search, using the table's status
+tags. Totals include all loaded forms, regardless of the search term.
 Clicking a status tag moves matching forms to the top without hiding other
-statuses or changing active filters. Hover and focus use each tag's matching
+statuses or changing the search term. Hover and focus use each tag's matching
 color (green, blue, or purple), with a visible keyboard-focus outline. Clicking
 outside removes the highlight without changing the chosen sort order.
 Sorting by name or last-modified date clears the selected priority. The "Staða"
-table heading is not sortable; use the status tags above the filters instead.
+table heading is not sortable; use the status tags below the search field instead.
 The "Nýtt" and "Flytja inn" buttons remain on the left.
 
 ## Publishing

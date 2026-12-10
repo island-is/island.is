@@ -71,6 +71,7 @@ import { SectionDto } from '../sections/models/dto/section.dto'
 import { Section } from '../sections/models/section.model'
 import { FormDto, FormListItemDto } from './models/dto/form.dto'
 import { FormResponseDto } from './models/dto/form.response.dto'
+import { FormStatusTotalsDto } from './models/dto/form.status.totals.dto'
 import { UpdateFormDto } from './models/dto/updateForm.dto'
 import { CopyFormDto } from './models/dto/copyForm.dto'
 import { Form } from './models/form.model'
@@ -115,6 +116,31 @@ export class FormsService {
     @InjectModel(ApplicationEvent)
     private readonly applicationEventModel: typeof ApplicationEvent,
   ) {}
+
+  async getStatusTotals(user: User): Promise<FormStatusTotalsDto> {
+    if (!user.scope.includes(AdminPortalScope.formSystemAdmin)) {
+      throw new ForbiddenException('Only admins can get global form totals')
+    }
+
+    const counts = await this.formModel.count({
+      group: ['status'],
+      where: {
+        status: [
+          FormStatus.PUBLISHED,
+          FormStatus.IN_DEVELOPMENT,
+          FormStatus.PUBLISHED_BEING_CHANGED,
+        ],
+      },
+    })
+    const countFor = (status: Form['status']) =>
+      counts.find((row) => row.status === status)?.count ?? 0
+
+    return {
+      published: countFor(FormStatus.PUBLISHED),
+      inDevelopment: countFor(FormStatus.IN_DEVELOPMENT),
+      publishedBeingChanged: countFor(FormStatus.PUBLISHED_BEING_CHANGED),
+    }
+  }
 
   async findAll(user: User, nationalId: string): Promise<FormResponseDto> {
     const isAdmin = user.scope.includes(AdminPortalScope.formSystemAdmin)
