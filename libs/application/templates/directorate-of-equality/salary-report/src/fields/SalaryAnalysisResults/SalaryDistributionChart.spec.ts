@@ -151,6 +151,25 @@ describe('v5Points', () => {
     expect(neutral.marked).toBe(true)
   })
 
+  it('keeps rows of a population that is not rendered out of marks and tooltips', () => {
+    const [woman, neutral] = build(
+      [point(2, 'FEMALE'), point(3, 'NEUTRAL')],
+      decomposition({ employees: [bindingRow(2)] }),
+      dispersion(
+        [
+          { ordinal: 2, expected: 6000 },
+          { ordinal: 3, expected: 7000 },
+        ],
+        { population: 'EXCLUDING_MINIMUM_SET' },
+      ),
+    )
+
+    expect(woman.marked).toBe(false)
+    expect(woman.detail?.expectedHourlyWage).toBe(5500)
+    expect(neutral.marked).toBe(false)
+    expect(neutral.detail).toBeNull()
+  })
+
   it('marks nothing when the view has no ábendingar', () => {
     const points = build(
       [point(1, 'MALE'), point(3, 'NEUTRAL')],

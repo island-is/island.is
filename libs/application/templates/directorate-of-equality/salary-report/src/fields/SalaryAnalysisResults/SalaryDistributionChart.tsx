@@ -145,7 +145,12 @@ export const v5Points = (
 
   return chartPoints.map((point) => {
     const bindingRow = bindingRows.get(point.ordinal)
-    const dispersionRow = dispersionRows.get(point.ordinal)
+    // Same gate as the marks: rows of a population that is not rendered stay
+    // out of the tooltip too.
+    const dispersionRow =
+      payDispersionOrdinals === null
+        ? undefined
+        : dispersionRows.get(point.ordinal)
     return {
       score: point.score,
       regularHourlyWage: point.hourlyWage,

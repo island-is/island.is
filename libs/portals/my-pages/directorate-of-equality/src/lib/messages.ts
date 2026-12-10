@@ -754,7 +754,7 @@ export const messages = defineMessages({
   viewWithNeutralHint: {
     id: 'sp.directorate-of-equality:view-with-neutral-hint',
     defaultMessage:
-      'Kynsegin starfsfólk bætist við meðaltímakaup, dreifingu, aukagreiðslur og viðbótarlaun, samtölur og ábendingar. Launamunur karla og kvenna og niðurstaða gagnvart 3,9% viðmiði eru óbreytt.',
+      'Kynsegin starfsfólk bætist við meðaltímakaup, dreifingu og ábendingar. Launamunur karla og kvenna og niðurstaða gagnvart 3,9% viðmiði eru óbreytt.',
   },
   meanHourlyWageNeutral: {
     id: 'sp.directorate-of-equality:mean-hourly-wage-neutral',
