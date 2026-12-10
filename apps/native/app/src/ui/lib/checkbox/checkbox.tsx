@@ -30,10 +30,10 @@ const Box = styled.View<{ isChecked: boolean }>`
     ({ theme, isChecked }) => ({
       light: isChecked
         ? theme.tokenModes.light.interactive.background.primary
-        : theme.tokenModes.light.border.primary,
+        : theme.tokenModes.light.interactive.border.borderPrimaryMinimal,
       dark: isChecked
         ? theme.tokenModes.dark.interactive.background.primary
-        : theme.tokenModes.dark.border.primary,
+        : theme.tokenModes.dark.interactive.border.borderPrimaryMinimal,
     }),
   )};
   background-color: ${dynamicColor<{ isChecked: boolean }>(
