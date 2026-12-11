@@ -159,6 +159,7 @@ export enum Features {
   isNotificationEmailWorkerEnabled = 'isnotificationemailworkerenabled',
   isServicePortalOnlyActionablePriorityNotificationsEnabled = 'isServicePortalOnlyActionablePriorityNotificationsEnabled',
   isServicePortalNotificationsV2PageEnabled = 'isServicePortalNotificationsV2PageEnabled',
+  isServicePortalNewNotificationLineEnabled = 'isServicePortalNewNotificationLineEnabled',
 
   // New/updated delegation notification
   isDelegationNotificationEnabled = 'isDelegationNotificationEnabled',
