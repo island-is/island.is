@@ -45,6 +45,8 @@ export enum Features {
   parentalLeaveV2 = 'isParentalLeaveV2Enabled',
   overnightStaysRegistration = 'isOvernightStaysRegistrationEnabled',
   documentProviderOnboarding = 'isDocumentProviderOnboardingEnabled',
+  // Fjársýsla ríkisins: employment certificate for government jobs (starfsvottorð)
+  isEmploymentCertificateApplicationEnabled = 'isEmploymentCertificateApplicationEnabled',
 
   // Application System Delegations active
   applicationSystemDelegations = 'applicationSystemDelegations',

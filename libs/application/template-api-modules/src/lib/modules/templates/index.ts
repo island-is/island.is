@@ -2,6 +2,8 @@ import { FjarskiptastofaSelfAssessmentModule } from './fjarskiptastofa/self-asse
 import { FjarskiptastofaSelfAssessmentService } from './fjarskiptastofa/self-assessment/self-assessment.service'
 import { OvernightStaysRegistrationModule } from './district-commissioner/overnight-stays-registration/overnight-stays-registration.module'
 import { OvernightStaysRegistrationService } from './district-commissioner/overnight-stays-registration/overnight-stays-registration.service'
+import { EmploymentCertificateModule } from './fjs/employment-certificate/employment-certificate.module'
+import { EmploymentCertificateService } from './fjs/employment-certificate/employment-certificate.service'
 import { PayDebtsModule } from './pay-debts/pay-debts.module'
 import { PayDebtsService } from './pay-debts/pay-debts.service'
 import { ConfirmJobOrIncomeModule } from './vmst/confirm-job-or-income/confirm-job-or-income.module'
@@ -315,6 +317,7 @@ export const modules = [
   U2CertificateModule,
   FjarskiptastofaSelfAssessmentModule,
   OvernightStaysRegistrationModule,
+  EmploymentCertificateModule,
 ]
 
 export const services = [
@@ -422,4 +425,5 @@ export const services = [
   U2CertificateService,
   FjarskiptastofaSelfAssessmentService,
   OvernightStaysRegistrationService,
+  EmploymentCertificateService,
 ]
