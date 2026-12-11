@@ -6,7 +6,7 @@ import {
   DefaultEvents,
   InstitutionNationalIds,
 } from '@island.is/application/types'
-import { Roles, States } from '../utils/constants'
+import { MachineLicenseRenewalEvents, Roles, States } from '../utils/constants'
 import MachineLicenseRenewalTemplate from './MachineLicenseRenewalTemplate'
 
 const APPLICANT = '0101302399'
@@ -60,7 +60,11 @@ describe('MachineLicenseRenewalTemplate', () => {
   describe('submitted state', () => {
     it.each([
       [DefaultEvents.APPROVE, States.APPROVED],
-      [DefaultEvents.REJECT, States.MEDICAL_CERTIFICATE_REQUIRED],
+      [DefaultEvents.REJECT, States.REJECTED],
+      [
+        MachineLicenseRenewalEvents.REQUEST_MEDICAL_CERTIFICATE,
+        States.MEDICAL_CERTIFICATE_REQUIRED,
+      ],
     ] as const)('moves to the next state on %s', (event, target) => {
       const helper = new ApplicationTemplateHelper(
         createApplication(States.SUBMITTED),
@@ -74,7 +78,7 @@ describe('MachineLicenseRenewalTemplate', () => {
       ])
     })
 
-    it('only lets the organization approve or reject', () => {
+    it('only lets the organization approve, reject or request a new medical certificate', () => {
       const helper = new ApplicationTemplateHelper(
         createApplication(States.SUBMITTED),
         MachineLicenseRenewalTemplate,
@@ -83,6 +87,7 @@ describe('MachineLicenseRenewalTemplate', () => {
       expect(helper.getPermittedEventsForRole(Roles.ORGANIZATION)).toEqual([
         DefaultEvents.APPROVE,
         DefaultEvents.REJECT,
+        MachineLicenseRenewalEvents.REQUEST_MEDICAL_CERTIFICATE,
       ])
       expect(helper.getPermittedEventsForRole(Roles.APPLICANT)).toEqual([])
     })
@@ -96,7 +101,9 @@ describe('MachineLicenseRenewalTemplate', () => {
         MachineLicenseRenewalTemplate,
       )
 
-      const [, , application] = helper.changeState(DefaultEvents.REJECT)
+      const [, , application] = helper.changeState(
+        MachineLicenseRenewalEvents.REQUEST_MEDICAL_CERTIFICATE,
+      )
 
       expect(application.answers).toEqual({
         medicalCertificate: [{ name: 'vottord.pdf', key: 'key' }],
@@ -122,22 +129,34 @@ describe('MachineLicenseRenewalTemplate', () => {
         MachineLicenseRenewalTemplate,
       )
 
-    it('returns to the submitted state when the applicant sends the new certificate', () => {
-      expect(createHelper().changeState(DefaultEvents.APPROVE)).toEqual([
+    it.each([
+      [DefaultEvents.APPROVE, States.SUBMITTED],
+      [DefaultEvents.REJECT, States.REJECTED],
+    ] as const)('moves to the next state on %s', (event, target) => {
+      expect(createHelper().changeState(event)).toEqual([
         true,
-        States.SUBMITTED,
+        target,
         expect.anything(),
       ])
     })
 
-    it('only lets the applicant send the new certificate', () => {
+    it('lets only the applicant send the certificate and only the organization reject', () => {
       const helper = createHelper()
 
       expect(helper.getPermittedEventsForRole(Roles.APPLICANT)).toEqual([
         DefaultEvents.APPROVE,
       ])
-      expect(helper.getRoleInState(Roles.ORGANIZATION)).toBeUndefined()
-      expect(() => helper.changeState(DefaultEvents.REJECT)).toThrow()
+      expect(helper.getPermittedEventsForRole(Roles.ORGANIZATION)).toEqual([
+        DefaultEvents.REJECT,
+      ])
+    })
+
+    it('sends the new certificate only when the applicant submits it, not when the organization rejects', () => {
+      expect(
+        createHelper().getOnExitStateAPIAction(
+          States.MEDICAL_CERTIFICATE_REQUIRED,
+        ),
+      ).toMatchObject({ triggerEvent: DefaultEvents.APPROVE })
     })
 
     it('only lets the applicant write the new certificate', () => {
@@ -147,10 +166,10 @@ describe('MachineLicenseRenewalTemplate', () => {
     })
   })
 
-  describe('approved state', () => {
+  describe.each([States.APPROVED, States.REJECTED])('%s state', (state) => {
     it('rejects a repeated APPROVE or REJECT', () => {
       const helper = new ApplicationTemplateHelper(
-        createApplication(States.APPROVED),
+        createApplication(state),
         MachineLicenseRenewalTemplate,
       )
 
@@ -160,7 +179,7 @@ describe('MachineLicenseRenewalTemplate', () => {
 
     it('gives the organization no role', () => {
       const helper = new ApplicationTemplateHelper(
-        createApplication(States.APPROVED),
+        createApplication(state),
         MachineLicenseRenewalTemplate,
       )
 

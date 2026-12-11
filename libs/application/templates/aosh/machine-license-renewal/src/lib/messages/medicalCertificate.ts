@@ -66,5 +66,12 @@ export const medicalCertificate = {
       description:
         'The medical certificate could not be retrieved. Please try again.',
     },
+    notAccepted: {
+      id: 'aosh.mlr.application:medicalCertificate.errors.notAccepted',
+      defaultMessage:
+        'Vinnueftirlitið gat ekki tekið við læknisvottorðinu. Umsóknin gæti þegar hafa verið afgreidd. Vinsamlegast hafðu samband við Vinnueftirlitið.',
+      description:
+        'The Administration of Occupational Safety and Health could not accept the medical certificate. The application may already have been processed. Please contact the Administration of Occupational Safety and Health.',
+    },
   }),
 }

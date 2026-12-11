@@ -505,6 +505,64 @@
             }
           }
         }
+      },
+      "put": {
+        "tags": ["WorkMachineLicenseRenewalApplication"],
+        "parameters": [
+          {
+            "name": "X-Correlation-ID",
+            "in": "header",
+            "description": "ApplicationId of the application calling the endpoint",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkMachineLicenseRenewalApplicationPutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -944,10 +1002,6 @@
           "sendToAddress": {
             "$ref": "#/components/schemas/AddressDto"
           },
-          "paymentId": {
-            "type": "string",
-            "format": "uuid"
-          },
           "applicationId": {
             "type": "string",
             "format": "uuid"
@@ -987,6 +1041,19 @@
             "type": "string",
             "format": "uuid"
           },
+          "applicationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "medicalCertificate": {
+            "$ref": "#/components/schemas/FileUploadDto"
+          }
+        },
+        "additionalProperties": false
+      },
+      "WorkMachineLicenseRenewalApplicationPutDto": {
+        "type": "object",
+        "properties": {
           "applicationId": {
             "type": "string",
             "format": "uuid"

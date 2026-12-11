@@ -6,6 +6,8 @@ import {
   corePendingActionMessages,
   EphemeralStateLifeCycle,
   pruneAfterDays,
+  pruneAfterDaysWithMessage,
+  schedulePruneReminderAfterDays,
 } from '@island.is/application/core'
 import {
   Application,
@@ -19,6 +21,8 @@ import {
   defineTemplateApi,
   FormModes,
   InstitutionNationalIds,
+  NotificationConfig,
+  NotificationType,
   VerifyPaymentApi,
 } from '@island.is/application/types'
 import { buildPaymentState } from '@island.is/application/utils'
@@ -31,7 +35,15 @@ import {
   UserProfileApi,
   VinnueftirlitidPaymentCatalogApi,
 } from '../dataProviders'
-import { ApiActions, Events, Roles, States } from '../utils/constants'
+import {
+  ApiActions,
+  Events,
+  MachineLicenseRenewalEvents,
+  MEDICAL_CERTIFICATE_REMINDER_DAYS_BEFORE_PRUNE,
+  MEDICAL_CERTIFICATE_REQUIRED_PRUNE_DAYS,
+  Roles,
+  States,
+} from '../utils/constants'
 import { getChargeItems } from '../utils/getChargeItems'
 import { dataSchema } from './dataSchema'
 import {
@@ -181,9 +193,14 @@ const template: ApplicationTemplate<
                 onEvent: DefaultEvents.APPROVE,
               },
               {
+                logMessage: coreHistoryMessages.applicationRejected,
+                onEvent: DefaultEvents.REJECT,
+              },
+              {
                 logMessage:
                   applicationMessages.historyLogMedicalCertificateRequested,
-                onEvent: DefaultEvents.REJECT,
+                onEvent:
+                  MachineLicenseRenewalEvents.REQUEST_MEDICAL_CERTIFICATE,
               },
             ],
           },
@@ -210,8 +227,14 @@ const template: ApplicationTemplate<
                 },
                 {
                   event: DefaultEvents.REJECT,
-                  name: 'Óska eftir nýju læknisvottorði',
+                  name: 'Hafna',
                   type: 'reject',
+                },
+                {
+                  event:
+                    MachineLicenseRenewalEvents.REQUEST_MEDICAL_CERTIFICATE,
+                  name: 'Óska eftir nýju læknisvottorði',
+                  type: 'subtle',
                 },
               ],
             },
@@ -219,7 +242,8 @@ const template: ApplicationTemplate<
         },
         on: {
           [DefaultEvents.APPROVE]: { target: States.APPROVED },
-          [DefaultEvents.REJECT]: {
+          [DefaultEvents.REJECT]: { target: States.REJECTED },
+          [MachineLicenseRenewalEvents.REQUEST_MEDICAL_CERTIFICATE]: {
             target: States.MEDICAL_CERTIFICATE_REQUIRED,
             actions: 'clearNewMedicalCertificate',
           },
@@ -235,12 +259,6 @@ const template: ApplicationTemplate<
             action: ApiActions.sendApprovedNotification,
             throwOnError: false,
           }),
-          actionCard: {
-            tag: {
-              label: applicationMessages.actionCardApproved,
-              variant: 'mint',
-            },
-          },
           roles: [
             {
               id: Roles.APPLICANT,
@@ -258,7 +276,20 @@ const template: ApplicationTemplate<
           name: States.MEDICAL_CERTIFICATE_REQUIRED,
           progress: 1,
           status: FormModes.IN_PROGRESS,
-          lifecycle: pruneAfterDays(90),
+          lifecycle: pruneAfterDaysWithMessage(
+            MEDICAL_CERTIFICATE_REQUIRED_PRUNE_DAYS,
+            {
+              notificationTemplateId:
+                NotificationConfig[NotificationType.MachineLicenseRenewalPruned]
+                  .templateId,
+            },
+          ),
+          scheduledNotifications: () =>
+            schedulePruneReminderAfterDays(
+              MEDICAL_CERTIFICATE_REQUIRED_PRUNE_DAYS * 24 * 3600 * 1000,
+              MEDICAL_CERTIFICATE_REMINDER_DAYS_BEFORE_PRUNE,
+              applicationMessages.pruneReason,
+            ),
           onEntry: defineTemplateApi({
             action: ApiActions.sendMedicalCertificateRequiredNotification,
             throwOnError: false,
@@ -285,6 +316,10 @@ const template: ApplicationTemplate<
                   applicationMessages.historyLogNewMedicalCertificateSent,
                 onEvent: DefaultEvents.APPROVE,
               },
+              {
+                logMessage: coreHistoryMessages.applicationRejected,
+                onEvent: DefaultEvents.REJECT,
+              },
             ],
           },
           roles: [
@@ -305,10 +340,47 @@ const template: ApplicationTemplate<
               read: 'all',
               write: { answers: ['newMedicalCertificate'] },
             },
+            {
+              id: Roles.ORGANIZATION,
+              formLoader: () =>
+                import('../forms/completedForm').then((module) =>
+                  Promise.resolve(module.completedForm),
+                ),
+              actions: [
+                {
+                  event: DefaultEvents.REJECT,
+                  name: 'Hafna',
+                  type: 'reject',
+                },
+              ],
+            },
           ],
         },
         on: {
           [DefaultEvents.APPROVE]: { target: States.SUBMITTED },
+          [DefaultEvents.REJECT]: { target: States.REJECTED },
+        },
+      },
+      [States.REJECTED]: {
+        meta: {
+          name: States.REJECTED,
+          progress: 1,
+          status: FormModes.REJECTED,
+          lifecycle: pruneAfterDays(30),
+          onEntry: defineTemplateApi({
+            action: ApiActions.sendRejectedNotification,
+            throwOnError: false,
+          }),
+          roles: [
+            {
+              id: Roles.APPLICANT,
+              formLoader: () =>
+                import('../forms/completedForm').then((module) =>
+                  Promise.resolve(module.completedForm),
+                ),
+              read: 'all',
+            },
+          ],
         },
       },
     },

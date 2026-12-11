@@ -17,6 +17,7 @@ import {
   SeminarsClientService,
   WorkMachineLicenseDto,
 } from '@island.is/clients/seminars-ver'
+import { FetchError } from '@island.is/clients/middlewares'
 import { logger, LOGGER_PROVIDER } from '@island.is/logging'
 import { createCurrentUser } from '@island.is/testing/fixtures'
 import { AttachmentS3Service } from '../../../shared/services'
@@ -40,6 +41,7 @@ describe('MachineLicenseRenewalService', () => {
 
   const mockGetWorkMachineLicense = jest.fn()
   const mockSubmitRenewal = jest.fn()
+  const mockSubmitMedicalCertificate = jest.fn()
   const mockGetPaymentReceived = jest.fn()
   const mockGetFiles = jest.fn()
   const mockSendNotification = jest.fn()
@@ -87,6 +89,8 @@ describe('MachineLicenseRenewalService', () => {
           useValue: {
             getWorkMachineLicense: mockGetWorkMachineLicense,
             submitWorkMachineLicenseRenewalApplication: mockSubmitRenewal,
+            submitWorkMachineLicenseRenewalMedicalCertificate:
+              mockSubmitMedicalCertificate,
             getPaymentReceived: mockGetPaymentReceived,
           },
         },
@@ -383,15 +387,51 @@ describe('MachineLicenseRenewalService', () => {
         ),
       )
 
-    it('reads the new certificate, not the original one', async () => {
-      await submitNew({
-        medicalCertificate: [{ name: 'vottord.pdf', key: 'old-key' }],
-        newMedicalCertificate: [{ name: 'nytt.pdf', key: 'new-key' }],
-      })
+    const answers = {
+      medicalCertificate: [{ name: 'vottord.pdf', key: 'old-key' }],
+      newMedicalCertificate: [{ name: 'nytt.pdf', key: 'new-key' }],
+    }
+
+    it('sends the new certificate, not the original one, to AOSH', async () => {
+      mockGetFiles.mockResolvedValue([
+        { fileName: 'nytt.pdf', fileContent: 'new-content' },
+      ])
+
+      await submitNew(answers)
 
       expect(mockGetFiles).toHaveBeenCalledWith(expect.anything(), [
         'newMedicalCertificate',
       ])
+      expect(mockSubmitMedicalCertificate).toHaveBeenCalledWith(
+        auth,
+        expect.any(String),
+        { content: 'new-content', fileName: 'nytt.pdf', extension: 'pdf' },
+      )
+    })
+
+    it.each([400, 404])(
+      'tells the applicant AOSH did not accept the certificate on a %s',
+      async (status) => {
+        mockSubmitMedicalCertificate.mockRejectedValue(
+          await FetchError.buildMock({ status }),
+        )
+
+        await expectTemplateApiError(submitNew(answers), {
+          title: coreErrorMessages.failedDataProviderSubmit,
+          summary: medicalCertificate.errors.notAccepted,
+        })
+      },
+    )
+
+    it('rejects with the connection message on other AOSH errors', async () => {
+      mockSubmitMedicalCertificate.mockRejectedValue(
+        await FetchError.buildMock({ status: 500 }),
+      )
+
+      await expectTemplateApiError(submitNew(answers), {
+        title: coreErrorMessages.defaultTemplateApiError,
+        summary: coreErrorMessages.cantConnectToVer,
+      })
     })
 
     it('rejects when the new certificate is missing', async () => {
@@ -400,6 +440,7 @@ describe('MachineLicenseRenewalService', () => {
         summary: medicalCertificate.errors.required,
       })
       expect(mockGetFiles).not.toHaveBeenCalled()
+      expect(mockSubmitMedicalCertificate).not.toHaveBeenCalled()
     })
   })
 })

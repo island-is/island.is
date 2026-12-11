@@ -1,11 +1,19 @@
 import { DefaultEvents } from '@island.is/application/types'
 
+export const MEDICAL_CERTIFICATE_REQUIRED_PRUNE_DAYS = 90
+export const MEDICAL_CERTIFICATE_REMINDER_DAYS_BEFORE_PRUNE = 7
+
+export enum MachineLicenseRenewalEvents {
+  REQUEST_MEDICAL_CERTIFICATE = 'REQUEST_MEDICAL_CERTIFICATE',
+}
+
 export type Events = {
   type:
     | DefaultEvents.SUBMIT
     | DefaultEvents.ABORT
     | DefaultEvents.APPROVE
     | DefaultEvents.REJECT
+    | MachineLicenseRenewalEvents.REQUEST_MEDICAL_CERTIFICATE
 }
 
 export enum States {
@@ -15,6 +23,7 @@ export enum States {
   SUBMITTED = 'submitted',
   APPROVED = 'approved',
   MEDICAL_CERTIFICATE_REQUIRED = 'medicalCertificateRequired',
+  REJECTED = 'rejected',
 }
 
 export enum Roles {
@@ -29,6 +38,7 @@ export enum ApiActions {
   sendApprovedNotification = 'sendApprovedNotification',
   sendMedicalCertificateRequiredNotification = 'sendMedicalCertificateRequiredNotification',
   submitNewMedicalCertificate = 'submitNewMedicalCertificate',
+  sendRejectedNotification = 'sendRejectedNotification',
 }
 
 export enum DeliveryMethod {

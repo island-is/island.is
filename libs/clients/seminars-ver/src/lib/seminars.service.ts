@@ -6,6 +6,7 @@ import {
   CompanyDTO,
   CourseApi,
   CourseDTO,
+  FileUploadDto,
   RegistrationApi,
   IndividualApi,
   IndividualDTO,
@@ -117,6 +118,22 @@ export class SeminarsClientService {
     ).apiWorkMachineLicenseRenewalApplicationPost({
       xCorrelationID: applicationId,
       workMachineLicenseRenewalApplicationDto: application,
+    })
+  }
+
+  async submitWorkMachineLicenseRenewalMedicalCertificate(
+    auth: User,
+    applicationId: string,
+    medicalCertificate: FileUploadDto,
+  ): Promise<void> {
+    return this.workMachineLicenseRenewalApplicationApiWithAuth(
+      auth,
+    ).apiWorkMachineLicenseRenewalApplicationPut({
+      xCorrelationID: applicationId,
+      workMachineLicenseRenewalApplicationPutDto: {
+        applicationId,
+        medicalCertificate,
+      },
     })
   }
 }

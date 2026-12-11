@@ -11,15 +11,15 @@ export const application = defineMessages({
     defaultMessage: 'Vinnueftirlitið',
     description: 'Administration of Occupational Safety and Health',
   },
+  pruneReason: {
+    id: 'aosh.mlr.application:pruneReason',
+    defaultMessage: 'Bíður eftir nýju læknisvottorði',
+    description: 'Waiting for a new medical certificate',
+  },
   actionCardSubmitted: {
     id: 'aosh.mlr.application:actionCardSubmitted',
     defaultMessage: 'Móttekin',
     description: 'Received',
-  },
-  actionCardApproved: {
-    id: 'aosh.mlr.application:actionCardApproved',
-    defaultMessage: 'Samþykkt',
-    description: 'Approved',
   },
   pendingActionSubmittedDescription: {
     id: 'aosh.mlr.application:pendingActionSubmittedDescription',

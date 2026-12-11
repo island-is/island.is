@@ -25,6 +25,7 @@ import {
   WorkMachineLicenseDto,
   WorkMachineLicenseRenewalApplicationDto,
 } from '@island.is/clients/seminars-ver'
+import { FetchError } from '@island.is/clients/middlewares'
 import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import { TemplateApiError } from '@island.is/nest/problem'
@@ -195,6 +196,19 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
     })
   }
 
+  async sendRejectedNotification({
+    application,
+  }: TemplateApiModuleActionProps): Promise<void> {
+    await this.notificationsService.sendNotification({
+      type: NotificationType.MachineLicenseRenewalRejected,
+      messageParties: {
+        recipient: application.applicant,
+        sender: InstitutionNationalIds.VINNUEFTIRLITID,
+      },
+      applicationId: application.id,
+    })
+  }
+
   async sendMedicalCertificateRequiredNotification({
     application,
   }: TemplateApiModuleActionProps): Promise<void> {
@@ -215,6 +229,7 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
   }
 
   async submitNewMedicalCertificate({
+    auth,
     application,
   }: TemplateApiModuleActionProps): Promise<void> {
     const { newMedicalCertificate } = getApplicationAnswers(application.answers)
@@ -229,9 +244,45 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
       )
     }
 
-    // AOSH has not published the endpoint that receives the new certificate,
-    // so it is only checked here and not sent.
-    await this.getMedicalCertificate(application, 'newMedicalCertificate')
+    const certificate = await this.getMedicalCertificate(
+      application,
+      'newMedicalCertificate',
+    )
+
+    try {
+      await this.seminarsClientService.submitWorkMachineLicenseRenewalMedicalCertificate(
+        auth,
+        application.id,
+        certificate,
+      )
+    } catch (error) {
+      this.logger.error(
+        '[machine-license-renewal.service]: Error sending the new medical certificate to AOSH',
+        { applicationId: application.id, error },
+      )
+
+      // AOSH returns 400 when the application is already approved or rejected
+      // on their side, or when the request fails validation, and 404 when they
+      // have no such application, for example after removing it at the end of
+      // the 90 days. Retrying does not help in either case.
+      if (error instanceof FetchError && [400, 404].includes(error.status)) {
+        throw new TemplateApiError(
+          {
+            title: coreErrorMessages.failedDataProviderSubmit,
+            summary: medicalCertificate.errors.notAccepted,
+          },
+          400,
+        )
+      }
+
+      throw new TemplateApiError(
+        {
+          title: coreErrorMessages.defaultTemplateApiError,
+          summary: coreErrorMessages.cantConnectToVer,
+        },
+        400,
+      )
+    }
   }
 
   private async getMedicalCertificate(
