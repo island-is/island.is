@@ -10,6 +10,8 @@ export enum SearchableContentTypes {
   webQNA = 'webQNA',
   webLink = 'webLink',
   webProjectPage = 'webProjectPage',
+  // Only searchable within its project, that is when a search is filtered by the project tag
+  webProjectSubpage = 'webProjectSubpage',
   webManual = 'webManual',
   webManualChapterItem = 'webManualChapterItem',
   webOrganizationParentSubpage = 'webOrganizationParentSubpage',
