@@ -9,7 +9,11 @@ module.exports = {
       await queryInterface.addColumn(
         'list_item',
         'sub_label',
-        { type: Sequelize.JSON, allowNull: true },
+        {
+          type: Sequelize.JSON,
+          allowNull: true,
+          defaultValue: { is: '', en: '' },
+        },
         { transaction },
       )
     })
@@ -17,7 +21,9 @@ module.exports = {
 
   async down(queryInterface) {
     return queryInterface.sequelize.transaction(async (transaction) => {
-      await queryInterface.removeColumn('list_item', 'sub_label', { transaction })
+      await queryInterface.removeColumn('list_item', 'sub_label', {
+        transaction,
+      })
       await queryInterface.renameColumn('list_item', 'tooltip', 'description', {
         transaction,
       })
