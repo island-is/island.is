@@ -1,0 +1,11 @@
+query GetAuthAppLogins {
+  authAppLogins {
+    id
+    deviceName
+    created
+  }
+}
+
+mutation RemoveAuthAppLogin($input: RemoveAuthAppLoginInput!) {
+  removeAuthAppLogin(input: $input)
+}
