@@ -66,7 +66,7 @@ The application is pruned after 30 days in this state.
 
 ### Payment
 
-Payment for the renewal through the payment state, with the charge item code `VJ261` (`AOSH_MACHINE_LICENSE_RENEWAL_VJ261`). Before the application moves to the submitted state, the payment is verified with island.is and The Administration of Occupational Safety and Health confirms that it has received the payment (`verifyPaymentReceived`).
+Payment for the renewal through the payment state, with the charge item code `VJ171` (`AOSH_MACHINE_LICENSE_RENEWAL_VJ171`). Before the application moves to the submitted state, the payment is verified with island.is and The Administration of Occupational Safety and Health confirms that it has received the payment (`verifyPaymentReceived`).
 
 Until The Administration of Occupational Safety and Health confirms the payment, the applicant stays in this state and sees the `paymentNotReceived` error, and can try again. If submitting the application to The Administration of Occupational Safety and Health fails, the applicant also stays in this state and can try again. The applicant can go back to the draft state (`ABORT`, the `buildPaymentState` default).
 

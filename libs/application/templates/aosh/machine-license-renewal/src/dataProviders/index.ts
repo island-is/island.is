@@ -27,9 +27,9 @@ export const MockableVinnueftirlitidPaymentCatalogApi =
       mockPaymentCatalog: [
         {
           performingOrgID: InstitutionNationalIds.VINNUEFTIRLITID,
-          chargeType: 'string',
-          chargeItemCode: ChargeItemCode.AOSH_MACHINE_LICENSE_RENEWAL_VJ261,
-          chargeItemName: 'Endurútgáfa vinnuvélaskírteins og nýréttindi',
+          chargeType: 'VJ1',
+          chargeItemCode: ChargeItemCode.AOSH_MACHINE_LICENSE_RENEWAL_VJ171,
+          chargeItemName: 'Útgáfa vinnuvélaskírteinis',
           priceAmount: 8677,
         },
       ],
