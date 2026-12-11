@@ -262,40 +262,46 @@ const ChartDataTable = ({
   ]
 
   return (
-    <table className={helperStyles.srOnly}>
-      <caption>{dataTable.caption}</caption>
-      <thead>
-        <tr>
-          <th scope="col">{dataTable.titleHeader}</th>
-          {dataTable.seriesHeader && (
-            <th scope="col">{dataTable.seriesHeader}</th>
-          )}
-          {columns.map((column) => (
-            <th key={column} scope="col">
-              {column}
-            </th>
-          ))}
-          {dataTable.noteHeader && <th scope="col">{dataTable.noteHeader}</th>}
-        </tr>
-      </thead>
-      <tbody>
-        {entries.map(({ seriesName, point }, index) => (
-          <tr key={index}>
-            <th scope="row">{point.tooltip?.title ?? seriesName}</th>
-            {dataTable.seriesHeader && <td>{seriesName}</td>}
+    // srOnly sits on a wrapper: a table ignores the 1px height and overflow
+    // clip, so on the table itself it still takes up its full height.
+    <div className={helperStyles.srOnly}>
+      <table>
+        <caption>{dataTable.caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{dataTable.titleHeader}</th>
+            {dataTable.seriesHeader && (
+              <th scope="col">{dataTable.seriesHeader}</th>
+            )}
             {columns.map((column) => (
-              <td key={column}>
-                {point.tooltip?.rows.find((row) => row.label === column)
-                  ?.value ?? ''}
-              </td>
+              <th key={column} scope="col">
+                {column}
+              </th>
             ))}
             {dataTable.noteHeader && (
-              <td>{point.marked ? point.tooltip?.note?.text ?? '' : ''}</td>
+              <th scope="col">{dataTable.noteHeader}</th>
             )}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {entries.map(({ seriesName, point }, index) => (
+            <tr key={index}>
+              <th scope="row">{point.tooltip?.title ?? seriesName}</th>
+              {dataTable.seriesHeader && <td>{seriesName}</td>}
+              {columns.map((column) => (
+                <td key={column}>
+                  {point.tooltip?.rows.find((row) => row.label === column)
+                    ?.value ?? ''}
+                </td>
+              ))}
+              {dataTable.noteHeader && (
+                <td>{point.marked ? point.tooltip?.note?.text ?? '' : ''}</td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
