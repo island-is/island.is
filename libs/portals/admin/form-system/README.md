@@ -247,9 +247,16 @@ saved edit. Updates to different fields can proceed independently.
 
 ## Family settings
 
+FAMILY fields with type "Umsækjandi" (APPLICANT_INFO) or "Maki" (SPOUSE) do not
+show the "Krafist" checkbox. Applicant information is read-only. Other family types
+retain the required setting. Existing saved required flags are not changed.
+For CHILD fields, the checkbox is labelled "Krafist (Merkir að a.m.k. eitt barn
+þarf að vera valið)" to clarify that at least one child must be selected.
+The child required checkbox uses the full settings-row width for its longer label.
+
 Selecting "Barn" shows guidance below the dropdown explaining that it contains children in
-the applicant's custody according to the National Registry, not children outside
-their custody. This guidance is also visible in read-only mode.
+the applicant's custody, regardless of kinship.
+This guidance is also visible in read-only mode.
 Child fields always display all custody children in a table; there are no
 display-mode options or child `isDropdown` setting. Asset and payment-quantity
 fields retain their own dropdown settings.
@@ -284,6 +291,14 @@ application values keep their original row indexes for reopening.
 
 ## Login type dependencies
 
+In the **Aðilar** settings, leaving an applicant's Icelandic heading saves both
+the Icelandic heading and its English translation, including browser-autofilled
+values in an English field that has not been focused.
+Both heading inputs retain the cursor position when editing within the text.
+New applicants are created with saved Icelandic and English headings matching
+the examples for their applicant type. These defaults remain editable and do
+not replace headings on existing applicants.
+
 Under **Skref → Aðilar**, select a login type and turn on **Tengja**. Use
 the navigation checkboxes to link input sections, screens, or fields to that
 login type. Selecting a different login type exits connection mode.
@@ -302,16 +317,36 @@ form ID. The service selects only those columns, without loading form content,
 settings, or dependencies. Organization options remain available.
 Opening the editor or validating publication still fetches the complete form
 on demand.
+Form-system admins see a right-aligned "Allar stofnanir" row with status totals
+across all organizations above the organization picker and its help text.
+These tags are not clickable and have no hover effects. The totals are
+calculated on the server and do not change with keyword search or organization
+selection. While totals load, loading dots appear in the reserved row so the
+organization picker and forms list stay in place.
 Status totals for the selected organization's forms appear in a horizontal row
-above the "Opna síu" and "Sía eftir leitarorði" controls, using the table's status
-tags. Totals include all loaded forms, regardless of the active filters.
+below the "Sía eftir leitarorði" keyword search, using the table's status
+tags. Totals include all loaded forms, regardless of the search term.
 Clicking a status tag moves matching forms to the top without hiding other
-statuses or changing active filters. Hover and focus use each tag's matching
+statuses or changing the search term. Hover and focus use each tag's matching
 color (green, blue, or purple), with a visible keyboard-focus outline. Clicking
 outside removes the highlight without changing the chosen sort order.
 Sorting by name or last-modified date clears the selected priority. The "Staða"
-table heading is not sortable; use the status tags above the filters instead.
+table heading is not sortable; use the status tags below the search field instead.
 The "Nýtt" and "Flytja inn" buttons remain on the left.
+Opening an editable form with the pencil updates its modified date, even if no
+edits are subsequently saved. The eye (read-only) action does not update it.
+
+## Applicant headings and family fields
+
+Applicant headings save when leaving either language input. If saving fails,
+the edited headings stay visible and can be retried by leaving either input
+again. Switching panels keeps heading drafts and pending saves. Preview waits
+for pending heading saves and shows the last saved heading if a save fails.
+Saved Required values on Applicant Info and Spouse family fields remain
+in effect until cleared; clearing the checkbox hides it without changing the
+family type.
+Switching a field to Applicant Info or Spouse clears Required and hides its
+checkbox.
 
 ## Publishing
 
@@ -327,6 +362,9 @@ This button is left-aligned on its own row above the left-aligned Gagnaöflun he
 other screens retain their existing preview toolbar.
 The Staðfesting settings also offer "Skoða skjá" above the heading,
 opening the confirmation-screen preview without restrictions.
+New forms start with an editable page title, success heading, confirmation
+message, and two "Hvað gerist næst?" bullet points in Icelandic and English for
+the page shown after submission.
 The Aðilar settings offer the same button above the heading to preview applicants
 without restrictions.
 Settings screen headings are left-aligned, including submission URLs, lifetime,

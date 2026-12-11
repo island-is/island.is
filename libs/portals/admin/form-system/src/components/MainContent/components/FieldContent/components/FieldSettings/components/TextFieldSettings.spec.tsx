@@ -1,5 +1,9 @@
 import { FormSystemDependency, FormSystemField } from '@island.is/api/schema'
-import { FamilyTypes, ListTypesEnum } from '@island.is/form-system/enums'
+import {
+  FamilyTypes,
+  FieldTypesEnum,
+  ListTypesEnum,
+} from '@island.is/form-system/enums'
 import {
   AlertMessage,
   Button,
@@ -330,6 +334,92 @@ const renderSettings = (
       changeOriginalInformation(text),
   }
 }
+
+it.each([
+  [FamilyTypes.APPLICANT_INFO, false],
+  [FamilyTypes.APPLICANT_INFO, true],
+  [FamilyTypes.SPOUSE, false],
+  [FamilyTypes.SPOUSE, true],
+])(
+  'hides Required for %s family fields (read-only: %s)',
+  (familyType, isReadOnly) => {
+    const { controlDispatch, updateActiveItem } = renderSettings(
+      FieldTypesEnum.FAMILY,
+      isReadOnly,
+      undefined,
+      false,
+      {},
+      {
+        isRequired: false,
+        fieldSettings: { familyType },
+      },
+    )
+
+    expect(screen.queryByRole('checkbox', { name: 'Required' })).toBeNull()
+    expect(controlDispatch).not.toHaveBeenCalled()
+    expect(updateActiveItem).not.toHaveBeenCalled()
+  },
+)
+
+it.each([FamilyTypes.APPLICANT_INFO, FamilyTypes.SPOUSE])(
+  'allows clearing a saved Required value for %s without changing family type',
+  (familyType) => {
+    const { updateActiveItem } = renderSettings(
+      FieldTypesEnum.FAMILY,
+      false,
+      undefined,
+      false,
+      {},
+      { isRequired: true, fieldSettings: { familyType } },
+    )
+    const checkbox = screen.getByRole('checkbox', { name: 'Required' })
+    expect(checkbox).toHaveProperty('checked', true)
+    expect(updateActiveItem).not.toHaveBeenCalled()
+
+    fireEvent.click(checkbox)
+
+    expect(updateActiveItem).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          isRequired: false,
+          fieldSettings: { familyType },
+        }),
+      }),
+    )
+    expect(screen.queryByRole('checkbox', { name: 'Required' })).toBeNull()
+  },
+)
+
+it.each([
+  [FieldTypesEnum.FAMILY, FamilyTypes.CHILD],
+  [FieldTypesEnum.FAMILY, FamilyTypes.NATIONAL_ID_ESTATE],
+  [FieldTypesEnum.FAMILY, undefined],
+  [FieldTypesEnum.TEXTBOX, FamilyTypes.APPLICANT_INFO],
+  [FieldTypesEnum.TEXTBOX, FamilyTypes.SPOUSE],
+])('retains Required for %s with family type %s', (fieldType, familyType) => {
+  const { controlDispatch, updateActiveItem } = renderSettings(
+    fieldType,
+    false,
+    undefined,
+    false,
+    {},
+    { isRequired: false, fieldSettings: { familyType } },
+  )
+
+  const checkbox = screen.getByRole('checkbox', {
+    name:
+      fieldType === FieldTypesEnum.FAMILY && familyType === FamilyTypes.CHILD
+        ? 'Krafist (Merkir að a.m.k. eitt barn þarf að vera valið)'
+        : 'Required',
+  })
+  fireEvent.click(checkbox)
+
+  expect(checkbox).toHaveProperty('checked', true)
+  expect(controlDispatch).toHaveBeenCalledWith({
+    type: 'CHANGE_IS_REQUIRED',
+    payload: { update: updateActiveItem },
+  })
+})
 
 it.each([undefined, false, true])(
   'saves radio column changes immediately and preserves other settings (initial: %s)',

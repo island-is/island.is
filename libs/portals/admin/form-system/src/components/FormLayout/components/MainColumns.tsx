@@ -9,11 +9,12 @@ import {
 import { m } from '@island.is/form-system/ui'
 import { Box, Button, DialogPrompt } from '@island.is/island-ui/core'
 import cn from 'classnames'
-import { useContext, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { ControlContext } from '../../../context/ControlContext'
 import { partiesStep } from '../../../lib/utils/customSections'
 import { MainContent } from '../../MainContent/MainContent'
+import { useApplicantNames } from '../../MainContent/components/RelevantParties/useApplicantNames'
 import { DeleteButton } from './DeleteButton'
 import * as styles from './MainColumn.css'
 
@@ -35,6 +36,16 @@ export const MainContentColumn = () => {
   const [openPreview, setOpenPreview] = useState(false)
   const [enforcePreviewRestrictions, setEnforcePreviewRestrictions] =
     useState(false)
+  const applicantNames = useApplicantNames()
+  const previewRequestRef = useRef<Promise<void> | null>(null)
+  const activeItemId = activeItem.data?.id
+
+  useEffect(
+    () => () => {
+      previewRequestRef.current = null
+    },
+    [form.id, type, activeItemId],
+  )
   const staticSection =
     activeItem.type === 'Section' &&
     ((activeItem.data as { sectionType?: string })?.sectionType === 'PARTIES' ||
@@ -73,10 +84,28 @@ export const MainContentColumn = () => {
     !staticScreen &&
     !inListBuilder
 
-  const openScreenPreview = () => {
-    setEnforcePreviewRestrictions(false)
-    setOpenPreview(true)
+  const openPreviewAfterSaves = (enforceRestrictions: boolean) => {
+    const open = () => {
+      setEnforcePreviewRestrictions(enforceRestrictions)
+      setOpenPreview(true)
+    }
+    const pending = applicantNames.waitForSaves()
+    if (!pending) {
+      previewRequestRef.current = null
+      open()
+      return
+    }
+
+    previewRequestRef.current = pending
+    void pending.then(() => {
+      if (previewRequestRef.current === pending) {
+        previewRequestRef.current = null
+        open()
+      }
+    })
   }
+
+  const openScreenPreview = () => openPreviewAfterSaves(false)
 
   const containsGroupOrInput = (): boolean => {
     if (type === 'Section') {
@@ -152,10 +181,7 @@ export const MainContentColumn = () => {
               <Button
                 variant="ghost"
                 size="small"
-                onClick={() => {
-                  setEnforcePreviewRestrictions(true)
-                  setOpenPreview(true)
-                }}
+                onClick={() => openPreviewAfterSaves(true)}
               >
                 {formatMessage(m.previewWithRestrictions)}
               </Button>
@@ -195,6 +221,7 @@ export const MainContentColumn = () => {
       >
         <MainContent
           onPreviewScreen={openScreenPreview}
+          applicantNames={applicantNames}
           openPreview={openPreview}
           setOpenPreview={setOpenPreview}
           enforcePreviewRestrictions={enforcePreviewRestrictions}

@@ -1,6 +1,7 @@
 import { useMutation } from '@apollo/client'
 import { FormSystemField, FormSystemFormApplicant } from '@island.is/api/schema'
 import { ApplicantTypesEnum } from '@island.is/form-system/enums'
+import { applicantNameDefaults } from '@island.is/form-system/shared'
 import {
   CREATE_FORM_DELEGATION,
   DELETE_FORM_DELEGATION,
@@ -15,85 +16,65 @@ import {
   Input,
   Stack,
   Text,
+  toast,
 } from '@island.is/island-ui/core'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef } from 'react'
 import { useIntl } from 'react-intl'
 import { ControlContext } from '../../../../../context/ControlContext'
+import type { ApplicantNames } from '../useApplicantNames'
 
 interface Props {
   applicantType: FormSystemFormApplicant
   relevantApplicant: FormSystemField
+  applicantNames: ApplicantNames
 }
 
-const applicantInstructions: Record<
-  string,
-  { description: string; example: string; englishExample: string }
-> = {
+const applicantInstructions: Record<string, { description: string }> = {
   [ApplicantTypesEnum.INDIVIDUAL]: {
     description: 'Heiti fyrir innskráðan einstakling sem sækir um fyrir sig.',
-    example: 'Umsækjandi',
-    englishExample: 'Applicant',
   },
   [ApplicantTypesEnum.INDIVIDUAL_WITH_DELEGATION_FROM_INDIVIDUAL]: {
     description:
       'Heiti fyrir innskráðan einstakling sem fyllir út umsókn í umboði annars einstaklings.',
-    example: 'Umboðsaðili',
-    englishExample: 'Authorised representative',
   },
   [ApplicantTypesEnum.INDIVIDUAL_GIVING_DELEGATION]: {
     description:
       'Heiti fyrir einstaklinginn sem veitti umboðið og sótt er um fyrir, ekki þann sem fyllir út umsóknina.',
-    example: 'Umboðsveitandi',
-    englishExample: 'Authorising individual',
   },
   [ApplicantTypesEnum.INDIVIDUAL_WITH_DELEGATION_FROM_LEGAL_ENTITY]: {
     description:
       'Heiti fyrir innskráðan einstakling sem fyllir út umsókn í umboði lögaðila.',
-    example: 'Umboðsaðili fyrirtækis',
-    englishExample: 'Company representative',
   },
   [ApplicantTypesEnum.LEGAL_ENTITY]: {
     description:
       'Heiti fyrir lögaðilann sem veitti umboðið og sótt er um fyrir, ekki umboðsaðilann.',
-    example: 'Fyrirtæki',
-    englishExample: 'Company',
   },
   [ApplicantTypesEnum.INDIVIDUAL_WITH_PROCURATION]: {
     description:
       'Heiti fyrir innskráðan prókúruhafa sem fyllir út umsókn fyrir lögaðila.',
-    example: 'Prókúruhafi',
-    englishExample: 'Procuration holder',
   },
   [ApplicantTypesEnum.LEGAL_ENTITY_OF_PROCURATION_HOLDER]: {
     description:
       'Heiti fyrir lögaðilann sem prókúruhafi sækir um fyrir, ekki prókúruhafann sjálfan.',
-    example: 'Fyrirtæki',
-    englishExample: 'Company',
   },
   [ApplicantTypesEnum.LEGAL_GUARDIAN]: {
     description:
       'Heiti fyrir innskráðan forsjáraðila sem fyllir út umsókn fyrir barn sitt.',
-    example: 'Forsjáraðili',
-    englishExample: 'Legal guardian',
   },
   [ApplicantTypesEnum.WARD_OF_LEGAL_GUARDIAN]: {
     description:
       'Heiti fyrir barnið sem sótt er um fyrir, ekki forsjáraðilann sem fyllir út umsóknina.',
-    example: 'Barn',
-    englishExample: 'Child',
   },
 }
 
-export const RelevantParty = ({ applicantType, relevantApplicant }: Props) => {
+export const RelevantParty = ({
+  applicantType,
+  relevantApplicant,
+  applicantNames,
+}: Props) => {
   const { formatMessage } = useIntl()
-  const {
-    setFocus,
-    focus,
-    getTranslation,
-    controlDispatch,
-    control,
-    organizationDelegations,
-  } = useContext(ControlContext)
+  const { getTranslation, controlDispatch, control, organizationDelegations } =
+    useContext(ControlContext)
   const { isReadOnly } = control
   const hasZendeskSettings = control.form.submissionServiceUrl === 'zendesk'
 
@@ -101,23 +82,21 @@ export const RelevantParty = ({ applicantType, relevantApplicant }: Props) => {
   const [createFormDelegationMutation] = useMutation(CREATE_FORM_DELEGATION)
   const [deleteFormDelegationMutation] = useMutation(DELETE_FORM_DELEGATION)
 
-  const [currentApplicant, setCurrentApplicant] =
-    useState<FormSystemField>(relevantApplicant)
+  const currentApplicant =
+    control.form.fields?.find(
+      (field): field is FormSystemField =>
+        !!field && field.id === relevantApplicant.id,
+    ) ?? relevantApplicant
   const instructions =
     applicantInstructions[currentApplicant.fieldSettings?.applicantType ?? '']
+  const defaultName =
+    applicantNameDefaults[currentApplicant.fieldSettings?.applicantType ?? '']
   const selectedDelegations = control.form.delegations ?? []
   const formRef = useRef(control.form)
   const selectedDelegationsRef = useRef(selectedDelegations)
   const saveQueueRef = useRef(Promise.resolve())
-
-  useEffect(() => {
-    const updated = (control.form.fields ?? []).find(
-      (f): f is FormSystemField => !!f && f.id === relevantApplicant.id,
-    )
-    if (updated) {
-      setCurrentApplicant(updated)
-    }
-  }, [control.form.fields, relevantApplicant.id])
+  const name = applicantNames.getName(currentApplicant)
+  const englishNameRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     formRef.current = control.form
@@ -224,8 +203,8 @@ export const RelevantParty = ({ applicantType, relevantApplicant }: Props) => {
           {instructions && (
             <Text variant="small" marginBottom={2}>
               {instructions.description} Sláðu inn fyrirsögn á íslensku, til
-              dæmis „{instructions.example}“, en ekki raunverulegt nafn
-              einstaklings eða lögaðila.
+              dæmis „{defaultName.is}“, en ekki raunverulegt nafn einstaklings
+              eða lögaðila.
             </Text>
           )}
           <Input
@@ -234,32 +213,17 @@ export const RelevantParty = ({ applicantType, relevantApplicant }: Props) => {
             name={currentApplicant.fieldSettings?.applicantType ?? ''}
             backgroundColor="blue"
             readOnly={isReadOnly}
-            value={currentApplicant.name?.is ?? ''}
-            onFocus={(e) => setFocus(e.target.value)}
-            onChange={(e) => {
-              controlDispatch({
-                type: 'CHANGE_APPLICANT_NAME',
-                payload: {
-                  lang: 'is',
-                  newValue: e.target.value,
-                  id: currentApplicant.id,
-                },
+            value={name.is}
+            onChange={(e) =>
+              applicantNames.setName(currentApplicant, {
+                ...name,
+                is: e.target.value,
               })
-            }}
-            onBlur={async (e) =>
-              e.target.value !== focus &&
-              updateField({
-                variables: {
-                  input: {
-                    id: currentApplicant.id,
-                    updateFieldDto: {
-                      name: {
-                        is: e.target.value,
-                        en: currentApplicant.name?.en ?? undefined,
-                      },
-                    },
-                  },
-                },
+            }
+            onBlur={(e) =>
+              applicantNames.saveName(currentApplicant, {
+                is: e.target.value,
+                en: englishNameRef.current?.value ?? name.en,
               })
             }
           />
@@ -268,58 +232,38 @@ export const RelevantParty = ({ applicantType, relevantApplicant }: Props) => {
           {instructions && (
             <Text variant="small" marginBottom={2}>
               Sláðu inn enska þýðingu fyrirsagnarinnar fyrir sama aðila, til
-              dæmis „{instructions.englishExample}“ fyrir „
-              {instructions.example}“. Þessi fyrirsögn birtist þegar umsóknin er
-              á ensku.
+              dæmis „{defaultName.en}“ fyrir „{defaultName.is}“. Þessi fyrirsögn
+              birtist þegar umsóknin er á ensku.
             </Text>
           )}
           <Input
+            ref={englishNameRef}
             label={formatMessage(m.englishTranslation)}
             required
             name={'en-' + (currentApplicant.fieldSettings?.applicantType ?? '')}
             backgroundColor="blue"
             readOnly={isReadOnly}
-            value={currentApplicant.name?.en ?? ''}
-            onFocus={async (e) => {
-              if (!currentApplicant.name?.en && currentApplicant.name?.is) {
-                const translation = await getTranslation(
-                  currentApplicant.name.is,
+            value={name.en}
+            onFocus={async () => {
+              if (!name.en && name.is) {
+                const { translation } = await getTranslation(name.is)
+                applicantNames.setName(currentApplicant, (currentName) =>
+                  currentName.en || currentName.is !== name.is
+                    ? currentName
+                    : { ...currentName, en: translation },
                 )
-                controlDispatch({
-                  type: 'CHANGE_APPLICANT_NAME',
-                  payload: {
-                    lang: 'en',
-                    newValue: translation.translation,
-                    id: currentApplicant.id,
-                  },
-                })
               }
-              setFocus(e.target.value)
             }}
             onChange={(e) =>
-              controlDispatch({
-                type: 'CHANGE_APPLICANT_NAME',
-                payload: {
-                  lang: 'en',
-                  newValue: e.target.value,
-                  id: currentApplicant.id,
-                },
+              applicantNames.setName(currentApplicant, {
+                ...name,
+                en: e.target.value,
               })
             }
             onBlur={(e) =>
-              e.target.value !== focus &&
-              updateField({
-                variables: {
-                  input: {
-                    id: currentApplicant.id,
-                    updateFieldDto: {
-                      name: {
-                        ...currentApplicant.name,
-                        en: e.target.value,
-                      },
-                    },
-                  },
-                },
+              applicantNames.saveName(currentApplicant, {
+                ...name,
+                en: e.target.value,
               })
             }
           />

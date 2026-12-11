@@ -89,6 +89,11 @@ export const m = defineMessages({
       'Ekki tókst að flytja inn eyðublað. Athugaðu skrána og stillingar stofnunar.',
     description: 'Form import failed',
   },
+  saveApplicantNameError: {
+    id: 'form.system:save-applicant-name-error',
+    defaultMessage: 'Ekki tókst að vista heiti aðila. Reyndu aftur.',
+    description: 'Error when saving an applicant heading fails',
+  },
   newApplication: {
     id: 'form.system:new-application',
     defaultMessage: 'Ný umsókn',

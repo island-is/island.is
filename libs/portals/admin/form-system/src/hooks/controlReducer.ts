@@ -1589,6 +1589,12 @@ export const controlReducer = (
       }
       const newField = {
         ...field,
+        isRequired:
+          field.fieldType === FieldTypesEnum.FAMILY &&
+          property === 'familyType' &&
+          (value === FamilyTypes.SPOUSE || value === FamilyTypes.APPLICANT_INFO)
+            ? false
+            : field.isRequired,
         isPartOfMultiset:
           field.fieldType === FieldTypesEnum.FAMILY &&
           property === 'familyType' &&

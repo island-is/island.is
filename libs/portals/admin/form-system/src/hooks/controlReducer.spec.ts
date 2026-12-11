@@ -347,6 +347,45 @@ it('clears read-only when Populate is disabled and does not restore it', () => {
   })
 })
 
+describe('family field requirements', () => {
+  it.each([
+    [FieldTypesEnum.FAMILY, FamilyTypes.SPOUSE, false],
+    [FieldTypesEnum.FAMILY, FamilyTypes.APPLICANT_INFO, false],
+    [FieldTypesEnum.FAMILY, FamilyTypes.CHILD, true],
+    [FieldTypesEnum.FAMILY, FamilyTypes.NATIONAL_ID_ESTATE, true],
+    [FieldTypesEnum.TEXTBOX, FamilyTypes.SPOUSE, true],
+  ])(
+    'updates Required for %s when selecting %s (expected: %s)',
+    (fieldType, familyType, expectedRequired) => {
+      const field: FormSystemField = {
+        id: 'family',
+        name: { is: 'Family' },
+        screenId: 'screen',
+        isRequired: true,
+        isPartOfMultiset: false,
+        fieldType,
+        fieldSettings: { familyType: FamilyTypes.CHILD },
+      }
+      const state = createState()
+      state.activeItem = { type: 'Field', data: field }
+      state.form.fields = [field]
+      const update = jest.fn()
+
+      const result = controlReducer(state, {
+        type: 'SET_ANY_FIELD_SETTING',
+        payload: { property: 'familyType', value: familyType, update },
+      })
+
+      expect(result.form.fields?.[0]?.isRequired).toBe(expectedRequired)
+      expect(result.form.fields?.[0]?.fieldSettings?.familyType).toBe(
+        familyType,
+      )
+      expect(result.activeItem.data).toBe(result.form.fields?.[0])
+      expect(update).toHaveBeenCalledWith(result.activeItem)
+    },
+  )
+})
+
 describe('child multiset membership', () => {
   const field: FormSystemField = {
     id: 'family',

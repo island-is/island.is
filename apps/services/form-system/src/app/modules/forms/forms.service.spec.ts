@@ -9,9 +9,20 @@ import {
 } from '@island.is/form-system/shared'
 import { AdminPortalScope } from '@island.is/auth/scopes'
 import { randomUUID } from 'crypto'
-import { literal, Op, Transaction, UniqueConstraintError } from 'sequelize'
+import {
+  DataTypes,
+  literal,
+  Model,
+  Op,
+  Transaction,
+  UniqueConstraintError,
+} from 'sequelize'
 import { Sequelize } from 'sequelize-typescript'
-import { ConflictException, InternalServerErrorException } from '@nestjs/common'
+import {
+  ConflictException,
+  ForbiddenException,
+  InternalServerErrorException,
+} from '@nestjs/common'
 
 import { FormsService } from './forms.service'
 import { Form } from './models/form.model'
@@ -77,6 +88,56 @@ it('provides default FILE settings in the field-type options', async () => {
   })
 })
 
+describe('FormsService form creation', () => {
+  it('saves bilingual confirmation page copy for a new form', async () => {
+    const user: User = {
+      nationalId: 'owner',
+      scope: [],
+      authorization: '',
+      client: '',
+    }
+    const create = jest.fn().mockResolvedValue({ id: 'new-form' })
+    const service = Object.assign(Object.create(FormsService.prototype), {
+      organizationModel: {
+        findOne: jest.fn().mockResolvedValue({ id: 'organization' }),
+      },
+      formModel: { create },
+      createFormTemplate: jest.fn(),
+      findById: jest.fn().mockResolvedValue({ id: 'new-form' }),
+      buildFormResponse: jest.fn().mockResolvedValue({}),
+    }) as FormsService
+
+    await service.create(user, user.nationalId)
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sectionInfo: {
+          title: { is: 'Staðfesting á umsókn', en: 'Application confirmation' },
+          confirmationHeader: {
+            is: 'Umsókn móttekin',
+            en: 'Application received',
+          },
+          confirmationText: {
+            is: 'Umsókn þín hefur verið móttekin og verður skoðuð.',
+            en: 'Your application has been received and will be reviewed.',
+          },
+          additionalInfo: [
+            {
+              is: 'Við munum fara yfir umsókn þína.',
+              en: 'We will review your application.',
+            },
+            {
+              is: 'Við verðum í sambandi ef okkur vantar frekari upplýsingar.',
+              en: 'We will get in touch if we need further information.',
+            },
+          ],
+          additionalPremises: [],
+        },
+      }),
+    )
+  })
+})
+
 describe('FormsService form list', () => {
   it('selects and returns only list metadata, including the original form ID for revisions', async () => {
     const user = { nationalId: 'owner', scope: [] } as unknown as User
@@ -119,6 +180,58 @@ describe('FormsService form list', () => {
         order: [['modified', 'DESC']],
       }),
     )
+  })
+})
+
+describe('FormsService global form totals', () => {
+  const user: User = {
+    nationalId: 'owner',
+    scope: [AdminPortalScope.formSystem],
+    authorization: '',
+    client: '',
+  }
+
+  it('counts active forms across organizations and returns zero for a missing status', async () => {
+    const count = jest.fn().mockResolvedValue([
+      { status: FormStatus.PUBLISHED, count: 12 },
+      { status: FormStatus.PUBLISHED_BEING_CHANGED, count: 3 },
+    ])
+    const service = Object.assign(Object.create(FormsService.prototype), {
+      formModel: { count },
+    }) as FormsService
+
+    await expect(
+      service.getStatusTotals({
+        ...user,
+        scope: [...user.scope, AdminPortalScope.formSystemAdmin],
+      }),
+    ).resolves.toEqual({
+      published: 12,
+      inDevelopment: 0,
+      publishedBeingChanged: 3,
+    })
+    expect(count).toHaveBeenCalledWith({
+      group: ['status'],
+      where: {
+        status: [
+          FormStatus.PUBLISHED,
+          FormStatus.IN_DEVELOPMENT,
+          FormStatus.PUBLISHED_BEING_CHANGED,
+        ],
+      },
+    })
+  })
+
+  it('rejects organization users before querying any totals', async () => {
+    const count = jest.fn()
+    const service = Object.assign(Object.create(FormsService.prototype), {
+      formModel: { count },
+    }) as FormsService
+
+    await expect(service.getStatusTotals(user)).rejects.toThrow(
+      ForbiddenException,
+    )
+    expect(count).not.toHaveBeenCalled()
   })
 })
 
@@ -1075,6 +1188,115 @@ describe('FormsService publishing a form in development', () => {
       })
     },
   )
+})
+
+describe('FormsService opening a form for editing', () => {
+  const user: User = {
+    nationalId: 'owner',
+    scope: [],
+    authorization: '',
+    client: '',
+  }
+  const setup = (status = FormStatus.IN_DEVELOPMENT) => {
+    const form = {
+      id: 'form-id',
+      organizationNationalId: user.nationalId,
+      status,
+      modified: new Date('2026-01-01T00:00:00Z'),
+      save: jest.fn().mockResolvedValue(undefined),
+    }
+    const deleteApplications = jest.fn().mockResolvedValue({})
+    const service = Object.assign(Object.create(FormsService.prototype), {
+      formModel: { findByPk: jest.fn().mockResolvedValue(form) },
+      deleteApplications,
+    }) as FormsService
+    return { service, form, deleteApplications }
+  }
+
+  it.each([FormStatus.IN_DEVELOPMENT, FormStatus.PUBLISHED_BEING_CHANGED])(
+    'persists a new modified date when opening %s for editing',
+    async (status) => {
+      const sequelize = new Sequelize({
+        dialect: 'sqlite',
+        storage: ':memory:',
+        logging: false,
+      })
+      const formModel = sequelize.define<
+        Model<{
+          id: string
+          organizationNationalId: string
+          status: string
+          modified: Date
+        }>
+      >(
+        'form',
+        {
+          id: { type: DataTypes.STRING, primaryKey: true },
+          organizationNationalId: DataTypes.STRING,
+          status: DataTypes.STRING,
+          modified: DataTypes.DATE,
+        },
+        { createdAt: false, updatedAt: 'modified' },
+      )
+      try {
+        await formModel.sync()
+        await formModel.create(
+          {
+            id: 'form-id',
+            organizationNationalId: user.nationalId,
+            status,
+            modified: new Date('2026-01-01T00:00:00Z'),
+          },
+          { silent: true },
+        )
+        const deleteApplications = jest.fn().mockResolvedValue({})
+        const service = Object.assign(Object.create(FormsService.prototype), {
+          formModel,
+          deleteApplications,
+        }) as FormsService
+        const before = Date.now()
+
+        await service.updateStatus(user, 'form-id', { newStatus: status })
+
+        const saved = await formModel.findByPk('form-id', {
+          rejectOnEmpty: true,
+        })
+        expect(deleteApplications).toHaveBeenCalledWith('form-id')
+        expect(saved.getDataValue('modified').getTime()).toBeGreaterThanOrEqual(
+          before,
+        )
+        expect(saved.getDataValue('status')).toBe(status)
+      } finally {
+        await sequelize.close()
+      }
+    },
+  )
+
+  it('does not update the date when test-application cleanup fails', async () => {
+    const { service, form, deleteApplications } = setup()
+    deleteApplications.mockRejectedValueOnce(new Error('Cleanup failed'))
+    const modified = form.modified
+
+    await expect(
+      service.updateStatus(user, form.id, { newStatus: form.status }),
+    ).rejects.toThrow('Cleanup failed')
+
+    expect(form.modified).toBe(modified)
+    expect(form.save).not.toHaveBeenCalled()
+  })
+
+  it('rejects unauthorized users before updating the date', async () => {
+    const { service, form, deleteApplications } = setup()
+
+    await expect(
+      service.updateStatus({ ...user, nationalId: 'other' }, form.id, {
+        newStatus: form.status,
+      }),
+    ).rejects.toThrow(ForbiddenException)
+
+    expect(deleteApplications).not.toHaveBeenCalled()
+    expect(form.save).not.toHaveBeenCalled()
+  })
 })
 
 describe('FormsService publishing accessibility', () => {

@@ -42,6 +42,9 @@ export const BaseInput = () => {
   } = useContext(ControlContext)
   const { activeItem, form, isReadOnly } = control
   const currentItem = activeItem.data as FormSystemField
+  const isChildFamilyField =
+    currentItem.fieldType === FieldTypesEnum.FAMILY &&
+    currentItem.fieldSettings?.familyType === FamilyTypes.CHILD
   const defaultValue = fieldTypes?.find(
     (fieldType) => fieldType?.id === currentItem.fieldType,
   )
@@ -264,25 +267,36 @@ export const BaseInput = () => {
           </Column>
         </Row>
       )}
-      {currentItem.fieldType !== FieldTypesEnum.ISK_SUMBOX && (
-        <Row>
-          <Column span="5/10">
-            <Checkbox
-              label={formatMessage(m.required)}
-              checked={currentItem.isRequired ?? false}
-              disabled={isReadOnly}
-              onChange={() =>
-                controlDispatch({
-                  type: 'CHANGE_IS_REQUIRED',
-                  payload: {
-                    update: updateActiveItem,
-                  },
-                })
-              }
-            />
-          </Column>
-        </Row>
-      )}
+      {currentItem.fieldType !== FieldTypesEnum.ISK_SUMBOX &&
+        !(
+          currentItem.fieldType === FieldTypesEnum.FAMILY &&
+          !currentItem.isRequired &&
+          (currentItem.fieldSettings?.familyType ===
+            FamilyTypes.APPLICANT_INFO ||
+            currentItem.fieldSettings?.familyType === FamilyTypes.SPOUSE)
+        ) && (
+          <Row>
+            <Column span={isChildFamilyField ? '10/10' : '5/10'}>
+              <Checkbox
+                label={
+                  isChildFamilyField
+                    ? 'Krafist (Merkir að a.m.k. eitt barn þarf að vera valið)'
+                    : formatMessage(m.required)
+                }
+                checked={currentItem.isRequired ?? false}
+                disabled={isReadOnly}
+                onChange={() =>
+                  controlDispatch({
+                    type: 'CHANGE_IS_REQUIRED',
+                    payload: {
+                      update: updateActiveItem,
+                    },
+                  })
+                }
+              />
+            </Column>
+          </Row>
+        )}
       {currentItem.fieldType === FieldTypesEnum.DATE_PICKER && (
         <Stack space={2}>
           <SettingsAccordion singleExpand>
