@@ -1,6 +1,6 @@
 import React from 'react'
 import { useIntl } from 'react-intl'
-import { TouchableOpacity } from 'react-native'
+import { TouchableOpacity, useWindowDimensions } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import styled, { useTheme } from 'styled-components/native'
 
@@ -52,11 +52,12 @@ const IllustrationWrapper = styled.View`
 
 // The design's size at most, smaller when the screen is short. Above the
 // debug panel there's only room for a small one.
-const IllustrationBox = styled.View<{ isSmall: boolean }>`
+const IllustrationBox = styled.View<{ isSmall: boolean; isShort: boolean }>`
   width: 100%;
   height: 100%;
   max-width: ${({ isSmall }) => (isSmall ? 132 : 318)}px;
-  max-height: ${({ isSmall }) => (isSmall ? 150 : 362)}px;
+  max-height: ${({ isSmall, isShort }) =>
+    isSmall ? 150 : isShort ? 266 : 362}px;
 `
 
 const Footer = styled.View`
@@ -90,6 +91,7 @@ export function LoginWelcome({
 }: LoginWelcomeProps) {
   const intl = useIntl()
   const theme = useTheme()
+  const { height } = useWindowDimensions()
   const { openBrowser } = useBrowser()
   // Same split as the messages: anything but Icelandic gets English.
   const locale = usePreferencesStore(({ locale }) => locale)
@@ -123,7 +125,7 @@ export function LoginWelcome({
             {intl.formatMessage({ id: 'login.welcome.title' })}
           </Title>
           <IllustrationWrapper>
-            <IllustrationBox isSmall={showDebugInfo}>
+            <IllustrationBox isSmall={showDebugInfo} isShort={height < 800}>
               <DigitalServicesM2 width="100%" height="100%" />
             </IllustrationBox>
           </IllustrationWrapper>
