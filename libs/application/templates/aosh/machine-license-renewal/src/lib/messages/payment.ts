@@ -16,5 +16,12 @@ export const payment = {
       description:
         'The Administration of Occupational Safety and Health has not yet received the payment. Please try again in a moment.',
     },
+    applicationNotAccepted: {
+      id: 'aosh.mlr.application:payment.errors.applicationNotAccepted',
+      defaultMessage:
+        'Vinnueftirlitið gat ekki tekið við umsókninni. Vinsamlegast hafðu samband við Vinnueftirlitið.',
+      description:
+        'The Administration of Occupational Safety and Health could not accept the application. Please contact the Administration of Occupational Safety and Health.',
+    },
   }),
 }

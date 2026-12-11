@@ -2,7 +2,6 @@ import { buildFormConclusionSection } from '@island.is/application/ui-forms'
 import { conclusion } from '../lib/messages'
 
 export const conclusionSection = buildFormConclusionSection({
-  sectionTitle: conclusion.general.sectionTitle,
   multiFieldTitle: conclusion.general.title,
   alertTitle: conclusion.general.alertTitle,
   alertMessage: undefined,

@@ -57,11 +57,26 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
     auth,
     application,
   }: TemplateApiModuleActionProps): Promise<WorkMachineLicenseDto> {
-    const workMachineLicense =
-      await this.seminarsClientService.getWorkMachineLicense(
-        auth,
-        application.id,
+    let workMachineLicense: WorkMachineLicenseDto
+    try {
+      workMachineLicense =
+        await this.seminarsClientService.getWorkMachineLicense(
+          auth,
+          application.id,
+        )
+    } catch (error) {
+      this.logger.error(
+        '[machine-license-renewal.service]: Error fetching the machine license from AOSH',
+        { applicationId: application.id, error },
       )
+      throw new TemplateApiError(
+        {
+          title: coreErrorMessages.errorDataProvider,
+          summary: coreErrorMessages.failedDataProvider,
+        },
+        400,
+      )
+    }
 
     if (!workMachineLicense.workMachineRightsDtos?.length) {
       throw new TemplateApiError(
@@ -144,6 +159,17 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
         '[machine-license-renewal.service]: Error submitting the renewal to AOSH',
         { applicationId: application.id, error },
       )
+
+      if (error instanceof FetchError && error.status === 400) {
+        throw new TemplateApiError(
+          {
+            title: coreErrorMessages.failedDataProviderSubmit,
+            summary: payment.errors.applicationNotAccepted,
+          },
+          400,
+        )
+      }
+
       throw new TemplateApiError(
         {
           title: coreErrorMessages.defaultTemplateApiError,
@@ -161,14 +187,39 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
     const { paymentId } = getApplicationExternalData(application.externalData)
 
     if (!paymentId) {
-      throw new Error('Payment id not found in external data')
+      this.logger.error(
+        '[machine-license-renewal.service]: Payment id not found in external data',
+        { applicationId: application.id },
+      )
+      throw new TemplateApiError(
+        {
+          title: coreErrorMessages.failedDataProviderSubmit,
+          summary: coreErrorMessages.defaultTemplateApiError,
+        },
+        400,
+      )
     }
 
-    const paymentReceived = await this.seminarsClientService.getPaymentReceived(
-      auth,
-      application.id,
-      paymentId,
-    )
+    let paymentReceived: PaymentRecievedDto
+    try {
+      paymentReceived = await this.seminarsClientService.getPaymentReceived(
+        auth,
+        application.id,
+        paymentId,
+      )
+    } catch (error) {
+      this.logger.error(
+        '[machine-license-renewal.service]: Error checking the payment with AOSH',
+        { applicationId: application.id, error },
+      )
+      throw new TemplateApiError(
+        {
+          title: coreErrorMessages.failedDataProviderSubmit,
+          summary: payment.errors.paymentNotReceived,
+        },
+        400,
+      )
+    }
 
     if (!paymentReceived.paymentRecieved) {
       throw new TemplateApiError(

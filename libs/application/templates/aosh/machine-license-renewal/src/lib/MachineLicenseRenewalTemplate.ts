@@ -119,6 +119,10 @@ const template: ApplicationTemplate<
           progress: 0.4,
           status: FormModes.DRAFT,
           lifecycle: pruneAfterDays(30),
+          onExit: WorkMachineLicenseApi.configure({
+            triggerEvent: DefaultEvents.SUBMIT,
+            shouldPersistToExternalData: false,
+          }),
           actionCard: {
             historyLogs: [
               {
@@ -263,8 +267,8 @@ const template: ApplicationTemplate<
             {
               id: Roles.APPLICANT,
               formLoader: () =>
-                import('../forms/completedForm').then((module) =>
-                  Promise.resolve(module.completedForm),
+                import('../forms/approvedForm').then((module) =>
+                  Promise.resolve(module.approvedForm),
                 ),
               read: 'all',
             },
@@ -375,8 +379,8 @@ const template: ApplicationTemplate<
             {
               id: Roles.APPLICANT,
               formLoader: () =>
-                import('../forms/completedForm').then((module) =>
-                  Promise.resolve(module.completedForm),
+                import('../forms/rejectedForm').then((module) =>
+                  Promise.resolve(module.rejectedForm),
                 ),
               read: 'all',
             },

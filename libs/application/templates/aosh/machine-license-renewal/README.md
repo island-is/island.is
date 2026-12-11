@@ -46,7 +46,7 @@ stateDiagram-v2
 
 ### Prerequisites
 
-Data fetching from National Registry, User profile, The Administration of Occupational Safety and Health (machine license rights) and the payment catalog. Applicants cannot continue if they have no machine license rights (AOSH returns an empty `workMachineRightsDtos`), or if none of their rights can be renewed yet. Each case has its own error message.
+Data fetching from National Registry, User profile, The Administration of Occupational Safety and Health (machine license rights) and the payment catalog. Applicants cannot continue if they have no machine license rights (AOSH returns an empty `workMachineRightsDtos`), or if none of their rights can be renewed yet. Each case has its own error message. If the rights cannot be fetched, the applicant sees the generic data-provider error.
 
 A right can be renewed when its category is in both `workMachineRightsDtos` and `workMachineRightsRenewedDtos` (`getRenewableRights`). Applicants are stopped when `hasLicenseRightsToRenew` is false or when no right can be renewed, see [Decisions](#decisions).
 
@@ -62,13 +62,19 @@ The applicant goes through the following screens:
 4. **License:** whether the applicant wants a plastic card. If so, the card is either sent to the applicant's legal domicile or to another address with an optional recipient. When National Registry returns no legal domicile, the legal domicile option is disabled and its label tells the applicant to choose another address. The postal code for another address is selected from the shared list of Icelandic postal codes (`postalCodes` in `@island.is/shared/utils`).
 5. **Overview:** summary of the application and approval of the terms of payment.
 
+When the applicant continues to payment, the rights are fetched from The Administration of Occupational Safety and Health again and checked as in prerequisites, so an applicant who can no longer renew sees the same error before they are charged. When the check succeeds, the fresh rights replace the stored ones. When it fails, the stored rights are kept, so the screens still show the rights fetched in prerequisites.
+
 The application is pruned after 30 days in this state.
 
 ### Payment
 
 Payment for the renewal through the payment state, with the charge item code `VJ171` (`AOSH_MACHINE_LICENSE_RENEWAL_VJ171`). Before the application moves to the submitted state, the payment is verified with island.is and The Administration of Occupational Safety and Health confirms that it has received the payment (`verifyPaymentReceived`).
 
-Until The Administration of Occupational Safety and Health confirms the payment, the applicant stays in this state and sees the `paymentNotReceived` error, and can try again. If submitting the application to The Administration of Occupational Safety and Health fails, the applicant also stays in this state and can try again. The applicant can go back to the draft state (`ABORT`, the `buildPaymentState` default).
+Until The Administration of Occupational Safety and Health confirms the payment, the applicant stays in this state and sees the `paymentNotReceived` error, and can try again. The applicant sees the same error if the check with The Administration of Occupational Safety and Health fails.
+
+If submitting the application to The Administration of Occupational Safety and Health fails, the applicant also stays in this state and can try again. The applicant can go back to the draft state (`ABORT`, the `buildPaymentState` default).
+
+When The Administration of Occupational Safety and Health returns `400` to the submission, the applicant is asked to contact them instead of trying again (`applicationNotAccepted`). We assume a `400` will not succeed on a retry, but The Administration of Occupational Safety and Health has not confirmed this. The applicant has already paid at this point. The payment is refunded if they go back to the draft state (`ABORT`) or when the application is pruned.
 
 The application is pruned 1 day after entering this state (the `buildPaymentState` default). Once the applicant has paid, the payment callback keeps it for one month (two working days for an invoice). If a paid application is still in this state when it is pruned, the payment is refunded.
 
@@ -92,7 +98,7 @@ The Administration of Occupational Safety and Health moves it on by calling `PUT
 
 The Administration of Occupational Safety and Health has approved the application and renewed the rights.
 
-On entry, the applicant receives a Hnipp notification (template `HNIPP.AS.VER.MLR.APPROVED`) telling them that their rights have been renewed. The notification has no arguments and does not list the rights.
+On entry, the applicant receives a Hnipp notification (template `HNIPP.AS.VER.MLR.APPROVED`) telling them that their rights have been renewed. The notification has no arguments and does not list the rights. The applicant's screen shows the same text.
 
 A failed notification does not stop the application from moving to this state (`throwOnError: false`).
 
@@ -114,7 +120,7 @@ The application is pruned after 90 days in this state. The Administration of Occ
 
 The Administration of Occupational Safety and Health has rejected the application, either from the submitted state or while waiting for a new medical certificate.
 
-On entry, the applicant receives a Hnipp notification (template `HNIPP.AS.VER.MLR.REJECTED`, no arguments). Its text says the documents were insufficient, see [Decisions](#decisions). A failed notification does not stop the rejection (`throwOnError: false`).
+On entry, the applicant receives a Hnipp notification (template `HNIPP.AS.VER.MLR.REJECTED`, no arguments). Its text says the documents were insufficient, see [Decisions](#decisions), and the applicant's screen shows the same text. A failed notification does not stop the rejection (`throwOnError: false`).
 
 The application is pruned after 30 days in this state.
 
@@ -128,7 +134,7 @@ The application is pruned after 30 days in this state.
 
 ## Feature flag
 
-The application is behind the `isMachineLicenseRenewalEnabled` feature flag in ConfigCat.
+The application is behind the `isMachineLicenseRenewalEnabled` feature flag in ConfigCat. The flag is checked for whoever sends an event, including The Administration of Occupational Safety and Health when it approves, rejects or asks for a new medical certificate. When the flag is on for a list of kennitölur, the list must include the kennitala of The Administration of Occupational Safety and Health, or it cannot process the applications.
 
 ## Localisation
 

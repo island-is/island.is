@@ -6,7 +6,12 @@ import {
   DefaultEvents,
   InstitutionNationalIds,
 } from '@island.is/application/types'
-import { MachineLicenseRenewalEvents, Roles, States } from '../utils/constants'
+import {
+  ApiActions,
+  MachineLicenseRenewalEvents,
+  Roles,
+  States,
+} from '../utils/constants'
 import MachineLicenseRenewalTemplate from './MachineLicenseRenewalTemplate'
 
 const APPLICANT = '0101302399'
@@ -54,6 +59,22 @@ describe('MachineLicenseRenewalTemplate', () => {
       expect(
         MachineLicenseRenewalTemplate.mapUserToRole('0101307789', application),
       ).toBeUndefined()
+    })
+  })
+
+  describe('draft state', () => {
+    it('checks the rights with AOSH again before the applicant is charged', () => {
+      const helper = new ApplicationTemplateHelper(
+        createApplication(States.DRAFT),
+        MachineLicenseRenewalTemplate,
+      )
+
+      expect(helper.getOnExitStateAPIAction(States.DRAFT)).toMatchObject({
+        action: ApiActions.getWorkMachineLicense,
+        externalDataId: 'workMachineLicense',
+        triggerEvent: DefaultEvents.SUBMIT,
+        shouldPersistToExternalData: false,
+      })
     })
   })
 

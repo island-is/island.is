@@ -74,6 +74,15 @@ describe('MachineLicenseRenewalService', () => {
     errorReason: object,
   ) => expect(promise).rejects.toMatchObject({ problem: { errorReason } })
 
+  const aoshProblem = () =>
+    FetchError.buildMock(
+      {
+        status: 400,
+        headers: { 'content-type': 'application/problem+json' },
+      },
+      JSON.stringify({ status: 400, title: 'One or more validation errors' }),
+    )
+
   beforeEach(async () => {
     jest.clearAllMocks()
     mockGetFiles.mockResolvedValue([
@@ -181,6 +190,15 @@ describe('MachineLicenseRenewalService', () => {
         await expectTemplateApiError(fetchLicense(), noRightsToRenew)
       },
     )
+
+    it('rejects with a template message, not the AOSH error, when AOSH fails', async () => {
+      mockGetWorkMachineLicense.mockRejectedValue(await aoshProblem())
+
+      await expectTemplateApiError(fetchLicense(), {
+        title: coreErrorMessages.errorDataProvider,
+        summary: coreErrorMessages.failedDataProvider,
+      })
+    })
   })
 
   describe('submitApplication', () => {
@@ -296,11 +314,20 @@ describe('MachineLicenseRenewalService', () => {
       expect(mockSubmitRenewal).not.toHaveBeenCalled()
     })
 
-    it('rejects with a template message when AOSH fails', async () => {
+    it('tells the applicant to contact AOSH when AOSH does not accept the application', async () => {
       mockSubmitRenewal.mockRejectedValue(
-        Object.assign(new Error('Bad Request'), {
-          problem: { status: 400, title: 'One or more validation errors' },
-        }),
+        await FetchError.buildMock({ status: 400 }),
+      )
+
+      await expectTemplateApiError(submit({ plasticCard: NO }), {
+        title: coreErrorMessages.failedDataProviderSubmit,
+        summary: payment.errors.applicationNotAccepted,
+      })
+    })
+
+    it('rejects with the connection message on other AOSH errors', async () => {
+      mockSubmitRenewal.mockRejectedValue(
+        await FetchError.buildMock({ status: 500 }),
       )
 
       await expectTemplateApiError(submit({ plasticCard: NO }), {
@@ -341,9 +368,22 @@ describe('MachineLicenseRenewalService', () => {
       })
     })
 
-    it('rejects without calling AOSH when there is no payment id', async () => {
-      await expect(verify({ identity } as typeof externalData)).rejects.toThrow(
-        'Payment id not found in external data',
+    it('asks the applicant to try again, not with the AOSH error, when AOSH fails', async () => {
+      mockGetPaymentReceived.mockRejectedValue(await aoshProblem())
+
+      await expectTemplateApiError(verify(), {
+        title: coreErrorMessages.failedDataProviderSubmit,
+        summary: payment.errors.paymentNotReceived,
+      })
+    })
+
+    it('rejects with a template message without calling AOSH when there is no payment id', async () => {
+      await expectTemplateApiError(
+        verify({ identity } as typeof externalData),
+        {
+          title: coreErrorMessages.failedDataProviderSubmit,
+          summary: coreErrorMessages.defaultTemplateApiError,
+        },
       )
       expect(mockGetPaymentReceived).not.toHaveBeenCalled()
     })
