@@ -466,6 +466,9 @@ the English input has not been edited, including typing and then clearing it.
 They do not apply after the original field or option has been removed, the
 Listasmiður option editor has closed, or the form has become read-only. Accepted
 option translations are saved even if the input has already blurred.
+Option saves share the form provider's queue, keyed by option ID. Closing and
+reopening Listasmiður preserves save ordering, so newer manual edits are saved
+after previously accepted translations.
 
 Opening the preview focuses its header without drawing a focus outline around
 the whole header. Interactive controls retain their keyboard-focus styling.

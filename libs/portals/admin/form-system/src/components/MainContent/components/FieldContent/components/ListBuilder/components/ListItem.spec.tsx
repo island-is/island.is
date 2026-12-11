@@ -8,6 +8,10 @@ import { NavbarSelectStatus } from '../../../../../../../lib/utils/interfaces'
 import { ListItem } from './ListItem'
 import { FormSystemField, FormSystemListItem } from '@island.is/api/schema'
 import {
+  ItemSaveQueue,
+  queueItemSaveFn,
+} from '../../../../../../../lib/utils/updateActiveItem'
+import {
   Box,
   Icon,
   Input,
@@ -174,7 +178,13 @@ it('gives every option, property and language input its own matching label', () 
   }
 })
 
-const renderTranslation = (isReadOnly = false) => {
+const renderTranslation = (
+  isReadOnly = false,
+  saveQueue: ItemSaveQueue = {
+    pending: new Map(),
+    submissionServiceUrl: undefined,
+  },
+) => {
   const option: FormSystemListItem = {
     id: 'option',
     label: { is: 'Heiti', en: '' },
@@ -210,6 +220,7 @@ const renderTranslation = (isReadOnly = false) => {
           ...context,
           controlDispatch,
           getTranslation,
+          queueItemSave: (id, save) => queueItemSaveFn(id, save, saveQueue),
           setFocus: jest.fn(),
           control: {
             ...context.control,
@@ -423,6 +434,52 @@ it('saves an accepted translation after an earlier option save completes', async
       },
     },
   })
+})
+
+it('keeps accepted translations ahead of newer manual saves after reopening the editor', async () => {
+  const saveQueue: ItemSaveQueue = {
+    pending: new Map(),
+    submissionServiceUrl: undefined,
+  }
+  let savedEnglish = ''
+  let completeSave: () => void = () => {
+    throw new Error('Save has not started')
+  }
+  mockUpdateListItem.mockImplementation(async (request) => {
+    savedEnglish = request.variables.input.updateListItemDto.subLabel.en
+    return {}
+  })
+  mockUpdateListItem.mockImplementationOnce(
+    (request) =>
+      new Promise<void>((resolve) => {
+        completeSave = () => {
+          savedEnglish = request.variables.input.updateListItemDto.subLabel.en
+          resolve()
+        }
+      }),
+  )
+  const original = renderTranslation(false, saveQueue)
+  fireEvent.focus(screen.getByLabelText('subLabelEnglish'))
+  await original.complete()
+  expect(mockUpdateListItem).toHaveBeenCalledTimes(1)
+  original.unmount()
+
+  const reopened = renderTranslation(false, saveQueue)
+  const manualOption = {
+    ...reopened.option,
+    subLabel: { is: reopened.option.subLabel?.is, en: 'Manual edit' },
+  }
+  fireEvent.change(screen.getByLabelText('subLabelEnglish'), {
+    target: { value: 'Manual edit' },
+  })
+  reopened.change({ ...reopened.field, list: [manualOption] })
+  fireEvent.blur(screen.getByLabelText('subLabelEnglish'))
+  expect(mockUpdateListItem).toHaveBeenCalledTimes(1)
+
+  await act(async () => completeSave())
+  expect(mockUpdateListItem).toHaveBeenCalledTimes(2)
+  expect(savedEnglish).toBe('Manual edit')
+  expect(saveQueue.pending.size).toBe(0)
 })
 
 it.each(['option removed', 'field removed', 'different field', 'unmounted'])(

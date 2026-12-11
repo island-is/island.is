@@ -45,13 +45,13 @@ export const ListItem = ({
     setSelectStatus,
     formUpdate,
     getTranslation,
+    queueItemSave,
   } = useContext(ControlContext)
   const { activeItem, isReadOnly } = control
   const currentItem = activeItem.data as FormSystemField
   const latestControl = useRef(control)
   latestControl.current = control
   const englishRevisions = useRef({ label: 0, tooltip: 0, subLabel: 0 })
-  const pendingUpdate = useRef<Promise<void> | undefined>(undefined)
   const mounted = useRef(false)
   useEffect(() => {
     mounted.current = true
@@ -94,11 +94,7 @@ export const ListItem = ({
         console.error('Error updating list item', e)
       }
     }
-    const next = pendingUpdate.current
-      ? pendingUpdate.current.then(save)
-      : save()
-    pendingUpdate.current = next
-    return next
+    return queueItemSave(listItem.id ?? '', save)
   }
 
   const currentItemDependency = control.form.dependencies?.find(
