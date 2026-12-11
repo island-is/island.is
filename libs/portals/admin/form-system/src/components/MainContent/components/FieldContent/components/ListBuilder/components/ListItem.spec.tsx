@@ -63,9 +63,15 @@ jest.mock('@island.is/island-ui/core', () => ({
   ),
 }))
 
+const mockUpdateListItem = jest.fn()
+
+beforeEach(() => {
+  mockUpdateListItem.mockReset().mockResolvedValue({})
+})
+
 jest.mock('@apollo/client', () => ({
   ...jest.requireActual('@apollo/client'),
-  useMutation: () => [jest.fn()],
+  useMutation: () => [mockUpdateListItem],
 }))
 
 jest.mock('@dnd-kit/sortable', () => ({
@@ -168,7 +174,7 @@ it('gives every option, property and language input its own matching label', () 
   }
 })
 
-const renderTranslation = () => {
+const renderTranslation = (isReadOnly = false) => {
   const option: FormSystemListItem = {
     id: 'option',
     label: { is: 'Heiti', en: '' },
@@ -207,14 +213,16 @@ const renderTranslation = () => {
           setFocus: jest.fn(),
           control: {
             ...context.control,
-            isReadOnly: false,
+            isReadOnly,
             activeItem: { type: 'Field', data: field },
             form: { ...context.control.form, fields, dependencies: [] },
           },
         }}
       >
         <ListItem
-          listItem={option}
+          listItem={
+            field.list?.find((item) => item?.id === option.id) ?? option
+          }
           connecting={false}
           index={0}
           setConnecting={jest.fn()}
@@ -235,9 +243,14 @@ const renderTranslation = () => {
     complete: async () => {
       await act(async () => resolveTranslation({ translation: 'Translated' }))
     },
-    change: (nextField: FormSystemField, nextFields = [nextField]) => {
+    change: (
+      nextField: FormSystemField,
+      nextFields = [nextField],
+      nextReadOnly = isReadOnly,
+    ) => {
       field = nextField
       fields = nextFields
+      isReadOnly = nextReadOnly
       result.rerender(
         <IntlProvider locale="en">
           <Editor />
@@ -250,7 +263,7 @@ const renderTranslation = () => {
 }
 
 it.each(['label', 'tooltip', 'subLabel'] as const)(
-  'applies the %s translation to the original field and option',
+  'applies and saves the %s translation to the original option after blur',
   async (property) => {
     const editor = renderTranslation()
     fireEvent.focus(
@@ -261,6 +274,12 @@ it.each(['label', 'tooltip', 'subLabel'] as const)(
     expect(editor.getTranslation).toHaveBeenCalledWith(
       editor.option[property]?.is,
     )
+    fireEvent.blur(
+      screen.getByLabelText(
+        property === 'label' ? 'nameEnglish' : `${property}English`,
+      ),
+    )
+    expect(mockUpdateListItem).not.toHaveBeenCalled()
     await editor.complete()
     expect(editor.controlDispatch).toHaveBeenCalledWith({
       type: 'CHANGE_LIST_ITEM',
@@ -270,6 +289,16 @@ it.each(['label', 'tooltip', 'subLabel'] as const)(
         value: 'Translated',
         id: 'option',
         fieldId: 'group',
+      },
+    })
+    expect(mockUpdateListItem).toHaveBeenCalledWith({
+      variables: {
+        input: {
+          id: 'option',
+          updateListItemDto: {
+            [property]: { ...editor.option[property], en: 'Translated' },
+          },
+        },
       },
     })
   },
@@ -296,8 +325,105 @@ it.each(['label', 'tooltip', 'subLabel'] as const)(
     editor.controlDispatch.mockClear()
     await editor.complete()
     expect(editor.controlDispatch).not.toHaveBeenCalled()
+    expect(mockUpdateListItem).not.toHaveBeenCalled()
   },
 )
+
+it.each(['label', 'tooltip', 'subLabel'] as const)(
+  'does not overwrite a manually cleared English %s',
+  async (property) => {
+    const editor = renderTranslation()
+    const label = property === 'label' ? 'nameEnglish' : `${property}English`
+    fireEvent.focus(screen.getByLabelText(label))
+    fireEvent.change(screen.getByLabelText(label), {
+      target: { value: 'Manual edit' },
+    })
+    editor.change({
+      ...editor.field,
+      list: [
+        {
+          ...editor.option,
+          [property]: { ...editor.option[property], en: 'Manual edit' },
+        },
+      ],
+    })
+    fireEvent.change(screen.getByLabelText(label), { target: { value: '' } })
+    editor.change(editor.field)
+    editor.controlDispatch.mockClear()
+    await editor.complete()
+    expect(editor.controlDispatch).not.toHaveBeenCalled()
+    expect(mockUpdateListItem).not.toHaveBeenCalled()
+  },
+)
+
+it.each(['label', 'tooltip', 'subLabel'] as const)(
+  'discards the %s translation when its Icelandic source changes',
+  async (property) => {
+    const editor = renderTranslation()
+    fireEvent.focus(
+      screen.getByLabelText(
+        property === 'label' ? 'nameEnglish' : `${property}English`,
+      ),
+    )
+    editor.change({
+      ...editor.field,
+      list: [
+        {
+          ...editor.option,
+          [property]: { ...editor.option[property], is: 'Updated source' },
+        },
+      ],
+    })
+    await editor.complete()
+    expect(editor.controlDispatch).not.toHaveBeenCalled()
+    expect(mockUpdateListItem).not.toHaveBeenCalled()
+  },
+)
+
+it('does not translate options in read-only mode', () => {
+  const editor = renderTranslation(true)
+  fireEvent.focus(screen.getByLabelText('subLabelEnglish'))
+  expect(editor.getTranslation).not.toHaveBeenCalled()
+})
+
+it('discards a translation when the option becomes read-only', async () => {
+  const editor = renderTranslation()
+  fireEvent.focus(screen.getByLabelText('subLabelEnglish'))
+  editor.change(editor.field, [editor.field], true)
+  await editor.complete()
+  expect(editor.controlDispatch).not.toHaveBeenCalled()
+  expect(mockUpdateListItem).not.toHaveBeenCalled()
+})
+
+it('saves an accepted translation after an earlier option save completes', async () => {
+  const editor = renderTranslation()
+  let completeSave: () => void = () => {
+    throw new Error('Save has not started')
+  }
+  mockUpdateListItem.mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        completeSave = resolve
+      }),
+  )
+  fireEvent.blur(screen.getByLabelText('subLabel'))
+  expect(mockUpdateListItem).toHaveBeenCalledTimes(1)
+  fireEvent.focus(screen.getByLabelText('subLabelEnglish'))
+  await editor.complete()
+  expect(mockUpdateListItem).toHaveBeenCalledTimes(1)
+  await act(async () => completeSave())
+  expect(mockUpdateListItem).toHaveBeenCalledTimes(2)
+  expect(mockUpdateListItem).toHaveBeenLastCalledWith({
+    variables: {
+      input: {
+        id: 'option',
+        updateListItemDto: {
+          subLabel: { ...editor.option.subLabel, en: 'Translated' },
+        },
+      },
+    },
+  })
+})
 
 it.each(['option removed', 'field removed', 'different field', 'unmounted'])(
   'ignores a pending sublabel translation after %s',

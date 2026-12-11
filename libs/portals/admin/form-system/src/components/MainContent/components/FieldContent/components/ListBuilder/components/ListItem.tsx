@@ -50,6 +50,8 @@ export const ListItem = ({
   const currentItem = activeItem.data as FormSystemField
   const latestControl = useRef(control)
   latestControl.current = control
+  const englishRevisions = useRef({ label: 0, tooltip: 0, subLabel: 0 })
+  const pendingUpdate = useRef<Promise<void> | undefined>(undefined)
   const mounted = useRef(false)
   useEffect(() => {
     mounted.current = true
@@ -69,6 +71,36 @@ export const ListItem = ({
   const [deleteListItem] = useMutation(DELETE_LIST_ITEM)
   const [updateListItem] = useMutation(UPDATE_LIST_ITEM)
 
+  const listItemUpdate = (
+    updateListItemDto: Pick<
+      FormSystemListItem,
+      'label' | 'tooltip' | 'subLabel' | 'value' | 'isSelected'
+    > = {
+      label: listItem.label,
+      tooltip: listItem.tooltip,
+      subLabel: listItem.subLabel,
+      value: listItem.value,
+      isSelected: listItem.isSelected,
+    },
+  ) => {
+    const save = async () => {
+      try {
+        await updateListItem({
+          variables: {
+            input: { id: listItem.id, updateListItemDto },
+          },
+        })
+      } catch (e) {
+        console.error('Error updating list item', e)
+      }
+    }
+    const next = pendingUpdate.current
+      ? pendingUpdate.current.then(save)
+      : save()
+    pendingUpdate.current = next
+    return next
+  }
+
   const currentItemDependency = control.form.dependencies?.find(
     (dep) => dep?.parentProp === listItem.id,
   )
@@ -82,19 +114,23 @@ export const ListItem = ({
   ) => {
     const originalEnglish = listItem[property]?.en ?? ''
     const source = listItem[property]?.is
-    if (originalEnglish || !source) return
+    if (isReadOnly || originalEnglish || !source) return
 
     const fieldId = currentItem.id
     const optionId = listItem.id
+    const revision = englishRevisions.current[property]
     const translation = await getTranslation(source)
     const latest = latestControl.current
     const field = latest.form.fields?.find((field) => field?.id === fieldId)
     const option = field?.list?.find((option) => option?.id === optionId)
     if (
       !mounted.current ||
+      latest.isReadOnly ||
       latest.activeItem.type !== 'Field' ||
       latest.activeItem.data?.id !== fieldId ||
       !option ||
+      englishRevisions.current[property] !== revision ||
+      (option[property]?.is ?? '') !== source ||
       (option[property]?.en ?? '') !== originalEnglish
     ) {
       return
@@ -109,6 +145,9 @@ export const ListItem = ({
         fieldId,
       },
     })
+    await listItemUpdate({
+      [property]: { ...option[property], en: translation.translation },
+    })
   }
 
   if (isDragging) {
@@ -122,27 +161,6 @@ export const ListItem = ({
         className={styles.draggingBox}
       ></Box>
     )
-  }
-
-  const listItemUpdate = () => {
-    try {
-      updateListItem({
-        variables: {
-          input: {
-            id: listItem.id,
-            updateListItemDto: {
-              label: listItem.label,
-              tooltip: listItem.tooltip,
-              subLabel: listItem.subLabel,
-              value: listItem.value,
-              isSelected: listItem.isSelected,
-            },
-          },
-        },
-      })
-    } catch (e) {
-      console.error('Error updating list item', e)
-    }
   }
 
   return (
@@ -291,7 +309,8 @@ export const ListItem = ({
               await translateEnglish('label')
             }}
             onBlur={(e) => e.target.value !== focus && listItemUpdate()}
-            onChange={(e) =>
+            onChange={(e) => {
+              englishRevisions.current.label += 1
               controlDispatch({
                 type: 'CHANGE_LIST_ITEM',
                 payload: {
@@ -301,7 +320,7 @@ export const ListItem = ({
                   id: listItem.id ?? '',
                 },
               })
-            }
+            }}
           />
         </Column>
       </Row>
@@ -351,7 +370,8 @@ export const ListItem = ({
                   await translateEnglish(property)
                 }}
                 onBlur={(e) => e.target.value !== focus && listItemUpdate()}
-                onChange={(e) =>
+                onChange={(e) => {
+                  englishRevisions.current[property] += 1
                   controlDispatch({
                     type: 'CHANGE_LIST_ITEM',
                     payload: {
@@ -361,7 +381,7 @@ export const ListItem = ({
                       id: listItem.id ?? '',
                     },
                   })
-                }
+                }}
               />
             </Column>
           </Row>

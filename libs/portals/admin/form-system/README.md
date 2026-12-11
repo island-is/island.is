@@ -461,8 +461,11 @@ active only while that specific option is checked, independently of other
 options. Option connections are inactive in single-checkbox mode.
 Changing fields or the list length clears the Listasmiður connection session along
 with its switches. Each option input has a unique label association. Pending
-English translations never overwrite manual edits or apply after the original
-field or option has been removed or the editor has closed.
+English option translations apply only if the Icelandic source is unchanged and
+the English input has not been edited, including typing and then clearing it.
+They do not apply after the original field or option has been removed, the
+Listasmiður option editor has closed, or the form has become read-only. Accepted
+option translations are saved even if the input has already blurred.
 
 Opening the preview focuses its header without drawing a focus outline around
 the whole header. Interactive controls retain their keyboard-focus styling.
