@@ -35,15 +35,15 @@ import {
   isDeviceUnlocked,
 } from '@/utils/device-unlock-canary'
 import { testIDs } from '@/utils/test-ids'
+import { useTheme } from 'styled-components'
 import { useBrowser } from '@/hooks/use-browser'
 import { endExpiredAppLogin, logoutToLogin } from '@/utils/logout-to-login'
 
-// The native splash screen's, from app.config.js: it's white in dark mode too.
-const SPLASH_BACKGROUND = '#ffffff'
 const SPLASH_IMAGE_SIZE = 200
 
 export default function AppLockScreen() {
   const router = useRouter()
+  const theme = useTheme()
   // Looks like the splash screen until the check on return finds the app
   // locked. Back within the time limit, the lock closes without showing.
   const [isLocked, setIsLocked] = useState(false)
@@ -305,7 +305,7 @@ export default function AppLockScreen() {
             flex: 1,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: SPLASH_BACKGROUND,
+            backgroundColor: theme.tokens.background.invert,
           }}
         >
           <Image

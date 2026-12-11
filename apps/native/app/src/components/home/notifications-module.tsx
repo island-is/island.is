@@ -1,6 +1,6 @@
 import React from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Image, View, TouchableOpacity } from 'react-native'
+import { View, TouchableOpacity } from 'react-native'
 import styled, { useTheme } from 'styled-components/native'
 import { ApolloError } from '@apollo/client'
 
@@ -11,8 +11,8 @@ import {
   ListItemSkeleton,
   EmptyCard,
   NotificationCard,
+  LeCompanyS3,
 } from '@/ui'
-import emptyIllustrationSrc from '@/assets/illustrations/le-company-s3.png'
 import { router } from 'expo-router'
 import {
   GetUserNotificationsQuery,
@@ -133,13 +133,7 @@ const NotificationsModule = React.memo(
                 text={intl.formatMessage({
                   id: 'notifications.emptyListTitle',
                 })}
-                image={
-                  <Image
-                    source={emptyIllustrationSrc}
-                    resizeMode="contain"
-                    style={{ height: 72, width: 55 }}
-                  />
-                }
+                image={<LeCompanyS3 width={55} height={72} />}
                 link={null}
               />
             </EmptyWrapper>

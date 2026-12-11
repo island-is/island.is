@@ -6,17 +6,16 @@ import { Image, Pressable, ScrollView } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import styled, { useTheme } from 'styled-components/native'
 
-import illustrationSrc from '@/assets/illustrations/health-messages-intro.png'
 import externalLinkIcon from '@/assets/icons/external-link.png'
 import { usePreferencesStore } from '@/stores/preferences-store'
-import { Button, token, Typography } from '@/ui'
+import { Button, HealthMessagesIntro, token, Typography } from '@/ui'
 
 const privacyLinks = {
   is: 'https://island.is/s/stafraent-island/personuverndarstefna-island-is',
   en: 'https://island.is/en/o/digital-iceland/personuverndarstefna-island-is/digital-iceland-data-protection-policy',
 }
 
-const Illustration = styled(Image)`
+const Illustration = styled.View`
   width: 153px;
   height: 183px;
   margin-bottom: ${({ theme }) => theme.spacing[3]}px;
@@ -64,7 +63,9 @@ export default function HealthIntroScreen() {
           rowGap: theme.spacing[2],
         }}
       >
-        <Illustration source={illustrationSrc} resizeMode="contain" />
+        <Illustration>
+          <HealthMessagesIntro />
+        </Illustration>
         <Typography
           variant="heading2"
           textAlign="center"

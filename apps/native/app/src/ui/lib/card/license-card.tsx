@@ -18,8 +18,16 @@ import { isString } from '../../../utils/is-string'
 import IconStatusNonVerified from '../../assets/card/danger.png'
 import IconStatusVerified from '../../assets/card/is-verified.png'
 import { LicenseCardPresets } from './license-list-card'
-import { dynamicColor, token } from '../../utils/dynamic-color'
-import { licenceBarcodeVeil, licenceColours } from '../../utils/licence-colours'
+import { dynamicColor } from '../../utils/dynamic-color'
+import {
+  licenceBarcodeBackground,
+  licenceBarcodeVeil,
+  licenceColours,
+  licenceFallback,
+  licenceForeground,
+  licenceSkeleton,
+  licenceWarning,
+} from '../../utils/licence-colours'
 import { Typography } from '../typography/typography'
 import { screenWidth } from '../../../utils/dimensions'
 import { BARCODE_MAX_WIDTH } from '@/constants/wallet.constants'
@@ -54,7 +62,7 @@ const BarcodeWrapper = styled.View<{ minHeight?: number }>`
 
 const BarcodeContainer = styled.View`
   flex: 1;
-  background-color: ${token((t) => t.background.invert)};
+  background-color: ${licenceBarcodeBackground};
   padding: ${({ theme }) => theme.spacing.smallGutter}px;
   align-items: center;
   justify-content: center;
@@ -163,7 +171,7 @@ export function LicenseCard({
   const logo = props.logo ?? preset?.logo
   const backgroundImage = props.backgroundImage ?? preset?.backgroundImage
   const backgroundColor = props.backgroundColor ?? colours?.background
-  const textColor = theme.tokens.foreground.primary
+  const textColor = licenceForeground
   const showExpireDate =
     type === GenericLicenseType.Passport ||
     type === GenericLicenseType.IdentityDocument
@@ -203,6 +211,8 @@ export function LicenseCard({
               <Skeleton
                 active
                 height={16}
+                backgroundColor={licenceSkeleton.background}
+                overlayColor={licenceSkeleton.overlay}
                 style={{
                   width: 62,
                   borderRadius: 4,
@@ -224,8 +234,7 @@ export function LicenseCard({
                     width: 15,
                     height: 15,
                     marginRight: 8,
-                    tintColor:
-                      error && theme.tokens.feedback.warning.foreground,
+                    tintColor: error && licenceWarning,
                   }}
                 />
                 <Typography
@@ -298,12 +307,10 @@ export function LicenseCard({
             <Skeleton
               active
               backgroundColor={
-                colours?.barcode?.background ??
-                theme.tokens.background.brandMinimal
+                colours?.barcode?.background ?? licenceFallback.background
               }
               overlayColor={
-                colours?.barcode?.overlay ??
-                theme.tokens.background.brandLighter
+                colours?.barcode?.overlay ?? licenceFallback.barcodeOverlay
               }
               overlayOpacity={1}
               style={{ flex: 1 }}
@@ -314,7 +321,11 @@ export function LicenseCard({
       {allowLicenseBarcode && (error || showBarcodeOfflineMessage) && (
         <BarcodeWrapper minHeight={barcodeHeight}>
           <BarcodeContainer style={{ backgroundColor: licenceBarcodeVeil }}>
-            <OfflineMessage variant="body3" style={{ opacity: 1 }}>
+            <OfflineMessage
+              variant="body3"
+              color={licenceForeground}
+              style={{ opacity: 1 }}
+            >
               {intl.formatMessage({
                 id: error
                   ? badSessionError

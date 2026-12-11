@@ -3,7 +3,6 @@ import { useIntl } from 'react-intl'
 import {
   Animated,
   FlatList,
-  Image,
   ListRenderItemInfo,
   RefreshControl,
   SafeAreaView,
@@ -19,8 +18,8 @@ import {
   StatusCard,
   StatusCardSkeleton,
   TopLine,
+  LeJobsS3,
 } from '@/ui'
-import illustrationSrc from '@/assets/illustrations/le-jobs-s3.png'
 import {
   Application,
   ListApplicationsQueryResult,
@@ -95,12 +94,7 @@ export const ApplicationsList = ({
               description={intl.formatMessage({
                 id: 'applications.emptyDescription',
               })}
-              image={
-                <Image
-                  source={illustrationSrc}
-                  style={{ height: 210, width: 167 }}
-                />
-              }
+              image={<LeJobsS3 width={167} height={210} />}
             />
           </View>
         )
