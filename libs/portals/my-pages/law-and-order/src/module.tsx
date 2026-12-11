@@ -4,6 +4,7 @@ import { Navigate } from 'react-router-dom'
 import { ApiScope } from '@island.is/auth/scopes'
 import { PortalModule } from '@island.is/portals/core'
 import { m } from '@island.is/portals/my-pages/core'
+import { Features } from '@island.is/react/feature-flags'
 
 import { LawAndOrderPaths } from './lib/paths'
 import PoliceCaseDetail from './screens/PoliceCaseDetail/PoliceCaseDetail'
@@ -20,6 +21,12 @@ const DriversPoints = lazy(() =>
 )
 const DriversDeprivations = lazy(() =>
   import('./screens/DriversDeprivations/DriversDeprivations'),
+)
+const AppealSummons = lazy(() =>
+  import('./screens/AppealSummons/AppealSummons'),
+)
+const CourtOfAppealsVerdict = lazy(() =>
+  import('./screens/CourtOfAppealsVerdict/CourtOfAppealsVerdict'),
 )
 export const lawAndOrderModule: PortalModule = {
   name: m.lawAndOrder,
@@ -94,6 +101,22 @@ export const lawAndOrderModule: PortalModule = {
       path: LawAndOrderPaths.DriversDeprivations,
       enabled: userInfo.scopes.includes(ApiScope.lawAndOrder),
       element: <DriversDeprivations />,
+    },
+    {
+      name: m.appealSummons,
+      path: LawAndOrderPaths.AppealSummonsDetail,
+      key: Features.isLawAndOrderCourtOfAppealsEnabled,
+      enabled: userInfo.scopes.includes(ApiScope.lawAndOrder),
+      requiredScopes: [ApiScope.lawAndOrder],
+      element: <AppealSummons />,
+    },
+    {
+      name: m.case,
+      path: LawAndOrderPaths.CourtOfAppealsVerdictDetail,
+      key: Features.isLawAndOrderCourtOfAppealsEnabled,
+      enabled: userInfo.scopes.includes(ApiScope.lawAndOrder),
+      requiredScopes: [ApiScope.lawAndOrder],
+      element: <CourtOfAppealsVerdict />,
     },
   ],
 }

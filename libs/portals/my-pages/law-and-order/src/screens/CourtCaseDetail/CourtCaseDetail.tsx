@@ -6,6 +6,7 @@ import {
   LinkButton,
   m,
 } from '@island.is/portals/my-pages/core'
+import { Features, useFeatureFlag } from '@island.is/react/feature-flags'
 import { Problem } from '@island.is/react-spa/shared'
 import { useParams } from 'react-router-dom'
 import InfoLines from '../../components/VerdictInfoLines/VerdictInfoLines'
@@ -22,6 +23,10 @@ const CourtCaseDetail = () => {
   const { formatMessage, lang } = useLocale()
 
   const { id } = useParams() as UseParams
+  const { value: isCourtOfAppealsEnabled } = useFeatureFlag(
+    Features.isLawAndOrderCourtOfAppealsEnabled,
+    false,
+  )
   const { data, error, loading } = useGetCourtCaseQuery({
     variables: {
       input: {
@@ -35,6 +40,7 @@ const CourtCaseDetail = () => {
 
   const hasVerdict = courtCase?.data?.hasVerdict
   const hasVerdictBeenServed = courtCase?.data?.hasVerdictBeenServed
+  const hasAppealVerdictBeenServed = courtCase?.data?.hasAppealVerdictBeenServed
 
   return (
     <IntroWrapper
@@ -82,6 +88,40 @@ const CourtCaseDetail = () => {
                 hasVerdictBeenServed
                   ? formatMessage(messages.verdict)
                   : formatMessage(messages.openVerdictInMailbox)
+              }
+              icon="receipt"
+              variant="utility"
+              size="default"
+            />
+          </Box>
+        )}
+        {isCourtOfAppealsEnabled &&
+          courtCase?.data?.hasAppealSummonsBeenServed && (
+            <Box paddingRight={2} marginBottom={[1]}>
+              <LinkButton
+                to={LawAndOrderPaths.AppealSummonsDetail.replace(':id', id)}
+                text={formatMessage(messages.seeAppealSummons)}
+                icon="receipt"
+                variant="utility"
+                size="default"
+              />
+            </Box>
+          )}
+        {isCourtOfAppealsEnabled && courtCase?.data?.hasAppealVerdict && (
+          <Box paddingRight={2} marginBottom={[1]}>
+            <LinkButton
+              to={
+                hasAppealVerdictBeenServed
+                  ? LawAndOrderPaths.CourtOfAppealsVerdictDetail.replace(
+                      ':id',
+                      id,
+                    )
+                  : formatMessage(messages.mailboxLink)
+              }
+              text={
+                hasAppealVerdictBeenServed
+                  ? formatMessage(messages.courtOfAppealsVerdict)
+                  : formatMessage(messages.openCourtOfAppealsVerdictInMailbox)
               }
               icon="receipt"
               variant="utility"

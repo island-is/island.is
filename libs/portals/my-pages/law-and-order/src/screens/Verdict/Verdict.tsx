@@ -131,6 +131,9 @@ const CourtCaseDetail = () => {
                       ? formatMessage(messages.postpone)
                       : formatMessage(messages.appeal)
                   }
+                  labelColumnSpan={['1/1', '5/12']}
+                  valueColumnSpan={['1/1', '5/12']}
+                  buttonColumnSpan={['1/1', '2/12']}
                   button={{
                     type: 'action',
                     variant: 'text',

@@ -15,7 +15,7 @@ export const JudicialSystemSPClientConfig = defineConfig<
     return {
       xRoadServicePath: env.required(
         'XROAD_JUDICIAL_SYSTEM_SP_PATH',
-        'IS-DEV/GOV/10014/Rettarvorslugatt-Private/judicial-system-mailbox-api',
+        'IS-DEV/GOV/10014/Judicial-Protected/judicial-system-mailbox-api',
       ),
       scope: ['@rettarvorslugatt.island.is/law-and-order'],
     }

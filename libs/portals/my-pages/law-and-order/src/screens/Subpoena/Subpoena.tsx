@@ -110,6 +110,9 @@ const Subpoena = () => {
                 loading={loading}
                 label={messages.chooseDefenderTitle}
                 content={subpoena.data.chosenDefender ?? ''}
+                labelColumnSpan={['1/1', '5/12']}
+                valueColumnSpan={['1/1', '5/12']}
+                buttonColumnSpan={['1/1', '2/12']}
                 button={{
                   type: 'action',
                   variant: 'text',

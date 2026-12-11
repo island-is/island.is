@@ -192,6 +192,99 @@
         "tags": ["cases"]
       }
     },
+    "/api/case/{caseId}/appeal-summons": {
+      "get": {
+        "operationId": "CaseController_getAppealSummons",
+        "parameters": [
+          {
+            "name": "caseId",
+            "required": true,
+            "in": "path",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "locale",
+            "required": false,
+            "in": "query",
+            "description": "The requested locale of the response. Defaults to Icelandic.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns appeal summons by case id for the authenticated user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppealSummonsResponse"
+                }
+              }
+            }
+          },
+          "400": { "description": "Bad Request" },
+          "401": {
+            "description": "User is not authorized to perform this action"
+          },
+          "404": {
+            "description": "Appeal summons for given case id and authenticated user not found"
+          },
+          "500": { "description": "Internal Server Error" }
+        },
+        "tags": ["cases"]
+      },
+      "patch": {
+        "operationId": "CaseController_updateAppealSummons",
+        "parameters": [
+          {
+            "name": "caseId",
+            "required": true,
+            "in": "path",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "locale",
+            "required": false,
+            "in": "query",
+            "description": "The requested locale of the response. Defaults to Icelandic.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAppealSummonsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updates appeal summons counsel choice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppealSummonsResponse"
+                }
+              }
+            }
+          },
+          "400": { "description": "Bad Request" },
+          "401": {
+            "description": "User is not authorized to perform this action"
+          },
+          "403": {
+            "description": "User is not allowed to update appeal summons counsel choice"
+          },
+          "404": {
+            "description": "Appeal summons for given case id and authenticated user not found"
+          },
+          "500": { "description": "Internal Server Error" }
+        },
+        "tags": ["cases"]
+      }
+    },
     "/api/case/{caseId}/verdict": {
       "get": {
         "operationId": "CaseController_getRuling",
@@ -268,12 +361,111 @@
               }
             }
           },
-          "400": { "description": "Bad Request" },
+          "400": {
+            "description": "Bad request, including when the appeal deadline has passed\n\nBad Request"
+          },
           "401": {
             "description": "User is not authorized to perform this action"
           },
           "403": {
-            "description": "User is not allowed to submit verdict appeal or deadline has passed"
+            "description": "User is not allowed to submit verdict appeal"
+          },
+          "404": {
+            "description": "Case for given case id and authenticated user not found"
+          },
+          "500": { "description": "Internal Server Error" }
+        },
+        "tags": ["cases"]
+      }
+    },
+    "/api/case/{caseId}/appeal-verdict": {
+      "get": {
+        "operationId": "CaseController_getAppealVerdict",
+        "parameters": [
+          {
+            "name": "caseId",
+            "required": true,
+            "in": "path",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "locale",
+            "required": false,
+            "in": "query",
+            "description": "The requested locale of the response. Defaults to Icelandic.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns the Court of Appeals verdict by case id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppealVerdictResponse"
+                }
+              }
+            }
+          },
+          "400": { "description": "Bad Request" },
+          "401": {
+            "description": "User is not authorized to perform this action"
+          },
+          "404": {
+            "description": "Appeal verdict for given case id and authenticated user not found"
+          },
+          "500": { "description": "Internal Server Error" }
+        },
+        "tags": ["cases"]
+      }
+    },
+    "/api/case/{caseId}/appeal-verdict/appeal-decision": {
+      "patch": {
+        "operationId": "CaseController_submitAppealVerdictAppeal",
+        "parameters": [
+          {
+            "name": "caseId",
+            "required": true,
+            "in": "path",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "locale",
+            "required": false,
+            "in": "query",
+            "description": "The requested locale of the response. Defaults to Icelandic.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVerdictAppealDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Submits Court of Appeals verdict appeal decision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppealVerdictResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request, including when the appeal deadline has passed\n\nBad Request"
+          },
+          "401": {
+            "description": "User is not authorized to perform this action"
+          },
+          "403": {
+            "description": "User is not allowed to submit appeal verdict appeal"
           },
           "404": {
             "description": "Case for given case id and authenticated user not found"
@@ -300,6 +492,29 @@
             }
           },
           "502": { "description": "Failed to retrieve defenders" }
+        },
+        "tags": ["defenders"]
+      }
+    },
+    "/api/defenders/court-of-appeals": {
+      "get": {
+        "operationId": "DefenderController_getCourtOfAppealsLawyers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Returns litigators with rights to appear before the court of appeals (COA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Defender" }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Failed to retrieve court of appeals defenders"
+          }
         },
         "tags": ["defenders"]
       }
@@ -348,8 +563,9 @@
                       "example": { "database": { "status": "up" } },
                       "additionalProperties": {
                         "type": "object",
+                        "required": ["status"],
                         "properties": { "status": { "type": "string" } },
-                        "additionalProperties": { "type": "string" }
+                        "additionalProperties": true
                       },
                       "nullable": true
                     },
@@ -358,8 +574,9 @@
                       "example": {},
                       "additionalProperties": {
                         "type": "object",
+                        "required": ["status"],
                         "properties": { "status": { "type": "string" } },
-                        "additionalProperties": { "type": "string" }
+                        "additionalProperties": true
                       },
                       "nullable": true
                     },
@@ -368,8 +585,9 @@
                       "example": { "database": { "status": "up" } },
                       "additionalProperties": {
                         "type": "object",
+                        "required": ["status"],
                         "properties": { "status": { "type": "string" } },
-                        "additionalProperties": { "type": "string" }
+                        "additionalProperties": true
                       }
                     }
                   }
@@ -390,8 +608,9 @@
                       "example": { "database": { "status": "up" } },
                       "additionalProperties": {
                         "type": "object",
+                        "required": ["status"],
                         "properties": { "status": { "type": "string" } },
-                        "additionalProperties": { "type": "string" }
+                        "additionalProperties": true
                       },
                       "nullable": true
                     },
@@ -405,8 +624,9 @@
                       },
                       "additionalProperties": {
                         "type": "object",
+                        "required": ["status"],
                         "properties": { "status": { "type": "string" } },
-                        "additionalProperties": { "type": "string" }
+                        "additionalProperties": true
                       },
                       "nullable": true
                     },
@@ -421,8 +641,9 @@
                       },
                       "additionalProperties": {
                         "type": "object",
+                        "required": ["status"],
                         "properties": { "status": { "type": "string" } },
-                        "additionalProperties": { "type": "string" }
+                        "additionalProperties": true
                       }
                     }
                   }
@@ -430,7 +651,8 @@
               }
             }
           }
-        }
+        },
+        "tags": ["Health"]
       }
     }
   },
@@ -519,6 +741,14 @@
           "hasBeenServed": { "type": "boolean" },
           "hasRuling": { "type": "boolean" },
           "hasRulingBeenServed": { "type": "boolean" },
+          "hasAppealVerdict": { "type": "boolean" },
+          "hasAppealVerdictBeenServed": { "type": "boolean" },
+          "hasAppealSummons": { "type": "boolean" },
+          "hasAppealSummonsBeenServed": { "type": "boolean" },
+          "recipientRole": {
+            "type": "string",
+            "enum": ["DEFENDANT", "CIVIL_CLAIMANT"]
+          },
           "groups": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/Groups" }
@@ -529,6 +759,10 @@
           "hasBeenServed",
           "hasRuling",
           "hasRulingBeenServed",
+          "hasAppealVerdict",
+          "hasAppealVerdictBeenServed",
+          "hasAppealSummons",
+          "hasAppealSummonsBeenServed",
           "groups"
         ]
       },
@@ -623,6 +857,77 @@
         },
         "required": ["defenderChoice"]
       },
+      "AppealSummonsData": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "appealSummonsInfoText": { "type": "string" },
+          "subtitle": { "type": "string" },
+          "groups": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Groups" }
+          },
+          "alerts": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/AlertMessage" }
+          },
+          "hasBeenServed": { "type": "boolean" },
+          "hasChosenCounsel": { "type": "boolean" },
+          "counselType": {
+            "type": "string",
+            "enum": ["DEFENDER", "SPOKESPERSON"]
+          },
+          "recipientRole": {
+            "type": "string",
+            "enum": ["DEFENDANT", "CIVIL_CLAIMANT"]
+          }
+        },
+        "required": [
+          "title",
+          "appealSummonsInfoText",
+          "subtitle",
+          "groups",
+          "alerts",
+          "hasBeenServed",
+          "hasChosenCounsel",
+          "counselType",
+          "recipientRole"
+        ]
+      },
+      "CounselInfo": {
+        "type": "object",
+        "properties": {
+          "defenderChoice": {
+            "type": "string",
+            "enum": ["WAIVE", "CHOOSE", "DELAY", "DELEGATE"]
+          },
+          "defenderName": { "type": "string" },
+          "canEdit": { "type": "boolean" },
+          "courtContactInfo": { "type": "string" }
+        },
+        "required": ["defenderName", "canEdit", "courtContactInfo"]
+      },
+      "AppealSummonsResponse": {
+        "type": "object",
+        "properties": {
+          "caseId": { "type": "string" },
+          "data": { "$ref": "#/components/schemas/AppealSummonsData" },
+          "counselInfo": { "$ref": "#/components/schemas/CounselInfo" }
+        },
+        "required": ["caseId", "data", "counselInfo"]
+      },
+      "UpdateAppealSummonsDto": {
+        "type": "object",
+        "properties": {
+          "defenderChoice": {
+            "type": "string",
+            "enum": ["WAIVE", "CHOOSE", "DELAY", "DELEGATE"],
+            "description": "Only CHOOSE or WAIVE are allowed for appeal summons"
+          },
+          "defenderNationalId": { "type": "string" }
+        },
+        "required": ["defenderChoice"]
+      },
       "VerdictResponse": {
         "type": "object",
         "properties": {
@@ -646,6 +951,20 @@
           }
         },
         "required": ["verdictAppealDecision"]
+      },
+      "AppealVerdictResponse": {
+        "type": "object",
+        "properties": {
+          "caseId": { "type": "string" },
+          "title": { "type": "string" },
+          "subtitle": { "type": "string" },
+          "groups": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Groups" }
+          },
+          "appealDecision": { "type": "string" }
+        },
+        "required": ["caseId", "title", "subtitle", "groups", "appealDecision"]
       },
       "Defender": {
         "type": "object",
