@@ -160,7 +160,9 @@ export class ApplicationMapper {
                   displayOrder: field.displayOrder,
                   informationText: field.informationText,
                   tooltip: field.tooltip,
-                  isPartOfMultiset: field.isPartOfMultiset,
+                  isPartOfMultiset: field.fieldSettings?.isCheckboxGroup
+                    ? false
+                    : field.isPartOfMultiset,
                   fieldType: field.fieldType,
                   isRequired: field.isRequired,
                   fieldSettings:

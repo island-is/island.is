@@ -19,6 +19,7 @@ export interface CheckboxProps {
   onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void
   tooltip?: React.ReactNode
   hasError?: boolean
+  errorId?: string
   errorMessage?: string
   value?: string
   defaultChecked?: boolean
@@ -51,6 +52,7 @@ export const Checkbox = ({
   onChange,
   tooltip,
   hasError,
+  errorId = `${id}-error`,
   errorMessage,
   value,
   checked: checkedFromProps,
@@ -64,7 +66,6 @@ export const Checkbox = ({
   children,
 }: CheckboxProps & TestSupport) => {
   const inputRef = useRef<HTMLInputElement>(null)
-  const errorId = `${id}-error`
   const ariaError = hasError
     ? {
         'aria-invalid': true,

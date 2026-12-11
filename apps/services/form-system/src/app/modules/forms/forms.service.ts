@@ -1997,8 +1997,15 @@ export class FormsService {
           jsonField.fieldSettings = settings
         }
 
+        const isCheckboxGroup =
+          field.fieldType === FieldTypesEnum.CHECKBOX &&
+          field.fieldSettings?.isCheckboxGroup
         const shaped =
-          ValueTypeFactory.getClass(field.fieldType, new ValueType()) ?? {}
+          ValueTypeFactory.getClass(
+            field.fieldType,
+            new ValueType(),
+            isCheckboxGroup ? field.fieldSettings : undefined,
+          ) ?? {}
         const exampleJson = this.fillValueTypeExamples(
           shaped,
           field.fieldType === FieldTypesEnum.ASSETS
@@ -2020,7 +2027,15 @@ export class FormsService {
         const mock = shouldPopulate
           ? getPopulationMock(field.fieldType, field.fieldSettings?.assetType)
           : undefined
-        if (mock) {
+        if (isCheckboxGroup) {
+          jsonField.values = (field.list ?? []).map((item, order) => ({
+            order,
+            json: {
+              checkboxValue: item.isSelected ?? false,
+              value: item.value,
+            },
+          }))
+        } else if (mock) {
           const population = parsePopulation(
             mock,
             field.fieldType,

@@ -38,6 +38,45 @@ it('drops read-only settings for fields without population', () => {
   ).not.toHaveProperty('isReadonly')
 })
 
+it('defaults checkboxes to single mode and preserves group mode when normalizing settings', () => {
+  expect(
+    FieldSettingsFactory.getDefaultSettings(FieldTypesEnum.CHECKBOX),
+  ).toHaveProperty('isCheckboxGroup', false)
+  expect(
+    FieldSettingsFactory.getClass(FieldTypesEnum.CHECKBOX, {
+      isCheckboxGroup: true,
+    }),
+  ).toHaveProperty('isCheckboxGroup', true)
+})
+
+it.each([undefined, false, true])(
+  'defaults checkbox requirements to at least one and preserves requireAllCheckboxes=%s',
+  (requireAllCheckboxes) => {
+    const settings = Object.assign(new FieldSettings(), {
+      requireAllCheckboxes,
+    })
+    expect(
+      FieldSettingsFactory.getClass(FieldTypesEnum.CHECKBOX, settings),
+    ).toHaveProperty('requireAllCheckboxes', requireAllCheckboxes ?? false)
+    expect(validateSync(settings)).toEqual([])
+    expect(
+      FieldSettingsFactory.getClass(FieldTypesEnum.TEXTBOX, settings),
+    ).not.toHaveProperty('requireAllCheckboxes')
+  },
+)
+
+it('rejects non-boolean checkbox required rules', () => {
+  const settings = Object.assign(new FieldSettings(), {
+    requireAllCheckboxes: 'true',
+  })
+  expect(validateSync(settings)).toEqual([
+    expect.objectContaining({
+      property: 'requireAllCheckboxes',
+      constraints: { isBoolean: expect.any(String) },
+    }),
+  ])
+})
+
 it.each([undefined, null, false, true])(
   'preserves radio layout preferences and defaults omitted isSingleColumn=%s to false',
   (isSingleColumn) => {

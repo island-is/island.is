@@ -34,6 +34,177 @@ const createState = (sections: FormSystemSection[] = []): ControlState => ({
   isReadOnly: false,
 })
 
+it('keeps other default selections when checking a checkbox-group option', () => {
+  const state = createState()
+  const field: FormSystemField = {
+    id: 'field',
+    name: { is: 'Field' },
+    screenId: 'screen',
+    fieldType: FieldTypesEnum.CHECKBOX,
+    isRequired: false,
+    isPartOfMultiset: false,
+    fieldSettings: { isCheckboxGroup: true },
+    list: [
+      { id: 'email', isSelected: true },
+      { id: 'sms', isSelected: false },
+    ],
+  }
+  state.activeItem = { type: 'Field', data: field }
+  state.form.fields = [field]
+
+  const result = controlReducer(state, {
+    type: 'SET_LIST_ITEM_SELECTED',
+    payload: { id: 'sms' },
+  })
+
+  expect(result.form.fields?.[0]?.list).toEqual([
+    { id: 'email', isSelected: true },
+    { id: 'sms', isSelected: true },
+  ])
+})
+
+it('clears only field-parent dependencies when enabling checkbox group mode', () => {
+  const state = createState()
+  const field: FormSystemField = {
+    id: 'field',
+    name: {},
+    screenId: 'screen',
+    fieldType: FieldTypesEnum.CHECKBOX,
+    isRequired: false,
+    isPartOfMultiset: false,
+    fieldSettings: { isCheckboxGroup: false },
+    list: [{ id: 'option' }],
+  }
+  state.activeItem = { type: 'Field', data: field }
+  state.form.fields = [field]
+  const dependencies = [
+    { parentProp: field.id, childProps: ['child'] },
+    { parentProp: 'option', childProps: ['option-child'] },
+    { parentProp: 'other-parent', childProps: [field.id, 'other-child'] },
+  ]
+  state.form.dependencies = dependencies
+  const update = jest.fn()
+  const group = controlReducer(state, {
+    type: 'SET_FIELD_SETTINGS',
+    payload: { property: 'isCheckboxGroup', value: true, update },
+  })
+  expect(group.form.dependencies).toEqual(dependencies.slice(1))
+  expect(state.form.dependencies).toEqual(dependencies)
+  expect(state.form.dependencies).toHaveLength(3)
+  expect(update).toHaveBeenCalledWith({
+    type: 'Field',
+    data: expect.objectContaining({
+      fieldSettings: expect.objectContaining({ isCheckboxGroup: true }),
+    }),
+  })
+
+  const single = controlReducer(group, {
+    type: 'SET_FIELD_SETTINGS',
+    payload: { property: 'isCheckboxGroup', value: false, update },
+  })
+  expect(single.form.dependencies).toEqual(dependencies.slice(2))
+  expect(single.form.fields?.[0]?.list).toEqual([])
+  expect(single.activeListItem).toBeNull()
+  expect(field.list).toEqual([{ id: 'option' }])
+})
+
+it.each([false, true])(
+  'removes field-parent dependencies only when enabling Populate (enabled: %s)',
+  (shouldPopulate) => {
+    const state = createState()
+    const field: FormSystemField = {
+      id: 'field',
+      name: {},
+      screenId: 'screen',
+      fieldType: FieldTypesEnum.CHECKBOX,
+      isRequired: false,
+      isPartOfMultiset: false,
+      fieldSettings: { shouldPopulate: false },
+    }
+    const dependencies = [
+      { parentProp: field.id, childProps: ['child'] },
+      { parentProp: 'option', childProps: ['option-child'] },
+      { parentProp: 'other-parent', childProps: [field.id] },
+    ]
+    state.activeItem = { type: 'Field', data: field }
+    state.form.fields = [field]
+    state.form.dependencies = dependencies
+    const update = jest.fn()
+    const result = controlReducer(state, {
+      type: 'SET_ANY_FIELD_SETTING',
+      payload: { property: 'shouldPopulate', value: shouldPopulate, update },
+    })
+    expect(result.form.dependencies).toEqual(
+      shouldPopulate ? dependencies.slice(1) : dependencies,
+    )
+    expect(state.form.dependencies).toEqual(dependencies)
+    expect(state.form.dependencies).toHaveLength(3)
+    expect(update).toHaveBeenCalledWith({
+      type: 'Field',
+      data: expect.objectContaining({
+        fieldSettings: expect.objectContaining({ shouldPopulate }),
+      }),
+    })
+  },
+)
+
+it('clears checkbox list items and only their parent dependencies when enabling Populate', () => {
+  const state = createState()
+  const field: FormSystemField = {
+    id: 'field',
+    name: {},
+    screenId: 'screen',
+    fieldType: FieldTypesEnum.CHECKBOX,
+    isRequired: true,
+    isPartOfMultiset: false,
+    fieldSettings: { isCheckboxGroup: true, requireAllCheckboxes: true },
+    list: [{ id: 'option' }],
+  }
+  const dependencies = [
+    { parentProp: field.id, childProps: ['child'] },
+    { parentProp: 'option', childProps: ['option-child'] },
+    { parentProp: 'other-parent', childProps: [field.id] },
+  ]
+  state.activeItem = { type: 'Field', data: field }
+  state.activeListItem = { id: 'option' }
+  state.form.fields = [field]
+  state.form.dependencies = dependencies
+  const update = jest.fn()
+  const populated = controlReducer(state, {
+    type: 'SET_ANY_FIELD_SETTING',
+    payload: { property: 'shouldPopulate', value: true, update },
+  })
+  expect(populated.form.dependencies).toEqual(dependencies.slice(2))
+  expect(populated.form.fields?.[0]).toMatchObject({
+    list: [],
+    fieldSettings: {
+      shouldPopulate: true,
+      isCheckboxGroup: false,
+      requireAllCheckboxes: true,
+    },
+  })
+  expect(populated.activeListItem).toBeNull()
+  expect(update).toHaveBeenCalledWith({
+    type: 'Field',
+    data: expect.objectContaining({
+      list: [],
+      fieldSettings: expect.objectContaining({
+        isCheckboxGroup: false,
+        shouldPopulate: true,
+      }),
+    }),
+  })
+  expect(state.form.dependencies).toEqual(dependencies)
+  expect(field.list).toEqual([{ id: 'option' }])
+  const restored = controlReducer(populated, {
+    type: 'SET_ANY_FIELD_SETTING',
+    payload: { property: 'shouldPopulate', value: false, update },
+  })
+  expect(restored.form.fields?.[0]?.list).toEqual([])
+  expect(restored.form.fields?.[0]?.fieldSettings?.isCheckboxGroup).toBe(false)
+  expect(restored.form.dependencies).toEqual(dependencies.slice(2))
+})
+
 it('updates screen request connections without changing dependencies or the previous state', () => {
   const state = createState()
   const screen: FormSystemScreen = {

@@ -1383,6 +1383,54 @@ describe('ApplicationsService.createApplicationPdf', () => {
 describe('ApplicationsService.create value JSON', () => {
   it.each([
     {
+      fieldType: FieldTypesEnum.CHECKBOX,
+      fieldSettings: { isCheckboxGroup: true },
+      list: [
+        {
+          id: 'email',
+          value: 'email-tag',
+          label: { is: 'Tölvupóstur', en: 'Email' },
+          isSelected: true,
+          subLabel: { is: 'Lýsing', en: 'Description' },
+          tooltip: { is: 'Hjálp', en: 'Help' },
+        },
+        {
+          id: 'sms',
+          value: 'sms-tag',
+          label: { is: 'SMS', en: 'SMS' },
+          isSelected: false,
+        },
+        { id: 'post', value: 'post-tag', label: { is: 'Póstur', en: 'Post' } },
+      ],
+      expectedJson: undefined,
+      expectedRows: [
+        {
+          order: 0,
+          json: { checkboxValue: true, value: 'email-tag' },
+        },
+        {
+          order: 1,
+          json: { checkboxValue: false, value: 'sms-tag' },
+        },
+        {
+          order: 2,
+          json: { checkboxValue: false, value: 'post-tag' },
+        },
+      ],
+    },
+    {
+      fieldType: FieldTypesEnum.CHECKBOX,
+      fieldSettings: { isCheckboxGroup: true },
+      list: [],
+      expectedJson: undefined,
+      expectedRows: [],
+    },
+    {
+      fieldType: FieldTypesEnum.CHECKBOX,
+      fieldSettings: { isCheckboxGroup: false },
+      expectedJson: { checkboxValue: false, value: null },
+    },
+    {
       fieldType: FieldTypesEnum.FILE,
       fieldSettings: {},
       expectedJson: { s3Key: [], value: null },
@@ -1424,7 +1472,8 @@ describe('ApplicationsService.create value JSON', () => {
     },
   ])(
     'persists only subtype keys for $fieldType with $fieldSettings',
-    async ({ fieldType, fieldSettings, expectedJson }) => {
+    async (testCase) => {
+      const { fieldType, fieldSettings, expectedJson } = testCase
       const transaction = {}
       const createValue = jest.fn().mockResolvedValue(undefined)
       const service = {
@@ -1434,7 +1483,16 @@ describe('ApplicationsService.create value JSON', () => {
           sections: [
             {
               screens: [
-                { fields: [{ id: 'field-id', fieldType, fieldSettings }] },
+                {
+                  fields: [
+                    {
+                      id: 'field-id',
+                      fieldType,
+                      fieldSettings,
+                      ...('list' in testCase && { list: testCase.list }),
+                    },
+                  ],
+                },
               ],
             },
           ],
@@ -1472,16 +1530,23 @@ describe('ApplicationsService.create value JSON', () => {
         user,
       )
 
-      expect(createValue).toHaveBeenCalledTimes(1)
-      expect(createValue).toHaveBeenCalledWith(
-        {
-          fieldId: 'field-id',
-          fieldType,
-          applicationId: 'application-id',
-          json: expectedJson,
-        },
-        { transaction },
-      )
+      const expectedRows =
+        'expectedRows' in testCase
+          ? testCase.expectedRows ?? []
+          : [{ json: expectedJson }]
+      expect(createValue).toHaveBeenCalledTimes(expectedRows.length)
+      expectedRows.forEach((row, index) => {
+        expect(createValue).toHaveBeenNthCalledWith(
+          index + 1,
+          {
+            fieldId: 'field-id',
+            fieldType,
+            applicationId: 'application-id',
+            ...row,
+          },
+          { transaction },
+        )
+      })
     },
   )
 })
@@ -1722,10 +1787,13 @@ describe.each([
 )
 
 describe.each([
+  'CHECKBOX_GROUP',
   FieldTypesEnum.CHECKBOX,
   FieldTypesEnum.DROPDOWN_LIST,
   FieldTypesEnum.RADIO_BUTTONS,
-])('ApplicationsService.saveScreen hidden %s values', (fieldType) => {
+])('ApplicationsService.saveScreen hidden %s values', (mode) => {
+  const isCheckboxGroup = mode === 'CHECKBOX_GROUP'
+  const fieldType = isCheckboxGroup ? FieldTypesEnum.CHECKBOX : mode
   it.each([
     { hiddenLevel: 'field', onCurrentScreen: false },
     { hiddenLevel: 'screen', onCurrentScreen: false },
@@ -1770,6 +1838,8 @@ describe.each([
               tooltip: { is: '', en: '' },
               displayOrder: 0,
               fieldType: type,
+              ...(isCheckboxGroup &&
+                type === fieldType && { fieldSettings: { isCheckboxGroup } }),
               isHidden: id === 'other' && hiddenLevel === 'field',
               isPartOfMultiset: onCurrentScreen && type === fieldType,
               isRequired: false,
@@ -1856,6 +1926,13 @@ it.each([
     json: { date: null, months: null },
     keys: ['date'],
     patch: { date: null },
+  },
+  {
+    fieldType: FieldTypesEnum.CHECKBOX,
+    fieldSettings: { isCheckboxGroup: true },
+    json: { checkboxValue: true, value: 'email-tag', text: 'Unrelated value' },
+    keys: ['checkboxValue', 'value'],
+    patch: { checkboxValue: true, value: 'email-tag' },
   },
   ...[undefined, {}].map((fieldSettings) => ({
     fieldType: FieldTypesEnum.FAMILY,

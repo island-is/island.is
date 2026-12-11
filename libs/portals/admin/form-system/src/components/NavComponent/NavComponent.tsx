@@ -64,9 +64,7 @@ export const NavComponent = ({
       : activeItem?.data?.id ?? '')
   const field = data as FormSystemField
   const name =
-    type === 'Field' &&
-    field.fieldType === FieldTypesEnum.MESSAGE &&
-    !data.name?.is?.trim()
+    type === 'Field' && !data.name?.is?.trim()
       ? HtmlParser(
           sanitizeHtml(field.informationText?.is ?? '', {
             allowedTags: [],
@@ -218,7 +216,9 @@ export const NavComponent = ({
       const currentItem = activeItem.data as FormSystemField
       if (
         currentItem.fieldType === FieldTypesEnum.DROPDOWN_LIST ||
-        currentItem.fieldType === FieldTypesEnum.RADIO_BUTTONS
+        currentItem.fieldType === FieldTypesEnum.RADIO_BUTTONS ||
+        (currentItem.fieldType === FieldTypesEnum.CHECKBOX &&
+          currentItem.fieldSettings?.isCheckboxGroup)
       ) {
         const listItemIds =
           currentItem.list

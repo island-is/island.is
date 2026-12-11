@@ -61,6 +61,9 @@ jest.mock('@island.is/form-system/ui', () => ({
   Checkbox: jest.requireActual(
     '../../../../../../../form-system/ui-components/src/components/FieldComponents/Checkbox/Checkbox',
   ).Checkbox,
+  CheckboxListError: jest.requireActual(
+    '../../../../../../../form-system/ui-components/src/components/FieldComponents/Checkbox/Checkbox',
+  ).CheckboxListError,
   List: jest.requireActual(
     '../../../../../../../form-system/ui-components/src/components/FieldComponents/List/List',
   ).List,
@@ -89,7 +92,22 @@ jest.mock('@island.is/island-ui/core', () => {
   )
   return {
     Box: Container,
-    Text: Container,
+    Text: ({
+      children,
+      variant,
+      as,
+    }: {
+      children: ReactNode
+      variant?: string
+      as?: string
+    }) =>
+      variant === 'h4' ? (
+        <h4>{children}</h4>
+      ) : as === 'span' ? (
+        <span>{children}</span>
+      ) : (
+        <div>{children}</div>
+      ),
     GridColumn: Container,
     GridRow: Container,
     Stack: Container,
@@ -288,17 +306,78 @@ it.each([FieldTypesEnum.TEXTBOX, FieldTypesEnum.NATIONAL_ID])(
 it('renders every populated checkbox with item labels and preserves edits on rerender', async () => {
   const data = field(FieldTypesEnum.CHECKBOX)
   const { requests, rerender } = await renderPreview(data)
+  const heading = screen.getByRole('heading', {
+    name: 'Configured label',
+    level: 4,
+  })
+  expect(screen.getAllByText('Configured label')).toHaveLength(1)
   expect(screen.getAllByRole('checkbox')).toHaveLength(6)
   expect(screen.getByText('Lýsing á valkosti 6')).toBeTruthy()
   const checkbox = screen.getByRole('checkbox', {
     name: 'Valkostur 2 Lýsing á valkosti 2',
   })
+  expect(heading.compareDocumentPosition(checkbox) & 4).toBe(4)
   await act(async () => fireEvent.click(checkbox))
   await rerender({ ...data, name: { is: 'Renamed field' } })
+  expect(
+    screen.getByRole('heading', { name: 'Renamed field', level: 4 }),
+  ).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'Configured label' })).toBeNull()
   expect(checkbox).toHaveProperty('checked', true)
   expect(requests).not.toHaveBeenCalled()
   expect(data.values).toEqual([{ json: {} }])
 })
+
+it.each([false, true])(
+  'applies populated checkbox required rules and marker placement in preview (all: %s)',
+  async (requireAllCheckboxes) => {
+    const data = field(FieldTypesEnum.CHECKBOX)
+    data.isRequired = true
+    data.fieldSettings = { ...data.fieldSettings, requireAllCheckboxes }
+    await renderPreview(data)
+    const heading = screen.getByRole('heading', { name: /^Configured label/ })
+    expect(heading.textContent?.includes('*')).toBe(!requireAllCheckboxes)
+    expect(screen.getAllByText('*')).toHaveLength(requireAllCheckboxes ? 6 : 1)
+    const checkboxes = screen.getAllByRole('checkbox')
+    await act(async () => fireEvent.click(checkboxes[0]))
+    expect(screen.queryAllByRole('alert')).toHaveLength(0)
+    await act(async () => fireEvent.click(checkboxes[0]))
+    expect(await screen.findAllByRole('alert')).toHaveLength(1)
+    await act(async () => fireEvent.click(checkboxes[0]))
+    expect(screen.queryAllByRole('alert')).toHaveLength(0)
+    for (const checkbox of checkboxes.slice(1)) {
+      await act(async () => fireEvent.click(checkbox))
+    }
+    expect(screen.queryAllByRole('alert')).toHaveLength(0)
+    for (const checkbox of checkboxes) {
+      await act(async () => fireEvent.click(checkbox))
+    }
+    const errors = await screen.findAllByRole('alert')
+    expect(errors).toHaveLength(requireAllCheckboxes ? 6 : 1)
+    for (const error of errors) {
+      expect(error.textContent).toBe(
+        requireAllCheckboxes
+          ? 'Krafist'
+          : 'Að minnsta kosti eitt hakbox þarf að vera valið',
+      )
+    }
+    if (requireAllCheckboxes) {
+      checkboxes.forEach((checkbox, index) => {
+        expect(checkbox.compareDocumentPosition(errors[index]) & 4).toBe(4)
+        if (index < checkboxes.length - 1) {
+          expect(
+            errors[index].compareDocumentPosition(checkboxes[index + 1]) & 4,
+          ).toBe(4)
+        }
+      })
+    } else {
+      expect(
+        checkboxes[checkboxes.length - 1].compareDocumentPosition(errors[0]) &
+          4,
+      ).toBe(4)
+    }
+  },
+)
 
 it.each([
   [FieldTypesEnum.DROPDOWN_LIST, false],

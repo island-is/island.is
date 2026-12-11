@@ -1,5 +1,7 @@
 import { FormSystemField } from '@island.is/api/schema'
 import { FieldTypesEnum, ListTypesEnum } from '@island.is/form-system/enums'
+import { m } from '@island.is/form-system/ui'
+import { useLocale } from '@island.is/localization'
 import {
   isRealEstateField,
   isVehicleField,
@@ -10,8 +12,10 @@ import {
 import {
   AccordionItem,
   Box,
+  Button,
   Checkbox,
   Input,
+  ModalBase,
   Stack,
   Text,
   ToggleSwitchCheckbox,
@@ -57,13 +61,17 @@ export const FieldContent = ({
     setFocus,
     focus,
     updateActiveItem,
+    setSelectStatus,
   } = useContext(ControlContext)
+  const { formatMessage } = useLocale()
   const currentItem = control.activeItem.data as FormSystemField
   const { fieldType } = currentItem
   const [pendingPredeterminedListId, setPendingPredeterminedListId] =
     useState<string>()
+  const [pendingPopulateFieldId, setPendingPopulateFieldId] = useState<string>()
   useEffect(() => {
     setPendingPredeterminedListId(undefined)
+    setPendingPopulateFieldId(undefined)
   }, [currentItem.id])
 
   const listType = currentItem.fieldSettings?.listType
@@ -87,6 +95,17 @@ export const FieldContent = ({
       !supportsMultisetPopulation(currentItem),
   )
   const populationEnabled = showPopulate && !populationBlockedByMultiset
+  const setShouldPopulate = (value: boolean) => {
+    if (value) setSelectStatus(NavbarSelectStatus.OFF)
+    controlDispatch({
+      type: 'SET_ANY_FIELD_SETTING',
+      payload: {
+        property: 'shouldPopulate',
+        value,
+        update: updateActiveItem,
+      },
+    })
+  }
 
   if (inListBuilder) {
     return <ListBuilder />
@@ -145,15 +164,26 @@ export const FieldContent = ({
                         !currentItem.fieldSettings?.shouldPopulate)
                     }
                     onChange={(event) => {
-                      if (populationBlockedByMultiset) return
-                      controlDispatch({
-                        type: 'SET_ANY_FIELD_SETTING',
-                        payload: {
-                          property: 'shouldPopulate',
-                          value: event.target.checked,
-                          update: updateActiveItem,
-                        },
-                      })
+                      if (
+                        control.isReadOnly ||
+                        populationBlockedByMultiset ||
+                        (event.target.checked && !hasService)
+                      )
+                        return
+                      if (
+                        event.target.checked &&
+                        ((fieldType === FieldTypesEnum.CHECKBOX &&
+                          currentItem.fieldSettings?.isCheckboxGroup &&
+                          currentItem.list?.some((item) => item != null)) ||
+                          control.form.dependencies?.some(
+                            (dependency) =>
+                              dependency?.parentProp === currentItem.id,
+                          ))
+                      ) {
+                        setPendingPopulateFieldId(currentItem.id)
+                        return
+                      }
+                      setShouldPopulate(event.target.checked)
                     }}
                   />
                   {supportsReadonlyPopulation(fieldType) &&
@@ -256,6 +286,68 @@ export const FieldContent = ({
             </SettingsAccordion>
           )}
         </Stack>
+        <ModalBase
+          baseId={`clear-populate-dependencies-${currentItem.id}`}
+          isVisible={
+            pendingPopulateFieldId === currentItem.id &&
+            !currentItem.fieldSettings?.shouldPopulate
+          }
+          onVisibilityChange={(visible) => {
+            if (!visible) setPendingPopulateFieldId(undefined)
+          }}
+          modalLabel={formatMessage(m.areYouSure)}
+          removeOnClose
+        >
+          {({ closeModal }: { closeModal: () => void }) => (
+            <Box
+              background="white"
+              borderRadius="large"
+              padding={[3, 6]}
+              style={{
+                maxWidth: 480,
+                margin: '80px auto',
+                boxShadow: '0px 4px 70px rgba(0, 97, 255, 0.1)',
+              }}
+            >
+              <Text variant="h3" marginBottom={2}>
+                {formatMessage(m.areYouSure)}
+              </Text>
+              <Text marginBottom={4}>
+                {formatMessage(
+                  fieldType === FieldTypesEnum.CHECKBOX &&
+                    currentItem.fieldSettings?.isCheckboxGroup &&
+                    currentItem.list?.some((item) => item != null)
+                    ? m.clearCheckboxListPopulationConfirm
+                    : m.clearPopulationDependenciesConfirm,
+                )}
+              </Text>
+              <Box display="flex" justifyContent="spaceBetween">
+                <Button variant="ghost" onClick={closeModal}>
+                  {formatMessage(m.cancel)}
+                </Button>
+                <Button
+                  disabled={
+                    control.isReadOnly || !populationEnabled || !hasService
+                  }
+                  onClick={() => {
+                    if (
+                      !control.isReadOnly &&
+                      populationEnabled &&
+                      hasService &&
+                      pendingPopulateFieldId === currentItem.id &&
+                      !currentItem.fieldSettings?.shouldPopulate
+                    ) {
+                      setShouldPopulate(true)
+                    }
+                    closeModal()
+                  }}
+                >
+                  {formatMessage(m.confirm)}
+                </Button>
+              </Box>
+            </Box>
+          )}
+        </ModalBase>
       </Stack>
     )
   }

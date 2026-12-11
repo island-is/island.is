@@ -117,12 +117,15 @@ export function hasNumberValue(
 
 export function supportsPopulation(field: {
   fieldType?: string | null
-  fieldSettings?: { assetType?: string | null } | null
+  fieldSettings?: {
+    assetType?: string | null
+    isCheckboxGroup?: boolean | null
+  } | null
 }): boolean {
   switch (field.fieldType) {
+    case FieldTypesEnum.CHECKBOX:
     case FieldTypesEnum.FILE:
     case FieldTypesEnum.NATIONAL_ID:
-    case FieldTypesEnum.CHECKBOX:
     case FieldTypesEnum.MESSAGE:
     case FieldTypesEnum.TEXTBOX:
     case FieldTypesEnum.ISK_NUMBERBOX:

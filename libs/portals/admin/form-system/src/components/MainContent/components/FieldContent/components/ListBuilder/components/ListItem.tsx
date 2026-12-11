@@ -43,11 +43,13 @@ export const ListItem = ({
     setFocus,
     focus,
     setSelectStatus,
+    formUpdate,
     getTranslation,
   } = useContext(ControlContext)
   const { activeItem, isReadOnly } = control
   const currentItem = activeItem.data as FormSystemField
   const isRadio = currentItem.fieldType === FieldTypesEnum.RADIO_BUTTONS
+  const isCheckboxGroup = currentItem.fieldSettings?.isCheckboxGroup === true
 
   const { setNodeRef, attributes, listeners, isDragging } = useSortable({
     id: listItem.id ?? '',
@@ -143,20 +145,22 @@ export const ListItem = ({
               })
             }}
           />
-          <ToggleSwitchCheckbox
-            label={formatMessage(m.selected)}
-            checked={listItem.isSelected ?? false}
-            disabled={isReadOnly}
-            onChange={(e) => {
-              toggleSelected(listItem.id ?? '', e)
-              controlDispatch({
-                type: 'SET_LIST_ITEM_SELECTED',
-                payload: {
-                  id: listItem.id ?? '',
-                },
-              })
-            }}
-          />
+          {currentItem.fieldType !== FieldTypesEnum.CHECKBOX && (
+            <ToggleSwitchCheckbox
+              label={formatMessage(m.selected)}
+              checked={listItem.isSelected ?? false}
+              disabled={isReadOnly}
+              onChange={(e) => {
+                toggleSelected(listItem.id ?? '', e)
+                controlDispatch({
+                  type: 'SET_LIST_ITEM_SELECTED',
+                  payload: {
+                    id: listItem.id ?? '',
+                  },
+                })
+              }}
+            />
+          )}
         </Box>
         <Box display="flex" flexDirection="row" alignItems="center">
           <Box marginRight={2}>
@@ -175,6 +179,23 @@ export const ListItem = ({
                   id: listItem.id ?? '',
                 },
               })
+              if (isCheckboxGroup) {
+                controlDispatch({
+                  type: 'REMOVE_DEPENDENCIES',
+                  payload: {
+                    activeId: listItem.id ?? '',
+                    update: formUpdate,
+                  },
+                })
+                setConnecting((prev) => prev.filter((_, i) => i !== index))
+                if (connecting) {
+                  setSelectStatus(NavbarSelectStatus.ON_WITHOUT_SELECT)
+                  controlDispatch({
+                    type: 'SET_ACTIVE_LIST_ITEM',
+                    payload: { listItem: null },
+                  })
+                }
+              }
               deleteListItem({
                 variables: {
                   input: {
@@ -253,7 +274,7 @@ export const ListItem = ({
         </Column>
       </Row>
 
-      {isRadio &&
+      {(isRadio || isCheckboxGroup) &&
         (['tooltip', 'subLabel'] as const).map((property) => (
           <Row key={property} marginTop={2}>
             <Column span="5/10">
