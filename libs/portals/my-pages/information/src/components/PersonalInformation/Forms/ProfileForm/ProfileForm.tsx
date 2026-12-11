@@ -36,6 +36,10 @@ import { ProfileEmailForm } from '../../../emails/ProfileEmailForm/ProfileEmailF
 import { DropModal } from './components/DropModal'
 import { InputSection } from './components/InputSection'
 import { BankInfoForm } from './components/Inputs/BankInfoForm'
+import {
+  RegisteredDevice,
+  useShowRegisteredDevice,
+} from '../../RegisteredDevice/RegisteredDevice'
 import { InputPhone } from './components/Inputs/Phone'
 import { WithLinkWrapper } from './components/Inputs/WithLinkWrapper'
 import { OnboardingIntro } from './components/Intro'
@@ -61,6 +65,8 @@ interface ProfileFormProps {
   setFormLoading?: (isLoading: boolean) => void
   /** When true, adds extra spacing above the legacy email block (used in onboarding modal). */
   isOnboardingModal?: boolean
+  /** Shows the device that opens the app, on the settings page only. */
+  showRegisteredDevice?: boolean
 }
 
 export const ProfileForm = ({
@@ -72,6 +78,7 @@ export const ProfileForm = ({
   showIntroTitle,
   showIntroText = true,
   isOnboardingModal = false,
+  showRegisteredDevice: showRegisteredDeviceProp = false,
 }: ProfileFormProps) => {
   useNamespaces('sp.settings')
   const { formatMessage } = useLocale()
@@ -93,6 +100,9 @@ export const ProfileForm = ({
     useDelegationTypeFeatureFlag()
 
   const isCompanyUser = isCompany(userInfo)
+  const canShowRegisteredDevice = useShowRegisteredDevice()
+  const showRegisteredDevice =
+    showRegisteredDeviceProp && canShowRegisteredDevice
   const featureFlagClient = useFeatureFlagClient()
   const [allowCompanyUserProfileEmails, setAllowCompanyUserProfileEmails] =
     useState(false)
@@ -388,7 +398,10 @@ export const ProfileForm = ({
                 title={formatMessage(m.bankAccountInfo)}
                 text={formatMessage(msg.editBankInfoText)}
                 loading={userLoading}
-                divider={isDelegationTypeEnabled && isCompanyUser}
+                divider={
+                  (isDelegationTypeEnabled && isCompanyUser) ||
+                  showRegisteredDevice
+                }
               >
                 {!userLoading && !userProfile?.bankInfoError && (
                   <BankInfoForm
@@ -399,6 +412,7 @@ export const ProfileForm = ({
                   <Problem size="small" />
                 )}
               </InputSection>
+              {showRegisteredDevice && <RegisteredDevice />}
               {isDelegationTypeEnabled && isCompanyUser && (
                 <Box paddingTop={4}>
                   {paperMailLoading ? (

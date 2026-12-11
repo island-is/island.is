@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/sequelize'
 import { DatabaseError, Op, UniqueConstraintError } from 'sequelize'
 
 import { DeviceRegistration } from './device-registration.model'
+import { AppLoginDto } from './dto/app-login.dto'
 import {
   DeviceRegistrationDto,
   SaveDeviceRegistrationDto,
@@ -10,6 +11,8 @@ import {
 } from './dto/device-registration.dto'
 
 const SAVE_ATTEMPTS = 3
+// IAS's RegistrationIdleLifetimeInDays: an app login unused this long is logged out.
+const IDLE_LIFETIME_IN_DAYS = 90
 const DEADLOCK_DETECTED = '40P01'
 
 const isConflict = (error: unknown): boolean =>
@@ -23,6 +26,35 @@ export class DeviceRegistrationsService {
     @InjectModel(DeviceRegistration)
     private readonly deviceRegistrationModel: typeof DeviceRegistration,
   ) {}
+
+  async findAllForUser(nationalId: string): Promise<AppLoginDto[]> {
+    const registrations = await this.deviceRegistrationModel.findAll({
+      where: {
+        nationalId,
+        lastUsed: {
+          [Op.gte]: new Date(
+            Date.now() - IDLE_LIFETIME_IN_DAYS * 24 * 60 * 60 * 1000,
+          ),
+        },
+      },
+      order: [['lastUsed', 'DESC']],
+    })
+
+    return registrations.map((r) => ({
+      id: r.id,
+      deviceName: r.deviceName ?? null,
+      created: r.created,
+    }))
+  }
+
+  /** Removes one of the person's own app logins. False when they have none with this id. */
+  async deleteForUser(nationalId: string, id: string): Promise<boolean> {
+    const deleted = await this.deviceRegistrationModel.destroy({
+      where: { id, nationalId },
+    })
+
+    return deleted > 0
+  }
 
   async findByInstallKey(
     clientId: string,
@@ -83,9 +115,19 @@ export class DeviceRegistrationsService {
           lock: transaction.LOCK.UPDATE,
         })
 
-        const registration = existing
-          ? await existing.update(values, { transaction })
-          : await this.deviceRegistrationModel.create(values, { transaction })
+        // Another install gets a new id, so removing the old one by a stale id can't remove it.
+        if (
+          existing &&
+          existing.installKeyThumbprint !== input.installKeyThumbprint
+        ) {
+          await existing.destroy({ transaction })
+        }
+
+        const registration =
+          existing &&
+          existing.installKeyThumbprint === input.installKeyThumbprint
+            ? await existing.update(values, { transaction })
+            : await this.deviceRegistrationModel.create(values, { transaction })
 
         return registration.toDto()
       },
@@ -95,8 +137,8 @@ export class DeviceRegistrationsService {
   /**
    * Updates last use and, when given, the biometric key (null clears it), only
    * while the registration still has the install key the caller read. False when
-   * a login on another install replaced it, or it was removed, so a stale write
-   * can't bring it back. Leaving the biometric fields out leaves the key alone.
+   * it was removed or replaced by a login on another install (a new id), so a
+   * stale write can't bring it back. Leaving the biometric fields out leaves the key alone.
    */
   async update(
     id: string,
@@ -118,8 +160,8 @@ export class DeviceRegistrationsService {
   }
 
   /**
-   * Only while the registration still has the install key the caller read: a
-   * login on another install reuses the row, and a stale delete must not remove it.
+   * Only while the registration still has the install key the caller read, so a
+   * delete racing a login on the same install can't remove the newer login.
    */
   async delete(id: string, installKeyThumbprint?: string): Promise<void> {
     await this.deviceRegistrationModel.destroy({
