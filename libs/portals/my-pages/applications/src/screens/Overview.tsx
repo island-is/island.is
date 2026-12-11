@@ -34,8 +34,6 @@ import { ApplicationGroup } from '../components/ApplicationGroup'
 import { Application, ApplicationCard } from '@island.is/application/types'
 import { Problem } from '@island.is/react-spa/shared'
 
-// COMMENT TO TRIGGER FEATURE DEPLOY. REMOVE
-
 const defaultInstitution: InstitutionOption = {
   label: '',
   value: '',
