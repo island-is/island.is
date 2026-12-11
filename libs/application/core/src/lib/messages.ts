@@ -262,6 +262,12 @@ export const coreMessages = defineMessages({
     description:
       'Text indicating we are waiting for confirmation from 3rd party payment gateway',
   },
+  paymentSubmittingIndicator: {
+    id: 'application.system:core.payment.submittingIndicator',
+    defaultMessage: 'Umsóknin þín er í vinnslu',
+    description:
+      'Text indicating the payment is confirmed and the application is being processed',
+  },
   deleteFieldText: {
     id: 'application.system:core.delete.field.text',
     defaultMessage: 'Eyða færslu',
