@@ -1,6 +1,11 @@
+import type {
+  BenefitsBreakdownDto,
+  GenderBenefitsDto,
+} from '@island.is/clients/directorate-of-equality'
 import type { ReportEmployeeDto } from './types'
 import {
   buildPayComponentsBreakdown,
+  fromBenefitsBreakdown,
   hasNoPayComponents,
 } from './payComponents'
 
@@ -83,5 +88,53 @@ describe('buildPayComponentsBreakdown', () => {
       ),
     ).toBe(true)
     expect(hasNoPayComponents(buildPayComponentsBreakdown([]))).toBe(false)
+  })
+})
+
+describe('fromBenefitsBreakdown', () => {
+  const group = (averageTotal: number, count: number): GenderBenefitsDto => ({
+    averageBonusSalary: averageTotal / 2,
+    averageAdditionalSalary: averageTotal / 2,
+    averageTotal,
+    medianBonusSalary: 0,
+    medianAdditionalSalary: 0,
+    medianTotal: 0,
+    count,
+  })
+  const breakdown: BenefitsBreakdownDto = {
+    male: group(100, 2),
+    female: group(80, 2),
+    neutral: group(60, 1),
+    overall: group(84, 5),
+    overallWithoutNeutral: group(90, 4),
+    bonusWageGapPercent: 20,
+    additionalWageGapPercent: 20,
+    totalWageGapPercent: 20,
+  }
+
+  it('leaves kynsegin out of "Karlar og konur", Samtals included', () => {
+    const result = fromBenefitsBreakdown(breakdown, false)
+
+    expect(result.neutral).toBeNull()
+    expect(result.overall.count).toBe(4)
+    expect(result.totalWageGapPercent).toBe(20)
+  })
+
+  it('adds the kynsegin group and the full Samtals in "Með kynsegin"', () => {
+    const result = fromBenefitsBreakdown(breakdown, true)
+
+    expect(result.neutral?.count).toBe(1)
+    expect(result.overall.count).toBe(5)
+    // The gaps stay men vs women in both views.
+    expect(result.totalWageGapPercent).toBe(20)
+  })
+
+  it('uses overall when there are no kynsegin', () => {
+    const result = fromBenefitsBreakdown(
+      { ...breakdown, neutral: null, overallWithoutNeutral: null },
+      false,
+    )
+
+    expect(result.overall.count).toBe(5)
   })
 })
