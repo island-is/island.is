@@ -6,7 +6,12 @@ import { coreErrorMessages, getValueViaPath } from '@island.is/application/core'
 import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 
-import { StudentAssessment, DrivingLicense, HasQualitySignature } from './types'
+import {
+  StudentAssessment,
+  DrivingLicense,
+  HasQualitySignature,
+  CanApplyForRenewal65,
+} from './types'
 import {
   DrivingLicenseBookService,
   Organization as DrivingLicenseBookSchool,
@@ -191,15 +196,83 @@ export class DrivingLicenseProviderService extends BaseTemplateApiService {
       )
     }
 
+    const categoryNames = params?.withCategoryNames
+      ? await this.getCategoryNames()
+      : null
+
     return {
       currentLicense: categoryB ? categoryB.nr || categoryB.name : null,
       remarks: drivingLicense?.remarks ?? [],
-      categories: drivingLicense?.categories,
+      categories: categoryNames
+        ? drivingLicense?.categories?.map((category) => {
+            const name = categoryNames.get(category.nr?.toUpperCase() ?? '')
+            return name ? { ...category, description: name } : category
+          })
+        : drivingLicense?.categories,
       id: drivingLicense?.id,
       birthCountry: drivingLicense?.birthCountry,
       issued: drivingLicense?.issued,
       expires: drivingLicense?.expires,
       publishPlaceName: drivingLicense?.publishPlaceName,
+    }
+  }
+
+  // Best effort: display text only, so a failed lookup returns null.
+  private async getCategoryNames(): Promise<Map<string, string> | null> {
+    try {
+      const names = await this.drivingLicenseService.getCategoryNames()
+      return new Map(
+        names.flatMap(({ nr, heiti }) =>
+          nr && heiti ? [[nr.toUpperCase(), heiti] as const] : [],
+        ),
+      )
+    } catch (e) {
+      this.logger.warn('Failed to resolve RLS category names', { error: e })
+      return null
+    }
+  }
+
+  async canApplyForRenewal65({
+    auth,
+    application,
+  }: TemplateApiModuleActionProps): Promise<CanApplyForRenewal65> {
+    // The license is faked, so RLS has nothing to check.
+    if (getFakeData(application.answers)) {
+      return { result: true, errorCode: null, messageIs: null, messageEn: null }
+    }
+
+    const { result, errorCode } =
+      await this.drivingLicenseService.getCanApplyForRenewal65({ auth })
+    if (result || !errorCode) {
+      return {
+        result,
+        errorCode: errorCode ?? null,
+        messageIs: null,
+        messageEn: null,
+      }
+    }
+
+    const description = await this.describeErrorCode(errorCode)
+    return {
+      result,
+      errorCode,
+      messageIs: description?.descriptionIs ?? null,
+      messageEn: description?.descriptionEn ?? null,
+    }
+  }
+
+  // Best effort: display text only, so it must not fail the data step.
+  private async describeErrorCode(code: string) {
+    try {
+      const descriptions =
+        await this.drivingLicenseService.getErrorCodeDescriptions()
+      return descriptions.find((d) => d.code === code) ?? null
+    } catch (e) {
+      this.logger.warn('Failed to resolve RLS error code description', {
+        code,
+        error: e,
+      })
+      return null
     }
   }
 

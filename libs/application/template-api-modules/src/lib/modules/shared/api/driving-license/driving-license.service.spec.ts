@@ -314,4 +314,109 @@ describe('DrivingLicenseProviderService — fakeData photo modes', () => {
       })
     })
   })
+
+  describe('canApplyForRenewal65', () => {
+    it('passes without asking RLS while fake data is on', async () => {
+      drivingLicenseService.getCanApplyForRenewal65 = jest.fn()
+      const result = await service.canApplyForRenewal65(
+        buildProps({ useFakeData: YES }),
+      )
+      expect(result).toEqual({
+        result: true,
+        errorCode: null,
+        messageIs: null,
+        messageEn: null,
+      })
+      expect(
+        drivingLicenseService.getCanApplyForRenewal65,
+      ).not.toHaveBeenCalled()
+    })
+
+    it('returns RLS description of a refusal', async () => {
+      drivingLicenseService.getCanApplyForRenewal65 = jest.fn(async () => ({
+        result: false,
+        errorCode: 'HAS_POINTS',
+      }))
+      drivingLicenseService.getErrorCodeDescriptions = jest.fn(async () => [
+        {
+          code: 'HAS_POINTS',
+          descriptionIs: 'Of margir punktar',
+          descriptionEn: 'Too many points',
+        },
+      ])
+      expect(await service.canApplyForRenewal65(buildProps())).toEqual({
+        result: false,
+        errorCode: 'HAS_POINTS',
+        messageIs: 'Of margir punktar',
+        messageEn: 'Too many points',
+      })
+    })
+
+    it('still answers when the description lookup fails', async () => {
+      drivingLicenseService.getCanApplyForRenewal65 = jest.fn(async () => ({
+        result: false,
+        errorCode: 'HAS_POINTS',
+      }))
+      drivingLicenseService.getErrorCodeDescriptions = jest.fn(async () => {
+        throw new Error('down')
+      })
+      expect(await service.canApplyForRenewal65(buildProps())).toEqual({
+        result: false,
+        errorCode: 'HAS_POINTS',
+        messageIs: null,
+        messageEn: null,
+      })
+      expect(logger.warn).toHaveBeenCalled()
+    })
+  })
+
+  describe('currentLicense withCategoryNames', () => {
+    const license = {
+      id: 1,
+      categories: [
+        { nr: 'B', name: 'B' },
+        { nr: 'c', name: 'C' },
+        { nr: 'X', name: 'X' },
+      ],
+    }
+    const props = (withCategoryNames?: boolean) => ({
+      ...buildProps(),
+      params: { useLegacyVersion: true, withCategoryNames },
+    })
+
+    beforeEach(() => {
+      drivingLicenseService.legacyGetCurrentLicense = jest.fn(
+        async () => license,
+      )
+    })
+
+    it('adds RLS names to the categories it knows', async () => {
+      drivingLicenseService.getCategoryNames = jest.fn(async () => [
+        { nr: 'B', heiti: 'Fólksbifreið' },
+        { nr: 'C', heiti: 'Vörubifreið' },
+      ])
+      const result = await service.currentLicense(props(true))
+      expect(result.categories).toEqual([
+        { nr: 'B', name: 'B', description: 'Fólksbifreið' },
+        { nr: 'c', name: 'C', description: 'Vörubifreið' },
+        { nr: 'X', name: 'X' },
+      ])
+    })
+
+    it('does not look names up unless asked', async () => {
+      drivingLicenseService.getCategoryNames = jest.fn()
+      const result = await service.currentLicense(props())
+      expect(result.categories).toEqual(license.categories)
+      expect(drivingLicenseService.getCategoryNames).not.toHaveBeenCalled()
+    })
+
+    it('keeps the categories when the lookup fails', async () => {
+      drivingLicenseService.getCategoryNames = jest.fn(async () => {
+        throw new Error('down')
+      })
+      const result = await service.currentLicense(props(true))
+      expect(result.categories).toEqual(license.categories)
+      expect(logger.warn).toHaveBeenCalled()
+    })
+  })
 })

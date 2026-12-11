@@ -29,6 +29,10 @@ const templates: Record<ApplicationTypes, () => Promise<unknown>> = {
     ),
   [ApplicationTypes.DRIVING_LICENSE]: () =>
     import('@island.is/application/templates/driving-license'),
+  [ApplicationTypes.DRIVING_LICENSE_RENEWAL_65]: () =>
+    import(
+      '@island.is/application/templates/district-commissioners/driving-license-renewal-65'
+    ),
   [ApplicationTypes.DISTRICT_COMMISSIONER_DRIVING_LICENSE]: () =>
     import(
       '@island.is/application/templates/district-commissioners/driving-license'

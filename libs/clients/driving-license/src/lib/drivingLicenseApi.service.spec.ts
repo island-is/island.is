@@ -174,9 +174,22 @@ describe('DrivingLicenseDuplicateService', () => {
       // The v6 apply-for endpoint returns the review guid; capture it so a
       // tester can deny the created application.
       expect(result.applicationGuid).toBe('renewal65-guid-0001')
-      // Required by v6. Sent empty: the 65+ flow asks no health questions, so
-      // there are no answers to forward.
+      // Required by v6: empty when no answers are given.
       expect(lastV6Renewal65Request.body?.healthDeclaration).toEqual({})
+    })
+
+    it('forwards the health declaration answers when given', async () => {
+      const healthDeclaration = { hasDiabetes: true, hasEpilepsy: false }
+      await service.postApplyForRenewal65({
+        auth: mockAuth(MOCK_TOKEN.STUDENT),
+        districtId: 37,
+        phoneNumber: '5551234',
+        email: 'test@example.is',
+        healthDeclaration,
+      })
+      expect(lastV6Renewal65Request.body?.healthDeclaration).toEqual(
+        healthDeclaration,
+      )
     })
 
     it('resolves with a null guid — never throws — when RLS omits applicationGuid', async () => {

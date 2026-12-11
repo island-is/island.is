@@ -3,6 +3,13 @@ import { YesOrNo } from '@island.is/application/core'
 export type HasQualityPhoto = {
   hasQualityPhoto: boolean
 }
+export type CanApplyForRenewal65 = {
+  result: boolean
+  errorCode: string | null
+  // RLS's description of `errorCode`, when it has one.
+  messageIs: string | null
+  messageEn: string | null
+}
 export type HasQualitySignature = {
   hasQualitySignature: boolean
 }
@@ -35,6 +42,8 @@ export type DrivingLicenseCategory = {
   validToText?: string | null
   validToCode?: number | null
   nr?: string | null
+  // RLS's name for the category, when the action is asked for it.
+  description?: string | null
 }
 
 export interface Remark {
