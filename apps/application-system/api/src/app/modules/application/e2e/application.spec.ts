@@ -18,6 +18,10 @@ import * as uuid from 'uuidv4'
 import jwt from 'jsonwebtoken'
 import { coreHistoryMessages } from '@island.is/application/core'
 import { sharedModuleConfig } from '@island.is/application/template-api-modules'
+import { Application } from '@island.is/application/api/core'
+import { ProblemType } from '@island.is/shared/problem'
+import { getModelToken } from '@nestjs/sequelize'
+import { ApplicationActionService } from '../application-action.service'
 
 let app: INestApplication
 
@@ -1034,6 +1038,118 @@ describe('Application system API', () => {
         token,
       })
       .expect(200)
+  })
+
+  it('PUT applications/:id/submit refuses a second request while a transition is running', async () => {
+    const creationResponse = await server
+      .post('/applications')
+      .send({ typeId: ApplicationTypes.EXAMPLE_COMMON_ACTIONS })
+      .expect(201)
+    const id = creationResponse.body.id
+
+    const changeStateSpy = jest
+      .spyOn(ApplicationActionService.prototype, 'changeState')
+      .mockImplementation(async (application) => {
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        return { hasChanged: false, hasError: false, application }
+      })
+
+    try {
+      const responses = await Promise.all([
+        server.put(`/applications/${id}/submit`).send({ event: 'SUBMIT' }),
+        server.put(`/applications/${id}/submit`).send({ event: 'SUBMIT' }),
+      ])
+
+      expect(responses.map((response) => response.status).sort()).toEqual([
+        200, 409,
+      ])
+      expect(changeStateSpy).toHaveBeenCalledTimes(1)
+      const refused = responses.find((response) => response.status === 409)
+      expect(refused?.body.type).toBe(ProblemType.TRANSITION_IN_PROGRESS)
+    } finally {
+      changeStateSpy.mockRestore()
+    }
+  })
+
+  it('PUT applications/:id/submit takes over a claim older than the ttl and releases its own', async () => {
+    const creationResponse = await server
+      .post('/applications')
+      .send({ typeId: ApplicationTypes.EXAMPLE_COMMON_ACTIONS })
+      .expect(201)
+    const id = creationResponse.body.id
+
+    const changeStateSpy = jest
+      .spyOn(ApplicationActionService.prototype, 'changeState')
+      .mockImplementation(async (application) => ({
+        hasChanged: false,
+        hasError: false,
+        application,
+      }))
+
+    try {
+      const model = app.get(getModelToken(Application))
+      const claimStartedAgo = (ageMs: number) =>
+        model.update(
+          { transitionStartedAt: new Date(Date.now() - ageMs) },
+          { where: { id }, silent: true },
+        )
+
+      await claimStartedAgo(60 * 1000)
+      const refused = await server
+        .put(`/applications/${id}/submit`)
+        .send({ event: 'SUBMIT' })
+        .expect(409)
+      expect(refused.body.type).toBe(ProblemType.TRANSITION_IN_PROGRESS)
+      expect(changeStateSpy).not.toHaveBeenCalled()
+
+      await claimStartedAgo(10 * 60 * 1000)
+      await server
+        .put(`/applications/${id}/submit`)
+        .send({ event: 'SUBMIT' })
+        .expect(200)
+      expect(changeStateSpy).toHaveBeenCalledTimes(1)
+
+      const stored = await model.findByPk(id)
+      expect(stored?.transitionStartedAt).toBeNull()
+    } finally {
+      changeStateSpy.mockRestore()
+    }
+  })
+
+  it('PUT applications/:id/submit releases the claim when the transition throws', async () => {
+    const creationResponse = await server
+      .post('/applications')
+      .send({ typeId: ApplicationTypes.EXAMPLE_COMMON_ACTIONS })
+      .expect(201)
+    const id = creationResponse.body.id
+
+    const changeStateSpy = jest
+      .spyOn(ApplicationActionService.prototype, 'changeState')
+      .mockImplementation(async (application) => ({
+        hasChanged: false,
+        hasError: false,
+        application,
+      }))
+      .mockRejectedValueOnce(new Error('transition failed'))
+
+    try {
+      await server
+        .put(`/applications/${id}/submit`)
+        .send({ event: 'SUBMIT' })
+        .expect(500)
+
+      const model = app.get(getModelToken(Application))
+      const stored = await model.findByPk(id)
+      expect(stored?.transitionStartedAt).toBeNull()
+
+      await server
+        .put(`/applications/${id}/submit`)
+        .send({ event: 'SUBMIT' })
+        .expect(200)
+      expect(changeStateSpy).toHaveBeenCalledTimes(2)
+    } finally {
+      changeStateSpy.mockRestore()
+    }
   })
 
   // TODO: Validate that an application that is in a state that should be pruned

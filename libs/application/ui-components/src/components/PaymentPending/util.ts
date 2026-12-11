@@ -3,7 +3,14 @@ import {
   getErrorReasonIfPresent,
   isProviderErrorReason,
 } from '@island.is/application/core'
-import { findProblemInApolloError } from '@island.is/shared/problem'
+import {
+  findProblemInApolloError,
+  ProblemType,
+} from '@island.is/shared/problem'
+
+export const isTransitionInProgress = (error: ApolloError | undefined) =>
+  findProblemInApolloError(error, [ProblemType.TRANSITION_IN_PROGRESS]) !==
+  undefined
 
 // When a post-payment submit fails, return the structured provider error reason
 // (title + summary) to surface to the applicant, or null when there is nothing

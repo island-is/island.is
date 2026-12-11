@@ -551,71 +551,78 @@ export class ApplicationController {
       return existingApplication
     }
 
-    if (decodedToken.nonce) {
-      if (!existingApplication.assignNonces.includes(decodedToken.nonce)) {
-        throw new NotFoundException('Token no longer usable.')
-      }
+    return this.applicationActionService.withTransitionClaim(
+      existingApplication,
+      async () => {
+        if (decodedToken.nonce) {
+          if (!existingApplication.assignNonces.includes(decodedToken.nonce)) {
+            throw new NotFoundException('Token no longer usable.')
+          }
 
-      await this.applicationService.removeNonce(
-        existingApplication,
-        decodedToken.nonce,
-      )
-    } else if (new Date((decodedToken.iat + 3628800) * 1000) < new Date()) {
-      //supporting legacy tokens but reducing the validity to 6 weeks from issue date
-      throw new BadRequestException('Token has expired.')
-    }
+          await this.applicationService.removeNonce(
+            existingApplication,
+            decodedToken.nonce,
+          )
+        } else if (new Date((decodedToken.iat + 3628800) * 1000) < new Date()) {
+          //supporting legacy tokens but reducing the validity to 6 weeks from issue date
+          throw new BadRequestException('Token has expired.')
+        }
 
-    if (existingApplication.state !== decodedToken.state) {
-      throw new NotFoundException('Application no longer in assignable state')
-    }
+        if (existingApplication.state !== decodedToken.state) {
+          throw new NotFoundException(
+            'Application no longer in assignable state',
+          )
+        }
 
-    const templateId = existingApplication.typeId as ApplicationTypes
-    const template = await getApplicationTemplateByTypeId(templateId)
+        const templateId = existingApplication.typeId as ApplicationTypes
+        const template = await getApplicationTemplateByTypeId(templateId)
 
-    // TODO
-    if (template === null) {
-      throw new BadRequestException(
-        `No application template exists for type: ${existingApplication.typeId}`,
-      )
-    }
+        // TODO
+        if (template === null) {
+          throw new BadRequestException(
+            `No application template exists for type: ${existingApplication.typeId}`,
+          )
+        }
 
-    await this.validationService.validateThatTemplateIsReady(template, user)
+        await this.validationService.validateThatTemplateIsReady(template, user)
 
-    const assignees = [user.nationalId]
+        const assignees = [user.nationalId]
 
-    const mergedApplication: BaseApplication = {
-      ...(existingApplication.toJSON() as BaseApplication),
-      assignees,
-    }
+        const mergedApplication: BaseApplication = {
+          ...(existingApplication.toJSON() as BaseApplication),
+          assignees,
+        }
 
-    const {
-      hasChanged,
-      hasError,
-      error,
-      application: updatedApplication,
-    } = await this.applicationActionService.changeState(
-      mergedApplication,
-      template,
-      DefaultEvents.ASSIGN,
-      user,
-      locale,
+        const {
+          hasChanged,
+          hasError,
+          error,
+          application: updatedApplication,
+        } = await this.applicationActionService.changeState(
+          mergedApplication,
+          template,
+          DefaultEvents.ASSIGN,
+          user,
+          locale,
+        )
+
+        if (hasError) {
+          this.logger.error(
+            `Application (ID: ${existingApplication.id}) assignment finished with an error: ${error}`,
+          )
+          throw new BadRequestException(error)
+        }
+        this.logger.info(
+          `Application (ID: ${existingApplication.id}) assignment finished with no errors.`,
+        )
+
+        if (hasChanged) {
+          return updatedApplication
+        }
+
+        return existingApplication
+      },
     )
-
-    if (hasError) {
-      this.logger.error(
-        `Application (ID: ${existingApplication.id}) assignment finished with an error: ${error}`,
-      )
-      throw new BadRequestException(error)
-    }
-    this.logger.info(
-      `Application (ID: ${existingApplication.id}) assignment finished with no errors.`,
-    )
-
-    if (hasChanged) {
-      return updatedApplication
-    }
-
-    return existingApplication
   }
 
   @Scopes(ApplicationScope.write)
@@ -849,12 +856,16 @@ export class ApplicationController {
         hasError,
         error,
         application: updatedApplication,
-      } = await this.applicationActionService.changeState(
-        mergedApplication,
-        template,
-        updateApplicationStateDto.event,
-        user,
-        locale,
+      } = await this.applicationActionService.withTransitionClaim(
+        existingApplication,
+        () =>
+          this.applicationActionService.changeState(
+            mergedApplication,
+            template,
+            updateApplicationStateDto.event,
+            user,
+            locale,
+          ),
       )
 
       this.auditService.audit({
