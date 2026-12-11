@@ -10,5 +10,6 @@ export enum ProblemType {
   TEMPLATE_API_ERROR = 'https://docs.devland.is/reference/problems/template-api-error',
   ATTEMPT_FAILED = 'https://docs.devland.is/reference/problems/attempt-failed',
   BAD_SESSION = 'https://docs.devland.is/reference/problems/bad-session',
+  TRANSITION_IN_PROGRESS = 'https://docs.devland.is/reference/problems/transition-in-progress',
   GATEWAY_TIMEOUT = 'https://httpstatuses.org/504',
 }
