@@ -43,6 +43,8 @@ export enum Features {
   isFjarskiptastofaSelfAssessmentEnabled = 'isFjarskiptastofaSelfAssessmentEnabled',
   isConfirmJobOrIncomeEnabled = 'isConfirmJobOrIncomeEnabled',
   parentalLeaveV2 = 'isParentalLeaveV2Enabled',
+  overnightStaysRegistration = 'isOvernightStaysRegistrationEnabled',
+  documentProviderOnboarding = 'isDocumentProviderOnboardingEnabled',
   machineLicenseRenewal = 'isMachineLicenseRenewalEnabled',
 
   // Application System Delegations active
@@ -53,6 +55,7 @@ export enum Features {
   servicePortalConsentModule = 'isServicePortalConsentModuleEnabled',
   servicePortalSocialInsurancePageEnabled = 'isServicePortalSocialInsurancePageEnabled',
   servicePortalSocialInsuranceIncomePlanPageEnabled = 'isServicePortalSocialInsuranceIncomePlanPageEnabled',
+  servicePortalSocialInsurancePaymentPlanInProgress = 'isServicePortalSocialInsurancePaymentPlanInProgress',
   servicePortalHealthReferralsPageEnabled = 'isServicePortalReferralsPageEnabled',
   servicePortalHealthWaitlistsPageEnabled = 'isServicePortalHealthWaitlistsPageEnabled',
   servicePortalHealthMedicineLandlaeknirPageEnabled = 'isServicePortalHealthMedicineLandlaeknirPageEnabled',
@@ -65,6 +68,7 @@ export enum Features {
   isServicePortalTRPersonalTaxCreditPageEnabled = 'isServicePortalTRPersonalTaxCreditPageEnabled',
   servicePortalDocumentsActionsEnabled = 'isServicePortalDocumentsActionsEnabled',
   isServicePortalDocumentsV3PageEnabled = 'isServicePortalDocumentsV3PageEnabled',
+  isServicePortalEstatesEnabled = 'isServicePortalEstatesEnabled',
   isServicePortal2WayMailboxEnabled = 'isServicePortal2WayMailboxEnabled',
   servicePortalPoliceCasesPageEnabled = 'isServicePortalPoliceCasesPageEnabled',
   isServicePortalHealthQuestionnairesPageEnabled = 'isServicePortalHealthQuestionnairesPageEnabled',
@@ -72,6 +76,7 @@ export enum Features {
   isServicePortalUnemploymentBenefitsPageEnabled = 'isServicePortalUnemploymentBenefitsPageEnabled',
   isServicePortalActivationAllowancePageEnabled = 'isServicePortalActivationAllowancePageEnabled',
   isServicePortalEqualityPageEnabled = 'isServicePortalEqualityPageEnabled',
+  isServicePortalEqualityServiceProviderEnabled = 'isServicePortalEqualityServiceProviderEnabled',
   isServicePortalHealthOldPregnanciesPageEnabled = 'isServicePortalHealthOldPregnanciesPageEnabled',
 
   // Health Aid and Nutrition Renewal feature enabled
@@ -101,6 +106,9 @@ export enum Features {
 
   //Is vehicle bulk mileage graph enabled?
   isServicePortalVehicleBulkMileageSubdataPageEnabled = 'isServicePortalVehicleBulkMileageSubdataPageEnabled',
+
+  //Is vehicle mileage fee (kílómetragjald) tab enabled?
+  isServicePortalVehicleMileageFeePageEnabled = 'isServicePortalVehicleMileageFeePageEnabled',
 
   //Enable sailors page
   isServicePortalSailorsPageEnabled = 'isServicePortalSailorsPageEnabled',
@@ -146,6 +154,9 @@ export enum Features {
   // Disable new login restrictions
   disableNewDeviceLogins = 'disableNewDeviceLogins',
 
+  // App logins on My Pages
+  isMyPagesAppLoginsEnabled = 'isMyPagesAppLoginsEnabled',
+
   // Notifications
   isNotificationEmailWorkerEnabled = 'isnotificationemailworkerenabled',
   isServicePortalOnlyActionablePriorityNotificationsEnabled = 'isServicePortalOnlyActionablePriorityNotificationsEnabled',
@@ -155,6 +166,9 @@ export enum Features {
   isDelegationNotificationEnabled = 'isDelegationNotificationEnabled',
 
   isDelegationConfirmationEnabled = 'isDelegationConfirmationEnabled',
+
+  // Granting a pharmacy delegation needs an electronic ID step-up
+  isHealthMedicineDelegationStepUpEnabled = 'isHealthMedicineDelegationStepUpEnabled',
 
   shouldSendEmailNotificationsToDelegations = 'shouldSendEmailNotificationsToDelegations',
 
@@ -229,6 +243,8 @@ export enum Features {
   // Primary school key information (lykilupplýsingar). Its own switch, so key
   // info can be held back while the rest of the primary-school page is live.
   isServicePortalPrimarySchoolKeyInfoEnabled = 'isServicePortalPrimarySchoolKeyInfoEnabled',
+  // Education overview (Mín menntun) at /menntun/yfirlit
+  isServicePortalEducationOverviewPageEnabled = 'isServicePortalEducationOverviewPageEnabled',
   // Primary school PDF viewer modal
   isServicePortalPrimarySchoolPdfViewerEnabled = 'isServicePortalPrimarySchoolPdfViewerEnabled',
   // Switches between current and new primary-school PDF implementations in download-service
@@ -241,7 +257,6 @@ export enum Features {
   isNewCarRecyclingBackendEnabled = 'isNewCarRecyclingBackendEnabled',
   // Housing Benefits
   isHousingBenefitsEnabled = 'isHousingBenefitsApplicationEnabled',
-  isDriversDeprivationsEnabled = 'isDriversDeprivationsEnabled',
 
   organizationFooterComesFromOrganizationPage = 'organizationFooterComesFromOrganizationPage',
 

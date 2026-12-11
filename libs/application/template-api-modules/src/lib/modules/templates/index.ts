@@ -2,6 +2,8 @@ import { MachineLicenseRenewalModule } from './aosh/machine-license-renewal/mach
 import { MachineLicenseRenewalService } from './aosh/machine-license-renewal/machine-license-renewal.service'
 import { FjarskiptastofaSelfAssessmentModule } from './fjarskiptastofa/self-assessment/self-assessment.module'
 import { FjarskiptastofaSelfAssessmentService } from './fjarskiptastofa/self-assessment/self-assessment.service'
+import { OvernightStaysRegistrationModule } from './district-commissioner/overnight-stays-registration/overnight-stays-registration.module'
+import { OvernightStaysRegistrationService } from './district-commissioner/overnight-stays-registration/overnight-stays-registration.service'
 import { PayDebtsModule } from './pay-debts/pay-debts.module'
 import { PayDebtsService } from './pay-debts/pay-debts.service'
 import { ConfirmJobOrIncomeModule } from './vmst/confirm-job-or-income/confirm-job-or-income.module'
@@ -315,6 +317,7 @@ export const modules = [
   U2CertificateModule,
   MachineLicenseRenewalModule,
   FjarskiptastofaSelfAssessmentModule,
+  OvernightStaysRegistrationModule,
 ]
 
 export const services = [
@@ -422,4 +425,5 @@ export const services = [
   U2CertificateService,
   MachineLicenseRenewalService,
   FjarskiptastofaSelfAssessmentService,
+  OvernightStaysRegistrationService,
 ]

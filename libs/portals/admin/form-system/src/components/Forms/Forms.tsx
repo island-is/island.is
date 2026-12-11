@@ -1,17 +1,19 @@
-import { useMutation } from '@apollo/client'
-import { FormSystemForm } from '@island.is/api/schema'
+import { useLazyQuery, useMutation } from '@apollo/client'
 import { FormStatus } from '@island.is/form-system/enums'
-import { CREATE_FORM, IMPORT_FORM } from '@island.is/form-system/graphql'
+import {
+  CREATE_FORM,
+  FormListItem,
+  GET_FORM_STATUS_TOTALS,
+  IMPORT_FORM,
+} from '@island.is/form-system/graphql'
 import { m } from '@island.is/form-system/ui'
 import {
   Box,
   Button,
-  Checkbox,
-  Filter,
   FilterInput,
   GridRow,
   Icon,
-  Stack,
+  LoadingDots,
   Text,
   toast,
 } from '@island.is/island-ui/core'
@@ -21,6 +23,7 @@ import { useNavigate } from 'react-router-dom'
 import { FormsContext } from '../../context/FormsContext'
 import { FormSystemPaths } from '../../lib/paths'
 import { OrganizationSelect } from '../OrganizationSelect'
+import { StatusTag } from '../StatusTag/StatusTag'
 import * as tableStyles from '../tableHeader.css'
 import {
   SortColumn,
@@ -28,12 +31,15 @@ import {
   TableHeader,
 } from './components/Table/TableHeader'
 import { TableRow } from './components/Table/TableRow'
+import * as styles from './Forms.css'
 
-const defaultFormState = [
-  FormStatus.IN_DEVELOPMENT,
+const displayedStatuses = [
   FormStatus.PUBLISHED,
+  FormStatus.IN_DEVELOPMENT,
   FormStatus.PUBLISHED_BEING_CHANGED,
-]
+] as const
+
+type DisplayedStatus = typeof displayedStatuses[number]
 
 export const Forms = () => {
   const {
@@ -45,17 +51,14 @@ export const Forms = () => {
   } = useContext(FormsContext)
   const navigate = useNavigate()
   const { formatMessage } = useIntl()
-  const [filter, setFilter] = useState<{
-    name: string
-    formState: Array<string>
-  }>({
-    name: '',
-    formState: defaultFormState,
-  })
+  const [search, setSearch] = useState('')
+  const [loadStatusTotals, { data: totalsData, error: totalsError }] =
+    useLazyQuery(GET_FORM_STATUS_TOTALS, { fetchPolicy: 'no-cache' })
 
   const [sort, setSort] = useState<{
     column: SortColumn | null
     direction: SortDirection
+    statusFirst?: FormListItem['status']
   }>({
     column: null,
     direction: 'asc',
@@ -136,28 +139,6 @@ export const Forms = () => {
     }))
   }
 
-  const categories = [
-    {
-      id: 'formState',
-      label: 'Staða',
-      selected: filter.formState,
-      filters: [
-        {
-          value: FormStatus.IN_DEVELOPMENT,
-          label: 'Í vinnslu',
-        },
-        {
-          value: FormStatus.PUBLISHED,
-          label: 'Útgefin',
-        },
-        {
-          value: FormStatus.PUBLISHED_BEING_CHANGED,
-          label: 'Útgefin í vinnslu',
-        },
-      ],
-    },
-  ]
-
   const [formSystemCreateFormMutation] = useMutation(CREATE_FORM, {
     onCompleted: (newFormData) => {
       if (newFormData?.createFormSystemForm?.form) {
@@ -201,17 +182,56 @@ export const Forms = () => {
     }
   }, [])
 
-  const formFilter = (form: FormSystemForm) => {
-    const matchesStatus =
-      filter.formState.length === 0 || filter.formState.includes(form.status)
+  useEffect(() => {
+    if (isAdmin) {
+      void loadStatusTotals()
+    }
+  }, [isAdmin, forms, loadStatusTotals])
 
-    const matchesName =
-      filter.name.length === 0 ||
-      (form.name?.is &&
-        form.name.is.toLowerCase().includes(filter.name.toLowerCase()))
-
-    return matchesStatus && matchesName
+  const searchTerm = search.toLowerCase()
+  const totals = totalsData?.formSystemFormStatusTotals
+  const totalsByStatus = totals && {
+    [FormStatus.PUBLISHED]: totals.published,
+    [FormStatus.IN_DEVELOPMENT]: totals.inDevelopment,
+    [FormStatus.PUBLISHED_BEING_CHANGED]: totals.publishedBeingChanged,
   }
+
+  const renderStatusSummary = (
+    count: (status: DisplayedStatus) => number,
+    {
+      onStatusClick,
+      label,
+    }: { onStatusClick?: (status: DisplayedStatus) => void; label?: string },
+  ) => (
+    <Box
+      className={styles.statusSummary}
+      display="flex"
+      columnGap={2}
+      rowGap={1}
+      flexWrap="wrap"
+      alignItems="center"
+      justifyContent={label ? 'flexEnd' : undefined}
+    >
+      {label && <Text fontWeight="semiBold">{label}</Text>}
+      {displayedStatuses.map((status) => (
+        <Box
+          key={status}
+          className={styles.status[status]}
+          display="flex"
+          alignItems="center"
+          columnGap={1}
+        >
+          <StatusTag
+            status={status}
+            disabled={!onStatusClick}
+            active={onStatusClick && sort.statusFirst === status}
+            onClick={onStatusClick && (() => onStatusClick(status))}
+          />
+          <Text fontWeight="semiBold">{count(status)}</Text>
+        </Box>
+      ))}
+    </Box>
+  )
 
   return (
     <>
@@ -231,18 +251,61 @@ export const Forms = () => {
             marginRight={1}
             marginLeft={2}
             display="flex"
-            justifyContent="flexEnd"
+            flexDirection="column"
+            alignItems="flexEnd"
+            rowGap={2}
             width="full"
           >
-            <Box justifyContent="spaceBetween" display="flex" width="full">
+            <Box className={styles.totalsSlot}>
               <Box
-                display="flex"
-                flexDirection="row"
-                alignItems="center"
-                columnGap={4}
-              ></Box>
-              {isAdmin && <OrganizationSelect />}
+                className={
+                  !totalsByStatus || totalsError
+                    ? styles.hiddenTotals
+                    : undefined
+                }
+                aria-hidden={!totalsByStatus || Boolean(totalsError)}
+              >
+                {renderStatusSummary(
+                  (status) => totalsByStatus?.[status] ?? 0,
+                  {
+                    label: formatMessage({
+                      id: 'adminFormStatusTotalsLabel',
+                      defaultMessage: 'Allar stofnanir',
+                    }),
+                  },
+                )}
+              </Box>
+              {totalsError ? (
+                <Box
+                  className={styles.totalsOverlay}
+                  justifyContent="flexEnd"
+                  role="alert"
+                >
+                  <Text variant="small">
+                    {formatMessage({
+                      id: 'adminFormStatusTotalsError',
+                      defaultMessage:
+                        'Ekki tókst að sækja heildarfjölda eyðublaða.',
+                    })}
+                  </Text>
+                </Box>
+              ) : (
+                !totalsByStatus && (
+                  <Box
+                    className={styles.totalsOverlay}
+                    justifyContent="center"
+                    role="status"
+                    aria-label={formatMessage({
+                      id: 'adminFormStatusTotalsLoading',
+                      defaultMessage: 'Sæki heildarfjölda eyðublaða',
+                    })}
+                  >
+                    <LoadingDots />
+                  </Box>
+                )
+              )}
             </Box>
+            <OrganizationSelect />
           </Box>
         </GridRow>
       )}
@@ -269,8 +332,8 @@ export const Forms = () => {
         display="flex"
         width="full"
         marginBottom={2}
-        justifyContent="flexEnd"
-        alignItems="baseline"
+        justifyContent="spaceBetween"
+        alignItems="flexEnd"
       >
         <Box display={['none', 'none', 'flex']} columnGap={2}>
           <Box display="flex" style={{ minWidth: 144 }}>
@@ -285,64 +348,25 @@ export const Forms = () => {
           </Box>
           {importButton}
         </Box>
-        <Filter
-          labelClearAll="Hreinsa allar síur"
-          labelClear="Hreinsa síu"
-          labelOpen="Opna síu"
-          labelClose="Loka síu"
-          labelTitle="Sía API Vörulista"
-          labelResult="Sýna niðurstöður"
-          align="right"
-          onFilterClear={() =>
-            setFilter({
-              name: '',
-              formState: defaultFormState,
-            })
-          }
-          variant="popover"
-          filterInput={
-            <FilterInput
-              name="filter-input"
-              placeholder="Sía eftir leitarorði"
-              value={filter.name}
-              onChange={(value) => setFilter({ ...filter, name: value })}
-              button={{
-                label: 'Search',
-                onClick: () => undefined,
-              }}
-            />
-          }
-        >
-          <Box
-            paddingX={3}
-            paddingY={1}
-            borderRadius="large"
-            background="white"
-          >
-            <Stack space={2}>
-              <Text variant="h4">Staða</Text>
-              {categories[0].filters.map((category) => (
-                <Checkbox
-                  key={category.value}
-                  name={category.value}
-                  label={category.label}
-                  value={category.value}
-                  checked={filter.formState.includes(category.value)}
-                  onChange={(event) => {
-                    const value = event.target.value
-                    let newSelected = [...filter.formState]
-                    if (newSelected.includes(value)) {
-                      newSelected = newSelected.filter((item) => item !== value)
-                    } else {
-                      newSelected.push(value)
-                    }
-                    setFilter({ ...filter, formState: newSelected })
-                  }}
-                />
-              ))}
-            </Stack>
-          </Box>
-        </Filter>
+        <Box display="flex" flexDirection="column" rowGap={2}>
+          <FilterInput
+            name="filter-input"
+            placeholder="Sía eftir leitarorði"
+            value={search}
+            onChange={setSearch}
+          />
+          {renderStatusSummary(
+            (status) => forms.filter((form) => form.status === status).length,
+            {
+              onStatusClick: (status) =>
+                setSort({
+                  column: 'status',
+                  direction: 'asc',
+                  statusFirst: status,
+                }),
+            },
+          )}
+        </Box>
       </Box>
       <Box className={tableStyles.tableWrapper}>
         <TableHeader
@@ -352,7 +376,11 @@ export const Forms = () => {
         />
         {forms &&
           [...forms]
-            .filter((form) => formFilter(form))
+            .filter(
+              (form) =>
+                !searchTerm ||
+                form.name?.is?.toLowerCase().includes(searchTerm),
+            )
             .sort((a, b) => {
               const dir = sort.direction === 'asc' ? 1 : -1
               if (sort.column === 'name') {
@@ -366,6 +394,12 @@ export const Forms = () => {
                 )
               }
               if (sort.column === 'status') {
+                if (sort.statusFirst) {
+                  const priority =
+                    Number(b.status === sort.statusFirst) -
+                    Number(a.status === sort.statusFirst)
+                  if (priority !== 0) return priority
+                }
                 return dir * (a.status ?? '').localeCompare(b.status ?? '')
               }
               return 0
@@ -376,10 +410,8 @@ export const Forms = () => {
                 id={f?.id}
                 name={f?.name?.is ?? ''}
                 isHeader={false}
-                translated={f?.isTranslated ?? false}
                 isInaccessible={f?.isInaccessible ?? false}
                 slug={f?.slug ?? ''}
-                beenPublished={f?.beenPublished ?? false}
                 setFormsState={setForms}
                 status={f?.status}
                 lastModified={f?.modified}

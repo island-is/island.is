@@ -109,12 +109,23 @@ describe('DeviceRegistrationsController', () => {
         .send(registration({ installKeyThumbprint: 'install-2' }))
 
       // Assert
-      expect(second.body.id).toBe(first.body.id)
+      expect(second.body.id).not.toBe(first.body.id)
       expect(await model.count()).toBe(1)
       expect(
         (await server.get(`${path}/install-keys/install-1`).query({ clientId }))
           .status,
       ).toBe(404)
+    })
+
+    it('keeps the id of a login on the same install', async () => {
+      // Arrange
+      const first = await server.put(path).send(registration())
+
+      // Act
+      const second = await server.put(path).send(registration())
+
+      // Assert
+      expect(second.body.id).toBe(first.body.id)
     })
 
     it('updates the biometric key and last used', async () => {

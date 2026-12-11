@@ -105,6 +105,9 @@
       "@island.is/api/domains/energy-funds": [
         "libs/api/domains/energy-funds/src/index.ts"
       ],
+      "@island.is/api/domains/estates": [
+        "libs/api/domains/estates/src/index.ts"
+      ],
       "@island.is/api/domains/farmers": [
         "libs/api/domains/farmers/src/index.ts"
       ],
@@ -429,6 +432,9 @@
       "@island.is/application/templates/district-commissioners/driving-license-additional": [
         "libs/application/templates/district-commissioners/driving-license-additional/src/index.ts"
       ],
+      "@island.is/application/templates/district-commissioners/overnight-stays-registration": [
+        "libs/application/templates/district-commissioners/overnight-stays-registration/src/index.ts"
+      ],
       "@island.is/application/templates/document-provider-onboarding": [
         "libs/application/templates/document-provider-onboarding/src/index.ts"
       ],
@@ -742,6 +748,12 @@
       "@island.is/application/ui-components": [
         "libs/application/ui-components/src/index.ts"
       ],
+      "@island.is/application/ui-components/annual-multi-range-calendar": [
+        "libs/application/ui-components/src/components/AnnualMultiRangeCalendar/index.ts"
+      ],
+      "@island.is/application/ui-components/annual-multi-range-calendar/utils": [
+        "libs/application/ui-components/src/components/AnnualMultiRangeCalendar/utils.ts"
+      ],
       "@island.is/application/ui-fields": [
         "libs/application/ui-fields/src/index.ts"
       ],
@@ -824,8 +836,8 @@
       "@island.is/clients/disability-license": [
         "libs/clients/disability-license/src/index.ts"
       ],
-      "@island.is/clients/district-commissioners-licenses": [
-        "libs/clients/district-commissioners-licenses/src/index.ts"
+      "@island.is/clients/district-commissioners": [
+        "libs/clients/district-commissioners/src/index.ts"
       ],
       "@island.is/clients/dmr": ["libs/clients/dmr/src/index.ts"],
       "@island.is/clients/document-provider": [
@@ -853,6 +865,7 @@
       "@island.is/clients/energy-funds": [
         "libs/clients/energy-funds/src/index.ts"
       ],
+      "@island.is/clients/estates": ["libs/clients/estates/src/index.ts"],
       "@island.is/clients/farmers": ["libs/clients/farmers/src/index.ts"],
       "@island.is/clients/finance": ["libs/clients/finance/src/index.ts"],
       "@island.is/clients/finance-v2": ["libs/clients/finance-v2/src/index.ts"],
@@ -968,7 +981,6 @@
         "libs/clients/one-systems/complaints-committee-rulings/src/index.ts"
       ],
       "@island.is/clients/open-data": ["libs/clients/open-data/src/index.ts"],
-      "@island.is/clients/p-card": ["libs/clients/p-card/src/index.ts"],
       "@island.is/clients/passports": ["libs/clients/passports/src/index.ts"],
       "@island.is/clients/payment-schedule": [
         "libs/clients/payment-schedule/src/index.ts"
@@ -997,6 +1009,9 @@
       ],
       "@island.is/clients/rsk/customs/general": [
         "libs/clients/rsk/customs/general/src/index.ts"
+      ],
+      "@island.is/clients/rsk/kilometer-fee": [
+        "libs/clients/rsk/kilometer-fee/src/index.ts"
       ],
       "@island.is/clients/rsk/personal-tax-return": [
         "libs/clients/rsk/personal-tax-return/src/index.ts"
@@ -1188,34 +1203,11 @@
       "@island.is/island-ui/vanilla-extract-utils": [
         "libs/island-ui/vanilla-extract-utils/src/index.ts"
       ],
-      "@island.is/judicial-system-web/*": ["apps/judicial-system/web/*"],
-      "@island.is/judicial-system/audit-trail": [
-        "libs/judicial-system/audit-trail/src/index.ts"
-      ],
-      "@island.is/judicial-system/auth": [
-        "libs/judicial-system/auth/src/index.ts"
-      ],
-      "@island.is/judicial-system/consts": [
-        "libs/judicial-system/consts/src/index.ts"
-      ],
-      "@island.is/judicial-system/court-client": [
-        "libs/judicial-system/court-client/src/index.ts"
-      ],
-      "@island.is/judicial-system/formatters": [
-        "libs/judicial-system/formatters/src/index.ts"
-      ],
-      "@island.is/judicial-system/message": [
-        "libs/judicial-system/message/src/index.ts"
-      ],
-      "@island.is/judicial-system/types": [
-        "libs/judicial-system/types/src/index.ts"
-      ],
       "@island.is/libs/portals/form-system": [
         "libs/portals/form-system/src/index.ts"
       ],
       "@island.is/localization": ["libs/localization/src/index.ts"],
       "@island.is/logging": ["libs/logging/src/index.ts"],
-      "@island.is/matomo": ["libs/matomo/src/index.ts"],
       "@island.is/message-queue": ["libs/message-queue/src/index.ts"],
       "@island.is/nest/audit": ["libs/nest/audit/src/index.ts"],
       "@island.is/nest/aws": ["libs/nest/aws/src/index.ts"],
@@ -1320,6 +1312,9 @@
       ],
       "@island.is/portals/my-pages/eligibility": [
         "libs/portals/my-pages/eligibility/src/index.ts"
+      ],
+      "@island.is/portals/my-pages/estates": [
+        "libs/portals/my-pages/estates/src/index.ts"
       ],
       "@island.is/portals/my-pages/finance": [
         "libs/portals/my-pages/finance/src/index.ts"

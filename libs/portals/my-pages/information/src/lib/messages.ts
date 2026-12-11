@@ -236,6 +236,10 @@ export const msg = defineMessages({
     id: 'sp.settings:overlay-intro-text',
     defaultMessage: `Við komum til með að senda á þig mikilvægar tilkynningar og því er gott að vera með netfang og síma rétt skráð.`,
   },
+  userProfileIntro: {
+    id: 'sp.settings:user-profile-intro-text',
+    defaultMessage: `Við komum til með að senda þér mikilvægar tilkynningar og því er gott að hafa netfang og símanúmer rétt skráð. Við meðhöndlum persónuupplýsingar í samræmi við [persónuverndarstefnu Ísland.is](https://island.is/s/stafraent-island/personuverndarstefna-island-is).`,
+  },
   companysSettingsIntro: {
     id: 'sp.settings:company-settings-intro-text',
     defaultMessage: `Hér getur þú breytt upplýsingum um fyrirtækið`,
@@ -860,5 +864,54 @@ export const contractsMessages = defineMessages({
     defaultMessage:
       'Leigusamningur vegna atvinnuhúsnæðis sem er nýtt til íbúðar',
     description: 'The type of property being rented out',
+  },
+})
+
+export const mRegisteredDevice = defineMessages({
+  title: {
+    id: 'sp.settings:registered-device-title',
+    defaultMessage: 'Skráð tæki',
+  },
+  intro: {
+    id: 'sp.settings:registered-device-intro',
+    defaultMessage:
+      'Þetta er tækið þar sem þú ert skráð(ur) inn í Ísland.is appið. Aðeins eitt tæki getur verið skráð í einu.',
+  },
+  unknownDevice: {
+    id: 'sp.settings:registered-device-unknown',
+    defaultMessage: 'Óþekkt tæki',
+  },
+  registered: {
+    id: 'sp.settings:registered-device-registered',
+    defaultMessage: 'Skráð {date}',
+  },
+  emptyTitle: {
+    id: 'sp.settings:registered-device-empty-title',
+    defaultMessage: 'Ekkert skráð tæki',
+  },
+  emptyText: {
+    id: 'sp.settings:registered-device-empty-text',
+    defaultMessage: 'Tæki skráist þegar þú skráir þig inn í Ísland.is appið.',
+  },
+  remove: {
+    id: 'sp.settings:registered-device-remove',
+    defaultMessage: 'Fjarlægja tæki',
+  },
+  removeText: {
+    id: 'sp.settings:registered-device-remove-text',
+    defaultMessage:
+      'Þú ert að skrá þig út úr Ísland.is appinu á tækinu {device}. Til að nota appið þar aftur skráir þú þig inn með rafrænum skilríkjum.',
+  },
+  cancel: {
+    id: 'sp.settings:registered-device-cancel',
+    defaultMessage: 'Hætta við',
+  },
+  removed: {
+    id: 'sp.settings:registered-device-removed',
+    defaultMessage: 'Tækið var fjarlægt',
+  },
+  removeError: {
+    id: 'sp.settings:registered-device-remove-error',
+    defaultMessage: 'Ekki tókst að fjarlægja tækið',
   },
 })

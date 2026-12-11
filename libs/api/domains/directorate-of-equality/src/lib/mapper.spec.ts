@@ -30,6 +30,7 @@ import {
   DirectorateOfEqualityApiKeyType,
   DirectorateOfEqualityGapDirection,
   DirectorateOfEqualityMarkedKind,
+  DirectorateOfEqualityNeutralComparisonWarning,
   DirectorateOfEqualitySubmissionChannel,
   DirectorateOfEqualitySubmissionStatus,
   DirectorateOfEqualitySubmissionType,
@@ -311,6 +312,249 @@ describe('mapDistribution', () => {
   })
 })
 
+describe('mapDistribution on a v5 report', () => {
+  const chartPoints: NonNullable<
+    NonNullable<ApplicationReportDetailDto['result']>['chartPoints']
+  > = [
+    { ordinal: 1, gender: 'FEMALE', score: 400, hourlyWage: 4000 },
+    { ordinal: 2, gender: 'MALE', score: 600, hourlyWage: 6000 },
+    { ordinal: 3, gender: 'NEUTRAL', score: 900, hourlyWage: 5500 },
+  ]
+  const dispersionRow = (employeeOrdinal: number) => ({
+    employeeOrdinal,
+    gender: 'MALE' as const,
+    score: 600,
+    regularHourlyWage: 6000,
+    expectedHourlyWage: 5000,
+    deviationPercent: 20,
+    payStatus: 'OVERPAID' as const,
+    studentizedResidual: 2.3,
+  })
+
+  it('builds points from chartPoints with a mark set per view and a curve over men and women only', () => {
+    const result = mapDistribution(
+      decomposition({ oskyrtWithinBenchmark: true }),
+      payDispersion({ employees: [dispersionRow(2), dispersionRow(3)] }),
+      {
+        chartPoints,
+        payDispersionWithoutNeutral: payDispersion({
+          employees: [dispersionRow(2)],
+        }),
+      },
+    )
+
+    expect(result?.points.map((p) => p.gender)).toEqual([
+      'FEMALE',
+      'MALE',
+      'NEUTRAL',
+    ])
+    expect(result?.points.map((p) => p.wage)).toEqual([4000, 6000, 5500])
+    expect(result?.points.map((p) => p.marked)).toEqual([false, true, false])
+    expect(result?.points.map((p) => p.markedWithNeutral)).toEqual([
+      false,
+      true,
+      true,
+    ])
+    expect(result?.markedKind).toBe(
+      DirectorateOfEqualityMarkedKind.PAY_DISPERSION,
+    )
+    expect(result?.markedKindWithNeutral).toBe(
+      DirectorateOfEqualityMarkedKind.PAY_DISPERSION,
+    )
+    expect(result?.expectedLine[0].score).toBe(400)
+    expect(result?.expectedLine[48].score).toBe(600)
+  })
+
+  it('marks the same minimum set in both views', () => {
+    const result = mapDistribution(decomposition(), payDispersion(), {
+      chartPoints,
+      payDispersionWithoutNeutral: payDispersion(),
+    })
+
+    expect(result?.points.map((p) => p.marked)).toEqual([true, false, false])
+    expect(result?.points.map((p) => p.markedWithNeutral)).toEqual([
+      true,
+      false,
+      false,
+    ])
+    expect(result?.markedKind).toBe(DirectorateOfEqualityMarkedKind.MINIMUM_SET)
+  })
+
+  it('still has a chart for men and kynsegin without women, and marks by the not-computable rule', () => {
+    const result = mapDistribution(
+      decomposition({
+        employees: [],
+        pooledFit: null,
+        oskyrtAvailable: false,
+        oskyrtPercent: null,
+        oskyrtWithinBenchmark: null,
+      }),
+      payDispersion({ employees: [dispersionRow(3)] }),
+      {
+        chartPoints: [chartPoints[1], chartPoints[2]],
+        payDispersionWithoutNeutral: payDispersion({
+          available: false,
+          blockers: ['GAP_NOT_COMPUTABLE'],
+          employees: [],
+        }),
+      },
+    )
+
+    expect(result?.points).toHaveLength(2)
+    expect(result?.expectedLine).toEqual([])
+    expect(result?.points.map((p) => p.marked)).toEqual([false, false])
+    expect(result?.points.map((p) => p.markedWithNeutral)).toEqual([
+      false,
+      true,
+    ])
+    expect(result?.markedKind).toBeUndefined()
+    expect(result?.markedKindWithNeutral).toBe(
+      DirectorateOfEqualityMarkedKind.PAY_DISPERSION,
+    )
+  })
+
+  it('behaves like before when there are no kynsegin', () => {
+    const old = mapDistribution(decomposition(), payDispersion())
+    const result = mapDistribution(decomposition(), payDispersion(), {
+      chartPoints: [
+        { ordinal: 1, gender: 'FEMALE', score: 400, hourlyWage: 4000 },
+        { ordinal: 2, gender: 'MALE', score: 600, hourlyWage: 4000 },
+      ],
+    })
+
+    expect(
+      result?.points.map((p) => [p.score, p.wage, p.gender, p.marked]),
+    ).toEqual(old?.points.map((p) => [p.score, p.wage, p.gender, p.marked]))
+    expect(result?.points.map((p) => p.markedWithNeutral)).toEqual(
+      result?.points.map((p) => p.marked),
+    )
+    expect(result?.expectedLine).toEqual(old?.expectedLine)
+  })
+
+  it('keeps the v4 path when chartPoints is null', () => {
+    const result = mapDistribution(decomposition(), payDispersion(), {
+      chartPoints: null,
+    })
+
+    expect(result?.points.map((p) => p.marked)).toEqual([true, false])
+    expect(result?.markedKindWithNeutral).toBe(result?.markedKind)
+  })
+})
+
+describe('mapReport neutral fields', () => {
+  it('maps the neutral comparison and mean wage, and leaves them out without the gate', () => {
+    const withGate = mapReport(
+      'id',
+      reportDetail({
+        result: {
+          wageGapDecomposition: decomposition({
+            counts: { male: 1, female: 1, neutral: 5, excluded: 0 },
+          }),
+          payDispersion: payDispersion(),
+          neutralComparison: {
+            available: true,
+            blockers: [],
+            warnings: [],
+            counts: { male: 1, neutral: 3, excluded: 2 },
+            meanHourlyWageNeutral: 5500,
+            rawGapPercent: 8,
+            rawGapDirection: 'NEUTRAL',
+            oskyrtPercent: 2,
+            oskyrtDirection: 'NONE',
+          },
+        } as unknown as ApplicationReportDetailDto['result'],
+      }),
+      DOWNLOAD_BASE_URL,
+    )
+
+    expect(withGate.meanHourlyWage).toMatchObject({
+      neutral: 5500,
+      neutralCount: 3,
+    })
+    expect(withGate.neutralComparison).toMatchObject({
+      available: true,
+      rawGap: { percent: 8, direction: 'NEUTRAL' },
+      adjustedGap: { percent: 2, direction: 'NONE' },
+      counts: { male: 1, neutral: 3, excluded: 2 },
+      headcount: 5,
+    })
+
+    const withoutGate = mapReport(
+      'id',
+      reportDetail({
+        result: {
+          wageGapDecomposition: decomposition(),
+          payDispersion: payDispersion(),
+        } as unknown as ApplicationReportDetailDto['result'],
+      }),
+      DOWNLOAD_BASE_URL,
+    )
+    expect(withoutGate.neutralComparison).toBeUndefined()
+    expect(withoutGate.meanHourlyWage?.neutral).toBeUndefined()
+  })
+
+  it('keeps the men and kynsegin means when the men vs women gap is blocked', () => {
+    // Men and kynsegin, no women: DMR leaves the binding means null.
+    const report = mapReport(
+      'id',
+      reportDetail({
+        result: {
+          wageGapDecomposition: decomposition({
+            meanHourlyWageMale: null,
+            meanHourlyWageFemale: null,
+            counts: { male: 2, female: 0, neutral: 1, excluded: 0 },
+          }),
+          payDispersion: payDispersion(),
+          neutralComparison: {
+            available: true,
+            blockers: [],
+            warnings: [],
+            counts: { male: 2, neutral: 1, excluded: 0 },
+            meanHourlyWageMale: 6000,
+            meanHourlyWageNeutral: 5500,
+          },
+        } as unknown as ApplicationReportDetailDto['result'],
+      }),
+      DOWNLOAD_BASE_URL,
+    )
+
+    expect(report.meanHourlyWage).toMatchObject({ male: 6000, neutral: 5500 })
+    expect(report.meanHourlyWage?.female).toBeUndefined()
+  })
+
+  it('maps only the pairwise score warnings of the comparison', () => {
+    const report = mapReport(
+      'id',
+      reportDetail({
+        result: {
+          // The binding decomposition has no score warning of its own.
+          wageGapDecomposition: decomposition({ warnings: [] }),
+          payDispersion: payDispersion(),
+          neutralComparison: {
+            available: true,
+            blockers: [],
+            warnings: [
+              'ROWS_EXCLUDED_NON_POSITIVE_WAGE',
+              'NO_SCORE_OVERLAP',
+              'NEUTRAL_EXCLUDED_FROM_GAP',
+              'SOMETHING_NEW',
+            ],
+            counts: { male: 2, neutral: 1, excluded: 1 },
+            oskyrtPercent: 3,
+            oskyrtDirection: 'NEUTRAL',
+          },
+        } as unknown as ApplicationReportDetailDto['result'],
+      }),
+      DOWNLOAD_BASE_URL,
+    )
+
+    expect(report.neutralComparison?.available).toBe(true)
+    expect(report.neutralComparison?.warnings).toEqual([
+      DirectorateOfEqualityNeutralComparisonWarning.NO_SCORE_OVERLAP,
+    ])
+  })
+})
+
 describe('mapImprovementPlan', () => {
   it('returns one action per outlier group, in first-seen order', () => {
     const deadline = new Date('2027-01-31')
@@ -460,9 +704,23 @@ describe('mapCompany', () => {
     expect(mapCompany(company, approvedAt)).toEqual({
       equalityPlanRequired: true,
       nextEqualityPlanDeadline: new Date('2027-01-01'),
+      equalityPlanOverdue: false,
       salaryReportRequired: false,
       nextSalaryReportDeadline: undefined,
+      salaryReportOverdue: false,
       serviceProviderApprovedAt: approvedAt,
+    })
+  })
+
+  it('passes the overdue flags through', () => {
+    const company = companyDto({
+      equalityReportOverdue: true,
+      salaryReportOverdue: true,
+    })
+
+    expect(mapCompany(company)).toMatchObject({
+      equalityPlanOverdue: true,
+      salaryReportOverdue: true,
     })
   })
 })

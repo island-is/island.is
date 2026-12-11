@@ -123,6 +123,9 @@ const BREAKDOWN_AMOUNT_SPAN: SpanType = ['4/12', '4/12', '4/12', '4/12', '3/12']
 interface BreakdownRowProps {
   label: string
   explanation: string
+  // The rate that was applied, e.g. "Hlutfall: 45,9%", shown under the
+  // explanation since the explanation alone doesn't say which rate was used
+  rate?: string
   amount: string
   heading?: boolean
 }
@@ -130,6 +133,7 @@ interface BreakdownRowProps {
 const BreakdownRow = ({
   label,
   explanation,
+  rate,
   amount,
   heading,
 }: BreakdownRowProps) => (
@@ -144,6 +148,7 @@ const BreakdownRow = ({
       hiddenBelow={heading ? 'xl' : undefined}
     >
       <Text variant={heading ? 'h5' : 'small'}>{explanation}</Text>
+      {rate && <Text variant="small">{rate}</Text>}
     </GridColumn>
     <GridColumn span={BREAKDOWN_AMOUNT_SPAN} order={[2, 2, 2, 2, 3]}>
       <Box textAlign="right">
@@ -172,6 +177,7 @@ interface UnitsFormValues {
   nedcWeighted: string
   wltp: string
   wltpWeighted: string
+  curbWeight: string
   currency?: StringOption
   priceWithShipping: string
 }
@@ -195,6 +201,7 @@ export const Units = ({
       nedcWeighted: '',
       wltp: '',
       wltpWeighted: '',
+      curbWeight: '',
       currency: currencyOptions?.[0],
       priceWithShipping: '',
     },
@@ -236,7 +243,7 @@ export const Units = ({
     unitStrings.includes(unit),
   )
 
-  const productInfoDescription = combineDescriptions(
+  const combinedProductInfoDescription = combineDescriptions(
     [
       unitStrings.includes('UT*') &&
         formatMessage(translationStrings.nedcDescription),
@@ -259,6 +266,16 @@ export const Units = ({
     ),
     formatMessage(translationStrings.descriptionConjunction),
   )
+
+  // Vehicles without a CO2 value are charged by their curb weight instead,
+  // which is a separate sentence rather than part of the combined one
+  const productInfoDescription = [
+    combinedProductInfoDescription,
+    unitStrings.includes('UT*') &&
+      formatMessage(translationStrings.curbWeightDescription).trim(),
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   const breakdownRef = useRef<HTMLDivElement>(null)
 
@@ -362,6 +379,15 @@ export const Units = ({
                         }
                         explanation={
                           chargeNameByCode.get(charge.code ?? '') ?? ''
+                        }
+                        rate={
+                          // Percentage charges, e.g. the vehicle excise duty
+                          // whose rate depends on the CO2 value or weight
+                          charge.unit === 'PR' && charge.percentage
+                            ? formatMessage(translationStrings.appliedRate, {
+                                rate: formatAmount(charge.percentage),
+                              })
+                            : undefined
                         }
                         amount={formatAmount(Number(charge.amount))}
                       />
@@ -524,6 +550,14 @@ export const Units = ({
                     control={control}
                   />
                 </GridColumn>
+                <GridColumn span={UNIT_COLUMN_SPAN}>
+                  <UnitInput
+                    name="curbWeight"
+                    label={formatMessage(translationStrings.curbWeightLabel)}
+                    decimalScale={0}
+                    control={control}
+                  />
+                </GridColumn>
               </>
             )}
           </GridRow>
@@ -559,6 +593,7 @@ export const Units = ({
                   nedcWeightedEmission: values.nedcWeighted,
                   wltpEmission: values.wltp,
                   wltpWeightedEmission: values.wltpWeighted,
+                  curbWeight: values.curbWeight,
                 },
               },
             })

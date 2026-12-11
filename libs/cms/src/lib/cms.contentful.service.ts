@@ -27,6 +27,13 @@ import { mapOrganizationTag } from './models/organizationTag.model'
 import { ContentfulRepository, localeMap } from './contentful.repository'
 import { GetAlertBannerInput } from './dto/getAlertBanner.input'
 import { AlertBanner, mapAlertBanner } from './models/alertBanner.model'
+import {
+  ApplicationTypeSettings,
+  getApplicationTypeSettingsQueryParams,
+  mapApplicationTypeSettings,
+  sortApplicationTypeSettings,
+} from './models/applicationTypeSettings.model'
+import { GetApplicationTypeSettingsInput } from './dto/getApplicationTypeSettings.input'
 import { mapUrl, Url } from './models/url.model'
 import { GetSubpageHeaderInput } from './dto/getSubpageHeader.input'
 import { mapSubpageHeader, SubpageHeader } from './models/subpageHeader.model'
@@ -610,10 +617,43 @@ export class CmsContentfulService {
       )
       .catch(errorHandler('getProjectPage'))
 
-    return mapProjectPage(
-      projectPage,
-      subpageResult.items as types.IProjectSubpage[],
-    )
+    const subpages = subpageResult.items as types.IProjectSubpage[]
+    const parentSubpageSlug = subpages[0]
+      ? await this.getProjectParentSubpageSlug(
+          projectPage.sys.id,
+          subpages[0].sys.id,
+          lang,
+        )
+      : null
+
+    return mapProjectPage(projectPage, subpages, parentSubpageSlug)
+  }
+
+  // Returns the slug of the published parent subpage that has the subpage as a chapter
+  private async getProjectParentSubpageSlug(
+    projectPageId: string,
+    subpageId: string,
+    lang: string,
+  ): Promise<string | null> {
+    const result = await this.contentfulRepository
+      .getLocalizedEntries<types.IProjectParentSubpageFields>(
+        lang,
+        {
+          content_type: 'projectParentSubpage',
+          links_to_entry: subpageId,
+          'fields.projectPage.sys.id': projectPageId,
+          select: 'fields.slug',
+          limit: 1,
+        },
+        0,
+      )
+      .catch(errorHandler('getProjectParentSubpageSlug'))
+
+    const parentSubpage = result.items[0] as
+      | types.IProjectParentSubpage
+      | undefined
+
+    return parentSubpage?.fields.slug?.trim() || null
   }
 
   async getArticle(slug: string, lang: string): Promise<Article | null> {
@@ -1083,6 +1123,24 @@ export class CmsContentfulService {
     })
 
     return items
+  }
+
+  async getApplicationTypeSettings({
+    applicationType,
+    lang,
+  }: GetApplicationTypeSettingsInput): Promise<ApplicationTypeSettings[]> {
+    const result = await this.contentfulRepository
+      .getLocalizedEntries<types.IApplicationSettingsTypeFields>(
+        lang,
+        getApplicationTypeSettingsQueryParams(applicationType),
+      )
+      .catch(errorHandler('getApplicationTypeSettings'))
+
+    return sortApplicationTypeSettings(
+      (result.items as types.IApplicationSettingsType[]).map(
+        mapApplicationTypeSettings,
+      ),
+    )
   }
 
   async getUrl(slug: string, lang: string): Promise<Url | null> {

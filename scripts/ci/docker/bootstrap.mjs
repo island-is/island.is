@@ -14,11 +14,6 @@ const bootstrap = {
     prod: 'prod',
     staging: 'staging',
   },
-  'charts/judicial-system-services': {
-    dev: 'dev',
-    prod: 'prod',
-    staging: 'staging',
-  },
   'charts/features': {
     dev: 'dev',
   },

@@ -16,6 +16,21 @@ export const m = defineMessages({
     defaultMessage: 'Veldu ár',
     description: 'Year filter placeholder',
   },
+  allYears: {
+    id: 'web.complaintsCommitteeRulings:allYears',
+    defaultMessage: 'Öll ár',
+    description: 'Year filter option that shows rulings from all years',
+  },
+  searchLabel: {
+    id: 'web.complaintsCommitteeRulings:searchLabel',
+    defaultMessage: 'Leit',
+    description: 'Search input label',
+  },
+  searchPlaceholder: {
+    id: 'web.complaintsCommitteeRulings:searchPlaceholder',
+    defaultMessage: 'Leitarorð eða málsnúmer',
+    description: 'Search input placeholder',
+  },
   noRulingsFound: {
     id: 'web.complaintsCommitteeRulings:noRulingsFound',
     defaultMessage: 'Engir úrskurðir fundust fyrir valin skilyrði.',

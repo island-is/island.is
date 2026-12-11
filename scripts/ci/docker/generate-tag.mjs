@@ -24,7 +24,6 @@ export function main(context = github.context) {
   core.setOutput('ARTIFACT_NAME', output.artifactName)
   core.setOutput('DOCKER_TAG', output.tagName)
   core.setOutput('HELM_VALUES_BRANCH', output.helmValuesBranch)
-  core.setOutput('DEPLOY_JUDICIAL', output.deployJudicial)
   core.setOutput('GIT_BRANCH', output.targetBranch)
   core.setOutput('GIT_SHA', output.sha)
   console.info(`Artifact name: ${output.artifactName}`)
@@ -52,7 +51,6 @@ export function getOutput(context, randomTag) {
   return {
     shouldRun: true,
     artifactName: getArtifactname(context, typeOfDeployment),
-    deployJudicial: targetBranch === 'main',
     helmValuesBranch: typeOfDeployment.dev ? 'main' : 'release',
     sha,
     tagName: getTagname(context, typeOfDeployment, shortSha, randomTag),

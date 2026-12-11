@@ -11,9 +11,9 @@ import {
   LoadingDots,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
-import { Dispatch, useEffect, useMemo, useState } from 'react'
+import { Dispatch, useEffect, useMemo, useRef, useState } from 'react'
 import { Controller, useFormContext } from 'react-hook-form'
-import { getValue } from '../../../lib/getValue'
+import { getPopulationList } from '../../../lib/getPopulationList'
 import { countriesAsListItems } from '../../../lib/lists/countries.list'
 import { getCurrenciesList } from '../../../lib/lists/currencies.list'
 import { getMunicipalitiesList } from '../../../lib/lists/municipalities.list'
@@ -36,12 +36,15 @@ interface Props {
   isTest?: boolean
   isPreview?: boolean
   orgNationalId?: string
-  state?: ApplicationState
+  state?: Pick<
+    ApplicationState,
+    'externalListPlaceholders' | 'populatedOptions'
+  >
 }
 
 type ListItem = {
   label: string
-  value: object
+  value: Pick<FormSystemListItem, 'label' | 'value'>
 }
 
 const listTypePlaceholder = {
@@ -86,6 +89,7 @@ export const List = ({
     item.list ?? [],
   )
   const [dataFromUrlHasError, setDataFromUrlHasError] = useState(false)
+  const populatedOptions = state?.populatedOptions?.[item.id]
 
   const fieldName = `${item.id}.${valueIndex}`
 
@@ -93,14 +97,20 @@ export const List = ({
   if (!listType) {
     listType = ListTypesEnum.CUSTOM
   }
+  const isCustomList = listType === ListTypesEnum.CUSTOM && !populatedOptions
+
+  const getFormValue = (option?: ListItem['value']) =>
+    isCustomList ? option?.value || option?.label?.is : option?.value
 
   const shouldFetch =
     !isPreview &&
+    !populatedOptions &&
     (listType === ListTypesEnum.LIST_FROM_URL ||
       listType === ListTypesEnum.ZENDESK_FIELD_OPTIONS ||
       listType === ListTypesEnum.ZENDESK_CUSTOM_OBJECT)
 
-  const isOrganizations = listType === ListTypesEnum.ORGANIZATIONS
+  const isOrganizations =
+    !populatedOptions && listType === ListTypesEnum.ORGANIZATIONS
 
   const {
     data: organizationsData,
@@ -221,22 +231,13 @@ export const List = ({
         value: { label: item.label, value: item.value },
       })) ?? []
 
-  const value = () => {
-    const storedLabel = getValue(item, 'label', valueIndex)
-    const storedValue = getValue(item, 'value', valueIndex)
-    const hasValue =
-      storedLabel !== undefined &&
-      storedLabel !== null &&
-      storedValue !== undefined &&
-      storedValue !== null
-
-    if (!hasValue) return undefined
-
-    return {
-      label: storedLabel?.[lang] ?? '',
-      value: { label: storedLabel, value: storedValue },
-    }
-  }
+  const { label: storedLabel, value: storedValue } =
+    item.values?.[valueIndex]?.json ?? {}
+  const storedOption = { label: storedLabel, value: storedValue }
+  const displayedOption =
+    storedLabel != null && (isCustomList || storedValue != null)
+      ? { label: storedLabel[lang] ?? '', value: storedOption }
+      : undefined
 
   const listByType = () => {
     switch (listType) {
@@ -257,19 +258,28 @@ export const List = ({
     }
   }
 
-  const resolvedList = listByType()
+  const resolvedList = populatedOptions
+    ? getPopulationList(populatedOptions)
+    : listByType()
 
-  const selected = resolvedList?.find(
-    (listItem) => listItem?.isSelected === true,
-  )
+  const selected =
+    populatedOptions && storedValue != null
+      ? undefined
+      : resolvedList?.find((listItem) => listItem?.isSelected === true)
 
-  const selectedLabel = selected?.label?.[lang] ?? ''
+  const selectedValue = getFormValue(selected ?? undefined) ?? ''
+  const initializedPopulationDefault = useRef(false)
 
   useEffect(() => {
+    if (populatedOptions) {
+      if (initializedPopulationDefault.current) return
+      initializedPopulationDefault.current = true
+    }
+
     if (!selected) return
 
     if (dispatch) {
-      if (!getValue(item, 'label', valueIndex)) {
+      if (populatedOptions || !storedLabel) {
         dispatch({
           type: 'SET_LIST_VALUE',
           payload: {
@@ -285,18 +295,20 @@ export const List = ({
     }
 
     const current = getValues(fieldName)
-    if (!current) {
-      setValue(fieldName, selectedLabel, { shouldValidate: true })
+    if (populatedOptions || !current) {
+      setValue(fieldName, selectedValue, { shouldValidate: true })
     }
   }, [
     selected,
     dispatch,
-    item,
+    item.id,
+    storedLabel,
     valueIndex,
     getValues,
     fieldName,
     setValue,
-    selectedLabel,
+    selectedValue,
+    populatedOptions,
   ])
 
   useEffect(() => {
@@ -318,17 +330,20 @@ export const List = ({
       key={`${item.id}-${valueIndex}`}
       name={fieldName}
       control={control}
-      defaultValue={
-        getValue(item, 'label', valueIndex)?.[lang] ?? selectedLabel
-      }
+      defaultValue={getFormValue(storedOption) ?? selectedValue}
       rules={{
         required:
           item.isRequired && !isFetching && !fetchHasError
             ? { value: true, message: formatMessage(m.required) }
             : false,
-        validate: () => {
+        validate: (value: string) => {
           if (fetchHasError) return formatMessage(m.listFetchFailed)
-          return true
+          return (
+            !populatedOptions ||
+            !value ||
+            resolvedList.some((option) => option?.value === value) ||
+            formatMessage(m.basicErrorMessage)
+          )
         },
       }}
       render={({ field, fieldState }) =>
@@ -340,7 +355,7 @@ export const List = ({
             </Box>
           </Box>
         ) : (
-          <Select
+          <Select<ListItem['value']>
             name="list"
             label={item.name?.[lang] ?? ''}
             options={mapToListItems(resolvedList)}
@@ -356,7 +371,7 @@ export const List = ({
             placeholder={placeholder}
             backgroundColor="blue"
             onChange={(e) => {
-              field.onChange(e?.label ?? '')
+              field.onChange(getFormValue(e?.value) ?? '')
               trigger(field.name)
               if (!dispatch) return
               dispatch({
@@ -368,7 +383,7 @@ export const List = ({
                 },
               })
             }}
-            value={value()}
+            value={displayedOption}
             hasError={!!fieldState.error}
             errorMessage={fieldState.error?.message}
           />

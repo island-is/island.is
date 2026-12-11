@@ -23,6 +23,7 @@ export const informationNavigation: PortalNavigationItem = {
     {
       name: m.myInfo,
       description: m.userInfoIntro,
+      breadcrumbHideParent: true,
       path: InformationPaths.MyInfoRootOverview,
       children: [
         {
@@ -52,7 +53,7 @@ export const informationNavigation: PortalNavigationItem = {
       path: InformationPaths.Settings,
       children: [
         {
-          name: m.mySettingsInformation,
+          name: m.mySettingsPersonalInformation,
           searchHide: true,
           path: InformationPaths.Settings,
         },

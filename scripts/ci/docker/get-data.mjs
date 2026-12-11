@@ -16,40 +16,26 @@ if (isMainModule(import.meta.url)) {
 
 // Make the main function that can be exported and tested separately
 export async function main(testContext = null) {
-  const SHOULD_DEPLOY_JUDICIAL =
-    process.env['SHOULD_DEPLOY_JUDICIAL'] === 'true'
   const context = testContext || github.context
   const branch = getBranch(context)
   const typeOfDeployment = getTypeOfDeployment(branch)
 
   const _KEY_HAS_OUTPUT = 'MQ_HAS_OUTPUT'
   const _KEY_CHANGED_FILES = 'MQ_CHANGED_FILES'
-  const _KEY_JUDICIAL_DEV = 'MQ_JUDICIAL_DEV'
   const _KEY_COMMIT_MSG = 'MQ_COMMIT_MSG'
   const changedFiles = []
-  const judicialDev = []
-  const judicialProd = []
-  const _KEY_JUDICIAL_PROD = 'MQ_JUDICIAL_PROD'
 
   core.setOutput(_KEY_COMMIT_MSG, getCommitMsg(context))
 
-  if (!SHOULD_DEPLOY_JUDICIAL) {
-    if (typeOfDeployment.dev) {
-      await prepareManifests('dev')
-    }
-
-    if (typeOfDeployment.staging) {
-      await prepareManifests('staging')
-    }
-
-    if (typeOfDeployment.prod) {
-      await prepareManifests('prod')
-    }
+  if (typeOfDeployment.dev) {
+    await prepareManifests('dev')
   }
 
-  if (SHOULD_DEPLOY_JUDICIAL) {
-    await prepareManifests('dev')
+  if (typeOfDeployment.staging) {
     await prepareManifests('staging')
+  }
+
+  if (typeOfDeployment.prod) {
     await prepareManifests('prod')
   }
 
@@ -63,10 +49,6 @@ export async function main(testContext = null) {
     console.log(`Changed files is ${changedFiles.join(',')}`)
     core.setOutput(_KEY_HAS_OUTPUT, 'true')
     core.setOutput(_KEY_CHANGED_FILES, changedFiles.join(','))
-    if (SHOULD_DEPLOY_JUDICIAL) {
-      core.setOutput(_KEY_JUDICIAL_DEV, judicialDev.join(','))
-      core.setOutput(_KEY_JUDICIAL_PROD, judicialProd.join(','))
-    }
   } else {
     console.log('No files changed')
     core.setOutput(_KEY_HAS_OUTPUT, 'false')
@@ -76,13 +58,11 @@ export async function main(testContext = null) {
     const IMAGE_OBJECT = {}
 
     // Read all manifest files
-    const _MANIFEST_PATHS = !SHOULD_DEPLOY_JUDICIAL
-      ? ['charts/islandis-services', 'charts/identity-server-services']
-      : ['charts/judicial-system-services']
-    const manifestPath =
-      _MANIFEST_PATHS.length > 1
-        ? `{${_MANIFEST_PATHS.join(',')}}`
-        : _MANIFEST_PATHS[0]
+    const _MANIFEST_PATHS = [
+      'charts/islandis-services',
+      'charts/identity-server-services',
+    ]
+    const manifestPath = `{${_MANIFEST_PATHS.join(',')}}`
     const files = await glob(
       `${manifestPath}/**/values.{${STAGE_NAME},cronjob.${STAGE_NAME}}.yaml`,
     )
@@ -131,13 +111,6 @@ export async function main(testContext = null) {
           console.log(newFile)
           fs.writeFileSync(filePath, newFile, { encoding: 'utf-8' })
           changedFiles.push(filePath)
-          if (SHOULD_DEPLOY_JUDICIAL) {
-            if (filePath.endsWith('.dev.yaml')) {
-              judicialDev.push(filePath)
-            } else {
-              judicialProd.push(filePath)
-            }
-          }
           console.info(`Updated ${filePath}`)
         })
       } else {

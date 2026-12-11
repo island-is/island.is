@@ -17,7 +17,14 @@ import {
 } from '@island.is/form-system/graphql'
 import { GoogleTranslation } from '@island.is/form-system/shared'
 import { useUserInfo } from '@island.is/react-spa/bff'
-import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react'
 import { useLocation } from 'react-router-dom'
 import { ControlState, controlReducer } from '../hooks/controlReducer'
 import { defaultStep } from '../lib/utils/defaultStep'
@@ -28,7 +35,10 @@ import {
   OpenComponents,
 } from '../lib/utils/interfaces'
 import { removeTypename } from '../lib/utils/removeTypename'
-import { updateActiveItemFn } from '../lib/utils/updateActiveItem'
+import {
+  ItemSaveQueue,
+  updateActiveItemFn,
+} from '../lib/utils/updateActiveItem'
 import { updateDnd } from '../lib/utils/updateDnd'
 import { updateFormFn } from '../lib/utils/updateFormFn'
 import { ControlContext, IControlContext } from './ControlContext'
@@ -45,6 +55,12 @@ export const FormProvider: React.FC<{
   const [selectStatus, setSelectStatus] = useState<NavbarSelectStatus>(
     NavbarSelectStatus.OFF,
   )
+  const [applicantDependencyParent, setApplicantDependencyParent] =
+    useState<string>()
+  const [
+    selectedApplicantDependencyParent,
+    setSelectedApplicantDependencyParent,
+  ] = useState<string>()
   const [openComponents, setOpenComponents] = useState<OpenComponents>({
     sections: [],
     screens: [],
@@ -69,6 +85,18 @@ export const FormProvider: React.FC<{
     isReadOnly: isReadOnly,
   }
   const [control, controlDispatch] = useReducer(controlReducer, initialControl)
+  const controlRef = useRef(control)
+  const saveQueue = useRef<ItemSaveQueue>({
+    pending: new Map(),
+    submissionServiceUrl: initialControl.form.submissionServiceUrl,
+  })
+  controlRef.current = control
+  const getField = useCallback(
+    (fieldId: string) =>
+      controlRef.current.form.fields?.find((field) => field?.id === fieldId) ??
+      undefined,
+    [],
+  )
 
   const updateSection = useMutation(UPDATE_SECTION)
   const updateScreen = useMutation(UPDATE_SCREEN)
@@ -80,6 +108,7 @@ export const FormProvider: React.FC<{
   const [getGoogleTranslation] = useMutation(GET_GOOGLE_TRANSLATION)
   const [selectedUrls, setSelectedUrls] = useState<string[]>([])
   const [submissionUrlInput, setSubmissionUrlInput] = useState<string>('')
+  const [isSwitchingToZendesk, setIsSwitchingToZendesk] = useState(false)
   const [submissionUrls, setSubmissionUrls] = useState<string[]>(
     formBuilder.submissionUrls ? (formBuilder.submissionUrls as string[]) : [],
   )
@@ -120,6 +149,7 @@ export const FormProvider: React.FC<{
         updateSection,
         updateScreen,
         updateField,
+        saveQueue.current,
         updatedActiveItem,
       ),
     [control.activeItem, updateSection, updateScreen, updateField],
@@ -151,9 +181,15 @@ export const FormProvider: React.FC<{
 
   const formUpdate = useCallback(
     (updatedForm?: FormSystemForm) => {
-      return updateFormFn(control, updateForm, updatedForm, userName)
+      return updateFormFn(
+        controlRef.current,
+        updateForm,
+        updatedForm,
+        userName,
+        saveQueue.current,
+      )
     },
-    [control, updateForm, userName],
+    [updateForm, userName],
   )
 
   useEffect(() => {
@@ -175,14 +211,21 @@ export const FormProvider: React.FC<{
       setOrganizationDelegations,
       submissionUrlInput,
       setSubmissionUrlInput,
+      isSwitchingToZendesk,
+      setIsSwitchingToZendesk,
       setInSettings,
       inSettings,
       updateActiveItem,
+      getField,
       focus,
       setFocus,
       updateDnD: updateDragAndDrop,
       selectStatus,
       setSelectStatus,
+      applicantDependencyParent,
+      setApplicantDependencyParent,
+      selectedApplicantDependencyParent,
+      setSelectedApplicantDependencyParent,
       setInListBuilder,
       inListBuilder,
       formUpdate,
@@ -196,13 +239,17 @@ export const FormProvider: React.FC<{
     [
       control,
       controlDispatch,
+      getField,
       inListBuilder,
       selectStatus,
       selectedUrls,
+      applicantDependencyParent,
+      selectedApplicantDependencyParent,
       openComponents,
       organizationDelegations,
       setOrganizationDelegations,
       submissionUrlInput,
+      isSwitchingToZendesk,
     ],
   )
   useEffect(() => {

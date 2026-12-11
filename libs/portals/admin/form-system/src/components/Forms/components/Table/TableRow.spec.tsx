@@ -9,6 +9,7 @@ import {
 import { ApolloError } from '@apollo/client'
 import { FormSystemForm } from '@island.is/api/schema'
 import { FormStatus } from '@island.is/form-system/enums'
+import { FormListItem } from '@island.is/form-system/graphql'
 import { toast } from '@island.is/island-ui/core'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ReactNode, useContext, useEffect } from 'react'
@@ -20,6 +21,7 @@ const mockUpdateFormStatus = jest.fn<(options: unknown) => Promise<unknown>>()
 const mockGetForm = jest.fn<(options: unknown) => Promise<unknown>>()
 const mockGetForms = jest.fn<(options: unknown) => Promise<unknown>>()
 const mockGetAdmin = jest.fn<(options: unknown) => Promise<unknown>>()
+const mockNavigate = jest.fn()
 
 const deferred = () => {
   let resolve!: (value: unknown) => void
@@ -73,7 +75,7 @@ jest.mock('react-intl', () => ({
   }),
 }))
 jest.mock('react-router-dom', () => ({
-  useNavigate: () => jest.fn(),
+  useNavigate: () => mockNavigate,
   useLocation: () => ({ search: '' }),
 }))
 jest.mock('../../../StatusTag/StatusTag', () => ({
@@ -100,7 +102,9 @@ jest.mock('@island.is/island-ui/core', () => {
   }) => <div onClick={onClick}>{children}</div>
   return {
     Box: Container,
-    Button: () => null,
+    Button: ({ title, onClick }: { title?: string; onClick?: () => void }) => (
+      <button onClick={onClick}>{title}</button>
+    ),
     GridColumn: Container,
     DialogPrompt: ({
       description,
@@ -234,7 +238,7 @@ describe('publishing a form', () => {
     otherForms: FormSystemForm[] = [],
   ) => {
     const forms = [form, ...otherForms]
-    const formsUpdated = jest.fn<(forms: FormSystemForm[]) => void>()
+    const formsUpdated = jest.fn<(forms: FormListItem[]) => void>()
     let latestContext: IFormsContext
     const Rows = () => {
       const context = useContext(FormsContext)
@@ -283,6 +287,62 @@ describe('publishing a form', () => {
     )
     return { formsUpdated, getContext: () => latestContext }
   }
+
+  it.each([FormStatus.IN_DEVELOPMENT, FormStatus.PUBLISHED_BEING_CHANGED])(
+    'waits for the pencil update before opening a %s form',
+    async (status) => {
+      const form = createForm({ status })
+      const update = deferred()
+      mockUpdateFormStatus.mockReturnValueOnce(update.promise)
+      renderChangedForm(form)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Breyta' }))
+
+      expect(mockUpdateFormStatus).toHaveBeenCalledWith({
+        variables: {
+          input: {
+            id: form.id,
+            updateFormStatusDto: { newStatus: status },
+          },
+        },
+      })
+      expect(mockNavigate).not.toHaveBeenCalled()
+
+      await act(async () => update.resolve({}))
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        expect.stringContaining(form.id),
+        { state: { id: form.id } },
+      )
+    },
+  )
+
+  it('shows an error and stays in the list if opening for editing fails', async () => {
+    mockUpdateFormStatus.mockRejectedValueOnce(new Error('Save failed'))
+    renderChangedForm()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Breyta' }))
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'Ekki tókst að opna eyðublaðið til breytinga.',
+      ),
+    )
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it('opens the eye view without a modifying request', () => {
+    const form = createForm()
+    renderChangedForm(form)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skoða' }))
+
+    expect(mockUpdateFormStatus).not.toHaveBeenCalled()
+    expect(mockNavigate).toHaveBeenCalledWith(
+      expect.stringContaining(form.id),
+      { state: { id: form.id, readOnly: true } },
+    )
+  })
 
   it('warns after creating a revision and removes it from state when the original is unpublished', async () => {
     const original = createForm({
@@ -627,6 +687,62 @@ describe('publishing a form', () => {
     expect(screen.queryByTestId('icon-lockClosed')).toBeNull()
     expect(toast.error).not.toHaveBeenCalled()
     expect(toast.warning).not.toHaveBeenCalled()
+  })
+
+  it.each([FormStatus.IN_DEVELOPMENT, FormStatus.PUBLISHED])(
+    'reconciles a failed development publish with persisted status %s',
+    async (status) => {
+      const form = createForm({ status: FormStatus.IN_DEVELOPMENT })
+      const persistedForm = createForm({
+        status,
+        isInaccessible: status !== FormStatus.PUBLISHED,
+      })
+      const error = new Error('Publish request failed')
+      mockGetForm.mockResolvedValue({
+        data: { formSystemForm: { form } },
+      })
+      mockUpdateFormStatus.mockRejectedValue(error)
+      mockGetForms.mockResolvedValue({
+        data: { formSystemForms: { forms: [persistedForm] } },
+      })
+      const { formsUpdated, getContext } = renderChangedForm(form)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
+
+      await waitFor(() =>
+        expect(formsUpdated).toHaveBeenCalledWith([persistedForm]),
+      )
+      expect(getContext().forms).toEqual([persistedForm])
+      expect(console.error).toHaveBeenCalledWith(
+        'Error publishing form:',
+        error,
+      )
+      expect(toast.warning).not.toHaveBeenCalled()
+      expect(toast.error).not.toHaveBeenCalled()
+    },
+  )
+
+  it('asks the operator to reload when development publishing and its status refresh fail', async () => {
+    const form = createForm({ status: FormStatus.IN_DEVELOPMENT })
+    mockGetForm.mockResolvedValue({
+      data: { formSystemForm: { form } },
+    })
+    mockUpdateFormStatus.mockRejectedValue(new Error('File cleanup failed'))
+    mockGetForms.mockRejectedValue(new Error('Refresh failed'))
+    const { formsUpdated } = renderChangedForm(form)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
+
+    await waitFor(() =>
+      expect(toast.warning).toHaveBeenCalledWith(
+        'Ekki tókst að staðfesta hvort eyðublaðið var gefið út. Endurhladdu síðuna áður en þú reynir aftur.',
+      ),
+    )
+    expect(formsUpdated).not.toHaveBeenCalled()
+    expect(console.error).toHaveBeenCalledWith(
+      'Error refreshing forms after publishing:',
+      expect.any(Error),
+    )
   })
 
   it('warns about an unknown outcome when the refreshed revision is still being changed', async () => {

@@ -4,7 +4,10 @@ import { useMutation } from '@apollo/client'
 
 import { UPDATE_APPLICATION_EXTERNAL_DATA } from '@island.is/application/graphql'
 import { FieldBaseProps } from '@island.is/application/types'
-import type { SalaryAnalysisResponseDto } from '@island.is/clients/directorate-of-equality'
+import type {
+  NeutralGapDirectionEnum,
+  SalaryAnalysisResponseDto,
+} from '@island.is/clients/directorate-of-equality'
 import {
   AlertMessage,
   Box,
@@ -22,7 +25,10 @@ import {
   ScreenIds,
   States,
 } from '../../utils/constants'
-import { buildPayComponentsBreakdown } from '../../utils/payComponents'
+import {
+  buildPayComponentsBreakdown,
+  fromBenefitsBreakdown,
+} from '../../utils/payComponents'
 import { getProviderErrorMessage } from '../../utils/providerError'
 import {
   getProviderSuccessData,
@@ -34,10 +40,15 @@ import {
   navigationAnswersForAnalysisResult,
 } from '../../utils/salaryAnalysisNavigation'
 import type { ReportEmployeeDto } from '../../utils/types'
-import { deriveWageGapState, formatPercentMagnitude } from '../../utils/wageGap'
+import {
+  deriveWageGapState,
+  formatPercentMagnitude,
+  neutralComparisonWarnings,
+} from '../../utils/wageGap'
 import { formatHourlyWage } from '../EmployeesEditor/utils'
 import { PayComponentsChart } from './PayComponentsChart'
 import { PayDispersionTable } from './PayDispersionTable'
+import { type ResultsView, ResultsViewSwitch } from './ResultsViewSwitch'
 import { SalaryDistributionChart } from './SalaryDistributionChart'
 
 type Props = FieldBaseProps
@@ -58,39 +69,27 @@ export const SalaryAnalysisResults: FC<React.PropsWithChildren<Props>> = ({
   // hidePostponeCheckbox from SalaryImprovementPlan.
   const isDraftPhase = application.state === States.DRAFT
   /**
-   * The employees list that arrived WITH the analysis now in `result`, and the
-   * only source the pay-components table derives from.
+   * Pay components come from the analysis itself (`benefitsBreakdown`, from
+   * calculation v5), so they always describe the same draft as the gap.
    *
-   * The list and the analysis are separate providers in one mutation, and
-   * updateApplicationExternalData reports their statuses independently (its
-   * endpoint never applies throwOnError). So the only way to know a component
-   * average and a gap figure describe the same draft is to keep the list that
-   * came back beside the analysis — a tracked "are they still in step?" flag
-   * cannot hold that invariant, because any other writer of the list is free to
-   * replace it without telling the flag.
-   *
-   * Which is why nothing else here fetches employees: handleAnalyze asks for
-   * both legs on every arrival, so a standalone refresh has no reason to exist
-   * and no way to pair a newer list with an older analysis.
-   *
-   * The review states are the one exception, and they seed from the stored
-   * externalData instead. They are not granted the employee read at all, so a
-   * fresh pair is unobtainable there — and unnecessary: neither POSTPONED nor
-   * DRAFT_RETRY exposes a screen that can edit the employee list (DRAFT_RETRY's
-   * editable sections are still empty placeholders), so the stored list is the
-   * one the report was submitted with. Nothing to fall out of step with.
+   * Previews stored before v5 have no breakdown. Those only exist in the
+   * review states, which never re-analyse, so they still derive one from the
+   * employee list stored beside the analysis. Neither POSTPONED nor
+   * DRAFT_RETRY exposes a screen that can edit that list, so it is the one the
+   * report was submitted with.
    */
-  const [analyzedEmployees, setAnalyzedEmployees] = useState<
-    ReportEmployeeDto[] | undefined
-  >(() =>
-    isDraftPhase
-      ? undefined
-      : getProviderSuccessData(
-          application.externalData.draftEmployees as
-            | ProviderExternalData<{ employees: ReportEmployeeDto[] }>
-            | undefined,
-        )?.employees,
+  const storedEmployees = useMemo(
+    () =>
+      isDraftPhase
+        ? undefined
+        : getProviderSuccessData(
+            application.externalData.draftEmployees as
+              | ProviderExternalData<{ employees: ReportEmployeeDto[] }>
+              | undefined,
+          )?.employees,
+    [application.externalData.draftEmployees, isDraftPhase],
   )
+  const [view, setView] = useState<ResultsView>('menAndWomen')
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   // The review states never ask on their own (see the auto-analyse effect
   // below), so nothing is pending there — start as "asked" so a missing stored
@@ -183,19 +182,6 @@ export const SalaryAnalysisResults: FC<React.PropsWithChildren<Props>> = ({
                 actionId: draftActionId(ApiActions.analyzeSalaryReport),
                 order: 0,
               },
-              // DRAFT is the only state whose role grants the employee read,
-              // and the controller rejects the entire mutation on the first
-              // ungranted actionId — so asking for it in the review states
-              // takes the analysis down with it, leaving the screen on its
-              // error banner with submission blocked.
-              ...(isDraftPhase
-                ? [
-                    {
-                      actionId: draftActionId(ApiActions.listDraftEmployees),
-                      order: 1,
-                    },
-                  ]
-                : []),
             ],
           },
           locale,
@@ -206,26 +192,7 @@ export const SalaryAnalysisResults: FC<React.PropsWithChildren<Props>> = ({
       const salaryAnalysisResult = externalData.salaryAnalysisResult as
         | AnalysisExternalData
         | undefined
-      const employees = getProviderSuccessData(
-        externalData.draftEmployees as
-          | ProviderExternalData<{ employees: ReportEmployeeDto[] }>
-          | undefined,
-      )
       const analysis = getProviderSuccessData(salaryAnalysisResult)
-
-      // Both legs, or the table stands down: a new analysis with no list of its
-      // own clears the stored one, since that list belongs to the analysis being
-      // replaced. An analysis that did not land leaves the existing pair alone —
-      // it still describes what is on screen.
-      //
-      // A failed employees leg is deliberately not surfaced as an error: the
-      // analysis is the artifact this screen gates submission on and it stands
-      // on its own, so a failed side-read must not discard it or block the
-      // applicant. Only the derived table stands down.
-      // Draft phase only: the review states never asked for the list, so an
-      // absent one there says nothing about the pair and must not clear the
-      // seed above.
-      if (analysis && isDraftPhase) setAnalyzedEmployees(employees?.employees)
 
       if (analysis) {
         applyNavigationAnswers(analysis, true)
@@ -243,7 +210,6 @@ export const SalaryAnalysisResults: FC<React.PropsWithChildren<Props>> = ({
   }, [
     application.id,
     applyNavigationAnswers,
-    isDraftPhase,
     locale,
     updateApplicationExternalData,
   ])
@@ -312,10 +278,25 @@ export const SalaryAnalysisResults: FC<React.PropsWithChildren<Props>> = ({
   const decomposition = result?.wageGapDecomposition
   const outlierCount = result?.outliers?.length ?? 0
   const gapState = deriveWageGapState(decomposition, outlierCount)
+  // The one switch for every kynsegin element (calculation v5 with kynsegin in
+  // the data). Null or absent on v4, on previews stored before v5, and when
+  // there are no kynsegin: those render exactly as before.
+  const neutralComparison = result?.neutralComparison ?? null
+  const showNeutral = neutralComparison != null && view === 'withNeutral'
+  // "Karlar og konur" reads as if kynsegin did not exist, like the salary PDF.
+  const payDispersion =
+    neutralComparison != null && !showNeutral
+      ? result?.payDispersionWithoutNeutral ?? null
+      : result?.payDispersion
+  const benefitsBreakdown = result?.benefitsBreakdown
   const payComponents = useMemo(
     () =>
-      analyzedEmployees ? buildPayComponentsBreakdown(analyzedEmployees) : null,
-    [analyzedEmployees],
+      benefitsBreakdown
+        ? fromBenefitsBreakdown(benefitsBreakdown, showNeutral)
+        : storedEmployees
+        ? buildPayComponentsBreakdown(storedEmployees)
+        : null,
+    [benefitsBreakdown, showNeutral, storedEmployees],
   )
   const r = messages.salaryAnalysis.results
 
@@ -367,6 +348,24 @@ export const SalaryAnalysisResults: FC<React.PropsWithChildren<Props>> = ({
       : undefined
   const formatBenchmark = (value: number) => formatPercentMagnitude(value, 2)
 
+  const neutralDirectionLabel = (direction?: NeutralGapDirectionEnum | null) =>
+    formatMessage(
+      direction === 'NEUTRAL'
+        ? r.directionNeutral
+        : direction === 'MALE'
+        ? r.directionMen
+        : r.directionNone,
+    )
+  const neutralGapContent = (
+    percent: number,
+    direction?: NeutralGapDirectionEnum | null,
+  ) =>
+    formatMessage(r.gapWithDirection, {
+      value: formatPercentMagnitude(percent, 2),
+      direction: neutralDirectionLabel(direction),
+    })
+  const neutralHeadcount = decomposition?.counts.neutral ?? 0
+
   // Soft warnings — the figures are computed but must be shown caveated. Each
   // code is named explicitly and anything unrecognised is dropped: DMR can add
   // a fourth code, and a catch-all would caption it "starfsmatsstig eru þau
@@ -382,11 +381,22 @@ export const SalaryAnalysisResults: FC<React.PropsWithChildren<Props>> = ({
           return formatMessage(r.warningNoScoreOverlap)
         case 'NO_SCORE_VARIATION':
           return formatMessage(r.warningNoScoreVariation)
+        // Read off the headcount below, and only in "Með kynsegin".
+        case 'NEUTRAL_EXCLUDED_FROM_GAP':
         default:
           return undefined
       }
     })
     .filter((message): message is string => Boolean(message))
+  // "Karlar og konur" never mentions kynsegin; "Með kynsegin" says they are
+  // not part of the men vs women gap, whether or not that gap was computable.
+  if (showNeutral && neutralHeadcount > 0) {
+    warningMessages.unshift(
+      formatMessage(r.warningNeutralExcludedFromGap, {
+        count: neutralHeadcount,
+      }),
+    )
+  }
 
   const body = (
     <Box>
@@ -457,6 +467,10 @@ export const SalaryAnalysisResults: FC<React.PropsWithChildren<Props>> = ({
             </Box>
           )}
         </Box>
+      )}
+
+      {result && neutralComparison != null && (
+        <ResultsViewSwitch value={view} onChange={setView} />
       )}
 
       {/* The leiðréttur gap leads, with the verdict judged on it directly
@@ -583,6 +597,22 @@ export const SalaryAnalysisResults: FC<React.PropsWithChildren<Props>> = ({
                 title={formatMessage(r.femaleLabel)}
                 content={formatHourlyWage(totals.femaleAverageSalary)}
               />
+              {showNeutral && neutralComparison && (
+                <StatisticCard
+                  title={formatMessage(r.neutralLabel)}
+                  content={
+                    neutralComparison.meanHourlyWageNeutral != null
+                      ? formatHourlyWage(
+                          neutralComparison.meanHourlyWageNeutral,
+                        )
+                      : '–'
+                  }
+                  // The rows the mean is over, not the full headcount.
+                  subtext={formatMessage(r.neutralCountSubtext, {
+                    count: neutralComparison.counts.neutral,
+                  })}
+                />
+              )}
             </Box>
           )}
           {rawGapSubtext && (
@@ -595,15 +625,93 @@ export const SalaryAnalysisResults: FC<React.PropsWithChildren<Props>> = ({
         </Box>
       )}
 
+      {/* For information only: no verdict, no benchmark, no list. It never
+          touches the men vs women result above. */}
+      {showNeutral && neutralComparison && (
+        <Box marginBottom={5}>
+          <Text variant="h4" as="h3" marginBottom={1}>
+            {formatMessage(r.neutralComparisonTitle)}
+          </Text>
+          <Text marginBottom={3}>
+            {formatMessage(r.neutralComparisonIntro)}
+          </Text>
+          {neutralComparison.blockers.length > 0 ? (
+            neutralComparison.blockers.map((blocker) => (
+              <Text key={blocker} marginBottom={2}>
+                {formatMessage(
+                  blocker === 'EMPTY_MALE_COHORT'
+                    ? r.neutralBlockedNoMen
+                    : r.neutralBlockedNoNeutral,
+                )}
+              </Text>
+            ))
+          ) : (
+            <Box
+              display="flex"
+              columnGap={[0, 0, 0, 4]}
+              rowGap={[2, 2, 2, 0]}
+              flexDirection={['column', 'column', 'column', 'row']}
+              marginBottom={2}
+            >
+              {typeof neutralComparison.oskyrtPercent === 'number' && (
+                <StatisticCard
+                  title={formatMessage(r.neutralAdjustedGapLabel)}
+                  content={neutralGapContent(
+                    neutralComparison.oskyrtPercent,
+                    neutralComparison.oskyrtDirection,
+                  )}
+                />
+              )}
+              {typeof neutralComparison.rawGapPercent === 'number' && (
+                <StatisticCard
+                  title={formatMessage(r.neutralRawGapLabel)}
+                  content={neutralGapContent(
+                    neutralComparison.rawGapPercent,
+                    neutralComparison.rawGapDirection,
+                  )}
+                />
+              )}
+            </Box>
+          )}
+          <Text variant="small" color="dark350">
+            {formatMessage(r.neutralComparisonCounts, {
+              male: neutralComparison.counts.male,
+              neutral: neutralComparison.counts.neutral,
+            })}
+          </Text>
+          {neutralComparisonWarnings(neutralComparison).map((warning) => (
+            <Text key={warning} variant="small" marginTop={1}>
+              {formatMessage(
+                warning === 'NO_SCORE_OVERLAP'
+                  ? r.neutralWarningNoScoreOverlap
+                  : r.neutralWarningNoScoreVariation,
+              )}
+            </Text>
+          ))}
+          {neutralComparison.counts.excluded > 0 && (
+            <Text variant="small" marginTop={1}>
+              {formatMessage(r.warningNeutralRowsExcluded, {
+                excluded: neutralComparison.counts.excluded,
+              })}
+            </Text>
+          )}
+        </Box>
+      )}
+
       <SalaryDistributionChart
         data={result?.regularHourlyWageByScoreAll}
         decomposition={decomposition}
-        payDispersion={result?.payDispersion}
+        payDispersion={payDispersion}
+        chartPoints={result?.chartPoints}
+        showNeutral={showNeutral}
       />
 
-      <PayComponentsChart data={payComponents} />
+      <PayComponentsChart
+        data={payComponents}
+        womenOnly={Boolean(benefitsBreakdown)}
+      />
 
-      <PayDispersionTable payDispersion={result?.payDispersion} />
+      <PayDispersionTable payDispersion={payDispersion} />
     </Box>
   )
 

@@ -12,6 +12,10 @@ import { LegalDomicileOption } from '../../utils/constants'
 import { shouldShowLegalDomicileSection } from '../../utils/conditions'
 import { doesAddressMatchRentalContract } from '../../utils/rentalAgreementUtils'
 import { isExemptionRequested } from '../../utils/utils'
+import {
+  exemptionReasonOptions,
+  legalDomicileOptions,
+} from '../../utils/exemptionOptions'
 
 const isRefetchOptionVisible = (answers: FormValue) =>
   !isExemptionRequested(answers)
@@ -69,17 +73,7 @@ export const legalDomicileSubSection = buildSubSection({
           defaultValue: LegalDomicileOption.NATIONAL_REGISTRY,
           clearOnChange: ['exemptionReason'],
           marginBottom: 2,
-          options: [
-            {
-              value: LegalDomicileOption.NATIONAL_REGISTRY,
-              label:
-                m.draftMessages.legalDomicileSection.optionNationalRegistry,
-            },
-            {
-              value: LegalDomicileOption.EXEMPTION,
-              label: m.draftMessages.legalDomicileSection.optionExemption,
-            },
-          ],
+          options: legalDomicileOptions,
         }),
         buildCustomField({
           id: 'legalDomicileRefetch',
@@ -101,24 +95,7 @@ export const legalDomicileSubSection = buildSubSection({
           title: m.draftMessages.exemptionSection.reasonRadioTitle,
           titleVariant: 'h4',
           largeButtons: true,
-          options: [
-            {
-              value: 'studies',
-              label: m.draftMessages.exemptionSection.checkboxLabelStudies,
-            },
-            {
-              value: 'health',
-              label: m.draftMessages.exemptionSection.checkboxLabelHealth,
-            },
-            {
-              value: 'housing',
-              label: m.draftMessages.exemptionSection.checkboxLabelHousing,
-            },
-            {
-              value: 'work',
-              label: m.draftMessages.exemptionSection.checkboxLabelWork,
-            },
-          ],
+          options: exemptionReasonOptions,
         }),
       ],
     }),

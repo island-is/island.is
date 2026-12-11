@@ -13,6 +13,7 @@ import {
 import { ApiModuleActions } from '../../constants'
 import { dataSchema } from './dataSchema'
 import { CodeOwners } from '@island.is/shared/constants'
+import { Features } from '@island.is/feature-flags'
 
 type Events =
   | { type: DefaultEvents.APPROVE }
@@ -44,6 +45,7 @@ const DocumentProviderOnboardingTemplate: ApplicationTemplate<
   type: ApplicationTypes.DOCUMENT_PROVIDER_ONBOARDING,
   name: 'Umsókn um að gerast skjalaveitandi',
   codeOwner: CodeOwners.Hugsmidjan,
+  featureFlag: Features.documentProviderOnboarding,
   dataSchema,
   stateMachineConfig: {
     initial: States.DRAFT,
