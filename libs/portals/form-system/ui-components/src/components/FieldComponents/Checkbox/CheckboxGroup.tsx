@@ -1,11 +1,5 @@
 import { FormSystemField } from '@island.is/api/schema'
-import {
-  Box,
-  Checkbox,
-  InputError,
-  Stack,
-  Text,
-} from '@island.is/island-ui/core'
+import { Box, InputError, Stack, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { Dispatch, useEffect, useState } from 'react'
 import { Controller, useFormContext } from 'react-hook-form'
@@ -15,6 +9,7 @@ import { m } from '../../../lib/messages'
 import { getCheckboxGroupValues } from '../../../lib/getCheckboxGroupValues'
 import { hasCheckboxSelectionError } from '../../../lib/hasFieldValueError'
 import { FieldTooltip } from '../FieldTooltip'
+import { CheckboxInput as Checkbox } from './CheckboxInput'
 
 interface Props {
   item: FormSystemField

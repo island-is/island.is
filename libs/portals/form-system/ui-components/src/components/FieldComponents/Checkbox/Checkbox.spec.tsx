@@ -16,7 +16,7 @@ jest.mock('@island.is/localization', () => ({
   useLocale: () => ({ lang: 'is' }),
 }))
 
-it('displays the selected checkbox labels from the field list without display metadata', () => {
+it('displays every checkbox label and answer from the field list without display metadata', () => {
   render(
     <CheckBoxDisplay
       item={{
@@ -47,9 +47,11 @@ it('displays the selected checkbox labels from the field list without display me
       valueIndex={0}
     />,
   )
-  expect(screen.getByText('Notifications')).toBeTruthy()
+  expect(screen.queryByText('Notifications')).toBeNull()
   expect(screen.getByText('Text message')).toBeTruthy()
-  expect(screen.queryByText('Email')).toBeNull()
+  expect(screen.getByText('Email')).toBeTruthy()
+  expect(screen.getByText('Valið')).toBeTruthy()
+  expect(screen.getByText('Ekki valið')).toBeTruthy()
 })
 
 it.each([false, true])(
