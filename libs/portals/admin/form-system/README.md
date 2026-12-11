@@ -333,6 +333,8 @@ outside removes the highlight without changing the chosen sort order.
 Sorting by name or last-modified date clears the selected priority. The "Staða"
 table heading is not sortable; use the status tags below the search field instead.
 The "Nýtt" and "Flytja inn" buttons remain on the left.
+Opening an editable form with the pencil updates its modified date, even if no
+edits are subsequently saved. The eye (read-only) action does not update it.
 
 ## Applicant headings and family fields
 
