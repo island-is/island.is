@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router'
+import { coverWhenLocked } from '@/components/device-bound-auth/lock-splash'
 import { useIntl } from 'react-intl'
 import {
   modalScreenOptions,
@@ -10,6 +11,7 @@ export default function HealthLayout() {
   return (
     <Stack
       initialRouteName="index"
+      screenLayout={coverWhenLocked}
       screenOptions={{
         ...tabScreenOptions,
       }}

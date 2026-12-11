@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router'
+import { coverWhenLocked } from '@/components/device-bound-auth/lock-splash'
 import { useIntl } from 'react-intl'
 import { Platform } from 'react-native'
 import {
@@ -10,7 +11,7 @@ import {
 export default function NotificationsLayout() {
   const intl = useIntl()
   return (
-    <Stack>
+    <Stack screenLayout={coverWhenLocked}>
       <Stack.Screen
         name="index"
         options={{
