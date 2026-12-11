@@ -18,8 +18,8 @@ const choiceMessages: Record<
   Record<AppealSummonsChoice, MessageDescriptor>
 > = {
   [AppealSummonsRole.DEFENDANT]: {
-    [AppealSummonsChoice.WAIVE]: m.appealSummonsWaiveDefender,
-    [AppealSummonsChoice.CHOOSE]: m.appealSummonsChooseDefender,
+    [AppealSummonsChoice.WAIVE]: m.waiveMessage,
+    [AppealSummonsChoice.CHOOSE]: m.chooseMessage,
   },
   [AppealSummonsRole.CIVIL_CLAIMANT]: {
     [AppealSummonsChoice.WAIVE]: m.appealSummonsWaiveLegalRepresentative,

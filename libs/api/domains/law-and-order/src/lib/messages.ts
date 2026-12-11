@@ -168,15 +168,6 @@ export const m = defineMessages({
     defaultMessage:
       'Hæstiréttur getur veitt leyfi til áfrýjunar landsréttardóms. Veitir Hæstiréttur einungis áfrýjunarleyfi ef áfrýjun lýtur að atriði sem hefur verulega almenna þýðingu eða ef aðrar ástæður eru til staðar sem mjög mikilvægt er að fá úrlaun Hæstaréttar um. Nánari upplýsingar má finna á domstolar.is',
   },
-  appealSummonsWaiveDefender: {
-    id: 'api.law-and-order:appeal-summons-waive-defender',
-    defaultMessage: 'Ég óska ekki eftir verjanda',
-  },
-  appealSummonsChooseDefender: {
-    id: 'api.law-and-order:appeal-summons-choose-defender',
-    defaultMessage:
-      'Ég óska þess að valinn lögmaður verði skipaður verjandi minn',
-  },
   appealSummonsWaiveLegalRepresentative: {
     id: 'api.law-and-order:appeal-summons-waive-legal-representative',
     defaultMessage: 'Ég óska ekki eftir réttargæslumanni',

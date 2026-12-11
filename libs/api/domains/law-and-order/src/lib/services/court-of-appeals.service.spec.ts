@@ -224,7 +224,7 @@ describe('CourtOfAppealsService', () => {
         hasBeenServed: true,
         hasChosen: true,
         choice: AppealSummonsChoice.CHOOSE,
-        chosenLawyer: `${m.appealSummonsChooseDefender.id}, Anna Lögmaður`,
+        chosenLawyer: `${m.chooseMessage.id}, Anna Lögmaður`,
         canEditChoice: false,
         courtContactInfo: 'Hafið samband við Landsrétt',
         groups: [

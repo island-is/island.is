@@ -17,12 +17,12 @@ describe('mapAppealSummonsChoices', () => {
       {
         cacheId: `${AppealSummonsRole.DEFENDANT}-${AppealSummonsChoice.WAIVE}-is`,
         id: AppealSummonsChoice.WAIVE,
-        label: m.appealSummonsWaiveDefender.id,
+        label: m.waiveMessage.id,
       },
       {
         cacheId: `${AppealSummonsRole.DEFENDANT}-${AppealSummonsChoice.CHOOSE}-is`,
         id: AppealSummonsChoice.CHOOSE,
-        label: m.appealSummonsChooseDefender.id,
+        label: m.chooseMessage.id,
       },
     ])
   })
