@@ -42,13 +42,3 @@ query EducationHistoryUniversity($input: UniversityCareersStudentInfoInput!) {
     }
   }
 }
-
-query EducationHistoryDrivingSchool {
-  drivingLicenseBookUserBook {
-    book {
-      licenseCategory
-      createdOn
-      statusName
-    }
-  }
-}

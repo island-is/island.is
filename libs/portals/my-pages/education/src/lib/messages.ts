@@ -537,16 +537,6 @@ export const educationOverviewMessages = defineMessages({
     defaultMessage: 'og {count} til viðbótar',
     description: 'Appended to a school level card when it has more items',
   },
-  historyDriving: {
-    id: 'sp.education-overview:history-driving',
-    defaultMessage: 'Flokkur {category}, frá {date}',
-    description: 'Driving lessons card: licence category and start date',
-  },
-  historyDrivingCategory: {
-    id: 'sp.education-overview:history-driving-category',
-    defaultMessage: 'Flokkur {category}',
-    description: 'Driving lessons card when the start date is unknown',
-  },
   historyLoading: {
     id: 'sp.education-overview:history-loading',
     defaultMessage: 'Sæki upplýsingar um námsferil',

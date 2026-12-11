@@ -55,12 +55,10 @@ jest.mock('@island.is/island-ui/core', () => ({
 }))
 
 jest.mock('@island.is/portals/my-pages/core', () => ({
-  formatDate: (date?: string) => (date ? `date(${date})` : ''),
   m: {
     educationGrunnskoli: { defaultMessage: 'Grunnskóli' },
     educationFramhskoli: { defaultMessage: 'Framhaldsskóli' },
     educationHaskoli: { defaultMessage: 'Háskóli' },
-    vehiclesDrivingLessons: { defaultMessage: 'Ökunám' },
     couldNotFetchAllItems: { defaultMessage: 'Ekki tókst að sækja allt' },
     couldNotFetchAllItemsDetail: { defaultMessage: 'Ekki náðist í: {arg}' },
   },
@@ -74,7 +72,6 @@ jest.mock('@island.is/portals/my-pages/core', () => ({
       to?: string
       loading?: boolean
       error?: boolean
-      tags?: Array<{ label: string }>
     }>
     empty?: { title: string }
   }) =>
@@ -88,9 +85,6 @@ jest.mock('@island.is/portals/my-pages/core', () => ({
             {card.loading && <span>loading</span>}
             {card.error && <span>error</span>}
             {card.description && <p>{card.description}</p>}
-            {card.tags?.map((tag) => (
-              <span key={tag.label}>{tag.label}</span>
-            ))}
           </li>
         ))}
       </ul>
@@ -110,7 +104,6 @@ const emptyState = (): EducationHistoryState => ({
   primarySchool: { items: [], loading: false },
   secondarySchool: { items: [], loading: false },
   university: { items: [], loading: false, failedInstitutions: [] },
-  drivingSchool: { items: [], loading: false },
 })
 
 const fullState = (): EducationHistoryState => ({
@@ -151,17 +144,6 @@ const fullState = (): EducationHistoryState => ({
       }),
     ],
   },
-  drivingSchool: {
-    loading: false,
-    items: [
-      item({
-        level: 'drivingSchool',
-        title: 'B',
-        date: '2025-03-10',
-        status: 'Í vinnslu',
-      }),
-    ],
-  },
 })
 
 const cards = () => screen.queryAllByTestId('card')
@@ -182,7 +164,7 @@ describe('EducationHistory', () => {
     expect(section.getAttribute('aria-labelledby')).toBe(heading.id)
     expect(
       cards().map((element) => element.querySelector('span')?.textContent),
-    ).toEqual(['Grunnskóli', 'Framhaldsskóli', 'Háskóli', 'Ökunám'])
+    ).toEqual(['Grunnskóli', 'Framhaldsskóli', 'Háskóli'])
   })
 
   it('links each card to its school level page', () => {
@@ -197,9 +179,6 @@ describe('EducationHistory', () => {
     expect(card('Háskóli').dataset.to).toBe(
       EducationPaths.EducationHaskoliGraduation,
     )
-    expect(card('Ökunám').dataset.to).toBe(
-      EducationPaths.EducationDrivingLessons,
-    )
   })
 
   it('describes each level from its first item', () => {
@@ -213,10 +192,6 @@ describe('EducationHistory', () => {
         'M.Ed. Grunnskólakennarafræði, Háskólinn á Akureyri',
       ),
     ).toBeTruthy()
-    expect(
-      within(card('Ökunám')).getByText('Flokkur B, frá date(2025-03-10)'),
-    ).toBeTruthy()
-    expect(within(card('Ökunám')).getByText('Í vinnslu')).toBeTruthy()
   })
 
   it('counts the remaining items when a level has more than one', () => {
@@ -240,13 +215,10 @@ describe('EducationHistory', () => {
     expect(card('Framhaldsskóli')).toBeTruthy()
   })
 
-  it('omits empty parts of a description and the status tag', () => {
+  it('omits empty parts of a description', () => {
     const history = emptyState()
     history.primarySchool.items = [
       item({ level: 'primarySchool', title: 'Samræmd könnunarpróf' }),
-    ]
-    history.drivingSchool.items = [
-      item({ level: 'drivingSchool', title: 'BE' }),
     ]
 
     render(<EducationHistory history={history} />)
@@ -254,8 +226,6 @@ describe('EducationHistory', () => {
     expect(
       within(card('Grunnskóli')).getByText('Samræmd könnunarpróf'),
     ).toBeTruthy()
-    expect(within(card('Ökunám')).getByText('Flokkur BE')).toBeTruthy()
-    expect(within(card('Ökunám')).queryByText('Í vinnslu')).toBeNull()
   })
 
   it('shows the empty message when no level has items', () => {
@@ -308,7 +278,7 @@ describe('EducationHistory', () => {
     expect(card('Framhaldsskóli').dataset.to).toBe(
       EducationPaths.EducationFramhskoliGraduationOverview,
     )
-    expect(cards()).toHaveLength(4)
+    expect(cards()).toHaveLength(3)
   })
 
   it('warns about universities that could not be reached', () => {

@@ -3,7 +3,6 @@ import {
   EducationHistoryState,
   isHistoryEmpty,
   isHistoryLoading,
-  mapDrivingSchool,
   mapPrimarySchool,
   mapSecondarySchool,
   mapUniversity,
@@ -191,35 +190,6 @@ describe('mapUniversityFailures', () => {
   })
 })
 
-describe('mapDrivingSchool', () => {
-  it('maps the driving book to one item', () => {
-    expect(
-      mapDrivingSchool({
-        drivingLicenseBookUserBook: {
-          book: {
-            licenseCategory: 'B',
-            createdOn: '2025-03-10',
-            statusName: 'Í vinnslu',
-          },
-        },
-      }),
-    ).toEqual([
-      {
-        id: 'drivingSchool',
-        level: 'drivingSchool',
-        title: 'B',
-        status: 'Í vinnslu',
-        date: '2025-03-10',
-      },
-    ])
-  })
-
-  it('returns nothing without a book', () => {
-    expect(mapDrivingSchool({ drivingLicenseBookUserBook: null })).toEqual([])
-    expect(mapDrivingSchool(undefined)).toEqual([])
-  })
-})
-
 describe('isHistoryEmpty and isHistoryLoading', () => {
   const emptyLevel = { items: [], loading: false }
   const state = (
@@ -228,7 +198,6 @@ describe('isHistoryEmpty and isHistoryLoading', () => {
     primarySchool: emptyLevel,
     secondarySchool: emptyLevel,
     university: { ...emptyLevel, failedInstitutions: [] },
-    drivingSchool: emptyLevel,
     ...overrides,
   })
 
@@ -238,7 +207,7 @@ describe('isHistoryEmpty and isHistoryLoading', () => {
   })
 
   it('is not empty while a level is still loading', () => {
-    const loading = state({ drivingSchool: { items: [], loading: true } })
+    const loading = state({ primarySchool: { items: [], loading: true } })
     expect(isHistoryEmpty(loading)).toBe(false)
     expect(isHistoryLoading(loading)).toBe(true)
   })
@@ -269,16 +238,14 @@ describe('isHistoryEmpty and isHistoryLoading', () => {
     expect(
       isHistoryEmpty(
         state({
-          drivingSchool: {
-            items: mapDrivingSchool({
-              drivingLicenseBookUserBook: {
-                book: {
-                  licenseCategory: 'B',
-                  createdOn: '2025-03-10',
-                  statusName: 'Í vinnslu',
-                },
+          primarySchool: {
+            items: [
+              {
+                id: 'primarySchool-0',
+                level: 'primarySchool',
+                title: 'Samræmd könnunarpróf',
               },
-            }),
+            ],
             loading: false,
           },
         }),

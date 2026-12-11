@@ -1,16 +1,11 @@
 import { isDefined } from '@island.is/shared/utils'
 import {
-  EducationHistoryDrivingSchoolQuery,
   EducationHistoryPrimarySchoolQuery,
   EducationHistorySecondarySchoolQuery,
   EducationHistoryUniversityQuery,
 } from './EducationHistory.generated'
 
-export type EducationLevel =
-  | 'primarySchool'
-  | 'secondarySchool'
-  | 'university'
-  | 'drivingSchool'
+export type EducationLevel = 'primarySchool' | 'secondarySchool' | 'university'
 
 export interface EducationHistoryItem {
   id: string
@@ -19,7 +14,6 @@ export interface EducationHistoryItem {
   institution?: string
   date?: string
   period?: string
-  status?: string
 }
 
 interface LevelState {
@@ -32,14 +26,12 @@ export interface EducationHistoryState {
   primarySchool: LevelState
   secondarySchool: LevelState
   university: LevelState & { failedInstitutions: string[] }
-  drivingSchool: LevelState
 }
 
 const levelStates = (state: EducationHistoryState): LevelState[] => [
   state.primarySchool,
   state.secondarySchool,
   state.university,
-  state.drivingSchool,
 ]
 
 export const isHistoryLoading = (state: EducationHistoryState) =>
@@ -107,19 +99,3 @@ export const mapUniversityFailures = (
   (data?.universityCareersStudentTrackHistory?.errors ?? [])
     .map((item) => item.institution.displayName)
     .filter(isDefined)
-
-export const mapDrivingSchool = (
-  data?: EducationHistoryDrivingSchoolQuery | null,
-): EducationHistoryItem[] => {
-  const book = data?.drivingLicenseBookUserBook?.book
-  if (!book) return []
-  return [
-    {
-      id: 'drivingSchool',
-      level: 'drivingSchool',
-      title: book.licenseCategory,
-      status: book.statusName || undefined,
-      date: book.createdOn || undefined,
-    },
-  ]
-}

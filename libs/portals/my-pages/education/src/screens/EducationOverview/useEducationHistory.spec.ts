@@ -5,7 +5,6 @@ import { ApolloError } from '@apollo/client'
 import { LocaleEnum, UniversityCareersStudyType } from '@island.is/api/schema'
 import { renderHook } from '@testing-library/react'
 import {
-  useEducationHistoryDrivingSchoolQuery,
   useEducationHistoryPrimarySchoolQuery,
   useEducationHistorySecondarySchoolQuery,
   useEducationHistoryUniversityQuery,
@@ -22,7 +21,6 @@ jest.mock('./EducationHistory.generated', () => ({
   useEducationHistoryPrimarySchoolQuery: jest.fn(),
   useEducationHistorySecondarySchoolQuery: jest.fn(),
   useEducationHistoryUniversityQuery: jest.fn(),
-  useEducationHistoryDrivingSchoolQuery: jest.fn(),
 }))
 
 type QueryResult = { data?: unknown; loading: boolean; error?: ApolloError }
@@ -30,7 +28,6 @@ type QueryResult = { data?: unknown; loading: boolean; error?: ApolloError }
 const primaryQuery = jest.mocked(useEducationHistoryPrimarySchoolQuery)
 const secondaryQuery = jest.mocked(useEducationHistorySecondarySchoolQuery)
 const universityQuery = jest.mocked(useEducationHistoryUniversityQuery)
-const drivingQuery = jest.mocked(useEducationHistoryDrivingSchoolQuery)
 
 const idle: QueryResult = { loading: false }
 
@@ -81,28 +78,16 @@ const universityData = {
   },
 }
 
-const drivingData = {
-  drivingLicenseBookUserBook: {
-    book: {
-      licenseCategory: 'B',
-      createdOn: '2025-08-13',
-      statusName: 'Í vinnslu',
-    },
-  },
-}
-
 const loaded = (data: unknown): QueryResult => ({ data, loading: false })
 
 const respond = ({
   primary = idle,
   secondary = idle,
   university = idle,
-  driving = idle,
 }: {
   primary?: QueryResult
   secondary?: QueryResult
   university?: QueryResult
-  driving?: QueryResult
 } = {}) => {
   primaryQuery.mockReturnValue(
     primary as ReturnType<typeof useEducationHistoryPrimarySchoolQuery>,
@@ -113,12 +98,9 @@ const respond = ({
   universityQuery.mockReturnValue(
     university as ReturnType<typeof useEducationHistoryUniversityQuery>,
   )
-  drivingQuery.mockReturnValue(
-    driving as ReturnType<typeof useEducationHistoryDrivingSchoolQuery>,
-  )
 }
 
-const allQueries = [primaryQuery, secondaryQuery, universityQuery, drivingQuery]
+const allQueries = [primaryQuery, secondaryQuery, universityQuery]
 
 describe('useEducationHistory', () => {
   beforeEach(() => {
@@ -137,7 +119,7 @@ describe('useEducationHistory', () => {
     )
   })
 
-  it('sends all four queries when enabled', () => {
+  it('sends all three queries when enabled', () => {
     renderHook(() => useEducationHistory(true))
 
     allQueries.forEach((query) =>
@@ -172,7 +154,6 @@ describe('useEducationHistory', () => {
       primary: loaded(primaryData),
       secondary: loaded(secondaryData),
       university: loaded(universityData),
-      driving: loaded(drivingData),
     })
 
     const { result } = renderHook(() => useEducationHistory())
@@ -185,9 +166,6 @@ describe('useEducationHistory', () => {
     ])
     expect(result.current.university.items.map((i) => i.id)).toEqual([
       'university-BIFROST_UNIVERSITY-1',
-    ])
-    expect(result.current.drivingSchool.items.map((i) => i.id)).toEqual([
-      'drivingSchool',
     ])
   })
 
@@ -206,7 +184,6 @@ describe('useEducationHistory', () => {
       primary: loaded(primaryData),
       secondary: { loading: false, error },
       university: loaded(universityData),
-      driving: loaded(drivingData),
     })
 
     const { result } = renderHook(() => useEducationHistory())
@@ -220,8 +197,6 @@ describe('useEducationHistory', () => {
     expect(result.current.primarySchool.items).toHaveLength(1)
     expect(result.current.university.error).toBeUndefined()
     expect(result.current.university.items).toHaveLength(1)
-    expect(result.current.drivingSchool.error).toBeUndefined()
-    expect(result.current.drivingSchool.items).toHaveLength(1)
   })
 
   it('reports loading for each level on its own', () => {
@@ -235,7 +210,6 @@ describe('useEducationHistory', () => {
     expect(result.current.university.loading).toBe(true)
     expect(result.current.primarySchool.loading).toBe(false)
     expect(result.current.secondarySchool.loading).toBe(false)
-    expect(result.current.drivingSchool.loading).toBe(false)
   })
 
   it('returns empty levels when no source has data', () => {
@@ -250,7 +224,6 @@ describe('useEducationHistory', () => {
         loading: false,
         error: undefined,
       },
-      drivingSchool: { items: [], loading: false, error: undefined },
     })
   })
 })

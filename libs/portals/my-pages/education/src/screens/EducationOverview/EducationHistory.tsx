@@ -6,7 +6,6 @@ import {
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import {
-  formatDate,
   InfoCardGrid,
   InfoCardProps,
   m as coreMessages,
@@ -30,7 +29,7 @@ export const EducationHistory = ({
   history: EducationHistoryState
 }) => {
   const { formatMessage } = useLocale()
-  const { primarySchool, secondarySchool, university, drivingSchool } = history
+  const { primarySchool, secondarySchool, university } = history
   const loading = isHistoryLoading(history)
 
   const withMore = (text: string, total: number) =>
@@ -52,7 +51,6 @@ export const EducationHistory = ({
   const primary = primarySchool.items[0]
   const secondary = secondarySchool.items[0]
   const latestUniversity = university.items[0]
-  const book = drivingSchool.items[0]
 
   const cards = [
     levelCard(
@@ -83,22 +81,6 @@ export const EducationHistory = ({
           joinDefined([latestUniversity.title, latestUniversity.institution]),
           university.items.length,
         ),
-      },
-    ),
-    levelCard(
-      formatMessage(coreMessages.vehiclesDrivingLessons),
-      EducationPaths.EducationDrivingLessons,
-      drivingSchool,
-      book && {
-        description: book.date
-          ? formatMessage(om.historyDriving, {
-              category: book.title,
-              date: formatDate(book.date),
-            })
-          : formatMessage(om.historyDrivingCategory, { category: book.title }),
-        tags: book.status
-          ? [{ label: book.status, variant: 'blue' as const }]
-          : undefined,
       },
     ),
   ].filter(isDefined)
