@@ -32,13 +32,17 @@ export const openAndSuppressBrowser = async (url: string) => {
   let leftAt: number | null = null
   let isClosed = false
   let returnTimer: ReturnType<typeof setTimeout> | undefined
+  // Counts AppState changes, so a check still running from an earlier return
+  // can't clear a later departure.
+  let changes = 0
 
   const confirmReturn = async () => {
+    const change = changes
     if (!(await isDeviceUnlocked())) {
       return
     }
     // The browser may have closed, or the app left again, during the check.
-    if (isClosed || AppState.currentState !== 'active') {
+    if (isClosed || change !== changes) {
       return
     }
     leftAt = null
@@ -73,6 +77,7 @@ export const openAndSuppressBrowser = async (url: string) => {
   }
 
   const sub = AppState.addEventListener('change', (state) => {
+    changes += 1
     clearTimeout(returnTimer)
     if (state === 'background' && leftAt === null) {
       leftAt = Date.now()

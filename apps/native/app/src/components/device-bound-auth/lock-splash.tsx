@@ -1,6 +1,15 @@
+import { useNavigationState } from '@react-navigation/native'
 import React from 'react'
-import { Image, StyleProp, View, ViewStyle } from 'react-native'
+import {
+  Image,
+  Platform,
+  StyleProp,
+  StyleSheet,
+  View,
+  ViewStyle,
+} from 'react-native'
 
+import { useAuthStore } from '@/stores/auth-store'
 import splashImage from '../../../assets/images/island_is/splashscreen.png'
 
 // The native splash screen's, from app.config.js: it's white in dark mode too.
@@ -31,4 +40,50 @@ export function LockSplash({ style }: { style?: StyleProp<ViewStyle> }) {
       />
     </View>
   )
+}
+
+function LockCover({
+  children,
+  routeKey,
+}: {
+  children: React.ReactElement
+  routeKey: string
+}) {
+  const isLocked = useAuthStore((s) => s.lockScreenActivatedAt !== undefined)
+  // The lock, and what opens over it like the electronic ID sheet, stay
+  // uncovered.
+  const isUnderLock = useNavigationState((state) => {
+    const lockIndex = state.routes.findIndex((r) => r.name === 'app-lock')
+    return (
+      lockIndex === -1 ||
+      state.routes.findIndex((r) => r.key === routeKey) < lockIndex
+    )
+  })
+  return (
+    <>
+      {children}
+      {isLocked && isUnderLock ? (
+        <LockSplash style={StyleSheet.absoluteFill} />
+      ) : null}
+    </>
+  )
+}
+
+/**
+ * A stack's screenLayout: covers its screens while the app is locked. It shows
+ * as the in-app browser closes for the lock, as iOS puts the lock up only once
+ * the browser has gone. A sheet is presented over everything outside it, so
+ * each stack with sheets uses this.
+ */
+export function coverWhenLocked({
+  children,
+  route,
+}: {
+  children: React.ReactElement
+  route: { key: string }
+}) {
+  if (Platform.OS !== 'ios') {
+    return children
+  }
+  return <LockCover routeKey={route.key}>{children}</LockCover>
 }

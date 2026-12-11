@@ -1,4 +1,5 @@
 import { Redirect, Stack } from 'expo-router'
+import { coverWhenLocked } from '@/components/device-bound-auth/lock-splash'
 import { useEffect, useRef } from 'react'
 import { AppState, Keyboard, Platform } from 'react-native'
 
@@ -120,7 +121,7 @@ export default function AuthLayout() {
   }
 
   return (
-    <Stack>
+    <Stack screenLayout={coverWhenLocked}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="onboarding" options={{ headerShown: false }} />
       <Stack.Screen
