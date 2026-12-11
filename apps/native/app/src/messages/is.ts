@@ -94,8 +94,27 @@ export const is = {
   'electronicId.codeLabel': 'Öryggistala',
   'electronicId.instructions':
     'Staðfestu ef sama tala birtist í símanum þínum. Öryggistalan er ekki PIN-númer skilríkjanna.',
+  'electronicId.instructions.app':
+    'Staðfestu ef sama tala birtist í Auðkennisappinu. Öryggistalan er ekki PIN-númer skilríkjanna.',
   'electronicId.useAuthenticatorApp': 'Staðfesta með Auðkennisappinu',
   'electronicId.cancel': 'Hætta við',
+  'electronicId.retry': 'Reyna aftur',
+  'electronicId.back': 'Til baka',
+
+  // an action that needs a fresh electronic ID first (step-up)
+  'stepUp.deniedTitle': 'Hætt við auðkenningu',
+  'stepUp.denied': 'Hætt var við auðkenninguna og aðgerðin var ekki framkvæmd.',
+  'stepUp.expiredTitle': 'Tíminn rann út',
+  'stepUp.expired':
+    'Auðkenningin var ekki staðfest í tæka tíð og aðgerðin var ekki framkvæmd.',
+  'stepUp.refusedTitle': 'Auðkenning tókst ekki',
+  'stepUp.refused':
+    'Ekki tókst að staðfesta auðkenninguna og aðgerðin var ekki framkvæmd. Þú getur reynt aftur.',
+  'stepUp.failedTitle': 'Villa kom upp',
+  'stepUp.failed':
+    'Auðkenningin tókst en ekki tókst að ljúka aðgerðinni. Þú getur reynt aftur.',
+  'stepUp.unavailable':
+    'Ekki er hægt að staðfesta með rafrænum skilríkjum eins og er. Aðgerðin var ekki framkvæmd.',
 
   // onboarding
   'onboarding.notifications.title': 'Leyfa tilkynningar',
@@ -1136,14 +1155,14 @@ export const is = {
   'health.medicineDelegation.noActiveTitle': 'Engar virkar heimildir',
   'health.medicineDelegation.noActiveDescription':
     'Þú ert ekki með neinar virkar heimildir. Hægt er að ýta á takkann "Sýna óvirkar" hér að ofan ef þú vilt skoða óvirkar heimildir.',
-  'health.medicineDelegation.labelExpired': 'Útrunnið',
+  'health.medicineDelegation.labelInactive': 'Óvirk',
   'health.medicineDelegation.detail.delete': 'Eyða heimild',
   'health.medicineDelegation.detail.issuerLabel': 'Útgefandi',
   'health.medicineDelegation.detail.issuerValue': 'Sjúkratryggingar Íslands',
   'health.medicineDelegation.detail.issuedDate': 'Útgáfudagur',
   'health.medicineDelegation.detail.status': 'Staða',
   'health.medicineDelegation.detail.statusActive': 'Í gildi',
-  'health.medicineDelegation.detail.statusExpired': 'Útrunnið',
+  'health.medicineDelegation.detail.statusInactive': 'Óvirk',
   'health.medicineDelegation.detail.statusAwaitingApproval': 'Bíður gildistöku',
   'health.medicineDelegation.detail.validity': 'Gildistími',
   'health.medicineDelegation.detail.validFor': 'Gildir fyrir',
@@ -1177,6 +1196,7 @@ export const is = {
   'health.medicineDelegation.form.nameError':
     'Villa kom upp við að sækja nafn.',
   'health.medicineDelegation.form.invalidNationalId': 'Ógild kennitala.',
+  'health.medicineDelegation.form.stepUpContext': 'Lyfjaheimild: {name}',
   'health.medicineDelegation.form.lookupLabel':
     'Ofangreindur aðili má einnig fletta upp mínum lyfjaávísunum í apóteki.',
   'health.medicineDelegation.form.xYears': '{years} ár',

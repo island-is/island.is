@@ -51,7 +51,7 @@ export function MedicineDelegationCard({
         </Typography>
         <TagContainer>
           {/* A permit that has not taken effect yet is neither
-              active nor expired - it gets its own "valid from" tag. */}
+              active nor inactive - it gets its own "valid from" tag. */}
           {delegation.status === 'awaitingApproval' ? (
             delegation.dates?.from && (
               <Label color="pending">
@@ -66,8 +66,8 @@ export function MedicineDelegationCard({
               </Label>
             )
           ) : !delegation.isActive ? (
-            <Label color="danger">
-              <FormattedMessage id="health.medicineDelegation.labelExpired" />
+            <Label color="pending">
+              <FormattedMessage id="health.medicineDelegation.labelInactive" />
             </Label>
           ) : (
             delegation.dates?.to && (

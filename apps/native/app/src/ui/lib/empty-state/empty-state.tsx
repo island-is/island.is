@@ -16,6 +16,7 @@ const Host = styled.View`
   border-color: ${({ theme }) => theme.tokens.border.primary};
   border-radius: ${({ theme }) => theme.border.radius.large};
   padding-vertical: ${({ theme }) => theme.spacing[8]}px;
+  padding-horizontal: ${({ theme }) => theme.spacing[2]}px;
   padding-top: ${({ theme }) => theme.spacing[8]}px;
   display: flex;
   flex: 1;
@@ -37,8 +38,12 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       <ImageWrapper>
         <Image source={infoBubbleIcon} />
       </ImageWrapper>
-      <Typography variant="heading3">{title}</Typography>
-      <Typography variant="body2">{description}</Typography>
+      <Typography variant="heading3" textAlign="center">
+        {title}
+      </Typography>
+      <Typography variant="body2" textAlign="center">
+        {description}
+      </Typography>
     </Host>
   )
 }

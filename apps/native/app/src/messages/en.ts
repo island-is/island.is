@@ -94,8 +94,27 @@ export const en: TranslatedMessages = {
   'electronicId.codeLabel': 'Security code',
   'electronicId.instructions':
     'Confirm if the same number appears on your phone. The security code is not your electronic ID PIN.',
+  'electronicId.instructions.app':
+    'Confirm if the same number appears in the Auðkenni app. The security code is not your electronic ID PIN.',
   'electronicId.useAuthenticatorApp': 'Confirm with the Auðkenni app',
   'electronicId.cancel': 'Cancel',
+  'electronicId.retry': 'Try again',
+  'electronicId.back': 'Back',
+
+  // an action that needs a fresh electronic ID first (step-up)
+  'stepUp.deniedTitle': 'Authentication cancelled',
+  'stepUp.denied': 'The authentication was cancelled and nothing was done.',
+  'stepUp.expiredTitle': 'Time ran out',
+  'stepUp.expired':
+    'The authentication was not confirmed in time and nothing was done.',
+  'stepUp.refusedTitle': 'Authentication failed',
+  'stepUp.refused':
+    'The authentication could not be confirmed and nothing was done. You can try again.',
+  'stepUp.failedTitle': 'Something went wrong',
+  'stepUp.failed':
+    'The authentication succeeded but the action could not be completed. You can try again.',
+  'stepUp.unavailable':
+    'Confirming with electronic ID is not available right now. Nothing was done.',
 
   // onboarding
   'onboarding.notifications.title': 'Allow notifications',
@@ -1141,14 +1160,14 @@ export const en: TranslatedMessages = {
   'health.medicineDelegation.noActiveTitle': 'No active authorizations',
   'health.medicineDelegation.noActiveDescription':
     'You have no active authorizations. You can tap "Show inactive" above to view inactive authorizations.',
-  'health.medicineDelegation.labelExpired': 'Expired',
+  'health.medicineDelegation.labelInactive': 'Inactive',
   'health.medicineDelegation.detail.delete': 'Delete authorization',
   'health.medicineDelegation.detail.issuerLabel': 'Issuer',
   'health.medicineDelegation.detail.issuerValue': 'Icelandic Health Insurance',
   'health.medicineDelegation.detail.issuedDate': 'Issue date',
   'health.medicineDelegation.detail.status': 'Status',
   'health.medicineDelegation.detail.statusActive': 'Active',
-  'health.medicineDelegation.detail.statusExpired': 'Expired',
+  'health.medicineDelegation.detail.statusInactive': 'Inactive',
   'health.medicineDelegation.detail.statusAwaitingApproval':
     'Awaiting activation',
   'health.medicineDelegation.detail.validity': 'Validity period',
@@ -1185,6 +1204,8 @@ export const en: TranslatedMessages = {
   'health.medicineDelegation.form.nameError':
     'An error occurred while fetching the name.',
   'health.medicineDelegation.form.invalidNationalId': 'Invalid national ID.',
+  'health.medicineDelegation.form.stepUpContext':
+    'Prescription commission: {name}',
   'health.medicineDelegation.form.lookupLabel':
     'The above person may also look up my prescriptions at the pharmacy.',
   'health.medicineDelegation.form.xYears': '{years} years',
