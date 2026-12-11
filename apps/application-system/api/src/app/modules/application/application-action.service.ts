@@ -24,6 +24,9 @@ import {
 import { StateChangeResult, TemplateAPIModuleActionResult } from './types'
 import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
+import { TransitionInProgress } from '@island.is/nest/problem'
+
+const TRANSITION_CLAIM_TTL_MS = 5 * 60 * 1000
 
 @Injectable()
 export class ApplicationActionService {
@@ -35,6 +38,34 @@ export class ApplicationActionService {
     private historyService: HistoryService,
     private featureFlagService: FeatureFlagService,
   ) {}
+
+  async withTransitionClaim<T>(
+    application: { id: string; state: string },
+    run: () => Promise<T>,
+  ): Promise<T> {
+    const claimedAt = await this.applicationService.claimTransition(
+      application.id,
+      application.state,
+      TRANSITION_CLAIM_TTL_MS,
+    )
+
+    if (!claimedAt) {
+      throw new TransitionInProgress()
+    }
+
+    try {
+      return await run()
+    } finally {
+      try {
+        await this.applicationService.releaseTransition(
+          application.id,
+          claimedAt,
+        )
+      } catch (e) {
+        this.logger.error('Failed to release the transition claim', e)
+      }
+    }
+  }
 
   async performActionOnApplication(
     application: BaseApplication,
