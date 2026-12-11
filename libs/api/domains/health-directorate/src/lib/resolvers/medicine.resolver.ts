@@ -10,6 +10,7 @@ import {
   ScopesGuard,
 } from '@island.is/auth-nest-tools'
 import {
+  PasskeyRestricted,
   StepUpTokenRejectedError,
   type StepUpClaims,
 } from '@island.is/auth/step-up'
@@ -51,6 +52,7 @@ import { PrescriptionRenewalTarget } from '.././models/renewalTarget.model'
 
 const namespace = '@island.is/api/health-directorate'
 
+@PasskeyRestricted(Features.isHealthPasskeyRestricted)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace })
 @Resolver()
