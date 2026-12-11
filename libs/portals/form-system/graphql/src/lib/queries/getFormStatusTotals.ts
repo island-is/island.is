@@ -6,7 +6,7 @@ interface FormStatusTotalsResponse {
     published: number
     inDevelopment: number
     publishedBeingChanged: number
-  }
+  } | null
 }
 
 export const GET_FORM_STATUS_TOTALS = gql`

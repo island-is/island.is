@@ -1,8 +1,11 @@
 import {
   CurrentUser,
   IdsUserGuard,
+  Scopes,
+  ScopesGuard,
   type User,
 } from '@island.is/auth-nest-tools'
+import { AdminPortalScope } from '@island.is/auth/scopes'
 import { Loader } from '@island.is/nest/dataloader'
 import { CacheControl } from '@island.is/nest/graphql'
 import { CodeOwner } from '@island.is/nest/core'
@@ -119,7 +122,10 @@ export class FormsResolver {
 
   @Query(() => FormStatusTotals, {
     name: 'formSystemFormStatusTotals',
+    nullable: true,
   })
+  @UseGuards(IdsUserGuard, ScopesGuard)
+  @Scopes(AdminPortalScope.formSystemAdmin)
   async getStatusTotals(@CurrentUser() user: User): Promise<FormStatusTotals> {
     return this.formsService.getStatusTotals(user)
   }

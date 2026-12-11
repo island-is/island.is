@@ -54,7 +54,7 @@ export const PartyType = ({
             if (!applicantType || !relevantApplicant) return null
             return (
               <RelevantParty
-                key={type}
+                key={relevantApplicant.id}
                 applicantType={applicantType}
                 relevantApplicant={relevantApplicant}
               />

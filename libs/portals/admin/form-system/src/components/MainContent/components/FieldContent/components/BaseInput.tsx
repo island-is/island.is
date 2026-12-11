@@ -270,6 +270,7 @@ export const BaseInput = () => {
       {currentItem.fieldType !== FieldTypesEnum.ISK_SUMBOX &&
         !(
           currentItem.fieldType === FieldTypesEnum.FAMILY &&
+          !currentItem.isRequired &&
           (currentItem.fieldSettings?.familyType ===
             FamilyTypes.APPLICANT_INFO ||
             currentItem.fieldSettings?.familyType === FamilyTypes.SPOUSE)

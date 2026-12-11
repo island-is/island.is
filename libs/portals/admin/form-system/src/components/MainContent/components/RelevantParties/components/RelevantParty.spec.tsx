@@ -1,5 +1,6 @@
 import { FormSystemField } from '@island.is/api/schema'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { toast } from '@island.is/island-ui/core'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { InputHTMLAttributes, ReactNode, useContext, useState } from 'react'
 import { ControlContext } from '../../../../../context/ControlContext'
 import { RelevantParty } from './RelevantParty'
@@ -16,7 +17,10 @@ jest.mock('@island.is/form-system/graphql', () => ({
   DELETE_FORM_DELEGATION: 'DELETE_FORM_DELEGATION',
 }))
 jest.mock('@island.is/form-system/ui', () => ({
-  m: { englishTranslation: { defaultMessage: 'English translation' } },
+  m: {
+    englishTranslation: { defaultMessage: 'English translation' },
+    saveApplicantNameError: { defaultMessage: 'Could not save applicant name' },
+  },
 }))
 jest.mock('react-intl', () => ({
   useIntl: () => ({
@@ -36,6 +40,7 @@ jest.mock('@island.is/island-ui/core', () => {
     Stack: Container,
     Text: Container,
     Checkbox: () => null,
+    toast: { error: jest.fn() },
     Input: forwardRef<
       HTMLInputElement,
       InputHTMLAttributes<HTMLInputElement> & { label: string }
@@ -68,7 +73,6 @@ const applicant: FormSystemField = {
 const Harness = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
   const defaults = useContext(ControlContext)
   const [field, setField] = useState(applicant)
-  const [focus, setFocus] = useState('')
   return (
     <ControlContext.Provider
       value={{
@@ -78,8 +82,6 @@ const Harness = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
           isReadOnly,
           form: { ...defaults.control.form, id: 'form', fields: [field] },
         },
-        focus,
-        setFocus,
         controlDispatch: (action) => {
           mockControlDispatch(action)
           if (action.type === 'CHANGE_APPLICANT_NAME') {
@@ -117,38 +119,41 @@ it.each([
   ['both names', 'Nýr umsækjandi', 'New applicant'],
   ['only the English name', 'Umsækjandi', 'New applicant'],
   ['a cleared English name', 'Nýr umsækjandi', ''],
-])('saves %s on Icelandic blur without English change events', (_, is, en) => {
-  render(<Harness />)
-  const icelandic = screen.getByLabelText('Heading')
-  const english = screen.getByLabelText('English translation')
+])(
+  'saves %s on Icelandic blur without English change events',
+  async (_, is, en) => {
+    render(<Harness />)
+    const icelandic = screen.getByLabelText('Heading')
+    const english = screen.getByLabelText('English translation')
 
-  fireEvent.focus(icelandic)
-  autofill(icelandic, is)
-  autofill(english, en)
-  fireEvent.blur(icelandic)
+    fireEvent.focus(icelandic)
+    autofill(icelandic, is)
+    autofill(english, en)
+    await act(async () => fireEvent.blur(icelandic))
 
-  expect(mockUpdateField).toHaveBeenCalledTimes(1)
-  expect(mockUpdateField).toHaveBeenCalledWith({
-    variables: {
-      input: {
-        id: applicant.id,
-        updateFieldDto: { name: { is, en } },
+    expect(mockUpdateField).toHaveBeenCalledTimes(1)
+    expect(mockUpdateField).toHaveBeenCalledWith({
+      variables: {
+        input: {
+          id: applicant.id,
+          updateFieldDto: { name: { is, en } },
+        },
       },
-    },
-  })
-  expect(mockControlDispatch).toHaveBeenCalledWith({
-    type: 'CHANGE_APPLICANT_NAME',
-    payload: { id: applicant.id, lang: 'en', newValue: en },
-  })
-  expect((english as HTMLInputElement).value).toBe(en)
-})
+    })
+    expect(mockControlDispatch).toHaveBeenCalledWith({
+      type: 'CHANGE_APPLICANT_NAME',
+      payload: { id: applicant.id, lang: 'en', newValue: en },
+    })
+    expect((english as HTMLInputElement).value).toBe(en)
+  },
+)
 
-it('preserves the English translation when editing only Icelandic', () => {
+it('preserves the English translation when editing only Icelandic', async () => {
   render(<Harness />)
   const icelandic = screen.getByLabelText('Heading')
   fireEvent.focus(icelandic)
   fireEvent.change(icelandic, { target: { value: 'Nýr umsækjandi' } })
-  fireEvent.blur(icelandic)
+  await act(async () => fireEvent.blur(icelandic))
 
   expect(mockUpdateField).toHaveBeenCalledWith({
     variables: {
@@ -162,12 +167,12 @@ it('preserves the English translation when editing only Icelandic', () => {
   })
 })
 
-it('continues saving manual English edits on English blur', () => {
+it('continues saving manual English edits on English blur', async () => {
   render(<Harness />)
   const english = screen.getByLabelText('English translation')
   fireEvent.focus(english)
   fireEvent.change(english, { target: { value: 'New applicant' } })
-  fireEvent.blur(english)
+  await act(async () => fireEvent.blur(english))
 
   expect(mockUpdateField).toHaveBeenCalledWith({
     variables: {
@@ -179,6 +184,44 @@ it('continues saving manual English edits on English blur', () => {
       },
     },
   })
+})
+
+it('keeps both autofilled headings editable and retries them after a failed save', async () => {
+  mockUpdateField.mockRejectedValueOnce(new Error('Save failed'))
+  render(<Harness />)
+  const icelandic = screen.getByLabelText<HTMLInputElement>('Heading')
+  const english = screen.getByLabelText<HTMLInputElement>('English translation')
+  const is = 'Nýr umsækjandi'
+  const en = 'New applicant'
+
+  fireEvent.focus(icelandic)
+  autofill(icelandic, is)
+  autofill(english, en)
+  fireEvent.blur(icelandic)
+
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith('Could not save applicant name'),
+  )
+  expect(mockControlDispatch).not.toHaveBeenCalled()
+  expect(icelandic.value).toBe(is)
+  expect(english.value).toBe(en)
+
+  fireEvent.focus(english)
+  await act(async () => fireEvent.blur(english))
+  expect(mockUpdateField).toHaveBeenCalledTimes(2)
+  expect(mockUpdateField).toHaveBeenLastCalledWith({
+    variables: {
+      input: {
+        id: applicant.id,
+        updateFieldDto: { name: { is, en } },
+      },
+    },
+  })
+  expect(mockControlDispatch).toHaveBeenCalledTimes(2)
+
+  fireEvent.focus(icelandic)
+  await act(async () => fireEvent.blur(icelandic))
+  expect(mockUpdateField).toHaveBeenCalledTimes(2)
 })
 
 it.each(['Heading', 'English translation'])(
@@ -211,11 +254,11 @@ it.each(['Heading', 'English translation'])(
 
 it.each([false, true])(
   'does not save unchanged headings (read-only: %s)',
-  (isReadOnly) => {
+  async (isReadOnly) => {
     render(<Harness isReadOnly={isReadOnly} />)
     const icelandic = screen.getByLabelText('Heading')
     fireEvent.focus(icelandic)
-    fireEvent.blur(icelandic)
+    await act(async () => fireEvent.blur(icelandic))
 
     expect(mockUpdateField).not.toHaveBeenCalled()
   },

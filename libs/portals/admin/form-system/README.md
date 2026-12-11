@@ -334,6 +334,16 @@ Sorting by name or last-modified date clears the selected priority. The "Staða"
 table heading is not sortable; use the status tags below the search field instead.
 The "Nýtt" and "Flytja inn" buttons remain on the left.
 
+## Applicant headings and family fields
+
+Applicant headings save when leaving either language input. If saving fails,
+the edited headings stay visible and can be retried by leaving either input
+again. Saved Required values on Applicant Info and Spouse family fields remain
+in effect until cleared; clearing the checkbox hides it without changing the
+family type.
+Switching a field to Applicant Info or Spouse clears Required and hides its
+checkbox.
+
 ## Publishing
 
 After a publish request fails, the forms list refreshes from persisted state:

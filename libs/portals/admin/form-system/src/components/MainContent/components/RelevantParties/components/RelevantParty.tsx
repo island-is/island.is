@@ -16,8 +16,9 @@ import {
   Input,
   Stack,
   Text,
+  toast,
 } from '@island.is/island-ui/core'
-import { useContext, useEffect, useRef } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { ControlContext } from '../../../../../context/ControlContext'
 
@@ -66,14 +67,8 @@ const applicantInstructions: Record<string, { description: string }> = {
 
 export const RelevantParty = ({ applicantType, relevantApplicant }: Props) => {
   const { formatMessage } = useIntl()
-  const {
-    setFocus,
-    focus,
-    getTranslation,
-    controlDispatch,
-    control,
-    organizationDelegations,
-  } = useContext(ControlContext)
+  const { getTranslation, controlDispatch, control, organizationDelegations } =
+    useContext(ControlContext)
   const { isReadOnly } = control
   const hasZendeskSettings = control.form.submissionServiceUrl === 'zendesk'
 
@@ -94,12 +89,58 @@ export const RelevantParty = ({ applicantType, relevantApplicant }: Props) => {
   const formRef = useRef(control.form)
   const selectedDelegationsRef = useRef(selectedDelegations)
   const saveQueueRef = useRef(Promise.resolve())
+  const savedNameRef = useRef({
+    is: currentApplicant.name?.is ?? '',
+    en: currentApplicant.name?.en ?? '',
+  })
+  const [name, setName] = useState(savedNameRef.current)
+  const nameSaveQueueRef = useRef(Promise.resolve())
   const englishNameRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     formRef.current = control.form
     selectedDelegationsRef.current = selectedDelegations
   }, [control.form, selectedDelegations])
+
+  const saveName = (nextName: typeof name) => {
+    if (isReadOnly) {
+      return
+    }
+
+    setName(nextName)
+    nameSaveQueueRef.current = nameSaveQueueRef.current.then(async () => {
+      const savedName = savedNameRef.current
+      if (nextName.is === savedName.is && nextName.en === savedName.en) {
+        return
+      }
+
+      try {
+        await updateField({
+          variables: {
+            input: {
+              id: currentApplicant.id,
+              updateFieldDto: { name: nextName },
+            },
+          },
+        })
+      } catch {
+        toast.error(formatMessage(m.saveApplicantNameError))
+        return
+      }
+
+      savedNameRef.current = nextName
+      for (const lang of ['is', 'en'] as const) {
+        controlDispatch({
+          type: 'CHANGE_APPLICANT_NAME',
+          payload: {
+            lang,
+            newValue: nextName[lang],
+            id: currentApplicant.id,
+          },
+        })
+      }
+    })
+  }
 
   const handleDelegationChange = async (
     delegation: string,
@@ -211,51 +252,14 @@ export const RelevantParty = ({ applicantType, relevantApplicant }: Props) => {
             name={currentApplicant.fieldSettings?.applicantType ?? ''}
             backgroundColor="blue"
             readOnly={isReadOnly}
-            value={currentApplicant.name?.is ?? ''}
-            onFocus={(e) => setFocus(e.target.value)}
-            onChange={(e) => {
-              controlDispatch({
-                type: 'CHANGE_APPLICANT_NAME',
-                payload: {
-                  lang: 'is',
-                  newValue: e.target.value,
-                  id: currentApplicant.id,
-                },
-              })
-            }}
-            onBlur={async (e) => {
-              const name = {
+            value={name.is}
+            onChange={(e) => setName({ ...name, is: e.target.value })}
+            onBlur={(e) =>
+              saveName({
                 is: e.target.value,
-                en: englishNameRef.current?.value ?? currentApplicant.name?.en,
-              }
-              if (
-                isReadOnly ||
-                (name.is === focus &&
-                  name.en === (currentApplicant.name?.en ?? ''))
-              ) {
-                return
-              }
-              for (const lang of ['is', 'en'] as const) {
-                controlDispatch({
-                  type: 'CHANGE_APPLICANT_NAME',
-                  payload: {
-                    lang,
-                    newValue: name[lang] ?? '',
-                    id: currentApplicant.id,
-                  },
-                })
-              }
-              await updateField({
-                variables: {
-                  input: {
-                    id: currentApplicant.id,
-                    updateFieldDto: {
-                      name,
-                    },
-                  },
-                },
+                en: englishNameRef.current?.value ?? name.en,
               })
-            }}
+            }
           />
         </GridColumn>
         <GridColumn span="5/10">
@@ -273,49 +277,19 @@ export const RelevantParty = ({ applicantType, relevantApplicant }: Props) => {
             name={'en-' + (currentApplicant.fieldSettings?.applicantType ?? '')}
             backgroundColor="blue"
             readOnly={isReadOnly}
-            value={currentApplicant.name?.en ?? ''}
-            onFocus={async (e) => {
-              if (!currentApplicant.name?.en && currentApplicant.name?.is) {
-                const translation = await getTranslation(
-                  currentApplicant.name.is,
+            value={name.en}
+            onFocus={async () => {
+              if (!name.en && name.is) {
+                const { translation } = await getTranslation(name.is)
+                setName((currentName) =>
+                  currentName.en || currentName.is !== name.is
+                    ? currentName
+                    : { ...currentName, en: translation },
                 )
-                controlDispatch({
-                  type: 'CHANGE_APPLICANT_NAME',
-                  payload: {
-                    lang: 'en',
-                    newValue: translation.translation,
-                    id: currentApplicant.id,
-                  },
-                })
               }
-              setFocus(e.target.value)
             }}
-            onChange={(e) =>
-              controlDispatch({
-                type: 'CHANGE_APPLICANT_NAME',
-                payload: {
-                  lang: 'en',
-                  newValue: e.target.value,
-                  id: currentApplicant.id,
-                },
-              })
-            }
-            onBlur={(e) =>
-              e.target.value !== focus &&
-              updateField({
-                variables: {
-                  input: {
-                    id: currentApplicant.id,
-                    updateFieldDto: {
-                      name: {
-                        ...currentApplicant.name,
-                        en: e.target.value,
-                      },
-                    },
-                  },
-                },
-              })
-            }
+            onChange={(e) => setName({ ...name, en: e.target.value })}
+            onBlur={(e) => saveName({ ...name, en: e.target.value })}
           />
         </GridColumn>
       </GridRow>

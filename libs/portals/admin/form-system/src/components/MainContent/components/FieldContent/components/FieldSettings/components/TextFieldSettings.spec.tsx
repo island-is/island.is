@@ -350,7 +350,7 @@ it.each([
       false,
       {},
       {
-        isRequired: true,
+        isRequired: false,
         fieldSettings: { familyType },
       },
     )
@@ -358,6 +358,35 @@ it.each([
     expect(screen.queryByRole('checkbox', { name: 'Required' })).toBeNull()
     expect(controlDispatch).not.toHaveBeenCalled()
     expect(updateActiveItem).not.toHaveBeenCalled()
+  },
+)
+
+it.each([FamilyTypes.APPLICANT_INFO, FamilyTypes.SPOUSE])(
+  'allows clearing a saved Required value for %s without changing family type',
+  (familyType) => {
+    const { updateActiveItem } = renderSettings(
+      FieldTypesEnum.FAMILY,
+      false,
+      undefined,
+      false,
+      {},
+      { isRequired: true, fieldSettings: { familyType } },
+    )
+    const checkbox = screen.getByRole('checkbox', { name: 'Required' })
+    expect(checkbox).toHaveProperty('checked', true)
+    expect(updateActiveItem).not.toHaveBeenCalled()
+
+    fireEvent.click(checkbox)
+
+    expect(updateActiveItem).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          isRequired: false,
+          fieldSettings: { familyType },
+        }),
+      }),
+    )
+    expect(screen.queryByRole('checkbox', { name: 'Required' })).toBeNull()
   },
 )
 
