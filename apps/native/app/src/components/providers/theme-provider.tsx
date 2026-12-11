@@ -1,10 +1,12 @@
 import { usePreferencesStore } from '@/stores/preferences-store'
-import { getThemeWithPreferences } from '@/utils/get-theme-with-preferences'
+import {
+  getThemeWithPreferences,
+  resolveSystemScheme,
+} from '@/utils/get-theme-with-preferences'
 import { ThemeProvider as NavigationThemeProvider } from '@react-navigation/native'
-import React, { useEffect, useMemo, useRef } from 'react'
+import React, { useEffect, useMemo } from 'react'
 import {
   Appearance,
-  ColorSchemeName,
   DynamicColorIOS,
   Platform,
   StatusBar,
@@ -12,18 +14,11 @@ import {
 } from 'react-native'
 import { ThemeProvider as StyledThemeProvider } from 'styled-components'
 
+let hasOverriddenColorScheme = false
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const appearanceMode = usePreferencesStore((s) => s.appearanceMode)
-  const reportedScheme = useColorScheme()
-
-  const lastRealScheme = useRef<ColorSchemeName>(reportedScheme)
-  if (reportedScheme === 'light' || reportedScheme === 'dark') {
-    lastRealScheme.current = reportedScheme
-  }
-  const systemScheme =
-    reportedScheme === 'light' || reportedScheme === 'dark'
-      ? reportedScheme
-      : lastRealScheme.current
+  const systemScheme = resolveSystemScheme(useColorScheme())
 
   const selectedTheme = useMemo(
     () => getThemeWithPreferences({ appearanceMode }, systemScheme),
@@ -34,6 +29,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     if (Platform.OS === 'web') {
       return
     }
+    if (appearanceMode === 'automatic' && !hasOverriddenColorScheme) {
+      return
+    }
+    hasOverriddenColorScheme = appearanceMode !== 'automatic'
     Appearance.setColorScheme(
       appearanceMode === 'automatic' ? 'unspecified' : appearanceMode,
     )
