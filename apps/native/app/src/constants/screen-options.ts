@@ -2,6 +2,7 @@ import { router, StackScreenProps } from 'expo-router'
 import { NativeStackHeaderItem } from '@react-navigation/native-stack'
 import { Platform } from 'react-native'
 import { navbarCloseItem } from '../components/navbar/navbar-items'
+import { headerTintColor } from '../utils/header-tint'
 
 export const blueBackItem = ({
   canGoBack,
@@ -14,7 +15,7 @@ export const blueBackItem = ({
           type: 'button',
           label: '',
           icon: { type: 'sfSymbol', name: 'chevron.backward' },
-          // Colour comes from the navigation theme's `primary`.
+          tintColor: headerTintColor(),
           onPress: () => router.back(),
         },
       ]
