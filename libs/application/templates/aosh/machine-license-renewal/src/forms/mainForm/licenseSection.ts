@@ -12,7 +12,10 @@ import { postalCodes } from '@island.is/shared/utils'
 import { license } from '../../lib/messages'
 import { isOtherAddress, wantsPlasticCard } from '../../utils/conditions'
 import { DeliveryMethod } from '../../utils/constants'
-import { getLegalDomicile } from '../../utils/address'
+import {
+  getLegalDomicile,
+  hasDeliverableLegalDomicile,
+} from '../../utils/address'
 
 export const licenseSection = buildSection({
   id: 'licenseSection',
@@ -51,18 +54,22 @@ export const licenseSection = buildSection({
             'license.recipient',
           ],
           options: (application) => {
-            const legalDomicile = getLegalDomicile(application.externalData)
+            const isDeliverable = hasDeliverableLegalDomicile(
+              application.externalData,
+            )
 
             return [
               {
                 value: DeliveryMethod.LEGAL_DOMICILE,
-                label: legalDomicile
+                label: isDeliverable
                   ? {
                       ...license.labels.legalDomicile,
-                      values: { address: legalDomicile },
+                      values: {
+                        address: getLegalDomicile(application.externalData),
+                      },
                     }
                   : license.labels.legalDomicileNotFound,
-                disabled: !legalDomicile,
+                disabled: !isDeliverable,
               },
               {
                 value: DeliveryMethod.OTHER_ADDRESS,

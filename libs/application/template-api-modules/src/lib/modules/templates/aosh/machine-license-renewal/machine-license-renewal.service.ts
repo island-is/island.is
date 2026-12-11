@@ -67,7 +67,7 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
     } catch (error) {
       this.logger.error(
         '[machine-license-renewal.service]: Error fetching the machine license from AOSH',
-        { applicationId: application.id, error },
+        { error },
       )
       throw new TemplateApiError(
         {
@@ -157,7 +157,7 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
     } catch (error) {
       this.logger.error(
         '[machine-license-renewal.service]: Error submitting the renewal to AOSH',
-        { applicationId: application.id, error },
+        { error },
       )
 
       if (error instanceof FetchError && error.status === 400) {
@@ -189,7 +189,6 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
     if (!paymentId) {
       this.logger.error(
         '[machine-license-renewal.service]: Payment id not found in external data',
-        { applicationId: application.id },
       )
       throw new TemplateApiError(
         {
@@ -210,7 +209,7 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
     } catch (error) {
       this.logger.error(
         '[machine-license-renewal.service]: Error checking the payment with AOSH',
-        { applicationId: application.id, error },
+        { error },
       )
       throw new TemplateApiError(
         {
@@ -309,7 +308,7 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
     } catch (error) {
       this.logger.error(
         '[machine-license-renewal.service]: Error sending the new medical certificate to AOSH',
-        { applicationId: application.id, error },
+        { error },
       )
 
       // AOSH returns 400 when the application is already approved or rejected

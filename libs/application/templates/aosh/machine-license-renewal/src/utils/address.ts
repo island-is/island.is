@@ -16,3 +16,10 @@ export const getLegalDomicile = (externalData: ExternalData) => {
 
   return formatAddress(applicantAddress, applicantPostalCode, applicantCity)
 }
+
+export const hasDeliverableLegalDomicile = (externalData: ExternalData) => {
+  const { applicantAddress, applicantPostalCode } =
+    getApplicationExternalData(externalData)
+
+  return !!applicantAddress && !!applicantPostalCode
+}
