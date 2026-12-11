@@ -177,7 +177,8 @@ export class ApplicationMapper {
                     return {
                       id: list.id,
                       label: list.label,
-                      description: list.description,
+                      tooltip: list.tooltip,
+                      subLabel: list.subLabel,
                       displayOrder: list.displayOrder,
                       value: list.value,
                       isSelected: list.isSelected,

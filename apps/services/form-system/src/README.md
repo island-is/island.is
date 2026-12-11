@@ -214,6 +214,16 @@ the same font and size inside the field's value box.
 Information-text markup is converted to decoded plain text before measurement
 and drawing; line breaks are preserved. Tooltips are not included in PDFs.
 
+## List item content migration
+
+The list-item migration renames `list_item.description` to `tooltip`, preserving
+existing localized help text, and adds nullable `list_item.sub_label` for
+localized text below an option's label. Apply the migration before starting the
+updated service. REST and GraphQL list items use `tooltip` and `subLabel`.
+The form editor and applicant view support both on radio options. Generate new
+form exports after applying this change; older exports are not converted.
+Rolling back removes stored sublabels.
+
 ## Publishing and archiving forms
 
 Publishing a form in development deletes its applications' events before deleting

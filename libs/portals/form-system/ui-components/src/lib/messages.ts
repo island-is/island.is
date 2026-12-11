@@ -1330,12 +1330,12 @@ export const m = defineMessages({
   subLabel: {
     id: 'form.system:sub-label',
     defaultMessage: 'Undirtexti',
-    description: 'Checkbox sublabel',
+    description: 'Checkbox or radio option sublabel',
   },
   subLabelEnglish: {
     id: 'form.system:sub-label-english',
     defaultMessage: 'Undirtexti á ensku',
-    description: 'Checkbox sublabel in English',
+    description: 'Checkbox or radio option sublabel in English',
   },
   inProgress: {
     id: 'form.system:in-progress',

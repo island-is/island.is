@@ -46,7 +46,15 @@ export class ListItem extends Model<ListItem> {
     allowNull: true,
     defaultValue: () => new LanguageType(),
   })
-  description?: LanguageType
+  tooltip?: LanguageType
+
+  @Column({
+    type: DataType.JSON,
+    allowNull: true,
+    field: 'sub_label',
+    defaultValue: () => new LanguageType(),
+  })
+  subLabel?: LanguageType
 
   @Column({
     type: DataType.STRING,

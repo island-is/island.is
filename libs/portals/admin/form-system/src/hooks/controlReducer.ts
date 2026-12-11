@@ -341,7 +341,7 @@ type InputSettingsActions =
       type: 'CHANGE_LIST_ITEM'
       payload:
         | {
-            property: 'label' | 'description'
+            property: 'label' | 'tooltip' | 'subLabel'
             lang: 'is' | 'en'
             value: string
             id: UniqueIdentifier

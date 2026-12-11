@@ -87,7 +87,8 @@ export const ListItem = ({
             id: listItem.id,
             updateListItemDto: {
               label: listItem.label,
-              description: listItem.description,
+              tooltip: listItem.tooltip,
+              subLabel: listItem.subLabel,
               value: listItem.value,
               isSelected: listItem.isSelected,
             },
@@ -252,75 +253,73 @@ export const ListItem = ({
         </Column>
       </Row>
 
-      {isRadio && (
-        <Row marginTop={2}>
-          <Column span="5/10">
-            <Input
-              name="info"
-              label={formatMessage(m.info)}
-              backgroundColor="blue"
-              size="sm"
-              value={listItem?.description?.is ?? ''}
-              readOnly={isReadOnly}
-              onFocus={(e) => setFocus(e.target.value)}
-              onBlur={(e) => e.target.value !== focus && listItemUpdate()}
-              onChange={(e) =>
-                controlDispatch({
-                  type: 'CHANGE_LIST_ITEM',
-                  payload: {
-                    property: 'description',
-                    lang: 'is',
-                    value: e.target.value,
-                    id: listItem.id ?? '',
-                  },
-                })
-              }
-            />
-          </Column>
-          <Column span="5/10">
-            <Input
-              name="infoEn"
-              label={formatMessage(m.infoEnglish)}
-              backgroundColor="blue"
-              size="sm"
-              value={listItem?.description?.en ?? ''}
-              readOnly={isReadOnly}
-              onFocus={async (e) => {
-                if (
-                  !listItem?.description?.en &&
-                  listItem?.description?.is !== ''
-                ) {
-                  const translation = await getTranslation(
-                    listItem?.description?.is ?? '',
-                  )
+      {isRadio &&
+        (['tooltip', 'subLabel'] as const).map((property) => (
+          <Row key={property} marginTop={2}>
+            <Column span="5/10">
+              <Input
+                name={property}
+                label={formatMessage(m[property])}
+                backgroundColor="blue"
+                size="sm"
+                value={listItem[property]?.is ?? ''}
+                readOnly={isReadOnly}
+                onFocus={(e) => setFocus(e.target.value)}
+                onBlur={(e) => e.target.value !== focus && listItemUpdate()}
+                onChange={(e) =>
                   controlDispatch({
                     type: 'CHANGE_LIST_ITEM',
                     payload: {
-                      property: 'description',
-                      lang: 'en',
-                      value: translation.translation,
+                      property,
+                      lang: 'is',
+                      value: e.target.value,
                       id: listItem.id ?? '',
                     },
                   })
                 }
-                setFocus(e.target.value)
-              }}
-              onBlur={(e) => e.target.value !== focus && listItemUpdate()}
-              onChange={(e) =>
-                controlDispatch({
-                  type: 'CHANGE_LIST_ITEM',
-                  payload: {
-                    property: 'description',
-                    lang: 'en',
-                    value: e.target.value,
-                    id: listItem.id ?? '',
-                  },
-                })
-              }
-            />
-          </Column>
-        </Row>
-      )}
+              />
+            </Column>
+            <Column span="5/10">
+              <Input
+                name={`${property}En`}
+                label={formatMessage(m[`${property}English`])}
+                backgroundColor="blue"
+                size="sm"
+                value={listItem[property]?.en ?? ''}
+                readOnly={isReadOnly}
+                onFocus={async (e) => {
+                  if (!listItem[property]?.en && listItem[property]?.is) {
+                    const translation = await getTranslation(
+                      listItem[property].is,
+                    )
+                    controlDispatch({
+                      type: 'CHANGE_LIST_ITEM',
+                      payload: {
+                        property,
+                        lang: 'en',
+                        value: translation.translation,
+                        id: listItem.id ?? '',
+                      },
+                    })
+                  }
+                  setFocus(e.target.value)
+                }}
+                onBlur={(e) => e.target.value !== focus && listItemUpdate()}
+                onChange={(e) =>
+                  controlDispatch({
+                    type: 'CHANGE_LIST_ITEM',
+                    payload: {
+                      property,
+                      lang: 'en',
+                      value: e.target.value,
+                      id: listItem.id ?? '',
+                    },
+                  })
+                }
+              />
+            </Column>
+          </Row>
+        ))}
       <Row marginTop={2}>
         <Column span="10/10">
           <Input
