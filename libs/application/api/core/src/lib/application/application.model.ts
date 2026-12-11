@@ -168,6 +168,13 @@ export class Application extends Model {
   assignNonces!: string[]
 
   @Column({
+    type: DataType.DATE,
+    allowNull: true,
+    defaultValue: null,
+  })
+  transitionStartedAt?: Date | null
+
+  @Column({
     type: DataType.INTEGER,
     allowNull: false,
     defaultValue: 0,
