@@ -146,7 +146,7 @@ globalStyle(`${root} .react-datepicker__triangle`, {
 })
 
 globalStyle(`${root} .react-datepicker-popper`, {
-  zIndex: '3',
+  zIndex: theme.zIndex.belowModal,
 })
 globalStyle(`${root} .react-datepicker-popper[data-placement^=bottom]`, {
   paddingTop: '10px',
