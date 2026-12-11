@@ -542,6 +542,26 @@ export const educationOverviewMessages = defineMessages({
     defaultMessage: 'Sæki upplýsingar um námsferil',
     description: 'Announced to screen readers while education history loads',
   },
+  quickLinksLabel: {
+    id: 'sp.education-overview:quick-links-label',
+    defaultMessage: 'Flýtileiðir',
+    description: 'Accessible name of the quick links under the intro',
+  },
+  quickLinkAssessment: {
+    id: 'sp.education-overview:quick-link-assessment',
+    defaultMessage: 'Námsmat',
+    description: 'Quick link to the primary school assessment page',
+  },
+  quickLinkDiplomas: {
+    id: 'sp.education-overview:quick-link-diplomas',
+    defaultMessage: 'Prófskírteini',
+    description: 'Quick link to the upper secondary school diplomas page',
+  },
+  quickLinkUniversity: {
+    id: 'sp.education-overview:quick-link-university',
+    defaultMessage: 'Háskólanám',
+    description: 'Quick link to the university graduations page',
+  },
   notRegistered: {
     id: 'sp.education-overview:not-registered',
     defaultMessage: 'Ekkert skráð',
