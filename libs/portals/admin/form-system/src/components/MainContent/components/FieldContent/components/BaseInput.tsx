@@ -209,6 +209,15 @@ export const BaseInput = () => {
         englishLabel={formatMessage(m.tooltipEnglish)}
         withToggle
       />
+      {currentItem.fieldType === FieldTypesEnum.CHECKBOX && (
+        <FieldTextInput
+          key={`${currentItem.id}-subLabel`}
+          property="subLabel"
+          label={formatMessage(m.subLabel)}
+          englishLabel={formatMessage(m.subLabelEnglish)}
+          withToggle
+        />
+      )}
       {/* Required checkbox */}
       {screen?.isMulti &&
         currentItem.fieldType !== FieldTypesEnum.FILE &&

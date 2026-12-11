@@ -921,7 +921,7 @@ it.each([
   'edits, translates and saves $property',
   async ({ property, label, text }) => {
     const { controlDispatch, updateActiveItem, setFocus, getTranslation } =
-      renderSettings('CHECKBOX', false, { is: 'Checkbox text', en: '' }, true)
+      renderSettings('CHECKBOX', false, { is: 'Checkbox text', en: '' })
     const input = screen.getByRole('textbox', { name: label })
     fireEvent.focus(input)
     expect(setFocus).toHaveBeenCalledWith(text)
@@ -960,7 +960,7 @@ it.each([
         ...(property === 'subLabel'
           ? {
               fieldSettings: expect.objectContaining({
-                isLarge: true,
+                isLarge: false,
                 subLabel: { is: 'Edited text', en: 'Translated text' },
               }),
             }
@@ -973,13 +973,29 @@ it.each([
 it.each([
   { is: 'Sublabel', en: '' },
   { is: '', en: 'English sublabel' },
-])('prevents disabling large checkboxes with sublabel %j', (subLabel) => {
-  renderSettings('CHECKBOX', false, subLabel, true)
+])('preserves sublabel %j when the large style is turned off', (subLabel) => {
+  const { updateActiveItem } = renderSettings('CHECKBOX', false, subLabel, true)
+  const large = screen.getByRole('checkbox', { name: 'Large checkbox' })
+  const toggle = screen.getByRole('switch', { name: 'Sublabel' })
+
+  expect(toggle).toHaveProperty('checked', true)
+  expect(toggle).toHaveProperty('disabled', true)
+  fireEvent.click(large)
+
+  expect(large).toHaveProperty('checked', false)
+  expect(updateActiveItem).toHaveBeenLastCalledWith({
+    type: 'Field',
+    data: expect.objectContaining({
+      fieldSettings: { isLarge: false, subLabel },
+    }),
+  })
+  expect(screen.getByRole('textbox', { name: 'Sublabel' })).toHaveProperty(
+    'value',
+    subLabel.is,
+  )
   expect(
-    screen
-      .getByRole('checkbox', { name: 'Large checkbox' })
-      .hasAttribute('disabled'),
-  ).toBe(true)
+    screen.getByRole('textbox', { name: 'English sublabel' }),
+  ).toHaveProperty('value', subLabel.en)
 })
 
 it('omits applicant tooltip and information editors', () => {
@@ -1129,15 +1145,49 @@ it('discards a pending translation when its field is deleted', async () => {
   expect(updateActiveItem).not.toHaveBeenCalled()
 })
 
-it('preserves the large-checkbox setting and exposes sublabel editors only when enabled', () => {
-  const { controlDispatch, updateActiveItem } = renderSettings('CHECKBOX')
-  expect(screen.queryByRole('textbox', { name: 'Sublabel' })).toBeNull()
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Large checkbox' }))
-  expect(controlDispatch).toHaveBeenCalledWith({
-    type: 'SET_FIELD_SETTINGS',
-    payload: { property: 'isLarge', value: true, update: updateActiveItem },
-  })
+it('places the checkbox sublabel toggle immediately after the tooltip editor', () => {
+  renderSettings('CHECKBOX', false, undefined, false, {})
+  const tooltip = screen.getByRole('switch', { name: 'Tooltip' })
+  const sublabel = screen.getByRole('switch', { name: 'Sublabel' })
+  const switches = screen.getAllByRole('switch')
+
+  expect(switches[switches.indexOf(tooltip) + 1]).toBe(sublabel)
+  expect(tooltip.compareDocumentPosition(sublabel) & 4).toBe(4)
+  expect(
+    sublabel.compareDocumentPosition(
+      screen.getByRole('checkbox', { name: 'Large checkbox' }),
+    ) & 4,
+  ).toBe(4)
 })
+
+it.each([false, true])(
+  'shows both empty sublabel inputs only when toggled on (large: %s)',
+  (isLarge) => {
+    const { controlDispatch } = renderSettings(
+      'CHECKBOX',
+      false,
+      undefined,
+      isLarge,
+    )
+    const large = screen.getByRole('checkbox', { name: 'Large checkbox' })
+    const toggle = screen.getByRole('switch', { name: 'Sublabel' })
+    const labels = ['Sublabel', 'English sublabel']
+
+    for (const name of labels) {
+      expect(screen.queryByRole('textbox', { name })).toBeNull()
+    }
+    fireEvent.click(toggle)
+    for (const name of labels) {
+      expect(screen.getByRole('textbox', { name })).toHaveProperty('value', '')
+    }
+    fireEvent.click(toggle)
+    for (const name of labels) {
+      expect(screen.queryByRole('textbox', { name })).toBeNull()
+    }
+    expect(large).toHaveProperty('checked', isLarge)
+    expect(controlDispatch).not.toHaveBeenCalled()
+  },
+)
 
 it('keeps content editors read-only without translating on focus', () => {
   const { getTranslation } = renderSettings('TEXTBOX', true)

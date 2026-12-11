@@ -50,7 +50,9 @@ it.each([
       )
     }
     render(<Form />)
-    const checkbox = screen.getByRole('checkbox')
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'Accept conditions Additional conditions',
+    })
     const help = screen.getByRole('button')
 
     await user.click(help)
@@ -74,10 +76,8 @@ it.each([
     await user.click(caption)
     expect(checkbox).toHaveProperty('checked', checked)
     expect(dispatch).not.toHaveBeenCalled()
-    if (isLarge) {
-      await user.click(screen.getByText('Additional conditions'))
-      expect(checkbox).toHaveProperty('checked', checked)
-    }
+    await user.click(screen.getByText('Additional conditions'))
+    expect(checkbox).toHaveProperty('checked', checked)
     const container = caption.parentElement?.parentElement
     if (!container) throw new Error('Missing checkbox container')
     await user.click(container)
