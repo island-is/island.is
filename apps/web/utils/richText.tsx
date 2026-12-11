@@ -139,6 +139,7 @@ import { LandspitaliMenu } from '../components/connected/LandspitaliMenu'
 import { LandsretturCourtOfAppealAppeals } from '../components/connected/LandsretturCourtOfAppealAppeals'
 import { LatestVerdicts } from '../components/connected/LatestVerdicts'
 import LyfjastofnunAccordion from '../components/connected/lyfjastofnun/LyfjastofnunAccordion'
+import { OrganizationSearch } from '../components/connected/OrganizationSearch/OrganizationSearch'
 import TaxiDriversWithOperatingLicenceList from '../components/connected/samgongustofa/TaxiDriversWithOperatingLicenceList/TaxiDriversWithOperatingLicenceList'
 import TaxiDriversWithWorkPermitList from '../components/connected/samgongustofa/TaxiDriversWithWorkPermitList/TaxiDriversWithWorkPermitList'
 import TaxiStationList from '../components/connected/samgongustofa/TaxiStationList/TaxiStationList'
@@ -182,6 +183,9 @@ export const webRenderConnectedComponent = (
   let connectedComponent = null
 
   switch (slice.componentType) {
+    case 'OrganizationSearch':
+      connectedComponent = <OrganizationSearch slice={slice} />
+      break
     case 'Fiskistofa/ShipSearch':
       connectedComponent = <ShipSearch />
       break
