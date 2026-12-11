@@ -380,6 +380,12 @@ const renderMainContent = (
       >
         <MainContent
           onPreviewScreen={jest.fn()}
+          applicantNames={{
+            getName: () => ({ is: '', en: '' }),
+            setName: jest.fn(),
+            saveName: jest.fn(),
+            waitForSaves: () => undefined,
+          }}
           openPreview={false}
           setOpenPreview={jest.fn()}
         />

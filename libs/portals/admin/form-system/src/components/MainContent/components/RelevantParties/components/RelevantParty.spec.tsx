@@ -3,6 +3,7 @@ import { toast } from '@island.is/island-ui/core'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { InputHTMLAttributes, ReactNode, useContext, useState } from 'react'
 import { ControlContext } from '../../../../../context/ControlContext'
+import { useApplicantNames } from '../useApplicantNames'
 import { RelevantParty } from './RelevantParty'
 
 const mockUpdateField = jest.fn().mockResolvedValue({})
@@ -70,7 +71,24 @@ const applicant: FormSystemField = {
   fieldSettings: { applicantType: 'INDIVIDUAL' },
 }
 
-const Harness = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
+const Party = ({ field, show }: { field: FormSystemField; show: boolean }) => {
+  const applicantNames = useApplicantNames()
+  return show ? (
+    <RelevantParty
+      applicantType={{ id: 'INDIVIDUAL', description: { is: 'Heading' } }}
+      relevantApplicant={field}
+      applicantNames={applicantNames}
+    />
+  ) : null
+}
+
+const Harness = ({
+  isReadOnly = false,
+  show = true,
+}: {
+  isReadOnly?: boolean
+  show?: boolean
+}) => {
   const defaults = useContext(ControlContext)
   const [field, setField] = useState(applicant)
   return (
@@ -94,10 +112,7 @@ const Harness = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
         },
       }}
     >
-      <RelevantParty
-        applicantType={{ id: 'INDIVIDUAL', description: { is: 'Heading' } }}
-        relevantApplicant={field}
-      />
+      <Party field={field} show={show} />
     </ControlContext.Provider>
   )
 }
@@ -180,6 +195,44 @@ it('continues saving manual English edits on English blur', async () => {
         id: applicant.id,
         updateFieldDto: {
           name: { is: 'Umsækjandi', en: 'New applicant' },
+        },
+      },
+    },
+  })
+})
+
+it('keeps the pending heading and a newer draft across a panel remount', async () => {
+  let finishSave: (value: object) => void = () => {
+    throw new Error('Save did not start')
+  }
+  mockUpdateField.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finishSave = resolve
+    }),
+  )
+  const { rerender } = render(<Harness />)
+  const english = screen.getByLabelText<HTMLInputElement>('English translation')
+  fireEvent.change(english, { target: { value: 'New applicant' } })
+  await act(async () => fireEvent.blur(english))
+
+  rerender(<Harness show={false} />)
+  rerender(<Harness />)
+  expect(
+    screen.getByLabelText<HTMLInputElement>('English translation').value,
+  ).toBe('New applicant')
+  const icelandic = screen.getByLabelText<HTMLInputElement>('Heading')
+  fireEvent.change(icelandic, { target: { value: 'Nýr umsækjandi' } })
+  await act(async () => finishSave({}))
+
+  expect(icelandic.value).toBe('Nýr umsækjandi')
+  await act(async () => fireEvent.blur(icelandic))
+  expect(mockUpdateField).toHaveBeenCalledTimes(2)
+  expect(mockUpdateField).toHaveBeenLastCalledWith({
+    variables: {
+      input: {
+        id: applicant.id,
+        updateFieldDto: {
+          name: { is: 'Nýr umsækjandi', en: 'New applicant' },
         },
       },
     },

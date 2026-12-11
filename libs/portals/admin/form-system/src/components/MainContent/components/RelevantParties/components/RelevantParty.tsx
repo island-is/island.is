@@ -18,13 +18,15 @@ import {
   Text,
   toast,
 } from '@island.is/island-ui/core'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef } from 'react'
 import { useIntl } from 'react-intl'
 import { ControlContext } from '../../../../../context/ControlContext'
+import type { ApplicantNames } from '../useApplicantNames'
 
 interface Props {
   applicantType: FormSystemFormApplicant
   relevantApplicant: FormSystemField
+  applicantNames: ApplicantNames
 }
 
 const applicantInstructions: Record<string, { description: string }> = {
@@ -65,7 +67,11 @@ const applicantInstructions: Record<string, { description: string }> = {
   },
 }
 
-export const RelevantParty = ({ applicantType, relevantApplicant }: Props) => {
+export const RelevantParty = ({
+  applicantType,
+  relevantApplicant,
+  applicantNames,
+}: Props) => {
   const { formatMessage } = useIntl()
   const { getTranslation, controlDispatch, control, organizationDelegations } =
     useContext(ControlContext)
@@ -89,58 +95,13 @@ export const RelevantParty = ({ applicantType, relevantApplicant }: Props) => {
   const formRef = useRef(control.form)
   const selectedDelegationsRef = useRef(selectedDelegations)
   const saveQueueRef = useRef(Promise.resolve())
-  const savedNameRef = useRef({
-    is: currentApplicant.name?.is ?? '',
-    en: currentApplicant.name?.en ?? '',
-  })
-  const [name, setName] = useState(savedNameRef.current)
-  const nameSaveQueueRef = useRef(Promise.resolve())
+  const name = applicantNames.getName(currentApplicant)
   const englishNameRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     formRef.current = control.form
     selectedDelegationsRef.current = selectedDelegations
   }, [control.form, selectedDelegations])
-
-  const saveName = (nextName: typeof name) => {
-    if (isReadOnly) {
-      return
-    }
-
-    setName(nextName)
-    nameSaveQueueRef.current = nameSaveQueueRef.current.then(async () => {
-      const savedName = savedNameRef.current
-      if (nextName.is === savedName.is && nextName.en === savedName.en) {
-        return
-      }
-
-      try {
-        await updateField({
-          variables: {
-            input: {
-              id: currentApplicant.id,
-              updateFieldDto: { name: nextName },
-            },
-          },
-        })
-      } catch {
-        toast.error(formatMessage(m.saveApplicantNameError))
-        return
-      }
-
-      savedNameRef.current = nextName
-      for (const lang of ['is', 'en'] as const) {
-        controlDispatch({
-          type: 'CHANGE_APPLICANT_NAME',
-          payload: {
-            lang,
-            newValue: nextName[lang],
-            id: currentApplicant.id,
-          },
-        })
-      }
-    })
-  }
 
   const handleDelegationChange = async (
     delegation: string,
@@ -253,9 +214,14 @@ export const RelevantParty = ({ applicantType, relevantApplicant }: Props) => {
             backgroundColor="blue"
             readOnly={isReadOnly}
             value={name.is}
-            onChange={(e) => setName({ ...name, is: e.target.value })}
+            onChange={(e) =>
+              applicantNames.setName(currentApplicant, {
+                ...name,
+                is: e.target.value,
+              })
+            }
             onBlur={(e) =>
-              saveName({
+              applicantNames.saveName(currentApplicant, {
                 is: e.target.value,
                 en: englishNameRef.current?.value ?? name.en,
               })
@@ -281,15 +247,25 @@ export const RelevantParty = ({ applicantType, relevantApplicant }: Props) => {
             onFocus={async () => {
               if (!name.en && name.is) {
                 const { translation } = await getTranslation(name.is)
-                setName((currentName) =>
+                applicantNames.setName(currentApplicant, (currentName) =>
                   currentName.en || currentName.is !== name.is
                     ? currentName
                     : { ...currentName, en: translation },
                 )
               }
             }}
-            onChange={(e) => setName({ ...name, en: e.target.value })}
-            onBlur={(e) => saveName({ ...name, en: e.target.value })}
+            onChange={(e) =>
+              applicantNames.setName(currentApplicant, {
+                ...name,
+                en: e.target.value,
+              })
+            }
+            onBlur={(e) =>
+              applicantNames.saveName(currentApplicant, {
+                ...name,
+                en: e.target.value,
+              })
+            }
           />
         </GridColumn>
       </GridRow>

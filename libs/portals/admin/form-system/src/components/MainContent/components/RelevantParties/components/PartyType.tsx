@@ -3,12 +3,14 @@ import { Box, Checkbox, Divider } from '@island.is/island-ui/core'
 import { useContext } from 'react'
 import { ControlContext } from '../../../../../context/ControlContext'
 import { getFieldBySettings } from '../../../../../lib/utils/getField'
+import type { ApplicantNames } from '../useApplicantNames'
 import { RelevantParty } from './RelevantParty'
 
 interface Props {
   groupApplicantTypes: string[]
   label: string
   formApplicantFields: FormSystemField[]
+  applicantNames: ApplicantNames
   handleCheckboxChange: (types: string[], checked: boolean) => void
 }
 
@@ -16,6 +18,7 @@ export const PartyType = ({
   groupApplicantTypes,
   label,
   formApplicantFields,
+  applicantNames,
   handleCheckboxChange,
 }: Props) => {
   const { applicantTypes, control } = useContext(ControlContext)
@@ -57,6 +60,7 @@ export const PartyType = ({
                 key={relevantApplicant.id}
                 applicantType={applicantType}
                 relevantApplicant={relevantApplicant}
+                applicantNames={applicantNames}
               />
             )
           })}

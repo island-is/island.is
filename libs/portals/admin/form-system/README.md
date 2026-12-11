@@ -340,7 +340,9 @@ edits are subsequently saved. The eye (read-only) action does not update it.
 
 Applicant headings save when leaving either language input. If saving fails,
 the edited headings stay visible and can be retried by leaving either input
-again. Saved Required values on Applicant Info and Spouse family fields remain
+again. Switching panels keeps heading drafts and pending saves. Preview waits
+for pending heading saves and shows the last saved heading if a save fails.
+Saved Required values on Applicant Info and Spouse family fields remain
 in effect until cleared; clearing the checkbox hides it without changing the
 family type.
 Switching a field to Applicant Info or Spouse clears Required and hides its
