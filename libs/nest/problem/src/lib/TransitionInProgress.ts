@@ -10,7 +10,7 @@ export class TransitionInProgress extends ProblemError {
         type: ProblemType.TRANSITION_IN_PROGRESS,
         title: 'Transition in progress',
         status: HttpStatus.CONFLICT,
-        detail: 'Another request is already changing this application.',
+        detail: 'A state transition is already running for this application.',
       },
       options,
     )
