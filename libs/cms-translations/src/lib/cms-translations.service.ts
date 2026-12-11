@@ -93,9 +93,8 @@ export class CmsTranslationsService {
       const strings = item.fields.strings ?? {}
       const defaultStrings = strings[DEFAULT_LOCALE] ?? {}
       for (const contentfulLocale of Object.keys(strings)) {
-        const locale = locales.find(
-          (item) => item.code === contentfulLocale,
-        )?.locale as Locale | undefined
+        const locale = locales.find((item) => item.code === contentfulLocale)
+          ?.locale as Locale | undefined
         // Skip locales we don't support instead of crashing the whole fetch
         if (!locale) {
           continue
