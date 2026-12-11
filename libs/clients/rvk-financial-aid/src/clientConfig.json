@@ -5,9 +5,1692 @@
     "version": "v1"
   },
   "paths": {
+    "/applications": {
+      "get": {
+        "tags": [
+          "Applications"
+        ],
+        "summary": "Gets all application that satisfy the search criteria",
+        "operationId": "GetApplications",
+        "parameters": [
+          {
+            "name": "searchTerm",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kennitala",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortColumn",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortOrder",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "unassignedOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "ApplicationMonthFrom",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "ApplicationMonthTo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "AppliedDateFrom",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "AppliedDateTo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      }
+    },
+    "/applications/{id}": {
+      "get": {
+        "tags": [
+          "Applications"
+        ],
+        "summary": "Return the details of a specific application.",
+        "operationId": "GetApplicationDetail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the application.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      }
+    },
+    "/applications/summary": {
+      "get": {
+        "tags": [
+          "Applications"
+        ],
+        "summary": "Returns a summary of the applications by count for each status",
+        "operationId": "GetApplicationSummary",
+        "parameters": [
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      }
+    },
+    "/applications/{id}/status": {
+      "patch": {
+        "tags": [
+          "Applications"
+        ],
+        "summary": "Updates the status of the application. If the new status is 'New', the application will be unassigned. Otherwise the current assignment will remain.",
+        "operationId": "UpdateStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the application.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The new status, message and notification options.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationStatusUpdateRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationStatusUpdateRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationStatusUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      }
+    },
+    "/applications/{applicationId}/calculationAmounts": {
+      "get": {
+        "tags": [
+          "Applications"
+        ],
+        "summary": "Returns the calculation amounts for a specific application.",
+        "operationId": "GetCalculationAmountsForApplication",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "description": "The id of the application.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      }
+    },
+    "/applications/{id}/calculationAmounts": {
+      "put": {
+        "tags": [
+          "Applications"
+        ],
+        "summary": "This allows for separate upsert of the calculation amounts for an application. This is useful for cases where the calculation amounts need to be updated without changing the status of the application.\nThe same flow is used downstream during application approval.",
+        "operationId": "UpsertCalculationAmounts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the application.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The calculation amounts to upsert.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculationAmountsUpdateRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculationAmountsUpdateRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculationAmountsUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      }
+    },
+    "/applications/{id}/approve": {
+      "patch": {
+        "tags": [
+          "Applications"
+        ],
+        "summary": "Approves the application with the given calculation amounts.",
+        "operationId": "ApproveApplication",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the application.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "tenantEmail",
+            "in": "query",
+            "description": "Fallback tenant email, used when the request does not contain one.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The calculation amounts, message and notification options.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationApprovalRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationApprovalRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationApprovalRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      }
+    },
+    "/applications/{id}/comments": {
+      "post": {
+        "tags": [
+          "Applications"
+        ],
+        "summary": "Creates an internal comment for the specified application",
+        "operationId": "CreateComment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the application.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The comment text.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      }
+    },
+    "/applications/{id}/assignment": {
+      "patch": {
+        "tags": [
+          "Applications"
+        ],
+        "summary": "Assigns the application to the current user. \nApplications with status 'New' will have their status updated to 'In Progress'. NewStatus in request is ignored.",
+        "operationId": "Assign",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the application.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Supplies the message and notification option used when the status changes.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationStatusUpdateRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationStatusUpdateRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationStatusUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Applications"
+        ],
+        "summary": "Removes the assignment of the application from the current user.\nA user can only unassign an application that is assigned to them.",
+        "operationId": "Unassign",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the application.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      }
+    },
+    "/applications/{id}/period": {
+      "patch": {
+        "tags": [
+          "Applications"
+        ],
+        "summary": "Updates the application period (month) for the specified application.",
+        "operationId": "UpdateApplicationPeriod",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the application.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "newMonth",
+            "in": "query",
+            "description": "The new application period (month).",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      }
+    },
+    "/applications/{applicationId}/documents": {
+      "get": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Fetch list of documents associated with application. \nNote: does not return the actual file content, just metadata.",
+        "operationId": "GetDocumentList",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "description": "The id of the application whose documents are listed.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Upload document",
+        "description": "",
+        "operationId": "UploadDocument",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "description": "The id of the application the document is uploaded to.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "UploadedByUser",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Description",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "File": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              },
+              "encoding": {
+                "File": {
+                  "style": "form"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      }
+    },
+    "/applications/{applicationId}/documents/batch": {
+      "post": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Upload multiple documents",
+        "operationId": "UploadMultipleDocuments",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "description": "The id of the application the documents are uploaded to.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "requests": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/UploadSingleDocumentRequest"
+                    },
+                    "description": "The files and their metadata."
+                  }
+                }
+              },
+              "encoding": {
+                "requests": {
+                  "style": "form"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      }
+    },
+    "/applications/{applicationId}/documents/{id}/content": {
+      "get": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Returns the streaming Content and the ContentType.\nNOTE: Caller becomes responsible for disposing the stream.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the document to download.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "path",
+            "description": "The id of the application the document belongs to.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      }
+    },
+    "/applications/{applicationId}/documents/{id}/metadata": {
+      "get": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Get document metadata",
+        "operationId": "GetDocumentData",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the document.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "path",
+            "description": "The id of the application the document belongs to.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      }
+    },
+    "/applications/{applicationId}/documents/{id}": {
+      "delete": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Delete document",
+        "description": "Performs soft-delete of document on both database and storage",
+        "operationId": "DeleteDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the document to delete.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "path",
+            "description": "The id of the application the document belongs to.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      }
+    },
+    "/islandis/applicationExists": {
+      "get": {
+        "tags": [
+          "ForIslandis"
+        ],
+        "summary": "Checks whether an application already exists for the specified applicant and municipality in the current period.",
+        "operationId": "HasExistingApplicationInCurrentPeriod",
+        "parameters": [
+          {
+            "name": "NationalId",
+            "in": "query",
+            "description": "National identifier of the applicant.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "municipalityCode",
+            "in": "query",
+            "description": "Code of the municipality to check.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/islandis/application": {
       "post": {
-        "tags": ["ForIslandis"],
+        "tags": [
+          "ForIslandis"
+        ],
+        "summary": "Creates an application submitted via island.is.",
         "operationId": "CreateIslandisApplication",
         "parameters": [
           {
@@ -30,6 +1713,7 @@
           }
         ],
         "requestBody": {
+          "description": "The application details and documents.",
           "content": {
             "application/json": {
               "schema": {
@@ -71,18 +1755,117 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/islandis/documents": {
+      "post": {
+        "tags": [
+          "ForIslandis"
+        ],
+        "summary": "Accepts requested documents from island.is, validates the upload request, uploads files from presigned URLs to\nthe matched application, and updates the application status to InProgress.",
+        "description": "Uses the X-Tenant-Identifier request header to resolve the application within the\n            organization context before uploading documents.",
+        "operationId": "AddRequestedDocuments",
+        "parameters": [
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Contains the external application system identifier and the files to upload.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddRequestedDocumentsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddRequestedDocumentsRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddRequestedDocumentsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
           }
         }
       }
     },
     "/islandis/settings": {
       "get": {
-        "tags": ["ForIslandis"],
+        "tags": [
+          "ForIslandis"
+        ],
+        "summary": "Retrieves financial aid service settings and tenant details for the specified municipality.",
         "operationId": "GetFinaidServiceSettingsForIslandis",
         "parameters": [
           {
             "name": "municipalityCode",
             "in": "query",
+            "description": "The code of the municipality.",
             "schema": {
               "type": "string"
             }
@@ -146,13 +1929,462 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
           }
         }
+      }
+    },
+    "/notifications/email": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Send a notification to the applicant via email or island.is",
+        "operationId": "SendMessage",
+        "parameters": [
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The message details and recipient.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      }
+    },
+    "/settings": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Gets the financial aid service settings for a municipality.",
+        "operationId": "GetFinaidServiceSettings",
+        "parameters": [
+          {
+            "name": "municipalityCode",
+            "in": "query",
+            "description": "The code of the municipality.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Creates or updates the financial aid service settings.",
+        "operationId": "UpsertFinaidServiceSettings",
+        "parameters": [
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The settings to save.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinaidServiceSettingsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinaidServiceSettingsRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinaidServiceSettingsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      }
+    },
+    "/settings/forLoggedInUser": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Gets the financial aid service settings for the logged in user's municipality.",
+        "operationId": "GetFinaidServiceSettingsForLoggedInUser",
+        "parameters": [
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
+      }
+    },
+    "/settings/baseAmountAndCategory": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Gets the base amount and category for the given circumstances.",
+        "operationId": "GetBaseAmountAndCategory",
+        "parameters": [
+          {
+            "name": "municipalityCode",
+            "in": "query",
+            "description": "The code of the municipality.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hasSpouse",
+            "in": "query",
+            "description": "Whether the applicant has a spouse.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "homeCircumstance",
+            "in": "query",
+            "description": "The home circumstance of the applicant.",
+            "schema": {
+              "$ref": "#/components/schemas/HomeCircumstance"
+            }
+          },
+          {
+            "name": "X-Tenant-Identifier",
+            "in": "header",
+            "description": "Tenant identifier for multi-tenant support",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-User-Permissions",
+            "in": "header",
+            "description": "User permission header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request (domain or argument error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessageApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "api://veita-api.test.reykjavik.is/Veita.Employee.Access"
+            ]
+          }
+        ]
       }
     }
   },
   "components": {
     "schemas": {
+      "AddRequestedDocumentsRequest": {
+        "required": [
+          "applicationSystemId"
+        ],
+        "type": "object",
+        "properties": {
+          "applicationSystemId": {
+            "type": "string",
+            "nullable": true
+          },
+          "comment": {
+            "type": "string",
+            "nullable": true
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateApplicationDocument"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "ApiErrorResponse": {
         "type": "object",
         "properties": {
@@ -166,8 +2398,134 @@
         },
         "additionalProperties": false
       },
+      "ApplicationApprovalRequest": {
+        "type": "object",
+        "properties": {
+          "applicationId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "calculationAmounts": {
+            "$ref": "#/components/schemas/CalculationAmountsUpdateRequest"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "notifyApplicant": {
+            "type": "boolean"
+          },
+          "tenantName": {
+            "type": "string",
+            "nullable": true
+          },
+          "tenantEmail": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ApplicationStatusUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "newStatus": {
+            "type": "string",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "notifyApplicant": {
+            "type": "boolean"
+          },
+          "tenantName": {
+            "type": "string",
+            "nullable": true
+          },
+          "tenantEmail": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CalculationAmountsUpdateRequest": {
+        "required": [
+          "changedBy"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "applicationId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "baseAmount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "baseCategory": {
+            "type": "string",
+            "nullable": true
+          },
+          "income": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "childrenAidAmount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "decemberAidAmount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "personalTaxCredit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "spousePersonalTaxCredit": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "tax": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "assistanceAmount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "payoutAmount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "df": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeductionFactorsDto"
+            },
+            "nullable": true
+          },
+          "changedBy": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "ChildDto": {
-        "required": ["kennitala"],
+        "required": [
+          "kennitala"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -203,6 +2561,21 @@
           },
           "livesWithBothParents": {
             "type": "boolean"
+          },
+          "applicantId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CommentRequest": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -217,12 +2590,18 @@
           "type": {
             "type": "string",
             "nullable": true
+          },
+          "fileName": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
       },
       "CreateApplicationRequest": {
-        "required": ["applicationSystemId"],
+        "required": [
+          "applicationSystemId"
+        ],
         "type": "object",
         "properties": {
           "name": {
@@ -366,6 +2745,28 @@
         },
         "additionalProperties": false
       },
+      "DeductionFactorsDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "calculationAmountsId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "deductionFactorDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "deductionFactorAmount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "ErrorMessage": {
         "type": "object",
         "properties": {
@@ -380,8 +2781,112 @@
         },
         "additionalProperties": false
       },
+      "ErrorMessageApiResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ErrorMessage"
+          }
+        },
+        "additionalProperties": false
+      },
+      "FinaidServiceSettingsRequest": {
+        "required": [
+          "municipalityCode",
+          "municipalityName"
+        ],
+        "type": "object",
+        "properties": {
+          "municipalityCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "municipalityName": {
+            "type": "string",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "decBonusPercentage": {
+            "type": "number",
+            "format": "double"
+          },
+          "childBonusToApplicant": {
+            "type": "boolean"
+          },
+          "personalTaxAllowance": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "baseTaxPercentage": {
+            "type": "number",
+            "format": "double"
+          },
+          "amountPerChild": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "singleOwnHouseholdAidAmount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "singleRentRegisteredLeaseAidAmount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "singleRentUnregisteredLeaseAidAmount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "singleRentOtherAidAmount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "singleLivingWithParentsAidAmount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "singleOtherLivingArrangementAidAmount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cohabitingOwnHouseholdAidAmount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cohabitingRentRegisteredLeaseAidAmount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cohabitingRentUnregisteredLeaseAidAmount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cohabitingRentOtherAidAmount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cohabitingLivingWithParentsAidAmount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cohabitingOtherLivingArrangementAidAmount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "ForIslandisFinaidSvcSettingsResponse": {
-        "required": ["municipalityCode", "municipalityName"],
+        "required": [
+          "municipalityCode",
+          "municipalityName"
+        ],
         "type": "object",
         "properties": {
           "municipalityCode": {
@@ -513,42 +3018,61 @@
         ],
         "type": "string"
       },
-      "TenantSummaryDto": {
+      "SendMessageRequest": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "identifier": {
+          "to": {
             "type": "string",
             "nullable": true
           },
-          "logoUrl": {
+          "toName": {
             "type": "string",
             "nullable": true
           },
-          "localityName": {
+          "subject": {
             "type": "string",
             "nullable": true
           },
-          "municipalityCode": {
+          "body": {
             "type": "string",
             "nullable": true
           },
-          "navisionUrl": {
+          "tenantEmail": {
             "type": "string",
             "nullable": true
           },
-          "contactEmail": {
+          "tenantName": {
             "type": "string",
             "nullable": true
           },
-          "websiteUrl": {
+          "applicationId": {
             "type": "string",
             "nullable": true
           },
-          "finAidRulesUrl": {
+          "user": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "UploadSingleDocumentRequest": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "nullable": true
+          },
+          "uploadedByUser": {
+            "type": "string",
+            "nullable": true
+          },
+          "origin": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
             "type": "string",
             "nullable": true
           }
@@ -562,7 +3086,7 @@
         "description": "OAuth2.0",
         "flows": {
           "authorizationCode": {
-            "authorizationUrl": "https://login.microsoftonline.com/6aed0be3-a6ff-4c6c-83b5-bb72bdd10088/oauth2/v2.0/authorize",
+            "authorizationUrl": "https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize",
             "tokenUrl": "https://login.microsoftonline.com/6aed0be3-a6ff-4c6c-83b5-bb72bdd10088/oauth2/v2.0/token",
             "scopes": {
               "api://veita-api.test.reykjavik.is/Veita.Employee.Access": "read the api"
@@ -571,10 +3095,5 @@
         }
       }
     }
-  },
-  "security": [
-    {
-      "oauth2": ["api://veita-api.test.reykjavik.is/Veita.Employee.Access"]
-    }
-  ]
+  }
 }
