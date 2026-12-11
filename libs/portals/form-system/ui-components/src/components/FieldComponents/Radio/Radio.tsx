@@ -30,9 +30,8 @@ export const Radio = ({
   const { control, trigger, setValue } = useFormContext()
   const populatedOptions = state?.populatedOptions?.[item.id]
   const populationActive = item.fieldSettings?.shouldPopulate
-  const initializedPopulationOptions = useRef<typeof populatedOptions>(
-    undefined,
-  )
+  const initializedPopulationOptions =
+    useRef<typeof populatedOptions>(undefined)
 
   const radioButtons = useMemo(
     () =>
