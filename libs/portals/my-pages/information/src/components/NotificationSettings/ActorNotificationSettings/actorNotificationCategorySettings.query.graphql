@@ -1,0 +1,22 @@
+query ActorNotificationCategorySettings($locale: String = "is") {
+  userProfileActorProfiles {
+    data {
+      fromNationalId
+      notificationSettings(locale: $locale) {
+        onlyActionablePriorityNotifications
+        senders {
+          sender {
+            id
+            title
+          }
+          categories {
+            key
+            category
+            label
+            blocked
+          }
+        }
+      }
+    }
+  }
+}

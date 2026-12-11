@@ -1,13 +1,10 @@
 import {
-  AccordionCard,
-  Box,
+  AlertMessage,
   Input,
   SkeletonLoader,
   Stack,
-  Tag,
   Text,
   toast,
-  ToggleSwitchButton,
 } from '@island.is/island-ui/core'
 import { useMemo, useState } from 'react'
 import { useLocale } from '@island.is/localization'
@@ -20,8 +17,8 @@ import { useUpdateNotificationCategorySettingsMutation } from './updateNotificat
 import { useUpdateUserProfileSettingsMutation } from './updateUserProfileSettings.mutation.generated'
 import { useUserProfileSettingsQuery } from './getUserProfile.query.generated'
 import { Problem } from '@island.is/react-spa/shared'
-import * as styles from '../cards/SettingsCard/SettingsCard.css'
 import { ActionableOnlySettingsCard } from '../cards/ActionableOnlySettingsCard'
+import { NotificationCategorySettings } from '../NotificationCategorySettings'
 import { Features, useFeatureFlag } from '@island.is/react/feature-flags'
 
 export const NotificationTypeSettings = () => {
@@ -81,14 +78,10 @@ export const NotificationTypeSettings = () => {
   }
 
   const handleCategoryChange = async (
-    senderId: string | null | undefined,
+    senderId: string,
     category: string,
     checked: boolean,
   ) => {
-    if (!senderId) {
-      return
-    }
-
     try {
       await updateNotificationCategorySettings({
         variables: {
@@ -107,17 +100,13 @@ export const NotificationTypeSettings = () => {
     const senderData =
       userNotificationSettings?.userNotificationSettings?.senders ?? []
 
-    return senderData
-      .filter(
-        (sender) =>
-          sender.sender.title?.toLowerCase().includes(normalizedQuery) ||
-          sender.categories.some((category) =>
-            category.label.toLowerCase().includes(normalizedQuery),
-          ),
-      )
-      .filter(
-        (sender) => sender.sender.title && sender.sender.title.trim() !== '',
-      )
+    return senderData.filter(
+      (sender) =>
+        sender.sender.title?.toLowerCase().includes(normalizedQuery) ||
+        sender.categories.some((category) =>
+          category.label.toLowerCase().includes(normalizedQuery),
+        ),
+    )
   }, [query, userNotificationSettings])
 
   if (notificationLoading || profileLoading) {
@@ -152,8 +141,16 @@ export const NotificationTypeSettings = () => {
         />
       )}
 
-      {(!onlyActionablePriorityNotifications ||
-        !isActionablePrioritySettingAvailable) && (
+      {isActionablePrioritySettingAvailable &&
+      onlyActionablePriorityNotifications ? (
+        <AlertMessage
+          type="warning"
+          title={formatMessage(mNotifications.actionablePriorityOnlyAlertTitle)}
+          message={formatMessage(
+            mNotifications.actionablePriorityOnlyAlertMessage,
+          )}
+        />
+      ) : (
         <>
           <Stack space={1}>
             <Text variant="h4" as="h2">
@@ -175,71 +172,10 @@ export const NotificationTypeSettings = () => {
               size="sm"
               onChange={(event) => setQuery(event.target.value)}
             />
-            <Stack space={1}>
-              {filteredData.map((sender) => (
-                <AccordionCard
-                  key={sender.sender.id}
-                  id={`notification-type-settings-${sender.sender.id}`}
-                  label={
-                    <Box
-                      display="flex"
-                      justifyContent={'spaceBetween'}
-                      zIndex={10}
-                      width="full"
-                    >
-                      <Text variant="h4">{sender.sender.title}</Text>
-
-                      {sender.categories.some(
-                        (category) => category.blocked,
-                      ) && (
-                        <Tag variant="rose" outlined>
-                          {formatMessage(
-                            mNotifications.categoriesBlockedCount,
-                            {
-                              count: sender.categories.filter(
-                                (category) => category.blocked,
-                              ).length,
-                            },
-                          )}
-                        </Tag>
-                      )}
-                    </Box>
-                  }
-                >
-                  <Box paddingY={2} paddingBottom={1}>
-                    {sender.categories.map((category, index) => (
-                      <Box
-                        key={category.key}
-                        background={index % 2 === 0 ? 'blue100' : 'white'}
-                        padding={2}
-                      >
-                        <Box
-                          display="flex"
-                          alignItems="center"
-                          justifyContent="spaceBetween"
-                          columnGap={2}
-                        >
-                          <Text>{category.label}</Text>
-                          <ToggleSwitchButton
-                            label={category.label}
-                            checked={!category.blocked}
-                            hiddenLabel
-                            className={styles.toggleButton}
-                            onChange={(checked) =>
-                              handleCategoryChange(
-                                sender.sender.id,
-                                category.category,
-                                checked,
-                              )
-                            }
-                          />
-                        </Box>
-                      </Box>
-                    ))}
-                  </Box>
-                </AccordionCard>
-              ))}
-            </Stack>
+            <NotificationCategorySettings
+              senders={filteredData}
+              onCategoryChange={handleCategoryChange}
+            />
           </Stack>
         </>
       )}
