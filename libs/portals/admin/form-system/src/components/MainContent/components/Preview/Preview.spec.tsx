@@ -281,6 +281,70 @@ const renderPreview = async (
   }
 }
 
+it.each(['replace', 'reorder', 'add', 'remove'])(
+  'resets checkbox preview answers and form values when option IDs change (%s)',
+  async (change) => {
+    const data = {
+      ...field(FieldTypesEnum.CHECKBOX),
+      fieldSettings: { isCheckboxGroup: true },
+      values: [],
+      list: [
+        { id: 'first', label: { is: 'First' } },
+        { id: 'second', label: { is: 'Second' } },
+      ],
+    }
+    const { rerender } = await renderPreview(data)
+    await act(async () =>
+      fireEvent.click(screen.getByRole('checkbox', { name: 'First' })),
+    )
+    expect(screen.getByRole('checkbox', { name: 'First' })).toHaveProperty(
+      'checked',
+      true,
+    )
+    const list =
+      change === 'replace'
+        ? [{ ...data.list[0], id: 'replacement' }, data.list[1]]
+        : change === 'reorder'
+        ? [...data.list].reverse()
+        : change === 'add'
+        ? [...data.list, { id: 'third', label: { is: 'Third' } }]
+        : [data.list[0]]
+    await rerender({ ...data, list })
+    expect(screen.getByRole('checkbox', { name: 'First' })).toHaveProperty(
+      'checked',
+      false,
+    )
+    await act(async () =>
+      fireEvent.click(screen.getByRole('checkbox', { name: 'First' })),
+    )
+    expect(screen.getByRole('checkbox', { name: 'First' })).toHaveProperty(
+      'checked',
+      true,
+    )
+  },
+)
+
+it('preserves checkbox preview answers when only option labels change', async () => {
+  const data = {
+    ...field(FieldTypesEnum.CHECKBOX),
+    fieldSettings: { isCheckboxGroup: true },
+    values: [],
+    list: [{ id: 'first', label: { is: 'First' } }],
+  }
+  const { rerender } = await renderPreview(data)
+  await act(async () =>
+    fireEvent.click(screen.getByRole('checkbox', { name: 'First' })),
+  )
+  await rerender({
+    ...data,
+    list: [{ id: 'first', label: { is: 'Renamed' } }],
+  })
+  expect(screen.getByRole('checkbox', { name: 'Renamed' })).toHaveProperty(
+    'checked',
+    true,
+  )
+})
+
 it.each([FieldTypesEnum.TEXTBOX, FieldTypesEnum.NATIONAL_ID])(
   'prefills %s using mock data without changing editor data or requesting a service',
   async (fieldType) => {

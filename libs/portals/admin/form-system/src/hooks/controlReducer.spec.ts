@@ -34,6 +34,36 @@ const createState = (sections: FormSystemSection[] = []): ControlState => ({
   isReadOnly: false,
 })
 
+it.each(['missing option', 'different field', 'non-field selection'])(
+  'ignores stale list-item changes for %s',
+  (change) => {
+    const state = createState()
+    const field: FormSystemField = {
+      id: 'field',
+      name: {},
+      screenId: 'screen',
+      isRequired: false,
+      isPartOfMultiset: false,
+      list: [{ id: 'option', subLabel: { en: 'Manual edit' } }],
+    }
+    if (change !== 'non-field selection')
+      state.activeItem = { type: 'Field', data: field }
+    state.form.fields = [field]
+    expect(
+      controlReducer(state, {
+        type: 'CHANGE_LIST_ITEM',
+        payload: {
+          property: 'subLabel',
+          lang: 'en',
+          value: 'Translated',
+          id: change === 'missing option' ? 'removed' : 'option',
+          fieldId: change === 'different field' ? 'different' : 'field',
+        },
+      }),
+    ).toBe(state)
+  },
+)
+
 it('keeps other default selections when checking a checkbox-group option', () => {
   const state = createState()
   const field: FormSystemField = {

@@ -87,6 +87,10 @@ const previewConfigurationChanged = (
   previous.id !== next.id ||
   Boolean(previous.fieldSettings?.isCheckboxGroup) !==
     Boolean(next.fieldSettings?.isCheckboxGroup) ||
+  (next.fieldType === FieldTypesEnum.CHECKBOX &&
+    next.fieldSettings?.isCheckboxGroup &&
+    JSON.stringify(previous.list?.map((option) => option?.id) ?? []) !==
+      JSON.stringify(next.list?.map((option) => option?.id) ?? [])) ||
   getPreviewPopulationOptions(previous) !== getPreviewPopulationOptions(next) ||
   usesTransientPopulationOptions(previous) !==
     usesTransientPopulationOptions(next)

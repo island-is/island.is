@@ -206,12 +206,21 @@ export class FieldsService {
         await form.save({ transaction })
       }
 
+      const nextFieldSettings =
+        updateFieldDto.fieldSettings === undefined
+          ? field.fieldSettings
+          : updateFieldDto.fieldSettings
+      const nextIsCheckboxGroup =
+        Boolean(nextFieldSettings?.isCheckboxGroup) &&
+        !(
+          nextFieldSettings?.shouldPopulate === true &&
+          form.submissionServiceUrl !== 'zendesk'
+        )
+
       if (
         currentFieldType === FieldTypesEnum.CHECKBOX &&
         field.fieldSettings?.isCheckboxGroup &&
-        (updateFieldDto.fieldSettings?.isCheckboxGroup === false ||
-          (updateFieldDto.fieldSettings?.shouldPopulate === true &&
-            form.submissionServiceUrl !== 'zendesk')) &&
+        !nextIsCheckboxGroup &&
         (newFieldType == null || newFieldType === FieldTypesEnum.CHECKBOX)
       ) {
         const optionIds = field.list?.map((item) => item.id) ?? []

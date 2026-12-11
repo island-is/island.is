@@ -23,6 +23,45 @@ jest.mock('@island.is/form-system/shared', () => {
 
 describe('ApplicationMapper application JSON', () => {
   it.each([
+    [FieldTypesEnum.CHECKBOX, true, true, false],
+    [FieldTypesEnum.CHECKBOX, false, true, true],
+    [FieldTypesEnum.TEXTBOX, true, true, true],
+    [FieldTypesEnum.RADIO_BUTTONS, true, true, true],
+    [FieldTypesEnum.TEXTBOX, true, false, false],
+  ])(
+    'maps %s group=%s multiset=%s to multiset=%s',
+    (fieldType, isCheckboxGroup, isPartOfMultiset, expected) => {
+      const form = {
+        sections: [
+          {
+            id: 'section',
+            sectionType: SectionTypes.INPUT,
+            screens: [
+              {
+                id: 'screen',
+                fields: [
+                  {
+                    fieldType,
+                    fieldSettings: { isCheckboxGroup },
+                    isPartOfMultiset,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      } as Form
+      const mapped = new ApplicationMapper().mapFormToApplicationDto(
+        form,
+        {} as Application,
+      )
+      expect(
+        mapped.sections?.[0]?.screens?.[0]?.fields?.[0]?.isPartOfMultiset,
+      ).toBe(expected)
+    },
+  )
+
+  it.each([
     {
       submissionServiceUrl: 'external',
       shouldValidate: true,

@@ -10,6 +10,7 @@ import { getCheckboxGroupValues } from '../../../lib/getCheckboxGroupValues'
 import { hasCheckboxSelectionError } from '../../../lib/hasFieldValueError'
 import { FieldTooltip } from '../FieldTooltip'
 import { CheckboxInput as Checkbox } from './CheckboxInput'
+import * as styles from './Checkbox.css'
 
 interface Props {
   item: FormSystemField
@@ -95,57 +96,80 @@ export const CheckboxGroup = ({ item, dispatch }: Props) => {
               const optionErrorId = `${fieldName}-${option.id}-error`
               return (
                 <Box key={option.id}>
-                  <Box display="flex" alignItems="center" columnGap={2}>
-                    <Checkbox
-                      id={`${fieldName}-${option.id}`}
-                      name={fieldName}
-                      label={
-                        <>
-                          {option.label?.[lang]}
-                          {item.isRequired && requireAll && (
-                            <Text as="span" color="red600">
-                              {'\u00a0*'}
-                            </Text>
-                          )}
-                          {subLabel && <Text variant="small">{subLabel}</Text>}
-                        </>
-                      }
-                      large={item.fieldSettings?.isLarge ?? false}
-                      checked={checked}
-                      hasError={hasOptionError}
-                      errorId={requireAll ? optionErrorId : errorId}
-                      onChange={(event) => {
-                        const checked = event.target.checked
-                        const value = values.map((_, valueIndex) =>
-                          valueIndex === index
-                            ? checked
-                            : field.value[valueIndex] ?? false,
-                        )
-                        if (requireAll) {
-                          setUncheckedOptions((previous) => {
-                            const next = new Set(previous)
-                            if (checked) next.delete(option.id)
-                            else next.add(option.id)
-                            return next
-                          })
-                          setValue(fieldName, value, { shouldDirty: true })
-                          if (!hasCheckboxSelectionError(value, true)) {
-                            clearErrors(fieldName)
+                  <Box
+                    display="flex"
+                    alignItems="center"
+                    columnGap={2}
+                    borderWidth={
+                      item.fieldSettings?.isLarge ? 'standard' : undefined
+                    }
+                    borderColor={
+                      item.fieldSettings?.isLarge ? 'blue200' : undefined
+                    }
+                    borderRadius={
+                      item.fieldSettings?.isLarge ? 'large' : undefined
+                    }
+                    paddingX={item.fieldSettings?.isLarge ? [2, 3] : undefined}
+                    paddingY={item.fieldSettings?.isLarge ? 3 : undefined}
+                  >
+                    <Box className={styles.control}>
+                      <Checkbox
+                        id={`${fieldName}-${option.id}`}
+                        name={fieldName}
+                        ariaLabel={[option.label?.[lang], subLabel]
+                          .filter(Boolean)
+                          .join(' ')}
+                        checked={checked}
+                        hasError={hasOptionError}
+                        errorId={requireAll ? optionErrorId : errorId}
+                        onChange={(event) => {
+                          const checked = event.target.checked
+                          const value = values.map((_, valueIndex) =>
+                            valueIndex === index
+                              ? checked
+                              : field.value[valueIndex] ?? false,
+                          )
+                          if (requireAll) {
+                            setUncheckedOptions((previous) => {
+                              const next = new Set(previous)
+                              if (checked) next.delete(option.id)
+                              else next.add(option.id)
+                              return next
+                            })
+                            setValue(fieldName, value, { shouldDirty: true })
+                            if (!hasCheckboxSelectionError(value, true)) {
+                              clearErrors(fieldName)
+                            }
+                          } else {
+                            field.onChange(value)
+                            trigger(fieldName)
                           }
-                        } else {
-                          field.onChange(value)
-                          trigger(fieldName)
-                        }
-                        dispatch?.({
-                          type: 'SET_CHECKBOX_VALUE',
-                          payload: {
-                            id: item.id,
-                            value: checked,
-                            valueIndex: index,
-                          },
-                        })
-                      }}
-                    />
+                          dispatch?.({
+                            type: 'SET_CHECKBOX_VALUE',
+                            payload: {
+                              id: item.id,
+                              value: checked,
+                              valueIndex: index,
+                            },
+                          })
+                        }}
+                      />
+                    </Box>
+                    <Box flexGrow={1}>
+                      <Text fontWeight={checked ? 'semiBold' : 'regular'}>
+                        {option.label?.[lang]}
+                        {item.isRequired && requireAll && (
+                          <Text as="span" color="red600">
+                            {'\u00a0*'}
+                          </Text>
+                        )}
+                      </Text>
+                      {subLabel && (
+                        <Text variant="small" marginTop="smallGutter">
+                          {subLabel}
+                        </Text>
+                      )}
+                    </Box>
                     <FieldTooltip text={option.tooltip?.[lang]} />
                   </Box>
                   {hasOptionError && requireAll && (

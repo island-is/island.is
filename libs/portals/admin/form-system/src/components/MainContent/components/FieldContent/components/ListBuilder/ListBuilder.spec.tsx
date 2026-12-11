@@ -1,16 +1,35 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { FieldTypesEnum } from '@island.is/form-system/enums'
 import { ReactNode, useContext } from 'react'
 import { IntlProvider } from 'react-intl'
 import { ControlContext } from '../../../../../../context/ControlContext'
 import { ListBuilder } from './ListBuilder'
+import { NavbarSelectStatus } from '../../../../../../lib/utils/interfaces'
+import type { ComponentProps } from 'react'
+import type { ListItem } from './components/ListItem'
+import type { FormSystemListItem } from '@island.is/api/schema'
 
 jest.mock('@apollo/client', () => ({
   ...jest.requireActual('@apollo/client'),
   useMutation: () => [jest.fn(), { loading: false }],
 }))
 
-jest.mock('./components/ListItem', () => ({ ListItem: () => null }))
+jest.mock('./components/ListItem', () => ({
+  ListItem: ({
+    listItem,
+    connecting,
+    index,
+    setConnecting,
+  }: ComponentProps<typeof ListItem>) => (
+    <button
+      onClick={() =>
+        setConnecting((previous) => previous.map((_, i) => i === index))
+      }
+    >
+      {listItem.id}: {connecting ? 'on' : 'off'}
+    </button>
+  ),
+}))
 
 jest.mock('@island.is/form-system/ui', () => ({
   m: Object.fromEntries(
@@ -54,6 +73,7 @@ it.each([
         <ControlContext.Provider
           value={{
             ...context,
+            controlDispatch: jest.fn(),
             setSelectStatus: jest.fn(),
             control: {
               ...context.control,
@@ -88,3 +108,60 @@ it.each([
     expect(screen.queryByRole('combobox') !== null).toBe(visible)
   },
 )
+
+it('clears the connection session when deleting an unconnected option resets the switches', () => {
+  const controlDispatch = jest.fn()
+  const setSelectStatus = jest.fn()
+  let list: FormSystemListItem[] = [{ id: 'first' }, { id: 'second' }]
+  const Editor = () => {
+    const context = useContext(ControlContext)
+    return (
+      <ControlContext.Provider
+        value={{
+          ...context,
+          controlDispatch,
+          setSelectStatus,
+          control: {
+            ...context.control,
+            activeListItem: { id: 'first' },
+            activeItem: {
+              type: 'Field',
+              data: {
+                id: 'field',
+                fieldType: FieldTypesEnum.CHECKBOX,
+                name: {},
+                screenId: 'screen',
+                isRequired: false,
+                isPartOfMultiset: false,
+                fieldSettings: { isCheckboxGroup: true },
+                list,
+              },
+            },
+          },
+        }}
+      >
+        <ListBuilder />
+      </ControlContext.Provider>
+    )
+  }
+  const content = () => (
+    <IntlProvider locale="is">
+      <Editor />
+    </IntlProvider>
+  )
+  const rendered = render(content())
+  fireEvent.click(screen.getByRole('button', { name: 'first: off' }))
+  expect(screen.getByRole('button', { name: 'first: on' })).toBeTruthy()
+  controlDispatch.mockClear()
+  setSelectStatus.mockClear()
+  list = [list[0]]
+  rendered.rerender(content())
+  expect(screen.getByRole('button', { name: 'first: off' })).toBeTruthy()
+  expect(controlDispatch).toHaveBeenCalledWith({
+    type: 'SET_ACTIVE_LIST_ITEM',
+    payload: { listItem: null },
+  })
+  expect(setSelectStatus).toHaveBeenCalledWith(
+    NavbarSelectStatus.ON_WITHOUT_SELECT,
+  )
+})

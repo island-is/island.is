@@ -265,6 +265,48 @@ describe('FieldsService.update', () => {
     expect(form.save).not.toHaveBeenCalled()
   })
 
+  it.each([{}, { requireAllCheckboxes: true }])(
+    'cleans up options when replacement settings omit group mode (%j)',
+    async (fieldSettings) => {
+      const { service, field, form, destroy, transaction } = setup(
+        FieldTypesEnum.CHECKBOX,
+      )
+      Object.assign(field, { fieldSettings: { isCheckboxGroup: true } })
+      const kept = [...form.dependencies]
+      form.dependencies.push({
+        parentProp: 'list-item-id',
+        childProps: ['option-child'],
+      })
+
+      await service.update(user, field.id, { fieldSettings })
+
+      expect(destroy).toHaveBeenCalledWith({
+        where: { fieldId: field.id },
+        transaction,
+      })
+      expect(field).toMatchObject({ list: [], fieldSettings })
+      expect(form.dependencies).toEqual(kept)
+      expect(form.save).toHaveBeenCalledWith({ transaction })
+    },
+  )
+
+  it('preserves checkbox-group options and connections when settings are omitted', async () => {
+    const { service, field, form, destroy } = setup(FieldTypesEnum.CHECKBOX)
+    Object.assign(field, { fieldSettings: { isCheckboxGroup: true } })
+    form.dependencies = [
+      { parentProp: 'list-item-id', childProps: ['option-child'] },
+    ]
+    const dependencies = [...form.dependencies]
+    await service.update(user, field.id, { name: { is: 'Updated', en: '' } })
+    expect(destroy).not.toHaveBeenCalled()
+    expect(field).toMatchObject({
+      list: [{ id: 'list-item-id' }],
+      fieldSettings: { isCheckboxGroup: true },
+    })
+    expect(form.dependencies).toEqual(dependencies)
+    expect(form.save).not.toHaveBeenCalled()
+  })
+
   it('uses settings read after the form lock for a name-only Zendesk update', async () => {
     const { service, field, fieldModel, formModel, transaction } = setup(
       FieldTypesEnum.TEXTBOX,

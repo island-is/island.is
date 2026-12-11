@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ComponentProps, ReactNode, useContext } from 'react'
 import { IntlProvider } from 'react-intl'
@@ -6,6 +6,7 @@ import { FieldTypesEnum } from '@island.is/form-system/enums'
 import { ControlContext } from '../../../../../../../context/ControlContext'
 import { NavbarSelectStatus } from '../../../../../../../lib/utils/interfaces'
 import { ListItem } from './ListItem'
+import { FormSystemField, FormSystemListItem } from '@island.is/api/schema'
 import {
   Box,
   Icon,
@@ -23,8 +24,28 @@ jest.mock('@island.is/island-ui/core', () => ({
   GridColumn: ({ children }: { children: ReactNode }) => <>{children}</>,
   GridRow: ({ children }: { children: ReactNode }) => <>{children}</>,
   Icon: ({ icon }: ComponentProps<typeof Icon>) => <span aria-label={icon} />,
-  Input: ({ label, value }: ComponentProps<typeof Input>) => (
-    <input aria-label={label} value={value} readOnly />
+  Input: ({
+    label,
+    id,
+    name,
+    value,
+    onFocus,
+    onBlur,
+    onChange,
+    readOnly,
+  }: ComponentProps<typeof Input>) => (
+    <>
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        name={name}
+        value={value}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onChange={onChange}
+        readOnly={readOnly}
+      />
+    </>
   ),
   ToggleSwitchCheckbox: ({
     label,
@@ -71,11 +92,13 @@ const renderOption = (
   connecting: boolean,
   isReadOnly = false,
   fieldType = FieldTypesEnum.CHECKBOX,
+  renderBoth = false,
 ) => {
   const controlDispatch = jest.fn()
   const setSelectStatus = jest.fn()
   const setConnecting = jest.fn()
   const option = { id: 'second', label: { is: 'Second' } }
+  const first = { id: 'first', label: { is: 'First' } }
   const Editor = () => {
     const context = useContext(ControlContext)
     return (
@@ -99,7 +122,7 @@ const renderOption = (
                 fieldSettings: {
                   isCheckboxGroup: fieldType === FieldTypesEnum.CHECKBOX,
                 },
-                list: [{ id: 'first' }, option],
+                list: [first, option],
               },
             },
             form: { dependencies: [] },
@@ -113,6 +136,15 @@ const renderOption = (
           setConnecting={setConnecting}
           toggleSelected={jest.fn()}
         />
+        {renderBoth && (
+          <ListItem
+            listItem={first}
+            connecting={false}
+            index={0}
+            setConnecting={setConnecting}
+            toggleSelected={jest.fn()}
+          />
+        )}
       </ControlContext.Provider>
     )
   }
@@ -123,6 +155,165 @@ const renderOption = (
   )
   return { controlDispatch, setSelectStatus, setConnecting, option }
 }
+
+it('gives every option, property and language input its own matching label', () => {
+  renderOption(false, false, FieldTypesEnum.CHECKBOX, true)
+  const inputs = screen.getAllByRole('textbox') as HTMLInputElement[]
+  expect(inputs).toHaveLength(14)
+  expect(new Set(inputs.map((input) => input.id)).size).toBe(14)
+  for (const input of inputs) {
+    expect(input.id).not.toBe('')
+    expect(input.labels).toHaveLength(1)
+    expect(input.labels?.[0].htmlFor).toBe(input.id)
+  }
+})
+
+const renderTranslation = () => {
+  const option: FormSystemListItem = {
+    id: 'option',
+    label: { is: 'Heiti', en: '' },
+    tooltip: { is: 'Hjálp', en: '' },
+    subLabel: { is: 'Undirtexti', en: '' },
+  }
+  let field: FormSystemField = {
+    id: 'group',
+    name: {},
+    screenId: 'screen',
+    isRequired: false,
+    isPartOfMultiset: false,
+    fieldType: FieldTypesEnum.CHECKBOX,
+    fieldSettings: { isCheckboxGroup: true },
+    list: [option],
+  }
+  let resolveTranslation: (value: { translation: string }) => void = () => {
+    throw new Error('Translation request has not started')
+  }
+  const getTranslation = jest.fn(
+    () =>
+      new Promise<{ translation: string }>((resolve) => {
+        resolveTranslation = resolve
+      }),
+  )
+  const controlDispatch = jest.fn()
+  let fields: FormSystemField[] = [field]
+  const Editor = () => {
+    const context = useContext(ControlContext)
+    return (
+      <ControlContext.Provider
+        value={{
+          ...context,
+          controlDispatch,
+          getTranslation,
+          setFocus: jest.fn(),
+          control: {
+            ...context.control,
+            isReadOnly: false,
+            activeItem: { type: 'Field', data: field },
+            form: { ...context.control.form, fields, dependencies: [] },
+          },
+        }}
+      >
+        <ListItem
+          listItem={option}
+          connecting={false}
+          index={0}
+          setConnecting={jest.fn()}
+          toggleSelected={jest.fn()}
+        />
+      </ControlContext.Provider>
+    )
+  }
+  const result = render(
+    <IntlProvider locale="en">
+      <Editor />
+    </IntlProvider>,
+  )
+  return {
+    controlDispatch,
+    getTranslation,
+    option,
+    complete: async () => {
+      await act(async () => resolveTranslation({ translation: 'Translated' }))
+    },
+    change: (nextField: FormSystemField, nextFields = [nextField]) => {
+      field = nextField
+      fields = nextFields
+      result.rerender(
+        <IntlProvider locale="en">
+          <Editor />
+        </IntlProvider>,
+      )
+    },
+    field,
+    unmount: result.unmount,
+  }
+}
+
+it.each(['label', 'tooltip', 'subLabel'] as const)(
+  'applies the %s translation to the original field and option',
+  async (property) => {
+    const editor = renderTranslation()
+    fireEvent.focus(
+      screen.getByLabelText(
+        property === 'label' ? 'nameEnglish' : `${property}English`,
+      ),
+    )
+    expect(editor.getTranslation).toHaveBeenCalledWith(
+      editor.option[property]?.is,
+    )
+    await editor.complete()
+    expect(editor.controlDispatch).toHaveBeenCalledWith({
+      type: 'CHANGE_LIST_ITEM',
+      payload: {
+        property,
+        lang: 'en',
+        value: 'Translated',
+        id: 'option',
+        fieldId: 'group',
+      },
+    })
+  },
+)
+
+it.each(['label', 'tooltip', 'subLabel'] as const)(
+  'preserves manual English %s edits made while translation is pending',
+  async (property) => {
+    const editor = renderTranslation()
+    const input = screen.getByLabelText(
+      property === 'label' ? 'nameEnglish' : `${property}English`,
+    )
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: 'Manual edit' } })
+    editor.change({
+      ...editor.field,
+      list: [
+        {
+          ...editor.option,
+          [property]: { is: editor.option[property]?.is, en: 'Manual edit' },
+        },
+      ],
+    })
+    editor.controlDispatch.mockClear()
+    await editor.complete()
+    expect(editor.controlDispatch).not.toHaveBeenCalled()
+  },
+)
+
+it.each(['option removed', 'field removed', 'different field', 'unmounted'])(
+  'ignores a pending sublabel translation after %s',
+  async (change) => {
+    const editor = renderTranslation()
+    fireEvent.focus(screen.getByLabelText('subLabelEnglish'))
+    if (change === 'option removed')
+      editor.change({ ...editor.field, list: [] })
+    if (change === 'field removed') editor.change(editor.field, [])
+    if (change === 'different field')
+      editor.change({ ...editor.field, id: 'different' })
+    if (change === 'unmounted') editor.unmount()
+    await editor.complete()
+    expect(editor.controlDispatch).not.toHaveBeenCalled()
+  },
+)
 
 it.each([
   [FieldTypesEnum.CHECKBOX, false],

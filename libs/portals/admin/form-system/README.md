@@ -413,6 +413,9 @@ The **Eitt hakbox** / **Listi af hakboxum** radios and **Listasmiður** are hidd
 while Populate is enabled. Disabling Populate returns to an empty single
 checkbox without restoring deleted items or connections.
 Group options are not multiset repetitions.
+Group captions and sublabels do not toggle selection; the checkbox control supports
+mouse and keyboard activation. Inline preview selections reset when ordered option
+IDs change, but label-only edits preserve selections.
 The **Tilbúnir fellilistar** dropdown and each item's **Sjálfvalið** switch are
 hidden in Listasmiður for checkbox fields.
 Populated checkbox fields display **Heiti** once as a heading above their options
@@ -429,8 +432,7 @@ In the PDF, a configured or populated checkbox list's **Upplýsingatexti** appea
 once, above its first checkbox.
 When **Krafist** is checked for a checkbox group or a populated checkbox field,
 two radio buttons below it select the requirement. **Að minnsta kosti eitt
-hakbox þarf að vera valið** is the default (`fieldSettings.requireAllCheckboxes:
-false`); **Öll hakbox þurfa að vera valin** stores `true`. The setting is retained
+hakbox þarf að vera valið** is the default (`fieldSettings.requireAllCheckboxes: false`); **Öll hakbox þurfa að vera valin** stores `true`. The setting is retained
 when **Krafist** is unchecked but has no effect until the field is required again.
 Both application validation and previews enforce the chosen rule. In all-required
 mode, every option label gets a red required star; otherwise only **Heiti** gets
@@ -457,6 +459,10 @@ the field-level switch again but does not restore removed connections.
 Each option in **Listasmiður** also supports **Tengja**. Those connections are
 active only while that specific option is checked, independently of other
 options. Option connections are inactive in single-checkbox mode.
+Changing fields or the list length clears the Listasmiður connection session along
+with its switches. Each option input has a unique label association. Pending
+English translations never overwrite manual edits or apply after the original
+field or option has been removed or the editor has closed.
 
 Opening the preview focuses its header without drawing a focus outline around
 the whole header. Interactive controls retain their keyboard-focus styling.

@@ -235,12 +235,13 @@ export const ListBuilder = () => {
   }
 
   useEffect(() => {
-    setSelectStatus(NavbarSelectStatus.ON_WITHOUT_SELECT)
-  }, [])
-
-  useEffect(() => {
     setConnecting(Array(listItems.length).fill(false))
-  }, [currentItem.id, listItems.length])
+    setSelectStatus(NavbarSelectStatus.ON_WITHOUT_SELECT)
+    controlDispatch({
+      type: 'SET_ACTIVE_LIST_ITEM',
+      payload: { listItem: null },
+    })
+  }, [currentItem.id, listItems.length, controlDispatch, setSelectStatus])
 
   const toggleListItemSelected = (id: string, checked: boolean) => {
     const listItemToUpdate = listItems.find((l) => l?.id === id)

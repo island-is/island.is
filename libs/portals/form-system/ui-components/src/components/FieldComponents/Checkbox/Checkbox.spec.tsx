@@ -132,7 +132,13 @@ it.each([false, true])(
       expect(dispatch).not.toHaveBeenCalled()
       await user.click(email)
     }
-    await user.click(sms)
+    const callsBeforeCaptions = dispatch.mock.calls.length
+    await user.click(screen.getByText('SMS'))
+    await user.click(screen.getByText('Text message'))
+    expect(sms).toHaveProperty('checked', false)
+    expect(dispatch).toHaveBeenCalledTimes(callsBeforeCaptions)
+    sms.focus()
+    await user.keyboard(' ')
     expect(email).toHaveProperty('checked', true)
     expect(sms).toHaveProperty('checked', true)
     expect(dispatch).toHaveBeenLastCalledWith({

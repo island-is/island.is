@@ -16,7 +16,7 @@ import {
   Text,
   ToggleSwitchCheckbox,
 } from '@island.is/island-ui/core'
-import { Dispatch, SetStateAction, useContext } from 'react'
+import { Dispatch, SetStateAction, useContext, useEffect, useRef } from 'react'
 import { useIntl } from 'react-intl'
 import { ControlContext } from '../../../../../../../context/ControlContext'
 import { NavbarSelectStatus } from '../../../../../../../lib/utils/interfaces'
@@ -48,6 +48,15 @@ export const ListItem = ({
   } = useContext(ControlContext)
   const { activeItem, isReadOnly } = control
   const currentItem = activeItem.data as FormSystemField
+  const latestControl = useRef(control)
+  latestControl.current = control
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const isRadio = currentItem.fieldType === FieldTypesEnum.RADIO_BUTTONS
   const isCheckboxGroup = currentItem.fieldSettings?.isCheckboxGroup === true
 
@@ -67,6 +76,40 @@ export const ListItem = ({
     currentItemDependency !== undefined &&
     currentItemDependency?.childProps &&
     currentItemDependency.childProps.length > 0
+
+  const translateEnglish = async (
+    property: 'label' | 'tooltip' | 'subLabel',
+  ) => {
+    const originalEnglish = listItem[property]?.en ?? ''
+    const source = listItem[property]?.is
+    if (originalEnglish || !source) return
+
+    const fieldId = currentItem.id
+    const optionId = listItem.id
+    const translation = await getTranslation(source)
+    const latest = latestControl.current
+    const field = latest.form.fields?.find((field) => field?.id === fieldId)
+    const option = field?.list?.find((option) => option?.id === optionId)
+    if (
+      !mounted.current ||
+      latest.activeItem.type !== 'Field' ||
+      latest.activeItem.data?.id !== fieldId ||
+      !option ||
+      (option[property]?.en ?? '') !== originalEnglish
+    ) {
+      return
+    }
+    controlDispatch({
+      type: 'CHANGE_LIST_ITEM',
+      payload: {
+        property,
+        lang: 'en',
+        value: translation.translation,
+        id: optionId ?? '',
+        fieldId,
+      },
+    })
+  }
 
   if (isDragging) {
     return (
@@ -212,6 +255,7 @@ export const ListItem = ({
       <Row>
         <Column span="5/10">
           <Input
+            id={`list-item-${currentItem.id}-${listItem.id ?? index}-label-is`}
             name="name"
             label={formatMessage(m.name)}
             backgroundColor="blue"
@@ -235,6 +279,7 @@ export const ListItem = ({
         </Column>
         <Column span="5/10">
           <Input
+            id={`list-item-${currentItem.id}-${listItem.id ?? index}-label-en`}
             name="nameEn"
             label={formatMessage(m.nameEnglish)}
             backgroundColor="blue"
@@ -242,21 +287,8 @@ export const ListItem = ({
             value={listItem?.label?.en ?? ''}
             readOnly={isReadOnly}
             onFocus={async (e) => {
-              if (!listItem?.label?.en && listItem?.label?.is !== '') {
-                const translation = await getTranslation(
-                  listItem?.label?.is ?? '',
-                )
-                controlDispatch({
-                  type: 'CHANGE_LIST_ITEM',
-                  payload: {
-                    property: 'label',
-                    lang: 'en',
-                    value: translation.translation,
-                    id: listItem.id ?? '',
-                  },
-                })
-              }
               setFocus(e.target.value)
+              await translateEnglish('label')
             }}
             onBlur={(e) => e.target.value !== focus && listItemUpdate()}
             onChange={(e) =>
@@ -279,6 +311,9 @@ export const ListItem = ({
           <Row key={property} marginTop={2}>
             <Column span="5/10">
               <Input
+                id={`list-item-${currentItem.id}-${
+                  listItem.id ?? index
+                }-${property}-is`}
                 name={property}
                 label={formatMessage(m[property])}
                 backgroundColor="blue"
@@ -302,6 +337,9 @@ export const ListItem = ({
             </Column>
             <Column span="5/10">
               <Input
+                id={`list-item-${currentItem.id}-${
+                  listItem.id ?? index
+                }-${property}-en`}
                 name={`${property}En`}
                 label={formatMessage(m[`${property}English`])}
                 backgroundColor="blue"
@@ -309,21 +347,8 @@ export const ListItem = ({
                 value={listItem[property]?.en ?? ''}
                 readOnly={isReadOnly}
                 onFocus={async (e) => {
-                  if (!listItem[property]?.en && listItem[property]?.is) {
-                    const translation = await getTranslation(
-                      listItem[property].is,
-                    )
-                    controlDispatch({
-                      type: 'CHANGE_LIST_ITEM',
-                      payload: {
-                        property,
-                        lang: 'en',
-                        value: translation.translation,
-                        id: listItem.id ?? '',
-                      },
-                    })
-                  }
                   setFocus(e.target.value)
+                  await translateEnglish(property)
                 }}
                 onBlur={(e) => e.target.value !== focus && listItemUpdate()}
                 onChange={(e) =>
@@ -344,7 +369,7 @@ export const ListItem = ({
       <Row marginTop={2}>
         <Column span="10/10">
           <Input
-            id={`list-item-value-${listItem.id || index}`}
+            id={`list-item-${currentItem.id}-${listItem.id ?? index}-value`}
             name="value"
             label="Valkvæmt gildi (value) fyrir bakendavinnslu"
             backgroundColor="blue"

@@ -347,11 +347,13 @@ type InputSettingsActions =
             lang: 'is' | 'en'
             value: string
             id: UniqueIdentifier
+            fieldId?: string
           }
         | {
             property: 'value'
             value: string
             id: UniqueIdentifier
+            fieldId?: string
           }
     }
   | { type: 'ADD_LIST_ITEM'; payload: { newListItem: FormSystemListItem } }
@@ -1849,9 +1851,13 @@ export const controlReducer = (
     }
     case 'CHANGE_LIST_ITEM': {
       const field = activeItem.data as FormSystemField
-      const list = field.list as FormSystemListItem[]
-      const { value, id } = action.payload
-      const listItem = list?.find((l) => l?.id === id) as FormSystemListItem
+      const { value, id, fieldId } = action.payload
+      if (activeItem.type !== 'Field' || (fieldId && fieldId !== field.id)) {
+        return state
+      }
+      const list = field.list ?? []
+      const listItem = list.find((l) => l?.id === id)
+      if (!listItem) return state
 
       const newListItem = {
         ...listItem,
@@ -1867,7 +1873,7 @@ export const controlReducer = (
       const newField = {
         ...field,
         list: list
-          .filter((l) => l !== null)
+          .filter((l): l is FormSystemListItem => l != null)
           .map((l: FormSystemListItem) => {
             if (l.id === id) {
               return newListItem
