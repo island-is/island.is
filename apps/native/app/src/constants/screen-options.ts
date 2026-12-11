@@ -2,7 +2,10 @@ import { router, StackScreenProps } from 'expo-router'
 import { NativeStackHeaderItem } from '@react-navigation/native-stack'
 import { Platform } from 'react-native'
 import { navbarCloseItem } from '../components/navbar/navbar-items'
-import { headerTintColor } from '../utils/header-tint'
+import {
+  headerTintColor,
+  sheetHeaderBackgroundColor,
+} from '../utils/header-tint'
 
 export const blueBackItem = ({
   canGoBack,
@@ -58,8 +61,9 @@ export const modalScreenOptions: StackScreenProps['options'] = {
     headerBackVisible: false,
     unstable_headerLeftItems: () => [],
   }),
-  // Header and body colours come from the navigation theme (`card` and
-  // `background`) so they follow light/dark.
+  get headerStyle() {
+    return { backgroundColor: sheetHeaderBackgroundColor() }
+  },
   ...sheetHeaderTitleOptions,
   sheetGrabberVisible: true,
   sheetCornerRadius: 16,
