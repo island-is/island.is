@@ -16,15 +16,18 @@ import {
   UseGuards,
 } from '@nestjs/common'
 import * as kennitala from 'kennitala'
+import { FeatureFlagService, Features } from '@island.is/nest/feature-flags'
 import { LOGGER_PROVIDER, type Logger } from '@island.is/logging'
 import { NotificationSettingsService } from './notificationSettings.service'
 import {
   getErrorMessage,
   normalizeNationalId,
+  normalizeSenderId,
   toCategoryKey,
 } from './notificationSettings.utils'
 import {
   NotificationCategoryInput,
+  NotificationSenderInput,
   NotificationSettings,
   UpdateActorNotificationCategoriesInput,
   UpdateNotificationCategoriesInput,
@@ -53,6 +56,7 @@ export class NotificationSettingsResolver {
   constructor(
     private readonly service: NotificationSettingsService,
     private readonly auditService: AuditService,
+    private readonly featureFlagService: FeatureFlagService,
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
   ) {}
 
@@ -96,8 +100,8 @@ export class NotificationSettingsResolver {
         user,
         action: 'updateNotificationCategorySettings',
         input,
-        updateCategories: (categories) =>
-          this.service.updateCategories(user, categories),
+        updateSettings: (settings) =>
+          this.service.updateSettings(user, settings),
         updatePriority: (value) =>
           this.service.updateOnlyActionablePriorityNotifications(user, value),
       })
@@ -158,8 +162,8 @@ export class NotificationSettingsResolver {
         action: 'updateActorNotificationCategorySettings',
         input,
         meta: { fromNationalId: nationalId },
-        updateCategories: (categories) =>
-          this.service.updateActorCategories(user, nationalId, categories),
+        updateSettings: (settings) =>
+          this.service.updateActorSettings(user, nationalId, settings),
         updatePriority: (value) =>
           this.service.updateActorOnlyActionablePriorityNotifications(
             user,
@@ -203,47 +207,62 @@ export class NotificationSettingsResolver {
   }
 
   /**
-   * Applies the category changes and then the priority flag. The two writes
-   * hit separate endpoints and cannot be made atomic, so each one is audited
-   * on its own: applied category changes are recorded even when the priority
-   * write fails afterwards.
+   * Applies the sender and category changes and then the priority flag. The
+   * two writes hit separate endpoints and cannot be made atomic, so each one
+   * is audited on its own: applied sender and category changes are recorded
+   * even when the priority write fails afterwards.
    */
   private async applyAuditedUpdates({
     user,
     action,
     input,
     meta = {},
-    updateCategories,
+    updateSettings,
     updatePriority,
   }: {
     user: User
     action: string
     input: UpdateNotificationCategoriesInput
     meta?: Record<string, unknown>
-    updateCategories: (categories: NotificationCategoryInput[]) => Promise<void>
+    updateSettings: (settings: {
+      categories: NotificationCategoryInput[]
+      senders: NotificationSenderInput[]
+    }) => Promise<void>
     updatePriority: (value: boolean) => Promise<void>
   }): Promise<void> {
     const categories = input.categories ?? []
+    const senders = input.senders ?? []
+    await this.assertSendersEnabled(user, senders)
+
     const keysWhere = (blocked: boolean) =>
       categories
         .filter((c) => c.blocked === blocked)
         .map(({ senderId, category }) => toCategoryKey(senderId, category))
+    const sendersWhere = (blocked: boolean) =>
+      senders
+        .filter((s) => s.blocked === blocked)
+        .map(({ senderId }) => normalizeSenderId(senderId))
 
     await this.auditService.auditPromise(
       {
         auth: user,
         namespace: AUDIT_NAMESPACE,
         action,
-        resources: categories.map(({ senderId, category }) =>
-          toCategoryKey(senderId, category),
-        ),
+        resources: [
+          ...categories.map(({ senderId, category }) =>
+            toCategoryKey(senderId, category),
+          ),
+          ...senders.map(({ senderId }) => normalizeSenderId(senderId)),
+        ],
         meta: {
           ...meta,
           blocked: keysWhere(true),
           unblocked: keysWhere(false),
+          blockedSenders: sendersWhere(true),
+          unblockedSenders: sendersWhere(false),
         },
       },
-      updateCategories(categories),
+      updateSettings({ categories, senders }),
     )
 
     const priority = input.onlyActionablePriorityNotifications
@@ -262,17 +281,38 @@ export class NotificationSettingsResolver {
         updatePriority(priority),
       )
     } catch (e) {
-      // Make it explicit that the category changes were already applied.
+      // Make it explicit that the sender and category changes were already
+      // applied.
       this.logger.error('partial notification settings update', {
         category: LOG_CATEGORY,
         action,
         error: getErrorMessage(e),
       })
       throw new InternalServerErrorException(
-        categories.length > 0
-          ? 'Category settings were updated, but updating onlyActionablePriorityNotifications failed'
+        categories.length > 0 || senders.length > 0
+          ? 'Notification settings were updated, but updating onlyActionablePriorityNotifications failed'
           : 'Updating onlyActionablePriorityNotifications failed',
       )
+    }
+  }
+
+  // Checked here rather than with @FeatureFlag, which would gate category
+  // settings too
+  private async assertSendersEnabled(
+    user: User,
+    senders: NotificationSenderInput[],
+  ): Promise<void> {
+    if (senders.length === 0) {
+      return
+    }
+
+    const sendersEnabled = await this.featureFlagService.getValue(
+      Features.isNotificationBlockedSendersEnabled,
+      false,
+      user,
+    )
+    if (!sendersEnabled) {
+      throw new BadRequestException('Blocking senders is not enabled')
     }
   }
 }
