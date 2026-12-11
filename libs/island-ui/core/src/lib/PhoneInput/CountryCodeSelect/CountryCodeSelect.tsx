@@ -32,7 +32,7 @@ export const CountryCodeSelect = ({
   size = 'md',
   backgroundColor = 'white',
   dataTestId,
-  inputHasLabel,
+  hasError,
   onChange,
   onFocus,
   onBlur,
@@ -66,9 +66,9 @@ export const CountryCodeSelect = ({
         onMenuOpen={onMenuOpen}
         onMenuClose={onMenuClose}
         dataTestId={dataTestId}
+        hasError={hasError}
         placeholder={placeholder}
         defaultValue={defaultValue}
-        inputHasLabel={inputHasLabel}
         size={size}
         unstyled
         menuShouldScrollIntoView={false}

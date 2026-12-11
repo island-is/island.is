@@ -23,11 +23,11 @@ type PropsFromSelectProps<Value> = Pick<
   | 'ariaError'
   | 'isClearable'
   | 'dataTestId'
+  | 'hasError'
 >
 
 export type CountryCodeSelectProps = PropsFromSelectProps<string> & {
   inputHasFocus?: boolean
-  inputHasLabel?: boolean
   onFocus?(): void
   onBlur?(): void
   onMenuOpen?(): void
