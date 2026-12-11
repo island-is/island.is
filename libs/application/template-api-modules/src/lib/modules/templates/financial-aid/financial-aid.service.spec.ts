@@ -24,6 +24,13 @@ const createService = () => {
   const municipalityApi = {
     withMiddleware: jest.fn(() => ({ municipalityControllerGetById })),
   }
+  const addRequestedDocuments = jest.fn()
+  rvkApplicationsApi.withMiddleware.mockReturnValue({ addRequestedDocuments })
+  const attachmentService = {
+    getAttachmentUrl: jest.fn(
+      async (_application, key: string) => `https://s3/${key}`,
+    ),
+  }
   const featureFlagService = { getValue: jest.fn() }
   const logger = { error: jest.fn(), warn: jest.fn(), info: jest.fn() }
 
@@ -33,7 +40,7 @@ const createService = () => {
     municipalityApi as never,
     {} as never,
     {} as never,
-    {} as never,
+    attachmentService as never,
     featureFlagService as never,
     logger as unknown as Logger,
   )
@@ -44,6 +51,7 @@ const createService = () => {
     rvkApplicationsApi,
     municipalityControllerGetById,
     featureFlagService,
+    addRequestedDocuments,
   }
 }
 
@@ -170,5 +178,74 @@ describe('FinancialAidService.municipality routing', () => {
     expect(result).toEqual(stored)
     expect(featureFlagService.getValue).not.toHaveBeenCalled()
     expect(getVeitaTenant).not.toHaveBeenCalled()
+  })
+})
+
+describe('FinancialAidService.submitAdditionalDocuments', () => {
+  const callSubmit = (
+    service: FinancialAidService,
+    backend: 'veita' | 'municipalities' = 'veita',
+  ) =>
+    service.submitAdditionalDocuments({
+      application: {
+        id: 'application-id',
+        answers: {
+          additionalDocumentsRequest: { requestId: 'request-id' },
+          additionalDocuments: {
+            files: [{ key: 'a', name: 'leigusamningur.pdf' }],
+            comment: 'Hér eru gögnin',
+          },
+        },
+        externalData: {
+          municipality: { data: { backend, veitaTenant: 'hafnarfjordur' } },
+        },
+      },
+      auth,
+    } as never)
+
+  it('sends the documents to Veita with the tenant', async () => {
+    const { service, addRequestedDocuments } = createService()
+    addRequestedDocuments.mockResolvedValue(undefined)
+
+    const result = await callSubmit(service)
+
+    expect(addRequestedDocuments).toHaveBeenCalledWith({
+      addRequestedDocumentsRequest: {
+        applicationSystemId: 'application-id',
+        comment: 'Hér eru gögnin',
+        files: [
+          {
+            presignedUrl: 'https://s3/a',
+            type: 'other',
+            fileName: 'leigusamningur.pdf',
+          },
+        ],
+      },
+      xTenantIdentifier: 'hafnarfjordur',
+      xUserPermissions: 'financialaid:write',
+    })
+    expect(result).toEqual({ requestId: 'request-id', fileCount: 1 })
+  })
+
+  it.each([
+    [400, 400],
+    [500, 500],
+    [undefined, 500],
+  ])('throws %s from Veita as %s', async (veitaStatus, expected) => {
+    const { service, addRequestedDocuments } = createService()
+    addRequestedDocuments.mockRejectedValue({ status: veitaStatus })
+
+    await expect(callSubmit(service)).rejects.toMatchObject({
+      problem: { status: expected },
+    })
+  })
+
+  it('refuses to send outside the Veita route', async () => {
+    const { service, addRequestedDocuments } = createService()
+
+    await expect(callSubmit(service, 'municipalities')).rejects.toMatchObject({
+      problem: { status: 400 },
+    })
+    expect(addRequestedDocuments).not.toHaveBeenCalled()
   })
 })

@@ -39,9 +39,12 @@ Keep the selected backend and Veita tenant available for existing applications.
   `additionalDocumentsRequest.requestId` and clears the applicant's
   `additionalDocuments` (`files`, `comment`). Only the applicant uploads, in a
   single uploader, with one comment for all files. There is no overview.
-- Leaving the state with `SUBMIT` sends the files to Veita
-  (`submitAdditionalDocuments`, `{ applicationId, comment, files: [{ presignedUrl, type: 'other', name }] }`) and returns to `submitted`. A failed
-  delivery keeps the applicant in the state. Veita notifies the applicant.
+- Leaving the state with `SUBMIT` sends the files to Veita's
+  `POST /islandis/documents`
+  (`{ applicationSystemId, comment, files: [{ presignedUrl, type: 'other', fileName }] }`)
+  and returns to `submitted`. Veita downloads the files before it responds and
+  sets its application back to in progress. A failed delivery keeps the
+  applicant in the state. Veita notifies the applicant.
 - The missing files `EDIT` in `submitted` is closed for the Veita route; this
   state replaces it.
 

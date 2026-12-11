@@ -184,6 +184,7 @@ export class FinancialAidService extends BaseTemplateApiService {
                 300,
               )) ?? '',
             type: type,
+            fileName: f.name,
           }
         }),
       ).catch((error) => {
@@ -604,6 +605,7 @@ export class FinancialAidService extends BaseTemplateApiService {
 
   async submitAdditionalDocuments({
     application,
+    auth,
   }: Props): Promise<SubmitAdditionalDocumentsResult> {
     const routing = getFinancialAidRouting(application.externalData)
 
@@ -636,28 +638,34 @@ export class FinancialAidService extends BaseTemplateApiService {
       )
     })
 
-    // TODO: Send `request` to Veita's new endpoint when it exists, with
-    // xTenantIdentifier: routing.veitaTenant and the same auth middleware as
-    // createIslandisApplication. Also agree with Veita:
-    //  - how long the presigned urls must live (300 seconds above), and
-    //    whether they fetch the files before responding;
-    //  - whether they deduplicate a repeated call (the client retries
-    //    failed mutations); requestId is available in
-    //    answers.additionalDocumentsRequest.requestId if they want it.
-    // Until then this fails, so no documents are silently dropped and the
-    // applicant stays in the additional documents state.
-    this.logger.error(
-      'Veita endpoint for additional documents is not available',
-      {
-        fileCount: request.files.length,
-      },
-    )
-    throw new TemplateApiError(
-      {
-        title: messages.serviceErrors.submitAdditionalDocuments.title,
-        summary: messages.serviceErrors.submitAdditionalDocuments.summary,
-      },
-      501,
-    )
+    // Veita downloads the files from the presigned urls before it responds,
+    // so 300 seconds is enough. A throw keeps the applicant in the state.
+    // TODO: Veita does not deduplicate a repeated call (the client retries
+    // failed mutations); requestId is in answers.additionalDocumentsRequest
+    // if they want to.
+    await this.rvkApplicationsApiWithAuth(auth)
+      .addRequestedDocuments({
+        addRequestedDocumentsRequest: request,
+        xTenantIdentifier: routing.veitaTenant,
+        xUserPermissions: 'financialaid:write',
+      })
+      .catch((error: FetchError) => {
+        this.logger.error('Error submitting additional documents to Veita', {
+          error,
+          fileCount: request.files?.length,
+        })
+        throw new TemplateApiError(
+          {
+            title: messages.serviceErrors.submitAdditionalDocuments.title,
+            summary: messages.serviceErrors.submitAdditionalDocuments.summary,
+          },
+          error?.status === 400 ? 400 : 500,
+        )
+      })
+
+    return {
+      requestId: application.answers.additionalDocumentsRequest?.requestId,
+      fileCount: request.files?.length ?? 0,
+    }
   }
 }

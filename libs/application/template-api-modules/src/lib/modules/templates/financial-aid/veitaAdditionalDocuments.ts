@@ -2,21 +2,7 @@ import {
   ADDITIONAL_DOCUMENTS_FILE_TYPE,
   FAApplication,
 } from '@island.is/application/templates/financial-aid'
-
-// TODO: Replace with the generated request type when Veita's endpoint for
-// additional documents is in the rvk-financial-aid client.
-export interface VeitaAdditionalDocument {
-  presignedUrl: string
-  type: string
-  name: string
-}
-
-export interface VeitaAdditionalDocumentsRequest {
-  // The island.is application id (GUID), which Veita stores as applicationSystemId.
-  applicationId: string
-  comment?: string
-  files: VeitaAdditionalDocument[]
-}
+import type { AddRequestedDocumentsRequest } from '@island.is/clients/rvk-financial-aid'
 
 export class AdditionalDocumentsValidationError extends Error {}
 
@@ -27,7 +13,7 @@ type GetPresignedUrl = (key: string) => Promise<string | undefined>
 export const buildVeitaAdditionalDocumentsRequest = async (
   application: Pick<FAApplication, 'id' | 'answers'>,
   getPresignedUrl: GetPresignedUrl,
-): Promise<VeitaAdditionalDocumentsRequest> => {
+): Promise<AddRequestedDocumentsRequest> => {
   const files = application.answers.additionalDocuments?.files ?? []
 
   if (files.length === 0) {
@@ -44,8 +30,9 @@ export const buildVeitaAdditionalDocumentsRequest = async (
       }
       return {
         presignedUrl,
+        // TODO: Confirm with Veita that it accepts 'other' as a document type.
         type: ADDITIONAL_DOCUMENTS_FILE_TYPE,
-        name: file.name,
+        fileName: file.name,
       }
     }),
   )
@@ -53,7 +40,8 @@ export const buildVeitaAdditionalDocumentsRequest = async (
   const comment = application.answers.additionalDocuments?.comment?.trim()
 
   return {
-    applicationId: application.id,
+    // Veita matches the request to the application created with this id.
+    applicationSystemId: application.id,
     ...(comment ? { comment } : {}),
     files: documents,
   }

@@ -28,18 +28,18 @@ describe('buildVeitaAdditionalDocumentsRequest', () => {
     )
 
     expect(request).toEqual({
-      applicationId: 'application-id',
+      applicationSystemId: 'application-id',
       comment: 'Hér eru gögnin',
       files: [
         {
           presignedUrl: 'https://s3/a',
           type: 'other',
-          name: 'leigusamningur.pdf',
+          fileName: 'leigusamningur.pdf',
         },
         {
           presignedUrl: 'https://s3/b',
           type: 'other',
-          name: 'skattframtal.pdf',
+          fileName: 'skattframtal.pdf',
         },
       ],
     })
