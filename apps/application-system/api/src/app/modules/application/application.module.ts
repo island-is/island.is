@@ -19,6 +19,9 @@ import { ApplicationApiCoreModule } from '@island.is/application/api/core'
 import { FeatureFlagModule } from '@island.is/nest/feature-flags'
 import { ApplicationValidationService } from './tools/applicationTemplateValidation.service'
 import { TemplateApiActionRunner } from './tools/templateApiActionRunner.service'
+import { ApplicationDevController } from './dev/applicationDev.controller'
+import { isApplicationDevToolsEnabled } from './dev/devTools'
+import { ApplicationMockScenariosService } from './tools/applicationMockScenarios.service'
 import { ApplicationChargeModule } from './charge/application-charge.module'
 import {
   ApplicationFilesModule,
@@ -50,11 +53,17 @@ import { IdentityClientModule } from '@island.is/clients/identity'
     AuthPublicApiClientModule,
     IdentityClientModule,
   ],
-  controllers: [ApplicationController, AdminController],
+  controllers: [
+    ApplicationController,
+    AdminController,
+    // Local-only, needs APPLICATION_DEV_TOOLS=true (see dev/devTools.ts)
+    ...(isApplicationDevToolsEnabled() ? [ApplicationDevController] : []),
+  ],
   providers: [
     ApplicationAccessService,
     ApplicationValidationService,
     TemplateApiActionRunner,
+    ApplicationMockScenariosService,
     ApplicationActionService,
   ],
 })
