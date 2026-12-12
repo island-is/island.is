@@ -9,6 +9,7 @@ interface Dependency {
 interface Field {
   id?: string | null
   fieldType?: string | null
+  fieldSettings?: { isCheckboxGroup?: boolean | null } | null
   isHidden?: boolean | null
   isPartOfMultiset?: boolean | null
   values?:
@@ -81,7 +82,8 @@ export const isDependencyController = (
   parentProp?: string | null,
 ) =>
   field.fieldType === FieldTypesEnum.CHECKBOX
-    ? field.id === parentProp
+    ? field.id === parentProp ||
+      !!field.list?.some((option) => option?.id === parentProp)
     : (field.fieldType === FieldTypesEnum.RADIO_BUTTONS ||
         field.fieldType === FieldTypesEnum.DROPDOWN_LIST) &&
       !!field.list?.some((option) => option?.id === parentProp)
@@ -94,6 +96,23 @@ export const isDependencySelected = (
   const values =
     valueIndex === undefined ? field.values : [field.values?.[valueIndex]]
   if (field.fieldType === FieldTypesEnum.CHECKBOX) {
+    if (parentProp !== field.id) {
+      if (!field.fieldSettings?.isCheckboxGroup) return false
+      const optionIndex =
+        field.list
+          ?.filter((option) => option != null)
+          .findIndex((option) => option.id === parentProp) ?? -1
+      return (
+        optionIndex >= 0 &&
+        field.values?.[optionIndex]?.json?.checkboxValue === true
+      )
+    }
+    if (field.fieldSettings?.isCheckboxGroup) {
+      return (
+        field.values?.some((value) => value?.json?.checkboxValue === true) ??
+        false
+      )
+    }
     return values?.some((value) => value?.json?.checkboxValue === true) ?? false
   }
   const option = field.list?.find((item) => item?.id === parentProp)

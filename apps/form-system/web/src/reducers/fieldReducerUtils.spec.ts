@@ -1,6 +1,10 @@
 import { FormSystemField, FormSystemSection } from '@island.is/api/schema'
 import { SectionTypes } from '@island.is/form-system/enums'
-import { ApplicationState, FieldTypesEnum } from '@island.is/form-system/ui'
+import {
+  ApplicationState,
+  FieldTypesEnum,
+  hasFieldValueError,
+} from '@island.is/form-system/ui'
 import { setFieldValue } from './fieldReducerUtils'
 import { fieldReducer } from './fieldReducer'
 
@@ -15,6 +19,9 @@ jest.mock('@island.is/form-system/ui', () => ({
     TEXTBOX: 'TEXTBOX',
   },
   SectionTypes: jest.requireActual('@island.is/form-system/enums').SectionTypes,
+  hasFieldValueError: jest.requireActual(
+    '../../../../../libs/portals/form-system/ui-components/src/lib/hasFieldValueError',
+  ).hasFieldValueError,
 }))
 
 const createField = (id: string, fieldType: string): FormSystemField => ({
@@ -96,6 +103,51 @@ const createState = (
 
 const choiceField = (state: ApplicationState) =>
   state.sections[1].screens?.[0]?.fields?.[0]
+
+it.each([false, true])(
+  'updates one checkbox-group row and enforces its required mode (all: %s)',
+  (requireAllCheckboxes) => {
+    const state = createState(FieldTypesEnum.CHECKBOX, 'unrelated')
+    state.currentSection = { index: 1, data: state.sections[1] }
+    state.currentScreen = {
+      index: 0,
+      data: state.sections[1].screens?.[0] ?? undefined,
+    }
+    const field = choiceField(state)
+    if (!field) throw new Error('Missing checkbox-group fixture')
+    field.fieldSettings = { isCheckboxGroup: true, requireAllCheckboxes }
+    field.list = [
+      { id: 'email', value: 'email', label: { is: 'Email' } },
+      { id: 'sms', value: 'sms', label: { is: 'SMS' } },
+    ]
+    field.values = [
+      {
+        id: 'email-answer',
+        order: 0,
+        json: { checkboxValue: false, value: 'email' },
+      },
+      {
+        id: 'sms-answer',
+        order: 1,
+        json: { checkboxValue: false, value: 'sms' },
+      },
+    ]
+    expect(hasFieldValueError(field)).toBe(true)
+
+    const updated = fieldReducer(state, {
+      type: 'SET_CHECKBOX_VALUE',
+      payload: { id: field.id, valueIndex: 1, value: true },
+    })
+    const updatedField = choiceField(updated)
+    if (!updatedField) throw new Error('Missing updated checkbox-group fixture')
+    expect(updatedField.values).toEqual([
+      field.values[0],
+      { ...field.values[1], json: { checkboxValue: true, value: 'sms' } },
+    ])
+    expect(hasFieldValueError(updatedField, 0)).toBe(requireAllCheckboxes)
+    expect(hasFieldValueError(updatedField, 1)).toBe(requireAllCheckboxes)
+  },
+)
 
 it('updates only the populated upload slot that received a file', () => {
   const state = createState('FILE', 'choice')

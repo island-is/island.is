@@ -405,6 +405,7 @@ it('selects list-option dependencies and uses OR visibility for multiple parents
       { parentProp: 'no', childProps: ['dependent-screen'], isSelected: false },
     ],
   })
+
   const next = updateRestrictedPreview(state, {
     type: 'SET_LIST_VALUE',
     payload: { id: 'list', value: { label: { is: 'Já' }, value: 'yes' } },
@@ -414,4 +415,52 @@ it('selects list-option dependencies and uses OR visibility for multiple parents
     false,
   ])
   expect(getPreviewSteps(getPreviewSections(next, true))).toHaveLength(3)
+})
+
+it('updates restricted preview connections for individual checkbox options', () => {
+  let state = createPreviewState({
+    ...form,
+    fields: [
+      {
+        id: 'list',
+        screenId: 'first',
+        fieldType: FieldTypesEnum.CHECKBOX,
+        isPartOfMultiset: false,
+        fieldSettings: { isCheckboxGroup: true },
+        list: [{ id: 'yes' }, { id: 'no' }],
+        values: [
+          { json: { checkboxValue: false } },
+          { json: { checkboxValue: false } },
+        ],
+      },
+    ],
+    dependencies: [
+      {
+        parentProp: 'yes',
+        childProps: ['dependent-screen'],
+        isSelected: false,
+      },
+      {
+        parentProp: 'no',
+        childProps: ['dependent-screen'],
+        isSelected: false,
+      },
+    ],
+  })
+  state = updateRestrictedPreview(state, {
+    type: 'SET_CHECKBOX_VALUE',
+    payload: { id: 'list', value: true, valueIndex: 1 },
+  })
+  expect(state.dependencies.map((dependency) => dependency.isSelected)).toEqual(
+    [false, true],
+  )
+  expect(getPreviewSteps(getPreviewSections(state, true))).toHaveLength(3)
+  state = updateRestrictedPreview(state, {
+    type: 'SET_CHECKBOX_VALUE',
+    payload: { id: 'list', value: false, valueIndex: 1 },
+  })
+  expect(state.dependencies.map((dependency) => dependency.isSelected)).toEqual(
+    [false, false],
+  )
+  expect(getPreviewSteps(getPreviewSections(state, true))).toHaveLength(2)
 })

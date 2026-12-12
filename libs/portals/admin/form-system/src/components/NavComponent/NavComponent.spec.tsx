@@ -119,6 +119,51 @@ const createField = (field: Partial<FormSystemField>): FormSystemField => ({
   ...field,
 })
 
+it.each([false, true])(
+  'shows saved option connection indicators only in checkbox group mode=%s',
+  (isCheckboxGroup) => {
+    const Editor = () => {
+      const context = useContext(ControlContext)
+      return (
+        <ControlContext.Provider
+          value={{
+            ...context,
+            selectStatus: NavbarSelectStatus.OFF,
+            control: {
+              ...context.control,
+              activeItem: {
+                type: 'Field',
+                data: createField({
+                  id: 'group',
+                  fieldType: FieldTypesEnum.CHECKBOX,
+                  fieldSettings: { isCheckboxGroup },
+                  list: [{ id: 'first' }, { id: 'second' }],
+                }),
+              },
+              form: {
+                dependencies: [{ parentProp: 'second', childProps: ['child'] }],
+              },
+            },
+          }}
+        >
+          <NavComponent
+            type="Field"
+            data={createField({ id: 'child', name: { is: 'Child' } })}
+            active={false}
+          />
+        </ControlContext.Provider>
+      )
+    }
+    render(<Editor />)
+    if (isCheckboxGroup) {
+      expect(screen.getByRole('checkbox')).toHaveProperty('checked', true)
+      expect(screen.getByRole('checkbox')).toHaveProperty('disabled', true)
+    } else {
+      expect(screen.queryByRole('checkbox')).toBeNull()
+    }
+  },
+)
+
 it.each(['Field', 'Screen'] as const)(
   'hides data collection, summary, payment, and confirmation when choosing request inputs for a %s',
   (type) => {
@@ -646,19 +691,23 @@ describe.each([false, true])('navigation with active=%s', (active) => {
     expect(screen.queryByText('Message description')).toBeNull()
   })
 
-  it('does not use description fallback for other field types', () => {
-    renderItem(
-      {
-        id: 'text',
-        fieldType: FieldTypesEnum.TEXTBOX,
-        name: { is: '' },
-        informationText: { is: 'Text description' },
-      },
-      active,
-    )
+  it.each([FieldTypesEnum.TEXTBOX, FieldTypesEnum.CHECKBOX])(
+    'uses description fallback for unnamed %s fields',
+    (fieldType) => {
+      renderItem(
+        {
+          id: 'text',
+          fieldType,
+          name: { is: '' },
+          informationText: { is: 'Text description' },
+        },
+        active,
+      )
 
-    expect(screen.queryByText('Text description')).toBeNull()
-  })
+      expect(screen.getByText('Text description')).toBeTruthy()
+      expect(screen.getByTitle('Text description')).toBeTruthy()
+    },
+  )
 })
 
 const renderSumSelection = (fieldsToSum: string[] = [], isReadOnly = false) => {

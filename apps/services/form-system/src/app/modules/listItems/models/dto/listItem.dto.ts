@@ -23,7 +23,13 @@ export class ListItemDto {
   @ApiPropertyOptional({ type: LanguageType })
   @ValidateNested()
   @Type(() => LanguageType)
-  description?: LanguageType
+  tooltip?: LanguageType
+
+  @IsOptional()
+  @ApiPropertyOptional({ type: LanguageType })
+  @ValidateNested()
+  @Type(() => LanguageType)
+  subLabel?: LanguageType
 
   @ApiProperty()
   @IsString()

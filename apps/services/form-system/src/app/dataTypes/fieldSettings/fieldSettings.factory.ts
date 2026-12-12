@@ -119,8 +119,20 @@ export class FieldSettingsFactory {
         ]
         return this.pickSettings(fieldSettings, keys)
       case FieldTypesEnum.CHECKBOX:
-        keys = ['isLarge', 'subLabel', ...keys]
-        return this.pickSettings(fieldSettings, keys)
+        return this.pickSettings(
+          {
+            ...fieldSettings,
+            isCheckboxGroup: fieldSettings.isCheckboxGroup ?? false,
+            requireAllCheckboxes: fieldSettings.requireAllCheckboxes ?? false,
+          },
+          [
+            'isLarge',
+            'subLabel',
+            'isCheckboxGroup',
+            'requireAllCheckboxes',
+            ...keys,
+          ],
+        )
       case FieldTypesEnum.NATIONAL_ID: {
         keys = ['showAddress', ...keys]
         return this.pickSettings(fieldSettings, keys)

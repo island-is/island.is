@@ -107,7 +107,8 @@ export const NavButtons = ({ id, type }: Props) => {
         const copiedListItem: FormSystemListItem = {
           ...newListItem,
           label: removeTypename(item.label),
-          description: removeTypename(item.description),
+          tooltip: removeTypename(item.tooltip),
+          subLabel: removeTypename(item.subLabel),
           value: item.value,
           displayOrder,
           isSelected: item.isSelected ?? false,
@@ -119,7 +120,8 @@ export const NavButtons = ({ id, type }: Props) => {
               id: copiedListItem.id,
               updateListItemDto: {
                 label: copiedListItem.label,
-                description: copiedListItem.description,
+                tooltip: copiedListItem.tooltip,
+                subLabel: copiedListItem.subLabel,
                 value: copiedListItem.value,
                 isSelected: copiedListItem.isSelected,
               },

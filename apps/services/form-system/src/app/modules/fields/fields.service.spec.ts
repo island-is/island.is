@@ -4,6 +4,7 @@ import { plainToInstance } from 'class-transformer'
 import { validateSync } from 'class-validator'
 
 import { FieldsService } from './fields.service'
+import { ListItem } from '../listItems/models/listItem.model'
 import { Field } from './models/field.model'
 import { UpdateFieldDto } from './models/dto/updateField.dto'
 
@@ -109,6 +110,203 @@ describe('FieldsService.update', () => {
     }
   }
 
+  it.each([false, true])(
+    'removes only field-parent dependencies when saving group mode (previous group=%s)',
+    async (isCheckboxGroup) => {
+      const { service, field, form, transaction } = setup(
+        FieldTypesEnum.CHECKBOX,
+      )
+      Object.assign(field, { fieldSettings: { isCheckboxGroup } })
+      form.dependencies.push(
+        { parentProp: 'list-item-id', childProps: ['option-child'] },
+        { parentProp: 'incoming', childProps: [field.id, 'other-child'] },
+      )
+      const kept = form.dependencies.slice(1)
+
+      await service.update(user, field.id, {
+        fieldSettings: { isCheckboxGroup: true },
+      })
+
+      expect(form.dependencies).toEqual(kept)
+      expect(form.save).toHaveBeenCalledTimes(1)
+      expect(form.save).toHaveBeenCalledWith({ transaction })
+      expect(field.save).toHaveBeenCalledWith({ transaction })
+    },
+  )
+
+  it('preserves field-parent dependencies when saving single-checkbox mode', async () => {
+    const { service, field, form, dependencies } = setup(
+      FieldTypesEnum.CHECKBOX,
+    )
+    await service.update(user, field.id, {
+      fieldSettings: { isCheckboxGroup: false },
+    })
+    expect(form.dependencies).toBe(dependencies)
+    expect(form.save).not.toHaveBeenCalled()
+  })
+
+  it.each([FieldTypesEnum.CHECKBOX, FieldTypesEnum.TEXTBOX])(
+    'removes only field-parent dependencies transactionally when enabling Populate for %s',
+    async (fieldType) => {
+      const { service, field, form, transaction } = setup(fieldType)
+      const kept = [
+        { parentProp: 'list-item-id', childProps: ['option-child'] },
+        { parentProp: 'incoming', childProps: [field.id, 'other-child'] },
+      ]
+      form.dependencies = [
+        { parentProp: field.id, childProps: ['child'] },
+        ...kept,
+      ]
+      await service.update(user, field.id, {
+        fieldSettings: { shouldPopulate: true },
+      })
+      expect(form.dependencies).toEqual(kept)
+      expect(form.save).toHaveBeenCalledTimes(1)
+      expect(form.save).toHaveBeenCalledWith({ transaction })
+      expect(field.save).toHaveBeenCalledWith({ transaction })
+    },
+  )
+
+  it('keeps field-parent dependencies when disabling Populate', async () => {
+    const { service, field, form, dependencies } = setup(
+      FieldTypesEnum.CHECKBOX,
+    )
+    Object.assign(field, { fieldSettings: { shouldPopulate: true } })
+    await service.update(user, field.id, {
+      fieldSettings: { shouldPopulate: false },
+    })
+    expect(form.dependencies).toBe(dependencies)
+    expect(form.save).not.toHaveBeenCalled()
+  })
+
+  it.each([undefined, false, true])(
+    'replaces checkbox lists with Populate transactionally (incoming group flag: %s)',
+    async (isCheckboxGroup) => {
+      const { service, field, form, destroy, transaction } = setup(
+        FieldTypesEnum.CHECKBOX,
+      )
+      Object.assign(field, { fieldSettings: { isCheckboxGroup: true } })
+      const kept = [
+        { parentProp: 'incoming', childProps: [field.id] },
+        { parentProp: 'other-parent', childProps: ['other-child'] },
+      ]
+      form.dependencies = [
+        { parentProp: field.id, childProps: ['child'] },
+        { parentProp: 'list-item-id', childProps: ['option-child'] },
+        ...kept,
+      ]
+      await service.update(user, field.id, {
+        fieldSettings: {
+          shouldPopulate: true,
+          isCheckboxGroup,
+          inputFieldIds: ['input'],
+          requireAllCheckboxes: true,
+        },
+      })
+      expect(destroy).toHaveBeenCalledWith({
+        where: { fieldId: field.id },
+        transaction,
+      })
+      expect(field).toMatchObject({
+        list: [],
+        fieldSettings: {
+          shouldPopulate: true,
+          isCheckboxGroup: false,
+          inputFieldIds: ['input'],
+          requireAllCheckboxes: true,
+        },
+      })
+      expect(form.dependencies).toEqual(kept)
+      expect(form.save).toHaveBeenCalledWith({ transaction })
+      expect(field.save).toHaveBeenCalledWith({ transaction })
+    },
+  )
+
+  it('deletes all group options and only their parent dependencies when switching to single mode', async () => {
+    const { service, field, form, destroy, transaction } = setup(
+      FieldTypesEnum.CHECKBOX,
+    )
+    Object.assign(field, {
+      fieldSettings: { isCheckboxGroup: true },
+      list: [{ id: 'list-item-id' }, { id: 'second-option' }],
+    })
+    const kept = [
+      ...form.dependencies,
+      { parentProp: 'incoming', childProps: [field.id, 'other-child'] },
+    ]
+    form.dependencies = [
+      ...kept,
+      { parentProp: 'list-item-id', childProps: ['first-child'] },
+      { parentProp: 'second-option', childProps: ['second-child'] },
+    ]
+
+    await service.update(user, field.id, {
+      fieldSettings: { isCheckboxGroup: false },
+    })
+
+    expect(destroy).toHaveBeenCalledTimes(1)
+    expect(destroy).toHaveBeenCalledWith({
+      where: { fieldId: field.id },
+      transaction,
+    })
+    expect(form.dependencies).toEqual(kept)
+    expect(form.save).toHaveBeenCalledWith({ transaction })
+    expect(field).toMatchObject({ fieldSettings: { isCheckboxGroup: false } })
+    expect(field.save).toHaveBeenCalledWith({ transaction })
+  })
+
+  it('deletes group options even when they have no parent dependencies', async () => {
+    const { service, field, form, destroy } = setup(FieldTypesEnum.CHECKBOX)
+    Object.assign(field, { fieldSettings: { isCheckboxGroup: true } })
+    await service.update(user, field.id, {
+      fieldSettings: { isCheckboxGroup: false },
+    })
+    expect(destroy).toHaveBeenCalledTimes(1)
+    expect(form.save).not.toHaveBeenCalled()
+  })
+
+  it.each([{}, { requireAllCheckboxes: true }])(
+    'cleans up options when replacement settings omit group mode (%j)',
+    async (fieldSettings) => {
+      const { service, field, form, destroy, transaction } = setup(
+        FieldTypesEnum.CHECKBOX,
+      )
+      Object.assign(field, { fieldSettings: { isCheckboxGroup: true } })
+      const kept = [...form.dependencies]
+      form.dependencies.push({
+        parentProp: 'list-item-id',
+        childProps: ['option-child'],
+      })
+
+      await service.update(user, field.id, { fieldSettings })
+
+      expect(destroy).toHaveBeenCalledWith({
+        where: { fieldId: field.id },
+        transaction,
+      })
+      expect(field).toMatchObject({ list: [], fieldSettings })
+      expect(form.dependencies).toEqual(kept)
+      expect(form.save).toHaveBeenCalledWith({ transaction })
+    },
+  )
+
+  it('preserves checkbox-group options and connections when settings are omitted', async () => {
+    const { service, field, form, destroy } = setup(FieldTypesEnum.CHECKBOX)
+    Object.assign(field, { fieldSettings: { isCheckboxGroup: true } })
+    form.dependencies = [
+      { parentProp: 'list-item-id', childProps: ['option-child'] },
+    ]
+    const dependencies = [...form.dependencies]
+    await service.update(user, field.id, { name: { is: 'Updated', en: '' } })
+    expect(destroy).not.toHaveBeenCalled()
+    expect(field).toMatchObject({
+      list: [{ id: 'list-item-id' }],
+      fieldSettings: { isCheckboxGroup: true },
+    })
+    expect(form.dependencies).toEqual(dependencies)
+    expect(form.save).not.toHaveBeenCalled()
+  })
+
   it('uses settings read after the form lock for a name-only Zendesk update', async () => {
     const { service, field, fieldModel, formModel, transaction } = setup(
       FieldTypesEnum.TEXTBOX,
@@ -151,6 +349,7 @@ describe('FieldsService.update', () => {
     expect(current.save).toHaveBeenCalledWith({ transaction })
     expect(fieldModel.findByPk).toHaveBeenNthCalledWith(2, field.id, {
       transaction,
+      include: [ListItem],
     })
     expect(formModel.findByPk.mock.invocationCallOrder[0]).toBeLessThan(
       fieldModel.findByPk.mock.invocationCallOrder[1],
@@ -278,6 +477,36 @@ describe('FieldsService.update', () => {
     expect(field).not.toHaveProperty('description')
   })
 
+  it.each([true, false])(
+    'discards retained checkbox options when changing the field type (group mode: %s)',
+    async (isCheckboxGroup) => {
+      const { service, field, form, destroy, transaction, fieldModel } = setup(
+        FieldTypesEnum.CHECKBOX,
+      )
+      Object.assign(field, { fieldSettings: { isCheckboxGroup } })
+      form.dependencies.push({
+        parentProp: 'list-item-id',
+        childProps: ['option-child'],
+      })
+
+      await service.update(user, field.id, {
+        fieldType: FieldTypesEnum.TEXTBOX,
+      })
+
+      expect(destroy).toHaveBeenCalledWith({
+        where: { fieldId: field.id },
+        transaction,
+      })
+      expect(form.dependencies).toEqual([
+        { parentProp: 'other-parent-id', childProps: ['other-child-id'] },
+      ])
+      expect(fieldModel.findByPk).toHaveBeenNthCalledWith(2, field.id, {
+        transaction,
+        include: [ListItem],
+      })
+    },
+  )
+
   describe.each(fieldTypes)('%s', (fieldType) => {
     it.each([false, true])(
       'preserves dependencies when renaming (includes field type: %s)',
@@ -327,12 +556,14 @@ describe('FieldsService.update', () => {
       Object.assign(field, { destroy: fieldDestroy })
       form.dependencies.push({
         parentProp: 'kept-parent',
-        childProps: [
-          field.id,
-          ...(fieldType === FieldTypesEnum.CHECKBOX ? [] : ['list-item-id']),
-          'kept-child',
-        ],
+        childProps: [field.id, 'list-item-id', 'kept-child'],
       })
+      if (fieldType === FieldTypesEnum.CHECKBOX) {
+        form.dependencies.push({
+          parentProp: 'list-item-id',
+          childProps: ['option-child'],
+        })
+      }
 
       await service.delete(user, field.id)
 

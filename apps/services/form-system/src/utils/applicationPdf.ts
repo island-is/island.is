@@ -12,34 +12,10 @@ import sanitizeHtml from 'sanitize-html'
 import { getLanguageTypeForValueTypeAttribute } from '../app/dataTypes/valueTypes/valueType.helper'
 import { ApplicationDto } from '../app/modules/applications/models/dto/application.dto'
 import { FieldDto } from '../app/modules/fields/models/dto/field.dto'
-import { getApplicationFieldGroups } from './applicationFieldGroups'
-
-const getApplicationFieldItems = (field: FieldDto): FieldDto[] => {
-  if (
-    (field.fieldType !== FieldTypesEnum.CHECKBOX &&
-      field.fieldType !== FieldTypesEnum.FILE) ||
-    !field.values?.some((value) => value.displayMetadata != null)
-  ) {
-    return [field]
-  }
-
-  return field.values.map((value) => {
-    const metadata = value.displayMetadata
-    const label = metadata?.label
-    return {
-      ...field,
-      name:
-        label?.is?.trim() || label?.en?.trim()
-          ? { is: label.is?.trim() ?? '', en: label.en?.trim() ?? '' }
-          : field.name,
-      fieldSettings: {
-        ...field.fieldSettings,
-        ...(metadata?.subLabel && { subLabel: metadata.subLabel }),
-      },
-      values: [value],
-    }
-  })
-}
+import {
+  getApplicationFieldGroups,
+  getApplicationFieldItems,
+} from './applicationFieldGroups'
 
 const colors = {
   ink: '#00003C',
@@ -239,14 +215,7 @@ const ensureSpace = (document: PDFKit.PDFDocument, height: number) => {
 
 type ValueLine = { prefix: string; text: string }
 
-const fieldLines = (
-  field: {
-    fieldType: string
-    fieldSettings?: { isAddressRequired?: boolean; familyType?: string }
-    values?: Array<{ json?: unknown }>
-  },
-  locale: Locale,
-): ValueLine[] => {
+const fieldLines = (field: FieldDto, locale: Locale): ValueLine[] => {
   const values = field.values ?? []
   const isChild =
     field.fieldType === FieldTypesEnum.CHILD ||
@@ -478,21 +447,7 @@ const drawMessage = (
 
 const drawField = (
   document: PDFKit.PDFDocument,
-  field: {
-    name: { is: string }
-    informationText?: { is?: string; en?: string }
-    isRequired?: boolean
-    fieldType: string
-    fieldSettings?: {
-      isAddressRequired?: boolean
-      familyType?: string
-      subLabel?: { is?: string; en?: string }
-      hasLink?: boolean
-      url?: string
-      buttonText?: { is?: string; en?: string }
-    }
-    values?: Array<{ json?: unknown }>
-  },
+  field: FieldDto,
   showLabel: boolean,
   locale: Locale,
 ) => {
@@ -525,7 +480,8 @@ const drawField = (
   const lines = fieldLines(field, locale)
   const label = `${textFor(field.name, locale)}${field.isRequired ? ' *' : ''}`
   const subLabel =
-    field.fieldType === FieldTypesEnum.CHECKBOX
+    field.fieldType === FieldTypesEnum.CHECKBOX &&
+    !field.fieldSettings?.isCheckboxGroup
       ? field.fieldSettings?.subLabel?.[locale] ?? ''
       : ''
   drawValue(
@@ -719,13 +675,19 @@ export const buildApplicationPdf = (
               })
             document.y += 8
           }
-          for (const field of group.fields.flatMap(getApplicationFieldItems)) {
-            drawField(
-              document,
+          for (const field of group.fields) {
+            for (const [index, item] of getApplicationFieldItems(
               field,
-              section.sectionType !== SectionTypes.PARTIES,
-              locale,
-            )
+            ).entries()) {
+              drawField(
+                document,
+                field.fieldType === FieldTypesEnum.CHECKBOX && index > 0
+                  ? { ...item, informationText: { is: '', en: '' } }
+                  : item,
+                section.sectionType !== SectionTypes.PARTIES,
+                locale,
+              )
+            }
           }
         }
       }

@@ -255,13 +255,14 @@ it.each([false, true])(
           id: 'first',
           label: { is: 'First option' },
           value: 'first',
-          description: { is: 'First option help' },
+          tooltip: { is: 'First option help' },
+          subLabel: { is: 'First option details' },
         },
         {
           id: 'second',
           label: { is: 'Second option' },
           value: 'second',
-          description: { is: 'Second option help' },
+          tooltip: { is: 'Second option help' },
         },
       ],
       values: otherSelected
@@ -282,10 +283,18 @@ it.each([false, true])(
     }
     render(<Form />)
     const [first, second] = screen.getAllByRole('radio')
+    expect(
+      screen.getByRole('radio', {
+        name: 'First option First option details',
+      }),
+    ).toBe(first)
+    expect(screen.getByText('First option details')).not.toBeNull()
     const [icon] = await screen.findAllByTestId('icon-informationCircle')
 
     await user.click(icon)
-    await screen.findByRole('tooltip')
+    expect((await screen.findByRole('tooltip')).textContent).toContain(
+      'First option help',
+    )
     expect(first).toHaveProperty('checked', false)
     expect(second).toHaveProperty('checked', otherSelected)
     expect(dispatch).not.toHaveBeenCalled()

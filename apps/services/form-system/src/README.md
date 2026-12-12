@@ -87,13 +87,19 @@ Application JSON fetched via X-Road and the sample JSON downloaded from the
 admin portal both include `formName`, containing the form's Icelandic (`is`)
 and English (`en`) names.
 The downloadable sample uses fictional population data for fields configured
-with POPULATE. Checkbox and file answers include `displayMetadata: { label }` beside
+with POPULATE. Populated checkbox and file answers include `displayMetadata: { label }` beside
 `json` only when their stored `displayMetadata.label` contains nonblank text in
 at least one language. This export metadata contains only the localized label,
 not sublabels or tooltips. Radio buttons, dropdowns, and asset dropdowns show only
 one selected answer, not the transient option list. Radio and dropdown answer
 labels remain in `json.label`. Zendesk forms and repeated multiset fields do
 not receive population examples.
+X-Road application exports, notification JSON, and the downloadable JSON sample
+keep configured checkbox groups as one field with multiple values.
+Each value includes `displayMetadata: { label }`
+from its corresponding list item when the label contains nonblank text in at
+least one language. This metadata is constructed during export, not stored with
+the answer, and contains no sublabels or tooltips.
 
 ## Population and validation inputs
 
@@ -213,6 +219,16 @@ Checkbox sublabels appear on a new line directly beneath the field name, using
 the same font and size inside the field's value box.
 Information-text markup is converted to decoded plain text before measurement
 and drawing; line breaks are preserved. Tooltips are not included in PDFs.
+
+## List item content migration
+
+The list-item migration renames `list_item.description` to `tooltip`, preserving
+existing localized help text, and adds nullable `list_item.sub_label` for
+localized text below an option's label. Apply the migration before starting the
+updated service. REST and GraphQL list items use `tooltip` and `subLabel`.
+The form editor and applicant view support both on radio options. Generate new
+form exports after applying this change; older exports are not converted.
+Rolling back removes stored sublabels.
 
 ## Publishing and archiving forms
 
