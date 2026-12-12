@@ -2028,13 +2028,20 @@ export class FormsService {
           ? getPopulationMock(field.fieldType, field.fieldSettings?.assetType)
           : undefined
         if (isCheckboxGroup) {
-          jsonField.values = (field.list ?? []).map((item, order) => ({
-            order,
-            json: {
-              checkboxValue: item.isSelected ?? false,
-              value: item.value,
-            },
-          }))
+          jsonField.values = (field.list ?? []).map((item, order) => {
+            const labelMetadata = getApplicationValueDisplayMetadata(
+              field.fieldType,
+              { label: item.label },
+            )
+            return {
+              order,
+              json: {
+                checkboxValue: item.isSelected ?? false,
+                value: item.value,
+              },
+              ...(labelMetadata && { displayMetadata: labelMetadata }),
+            }
+          })
         } else if (mock) {
           const population = parsePopulation(
             mock,

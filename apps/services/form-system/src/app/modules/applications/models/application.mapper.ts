@@ -33,6 +33,7 @@ import { MyPagesApplicationResponseDto } from './dto/myPagesApplication.response
 import { ValueDto } from './dto/value.dto'
 import { SectionInfo } from '../../../../app/dataTypes/sectionInfo.model'
 import { LanguageType } from '../../../../app/dataTypes/languageType.model'
+import { getApplicationFieldItems } from '../../../../utils/applicationFieldGroups'
 
 @Injectable()
 export class ApplicationMapper {
@@ -388,7 +389,18 @@ export class ApplicationMapper {
       jsonField.fieldSettings = settings
     }
 
-    jsonField.values = (field.values ?? []).map((value) => {
+    const values =
+      field.fieldType === FieldTypesEnum.CHECKBOX &&
+      field.fieldSettings?.isCheckboxGroup &&
+      field.list?.length
+        ? getApplicationFieldItems(field).flatMap((item) =>
+            (item.values ?? []).map((value) => ({
+              ...value,
+              displayMetadata: { label: item.name },
+            })),
+          )
+        : field.values ?? []
+    jsonField.values = values.map((value) => {
       const jsonValue = new ApplicationJsonValueDto()
       jsonValue.order = value.order
       jsonValue.json = value.json ?? {}

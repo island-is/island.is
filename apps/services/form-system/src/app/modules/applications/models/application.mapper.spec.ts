@@ -97,6 +97,70 @@ describe('ApplicationMapper application JSON', () => {
     },
   )
 
+  it.each(['', 'shared-value'])(
+    'exports configured checkbox labels from the list when option values are %j',
+    (optionValue) => {
+      const mapper = new ApplicationMapper()
+      const labels = [
+        { is: '', en: 'Email' },
+        { is: 'SMS', en: '' },
+        { is: 'Post', en: 'Post' },
+      ]
+      const values = [
+        { order: 0, json: { checkboxValue: true, value: optionValue } },
+        { order: 1, json: { checkboxValue: false, value: optionValue } },
+      ]
+      const screen = Object.assign(new ScreenDto(), {
+        identifier: 'screen',
+        fields: [
+          Object.assign(new FieldDto(), {
+            id: 'field-id',
+            identifier: 'notifications',
+            name: { is: 'Notifications', en: 'Notifications' },
+            fieldType: FieldTypesEnum.CHECKBOX,
+            fieldSettings: { isCheckboxGroup: true },
+            list: labels.map((label, displayOrder) => ({
+              id: `option-${displayOrder}`,
+              label,
+              displayOrder,
+              value: optionValue,
+              subLabel: { is: 'Description', en: 'Description' },
+              tooltip: { is: 'Help', en: 'Help' },
+            })),
+            values,
+          }),
+        ],
+      })
+      const original = JSON.stringify(screen)
+      const expectedValues = labels.map((label, order) => ({
+        ...(values[order] ?? { order, json: { checkboxValue: false } }),
+        displayMetadata: { label },
+      }))
+      const exports = [
+        mapper.mapScreenToNotificationFields(screen),
+        mapper.mapApplicationDtoToApplicationJsonDto({
+          sections: [Object.assign(new SectionDto(), { screens: [screen] })],
+        }).fields,
+      ]
+      for (const fields of exports) {
+        expect(
+          fields.map(({ identifier, fieldTitle, values }) => ({
+            identifier,
+            fieldTitle,
+            values,
+          })),
+        ).toEqual([
+          {
+            identifier: 'notifications',
+            fieldTitle: { is: 'Notifications', en: 'Notifications' },
+            values: expectedValues,
+          },
+        ])
+      }
+      expect(JSON.stringify(screen)).toBe(original)
+    },
+  )
+
   it.each([FieldTypesEnum.CHECKBOX, FieldTypesEnum.FILE])(
     'exports each %s item label as displayMetadata beside its answer',
     (fieldType) => {
