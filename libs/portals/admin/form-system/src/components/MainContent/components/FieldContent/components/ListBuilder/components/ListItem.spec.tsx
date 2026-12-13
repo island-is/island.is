@@ -419,6 +419,9 @@ it('saves an accepted translation after an earlier option save completes', async
   )
   fireEvent.blur(screen.getByLabelText('subLabel'))
   expect(mockUpdateListItem).toHaveBeenCalledTimes(1)
+  expect(
+    mockUpdateListItem.mock.calls[0][0].variables.input.updateListItemDto,
+  ).not.toHaveProperty('isSelected')
   fireEvent.focus(screen.getByLabelText('subLabelEnglish'))
   await editor.complete()
   expect(mockUpdateListItem).toHaveBeenCalledTimes(1)

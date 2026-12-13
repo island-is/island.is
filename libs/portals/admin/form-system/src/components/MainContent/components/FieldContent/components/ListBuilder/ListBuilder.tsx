@@ -53,8 +53,13 @@ export const ListBuilder = () => {
     UPDATE_LIST_ITEM_DISPLAY_ORDER,
   )
   const [updateListItem] = useMutation(UPDATE_LIST_ITEM)
-  const { control, controlDispatch, setSelectStatus, setInListBuilder } =
-    useContext(ControlContext)
+  const {
+    control,
+    controlDispatch,
+    setSelectStatus,
+    setInListBuilder,
+    queueItemSave,
+  } = useContext(ControlContext)
   const { isReadOnly } = control
   const currentItem = control.activeItem.data as FormSystemField
   const { activeListItem } = control
@@ -243,33 +248,31 @@ export const ListBuilder = () => {
     })
   }, [currentItem.id, listItems.length, controlDispatch, setSelectStatus])
 
-  const toggleListItemSelected = (id: string, checked: boolean) => {
-    const listItemToUpdate = listItems.find((l) => l?.id === id)
-    if (listItemToUpdate) {
-      updateListItem({
-        variables: {
-          input: {
-            id: id,
-            updateListItemDto: {
-              isSelected: checked,
-            },
-          },
-        },
-      })
-    }
-    if (checked && !currentItem.fieldSettings?.isCheckboxGroup) {
-      const otherSelected = listItems.find((l) => l?.isSelected && l?.id !== id)
-      if (otherSelected) {
-        updateListItem({
+  const saveListItemSelection = (id: string, isSelected: boolean) =>
+    queueItemSave(id, async () => {
+      try {
+        await updateListItem({
           variables: {
             input: {
-              id: otherSelected.id,
-              updateListItemDto: {
-                isSelected: false,
-              },
+              id,
+              updateListItemDto: { isSelected },
             },
           },
         })
+      } catch (e) {
+        console.error('Error updating list item selection', e)
+      }
+    })
+
+  const toggleListItemSelected = (id: string, checked: boolean) => {
+    const listItemToUpdate = listItems.find((l) => l?.id === id)
+    if (listItemToUpdate) {
+      saveListItemSelection(id, checked)
+    }
+    if (checked && !currentItem.fieldSettings?.isCheckboxGroup) {
+      const otherSelected = listItems.find((l) => l?.isSelected && l?.id !== id)
+      if (otherSelected?.id != null) {
+        saveListItemSelection(otherSelected.id, false)
       }
     }
   }

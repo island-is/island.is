@@ -74,13 +74,12 @@ export const ListItem = ({
   const listItemUpdate = (
     updateListItemDto: Pick<
       FormSystemListItem,
-      'label' | 'tooltip' | 'subLabel' | 'value' | 'isSelected'
+      'label' | 'tooltip' | 'subLabel' | 'value'
     > = {
       label: listItem.label,
       tooltip: listItem.tooltip,
       subLabel: listItem.subLabel,
       value: listItem.value,
-      isSelected: listItem.isSelected,
     },
   ) => {
     const save = async () => {
