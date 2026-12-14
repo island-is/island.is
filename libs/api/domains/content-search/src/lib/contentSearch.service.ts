@@ -29,6 +29,8 @@ interface PageDocument {
   tags?: { key: string; type: string; value?: string }[]
 }
 
+const PAGE_LOOKUP_SIZE = 1000
+
 /** The page a generic list is shown on */
 interface GenericListPage {
   href: string
@@ -219,33 +221,44 @@ export class ContentSearchService {
       return pages
     }
 
-    const response = await this.elasticService.findByQuery<
-      SearchResponse<PageDocument>,
-      Record<string, unknown>
-    >(index, {
-      size: 1000,
-      _source: ['type', 'response', 'tags'],
-      query: {
-        bool: {
-          must: [
-            {
-              terms: {
-                type: [
-                  SearchableContentTypes.webOrganizationSubpage,
-                  SearchableContentTypes.webOrganizationParentSubpage,
-                ],
-              },
+    const query = {
+      bool: {
+        must: [
+          {
+            terms: {
+              type: [
+                SearchableContentTypes.webOrganizationSubpage,
+                SearchableContentTypes.webOrganizationParentSubpage,
+              ],
             },
-            nestedTagQuery('organization', organizations),
-            nestedTagQuery('showsGenericList'),
-          ],
-        },
+          },
+          nestedTagQuery('organization', organizations),
+          nestedTagQuery('showsGenericList'),
+        ],
       },
-    })
+    }
+
+    // Read every page, a missing page would leave its list's items out
+    const hits: { _source: PageDocument }[] = []
+    for (;;) {
+      const response = await this.elasticService.findByQuery<
+        SearchResponse<PageDocument>,
+        Record<string, unknown>
+      >(index, {
+        size: PAGE_LOOKUP_SIZE,
+        from: hits.length,
+        sort: ['_doc'],
+        _source: ['type', 'response', 'tags'],
+        query,
+      })
+      const pageHits = response.body.hits.hits
+      hits.push(...pageHits)
+      if (pageHits.length < PAGE_LOOKUP_SIZE) break
+    }
 
     const urlPrefix = getOrganizationPageUrlPrefix(language ?? 'is')
 
-    for (const hit of response.body.hits.hits) {
+    for (const hit of hits) {
       const { type, response: pageResponse, tags: pageTags } = hit._source
       const page = JSON.parse(pageResponse ?? '{}')
 

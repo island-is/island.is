@@ -1113,6 +1113,9 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
     searchResults,
     countResults: {
       ...countResults,
+      total:
+        countResults.total +
+        (organizationOnlyCountResponse?.data?.searchResults?.total ?? 0),
       typesCount: [
         ...(countResults.typesCount ?? []),
         ...(organizationOnlyCountResponse?.data?.searchResults?.typesCount ??

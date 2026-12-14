@@ -351,7 +351,58 @@ describe('extractClickableGenericListIds', () => {
           ],
         },
       }),
-    ).toEqual(['slice-list', 'bottom-list', 'embedded-list'])
+    ).toEqual(['bottom-list', 'slice-list', 'embedded-list'])
+  })
+
+  const textSlice = (listId: string) => ({
+    sys: { id: 'text', contentType: { sys: { id: 'oneColumnText' } } },
+    fields: {
+      content: {
+        nodeType: 'document',
+        content: [
+          {
+            nodeType: 'embedded-entry-block',
+            data: { target: list(listId, 'Clickable') },
+          },
+        ],
+      },
+    },
+  })
+
+  const description = {
+    nodeType: 'document',
+    content: [
+      {
+        nodeType: 'embedded-entry-block',
+        data: { target: list('description-list', 'Clickable') },
+      },
+    ],
+  }
+
+  it('finds lists embedded in text slices', () => {
+    expect(
+      extractClickableGenericListIds({ slices: [textSlice('text-list')] }),
+    ).toEqual(['text-list'])
+  })
+
+  it('only finds lists in text slices and the description with the dropdown renderer', () => {
+    expect(
+      extractClickableGenericListIds({
+        sliceCustomRenderer: 'SliceDropdown',
+        slices: [list('hidden-list', 'Clickable'), textSlice('text-list')],
+        description,
+      }),
+    ).toEqual(['text-list', 'description-list'])
+  })
+
+  it('only finds lists in text slices with the table of contents renderer', () => {
+    expect(
+      extractClickableGenericListIds({
+        sliceCustomRenderer: 'SliceTableOfContents',
+        slices: [list('hidden-list', 'Clickable'), textSlice('text-list')],
+        description,
+      }),
+    ).toEqual(['text-list'])
   })
 
   it('returns each list once', () => {

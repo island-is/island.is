@@ -307,7 +307,7 @@ export const extractChildEntryIds = <T>(rootNode: {
 
 interface EntryLike {
   sys?: { id?: string; contentType?: { sys?: { id?: string } } }
-  fields?: { itemType?: string }
+  fields?: { itemType?: string; content?: RichTextNodeLike }
 }
 
 interface RichTextNodeLike {
@@ -318,18 +318,18 @@ interface RichTextNodeLike {
 
 /**
  * Ids of the clickable generic lists a page shows, either as a slice or
- * embedded in its description. Links to other entries (e.g. other pages that
- * show lists) are not followed.
+ * embedded in its description or a text slice. Follows what the page renders:
+ * the custom slice renderers only show text slices, and the table of contents
+ * renderer hides the description. Links to other entries (e.g. other pages
+ * that show lists) are not followed.
  */
 export const extractClickableGenericListIds = (fields: {
   description?: RichTextNodeLike
   slices?: unknown[]
   bottomSlices?: unknown[]
+  sliceCustomRenderer?: string
 }): string[] => {
-  const entries = [
-    ...(fields.slices ?? []),
-    ...(fields.bottomSlices ?? []),
-  ] as EntryLike[]
+  const entries = [...(fields.bottomSlices ?? [])] as EntryLike[]
 
   const collectEmbeddedEntries = (node?: RichTextNodeLike) => {
     if (!node) return
@@ -344,7 +344,19 @@ export const extractClickableGenericListIds = (fields: {
       collectEmbeddedEntries(child)
     }
   }
-  collectEmbeddedEntries(fields.description)
+
+  const onlyTextSlicesAreShown = Boolean(fields.sliceCustomRenderer)
+  for (const slice of (fields.slices ?? []) as EntryLike[]) {
+    if (slice?.sys?.contentType?.sys?.id === 'oneColumnText') {
+      collectEmbeddedEntries(slice.fields?.content)
+    } else if (!onlyTextSlicesAreShown) {
+      entries.push(slice)
+    }
+  }
+
+  if (fields.sliceCustomRenderer !== 'SliceTableOfContents') {
+    collectEmbeddedEntries(fields.description)
+  }
 
   const ids = entries
     .filter(
