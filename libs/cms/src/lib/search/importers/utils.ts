@@ -457,3 +457,16 @@ export const extractProjectSubpageClickableGenericListIds = (fields: {
     onlyTextSlicesAreShown: Boolean(fields.renderSlicesAsTabs),
     bottomSlicesShowNestedContent: true,
   })
+
+/**
+ * Tags a clickable generic list that a page shows, so the site search can find
+ * the list's items and link them to the page they are shown on
+ */
+export const createShowsGenericListTag = (
+  listId: string,
+  page: { href: string; title: string },
+) => ({
+  key: listId,
+  type: 'showsGenericList',
+  value: JSON.stringify(page),
+})

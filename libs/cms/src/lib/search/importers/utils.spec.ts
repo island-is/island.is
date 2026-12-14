@@ -1,5 +1,6 @@
 import isCircular from 'is-circular'
 import {
+  createShowsGenericListTag,
   extractClickableGenericListIds,
   extractProjectSubpageClickableGenericListIds,
   pruneEntryHyperlink,
@@ -502,5 +503,19 @@ describe('extractProjectSubpageClickableGenericListIds', () => {
         slices: [list('hidden-list'), textSlice('tab-list')],
       }),
     ).toEqual(['tab-list', 'content-list'])
+  })
+})
+
+describe('createShowsGenericListTag', () => {
+  it('stores the link and title of the page the list is shown on', () => {
+    const tag = createShowsGenericListTag('list', {
+      href: '/s/landspitali/fraedsluefni',
+      title: 'Fræðsluefni',
+    })
+    expect(tag).toMatchObject({ key: 'list', type: 'showsGenericList' })
+    expect(JSON.parse(tag.value)).toEqual({
+      href: '/s/landspitali/fraedsluefni',
+      title: 'Fræðsluefni',
+    })
   })
 })

@@ -9,34 +9,31 @@ const organizationTag = {
   key: 'landspitali',
 }
 
+const listTag = (listId: string, href: string, title: string) => ({
+  type: 'showsGenericList',
+  key: listId,
+  value: JSON.stringify({ href, title }),
+})
+
 const pageHits = [
   {
     _source: {
-      type: 'webOrganizationSubpage',
-      response: JSON.stringify({
-        title: 'Fræðsluefni Landspítala',
-        url: ['landspitali', 'fraedsluefni'],
-      }),
       tags: [
         { type: 'organization', key: 'landspitali' },
-        { type: 'showsGenericList', key: 'list-a', value: 'subpage' },
+        listTag(
+          'list-a',
+          '/s/landspitali/fraedsluefni',
+          'Fræðsluefni Landspítala',
+        ),
       ],
     },
   },
   {
     _source: {
-      type: 'webOrganizationParentSubpage',
-      response: JSON.stringify({
-        title: 'Deildir',
-        childLinks: [
-          {
-            id: 'child',
-            label: 'Allar deildir',
-            href: '/s/landspitali/deildir/allar',
-          },
-        ],
-      }),
-      tags: [{ type: 'showsGenericList', key: 'list-b', value: 'child' }],
+      tags: [
+        listTag('list-b', '/s/landspitali/deildir/allar', 'Allar deildir'),
+        { type: 'showsGenericList', key: 'list-c', value: 'malformed' },
+      ],
     },
   },
 ]
@@ -69,6 +66,12 @@ const createService = (searchHits = [itemHit('list-a', 'botnlangataka')]) => {
   }
 }
 
+const tagKeyFilters = (pageQuery: {
+  query: {
+    bool: { must: { nested: { query: { bool: { must: unknown[] } } } }[] }
+  }
+}) => pageQuery.query.bool.must.map((clause) => clause.nested.query.bool.must)
+
 describe('ContentSearchService generic list items', () => {
   it('searches the items of lists shown on the organization pages', async () => {
     const { service, elasticService } = createService()
@@ -83,15 +86,19 @@ describe('ContentSearchService generic list items', () => {
       tags: [organizationTag],
     })
 
-    // The pages are read in one request, within Elasticsearch's result window
+    // The pages are read in one request, within Elasticsearch's result window,
+    // and only their tags are needed
     expect(elasticService.findByQuery).toHaveBeenCalledTimes(1)
-    expect(elasticService.findByQuery.mock.calls[0][1].size).toBe(10000)
+    const [, pageQuery] = elasticService.findByQuery.mock.calls[0]
+    expect(pageQuery.size).toBe(10000)
+    expect(pageQuery._source).toEqual(['tags'])
 
     const [, query] = elasticService.search.mock.calls[0]
     expect(query.types).toEqual([
       SearchableContentTypes.webArticle,
       SearchableContentTypes.webGenericListItem,
     ])
+    // A malformed tag is skipped
     expect(query.typeTagOverrides).toEqual([
       {
         types: [SearchableContentTypes.webGenericListItem],
@@ -107,88 +114,51 @@ describe('ContentSearchService generic list items', () => {
     })
   })
 
-  it('links items of lists on child pages of parent subpages', async () => {
-    const { service } = createService([itemHit('list-b', 'hjartadeild')])
+  it('finds the pages by the project filter', async () => {
+    const { service, elasticService } = createService([
+      itemHit('list-b', 'hjartadeild'),
+    ])
 
     const result = await service.find({
       queryString: 'hjarta',
       types: [SearchableContentTypes.webGenericListItem],
-      tags: [organizationTag],
+      tags: [{ type: SearchableTags.project, key: 'verkefni' }],
     })
 
+    const [, pageQuery] = elasticService.findByQuery.mock.calls[0]
+    expect(tagKeyFilters(pageQuery)).toEqual([
+      [
+        { term: { 'tags.type': 'project' } },
+        { term: { 'tags.key': 'verkefni' } },
+      ],
+      [{ term: { 'tags.type': 'showsGenericList' } }],
+    ])
     expect(result.items[0]).toMatchObject({
       href: '/s/landspitali/deildir/allar/hjartadeild',
       pageTitle: 'Allar deildir',
     })
   })
 
-  it('searches the items of lists shown on the project subpages', async () => {
-    const { service, elasticService } = createService([
-      itemHit('list-c', 'umsokn'),
-    ])
-    elasticService.findByQuery.mockResolvedValue({
-      body: {
-        hits: {
-          hits: [
-            {
-              _source: {
-                type: 'webProjectSubpage',
-                response: JSON.stringify({
-                  title: 'Umsóknir',
-                  slug: 'umsoknir',
-                  projectSlug: 'verkefni',
-                }),
-                tags: [
-                  { type: 'project', key: 'verkefni' },
-                  { type: 'showsGenericList', key: 'list-c', value: 'subpage' },
-                ],
-              },
-            },
-          ],
-        },
-      },
-    })
-
-    const result = await service.find({
-      queryString: 'umsokn',
-      types: [SearchableContentTypes.webGenericListItem],
-      tags: [{ type: SearchableTags.project, key: 'verkefni' }],
-    })
-
-    const [, pageQuery] = elasticService.findByQuery.mock.calls[0]
-    expect(pageQuery.query.bool.must[0]).toEqual({
-      terms: { type: [SearchableContentTypes.webProjectSubpage] },
-    })
-    expect(result.items[0]).toMatchObject({
-      href: '/v/verkefni/umsoknir/umsokn',
-      pageTitle: 'Umsóknir',
-    })
-  })
-
-  it('links items to the English pages and requires every organization tag', async () => {
+  it('requires every organization tag, like the other types', async () => {
     const { service, elasticService } = createService()
 
-    const result = await service.find({
-      queryString: 'appendectomy',
-      language: ContentLanguage.en,
+    await service.find({
+      queryString: 'botnlangi',
       types: [SearchableContentTypes.webGenericListItem],
       tags: [organizationTag, { ...organizationTag, key: 'other' }],
     })
 
     const [, pageQuery] = elasticService.findByQuery.mock.calls[0]
-    const organizationKeys = pageQuery.query.bool.must
-      .map(
-        (clause: { nested?: { query: { bool: { must: unknown[] } } } }) =>
-          clause.nested?.query.bool.must[1],
-      )
-      .filter(Boolean)
-    expect(organizationKeys).toEqual([
-      { terms: { 'tags.key': ['landspitali'] } },
-      { terms: { 'tags.key': ['other'] } },
+    expect(tagKeyFilters(pageQuery).slice(0, 2)).toEqual([
+      [
+        { term: { 'tags.type': 'organization' } },
+        { term: { 'tags.key': 'landspitali' } },
+      ],
+      [
+        { term: { 'tags.type': 'organization' } },
+        { term: { 'tags.key': 'other' } },
+      ],
     ])
-    expect(result.items[0]).toMatchObject({
-      href: '/en/o/landspitali/fraedsluefni/botnlangataka',
-    })
   })
 
   it('leaves the items out when the search is not filtered by organization or project', async () => {
@@ -208,7 +178,7 @@ describe('ContentSearchService generic list items', () => {
     expect(query.typeTagOverrides).toBeUndefined()
   })
 
-  it('returns nothing when only items are searched without an organization filter', async () => {
+  it('returns nothing when only items are searched with other filters', async () => {
     const { service, elasticService } = createService()
 
     const result = await service.find({

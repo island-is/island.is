@@ -4,7 +4,11 @@ import { Injectable } from '@nestjs/common'
 import type { Entry } from 'contentful'
 import type { IOrganizationParentSubpage } from '../../generated/contentfulTypes'
 import type { CmsSyncProvider, processSyncDataInput } from '../cmsSync.service'
-import { extractChildEntryIds, extractClickableGenericListIds } from './utils'
+import {
+  createShowsGenericListTag,
+  extractChildEntryIds,
+  extractClickableGenericListIds,
+} from './utils'
 import { mapOrganizationParentSubpage } from '../../models/organizationParentSubpage.model'
 import { documentToPlainTextString } from '@contentful/rich-text-plain-text-renderer'
 
@@ -89,15 +93,18 @@ export class OrganizationParentSubpageSyncService
           )
 
           // Lets the site search find the items of lists shown on the child pages
-          const childPageIds = new Set(mapped.childLinks.map((link) => link.id))
           for (const page of entry.fields.pages ?? []) {
-            if (!childPageIds.has(page.sys.id)) continue
+            const childLink = mapped.childLinks.find(
+              (link) => link.id === page.sys.id,
+            )
+            if (!childLink) continue
             for (const id of extractClickableGenericListIds(page.fields)) {
-              tags.push({
-                key: id,
-                value: page.sys.id,
-                type: 'showsGenericList',
-              })
+              tags.push(
+                createShowsGenericListTag(id, {
+                  href: childLink.href,
+                  title: childLink.label,
+                }),
+              )
             }
           }
 

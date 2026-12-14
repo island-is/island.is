@@ -20,31 +20,14 @@ import {
   getElasticsearchIndex,
 } from '@island.is/content-search-index-manager'
 import type { SearchResponse } from '@island.is/shared/types'
-import {
-  getOrganizationPageUrlPrefix,
-  getProjectPageUrlPrefix,
-} from '@island.is/shared/utils'
 import { SearchableContentTypes } from './enums/searchableContentTypes'
-
-interface PageDocument {
-  type: string
-  response?: string
-  tags?: { key: string; type: string; value?: string }[]
-}
 
 // Elasticsearch's default max result window, far more pages than an
 // organization or project has
 const PAGE_LOOKUP_SIZE = 10000
 
-// The page types that tag the generic lists they show, by the tag type of the
-// search filter they are found with
-const GENERIC_LIST_PAGE_TYPES: Record<string, SearchableContentTypes[]> = {
-  organization: [
-    SearchableContentTypes.webOrganizationSubpage,
-    SearchableContentTypes.webOrganizationParentSubpage,
-  ],
-  project: [SearchableContentTypes.webProjectSubpage],
-}
+// Pages that show generic lists are found by these filters
+const GENERIC_LIST_PAGE_FILTERS = ['organization', 'project']
 
 /** The page a generic list is shown on */
 interface GenericListPage {
@@ -52,14 +35,14 @@ interface GenericListPage {
   title: string
 }
 
-const nestedTagQuery = (type: string, keys?: string[]) => ({
+const nestedTagQuery = (type: string, key?: string) => ({
   nested: {
     path: 'tags',
     query: {
       bool: {
         must: [
           { term: { 'tags.type': type } },
-          ...(keys ? [{ terms: { 'tags.key': keys } }] : []),
+          ...(key ? [{ term: { 'tags.key': key } }] : []),
         ],
       },
     },
@@ -144,7 +127,6 @@ export class ContentSearchService {
       genericListPages = await this.getGenericListPages(
         index,
         restInput.tags ?? [],
-        language,
       )
       if (genericListPages.size === 0) {
         types = types.filter(
@@ -218,84 +200,52 @@ export class ContentSearchService {
   }
 
   /**
-   * Finds the generic lists shown on the pages of the organizations or
-   * projects in the tags, mapped to the page each list is shown on. Empty if
-   * the tags filter by anything else, or by both organization and project,
-   * since list items have no other tags.
+   * Finds the generic lists shown on the pages of the organization or project
+   * in the tags, mapped to the page each list is shown on. Each page tags the
+   * lists it shows with the page's link and title. Empty if the tags filter by
+   * anything else, or by both organization and project, since list items have
+   * no other tags.
    */
   private async getGenericListPages(
     index: string,
     tags: { type: string; key: string }[],
-    language?: string,
   ): Promise<Map<string, GenericListPage>> {
     const pages = new Map<string, GenericListPage>()
     const filterType = tags[0]?.type
-    const pageTypes = GENERIC_LIST_PAGE_TYPES[filterType]
 
-    if (!pageTypes || tags.some((tag) => tag.type !== filterType)) {
+    if (
+      !GENERIC_LIST_PAGE_FILTERS.includes(filterType) ||
+      tags.some((tag) => tag.type !== filterType)
+    ) {
       return pages
     }
 
-    const query = {
-      bool: {
-        must: [
-          { terms: { type: pageTypes } },
-          // Each tag has to match, like the tags of the other types
-          ...tags.map((tag) => nestedTagQuery(filterType, [tag.key])),
-          nestedTagQuery('showsGenericList'),
-        ],
-      },
-    }
-
-    // A single request gives a consistent view of the pages. A missing page
-    // would leave its list's items out of the results.
     const response = await this.elasticService.findByQuery<
-      SearchResponse<PageDocument>,
+      SearchResponse<{
+        tags?: { key: string; type: string; value?: string }[]
+      }>,
       Record<string, unknown>
     >(index, {
       size: PAGE_LOOKUP_SIZE,
-      _source: ['type', 'response', 'tags'],
-      query,
+      _source: ['tags'],
+      query: {
+        bool: {
+          must: [
+            // Each tag has to match, like the tags of the other types
+            ...tags.map((tag) => nestedTagQuery(filterType, tag.key)),
+            nestedTagQuery('showsGenericList'),
+          ],
+        },
+      },
     })
-    const hits = response.body.hits.hits
 
-    const organizationUrlPrefix = getOrganizationPageUrlPrefix(language ?? 'is')
-    const projectUrlPrefix = getProjectPageUrlPrefix(language ?? 'is')
-
-    for (const hit of hits) {
-      const { type, response: pageResponse, tags: pageTags } = hit._source
-      const page = JSON.parse(pageResponse ?? '{}')
-
-      for (const tag of pageTags ?? []) {
+    for (const hit of response.body.hits.hits) {
+      for (const tag of hit._source.tags ?? []) {
         if (tag.type !== 'showsGenericList' || pages.has(tag.key)) continue
-
-        switch (type) {
-          case SearchableContentTypes.webOrganizationSubpage:
-            pages.set(tag.key, {
-              href: `/${organizationUrlPrefix}/${(page.url ?? []).join('/')}`,
-              title: page.title,
-            })
-            break
-          case SearchableContentTypes.webOrganizationParentSubpage: {
-            // Parent subpages tag the lists shown on their child pages
-            const childLink = (
-              page.childLinks as { id: string; label: string; href: string }[]
-            )?.find((link) => link.id === tag.value)
-            if (childLink) {
-              pages.set(tag.key, {
-                href: childLink.href,
-                title: childLink.label,
-              })
-            }
-            break
-          }
-          case SearchableContentTypes.webProjectSubpage:
-            // A chapter of a parent subpage redirects to its url under the parent subpage
-            pages.set(tag.key, {
-              href: `/${projectUrlPrefix}/${page.projectSlug}/${page.slug}`,
-              title: page.title,
-            })
-            break
+        try {
+          pages.set(tag.key, JSON.parse(tag.value ?? ''))
+        } catch {
+          // A malformed tag should not break the search
         }
       }
     }
