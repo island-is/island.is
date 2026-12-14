@@ -29,7 +29,6 @@ import { AccessRecipients } from '../../components/GrantAccessSteps/AccessRecipi
 import { FlowStep, FlowStepper } from '@island.is/island-ui/core'
 import { useForm } from 'react-hook-form'
 import { AccessPeriod } from '../../components/GrantAccessSteps/AccessPeriod'
-import { m as coreMessages } from '@island.is/portals/core'
 import { ConfirmAccessModal } from '../../components/modals/ConfirmAccessModal'
 
 export const CategoryDetails = () => {
@@ -178,7 +177,7 @@ export const CategoryDetails = () => {
         {showFlow && (
           <FlowStepper
             steps={steps}
-            cancelButtonLabel={formatMessage(coreMessages.buttonCancel)}
+            cancelButtonLabel={formatMessage(m.buttonCancel)}
             onCancel={() => setShowFlow(false)}
             backButtonLabel={formatMessage(m.backButton)}
           />

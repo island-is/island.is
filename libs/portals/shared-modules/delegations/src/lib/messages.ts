@@ -1261,4 +1261,24 @@ export const m = defineMessages({
     id: 'sp.access-control-delegations:request-status-expired',
     defaultMessage: 'Útrunnin',
   },
+  buttonCancel: {
+    id: 'sp.access-control-delegations:button-cancel',
+    defaultMessage: 'Hætta við',
+  },
+  requestApprovedBadge: {
+    id: 'sp.access-control-delegations:request-approved-badge',
+    defaultMessage: 'Samþykkt {date}',
+  },
+  requestRejectedBadge: {
+    id: 'sp.access-control-delegations:request-rejected-badge',
+    defaultMessage: 'Hafnað {date}',
+  },
+  requestCancelledBadge: {
+    id: 'sp.access-control-delegations:request-cancelled-badge',
+    defaultMessage: 'Afturkölluð {date}',
+  },
+  requestExpiredBadge: {
+    id: 'sp.access-control-delegations:request-expired-badge',
+    defaultMessage: 'Rann út {date}',
+  },
 })

@@ -8,7 +8,10 @@ import {
   AuthScopeTagsQuery,
 } from '../../screens/ServiceCategories/ServiceCategories.generated'
 import { useLocale } from '@island.is/localization'
-import { ScopesCategoriesList } from '../ScopesCategoriesList'
+import {
+  isCategoryChecked,
+  ScopesCategoriesList,
+} from '../ScopesCategoriesList'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   canSelectScope,
@@ -177,27 +180,52 @@ export const AccessScopes = ({
     ]
   }, [tagsData, filter, domainOptions, formatMessage])
 
-  const onSelectScope = (scope: AuthApiScope) => {
+  const onSelectScope = (scope: AuthApiScope, categoryId?: string) => {
     if (selectedScopes.some((s) => s.name === scope.name)) {
       setSelectedScopes(selectedScopes.filter((s) => s.name !== scope.name))
     } else if (canSelectScope(scope, canGrantSensitiveScopes)) {
-      setSelectedScopes([...selectedScopes, { ...scope, validTo: defaultDate }])
+      setSelectedScopes([
+        ...selectedScopes,
+        {
+          ...scope,
+          validTo: defaultDate,
+          selectedIn: categoryId ? [categoryId] : [],
+        },
+      ])
     }
   }
 
-  const onSelectCategory = (scopes: AuthApiScope[]) => {
-    if (selectedScopes.some((s) => scopes.some((cs) => cs.name === s.name))) {
+  const onSelectCategory = (scopes: AuthApiScope[], categoryId: string) => {
+    const names = new Set(scopes.map((s) => s.name))
+    const isChecked = isCategoryChecked(selectedScopes, scopes, categoryId)
+    if (isChecked) {
+      // A scope also chosen in another category stays selected there.
       setSelectedScopes(
-        selectedScopes.filter((s) => !scopes.some((cs) => cs.name === s.name)),
+        selectedScopes.flatMap((s) => {
+          if (!names.has(s.name)) return [s]
+          const selectedIn = (s.selectedIn ?? []).filter(
+            (id) => id !== categoryId,
+          )
+          return selectedIn.length > 0 ? [{ ...s, selectedIn }] : []
+        }),
       )
-    } else {
-      setSelectedScopes([
-        ...selectedScopes,
-        ...scopes
-          .filter((s) => canSelectScope(s, canGrantSensitiveScopes))
-          .map((s) => ({ ...s, validTo: defaultDate })),
-      ])
+      return
     }
+    const alreadySelected = new Set(selectedScopes.map((s) => s.name))
+    setSelectedScopes([
+      ...selectedScopes.map((s) =>
+        names.has(s.name) && !s.selectedIn?.includes(categoryId)
+          ? { ...s, selectedIn: [...(s.selectedIn ?? []), categoryId] }
+          : s,
+      ),
+      ...scopes
+        .filter(
+          (s) =>
+            !alreadySelected.has(s.name) &&
+            canSelectScope(s, canGrantSensitiveScopes),
+        )
+        .map((s) => ({ ...s, validTo: defaultDate, selectedIn: [categoryId] })),
+    ])
   }
 
   const filteredScopes = useMemo(() => {

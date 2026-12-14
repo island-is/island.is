@@ -15,6 +15,7 @@ fragment AuthDelegationRequestData on AuthDelegationRequest {
   status
   expiresAt
   createdAt
+  resolvedAt
   resolvedDelegationId
   awaitingConfirmation
   scopes {

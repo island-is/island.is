@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FormProvider, useForm, UseFormReturn } from 'react-hook-form'
-import { defineMessage, MessageDescriptor } from 'react-intl'
+import { defineMessage } from 'react-intl'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { isCompany } from 'kennitala'
 
@@ -21,7 +21,6 @@ import {
   takeDelegationRequestGrantor,
   DELEGATION_REQUEST_SCOPES_PARAM,
   IntroHeader,
-  m as coreMessages,
 } from '@island.is/portals/core'
 import { useUserInfo } from '@island.is/react-spa/bff'
 
@@ -34,79 +33,11 @@ import { AccessPeriod } from '../../components/GrantAccessSteps/AccessPeriod'
 import { RequestConfirmModal } from '../../components/modals/RequestConfirmModal'
 import { useAuthDelegationRequestEligibilityQuery } from '../../components/delegationRequests/DelegationRequests.generated'
 import { getRequestLimitMessage } from '../../lib/delegationRequestErrors'
+import { GrantorType, RELATIONSHIP_OPTIONS } from '../../lib/relationships'
 
 interface RequestDetailsFormData {
   relationship: string
   reason: string
-}
-
-type GrantorType = 'company' | 'individual'
-
-const RELATIONSHIP_OPTIONS: {
-  value: string
-  label: MessageDescriptor
-  grantorTypes: GrantorType[]
-}[] = [
-  {
-    value: 'parent',
-    label: m.relationshipOptionParent,
-    grantorTypes: ['individual'],
-  },
-  {
-    value: 'child',
-    label: m.relationshipOptionChild,
-    grantorTypes: ['individual'],
-  },
-  {
-    value: 'spouse',
-    label: m.relationshipOptionSpouse,
-    grantorTypes: ['individual'],
-  },
-  {
-    value: 'caregiver',
-    label: m.relationshipOptionCaregiver,
-    grantorTypes: ['individual'],
-  },
-  {
-    value: 'accountant',
-    label: m.relationshipOptionAccountant,
-    grantorTypes: ['individual', 'company'],
-  },
-  {
-    value: 'bookkeeper',
-    label: m.relationshipOptionBookkeeper,
-    grantorTypes: ['individual', 'company'],
-  },
-  {
-    value: 'lawyer',
-    label: m.relationshipOptionLawyer,
-    grantorTypes: ['individual', 'company'],
-  },
-  {
-    value: 'employee',
-    label: m.relationshipOptionEmployee,
-    grantorTypes: ['company'],
-  },
-  {
-    value: 'advisor',
-    label: m.relationshipOptionAdvisor,
-    grantorTypes: ['individual', 'company'],
-  },
-  {
-    value: 'other',
-    label: m.relationshipOptionOther,
-    grantorTypes: ['individual', 'company'],
-  },
-]
-
-const resolveRelationship = (
-  formatMessage: ReturnType<typeof useLocale>['formatMessage'],
-  values: RequestDetailsFormData,
-): string => {
-  const option = RELATIONSHIP_OPTIONS.find(
-    (o) => o.value === values.relationship,
-  )
-  return option ? formatMessage(option.label) : values.relationship
 }
 
 const RequestDetails = ({
@@ -356,7 +287,7 @@ const RequestDelegation = () => {
       <div>
         <FlowStepper
           steps={steps}
-          cancelButtonLabel={formatMessage(coreMessages.buttonCancel)}
+          cancelButtonLabel={formatMessage(m.buttonCancel)}
           onCancel={() => {
             navigate(DelegationPaths.DelegationsNew)
           }}
@@ -366,10 +297,7 @@ const RequestDelegation = () => {
         <RequestConfirmModal
           isVisible={isConfirmModalVisible}
           onClose={() => setIsConfirmModalVisible(false)}
-          relationship={resolveRelationship(
-            formatMessage,
-            detailsMethods.getValues(),
-          )}
+          relationship={detailsMethods.getValues('relationship')}
           reason={detailsMethods.getValues('reason')}
           onSuccess={() => {
             toast.success(formatMessage(m.requestSuccess))

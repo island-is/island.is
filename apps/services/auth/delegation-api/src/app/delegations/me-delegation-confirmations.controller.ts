@@ -10,6 +10,7 @@ import { ApiSecurity, ApiTags } from '@nestjs/swagger'
 import {
   DelegationConfirmationAuthenticationDTO,
   DelegationConfirmationService,
+  DelegationRequestService,
   DelegationsOutgoingService,
 } from '@island.is/auth-api-lib'
 import {
@@ -47,6 +48,7 @@ export class MeDelegationConfirmationsController {
   constructor(
     private readonly delegationConfirmationService: DelegationConfirmationService,
     private readonly delegationsOutgoingService: DelegationsOutgoingService,
+    private readonly delegationRequestService: DelegationRequestService,
     private readonly auditService: AuditService,
   ) {}
 
@@ -82,10 +84,16 @@ export class MeDelegationConfirmationsController {
     }
 
     if (completedNow?.length) {
+      // Before answering, so the grantor's next look at their requests shows it approved.
+      const ofRequests = await this.delegationRequestService.approveConfirmed(
+        user,
+        completedNow.map(({ confirmation }) => confirmation.id),
+      )
+      // A request's requester is told by the request approval notification instead.
       void this.delegationsOutgoingService.notifyConfirmed(
         user,
         completedNow.flatMap(({ confirmation, hadExistingScopes }) =>
-          confirmation.delegationId
+          confirmation.delegationId && !ofRequests.has(confirmation.id)
             ? [{ delegationId: confirmation.delegationId, hadExistingScopes }]
             : [],
         ),

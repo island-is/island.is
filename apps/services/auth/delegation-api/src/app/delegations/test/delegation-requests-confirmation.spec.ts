@@ -48,6 +48,7 @@ describe('Delegation requests with sensitive scopes', () => {
   let app: TestApp
   let server: request.SuperTest<request.Test>
   let svc: DelegationRequestService
+  let notifySpy: jest.SpyInstance
 
   beforeAll(async () => {
     app = await setupWithAuth({
@@ -79,7 +80,7 @@ describe('Delegation requests with sensitive scopes', () => {
     const index = app.get(DelegationsIndexService)
     jest.spyOn(index, 'indexDelegations').mockImplementation()
     jest.spyOn(index, 'indexCustomDelegations').mockImplementation()
-    jest
+    notifySpy = jest
       .spyOn(
         NotificationsApi.prototype,
         'notificationsControllerCreateHnippNotification',
@@ -240,6 +241,30 @@ describe('Delegation requests with sensitive scopes', () => {
     expect(await scopeNamesFor(result.resolvedDelegationId as string)).toEqual(
       [SENSITIVE_SCOPE, ORDINARY_SCOPE].sort(),
     )
+  })
+
+  it('tells the requester with the approval notification once the grantor confirms', async () => {
+    const id = await createRequest()
+    const approved = await approveBoth(id)
+    notifySpy.mockClear()
+
+    const res = await confirmedOnPhone(
+      approved.pendingConfirmations?.[0].id as string,
+    )
+    const stored = await app.get(getModelToken(DelegationRequest)).findByPk(id)
+
+    expect(res.status).toEqual(200)
+    expect(stored.status).toEqual(DelegationRequestStatus.Approved)
+    // Room for a delegation notification to arrive if one were sent.
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(
+      notifySpy.mock.calls.map(([arg]) => arg.createHnippNotificationDto),
+    ).toEqual([
+      expect.objectContaining({
+        recipient: stored.toNationalId,
+        templateId: 'HNIPP.UMBOD.BEIDNI_UM_UMBOD_SAMTHYKKT',
+      }),
+    ])
   })
 
   it('supersedes the confirmation when the request is rejected meanwhile', async () => {

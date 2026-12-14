@@ -33,9 +33,11 @@ import { DelegationsOutgoingService } from './delegations-outgoing.service'
 import { NotificationsApi } from '../user-notification'
 import { DelegationRequestError } from './constants/delegation-request-errors'
 import {
+  DELEGATION_REQUEST_APPROVED_TEMPLATE_ID,
   DELEGATION_REQUEST_REJECTED_TEMPLATE_ID,
   DELEGATION_REQUEST_TEMPLATE_ID,
 } from './constants/hnipp'
+import { relationshipLabelIs } from './constants/relationships'
 import { DelegationConfig } from './DelegationConfig'
 import {
   ApproveDelegationRequestDTO,
@@ -379,10 +381,80 @@ export class DelegationRequestService {
       },
     )
 
+    if (pendingConfirmations.length === 0) {
+      void this.notifyRequester(
+        user,
+        request.toNationalId,
+        DELEGATION_REQUEST_APPROVED_TEMPLATE_ID,
+        [...scopesByDomain.keys()],
+      )
+    }
+
     const result = await this.findById(user, id)
     return pendingConfirmations.length > 0
       ? { ...result, pendingConfirmations }
       : result
+  }
+
+  /**
+   * Approves the requests held for these confirmations, which the grantor just completed.
+   * Returns the confirmations that belong to a request, whose requester gets the approval notification.
+   */
+  async approveConfirmed(
+    user: User,
+    confirmationIds: string[],
+  ): Promise<Set<string>> {
+    if (confirmationIds.length === 0) {
+      return new Set()
+    }
+    try {
+      return await this.approveConfirmedRequests(user, confirmationIds)
+    } catch {
+      // The step-up already succeeded; the next listing approves the request instead.
+      this.logger.error(
+        'Failed to approve requests for completed confirmations',
+      )
+      return new Set()
+    }
+  }
+
+  private async approveConfirmedRequests(
+    user: User,
+    confirmationIds: string[],
+  ): Promise<Set<string>> {
+    const links = await this.delegationRequestConfirmationModel.findAll({
+      attributes: ['delegationRequestId', 'delegationConfirmationId'],
+      where: { delegationConfirmationId: confirmationIds },
+    })
+    const ofRequests = new Set(
+      links.map((link) => link.delegationConfirmationId),
+    )
+    if (links.length === 0) {
+      return ofRequests
+    }
+    const requests = await this.delegationRequestModel.findAll({
+      where: {
+        id: [...new Set(links.map((link) => link.delegationRequestId))],
+        status: DelegationRequestStatus.Pending,
+      },
+      include: this.requestIncludes,
+    })
+    for (const request of requests) {
+      const confirmed = request.requestConfirmations?.find(
+        ({ delegationConfirmation }) =>
+          delegationConfirmation?.status ===
+          DelegationConfirmationStatus.Confirmed,
+      )?.delegationConfirmation
+      if (confirmed && (await this.markApproved(request, confirmed))) {
+        void this.notifyRequester(
+          user,
+          request.toNationalId,
+          DELEGATION_REQUEST_APPROVED_TEMPLATE_ID,
+          request.requestScopes?.map((s) => s.apiScope?.domainName) ?? [],
+        )
+      }
+    }
+    return ofRequests
   }
 
   private async findAllWhere(
@@ -700,7 +772,7 @@ export class DelegationRequestService {
     request: DelegationRequest,
     confirmation: DelegationConfirmation,
     transaction?: Transaction,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const resolvedByNationalId =
       confirmation.confirmingNationalId ?? request.fromNationalId
     const [updated] = await this.delegationRequestModel.update(
@@ -714,6 +786,7 @@ export class DelegationRequestService {
       request.status = DelegationRequestStatus.Approved
       request.resolvedByNationalId = resolvedByNationalId
     }
+    return updated === 1
   }
 
   private async notifyNewRequest(
@@ -733,7 +806,7 @@ export class DelegationRequestService {
       )
       await this.sendNotification(recipient, DELEGATION_REQUEST_TEMPLATE_ID, [
         { key: 'name', value: requesterName },
-        { key: 'relationship', value: relationship },
+        { key: 'relationship', value: relationshipLabelIs(relationship) },
         { key: 'domainNameIs', value: domainNameIs },
         { key: 'domainNameEn', value: domainNameEn },
       ])

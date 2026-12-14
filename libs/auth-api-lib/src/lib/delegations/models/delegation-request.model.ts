@@ -126,6 +126,11 @@ export class DelegationRequest extends Model<
       resolvedDelegationId: this.resolvedDelegations?.[0]?.delegationId ?? null,
       expiresAt: this.expiresAt,
       createdAt: this.created,
+      // Only the status change writes a resolved request, so `modified` is when it happened.
+      resolvedAt:
+        this.status === DelegationRequestStatus.Pending
+          ? null
+          : this.modified ?? null,
       awaitingConfirmation:
         this.status === DelegationRequestStatus.Pending &&
         (this.requestConfirmations ?? []).some(

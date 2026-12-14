@@ -10,6 +10,27 @@ import { ScopesTable } from './ScopesTable/ScopesTable'
 import { m } from '../lib/messages'
 import { AuthApiScope } from '@island.is/api/schema'
 import { AuthScopeCategoriesQuery } from '../screens/ServiceCategories/ServiceCategories.generated'
+import { ScopeSelection } from '../context'
+
+const chosenIn = (
+  selectedScopes: ScopeSelection[],
+  scopes: { name: string }[],
+  categoryId: string,
+) =>
+  selectedScopes.filter(
+    (s) =>
+      s.selectedIn?.includes(categoryId) &&
+      scopes.some((cs) => cs.name === s.name),
+  )
+
+/** Ticked only for scopes chosen in this category, so a shared scope doesn't tick the others. */
+export const isCategoryChecked = (
+  selectedScopes: ScopeSelection[],
+  scopes: { name: string }[],
+  categoryId: string,
+) =>
+  scopes.length > 0 &&
+  chosenIn(selectedScopes, scopes, categoryId).length === scopes.length
 
 export const ScopesCategoriesList = ({
   loading,
@@ -23,9 +44,9 @@ export const ScopesCategoriesList = ({
   loading: boolean
   error: boolean
   categories: AuthScopeCategoriesQuery['authScopeCategories']
-  onSelectScope?: (scope: AuthApiScope) => void
-  selectedScopes?: AuthApiScope[]
-  onSelectCategory?: (scopes: AuthApiScope[]) => void
+  onSelectScope?: (scope: AuthApiScope, categoryId?: string) => void
+  selectedScopes?: ScopeSelection[]
+  onSelectCategory?: (scopes: AuthApiScope[], categoryId: string) => void
   canGrantSensitiveScopes?: boolean
 }) => {
   const { formatMessage } = useLocale()
@@ -37,13 +58,14 @@ export const ScopesCategoriesList = ({
     !error && categories.length > 0 && (
       <Box display="flex" flexDirection="column" rowGap={2}>
         {categories.map((cat) => {
-          const selectedScopesInCategory =
-            selectedScopes?.filter((s) =>
-              cat.scopes.some((cs) => cs.name === s.name),
-            ) ?? []
+          const isChecked = isCategoryChecked(
+            selectedScopes ?? [],
+            cat.scopes,
+            cat.id,
+          )
           const isIndeterminate =
-            selectedScopesInCategory?.length > 0 &&
-            (selectedScopesInCategory?.length ?? 0) < cat.scopes.length
+            !isChecked &&
+            chosenIn(selectedScopes ?? [], cat.scopes, cat.id).length > 0
 
           return (
             <AccordionCard
@@ -54,12 +76,11 @@ export const ScopesCategoriesList = ({
                   <Box onClick={(e) => e.stopPropagation()}>
                     <Checkbox
                       name={`mobile-category-${cat.id}`}
-                      checked={
-                        selectedScopesInCategory?.length === cat.scopes.length
-                      }
+                      checked={isChecked}
                       indeterminate={isIndeterminate}
+                      disabled={cat.scopes.length === 0}
                       onChange={() =>
-                        onSelectCategory?.(cat.scopes as AuthApiScope[])
+                        onSelectCategory?.(cat.scopes as AuthApiScope[], cat.id)
                       }
                     />
                   </Box>
@@ -83,7 +104,7 @@ export const ScopesCategoriesList = ({
                   <ScopesTable
                     scopes={cat.scopes as AuthApiScope[]}
                     showCheckbox
-                    onSelectScope={onSelectScope}
+                    onSelectScope={(scope) => onSelectScope?.(scope, cat.id)}
                     canGrantSensitiveScopes={canGrantSensitiveScopes}
                   />
                 )}
