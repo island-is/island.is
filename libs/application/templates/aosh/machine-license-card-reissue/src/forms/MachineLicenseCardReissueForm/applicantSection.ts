@@ -23,7 +23,7 @@ export const applicantSection = buildSection({
           phoneEnableCountrySelector: true,
         }),
         buildAlertMessageField({
-          id: 'applicationInfoEmailPhoneAlertMessage',
+          id: 'applicantAlertMessage',
           alertType: 'info',
           message: applicant.label.alertMessage,
         }),

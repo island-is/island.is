@@ -21,3 +21,13 @@ export const getLegalDomicileAddress = (externalData: ExternalData): string => {
   }
   return formatAddress(address.streetAddress, address.postalCode, address.city)
 }
+
+export const hasDeliverableLegalDomicile = (
+  externalData: ExternalData,
+): boolean => {
+  const address = getValueViaPath<CurrentAddress>(
+    externalData,
+    'identity.data.address',
+  )
+  return !!address?.streetAddress && !!address?.postalCode
+}

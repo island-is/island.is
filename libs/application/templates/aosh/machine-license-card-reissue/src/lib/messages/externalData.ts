@@ -89,10 +89,12 @@ export const externalData = {
       description:
         'The application could not be sent to the Administration of Occupational Safety and Health. Please try again later.',
     },
-    errorTitle: {
-      id: 'aosh.mlcr.application:externalData.ver.errorTitle',
-      defaultMessage: 'Villa kom upp',
-      description: 'An error occurred',
+    submitNotAccepted: {
+      id: 'aosh.mlcr.application:externalData.ver.submitNotAccepted',
+      defaultMessage:
+        'Vinnueftirlitið gat ekki tekið við umsókninni. Vinsamlegast hafðu samband við Vinnueftirlitið.',
+      description:
+        'The Administration of Occupational Safety and Health could not accept the application. Please contact the Administration of Occupational Safety and Health.',
     },
   }),
 }

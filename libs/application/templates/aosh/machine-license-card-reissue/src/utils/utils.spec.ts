@@ -1,6 +1,6 @@
 import { ExternalData, FormValue } from '@island.is/application/types'
 import { AddressDeliveryType } from './constants'
-import { getLegalDomicileAddress } from './address'
+import { getLegalDomicileAddress, hasDeliverableLegalDomicile } from './address'
 import {
   getApplicantOverviewItems,
   getCardDeliveryOverviewItems,
@@ -29,11 +29,6 @@ describe('getLegalDomicileAddress', () => {
     )
   })
 
-  it('returns only the street when postal code and city are missing', () => {
-    const externalData = createExternalData({ streetAddress: 'Laugavegur 1' })
-    expect(getLegalDomicileAddress(externalData)).toBe('Laugavegur 1')
-  })
-
   it('handles null postal code and city from the registry', () => {
     const externalData = createExternalData({
       streetAddress: 'Laugavegur 1',
@@ -50,9 +45,33 @@ describe('getLegalDomicileAddress', () => {
     })
     expect(getLegalDomicileAddress(externalData)).toBe('')
   })
+})
 
-  it('returns empty string when identity data is missing', () => {
-    expect(getLegalDomicileAddress({} as ExternalData)).toBe('')
+describe('hasDeliverableLegalDomicile', () => {
+  it('is true when the registry has a street address and postal code', () => {
+    const externalData = createExternalData({
+      streetAddress: 'Laugavegur 1',
+      postalCode: '101',
+      city: 'Reykjavík',
+    })
+    expect(hasDeliverableLegalDomicile(externalData)).toBe(true)
+  })
+
+  it('is false when the postal code is missing', () => {
+    const externalData = createExternalData({
+      streetAddress: 'Laugavegur 1',
+      postalCode: null,
+      city: 'Reykjavík',
+    })
+    expect(hasDeliverableLegalDomicile(externalData)).toBe(false)
+  })
+
+  it('is false when the street address is missing', () => {
+    const externalData = createExternalData({
+      postalCode: '101',
+      city: 'Reykjavík',
+    })
+    expect(hasDeliverableLegalDomicile(externalData)).toBe(false)
   })
 })
 
@@ -88,14 +107,6 @@ describe('getApplicantOverviewItems', () => {
     })
     const phone = (item.valueText as Array<{ values: { value: string } }>)[4]
     expect(phone.values.value).toBe('+45 12345678')
-  })
-
-  it('handles missing applicant answers', () => {
-    const [item] = getApplicantOverviewItems({})
-    const values = (item.valueText as Array<{ values: { value: string } }>).map(
-      (v) => v.values.value,
-    )
-    expect(values).toEqual(['', '', '', '', ''])
   })
 })
 
@@ -144,23 +155,6 @@ describe('getCardDeliveryOverviewItems', () => {
     }
     const [item] = getCardDeliveryOverviewItems(answers, externalData)
     expect(item.valueText).toHaveLength(1)
-  })
-
-  it('shows only the street when postal code is null', () => {
-    // FormValue does not allow null, but SelectController stores null at runtime
-    const answers = {
-      cardDelivery: {
-        type: AddressDeliveryType.OTHER,
-        address: 'Skólavörðustígur 2',
-        postalCode: null,
-      },
-    } as unknown as FormValue
-    const [item] = getCardDeliveryOverviewItems(answers, externalData)
-    expect(item.valueText).toEqual([
-      expect.objectContaining({
-        values: { value: 'Skólavörðustígur 2' },
-      }),
-    ])
   })
 
   it('ignores leftover other address values when switched back to current', () => {

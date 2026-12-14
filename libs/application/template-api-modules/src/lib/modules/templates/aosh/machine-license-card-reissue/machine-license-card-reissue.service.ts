@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
+import { coreErrorMessages } from '@island.is/application/core'
 import { ApplicationTypes } from '@island.is/application/types'
 import { externalData } from '@island.is/application/templates/aosh/machine-license-card-reissue'
 import type { Logger } from '@island.is/logging'
@@ -7,6 +8,7 @@ import {
   SeminarsClientService,
   WorkMachineLicenseDto,
 } from '@island.is/clients/seminars-ver'
+import { FetchError } from '@island.is/clients/middlewares'
 import { TemplateApiError } from '@island.is/nest/problem'
 import { TemplateApiModuleActionProps } from '../../../../types'
 import { BaseTemplateApiService } from '../../../base-template-api.service'
@@ -38,7 +40,7 @@ export class MachineLicenseCardReissueTemplateService extends BaseTemplateApiSer
       )
       throw new TemplateApiError(
         {
-          title: externalData.ver.errorTitle,
+          title: coreErrorMessages.defaultTemplateApiError,
           summary: externalData.ver.dataError,
         },
         500,
@@ -69,12 +71,21 @@ export class MachineLicenseCardReissueTemplateService extends BaseTemplateApiSer
       )
     } catch (error) {
       this.logger.error(
-        `[machine-license-card-reissue]: Error submitting card order for application ${application.id}`,
+        '[machine-license-card-reissue]: Error submitting card order',
         error,
       )
+      if (error instanceof FetchError && error.status === 400) {
+        throw new TemplateApiError(
+          {
+            title: coreErrorMessages.defaultTemplateApiError,
+            summary: externalData.ver.submitNotAccepted,
+          },
+          400,
+        )
+      }
       throw new TemplateApiError(
         {
-          title: externalData.ver.errorTitle,
+          title: coreErrorMessages.defaultTemplateApiError,
           summary: externalData.ver.submitError,
         },
         500,

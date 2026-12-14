@@ -10,7 +10,10 @@ import { Application, FormValue } from '@island.is/application/types'
 import { postalCodes } from '@island.is/shared/utils'
 import { cardDelivery } from '../../lib/messages'
 import { AddressDeliveryType } from '../../utils/constants'
-import { getLegalDomicileAddress } from '../../utils'
+import {
+  getLegalDomicileAddress,
+  hasDeliverableLegalDomicile,
+} from '../../utils'
 
 const isOtherAddress = (answers: FormValue) =>
   getValueViaPath<AddressDeliveryType>(answers, 'cardDelivery.type') ===
@@ -34,17 +37,23 @@ export const cardDeliverySection = buildSection({
             'cardDelivery.recipient',
           ],
           options: (application: Application) => {
-            const address = getLegalDomicileAddress(application.externalData)
+            const isDeliverable = hasDeliverableLegalDomicile(
+              application.externalData,
+            )
             return [
               {
                 value: AddressDeliveryType.CURRENT,
-                label: address
+                label: isDeliverable
                   ? {
                       ...cardDelivery.labels.currentAddress,
-                      values: { address },
+                      values: {
+                        address: getLegalDomicileAddress(
+                          application.externalData,
+                        ),
+                      },
                     }
                   : cardDelivery.labels.currentAddressNoAddress,
-                disabled: !address,
+                disabled: !isDeliverable,
               },
               {
                 value: AddressDeliveryType.OTHER,

@@ -94,6 +94,10 @@ const template: ApplicationTemplate<
             ],
           },
           lifecycle: pruneAfterDays(30),
+          onExit: LicensesApi.configure({
+            triggerEvent: DefaultEvents.SUBMIT,
+            shouldPersistToExternalData: false,
+          }),
           roles: [
             {
               id: Roles.APPLICANT,
