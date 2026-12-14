@@ -6,6 +6,7 @@ import {
 import { ApiPropertyOptional } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
 import {
+  IsArray,
   IsBoolean,
   IsDateString,
   IsInt,
@@ -17,6 +18,22 @@ import {
 import { LanguageType } from '../languageType.model'
 
 export class FieldSettings {
+  @IsOptional()
+  @IsBoolean()
+  @ApiPropertyOptional({ type: Boolean })
+  shouldPopulate?: boolean
+
+  @IsOptional()
+  @IsBoolean()
+  @ApiPropertyOptional({ type: Boolean })
+  isReadonly?: boolean
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @ApiPropertyOptional({ type: [String], nullable: true })
+  inputFieldIds?: string[] | null
+
   @IsOptional()
   @IsNumber()
   @ApiPropertyOptional({ type: Number })
@@ -73,9 +90,10 @@ export class FieldSettings {
   maxAmount?: number
 
   @IsOptional()
-  @IsBoolean()
-  @ApiPropertyOptional({ type: Boolean })
-  notIncludedInSumbox?: boolean
+  @IsArray()
+  @IsString({ each: true })
+  @ApiPropertyOptional({ type: [String], nullable: true })
+  fieldsToSum?: string[] | null
 
   @IsOptional()
   @IsNumber()
@@ -102,6 +120,21 @@ export class FieldSettings {
   @IsBoolean()
   @ApiPropertyOptional({ type: Boolean })
   isLarge?: boolean
+
+  @IsOptional()
+  @IsBoolean()
+  @ApiPropertyOptional({ type: Boolean, default: false })
+  isSingleColumn?: boolean
+
+  @IsOptional()
+  @IsBoolean()
+  @ApiPropertyOptional({ type: Boolean, default: false })
+  isCheckboxGroup?: boolean
+
+  @IsOptional()
+  @IsBoolean()
+  @ApiPropertyOptional({ type: Boolean, default: false })
+  requireAllCheckboxes?: boolean
 
   @IsOptional()
   @IsBoolean()
@@ -164,9 +197,10 @@ export class FieldSettings {
   familyType?: string
 
   @IsOptional()
-  @IsBoolean()
-  @ApiPropertyOptional({ type: Boolean })
-  hasDescription?: boolean
+  @ValidateNested()
+  @Type(() => LanguageType)
+  @ApiPropertyOptional({ type: LanguageType })
+  subLabel?: LanguageType
 
   @IsOptional()
   @IsBoolean()

@@ -1,3 +1,4 @@
+import { createEnhancedFetch } from '@island.is/clients/middlewares'
 import {
   ConfigType,
   IdsClientConfig,
@@ -8,13 +9,14 @@ import {
   CompanyApi,
   Configuration,
   CourseApi,
-  RegistrationApi,
   IndividualApi,
+  PaymentRecievedApi,
+  RegistrationApi,
   WorkMachineLicenseApi,
   WorkMachineLicenseOrderApplicationApi,
+  WorkMachineLicenseRenewalApplicationApi,
 } from '../../gen/fetch'
 import { SeminarsClientConfig } from './seminars.config'
-import { createEnhancedFetch } from '@island.is/clients/middlewares'
 
 const ConfigFactory = (
   xroadConfig: ConfigType<typeof XRoadConfig>,
@@ -57,6 +59,16 @@ export const exportedApis = [
   {
     api: WorkMachineLicenseApi,
     provide: WorkMachineLicenseApi,
+    acceptHeader: 'application/json',
+  },
+  {
+    api: PaymentRecievedApi,
+    provide: PaymentRecievedApi,
+    acceptHeader: 'application/json',
+  },
+  {
+    api: WorkMachineLicenseRenewalApplicationApi,
+    provide: WorkMachineLicenseRenewalApplicationApi,
     acceptHeader: 'application/json',
   },
   {

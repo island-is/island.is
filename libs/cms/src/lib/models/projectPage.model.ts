@@ -122,6 +122,9 @@ export class ProjectPage {
 
   @CacheField(() => AlertBanner, { nullable: true })
   alertBanner?: AlertBanner
+
+  @Field({ nullable: true })
+  trackingDomain?: string
 }
 
 const PROJECT_SUBPAGE_CONTENT_TYPE_IDS: string[] = [
@@ -243,6 +246,7 @@ const processSidebarLinks = (projectPage: IProjectPage) => {
 export const mapProjectPage = (
   projectPage: IProjectPage,
   projectSubpages: IProjectSubpage[] = [],
+  parentSubpageSlug: string | null = null,
 ): ProjectPage => {
   const { sys, fields } = projectPage
 
@@ -258,7 +262,7 @@ export const mapProjectPage = (
       )
       .filter((link) => Boolean(link.primaryLink)),
     secondarySidebar: fields.secondarySidebar
-      ? mapLinkGroup(fields.secondarySidebar)
+      ? mapLinkGroup({ ...fields.secondarySidebar, pageAbove: projectPage })
       : null,
     sidebarCards: (fields.sidebarCards ?? [])
       .filter((card) => card.fields)
@@ -279,7 +283,7 @@ export const mapProjectPage = (
       .map(mapGenericTag),
     projectSubpages: projectSubpages
       .filter((p) => p.fields?.title)
-      .map(mapProjectSubpage),
+      .map((p) => mapProjectSubpage(p, parentSubpageSlug)),
     featuredImage: fields.featuredImage ? mapImage(fields.featuredImage) : null,
     defaultHeaderImage: fields.defaultHeaderImage
       ? mapImage(fields.defaultHeaderImage)
@@ -297,5 +301,6 @@ export const mapProjectPage = (
     alertBanner: fields.alertBanner
       ? mapAlertBanner(fields.alertBanner)
       : undefined,
+    trackingDomain: fields.trackingDomain ?? '',
   }
 }

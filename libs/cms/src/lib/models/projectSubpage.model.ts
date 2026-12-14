@@ -22,6 +22,9 @@ export class ProjectSubpage {
   @Field()
   slug!: string
 
+  @Field(() => String, { nullable: true })
+  projectSlug?: string
+
   @Field({ nullable: true })
   contentLastReviewed?: string
 
@@ -42,16 +45,22 @@ export class ProjectSubpage {
 
   @CacheField(() => [SliceUnion], { nullable: true })
   bottomSlices?: Array<typeof SliceUnion | null> | null
+
+  // Set when the subpage is a chapter of a published parent subpage,
+  // the subpage is then only served under that parent subpage
+  @Field(() => String, { nullable: true })
+  parentSubpageSlug?: string | null
 }
 
-export const mapProjectSubpage = ({
-  sys,
-  fields,
-}: IProjectSubpage): ProjectSubpage => ({
+export const mapProjectSubpage = (
+  { sys, fields }: IProjectSubpage,
+  parentSubpageSlug: string | null = null,
+): ProjectSubpage => ({
   id: sys.id,
   title: fields.title ?? '',
   shortTitle: fields.shortTitle || fields.title,
   slug: (fields.slug ?? '').trim(),
+  projectSlug: fields.projectPage?.fields?.slug?.trim(),
   contentLastReviewed: fields.contentLastReviewed,
   showDateOfTheMostRecentReview: fields.showDateOfTheLastReview,
   content: fields.content
@@ -63,4 +72,5 @@ export const mapProjectSubpage = ({
   bottomSlices: (fields.bottomSlices ?? [])
     .map(safelyMapSliceUnion)
     .filter(Boolean),
+  parentSubpageSlug,
 })

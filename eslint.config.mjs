@@ -145,34 +145,6 @@ export default [
               ],
             },
             {
-              sourceTag: 'scope:judicial-system-api',
-              onlyDependOnLibsWithTags: [
-                'lib:judicial-system-api',
-                'lib:judicial-system',
-                'lib:nest',
-                'lib:node',
-                'lib:js',
-                'lib:client',
-                'lib:auth-api',
-              ],
-            },
-            {
-              sourceTag: 'scope:judicial-system-web',
-              onlyDependOnLibsWithTags: [
-                'lib:judicial-system-web',
-                'lib:judicial-system',
-                'lib:react-next',
-                'lib:react',
-                'lib:dom',
-                'lib:node',
-                'lib:js',
-              ],
-            },
-            {
-              sourceTag: 'scope:judicial-system',
-              onlyDependOnLibsWithTags: ['lib:judicial-system', 'lib:js'],
-            },
-            {
               sourceTag: 'scope:form-system-api',
               onlyDependOnLibsWithTags: [
                 'lib:api',

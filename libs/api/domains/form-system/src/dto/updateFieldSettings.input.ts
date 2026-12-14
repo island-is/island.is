@@ -4,6 +4,12 @@ import { ListItemInput } from './listItem.input'
 
 @InputType('FormSystemUpdateFieldSettingsInput')
 export class UpdateFieldSettingsInput {
+  @Field(() => Boolean, { nullable: true })
+  isReadonly?: boolean
+
+  @Field(() => [String], { nullable: true })
+  inputFieldIds?: string[] | null
+
   @Field(() => Int, { nullable: true })
   minValue?: number
 
@@ -34,8 +40,8 @@ export class UpdateFieldSettingsInput {
   @Field(() => Int, { nullable: true })
   maxAmount?: number
 
-  @Field(() => Boolean, { nullable: true })
-  notIncludedInSumbox?: boolean
+  @Field(() => [String], { nullable: true })
+  fieldsToSum?: string[] | null
 
   @Field(() => Int, { nullable: true })
   year?: number
@@ -77,6 +83,15 @@ export class UpdateFieldSettingsInput {
   isLarge?: boolean
 
   @Field(() => Boolean, { nullable: true })
+  isSingleColumn?: boolean
+
+  @Field(() => Boolean, { nullable: true })
+  isCheckboxGroup?: boolean
+
+  @Field(() => Boolean, { nullable: true })
+  requireAllCheckboxes?: boolean
+
+  @Field(() => Boolean, { nullable: true })
   zendeskIsCustomField?: boolean
 
   @Field(() => String, { nullable: true })
@@ -91,8 +106,8 @@ export class UpdateFieldSettingsInput {
   @Field(() => String, { nullable: true })
   familyType?: string
 
-  @Field(() => Boolean, { nullable: true })
-  hasDescription?: boolean
+  @Field(() => LanguageTypeInput, { nullable: true })
+  subLabel?: LanguageTypeInput
 
   @Field(() => Boolean, { nullable: true })
   isAddressRequired?: boolean

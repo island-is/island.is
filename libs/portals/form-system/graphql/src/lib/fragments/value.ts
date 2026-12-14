@@ -52,6 +52,17 @@ export const ValueDtoFragment = gql`
   fragment ValueDto on FormSystemValueDto {
     id
     order
+    displayMetadata {
+      label {
+        ...LanguageFields
+      }
+      subLabel {
+        ...LanguageFields
+      }
+      tooltip {
+        ...LanguageFields
+      }
+    }
     json {
       ...Value
     }

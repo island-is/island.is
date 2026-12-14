@@ -136,6 +136,7 @@ export class PassportMapper implements GenericLicenseMapper {
     const isExpired = document.expiryStatus?.toLowerCase() === 'expired'
     const isLost = document.expiryStatus?.toLowerCase() === 'lost'
     const isExpiring = document.expiresWithinNoticeTime
+    const isRenewable = document.expiresWithinRenewalTime
     const isInvalid = document.status
       ? document.status.toLowerCase() === 'invalid'
       : undefined
@@ -254,7 +255,7 @@ export class PassportMapper implements GenericLicenseMapper {
         value: formatMessage(m.lostPassportUrl),
         type: GenericUserLicenseMetaLinksType.External,
       },
-      isExpired || isExpiring || isLost
+      isExpired || isRenewable || isLost
         ? {
             label: formatMessage(m.renewLicense, {
               arg: formatMessage(m.passport).toLowerCase(),

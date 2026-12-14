@@ -11,6 +11,7 @@ import pick from 'lodash/pick'
 import zipObject from 'lodash/zipObject'
 import { ApplicantTypes } from '../../dataTypes/applicantTypes/applicantType.model'
 import {
+  applicantNameDefaults,
   ApplicantTypesEnum,
   FieldTypesEnum,
   SectionTypes,
@@ -23,6 +24,7 @@ import { FieldSettings } from '../../dataTypes/fieldSettings/fieldSettings.model
 import { FieldDto } from '../fields/models/dto/field.dto'
 import { DeleteFormApplicantTypeDto } from './models/dto/deleteFormApplicantType.dto'
 import { Sequelize } from 'sequelize-typescript'
+import { Transaction } from 'sequelize'
 import { User } from '@island.is/auth-nest-tools'
 import { AdminPortalScope } from '@island.is/auth/scopes'
 
@@ -121,6 +123,7 @@ export class FormApplicantTypesService {
       const newField = await this.fieldModel.create(
         {
           screenId: newScreen.id,
+          name: { ...applicantNameDefaults[applicantType.id] },
           fieldType: FieldTypesEnum.APPLICANT,
           fieldSettings: fieldSettings,
         } as Field,
@@ -198,8 +201,29 @@ export class FormApplicantTypesService {
 
     screenDto = this.mapToScreenDto(targetScreen, targetScreen.fields[0])
 
-    await this.screenModel.destroy({
-      where: { id: targetScreen.id },
+    await this.sequelize.transaction(async (transaction) => {
+      const lockedForm = await this.formModel.findByPk(form.id, {
+        transaction,
+        lock: Transaction.LOCK.UPDATE,
+      })
+      if (!lockedForm) {
+        throw new NotFoundException(`Form with id '${form.id}' not found`)
+      }
+      const removedType = deleteFormApplicantTypeDto.applicantTypeId
+      if (
+        lockedForm.dependencies?.some(
+          ({ parentProp }) => parentProp === removedType,
+        )
+      ) {
+        lockedForm.dependencies = lockedForm.dependencies.filter(
+          ({ parentProp }) => parentProp !== removedType,
+        )
+        await lockedForm.save({ fields: ['dependencies'], transaction })
+      }
+      await this.screenModel.destroy({
+        where: { id: targetScreen.id },
+        transaction,
+      })
     })
 
     return screenDto

@@ -1,9 +1,13 @@
 import { FormSystemField } from '@island.is/api/schema'
-import { FieldTypesEnum } from '@island.is/form-system/enums'
+import { FamilyTypes, FieldTypesEnum } from '@island.is/form-system/enums'
+import {
+  supportsMultisetPopulation,
+  supportsPopulation,
+} from '@island.is/form-system/shared'
 import { m } from '@island.is/form-system/ui'
 import {
-  Accordion,
   AccordionItem,
+  Box,
   Bullet,
   BulletList,
   Checkbox,
@@ -12,6 +16,7 @@ import {
   Input,
   Option,
   GridRow as Row,
+  RadioButton,
   Select,
   Stack,
   Text,
@@ -23,6 +28,9 @@ import { useIntl } from 'react-intl'
 import { SingleValue } from 'react-select'
 import { ControlContext } from '../../../../../context/ControlContext'
 import { NavbarSelectStatus } from '../../../../../lib/utils/interfaces'
+import { FieldTextInput } from './FieldTextInput'
+import { SettingsAccordion } from '../../SettingsAccordion'
+import { CheckboxModeSettings } from './FieldSettings/components/CheckboxSettings'
 
 export const BaseInput = () => {
   const {
@@ -37,6 +45,9 @@ export const BaseInput = () => {
   } = useContext(ControlContext)
   const { activeItem, form, isReadOnly } = control
   const currentItem = activeItem.data as FormSystemField
+  const isChildFamilyField =
+    currentItem.fieldType === FieldTypesEnum.FAMILY &&
+    currentItem.fieldSettings?.familyType === FamilyTypes.CHILD
   const defaultValue = fieldTypes?.find(
     (fieldType) => fieldType?.id === currentItem.fieldType,
   )
@@ -46,6 +57,13 @@ export const BaseInput = () => {
   const { formatMessage } = useIntl()
   const screen = control.form.screens?.find(
     (s) => s && s.id === currentItem.screenId,
+  )
+  const populationBlocksMultiset = Boolean(
+    form.submissionServiceUrl !== 'zendesk' &&
+      supportsPopulation(currentItem) &&
+      !supportsMultisetPopulation(currentItem) &&
+      currentItem.fieldSettings?.shouldPopulate &&
+      !currentItem.isPartOfMultiset,
   )
 
   const hasAssetLookupPermission = fieldTypes?.some(
@@ -87,42 +105,6 @@ export const BaseInput = () => {
         a.label.localeCompare(b.label, 'is', { sensitivity: 'base' }),
       ) ?? []
 
-  const renderDescription = () => {
-    if (currentItem.fieldType === FieldTypesEnum.MESSAGE) {
-      return true
-    }
-    if (
-      currentItem.fieldType === FieldTypesEnum.TEXTBOX &&
-      currentItem.fieldSettings?.hasDescription
-    ) {
-      return true
-    }
-    return false
-  }
-
-  const listItemIds =
-    currentItem.list
-      ?.map((item) => item?.id)
-      .filter((id): id is string => Boolean(id)) ?? []
-
-  const isDependencyParent = (form.dependencies ?? []).some((dep) => {
-    const parent = dep?.parentProp
-    if (!parent) return false
-
-    if (currentItem.fieldType === FieldTypesEnum.CHECKBOX) {
-      return parent === currentItem.id
-    }
-
-    if (
-      currentItem.fieldType === FieldTypesEnum.RADIO_BUTTONS ||
-      currentItem.fieldType === FieldTypesEnum.DROPDOWN_LIST
-    ) {
-      return listItemIds.includes(parent)
-    }
-
-    return false
-  })
-
   return (
     <Stack space={2}>
       <Row>
@@ -136,7 +118,10 @@ export const BaseInput = () => {
             isSearchable
             value={defaultOption}
             isDisabled={
-              selectStatus === NavbarSelectStatus.NORMAL || isReadOnly
+              selectStatus === NavbarSelectStatus.NORMAL ||
+              selectStatus === NavbarSelectStatus.SUM_FIELDS ||
+              selectStatus === NavbarSelectStatus.REQUEST_FIELDS ||
+              isReadOnly
             }
             onChange={(e: SingleValue<Option<string>>) => {
               controlDispatch({
@@ -211,88 +196,55 @@ export const BaseInput = () => {
           />
         </Column>
       </Row>
-      {/* Description  */}
-      {renderDescription() && (
-        <>
-          <Row>
-            <Column span="10/10">
-              <Input
-                label={formatMessage(m.description)}
-                name="description"
-                value={currentItem?.description?.is ?? ''}
-                textarea
-                backgroundColor="blue"
-                readOnly={isReadOnly}
-                onFocus={(e) => setFocus(e.target.value)}
-                onBlur={(e) => e.target.value !== focus && updateActiveItem()}
-                onChange={(e) =>
-                  controlDispatch({
-                    type: 'CHANGE_DESCRIPTION',
-                    payload: {
-                      lang: 'is',
-                      newValue: e.target.value,
-                    },
-                  })
-                }
-              />
-            </Column>
-          </Row>
-          <Row>
-            <Column span="10/10">
-              <Input
-                label={formatMessage(m.descriptionEnglish)}
-                name="description"
-                value={currentItem?.description?.en ?? ''}
-                textarea
-                backgroundColor="blue"
-                readOnly={isReadOnly}
-                onFocus={async (e) => {
-                  if (
-                    !currentItem?.description?.en &&
-                    currentItem?.description?.is !== ''
-                  ) {
-                    const translation = await getTranslation(
-                      currentItem?.description?.is ?? '',
-                    )
-                    controlDispatch({
-                      type: 'CHANGE_DESCRIPTION',
-                      payload: {
-                        lang: 'en',
-                        newValue: translation.translation,
-                      },
-                    })
-                  }
-                  setFocus(e.target.value)
-                }}
-                onBlur={(e) => e.target.value !== focus && updateActiveItem()}
-                onChange={(e) =>
-                  controlDispatch({
-                    type: 'CHANGE_DESCRIPTION',
-                    payload: {
-                      lang: 'en',
-                      newValue: e.target.value,
-                    },
-                  })
-                }
-              />
-            </Column>
-          </Row>
-        </>
+      {currentItem.fieldType !== FieldTypesEnum.APPLICANT && (
+        <FieldTextInput
+          key={`${currentItem.id}-informationText`}
+          property="informationText"
+          label={formatMessage(m.informationText)}
+          englishLabel={formatMessage(m.informationTextEnglish)}
+          withToggle={currentItem.fieldType !== FieldTypesEnum.MESSAGE}
+        />
       )}
+      {currentItem.fieldType === FieldTypesEnum.CHECKBOX &&
+        !currentItem.fieldSettings?.shouldPopulate && <CheckboxModeSettings />}
+      {!currentItem.fieldSettings?.isCheckboxGroup &&
+        !currentItem.fieldSettings?.shouldPopulate && (
+          <FieldTextInput
+            key={`${currentItem.id}-tooltip`}
+            property="tooltip"
+            label={formatMessage(m.tooltip)}
+            englishLabel={formatMessage(m.tooltipEnglish)}
+            withToggle
+          />
+        )}
+      {currentItem.fieldType === FieldTypesEnum.CHECKBOX &&
+        !currentItem.fieldSettings?.isCheckboxGroup &&
+        !currentItem.fieldSettings?.shouldPopulate && (
+          <FieldTextInput
+            key={`${currentItem.id}-subLabel`}
+            property="subLabel"
+            label={formatMessage(m.subLabel)}
+            englishLabel={formatMessage(m.subLabelEnglish)}
+            withToggle
+          />
+        )}
       {/* Required checkbox */}
       {screen?.isMulti &&
         currentItem.fieldType !== FieldTypesEnum.FILE &&
-        currentItem.fieldType !== FieldTypesEnum.PAYMENT_QUANTITY && (
+        currentItem.fieldType !== FieldTypesEnum.PAYMENT_QUANTITY &&
+        !(
+          currentItem.fieldType === FieldTypesEnum.FAMILY &&
+          currentItem.fieldSettings?.familyType === FamilyTypes.CHILD
+        ) && (
           <Row>
             <Column span="5/10">
               <Checkbox
                 label={formatMessage(m.isPartOfMulti)}
                 checked={currentItem.isPartOfMultiset ?? false}
-                disabled={isReadOnly || isDependencyParent}
-                tooltip={
-                  isDependencyParent
-                    ? 'Þetta stýrir tengingum og getur því ekki verið hluti af fjölmengi'
-                    : undefined
+                disabled={
+                  isReadOnly ||
+                  populationBlocksMultiset ||
+                  Boolean(currentItem.fieldSettings?.isCheckboxGroup)
                 }
                 onChange={() =>
                   controlDispatch({
@@ -303,39 +255,28 @@ export const BaseInput = () => {
                   })
                 }
               />
+              {populationBlocksMultiset && (
+                <Text variant="small" marginTop={1}>
+                  Ekki er hægt að nota Populate fyrir reiti í fjölmengi. Slökktu
+                  á Populate til að virkja þennan valkost.
+                </Text>
+              )}
+              {currentItem.fieldSettings?.isCheckboxGroup && (
+                <Text variant="small" marginTop={1}>
+                  Listi af hakboxum er ekki hluti af fjölmengi.
+                </Text>
+              )}
             </Column>
           </Row>
         )}
-      {currentItem.fieldType === FieldTypesEnum.ISK_NUMBERBOX && (
-        <Row>
-          <Column span="10/10">
-            <Checkbox
-              label="Ekki taka með í samtölu"
-              checked={currentItem.fieldSettings?.notIncludedInSumbox ?? false}
-              disabled={isReadOnly}
-              onChange={(e) =>
-                controlDispatch({
-                  type: 'SET_FIELD_SETTINGS',
-                  payload: {
-                    property: 'notIncludedInSumbox',
-                    value: e.target.checked,
-                    update: updateActiveItem,
-                  },
-                })
-              }
-            />
-          </Column>
-        </Row>
-      )}
       {currentItem.fieldType === FieldTypesEnum.BANK_ACCOUNT && (
         <Row>
           <Column span="10/10">
-            <Text marginBottom={2}>
-              ATH. Bankareikningsnúmer getur aðeins verið sótt af Mínum síðum
-              innskráðs einstaklings.
-            </Text>
             <Checkbox
+              large
               label="Sækja bankareikning af Mínum síðum"
+              subLabel="ATH. Bankareikningsnúmer getur aðeins verið sótt af Mínum síðum
+              innskráðs einstaklings."
               checked={
                 currentItem.fieldSettings?.fetchBankAccountFromMyPages ?? true
               }
@@ -354,17 +295,98 @@ export const BaseInput = () => {
           </Column>
         </Row>
       )}
-      {currentItem.fieldType !== FieldTypesEnum.ISK_SUMBOX && (
+      {currentItem.fieldType !== FieldTypesEnum.ISK_SUMBOX &&
+        !(
+          currentItem.fieldType === FieldTypesEnum.FAMILY &&
+          !currentItem.isRequired &&
+          (currentItem.fieldSettings?.familyType ===
+            FamilyTypes.APPLICANT_INFO ||
+            currentItem.fieldSettings?.familyType === FamilyTypes.SPOUSE)
+        ) && (
+          <Row>
+            <Column span={isChildFamilyField ? '10/10' : '5/10'}>
+              <Checkbox
+                label={
+                  isChildFamilyField
+                    ? 'Krafist (Merkir að a.m.k. eitt barn þarf að vera valið)'
+                    : formatMessage(m.required)
+                }
+                checked={currentItem.isRequired ?? false}
+                disabled={isReadOnly}
+                onChange={() =>
+                  controlDispatch({
+                    type: 'CHANGE_IS_REQUIRED',
+                    payload: {
+                      update: updateActiveItem,
+                    },
+                  })
+                }
+              />
+            </Column>
+          </Row>
+        )}
+      {currentItem.fieldType === FieldTypesEnum.CHECKBOX &&
+        currentItem.isRequired &&
+        (currentItem.fieldSettings?.isCheckboxGroup ||
+          currentItem.fieldSettings?.shouldPopulate) && (
+          <Row>
+            <Column span="10/10">
+              <Box paddingLeft={3}>
+                <Stack space={2}>
+                  <RadioButton
+                    id={`checkbox-required-${currentItem.id}-any`}
+                    name={`checkbox-required-${currentItem.id}`}
+                    label={formatMessage(m.checkboxRequireAtLeastOne)}
+                    checked={!currentItem.fieldSettings?.requireAllCheckboxes}
+                    disabled={isReadOnly}
+                    onChange={() =>
+                      controlDispatch({
+                        type: 'SET_FIELD_SETTINGS',
+                        payload: {
+                          property: 'requireAllCheckboxes',
+                          value: false,
+                          update: updateActiveItem,
+                        },
+                      })
+                    }
+                  />
+                  <RadioButton
+                    id={`checkbox-required-${currentItem.id}-all`}
+                    name={`checkbox-required-${currentItem.id}`}
+                    label={formatMessage(m.checkboxRequireAll)}
+                    checked={
+                      currentItem.fieldSettings?.requireAllCheckboxes ?? false
+                    }
+                    disabled={isReadOnly}
+                    onChange={() =>
+                      controlDispatch({
+                        type: 'SET_FIELD_SETTINGS',
+                        payload: {
+                          property: 'requireAllCheckboxes',
+                          value: true,
+                          update: updateActiveItem,
+                        },
+                      })
+                    }
+                  />
+                </Stack>
+              </Box>
+            </Column>
+          </Row>
+        )}
+      {currentItem.fieldType === FieldTypesEnum.CHECKBOX && (
         <Row>
           <Column span="5/10">
             <Checkbox
-              label={formatMessage(m.required)}
-              checked={currentItem.isRequired ?? false}
+              checked={currentItem.fieldSettings?.isLarge ?? false}
+              label={formatMessage(m.largeCheckbox)}
               disabled={isReadOnly}
-              onChange={() =>
+              onChange={(event) =>
                 controlDispatch({
-                  type: 'CHANGE_IS_REQUIRED',
+                  type: 'SET_FIELD_SETTINGS',
                   payload: {
+                    property: 'isLarge',
+                    value: event.target.checked,
                     update: updateActiveItem,
                   },
                 })
@@ -375,7 +397,7 @@ export const BaseInput = () => {
       )}
       {currentItem.fieldType === FieldTypesEnum.DATE_PICKER && (
         <Stack space={2}>
-          <Accordion dividerOnBottom={false}>
+          <SettingsAccordion singleExpand>
             <AccordionItem
               key={currentItem.id}
               id={`date-settings-${currentItem.id}`}
@@ -429,7 +451,7 @@ export const BaseInput = () => {
                 </Column>
               </Row>
             </AccordionItem>
-          </Accordion>
+          </SettingsAccordion>
           <Row>
             {(['minDate', 'maxDate'] as const).map((property) => (
               <Column key={property} span={['10/10', '5/10']}>

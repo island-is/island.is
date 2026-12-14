@@ -8,6 +8,10 @@ export const GET_APPLICATION_JSON_SAMPLE = gql`
         id
         organizationNationalId
         slug
+        formName {
+          is
+          en
+        }
         isTest
         status
         submittedAt
@@ -31,6 +35,20 @@ export const GET_APPLICATION_JSON_SAMPLE = gql`
           }
           values {
             order
+            displayMetadata {
+              label {
+                is
+                en
+              }
+              tooltip {
+                is
+                en
+              }
+              subLabel {
+                is
+                en
+              }
+            }
             json {
               ...Value
             }

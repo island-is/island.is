@@ -4,6 +4,9 @@ import { ListItemFragment } from './listItem'
 
 export const FieldSettingsFragment = gql`
   fragment FieldSettings on FormSystemFieldSettings {
+    shouldPopulate
+    isReadonly
+    inputFieldIds
     minValue
     maxValue
     isDecimal
@@ -15,7 +18,7 @@ export const FieldSettingsFragment = gql`
     maxDateDaysFromToday
     minAmount
     maxAmount
-    notIncludedInSumbox
+    fieldsToSum
     year
     hasLink
     url
@@ -33,12 +36,17 @@ export const FieldSettingsFragment = gql`
     maxFiles
     timeInterval
     isLarge
+    isSingleColumn
+    isCheckboxGroup
+    requireAllCheckboxes
     zendeskIsCustomField
     zendeskCustomFieldId
     applicantType
     assetType
     familyType
-    hasDescription
+    subLabel {
+      ...LanguageFields
+    }
     isAddressRequired
     isPhoneRequired
     isEmailRequired

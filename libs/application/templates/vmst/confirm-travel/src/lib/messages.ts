@@ -156,6 +156,19 @@ export const errorMessages = defineMessages({
       'Villa við að skila inn umsókn. Reyndu aftur eða hafðu samband við Ísland.is',
     description: 'Error message when submit fails',
   },
+  overlappingPeriodTitle: {
+    id: 'vmst.ct.application:errorMessages.overlappingPeriodTitle',
+    defaultMessage: 'Tímabil skarast',
+    description:
+      'Error title when VMST rejects the travel period because it overlaps another registered period',
+  },
+  overlappingPeriodSummary: {
+    id: 'vmst.ct.application:errorMessages.overlappingPeriodSummary',
+    defaultMessage:
+      'Hafðu samband við Vinnumálastofnun til að fá nánari upplýsingar.',
+    description:
+      'Error summary when VMST rejects the travel period because it overlaps another registered period',
+  },
   dateMustBeGreater: {
     id: 'vmst.ct.application:errorMessages.dateMustBeGreater',
     defaultMessage:

@@ -4,6 +4,7 @@ import type {
   FormSystemValidationError,
   FormSystemSection,
   FormSystemLanguageType,
+  FormSystemPopulationOption,
 } from '@island.is/api/schema'
 
 export interface ApplicationState {
@@ -26,7 +27,14 @@ export interface ApplicationState {
   screenError?: FormSystemValidationError
   isValid?: boolean
   submitted?: boolean
+  pendingUploads?: number
+  loadingFieldIds?: string[]
+  populatedOptions?: Record<string, FormSystemPopulationOption[]>
+  isNavigating?: boolean
 }
+
+// False means a guarded action was rejected before dispatch.
+export type ApplicationDispatch = (action: Action) => boolean | void
 
 export interface Action {
   type: string

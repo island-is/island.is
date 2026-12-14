@@ -27,11 +27,18 @@ const FORM_TABS: FormTabType[] = [
 
 export const FormHeader = () => {
   const { formatMessage } = useIntl()
-  const { control, controlDispatch, setInSettings, inSettings, selectStatus } =
-    useContext(ControlContext)
+  const {
+    control,
+    controlDispatch,
+    setInSettings,
+    inSettings,
+    selectStatus,
+    applicantDependencyParent,
+  } = useContext(ControlContext)
   const { sections } = control.form
 
-  const tabsLocked = selectStatus !== NavbarSelectStatus.OFF
+  const tabsLocked =
+    !!applicantDependencyParent || selectStatus !== NavbarSelectStatus.OFF
 
   const onTabChange = (tabId: string) => {
     if (tabsLocked) return

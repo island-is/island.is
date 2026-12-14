@@ -37,6 +37,7 @@ import {
 } from '@island.is/web/graphql/schema'
 import { linkResolver, useNamespace } from '@island.is/web/hooks'
 import useContentfulId from '@island.is/web/hooks/useContentfulId'
+import type { LinkType } from '@island.is/web/hooks/useLinkResolver'
 import useLocalLinkTypeResolver from '@island.is/web/hooks/useLocalLinkTypeResolver'
 import { useI18n } from '@island.is/web/i18n'
 import { useDateUtils } from '@island.is/web/i18n/useDateUtils'
@@ -45,7 +46,10 @@ import {
   GET_PROJECT_PAGE_QUERY,
   GET_PROJECT_PARENT_SUBPAGE_QUERY,
 } from '@island.is/web/screens/queries/Project'
-import { CustomNextError } from '@island.is/web/units/errors'
+import {
+  CustomNextError,
+  CustomNextRedirect,
+} from '@island.is/web/units/errors'
 import { webRichText } from '@island.is/web/utils/richText'
 
 import { Screen } from '../../types'
@@ -68,6 +72,7 @@ export interface PageProps {
   locale: Locale
   backLink?: { url: string; text: string }
   customContentfulIds?: (string | undefined)[]
+  customLinkType?: LinkType
   customBreadcrumbItems?: BreadCrumbItem[]
   customContent?: React.ReactNode
   parentSubpage?: ProjectParentSubpage | null
@@ -83,6 +88,7 @@ const ProjectPage: Screen<PageProps> = ({
   locale,
   backLink,
   customContentfulIds,
+  customLinkType,
   customBreadcrumbItems,
   customContent,
   parentSubpage,
@@ -111,7 +117,7 @@ const ProjectPage: Screen<PageProps> = ({
 
   useContentfulId(...contentfulIds)
   useLocalLinkTypeResolver(
-    parentSubpage ? 'projectparentsubpagechild' : undefined,
+    customLinkType ?? (parentSubpage ? 'projectparentsubpagechild' : undefined),
   )
 
   // Only link events to the project event routes when they can resolve an organization
@@ -525,8 +531,34 @@ ProjectPage.getProps = async ({ apolloClient, locale, query }) => {
   let chapterSlug: string | undefined = undefined
 
   const subpage = getProjectPage.projectSubpages.find(
-    (x) => x.slug === query.subSlug,
+    (x) =>
+      x.slug === query.subSlug &&
+      // A chapter with the same slug as its parent subpage would otherwise
+      // hide the parent subpage, so the url is resolved as the parent subpage
+      x.parentSubpageSlug !== x.slug,
   )
+
+  // A chapter of a parent subpage is only served under the parent subpage
+  if (subpage?.parentSubpageSlug) {
+    const variables = [
+      query.slug as string,
+      subpage.parentSubpageSlug,
+      subpage.slug,
+    ]
+    // A generic list item on the chapter
+    if (query.childSlug) {
+      variables.push(query.childSlug as string)
+    }
+    throw new CustomNextRedirect(
+      linkResolver(
+        query.childSlug
+          ? 'projectparentsubpagechildlistitem'
+          : 'projectparentsubpagechild',
+        variables,
+        locale as Locale,
+      ).href,
+    )
+  }
 
   if (query.subSlug && !subpage) {
     // The slug might belong to a parent subpage that groups several subpages (chapters) together

@@ -1,6 +1,9 @@
 import {
   Body,
+  BadRequestException,
+  ForbiddenException,
   Get,
+  Headers,
   Param,
   Query,
   UseGuards,
@@ -8,8 +11,10 @@ import {
   Controller,
   HttpStatus,
   Post,
+  HttpCode,
 } from '@nestjs/common'
 import { ApiSecurity, ApiTags } from '@nestjs/swagger'
+import { isValid as isValidKennitala } from 'kennitala'
 
 import { notificationScopes } from '@island.is/auth/scopes'
 import { NotificationsService } from './notifications.service'
@@ -30,8 +35,23 @@ import {
   UnreadNotificationsCountDto,
   UnseenNotificationsCountDto,
   NotificationCategoriesDto,
+  FindActorCategoriesBulkDto,
+  ActorCategoriesBulkDto,
 } from './dto/notification.dto'
 import { Documentation } from '@island.is/nest/swagger'
+
+/**
+ * Actor categories are what the current user received as a delegate, so they
+ * are only available in the delegate's personal session. In a delegated
+ * session the current user is the principal, not the delegate.
+ */
+const assertPersonalSession = (user: User) => {
+  if (user.actor) {
+    throw new ForbiddenException(
+      'Actor categories are only available in a personal session',
+    )
+  }
+}
 
 @UseGuards(IdsUserGuard, ScopesGuard)
 @Scopes(...notificationScopes)
@@ -92,6 +112,59 @@ export class MeNotificationsController {
     @CurrentUser() user: User,
   ): Promise<NotificationCategoriesDto> {
     return this.notificationService.findCategories(user.nationalId)
+  }
+
+  @Get('/actor-categories')
+  @Documentation({
+    summary:
+      'Returns the distinct sender categories of notifications the current user has received as a delegate on behalf of the given principal',
+    response: { status: HttpStatus.OK, type: NotificationCategoriesDto },
+    request: {
+      header: {
+        'X-Param-From-National-Id': {
+          required: true,
+          description: 'National id of the user that granted the delegation',
+        },
+      },
+    },
+  })
+  findActorCategories(
+    @CurrentUser() user: User,
+    @Headers('X-Param-From-National-Id') fromNationalId: string,
+  ): Promise<NotificationCategoriesDto> {
+    assertPersonalSession(user)
+    if (!isValidKennitala(fromNationalId)) {
+      throw new BadRequestException('Invalid X-Param-From-National-Id header')
+    }
+
+    return this.notificationService.findActorCategories(
+      user.nationalId,
+      fromNationalId,
+    )
+  }
+
+  // POST so the national ids stay out of URLs and access logs
+  @Post('/actor-categories/bulk')
+  @HttpCode(HttpStatus.OK)
+  @Documentation({
+    summary:
+      'Returns the categories the current user has received as a delegate, for each of the given principals',
+    response: { status: HttpStatus.OK, type: ActorCategoriesBulkDto },
+  })
+  findActorCategoriesBulk(
+    @CurrentUser() user: User,
+    @Body() { fromNationalIds }: FindActorCategoriesBulkDto,
+  ): Promise<ActorCategoriesBulkDto> {
+    assertPersonalSession(user)
+    const invalid = fromNationalIds.find((id) => !isValidKennitala(id))
+    if (invalid !== undefined) {
+      throw new BadRequestException('Invalid national id in fromNationalIds')
+    }
+
+    return this.notificationService.findActorCategoriesBulk(
+      user.nationalId,
+      fromNationalIds,
+    )
   }
 
   @Get(':id')

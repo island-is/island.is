@@ -46,7 +46,6 @@ import {
 import {
   AppointmentsModule,
   useGetAppointmentsQuery,
-  validateAppointmentsInitialData,
 } from '@/components/home/appointments-module'
 import {
   NotificationsModule,
@@ -59,6 +58,7 @@ import { INCLUDED_LICENSE_TYPES } from '@/constants/wallet.constants'
 import { GenericLicenseType, useGetProfileQuery } from '@/graphql/types/schema'
 import { useAndroidNotificationPermission } from '@/hooks/use-android-notification-permission'
 import { useDeepLinkHandling } from '@/hooks/use-deep-link-handling'
+import { useHealthIntro } from '@/hooks/use-health-intro'
 import { useLocale } from '@/hooks/use-locale'
 import { useNotificationsStore } from '@/stores/notifications-store'
 import {
@@ -73,7 +73,7 @@ import { useIntl } from 'react-intl'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from 'styled-components/native'
 import { StackScreen } from '../../../../components/stack-screen'
-import { Button, red400, Typography } from '../../../../ui'
+import { Button, Typography } from '../../../../ui'
 
 interface ListItem {
   id: string
@@ -147,6 +147,7 @@ export default function HomeScreen() {
   )
 
   useDeepLinkHandling()
+  useHealthIntro()
 
   const applicationsRes = useListApplicationsQuery({
     skip: !applicationsWidgetEnabled,
@@ -240,11 +241,6 @@ export default function HomeScreen() {
             ? false
             : shouldShowInboxWidget,
         }),
-        ...(isAppointmentsEnabled !== null && {
-          appointmentsWidgetEnabled: isAppointmentsEnabled
-            ? validateAppointmentsInitialData({ ...appointmentsRes })
-            : false,
-        }),
         ...(isNotificationsWidgetEnabled !== null && {
           notificationsWidgetEnabled: isNotificationsWidgetEnabled
             ? validateNotificationsInitialData({ ...notificationsRes })
@@ -253,16 +249,14 @@ export default function HomeScreen() {
       })
 
       // Don't set initialized state if any of the queries are still loading
-      // or the appointments feature flag has not resolved yet
+      // or the widget feature flags have not resolved yet
       if (
         licensesRes.loading ||
         applicationsRes.loading ||
         inboxRes.loading ||
         airDiscountRes.loading ||
         vehiclesRes.loading ||
-        appointmentsRes.loading ||
         notificationsRes.loading ||
-        isAppointmentsEnabled === null ||
         isNotificationsWidgetEnabled === null ||
         isInboxWidgetDisabled === null
       ) {
@@ -277,7 +271,6 @@ export default function HomeScreen() {
     inboxRes.loading,
     airDiscountRes.loading,
     vehiclesRes.loading,
-    appointmentsRes.loading,
     notificationsRes.loading,
     widgetsInitialised,
     inboxRes,
@@ -285,9 +278,7 @@ export default function HomeScreen() {
     applicationsRes,
     vehiclesRes,
     airDiscountRes,
-    appointmentsRes,
     notificationsRes,
-    isAppointmentsEnabled,
     isNotificationsWidgetEnabled,
     isInboxWidgetDisabled,
   ])
@@ -493,7 +484,7 @@ export default function HomeScreen() {
                         position: 'absolute',
                         right: Platform.select({ ios: -4, android: 0 }),
                         top: Platform.select({ ios: -4, android: 0 }),
-                        backgroundColor: red400,
+                        backgroundColor: theme.tokens.feedback.error.foreground,
                         borderRadius: 8,
                         paddingVertical: 2,
                         paddingHorizontal: 4,
@@ -519,12 +510,14 @@ export default function HomeScreen() {
         style={{
           flex: 1,
           backgroundColor:
-            Platform.OS === 'ios' ? theme.color.blue100 : undefined,
+            Platform.OS === 'ios'
+              ? theme.tokens.background.brandMinimal
+              : undefined,
         }}
         contentContainerStyle={{
           paddingBottom: insets.bottom + (Platform.OS === 'android' ? 0 : 30),
           backgroundColor:
-            Platform.OS === 'ios' ? theme.color.white : undefined,
+            Platform.OS === 'ios' ? theme.tokens.background.invert : undefined,
           flexGrow: Platform.OS === 'ios' ? 1 : undefined,
         }}
         refreshControl={

@@ -27,6 +27,11 @@ export const m = defineMessages({
     id: 'sp.social-insurance-maintenance:payment-plan',
     defaultMessage: 'Greiðsluáætlun',
   },
+  paymentPlanInProgress: {
+    id: 'sp.social-insurance-maintenance:payment-plan-in-progress',
+    defaultMessage:
+      'Greiðsluáætlun 2027 er í vinnslu og verður aðgengileg undir lok desember.',
+  },
   incomePlan: {
     id: 'sp.social-insurance-maintenance:income-plan',
     defaultMessage: 'Tekjuáætlun',
@@ -170,8 +175,7 @@ export const m = defineMessages({
   },
   personalTaxCreditDescription: {
     id: 'sp.social-insurance-maintenance:personal-tax-credit-description',
-    defaultMessage:
-      'Persónuafsláttur er 72.492 kr. á mánuði á árinu 2026. Bankareikningurinn sem greitt er inn á má nálgast undir “Mínar upplýsingar”.',
+    defaultMessage: 'Persónuafsláttur er 72.492 kr. á mánuði á árinu 2026.',
   },
   registerPersonalTaxCredit: {
     id: 'sp.social-insurance-maintenance:register-personal-tax-credit',

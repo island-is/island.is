@@ -11,11 +11,12 @@ import {
   DirectorateOfImmigration,
   Disability,
   DistrictCommissionersLicenses,
-  DistrictCommissionersPCard,
+  DistrictCommissioners,
   DrivingLicense,
   DrivingLicenseBook,
   Education,
   EnergyFunds,
+  Estates,
   Farmers,
   Finance,
   Firearm,
@@ -48,6 +49,7 @@ import {
   RskCompanyInfo,
   RskProcuring,
   RskCarRentalRate,
+  RskKilometerFee,
   SeminarsVer,
   ShipRegistry,
   SignatureCollection,
@@ -196,6 +198,12 @@ export const serviceSetup = (services: {
         dev: 'https://identity-server.dev01.devland.is',
         staging: 'https://identity-server.staging01.devland.is',
         prod: 'https://innskra.island.is',
+      },
+      AUTH_REQUIRE_DPOP: 'false',
+      STEP_UP_ALLOW_FAKE_LOGIN: {
+        dev: 'true',
+        staging: 'false',
+        prod: 'false',
       },
       MUNICIPALITIES_FINANCIAL_AID_BACKEND_URL: {
         dev: 'http://financial-aid-backend',
@@ -532,8 +540,6 @@ export const serviceSetup = (services: {
         '/k8s/api/LANDSPITALI_PAYMENT_ORGANISATION_ID',
       VERDICTS_SUPREME_COURT_BEARER_TOKEN:
         '/k8s/api/VERDICTS_SUPREME_COURT_BEARER_TOKEN',
-      VERDICTS_LANDSRETTUR_APPEALS_URL:
-        '/k8s/api/VERDICTS_LANDSRETTUR_APPEALS_URL',
       FINANCIAL_MANAGEMENT_AUTHORITY_BASE_PATH:
         '/k8s/api/FINANCIAL_MANAGEMENT_AUTHORITY_BASE_PATH',
       FINANCIAL_MANAGEMENT_AUTHORITY_CLIENT_ID:
@@ -578,8 +584,9 @@ export const serviceSetup = (services: {
       DrivingLicense,
       Payment,
       NVSPermits,
-      DistrictCommissionersPCard,
+      DistrictCommissioners,
       DistrictCommissionersLicenses,
+      Estates,
       Farmers,
       Finance,
       FireCompensation,
@@ -605,6 +612,7 @@ export const serviceSetup = (services: {
       IcelandicGovernmentInstitutionVacancies,
       RskProcuring,
       RskCarRentalRate,
+      RskKilometerFee,
       NationalRegistryB2C,
       AircraftRegistry,
       HousingBenefitCalculator,
@@ -701,5 +709,6 @@ export const serviceSetup = (services: {
       'services-payments',
       'payments',
       'contentful-apps',
+      'cms-importer',
     )
 }

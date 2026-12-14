@@ -1,4 +1,8 @@
-import { ApplicantTypesEnum } from '@island.is/form-system/enums'
+import { FormSystemField } from '@island.is/api/schema'
+import {
+  ApplicantTypesEnum,
+  FieldTypesEnum,
+} from '@island.is/form-system/enums'
 
 export const applicantTypeGroups = {
   individual: [ApplicantTypesEnum.INDIVIDUAL],
@@ -19,3 +23,24 @@ export const applicantTypeGroups = {
     ApplicantTypesEnum.WARD_OF_LEGAL_GUARDIAN,
   ],
 }
+
+export const applicantLoginOptions = [
+  { id: 'individual', label: 'individual' },
+  { id: 'procuration', label: 'individualWithPowerOfAttorney' },
+  { id: 'individualDelegation', label: 'individualOnBehalfPerson' },
+  { id: 'legalEntityDelegation', label: 'individualOnBehalfLegalEntity' },
+  { id: 'legalGuardian', label: 'legalGuardian' },
+] as const
+
+export const getEnabledApplicantLoginOptions = (
+  fields?: ReadonlyArray<FormSystemField | null | undefined> | null,
+) =>
+  applicantLoginOptions.filter(({ id }) =>
+    fields?.some(
+      (field) =>
+        field?.fieldType === FieldTypesEnum.APPLICANT &&
+        applicantTypeGroups[id].some(
+          (type) => type === field.fieldSettings?.applicantType,
+        ),
+    ),
+  )

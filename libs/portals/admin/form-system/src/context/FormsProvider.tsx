@@ -1,12 +1,12 @@
 import { useLazyQuery } from '@apollo/client'
-import { FormSystemForm } from '@island.is/api/schema'
 import {
+  FormListItem,
   FormsLoaderResponse,
   GET_FORMS,
   GET_ORGANIZATION_ADMIN,
 } from '@island.is/form-system/graphql'
 import { Option } from '@island.is/island-ui/core'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FormsLocationState } from '../lib/utils/interfaces'
 import { FormsContext, IFormsContext } from './FormsContext'
 
@@ -30,7 +30,12 @@ export const FormsProvider = ({ children, formsLoader }: Props) => {
     fieldTypes,
     organizationDelegations,
   } = formsLoader
-  const [forms, setForms] = useState<FormSystemForm[]>(formsState)
+  const [forms, updateForms] = useState<FormListItem[]>(formsState)
+  const formsRevision = useRef(0)
+  const setForms = useCallback<IFormsContext['setForms']>((update) => {
+    formsRevision.current += 1
+    updateForms(update)
+  }, [])
   const [organizations, setOrganizations] = useState<Option<string>[]>(orgs)
   const [getFormsQuery] = useLazyQuery(GET_FORMS, { fetchPolicy: 'no-cache' })
   const [getAdminQuery] = useLazyQuery(GET_ORGANIZATION_ADMIN, {
@@ -50,6 +55,32 @@ export const FormsProvider = ({ children, formsLoader }: Props) => {
     organizationDelegations ?? [],
   )
   const organizationChangeRequest = useRef(0)
+  const getOrganizationGeneration = useCallback(
+    () => organizationChangeRequest.current,
+    [],
+  )
+
+  const refreshForms = useCallback<IFormsContext['refreshForms']>(
+    async (organizationGeneration) => {
+      while (organizationGeneration === organizationChangeRequest.current) {
+        const revision = formsRevision.current
+        const { data, error } = await getFormsQuery({
+          variables: { input: { nationalId: organizationNationalId } },
+        })
+        if (organizationGeneration !== organizationChangeRequest.current) return
+        if (revision !== formsRevision.current) continue
+        if (error) throw error
+        const refreshedForms = data?.formSystemForms?.forms
+        if (!refreshedForms) throw new Error('Missing forms list')
+        const forms = refreshedForms.filter(
+          (form): form is FormListItem => form !== null,
+        )
+        setForms(forms)
+        return forms
+      }
+    },
+    [getFormsQuery, organizationNationalId, setForms],
+  )
 
   const handleOrganizationChange = async (selected: { value: string }) => {
     const requestId = ++organizationChangeRequest.current
@@ -71,7 +102,11 @@ export const FormsProvider = ({ children, formsLoader }: Props) => {
       return
     }
     if (data?.formSystemForms?.forms) {
-      setForms(data.formSystemForms.forms)
+      setForms(
+        data.formSystemForms.forms.filter(
+          (form): form is FormListItem => form !== null,
+        ),
+      )
     }
 
     const { data: permissionsData } = await getAdminQuery({
@@ -121,6 +156,8 @@ export const FormsProvider = ({ children, formsLoader }: Props) => {
     () => ({
       forms,
       setForms,
+      getOrganizationGeneration,
+      refreshForms,
       organizations,
       setOrganizations,
       organizationId,
@@ -145,6 +182,9 @@ export const FormsProvider = ({ children, formsLoader }: Props) => {
     }),
     [
       forms,
+      setForms,
+      getOrganizationGeneration,
+      refreshForms,
       organizations,
       organizationId,
       organizationNationalId,

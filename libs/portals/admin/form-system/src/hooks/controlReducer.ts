@@ -1,5 +1,6 @@
 import { UniqueIdentifier } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
+import omit from 'lodash/omit'
 import {
   FormSystemDependency,
   FormSystemField,
@@ -12,7 +13,11 @@ import {
   FormSystemScreen,
   FormSystemSection,
 } from '@island.is/api/schema'
-import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/enums'
+import {
+  FamilyTypes,
+  FieldTypesEnum,
+  SectionTypes,
+} from '@island.is/form-system/enums'
 import {
   removeAllDependencies,
   removeParentDependency,
@@ -53,7 +58,14 @@ type FieldActions =
       type: 'ADD_FIELD'
       payload: { field: FormSystemField; skipActiveItem?: boolean }
     }
-  | { type: 'REMOVE_FIELD'; payload: { id: string; skipActiveItem?: boolean } }
+  | {
+      type: 'REMOVE_FIELD'
+      payload: {
+        id: string
+        skipActiveItem?: boolean
+        update?: (updatedActiveItem?: ActiveItem) => void
+      }
+    }
   | {
       type: 'CHANGE_FIELD_TYPE'
       payload: {
@@ -70,8 +82,13 @@ type FieldActions =
       }
     }
   | {
-      type: 'CHANGE_DESCRIPTION'
-      payload: { lang: 'en' | 'is'; newValue: string }
+      type: 'CHANGE_FIELD_TEXT'
+      payload: {
+        property: 'informationText' | 'tooltip' | 'subLabel'
+        fieldId?: string
+        lang: 'en' | 'is'
+        newValue: string
+      }
     }
   | {
       type: 'CHANGE_IS_REQUIRED'
@@ -219,6 +236,12 @@ type ChangeActions =
       }
     }
   | {
+      type: 'SET_SCREEN_INPUT_FIELD_IDS'
+      payload: {
+        value: string[]
+      }
+    }
+  | {
       type: 'CHANGE_CERTIFICATION'
       payload: {
         certificate: FormSystemFormCertificationTypeDto
@@ -229,7 +252,6 @@ type ChangeActions =
       type: 'CHANGE_SUBMISSION_URL'
       payload: {
         value: string
-        useValidate?: boolean
       }
     }
   | {
@@ -242,12 +264,6 @@ type ChangeActions =
     }
   | {
       type: 'CHANGE_ZENDESK_INTERNAL'
-      payload: {
-        value: boolean
-      }
-    }
-  | {
-      type: 'CHANGE_USE_VALIDATE'
       payload: {
         value: boolean
       }
@@ -282,9 +298,11 @@ type InputSettingsActions =
       payload: {
         property:
           | 'isLarge'
-          | 'hasDescription'
           | 'fetchBankAccountFromMyPages'
-          | 'notIncludedInSumbox'
+          | 'isSingleColumn'
+          | 'isCheckboxGroup'
+          | 'requireAllCheckboxes'
+          | 'isReadonly'
         value: boolean
         update: (updatedActiveItem?: ActiveItem) => void
       }
@@ -325,21 +343,27 @@ type InputSettingsActions =
       type: 'CHANGE_LIST_ITEM'
       payload:
         | {
-            property: 'label' | 'description'
+            property: 'label' | 'tooltip' | 'subLabel'
             lang: 'is' | 'en'
             value: string
             id: UniqueIdentifier
+            fieldId?: string
           }
         | {
             property: 'value'
             value: string
             id: UniqueIdentifier
+            fieldId?: string
           }
     }
   | { type: 'ADD_LIST_ITEM'; payload: { newListItem: FormSystemListItem } }
   | {
       type: 'SET_LIST_ITEMS'
       payload: { listItems: FormSystemListItem[] }
+    }
+  | {
+      type: 'CLEAR_FIELD_POPULATION'
+      payload: { update: (updatedActiveItem?: ActiveItem) => void }
     }
   | {
       type: 'SET_LIST_TYPE'
@@ -432,6 +456,29 @@ export interface ControlState {
   isReadOnly: boolean
 }
 
+const removeCurrencyFieldFromSums = (
+  fields: FormSystemForm['fields'],
+  fieldId: string,
+): NonNullable<FormSystemForm['fields']> | undefined =>
+  fields?.map((field) => {
+    if (
+      field?.fieldType !== FieldTypesEnum.ISK_SUMBOX ||
+      !field.fieldSettings?.fieldsToSum?.includes(fieldId)
+    ) {
+      return field
+    }
+
+    return {
+      ...field,
+      fieldSettings: {
+        ...field.fieldSettings,
+        fieldsToSum: field.fieldSettings.fieldsToSum.filter(
+          (id) => id !== fieldId,
+        ),
+      },
+    }
+  })
+
 export const controlReducer = (
   state: ControlState,
   action: ControlAction,
@@ -452,11 +499,18 @@ export const controlReducer = (
     }
     // Sections
     case 'ADD_SECTION': {
+      const updatedSections = [...(sections ?? [])]
+      const summaryIndex = updatedSections.findIndex(
+        (section) => section?.sectionType === SectionTypes.SUMMARY,
+      )
+      const insertionIndex =
+        summaryIndex === -1 ? updatedSections.length : summaryIndex
       const newSection = {
         ...action.payload.section,
-        displayOrder: sections?.length ?? 0,
+        displayOrder: insertionIndex,
         sectionType: SectionTypes.INPUT,
       }
+      updatedSections.splice(insertionIndex, 0, newSection)
       return {
         ...state,
         activeItem: {
@@ -465,7 +519,9 @@ export const controlReducer = (
         },
         form: {
           ...form,
-          sections: [...(sections || []), newSection],
+          sections: updatedSections.map((section, displayOrder) =>
+            section ? { ...section, displayOrder } : section,
+          ),
         },
       }
     }
@@ -581,6 +637,15 @@ export const controlReducer = (
       const removedField = state.form.fields?.find(
         (field) => field?.id === action.payload.id,
       )
+      if (removedField?.fieldType === FieldTypesEnum.ISK_NUMBERBOX) {
+        const fieldsBeforeCleanup = newFields
+        newFields = removeCurrencyFieldFromSums(newFields, removedField.id)
+        newFields?.forEach((field, index) => {
+          if (field && field !== fieldsBeforeCleanup?.[index]) {
+            action.payload.update?.({ type: 'Field', data: field })
+          }
+        })
+      }
       if (removedField?.fieldType === FieldTypesEnum.PAYMENT_QUANTITY) {
         newFields = newFields?.map((field) => {
           if (
@@ -599,11 +664,26 @@ export const controlReducer = (
         })
       }
       if (action.payload.skipActiveItem) {
+        const updatedActiveField =
+          activeItem.type === 'Field'
+            ? newFields?.find((field) => field?.id === activeItem.data?.id)
+            : undefined
         return {
           ...state,
+          activeItem: updatedActiveField
+            ? { ...activeItem, data: updatedActiveField }
+            : activeItem,
           form: {
             ...form,
             fields: newFields,
+            dependencies:
+              removedField?.fieldType === FieldTypesEnum.APPLICANT
+                ? form.dependencies?.filter(
+                    (dependency) =>
+                      dependency?.parentProp !==
+                      removedField.fieldSettings?.applicantType,
+                  )
+                : form.dependencies,
           },
         }
       }
@@ -640,8 +720,12 @@ export const controlReducer = (
         data: {
           ...currentData,
           fieldType: newValue,
+          isPartOfMultiset: false,
           fieldSettings: removeTypename(fieldSettings),
-          list: isListType ? currentData.list : [],
+          list:
+            isListType && currentData.fieldType !== FieldTypesEnum.CHECKBOX
+              ? currentData.list
+              : [],
         },
       }
       let newFields = fields?.map((field) =>
@@ -649,7 +733,7 @@ export const controlReducer = (
       )
 
       if (currentData.fieldType === FieldTypesEnum.PAYMENT_QUANTITY) {
-        newFields = form.fields?.map((field) => {
+        newFields = newFields?.map((field) => {
           if (
             field?.fieldType === FieldTypesEnum.PAYMENT &&
             field.fieldSettings?.paymentQuantityId === currentData.id
@@ -663,6 +747,19 @@ export const controlReducer = (
             }
           }
           return field
+        })
+      }
+
+      if (
+        currentData.fieldType === FieldTypesEnum.ISK_NUMBERBOX &&
+        newValue !== FieldTypesEnum.ISK_NUMBERBOX
+      ) {
+        const fieldsBeforeCleanup = newFields
+        newFields = removeCurrencyFieldFromSums(newFields, currentData.id)
+        newFields?.forEach((field, index) => {
+          if (field && field !== fieldsBeforeCleanup?.[index]) {
+            update({ type: 'Field', data: field })
+          }
         })
       }
 
@@ -682,22 +779,37 @@ export const controlReducer = (
         },
       }
     }
-    case 'CHANGE_DESCRIPTION': {
-      const { lang, newValue } = action.payload
-      const currentData = activeItem.data as FormSystemField
+    case 'CHANGE_FIELD_TEXT': {
+      const { property, lang, newValue, fieldId } = action.payload
+      const currentData = fieldId
+        ? fields?.find((field) => field?.id === fieldId)
+        : (activeItem.data as FormSystemField)
+      if (!currentData) {
+        throw new Error(`Cannot update text for missing field '${fieldId}'`)
+      }
+      const text =
+        property === 'subLabel'
+          ? currentData.fieldSettings?.subLabel
+          : currentData[property]
+      const updatedText = { ...text, [lang]: newValue }
       const newActive = {
         ...activeItem,
         data: {
           ...currentData,
-          description: {
-            ...currentData?.description,
-            [lang]: newValue,
-          },
+          ...(property === 'subLabel'
+            ? {
+                fieldSettings: {
+                  ...currentData.fieldSettings,
+                  subLabel: updatedText,
+                },
+              }
+            : { [property]: updatedText }),
         },
       }
       return {
         ...state,
-        activeItem: newActive,
+        activeItem:
+          fieldId && activeItem.data?.id !== fieldId ? activeItem : newActive,
         form: {
           ...form,
           fields: fields?.map((i) =>
@@ -735,7 +847,11 @@ export const controlReducer = (
         ...activeItem,
         data: {
           ...currentData,
-          isPartOfMultiset: !currentData?.isPartOfMultiset,
+          isPartOfMultiset:
+            currentData.fieldType === FieldTypesEnum.FAMILY &&
+            currentData.fieldSettings?.familyType === FamilyTypes.CHILD
+              ? false
+              : !currentData?.isPartOfMultiset,
         },
       }
       action.payload.update(newActive)
@@ -1024,18 +1140,28 @@ export const controlReducer = (
     }
     case 'CHANGE_SUBMISSION_URL': {
       const nextUrl = action.payload.value
-      const useValidate = action.payload.useValidate
-      const nextUseValidate =
-        useValidate !== undefined ? useValidate : form.useValidate
+      const switchingToZendesk =
+        nextUrl === 'zendesk' && form.submissionServiceUrl !== 'zendesk'
 
       // Only force these flags when switching to Zendesk
       const nextFields =
         nextUrl === 'zendesk'
           ? (fields ?? []).map((field) => {
               if (!field) return field
-              if (field.fieldType !== 'APPLICANT') return field
+              const updatedField =
+                switchingToZendesk && field.fieldSettings
+                  ? {
+                      ...field,
+                      fieldSettings: omit(field.fieldSettings, [
+                        'shouldPopulate',
+                        'inputFieldIds',
+                        'isReadonly',
+                      ]),
+                    }
+                  : field
+              if (field.fieldType !== 'APPLICANT') return updatedField
 
-              const fs = field.fieldSettings as
+              const fs = updatedField.fieldSettings as
                 | Record<string, unknown>
                 | null
                 | undefined
@@ -1043,35 +1169,53 @@ export const controlReducer = (
               // “has keys then set both to true” => require both to be present (not null/undefined)
               const hasPhone = fs?.['isPhoneRequired'] != null
               const hasEmail = fs?.['isEmailRequired'] != null
-              if (!hasPhone || !hasEmail) return field
+              if (!hasPhone || !hasEmail) return updatedField
 
               return {
-                ...field,
+                ...updatedField,
                 fieldSettings: {
-                  ...(field.fieldSettings ?? {}),
+                  ...(updatedField.fieldSettings ?? {}),
                   isEmailRequired: true,
                 },
               }
             })
           : fields
-      const nextScreens =
-        form.useValidate === true && nextUseValidate === false
-          ? screens?.map((screen) =>
-              screen ? { ...screen, shouldValidate: false } : screen,
-            )
-          : screens
+      const nextScreens = switchingToZendesk
+        ? screens?.map((screen) =>
+            screen
+              ? { ...screen, shouldValidate: false, inputFieldIds: [] }
+              : screen,
+          )
+        : screens
 
       const updatedState = {
         ...state,
+        activeItem:
+          activeItem.type === 'Field' && nextFields !== fields
+            ? {
+                ...activeItem,
+                data:
+                  nextFields?.find(
+                    (field) => field?.id === activeItem.data?.id,
+                  ) ?? activeItem.data,
+              }
+            : activeItem.type === 'Screen' && nextScreens !== screens
+            ? {
+                ...activeItem,
+                data:
+                  nextScreens?.find(
+                    (screen) => screen?.id === activeItem.data?.id,
+                  ) ?? activeItem.data,
+              }
+            : activeItem,
         form: {
           ...form,
           submissionServiceUrl: nextUrl,
           fields: nextFields,
           screens: nextScreens,
-          useValidate: nextUseValidate,
-          validateEligibility: nextUseValidate
-            ? form.validateEligibility
-            : false,
+          validateEligibility: switchingToZendesk
+            ? false
+            : form.validateEligibility,
         },
       }
       return updatedState
@@ -1096,27 +1240,6 @@ export const controlReducer = (
         form: {
           ...form,
           zendeskInternal: action.payload.value,
-        },
-      }
-      return updatedState
-    }
-    case 'CHANGE_USE_VALIDATE': {
-      const nextScreens =
-        form.useValidate === true && action.payload.value === false
-          ? screens?.map((screen) =>
-              screen ? { ...screen, shouldValidate: false } : screen,
-            )
-          : screens
-
-      const updatedState = {
-        ...state,
-        form: {
-          ...form,
-          screens: nextScreens,
-          useValidate: action.payload.value,
-          validateEligibility: action.payload.value
-            ? form.validateEligibility
-            : false,
         },
       }
       return updatedState
@@ -1291,6 +1414,24 @@ export const controlReducer = (
       }
     }
 
+    case 'SET_SCREEN_INPUT_FIELD_IDS': {
+      const currentData = activeItem.data as FormSystemScreen
+      const newActive = {
+        ...activeItem,
+        data: { ...currentData, inputFieldIds: action.payload.value },
+      }
+      return {
+        ...state,
+        activeItem: newActive,
+        form: {
+          ...form,
+          screens: screens?.map((screen) =>
+            screen?.id === currentData.id ? newActive.data : screen,
+          ),
+        },
+      }
+    }
+
     case 'CHANGE_CERTIFICATION': {
       const { certificate, checked } = action.payload
       const updatedCertifications = checked
@@ -1409,22 +1550,52 @@ export const controlReducer = (
     case 'SET_FIELD_SETTINGS': {
       const field = activeItem.data as FormSystemField
       const { property, value, update } = action.payload
+      const isClearingGroup =
+        property === 'isCheckboxGroup' &&
+        !value &&
+        Boolean(field.fieldSettings?.isCheckboxGroup)
+      const removedOptionIds = new Set(
+        isClearingGroup
+          ? field.list?.flatMap((item) => (item?.id ? [item.id] : []))
+          : [],
+      )
       const newField = {
         ...field,
+        ...(isClearingGroup && { list: [] }),
+        ...(property === 'isCheckboxGroup' &&
+          value && { isPartOfMultiset: false }),
         fieldSettings: {
           ...field.fieldSettings,
           [property]: value,
+          ...(property === 'isCheckboxGroup' &&
+            value && {
+              shouldPopulate: undefined,
+              inputFieldIds: undefined,
+              isReadonly: undefined,
+            }),
         },
       }
       update({ type: 'Field', data: newField })
       return {
         ...state,
+        ...(isClearingGroup && { activeListItem: null }),
         activeItem: {
           type: 'Field',
           data: newField,
         },
         form: {
           ...form,
+          dependencies:
+            property === 'isCheckboxGroup' && value
+              ? form.dependencies?.filter(
+                  (dependency) => dependency?.parentProp !== field.id,
+                )
+              : isClearingGroup
+              ? form.dependencies?.filter(
+                  (dependency) =>
+                    !removedOptionIds.has(dependency?.parentProp ?? ''),
+                )
+              : form.dependencies,
           fields: fields?.map((i) => (i?.id === field.id ? newField : i)),
         },
       }
@@ -1449,24 +1620,59 @@ export const controlReducer = (
     case 'SET_ANY_FIELD_SETTING': {
       const field = activeItem.data as FormSystemField
       const { property, value, update } = action.payload
+      const isEnablingPopulation =
+        property === 'shouldPopulate' && value === true
+      const isClearingGroup = Boolean(
+        isEnablingPopulation &&
+          field.fieldType === FieldTypesEnum.CHECKBOX &&
+          field.fieldSettings?.isCheckboxGroup,
+      )
+      const removedOptionIds = new Set(
+        isClearingGroup
+          ? field.list?.flatMap((item) => (item?.id ? [item.id] : []))
+          : [],
+      )
+      const fieldSettings = { ...field.fieldSettings, [property]: value }
+      if (isClearingGroup) fieldSettings.isCheckboxGroup = false
+      if (property === 'shouldPopulate' && value === false) {
+        delete fieldSettings.isReadonly
+      }
       const newField = {
         ...field,
-        fieldSettings: {
-          ...field.fieldSettings,
-          [property]: value,
-        },
+        ...(isClearingGroup && { list: [] }),
+        isRequired:
+          field.fieldType === FieldTypesEnum.FAMILY &&
+          property === 'familyType' &&
+          (value === FamilyTypes.SPOUSE || value === FamilyTypes.APPLICANT_INFO)
+            ? false
+            : field.isRequired,
+        isPartOfMultiset:
+          field.fieldType === FieldTypesEnum.FAMILY &&
+          property === 'familyType' &&
+          value === FamilyTypes.CHILD
+            ? false
+            : field.isPartOfMultiset,
+        fieldSettings,
       }
       if (update) {
         update({ type: 'Field', data: newField })
       }
       return {
         ...state,
+        ...(isClearingGroup && { activeListItem: null }),
         activeItem: {
           type: 'Field',
           data: newField,
         },
         form: {
           ...form,
+          dependencies: isEnablingPopulation
+            ? form.dependencies?.filter(
+                (dependency) =>
+                  dependency?.parentProp !== field.id &&
+                  !removedOptionIds.has(dependency?.parentProp ?? ''),
+              )
+            : form.dependencies,
           fields: fields?.map((i) => (i?.id === field.id ? newField : i)),
         },
       }
@@ -1563,6 +1769,8 @@ export const controlReducer = (
           .map((l: FormSystemListItem) =>
             l.id === id
               ? { ...l, isSelected: !l.isSelected }
+              : field.fieldSettings?.isCheckboxGroup
+              ? l
               : { ...l, isSelected: false },
           ),
       }
@@ -1643,9 +1851,13 @@ export const controlReducer = (
     }
     case 'CHANGE_LIST_ITEM': {
       const field = activeItem.data as FormSystemField
-      const list = field.list as FormSystemListItem[]
-      const { value, id } = action.payload
-      const listItem = list?.find((l) => l?.id === id) as FormSystemListItem
+      const { value, id, fieldId } = action.payload
+      if (activeItem.type !== 'Field' || (fieldId && fieldId !== field.id)) {
+        return state
+      }
+      const list = field.list ?? []
+      const listItem = list.find((l) => l?.id === id)
+      if (!listItem) return state
 
       const newListItem = {
         ...listItem,
@@ -1661,7 +1873,7 @@ export const controlReducer = (
       const newField = {
         ...field,
         list: list
-          .filter((l) => l !== null)
+          .filter((l): l is FormSystemListItem => l != null)
           .map((l: FormSystemListItem) => {
             if (l.id === id) {
               return newListItem
@@ -1679,6 +1891,26 @@ export const controlReducer = (
         form: {
           ...form,
           fields: fields?.map((i) => (i?.id === field.id ? newField : i)),
+        },
+      }
+    }
+    case 'CLEAR_FIELD_POPULATION': {
+      const field = activeItem.data as FormSystemField
+      const fieldSettings: FormSystemFieldSettings = {
+        ...field.fieldSettings,
+        shouldPopulate: false,
+        inputFieldIds: [],
+      }
+      delete fieldSettings.isReadonly
+      const newField = { ...field, fieldSettings }
+      const updatedActiveItem: ActiveItem = { type: 'Field', data: newField }
+      action.payload.update(updatedActiveItem)
+      return {
+        ...state,
+        activeItem: updatedActiveItem,
+        form: {
+          ...form,
+          fields: fields?.map((f) => (f?.id === field.id ? newField : f)),
         },
       }
     }

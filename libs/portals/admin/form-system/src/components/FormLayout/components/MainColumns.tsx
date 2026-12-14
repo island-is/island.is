@@ -9,16 +9,23 @@ import {
 import { m } from '@island.is/form-system/ui'
 import { Box, Button, DialogPrompt } from '@island.is/island-ui/core'
 import cn from 'classnames'
-import { useContext, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { ControlContext } from '../../../context/ControlContext'
+import { partiesStep } from '../../../lib/utils/customSections'
 import { MainContent } from '../../MainContent/MainContent'
+import { useApplicantNames } from '../../MainContent/components/RelevantParties/useApplicantNames'
 import { DeleteButton } from './DeleteButton'
 import * as styles from './MainColumn.css'
 
 export const MainContentColumn = () => {
-  const { control, controlDispatch, inSettings, inListBuilder } =
-    useContext(ControlContext)
+  const {
+    control,
+    controlDispatch,
+    inSettings,
+    inListBuilder,
+    updateActiveItem,
+  } = useContext(ControlContext)
   const { activeItem, form, isReadOnly } = control
   const { sections, screens, fields } = form
   const { type } = activeItem
@@ -29,6 +36,16 @@ export const MainContentColumn = () => {
   const [openPreview, setOpenPreview] = useState(false)
   const [enforcePreviewRestrictions, setEnforcePreviewRestrictions] =
     useState(false)
+  const applicantNames = useApplicantNames()
+  const previewRequestRef = useRef<Promise<void> | null>(null)
+  const activeItemId = activeItem.data?.id
+
+  useEffect(
+    () => () => {
+      previewRequestRef.current = null
+    },
+    [form.id, type, activeItemId],
+  )
   const staticSection =
     activeItem.type === 'Section' &&
     ((activeItem.data as { sectionType?: string })?.sectionType === 'PARTIES' ||
@@ -57,12 +74,38 @@ export const MainContentColumn = () => {
           (sectionType) =>
             sectionType === (activeItem.data as FormSystemSection).sectionType,
         )))
+  const showRestrictedPreview =
+    showPreview ||
+    (type === 'Section' && activeItem.data?.id === partiesStep.id)
   const showDelete =
     !isReadOnly &&
     !inSettings &&
     !staticSection &&
     !staticScreen &&
     !inListBuilder
+
+  const openPreviewAfterSaves = (enforceRestrictions: boolean) => {
+    const open = () => {
+      setEnforcePreviewRestrictions(enforceRestrictions)
+      setOpenPreview(true)
+    }
+    const pending = applicantNames.waitForSaves()
+    if (!pending) {
+      previewRequestRef.current = null
+      open()
+      return
+    }
+
+    previewRequestRef.current = pending
+    void pending.then(() => {
+      if (previewRequestRef.current === pending) {
+        previewRequestRef.current = null
+        open()
+      }
+    })
+  }
+
+  const openScreenPreview = () => openPreviewAfterSaves(false)
 
   const containsGroupOrInput = (): boolean => {
     if (type === 'Section') {
@@ -109,7 +152,10 @@ export const MainContentColumn = () => {
             },
           },
         })
-        controlDispatch({ type: 'REMOVE_FIELD', payload: { id: id } })
+        controlDispatch({
+          type: 'REMOVE_FIELD',
+          payload: { id: id, update: updateActiveItem },
+        })
       }
     } catch (error) {
       console.error('Error removing item:', error)
@@ -118,7 +164,7 @@ export const MainContentColumn = () => {
 
   return (
     <Box className={cn(styles.mainColumn)} padding={2}>
-      {!openPreview && (showPreview || showDelete) && (
+      {!openPreview && (showRestrictedPreview || showDelete) && (
         <Box
           display="flex"
           justifyContent="spaceBetween"
@@ -127,28 +173,18 @@ export const MainContentColumn = () => {
         >
           <Box display="flex" flexWrap="wrap" columnGap={2} rowGap={1}>
             {showPreview && (
-              <>
-                <Button
-                  variant="ghost"
-                  size="small"
-                  onClick={() => {
-                    setEnforcePreviewRestrictions(false)
-                    setOpenPreview(true)
-                  }}
-                >
-                  {formatMessage(m.preview)}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="small"
-                  onClick={() => {
-                    setEnforcePreviewRestrictions(true)
-                    setOpenPreview(true)
-                  }}
-                >
-                  {formatMessage(m.previewWithRestrictions)}
-                </Button>
-              </>
+              <Button variant="ghost" size="small" onClick={openScreenPreview}>
+                {formatMessage(m.preview)}
+              </Button>
+            )}
+            {showRestrictedPreview && (
+              <Button
+                variant="ghost"
+                size="small"
+                onClick={() => openPreviewAfterSaves(true)}
+              >
+                {formatMessage(m.previewWithRestrictions)}
+              </Button>
             )}
           </Box>
           {showDelete &&
@@ -184,6 +220,8 @@ export const MainContentColumn = () => {
         }}
       >
         <MainContent
+          onPreviewScreen={openScreenPreview}
+          applicantNames={applicantNames}
           openPreview={openPreview}
           setOpenPreview={setOpenPreview}
           enforcePreviewRestrictions={enforcePreviewRestrictions}

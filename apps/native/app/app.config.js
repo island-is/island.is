@@ -27,13 +27,19 @@ export default ({ config }) => {
       image: `${getIconFolder()}/splashscreen.png`,
     },
     ios: {
-      googleServicesFile: `./assets/firebase/${getGoogleServicesFile()}`,
       ...config.ios,
+      googleServicesFile: `./assets/firebase/${getGoogleServicesFile()}`,
       entitlements: {
         ...config.ios.entitlements,
         'com.apple.security.application-groups': [
           'group.is.island.app',
           ...(!IS_PROD ? ['group.is.island.app.dev'] : []),
+        ],
+        // Each app keeps its keychain to itself. With the store app's group
+        // shared, Ísland.dev on the same phone used the same device keys,
+        // and logging in to one app signed the other out.
+        'keychain-access-groups': [
+          `$(AppIdentifierPrefix)${getUniqueIdentifier()}`,
         ],
       },
       infoPlist: {
@@ -67,12 +73,6 @@ export default ({ config }) => {
           backgroundColor: '#ffffff',
           image: `${getIconFolder()}/splashscreen.png`,
           imageWidth: 200,
-        },
-      ],
-      [
-        'react-native-app-auth',
-        {
-          redirectUrls: [`${getUniqueIdentifier()}.auth://oauth`],
         },
       ],
       './plugins/with-island-app',

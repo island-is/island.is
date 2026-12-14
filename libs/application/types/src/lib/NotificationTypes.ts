@@ -10,6 +10,10 @@ export enum NotificationType {
   TrainingLicenseOnWorkMachinePruned = 'TrainingLicenseOnWorkMachinePrunedNotification',
   TrainingLicenseOnWorkMachineRejected = 'TrainingLicenseOnWorkMachineRejectedNotification',
   TrainingLicenseOnWorkMachineApproved = 'TrainingLicenseOnWorkMachineApprovedNotification',
+  MachineLicenseRenewalApproved = 'MachineLicenseRenewalApprovedNotification',
+  MachineLicenseRenewalMedicalCertificateRequired = 'MachineLicenseRenewalMedicalCertificateRequiredNotification',
+  MachineLicenseRenewalPruned = 'MachineLicenseRenewalPrunedNotification',
+  MachineLicenseRenewalRejected = 'MachineLicenseRenewalRejectedNotification',
   FireCompensationAppraisal = 'FireCompensationAppraisalNotification',
   NewPrimarySchoolAssignOtherGuardian = 'NewPrimarySchoolAssignOtherGuardianNotification',
   NewPrimarySchoolOtherGuardianApproved = 'NewPrimarySchoolOtherGuardianApprovedNotification',
@@ -43,6 +47,7 @@ export enum NotificationType {
   HmsHousingBenefitsPruned = 'HmsHousingBenefitsPrunedNotification',
   ApplicationPruneReminder = 'ApplicationPruneReminderNotification',
   ApplicationPeriodEndingReminder = 'ApplicationPeriodEndingReminderNotification',
+  ParentalLeaveRejected = 'ParentalLeaveRejectedNotification',
 }
 
 interface NotificationKeysMap {
@@ -145,6 +150,13 @@ interface NotificationKeysMap {
   [NotificationType.ApplicationCompletionReminder]: {
     applicationLink: string
   }
+  [NotificationType.ParentalLeaveRejected]: {
+    rejectedBy: string
+    applicationLink: string
+  }
+  [NotificationType.MachineLicenseRenewalMedicalCertificateRequired]: {
+    applicationLink: string
+  }
 }
 
 const defineNotificationConfig = <
@@ -184,6 +196,18 @@ export const NotificationConfig = defineNotificationConfig({
   },
   [NotificationType.TrainingLicenseOnWorkMachineApproved]: {
     templateId: 'HNIPP.AS.VER.TLWM.APPROVED',
+  },
+  [NotificationType.MachineLicenseRenewalApproved]: {
+    templateId: 'HNIPP.AS.VER.MLR.APPROVED',
+  },
+  [NotificationType.MachineLicenseRenewalMedicalCertificateRequired]: {
+    templateId: 'HNIPP.AS.VER.MLR.CERTIFICATE.REQUIRED',
+  },
+  [NotificationType.MachineLicenseRenewalPruned]: {
+    templateId: 'HNIPP.AS.VER.MLR.PRUNED',
+  },
+  [NotificationType.MachineLicenseRenewalRejected]: {
+    templateId: 'HNIPP.AS.VER.MLR.REJECTED',
   },
   [NotificationType.FireCompensationAppraisal]: {
     templateId: 'HNIPP.AS.HMS.FCA.NOTIFICATION',
@@ -283,6 +307,9 @@ export const NotificationConfig = defineNotificationConfig({
   },
   [NotificationType.ApplicationPeriodEndingReminder]: {
     templateId: 'HNIPP.AS.PERIOD.ENDING.REMINDER',
+  },
+  [NotificationType.ParentalLeaveRejected]: {
+    templateId: 'HNIPP.AS.PL.REJECTED',
   },
 } as const)
 

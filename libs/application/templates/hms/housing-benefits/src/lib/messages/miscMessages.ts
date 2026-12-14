@@ -21,4 +21,15 @@ export const miscMessages = defineMessages({
     defaultMessage: 'Húsnæðis, mannvirkja og skipulagsstofnun',
     description: 'Institution name',
   },
+  pruneReminderApplicationName: {
+    id: 'hb.application:misc.pruneReminderApplicationName',
+    defaultMessage: 'Umsókn um húsnæðisbætur',
+    description: 'Application name in the prune reminder notification',
+  },
+  pruneReminderReason: {
+    id: 'hb.application:misc.pruneReminderReason',
+    defaultMessage:
+      'Umsóknin þarf að berast HMS innan 45 daga frá því að hún hófst.',
+    description: 'Reason in the prune reminder notification',
+  },
 })

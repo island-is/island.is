@@ -1,9 +1,17 @@
 import { FormSystemField, FormSystemSection } from '@island.is/api/schema'
 import { SectionTypes } from '@island.is/form-system/enums'
-import { ApplicationState, FieldTypesEnum } from '@island.is/form-system/ui'
+import {
+  ApplicationState,
+  FieldTypesEnum,
+  hasFieldValueError,
+} from '@island.is/form-system/ui'
 import { setFieldValue } from './fieldReducerUtils'
+import { fieldReducer } from './fieldReducer'
 
 jest.mock('@island.is/form-system/ui', () => ({
+  applyDependencyVisibility: jest.requireActual(
+    '../../../../../libs/portals/form-system/ui-components/src/lib/applyDependencyVisibility',
+  ).applyDependencyVisibility,
   FieldTypesEnum: {
     CHECKBOX: 'CHECKBOX',
     DROPDOWN_LIST: 'DROPDOWN_LIST',
@@ -11,6 +19,9 @@ jest.mock('@island.is/form-system/ui', () => ({
     TEXTBOX: 'TEXTBOX',
   },
   SectionTypes: jest.requireActual('@island.is/form-system/enums').SectionTypes,
+  hasFieldValueError: jest.requireActual(
+    '../../../../../libs/portals/form-system/ui-components/src/lib/hasFieldValueError',
+  ).hasFieldValueError,
 }))
 
 const createField = (id: string, fieldType: string): FormSystemField => ({
@@ -92,6 +103,150 @@ const createState = (
 
 const choiceField = (state: ApplicationState) =>
   state.sections[1].screens?.[0]?.fields?.[0]
+
+it.each([false, true])(
+  'updates one checkbox-group row and enforces its required mode (all: %s)',
+  (requireAllCheckboxes) => {
+    const state = createState(FieldTypesEnum.CHECKBOX, 'unrelated')
+    state.currentSection = { index: 1, data: state.sections[1] }
+    state.currentScreen = {
+      index: 0,
+      data: state.sections[1].screens?.[0] ?? undefined,
+    }
+    const field = choiceField(state)
+    if (!field) throw new Error('Missing checkbox-group fixture')
+    field.fieldSettings = { isCheckboxGroup: true, requireAllCheckboxes }
+    field.list = [
+      { id: 'email', value: 'email', label: { is: 'Email' } },
+      { id: 'sms', value: 'sms', label: { is: 'SMS' } },
+    ]
+    field.values = [
+      {
+        id: 'email-answer',
+        order: 0,
+        json: { checkboxValue: false, value: 'email' },
+      },
+      {
+        id: 'sms-answer',
+        order: 1,
+        json: { checkboxValue: false, value: 'sms' },
+      },
+    ]
+    expect(hasFieldValueError(field)).toBe(true)
+
+    const updated = fieldReducer(state, {
+      type: 'SET_CHECKBOX_VALUE',
+      payload: { id: field.id, valueIndex: 1, value: true },
+    })
+    const updatedField = choiceField(updated)
+    if (!updatedField) throw new Error('Missing updated checkbox-group fixture')
+    expect(updatedField.values).toEqual([
+      field.values[0],
+      { ...field.values[1], json: { checkboxValue: true, value: 'sms' } },
+    ])
+    expect(hasFieldValueError(updatedField, 0)).toBe(requireAllCheckboxes)
+    expect(hasFieldValueError(updatedField, 1)).toBe(requireAllCheckboxes)
+  },
+)
+
+it('updates only the populated upload slot that received a file', () => {
+  const state = createState('FILE', 'choice')
+  state.currentSection = { index: 1, data: state.sections[1] }
+  state.currentScreen = {
+    index: 0,
+    data: state.sections[1].screens?.[0] ?? undefined,
+  }
+  const field = choiceField(state)
+  if (!field) throw new Error('Missing upload field fixture')
+  field.values = [
+    { id: 'first', json: { s3Key: ['first.pdf'] } },
+    {
+      id: 'second',
+      json: {},
+      displayMetadata: { label: { en: 'Second' } },
+    },
+  ]
+
+  const updated = fieldReducer(state, {
+    type: 'SET_FILES',
+    payload: { id: field.id, valueIndex: 1, value: ['second.pdf'] },
+  })
+  expect(choiceField(updated)?.values).toEqual([
+    field.values[0],
+    { ...field.values[1], json: { s3Key: ['second.pdf'] } },
+  ])
+})
+
+it('keeps external dependents visible until the last selected repeated parent is cleared', () => {
+  const state = createState(FieldTypesEnum.TEXTBOX, 'choice')
+  const screen = state.currentScreen?.data
+  const parent = screen?.fields?.[0]
+  if (!screen || !parent) throw new Error('Missing controller fixture')
+  screen.isMulti = true
+  parent.isPartOfMultiset = true
+
+  const firstOff = setFieldValue(state, 'checkboxValue', 'controller', false, 0)
+  expect(firstOff.application.dependencies?.[0]?.isSelected).toBe(true)
+  expect(choiceField(firstOff)?.isHidden).toBe(false)
+
+  const allOff = setFieldValue(
+    firstOff,
+    'checkboxValue',
+    'controller',
+    false,
+    1,
+  )
+  expect(allOff.application.dependencies?.[0]?.isSelected).toBe(false)
+  expect(choiceField(allOff)?.isHidden).toBe(true)
+
+  const restored = setFieldValue(allOff, 'checkboxValue', 'controller', true, 0)
+  const unchanged = setFieldValue(
+    restored,
+    'checkboxValue',
+    'controller',
+    true,
+    0,
+  )
+  expect(unchanged.application.dependencies?.[0]?.isSelected).toBe(true)
+  expect(choiceField(unchanged)?.isHidden).toBe(false)
+})
+
+it.each([
+  {
+    values: [
+      {
+        id: 'child',
+        order: 0,
+        json: { name: 'Selected child', nationalId: '0101202989' },
+      },
+    ],
+  },
+  { values: [] },
+])(
+  'replaces field values throughout the screen-save state (case %#)',
+  ({ values }) => {
+    const state = createState(FieldTypesEnum.TEXTBOX, 'choice')
+    state.currentSection = { index: 1, data: state.sections[1] }
+    state.currentScreen = {
+      index: 0,
+      data: state.sections[1].screens?.[0] ?? undefined,
+    }
+
+    const updated = fieldReducer(state, {
+      type: 'SET_FIELD_VALUES',
+      payload: { id: 'choice', values },
+    })
+
+    expect(choiceField(updated)?.values).toEqual(values)
+    expect(updated.application.sections).toBe(updated.sections)
+    expect(updated.currentScreen?.data).toBe(updated.sections[1].screens?.[0])
+    expect(updated.currentSection.data).toBe(updated.sections[1])
+    expect(updated.sections[1].screens?.[0]?.fields?.[1]).toBe(
+      state.sections[1].screens?.[0]?.fields?.[1],
+    )
+    expect(choiceField(state)?.values).toHaveLength(2)
+  },
+)
 
 describe.each([
   FieldTypesEnum.CHECKBOX,

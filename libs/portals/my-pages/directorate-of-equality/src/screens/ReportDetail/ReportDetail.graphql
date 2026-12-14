@@ -1,0 +1,79 @@
+query DirectorateOfEqualityReport($input: DirectorateOfEqualityDetailInput!) {
+  directorateOfEqualityReport(input: $input) {
+    id
+    status
+    identifier
+    submittedAt
+    approvedAt
+    companies {
+      name
+      nationalId
+    }
+    salaryDataBasis
+    salaryDataPeriod
+    pdfUrl
+    improvementPlanPdfUrl
+    adjustedGap {
+      percent
+      direction
+      benchmarkPercent
+      withinBenchmark
+      outlierCount
+    }
+    rawGap {
+      percent
+      direction
+    }
+    meanHourlyWage {
+      male
+      female
+      neutral
+      neutralCount
+    }
+    neutralComparison {
+      available
+      blockers
+      warnings
+      rawGap {
+        percent
+        direction
+      }
+      adjustedGap {
+        percent
+        direction
+      }
+      counts {
+        male
+        neutral
+        excluded
+      }
+      headcount
+    }
+    distribution {
+      points {
+        score
+        wage
+        gender
+        marked
+        markedWithNeutral
+      }
+      markedKind
+      markedKindWithNeutral
+      expectedLine {
+        score
+        wage
+      }
+      increasePer100PointsPercent
+      expectedWageAtMeanScore
+    }
+    improvementPlan {
+      id
+      name
+      reason
+      correctionPlan
+      deadline
+      responsibleName
+      responsibleTitle
+    }
+  }
+}

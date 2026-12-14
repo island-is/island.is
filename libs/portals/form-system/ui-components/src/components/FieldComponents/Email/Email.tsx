@@ -42,7 +42,12 @@ export const Email = ({ item, dispatch, valueIndex = 0 }: Props) => {
             type="email"
             name={field.name}
             label={item.name?.[lang] ?? ''}
+            tooltip={item.tooltip?.[lang]?.trim() || undefined}
             value={field.value ?? ''}
+            readOnly={
+              !!item.fieldSettings?.shouldPopulate &&
+              !!item.fieldSettings.isReadonly
+            }
             onChange={(e) => {
               setShowError(false)
               field.onChange(e)
@@ -56,7 +61,12 @@ export const Email = ({ item, dispatch, valueIndex = 0 }: Props) => {
               setShowError(true)
               trigger(field.name)
             }}
-            errorMessage={showError ? fieldState.error?.message : undefined}
+            errorMessage={
+              showError ||
+              (fieldState.error?.type === 'required' && !field.value)
+                ? fieldState.error?.message
+                : undefined
+            }
             required={!!item?.isRequired}
             backgroundColor="blue"
           />

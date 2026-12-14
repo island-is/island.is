@@ -36,11 +36,11 @@ import {
   useInboxFilterStore,
 } from '@/stores/inbox-filter-store'
 import {
-  blue400,
   EmptyList,
   fontByWeight,
   ListItemSkeleton,
   SearchBar,
+  StatusMessage,
   FilterChip,
   TopLine,
   Typography,
@@ -58,7 +58,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { uiStore } from '../../../../stores/ui-store'
 
 type ListItem =
-  | { id: string; type: 'skeleton' | 'empty' }
+  | { id: string; type: 'skeleton' | 'empty' | 'error' }
   | (DocumentV2 & { type: undefined })
 
 const DEFAULT_PAGE_SIZE = 50
@@ -94,6 +94,7 @@ const Action = ({
   label: string
   onPress: () => void
 }) => {
+  const theme = useTheme()
   const { width } = useWindowDimensions()
   const { left, right } = useSafeAreaInsets()
   const itemWidth = (width - left - right) / 3 - 32
@@ -114,7 +115,7 @@ const Action = ({
         style={{
           width: 16,
           height: 16,
-          tintColor: blue400,
+          tintColor: theme.tokens.interactive.foreground.primary,
         }}
         resizeMode="contain"
       />
@@ -319,8 +320,8 @@ export default function InboxScreen() {
     }
     setLoadingMore(true)
 
-    pageRef.current = pageRef.current + 1
-    const page = pageRef.current
+    const page = pageRef.current + 1
+    pageRef.current = page
 
     try {
       await res.fetchMore({
@@ -348,7 +349,11 @@ export default function InboxScreen() {
         },
       })
     } catch (e) {
-      // TODO handle error
+      // The page is asked for again next time, unless a refresh has started
+      // over meanwhile.
+      if (pageRef.current === page) {
+        pageRef.current = page - 1
+      }
     }
     setLoadingMore(false)
   }
@@ -368,6 +373,13 @@ export default function InboxScreen() {
     ({ item }: ListRenderItemInfo<ListItem>) => {
       if (item.type === 'skeleton') {
         return <ListItemSkeleton />
+      }
+      if (item.type === 'error') {
+        return (
+          <View style={{ marginTop: 80 }}>
+            <StatusMessage error={res.error} withContainer />
+          </View>
+        )
       }
       if (item.type === 'empty') {
         return (
@@ -416,6 +428,7 @@ export default function InboxScreen() {
       handleItemSelectionChange,
       availableCategories,
       isFeature2WayMailboxEnabled,
+      res.error,
     ],
   )
 
@@ -427,10 +440,11 @@ export default function InboxScreen() {
       }))
     }
     if (items.length === 0) {
-      return [{ id: '0', type: 'empty' }]
+      // Nothing loaded isn't an empty inbox, e.g. without a connection.
+      return [{ id: '0', type: res.error ? 'error' : 'empty' }]
     }
     return items
-  }, [res.loading, res.data, items]) as ListItem[]
+  }, [res.loading, res.data, res.error, items]) as ListItem[]
 
   const onMarkAllAsReadPress = useCallback(() => {
     Alert.alert(
@@ -549,7 +563,11 @@ export default function InboxScreen() {
       <Image
         source={icon}
         resizeMode="contain"
-        style={{ width: 20, height: 20, tintColor: theme.color.blue400 }}
+        style={{
+          width: 20,
+          height: 20,
+          tintColor: theme.tokens.interactive.foreground.primary,
+        }}
       />
     </Pressable>
   )
@@ -560,7 +578,7 @@ export default function InboxScreen() {
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       {/* The custom `headerRight` opts out of the native header items, so the
           loading/offline indicator is rendered here instead. */}
-      <OfflineIcon networkStatus={res.networkStatus} />
+      <OfflineIcon networkStatus={res.networkStatus} plain />
       {children}
     </View>
   )
@@ -596,7 +614,7 @@ export default function InboxScreen() {
                       )
                     }
                   },
-                  tintColor: theme.color.blue400,
+                  tintColor: theme.tokens.interactive.foreground.primary,
                 },
               ]
             : [
@@ -613,7 +631,7 @@ export default function InboxScreen() {
                   onPress() {
                     setSelectedState((v) => !v)
                   },
-                  tintColor: theme.color.blue400,
+                  tintColor: theme.tokens.interactive.foreground.primary,
                 },
               ],
           // Always rendered via `headerRight`: the native items API breaks
@@ -634,7 +652,7 @@ export default function InboxScreen() {
                   <Typography
                     size={15}
                     weight="400"
-                    color={theme.color.blue400}
+                    color={theme.tokens.interactive.foreground.primary}
                   >
                     {intl.formatMessage({ id: 'inbox.bulkSelectCancelButton' })}
                   </Typography>
@@ -669,7 +687,7 @@ export default function InboxScreen() {
         <Stack.Toolbar placement="bottom">
           <Stack.Toolbar.Button
             icon="star"
-            tintColor={blue400}
+            tintColor={theme.tokens.interactive.foreground.primary}
             onPress={onStarPress}
           >
             {intl.formatMessage({
@@ -679,7 +697,7 @@ export default function InboxScreen() {
           </Stack.Toolbar.Button>
           <Stack.Toolbar.Button
             icon="tray"
-            tintColor={blue400}
+            tintColor={theme.tokens.interactive.foreground.primary}
             onPress={onArchivePress}
           >
             {intl.formatMessage({
@@ -688,7 +706,7 @@ export default function InboxScreen() {
             })}
           </Stack.Toolbar.Button>
           <Stack.Toolbar.Button
-            tintColor={blue400}
+            tintColor={theme.tokens.interactive.foreground.primary}
             icon="envelope.open"
             onPress={onMarkAsReadPress}
           >
@@ -835,7 +853,7 @@ export default function InboxScreen() {
               <ActivityIndicator
                 size="small"
                 animating
-                color={theme.color.blue400}
+                color={theme.tokens.interactive.foreground.primary}
               />
             </LoadingWrapper>
           ) : null

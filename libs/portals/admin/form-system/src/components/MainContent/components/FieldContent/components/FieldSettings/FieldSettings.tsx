@@ -4,6 +4,7 @@ import { useContext } from 'react'
 import { ControlContext } from '../../../../../../context/ControlContext'
 import { CheckboxSettings } from './components/CheckboxSettings'
 import { FamilySettings } from './components/FamilySettings'
+import { IskSettings } from './components/IskSettings'
 import { ListSettings } from './components/ListSettings'
 import { MessageWithLinkSettings } from './components/MessageWithLinkSettings'
 import { NationalIdSettings } from './components/NationalIdSettings'
@@ -13,7 +14,15 @@ import { TextFieldSettings } from './components/TextFieldSettings'
 import { FileUploadSettings } from './components/UploadSettings'
 import { AssetsSettings } from './components/AssetsSettings'
 
-export const FieldSettings = () => {
+interface Props {
+  isPredeterminedDropdown: boolean
+  onDropdownModeChange: (isPredetermined: boolean) => void
+}
+
+export const FieldSettings = ({
+  isPredeterminedDropdown,
+  onDropdownModeChange,
+}: Props) => {
   const { control } = useContext(ControlContext)
   const currentItem = control.activeItem.data as FormSystemField
 
@@ -27,8 +36,14 @@ export const FieldSettings = () => {
         <TextFieldSettings />
       )}
       {currentItem.fieldType === FieldTypesEnum.NUMBERBOX && <NumberSettings />}
+      {currentItem.fieldType === FieldTypesEnum.ISK_SUMBOX && <IskSettings />}
       {currentItem.fieldType === FieldTypesEnum.DROPDOWN_LIST && (
-        <ListSettings />
+        <ListSettings
+          dropdownMode={{
+            isPredetermined: isPredeterminedDropdown,
+            onChange: onDropdownModeChange,
+          }}
+        />
       )}
       {currentItem.fieldType === FieldTypesEnum.RADIO_BUTTONS && (
         <ListSettings />

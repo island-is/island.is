@@ -34,6 +34,11 @@ import { format as formatNationalId } from 'kennitala'
 
 const LOG_CATEGORY = 'passport-service'
 
+/** The "expires soon" notice is shown when fewer months than this remain. */
+const EXPIRY_NOTICE_MONTHS = 6
+/** A new passport can be applied for when fewer months than this remain. */
+const RENEWAL_LIMIT_MONTHS = 9
+
 @Injectable()
 export class PassportsService {
   constructor(
@@ -83,12 +88,21 @@ export class PassportsService {
 
       /**
        * Expires within notice time: boolean
-       * Does the passport expire within 9 months or less from today
+       *    Does the document expire within 6 months or less from today.
+       *    Drives the "expires within 6 months" notice in My Pages and the app.
+       * Expires within renewal time: boolean
+       *    Does the document expire within 9 months or less from today.
+       *    From then on a new passport can be applied for.
        */
       let expiresWithinNoticeTime = undefined
+      let expiresWithinRenewalTime = undefined
       if (passport.expirationDate) {
-        expiresWithinNoticeTime =
-          differenceInMonths(new Date(passport.expirationDate), new Date()) < 9
+        const monthsUntilExpiration = differenceInMonths(
+          new Date(passport.expirationDate),
+          new Date(),
+        )
+        expiresWithinNoticeTime = monthsUntilExpiration < EXPIRY_NOTICE_MONTHS
+        expiresWithinRenewalTime = monthsUntilExpiration < RENEWAL_LIMIT_MONTHS
       }
 
       /**
@@ -106,6 +120,7 @@ export class PassportsService {
         sex: passport.sex as Gender,
         expiryStatus,
         expiresWithinNoticeTime,
+        expiresWithinRenewalTime,
       }
     })
 

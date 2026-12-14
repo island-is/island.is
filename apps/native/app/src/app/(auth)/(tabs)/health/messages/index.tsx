@@ -204,7 +204,11 @@ export default function HealthMessagesScreen() {
       <Image
         source={icon}
         resizeMode="contain"
-        style={{ width: 20, height: 20, tintColor: theme.color.blue400 }}
+        style={{
+          width: 20,
+          height: 20,
+          tintColor: theme.tokens.interactive.foreground.primary,
+        }}
       />
     </Pressable>
   )
@@ -215,7 +219,7 @@ export default function HealthMessagesScreen() {
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       {/* The custom `headerRight` opts out of the native header items, so the
           loading/offline indicator is rendered here instead. */}
-      <OfflineIcon networkStatus={messagesRes.networkStatus} />
+      <OfflineIcon networkStatus={messagesRes.networkStatus} plain />
       {renderHeaderIconSegment(
         filterIcon,
         () => router.push('/health/messages/filter'),
@@ -256,7 +260,7 @@ export default function HealthMessagesScreen() {
               <ActivityIndicator
                 size="small"
                 animating
-                color={theme.color.blue400}
+                color={theme.tokens.interactive.foreground.primary}
               />
             </LoadingWrapper>
           ) : null

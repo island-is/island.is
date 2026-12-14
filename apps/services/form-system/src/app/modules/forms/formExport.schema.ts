@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/shared'
+import {
+  FieldTypesEnum,
+  isApplicantDependencyParent,
+  SectionTypes,
+} from '@island.is/form-system/shared'
 
 const language = z
   .object({ is: z.string(), en: z.string().optional() })
@@ -7,19 +11,35 @@ const language = z
 const node = z
   .object({ id: z.string().uuid(), identifier: z.string() })
   .passthrough()
-const listItem = node.extend({ displayOrder: z.number().int() })
+const listItem = node.extend({
+  displayOrder: z.number().int(),
+  tooltip: language.nullish(),
+  subLabel: language.nullish(),
+})
 const field = node.extend({
   name: language,
   displayOrder: z.number().int(),
   fieldType: z
     .string()
     .refine((value) => Object.values(FieldTypesEnum).includes(value)),
+  informationText: language.nullish(),
+  tooltip: language.nullish(),
+  fieldSettings: z
+    .object({
+      subLabel: language.nullish(),
+      shouldPopulate: z.boolean().nullish(),
+      isReadonly: z.boolean().nullish(),
+      inputFieldIds: z.array(z.string().uuid()).nullish(),
+    })
+    .passthrough()
+    .nullish(),
   list: z.array(listItem).nullish(),
 })
 const screen = node.extend({
   name: language,
   displayOrder: z.number().int(),
   fields: z.array(field),
+  inputFieldIds: z.array(z.string().uuid()).optional(),
 })
 const section = node.extend({
   name: language,
@@ -32,7 +52,7 @@ const section = node.extend({
 
 export const formExportSchema = z.object({
   format: z.literal('island.is/form-system'),
-  version: z.literal(1),
+  version: z.literal(2),
   form: node.extend({
     name: language,
     slug: z.string().nullish(),
@@ -40,7 +60,10 @@ export const formExportSchema = z.object({
     dependencies: z
       .array(
         z.object({
-          parentProp: z.string().uuid(),
+          parentProp: z
+            .string()
+            .uuid()
+            .or(z.string().refine(isApplicantDependencyParent)),
           childProps: z.array(z.string().uuid()),
           isSelected: z.boolean(),
         }),

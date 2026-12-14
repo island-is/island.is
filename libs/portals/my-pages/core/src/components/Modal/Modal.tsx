@@ -7,7 +7,9 @@ import {
   ResponsiveProp,
   Text,
 } from '@island.is/island-ui/core'
+import { useLocale } from '@island.is/localization'
 import React, { FC, ReactElement, useEffect, useState } from 'react'
+import { m } from '../../lib/messages'
 import * as styles from './Modal.css'
 
 interface Props {
@@ -23,6 +25,7 @@ interface Props {
   buttons?: Array<{
     id: ButtonProps['id']
     type?: 'ghost' | 'primary' | 'utility'
+    colorScheme?: 'default' | 'destructive'
     onClick?: () => void
     text?: string
     loading?: boolean
@@ -57,6 +60,7 @@ export const Modal: FC<React.PropsWithChildren<Props>> = ({
   iconSrc,
   buttonsSpacing,
 }) => {
+  const { formatMessage } = useLocale()
   const [closing, setClosing] = useState(false)
   const [startClosing, setStartClosing] = useState(false)
 
@@ -115,6 +119,7 @@ export const Modal: FC<React.PropsWithChildren<Props>> = ({
                 circle
                 colorScheme="negative"
                 icon="close"
+                aria-label={formatMessage(m.close)}
                 onClick={() => {
                   closeModal()
                 }}
@@ -124,7 +129,7 @@ export const Modal: FC<React.PropsWithChildren<Props>> = ({
             <Box width="full">
               <Box marginBottom={4} paddingRight={[7, 7, 0, 0]}>
                 {title && (
-                  <Text variant="h3" marginBottom={1}>
+                  <Text variant="h3" as="h2" marginBottom={1}>
                     <Hyphen>{title}</Hyphen>
                   </Text>
                 )}
@@ -143,6 +148,7 @@ export const Modal: FC<React.PropsWithChildren<Props>> = ({
                     <Button
                       key={b.id}
                       variant={b.type ?? 'primary'}
+                      colorScheme={b.colorScheme}
                       size="small"
                       onClick={b.onClick}
                       loading={b.loading}

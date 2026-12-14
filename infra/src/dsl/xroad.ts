@@ -73,45 +73,6 @@ export const Client = new XroadConf({
   },
 })
 
-export const JudicialSystem = new XroadConf({
-  env: {
-    XROAD_CLIENT_ID: {
-      dev: 'IS-DEV/GOV/10014/Rettarvorslugatt-Client',
-      staging: 'IS-TEST/GOV/5804170510/Rettarvorslugatt-Client',
-      prod: 'IS/GOV/5804170510/Rettarvorslugatt-Client',
-    },
-    XROAD_COURT_MEMBER_CODE: {
-      dev: '10019',
-      staging: '4707171140',
-      prod: '4707171140',
-    },
-    XROAD_POLICE_MEMBER_CODE: {
-      dev: '10005',
-      staging: '5309672079',
-      prod: '5309672079',
-    },
-    XROAD_DMR_MEMBER_CODE: {
-      dev: '10014',
-      staging: '5804170510',
-      prod: '5804170510',
-    },
-    XROAD_COURT_API_PATH: '/Domstolasyslan/JusticePortal-v1',
-    XROAD_POLICE_API_PATH: '/Logreglan-Private/rettarvarsla-v1',
-    XROAD_DMR_CRIMINAL_RECORD_API_PATH: {
-      dev: '/DMR-Protected/sakaskra-dev',
-      staging: '/DMR-Protected/sakaskra-dev',
-      prod: '/DMR-Protected/sakaskra',
-    },
-  },
-  secrets: {
-    XROAD_CLIENT_CERT: '/k8s/judicial-system/XROAD_CLIENT_CERT',
-    XROAD_CLIENT_KEY: '/k8s/judicial-system/XROAD_CLIENT_KEY',
-    XROAD_CLIENT_PEM: '/k8s/judicial-system/XROAD_CLIENT_PEM',
-    XROAD_COURTS_CREDENTIALS: '/k8s/judicial-system/COURTS_CREDENTIALS',
-    XROAD_POLICE_API_KEY: '/k8s/judicial-system/XROAD_POLICE_API_KEY',
-  },
-})
-
 export const DrivingLicense = new XroadConf({
   env: {
     XROAD_DRIVING_LICENSE_PATH: {
@@ -191,6 +152,16 @@ export const RskCarRentalRate = new XroadConf({
       dev: 'IS-DEV/GOV/10006/Skatturinn/rentaldayrate-v1',
       staging: 'IS-TEST/GOV/5402696029/Skatturinn/rentaldayrate-v1',
       prod: 'IS/GOV/5402696029/Skatturinn/rentaldayrate-v1',
+    },
+  },
+})
+
+export const RskKilometerFee = new XroadConf({
+  env: {
+    XROAD_RSK_KILOMETER_FEE_PATH: {
+      dev: 'IS-DEV/GOV/10006/Skatturinn/Kilometragjald-kilometer-fee',
+      staging: 'IS-TEST/GOV/5402696029/Skatturinn/Kilometragjald-kilometer-fee',
+      prod: 'IS/GOV/5402696029/Skatturinn/Kilometragjald-kilometer-fee',
     },
   },
 })
@@ -395,9 +366,9 @@ export const OccupationalLicenses = new XroadConf({
   },
 })
 
-export const DistrictCommissionersPCard = new XroadConf({
+export const DistrictCommissioners = new XroadConf({
   env: {
-    XROAD_DISTRICT_COMMISSIONERS_P_CARD_PATH: {
+    XROAD_DISTRICT_COMMISSIONERS_API_PATH: {
       dev: 'IS-DEV/GOV/10016/Syslumenn-Protected/IslandMinarSidur',
       staging: 'IS-TEST/GOV/10016/Syslumenn-Protected/IslandMinarSidur',
       prod: 'IS/GOV/5512201410/Syslumenn-Protected/IslandMinarSidur',
@@ -410,6 +381,15 @@ export const DistrictCommissionersLicenses = new XroadConf({
       dev: 'IS-DEV/GOV/10016/Syslumenn-Protected/RettindiIslandis',
       staging: 'IS-TEST/GOV/10016/Syslumenn-Protected/RettindiIslandis',
       prod: 'IS/GOV/5512201410/Syslumenn-Protected/RettindiIslandis',
+    },
+  },
+})
+export const Estates = new XroadConf({
+  env: {
+    XROAD_ESTATES_PATH: {
+      dev: 'IS-DEV/GOV/10016/Syslumenn-Protected/IslandMinarSidur',
+      staging: 'IS-TEST/GOV/10016/Syslumenn-Protected/IslandMinarSidur',
+      prod: 'IS/GOV/5512201410/Syslumenn-Protected/IslandMinarSidur',
     },
   },
 })
@@ -989,10 +969,10 @@ export const UniversityGatewayReykjavikUniversity = new XroadConf({
 export const JudicialSystemServicePortal = new XroadConf({
   env: {
     XROAD_JUDICIAL_SYSTEM_SP_PATH: {
-      dev: 'IS-DEV/GOV/10014/Rettarvorslugatt-Private/judicial-system-mailbox-api',
+      dev: 'IS-DEV/GOV/10014/Judicial-Protected/judicial-system-mailbox-api',
       staging:
         'IS-TEST/GOV/10014/Rettarvorslugatt-Private/judicial-system-mailbox-api',
-      prod: 'IS/GOV/5804170510/Rettarvorslugatt-Private/judicial-system-mailbox-api',
+      prod: 'IS/GOV/5804170510/Judicial-Protected/judicial-system-mailbox-api',
     },
   },
 })

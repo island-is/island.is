@@ -86,6 +86,7 @@ import { CmsTranslationConfig } from '@island.is/cms-translations'
 import { RecyclingFundClientConfig } from '@island.is/clients/recycling-fund'
 import { DirectorateOfEqualityClientConfig } from '@island.is/clients/directorate-of-equality'
 import { FjarskiptastofaSelfAssessmentClientConfig } from '@island.is/clients/fjarskiptastofa/self-assessment'
+import { DistrictCommissionersClientConfig } from '@island.is/clients/district-commissioners'
 
 @Module({
   imports: [
@@ -167,6 +168,7 @@ import { FjarskiptastofaSelfAssessmentClientConfig } from '@island.is/clients/fj
         RecyclingFundClientConfig,
         DirectorateOfEqualityClientConfig,
         FjarskiptastofaSelfAssessmentClientConfig,
+        DistrictCommissionersClientConfig,
         CmsTranslationConfig,
         ContentfulTranslationConfig,
       ],

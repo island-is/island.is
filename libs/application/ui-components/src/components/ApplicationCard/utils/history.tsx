@@ -4,12 +4,17 @@ import { AlertMessage, Box, Button } from '@island.is/island-ui/core'
 import { FormatMessage } from '@island.is/localization'
 import format from 'date-fns/format'
 import { ApplicationCardFields, ApplicationCardHistoryItem } from '../types'
-import { coreMessages } from '@island.is/application/core'
+import { coreMessages, isExpired } from '@island.is/application/core'
+
+type HistoryDateFormats = {
+  dateTimeFormat: string
+  dateOnlyFormat: string
+}
 
 export const buildHistoryItems = (
   application: ApplicationCardFields,
   formatMessage: FormatMessage,
-  dateFormat: string,
+  dateFormats: HistoryDateFormats,
   openApplication?: () => void,
 ): ApplicationCardHistoryItem[] | undefined => {
   if (application.status === ApplicationStatus.DRAFT) return
@@ -20,13 +25,15 @@ export const buildHistoryItems = (
   const lastHistoryItem = actionCardHistory ? actionCardHistory[0] : undefined
   const lastHistoryDate = lastHistoryItem?.date
   if (application.actionCard?.pendingAction?.title) {
+    const expired = isExpired(application)
     const pendingRowComplete =
-      application.status !== ApplicationStatus.IN_PROGRESS
+      expired || application.status !== ApplicationStatus.IN_PROGRESS
+    const pendingRowDate =
+      expired && application.pruneAt ? application.pruneAt : lastHistoryDate
     historyItems.push({
-      date: format(
-        lastHistoryDate ? new Date(lastHistoryDate) : new Date(),
-        dateFormat,
-      ),
+      date: pendingRowDate
+        ? format(new Date(pendingRowDate), dateFormats.dateTimeFormat)
+        : format(new Date(), dateFormats.dateOnlyFormat),
       title: formatMessage(application.actionCard.pendingAction.title ?? ''),
       isComplete: pendingRowComplete,
       content: application.actionCard.pendingAction.content ? (
@@ -60,7 +67,7 @@ export const buildHistoryItems = (
   if (actionCardHistory) {
     historyItems = historyItems.concat(
       actionCardHistory.map((x) => ({
-        date: format(new Date(x.date), dateFormat),
+        date: format(new Date(x.date), dateFormats.dateTimeFormat),
         title: formatMessage(x.log),
         subjectAndActor: x.subLog,
         isComplete: true,

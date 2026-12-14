@@ -5,8 +5,17 @@ import type {
   FormSystemScreen,
   FormSystemSection,
 } from '@island.is/api/schema'
-import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/enums'
-import type { Action } from '@island.is/form-system/ui'
+import { SectionTypes } from '@island.is/form-system/enums'
+import {
+  applyApplicantDependencySelections,
+  isDependencyTargetVisible,
+  supportsMultisetPopulation,
+} from '@island.is/form-system/shared'
+import {
+  Action,
+  applyDependencyVisibility,
+  getPreviewPopulatedField,
+} from '@island.is/form-system/ui'
 
 export const PREVIEW_APPLICANT_SCREEN_ID = 'preview-applicant-login'
 
@@ -43,6 +52,7 @@ export const updatePreviewFields = (
 
   if (
     !updates &&
+    action.type !== 'SET_FIELD_VALUES' &&
     action.type !== 'SET_FIELD_LIST' &&
     action.type !== 'REMOVE_MULTISET_ITEM'
   )
@@ -50,6 +60,9 @@ export const updatePreviewFields = (
 
   return fields.map((field) => {
     if (field.id !== id) return field
+    if (action.type === 'SET_FIELD_VALUES') {
+      return { ...field, values: details.values }
+    }
     if (action.type === 'REMOVE_MULTISET_ITEM') {
       if (
         field.isPartOfMultiset === false ||
@@ -89,9 +102,24 @@ export interface PreviewState {
 }
 
 export const createPreviewState = (form: FormSystemForm): PreviewState => ({
-  fields: (form.fields ?? []).filter(
-    (field): field is FormSystemField => !!field,
-  ),
+  fields: (form.fields ?? [])
+    .filter((field): field is FormSystemField => !!field)
+    .map((field) =>
+      field.fieldSettings?.shouldPopulate &&
+      (form.submissionServiceUrl === 'zendesk' ||
+        form.screens?.some(
+          (screen) =>
+            screen?.id === field.screenId &&
+            screen.isMulti &&
+            field.isPartOfMultiset &&
+            !supportsMultisetPopulation(field),
+        ))
+        ? {
+            ...field,
+            fieldSettings: { ...field.fieldSettings, shouldPopulate: false },
+          }
+        : getPreviewPopulatedField(field),
+    ),
   dependencies: (form.dependencies ?? []).filter(
     (dependency): dependency is FormSystemDependency => !!dependency,
   ),
@@ -115,10 +143,7 @@ export const getPreviewSections = (
     const dependencies = state.dependencies.filter((dependency) =>
       id ? dependency.childProps?.includes(id) : false,
     )
-    return (
-      dependencies.length > 0 &&
-      !dependencies.some((dependency) => dependency.isSelected)
-    )
+    return !isDependencyTargetVisible(dependencies)
   }
 
   return state.sections.map((section) => {
@@ -166,72 +191,29 @@ export const getPreviewSections = (
 export const updateRestrictedPreview = (
   state: PreviewState,
   action: Action,
+  applicantTypes: readonly string[] = [],
 ): PreviewState => {
-  let fields = updatePreviewFields(state.fields, action)
-  let dependencies = state.dependencies
-  let changed = true
-
-  while (changed) {
-    dependencies = dependencies.map((dependency) => {
-      const controller = fields.find((field) =>
-        field.fieldType === FieldTypesEnum.CHECKBOX
-          ? field.id === dependency.parentProp
-          : (field.fieldType === FieldTypesEnum.RADIO_BUTTONS ||
-              field.fieldType === FieldTypesEnum.DROPDOWN_LIST) &&
-            field.list?.some((option) => option?.id === dependency.parentProp),
-      )
-      if (!controller) return dependency
-      const option = controller.list?.find(
-        (item) => item?.id === dependency.parentProp,
-      )
-      const isSelected =
-        controller.values?.some((value) =>
-          controller.fieldType === FieldTypesEnum.CHECKBOX
-            ? value?.json?.checkboxValue === true
-            : !!option &&
-              !!value?.json?.label &&
-              value.json.label.is === option.label?.is,
-        ) ?? false
-      return { ...dependency, isSelected }
-    })
-
-    const visibleFields = getPreviewSections(
-      { ...state, fields, dependencies },
-      true,
-    )
+  const updatedFields = updatePreviewFields(state.fields, action)
+  const dependencies = applyApplicantDependencySelections(
+    state.dependencies,
+    applicantTypes,
+  )
+  const result = applyDependencyVisibility(
+    getPreviewSections({ ...state, fields: updatedFields, dependencies }, true),
+    dependencies,
+  )
+  const fieldsById = new Map(
+    result.sections
       .flatMap((section) => section.screens ?? [])
       .flatMap((screen) => screen?.fields ?? [])
-    changed = false
-    fields = fields.map((field) => {
-      const isController =
-        field.fieldType === FieldTypesEnum.CHECKBOX ||
-        field.fieldType === FieldTypesEnum.RADIO_BUTTONS ||
-        field.fieldType === FieldTypesEnum.DROPDOWN_LIST
-      if (
-        !isController ||
-        !visibleFields.find((item) => item?.id === field.id)?.isHidden
-      ) {
-        return field
-      }
-      const values = field.values?.map((value) =>
-        value
-          ? {
-              ...value,
-              json: {
-                ...value.json,
-                ...(field.fieldType === FieldTypesEnum.CHECKBOX
-                  ? { checkboxValue: false }
-                  : { label: null, value: null }),
-              },
-            }
-          : value,
-      )
-      if (JSON.stringify(values) === JSON.stringify(field.values)) return field
-      changed = true
-      return { ...field, values }
-    })
+      .filter((field): field is FormSystemField => !!field)
+      .map((field) => [field.id, field]),
+  )
+  return {
+    ...state,
+    fields: updatedFields.map((field) => fieldsById.get(field.id) ?? field),
+    dependencies: result.dependencies,
   }
-  return { ...state, fields, dependencies }
 }
 
 export const getRestrictedPreviewStart = (steps: PreviewStep[]): number => {
