@@ -445,10 +445,17 @@ export class FinancialAidService extends BaseTemplateApiService {
     application,
     auth,
   }: Props): Promise<CurrentApplication | null> {
-    // Veita applications are never stored in the municipalities backend, so a
-    // lookup there cannot describe the applicant's current period and would
-    // wrongly block them from applying.
-    if (getFinancialAidRouting(application.externalData).backend === 'veita') {
+    // Veita applications are never stored in the municipalities backend, so
+    // Veita is asked instead. There is no application to show the applicant,
+    // so an existing one blocks them here rather than moving them to
+    // submitted like the municipalities flow does.
+    const routing = getFinancialAidRouting(application.externalData)
+    if (routing.backend === 'veita') {
+      await this.assertNoVeitaApplicationInCurrentPeriod(
+        application,
+        auth,
+        routing.veitaTenant,
+      )
       return null
     }
 
@@ -460,6 +467,62 @@ export class FinancialAidService extends BaseTemplateApiService {
           currentApplicationId: currentApplicationId,
         }
       : null
+  }
+
+  // Fails closed: if Veita cannot answer, the applicant is stopped with a
+  // service error and can retry the provider.
+  private async assertNoVeitaApplicationInCurrentPeriod(
+    application: Props['application'],
+    auth: Auth,
+    veitaTenant: string,
+  ): Promise<void> {
+    const veitaError = new TemplateApiError(
+      {
+        title: messages.serviceErrors.veita.title,
+        summary: messages.serviceErrors.veita.summary,
+      },
+      500,
+    )
+
+    const municipalityCode =
+      application.externalData.nationalRegistry.data.address?.municipalityCode
+    if (!municipalityCode) {
+      this.logger.error(
+        'Cannot check for an existing Veita application without a municipality code',
+      )
+      throw veitaError
+    }
+
+    const response = await this.rvkApplicationsApiWithAuth(auth)
+      .hasExistingApplicationInCurrentPeriod({
+        nationalId: auth.nationalId,
+        municipalityCode,
+        xTenantIdentifier: veitaTenant,
+        xUserPermissions: 'financialaid:write',
+      })
+      .catch((error) => {
+        this.logger.error('Error checking for an existing Veita application', {
+          error,
+        })
+        throw veitaError
+      })
+
+    if (typeof response?.data !== 'boolean') {
+      this.logger.error(
+        'Veita returned no answer when checking for an existing application',
+      )
+      throw veitaError
+    }
+
+    if (response.data) {
+      throw new TemplateApiError(
+        {
+          title: messages.serviceErrors.existingApplication.title,
+          summary: messages.serviceErrors.existingApplication.summary,
+        },
+        400,
+      )
+    }
   }
 
   async municipality({ auth, application }: Props) {

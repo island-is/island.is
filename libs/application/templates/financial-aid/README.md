@@ -48,6 +48,21 @@ Keep the selected backend and Veita tenant available for existing applications.
 - The missing files `EDIT` in `submitted` is closed for the Veita route; this
   state replaces it.
 
+### Existing application (Veita only)
+
+- The current application provider asks Veita
+  (`GET /islandis/applicationExists`) whether the applicant already has an
+  application with the municipality in the current period. If so, the
+  applicant is stopped at the prerequisites with
+  `serviceErrors.existingApplication`. There is no application to show them,
+  so unlike the municipalities flow they are not moved to `submitted`.
+- If Veita cannot answer, the applicant is stopped with a service error and
+  can retry (fail closed).
+- The spouse is not checked yet.
+- Only one draft is allowed (`allowMultipleApplicationsInDraft: false`, both
+  flows), so two drafts cannot both pass the check. This only hides the
+  new application button.
+
 ### Pruning
 
 - Unsubmitted applications (`draft`, `prerequisitesSpouse`, `spouse`) are

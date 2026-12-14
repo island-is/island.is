@@ -1,4 +1,7 @@
-import { getVeitaTenant } from '@island.is/application/templates/financial-aid'
+import {
+  getVeitaTenant,
+  messages,
+} from '@island.is/application/templates/financial-aid'
 import { Features } from '@island.is/feature-flags'
 import type { Logger } from '@island.is/logging'
 import { FinancialAidService } from './financial-aid.service'
@@ -25,7 +28,15 @@ const createService = () => {
     withMiddleware: jest.fn(() => ({ municipalityControllerGetById })),
   }
   const addRequestedDocuments = jest.fn()
-  rvkApplicationsApi.withMiddleware.mockReturnValue({ addRequestedDocuments })
+  const hasExistingApplicationInCurrentPeriod = jest.fn()
+  rvkApplicationsApi.withMiddleware.mockReturnValue({
+    addRequestedDocuments,
+    hasExistingApplicationInCurrentPeriod,
+  })
+  const applicationControllerGetCurrentApplication = jest.fn()
+  applicationApi.withMiddleware.mockReturnValue({
+    applicationControllerGetCurrentApplication,
+  })
   const attachmentService = {
     getAttachmentUrl: jest.fn(
       async (_application, key: string) => `https://s3/${key}`,
@@ -52,6 +63,8 @@ const createService = () => {
     municipalityControllerGetById,
     featureFlagService,
     addRequestedDocuments,
+    hasExistingApplicationInCurrentPeriod,
+    applicationControllerGetCurrentApplication,
   }
 }
 
@@ -247,5 +260,89 @@ describe('FinancialAidService.submitAdditionalDocuments', () => {
       problem: { status: 400 },
     })
     expect(addRequestedDocuments).not.toHaveBeenCalled()
+  })
+})
+
+describe('FinancialAidService.currentApplication', () => {
+  const callCurrentApplication = (
+    service: FinancialAidService,
+    {
+      backend = 'veita',
+      municipalityCode = MUNICIPALITY_CODE,
+    }: { backend?: string; municipalityCode?: string } = {},
+  ) =>
+    service.currentApplication({
+      application: {
+        externalData: {
+          nationalRegistry: { data: { address: { municipalityCode } } },
+          municipality: { data: { backend, veitaTenant: 'hafnarfjordur' } },
+        },
+      },
+      auth,
+    } as never)
+
+  it('lets the applicant continue when Veita has no application this period', async () => {
+    const { service, hasExistingApplicationInCurrentPeriod } = createService()
+    hasExistingApplicationInCurrentPeriod.mockResolvedValue({ data: false })
+
+    await expect(callCurrentApplication(service)).resolves.toBeNull()
+    expect(hasExistingApplicationInCurrentPeriod).toHaveBeenCalledWith({
+      nationalId: auth.nationalId,
+      municipalityCode: MUNICIPALITY_CODE,
+      xTenantIdentifier: 'hafnarfjordur',
+      xUserPermissions: 'financialaid:write',
+    })
+  })
+
+  it('blocks the applicant when Veita has an application this period', async () => {
+    const { service, hasExistingApplicationInCurrentPeriod } = createService()
+    hasExistingApplicationInCurrentPeriod.mockResolvedValue({ data: true })
+
+    await expect(callCurrentApplication(service)).rejects.toMatchObject({
+      problem: {
+        status: 400,
+        errorReason: {
+          title: messages.serviceErrors.existingApplication.title,
+        },
+      },
+    })
+  })
+
+  it.each([
+    ['Veita fails', () => Promise.reject(new Error('Veita down'))],
+    ['Veita returns no answer', () => Promise.resolve({})],
+  ])('fails closed when %s', async (_, response) => {
+    const { service, hasExistingApplicationInCurrentPeriod } = createService()
+    hasExistingApplicationInCurrentPeriod.mockImplementation(response)
+
+    await expect(callCurrentApplication(service)).rejects.toMatchObject({
+      problem: {
+        status: 500,
+        errorReason: { title: messages.serviceErrors.veita.title },
+      },
+    })
+  })
+
+  it('fails closed without a municipality code', async () => {
+    const { service, hasExistingApplicationInCurrentPeriod } = createService()
+
+    await expect(
+      callCurrentApplication(service, { municipalityCode: '' }),
+    ).rejects.toMatchObject({ problem: { status: 500 } })
+    expect(hasExistingApplicationInCurrentPeriod).not.toHaveBeenCalled()
+  })
+
+  it('does not ask Veita on the municipalities route', async () => {
+    const {
+      service,
+      hasExistingApplicationInCurrentPeriod,
+      applicationControllerGetCurrentApplication,
+    } = createService()
+    applicationControllerGetCurrentApplication.mockResolvedValue('existing-id')
+
+    await expect(
+      callCurrentApplication(service, { backend: 'municipalities' }),
+    ).resolves.toEqual({ currentApplicationId: 'existing-id' })
+    expect(hasExistingApplicationInCurrentPeriod).not.toHaveBeenCalled()
   })
 })

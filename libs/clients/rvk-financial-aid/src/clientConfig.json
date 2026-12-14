@@ -498,7 +498,7 @@
         "tags": [
           "Applications"
         ],
-        "summary": "This allows for separate upsert of the calculation amounts for an application. This is useful for cases where the calculation amounts need to be updated without changing the status of the application.\nThe same flow is used downstream during application approval.",
+        "summary": "This allows for separate upsert of the calculation amounts for an application. This is useful for cases where the calculation amounts need to be updated without changing the status of the application.\r\nThe same flow is used downstream during application approval.",
         "operationId": "UpsertCalculationAmounts",
         "parameters": [
           {
@@ -797,7 +797,7 @@
         "tags": [
           "Applications"
         ],
-        "summary": "Assigns the application to the current user. \nApplications with status 'New' will have their status updated to 'In Progress'. NewStatus in request is ignored.",
+        "summary": "Assigns the application to the current user. \r\nApplications with status 'New' will have their status updated to 'In Progress'. NewStatus in request is ignored.",
         "operationId": "Assign",
         "parameters": [
           {
@@ -892,7 +892,7 @@
         "tags": [
           "Applications"
         ],
-        "summary": "Removes the assignment of the application from the current user.\nA user can only unassign an application that is assigned to them.",
+        "summary": "Removes the assignment of the application from the current user.\r\nA user can only unassign an application that is assigned to them.",
         "operationId": "Unassign",
         "parameters": [
           {
@@ -1055,7 +1055,7 @@
         "tags": [
           "Documents"
         ],
-        "summary": "Fetch list of documents associated with application. \nNote: does not return the actual file content, just metadata.",
+        "summary": "Fetch list of documents associated with application. \r\nNote: does not return the actual file content, just metadata.",
         "operationId": "GetDocumentList",
         "parameters": [
           {
@@ -1349,7 +1349,7 @@
         "tags": [
           "Documents"
         ],
-        "summary": "Returns the streaming Content and the ContentType.\nNOTE: Caller becomes responsible for disposing the stream.",
+        "summary": "Returns the streaming Content and the ContentType.\r\nNOTE: Caller becomes responsible for disposing the stream.",
         "parameters": [
           {
             "name": "id",
@@ -1650,24 +1650,41 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BooleanApiResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BooleanApiResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BooleanApiResponse"
+                }
+              }
+            }
           },
           "400": {
             "description": "Bad Request",
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponse"
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponse"
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponse"
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
                 }
               }
             }
@@ -1774,8 +1791,8 @@
         "tags": [
           "ForIslandis"
         ],
-        "summary": "Accepts requested documents from island.is, validates the upload request, uploads files from presigned URLs to\nthe matched application, and updates the application status to InProgress.",
-        "description": "Uses the X-Tenant-Identifier request header to resolve the application within the\n            organization context before uploading documents.",
+        "summary": "Accepts requested documents from island.is, validates the upload request, uploads files from presigned URLs to\r\nthe matched application, and updates the application status to InProgress.",
+        "description": "Uses the X-Tenant-Identifier request header to resolve the application within the\r\n            organization context before uploading documents.",
         "operationId": "AddRequestedDocuments",
         "parameters": [
           {
@@ -2451,6 +2468,15 @@
         },
         "additionalProperties": false
       },
+      "BooleanApiResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "CalculationAmountsUpdateRequest": {
         "required": [
           "changedBy"
@@ -3078,6 +3104,42 @@
           }
         },
         "additionalProperties": false
+      },
+      "ValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true
+          },
+          "instance": {
+            "type": "string",
+            "nullable": true
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "nullable": true
+          }
+        }
       }
     },
     "securitySchemes": {
