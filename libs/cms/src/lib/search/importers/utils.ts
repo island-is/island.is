@@ -359,14 +359,20 @@ const extractShownClickableGenericListIds = ({
         node.nodeType === INLINES.EMBEDDED_ENTRY) &&
       node.data?.target
     ) {
-      entries.push(node.data.target)
+      // Embedded entries render like slices, e.g. an accordion shows the lists in its items
+      collectSlice(node.data.target)
     }
     for (const child of node.content ?? []) {
       collectEmbeddedEntries(child)
     }
   }
 
+  // Resolved entries can reference each other in a cycle
+  const visitedSlices = new Set<EntryLike>()
+
   const collectSlice = (slice: EntryLike) => {
+    if (visitedSlices.has(slice)) return
+    visitedSlices.add(slice)
     switch (slice?.sys?.contentType?.sys?.id) {
       case 'oneColumnText':
         collectEmbeddedEntries(slice.fields?.content)

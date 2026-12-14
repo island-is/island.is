@@ -416,6 +416,64 @@ describe('extractClickableGenericListIds', () => {
     ).toEqual(['accordion-list', 'minimal-list'])
   })
 
+  it('finds lists in accordions embedded in the description and text slices', () => {
+    const embeddedAccordion = (type: string, listId: string) => ({
+      nodeType: 'embedded-entry-block',
+      data: {
+        target: {
+          sys: { contentType: { sys: { id: 'accordionSlice' } } },
+          fields: { type, accordionItems: [textSlice(listId)] },
+        },
+      },
+    })
+    expect(
+      extractClickableGenericListIds({
+        slices: [
+          {
+            sys: { contentType: { sys: { id: 'oneColumnText' } } },
+            fields: {
+              content: {
+                nodeType: 'document',
+                content: [embeddedAccordion('accordion', 'text-list')],
+              },
+            },
+          },
+        ],
+        description: {
+          nodeType: 'document',
+          content: [
+            embeddedAccordion('accordion_minimal', 'description-list'),
+            // Only shows a line of text from each item
+            embeddedAccordion('CTA', 'cta-list'),
+          ],
+        },
+      }),
+    ).toEqual(['text-list', 'description-list'])
+  })
+
+  it('handles entries that reference each other in a cycle', () => {
+    const text: {
+      sys: unknown
+      fields: { content: unknown }
+    } = {
+      sys: { contentType: { sys: { id: 'oneColumnText' } } },
+      fields: { content: null },
+    }
+    text.fields.content = {
+      nodeType: 'document',
+      content: [
+        { nodeType: 'embedded-entry-block', data: { target: text } },
+        {
+          nodeType: 'embedded-entry-block',
+          data: { target: list('cycle-list', 'Clickable') },
+        },
+      ],
+    }
+    expect(extractClickableGenericListIds({ slices: [text] })).toEqual([
+      'cycle-list',
+    ])
+  })
+
   it('does not find lists in two column text, which only renders html', () => {
     expect(
       extractClickableGenericListIds({
