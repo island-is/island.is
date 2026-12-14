@@ -401,6 +401,8 @@ export class ApplicationController {
       )
     }
 
+    await this.validationService.validateThatTemplateIsReady(template, user)
+
     // TODO: initial state should be required
     const initialState =
       template.stateMachineConfig.initial ??
