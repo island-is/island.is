@@ -344,14 +344,12 @@ export class DelegationRequestService {
       id,
       (r) => this.isGrantorOf(user, r),
       async (locked, transaction) => {
-        const {
-          delegationIds,
-          pendingConfirmations,
-        } = await this.delegationsOutgoingService.createBatchInTransaction(
-          user,
-          batch,
-          transaction,
-        )
+        const { delegationIds, pendingConfirmations } =
+          await this.delegationsOutgoingService.createBatchInTransaction(
+            user,
+            batch,
+            transaction,
+          )
 
         if (pendingConfirmations.length > 0) {
           await this.delegationRequestConfirmationModel.bulkCreate(

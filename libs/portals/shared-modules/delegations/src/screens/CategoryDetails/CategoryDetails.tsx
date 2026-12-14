@@ -63,12 +63,8 @@ export const CategoryDetails = () => {
     },
     skip: !slug,
   })
-  const {
-    selectedScopes,
-    setSelectedScopes,
-    setIdentities,
-    clearForm,
-  } = useDelegationForm()
+  const { selectedScopes, setSelectedScopes, setIdentities, clearForm } =
+    useDelegationForm()
   const defaultDate = add(new Date(), { years: 1 })
 
   const data =
@@ -77,10 +73,8 @@ export const CategoryDetails = () => {
   const loading = categoriesLoading || tagsLoading
   const error = categoriesError || tagsError
 
-  const {
-    canGrant: canGrantSensitiveScopes,
-    reason: sensitiveUnavailable,
-  } = useSensitiveScopesAvailability()
+  const { canGrant: canGrantSensitiveScopes, reason: sensitiveUnavailable } =
+    useSensitiveScopesAvailability()
 
   const onSelectScope = (scope: AuthApiScope) => {
     if (selectedScopes.some((s) => s.name === scope.name)) {
