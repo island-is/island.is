@@ -37,6 +37,8 @@ export const FieldSettingsFragment = gql`
     timeInterval
     isLarge
     isSingleColumn
+    isCheckboxGroup
+    requireAllCheckboxes
     zendeskIsCustomField
     zendeskCustomFieldId
     applicantType

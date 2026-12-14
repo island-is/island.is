@@ -15,7 +15,10 @@ import {
   FormSystemListItem,
   Maybe,
 } from '@island.is/api/schema'
-import { TemplateListTypesEnum } from '@island.is/form-system/enums'
+import {
+  FieldTypesEnum,
+  TemplateListTypesEnum,
+} from '@island.is/form-system/enums'
 import {
   CREATE_LIST_ITEM,
   GET_TEMPLATE_LIST,
@@ -50,8 +53,13 @@ export const ListBuilder = () => {
     UPDATE_LIST_ITEM_DISPLAY_ORDER,
   )
   const [updateListItem] = useMutation(UPDATE_LIST_ITEM)
-  const { control, controlDispatch, setSelectStatus, setInListBuilder } =
-    useContext(ControlContext)
+  const {
+    control,
+    controlDispatch,
+    setSelectStatus,
+    setInListBuilder,
+    queueItemSave,
+  } = useContext(ControlContext)
   const { isReadOnly } = control
   const currentItem = control.activeItem.data as FormSystemField
   const { activeListItem } = control
@@ -232,40 +240,39 @@ export const ListBuilder = () => {
   }
 
   useEffect(() => {
-    setSelectStatus(NavbarSelectStatus.ON_WITHOUT_SELECT)
-  }, [])
-
-  useEffect(() => {
     setConnecting(Array(listItems.length).fill(false))
-  }, [currentItem.id, listItems.length])
+    setSelectStatus(NavbarSelectStatus.ON_WITHOUT_SELECT)
+    controlDispatch({
+      type: 'SET_ACTIVE_LIST_ITEM',
+      payload: { listItem: null },
+    })
+  }, [currentItem.id, listItems.length, controlDispatch, setSelectStatus])
+
+  const saveListItemSelection = (id: string, isSelected: boolean) =>
+    queueItemSave(id, async () => {
+      try {
+        await updateListItem({
+          variables: {
+            input: {
+              id,
+              updateListItemDto: { isSelected },
+            },
+          },
+        })
+      } catch (e) {
+        console.error('Error updating list item selection', e)
+      }
+    })
 
   const toggleListItemSelected = (id: string, checked: boolean) => {
     const listItemToUpdate = listItems.find((l) => l?.id === id)
     if (listItemToUpdate) {
-      updateListItem({
-        variables: {
-          input: {
-            id: id,
-            updateListItemDto: {
-              isSelected: checked,
-            },
-          },
-        },
-      })
+      saveListItemSelection(id, checked)
     }
-    if (checked) {
+    if (checked && !currentItem.fieldSettings?.isCheckboxGroup) {
       const otherSelected = listItems.find((l) => l?.isSelected && l?.id !== id)
-      if (otherSelected) {
-        updateListItem({
-          variables: {
-            input: {
-              id: otherSelected.id,
-              updateListItemDto: {
-                isSelected: false,
-              },
-            },
-          },
-        })
+      if (otherSelected?.id != null) {
+        saveListItemSelection(otherSelected.id, false)
       }
     }
   }
@@ -291,7 +298,7 @@ export const ListBuilder = () => {
               {formatMessage(m.listBuilderSubtitle)}
             </Text> */}
           </Box>
-          {!isReadOnly && (
+          {!isReadOnly && currentItem.fieldType !== FieldTypesEnum.CHECKBOX && (
             <Box style={{ width: 300, flexShrink: 0 }}>
               <Select
                 name="templateLists"

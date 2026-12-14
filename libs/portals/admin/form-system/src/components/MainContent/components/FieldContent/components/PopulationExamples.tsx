@@ -162,7 +162,7 @@ export const PopulationExamples = ({
                     : field.fieldType === FieldTypesEnum.RADIO_BUTTONS
                     ? 'Heiti valkosta eru í value.label. displayMetadata.tooltip bætir við upplýsingabólu. Einn valkostur má hafa isSelected: true sem sjálfgefið val. Vistað val hefur forgang.'
                     : field.fieldType === FieldTypesEnum.CHECKBOX
-                    ? 'displayMetadata inniheldur heiti gátreits (label), undirtexta (subLabel) og hjálpartexta (tooltip) á íslensku og ensku.'
+                    ? 'displayMetadata inniheldur heiti hakboxs (label), undirtexta (subLabel) og hjálpartexta (tooltip) á íslensku og ensku.'
                     : field.fieldType === FieldTypesEnum.FILE
                     ? 'displayMetadata.label inniheldur heiti upphleðslureits á íslensku og ensku. value.value auðkennir upphleðslureitinn; þjónustan má ekki senda s3Key.'
                     : field.fieldType === FieldTypesEnum.NATIONAL_ID

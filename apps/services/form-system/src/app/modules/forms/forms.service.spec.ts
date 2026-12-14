@@ -2387,6 +2387,72 @@ describe('FormsService JSON sample', () => {
     mapFormToJsonSample: (form: Partial<Form>) => ApplicationJsonDto
   }
 
+  it.each(['', 'shared-value'])(
+    'includes configured checkbox labels when option values are %j',
+    (optionValue) => {
+      const form = {
+        sections: [
+          {
+            screens: [
+              {
+                fields: [
+                  {
+                    identifier: 'notifications',
+                    name: { is: 'Notifications', en: 'Notifications' },
+                    fieldType: FieldTypesEnum.CHECKBOX,
+                    fieldSettings: { isCheckboxGroup: true },
+                    list: [
+                      {
+                        label: { is: '', en: 'Email' },
+                        value: optionValue,
+                        isSelected: true,
+                        subLabel: { is: 'Description', en: 'Description' },
+                        tooltip: { is: 'Help', en: 'Help' },
+                      },
+                      {
+                        label: { is: 'SMS', en: '' },
+                        value: optionValue,
+                        isSelected: false,
+                      },
+                      {
+                        label: { is: ' \n', en: '\t' },
+                        value: optionValue,
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      } as Form
+      const original = JSON.stringify(form)
+      const sample = service.mapFormToJsonSample(form)
+      expect(sample.fields).toHaveLength(1)
+      expect(sample.fields[0]).toMatchObject({
+        identifier: 'notifications',
+        fieldTitle: { is: 'Notifications', en: 'Notifications' },
+      })
+      expect(sample.fields[0].values).toEqual([
+        {
+          order: 0,
+          json: { value: optionValue, checkboxValue: true },
+          displayMetadata: { label: { is: '', en: 'Email' } },
+        },
+        {
+          order: 1,
+          json: { value: optionValue, checkboxValue: false },
+          displayMetadata: { label: { is: 'SMS', en: '' } },
+        },
+        {
+          order: 2,
+          json: { value: optionValue, checkboxValue: false },
+        },
+      ])
+      expect(JSON.stringify(form)).toBe(original)
+    },
+  )
+
   it.each([
     [FieldTypesEnum.CHECKBOX, undefined, 6],
     [FieldTypesEnum.FILE, undefined, 2],

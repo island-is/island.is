@@ -54,7 +54,8 @@ export class ListItemsService {
     const keys = [
       'id',
       'label',
-      'description',
+      'tooltip',
+      'subLabel',
       'value',
       'displayOrder',
       'isSelected',
@@ -204,7 +205,7 @@ export class ListItemsService {
           fieldId,
           displayOrder,
           label: item.label,
-          description: item.description,
+          tooltip: item.tooltip,
           value: item.value,
           isSelected: item.isSelected,
         })) as ListItem[],
@@ -214,7 +215,8 @@ export class ListItemsService {
       const keys = [
         'id',
         'label',
-        'description',
+        'tooltip',
+        'subLabel',
         'value',
         'displayOrder',
         'isSelected',

@@ -21,6 +21,26 @@ export interface ItemSaveQueue {
   submissionServiceUrl: FormSystemForm['submissionServiceUrl']
 }
 
+export const queueItemSaveFn = async (
+  id: string,
+  save: () => Promise<void>,
+  saveQueue: ItemSaveQueue,
+) => {
+  const previousSave = saveQueue.pending.get(id)
+  const queuedSave =
+    previousSave || saveQueue.formSave
+      ? Promise.allSettled([previousSave, saveQueue.formSave]).then(save)
+      : save()
+  saveQueue.pending.set(id, queuedSave)
+  try {
+    await queuedSave
+  } finally {
+    if (saveQueue.pending.get(id) === queuedSave) {
+      saveQueue.pending.delete(id)
+    }
+  }
+}
+
 export const updateActiveItemFn = async (
   activeItem: ActiveItem,
   sectionMutation: MutationTuple<
@@ -48,21 +68,6 @@ export const updateActiveItemFn = async (
   const [updateSection] = sectionMutation
   const [updateScreen] = screenMutation
   const [updateField] = fieldMutation
-  const queueSave = async (id: string, save: () => Promise<void>) => {
-    const previousSave = saveQueue.pending.get(id)
-    const queuedSave =
-      previousSave || saveQueue.formSave
-        ? Promise.allSettled([previousSave, saveQueue.formSave]).then(save)
-        : save()
-    saveQueue.pending.set(id, queuedSave)
-    try {
-      await queuedSave
-    } finally {
-      if (saveQueue.pending.get(id) === queuedSave) {
-        saveQueue.pending.delete(id)
-      }
-    }
-  }
   try {
     if (type === 'Section') {
       const { id, name, waitingText } = currentActiveItem
@@ -91,28 +96,32 @@ export const updateActiveItemFn = async (
       } = currentActiveItem
         ? (currentActiveItem.data as FormSystemScreen)
         : (activeItem.data as FormSystemScreen)
-      await queueSave(id, async () => {
-        await updateScreen({
-          variables: {
-            input: {
-              id,
-              updateScreenDto: {
-                identifier,
-                name,
-                multiMax: multiMax ? multiMax : 0,
-                isMulti: isMulti ? isMulti : false,
-                shouldValidate:
-                  saveQueue.submissionServiceUrl !== 'zendesk' &&
-                  !!shouldValidate,
-                inputFieldIds:
-                  saveQueue.submissionServiceUrl === 'zendesk'
-                    ? []
-                    : inputFieldIds,
+      await queueItemSaveFn(
+        id,
+        async () => {
+          await updateScreen({
+            variables: {
+              input: {
+                id,
+                updateScreenDto: {
+                  identifier,
+                  name,
+                  multiMax: multiMax ? multiMax : 0,
+                  isMulti: isMulti ? isMulti : false,
+                  shouldValidate:
+                    saveQueue.submissionServiceUrl !== 'zendesk' &&
+                    !!shouldValidate,
+                  inputFieldIds:
+                    saveQueue.submissionServiceUrl === 'zendesk'
+                      ? []
+                      : inputFieldIds,
+                },
               },
             },
-          },
-        })
-      })
+          })
+        },
+        saveQueue,
+      )
     } else if (type === 'Field') {
       const {
         id,
@@ -155,7 +164,7 @@ export const updateActiveItemFn = async (
           },
         })
       }
-      await queueSave(id, save)
+      await queueItemSaveFn(id, save, saveQueue)
     }
   } catch (e) {
     if (e.GraphQLError) {

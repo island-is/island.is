@@ -24,6 +24,68 @@ describe('buildApplicationPdf layout', () => {
     ],
   })
 
+  it('renders each configured checkbox as a standalone checkbox including missing answers', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    await buildApplicationPdf(
+      applicationWithFields([
+        Object.assign(new FieldDto(), {
+          name: { is: 'Tilkynningar', en: 'Notifications' },
+          informationText: {
+            is: 'Veldu tilkynningar.',
+            en: 'Choose notifications.',
+          },
+          fieldType: FieldTypesEnum.CHECKBOX,
+          fieldSettings: { isCheckboxGroup: true },
+          list: [
+            {
+              id: 'email',
+              label: { is: 'Tölvupóstur', en: 'Email' },
+              subLabel: { is: 'Lýsing', en: 'Description' },
+              value: 'email-tag',
+            },
+            { id: 'sms', label: { is: 'SMS', en: 'SMS' }, value: 'sms-tag' },
+            {
+              id: 'push',
+              label: { is: 'Ýtitilkynning', en: 'Push' },
+              value: 'push-tag',
+            },
+          ],
+          values: [
+            {
+              order: 0,
+              json: { checkboxValue: true, value: 'email-tag' },
+            },
+            {
+              order: 1,
+              json: { checkboxValue: false, value: 'sms-tag' },
+            },
+          ],
+        }),
+      ]),
+      'en',
+    )
+    const content = text.mock.calls.map(([value]) => value)
+    expect(content).toEqual(
+      expect.arrayContaining([
+        'Email\nDescription',
+        'checked',
+        'SMS',
+        'Push',
+        'Not checked',
+      ]),
+    )
+    expect(content.filter((value) => value === 'Not checked')).toHaveLength(2)
+    expect(
+      content.filter((value) => value === 'Choose notifications.'),
+    ).toHaveLength(1)
+    expect(content.indexOf('Choose notifications.')).toBeLessThan(
+      content.indexOf('Email\nDescription'),
+    )
+    expect(content).not.toContain('Notifications')
+    expect(content).not.toContain('Email: checked\nSMS: Not checked')
+    expect(content.join('\n')).not.toContain('email-tag')
+  })
+
   it.each(['is', 'en'] as const)(
     'renders each populated checkbox and file using its metadata label in %s',
     async (locale) => {
@@ -41,6 +103,7 @@ describe('buildApplicationPdf layout', () => {
         applicationWithFields([
           Object.assign(new FieldDto(), {
             name: { is: 'Generic checkboxes', en: 'Generic checkboxes' },
+            informationText: { is: 'Veldu samþykki.', en: 'Choose consents.' },
             fieldType: FieldTypesEnum.CHECKBOX,
             values: checkboxLabels.map((label, order) => ({
               json: {
@@ -65,6 +128,14 @@ describe('buildApplicationPdf layout', () => {
         locale,
       )
       const content = text.mock.calls.map(([value]) => value)
+      const informationText =
+        locale === 'is' ? 'Veldu samþykki.' : 'Choose consents.'
+      expect(content.filter((value) => value === informationText)).toHaveLength(
+        1,
+      )
+      expect(content.indexOf(informationText)).toBeLessThan(
+        content.indexOf(`${checkboxLabels[0][locale]}\n${subLabel[locale]}`),
+      )
       expect(content).toEqual(
         expect.arrayContaining([
           ...checkboxLabels.map(

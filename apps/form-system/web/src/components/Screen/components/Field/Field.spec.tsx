@@ -21,7 +21,8 @@ jest.mock('@island.is/localization', () => ({
 }))
 jest.mock('@island.is/island-ui/core', () => ({
   Box: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  Text: ({ children, variant }: { children: ReactNode; variant?: string }) =>
+    variant === 'h4' ? <h4>{children}</h4> : <span>{children}</span>,
   Button: ({
     children,
     onClick,
@@ -36,8 +37,18 @@ jest.mock('@island.is/form-system/ui', () => ({
   ).populatedItemField,
   FieldTypesEnum: jest.requireActual('@island.is/form-system/enums')
     .FieldTypesEnum,
-  FieldInformation: ({ item }: { item: FormSystemField }) => (
-    <span>{item.informationText?.is}</span>
+  FieldInformation: jest.requireActual(
+    '../../../../../../../../libs/portals/form-system/ui-components/src/components/FieldInformation/FieldInformation',
+  ).FieldInformation,
+  Checkbox: ({ item }: { item: FormSystemField }) => (
+    <span>{item.name.is}</span>
+  ),
+  CheckboxListError: ({ item }: { item: FormSystemField }) =>
+    item.isRequired && !item.fieldSettings?.requireAllCheckboxes ? (
+      <span>Krafist</span>
+    ) : null,
+  CheckBoxDisplay: ({ item }: { item: FormSystemField }) => (
+    <span>{item.name.is}</span>
   ),
   Radio: ({
     item,
@@ -92,9 +103,76 @@ it('passes transient population options to radio fields', () => {
   expect(screen.getByText('Supplied option')).toBeTruthy()
 })
 
+it('renders a single field heading above populated checkbox labels', () => {
+  render(
+    <Field
+      field={{
+        id: 'notifications',
+        fieldType: FieldTypesEnum.CHECKBOX,
+        name: { is: 'Notifications' },
+        fieldSettings: { shouldPopulate: true },
+        values: [
+          {
+            json: { checkboxValue: false },
+            displayMetadata: { label: { is: 'Email' } },
+          },
+          {
+            json: { checkboxValue: true },
+            displayMetadata: { label: { is: 'SMS' } },
+          },
+        ],
+      }}
+    />,
+  )
+  const heading = screen.getByRole('heading', {
+    name: 'Notifications',
+    level: 4,
+  })
+  expect(screen.getAllByText('Notifications')).toHaveLength(1)
+  for (const label of ['Email', 'SMS']) {
+    expect(heading.compareDocumentPosition(screen.getByText(label)) & 4).toBe(4)
+  }
+})
+
+it.each([false, true])(
+  'renders the populated list-level error only in at-least-one mode (all: %s)',
+  (requireAllCheckboxes) => {
+    render(
+      <Field
+        field={{
+          id: 'notifications',
+          fieldType: FieldTypesEnum.CHECKBOX,
+          name: { is: 'Notifications' },
+          screenId: 'screen',
+          isPartOfMultiset: false,
+          isRequired: true,
+          fieldSettings: { shouldPopulate: true, requireAllCheckboxes },
+          values: [
+            {
+              json: { checkboxValue: false },
+              displayMetadata: { label: { is: 'Email' } },
+            },
+            {
+              json: { checkboxValue: false },
+              displayMetadata: { label: { is: 'SMS' } },
+            },
+          ],
+        }}
+      />,
+    )
+    if (requireAllCheckboxes) expect(screen.queryByText('Krafist')).toBeNull()
+    else {
+      const error = screen.getByText('Krafist')
+      expect(screen.getAllByText('Krafist')).toHaveLength(1)
+      expect(screen.getByText('SMS').compareDocumentPosition(error) & 4).toBe(4)
+    }
+  },
+)
+
 it('renders metadata-less values alongside populated inputs using the field label', () => {
   render(<Field field={mixedField} />)
   expect(screen.getByDisplayValue('Populated answer')).toBeTruthy()
+  expect(screen.queryByRole('heading')).toBeNull()
   expect(screen.getByRole('textbox', { name: 'Field label' })).toBe(
     screen.getByDisplayValue('Answer without metadata'),
   )
@@ -105,6 +183,35 @@ it('displays every populated value even when a sibling omits metadata', () => {
   expect(screen.getByText('Populated answer')).toBeTruthy()
   expect(screen.getByText('Answer without metadata')).toBeTruthy()
 })
+
+it.each([Field, Display])(
+  'renders a checkbox group once instead of splitting its value rows',
+  (Component) => {
+    render(
+      <Component
+        field={{
+          ...mixedField,
+          fieldType: FieldTypesEnum.CHECKBOX,
+          name: { is: 'Notifications' },
+          fieldSettings: { isCheckboxGroup: true },
+          values: [
+            {
+              id: 'email-answer',
+              json: { checkboxValue: true },
+              displayMetadata: { label: { is: 'Email' } },
+            },
+            {
+              id: 'sms-answer',
+              json: { checkboxValue: false },
+              displayMetadata: { label: { is: 'SMS' } },
+            },
+          ],
+        }}
+      />,
+    )
+    expect(screen.getAllByText('Notifications')).toHaveLength(1)
+  },
+)
 
 it.each([
   [0, 'Populated answer', 'Answer without metadata'],

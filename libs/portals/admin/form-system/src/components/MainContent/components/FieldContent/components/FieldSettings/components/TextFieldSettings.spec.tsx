@@ -32,6 +32,7 @@ import {
 import { IntlProvider } from 'react-intl'
 import { ControlContext } from '../../../../../../../context/ControlContext'
 import { controlReducer } from '../../../../../../../hooks/controlReducer'
+import { NavbarSelectStatus } from '../../../../../../../lib/utils/interfaces'
 import { BaseInput } from '../../BaseInput'
 import { CheckboxSettings } from './CheckboxSettings'
 import { TextFieldSettings } from './TextFieldSettings'
@@ -69,6 +70,30 @@ jest.mock('@island.is/form-system/ui', () => ({
     },
     largeTextArea: { id: 'largeTextArea', defaultMessage: 'Large text area' },
     largeCheckbox: { id: 'largeCheckbox', defaultMessage: 'Large checkbox' },
+    checkboxRequireAtLeastOne: {
+      id: 'checkboxRequireAtLeastOne',
+      defaultMessage: 'At least one checkbox',
+    },
+    checkboxRequireAll: {
+      id: 'checkboxRequireAll',
+      defaultMessage: 'All checkboxes',
+    },
+    singleCheckbox: { id: 'singleCheckbox', defaultMessage: 'Single checkbox' },
+    checkboxGroup: { id: 'checkboxGroup', defaultMessage: 'Checkbox group' },
+    clearCheckboxGroupConfirm: {
+      id: 'clearCheckboxGroupConfirm',
+      defaultMessage:
+        'Switching removes all list items and their parent dependencies. Continue?',
+    },
+    clearCheckboxDependenciesConfirm: {
+      id: 'clearCheckboxDependenciesConfirm',
+      defaultMessage:
+        'Switching removes dependencies where this field is the parent. Continue?',
+    },
+    checkboxGroupPopulation: {
+      id: 'checkboxGroupPopulation',
+      defaultMessage: 'Turn off Populate to use a checkbox group',
+    },
     listBuilder: { id: 'listBuilder', defaultMessage: 'List builder' },
     customList: { id: 'customList', defaultMessage: 'Custom list' },
     predeterminedLists: {
@@ -223,6 +248,7 @@ const renderSettings = (
 ) => {
   const controlDispatch = jest.fn()
   const updateActiveItem = jest.fn()
+  const setSelectStatus = jest.fn()
   const setFocus = jest.fn()
   const getTranslation = jest.fn(async (_text: string) => ({
     translation: 'Translated text',
@@ -250,6 +276,7 @@ const renderSettings = (
       ...defaults.control,
       activeItem: {
         ...defaults.control.activeItem,
+        type: 'Field',
         data: field,
       },
       form: {
@@ -295,6 +322,7 @@ const renderSettings = (
             dispatch(action)
           },
           updateActiveItem,
+          setSelectStatus,
           setFocus,
           focus: '',
           getTranslation,
@@ -325,6 +353,7 @@ const renderSettings = (
   return {
     controlDispatch,
     updateActiveItem,
+    setSelectStatus,
     setFocus,
     getTranslation,
     selectOtherField: () => selectField(otherField),
@@ -774,6 +803,32 @@ it.each(['TEXTBOX', 'NUMBERBOX', 'CHECKBOX', 'NATIONAL_ID', 'EMAIL'])(
   },
 )
 
+it.each(['TEXTBOX', 'CHECKBOX'])(
+  'hides tooltip and sublabel editors while Populate is enabled for %s',
+  (fieldType) => {
+    renderSettings(fieldType, false, undefined, false, undefined, {
+      fieldSettings: {
+        shouldPopulate: true,
+        subLabel: { is: 'Populated sublabel', en: 'English sublabel' },
+      },
+    })
+    for (const label of ['Tooltip', 'Sublabel']) {
+      expect(screen.queryByRole('switch', { name: label })).toBeNull()
+      expect(screen.queryByRole('textbox', { name: label })).toBeNull()
+    }
+    expect(
+      screen.queryByRole('textbox', { name: 'English tooltip' }),
+    ).toBeNull()
+    expect(
+      screen.queryByRole('textbox', { name: 'English sublabel' }),
+    ).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Information' })).toBeTruthy()
+    if (fieldType === 'CHECKBOX') {
+      expect(screen.queryByRole('switch', { name: 'Connect' })).toBeNull()
+    }
+  },
+)
+
 it.each(['MESSAGE', 'BANK_ACCOUNT', 'PHONE_NUMBER'])(
   'omits the tooltip toggle and both inputs for %s without hiding information text',
   (fieldType) => {
@@ -921,7 +976,7 @@ it.each([
   'edits, translates and saves $property',
   async ({ property, label, text }) => {
     const { controlDispatch, updateActiveItem, setFocus, getTranslation } =
-      renderSettings('CHECKBOX', false, { is: 'Checkbox text', en: '' }, true)
+      renderSettings('CHECKBOX', false, { is: 'Checkbox text', en: '' })
     const input = screen.getByRole('textbox', { name: label })
     fireEvent.focus(input)
     expect(setFocus).toHaveBeenCalledWith(text)
@@ -960,7 +1015,7 @@ it.each([
         ...(property === 'subLabel'
           ? {
               fieldSettings: expect.objectContaining({
-                isLarge: true,
+                isLarge: false,
                 subLabel: { is: 'Edited text', en: 'Translated text' },
               }),
             }
@@ -973,13 +1028,29 @@ it.each([
 it.each([
   { is: 'Sublabel', en: '' },
   { is: '', en: 'English sublabel' },
-])('prevents disabling large checkboxes with sublabel %j', (subLabel) => {
-  renderSettings('CHECKBOX', false, subLabel, true)
+])('preserves sublabel %j when the large style is turned off', (subLabel) => {
+  const { updateActiveItem } = renderSettings('CHECKBOX', false, subLabel, true)
+  const large = screen.getByRole('checkbox', { name: 'Large checkbox' })
+  const toggle = screen.getByRole('switch', { name: 'Sublabel' })
+
+  expect(toggle).toHaveProperty('checked', true)
+  expect(toggle).toHaveProperty('disabled', true)
+  fireEvent.click(large)
+
+  expect(large).toHaveProperty('checked', false)
+  expect(updateActiveItem).toHaveBeenLastCalledWith({
+    type: 'Field',
+    data: expect.objectContaining({
+      fieldSettings: { isLarge: false, subLabel },
+    }),
+  })
+  expect(screen.getByRole('textbox', { name: 'Sublabel' })).toHaveProperty(
+    'value',
+    subLabel.is,
+  )
   expect(
-    screen
-      .getByRole('checkbox', { name: 'Large checkbox' })
-      .hasAttribute('disabled'),
-  ).toBe(true)
+    screen.getByRole('textbox', { name: 'English sublabel' }),
+  ).toHaveProperty('value', subLabel.en)
 })
 
 it('omits applicant tooltip and information editors', () => {
@@ -1129,15 +1200,364 @@ it('discards a pending translation when its field is deleted', async () => {
   expect(updateActiveItem).not.toHaveBeenCalled()
 })
 
-it('preserves the large-checkbox setting and exposes sublabel editors only when enabled', () => {
-  const { controlDispatch, updateActiveItem } = renderSettings('CHECKBOX')
-  expect(screen.queryByRole('textbox', { name: 'Sublabel' })).toBeNull()
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Large checkbox' }))
-  expect(controlDispatch).toHaveBeenCalledWith({
-    type: 'SET_FIELD_SETTINGS',
-    payload: { property: 'isLarge', value: true, update: updateActiveItem },
-  })
+it.each([false, true])(
+  'places the large-checkbox setting directly after Required (read-only: %s)',
+  (isReadOnly) => {
+    const { updateActiveItem } = renderSettings('CHECKBOX', isReadOnly)
+    const required = screen.getByRole('checkbox', { name: 'Required' })
+    const large = screen.getByRole('checkbox', { name: 'Large checkbox' })
+    const checkboxes = screen.getAllByRole('checkbox')
+    expect(checkboxes[checkboxes.indexOf(required) + 1]).toBe(large)
+    expect(
+      screen
+        .getByRole('radio', { name: 'Single checkbox' })
+        .compareDocumentPosition(large) & 4,
+    ).toBe(4)
+    expect(large).toHaveProperty('disabled', isReadOnly)
+    if (!isReadOnly) {
+      fireEvent.click(large)
+      expect(updateActiveItem).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            fieldSettings: expect.objectContaining({ isLarge: true }),
+          }),
+        }),
+      )
+      expect(required).toHaveProperty('checked', false)
+    }
+  },
+)
+
+it.each([false, true])(
+  'places information below the English name and before checkbox mode radios (group: %s)',
+  (isCheckboxGroup) => {
+    renderSettings('CHECKBOX', false, undefined, false, undefined, {
+      fieldSettings: { isCheckboxGroup },
+    })
+    const englishName = screen.getByRole('textbox', { name: 'English name' })
+    const information = screen.getByRole('switch', { name: 'Information' })
+    expect(englishName.compareDocumentPosition(information) & 4).toBe(4)
+    for (const radio of screen.getAllByRole('radio')) {
+      expect(information.compareDocumentPosition(radio) & 4).toBe(4)
+    }
+  },
+)
+
+it.each([false, true])(
+  'hides checkbox mode radios while Populate is checked (group: %s)',
+  (isCheckboxGroup) => {
+    renderSettings('CHECKBOX', false, undefined, false, undefined, {
+      fieldSettings: { shouldPopulate: true, isCheckboxGroup },
+    })
+    expect(screen.queryByRole('radio', { name: 'Single checkbox' })).toBeNull()
+    expect(screen.queryByRole('radio', { name: 'Checkbox group' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'List builder' })).toBeNull()
+  },
+)
+
+it.each(['group', 'populate'])(
+  'edits required checkbox rules below Required for %s fields',
+  (mode) => {
+    const { updateActiveItem } = renderSettings(
+      'CHECKBOX',
+      false,
+      undefined,
+      false,
+      undefined,
+      {
+        isRequired: true,
+        fieldSettings: {
+          isCheckboxGroup: mode === 'group',
+          shouldPopulate: mode === 'populate',
+        },
+      },
+    )
+    const required = screen.getByRole('checkbox', { name: 'Required' })
+    const any = screen.getByRole('radio', { name: 'At least one checkbox' })
+    const all = screen.getByRole('radio', { name: 'All checkboxes' })
+    const large = screen.getByRole('checkbox', { name: 'Large checkbox' })
+    expect(any).toHaveProperty('checked', true)
+    expect(all).toHaveProperty('checked', false)
+    expect(required.compareDocumentPosition(any) & 4).toBe(4)
+    expect(all.compareDocumentPosition(large) & 4).toBe(4)
+
+    fireEvent.click(all)
+    expect(all).toHaveProperty('checked', true)
+    expect(updateActiveItem).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          fieldSettings: expect.objectContaining({
+            requireAllCheckboxes: true,
+          }),
+        }),
+      }),
+    )
+    fireEvent.click(any)
+    expect(updateActiveItem).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          fieldSettings: expect.objectContaining({
+            requireAllCheckboxes: false,
+          }),
+        }),
+      }),
+    )
+    fireEvent.click(required)
+    expect(screen.queryByRole('radio', { name: 'All checkboxes' })).toBeNull()
+  },
+)
+
+it.each([false, true])(
+  'hides checkbox required rules for ordinary single checkboxes (required: %s)',
+  (isRequired) => {
+    renderSettings('CHECKBOX', false, undefined, false, undefined, {
+      isRequired,
+    })
+    expect(screen.queryByRole('radio', { name: 'All checkboxes' })).toBeNull()
+    expect(
+      screen.queryByRole('radio', { name: 'At least one checkbox' }),
+    ).toBeNull()
+  },
+)
+
+it('places the checkbox sublabel toggle immediately after the tooltip editor', () => {
+  renderSettings('CHECKBOX', false, undefined, false, {})
+  const tooltip = screen.getByRole('switch', { name: 'Tooltip' })
+  const sublabel = screen.getByRole('switch', { name: 'Sublabel' })
+  const switches = screen.getAllByRole('switch')
+
+  expect(switches[switches.indexOf(tooltip) + 1]).toBe(sublabel)
+  expect(tooltip.compareDocumentPosition(sublabel) & 4).toBe(4)
+  expect(
+    sublabel.compareDocumentPosition(
+      screen.getByRole('checkbox', { name: 'Large checkbox' }),
+    ) & 4,
+  ).toBe(4)
 })
+
+it('keeps the field names and opens up list editing as soon as group mode is selected', () => {
+  const { updateActiveItem, setSelectStatus } = renderSettings('CHECKBOX')
+  const single = screen.getByRole('radio', { name: 'Single checkbox' })
+  const group = screen.getByRole('radio', { name: 'Checkbox group' })
+  expect(single).toHaveProperty('checked', true)
+  expect(screen.getByRole('switch', { name: 'Connect' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'List builder' })).toBeNull()
+
+  fireEvent.click(group)
+
+  expect(setSelectStatus).toHaveBeenCalledWith(NavbarSelectStatus.OFF)
+  expect(screen.queryByRole('switch', { name: 'Connect' })).toBeNull()
+  expect(group).toHaveProperty('checked', true)
+  expect(screen.getByRole('textbox', { name: 'Name' })).toBeTruthy()
+  expect(screen.getByRole('textbox', { name: 'English name' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'List builder' })).toBeTruthy()
+  expect(screen.queryByRole('switch', { name: 'Tooltip' })).toBeNull()
+  expect(screen.queryByRole('switch', { name: 'Sublabel' })).toBeNull()
+  expect(updateActiveItem).toHaveBeenCalledWith(
+    expect.objectContaining({
+      data: expect.objectContaining({
+        fieldSettings: expect.objectContaining({ isCheckboxGroup: true }),
+      }),
+    }),
+  )
+
+  fireEvent.click(single)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('switch', { name: 'Connect' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'List builder' })).toBeNull()
+  expect(screen.getByRole('switch', { name: 'Tooltip' })).toBeTruthy()
+  expect(screen.getByRole('switch', { name: 'Sublabel' })).toBeTruthy()
+})
+
+it('requires confirmation before removing field-parent dependencies when switching to group mode', () => {
+  const { updateActiveItem, controlDispatch, setSelectStatus } = renderSettings(
+    'CHECKBOX',
+    false,
+    undefined,
+    false,
+    undefined,
+    { list: [{ id: 'option' }] },
+    [
+      { parentProp: 'field', childProps: ['child'] },
+      { parentProp: 'option', childProps: ['option-child'] },
+      { parentProp: 'incoming', childProps: ['field'] },
+    ],
+  )
+  const group = screen.getByRole('radio', { name: 'Checkbox group' })
+  fireEvent.click(group)
+  const dialog = screen.getByRole('dialog', { name: 'Are you sure?' })
+  expect(
+    within(dialog).getByText(
+      'Switching removes dependencies where this field is the parent. Continue?',
+    ),
+  ).toBeTruthy()
+  expect(screen.getByRole('radio', { name: 'Single checkbox' })).toHaveProperty(
+    'checked',
+    true,
+  )
+  expect(screen.getByRole('switch', { name: 'Connect' })).toBeTruthy()
+  expect(updateActiveItem).not.toHaveBeenCalled()
+  expect(controlDispatch).not.toHaveBeenCalled()
+  expect(setSelectStatus).not.toHaveBeenCalled()
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(updateActiveItem).not.toHaveBeenCalled()
+  expect(group).toHaveProperty('checked', false)
+
+  fireEvent.click(group)
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }),
+  )
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(group).toHaveProperty('checked', true)
+  expect(screen.queryByRole('switch', { name: 'Connect' })).toBeNull()
+  expect(updateActiveItem).toHaveBeenCalledTimes(1)
+  expect(updateActiveItem).toHaveBeenCalledWith(
+    expect.objectContaining({
+      data: expect.objectContaining({
+        list: [{ id: 'option' }],
+        fieldSettings: expect.objectContaining({ isCheckboxGroup: true }),
+      }),
+    }),
+  )
+})
+
+it('switches to group mode without confirmation for incoming or option-parent dependencies', () => {
+  const { updateActiveItem } = renderSettings(
+    'CHECKBOX',
+    false,
+    undefined,
+    false,
+    undefined,
+    { list: [{ id: 'option' }] },
+    [
+      { parentProp: 'incoming', childProps: ['field'] },
+      { parentProp: 'option', childProps: ['child'] },
+    ],
+  )
+  const group = screen.getByRole('radio', { name: 'Checkbox group' })
+  fireEvent.click(group)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(group).toHaveProperty('checked', true)
+  expect(updateActiveItem).toHaveBeenCalledTimes(1)
+})
+
+it('requires confirmation before removing checkbox-group options when switching to single mode', () => {
+  const { updateActiveItem, controlDispatch } = renderSettings(
+    'CHECKBOX',
+    false,
+    undefined,
+    false,
+    undefined,
+    {
+      fieldSettings: { isCheckboxGroup: true },
+      list: [{ id: 'first' }, { id: 'second' }],
+    },
+  )
+  const single = screen.getByRole('radio', { name: 'Single checkbox' })
+  fireEvent.click(single)
+  const dialog = screen.getByRole('dialog', { name: 'Are you sure?' })
+  expect(
+    within(dialog).getByText(
+      'Switching removes all list items and their parent dependencies. Continue?',
+    ),
+  ).toBeTruthy()
+  expect(screen.getByRole('radio', { name: 'Checkbox group' })).toHaveProperty(
+    'checked',
+    true,
+  )
+  expect(updateActiveItem).not.toHaveBeenCalled()
+  expect(controlDispatch).not.toHaveBeenCalled()
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(updateActiveItem).not.toHaveBeenCalled()
+  expect(screen.getByRole('radio', { name: 'Checkbox group' })).toHaveProperty(
+    'checked',
+    true,
+  )
+
+  fireEvent.click(single)
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }),
+  )
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(single).toHaveProperty('checked', true)
+  expect(updateActiveItem).toHaveBeenCalledWith(
+    expect.objectContaining({
+      data: expect.objectContaining({
+        list: [],
+        fieldSettings: expect.objectContaining({ isCheckboxGroup: false }),
+      }),
+    }),
+  )
+})
+
+it('closes the checkbox-group confirmation when another field becomes active', () => {
+  const { selectOtherField, updateActiveItem } = renderSettings(
+    'CHECKBOX',
+    false,
+    undefined,
+    false,
+    undefined,
+    { fieldSettings: { isCheckboxGroup: true }, list: [{ id: 'first' }] },
+  )
+  fireEvent.click(screen.getByRole('radio', { name: 'Single checkbox' }))
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  act(() => selectOtherField())
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(updateActiveItem).not.toHaveBeenCalled()
+  expect(screen.getByRole('radio', { name: 'Checkbox group' })).toHaveProperty(
+    'checked',
+    true,
+  )
+})
+
+it('does not offer destructive checkbox mode changes in read-only mode', () => {
+  const { updateActiveItem } = renderSettings(
+    'CHECKBOX',
+    true,
+    undefined,
+    false,
+    undefined,
+    { fieldSettings: { isCheckboxGroup: true }, list: [{ id: 'first' }] },
+  )
+  const single = screen.getByRole('radio', { name: 'Single checkbox' })
+  expect(single).toHaveProperty('disabled', true)
+  fireEvent.click(single)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(updateActiveItem).not.toHaveBeenCalled()
+})
+
+it.each([false, true])(
+  'shows both empty sublabel inputs only when toggled on (large: %s)',
+  (isLarge) => {
+    const { controlDispatch } = renderSettings(
+      'CHECKBOX',
+      false,
+      undefined,
+      isLarge,
+    )
+    const large = screen.getByRole('checkbox', { name: 'Large checkbox' })
+    const toggle = screen.getByRole('switch', { name: 'Sublabel' })
+    const labels = ['Sublabel', 'English sublabel']
+
+    for (const name of labels) {
+      expect(screen.queryByRole('textbox', { name })).toBeNull()
+    }
+    fireEvent.click(toggle)
+    for (const name of labels) {
+      expect(screen.getByRole('textbox', { name })).toHaveProperty('value', '')
+    }
+    fireEvent.click(toggle)
+    for (const name of labels) {
+      expect(screen.queryByRole('textbox', { name })).toBeNull()
+    }
+    expect(large).toHaveProperty('checked', isLarge)
+    expect(controlDispatch).not.toHaveBeenCalled()
+  },
+)
 
 it('keeps content editors read-only without translating on focus', () => {
   const { getTranslation } = renderSettings('TEXTBOX', true)
