@@ -33,6 +33,7 @@ import { MyPagesApplicationResponseDto } from './dto/myPagesApplication.response
 import { ValueDto } from './dto/value.dto'
 import { SectionInfo } from '../../../../app/dataTypes/sectionInfo.model'
 import { LanguageType } from '../../../../app/dataTypes/languageType.model'
+import { getApplicationFieldItems } from '../../../../utils/applicationFieldGroups'
 
 @Injectable()
 export class ApplicationMapper {
@@ -160,7 +161,11 @@ export class ApplicationMapper {
                   displayOrder: field.displayOrder,
                   informationText: field.informationText,
                   tooltip: field.tooltip,
-                  isPartOfMultiset: field.isPartOfMultiset,
+                  isPartOfMultiset:
+                    field.fieldType === FieldTypesEnum.CHECKBOX &&
+                    field.fieldSettings?.isCheckboxGroup
+                      ? false
+                      : field.isPartOfMultiset,
                   fieldType: field.fieldType,
                   isRequired: field.isRequired,
                   fieldSettings:
@@ -177,7 +182,8 @@ export class ApplicationMapper {
                     return {
                       id: list.id,
                       label: list.label,
-                      description: list.description,
+                      tooltip: list.tooltip,
+                      subLabel: list.subLabel,
                       displayOrder: list.displayOrder,
                       value: list.value,
                       isSelected: list.isSelected,
@@ -383,7 +389,18 @@ export class ApplicationMapper {
       jsonField.fieldSettings = settings
     }
 
-    jsonField.values = (field.values ?? []).map((value) => {
+    const values =
+      field.fieldType === FieldTypesEnum.CHECKBOX &&
+      field.fieldSettings?.isCheckboxGroup &&
+      field.list?.length
+        ? getApplicationFieldItems(field).flatMap((item) =>
+            (item.values ?? []).map((value) => ({
+              ...value,
+              displayMetadata: { label: item.name },
+            })),
+          )
+        : field.values ?? []
+    jsonField.values = values.map((value) => {
       const jsonValue = new ApplicationJsonValueDto()
       jsonValue.order = value.order
       jsonValue.json = value.json ?? {}

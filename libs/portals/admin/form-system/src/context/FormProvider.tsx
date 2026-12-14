@@ -37,6 +37,7 @@ import {
 import { removeTypename } from '../lib/utils/removeTypename'
 import {
   ItemSaveQueue,
+  queueItemSaveFn,
   updateActiveItemFn,
 } from '../lib/utils/updateActiveItem'
 import { updateDnd } from '../lib/utils/updateDnd'
@@ -90,6 +91,11 @@ export const FormProvider: React.FC<{
     pending: new Map(),
     submissionServiceUrl: initialControl.form.submissionServiceUrl,
   })
+  const queueItemSave = useCallback(
+    (id: string, save: () => Promise<void>) =>
+      queueItemSaveFn(id, save, saveQueue.current),
+    [],
+  )
   controlRef.current = control
   const getField = useCallback(
     (fieldId: string) =>
@@ -216,6 +222,7 @@ export const FormProvider: React.FC<{
       setInSettings,
       inSettings,
       updateActiveItem,
+      queueItemSave,
       getField,
       focus,
       setFocus,
@@ -239,6 +246,7 @@ export const FormProvider: React.FC<{
     [
       control,
       controlDispatch,
+      queueItemSave,
       getField,
       inListBuilder,
       selectStatus,
