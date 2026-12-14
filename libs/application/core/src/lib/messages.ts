@@ -565,6 +565,12 @@ export const coreErrorMessages = defineMessages({
     defaultMessage: 'Sending umsóknar mistókst',
     description: 'Message indicating submission of application failed',
   },
+  transitionInProgress: {
+    id: 'application.system:core.application.transitionInProgress',
+    defaultMessage: 'Umsóknin er þegar í vinnslu',
+    description:
+      'Error shown when another request is already moving the application to its next state',
+  },
   paymentSubmitRetryButtonCaption: {
     id: 'application.system:core.payment.retryCaption',
     defaultMessage: 'Reyna aftur',

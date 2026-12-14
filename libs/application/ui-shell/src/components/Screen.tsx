@@ -9,6 +9,7 @@ import React, {
 } from 'react'
 import { ApolloError, useMutation } from '@apollo/client'
 import {
+  coreErrorMessages,
   coreMessages,
   formatTextWithLocale,
   getErrorReasonIfPresent,
@@ -135,6 +136,10 @@ const Screen: FC<React.PropsWithChildren<ScreenProps>> = ({
   ) => {
     const problem = findProblemInApolloError(error)
     const message = problem ? problem.detail ?? problem.title : error.message
+
+    if (problem?.type === ProblemType.TRANSITION_IN_PROGRESS) {
+      return formatMessage(coreErrorMessages.transitionInProgress)
+    }
 
     if (problem) {
       if ('errorReason' in problem) {
