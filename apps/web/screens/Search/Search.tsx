@@ -55,6 +55,7 @@ import {
   OrganizationParentSubpage,
   OrganizationSubpage,
   ProjectPage,
+  ProjectSubpage,
   QueryGetNamespaceArgs,
   QuerySearchResultsArgs,
   SearchableContentTypes,
@@ -101,6 +102,7 @@ const ALL_TYPES: `${SearchableContentTypes}`[] = [
   'webManualChapterItem',
   'webOrganizationParentSubpage',
   'webCourse',
+  'webProjectSubpage',
 ]
 
 type SearchQueryFilters = {
@@ -151,6 +153,7 @@ const connectedTypes: Partial<
     'WebOrganizationSubpage',
     'webOrganizationPage',
     'WebProjectPage',
+    'WebProjectSubpage',
     'WebOrganizationParentSubpage',
   ],
   webNews: ['WebNews'],
@@ -179,6 +182,7 @@ const Search: Screen<CategoryProps> = ({
       type: stringToArray(query.type) as SearchableContentTypes[],
       category: stringToArray(query.category),
       organization: stringToArray(query.organization),
+      project: stringToArray(query.project),
     },
   })
   usePlausible('Search Query', {
@@ -230,6 +234,11 @@ const Search: Screen<CategoryProps> = ({
       total +=
         (countResults?.typesCount ?? []).find((x) => x.key === 'webProjectPage')
           ?.count ?? 0
+
+      total +=
+        (countResults?.typesCount ?? []).find(
+          (x) => x.key === 'webProjectSubpage',
+        )?.count ?? 0
 
       if (query.processentry) {
         return total + (countResults?.processEntryCount ?? 0)
@@ -367,6 +376,14 @@ const Search: Screen<CategoryProps> = ({
       return (item.href as string) ?? ''
     }
 
+    if (item.__typename === 'ProjectSubpage') {
+      const subpage = item as unknown as ProjectSubpage
+      return linkResolver('projectsubpage', [
+        subpage.projectSlug ?? '',
+        subpage.slug,
+      ]).href
+    }
+
     if (item.__typename === 'Course') {
       if (item.courseHref) return item.courseHref
       return ''
@@ -466,15 +483,18 @@ const Search: Screen<CategoryProps> = ({
     const queryType = stringToArray(query.type) as SearchableContentTypes[]
     const queryCategory = stringToArray(query.category)
     const queryOrganization = stringToArray(query.organization)
+    const queryProject = stringToArray(query.project)
 
     const stateType = state.query.type ?? []
     const stateCategory = state.query.category ?? []
     const stateOrganization = state.query.organization ?? []
+    const stateProject = state.query.project ?? []
 
     const hasChanged =
       JSON.stringify(queryType) !== JSON.stringify(stateType) ||
       JSON.stringify(queryCategory) !== JSON.stringify(stateCategory) ||
-      JSON.stringify(queryOrganization) !== JSON.stringify(stateOrganization)
+      JSON.stringify(queryOrganization) !== JSON.stringify(stateOrganization) ||
+      JSON.stringify(queryProject) !== JSON.stringify(stateProject)
 
     if (hasChanged) {
       dispatch({
@@ -484,13 +504,14 @@ const Search: Screen<CategoryProps> = ({
             type: queryType,
             category: queryCategory,
             organization: queryOrganization,
+            project: queryProject,
           },
           searchLocked: true,
         },
       })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query.type, query.category, query.organization])
+  }, [query.type, query.category, query.organization, query.project])
 
   const getSearchParams = (contentType: string) => {
     return {
@@ -506,6 +527,7 @@ const Search: Screen<CategoryProps> = ({
       ...(query.organization?.length && {
         organization: query.organization,
       }),
+      ...(query.project?.length && { project: query.project }),
     }
   }
 
@@ -638,6 +660,7 @@ const Search: Screen<CategoryProps> = ({
                 activeLocale={activeLocale}
                 initialInputValue={q}
                 organization={state.query.organization?.[0]}
+                project={state.query.project?.[0]}
               />
               <Box width="full">
                 <Inline
@@ -781,11 +804,13 @@ const Search: Screen<CategoryProps> = ({
                     <strong>{q}</strong>
                     {!!(
                       state.query.organization?.length ||
+                      state.query.project?.length ||
                       state.query.category?.length
                     ) && ` ${n('withChosenFilters', 'með völdum síum')}. `}
                   </Text>
                   {!!(
                     state.query.organization?.length ||
+                    state.query.project?.length ||
                     state.query.category?.length
                   ) && (
                     <Button
@@ -895,6 +920,7 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
   const category = query.category ?? ''
   const type = query.type ?? ''
   const organization = query.organization ?? ''
+  const project = single(query.project) ?? ''
   const processentry = query.processentry ?? ''
   const referencedBy = query.referencedBy ?? ''
   const countTag = {}
@@ -910,6 +936,12 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
     ...stringToArray(organization).map(
       (key: string): TagType => ({
         type: 'organization' as SearchableTags,
+        key,
+      }),
+    ),
+    ...stringToArray(project).map(
+      (key: string): TagType => ({
+        type: 'project' as SearchableTags,
         key,
       }),
     ),
@@ -982,6 +1014,10 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
             'processentry' as SearchableTags,
           ],
           types: ensureContentTypeExists(ALL_TYPES) ? ALL_TYPES : [],
+          // Keep the type tabs in line with the project scoped results
+          ...(project && {
+            tags: [{ type: 'project' as SearchableTags, key: project }],
+          }),
           countTypes: true,
           countProcessEntry: true,
         },

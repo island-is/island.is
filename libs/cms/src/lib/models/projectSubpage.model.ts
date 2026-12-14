@@ -22,6 +22,10 @@ export class ProjectSubpage {
   @Field()
   slug!: string
 
+  // Only set on search results, so they can link to the subpage
+  @Field(() => String, { nullable: true })
+  projectSlug?: string
+
   @Field({ nullable: true })
   contentLastReviewed?: string
 

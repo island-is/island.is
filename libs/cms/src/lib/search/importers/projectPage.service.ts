@@ -36,6 +36,10 @@ export class ProjectPageSyncService implements CmsSyncProvider<IProjectPage> {
                   key: entry.fields.slug,
                   type: 'slug',
                 },
+                {
+                  key: entry.fields.slug,
+                  type: 'project',
+                },
               ]
             : []
 
