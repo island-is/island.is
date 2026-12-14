@@ -53,7 +53,6 @@ export const updateFormFn = async (
                 newForm.enableApplicationPdfDownload,
               hasPayment: newForm.hasPayment,
               zendeskInternal: newForm.zendeskInternal,
-              useValidate: newForm.useValidate,
               submissionServiceUrl: newForm.submissionServiceUrl,
               zendeskBrandId:
                 newForm.organizationZendeskInstance?.zendeskBrandId ?? '',

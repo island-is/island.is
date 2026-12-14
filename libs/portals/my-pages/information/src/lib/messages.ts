@@ -866,3 +866,52 @@ export const contractsMessages = defineMessages({
     description: 'The type of property being rented out',
   },
 })
+
+export const mRegisteredDevice = defineMessages({
+  title: {
+    id: 'sp.settings:registered-device-title',
+    defaultMessage: 'Skráð tæki',
+  },
+  intro: {
+    id: 'sp.settings:registered-device-intro',
+    defaultMessage:
+      'Þetta er tækið þar sem þú ert skráð(ur) inn í Ísland.is appið. Aðeins eitt tæki getur verið skráð í einu.',
+  },
+  unknownDevice: {
+    id: 'sp.settings:registered-device-unknown',
+    defaultMessage: 'Óþekkt tæki',
+  },
+  registered: {
+    id: 'sp.settings:registered-device-registered',
+    defaultMessage: 'Skráð {date}',
+  },
+  emptyTitle: {
+    id: 'sp.settings:registered-device-empty-title',
+    defaultMessage: 'Ekkert skráð tæki',
+  },
+  emptyText: {
+    id: 'sp.settings:registered-device-empty-text',
+    defaultMessage: 'Tæki skráist þegar þú skráir þig inn í Ísland.is appið.',
+  },
+  remove: {
+    id: 'sp.settings:registered-device-remove',
+    defaultMessage: 'Fjarlægja tæki',
+  },
+  removeText: {
+    id: 'sp.settings:registered-device-remove-text',
+    defaultMessage:
+      'Þú ert að skrá þig út úr Ísland.is appinu á tækinu {device}. Til að nota appið þar aftur skráir þú þig inn með rafrænum skilríkjum.',
+  },
+  cancel: {
+    id: 'sp.settings:registered-device-cancel',
+    defaultMessage: 'Hætta við',
+  },
+  removed: {
+    id: 'sp.settings:registered-device-removed',
+    defaultMessage: 'Tækið var fjarlægt',
+  },
+  removeError: {
+    id: 'sp.settings:registered-device-remove-error',
+    defaultMessage: 'Ekki tókst að fjarlægja tækið',
+  },
+})

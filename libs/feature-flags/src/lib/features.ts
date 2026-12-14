@@ -54,6 +54,7 @@ export enum Features {
   servicePortalConsentModule = 'isServicePortalConsentModuleEnabled',
   servicePortalSocialInsurancePageEnabled = 'isServicePortalSocialInsurancePageEnabled',
   servicePortalSocialInsuranceIncomePlanPageEnabled = 'isServicePortalSocialInsuranceIncomePlanPageEnabled',
+  servicePortalSocialInsurancePaymentPlanInProgress = 'isServicePortalSocialInsurancePaymentPlanInProgress',
   servicePortalHealthReferralsPageEnabled = 'isServicePortalReferralsPageEnabled',
   servicePortalHealthWaitlistsPageEnabled = 'isServicePortalHealthWaitlistsPageEnabled',
   servicePortalHealthMedicineLandlaeknirPageEnabled = 'isServicePortalHealthMedicineLandlaeknirPageEnabled',
@@ -151,6 +152,9 @@ export enum Features {
 
   // Disable new login restrictions
   disableNewDeviceLogins = 'disableNewDeviceLogins',
+
+  // App logins on My Pages
+  isMyPagesAppLoginsEnabled = 'isMyPagesAppLoginsEnabled',
 
   // Notifications
   isNotificationEmailWorkerEnabled = 'isnotificationemailworkerenabled',

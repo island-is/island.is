@@ -240,6 +240,28 @@ export class ApplicationsService {
                         new ValueType(),
                         field.fieldSettings ?? {},
                       ) ?? {}
+                    if (
+                      field.fieldType === FieldTypesEnum.CHECKBOX &&
+                      field.fieldSettings?.isCheckboxGroup
+                    ) {
+                      return Promise.all(
+                        (field.list ?? []).map((item, order) =>
+                          this.valueModel.create(
+                            {
+                              fieldId: field.id,
+                              fieldType: field.fieldType,
+                              applicationId: newApplication.id,
+                              order,
+                              json: {
+                                checkboxValue: item.isSelected ?? false,
+                                value: item.value,
+                              },
+                            } as Value,
+                            { transaction },
+                          ),
+                        ),
+                      )
+                    }
                     if (field.fieldType === FieldTypesEnum.APPLICANT) {
                       const type = field.fieldSettings?.applicantType
                       if (type === ApplicantTypesEnum.INDIVIDUAL) {
@@ -736,7 +758,8 @@ export class ApplicationsService {
       responseDto.application = applicationDto
       responseDto.isLoginTypeAllowed = true
       responseDto.isInaccessible = form.isInaccessible
-      responseDto.validateEligibility = form.validateEligibility
+      responseDto.validateEligibility =
+        form.submissionServiceUrl !== 'zendesk' && form.validateEligibility
       responseDto.enableApplicationPdfDownload =
         form.enableApplicationPdfDownload
 
@@ -1214,6 +1237,14 @@ export class ApplicationsService {
           'displayOrder',
           'ASC',
         ],
+        [
+          { model: Section, as: 'sections' },
+          { model: Screen, as: 'screens' },
+          { model: Field, as: 'fields' },
+          { model: ListItem, as: 'list' },
+          'displayOrder',
+          'ASC',
+        ],
       ],
     })
 
@@ -1405,7 +1436,10 @@ export class ApplicationsService {
                 this.valueModel.update(
                   {
                     json: this.mergeFieldValue(
-                      ValueTypeFactory.getKeys(field.fieldType) ?? [],
+                      ValueTypeFactory.getKeys(
+                        field.fieldType,
+                        field.fieldSettings,
+                      ) ?? [],
                       field.fieldType === FieldTypesEnum.CHECKBOX
                         ? { checkboxValue: false }
                         : { label: null, value: null },
