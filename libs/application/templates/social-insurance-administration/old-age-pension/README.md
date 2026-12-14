@@ -18,9 +18,11 @@ The purpose of this state is to be a guard into the actual application. There th
 
 Valid applicant will be able to advance to this state where they can start the actual application and fill in all the relevant data.
 
+A submitted application could previously be moved back to this state for editing. TR rejects a second submission while one is pending, so an edit could not be delivered. An application that was mid-edit when editing was removed can have the edit cancelled, which returns it to the submitted state with its original answers (the `ABORT` event and the `tempAnswers` answer). That code is legacy and can be removed once no draft holds `tempAnswers`.
+
 #### Tryggingastofnun submitted
 
-When applicant has sent in the application to TR the application is in this state. Here the application can be edited.
+When applicant has sent in the application to TR the application is in this state. Here the application can no longer be edited.
 
 #### Tryggingastofnun in review
 

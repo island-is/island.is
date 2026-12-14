@@ -516,10 +516,8 @@ export const statesMessages = defineMessages({
   },
   oldAgePensionSubmittedContent: {
     id: 'oap.application:oldAgePensionSubmittedContent#markdown',
-    defaultMessage:
-      'Umsókn þín er í bið eftir yfirferð. Hægt er að breyta umsókn þar til hún er tekin til yfirferðar.',
-    description:
-      'Your application is awaiting review. It is possible to edit the application until it is under review.',
+    defaultMessage: 'Umsókn þín er í bið eftir yfirferð.',
+    description: 'Your application is awaiting review.',
   },
   oldAgePensionDismissed: {
     id: 'oap.application:application.dismissed',

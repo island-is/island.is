@@ -30,8 +30,8 @@ export const ResidenceHistory = ({
   return (
     <ReviewGroup
       isEditable={
-        (editable && residenceHistoryQuestion === YES) ||
-        residenceHistoryQuestion === NO
+        editable &&
+        (residenceHistoryQuestion === YES || residenceHistoryQuestion === NO)
       }
       editAction={() => goToScreen?.('residenceHistory')}
       isLast={true}
