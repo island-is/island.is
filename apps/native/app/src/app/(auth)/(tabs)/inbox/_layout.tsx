@@ -3,6 +3,7 @@ import {
   modalScreenOptions,
   tabScreenOptions,
 } from '../../../../constants/screen-options'
+import { neutralHeaderBackgroundColor } from '@/utils/header-tint'
 import { useIntl } from 'react-intl'
 
 export const unstable_settings = {
@@ -52,6 +53,7 @@ export default function InboxLayout() {
           headerShown: false,
           ...tabScreenOptions,
           headerTransparent: false,
+          headerStyle: { backgroundColor: neutralHeaderBackgroundColor() },
           title: intl.formatMessage({
             id: 'documentDetail.buttonCommunications',
           }),

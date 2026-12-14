@@ -35,3 +35,14 @@ export function sheetHeaderBackgroundColor(): string {
 
   return currentTokens().background.invert
 }
+
+export function neutralHeaderBackgroundColor(): string {
+  if (Platform.OS === 'ios') {
+    return DynamicColorIOS({
+      light: theme.tokenModes.light.app.background.neutral,
+      dark: theme.tokenModes.dark.app.background.neutral,
+    }) as unknown as string
+  }
+
+  return currentTokens().app.background.neutral
+}
