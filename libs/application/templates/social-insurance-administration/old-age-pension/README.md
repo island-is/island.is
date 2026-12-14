@@ -22,7 +22,7 @@ A submitted application could previously be moved back to this state for editing
 
 #### Tryggingastofnun submitted
 
-When applicant has sent in the application to TR the application is in this state. Here the application can no longer be edited.
+When applicant has sent in the application to TR the application is in this state. The application can not be edited.
 
 #### Tryggingastofnun in review
 
