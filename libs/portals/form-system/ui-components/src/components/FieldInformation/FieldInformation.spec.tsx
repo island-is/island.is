@@ -26,7 +26,22 @@ jest.mock('@island.is/island-ui/core', () => ({
   GridColumn: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   GridRow: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Text: ({ children }: { children: ReactNode }) => <p>{children}</p>,
+  Text: ({
+    children,
+    variant,
+    as,
+  }: {
+    children: ReactNode
+    variant?: string
+    as?: string
+  }) =>
+    variant === 'h4' ? (
+      <h4>{children}</h4>
+    ) : as === 'span' ? (
+      <span>{children}</span>
+    ) : (
+      <p>{children}</p>
+    ),
   Icon: () => null,
   Tooltip: ({ text }: { text: string }) => <span title={text}>Help</span>,
   PhoneInput: ({
@@ -140,6 +155,56 @@ const renderField = (
 beforeEach(() => {
   mockLang = 'is'
 })
+
+it.each(['is', 'en'])(
+  'renders a localized required heading without information text (%s)',
+  (lang) => {
+    mockLang = lang
+    render(
+      <FieldInformation
+        item={{
+          id: 'field',
+          fieldType: 'CHECKBOX',
+          name: { is: 'Tilkynningar', en: 'Notifications' },
+          isRequired: true,
+        }}
+        informationOnly
+        showName
+      />,
+    )
+    const name = lang === 'is' ? 'Tilkynningar' : 'Notifications'
+    expect(screen.getByRole('heading', { level: 4 }).textContent).toBe(
+      `${name}\u00a0*`,
+    )
+  },
+)
+
+it.each([false, true])(
+  'places the required marker on populated information only in at-least-one mode (all: %s)',
+  (requireAllCheckboxes) => {
+    render(
+      <FieldInformation
+        item={{
+          id: 'unnamed',
+          fieldType: 'CHECKBOX',
+          name: { is: ' ' },
+          screenId: 'screen',
+          isPartOfMultiset: false,
+          isRequired: true,
+          informationText: { is: '<strong>Choose</strong> an option' },
+          fieldSettings: { shouldPopulate: true, requireAllCheckboxes },
+        }}
+        informationOnly
+        showName
+      />,
+    )
+    const information = screen.getByText('Choose').closest('p')
+    expect(information?.textContent).toBe(
+      requireAllCheckboxes ? 'Choose an option' : 'Choose an option\u00a0*',
+    )
+    expect(screen.queryByRole('heading')).toBeNull()
+  },
+)
 
 it.each([
   'TEXTBOX',

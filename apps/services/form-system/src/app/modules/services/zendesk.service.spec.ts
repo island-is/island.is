@@ -90,6 +90,111 @@ describe('ZendeskService', () => {
     ],
   })
 
+  it.each([false, true])(
+    'renders each checkbox as standalone in the ticket and custom field (populated: %s)',
+    async (populated) => {
+      process.env.name = 'local'
+      const { service, fetch } = await setup()
+      const application = applicationWithFields(
+        [
+          Object.assign(new FieldDto(), {
+            id: 'notifications',
+            name: { is: 'Tilkynningar' },
+            fieldType: FieldTypesEnum.CHECKBOX,
+            isPartOfMultiset: false,
+            fieldSettings: {
+              isCheckboxGroup: !populated,
+              shouldPopulate: populated,
+              zendeskIsCustomField: true,
+              zendeskCustomFieldId: '456',
+            },
+            list: [
+              { id: 'email', label: { is: 'Tölvupóstur', en: 'Email' } },
+              { id: 'sms', label: { is: 'SMS', en: 'SMS' } },
+              { id: 'push', label: { is: 'Ýtitilkynning', en: 'Push' } },
+            ],
+            values: [
+              {
+                order: 0,
+                json: { checkboxValue: !populated, value: 'email-tag' },
+                ...(populated && {
+                  displayMetadata: {
+                    label: { is: 'Tölvupóstur', en: 'Email' },
+                  },
+                }),
+              },
+              {
+                order: 1,
+                json: { checkboxValue: populated, value: 'sms-tag' },
+                ...(populated && {
+                  displayMetadata: { label: { is: 'SMS', en: 'SMS' } },
+                }),
+              },
+              ...(populated
+                ? [
+                    {
+                      order: 2,
+                      json: { checkboxValue: false, value: 'push-tag' },
+                      displayMetadata: {
+                        label: { is: 'Ýtitilkynning', en: 'Push' },
+                      },
+                    },
+                  ]
+                : []),
+            ],
+          }),
+        ],
+        false,
+      )
+      await expect(service.sendToZendesk(application)).resolves.toBe(true)
+      const ticket = JSON.parse(fetch.mock.calls[0][1].body).ticket
+      expect(ticket.comment.html_body).toContain('Tölvupóstur')
+      expect(ticket.comment.html_body).toContain('SMS')
+      expect(ticket.comment.html_body).toContain('Ýtitilkynning')
+      expect(ticket.comment.html_body).not.toContain('Tilkynningar')
+      expect(ticket.comment.html_body).not.toContain('email-tag')
+      expect(ticket.comment.html_body).not.toContain('sms-tag')
+      expect(ticket.comment.html_body).not.toContain('<strong>1.</strong>')
+      const body = ticket.comment.html_body as string
+      expect(body.match(/>Valið<\/p>/g)).toHaveLength(1)
+      expect(body.match(/>Ekki valið<\/p>/g)).toHaveLength(2)
+      expect(ticket.custom_fields).toContainEqual({
+        id: 456,
+        value: populated ? 'SMS' : 'Tölvupóstur',
+      })
+    },
+  )
+
+  it('escapes populated checkbox labels in the ticket body', async () => {
+    process.env.name = 'local'
+    const { service, fetch } = await setup()
+    await service.sendToZendesk(
+      applicationWithFields(
+        [
+          Object.assign(new FieldDto(), {
+            id: 'consent',
+            name: { is: 'Consent' },
+            fieldType: FieldTypesEnum.CHECKBOX,
+            isPartOfMultiset: false,
+            values: [
+              {
+                json: { checkboxValue: true },
+                displayMetadata: {
+                  label: { is: 'Accept <conditions> & notices', en: '' },
+                },
+              },
+            ],
+          }),
+        ],
+        false,
+      ),
+    )
+    const body = JSON.parse(fetch.mock.calls[0][1].body).ticket.comment
+      .html_body
+    expect(body).toContain('Accept &lt;conditions&gt; &amp; notices')
+    expect(body).not.toContain('<conditions>')
+  })
+
   it.each([
     { locale: undefined, expected: '3,14159' },
     { locale: 'is', expected: '3,14159' },

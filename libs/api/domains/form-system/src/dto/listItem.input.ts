@@ -28,7 +28,10 @@ export class UpdateListItemDto {
   label?: LanguageTypeInput
 
   @Field(() => LanguageTypeInput, { nullable: true })
-  description?: LanguageTypeInput
+  tooltip?: LanguageTypeInput
+
+  @Field(() => LanguageTypeInput, { nullable: true })
+  subLabel?: LanguageTypeInput
 
   @Field(() => String, { nullable: true })
   value?: string
@@ -73,7 +76,10 @@ export class ListItemInput {
   label?: LanguageTypeInput
 
   @Field(() => LanguageTypeInput, { nullable: true })
-  description?: LanguageTypeInput
+  tooltip?: LanguageTypeInput
+
+  @Field(() => LanguageTypeInput, { nullable: true })
+  subLabel?: LanguageTypeInput
 
   @Field(() => String, { nullable: true })
   value?: string
