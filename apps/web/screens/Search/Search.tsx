@@ -41,10 +41,10 @@ import {
   Article,
   ContentLanguage,
   Course,
+  GenericListItem,
   GetNamespaceQuery,
   GetSearchCountTagsQuery,
   GetSearchResultsDetailedQuery,
-  GetSearchResultsNewsQuery,
   GetSearchResultsTotalQuery,
   Image,
   LifeEventPage,
@@ -103,6 +103,12 @@ const ALL_TYPES: `${SearchableContentTypes}`[] = [
   'webCourse',
 ]
 
+// Only items of certain generic lists are tagged with an organization, so this
+// type is only searched when the search is filtered by organization
+const ORGANIZATION_ONLY_TYPES: `${SearchableContentTypes}`[] = [
+  'webGenericListItem',
+]
+
 type SearchQueryFilters = {
   category: string
   type: string
@@ -137,7 +143,8 @@ export type SearchEntryType = Article &
   Manual &
   ManualChapterItem &
   OrganizationParentSubpage &
-  Course
+  Course &
+  GenericListItem
 
 const connectedTypes: Partial<
   Record<
@@ -158,6 +165,7 @@ const connectedTypes: Partial<
   webLifeEventPage: ['WebLifeEventPage'],
   webManual: ['WebManual', 'WebManualChapterItem'],
   webCourse: ['WebCourse'],
+  webGenericListItem: ['WebGenericListItem'],
 }
 
 const stringToArray = (value: string | string[] | undefined) =>
@@ -265,6 +273,9 @@ const Search: Screen<CategoryProps> = ({
       case 'Course':
         if (item.organizationTitle) labels.push(item.organizationTitle)
         break
+      case 'GenericListItem':
+        labels.push(n('webGenericListItem', 'Fræðsluefni'))
+        break
       default:
         break
     }
@@ -310,6 +321,7 @@ const Search: Screen<CategoryProps> = ({
       webLifeEventPage: n('webLifeEventPage', 'Lífsviðburðir'),
       webManual: n('webManual', 'Handbækur'),
       webManualChapterItem: n('webManual', 'Handbækur'),
+      webGenericListItem: n('webGenericListItem', 'Fræðsluefni'),
     }),
     [n],
   )
@@ -372,6 +384,10 @@ const Search: Screen<CategoryProps> = ({
       return ''
     }
 
+    if (item.__typename === 'GenericListItem') {
+      return item.assetUrl || item.externalUrl || item.href || ''
+    }
+
     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
     // @ts-ignore make web strict
     return linkResolver(item.__typename, item.url ?? item.slug?.split('/')).href
@@ -408,7 +424,11 @@ const Search: Screen<CategoryProps> = ({
     title: item.title,
     parentTitle: item.parent?.title ?? item.manual?.title,
     description:
-      item.intro ?? item.description ?? item.parent?.intro ?? item.subtitle,
+      item.intro ??
+      item.description ??
+      item.parent?.intro ??
+      item.subtitle ??
+      item.cardIntroText,
     link: getItemLink(item),
     categorySlug: item.category?.slug ?? item.parent?.category?.slug,
     category: item.category ?? item.parent?.category,
@@ -927,11 +947,22 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
     ),
   ]
 
-  const types: SearchableContentTypes[] = stringToArray(type).map(
-    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-    // @ts-ignore make web strict
-    (x: SearchableContentTypes) => x,
+  const organizationTags = tags.filter(
+    (tag) => tag.type === ('organization' as SearchableTags),
   )
+  const hasOrganizationFilter = organizationTags.length > 0
+
+  const types: SearchableContentTypes[] = stringToArray(type)
+    .map(
+      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+      // @ts-ignore make web strict
+      (x: SearchableContentTypes) => x,
+    )
+    .filter(
+      (x) =>
+        hasOrganizationFilter ||
+        !(ORGANIZATION_ONLY_TYPES as string[]).includes(x),
+    )
 
   const ensureContentTypeExists = (
     types: string[],
@@ -947,6 +978,7 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
     },
     namespace,
     referencedByTitleResponse,
+    organizationOnlyCountResponse,
   ] = await Promise.all([
     apolloClient.query<GetSearchResultsDetailedQuery, QuerySearchResultsArgs>({
       fetchPolicy: 'no-cache', // overriding because at least local caching is broken
@@ -958,7 +990,10 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
           types: types.length
             ? types
             : ensureContentTypeExists(ALL_TYPES)
-            ? ALL_TYPES
+            ? ([
+                ...ALL_TYPES,
+                ...(hasOrganizationFilter ? ORGANIZATION_ONLY_TYPES : []),
+              ] as SearchableContentTypes[])
             : [],
           ...(tags.length && { tags }),
           ...countTag,
@@ -969,7 +1004,7 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
         },
       },
     }),
-    apolloClient.query<GetSearchResultsNewsQuery, QuerySearchResultsArgs>({
+    apolloClient.query<GetSearchCountTagsQuery, QuerySearchResultsArgs>({
       fetchPolicy: 'no-cache', // overriding because at least local caching is broken
       query: GET_SEARCH_COUNT_QUERY,
       variables: {
@@ -1014,6 +1049,24 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
           },
         })
       : null,
+    // The counts above are not filtered by organization, which would count
+    // every generic list item on the site, so these types are counted here
+    hasOrganizationFilter
+      ? apolloClient.query<GetSearchCountTagsQuery, QuerySearchResultsArgs>({
+          fetchPolicy: 'no-cache',
+          query: GET_SEARCH_COUNT_QUERY,
+          variables: {
+            query: {
+              language: locale as ContentLanguage,
+              queryString,
+              types: ORGANIZATION_ONLY_TYPES as SearchableContentTypes[],
+              tags: organizationTags,
+              countTypes: true,
+              size: 1,
+            },
+          },
+        })
+      : null,
   ])
 
   if (searchResults.items.length === 0 && page > 1) {
@@ -1023,7 +1076,14 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
   return {
     q: queryString,
     searchResults,
-    countResults,
+    countResults: {
+      ...countResults,
+      typesCount: [
+        ...(countResults.typesCount ?? []),
+        ...(organizationOnlyCountResponse?.data?.searchResults?.typesCount ??
+          []),
+      ],
+    },
     namespace,
     showSearchInHeader: false,
     page,

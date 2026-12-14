@@ -4,7 +4,10 @@ import { Injectable } from '@nestjs/common'
 import { documentToPlainTextString } from '@contentful/rich-text-plain-text-renderer'
 import { IGenericListItem } from '../../generated/contentfulTypes'
 import { CmsSyncProvider, processSyncDataInput } from '../cmsSync.service'
-import { mapGenericListItem } from '../../models/genericListItem.model'
+import {
+  ORGANIZATION_SEARCHABLE_GENERIC_LISTS,
+  mapGenericListItem,
+} from '../../models/genericListItem.model'
 import { extractChildEntryIds } from './utils'
 
 @Injectable()
@@ -42,10 +45,8 @@ export class GenericListItemSyncService
 
           const contentSections: string[] = []
 
-          if (entry.fields.cardIntro) {
-            contentSections.push(
-              documentToPlainTextString(entry.fields.cardIntro),
-            )
+          if (mapped.cardIntroText) {
+            contentSections.push(mapped.cardIntroText)
           }
           if (entry.fields.content) {
             contentSections.push(
@@ -70,6 +71,14 @@ export class GenericListItemSyncService
               type: 'referencedBy',
               key: mapped.genericList.id,
             })
+
+            // Lets the item be found when the site search is filtered by organization
+            const organizationSlug =
+              ORGANIZATION_SEARCHABLE_GENERIC_LISTS[mapped.genericList.id]
+                ?.organizationSlug
+            if (organizationSlug) {
+              tags.push({ type: 'organization', key: organizationSlug })
+            }
           }
           if (mapped.slug) {
             tags.push({ type: 'slug', key: mapped.slug })

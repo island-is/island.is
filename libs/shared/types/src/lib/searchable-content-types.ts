@@ -14,4 +14,5 @@ export enum SearchableContentTypes {
   webManualChapterItem = 'webManualChapterItem',
   webOrganizationParentSubpage = 'webOrganizationParentSubpage',
   webCourse = 'webCourse',
+  webGenericListItem = 'webGenericListItem',
 }

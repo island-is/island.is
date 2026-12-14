@@ -329,6 +329,14 @@ export const GET_SEARCH_RESULTS_QUERY_DETAILED = gql`
           intro
           courseHref
         }
+        ... on GenericListItem {
+          id
+          title
+          cardIntroText
+          href
+          assetUrl
+          externalUrl
+        }
       }
       tagCounts {
         key
