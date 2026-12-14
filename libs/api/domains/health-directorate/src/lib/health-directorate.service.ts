@@ -81,6 +81,7 @@ import {
   mapPrescriptionCategory,
   mapPrescriptionRenewalBlockedReason,
   mapPrescriptionRenewalStatus,
+  mapRenewalRecipientBlockedReason,
 } from './mappers/medicineMapper'
 import { mapPermit, mapPermitHistoryEntry } from './mappers/patientDataMapper'
 import { Appointment, Appointments } from './models/appointments.model'
@@ -110,7 +111,10 @@ import { Permits } from './models/permits/permits.model'
 import { MedicinePrescriptionDocumentsInput } from './models/prescriptionDocuments.dto'
 import { PrescriptionDocuments } from './models/prescriptionDocuments.model'
 import { Prescription, Prescriptions } from './models/prescriptions.model'
-import { PrescriptionRenewalTarget } from './models/renewalTarget.model'
+import {
+  PrescriptionRenewalTarget,
+  PrescriptionRenewalTargetsResult,
+} from './models/renewalTarget.model'
 import { ReferralDetail } from './models/referral.model'
 import { Referral, Referrals } from './models/referrals.model'
 import { HealthDirectorateRenewalInput } from './models/renewal.input'
@@ -539,12 +543,43 @@ export class HealthDirectorateService {
       return null
     }
 
-    return data.map((item) => ({
+    return data.map((item) => this.toRenewalTarget(item))
+  }
+
+  async getPrescriptionRenewalTargetsResult(
+    auth: Auth,
+    id: string,
+  ): Promise<PrescriptionRenewalTargetsResult | null> {
+    const options = await this.healthApi.getRenewalTargetsV2(auth, id)
+
+    if (options) {
+      return {
+        targets: options.targets.map((item) => this.toRenewalTarget(item)),
+        blockedReason: mapRenewalRecipientBlockedReason(options.blockedReason),
+      }
+    }
+
+    const targets = await this.getPrescriptionRenewalTargets(auth, id)
+
+    if (!targets) {
+      return null
+    }
+
+    return { targets, blockedReason: null }
+  }
+
+  private toRenewalTarget(item: {
+    groupId: number
+    nodeId: string
+    name: string
+    description?: string | null
+  }): PrescriptionRenewalTarget {
+    return {
       groupId: item.groupId,
       nodeId: item.nodeId,
       name: item.name,
-      description: item.description,
-    }))
+      description: item.description ?? undefined,
+    }
   }
 
   /* Prescription Documents */

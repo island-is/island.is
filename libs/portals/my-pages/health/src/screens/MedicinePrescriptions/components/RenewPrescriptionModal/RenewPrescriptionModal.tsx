@@ -1,4 +1,7 @@
-import { HealthDirectoratePrescriptionRenewalStatus } from '@island.is/api/schema'
+import {
+  HealthDirectoratePrescriptionRenewalBlockedReason,
+  HealthDirectoratePrescriptionRenewalStatus,
+} from '@island.is/api/schema'
 import {
   AlertMessage,
   Box,
@@ -67,7 +70,18 @@ const RenewPrescriptionModal: React.FC<Props> = ({
     }
   }, [isVisible, activePrescription.id, fetchTargets])
 
-  const targets = targetsData?.healthDirectoratePrescriptionRenewalTargets ?? []
+  const renewalTargets =
+    targetsData?.healthDirectoratePrescriptionRenewalTargetsResult
+  const targets = renewalTargets?.targets ?? []
+  const recipientsPending = !targetsCalled || targetsLoading
+  const emptyTargetMessage =
+    renewalTargets?.blockedReason ===
+    HealthDirectoratePrescriptionRenewalBlockedReason.NoHealthClinic
+      ? messages.prescriptionBlockedNoHealthClinic
+      : renewalTargets?.blockedReason ===
+          HealthDirectoratePrescriptionRenewalBlockedReason.RecipientExcludesAtc
+        ? messages.prescriptionBlockedRecipientExcludesAtc
+        : messages.renewalNoTarget
   const targetOptions = targets.map((t) => ({
     label: t.name,
     value: `${t.groupId}:${t.nodeId}`,
@@ -206,7 +220,7 @@ const RenewPrescriptionModal: React.FC<Props> = ({
           <Box marginBottom={3}>
             <AlertMessage
               type="warning"
-              message={formatMessage(messages.renewalNoTarget)}
+              message={formatMessage(emptyTargetMessage)}
             />
           </Box>
         )}
@@ -274,12 +288,11 @@ const RenewPrescriptionModal: React.FC<Props> = ({
                   <Button
                     size="small"
                     type="submit"
-                    loading={loading}
+                    loading={loading || recipientsPending}
                     disabled={
                       loading ||
-                      (!targetsLoading &&
-                        targetsCalled &&
-                        targetOptions.length === 0)
+                      recipientsPending ||
+                      targetOptions.length === 0
                     }
                     onClick={() => submitForm()}
                   >

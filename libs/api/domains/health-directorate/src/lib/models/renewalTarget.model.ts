@@ -1,5 +1,7 @@
 import { Field, Int, ObjectType } from '@nestjs/graphql'
 
+import { PrescribedItemRenewalBlockedReasonEnum } from './enums'
+
 @ObjectType('HealthDirectoratePrescriptionRenewalTarget')
 export class PrescriptionRenewalTarget {
   @Field(() => Int)
@@ -13,4 +15,13 @@ export class PrescriptionRenewalTarget {
 
   @Field({ nullable: true })
   description?: string
+}
+
+@ObjectType('HealthDirectoratePrescriptionRenewalTargetsResult')
+export class PrescriptionRenewalTargetsResult {
+  @Field(() => [PrescriptionRenewalTarget])
+  targets!: PrescriptionRenewalTarget[]
+
+  @Field(() => PrescribedItemRenewalBlockedReasonEnum, { nullable: true })
+  blockedReason?: PrescribedItemRenewalBlockedReasonEnum | null
 }

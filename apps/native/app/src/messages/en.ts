@@ -1261,7 +1261,7 @@ export const en: TranslatedMessages = {
   'health.prescriptions.renewalBlockedInvalidRenewalTarget':
     'Renewal not available',
   'health.prescriptions.renewalBlockedRecipientExcludesAtc':
-    'Renewal not available',
+    'No institution allows renewal of this medicine',
   'health.prescriptions.renewalBlockedOther': 'Unknown reason',
   'health.prescriptions.renewalModal.title': 'Prescription renewal request',
   'health.prescriptions.renewalModal.description':
@@ -1272,6 +1272,10 @@ export const en: TranslatedMessages = {
   'health.prescriptions.renewalModal.cancel': 'Cancel',
   'health.prescriptions.renewalModal.noTargets':
     'Could not find an institution to send the renewal request to. Please contact your health clinic.',
+  'health.prescriptions.renewalModal.noHealthClinic':
+    'Renewal is not available because no health clinic is registered',
+  'health.prescriptions.renewalModal.recipientExcludesAtc':
+    'No institution allows renewal of this medicine',
   'health.prescriptions.renewalModal.success':
     'The renewal request has been sent. Please contact your health clinic if further information is needed.',
   'health.prescriptions.renewalModal.error':

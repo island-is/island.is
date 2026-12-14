@@ -9,6 +9,7 @@ import { Alert, Button, Select, Typography } from '@/ui'
 import { SettingsLink } from '@/components/settings-link'
 import { toast, ToastHost } from '@/components/toast'
 import {
+  HealthDirectoratePrescriptionRenewalBlockedReason,
   useGetPrescriptionRenewalTargetsQuery,
   usePostPrescriptionRenewalMutation,
 } from '@/graphql/types/schema'
@@ -42,10 +43,20 @@ export default function RenewPrescriptionScreen() {
       skip: !params.id,
     })
 
+  const renewalTargets =
+    data?.healthDirectoratePrescriptionRenewalTargetsResult
   const targets = useMemo(
-    () => data?.healthDirectoratePrescriptionRenewalTargets ?? [],
-    [data],
+    () => renewalTargets?.targets ?? [],
+    [renewalTargets],
   )
+  const emptyTargetsMessageId =
+    renewalTargets?.blockedReason ===
+    HealthDirectoratePrescriptionRenewalBlockedReason.NoHealthClinic
+      ? 'health.prescriptions.renewalModal.noHealthClinic'
+      : renewalTargets?.blockedReason ===
+          HealthDirectoratePrescriptionRenewalBlockedReason.RecipientExcludesAtc
+        ? 'health.prescriptions.renewalModal.recipientExcludesAtc'
+        : 'health.prescriptions.renewalModal.noTargets'
 
   const options = useMemo(
     () =>
@@ -190,9 +201,7 @@ export default function RenewPrescriptionScreen() {
                 <Alert
                   type="warning"
                   hasBorder
-                  message={intl.formatMessage({
-                    id: 'health.prescriptions.renewalModal.noTargets',
-                  })}
+                  message={intl.formatMessage({ id: emptyTargetsMessageId })}
                 />
               ) : (
                 <Select
