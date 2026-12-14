@@ -6,8 +6,14 @@ const companyAdminGenderMap: Record<Gender, 'MALE' | 'FEMALE' | 'NEUTRAL'> = {
   [Gender.NON_BINARY]: 'NEUTRAL',
 }
 
-export const mapGender = (gender?: string): 'MALE' | 'FEMALE' | 'NEUTRAL' =>
-  companyAdminGenderMap[gender as Gender] ?? 'NEUTRAL'
+// No fallback: DMR requires companyAdminGender, and any default would file a
+// blank or unknown answer as a real gender. The caller refuses the submit.
+export const mapGender = (
+  gender?: string,
+): 'MALE' | 'FEMALE' | 'NEUTRAL' | undefined =>
+  gender && Object.prototype.hasOwnProperty.call(companyAdminGenderMap, gender)
+    ? companyAdminGenderMap[gender as Gender]
+    : undefined
 
 export const toNumberOrZero = (number: string | undefined) => {
   if (!number) {

@@ -10,7 +10,10 @@ export class ListItem {
   label?: LanguageType
 
   @Field(() => LanguageType, { nullable: true })
-  description?: LanguageType
+  tooltip?: LanguageType
+
+  @Field(() => LanguageType, { nullable: true })
+  subLabel?: LanguageType
 
   @Field(() => String, { nullable: true })
   value?: string
