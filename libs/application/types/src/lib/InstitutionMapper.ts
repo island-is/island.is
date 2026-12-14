@@ -581,4 +581,9 @@ export const institutionMapper = {
     slug: InstitutionTypes.SYSLUMENN,
     contentfulId: InstitutionContentfulIds.SYSLUMENN,
   },
+  [ApplicationTypes.EMPLOYMENT_CERTIFICATE]: {
+    nationalId: InstitutionNationalIds.FJARSYSLA_RIKISINS,
+    slug: InstitutionTypes.FJARSYSLA_RIKISINS,
+    contentfulId: InstitutionContentfulIds.FJARSYSLA_RIKISINS,
+  },
 }
