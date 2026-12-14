@@ -19,6 +19,35 @@ import {
   ElasticsearchIndexLocale,
   getElasticsearchIndex,
 } from '@island.is/content-search-index-manager'
+import type { SearchResponse } from '@island.is/shared/types'
+import { getOrganizationPageUrlPrefix } from '@island.is/shared/utils'
+import { SearchableContentTypes } from './enums/searchableContentTypes'
+
+interface PageDocument {
+  type: string
+  response?: string
+  tags?: { key: string; type: string; value?: string }[]
+}
+
+/** The page a generic list is shown on */
+interface GenericListPage {
+  href: string
+  title: string
+}
+
+const nestedTagQuery = (type: string, keys?: string[]) => ({
+  nested: {
+    path: 'tags',
+    query: {
+      bool: {
+        must: [
+          { term: { 'tags.type': type } },
+          ...(keys ? [{ terms: { 'tags.key': keys } }] : []),
+        ],
+      },
+    },
+  },
+})
 
 @Injectable()
 export class ContentSearchService {
@@ -88,20 +117,60 @@ export class ContentSearchService {
       sort = [{ popularityScore: { order } }]
     }
 
-    const query = {
-      ...restInput,
-      sort,
+    const index = this.getIndex(language)
+    let types = restInput.types
+    let genericListPages = new Map<string, GenericListPage>()
+
+    // Generic list items are only searched when the search is filtered by
+    // organization, and then only items of lists shown on that organization's pages
+    if (types?.includes(SearchableContentTypes.webGenericListItem)) {
+      genericListPages = await this.getGenericListPages(
+        index,
+        restInput.tags ?? [],
+        language,
+      )
+      if (genericListPages.size === 0) {
+        types = types.filter(
+          (type) => type !== SearchableContentTypes.webGenericListItem,
+        )
+        if (types.length === 0) {
+          return { total: 0, items: [], tagCounts: [], typesCount: [] }
+        }
+      }
     }
 
-    const { body } = await this.elasticService.search(
-      this.getIndex(language),
-      query,
-    )
+    const query = {
+      ...restInput,
+      types,
+      sort,
+      ...(genericListPages.size > 0 && {
+        typeTagOverrides: [
+          {
+            types: [SearchableContentTypes.webGenericListItem],
+            tags: Array.from(genericListPages.keys()).map((key) => ({
+              type: 'referencedBy',
+              key,
+            })),
+          },
+        ],
+      }),
+    }
+
+    const { body } = await this.elasticService.search(index, query)
 
     // intercept highlights
     const items = body.hits.hits.map((item) =>
       JSON.parse(item._source.response ?? '[]'),
     )
+
+    for (const item of items) {
+      if (item?.typename !== 'GenericListItem') continue
+      const page = genericListPages.get(item.genericList?.id)
+      if (page) {
+        item.pageTitle = page.title
+        item.href = item.slug ? `${page.href}/${item.slug}` : null
+      }
+    }
 
     // mix and match highlights
     if (query.highlightResults) {
@@ -129,6 +198,78 @@ export class ContentSearchService {
         body.aggregations as ProcessEntryAggregationResponse,
       ),
     }
+  }
+
+  /**
+   * Finds the generic lists shown on the pages of the organizations in the
+   * tags, mapped to the page each list is shown on. Empty if the tags filter
+   * by anything other than organization, since list items have no other tags.
+   */
+  private async getGenericListPages(
+    index: string,
+    tags: { type: string; key: string }[],
+    language?: string,
+  ): Promise<Map<string, GenericListPage>> {
+    const pages = new Map<string, GenericListPage>()
+    const organizations = tags
+      .filter((tag) => tag.type === 'organization')
+      .map((tag) => tag.key)
+
+    if (organizations.length === 0 || organizations.length !== tags.length) {
+      return pages
+    }
+
+    const response = await this.elasticService.findByQuery<
+      SearchResponse<PageDocument>,
+      Record<string, unknown>
+    >(index, {
+      size: 1000,
+      _source: ['type', 'response', 'tags'],
+      query: {
+        bool: {
+          must: [
+            {
+              terms: {
+                type: [
+                  SearchableContentTypes.webOrganizationSubpage,
+                  SearchableContentTypes.webOrganizationParentSubpage,
+                ],
+              },
+            },
+            nestedTagQuery('organization', organizations),
+            nestedTagQuery('showsGenericList'),
+          ],
+        },
+      },
+    })
+
+    const urlPrefix = getOrganizationPageUrlPrefix(language ?? 'is')
+
+    for (const hit of response.body.hits.hits) {
+      const { type, response: pageResponse, tags: pageTags } = hit._source
+      const page = JSON.parse(pageResponse ?? '{}')
+
+      for (const tag of pageTags ?? []) {
+        if (tag.type !== 'showsGenericList' || pages.has(tag.key)) continue
+
+        if (type === SearchableContentTypes.webOrganizationSubpage) {
+          pages.set(tag.key, {
+            href: `/${urlPrefix}/${(page.url ?? []).join('/')}`,
+            title: page.title,
+          })
+        } else {
+          // Parent subpages tag the lists shown on their child pages
+          const childLink = (
+            page.childLinks as { id: string; label: string; href: string }[]
+          )?.find((link) => link.id === tag.value)
+          if (childLink) {
+            pages.set(tag.key, { href: childLink.href, title: childLink.label })
+          }
+        }
+      }
+    }
+
+    return pages
   }
 
   async fetchAutocompleteTerm(

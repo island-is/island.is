@@ -103,8 +103,8 @@ const ALL_TYPES: `${SearchableContentTypes}`[] = [
   'webCourse',
 ]
 
-// Only items of certain generic lists are tagged with an organization, so this
-// type is only searched when the search is filtered by organization
+// Generic list items are only searched when the search is filtered by
+// organization, then the API finds the lists shown on that organization's pages
 const ORGANIZATION_ONLY_TYPES: `${SearchableContentTypes}`[] = [
   'webGenericListItem',
 ]
@@ -274,7 +274,7 @@ const Search: Screen<CategoryProps> = ({
         if (item.organizationTitle) labels.push(item.organizationTitle)
         break
       case 'GenericListItem':
-        labels.push(n('webGenericListItem', 'Fræðsluefni'))
+        if (item.pageTitle) labels.push(item.pageTitle)
         break
       default:
         break
@@ -321,7 +321,7 @@ const Search: Screen<CategoryProps> = ({
       webLifeEventPage: n('webLifeEventPage', 'Lífsviðburðir'),
       webManual: n('webManual', 'Handbækur'),
       webManualChapterItem: n('webManual', 'Handbækur'),
-      webGenericListItem: n('webGenericListItem', 'Fræðsluefni'),
+      webGenericListItem: n('webGenericListItem', 'Annað efni'),
     }),
     [n],
   )
@@ -947,10 +947,9 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
     ),
   ]
 
-  const organizationTags = tags.filter(
+  const hasOrganizationFilter = tags.some(
     (tag) => tag.type === ('organization' as SearchableTags),
   )
-  const hasOrganizationFilter = organizationTags.length > 0
 
   const types: SearchableContentTypes[] = stringToArray(type)
     .map(
@@ -1049,8 +1048,8 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
           },
         })
       : null,
-    // The counts above are not filtered by organization, which would count
-    // every generic list item on the site, so these types are counted here
+    // The counts above are not filtered, but generic list items are only
+    // searched within an organization, so they are counted with the filters
     hasOrganizationFilter
       ? apolloClient.query<GetSearchCountTagsQuery, QuerySearchResultsArgs>({
           fetchPolicy: 'no-cache',
@@ -1060,7 +1059,7 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
               language: locale as ContentLanguage,
               queryString,
               types: ORGANIZATION_ONLY_TYPES as SearchableContentTypes[],
-              tags: organizationTags,
+              tags,
               countTypes: true,
               size: 1,
             },

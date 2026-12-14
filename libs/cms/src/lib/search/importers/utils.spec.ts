@@ -1,5 +1,5 @@
 import isCircular from 'is-circular'
-import { pruneEntryHyperlink } from './utils'
+import { extractClickableGenericListIds, pruneEntryHyperlink } from './utils'
 
 describe('pruning entry hyperlink nodes', () => {
   it('should handle article content types correctly', () => {
@@ -313,5 +313,52 @@ describe('pruning entry hyperlink nodes', () => {
         .fields.slug,
     ).toBe(organizationPageSlug)
     expect(node.data.target.fields.slug).toBe(organizationSubpageSlug)
+  })
+})
+
+describe('extractClickableGenericListIds', () => {
+  const list = (id: string, itemType: string) => ({
+    sys: { id, contentType: { sys: { id: 'genericList' } } },
+    fields: { itemType },
+  })
+
+  it('finds clickable lists in slices and embedded in the description', () => {
+    expect(
+      extractClickableGenericListIds({
+        slices: [
+          list('slice-list', 'Clickable'),
+          list('non-clickable-list', 'Non-clickable'),
+          { sys: { id: 'other', contentType: { sys: { id: 'html' } } } },
+        ],
+        bottomSlices: [list('bottom-list', 'Clickable')],
+        description: {
+          nodeType: 'document',
+          content: [
+            {
+              nodeType: 'embedded-entry-block',
+              data: { target: list('embedded-list', 'Clickable') },
+            },
+            {
+              nodeType: 'paragraph',
+              content: [
+                {
+                  // Lists on pages that are only linked to are not shown on this page
+                  nodeType: 'entry-hyperlink',
+                  data: { target: list('linked-list', 'Clickable') },
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    ).toEqual(['slice-list', 'bottom-list', 'embedded-list'])
+  })
+
+  it('returns each list once', () => {
+    expect(
+      extractClickableGenericListIds({
+        slices: [list('a', 'Clickable'), list('a', 'Clickable')],
+      }),
+    ).toEqual(['a'])
   })
 })

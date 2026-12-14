@@ -334,6 +334,7 @@ export const GET_SEARCH_RESULTS_QUERY_DETAILED = gql`
           title
           cardIntroText
           href
+          pageTitle
           assetUrl
           externalUrl
         }

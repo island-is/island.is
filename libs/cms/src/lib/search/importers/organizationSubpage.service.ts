@@ -9,6 +9,7 @@ import {
   extractStringsFromObject,
   pruneNonSearchableSliceUnionFields,
   extractChildEntryIds,
+  extractClickableGenericListIds,
 } from './utils'
 
 @Injectable()
@@ -103,6 +104,12 @@ export class OrganizationSubpageSyncService
               ...childEntryIds.map((id) => ({
                 key: id,
                 type: 'hasChildEntryWithId',
+              })),
+              // Lets the site search find the items of lists shown on this page
+              ...extractClickableGenericListIds(entry.fields).map((id) => ({
+                key: id,
+                value: entry.sys.id,
+                type: 'showsGenericList',
               })),
             ],
             dateCreated: entry.sys.createdAt,

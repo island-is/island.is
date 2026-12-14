@@ -1,4 +1,5 @@
 import flatten from 'lodash/flatten'
+import { BLOCKS, INLINES } from '@contentful/rich-text-types'
 import type { CONTENT_TYPE } from '../../generated/contentfulTypes'
 import type { SliceUnion } from '../../unions/slice.union'
 
@@ -302,4 +303,57 @@ export const extractChildEntryIds = <T>(rootNode: {
   extractChildEntryIdsRecursive(rootNode.fields)
 
   return childIds
+}
+
+interface EntryLike {
+  sys?: { id?: string; contentType?: { sys?: { id?: string } } }
+  fields?: { itemType?: string }
+}
+
+interface RichTextNodeLike {
+  nodeType?: string
+  data?: { target?: EntryLike }
+  content?: RichTextNodeLike[]
+}
+
+/**
+ * Ids of the clickable generic lists a page shows, either as a slice or
+ * embedded in its description. Links to other entries (e.g. other pages that
+ * show lists) are not followed.
+ */
+export const extractClickableGenericListIds = (fields: {
+  description?: RichTextNodeLike
+  slices?: unknown[]
+  bottomSlices?: unknown[]
+}): string[] => {
+  const entries = [
+    ...(fields.slices ?? []),
+    ...(fields.bottomSlices ?? []),
+  ] as EntryLike[]
+
+  const collectEmbeddedEntries = (node?: RichTextNodeLike) => {
+    if (!node) return
+    if (
+      (node.nodeType === BLOCKS.EMBEDDED_ENTRY ||
+        node.nodeType === INLINES.EMBEDDED_ENTRY) &&
+      node.data?.target
+    ) {
+      entries.push(node.data.target)
+    }
+    for (const child of node.content ?? []) {
+      collectEmbeddedEntries(child)
+    }
+  }
+  collectEmbeddedEntries(fields.description)
+
+  const ids = entries
+    .filter(
+      (entry) =>
+        entry?.sys?.contentType?.sys?.id === 'genericList' &&
+        entry.fields?.itemType === 'Clickable',
+    )
+    .map((entry) => entry.sys?.id)
+    .filter((id): id is string => Boolean(id))
+
+  return Array.from(new Set(ids))
 }
