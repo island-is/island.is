@@ -34,6 +34,35 @@ const createState = (sections: FormSystemSection[] = []): ControlState => ({
   isReadOnly: false,
 })
 
+it('applies a saved requirement to its original field after navigation', () => {
+  const state = createState()
+  state.form.fields = [
+    {
+      id: 'group',
+      name: {},
+      fieldType: FieldTypesEnum.CHECKBOX,
+      screenId: 'screen',
+      isRequired: false,
+      isPartOfMultiset: false,
+      list: [{ id: 'option' }, { id: 'other' }],
+    },
+  ]
+  const updated = controlReducer(state, {
+    type: 'CHANGE_LIST_ITEM',
+    payload: {
+      fieldId: 'group',
+      id: 'option',
+      property: 'isRequired',
+      value: true,
+    },
+  })
+  expect(updated.activeItem).toBe(state.activeItem)
+  expect(updated.form.fields?.[0]?.list).toEqual([
+    { id: 'option', isRequired: true },
+    { id: 'other' },
+  ])
+})
+
 it.each(['missing option', 'different field', 'non-field selection'])(
   'ignores stale list-item changes for %s',
   (change) => {
@@ -187,7 +216,7 @@ it('clears checkbox list items and only their parent dependencies when enabling 
     fieldType: FieldTypesEnum.CHECKBOX,
     isRequired: true,
     isPartOfMultiset: false,
-    fieldSettings: { isCheckboxGroup: true, requireAllCheckboxes: true },
+    fieldSettings: { isCheckboxGroup: true },
     list: [{ id: 'option' }],
   }
   const dependencies = [
@@ -210,7 +239,6 @@ it('clears checkbox list items and only their parent dependencies when enabling 
     fieldSettings: {
       shouldPopulate: true,
       isCheckboxGroup: false,
-      requireAllCheckboxes: true,
     },
   })
   expect(populated.activeListItem).toBeNull()

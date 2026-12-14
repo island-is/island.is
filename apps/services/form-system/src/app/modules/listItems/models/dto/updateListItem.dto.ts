@@ -4,6 +4,7 @@ import {
   IsBoolean,
   IsOptional,
   IsString,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator'
 import { Type } from 'class-transformer'
@@ -36,4 +37,9 @@ export class UpdateListItemDto {
   @IsBoolean()
   @ApiPropertyOptional()
   isSelected?: boolean
+
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsBoolean()
+  @ApiPropertyOptional()
+  isRequired?: boolean
 }

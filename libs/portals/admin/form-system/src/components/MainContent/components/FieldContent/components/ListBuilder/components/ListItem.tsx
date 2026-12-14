@@ -9,14 +9,23 @@ import {
 import { m } from '@island.is/form-system/ui'
 import {
   Box,
+  Checkbox,
   GridColumn as Column,
   Icon,
   Input,
   GridRow as Row,
   Text,
+  toast,
   ToggleSwitchCheckbox,
 } from '@island.is/island-ui/core'
-import { Dispatch, SetStateAction, useContext, useEffect, useRef } from 'react'
+import {
+  Dispatch,
+  SetStateAction,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import { useIntl } from 'react-intl'
 import { ControlContext } from '../../../../../../../context/ControlContext'
 import { NavbarSelectStatus } from '../../../../../../../lib/utils/interfaces'
@@ -70,11 +79,12 @@ export const ListItem = ({
   const { formatMessage } = useIntl()
   const [deleteListItem] = useMutation(DELETE_LIST_ITEM)
   const [updateListItem] = useMutation(UPDATE_LIST_ITEM)
+  const [pendingRequired, setPendingRequired] = useState<boolean>()
 
   const listItemUpdate = (
     updateListItemDto: Pick<
       FormSystemListItem,
-      'label' | 'tooltip' | 'subLabel' | 'value'
+      'label' | 'tooltip' | 'subLabel' | 'value' | 'isRequired'
     > = {
       label: listItem.label,
       tooltip: listItem.tooltip,
@@ -91,6 +101,19 @@ export const ListItem = ({
         })
       } catch (e) {
         console.error('Error updating list item', e)
+        toast.error(formatMessage(m.saveListItemError))
+        return
+      }
+      if (updateListItemDto.isRequired != null) {
+        controlDispatch({
+          type: 'CHANGE_LIST_ITEM',
+          payload: {
+            property: 'isRequired',
+            value: updateListItemDto.isRequired,
+            id: listItem.id,
+            fieldId: currentItem.id,
+          },
+        })
       }
     }
     return queueItemSave(listItem.id ?? '', save)
@@ -201,7 +224,23 @@ export const ListItem = ({
               })
             }}
           />
-          {currentItem.fieldType !== FieldTypesEnum.CHECKBOX && (
+          {currentItem.fieldType === FieldTypesEnum.CHECKBOX ? (
+            <Checkbox
+              name={`list-item-${listItem.id}-required`}
+              label={formatMessage(m.required)}
+              checked={pendingRequired ?? listItem.isRequired ?? false}
+              disabled={isReadOnly || pendingRequired !== undefined}
+              onChange={async (event) => {
+                const isRequired = event.target.checked
+                setPendingRequired(isRequired)
+                try {
+                  await listItemUpdate({ isRequired })
+                } finally {
+                  if (mounted.current) setPendingRequired(undefined)
+                }
+              }}
+            />
+          ) : (
             <ToggleSwitchCheckbox
               label={formatMessage(m.selected)}
               checked={listItem.isSelected ?? false}

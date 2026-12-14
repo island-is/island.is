@@ -56,6 +56,11 @@ jest.mock('@island.is/form-system/ui', () => ({
     name: { id: 'name', defaultMessage: 'Name' },
     nameEnglish: { id: 'nameEnglish', defaultMessage: 'English name' },
     required: { id: 'required', defaultMessage: 'Required' },
+    checkboxListRequired: {
+      id: 'checkboxListRequired',
+      defaultMessage:
+        'Required (Select at least one if no specific options are required)',
+    },
     informationText: { id: 'informationText', defaultMessage: 'Information' },
     informationTextEnglish: {
       id: 'informationTextEnglish',
@@ -70,14 +75,6 @@ jest.mock('@island.is/form-system/ui', () => ({
     },
     largeTextArea: { id: 'largeTextArea', defaultMessage: 'Large text area' },
     largeCheckbox: { id: 'largeCheckbox', defaultMessage: 'Large checkbox' },
-    checkboxRequireAtLeastOne: {
-      id: 'checkboxRequireAtLeastOne',
-      defaultMessage: 'At least one checkbox',
-    },
-    checkboxRequireAll: {
-      id: 'checkboxRequireAll',
-      defaultMessage: 'All checkboxes',
-    },
     singleCheckbox: { id: 'singleCheckbox', defaultMessage: 'Single checkbox' },
     checkboxGroup: { id: 'checkboxGroup', defaultMessage: 'Checkbox group' },
     clearCheckboxGroupConfirm: {
@@ -975,8 +972,12 @@ it.each([
 ])(
   'edits, translates and saves $property',
   async ({ property, label, text }) => {
-    const { controlDispatch, updateActiveItem, setFocus, getTranslation } =
-      renderSettings('CHECKBOX', false, { is: 'Checkbox text', en: '' })
+    const {
+      controlDispatch,
+      updateActiveItem,
+      setFocus,
+      getTranslation,
+    } = renderSettings('CHECKBOX', false, { is: 'Checkbox text', en: '' })
     const input = screen.getByRole('textbox', { name: label })
     fireEvent.focus(input)
     expect(setFocus).toHaveBeenCalledWith(text)
@@ -1068,8 +1069,11 @@ it('omits applicant tooltip and information editors', () => {
 it.each(['Typed translation', ''])(
   'does not overwrite an English edit made during translation: %j',
   async (value) => {
-    const { getTranslation, controlDispatch, updateActiveItem } =
-      renderSettings()
+    const {
+      getTranslation,
+      controlDispatch,
+      updateActiveItem,
+    } = renderSettings()
     let resolveTranslation!: (value: { translation: string }) => void
     getTranslation.mockImplementationOnce(
       () =>
@@ -1256,67 +1260,25 @@ it.each([false, true])(
 )
 
 it.each(['group', 'populate'])(
-  'edits required checkbox rules below Required for %s fields',
+  'explains the minimum selection in the Required label for %s fields',
   (mode) => {
-    const { updateActiveItem } = renderSettings(
-      'CHECKBOX',
-      false,
-      undefined,
-      false,
-      undefined,
-      {
-        isRequired: true,
-        fieldSettings: {
-          isCheckboxGroup: mode === 'group',
-          shouldPopulate: mode === 'populate',
-        },
+    renderSettings('CHECKBOX', false, undefined, false, undefined, {
+      isRequired: true,
+      fieldSettings: {
+        isCheckboxGroup: mode === 'group',
+        shouldPopulate: mode === 'populate',
       },
-    )
-    const required = screen.getByRole('checkbox', { name: 'Required' })
-    const any = screen.getByRole('radio', { name: 'At least one checkbox' })
-    const all = screen.getByRole('radio', { name: 'All checkboxes' })
-    const large = screen.getByRole('checkbox', { name: 'Large checkbox' })
-    expect(any).toHaveProperty('checked', true)
-    expect(all).toHaveProperty('checked', false)
-    expect(required.compareDocumentPosition(any) & 4).toBe(4)
-    expect(all.compareDocumentPosition(large) & 4).toBe(4)
-
-    fireEvent.click(all)
-    expect(all).toHaveProperty('checked', true)
-    expect(updateActiveItem).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          fieldSettings: expect.objectContaining({
-            requireAllCheckboxes: true,
-          }),
-        }),
-      }),
-    )
-    fireEvent.click(any)
-    expect(updateActiveItem).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          fieldSettings: expect.objectContaining({
-            requireAllCheckboxes: false,
-          }),
-        }),
-      }),
+    })
+    const required = screen.getByRole('checkbox', {
+      name:
+        'Required (Select at least one if no specific options are required)',
+    })
+    expect(required).toHaveProperty('checked', true)
+    expect(screen.queryAllByRole('radio')).toHaveLength(
+      mode === 'group' ? 2 : 0,
     )
     fireEvent.click(required)
-    expect(screen.queryByRole('radio', { name: 'All checkboxes' })).toBeNull()
-  },
-)
-
-it.each([false, true])(
-  'hides checkbox required rules for ordinary single checkboxes (required: %s)',
-  (isRequired) => {
-    renderSettings('CHECKBOX', false, undefined, false, undefined, {
-      isRequired,
-    })
-    expect(screen.queryByRole('radio', { name: 'All checkboxes' })).toBeNull()
-    expect(
-      screen.queryByRole('radio', { name: 'At least one checkbox' }),
-    ).toBeNull()
+    expect(required).toHaveProperty('checked', false)
   },
 )
 

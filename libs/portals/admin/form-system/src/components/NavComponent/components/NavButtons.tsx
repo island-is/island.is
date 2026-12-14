@@ -25,8 +25,9 @@ interface Props {
 }
 
 export const NavButtons = ({ id, type }: Props) => {
-  const { control, controlDispatch, setOpenComponents } =
-    useContext(ControlContext)
+  const { control, controlDispatch, setOpenComponents } = useContext(
+    ControlContext,
+  )
 
   const { form, isReadOnly } = control
   const { sections, screens, fields } = form
@@ -39,8 +40,9 @@ export const NavButtons = ({ id, type }: Props) => {
 
   const copyHoverText = formatMessage(m.copyFieldHover)
 
-  const [createScreen, { loading: createScreenLoading }] =
-    useMutation(CREATE_SCREEN)
+  const [createScreen, { loading: createScreenLoading }] = useMutation(
+    CREATE_SCREEN,
+  )
   const [createField] = useMutation(CREATE_FIELD)
   const [updateField] = useMutation(UPDATE_FIELD)
   const [createListItem] = useMutation(CREATE_LIST_ITEM)
@@ -112,6 +114,7 @@ export const NavButtons = ({ id, type }: Props) => {
           value: item.value,
           displayOrder,
           isSelected: item.isSelected ?? false,
+          isRequired: item.isRequired ?? false,
         }
 
         await updateListItem({
@@ -124,6 +127,7 @@ export const NavButtons = ({ id, type }: Props) => {
                 subLabel: copiedListItem.subLabel,
                 value: copiedListItem.value,
                 isSelected: copiedListItem.isSelected,
+                isRequired: copiedListItem.isRequired,
               },
             },
           },

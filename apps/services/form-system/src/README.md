@@ -149,6 +149,11 @@ and `{ "phoneNumber": "+3545812345" }`. NUMBERBOX requires a finite JSON
 numbers are accepted. Numeric strings are rejected. Saved answers, including
 numeric zero, are preserved; cleared answers can be repopulated despite old
 metadata. Normal field validation still applies to populated answers.
+CHECKBOX population accepts an optional boolean `items[].displayMetadata.isRequired`.
+For example, `{ "value": { "checkboxValue": false }, "displayMetadata": { "label": { "is": "Samþykki" }, "isRequired": true } }`
+requires that checkbox even if the field itself is optional. The flag is stored
+in the value row's display metadata, not in the answer JSON. If no item is
+marked, the field-level requirement applies.
 RADIO_BUTTONS population returns transient options with unique, nonblank
 `value.value` identifiers and optional localized `value.label` or
 `displayMetadata.label`. At most one item may have `isSelected: true`.

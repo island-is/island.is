@@ -13,6 +13,11 @@ jest.mock('@island.is/form-system/graphql', () => ({
   UPDATE_APPLICATION_SETTINGS: {},
 }))
 jest.mock('@island.is/form-system/ui', () => ({
+  ...jest.requireActual<
+    typeof import('../../../../../../../../libs/portals/form-system/ui-components/src/lib/hasFieldValueError')
+  >(
+    '../../../../../../../../libs/portals/form-system/ui-components/src/lib/hasFieldValueError',
+  ),
   ...jest.requireActual<typeof import('@island.is/form-system/enums')>(
     '@island.is/form-system/enums',
   ),
@@ -224,7 +229,7 @@ it.each([true, false])(
       field('second', true, 2),
       field('trailing', false),
     ]
-    const state = {
+    const state = ({
       application: { hasPayment: false },
       sections: [
         {
@@ -233,7 +238,7 @@ it.each([true, false])(
           screens: [{ id: 'screen', isMulti, fields }],
         },
       ],
-    } as unknown as ApplicationState
+    } as unknown) as ApplicationState
     render(<Summary state={state} />)
 
     expect(

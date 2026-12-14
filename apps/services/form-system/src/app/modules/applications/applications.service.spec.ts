@@ -101,10 +101,12 @@ describe('ApplicationsService POPULATE', () => {
         }),
         applicationMapper: {
           mapFormToApplicationDto,
-          mapScreenToNotificationFields:
-            mapper.mapScreenToNotificationFields.bind(mapper),
-          mapConnectedFieldsToApplicationJsonFields:
-            mapper.mapConnectedFieldsToApplicationJsonFields.bind(mapper),
+          mapScreenToNotificationFields: mapper.mapScreenToNotificationFields.bind(
+            mapper,
+          ),
+          mapConnectedFieldsToApplicationJsonFields: mapper.mapConnectedFieldsToApplicationJsonFields.bind(
+            mapper,
+          ),
         },
         sequelize: {
           query: jest.fn().mockResolvedValue([]),
@@ -276,6 +278,31 @@ describe('ApplicationsService POPULATE', () => {
     },
   )
 
+  it('persists and reuses checkbox requirements in display metadata, not answer JSON', async () => {
+    const items = [true, false].map((isRequired) => ({
+      value: { checkboxValue: false },
+      displayMetadata: { isRequired },
+    }))
+    const { run, create, sendNotification } = setup(
+      { items },
+      FieldTypesEnum.CHECKBOX,
+    )
+    const result = await run()
+    const expected = items.map(({ value, displayMetadata }) => ({
+      json: value,
+      displayMetadata,
+    }))
+    expect(
+      create.mock.calls.map(([row]) => ({
+        json: row.json,
+        displayMetadata: row.displayMetadata,
+      })),
+    ).toEqual(expected)
+    expect(result.screen?.fields?.[0].values).toMatchObject(expected)
+    expect(await run()).toEqual(result)
+    expect(sendNotification).toHaveBeenCalledTimes(1)
+  })
+
   it('saves upload-slot labels as metadata beside their optional value and reuses the rows', async () => {
     const { run, create, sendNotification } = setup({
       items: [
@@ -420,10 +447,11 @@ describe('ApplicationsService POPULATE', () => {
           expect(row.destroy).toHaveBeenCalledWith({ transaction }),
         )
       if (count) {
-        expect(savedRows[0].update).toHaveBeenCalledWith(
-          expect.objectContaining({ order: 0 }),
-          { transaction },
-        )
+        expect(
+          savedRows[0].update,
+        ).toHaveBeenCalledWith(expect.objectContaining({ order: 0 }), {
+          transaction,
+        })
         await expect(run()).resolves.toEqual(result)
         expect(sendNotification).toHaveBeenCalledTimes(1)
       }
@@ -1373,10 +1401,12 @@ describe('ApplicationsService.createApplicationPdf', () => {
     })
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
     expect(image).not.toHaveBeenCalled()
-    expect(warn).toHaveBeenCalledWith(
-      'Failed to download organization logo for PDF',
-      { applicationId: 'application-id', error },
-    )
+    expect(
+      warn,
+    ).toHaveBeenCalledWith('Failed to download organization logo for PDF', {
+      applicationId: 'application-id',
+      error,
+    })
   })
 })
 
@@ -1525,7 +1555,7 @@ describe('ApplicationsService.create value JSON', () => {
       const user = { nationalId: '0101307789' } as User
 
       await ApplicationsService.prototype.create.call(
-        service as unknown as ApplicationsService,
+        (service as unknown) as ApplicationsService,
         'form-slug',
         user,
       )
@@ -2567,10 +2597,12 @@ describe('ApplicationsService.submit payment visibility', () => {
     })
     service.serviceManager.send.mockImplementation(async () => {
       expect(transactionActive).toBe(true)
-      expect(service.applicationModel.findByPk).toHaveBeenCalledWith(
-        application.id,
-        { transaction, lock: Transaction.LOCK.UPDATE },
-      )
+      expect(
+        service.applicationModel.findByPk,
+      ).toHaveBeenCalledWith(application.id, {
+        transaction,
+        lock: Transaction.LOCK.UPDATE,
+      })
       expect(application.save).not.toHaveBeenCalled()
       return true
     })
@@ -2590,7 +2622,9 @@ describe('ApplicationsService.submit payment visibility', () => {
       null,
       transaction,
     )
-    expect(service.applicationEventModel.create).toHaveBeenCalledWith(
+    expect(
+      service.applicationEventModel.create,
+    ).toHaveBeenCalledWith(
       expect.objectContaining({ applicationId: application.id }),
       { transaction },
     )

@@ -42,4 +42,9 @@ export class ListItemDto {
   @ApiProperty()
   @IsBoolean()
   isSelected!: boolean
+
+  @IsOptional()
+  @IsBoolean()
+  @ApiPropertyOptional()
+  isRequired?: boolean
 }

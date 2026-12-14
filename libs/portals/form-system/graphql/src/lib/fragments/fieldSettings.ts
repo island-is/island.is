@@ -38,7 +38,6 @@ export const FieldSettingsFragment = gql`
     isLarge
     isSingleColumn
     isCheckboxGroup
-    requireAllCheckboxes
     zendeskIsCustomField
     zendeskCustomFieldId
     applicantType
