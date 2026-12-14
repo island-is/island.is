@@ -35,4 +35,4 @@ export const MAILBOX_PATH = '/minarsidur/postholf'
 export const MY_PAGES_PATH = '/minarsidur'
 
 /** Fjársýsla ríkisins' support address for certificates; it must confirm it. */
-export const SUPPORT_EMAIL_LINK = 'mailto:starfsvottord@fjs.is'
+export const SUPPORT_EMAIL_LINK = 'mailto:hjalp@fjs.is'

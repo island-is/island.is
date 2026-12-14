@@ -237,7 +237,7 @@ export const employmentHistory = defineMessages({
   fetchErrorMessage: {
     id: 'fjs.ec.application:employmentHistory.fetchErrorMessage#markdown',
     defaultMessage:
-      'Villa kom upp við að sækja starfsferilinn. Reyndu aftur. Ef villan kemur upp aftur, sendu tölvupóst á [starfsvottord@fjs.is](mailto:starfsvottord@fjs.is).\\n\\nUmsóknin hefur ekki verið send.',
+      'Villa kom upp við að sækja starfsferilinn. Reyndu aftur. Ef villan kemur upp aftur, sendu tölvupóst á [hjalp@fjs.is](mailto:hjalp@fjs.is).\\n\\nUmsóknin hefur ekki verið send.',
     description:
       'Text shown when the history could not be fetched (Markdown; Fjársýsla ríkisins must confirm the contact details)',
   },
@@ -415,7 +415,7 @@ export const conclusion = defineMessages({
   closedMessage: {
     id: 'fjs.ec.application:conclusion.closedMessage#markdown',
     defaultMessage:
-      'Fjársýslan hefur lokið yfirferð umsóknarinnar en ekki er hægt að gefa út starfsvottorð á grundvelli fyrirliggjandi upplýsinga. Málinu hefur verið lokað.\\n\\nEf þú hefur spurningar geturðu haft samband við [starfsvottord@fjs.is](mailto:starfsvottord@fjs.is).',
+      'Fjársýslan hefur lokið yfirferð umsóknarinnar en ekki er hægt að gefa út starfsvottorð á grundvelli fyrirliggjandi upplýsinga. Málinu hefur verið lokað.\\n\\nEf þú hefur spurningar geturðu haft samband við [hjalp@fjs.is](mailto:hjalp@fjs.is).',
     description:
       'Text when the case was closed without a certificate (Markdown; Fjársýsla ríkisins must confirm the contact details)',
   },
@@ -433,7 +433,7 @@ export const conclusion = defineMessages({
   closedWhatNextDescription: {
     id: 'fjs.ec.application:conclusion.closedWhatNextDescription',
     defaultMessage:
-      'Ef þú telur að upplýsingar um starfsferil þinn séu rangar geturðu sent tölvupóst á [starfsvottord@fjs.is](mailto:starfsvottord@fjs.is).',
+      'Ef þú telur að upplýsingar um starfsferil þinn séu rangar geturðu sent tölvupóst á [hjalp@fjs.is](mailto:hjalp@fjs.is).',
     description:
       'Content of the expandable box when the case was closed (Markdown). Placeholder until the design gives the text.',
   },
@@ -548,7 +548,7 @@ export const errors = defineMessages({
   noHistorySummary: {
     id: 'fjs.ec.application:errors.noHistorySummary#markdown',
     defaultMessage:
-      'Ekki fundust upplýsingar um störf þín hjá ríkinu í gögnum Fjársýslunnar. Því er ekki hægt að halda áfram með umsóknina.\\n\\nEf þú telur að þú eigir að hafa skráðan starfsferil skaltu senda tölvupóst á [starfsvottord@fjs.is](mailto:starfsvottord@fjs.is).',
+      'Ekki fundust upplýsingar um störf þín hjá ríkinu í gögnum Fjársýslunnar. Því er ekki hægt að halda áfram með umsóknina.\\n\\nEf þú telur að þú eigir að hafa skráðan starfsferil skaltu senda tölvupóst á [hjalp@fjs.is](mailto:hjalp@fjs.is).',
     description:
       'Text when the applicant has no employment history (Markdown; Fjársýsla ríkisins must confirm the contact details)',
   },
@@ -560,7 +560,7 @@ export const errors = defineMessages({
   unavailableSummary: {
     id: 'fjs.ec.application:errors.unavailableSummary',
     defaultMessage:
-      'Ekki tókst að sækja upplýsingar um starfsferil frá Fjársýslu ríkisins. Reyndu aftur síðar. Ef villan kemur upp aftur, sendu tölvupóst á [starfsvottord@fjs.is](mailto:starfsvottord@fjs.is).',
+      'Ekki tókst að sækja upplýsingar um starfsferil frá Fjársýslu ríkisins. Reyndu aftur síðar. Ef villan kemur upp aftur, sendu tölvupóst á [hjalp@fjs.is](mailto:hjalp@fjs.is).',
     description:
       'Text when Fjársýsla ríkisins’ service is unavailable (Markdown)',
   },
