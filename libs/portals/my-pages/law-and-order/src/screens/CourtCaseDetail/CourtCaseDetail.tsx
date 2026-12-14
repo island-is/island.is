@@ -40,6 +40,7 @@ const CourtCaseDetail = () => {
 
   const hasVerdict = courtCase?.data?.hasVerdict
   const hasVerdictBeenServed = courtCase?.data?.hasVerdictBeenServed
+  const hasAppealSummonsBeenServed = courtCase?.data?.hasAppealSummonsBeenServed
   const hasAppealVerdictBeenServed = courtCase?.data?.hasAppealVerdictBeenServed
 
   return (
@@ -95,18 +96,25 @@ const CourtCaseDetail = () => {
             />
           </Box>
         )}
-        {isCourtOfAppealsEnabled &&
-          courtCase?.data?.hasAppealSummonsBeenServed && (
-            <Box paddingRight={2} marginBottom={[1]}>
-              <LinkButton
-                to={LawAndOrderPaths.AppealSummonsDetail.replace(':id', id)}
-                text={formatMessage(messages.seeAppealSummons)}
-                icon="receipt"
-                variant="utility"
-                size="default"
-              />
-            </Box>
-          )}
+        {isCourtOfAppealsEnabled && courtCase?.data?.hasAppealSummons && (
+          <Box paddingRight={2} marginBottom={[1]}>
+            <LinkButton
+              to={
+                hasAppealSummonsBeenServed
+                  ? LawAndOrderPaths.AppealSummonsDetail.replace(':id', id)
+                  : formatMessage(messages.mailboxLink)
+              }
+              text={
+                hasAppealSummonsBeenServed
+                  ? formatMessage(messages.seeAppealSummons)
+                  : formatMessage(messages.openAppealSummonsInMailbox)
+              }
+              icon="receipt"
+              variant="utility"
+              size="default"
+            />
+          </Box>
+        )}
         {isCourtOfAppealsEnabled && courtCase?.data?.hasAppealVerdict && (
           <Box paddingRight={2} marginBottom={[1]}>
             <LinkButton

@@ -148,13 +148,34 @@ describe('CourtCaseDetail', () => {
     ).toBeNull()
   })
 
-  it('hides the appeal summons button until it has been served', async () => {
+  it('links to the mailbox when the appeal summons has not been served', async () => {
     renderPage(courtCaseMock({ hasAppealSummonsBeenServed: false }))
+
+    const link = await screen.findByRole('link', {
+      name: 'Sjá áfrýjunarstefnu í pósthólfi',
+    })
+
+    expect(link.getAttribute('href')).toBe('/postholf')
+    expect(
+      screen.queryByRole('link', { name: 'Sjá áfrýjunarstefnu' }),
+    ).toBeNull()
+  })
+
+  it('hides the appeal summons button when there is no appeal summons', async () => {
+    renderPage(
+      courtCaseMock({
+        hasAppealSummons: false,
+        hasAppealSummonsBeenServed: false,
+      }),
+    )
 
     await screen.findByRole('link', { name: 'Sjá fyrirkall' })
 
     expect(
       screen.queryByRole('link', { name: 'Sjá áfrýjunarstefnu' }),
+    ).toBeNull()
+    expect(
+      screen.queryByRole('link', { name: 'Sjá áfrýjunarstefnu í pósthólfi' }),
     ).toBeNull()
   })
 

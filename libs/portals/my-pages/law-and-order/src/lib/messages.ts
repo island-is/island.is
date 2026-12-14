@@ -79,6 +79,10 @@ export const messages = defineMessages({
     id: 'sp.law-and-order:see-appeal-summons',
     defaultMessage: 'Sjá áfrýjunarstefnu',
   },
+  openAppealSummonsInMailbox: {
+    id: 'sp.law-and-order:open-appeal-summons-in-mailbox',
+    defaultMessage: 'Sjá áfrýjunarstefnu í pósthólfi',
+  },
   courtOfAppealsVerdict: {
     id: 'sp.law-and-order:court-of-appeals-verdict',
     defaultMessage: 'Niðurstaða Landsréttar',
