@@ -44,6 +44,12 @@ const grantor = createCurrentUser({
 const ciba = { start: jest.fn(), poll: jest.fn() }
 let startedContextHash: string | undefined
 
+const waitFor = async (condition: () => boolean) => {
+  for (let i = 0; i < 50 && !condition(); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+}
+
 describe('Delegation requests with sensitive scopes', () => {
   let app: TestApp
   let server: request.SuperTest<request.Test>
@@ -265,6 +271,27 @@ describe('Delegation requests with sensitive scopes', () => {
         templateId: 'HNIPP.UMBOD.BEIDNI_UM_UMBOD_SAMTHYKKT',
       }),
     ])
+  })
+
+  it('falls back to the delegation notification when the request is no longer pending', async () => {
+    const id = await createRequest()
+    const approved = await approveBoth(id)
+    await app
+      .get(getModelToken(DelegationRequest))
+      .update({ status: DelegationRequestStatus.Expired }, { where: { id } })
+    notifySpy.mockClear()
+
+    const res = await confirmedOnPhone(
+      approved.pendingConfirmations?.[0].id as string,
+    )
+
+    expect(res.status).toEqual(200)
+    await waitFor(() => notifySpy.mock.calls.length > 0)
+    expect(
+      notifySpy.mock.calls.map(
+        ([arg]) => arg.createHnippNotificationDto.templateId,
+      ),
+    ).toEqual(['HNIPP.UMBOD.NYTT'])
   })
 
   it('supersedes the confirmation when the request is rejected meanwhile', async () => {

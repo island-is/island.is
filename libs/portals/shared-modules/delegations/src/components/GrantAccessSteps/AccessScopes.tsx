@@ -9,7 +9,8 @@ import {
 } from '../../screens/ServiceCategories/ServiceCategories.generated'
 import { useLocale } from '@island.is/localization'
 import {
-  isCategoryChecked,
+  categoryState,
+  countsForCategory,
   ScopesCategoriesList,
 } from '../ScopesCategoriesList'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -197,12 +198,19 @@ export const AccessScopes = ({
 
   const onSelectCategory = (scopes: AuthApiScope[], categoryId: string) => {
     const names = new Set(scopes.map((s) => s.name))
-    const isChecked = isCategoryChecked(selectedScopes, scopes, categoryId)
-    if (isChecked) {
-      // A scope also chosen in another category stays selected there.
+    const state = categoryState(
+      selectedScopes,
+      scopes,
+      categoryId,
+      canGrantSensitiveScopes,
+    )
+    if (state !== 'none') {
+      // A scope chosen only in another category stays selected there.
       setSelectedScopes(
         selectedScopes.flatMap((s) => {
-          if (!names.has(s.name)) return [s]
+          if (!names.has(s.name) || !countsForCategory(s, categoryId)) {
+            return [s]
+          }
           const selectedIn = (s.selectedIn ?? []).filter(
             (id) => id !== categoryId,
           )

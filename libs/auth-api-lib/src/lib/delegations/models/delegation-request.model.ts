@@ -130,6 +130,8 @@ export class DelegationRequest extends Model<
       resolvedAt:
         this.status === DelegationRequestStatus.Pending
           ? null
+          : this.status === DelegationRequestStatus.Expired
+          ? this.expiresAt
           : this.modified ?? null,
       awaitingConfirmation:
         this.status === DelegationRequestStatus.Pending &&

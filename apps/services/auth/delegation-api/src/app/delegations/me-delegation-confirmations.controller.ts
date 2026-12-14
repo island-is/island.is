@@ -85,15 +85,15 @@ export class MeDelegationConfirmationsController {
 
     if (completedNow?.length) {
       // Before answering, so the grantor's next look at their requests shows it approved.
-      const ofRequests = await this.delegationRequestService.approveConfirmed(
+      const notified = await this.delegationRequestService.approveConfirmed(
         user,
         completedNow.map(({ confirmation }) => confirmation.id),
       )
-      // A request's requester is told by the request approval notification instead.
+      // A request's requester already got the request approval notification.
       void this.delegationsOutgoingService.notifyConfirmed(
         user,
         completedNow.flatMap(({ confirmation, hadExistingScopes }) =>
-          confirmation.delegationId && !ofRequests.has(confirmation.id)
+          confirmation.delegationId && !notified.has(confirmation.id)
             ? [{ delegationId: confirmation.delegationId, hadExistingScopes }]
             : [],
         ),

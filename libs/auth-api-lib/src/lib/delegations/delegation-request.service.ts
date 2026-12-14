@@ -398,39 +398,38 @@ export class DelegationRequestService {
 
   /**
    * Approves the requests held for these confirmations, which the grantor just completed.
-   * Returns the confirmations that belong to a request, whose requester gets the approval notification.
+   * Returns the confirmations whose requester was sent the approval notification here.
    */
   async approveConfirmed(
     user: User,
     confirmationIds: string[],
   ): Promise<Set<string>> {
+    const notified = new Set<string>()
     if (confirmationIds.length === 0) {
-      return new Set()
+      return notified
     }
     try {
-      return await this.approveConfirmedRequests(user, confirmationIds)
+      await this.approveConfirmedRequests(user, confirmationIds, notified)
     } catch {
       // The step-up already succeeded; the next listing approves the request instead.
       this.logger.error(
         'Failed to approve requests for completed confirmations',
       )
-      return new Set()
     }
+    return notified
   }
 
   private async approveConfirmedRequests(
     user: User,
     confirmationIds: string[],
-  ): Promise<Set<string>> {
+    notified: Set<string>,
+  ): Promise<void> {
     const links = await this.delegationRequestConfirmationModel.findAll({
       attributes: ['delegationRequestId', 'delegationConfirmationId'],
       where: { delegationConfirmationId: confirmationIds },
     })
-    const ofRequests = new Set(
-      links.map((link) => link.delegationConfirmationId),
-    )
     if (links.length === 0) {
-      return ofRequests
+      return
     }
     const requests = await this.delegationRequestModel.findAll({
       where: {
@@ -452,9 +451,13 @@ export class DelegationRequestService {
           DELEGATION_REQUEST_APPROVED_TEMPLATE_ID,
           request.requestScopes?.map((s) => s.apiScope?.domainName) ?? [],
         )
+        for (const link of links) {
+          if (link.delegationRequestId === request.id) {
+            notified.add(link.delegationConfirmationId)
+          }
+        }
       }
     }
-    return ofRequests
   }
 
   private async findAllWhere(
@@ -785,6 +788,7 @@ export class DelegationRequestService {
     if (updated === 1) {
       request.status = DelegationRequestStatus.Approved
       request.resolvedByNationalId = resolvedByNationalId
+      request.setDataValue('modified', new Date())
     }
     return updated === 1
   }
