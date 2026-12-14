@@ -595,12 +595,8 @@ it.each([
 it.each([false, true])(
   'toggles a checkbox option connection from checked=%s',
   (connecting) => {
-    const {
-      controlDispatch,
-      setSelectStatus,
-      setConnecting,
-      option,
-    } = renderOption(connecting)
+    const { controlDispatch, setSelectStatus, setConnecting, option } =
+      renderOption(connecting)
     const toggle = screen.getByRole('checkbox', { name: 'connect' })
     expect(toggle).toHaveProperty('checked', connecting)
     fireEvent.click(toggle)

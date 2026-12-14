@@ -213,13 +213,13 @@ it.each([
         },
       ],
     }
-    const sections = ([
+    const sections = [
       {
         id: 'section',
         sectionType: SectionTypes.PARTIES,
         screens: [{ id: 'screen', fields: [applicant] }],
       },
-    ] as unknown) as FormSystemSection[]
+    ] as unknown as FormSystemSection[]
     render(<PreviewSummary sections={sections} onNavigate={jest.fn()} />)
 
     expect(screen.getByText('Kennitala')).toBeTruthy()
@@ -248,13 +248,13 @@ it.each([true, false])(
       field('second', true, 2),
       field('trailing', false),
     ]
-    const sections = ([
+    const sections = [
       {
         id: 'section',
         sectionType: SectionTypes.INPUT,
         screens: [{ id: 'screen', isMulti, fields }],
       },
-    ] as unknown) as FormSystemSection[]
+    ] as unknown as FormSystemSection[]
     render(<PreviewSummary sections={sections} onNavigate={jest.fn()} />)
 
     expect(
@@ -276,7 +276,7 @@ it.each([true, false])(
 )
 
 it('marks invalid standalone and repeated values without marking valid or hidden fields', () => {
-  const sections = ([
+  const sections = [
     {
       id: 'section',
       sectionType: SectionTypes.INPUT,
@@ -293,7 +293,7 @@ it('marks invalid standalone and repeated values without marking valid or hidden
         },
       ],
     },
-  ] as unknown) as FormSystemSection[]
+  ] as unknown as FormSystemSection[]
   render(
     <PreviewSummary
       sections={sections}
@@ -313,7 +313,7 @@ it('marks invalid standalone and repeated values without marking valid or hidden
 })
 
 it('uses application missing-value validation for required fields even without captured errors', () => {
-  const sections = ([
+  const sections = [
     {
       id: 'section',
       sectionType: SectionTypes.INPUT,
@@ -334,7 +334,7 @@ it('uses application missing-value validation for required fields even without c
         },
       ],
     },
-  ] as unknown) as FormSystemSection[]
+  ] as unknown as FormSystemSection[]
   render(<PreviewSummary sections={sections} onNavigate={jest.fn()} />)
   expect(
     screen.getAllByRole('status').map((output) => output.textContent),

@@ -57,13 +57,8 @@ export const CheckboxListError = ({ item }: Pick<Props, 'item'>) => {
 }
 
 const SingleCheckbox = ({ item, valueIndex = 0, dispatch }: Props) => {
-  const {
-    control,
-    trigger,
-    getValues,
-    getFieldState,
-    setValue,
-  } = useFormContext()
+  const { control, trigger, getValues, getFieldState, setValue } =
+    useFormContext()
   const { formatMessage } = useIntl()
   const { fieldSettings } = item
   const { isLarge, subLabel } = fieldSettings ?? {}
