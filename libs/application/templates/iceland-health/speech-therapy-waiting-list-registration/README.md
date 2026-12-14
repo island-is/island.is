@@ -91,11 +91,15 @@ The applicant reviews the child's information and chooses whether to keep the ch
 
 Uses `DefaultStateLifeCycle`: the application is listed on Mínar síður and is pruned 30 days after it enters this state.
 
-On entry, the application is sent to Sjúkratryggingar. The waiting list entry is accepted with the chosen preferences, or rejected with the chosen reason. An acceptance without at least one language and one location is not sent.
+On entry, the application is sent to Sjúkratryggingar. The waiting list entry is accepted with the chosen preferences, or rejected with the chosen reason. An acceptance without at least one language and one location, or with a chosen speech pathologist but no confirmation that the wait can be longer, is not sent. Nothing is sent unless the applicant has confirmed that the information is correct.
+
+These answers are checked again on submit, because each request is validated only against the answers it carries.
 
 Only a child that `verify` approved in the prerequisites step is sent. The kennitala is taken from the verified children in external data, not from the answers.
 
-If the call to Sjúkratryggingar fails, the application stays in draft. A `404` (the entry is no longer awaiting the applicant's approval, for example because the other guardian has already answered, see [Decisions](#decisions)) or a `403` (the applicant is no longer the child's guardian) shows "Ekki er hægt að senda svar", which tells the applicant that the child is no longer awaiting their approval and that they can delete the application. Any other failure shows "Ekki tókst að sækja upplýsingar til Sjúkratrygginga. Vinsamlegast reynið aftur síðar."
+If the call to Sjúkratryggingar fails, the application stays in draft. A `404` (the entry is no longer awaiting the applicant's approval, for example because the other guardian has already answered, see [Decisions](#decisions)) or a `403` (the applicant is no longer the child's guardian) shows "Ekki er hægt að senda svar", which tells the applicant that the child is no longer awaiting their approval and that they can delete the application.
+
+Any other failure shows "Ekki tókst að sækja upplýsingar til Sjúkratrygginga. Vinsamlegast reynið aftur síðar."
 
 ## Decisions
 

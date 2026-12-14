@@ -33,7 +33,11 @@ const createActionProps = (answers: FormValue = {}) =>
   ({
     application: createApplication({
       typeId: ApplicationTypes.SPEECH_THERAPY_WAITING_LIST_REGISTRATION,
-      answers: { childNationalId: CHILD_ON_LIST, ...answers },
+      answers: {
+        childNationalId: CHILD_ON_LIST,
+        confirmCorrectInfo: [YES],
+        ...answers,
+      },
       externalData: {
         children: {
           data: [{ nationalId: CHILD_ON_LIST, fullName: 'Barn Barnsson' }],
@@ -264,6 +268,16 @@ describe('SpeechTherapyWaitingListRegistrationService', () => {
         },
       ],
       [
+        'a location is not an id',
+        {
+          ...acceptAnswers,
+          otherInformation: {
+            ...acceptAnswers.otherInformation,
+            locations: [{ location: '3' }, { location: 'abc' }],
+          },
+        },
+      ],
+      [
         'the decline reason is empty',
         { waitingList: { consent: NO, declineReason: '' } },
       ],
@@ -272,6 +286,20 @@ describe('SpeechTherapyWaitingListRegistrationService', () => {
         { waitingList: { consent: NO, declineReason: 'abc' } },
       ],
       ['consent is missing', { waitingList: {} }],
+      [
+        'the information is not confirmed as correct',
+        { ...acceptAnswers, confirmCorrectInfo: [] },
+      ],
+      [
+        'a speech pathologist is chosen without the confirmation',
+        {
+          ...acceptAnswers,
+          otherInformation: {
+            ...acceptAnswers.otherInformation,
+            chosenSpeechPathologist: '1234567890',
+          },
+        },
+      ],
     ])('sends nothing when %s', async (_, answers) => {
       await expect(
         service.sendApplication(createActionProps(answers)),

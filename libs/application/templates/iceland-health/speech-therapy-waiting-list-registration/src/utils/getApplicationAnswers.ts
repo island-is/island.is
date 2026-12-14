@@ -40,6 +40,9 @@ export const getApplicationAnswers = (answers: FormValue) => {
   const remoteTherapy =
     getValueViaPath<string[]>(answers, 'otherInformation.remoteTherapy') ?? []
 
+  const confirmCorrectInfo =
+    getValueViaPath<string[]>(answers, 'confirmCorrectInfo') ?? []
+
   return {
     childNationalId,
     waitingListConsent,
@@ -49,5 +52,6 @@ export const getApplicationAnswers = (answers: FormValue) => {
     chosenSpeechPathologist,
     speechPathologistConfirmation,
     remoteTherapy,
+    confirmCorrectInfo,
   }
 }

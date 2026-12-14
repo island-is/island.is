@@ -169,8 +169,13 @@ export class SpeechTherapyWaitingListRegistrationService extends BaseTemplateApi
   }
 
   async sendApplication({ auth, application }: TemplateApiModuleActionProps) {
-    const { waitingListConsent, waitingListDeclineReason } =
-      getApplicationAnswers(application.answers)
+    const {
+      waitingListConsent,
+      waitingListDeclineReason,
+      chosenSpeechPathologist,
+      speechPathologistConfirmation,
+      confirmCorrectInfo,
+    } = getApplicationAnswers(application.answers)
 
     const child = getSelectedChild(
       application.answers,
@@ -181,6 +186,10 @@ export class SpeechTherapyWaitingListRegistrationService extends BaseTemplateApi
       throw new Error('Missing selected child')
     }
 
+    if (!confirmCorrectInfo.includes(YES)) {
+      throw new Error('Missing confirmation of correct information')
+    }
+
     const api = this.digitalIcelandApiWithAuth(auth)
 
     if (waitingListConsent === YES) {
@@ -189,9 +198,17 @@ export class SpeechTherapyWaitingListRegistrationService extends BaseTemplateApi
 
       if (
         updateWaitingListEntryRequestModel.languages.length === 0 ||
-        updateWaitingListEntryRequestModel.locations.length === 0
+        updateWaitingListEntryRequestModel.locations.length === 0 ||
+        !updateWaitingListEntryRequestModel.locations.every(Number.isInteger)
       ) {
-        throw new Error('Missing languages or locations')
+        throw new Error('Missing or invalid languages or locations')
+      }
+
+      if (
+        chosenSpeechPathologist &&
+        !speechPathologistConfirmation.includes(YES)
+      ) {
+        throw new Error('Missing speech pathologist confirmation')
       }
 
       await api
