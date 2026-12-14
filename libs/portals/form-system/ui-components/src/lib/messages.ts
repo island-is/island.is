@@ -89,6 +89,11 @@ export const m = defineMessages({
       'Ekki tókst að flytja inn eyðublað. Athugaðu skrána og stillingar stofnunar.',
     description: 'Form import failed',
   },
+  saveListItemError: {
+    id: 'form.system:save-list-item-error',
+    defaultMessage: 'Ekki tókst að vista valkostinn. Reyndu aftur.',
+    description: 'Error when saving a list item fails',
+  },
   saveApplicantNameError: {
     id: 'form.system:save-applicant-name-error',
     defaultMessage: 'Ekki tókst að vista heiti aðila. Reyndu aftur.',
@@ -1261,15 +1266,22 @@ export const m = defineMessages({
     defaultMessage: 'Listi af hakboxum',
     description: 'Checkbox group',
   },
+  checkboxListRequired: {
+    id: 'form.system:checkbox-list-required',
+    defaultMessage:
+      'Krafist (Velja þarf að minnsta kosti eitt hakbox ef ekki er krafist tiltekinna valkosta)',
+    description:
+      'Field-level requirement when no individual checkbox is required',
+  },
+  checkboxRequiredOptions: {
+    id: 'form.system:checkbox-required-options',
+    defaultMessage: 'Velja þarf öll hakbox sem eru merkt með stjörnu',
+    description: 'All checkboxes marked with an asterisk must be selected',
+  },
   checkboxRequireAtLeastOne: {
     id: 'form.system:checkbox-require-at-least-one',
     defaultMessage: 'Að minnsta kosti eitt hakbox þarf að vera valið',
     description: 'At least one checkbox must be checked',
-  },
-  checkboxRequireAll: {
-    id: 'form.system:checkbox-require-all',
-    defaultMessage: 'Öll hakbox þurfa að vera valin',
-    description: 'All checkboxes must be checked',
   },
   clearCheckboxGroupConfirm: {
     id: 'form.system:clear-checkbox-group-confirm',

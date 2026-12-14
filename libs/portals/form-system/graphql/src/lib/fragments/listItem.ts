@@ -16,6 +16,7 @@ export const ListItemFragment = gql`
     value
     displayOrder
     isSelected
+    isRequired
   }
   ${LanguageFields}
 `

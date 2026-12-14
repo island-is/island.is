@@ -1,5 +1,6 @@
 import { User } from '@island.is/auth-nest-tools'
 import { ApplicantTypesEnum } from '@island.is/form-system/shared'
+import { Transaction } from 'sequelize'
 import { FormApplicantTypesService } from './formApplicantTypes.service'
 
 const user: User = {
@@ -8,6 +9,79 @@ const user: User = {
   authorization: '',
   client: '',
 }
+
+const setup = () => {
+  const transaction = {}
+  const findByPk = jest.fn().mockResolvedValue({
+    id: 'form',
+    organizationNationalId: user.nationalId,
+    sections: [{ id: 'parties' }],
+  })
+  const findAll = jest.fn().mockResolvedValue([])
+  const createScreen = jest.fn(async (values) => ({ ...values, id: 'screen' }))
+  const createField = jest.fn(async (values) => ({ ...values, id: 'field' }))
+  const service = Object.assign(
+    Object.create(FormApplicantTypesService.prototype),
+    {
+      formModel: { findByPk },
+      screenModel: { create: createScreen, findAll },
+      fieldModel: { create: createField },
+      sequelize: {
+        transaction: jest.fn(async (callback) => callback(transaction)),
+      },
+    },
+  ) as FormApplicantTypesService
+  return { service, transaction, findByPk, findAll, createScreen, createField }
+}
+
+it.each([
+  ApplicantTypesEnum.INDIVIDUAL_WITH_PROCURATION,
+  ApplicantTypesEnum.LEGAL_ENTITY_OF_PROCURATION_HOLDER,
+])(
+  'reuses the saved %s applicant under the form lock',
+  async (applicantTypeId) => {
+    const {
+      service,
+      transaction,
+      findByPk,
+      findAll,
+      createScreen,
+      createField,
+    } = setup()
+    const fieldSettings = {
+      applicantType: applicantTypeId,
+      isAddressRequired: true,
+    }
+    findAll.mockResolvedValue([
+      {
+        id: 'other',
+        fields: [
+          { fieldSettings: { applicantType: ApplicantTypesEnum.INDIVIDUAL } },
+        ],
+      },
+      { id: 'saved', fields: [{ id: 'saved-field', fieldSettings }] },
+    ])
+
+    const screen = await service.create(user, {
+      formId: 'form',
+      applicantTypeId,
+    })
+
+    expect(findByPk).toHaveBeenCalledWith(
+      'form',
+      expect.objectContaining({ transaction, lock: Transaction.LOCK.UPDATE }),
+    )
+    expect(findAll).toHaveBeenCalledWith(
+      expect.objectContaining({ transaction, where: { sectionId: 'parties' } }),
+    )
+    expect(screen).toMatchObject({
+      id: 'saved',
+      fields: [{ id: 'saved-field', fieldSettings }],
+    })
+    expect(createScreen).not.toHaveBeenCalled()
+    expect(createField).not.toHaveBeenCalled()
+  },
+)
 
 it.each([
   [ApplicantTypesEnum.INDIVIDUAL, 'Umsækjandi', 'Applicant'],
@@ -42,35 +116,7 @@ it.each([
 ])(
   'persists and returns both default names for %s on creation',
   async (applicantTypeId, is, en) => {
-    const transaction = {}
-    const createField = jest.fn().mockImplementation(async (values) => ({
-      ...values,
-      id: 'field',
-    }))
-    const service = Object.assign(
-      Object.create(FormApplicantTypesService.prototype),
-      {
-        formModel: {
-          findByPk: jest.fn().mockResolvedValue({
-            id: 'form',
-            organizationNationalId: user.nationalId,
-            sections: [{ id: 'parties' }],
-          }),
-        },
-        screenModel: {
-          create: jest.fn().mockImplementation(async (values) => ({
-            ...values,
-            id: 'screen',
-          })),
-        },
-        fieldModel: { create: createField },
-        sequelize: {
-          transaction: jest
-            .fn()
-            .mockImplementation(async (callback) => callback(transaction)),
-        },
-      },
-    ) as FormApplicantTypesService
+    const { service, transaction, createField } = setup()
 
     const screen = await service.create(user, {
       formId: 'form',

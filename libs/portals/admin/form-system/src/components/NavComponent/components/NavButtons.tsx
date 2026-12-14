@@ -112,6 +112,7 @@ export const NavButtons = ({ id, type }: Props) => {
           value: item.value,
           displayOrder,
           isSelected: item.isSelected ?? false,
+          isRequired: item.isRequired ?? false,
         }
 
         await updateListItem({
@@ -124,6 +125,7 @@ export const NavButtons = ({ id, type }: Props) => {
                 subLabel: copiedListItem.subLabel,
                 value: copiedListItem.value,
                 isSelected: copiedListItem.isSelected,
+                isRequired: copiedListItem.isRequired,
               },
             },
           },

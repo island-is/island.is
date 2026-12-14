@@ -392,56 +392,20 @@ it('renders every populated checkbox with item labels and preserves edits on rer
   expect(data.values).toEqual([{ json: {} }])
 })
 
-it.each([false, true])(
-  'applies populated checkbox required rules and marker placement in preview (all: %s)',
-  async (requireAllCheckboxes) => {
-    const data = field(FieldTypesEnum.CHECKBOX)
-    data.isRequired = true
-    data.fieldSettings = { ...data.fieldSettings, requireAllCheckboxes }
-    await renderPreview(data)
-    const heading = screen.getByRole('heading', { name: /^Configured label/ })
-    expect(heading.textContent?.includes('*')).toBe(!requireAllCheckboxes)
-    expect(screen.getAllByText('*')).toHaveLength(requireAllCheckboxes ? 6 : 1)
-    const checkboxes = screen.getAllByRole('checkbox')
-    await act(async () => fireEvent.click(checkboxes[0]))
-    expect(screen.queryAllByRole('alert')).toHaveLength(0)
-    await act(async () => fireEvent.click(checkboxes[0]))
-    expect(await screen.findAllByRole('alert')).toHaveLength(1)
-    await act(async () => fireEvent.click(checkboxes[0]))
-    expect(screen.queryAllByRole('alert')).toHaveLength(0)
-    for (const checkbox of checkboxes.slice(1)) {
-      await act(async () => fireEvent.click(checkbox))
-    }
-    expect(screen.queryAllByRole('alert')).toHaveLength(0)
-    for (const checkbox of checkboxes) {
-      await act(async () => fireEvent.click(checkbox))
-    }
-    const errors = await screen.findAllByRole('alert')
-    expect(errors).toHaveLength(requireAllCheckboxes ? 6 : 1)
-    for (const error of errors) {
-      expect(error.textContent).toBe(
-        requireAllCheckboxes
-          ? 'Krafist'
-          : 'Að minnsta kosti eitt hakbox þarf að vera valið',
-      )
-    }
-    if (requireAllCheckboxes) {
-      checkboxes.forEach((checkbox, index) => {
-        expect(checkbox.compareDocumentPosition(errors[index]) & 4).toBe(4)
-        if (index < checkboxes.length - 1) {
-          expect(
-            errors[index].compareDocumentPosition(checkboxes[index + 1]) & 4,
-          ).toBe(4)
-        }
-      })
-    } else {
-      expect(
-        checkboxes[checkboxes.length - 1].compareDocumentPosition(errors[0]) &
-          4,
-      ).toBe(4)
-    }
-  },
-)
+it('marks only the first populated checkbox as required in preview', async () => {
+  const data = field(FieldTypesEnum.CHECKBOX)
+  data.isRequired = true
+  await renderPreview(data)
+  const heading = screen.getByRole('heading', { name: /^Configured label/ })
+  expect(heading.textContent?.includes('*')).toBe(false)
+  expect(screen.getAllByText('*')).toHaveLength(1)
+  const required = screen.getByRole('checkbox', {
+    name: /^Valkostur 1 .*Krafist$/,
+  })
+  await act(async () => fireEvent.click(required))
+  await act(async () => fireEvent.click(required))
+  expect(screen.queryAllByRole('alert')).toHaveLength(0)
+})
 
 it.each([
   [FieldTypesEnum.DROPDOWN_LIST, false],

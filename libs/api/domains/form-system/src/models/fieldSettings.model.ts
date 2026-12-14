@@ -95,9 +95,6 @@ export class FieldSettings {
   isCheckboxGroup?: boolean
 
   @Field(() => Boolean, { nullable: true })
-  requireAllCheckboxes?: boolean
-
-  @Field(() => Boolean, { nullable: true })
   zendeskIsCustomField?: boolean
 
   @Field(() => String, { nullable: true })

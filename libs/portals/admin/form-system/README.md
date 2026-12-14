@@ -111,9 +111,11 @@ choice defaults, with an explanation of options versus populated values.
 Response examples include tooltips only for field types offering Hjálpartexti
 or radio options offering Upplýsingabóla in Listasmiður.
 Only CHECKBOX response examples include `subLabel`.
-CHECKBOX examples use `displayMetadata.label`, `displayMetadata.tooltip`, and
-`displayMetadata.subLabel`; their values contain `checkboxValue` and an optional
+CHECKBOX examples use `displayMetadata.label`, `displayMetadata.tooltip`,
+`displayMetadata.subLabel`, and the optional boolean `displayMetadata.isRequired`;
+their values contain `checkboxValue` and an optional
 stable `value` identifier, not a label.
+The preview and local POPULATE mock require only the first checkbox.
 DROPDOWN_LIST examples omit `displayMetadata`; option labels are in `value.label`.
 FILE upload-slot titles use `displayMetadata.label`; population slot identifiers
 are in `value.value`, not a label. Uploaded answers store storage keys separately
@@ -430,20 +432,19 @@ option sublabels are also included in the PDF. Zendesk custom fields retain the
 standalone-checkbox behavior of including only checked option labels.
 In the PDF, a configured or populated checkbox list's **Upplýsingatexti** appears
 once, above its first checkbox.
-When **Krafist** is checked for a checkbox group or a populated checkbox field,
-two radio buttons below it select the requirement. **Að minnsta kosti eitt
-hakbox þarf að vera valið** is the default (`fieldSettings.requireAllCheckboxes: false`); **Öll hakbox þurfa að vera valin** stores `true`. The setting is retained
-when **Krafist** is unchecked but has no effect until the field is required again.
-Both application validation and previews enforce the chosen rule. In all-required
-mode, every option label gets a red required star; otherwise only **Heiti** gets
-the star, falling back to **Upplýsingatexti** if the name is empty. Empty required
-lists fail both rules.
-At-least-one violations show a single **Að minnsta kosti eitt hakbox þarf að vera
-valið** message below the list. In
-all-required mode, each unchecked option shows **Krafist** below that checkbox.
-Checking an option does not show errors for untouched options. Unchecking an
-option shows its own error; attempting to continue validates every option.
-This applies to both configured lists and populated checkboxes.
+In **Listasmiður**, use **Krafist** beside **Tengja** to require individual
+checkboxes. For populated lists, set `displayMetadata.isRequired` to `true`
+on each required item. Every marked option must be selected, even if the field-level
+**Krafist** is off. Each required option has its own red star. The error appears
+only when the user tries to continue with a required option unchecked and
+clears when all marked options are selected.
+
+The field-level label reads **Krafist (Velja þarf að minnsta kosti eitt hakbox
+ef ekki er krafist tiltekinna valkosta)**. When checked and no individual options are required, both
+applications and previews require at least one selection. The red required
+star appears on **Heiti**, or on **Upplýsingatexti** if the name is empty.
+If no option is checked, including when the list is empty, validation shows
+**Að minnsta kosti eitt hakbox þarf að vera valið** once below the list.
 Enabling **Populate** asks for confirmation if the field is a dependency parent.
 Confirming removes all dependencies where that field is `parentProp`; incoming
 and other fields' dependencies remain unchanged. Cancelling leaves the field and

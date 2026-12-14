@@ -59,6 +59,7 @@ export class ListItemsService {
       'value',
       'displayOrder',
       'isSelected',
+      'isRequired',
     ]
     const listItemDto: ListItemDto = defaults(
       pick(newListItem, keys),
@@ -220,6 +221,7 @@ export class ListItemsService {
         'value',
         'displayOrder',
         'isSelected',
+        'isRequired',
       ]
 
       return createdItems

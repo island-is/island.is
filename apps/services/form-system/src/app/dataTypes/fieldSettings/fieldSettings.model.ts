@@ -133,11 +133,6 @@ export class FieldSettings {
 
   @IsOptional()
   @IsBoolean()
-  @ApiPropertyOptional({ type: Boolean, default: false })
-  requireAllCheckboxes?: boolean
-
-  @IsOptional()
-  @IsBoolean()
   @ApiPropertyOptional({ type: Boolean })
   hasPropertyInput?: boolean
 

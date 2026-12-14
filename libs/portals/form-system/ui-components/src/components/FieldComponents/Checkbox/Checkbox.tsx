@@ -6,8 +6,9 @@ import { Controller, useFormContext, useFormState } from 'react-hook-form'
 import { Action } from '../../../lib'
 import { getValue } from '../../../lib/getValue'
 import {
-  hasCheckboxSelectionError,
+  hasRequiredCheckboxes,
   isCheckboxList,
+  isFieldRequired,
 } from '../../../lib/hasFieldValueError'
 import { m } from '../../../lib/messages'
 import { useIntl } from 'react-intl'
@@ -33,10 +34,9 @@ export const CheckboxListError = ({ item }: Pick<Props, 'item'>) => {
   const { control, getFieldState } = useFormContext()
   const formState = useFormState({ control, name: item.id })
   if (
-    !item.isRequired ||
+    !isFieldRequired(item) ||
     !isCheckboxList(item) ||
-    item.fieldSettings?.isCheckboxGroup ||
-    item.fieldSettings?.requireAllCheckboxes
+    item.fieldSettings?.isCheckboxGroup
   ) {
     return null
   }
@@ -57,7 +57,8 @@ export const CheckboxListError = ({ item }: Pick<Props, 'item'>) => {
 }
 
 const SingleCheckbox = ({ item, valueIndex = 0, dispatch }: Props) => {
-  const { control, trigger, getValues } = useFormContext()
+  const { control, trigger, getValues, getFieldState, setValue } =
+    useFormContext()
   const { formatMessage } = useIntl()
   const { fieldSettings } = item
   const { isLarge, subLabel } = fieldSettings ?? {}
@@ -66,9 +67,11 @@ const SingleCheckbox = ({ item, valueIndex = 0, dispatch }: Props) => {
   const tooltip = tooltipText ? <FieldTooltip text={tooltipText} /> : undefined
   const subLabelText = subLabel?.[lang]?.trim()
   const isList = isCheckboxList(item)
-  const requireAll = fieldSettings?.requireAllCheckboxes ?? false
+  const hasRequiredOptions = hasRequiredCheckboxes(item)
   const isIndividuallyRequired = Boolean(
-    item.isRequired && (!isList || requireAll),
+    isList
+      ? item.values?.[valueIndex]?.displayMetadata?.isRequired
+      : item.isRequired,
   )
 
   return (
@@ -80,23 +83,21 @@ const SingleCheckbox = ({ item, valueIndex = 0, dispatch }: Props) => {
       rules={{
         required: {
           value: isIndividuallyRequired,
-          message: formatMessage(m.required),
+          message: formatMessage(
+            isList ? m.checkboxRequiredOptions : m.required,
+          ),
         },
         validate: (checked: boolean) =>
           !item.isRequired ||
           !isList ||
-          requireAll ||
-          !hasCheckboxSelectionError(
-            (item.values ?? []).flatMap((value, index) =>
-              value == null
-                ? []
-                : [
-                    index === valueIndex
-                      ? checked === true
-                      : (getValues(`${item.id}.${index}`) ??
-                          value.json?.checkboxValue) === true,
-                  ],
-            ),
+          hasRequiredOptions ||
+          item.values?.some(
+            (value, index) =>
+              value != null &&
+              (index === valueIndex
+                ? checked
+                : (getValues(`${item.id}.${index}`) ??
+                    value.json?.checkboxValue) === true),
           ) ||
           formatMessage(m.checkboxRequireAtLeastOne),
       }}
@@ -114,12 +115,24 @@ const SingleCheckbox = ({ item, valueIndex = 0, dispatch }: Props) => {
             <Box className={styles.control}>
               <CheckboxField
                 name={field.name}
-                ariaLabel={[item.name?.[lang], subLabelText]
+                ariaLabel={[
+                  item.name?.[lang],
+                  subLabelText,
+                  isList && isIndividuallyRequired && formatMessage(m.required),
+                ]
                   .filter(Boolean)
                   .join(' ')}
                 checked={field.value ?? false}
                 onChange={(e) => {
-                  field.onChange(e.target.checked)
+                  if (hasRequiredOptions) {
+                    setValue(field.name, e.target.checked, {
+                      shouldDirty: true,
+                      shouldValidate: getFieldState(item.id).invalid,
+                    })
+                  } else {
+                    field.onChange(e.target.checked)
+                    trigger(item.id)
+                  }
                   if (dispatch) {
                     dispatch({
                       type: 'SET_CHECKBOX_VALUE',
@@ -130,14 +143,9 @@ const SingleCheckbox = ({ item, valueIndex = 0, dispatch }: Props) => {
                       },
                     })
                   }
-                  trigger(isList && requireAll ? field.name : item.id)
                 }}
                 hasError={!!fieldState.error}
-                errorId={
-                  isList && !requireAll
-                    ? `${item.id}-checkbox-list-error`
-                    : undefined
-                }
+                errorId={isList ? `${item.id}-checkbox-list-error` : undefined}
               />
             </Box>
             <Box marginLeft={2} flexGrow={1}>
@@ -162,7 +170,7 @@ const SingleCheckbox = ({ item, valueIndex = 0, dispatch }: Props) => {
             </Box>
             {tooltip}
           </Box>
-          {fieldState.error && (!isList || requireAll) && (
+          {fieldState.error && !isList && (
             <Box marginTop={1} aria-live="assertive">
               <InputError
                 id={`${field.name}-error`}
