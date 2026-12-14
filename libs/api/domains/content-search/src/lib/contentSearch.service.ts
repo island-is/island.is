@@ -20,7 +20,10 @@ import {
   getElasticsearchIndex,
 } from '@island.is/content-search-index-manager'
 import type { SearchResponse } from '@island.is/shared/types'
-import { getOrganizationPageUrlPrefix } from '@island.is/shared/utils'
+import {
+  getOrganizationPageUrlPrefix,
+  getProjectPageUrlPrefix,
+} from '@island.is/shared/utils'
 import { SearchableContentTypes } from './enums/searchableContentTypes'
 
 interface PageDocument {
@@ -30,8 +33,18 @@ interface PageDocument {
 }
 
 // Elasticsearch's default max result window, far more pages than an
-// organization has
+// organization or project has
 const PAGE_LOOKUP_SIZE = 10000
+
+// The page types that tag the generic lists they show, by the tag type of the
+// search filter they are found with
+const GENERIC_LIST_PAGE_TYPES: Record<string, SearchableContentTypes[]> = {
+  organization: [
+    SearchableContentTypes.webOrganizationSubpage,
+    SearchableContentTypes.webOrganizationParentSubpage,
+  ],
+  project: [SearchableContentTypes.webProjectSubpage],
+}
 
 /** The page a generic list is shown on */
 interface GenericListPage {
@@ -126,7 +139,7 @@ export class ContentSearchService {
     let genericListPages = new Map<string, GenericListPage>()
 
     // Generic list items are only searched when the search is filtered by
-    // organization, and then only items of lists shown on that organization's pages
+    // organization or project, and then only items of lists shown on its pages
     if (types?.includes(SearchableContentTypes.webGenericListItem)) {
       genericListPages = await this.getGenericListPages(
         index,
@@ -205,9 +218,10 @@ export class ContentSearchService {
   }
 
   /**
-   * Finds the generic lists shown on the pages of the organizations in the
-   * tags, mapped to the page each list is shown on. Empty if the tags filter
-   * by anything other than organization, since list items have no other tags.
+   * Finds the generic lists shown on the pages of the organizations or
+   * projects in the tags, mapped to the page each list is shown on. Empty if
+   * the tags filter by anything else, or by both organization and project,
+   * since list items have no other tags.
    */
   private async getGenericListPages(
     index: string,
@@ -215,26 +229,19 @@ export class ContentSearchService {
     language?: string,
   ): Promise<Map<string, GenericListPage>> {
     const pages = new Map<string, GenericListPage>()
-    const organizations = tags
-      .filter((tag) => tag.type === 'organization')
-      .map((tag) => tag.key)
+    const filterType = tags[0]?.type
+    const pageTypes = GENERIC_LIST_PAGE_TYPES[filterType]
 
-    if (organizations.length === 0 || organizations.length !== tags.length) {
+    if (!pageTypes || tags.some((tag) => tag.type !== filterType)) {
       return pages
     }
 
     const query = {
       bool: {
         must: [
-          {
-            terms: {
-              type: [
-                SearchableContentTypes.webOrganizationSubpage,
-                SearchableContentTypes.webOrganizationParentSubpage,
-              ],
-            },
-          },
-          nestedTagQuery('organization', organizations),
+          { terms: { type: pageTypes } },
+          // Each tag has to match, like the tags of the other types
+          ...tags.map((tag) => nestedTagQuery(filterType, [tag.key])),
           nestedTagQuery('showsGenericList'),
         ],
       },
@@ -252,7 +259,8 @@ export class ContentSearchService {
     })
     const hits = response.body.hits.hits
 
-    const urlPrefix = getOrganizationPageUrlPrefix(language ?? 'is')
+    const organizationUrlPrefix = getOrganizationPageUrlPrefix(language ?? 'is')
+    const projectUrlPrefix = getProjectPageUrlPrefix(language ?? 'is')
 
     for (const hit of hits) {
       const { type, response: pageResponse, tags: pageTags } = hit._source
@@ -261,19 +269,33 @@ export class ContentSearchService {
       for (const tag of pageTags ?? []) {
         if (tag.type !== 'showsGenericList' || pages.has(tag.key)) continue
 
-        if (type === SearchableContentTypes.webOrganizationSubpage) {
-          pages.set(tag.key, {
-            href: `/${urlPrefix}/${(page.url ?? []).join('/')}`,
-            title: page.title,
-          })
-        } else {
-          // Parent subpages tag the lists shown on their child pages
-          const childLink = (
-            page.childLinks as { id: string; label: string; href: string }[]
-          )?.find((link) => link.id === tag.value)
-          if (childLink) {
-            pages.set(tag.key, { href: childLink.href, title: childLink.label })
+        switch (type) {
+          case SearchableContentTypes.webOrganizationSubpage:
+            pages.set(tag.key, {
+              href: `/${organizationUrlPrefix}/${(page.url ?? []).join('/')}`,
+              title: page.title,
+            })
+            break
+          case SearchableContentTypes.webOrganizationParentSubpage: {
+            // Parent subpages tag the lists shown on their child pages
+            const childLink = (
+              page.childLinks as { id: string; label: string; href: string }[]
+            )?.find((link) => link.id === tag.value)
+            if (childLink) {
+              pages.set(tag.key, {
+                href: childLink.href,
+                title: childLink.label,
+              })
+            }
+            break
           }
+          case SearchableContentTypes.webProjectSubpage:
+            // A chapter of a parent subpage redirects to its url under the parent subpage
+            pages.set(tag.key, {
+              href: `/${projectUrlPrefix}/${page.projectSlug}/${page.slug}`,
+              title: page.title,
+            })
+            break
         }
       }
     }

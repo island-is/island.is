@@ -29,7 +29,8 @@ export const searchQuery = (
   highlightSection = false,
 ) => {
   const should = []
-  const must: Array<TagQuery | Record<string, unknown>> = []
+  const must: TagQuery[] = []
+  const filter: Record<string, unknown>[] = []
   const mustNot: TagQuery[] = []
   let minimumShouldMatch = 1
 
@@ -143,7 +144,9 @@ export const searchQuery = (
 
   if (typeTagOverrides.length > 0) {
     const overriddenTypes = typeTagOverrides.flatMap(({ types }) => types)
-    must.push({
+    // In filter context, since the override tags are rarer than the usual
+    // tags and would otherwise score the overridden types higher
+    filter.push({
       bool: {
         should: [
           // Other types are filtered by the tags as usual
@@ -226,6 +229,7 @@ export const searchQuery = (
           bool: {
             should,
             must,
+            ...(filter.length > 0 && { filter }),
             must_not: mustNot,
             minimum_should_match: minimumShouldMatch,
           },

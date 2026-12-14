@@ -106,8 +106,8 @@ const ALL_TYPES: `${SearchableContentTypes}`[] = [
 ]
 
 // Generic list items are only searched when the search is filtered by
-// organization, then the API finds the lists shown on that organization's pages
-const ORGANIZATION_ONLY_TYPES: `${SearchableContentTypes}`[] = [
+// organization or project, then the API finds the lists shown on its pages
+const PAGE_FILTER_ONLY_TYPES: `${SearchableContentTypes}`[] = [
   'webGenericListItem',
 ]
 
@@ -979,8 +979,10 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
     ),
   ]
 
-  const hasOrganizationFilter = tags.some(
-    (tag) => tag.type === ('organization' as SearchableTags),
+  const hasPageFilter = tags.some(
+    (tag) =>
+      tag.type === ('organization' as SearchableTags) ||
+      tag.type === ('project' as SearchableTags),
   )
 
   const types: SearchableContentTypes[] = stringToArray(type)
@@ -990,9 +992,7 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
       (x: SearchableContentTypes) => x,
     )
     .filter(
-      (x) =>
-        hasOrganizationFilter ||
-        !(ORGANIZATION_ONLY_TYPES as string[]).includes(x),
+      (x) => hasPageFilter || !(PAGE_FILTER_ONLY_TYPES as string[]).includes(x),
     )
 
   const ensureContentTypeExists = (
@@ -1023,7 +1023,7 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
             : ensureContentTypeExists(ALL_TYPES)
             ? ([
                 ...ALL_TYPES,
-                ...(hasOrganizationFilter ? ORGANIZATION_ONLY_TYPES : []),
+                ...(hasPageFilter ? PAGE_FILTER_ONLY_TYPES : []),
               ] as SearchableContentTypes[])
             : [],
           ...(tags.length && { tags }),
@@ -1084,9 +1084,10 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
           },
         })
       : null,
-    // The counts above are not filtered, but generic list items are only
-    // searched within an organization, so they are counted with the filters
-    hasOrganizationFilter
+    // The counts above are not filtered by organization, but generic list
+    // items are only searched within an organization or project, so they are
+    // counted with the filters
+    hasPageFilter
       ? apolloClient.query<GetSearchCountTagsQuery, QuerySearchResultsArgs>({
           fetchPolicy: 'no-cache',
           query: GET_SEARCH_COUNT_QUERY,
@@ -1094,7 +1095,7 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
             query: {
               language: locale as ContentLanguage,
               queryString,
-              types: ORGANIZATION_ONLY_TYPES as SearchableContentTypes[],
+              types: PAGE_FILTER_ONLY_TYPES as SearchableContentTypes[],
               tags,
               countTypes: true,
               size: 1,

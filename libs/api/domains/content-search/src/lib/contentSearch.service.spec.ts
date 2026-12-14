@@ -122,7 +122,76 @@ describe('ContentSearchService generic list items', () => {
     })
   })
 
-  it('leaves the items out when the search is not filtered by organization', async () => {
+  it('searches the items of lists shown on the project subpages', async () => {
+    const { service, elasticService } = createService([
+      itemHit('list-c', 'umsokn'),
+    ])
+    elasticService.findByQuery.mockResolvedValue({
+      body: {
+        hits: {
+          hits: [
+            {
+              _source: {
+                type: 'webProjectSubpage',
+                response: JSON.stringify({
+                  title: 'Umsóknir',
+                  slug: 'umsoknir',
+                  projectSlug: 'verkefni',
+                }),
+                tags: [
+                  { type: 'project', key: 'verkefni' },
+                  { type: 'showsGenericList', key: 'list-c', value: 'subpage' },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    })
+
+    const result = await service.find({
+      queryString: 'umsokn',
+      types: [SearchableContentTypes.webGenericListItem],
+      tags: [{ type: SearchableTags.project, key: 'verkefni' }],
+    })
+
+    const [, pageQuery] = elasticService.findByQuery.mock.calls[0]
+    expect(pageQuery.query.bool.must[0]).toEqual({
+      terms: { type: [SearchableContentTypes.webProjectSubpage] },
+    })
+    expect(result.items[0]).toMatchObject({
+      href: '/v/verkefni/umsoknir/umsokn',
+      pageTitle: 'Umsóknir',
+    })
+  })
+
+  it('links items to the English pages and requires every organization tag', async () => {
+    const { service, elasticService } = createService()
+
+    const result = await service.find({
+      queryString: 'appendectomy',
+      language: ContentLanguage.en,
+      types: [SearchableContentTypes.webGenericListItem],
+      tags: [organizationTag, { ...organizationTag, key: 'other' }],
+    })
+
+    const [, pageQuery] = elasticService.findByQuery.mock.calls[0]
+    const organizationKeys = pageQuery.query.bool.must
+      .map(
+        (clause: { nested?: { query: { bool: { must: unknown[] } } } }) =>
+          clause.nested?.query.bool.must[1],
+      )
+      .filter(Boolean)
+    expect(organizationKeys).toEqual([
+      { terms: { 'tags.key': ['landspitali'] } },
+      { terms: { 'tags.key': ['other'] } },
+    ])
+    expect(result.items[0]).toMatchObject({
+      href: '/en/o/landspitali/fraedsluefni/botnlangataka',
+    })
+  })
+
+  it('leaves the items out when the search is not filtered by organization or project', async () => {
     const { service, elasticService } = createService()
 
     await service.find({

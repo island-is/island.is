@@ -1,13 +1,18 @@
 import { searchQuery } from './search'
 
-const getFilters = (query: ReturnType<typeof searchQuery>) =>
-  query.query.function_score.query.bool.must
+const getBool = (query: ReturnType<typeof searchQuery>) =>
+  query.query.function_score.query.bool as {
+    must: unknown[]
+    filter?: unknown[]
+  }
 
 describe('searchQuery', () => {
   const tags = [{ type: 'organization', key: 'landspitali' }]
 
   it('filters every type by the tags by default', () => {
-    expect(getFilters(searchQuery({ queryString: 'test', tags }))).toEqual([
+    const bool = getBool(searchQuery({ queryString: 'test', tags }))
+    expect(bool.filter).toBeUndefined()
+    expect(bool.must).toEqual([
       {
         nested: {
           path: 'tags',
@@ -39,7 +44,10 @@ describe('searchQuery', () => {
       ],
     })
 
-    const [filter] = getFilters(query) as Array<{
+    // In filter context, so the rarer override tags don't change the scores
+    const { must, filter: filters } = getBool(query)
+    expect(must).toEqual([])
+    const [filter] = filters as Array<{
       bool: { should: Array<{ bool: Record<string, unknown> }> }
     }>
     const [otherTypes, overriddenTypes] = filter.bool.should

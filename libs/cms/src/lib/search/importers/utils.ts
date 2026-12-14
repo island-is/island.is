@@ -321,21 +321,36 @@ interface RichTextNodeLike {
   content?: RichTextNodeLike[]
 }
 
+// Accordion variants that render the content of their items as rich text,
+// the others only show a line of text from each item
+const ACCORDION_TYPES_SHOWING_CONTENT = ['accordion', 'accordion_minimal']
+
 /**
- * Ids of the clickable generic lists a page shows, either as a slice or
- * embedded in its description, a one column text slice or an accordion item.
- * Follows what the page renders: the custom slice renderers only show one
- * column text slices, the table of contents renderer hides the description,
- * and category card accordions only show the text of their items. Links to
- * other entries (e.g. other pages that show lists) are not followed.
+ * Ids of the clickable generic lists shown by a page's rich text and slices,
+ * either as a slice or embedded in the rich text, a one column text slice or
+ * an accordion item. Links to other entries (e.g. other pages that show lists)
+ * are not followed.
  */
-export const extractClickableGenericListIds = (fields: {
-  description?: RichTextNodeLike
+const extractShownClickableGenericListIds = ({
+  richText,
+  slices,
+  bottomSlices,
+  onlyTextSlicesAreShown,
+  bottomSlicesShowNestedContent,
+}: {
+  /** Rich text fields the page shows */
+  richText: (RichTextNodeLike | undefined)[]
   slices?: unknown[]
   bottomSlices?: unknown[]
-  sliceCustomRenderer?: string
+  /** Whether the page only shows the one column text slices in `slices` */
+  onlyTextSlicesAreShown: boolean
+  /**
+   * Whether the page fetches the content of text slices and accordions in
+   * `bottomSlices`, otherwise only lists that are bottom slices are shown
+   */
+  bottomSlicesShowNestedContent: boolean
 }): string[] => {
-  const entries = [...(fields.bottomSlices ?? [])] as EntryLike[]
+  const entries: EntryLike[] = []
 
   const collectEmbeddedEntries = (node?: RichTextNodeLike) => {
     if (!node) return
@@ -351,17 +366,17 @@ export const extractClickableGenericListIds = (fields: {
     }
   }
 
-  const onlyOneColumnTextIsShown = Boolean(fields.sliceCustomRenderer)
-  for (const slice of (fields.slices ?? []) as EntryLike[]) {
-    const sliceType = slice?.sys?.contentType?.sys?.id
-    if (onlyOneColumnTextIsShown && sliceType !== 'oneColumnText') continue
-
-    switch (sliceType) {
+  const collectSlice = (slice: EntryLike) => {
+    switch (slice?.sys?.contentType?.sys?.id) {
       case 'oneColumnText':
         collectEmbeddedEntries(slice.fields?.content)
         break
       case 'accordionSlice':
-        if (slice.fields?.type === 'category_card') break
+        if (
+          !ACCORDION_TYPES_SHOWING_CONTENT.includes(slice.fields?.type ?? '')
+        ) {
+          break
+        }
         for (const item of slice.fields?.accordionItems ?? []) {
           collectEmbeddedEntries(item?.fields?.content)
         }
@@ -371,8 +386,23 @@ export const extractClickableGenericListIds = (fields: {
     }
   }
 
-  if (fields.sliceCustomRenderer !== 'SliceTableOfContents') {
-    collectEmbeddedEntries(fields.description)
+  for (const slice of (bottomSlices ?? []) as EntryLike[]) {
+    if (bottomSlicesShowNestedContent) collectSlice(slice)
+    else entries.push(slice)
+  }
+
+  for (const slice of (slices ?? []) as EntryLike[]) {
+    if (
+      onlyTextSlicesAreShown &&
+      slice?.sys?.contentType?.sys?.id !== 'oneColumnText'
+    ) {
+      continue
+    }
+    collectSlice(slice)
+  }
+
+  for (const document of richText) {
+    collectEmbeddedEntries(document)
   }
 
   const ids = entries
@@ -386,3 +416,44 @@ export const extractClickableGenericListIds = (fields: {
 
   return Array.from(new Set(ids))
 }
+
+/**
+ * Ids of the clickable generic lists an organization subpage shows. Follows
+ * what the page renders: the custom slice renderers only show one column text
+ * slices, the table of contents renderer hides the description and the page
+ * doesn't fetch the content of bottom slices.
+ */
+export const extractClickableGenericListIds = (fields: {
+  description?: RichTextNodeLike
+  slices?: unknown[]
+  bottomSlices?: unknown[]
+  sliceCustomRenderer?: string
+}): string[] =>
+  extractShownClickableGenericListIds({
+    richText:
+      fields.sliceCustomRenderer === 'SliceTableOfContents'
+        ? []
+        : [fields.description],
+    slices: fields.slices,
+    bottomSlices: fields.bottomSlices,
+    onlyTextSlicesAreShown: Boolean(fields.sliceCustomRenderer),
+    bottomSlicesShowNestedContent: false,
+  })
+
+/**
+ * Ids of the clickable generic lists a project subpage shows. Slices shown as
+ * tabs are one column text slices.
+ */
+export const extractProjectSubpageClickableGenericListIds = (fields: {
+  content?: RichTextNodeLike
+  slices?: unknown[]
+  bottomSlices?: unknown[]
+  renderSlicesAsTabs?: boolean
+}): string[] =>
+  extractShownClickableGenericListIds({
+    richText: [fields.content],
+    slices: fields.slices,
+    bottomSlices: fields.bottomSlices,
+    onlyTextSlicesAreShown: Boolean(fields.renderSlicesAsTabs),
+    bottomSlicesShowNestedContent: true,
+  })

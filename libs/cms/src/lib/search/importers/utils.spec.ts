@@ -1,5 +1,9 @@
 import isCircular from 'is-circular'
-import { extractClickableGenericListIds, pruneEntryHyperlink } from './utils'
+import {
+  extractClickableGenericListIds,
+  extractProjectSubpageClickableGenericListIds,
+  pruneEntryHyperlink,
+} from './utils'
 
 describe('pruning entry hyperlink nodes', () => {
   it('should handle article content types correctly', () => {
@@ -385,6 +389,14 @@ describe('extractClickableGenericListIds', () => {
     ).toEqual(['text-list'])
   })
 
+  it('does not find lists embedded in bottom slices, whose content the page does not fetch', () => {
+    expect(
+      extractClickableGenericListIds({
+        bottomSlices: [textSlice('bottom-text-list')],
+      }),
+    ).toEqual([])
+  })
+
   it('finds lists embedded in accordion items that show their content', () => {
     const accordion = (type: string, listId: string) => ({
       sys: { contentType: { sys: { id: 'accordionSlice' } } },
@@ -395,8 +407,9 @@ describe('extractClickableGenericListIds', () => {
         slices: [
           accordion('accordion', 'accordion-list'),
           accordion('accordion_minimal', 'minimal-list'),
-          // Category cards only show the text of their items
+          // The other variants only show a line of text from each item
           accordion('category_card', 'category-card-list'),
+          accordion('CTA', 'cta-list'),
         ],
       }),
     ).toEqual(['accordion-list', 'minimal-list'])
@@ -441,5 +454,53 @@ describe('extractClickableGenericListIds', () => {
         slices: [list('a', 'Clickable'), list('a', 'Clickable')],
       }),
     ).toEqual(['a'])
+  })
+})
+
+describe('extractProjectSubpageClickableGenericListIds', () => {
+  const list = (id: string) => ({
+    sys: { id, contentType: { sys: { id: 'genericList' } } },
+    fields: { itemType: 'Clickable' },
+  })
+
+  const richText = (listId: string) => ({
+    nodeType: 'document',
+    content: [
+      {
+        nodeType: 'embedded-entry-block',
+        data: { target: list(listId) },
+      },
+    ],
+  })
+
+  const textSlice = (listId: string) => ({
+    sys: { id: 'text', contentType: { sys: { id: 'oneColumnText' } } },
+    fields: { content: richText(listId) },
+  })
+
+  it('finds lists in the content, slices and bottom slices', () => {
+    expect(
+      extractProjectSubpageClickableGenericListIds({
+        content: richText('content-list'),
+        slices: [list('slice-list'), textSlice('text-list')],
+        bottomSlices: [list('bottom-list'), textSlice('bottom-text-list')],
+      }),
+    ).toEqual([
+      'bottom-list',
+      'bottom-text-list',
+      'slice-list',
+      'text-list',
+      'content-list',
+    ])
+  })
+
+  it('only finds lists in text slices when slices are shown as tabs', () => {
+    expect(
+      extractProjectSubpageClickableGenericListIds({
+        renderSlicesAsTabs: true,
+        content: richText('content-list'),
+        slices: [list('hidden-list'), textSlice('tab-list')],
+      }),
+    ).toEqual(['tab-list', 'content-list'])
   })
 })

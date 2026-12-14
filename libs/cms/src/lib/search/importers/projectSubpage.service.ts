@@ -10,6 +10,7 @@ import {
   extractStringsFromObject,
   pruneNonSearchableSliceUnionFields,
   extractChildEntryIds,
+  extractProjectSubpageClickableGenericListIds,
 } from './utils'
 
 @Injectable()
@@ -107,6 +108,14 @@ export class ProjectSubpageSyncService
                 key: id,
                 type: 'hasChildEntryWithId',
               })),
+              // Lets the site search find the items of lists shown on this page
+              ...extractProjectSubpageClickableGenericListIds(entry.fields).map(
+                (id) => ({
+                  key: id,
+                  value: entry.sys.id,
+                  type: 'showsGenericList',
+                }),
+              ),
             ],
             dateCreated: entry.sys.createdAt,
             dateUpdated: new Date().getTime().toString(),
