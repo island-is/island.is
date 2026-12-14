@@ -270,8 +270,7 @@ it.each(['\n', '\n\n', '\r\n'])(
 it('removes unsupported HTML and attributes from information text', () => {
   const { container } = renderField('TEXTBOX', {
     informationText: {
-      is:
-        '<script>alert(1)</script><img src="x" onerror="alert(1)"><strong onclick="alert(1)" style="color:red">Safe</strong><em class="unsafe">emphasis</em><a href="javascript:alert(1)">text</a>',
+      is: '<script>alert(1)</script><img src="x" onerror="alert(1)"><strong onclick="alert(1)" style="color:red">Safe</strong><em class="unsafe">emphasis</em><a href="javascript:alert(1)">text</a>',
     },
   })
 

@@ -10,7 +10,7 @@ import { UpdateFieldDto } from './models/dto/updateField.dto'
 
 describe('FieldsService.create', () => {
   it('persists and returns the default upload settings for new FILE fields', async () => {
-    const user = ({ nationalId: 'owner', scope: [] } as unknown) as User
+    const user = { nationalId: 'owner', scope: [] } as unknown as User
     const create = jest.fn(async (field: Partial<Field>) => ({
       ...field,
       id: 'field-id',
@@ -53,7 +53,7 @@ describe('FieldsService.create', () => {
 })
 
 describe('FieldsService.update', () => {
-  const user = ({ nationalId: 'owner', scope: [] } as unknown) as User
+  const user = { nationalId: 'owner', scope: [] } as unknown as User
   const fieldTypes = [
     FieldTypesEnum.CHECKBOX,
     FieldTypesEnum.DROPDOWN_LIST,
