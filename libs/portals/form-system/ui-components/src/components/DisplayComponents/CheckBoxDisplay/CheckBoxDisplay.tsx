@@ -33,41 +33,61 @@ export const CheckBoxDisplay = ({
 }: Props) => {
   const { lang } = useLocale()
 
-  const raw = item.values?.[valueIndex]
-  const value = normalizeCheckboxValue(raw?.json?.checkboxValue)
+  const options = item.fieldSettings?.isCheckboxGroup
+    ? (item.list ?? [])
+        .filter((option) => option != null)
+        .map((option, index) => ({
+          id: option.id,
+          name: option.label,
+          index,
+        }))
+    : []
+  const rows =
+    options.length > 0
+      ? options
+      : [{ id: item.id, name: item.name, index: valueIndex }]
 
   return (
-    <Box
-      display="flex"
-      flexDirection="column"
-      justifyContent="spaceBetween"
-      height="full"
-    >
-      <Text as="p" fontWeight="semiBold">
-        {item.name?.[lang]}
-        {requiredMissing && (
-          <>
-            {' '}
-            <Text as="span" fontWeight="medium" color="red600">
-              *
+    <>
+      {rows.map(({ id, name, index }) => {
+        const value = normalizeCheckboxValue(
+          item.values?.[index]?.json?.checkboxValue,
+        )
+        const answer = ANSWER_MAP[lang][value]
+        return (
+          <Box
+            key={id}
+            display="flex"
+            flexDirection="column"
+            justifyContent="spaceBetween"
+            height="full"
+          >
+            <Text as="p" fontWeight="semiBold">
+              {name?.[lang]}
+              {requiredMissing && (
+                <>
+                  {' '}
+                  <Text as="span" fontWeight="medium" color="red600">
+                    *
+                  </Text>
+                </>
+              )}
             </Text>
-          </>
-        )}
-      </Text>
 
-      <Box marginLeft={2}>
-        {requiredMissing && (
-          <>
-            {' '}
-            <Text as="span" fontWeight="light" color="red600">
-              {ANSWER_MAP[lang][value] ?? ''}
-            </Text>
-          </>
-        )}
-        {!requiredMissing && (
-          <Text fontWeight="light">{ANSWER_MAP[lang][value] ?? ''}</Text>
-        )}
-      </Box>
-    </Box>
+            <Box marginLeft={2}>
+              {requiredMissing && (
+                <>
+                  {' '}
+                  <Text as="span" fontWeight="light" color="red600">
+                    {answer}
+                  </Text>
+                </>
+              )}
+              {!requiredMissing && <Text fontWeight="light">{answer}</Text>}
+            </Box>
+          </Box>
+        )
+      })}
+    </>
   )
 }

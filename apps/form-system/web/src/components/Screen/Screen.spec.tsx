@@ -147,6 +147,7 @@ const mockConfirmation = jest.fn()
 
 beforeEach(() => {
   jest.clearAllMocks()
+  jest.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
   notifyExternal.mockResolvedValue({
     data: {
       notifyFormSystemExternalSystem: {
@@ -158,6 +159,10 @@ beforeEach(() => {
   jest
     .mocked(useMutation)
     .mockReturnValue([notifyExternal, { loading: false }] as never)
+})
+
+afterEach(() => {
+  jest.restoreAllMocks()
 })
 
 const renderScreen = (
@@ -200,6 +205,75 @@ const renderScreen = (
   } as unknown as ReturnType<typeof useApplicationContext>)
   return render(<Screen />)
 }
+
+it('scrolls to the top after a screen error is rendered, but not on normal renders', () => {
+  const { rerender } = renderScreen(false)
+  const context = useApplicationContext()
+  expect(window.scrollTo).not.toHaveBeenCalled()
+
+  jest.mocked(window.scrollTo).mockImplementation(() => {
+    expect(screen.getByRole('alert').textContent).toContain('Could not submit')
+  })
+  const failedContext = {
+    ...context,
+    state: {
+      ...context.state,
+      screenError: {
+        hasError: true,
+        title: { is: 'Could not submit' },
+        message: { is: 'Please try again' },
+      },
+    },
+  }
+  jest.mocked(useApplicationContext).mockReturnValue(failedContext)
+  rerender(<Screen />)
+
+  expect(window.scrollTo).toHaveBeenCalledTimes(1)
+  expect(window.scrollTo).toHaveBeenCalledWith({
+    top: 0,
+    behavior: 'smooth',
+  })
+
+  rerender(<Screen />)
+  expect(window.scrollTo).toHaveBeenCalledTimes(1)
+
+  jest.mocked(useApplicationContext).mockReturnValue(context)
+  rerender(<Screen />)
+  expect(window.scrollTo).toHaveBeenCalledTimes(1)
+})
+
+it('waits for submission to finish and scrolls again when a retry returns the same error', () => {
+  const { rerender } = renderScreen(false)
+  const context = useApplicationContext()
+  const failedContext = {
+    ...context,
+    state: {
+      ...context.state,
+      isNavigating: false,
+      screenError: { hasError: true },
+    },
+  }
+  const submittingContext = {
+    ...failedContext,
+    state: { ...failedContext.state, isNavigating: true },
+  }
+
+  jest.mocked(useApplicationContext).mockReturnValue(submittingContext)
+  rerender(<Screen />)
+  expect(window.scrollTo).not.toHaveBeenCalled()
+
+  jest.mocked(useApplicationContext).mockReturnValue(failedContext)
+  rerender(<Screen />)
+  expect(window.scrollTo).toHaveBeenCalledTimes(1)
+
+  jest.mocked(useApplicationContext).mockReturnValue(submittingContext)
+  rerender(<Screen />)
+  expect(window.scrollTo).toHaveBeenCalledTimes(1)
+
+  jest.mocked(useApplicationContext).mockReturnValue(failedContext)
+  rerender(<Screen />)
+  expect(window.scrollTo).toHaveBeenCalledTimes(2)
+})
 
 it('loads each marked field and does not retry an empty successful result on rerender', async () => {
   const first: FormSystemField = {

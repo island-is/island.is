@@ -147,7 +147,10 @@ export class FieldsService {
         )
       }
 
-      const field = await this.fieldModel.findByPk(id, { transaction })
+      const field = await this.fieldModel.findByPk(id, {
+        transaction,
+        include: [ListItem],
+      })
       if (!field) {
         throw new NotFoundException(`Field with id '${id}' not found`)
       }
@@ -180,15 +183,81 @@ export class FieldsService {
             })
           }
         }
+        if (
+          currentFieldType === FieldTypesEnum.CHECKBOX &&
+          typeof field.fieldSettings?.isCheckboxGroup === 'boolean'
+        ) {
+          listItemIds = field.list?.map((item) => item.id) ?? []
+          await this.listItemModel.destroy({
+            where: { fieldId: field.id },
+            transaction,
+          })
+        }
 
         const { dependencies } = form
-        const ids = listItemIds.length > 0 ? listItemIds : id
+        const ids =
+          currentFieldType === FieldTypesEnum.CHECKBOX
+            ? [id, ...listItemIds]
+            : listItemIds.length > 0
+            ? listItemIds
+            : id
         const newDependencies = filterOnlyParents(dependencies, ids)
         form.dependencies = newDependencies
         await form.save({ transaction })
       }
 
+      const nextFieldSettings =
+        updateFieldDto.fieldSettings === undefined
+          ? field.fieldSettings
+          : updateFieldDto.fieldSettings
+      const nextIsCheckboxGroup =
+        Boolean(nextFieldSettings?.isCheckboxGroup) &&
+        !(
+          nextFieldSettings?.shouldPopulate === true &&
+          form.submissionServiceUrl !== 'zendesk'
+        )
+
+      if (
+        currentFieldType === FieldTypesEnum.CHECKBOX &&
+        field.fieldSettings?.isCheckboxGroup &&
+        !nextIsCheckboxGroup &&
+        (newFieldType == null || newFieldType === FieldTypesEnum.CHECKBOX)
+      ) {
+        const optionIds = field.list?.map((item) => item.id) ?? []
+        field.list = []
+        if (optionIds.length > 0) {
+          await this.listItemModel.destroy({
+            where: { fieldId: id },
+            transaction,
+          })
+          if (
+            form.dependencies?.some((dependency) =>
+              optionIds.includes(dependency.parentProp),
+            )
+          ) {
+            form.dependencies = filterOnlyParents(form.dependencies, optionIds)
+            await form.save({ transaction })
+          }
+        }
+      }
+
       Object.assign(field, updateFieldDto)
+      if (
+        field.fieldType === FieldTypesEnum.CHECKBOX &&
+        field.fieldSettings?.shouldPopulate &&
+        form.submissionServiceUrl !== 'zendesk'
+      ) {
+        field.fieldSettings = {
+          ...field.fieldSettings,
+          isCheckboxGroup: false,
+        }
+      }
+      if (
+        field.fieldType === FieldTypesEnum.CHECKBOX &&
+        field.fieldSettings?.isCheckboxGroup
+      ) {
+        field.isPartOfMultiset = false
+      }
 
       if (form.submissionServiceUrl === 'zendesk' && field.fieldSettings) {
         field.fieldSettings = omit(field.fieldSettings, [
@@ -198,9 +267,25 @@ export class FieldsService {
         ])
       } else if (
         updateFieldDto.fieldSettings &&
-        !updateFieldDto.fieldSettings.shouldPopulate
+        (!updateFieldDto.fieldSettings.shouldPopulate ||
+          (field.fieldType === FieldTypesEnum.CHECKBOX &&
+            field.fieldSettings?.isCheckboxGroup))
       ) {
-        field.fieldSettings = omit(updateFieldDto.fieldSettings, ['isReadonly'])
+        field.fieldSettings = omit(
+          field.fieldSettings,
+          field.fieldSettings?.isCheckboxGroup
+            ? ['shouldPopulate', 'inputFieldIds', 'isReadonly']
+            : ['isReadonly'],
+        )
+      }
+      if (
+        ((field.fieldType === FieldTypesEnum.CHECKBOX &&
+          field.fieldSettings?.isCheckboxGroup) ||
+          field.fieldSettings?.shouldPopulate) &&
+        form.dependencies?.some((dependency) => dependency.parentProp === id)
+      ) {
+        form.dependencies = filterOnlyParents(form.dependencies, id)
+        await form.save({ transaction })
       }
       await field.save({ transaction })
     })
@@ -294,7 +379,8 @@ export class FieldsService {
 
     if (
       field.fieldType === FieldTypesEnum.DROPDOWN_LIST ||
-      field.fieldType === FieldTypesEnum.RADIO_BUTTONS
+      field.fieldType === FieldTypesEnum.RADIO_BUTTONS ||
+      field.fieldType === FieldTypesEnum.CHECKBOX
     ) {
       // If the field is a dropdown or radio buttons, we need to remove any dependencies that reference its options
       listItemIds = field.list?.map((item) => item.id) || []

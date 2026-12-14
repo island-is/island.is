@@ -64,9 +64,8 @@ export const FamilySettings = () => {
       {selected?.value === FamilyTypes.CHILD && (
         <Box marginTop={2}>
           <Text variant="small">
-            Í listanum birtast börn sem umsækjandi fer með forsjá yfir samkvæmt
-            Þjóðskrá. Börn sem umsækjandi fer ekki með forsjá yfir birtast ekki
-            í listanum.
+            Í listanum birtast börn sem umsækjandi fer með forsjá yfir óháð
+            skyldleika.
           </Text>
         </Box>
       )}

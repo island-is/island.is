@@ -22,7 +22,7 @@ const valueTypeAttributeToLanguageType: Record<string, LanguageType> = {
   months: { is: 'Mánuðir', en: 'Months' },
   email: { is: 'Netfang', en: 'Email' },
   iskNumber: { is: 'ISK númer', en: 'ISK number' },
-  checkboxValue: { is: 'Gátreitur', en: 'Checkbox value' },
+  checkboxValue: { is: 'Hakbox', en: 'Checkbox value' },
   phoneNumber: { is: 'Símanúmer', en: 'Phone number' },
   bankAccount: { is: 'Bankareikningur', en: 'Bank account' },
   time: { is: 'Tími', en: 'Time' },
@@ -41,4 +41,14 @@ export const getLanguageTypeForValueTypeAttribute = (
 ): LanguageType => {
   const result = valueTypeAttributeToLanguageType[attribute]
   return result ? result : { is: 'gildi', en: 'value' }
+}
+
+export const formatCheckboxGroupSelection = (
+  checked: unknown,
+  label: LanguageType | undefined,
+  locale: keyof LanguageType,
+): string => {
+  return checked === true
+    ? label?.[locale]?.trim() || label?.is?.trim() || ''
+    : ''
 }

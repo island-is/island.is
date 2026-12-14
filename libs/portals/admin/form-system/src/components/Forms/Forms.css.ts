@@ -12,6 +12,22 @@ const highlightTextColor = createVar()
 
 export const statusSummary = style({})
 
+export const totalsSlot = style({
+  position: 'relative',
+  maxWidth: '100%',
+})
+
+export const totalsOverlay = style({
+  position: 'absolute',
+  inset: 0,
+  display: 'flex',
+  alignItems: 'center',
+})
+
+export const hiddenTotals = style({
+  visibility: 'hidden',
+})
+
 export const status = styleVariants(
   {
     [FormStatus.PUBLISHED]: {

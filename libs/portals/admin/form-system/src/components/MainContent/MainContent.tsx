@@ -34,12 +34,14 @@ import { Payment } from './components/Payment/Payment'
 import { Premises } from './components/Premises/Premises'
 import { PreviewStepOrGroup } from './components/PreviewStepOrGroup/PreviewStepOrGroup'
 import { RelevantParties } from './components/RelevantParties/RelevantParties'
+import type { ApplicantNames } from './components/RelevantParties/useApplicantNames'
 import { Urls } from './components/Urls/Urls'
 import { Deadline } from './components/Deadline/Deadline'
 import * as styles from './MainContent.css'
 
 interface Props {
   onPreviewScreen: () => void
+  applicantNames: ApplicantNames
   openPreview: boolean
   setOpenPreview: Dispatch<SetStateAction<boolean>>
   enforcePreviewRestrictions?: boolean
@@ -47,6 +49,7 @@ interface Props {
 
 export const MainContent = ({
   onPreviewScreen,
+  applicantNames,
   openPreview,
   setOpenPreview,
   enforcePreviewRestrictions,
@@ -118,7 +121,10 @@ export const MainContent = ({
       ) : activeItem.type === 'Section' &&
         (activeItem.data as FormSystemSection).sectionType ===
           SectionTypes.PARTIES ? (
-        <RelevantParties onPreview={onPreviewScreen} />
+        <RelevantParties
+          onPreview={onPreviewScreen}
+          applicantNames={applicantNames}
+        />
       ) : (activeItem.data as FormSystemSection).sectionType ===
         SectionTypes.COMPLETED ? (
         <Completed onPreview={onPreviewScreen} />

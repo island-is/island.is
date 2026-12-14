@@ -22,6 +22,7 @@ import {
 } from '@nestjs/swagger'
 import { FormsService } from './forms.service'
 import { FormResponseDto } from './models/dto/form.response.dto'
+import { FormStatusTotalsDto } from './models/dto/form.status.totals.dto'
 import { UpdateFormDto } from './models/dto/updateForm.dto'
 import { CopyFormDto } from './models/dto/copyForm.dto'
 import {
@@ -137,6 +138,16 @@ export class FormsController {
     @Param('id') id: string,
   ): Promise<FormResponseDto> {
     return await this.formsService.getJsonSample(user, id)
+  }
+
+  @ApiOperation({ summary: 'Get form status totals across all organizations' })
+  @ApiOkResponse({ type: FormStatusTotalsDto })
+  @Scopes(AdminPortalScope.formSystemAdmin)
+  @Get('status-totals')
+  async getStatusTotals(
+    @CurrentUser() user: User,
+  ): Promise<FormStatusTotalsDto> {
+    return this.formsService.getStatusTotals(user)
   }
 
   @ApiOperation({ summary: 'Get form by id' })

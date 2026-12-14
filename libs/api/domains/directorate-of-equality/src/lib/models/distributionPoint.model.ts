@@ -17,4 +17,10 @@ export class DistributionPoint {
     description: 'See DirectorateOfEqualityDistribution.markedKind',
   })
   marked!: boolean
+
+  @Field(() => Boolean, {
+    description:
+      'Like marked, for the view that includes kynsegin; see DirectorateOfEqualityDistribution.markedKindWithNeutral. Equal to marked when the report has no kynsegin',
+  })
+  markedWithNeutral!: boolean
 }

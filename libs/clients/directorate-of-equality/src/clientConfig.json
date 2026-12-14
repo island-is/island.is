@@ -1409,7 +1409,7 @@
     },
     "/api/v1/application/reports/{providerId}/equality-content": {
       "put": {
-        "description": "Replaces the narrative body of an EQUALITY report in place. Allowed only on reports in status `IN_REVIEW`. Emits an `EDITED` event; status is preserved. island.is-filed reports only. A plan PDF may arrive inline (`equalityReportPdf`, base64) or by `equalityReportPdfKey` from `POST …/equality-content/presign`; the key is single use.",
+        "description": "Replaces the narrative body of an EQUALITY report in place. Allowed only on reports in status `IN_REVIEW`. Emits an `EDITED` event; status is preserved. island.is-filed reports only. A plan PDF may arrive inline (`equalityReportPdf`, base64) or by `equalityReportPdfKey` from `POST …/equality-content/presign`; the key is single use. Resending the key of the current plan (a retry after a lost response) answers 200 without writing the plan or emitting `EDITED`, but still marks the applicant as responded.",
         "operationId": "editApplicationEqualityContent",
         "parameters": [
           {
@@ -1489,7 +1489,7 @@
     },
     "/api/v1/application/reports/{providerId}/equality-content/presign": {
       "post": {
-        "description": "Presigned PUT URL for the plan PDF of an EQUALITY report in status `DRAFT` or `IN_REVIEW`. PDF only; takes no body. Upload the bytes to `url`, then send `key` as `equalityReportPdfKey` (with `equalityReportPdfFilename`) on `PATCH …/draft` or `PUT …/equality-content`. The plan is then stored exactly as an inline `equalityReportPdf` would be: at most 4 MB, must be a PDF. A key is single use: a successful request consumes the upload, and resending it fails the request. An upload that is never registered expires after 24 hours.",
+        "description": "Presigned PUT URL for the plan PDF of an EQUALITY report in status `DRAFT` or `IN_REVIEW`. PDF only; takes no body. Upload the bytes to `url`, then send `key` as `equalityReportPdfKey` (with `equalityReportPdfFilename`) on `PATCH …/draft` or `PUT …/equality-content`. The plan is then stored exactly as an inline `equalityReportPdf` would be: at most 4 MB, must be a PDF. A key is single use: a successful request consumes the upload. Resending it succeeds while it still names the current plan of the report (meant for a retry after a lost response) and leaves the plan unchanged; otherwise it fails the request. An upload that is never registered expires after 24 hours.",
         "operationId": "presignApplicationEqualityPlan",
         "parameters": [
           {
@@ -2675,7 +2675,7 @@
         "tags": ["Application"]
       },
       "patch": {
-        "description": "Patches report-level header fields (contact / admin / headcount / equality narrative) on a DRAFT report. PATCH semantics: omitted keys are left untouched, an explicit null clears the column. A plan PDF may arrive inline (`equalityReportPdf`, base64) or by `equalityReportPdfKey` from `POST …/equality-content/presign`; the key is single use, so omit it from later saves. Returns the refreshed draft detail. 404 if the draft is not owned by the company or has already been submitted.",
+        "description": "Patches report-level header fields (contact / admin / headcount / equality narrative) on a DRAFT report. PATCH semantics: omitted keys are left untouched, an explicit null clears the column. A plan PDF may arrive inline (`equalityReportPdf`, base64) or by `equalityReportPdfKey` from `POST …/equality-content/presign`; the key is single use, so omit it from later saves (a retry of the request that registered it still succeeds). Returns the refreshed draft detail. 404 if the draft is not owned by the company or has already been submitted.",
         "operationId": "updateApplicationReportDraft",
         "parameters": [
           {
@@ -4662,14 +4662,35 @@
           "rangeFrom": { "type": "number" },
           "rangeTo": { "type": "number" },
           "maleAverageSalary": { "type": "number", "nullable": true },
-          "femaleAverageSalary": { "type": "number", "nullable": true },
+          "femaleAverageSalary": {
+            "type": "number",
+            "nullable": true,
+            "description": "Women only from calculation v5; add the `neutral*` fields for kynsegin. A pre-v5 report (`calculationVersion` v1–v4) counts kynsegin here."
+          },
           "overallAverageSalary": { "type": "number" },
           "maleMedianSalary": { "type": "number", "nullable": true },
-          "femaleMedianSalary": { "type": "number", "nullable": true },
+          "femaleMedianSalary": {
+            "type": "number",
+            "nullable": true,
+            "description": "Women only from calculation v5; add the `neutral*` fields for kynsegin. A pre-v5 report (`calculationVersion` v1–v4) counts kynsegin here."
+          },
           "overallMedianSalary": { "type": "number" },
           "wageGapPercent": { "type": "number", "nullable": true },
           "maleCount": { "type": "number" },
-          "femaleCount": { "type": "number" }
+          "femaleCount": {
+            "type": "number",
+            "description": "Women only from calculation v5; add the `neutral*` fields for kynsegin. A pre-v5 report (`calculationVersion` v1–v4) counts kynsegin here."
+          },
+          "neutralAverageSalary": {
+            "type": "number",
+            "nullable": true,
+            "description": "Meðaltímakaup kynsegin (v5). Null when there are none. `female*` is women only."
+          },
+          "neutralMedianSalary": { "type": "number", "nullable": true },
+          "neutralCount": {
+            "type": "number",
+            "description": "Kynsegin headcount. `femaleCount` is women only."
+          }
         },
         "required": [
           "rangeFrom",
@@ -4677,21 +4698,41 @@
           "overallAverageSalary",
           "overallMedianSalary",
           "maleCount",
-          "femaleCount"
+          "femaleCount",
+          "neutralCount"
         ]
       },
       "SalaryTotalsDto": {
         "type": "object",
         "properties": {
           "maleAverageSalary": { "type": "number" },
-          "femaleAverageSalary": { "type": "number" },
+          "femaleAverageSalary": {
+            "type": "number",
+            "description": "Women only from calculation v5; add the `neutral*` fields for kynsegin. A pre-v5 report (`calculationVersion` v1–v4) counts kynsegin here."
+          },
           "overallAverageSalary": { "type": "number" },
           "maleMedianSalary": { "type": "number" },
-          "femaleMedianSalary": { "type": "number" },
+          "femaleMedianSalary": {
+            "type": "number",
+            "description": "Women only from calculation v5; add the `neutral*` fields for kynsegin. A pre-v5 report (`calculationVersion` v1–v4) counts kynsegin here."
+          },
           "overallMedianSalary": { "type": "number" },
           "wageGapPercent": { "type": "number", "nullable": true },
           "maleCount": { "type": "number" },
-          "femaleCount": { "type": "number" }
+          "femaleCount": {
+            "type": "number",
+            "description": "Women only from calculation v5; add the `neutral*` fields for kynsegin. A pre-v5 report (`calculationVersion` v1–v4) counts kynsegin here."
+          },
+          "neutralAverageSalary": {
+            "type": "number",
+            "nullable": true,
+            "description": "Meðaltímakaup kynsegin (v5). Null when there are none. `female*` is women only."
+          },
+          "neutralMedianSalary": { "type": "number", "nullable": true },
+          "neutralCount": {
+            "type": "number",
+            "description": "Kynsegin headcount. `femaleCount` is women only."
+          }
         },
         "required": [
           "maleAverageSalary",
@@ -4701,7 +4742,8 @@
           "femaleMedianSalary",
           "overallMedianSalary",
           "maleCount",
-          "femaleCount"
+          "femaleCount",
+          "neutralCount"
         ]
       },
       "SalaryByGenderAndScoreDto": {
@@ -4726,10 +4768,17 @@
         "type": "object",
         "properties": {
           "male": { "type": "number" },
-          "female": { "type": "number" },
+          "female": {
+            "type": "number",
+            "description": "Women only from calculation v5; kynsegin are outside this gap and counted in `neutral`. A pre-v5 result counts kynsegin here."
+          },
+          "neutral": {
+            "type": "number",
+            "description": "Full kynsegin headcount (calculation v5), non-positive wages included. None of them are in this men vs women calculation — use it for the \"N kynsegin not part of this figure\" line. Absent on v4 reports, where kynsegin were counted in `female`."
+          },
           "excluded": {
             "type": "number",
-            "description": "Rows excluded for a non-positive hourly wage."
+            "description": "Men and women excluded for a non-positive hourly wage. (Before v5 this also counted kynsegin rows.)"
           }
         },
         "required": ["male", "female", "excluded"]
@@ -4859,7 +4908,8 @@
               "enum": [
                 "ROWS_EXCLUDED_NON_POSITIVE_WAGE",
                 "NO_SCORE_OVERLAP",
-                "NO_SCORE_VARIATION"
+                "NO_SCORE_VARIATION",
+                "NEUTRAL_EXCLUDED_FROM_GAP"
               ]
             }
           },
@@ -4987,6 +5037,166 @@
           "benchmarkPercent"
         ]
       },
+      "NeutralComparisonBlockerEnum": {
+        "type": "string",
+        "enum": ["EMPTY_MALE_COHORT", "EMPTY_NEUTRAL_COHORT"]
+      },
+      "NeutralComparisonCountsDto": {
+        "type": "object",
+        "properties": {
+          "male": {
+            "type": "number",
+            "description": "Men with a usable hourly wage."
+          },
+          "neutral": {
+            "type": "number",
+            "description": "Kynsegin with a usable hourly wage. The full kynsegin headcount is `wageGapDecomposition.counts.neutral`."
+          },
+          "excluded": {
+            "type": "number",
+            "description": "Kynsegin rows excluded for a non-positive hourly wage."
+          }
+        },
+        "required": ["male", "neutral", "excluded"]
+      },
+      "NeutralGapDirectionEnum": {
+        "type": "string",
+        "enum": ["NEUTRAL", "MALE", "NONE"]
+      },
+      "NeutralComparisonDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "False when the comparison cannot be computed; `blockers` says why and the percent fields are null."
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeutralComparisonBlockerEnum"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "description": "ROWS_EXCLUDED_NON_POSITIVE_WAGE (kynsegin rows only), NO_SCORE_VARIATION, NO_SCORE_OVERLAP.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ROWS_EXCLUDED_NON_POSITIVE_WAGE",
+                "NO_SCORE_OVERLAP",
+                "NO_SCORE_VARIATION",
+                "NEUTRAL_EXCLUDED_FROM_GAP"
+              ]
+            }
+          },
+          "counts": {
+            "$ref": "#/components/schemas/NeutralComparisonCountsDto"
+          },
+          "pooledFit": {
+            "nullable": true,
+            "description": "The pairwise men + kynsegin pooled fit on log(tímakaup). Stored for reproducibility; not the chart curve.",
+            "type": "object",
+            "allOf": [{ "$ref": "#/components/schemas/WageGapPooledFitDto" }]
+          },
+          "rawGapLog": { "type": "number", "nullable": true },
+          "explainedLog": { "type": "number", "nullable": true },
+          "oskyrtLog": { "type": "number", "nullable": true },
+          "meanHourlyWageMale": {
+            "type": "number",
+            "nullable": true,
+            "description": "Meðaltímakaup karla. Same men as the binding decomposition, so it equals `wageGapDecomposition.meanHourlyWageMale`."
+          },
+          "meanHourlyWageNeutral": {
+            "type": "number",
+            "nullable": true,
+            "description": "Meðaltímakaup kynsegin. Filled whenever a kynsegin row has a usable wage, even when the comparison is blocked."
+          },
+          "rawGapPercent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Óleiðréttur launamunur karla og kynsegin: arithmetic means, higher-paid denominator."
+          },
+          "rawGapDirection": {
+            "nullable": true,
+            "allOf": [
+              { "$ref": "#/components/schemas/NeutralGapDirectionEnum" }
+            ]
+          },
+          "oskyrtPercent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Leiðréttur launamunur karla og kynsegin (óskýrt). For information only — never tested against the benchmark."
+          },
+          "oskyrtDirection": {
+            "nullable": true,
+            "allOf": [
+              { "$ref": "#/components/schemas/NeutralGapDirectionEnum" }
+            ]
+          }
+        },
+        "required": ["available", "blockers", "warnings", "counts"]
+      },
+      "SalaryChartPointDto": {
+        "type": "object",
+        "properties": {
+          "ordinal": { "type": "number" },
+          "gender": { "type": "string", "enum": ["MALE", "FEMALE", "NEUTRAL"] },
+          "score": { "type": "number" },
+          "hourlyWage": {
+            "type": "number",
+            "description": "Reglulegt tímakaup (kr./klst.)."
+          }
+        },
+        "required": ["ordinal", "gender", "score", "hourlyWage"]
+      },
+      "GenderBenefitsDto": {
+        "type": "object",
+        "properties": {
+          "averageBonusSalary": { "type": "number" },
+          "averageAdditionalSalary": { "type": "number" },
+          "averageTotal": { "type": "number" },
+          "medianBonusSalary": { "type": "number" },
+          "medianAdditionalSalary": { "type": "number" },
+          "medianTotal": { "type": "number" },
+          "count": { "type": "number" }
+        },
+        "required": [
+          "averageBonusSalary",
+          "averageAdditionalSalary",
+          "averageTotal",
+          "medianBonusSalary",
+          "medianAdditionalSalary",
+          "medianTotal",
+          "count"
+        ]
+      },
+      "BenefitsBreakdownDto": {
+        "type": "object",
+        "properties": {
+          "male": { "$ref": "#/components/schemas/GenderBenefitsDto" },
+          "female": {
+            "description": "Women only from calculation v5; `neutral` holds kynsegin. A pre-v5 report (`calculationVersion` v1–v4) counts kynsegin here.",
+            "allOf": [{ "$ref": "#/components/schemas/GenderBenefitsDto" }]
+          },
+          "neutral": {
+            "nullable": true,
+            "description": "Kynsegin (calculation v5). Null when there are no kynsegin — the same switch as `neutralComparison`. `female` is women only. The three gaps below stay men vs women.",
+            "type": "object",
+            "allOf": [{ "$ref": "#/components/schemas/GenderBenefitsDto" }]
+          },
+          "overall": { "$ref": "#/components/schemas/GenderBenefitsDto" },
+          "overallWithoutNeutral": {
+            "nullable": true,
+            "description": "Samtals for men and women only — the \"Karlar og konur\" view, and what the salary PDF prints. Null when there are no kynsegin (then it would equal `overall`): the same switch as `neutral` and `neutralComparison`.",
+            "type": "object",
+            "allOf": [{ "$ref": "#/components/schemas/GenderBenefitsDto" }]
+          },
+          "bonusWageGapPercent": { "type": "number", "nullable": true },
+          "additionalWageGapPercent": { "type": "number", "nullable": true },
+          "totalWageGapPercent": { "type": "number", "nullable": true }
+        },
+        "required": ["male", "female", "overall"]
+      },
       "PayDispersionEmployeeDto": {
         "type": "object",
         "properties": {
@@ -5104,8 +5314,30 @@
           "wageGapDecomposition": {
             "$ref": "#/components/schemas/WageGapDecompositionDto"
           },
+          "neutralComparison": {
+            "nullable": true,
+            "description": "Karlar og kynsegin — FOR INFORMATION ONLY (calculation v5). Same method as the binding decomposition, over a pairwise men + kynsegin fit; no benchmark verdict, no lágmarksmengi. ⚠️ THE SINGLE GATE for every kynsegin element on a surface (card, chart series, comparison block, pay-component group): null for a v4 report and when the data has no kynsegin; non-null whenever any kynsegin row exists, including when the comparison is blocked (blockers say why).",
+            "type": "object",
+            "allOf": [{ "$ref": "#/components/schemas/NeutralComparisonDto" }]
+          },
+          "chartPoints": {
+            "nullable": true,
+            "description": "Every employee with a usable hourly wage, with raw gender — the ONLY chart source on a v5 report (men, women and kynsegin). Mark the lágmarksmengi by matching `ordinal` against `wageGapDecomposition.employees`, ábendingar against `payDispersion.employees[].employeeOrdinal`. Null on a v4 report: keep the old chart path there.",
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SalaryChartPointDto" }
+          },
+          "benefitsBreakdown": {
+            "description": "Aukagreiðslur og viðbótarlaun by gender, as amounts. Averaged over ALL rows, including rows with a non-positive tímakaup, so its counts can exceed the decomposition's — intended. `neutral` is null whenever `neutralComparison` is null. The three gaps are men vs women.",
+            "allOf": [{ "$ref": "#/components/schemas/BenefitsBreakdownDto" }]
+          },
           "payDispersion": {
             "description": "ÁBENDINGAR um launadreifingu — a SECOND, informational list over the same data, answering a different question from `outliers` above. `outliers` (the lágmarksmengi) is \"who carries the company's gender pay gap\"; ábendingar is \"whose pay is far from what their starfsmatsstig imply\". It exists because óskýrður launamunur is a difference between the cohorts MEAN deviations, so deviations that offset each other inside one cohort cancel exactly — a company can be well under 3,9% while individuals sit a long way off the fitted line. ⚠️ IT ASKS NOTHING: never render it with the reason/action/signature inputs the úrbótaáætlun uses, never require it to be filled in, never submit it. The employer owes no explanation for these rows and they cannot affect how the report is decided. ⚠️ Gate the LIST, not the section: render rows only for population = ALL_EMPLOYEES (EXCLUDING_MINIMUM_SET is shipped so the contract is ready but has not been requested yet), but when `available` is false there are no rows to withhold, so render the `blockers` reason whatever the population says — otherwise a company over the benchmark and under the 12-employee floor is shown nothing at all. Confirm with DMR before rendering those rows. Derived from wageGapDecomposition on read, never stored. See docs/launagreining.md §10.",
+            "allOf": [{ "$ref": "#/components/schemas/PayDispersionDto" }]
+          },
+          "payDispersionWithoutNeutral": {
+            "nullable": true,
+            "description": "Ábendingar as if kynsegin did not exist — the \"Karlar og konur\" view, and exactly what the salary PDF prints. Same shape and the same rendering rules as `payDispersion`; it never contains a kynsegin row. On a v5 report it is null when `neutralComparison` is null, and `payDispersion` then has no kynsegin row either. It is always null before v5 (`calculationVersion` v1–v4), where `payDispersion` can hold `NEUTRAL` rows: kynsegin were counted with women then, so show such a row as a woman, as the PDF does.",
+            "type": "object",
             "allOf": [{ "$ref": "#/components/schemas/PayDispersionDto" }]
           }
         },
@@ -5113,6 +5345,7 @@
           "outliers",
           "regularHourlyWageByScoreAll",
           "wageGapDecomposition",
+          "benefitsBreakdown",
           "payDispersion"
         ]
       },
@@ -5551,8 +5784,26 @@
           "wageGapDecomposition": {
             "$ref": "#/components/schemas/WageGapDecompositionDto"
           },
+          "neutralComparison": {
+            "nullable": true,
+            "description": "Karlar og kynsegin — FOR INFORMATION ONLY (calculation v5). Same method as the binding decomposition, over a pairwise men + kynsegin fit; no benchmark verdict, no lágmarksmengi. ⚠️ THE SINGLE GATE for every kynsegin element on a surface (card, chart series, comparison block, pay-component group): null for a v4 report and when the data has no kynsegin; non-null whenever any kynsegin row exists, including when the comparison is blocked (blockers say why).",
+            "type": "object",
+            "allOf": [{ "$ref": "#/components/schemas/NeutralComparisonDto" }]
+          },
+          "chartPoints": {
+            "nullable": true,
+            "description": "Every employee with a usable hourly wage, with raw gender — the ONLY chart source on a v5 report (men, women and kynsegin). Mark the lágmarksmengi by matching `ordinal` against `wageGapDecomposition.employees`, ábendingar against `payDispersion.employees[].employeeOrdinal`. Null on a v4 report: keep the old chart path there.",
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SalaryChartPointDto" }
+          },
           "payDispersion": {
             "description": "ÁBENDINGAR um launadreifingu — the informational counterpart to the lágmarksmengi, asking whose pay is far from what their starfsmatsstig imply rather than who carries the gender gap. Carries NO obligation: no reason, no action, no signature, no reviewer step, never a basis for rejection, and invisible to auto-review. ⚠️ DERIVED ON READ from wageGapDecomposition, not part of the frozen snapshot — an advisory rule must stay tunable without rewriting published history, which is also why it is a sibling of wageGapDecomposition rather than a field inside it. ⚠️ Gate the LIST, not the section: render rows only for population = ALL_EMPLOYEES (EXCLUDING_MINIMUM_SET is shipped so the contract is ready but has not been requested yet), but when `available` is false there are no rows to withhold, so render the `blockers` reason whatever the population says — otherwise a company over the benchmark and under the 12-employee floor is shown nothing at all. See docs/launagreining.md §10.",
+            "allOf": [{ "$ref": "#/components/schemas/PayDispersionDto" }]
+          },
+          "payDispersionWithoutNeutral": {
+            "nullable": true,
+            "description": "Ábendingar as if kynsegin did not exist — the \"Karlar og konur\" view, and exactly what the salary PDF prints. Same shape and the same rendering rules as `payDispersion`; it never contains a kynsegin row. On a v5 report it is null when `neutralComparison` is null, and `payDispersion` then has no kynsegin row either. It is always null before v5 (`calculationVersion` v1–v4), where `payDispersion` can hold `NEUTRAL` rows: kynsegin were counted with women then, so show such a row as a woman, as the PDF does.",
+            "type": "object",
             "allOf": [{ "$ref": "#/components/schemas/PayDispersionDto" }]
           }
         },
@@ -5816,7 +6067,7 @@
           },
           "equalityReportPdfKey": {
             "type": "string",
-            "description": "Object key from `POST …/equality-content/presign` for a plan PDF already uploaded to the presigned URL. Stored exactly as an inline `equalityReportPdf` would be (max 4MB, must be a PDF). Requires `equalityReportPdfFilename`. Cannot be combined with a non-empty `equalityReportPdf` or `equalityReportContent` (400); a null beside the key is ignored and the key wins. **Single use:** a successful request consumes the upload; presign again for another file.",
+            "description": "Object key from `POST …/equality-content/presign` for a plan PDF already uploaded to the presigned URL. Stored exactly as an inline `equalityReportPdf` would be (max 4MB, must be a PDF). Requires `equalityReportPdfFilename`. Cannot be combined with a non-empty `equalityReportPdf` or `equalityReportContent` (400); a null beside the key is ignored and the key wins. **Single use:** a successful request consumes the upload; presign again for another file. Resending the key while it still names the current plan (a retry after a lost response) succeeds without changing the plan or recording a second edit.",
             "maxLength": 256
           }
         }
@@ -6534,7 +6785,7 @@
           "equalityReportPdfKey": {
             "type": "string",
             "nullable": true,
-            "description": "Object key from `POST …/equality-content/presign` for a plan PDF already uploaded to the presigned URL. Stored exactly as an inline `equalityReportPdf` would be (max 4MB, must be a PDF). Requires `equalityReportPdfFilename`. Cannot be combined with a non-empty `equalityReportPdf` or `equalityReportContent` (400); a null beside the key is ignored and the key wins. **Single use:** a successful request consumes the upload, so send the key once and omit it from later saves — resending it fails the whole PATCH, header fields included. A null or empty key is ignored; clear the plan with `equalityReportContent: null`.",
+            "description": "Object key from `POST …/equality-content/presign` for a plan PDF already uploaded to the presigned URL. Stored exactly as an inline `equalityReportPdf` would be (max 4MB, must be a PDF). Requires `equalityReportPdfFilename`. Cannot be combined with a non-empty `equalityReportPdf` or `equalityReportContent` (400); a null beside the key is ignored and the key wins. **Single use:** a successful request consumes the upload. Resending the key while it still names the current plan of the draft (a retry after a lost response) succeeds without changing the plan; once the plan has been replaced it fails the whole PATCH, header fields included, so omit the key from later saves. A null or empty key is ignored; clear the plan with `equalityReportContent: null`.",
             "maxLength": 256
           }
         }

@@ -773,6 +773,13 @@ export const TableRow = ({
       })
     } catch (error) {
       console.error('Error updating form:', error)
+      toast.error(
+        formatMessage({
+          id: 'openFormForEditingError',
+          defaultMessage: 'Ekki tókst að opna eyðublaðið til breytinga.',
+        }),
+      )
+      return
     }
 
     navigate(

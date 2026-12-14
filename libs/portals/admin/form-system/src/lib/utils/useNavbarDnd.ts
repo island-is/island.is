@@ -265,7 +265,8 @@ export const useNavbarDnD = () => {
     if (
       fieldItem &&
       (fieldItem.fieldType === FieldTypesEnum.DROPDOWN_LIST ||
-        fieldItem.fieldType === FieldTypesEnum.RADIO_BUTTONS)
+        fieldItem.fieldType === FieldTypesEnum.RADIO_BUTTONS ||
+        fieldItem.fieldType === FieldTypesEnum.CHECKBOX)
     ) {
       controlDispatch({
         type: 'REMOVE_LIST_DEPENDENCIES',

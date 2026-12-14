@@ -5,6 +5,21 @@ import {
   FieldTypesEnum,
 } from '@island.is/form-system/enums'
 
+export const isCheckboxList = (field: FormSystemField): boolean =>
+  field.fieldType === FieldTypesEnum.CHECKBOX &&
+  Boolean(
+    field.fieldSettings?.isCheckboxGroup ||
+      field.fieldSettings?.shouldPopulate ||
+      field.values?.some((value) => value?.displayMetadata != null),
+  )
+
+export const hasCheckboxSelectionError = (
+  selected: readonly boolean[],
+  requireAll = false,
+): boolean =>
+  selected.length === 0 ||
+  (requireAll ? selected.some((checked) => !checked) : !selected.some(Boolean))
+
 export const hasFieldValueError = (
   field: FormSystemField,
   valueIndex = 0,
@@ -16,13 +31,29 @@ export const hasFieldValueError = (
   ) {
     return !field.values?.some((value) => value?.json?.nationalId)
   }
+  if (isCheckboxList(field)) {
+    const selected =
+      field.fieldSettings?.isCheckboxGroup && field.list
+        ? field.list
+            .filter((option) => option != null)
+            .map(
+              (_, index) => field.values?.[index]?.json?.checkboxValue === true,
+            )
+        : (field.values ?? [])
+            .filter((value) => value != null)
+            .map((value) => value.json?.checkboxValue === true)
+    return hasCheckboxSelectionError(
+      selected,
+      field.fieldSettings?.requireAllCheckboxes ?? false,
+    )
+  }
 
   const value = field?.values?.[valueIndex]?.json as FormSystemValue
   if (!value) return true
 
   switch (fieldType) {
     case FieldTypesEnum.CHECKBOX:
-      return !value?.checkboxValue
+      return !value.checkboxValue
     case FieldTypesEnum.BANK_ACCOUNT:
       return !validateBanknumber(value?.bankAccount ?? '')
     case FieldTypesEnum.TEXTBOX:

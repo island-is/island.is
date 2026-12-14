@@ -16,7 +16,8 @@ export const getPopulationList = (
           option.displayMetadata?.label ?? { is: value, en: value },
         value,
         isSelected: option.isSelected === true,
-        description: option.displayMetadata?.tooltip,
+        tooltip: option.displayMetadata?.tooltip,
+        subLabel: option.displayMetadata?.subLabel,
       },
     ]
   })

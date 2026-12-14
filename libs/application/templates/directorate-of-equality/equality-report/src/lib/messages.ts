@@ -21,6 +21,11 @@ export const messages = {
       id: 'doe.er.application:errors.duplicateSubsidiary',
       defaultMessage: 'Þetta dótturfélag er þegar á listanum',
     },
+    missingChiefExecutive: {
+      id: 'doe.er.application:errors.missingChiefExecutive',
+      defaultMessage:
+        'Upplýsingar um æðsta stjórnanda vantar. Farðu aftur í skrefið „Æðsti stjórnandi“, fylltu út alla reiti, þar á meðal kyn, og sendu svo inn aftur.',
+    },
     editorMinLength: {
       id: 'doe.er.application:errors.editorMinLength',
       defaultMessage: 'Texti verður að vera að minnsta kosti 200 stafir',

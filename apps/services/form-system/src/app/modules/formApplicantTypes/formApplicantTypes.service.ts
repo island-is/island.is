@@ -11,6 +11,7 @@ import pick from 'lodash/pick'
 import zipObject from 'lodash/zipObject'
 import { ApplicantTypes } from '../../dataTypes/applicantTypes/applicantType.model'
 import {
+  applicantNameDefaults,
   ApplicantTypesEnum,
   FieldTypesEnum,
   SectionTypes,
@@ -122,6 +123,7 @@ export class FormApplicantTypesService {
       const newField = await this.fieldModel.create(
         {
           screenId: newScreen.id,
+          name: { ...applicantNameDefaults[applicantType.id] },
           fieldType: FieldTypesEnum.APPLICANT,
           fieldSettings: fieldSettings,
         } as Field,
