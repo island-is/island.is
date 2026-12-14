@@ -69,6 +69,7 @@ export const ListItem = ({
     }
   }, [])
   const isRadio = currentItem.fieldType === FieldTypesEnum.RADIO_BUTTONS
+  const isCheckbox = currentItem.fieldType === FieldTypesEnum.CHECKBOX
   const isCheckboxGroup = currentItem.fieldSettings?.isCheckboxGroup === true
 
   const { setNodeRef, attributes, listeners, isDragging } = useSortable({
@@ -202,8 +203,9 @@ export const ListItem = ({
           display="flex"
           flexDirection="row"
           alignItems="center"
-          style={{ width: '50%' }}
-          justifyContent="spaceBetween"
+          style={isCheckbox ? undefined : { width: '50%' }}
+          justifyContent={isCheckbox ? 'flexStart' : 'spaceBetween'}
+          columnGap={isCheckbox ? 4 : undefined}
         >
           <ToggleSwitchCheckbox
             label={formatMessage(m.connect)}
@@ -224,22 +226,24 @@ export const ListItem = ({
               })
             }}
           />
-          {currentItem.fieldType === FieldTypesEnum.CHECKBOX ? (
-            <Checkbox
-              name={`list-item-${listItem.id}-required`}
-              label={formatMessage(m.required)}
-              checked={pendingRequired ?? listItem.isRequired ?? false}
-              disabled={isReadOnly || pendingRequired !== undefined}
-              onChange={async (event) => {
-                const isRequired = event.target.checked
-                setPendingRequired(isRequired)
-                try {
-                  await listItemUpdate({ isRequired })
-                } finally {
-                  if (mounted.current) setPendingRequired(undefined)
-                }
-              }}
-            />
+          {isCheckbox ? (
+            <Box marginBottom={2}>
+              <Checkbox
+                name={`list-item-${listItem.id}-required`}
+                label={formatMessage(m.required)}
+                checked={pendingRequired ?? listItem.isRequired ?? false}
+                disabled={isReadOnly || pendingRequired !== undefined}
+                onChange={async (event) => {
+                  const isRequired = event.target.checked
+                  setPendingRequired(isRequired)
+                  try {
+                    await listItemUpdate({ isRequired })
+                  } finally {
+                    if (mounted.current) setPendingRequired(undefined)
+                  }
+                }}
+              />
+            </Box>
           ) : (
             <ToggleSwitchCheckbox
               label={formatMessage(m.selected)}
