@@ -9,6 +9,7 @@ import { DirectorateOfEqualityClientService } from '@island.is/clients/directora
 import { FetchError } from '@island.is/clients/middlewares'
 import { TemplateApiError } from '@island.is/nest/problem'
 import { messages as salaryReportMessages } from '@island.is/application/templates/directorate-of-equality/salary-report'
+import { messages as equalityReportMessages } from '@island.is/application/templates/directorate-of-equality/equality-report'
 import { ApplicationService as ApplicationApiService } from '@island.is/application/api/core'
 import { DirectorateOfEqualityService } from './directorate-of-equality.service'
 
@@ -39,6 +40,14 @@ const group = (overrides: FormValue = {}) => ({
   signatureName: 'Nafn',
   signatureRole: 'Starfsheiti',
   employeeOrdinals: [1, 2],
+  ...overrides,
+})
+
+const chiefExecutive = (overrides: FormValue = {}) => ({
+  name: 'Forstjóri',
+  email: 'forstjori@example.is',
+  jobTitle: 'Forstjóri',
+  gender: 'FEMALE',
   ...overrides,
 })
 
@@ -461,7 +470,10 @@ describe('DirectorateOfEqualityService', () => {
     ) => {
       const auth = createCurrentUser()
       const application = createApplication({
-        answers: { approveExternalData: true },
+        answers: {
+          approveExternalData: true,
+          chiefExecutive: chiefExecutive(),
+        },
         externalData: {
           activeEqualityReport: {
             data: persisted,
@@ -630,5 +642,52 @@ describe('DirectorateOfEqualityService', () => {
         salaryReportMessages.errors.missingEqualityReport,
       )
     })
+  })
+
+  // DMR requires companyAdminGender. Answers are validated per request, so the
+  // forstjóri can be missing at submit; a default would file a blank answer as
+  // Kynsegin, which the PDF prints and the admin web filters on.
+  describe('chief executive gender on submit', () => {
+    const submit = (
+      action: 'submitSalaryReport' | 'submitEqualityDraft',
+      answers: FormValue,
+    ) =>
+      service[action]({
+        auth: createCurrentUser(),
+        application: createApplication({
+          answers: { approveExternalData: true, ...answers },
+        }),
+        currentUserLocale: 'is',
+      } as Parameters<typeof service.submitSalaryReport>[0])
+
+    it.each(['submitSalaryReport', 'submitEqualityDraft'] as const)(
+      '%s maps NON_BINARY to NEUTRAL',
+      async (action) => {
+        await submit(action, {
+          chiefExecutive: chiefExecutive({ gender: 'NON_BINARY' }),
+        })
+
+        expect(updateDraft.mock.calls[0][2].companyAdminGender).toBe('NEUTRAL')
+      },
+    )
+
+    it.each([
+      ['submitSalaryReport', salaryReportMessages.errors.missingChiefExecutive],
+      [
+        'submitEqualityDraft',
+        equalityReportMessages.errors.missingChiefExecutive,
+      ],
+    ] as const)(
+      '%s refuses, naming the chief executive screen, when it was never answered',
+      async (action, message) => {
+        const error = await submit(action, {}).catch((e) => e)
+
+        expect(error).toBeInstanceOf(TemplateApiError)
+        expect(error.problem.errorReason.summary).toBe(message)
+
+        expect(updateDraft).not.toHaveBeenCalled()
+        expect(submitDraft).not.toHaveBeenCalled()
+      },
+    )
   })
 })

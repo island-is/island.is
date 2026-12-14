@@ -7,4 +7,5 @@ export default template
 export * from './utils/assigneeUtils'
 export * from './utils/assigneeRejectionUtils'
 export { LegalDomicileOption } from './utils/constants'
+export { getAssigneeSubmittableExemptionReason } from './utils/conditions'
 export * from './lib/messages'

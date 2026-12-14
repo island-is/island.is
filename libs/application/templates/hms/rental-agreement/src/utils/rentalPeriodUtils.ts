@@ -1,6 +1,6 @@
 import format from 'date-fns/format'
-import parse from 'date-fns/parse'
 import is from 'date-fns/locale/is'
+import parseISO from 'date-fns/parseISO'
 import startOfDay from 'date-fns/startOfDay'
 import { getValueViaPath, YesOrNoEnum } from '@island.is/application/core'
 import {
@@ -16,6 +16,7 @@ import {
   SecurityDepositTypeOptions,
 } from './enums'
 import { applicationAnswers, ConsumerIndexItem } from '../shared'
+import { parseConsumerIndexMonth } from './utils'
 
 // Amount utils
 export const rentalAmountConnectedToIndex = (answers: FormValue) => {
@@ -162,19 +163,11 @@ export const calculateSecurityDepositAmount = (answers: FormValue) => {
 }
 
 const formatMonthsWithLocale = (dateString: string): string => {
-  try {
-    if (dateString.includes('T')) {
-      const date = new Date(dateString)
-      return format(date, 'MMMM yyyy', { locale: is })
-    }
-    const parsedDate = parse(dateString, 'yyyyMMM', new Date(), {
-      locale: is,
-    })
+  const parsedDate = parseConsumerIndexMonth(dateString)
 
-    return format(parsedDate, 'MMMM yyyy', { locale: is })
-  } catch (error) {
-    return dateString
-  }
+  return parsedDate
+    ? format(parsedDate, 'MMMM yyyy', { locale: is })
+    : dateString
 }
 
 export const getConsumerIndexDateOptions = (
@@ -194,7 +187,7 @@ export const getConsumerIndexDateOptions = (
   let contractStartDate: Date | undefined
 
   if (startDate) {
-    contractStartDate = startOfDay(new Date(startDate))
+    contractStartDate = startOfDay(parseISO(startDate))
   }
 
   return [...typedArray]
@@ -203,23 +196,21 @@ export const getConsumerIndexDateOptions = (
         return true
       }
 
-      try {
-        const indexDate: Date = month.includes('T')
-          ? new Date(month)
-          : parse(month, 'yyyyMMM', new Date(), { locale: is })
+      const indexDate = parseConsumerIndexMonth(month)
 
-        const contractStartMonth = startOfDay(
-          new Date(
-            contractStartDate.getFullYear(),
-            contractStartDate.getMonth(),
-            1,
-          ),
-        )
-
-        return indexDate >= contractStartMonth
-      } catch {
-        return true
+      if (!indexDate) {
+        return false
       }
+
+      const contractStartMonth = startOfDay(
+        new Date(
+          contractStartDate.getFullYear(),
+          contractStartDate.getMonth(),
+          1,
+        ),
+      )
+
+      return indexDate >= contractStartMonth
     })
     .sort((a, b) => b.month.localeCompare(a.month))
     .map(({ month }) => ({

@@ -1,7 +1,7 @@
 import { addXroadMock } from '../../../../../support/wire-mocks'
 import { Response } from '@anev/ts-mountebank'
 import {
-  DistrictCommissionersPCard,
+  DistrictCommissioners,
   Education,
   OccupationalLicenses,
 } from '../../../../../../../../infra/src/dsl/xroad'
@@ -56,8 +56,8 @@ export const loadOccupationalLicensesXroadMocks = async () => {
 
   await addXroadMock({
     prefixType: 'only-base-path',
-    config: DistrictCommissionersPCard,
-    prefix: 'XROAD_DISTRICT_COMMISSIONERS_P_CARD_PATH',
+    config: DistrictCommissioners,
+    prefix: 'XROAD_DISTRICT_COMMISSIONERS_API_PATH',
     apiPath: '/RettindiFyrirIslandIs/RettindiFyrirIslandIs',
     response: [
       new Response().withJSONBody({
@@ -113,8 +113,8 @@ export const loadOccupationalLicensesXroadMocks = async () => {
 
   await addXroadMock({
     prefixType: 'only-base-path',
-    config: DistrictCommissionersPCard,
-    prefix: 'XROAD_DISTRICT_COMMISSIONERS_P_CARD_PATH',
+    config: DistrictCommissioners,
+    prefix: 'XROAD_DISTRICT_COMMISSIONERS_API_PATH',
     apiPath: '/RettindiFyrirIslandIs/RettindiFyrirIslandIs/123',
     response: [
       new Response().withJSONBody({

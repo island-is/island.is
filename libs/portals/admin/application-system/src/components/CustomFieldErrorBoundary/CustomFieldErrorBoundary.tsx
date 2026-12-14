@@ -1,8 +1,11 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { Box, Text } from '@island.is/island-ui/core'
+import { m } from '../../lib/messages'
+import type { PreviewFormatMessage } from '../../types/translationWorkspace'
 
 interface Props {
   componentName: string
+  formatMessage: PreviewFormatMessage
   resetKey?: string
   children: ReactNode
 }
@@ -43,6 +46,8 @@ export class CustomFieldErrorBoundary extends Component<Props, State> {
 
   override render() {
     if (this.state.error) {
+      const { componentName, formatMessage } = this.props
+
       return (
         <Box
           padding={2}
@@ -52,13 +57,12 @@ export class CustomFieldErrorBoundary extends Component<Props, State> {
           background="yellow200"
         >
           <Text variant="eyebrow" color="dark400">
-            Forskoðun · {this.props.componentName}
+            {formatMessage(m.customFieldPreviewEyebrow, { componentName })}
           </Text>
           <Text variant="small" color="dark300">
-            Ekki tókst að forskoða þennan reit með sýnigögnum.
+            {formatMessage(m.customFieldPreviewFailed)}
             <br />
-            Þetta hefur ekki áhrif á textastrengina sjálfa, þeir eru áfram
-            sýnilegir og breytanlegir hér til hægri.
+            {formatMessage(m.customFieldPreviewFailedNote)}
           </Text>
           <Box
             display="inlineBlock"
@@ -66,9 +70,11 @@ export class CustomFieldErrorBoundary extends Component<Props, State> {
             onClick={this.toggleDetails}
           >
             <Text variant="small" color="blue400">
-              {this.state.showDetails
-                ? 'Fela tæknilegar upplýsingar'
-                : 'Sjá tæknilegar upplýsingar'}
+              {formatMessage(
+                this.state.showDetails
+                  ? m.customFieldPreviewHideDetails
+                  : m.customFieldPreviewShowDetails,
+              )}
             </Text>
           </Box>
           {this.state.showDetails && (

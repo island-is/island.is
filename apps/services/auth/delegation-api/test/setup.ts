@@ -38,7 +38,7 @@ const delegationConfig: ConfigType<typeof DelegationConfig> = {
   confirmationRequiredAcr: 'eidas-loa-high',
   confirmationAllowFakeLogin: false,
   confirmationCibaIssuerUrl: 'https://identity-server.test',
-  confirmationCibaClientId: '@island.is/clients/delegation-confirmation',
+  confirmationCibaClientId: '@island.is/clients/auth-delegation-service',
   confirmationCibaClientSecret: 'test-secret',
   confirmationCibaScope: 'openid @island.is/auth/delegation-confirmation',
   isConfigured: true,

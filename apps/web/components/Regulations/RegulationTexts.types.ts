@@ -11,6 +11,8 @@ export type RegulationHomeTexts = Partial<
     | 'searchResultCountZero' // 'Engar reglugerðir fundust fyrir þessi leitarskilyrði.'
     | 'searchResultCountPlural' // '${count} reglugerðir fundust'
     | 'searchResultCountSingular' // '${count} reglugerð fannst'
+    | 'searchUnavailableTitle' // 'Leitin er ekki aðgengileg'
+    | 'searchUnavailableMessage' // 'Ekki tókst að leita í reglugerðasafninu í augnablikinu. Vinsamlegast reyndu aftur síðar.'
     | 'searchClearLabel' // 'Núllstilla leit'
     | 'searchQueryLabel' // 'Útgáfunúmer / Leitarorð'
     | 'searchYearLabel' // 'Útgáfuár'

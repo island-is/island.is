@@ -15,7 +15,10 @@ import {
   getValueViaPath,
   YES,
 } from '@island.is/application/core'
-import { dataSchema as equalityReportDataSchema } from '@island.is/application/templates/directorate-of-equality/equality-report'
+import {
+  dataSchema as equalityReportDataSchema,
+  messages as equalityReportMessages,
+} from '@island.is/application/templates/directorate-of-equality/equality-report'
 import {
   dataSchema as salaryReportDataSchema,
   messages as salaryReportMessages,
@@ -77,6 +80,30 @@ export class DirectorateOfEqualityService extends BaseTemplateApiService {
       )
     }
     return result.data
+  }
+
+  // Answers are validated per request against dataSchema.partial(), so the
+  // forstjóri's answers can be missing at submit even though the screen
+  // requires them. Refuse instead of sending DMR a gender nobody chose, and
+  // name the screen so the applicant knows where to go back to.
+  private requireCompanyAdminGender(
+    gender: string | undefined,
+    missingMessage: typeof salaryReportMessages.errors.missingChiefExecutive,
+  ) {
+    const mapped = mapGender(gender)
+    if (!mapped) {
+      this.logger.error('Chief executive gender missing or unknown', {
+        context: LOGGING_CONTEXT,
+      })
+      throw new TemplateApiError(
+        {
+          title: coreErrorMessages.defaultTemplateApiError,
+          summary: missingMessage,
+        },
+        400,
+      )
+    }
+    return mapped
   }
 
   private extractFetchErrorDetails(error: unknown): {
@@ -766,6 +793,10 @@ export class DirectorateOfEqualityService extends BaseTemplateApiService {
       application.answers,
       application.id,
     )
+    const companyAdminGender = this.requireCompanyAdminGender(
+      answers.chiefExecutive?.gender,
+      salaryReportMessages.errors.missingChiefExecutive,
+    )
 
     const equalityReportId = await this.resolveEqualityReportId(
       auth,
@@ -790,7 +821,7 @@ export class DirectorateOfEqualityService extends BaseTemplateApiService {
           companyAdminName: answers.chiefExecutive?.name ?? '',
           companyAdminTitle: answers.chiefExecutive?.jobTitle ?? '',
           companyAdminEmail: answers.chiefExecutive?.email ?? '',
-          companyAdminGender: mapGender(answers.chiefExecutive?.gender),
+          companyAdminGender,
           contactName: answers.contactPerson?.name ?? '',
           contactTitle: answers.contactPerson?.jobTitle ?? '',
           contactEmail: answers.contactPerson?.email ?? '',
@@ -1002,6 +1033,10 @@ export class DirectorateOfEqualityService extends BaseTemplateApiService {
       application.answers,
       application.id,
     )
+    const companyAdminGender = this.requireCompanyAdminGender(
+      answers.chiefExecutive?.gender,
+      equalityReportMessages.errors.missingChiefExecutive,
+    )
     const providerId = application.id
 
     return this.withTemplateApiError(
@@ -1012,7 +1047,7 @@ export class DirectorateOfEqualityService extends BaseTemplateApiService {
           companyAdminName: answers.chiefExecutive?.name ?? '',
           companyAdminTitle: answers.chiefExecutive?.jobTitle ?? '',
           companyAdminEmail: answers.chiefExecutive?.email ?? '',
-          companyAdminGender: mapGender(answers.chiefExecutive?.gender),
+          companyAdminGender,
           contactName: answers.contactPerson?.name ?? '',
           contactTitle: answers.contactPerson?.jobTitle ?? '',
           contactEmail: answers.contactPerson?.email ?? '',

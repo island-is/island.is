@@ -86,4 +86,17 @@ export const serviceErrors = defineMessages({
       'Vinsamlegast veldu að minnsta kosti tvö störf og ekki fleiri en tíu',
     description: 'Error message when minimum job count is not met',
   },
+  sameMonthNotificationErrorTitle: {
+    id: 'vmst.ub.application:sameMonthNotificationErrorTitle',
+    defaultMessage: 'Villa kom upp',
+    description:
+      'Error title when the same-month notification to VMST could not be sent',
+  },
+  sameMonthNotificationErrorSummary: {
+    id: 'vmst.ub.application:sameMonthNotificationErrorSummary',
+    defaultMessage:
+      'Ekki tókst að senda Vinnumálastofnun beiðni um að taka eldri umsókn þína til skoðunar. Vinsamlegast reyndu aftur.',
+    description:
+      'Error summary when the same-month notification to VMST could not be sent',
+  },
 })

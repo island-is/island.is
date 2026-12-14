@@ -5,6 +5,7 @@ import { UserProfileResolver } from './userProfile.resolver'
 import { IdentityClientModule } from '@island.is/clients/identity'
 import { BankinfoClientModule } from '@island.is/clients/fjs/bank-info'
 
+import { NotificationsModule } from '@island.is/api/domains/notifications'
 import { FeatureFlagModule } from '@island.is/nest/feature-flags'
 import { UserProfileService } from './userProfile.service'
 import { AdminUserProfileResolver } from './adminUserProfile.resolver'
@@ -27,6 +28,7 @@ import { UserEmailsResolver } from './modules/user-emails/userEmails.resolver'
     IdentityClientModule,
     BankinfoClientModule,
     UserProfileClientModule,
+    NotificationsModule,
   ],
   exports: [],
 })

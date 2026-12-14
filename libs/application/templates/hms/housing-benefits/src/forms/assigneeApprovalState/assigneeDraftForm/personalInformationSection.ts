@@ -1,4 +1,5 @@
 import {
+  buildHiddenInput,
   buildMultiField,
   buildPhoneField,
   buildSection,
@@ -12,13 +13,14 @@ import {
   getAssigneeNationalRegistryData,
   getAssigneeUserProfileData,
 } from '../../../utils/assigneeUtils'
+import { canAssigneeProceed } from '../../../utils/conditions'
 import { doesAssigneeAddressMatchRentalContract } from '../../../utils/rentalAgreementUtils'
 
 const labels = applicantInformationMessages.labels
 
 export const personalInformationSection = buildSection({
   condition: (answers, externalData, user) =>
-    doesAssigneeAddressMatchRentalContract(answers, externalData, user),
+    canAssigneeProceed(answers, externalData, user),
   id: 'personalInformationSection',
   title: m.assigneeDraft.title,
   children: [
@@ -102,6 +104,26 @@ export const personalInformationSection = buildSection({
           required: true,
           defaultValue: (application: Application) =>
             getAssigneeUserProfileData(application)?.mobilePhoneNumber ?? '',
+        }),
+        // Once the member's legal domicile matches the lease, the wrong-home section (and its
+        // exemption choice) is hidden. Clear any exemption answered there earlier so a stale
+        // EXEMPTION without a reason can't fail validation on submit, where the member could
+        // no longer fix it. Every path to the member's submit passes this screen.
+        buildHiddenInput({
+          id: (application, user) =>
+            nationalIdPreface(
+              application,
+              user,
+              'wrongHome.legalDomicileOption',
+            ),
+          condition: doesAssigneeAddressMatchRentalContract,
+          defaultValue: '',
+        }),
+        buildHiddenInput({
+          id: (application, user) =>
+            nationalIdPreface(application, user, 'wrongHome.exemptionReason'),
+          condition: doesAssigneeAddressMatchRentalContract,
+          defaultValue: '',
         }),
       ],
     }),

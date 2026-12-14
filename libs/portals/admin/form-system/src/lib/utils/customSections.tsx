@@ -1,4 +1,17 @@
 import { FormSystemSection } from '@island.is/api/schema'
+import { SectionTypes } from '@island.is/form-system/enums'
+
+export const partiesStep: FormSystemSection = {
+  id: 'PartiesStep',
+  sectionType: SectionTypes.PARTIES,
+  displayOrder: 0,
+  name: {
+    is: 'Aðilar',
+    en: 'Parties',
+  },
+  isHidden: false,
+  isCompleted: false,
+}
 
 export const urlSettingsStep: FormSystemSection = {
   id: 'Urls',

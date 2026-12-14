@@ -7,10 +7,13 @@ import * as navbarStyles from '../../Navbar/Navbar.css'
 import { NavbarSelect } from '../../NavbarSelect/NavbarSelect'
 
 export const NavbarColumn = () => {
-  const { selectStatus } = useContext(ControlContext)
+  const { selectStatus, applicantDependencyParent } = useContext(ControlContext)
   const scrollRef = useRef<HTMLDivElement>(null)
   const sharedScrollY = useRef(0)
-  const mode = selectStatus !== NavbarSelectStatus.OFF ? 'select' : 'normal'
+  const mode =
+    applicantDependencyParent || selectStatus !== NavbarSelectStatus.OFF
+      ? 'select'
+      : 'normal'
   const onScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
     sharedScrollY.current = (e.currentTarget as HTMLDivElement).scrollTop
   }, [])

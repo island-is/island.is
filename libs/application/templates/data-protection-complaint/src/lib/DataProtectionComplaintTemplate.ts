@@ -11,6 +11,7 @@ import {
   UserProfileApi,
   ApplicationConfigurations,
 } from '@island.is/application/types'
+import { pruneAfterHours } from '@island.is/application/core'
 import { DataProtectionComplaintSchema } from './dataSchema'
 import { application } from './messages'
 import { Roles, TEMPLATE_API_ACTIONS } from '../shared'
@@ -44,11 +45,7 @@ const DataProtectionComplaintTemplate: ApplicationTemplate<
           name: application.name.defaultMessage,
           progress: 0.5,
           status: 'draft',
-          lifecycle: {
-            shouldBeListed: true,
-            shouldBePruned: true,
-            whenToPrune: 5 * 60000, //5 minutes
-          },
+          lifecycle: pruneAfterHours(24),
           actionCard: {
             historyLogs: [DefaultSubmitHistoryLog],
           },

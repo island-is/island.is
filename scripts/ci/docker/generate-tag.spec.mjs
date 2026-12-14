@@ -58,7 +58,6 @@ describe('generate-tag.mjs', () => {
     expect(output).toEqual({
       shouldRun: true,
       artifactName: `release-${sha}`,
-      deployJudicial: false,
       helmValuesBranch: 'release',
       sha,
       tagName: `release_2026.5.26.0_db609e6_${randomTag}`,
@@ -75,7 +74,6 @@ describe('generate-tag.mjs', () => {
     expect(output).toEqual({
       shouldRun: true,
       artifactName: 'release-merge-group-head-sha',
-      deployJudicial: false,
       helmValuesBranch: 'release',
       sha,
       tagName: `release_2026.5.26.0_db609e6_${randomTag}`,
@@ -100,7 +98,6 @@ describe('generate-tag.mjs', () => {
     expect(output.tagName).toBe(`dev_db609e6_${randomTag}`)
     expect(output.artifactName).toBe(`main-${sha}`)
     expect(output.helmValuesBranch).toBe('main')
-    expect(output.deployJudicial).toBe(true)
   })
 
   test('keeps pull request feature deployment tag behavior', () => {

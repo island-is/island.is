@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { CibaClient } from '@island.is/auth/step-up'
+import { CibaClientModule } from '@island.is/auth/step-up'
 import { RskRelationshipsClientModule } from '@island.is/clients-rsk-relationships'
 import { NationalRegistryClientModule } from '@island.is/clients/national-registry-v2'
 import { NationalRegistryV3ClientModule } from '@island.is/clients/national-registry-v3'
@@ -58,6 +58,16 @@ import { NationalRegistryV3FeatureService } from './national-registry-v3-feature
 
 @Module({
   imports: [
+    CibaClientModule.register({
+      inject: [DelegationConfig.KEY],
+      useFactory: (config: ConfigType<typeof DelegationConfig>) => ({
+        issuer: config.confirmationCibaIssuerUrl,
+        clientId: config.confirmationCibaClientId,
+        clientSecret: config.confirmationCibaClientSecret,
+        scope: config.confirmationCibaScope,
+        requiredAcr: config.confirmationRequiredAcr,
+      }),
+    }),
     ResourcesModule,
     PersonalRepresentativeModule,
     NationalRegistryClientModule,
@@ -112,18 +122,6 @@ import { NationalRegistryV3FeatureService } from './national-registry-v3-feature
     AliveStatusService,
     NationalRegistryV3FeatureService,
     DelegationConfirmationService,
-    {
-      provide: CibaClient,
-      useFactory: (config: ConfigType<typeof DelegationConfig>) =>
-        new CibaClient({
-          issuer: config.confirmationCibaIssuerUrl,
-          clientId: config.confirmationCibaClientId,
-          clientSecret: config.confirmationCibaClientSecret,
-          scope: config.confirmationCibaScope,
-          requiredAcr: config.confirmationRequiredAcr,
-        }),
-      inject: [DelegationConfig.KEY],
-    },
   ],
   exports: [
     DelegationsService,
@@ -136,7 +134,7 @@ import { NationalRegistryV3FeatureService } from './national-registry-v3-feature
     DelegationProviderService,
     DelegationAdminCustomService,
     DelegationConfirmationService,
-    CibaClient,
+    CibaClientModule,
     DelegationOverviewService,
   ],
 })

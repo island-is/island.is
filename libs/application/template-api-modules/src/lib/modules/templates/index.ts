@@ -1,5 +1,7 @@
 import { FjarskiptastofaSelfAssessmentModule } from './fjarskiptastofa/self-assessment/self-assessment.module'
 import { FjarskiptastofaSelfAssessmentService } from './fjarskiptastofa/self-assessment/self-assessment.service'
+import { OvernightStaysRegistrationModule } from './district-commissioner/overnight-stays-registration/overnight-stays-registration.module'
+import { OvernightStaysRegistrationService } from './district-commissioner/overnight-stays-registration/overnight-stays-registration.service'
 import { PayDebtsModule } from './pay-debts/pay-debts.module'
 import { PayDebtsService } from './pay-debts/pay-debts.service'
 import { SpeechTherapyWaitingListRegistrationModule } from './iceland-health/speech-therapy-waiting-list-registration/speech-therapy-waiting-list-registration.module'
@@ -314,6 +316,7 @@ export const modules = [
   PayDebtsModule,
   U2CertificateModule,
   FjarskiptastofaSelfAssessmentModule,
+  OvernightStaysRegistrationModule,
   SpeechTherapyWaitingListRegistrationModule,
 ]
 
@@ -421,5 +424,6 @@ export const services = [
   PayDebtsService,
   U2CertificateService,
   FjarskiptastofaSelfAssessmentService,
+  OvernightStaysRegistrationService,
   SpeechTherapyWaitingListRegistrationService,
 ]

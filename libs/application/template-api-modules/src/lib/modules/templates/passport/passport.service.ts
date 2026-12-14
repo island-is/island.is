@@ -183,7 +183,7 @@ export class PassportService extends BaseTemplateApiService {
       if (forUser) {
         if (
           fetchedPassport?.userPassport &&
-          !fetchedPassport?.userPassport?.expiresWithinNoticeTime
+          !fetchedPassport?.userPassport?.expiresWithinRenewalTime
         ) {
           throw new TemplateApiError(
             {
@@ -211,11 +211,11 @@ export class PassportService extends BaseTemplateApiService {
         const childPassport = fetchedPassport?.childPassports?.find(
           (child) => child.childNationalId === childsPersonalInfo.nationalId,
         )
-        const expiresWithinNoticeTime = childPassport?.passports?.some(
-          (passport) => passport.expiresWithinNoticeTime,
+        const expiresWithinRenewalTime = childPassport?.passports?.some(
+          (passport) => passport.expiresWithinRenewalTime,
         )
 
-        if (childPassport?.passports?.length && !expiresWithinNoticeTime) {
+        if (childPassport?.passports?.length && !expiresWithinRenewalTime) {
           throw new TemplateApiError(
             {
               title: messages.errorExpirationValidationTitle,

@@ -7,10 +7,13 @@ import {
 import * as m from '../../../lib/messages'
 import { nationalIdPreface } from '../../../utils/assigneeUtils'
 import { isAssigneeTaxReturnNotFiled } from '../../../utils/utils'
+import { canAssigneeProceed } from '../../../utils/conditions'
 import { MAX_TEXT_LENGTH } from '../../../utils/constants'
 
 export const incomeDeclarationSection = buildSection({
-  condition: isAssigneeTaxReturnNotFiled,
+  condition: (answers, externalData, user) =>
+    canAssigneeProceed(answers, externalData, user) &&
+    isAssigneeTaxReturnNotFiled(answers, externalData, user),
   id: 'incomeDeclarationSection',
   title: m.assigneeDraft.incomeDeclarationTitle,
   children: [

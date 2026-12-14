@@ -12,7 +12,7 @@ import { defaultCardDataByStatus } from './utils/defaultData'
 import { ApplicationCardFields } from './types'
 import { buildHistoryItems } from './utils/history'
 import { ApplicationStatus } from '@island.is/application/types'
-import { coreMessages } from '@island.is/application/core'
+import { coreMessages, isExpired } from '@island.is/application/core'
 import { useOpenApplication } from '../../hooks/useOpenApplication'
 
 export type ApplicationCardProps = {
@@ -64,17 +64,23 @@ export const ApplicationCard = ({
   const { status, actionCard, modified, pruneAt } = application
   const { lang: locale, formatMessage } = useLocale()
   const { openApplication: defaultOpen, slug } = useOpenApplication(application)
-  const formattedDate = locale === 'is' ? dateFormat.is : dateFormat.en
+  const dateOnlyFormat = locale === 'is' ? dateFormat.is : dateFormat.en
+  const dateTimeFormat =
+    locale === 'is'
+      ? `${dateFormat.is} 'kl.' HH:mm`
+      : `${dateFormat.en} 'at' hh:mm aaa`
   const defaultData = defaultCardDataByStatus[status]
   const heading = actionCard?.title ?? application.name
   const openApplication = onClick
     ? () => onClick(`${slug}/${application.id}`)
     : defaultOpen
+  const expired = isExpired(application)
+  const showCardButtons = shouldShowCardButtons && !application.pruned
   const historyItems = buildHistoryItems(
     application,
     formatMessage,
-    formattedDate,
-    shouldShowCardButtons ? openApplication : undefined,
+    { dateTimeFormat, dateOnlyFormat },
+    showCardButtons ? openApplication : undefined,
   )
 
   const MS_PER_DAY = 1000 * 60 * 60 * 24
@@ -124,7 +130,7 @@ export const ApplicationCard = ({
           </Box>
           <Box display="flex" justifyContent="center">
             <Text variant="small">
-              {format(new Date(modified), formattedDate)}
+              {format(new Date(modified), dateTimeFormat)}
               {daysRemaining !== undefined && daysRemaining > 0 && (
                 <>
                   {' · '}
@@ -148,6 +154,7 @@ export const ApplicationCard = ({
           <ApplicationCardTag
             actionCard={actionCard}
             defaultData={defaultData}
+            expired={expired}
           />
           {actionCard && actionCard.deleteButton && (
             <ApplicationCardDelete
@@ -191,7 +198,7 @@ export const ApplicationCard = ({
         <ApplicationCardProgress
           application={application}
           defaultData={defaultData}
-          shouldShowCardButtons={shouldShowCardButtons}
+          shouldShowCardButtons={showCardButtons}
           onOpenApplication={openApplication}
         />
       ) : showHistory ? (
@@ -200,7 +207,7 @@ export const ApplicationCard = ({
         <ApplicationCardProgress
           application={application}
           defaultData={defaultData}
-          shouldShowCardButtons={shouldShowCardButtons}
+          shouldShowCardButtons={showCardButtons}
           onOpenApplication={openApplication}
           forceDefault
         />

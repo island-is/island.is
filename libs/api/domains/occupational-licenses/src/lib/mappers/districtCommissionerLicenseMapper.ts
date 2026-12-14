@@ -9,7 +9,7 @@ import {
   DistrictCommissionersLicenseDto,
   DistrictCommissionersLicenseInfoDto,
   DistrictCommissionersLicenseStatus,
-} from '@island.is/clients/district-commissioners-licenses'
+} from '@island.is/clients/district-commissioners'
 import { isDefined } from '@island.is/shared/utils'
 
 export const mapDistrictCommissionersLicensesResponse = (

@@ -2,7 +2,7 @@ import { Browser, BrowserContext, expect, Page } from '@playwright/test'
 import { existsSync, mkdirSync } from 'fs'
 import { join } from 'path'
 import { cognitoLogin, idsLogin } from './login'
-import { JUDICIAL_SYSTEM_HOME_URL, urls } from '../modules/urls'
+import { urls } from '../modules/urls'
 import { debug } from '../helpers/utils'
 
 export const sessionsPath = join(__dirname, 'tmp-sessions')
@@ -169,35 +169,5 @@ export const session = async ({
   await validationPage.context().storageState({ path: storagePath })
   await validationPage.close()
 
-  return context
-}
-
-/**
- * Creates a browser context with a session for the judicial system.
- * Ensures Cognito authentication if needed.
- *
- * @param params - Session parameters.
- * @param params.browser - Browser instance.
- * @param params.homeUrl - Home URL to navigate to, defaults to JUDICIAL_SYSTEM_HOME_URL.
- * @returns - Browser context.
- */
-export const judicialSystemSession = async ({
-  browser,
-  homeUrl,
-}: {
-  browser: Browser
-  homeUrl?: string
-}) => {
-  const context = await browser.newContext()
-  const page = await context.newPage()
-  const authUrlPrefix = urls.authUrl
-
-  await ensureCognitoSessionIfNeeded(
-    page,
-    homeUrl ?? JUDICIAL_SYSTEM_HOME_URL,
-    authUrlPrefix,
-  )
-
-  await page.close()
   return context
 }

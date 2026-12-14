@@ -108,7 +108,7 @@ export class CustomsCalculatorService {
       wltpWeightedEmission: input.wltpWeightedEmission ?? '',
       cardboardPackagingKg: '',
       referenceDate,
-      curbWeight: '',
+      curbWeight: input.curbWeight ?? '',
       customsCode: '',
       netNetWeightKg: '',
       plasticPackagingKg: '',

@@ -26,6 +26,7 @@ import {
   UpdateFormInput,
 } from '../../dto/form.input'
 import { FormResponse } from '../../models/form.model'
+import { FormStatusTotals } from '../../models/formStatusTotals.model'
 
 @Injectable()
 export class FormsService {
@@ -104,6 +105,10 @@ export class FormsService {
       auth,
     ).formsControllerGetJsonSample(input as FormsControllerFindOneRequest)
     return response as FormResponse
+  }
+
+  async getStatusTotals(auth: User): Promise<FormStatusTotals> {
+    return this.formsApiWithAuth(auth).formsControllerGetStatusTotals()
   }
 
   async getAllForms(auth: User, input: GetFormsInput): Promise<FormResponse> {

@@ -10,7 +10,10 @@ import {
   TRANSLATION_WORKSPACE_UI_FIELD_TYPES,
 } from '../../utils/buildPreviewFieldFromScreen'
 import type { PreviewFieldComponent } from '../../utils/previewFieldRegistry'
-import type { ScreenIntrospection } from '../../types/translationWorkspace'
+import type {
+  PreviewFormatMessage,
+  ScreenIntrospection,
+} from '../../types/translationWorkspace'
 import { CustomFieldPropsContext } from '../../utils/customFieldProps'
 import {
   buildMockCustomField,
@@ -23,6 +26,7 @@ export type CustomFieldPreviewProps = {
   previewFields?: Record<string, PreviewFieldComponent>
   errorMessage?: string
   isMultiFieldChild?: boolean
+  formatMessage: PreviewFormatMessage
 }
 
 export const shouldRenderCustomOrRegisteredField = (
@@ -49,6 +53,7 @@ export const CustomFieldPreview = ({
   previewFields,
   errorMessage,
   isMultiFieldChild,
+  formatMessage,
 }: CustomFieldPreviewProps) => {
   const layout = fieldPreviewLayoutProps(screen)
   const customFieldProps = useContext(CustomFieldPropsContext)
@@ -69,6 +74,7 @@ export const CustomFieldPreview = ({
             key={screen.id}
             resetKey={screen.id}
             componentName={componentName}
+            formatMessage={formatMessage}
           >
             <PreviewCtrl
               application={previewApplication}
@@ -101,6 +107,7 @@ export const CustomFieldPreview = ({
             key={screen.id}
             resetKey={screen.id}
             componentName={screen.component}
+            formatMessage={formatMessage}
           >
             <CustomComponent
               application={previewApplication}

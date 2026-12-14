@@ -1,8 +1,11 @@
 import { ApolloError } from '@apollo/client'
+import { TRANSLATION_WRITES_DISABLED_ERROR } from '@island.is/application/utils'
+import type { FormatMessage } from '@island.is/localization'
 import {
   findProblemInApolloError,
   ProblemType,
 } from '@island.is/shared/problem'
+import { m } from '../lib/messages'
 
 /** Toasts should not show multi-line stack traces or huge Sequelize messages. */
 export const TOAST_ERROR_MAX_LENGTH = 240
@@ -32,6 +35,16 @@ export const isTranslationAccessForbiddenError = (
 
   const networkError = error.networkError as { statusCode?: number } | null
   return networkError?.statusCode === 403
+}
+
+export const splitTranslationsForbiddenError = (
+  error: ApolloError | undefined,
+) => {
+  const forbidden = Boolean(error && isTranslationAccessForbiddenError(error))
+  return {
+    forbiddenError: forbidden ? error : undefined,
+    otherError: forbidden ? undefined : error,
+  }
 }
 
 const NAMESPACE_NOT_EXTRACTED_MARKER = 'has not been extracted to Contentful'
@@ -68,6 +81,10 @@ export const getTranslationLoadErrorDetail = (
   error: ApolloError | Error,
 ): string => {
   if (error instanceof ApolloError) {
+    const problemDetail = findProblemInApolloError(error)?.detail
+    if (problemDetail) {
+      return problemDetail
+    }
     const fromGraphQl = error.graphQLErrors
       .map((graphQlError) => graphQlError.message)
       .filter(Boolean)
@@ -78,10 +95,10 @@ export const getTranslationLoadErrorDetail = (
         : error.networkError
         ? String(error.networkError)
         : ''
-    return fromGraphQl || fromNetwork || error.message || 'Unknown error'
+    return fromGraphQl || fromNetwork || error.message
   }
 
-  return error.message || 'Unknown error'
+  return error.message
 }
 
 export const getTranslationSaveErrorDetail = (err: unknown): string => {
@@ -103,4 +120,17 @@ export const getTranslationSaveErrorDetail = (err: unknown): string => {
     raw = String(err)
   }
   return shortenForToast(raw)
+}
+
+export const getTranslationWriteErrorDetail = (
+  err: unknown,
+  formatMessage: FormatMessage,
+): string => {
+  if (err instanceof Error && isTranslationAccessForbiddenError(err)) {
+    return formatMessage(m.translationSaveAccessForbidden)
+  }
+  const detail = getTranslationSaveErrorDetail(err)
+  return detail.includes(TRANSLATION_WRITES_DISABLED_ERROR)
+    ? formatMessage(m.translationWritesDisabled)
+    : detail
 }

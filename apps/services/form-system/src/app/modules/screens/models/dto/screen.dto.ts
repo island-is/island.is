@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
 import { LanguageType } from '../../../../dataTypes/languageType.model'
 import { FieldDto } from '../../../fields/models/dto/field.dto'
 import {
+  IsArray,
   IsBoolean,
   IsNumber,
   IsOptional,
@@ -53,6 +54,12 @@ export class ScreenDto {
   @ApiProperty()
   @IsBoolean()
   shouldValidate!: boolean
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @ApiPropertyOptional({ type: [String] })
+  inputFieldIds?: string[]
 
   @ApiPropertyOptional({ type: ValidationErrorDto })
   @Type(() => ValidationErrorDto)

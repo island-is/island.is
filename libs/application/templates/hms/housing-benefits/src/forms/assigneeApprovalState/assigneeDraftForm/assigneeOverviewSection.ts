@@ -13,11 +13,11 @@ import {
   assigneeAddressMatchOverviewItems,
   assigneeIncomeDeclarationOverviewItems,
 } from '../../../utils/getOverviewItems'
-import { doesAssigneeAddressMatchRentalContract } from '../../../utils/rentalAgreementUtils'
+import { canAssigneeProceed } from '../../../utils/conditions'
 
 export const assigneeOverviewSection = buildSection({
   condition: (answers, externalData, user) =>
-    doesAssigneeAddressMatchRentalContract(answers, externalData, user),
+    canAssigneeProceed(answers, externalData, user),
   id: 'assigneeOverviewSection',
   title: m.assigneeDraftOverview.title,
   children: [

@@ -131,6 +131,13 @@ export const assigneeDraft = defineMessages({
       'Þegar lögheimilsskráning hefur verið uppfærð má halda áfram með umsóknina og sækja uppfærð gögn.',
     description: 'Assignee draft wrong home description 4',
   },
+  wrongHomeOptionDescription: {
+    id: 'hb.application:assigneeDraft.wrongHomeOptionDescription',
+    defaultMessage:
+      'Ef þú uppfyllir skilyrði fyrir undanþágu frá skilyrði um lögheimili á leigustað getur þú sótt um undanþágu í stað þess að breyta lögheimilisskráningu.',
+    description:
+      'Assignee wrong home: description above the refetch / exemption options',
+  },
   wrongHomeCheckboxLabel: {
     id: 'hb.application:assigneeDraft.wrongHomeCheckboxLabel',
     defaultMessage:

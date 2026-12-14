@@ -64,9 +64,11 @@ const baseProps = {
     { truncate: false },
     { truncate: false },
   ],
+  labels: ['Gjaldflokkur', 'Gjaldgrunnur', 'Eindagi', 'Skuldir'],
   colSpan: 5,
   expandedHeader,
   expandedRows,
+  mobile: false,
 }
 
 const renderRow = (props: Partial<typeof baseProps> = {}) =>

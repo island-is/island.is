@@ -121,7 +121,7 @@ const AppointmentsOverview = () => {
         />
       )
     }
-    if (appointments.length === 0) {
+    if (appointments.length === 0 && !query.hasNextPage) {
       return (
         <Problem
           type="no_data"
@@ -134,16 +134,18 @@ const AppointmentsOverview = () => {
     }
     return (
       <>
-        <Appointments
-          data={{
-            data: { data: appointments },
-            loading: query.loading,
-            error: query.error ? true : false,
-          }}
-          showLinkButton={false}
-          showHeader={false}
-          muted={muted}
-        />
+        {appointments.length > 0 && (
+          <Appointments
+            data={{
+              data: { data: appointments },
+              loading: query.loading,
+              error: query.error ? true : false,
+            }}
+            showLinkButton={false}
+            showHeader={false}
+            muted={muted}
+          />
+        )}
         {query.hasNextPage && (
           <Box display="flex" justifyContent="center" marginTop={3}>
             <Button

@@ -1,3 +1,6 @@
+import { inheritanceReportSchema } from './dataSchema'
+import { DebtTypes } from '../types'
+
 /**
  * Tests for the share validation logic in dataSchema.
  *
@@ -53,5 +56,106 @@ describe('asset share validation logic', () => {
     expect(validateShareBroken('0.74')).toBe(false) // parseInt('0.74') => 0
     expect(validateShareBroken('0.5')).toBe(false) // parseInt('0.5') => 0
     expect(validateShareBroken('50.5')).toBe(true) // parseInt('50.5') => 50 (works by accident)
+  })
+})
+
+describe('domestic and foreign debts validation', () => {
+  const debtsSchema = inheritanceReportSchema.shape.debts
+
+  const parseDebt = (debt: Record<string, string | boolean>) =>
+    debtsSchema.safeParse({
+      domesticAndForeignDebts: {
+        data: [
+          {
+            description: '',
+            nationalId: '',
+            assetNumber: '',
+            propertyValuation: '',
+            debtType: '',
+            ...debt,
+          },
+        ],
+      },
+    })
+
+  it('does not require a loan number for a debt to Tryggingastofnun', () => {
+    const result = parseDebt({
+      description: 'Skuld við Tryggingastofnun',
+      debtType: DebtTypes.InsuranceInstitute,
+      propertyValuation: '42602',
+    })
+
+    expect(result.success).toBe(true)
+  })
+
+  it('requires a loan number for other debt types', () => {
+    const result = parseDebt({
+      description: 'Lán',
+      debtType: DebtTypes.Loan,
+      propertyValuation: '1000000',
+    })
+
+    expect(result.success).toBe(false)
+    expect(
+      result.success
+        ? []
+        : result.error.issues.map((issue) => issue.path.join('.')),
+    ).toContain('domesticAndForeignDebts.data.0.assetNumber')
+  })
+
+  it('accepts an empty debt row', () => {
+    expect(parseDebt({}).success).toBe(true)
+  })
+
+  it('does not validate a disabled debt', () => {
+    const result = parseDebt({
+      description: '1234567891',
+      nationalId: '123',
+      debtType: DebtTypes.CreditCard,
+      propertyValuation: '695333',
+      enabled: false,
+    })
+
+    expect(result.success).toBe(true)
+  })
+
+  it('accepts a prefilled debt without a national id', () => {
+    const result = debtsSchema.safeParse({
+      domesticAndForeignDebts: {
+        data: [
+          {
+            description: 'Opinber gjöld',
+            assetNumber: '',
+            propertyValuation: '1232454',
+            debtType: DebtTypes.PublicCharges,
+            enabled: false,
+          },
+        ],
+      },
+    })
+
+    expect(result.success).toBe(true)
+  })
+
+  it('validates an enabled debt', () => {
+    const result = parseDebt({
+      description: '1234567891',
+      nationalId: '123',
+      debtType: DebtTypes.CreditCard,
+      propertyValuation: '695333',
+      enabled: true,
+    })
+
+    expect(result.success).toBe(false)
+    expect(
+      result.success
+        ? []
+        : result.error.issues.map((issue) => issue.path.join('.')),
+    ).toEqual(
+      expect.arrayContaining([
+        'domesticAndForeignDebts.data.0.nationalId',
+        'domesticAndForeignDebts.data.0.assetNumber',
+      ]),
+    )
   })
 })

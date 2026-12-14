@@ -27,6 +27,11 @@ export const m = defineMessages({
     id: 'sp.social-insurance-maintenance:payment-plan',
     defaultMessage: 'Greiðsluáætlun',
   },
+  paymentPlanInProgress: {
+    id: 'sp.social-insurance-maintenance:payment-plan-in-progress',
+    defaultMessage:
+      'Greiðsluáætlun 2027 er í vinnslu og verður aðgengileg undir lok desember.',
+  },
   incomePlan: {
     id: 'sp.social-insurance-maintenance:income-plan',
     defaultMessage: 'Tekjuáætlun',

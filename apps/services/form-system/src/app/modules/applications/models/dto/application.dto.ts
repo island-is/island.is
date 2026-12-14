@@ -87,9 +87,6 @@ export class ApplicationDto {
   zendeskInternal?: boolean
 
   @ApiPropertyOptional()
-  useValidate?: boolean
-
-  @ApiPropertyOptional()
   submissionServiceUrl?: string
 
   @ApiPropertyOptional()

@@ -18,11 +18,13 @@ import { theme } from '@island.is/island-ui/theme'
 
 import { isDefined } from '@island.is/shared/utils'
 import { MAIN_NAVIGATION } from '../../lib/masterNavigation'
+import { trimTrailingSlash } from '../../utils/trimTrailingSlash'
 import * as styles from './ContentBreadcrumbs.css'
 interface ContentBreadcrumb {
   name: string | MessageDescriptor
   path?: string
   hidden?: boolean
+  hideParent?: boolean
 }
 
 /**
@@ -84,6 +86,7 @@ const ContentBreadcrumbs: FC<React.PropsWithChildren<unknown>> = () => {
       currentBreadcrumbs.push({
         name: parseNavItemName(navItem, activeAncestor),
         hidden: navItem.breadcrumbHide ?? false,
+        hideParent: navItem.breadcrumbHideParent ?? false,
         path: activeAncestor ? activeAncestor.pathname : navItem.path,
       })
 
@@ -107,28 +110,50 @@ const ContentBreadcrumbs: FC<React.PropsWithChildren<unknown>> = () => {
   findBreadcrumbsPath(navigation, [])
   const isMobile = width < theme.breakpoints.md
   if (items.length < 2) return null
+
+  // Never link to the page the user is on — the heading already names it.
+  // Compared by path since a parent and its default child can share one.
+  const currentPath = trimTrailingSlash(location.pathname)
+  // A landing page can also drop its parent, which only leads back here
+  const parentIndex = items[items.length - 1].hideParent ? items.length - 2 : -1
+  const filtered = items.filter(
+    (item, index) =>
+      index === 0 ||
+      (index !== parentIndex &&
+        (!item.path || trimTrailingSlash(item.path) !== currentPath)),
+  )
+
+  const isShown = (item: ContentBreadcrumb) =>
+    isDefined(item.path) && !item.hidden
+  const topLevel = items.slice(1).find(isShown)
+  // Desktop hides the root, so show the top-level parent rather than nothing
+  const crumbs =
+    !isMobile && !filtered.some(isShown) && topLevel
+      ? [items[0], topLevel]
+      : filtered
+
   return (
     <Box
       display="flex"
       flexDirection="row"
       justifyContent="spaceBetween"
       alignItems="center"
-      paddingBottom={[2, 3]}
-      paddingTop={[4, 4, 0]}
+      paddingBottom={[0, 0, 3]}
+      paddingTop={[3, 3, 0]}
     >
       <Box className={styles.breadcrumbs} paddingTop={0} position="relative">
         <Breadcrumbs color="blue400" separatorColor="blue400">
-          {items.map((item, index) =>
-            isDefined(item.path) && !item.hidden ? (
-              isMobile && index === 0 ? (
-                <GoBack noUnderline={true} display="inline" key="goback" />
-              ) : (
-                <Link className={styles.link} key={index} to={item.path}>
-                  {index === 0
-                    ? formatMessage(m.overview)
-                    : formatMessage(item.name)}
-                </Link>
-              )
+          {crumbs.map((item, index) =>
+            // The root is breadcrumbHide'd for desktop, but mobile always
+            // leads with a back link to the overview
+            isMobile && index === 0 ? (
+              <GoBack noUnderline={true} display="inline" key="goback" />
+            ) : isDefined(item.path) && !item.hidden ? (
+              <Link className={styles.link} key={index} to={item.path}>
+                {index === 0
+                  ? formatMessage(m.overview)
+                  : formatMessage(item.name)}
+              </Link>
             ) : null,
           )}
         </Breadcrumbs>

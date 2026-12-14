@@ -15,6 +15,7 @@ export const completedForm = buildForm({
       alertTitle: applicationMessages.completedFormAlertTitle,
       alertMessage: '',
       accordion: false,
+      bottomButtonLink: '/minarsidur/framfaersla/atvinnuleysisbaetur/tekjur',
     }),
   ],
 })

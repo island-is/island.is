@@ -104,12 +104,6 @@ describe('TranslationAccessService', () => {
     ).toThrow(ForbiddenException)
   })
 
-  it('throws for institution user asserting global translation access', () => {
-    expect(() => service.assertGlobalTranslationAccess(hmsUser)).toThrow(
-      ForbiddenException,
-    )
-  })
-
   it('filters type IDs for institution users', () => {
     const filtered = service.filterTypeIds(hmsUser, [
       ApplicationTypes.RENTAL_AGREEMENT,

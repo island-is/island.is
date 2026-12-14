@@ -4,13 +4,23 @@ import { Features } from '@island.is/react/feature-flags'
 import { UniversityCareersStudyType } from '@island.is/api/schema'
 import { PortalModule } from '@island.is/portals/core'
 import { EducationPaths } from './lib/paths'
+import { m } from '@island.is/portals/my-pages/core'
 import { primarySchoolKeyInfoMessages as kim } from './lib/messages'
 import { Navigate } from 'react-router-dom'
+import { EducationRootRedirect } from './screens/EducationOverview/EducationRootRedirect'
 import { primarySchoolStudentLoader } from './screens/PrimarySchool/PrimarySchoolStudent/PrimarySchoolStudent.loader'
 import {
   primarySchoolGateLoader,
   educationAssessmentGateLoader,
 } from './screens/PrimarySchool/PrimarySchool/PrimarySchoolGate.loader'
+
+const EducationOverview = lazy(() =>
+  import('./screens/EducationOverview/EducationOverview'),
+)
+
+const EducationOverviewContactEdit = lazy(() =>
+  import('./screens/EducationOverview/ContactEdit'),
+)
 
 const EducationCareer = lazy(() =>
   import('../../education-career/src/screens/EducationCareer/EducationCareer'),
@@ -103,6 +113,7 @@ const PRIMARY_SCHOOL_FLAG = 'PrimarySchool'
 // stay unreachable while the rest of the primary-school page is live.
 const KEY_INFO_FLAG = Features.isServicePortalPrimarySchoolKeyInfoEnabled
 const MICRO_CREDENTIALS_FLAG = 'UniversityMicroCredentials'
+const OVERVIEW_FLAG = Features.isServicePortalEducationOverviewPageEnabled
 
 export const educationModule: PortalModule = {
   name: 'Menntun',
@@ -113,7 +124,29 @@ export const educationModule: PortalModule = {
       path: EducationPaths.EducationRoot,
       enabled: userInfo.scopes.includes(ApiScope.education),
       requiredScopes: [ApiScope.education],
-      element: <Navigate to={EducationPaths.EducationPrimarySchool} replace />,
+      element: <EducationRootRedirect isActor={!!userInfo.profile.actor} />,
+    },
+
+    {
+      name: m.myEducation,
+      path: EducationPaths.EducationOverview,
+      key: OVERVIEW_FLAG,
+      enabled:
+        userInfo.scopes.includes(ApiScope.education) && !userInfo.profile.actor,
+      requiredScopes: [ApiScope.education],
+      notAvailableForActors: true,
+      navHide: !!userInfo.profile.actor,
+      element: <EducationOverview />,
+    },
+    {
+      name: m.educationContactEdit,
+      path: EducationPaths.EducationOverviewContactEdit,
+      key: OVERVIEW_FLAG,
+      enabled:
+        userInfo.scopes.includes(ApiScope.education) && !userInfo.profile.actor,
+      requiredScopes: [ApiScope.education],
+      notAvailableForActors: true,
+      element: <EducationOverviewContactEdit />,
     },
 
     // Grunnskóli - Primary school

@@ -175,23 +175,30 @@ export class DirectorateOfEqualityService {
     return mapImprovementPlan(outliers)
   }
 
-  async getCompany(user: User): Promise<Company> {
+  async getCompany(user: User): Promise<Company | null> {
     this.assertCompany(user)
-    const company = await this.directorateOfEqualityClientService.getCompany(
-      user,
-    )
+    const company = await this.directorateOfEqualityClientService
+      .getCompany(user)
+      .catch(handle404)
+    if (!company) {
+      return null
+    }
     const partnerClient = company.isServiceProvider
       ? await this.directorateOfEqualityClientService.getPartnerClient(user)
       : undefined
     return mapCompany(company, partnerClient?.createdAt ?? undefined)
   }
 
-  async getApiKeys(user: User): Promise<ApiKeys> {
+  async getApiKeys(user: User): Promise<ApiKeys | null> {
     this.assertCompany(user)
-    const [{ apiKeys }, company] = await Promise.all([
-      this.directorateOfEqualityClientService.getApiKeys(user),
-      this.directorateOfEqualityClientService.getCompany(user),
+    const [companyKeys, company] = await Promise.all([
+      this.directorateOfEqualityClientService.getApiKeys(user).catch(handle404),
+      this.directorateOfEqualityClientService.getCompany(user).catch(handle404),
     ])
+    if (!companyKeys || !company) {
+      return null
+    }
+    const { apiKeys } = companyKeys
     const providerKeys = company.isServiceProvider
       ? (
           await this.directorateOfEqualityClientService.getPartnerClientKeys(
@@ -249,22 +256,38 @@ export class DirectorateOfEqualityService {
     return { success: true }
   }
 
-  async getServiceProviders(user: User): Promise<ServiceProviders> {
+  async getServiceProviders(user: User): Promise<ServiceProviders | null> {
     this.assertCompany(user)
-    const { delegations } =
-      await this.directorateOfEqualityClientService.getPartnerDelegations(user)
-    return { items: delegations.map(mapServiceProvider) }
+    const response = await this.directorateOfEqualityClientService
+      .getPartnerDelegations(user)
+      .catch(handle404)
+    if (!response) {
+      return null
+    }
+    return { items: response.delegations.map(mapServiceProvider) }
   }
 
   async getAvailableServiceProviders(
     user: User,
-  ): Promise<AvailableServiceProviders> {
+  ): Promise<AvailableServiceProviders | null> {
     this.assertCompany(user)
-    const [{ providers }, { delegations }] = await Promise.all([
-      this.directorateOfEqualityClientService.getPartnerProviders(user),
-      this.directorateOfEqualityClientService.getPartnerDelegations(user),
+    const [providersResponse, delegationsResponse] = await Promise.all([
+      this.directorateOfEqualityClientService
+        .getPartnerProviders(user)
+        .catch(handle404),
+      this.directorateOfEqualityClientService
+        .getPartnerDelegations(user)
+        .catch(handle404),
     ])
-    return { items: mapAvailableServiceProviders(providers, delegations) }
+    if (!providersResponse || !delegationsResponse) {
+      return null
+    }
+    return {
+      items: mapAvailableServiceProviders(
+        providersResponse.providers,
+        delegationsResponse.delegations,
+      ),
+    }
   }
 
   async grantServiceProvider(

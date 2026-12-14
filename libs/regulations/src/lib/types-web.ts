@@ -28,6 +28,12 @@ export type RegulationSearchResults = {
   totalItems: number
   /** ReguationListItems for this page */
   data: Array<RegulationListItem>
+  /**
+   * `true` when the regulations API could not query its search index. The
+   * rest of the response is then an empty result, not a real "no hits".
+   * Absent on a successful search.
+   */
+  searchUnavailable?: true
 }
 
 // ---------------------------------------------------------------------------

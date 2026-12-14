@@ -32,7 +32,8 @@ export const rentalPeriodSection = buildSection({
           required: true,
           clearOnChange: ['rentalPeriod.endDate'],
           minDate: EARLIEST_RENTAL_PERIOD_START_DATE,
-          maxDate: () => getLatestRentalPeriodStartDate(),
+          maxDate: ({ externalData }) =>
+            getLatestRentalPeriodStartDate(externalData),
         }),
         buildDateField({
           id: 'rentalPeriod.endDate',

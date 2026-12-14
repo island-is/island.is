@@ -25,6 +25,7 @@ import {
   lifetimeSettingsStep,
   urlSettingsStep,
   deadlineSettingsStep,
+  partiesStep,
 } from '../../lib/utils/customSections'
 import { baseSettingsStep } from '../../lib/utils/getBaseSettingsSection'
 import { ItemType } from '../../lib/utils/interfaces'
@@ -263,7 +264,9 @@ export const Navbar = () => {
 
   const focusComponent = (type: ItemType, id: UniqueIdentifier) => {
     const data =
-      type === 'Section'
+      id === partiesStep.id
+        ? partiesStep
+        : type === 'Section'
         ? sections?.find(
             (item: Maybe<FormSystemSection> | undefined) => item?.id === id,
           )
@@ -430,7 +433,7 @@ export const Navbar = () => {
               activeItem.data?.id === section.id ||
               isPendingDropTarget(section.id)
             }
-            index={index + 1}
+            index={index + 2}
             focusComponent={focusComponent}
           />
 
@@ -495,6 +498,14 @@ export const Navbar = () => {
       {renderToggleAllButton()}
 
       <Box className={cn(styles.navbarContainer)}>
+        <NavComponent
+          type="Section"
+          data={partiesStep}
+          index={1}
+          pinned
+          active={activeItem.data?.id === partiesStep.id}
+          focusComponent={focusComponent}
+        />
         <DndContext
           sensors={isReadOnly ? [] : sensors}
           onDragStart={isReadOnly ? undefined : onDragStart}

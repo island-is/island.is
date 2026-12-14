@@ -142,7 +142,7 @@ describe('debtsSection', () => {
     expect(header).toContainEqual({
       label: messages.table.invoiceHeader,
       link: true,
-      width: 100,
+      width: 110,
     })
 
     const application = {

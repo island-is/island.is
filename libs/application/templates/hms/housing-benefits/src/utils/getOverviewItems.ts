@@ -28,6 +28,8 @@ import {
   getSelectedLandlordForPayment,
 } from './rentalAgreementUtils'
 import { isExemptionRequested } from './utils'
+import { getAssigneeSubmittableExemptionReason } from './conditions'
+import { getExemptionReasonLabel } from './exemptionOptions'
 
 const formatBankAccount = (
   bankAccount:
@@ -162,21 +164,11 @@ export const exemptionSectionOverviewItems = (
     ]
   }
 
-  const reasonLabels: Record<
-    string,
-    typeof m.draftMessages.exemptionSection['checkboxLabelStudies']
-  > = {
-    studies: m.draftMessages.exemptionSection.checkboxLabelStudies,
-    health: m.draftMessages.exemptionSection.checkboxLabelHealth,
-    housing: m.draftMessages.exemptionSection.checkboxLabelHousing,
-    work: m.draftMessages.exemptionSection.checkboxLabelWork,
-  }
-
   const items: Array<KeyValueItem> = [
     {
       width: 'full',
       keyText: m.draftMessages.overviewSection.exemptionReason,
-      valueText: reasonLabels[exemptionReason] ?? exemptionReason,
+      valueText: getExemptionReasonLabel(exemptionReason),
     },
   ]
 
@@ -1130,6 +1122,27 @@ export const assigneeAddressMatchOverviewItems = (
     externalData,
     userNationalId,
   )
+
+  // Same rule as the submit mapper: an exemption only counts while the address mismatches.
+  const reason = getAssigneeSubmittableExemptionReason(
+    answers,
+    externalData,
+    userNationalId,
+  )
+  if (reason) {
+    return [
+      {
+        width: 'full',
+        keyText: m.assigneeDraftOverview.addressMatchStatus,
+        valueText: m.assigneeDraftOverview.no,
+      },
+      {
+        width: 'full',
+        keyText: m.draftMessages.overviewSection.exemptionReason,
+        valueText: getExemptionReasonLabel(reason),
+      },
+    ]
+  }
 
   return [
     {

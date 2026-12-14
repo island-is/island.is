@@ -16,7 +16,7 @@ import type {
   GoogleTranslateItem,
   PersistedByKey,
 } from '../utils/translationWorkspaceEditing'
-import { getTranslationSaveErrorDetail } from '../utils/translationWorkspaceErrors'
+import { getTranslationWriteErrorDetail } from '../utils/translationWorkspaceErrors'
 import { useTranslationPublishActor } from './useTranslationPublishActor'
 
 type UseTranslationWorkspacePersistenceArgs = {
@@ -24,6 +24,7 @@ type UseTranslationWorkspacePersistenceArgs = {
   editedValues: EditedTranslations
   persistedByKey: PersistedByKey
   hasUnsavedChanges: boolean
+  translationsLoadFailed: boolean
   clearEditedValues: () => void
   clearSavedEditedValues: (
     saved: Array<{
@@ -43,6 +44,7 @@ export const useTranslationWorkspacePersistence = ({
   editedValues,
   persistedByKey,
   hasUnsavedChanges,
+  translationsLoadFailed,
   clearEditedValues,
   clearSavedEditedValues,
   refetchTranslations,
@@ -106,16 +108,16 @@ export const useTranslationWorkspacePersistence = ({
               onValueChange,
             )
             if (result.failedBatches > 0 || result.skippedOversized > 0) {
-              toast.error('Translation failed')
+              toast.error(formatMessage(m.translationGoogleTranslateFailed))
             }
           } catch (err) {
             console.error('Google Translate failed', err)
-            toast.error('Translation failed')
+            toast.error(formatMessage(m.translationGoogleTranslateFailed))
           }
         },
       )
     },
-    [withTranslatingIds, translateTexts, onValueChange],
+    [withTranslatingIds, translateTexts, onValueChange, formatMessage],
   )
 
   const handleGoogleTranslate = useCallback(
@@ -133,6 +135,15 @@ export const useTranslationWorkspacePersistence = ({
 
     if (translationsToSave.length === 0) return true
 
+    if (translationsLoadFailed) {
+      toast.error(
+        formatMessage(m.translationSaveFailed, {
+          detail: formatMessage(m.translationSaveBlockedLoadFailed),
+        }),
+      )
+      return false
+    }
+
     setSaving(true)
     try {
       const { data: mutationData } = await bulkUpdate({
@@ -143,7 +154,9 @@ export const useTranslationWorkspacePersistence = ({
         mutationData?.bulkUpdateApplicationTranslations &&
         mutationData.bulkUpdateApplicationTranslations.length > 0
       ) {
-        await refetchTranslations()
+        await refetchTranslations().catch((err) =>
+          console.error('refetch after save failed', err),
+        )
         clearSavedEditedValues(translationsToSave)
         toast.success(formatMessage(m.translationSave))
         return true
@@ -151,12 +164,12 @@ export const useTranslationWorkspacePersistence = ({
 
       toast.error(
         formatMessage(m.translationSaveFailed, {
-          detail: 'Engin gögn komu til baka frá vefþjónustu.',
+          detail: formatMessage(m.translationSaveNoData),
         }),
       )
       return false
     } catch (err) {
-      const detail = getTranslationSaveErrorDetail(err)
+      const detail = getTranslationWriteErrorDetail(err, formatMessage)
       console.error('bulkUpdateApplicationTranslations failed', err)
       toast.error(formatMessage(m.translationSaveFailed, { detail }))
       return false
@@ -167,6 +180,7 @@ export const useTranslationWorkspacePersistence = ({
     editedValues,
     persistedByKey,
     namespace,
+    translationsLoadFailed,
     formatMessage,
     bulkUpdate,
     refetchTranslations,
@@ -217,7 +231,7 @@ export const useTranslationWorkspacePersistence = ({
       await refetchTranslations()
       toast.success(formatMessage(m.translationPublishSuccess))
     } catch (err) {
-      const detail = err instanceof Error ? err.message : 'Unknown error'
+      const detail = getTranslationWriteErrorDetail(err, formatMessage)
       console.error('publishApplicationTranslations failed', err)
       toast.error(formatMessage(m.translationPublishFailed, { detail }))
     } finally {

@@ -20,8 +20,9 @@ export const OverviewDebts: FC<React.PropsWithChildren<FieldBaseProps>> = ({
 }) => {
   const { formatMessage } = useLocale()
   const { answers } = application
-  const debtsData = (answers.debts as unknown as ApplicationDebts)
-    ?.domesticAndForeignDebts.data
+  const debtsData = (
+    answers.debts as unknown as ApplicationDebts
+  )?.domesticAndForeignDebts.data?.filter((debt) => debt.enabled !== false)
 
   return (
     <Box marginTop={2}>
@@ -141,7 +142,9 @@ const Debt = ({
             value={formatNationalId(nationalId)}
           />
         )}
-        <Row title={formatMessage(m.debtsLoanIdentity)} value={assetNumber} />
+        {assetNumber && (
+          <Row title={formatMessage(m.debtsLoanIdentity)} value={assetNumber} />
+        )}
       </Box>
     </Box>
   )

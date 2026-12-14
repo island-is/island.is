@@ -7,6 +7,12 @@ interface OfflineState {
   isConnected: boolean | null
   bannerVisible: boolean
   bannerHasBeenShown: boolean
+  /**
+   * The app was opened without a connection, with biometrics on the phone
+   * only: it has no tokens, shows saved data and sends no requests, until it
+   * connects with biometrics against IAS.
+   */
+  isOfflineSession: boolean
 }
 
 interface OfflineActions {
@@ -26,6 +32,7 @@ export const offlineStore = create<OfflineStore>((set) => ({
   isConnected: false,
   bannerVisible: false,
   bannerHasBeenShown: false,
+  isOfflineSession: false,
 
   actions: {
     setIsConnected: (isConnected) =>
@@ -47,7 +54,9 @@ export const offlineStore = create<OfflineStore>((set) => ({
       set((state) => ({
         pastIsConnected: true,
         isConnected: true,
-        bannerVisible: false,
+        // Opened without a connection, a banner that's up stays: it offers
+        // to connect once the connection gets through.
+        bannerVisible: state.isOfflineSession && state.bannerVisible,
         bannerHasBeenShown: false,
       })),
   },

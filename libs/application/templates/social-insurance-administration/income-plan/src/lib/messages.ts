@@ -35,6 +35,34 @@ export const incomePlanFormMessage: MessageDir = {
       description:
         'The reason for this is the following:\n* You do not have any active applications at the Social Insurance Administration.\n\nIf you do not think that apply to you, please contact [tr@tr.is](mailto:tr @tr.is)',
     },
+    isNotEligibleNotReceivingPaymentsDescription: {
+      id: 'ip.application:is.not.eligible.not.receiving.payments.description#markdown',
+      defaultMessage:
+        'Ástæðan fyrir því er eftirfarandi:\n* Þú ert ekki með virkar greiðslur hjá Tryggingastofnun.\n\nEf þú telur það ekki eiga við um þig, vinsamlegast hafið samband við [tr@tr.is](mailto:tr@tr.is)',
+      description:
+        'The reason for this is the following:\n* You are not receiving payments from the Social Insurance Administration.\n\nIf you do not think that apply to you, please contact [tr@tr.is](mailto:tr@tr.is)',
+    },
+    isNotEligibleApplicantTooYoungDescription: {
+      id: 'ip.application:is.not.eligible.applicant.too.young.description#markdown',
+      defaultMessage:
+        'Ástæðan fyrir því er eftirfarandi:\n* Þú hefur ekki náð þeim aldri sem þarf til að skrá tekjuáætlun hjá Tryggingastofnun.\n\nEf þú telur það ekki eiga við um þig, vinsamlegast hafið samband við [tr@tr.is](mailto:tr@tr.is)',
+      description:
+        'The reason for this is the following:\n* You have not reached the age required to register an income plan with the Social Insurance Administration.\n\nIf you do not think that apply to you, please contact [tr@tr.is](mailto:tr@tr.is)',
+    },
+    isNotEligibleUnprocessedIncomePlanExistsDescription: {
+      id: 'ip.application:is.not.eligible.unprocessed.income.plan.exists.description#markdown',
+      defaultMessage:
+        'Ástæðan fyrir því er eftirfarandi:\n* Þú ert með tekjuáætlun sem bíður vinnslu hjá Tryggingastofnun.\n\nEf þú telur það ekki eiga við um þig, vinsamlegast hafið samband við [tr@tr.is](mailto:tr@tr.is)',
+      description:
+        'The reason for this is the following:\n* You have an income plan awaiting processing at the Social Insurance Administration.\n\nIf you do not think that apply to you, please contact [tr@tr.is](mailto:tr@tr.is)',
+    },
+    isNotEligibleUnknownReasonDescription: {
+      id: 'ip.application:is.not.eligible.unknown.reason.description#markdown',
+      defaultMessage:
+        'Ekki er opið fyrir skráningu á tekjuáætlun hjá þér eins og er.\n\nEf þú telur það ekki eiga við um þig, vinsamlegast hafið samband við [tr@tr.is](mailto:tr@tr.is)',
+      description:
+        'Registration for an income plan is not open for you at the moment.\n\nIf you do not think that apply to you, please contact [tr@tr.is](mailto:tr@tr.is)',
+    },
     isNotEligibleClosedDescription: {
       id: 'ip.application:is.not.eligible.closed.description#markdown',
       defaultMessage:

@@ -8,31 +8,73 @@ import {
   FieldTypesEnum,
   SectionTypes,
 } from '@island.is/form-system/enums'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { ControlContext } from '../../../../context/ControlContext'
+import { NavbarSelectStatus } from '../../../../lib/utils/interfaces'
 import { PreviewStepOrGroup } from './PreviewStepOrGroup'
 
 jest.mock('./PreviewStepOrGroup.css', () => ({}))
+jest.mock('./components/PreviewViewport', () => ({
+  PreviewViewport: ({
+    children,
+    mobile,
+  }: {
+    children: ReactNode
+    mobile: boolean
+  }) => (
+    <div data-testid="preview-viewport" data-mobile={mobile}>
+      {children}
+    </div>
+  ),
+}))
 jest.mock('@apollo/client/react', () => ({ useQuery: () => ({}) }))
-jest.mock('@island.is/localization', () => ({
-  LocaleContext: jest.requireActual('react').createContext({
+jest.mock('@island.is/localization', () => {
+  const { createContext, useContext } =
+    jest.requireActual<typeof import('react')>('react')
+  const LocaleContext = createContext({
     loadedNamespaces: [],
     lang: 'is',
     messages: {},
-  }),
-  useLocale: () => ({
-    lang: 'is',
-    formatMessage: (message: { defaultMessage: string }) =>
-      message.defaultMessage,
     changeLanguage: jest.fn(),
-  }),
-}))
+  })
+  return {
+    LocaleContext,
+    useLocale: () => ({
+      ...useContext(LocaleContext),
+      formatMessage: (message?: { defaultMessage: string }) =>
+        message?.defaultMessage,
+    }),
+  }
+})
 jest.mock('react-intl', () => ({
   ...jest.requireActual('react-intl'),
   IntlProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
 }))
 jest.mock('@island.is/form-system/ui', () => ({
+  getPreviewPopulatedField: jest.requireActual(
+    '../../../../../../../form-system/ui-components/src/lib/previewMockData',
+  ).getPreviewPopulatedField,
+  getPreviewPopulationOptions: jest.requireActual(
+    '../../../../../../../form-system/ui-components/src/lib/previewMockData',
+  ).getPreviewPopulationOptions,
+  populatedItemField: jest.requireActual(
+    '../../../../../../../form-system/ui-components/src/lib/populatedItemField',
+  ).populatedItemField,
+  FieldInformation: () => null,
+  NumberInput: jest.requireActual(
+    '../../../../../../../form-system/ui-components/src/components/FieldComponents/NumberInput/NumberInput',
+  ).NumberInput,
+  applyDependencyVisibility: jest.requireActual(
+    '../../../../../../../form-system/ui-components/src/lib/applyDependencyVisibility',
+  ).applyDependencyVisibility,
   SectionTypes: jest.requireActual('@island.is/form-system/enums').SectionTypes,
   FormStepper: ({ sections }: { sections: FormSystemSection[] }) => (
     <div data-testid="applicant-steps">
@@ -53,6 +95,7 @@ jest.mock('@island.is/form-system/ui', () => ({
     continue: { defaultMessage: 'Continue' },
     back: { defaultMessage: 'Back' },
     preview: { defaultMessage: 'Preview' },
+    mobilePreview: { defaultMessage: 'Farsímasýn' },
     previewApplicationBanner: {
       defaultMessage: 'Þetta er forskoðun. Engin tenging er við vefþjónustur.',
     },
@@ -86,7 +129,26 @@ jest.mock('@island.is/island-ui/core', () => {
     GridRow: Container,
     Text: Container,
     Stack: Container,
-    Header: () => <header data-testid="preview-header" />,
+    Header: ({ headerItems }: { headerItems: ReactNode }) => (
+      <header data-testid="preview-header">{headerItems}</header>
+    ),
+    Hidden: Container,
+    Icon: () => null,
+    Input: ({
+      label,
+      type,
+      value,
+      onChange,
+      onBlur,
+    }: InputHTMLAttributes<HTMLInputElement> & { label: string }) => (
+      <input
+        aria-label={label}
+        type={type}
+        value={value}
+        onChange={onChange}
+        onBlur={onBlur}
+      />
+    ),
     RadioButton: ({
       label,
       ...props
@@ -111,8 +173,15 @@ jest.mock('@island.is/island-ui/core', () => {
       children,
       onClick,
       disabled,
+      'aria-pressed': pressed,
+      'aria-label': label,
     }: ButtonHTMLAttributes<HTMLButtonElement>) => (
-      <button onClick={onClick} disabled={disabled}>
+      <button
+        onClick={onClick}
+        disabled={disabled}
+        aria-pressed={pressed}
+        aria-label={label}
+      >
         {children}
       </button>
     ),
@@ -166,6 +235,13 @@ jest.mock('../Preview/Preview', () => {
       dispatch: (action: unknown) => void
     }) => {
       const { control } = useFormContext()
+      if (data.fieldType === 'NUMBERBOX') {
+        const { Preview } =
+          jest.requireActual<typeof import('../Preview/Preview')>(
+            '../Preview/Preview',
+          )
+        return <Preview data={data} dispatch={dispatch} screenOrSection />
+      }
       if (data.fieldType === 'CHECKBOX') {
         return (
           <input
@@ -253,6 +329,7 @@ const renderPreview = (
   enforceRestrictions: boolean,
   allowProceedOnValidationFail?: boolean,
   previewForm = form,
+  contextOverrides: Partial<React.ContextType<typeof ControlContext>> = {},
 ) =>
   render(
     <ControlContext.Provider
@@ -263,6 +340,7 @@ const renderPreview = (
             activeItem: { type: 'Screen', data: { id: 'last' } },
           },
           setSelectStatus: jest.fn(),
+          ...contextOverrides,
         } as unknown as React.ContextType<typeof ControlContext>
       }
     >
@@ -272,6 +350,112 @@ const renderPreview = (
       />
     </ControlContext.Provider>,
   )
+
+it('preserves mock population edits across screen navigation without editing the form', async () => {
+  const previewForm: FormSystemForm = {
+    ...form,
+    fields: [
+      {
+        id: 'populated',
+        screenId: 'first',
+        fieldType: FieldTypesEnum.TEXTBOX,
+        fieldSettings: { shouldPopulate: true },
+        values: [{ json: {} }],
+      },
+    ],
+  }
+  renderPreview(true, undefined, previewForm)
+  expect(screen.getByRole('textbox', { name: 'populated' })).toHaveProperty(
+    'value',
+    'Sýnigögn úr þjónustu (mock)',
+  )
+  fireEvent.change(screen.getByRole('textbox', { name: 'populated' }), {
+    target: { value: 'Edited mock answer' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  await waitFor(() => expect(screen.getByText('Last screen')).toBeTruthy())
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+  expect(screen.getByRole('textbox', { name: 'populated' })).toHaveProperty(
+    'value',
+    'Edited mock answer',
+  )
+  expect(previewForm.fields?.[0]?.values).toEqual([{ json: {} }])
+})
+
+it('keeps settings navigation unchanged when opening and closing an applicant preview', () => {
+  const setSelectStatus = jest.fn()
+  const { unmount } = renderPreview(false, undefined, form, {
+    inSettings: true,
+    setSelectStatus,
+    control: {
+      form,
+      activeItem: {
+        type: 'Section',
+        data: { id: 'applicants', sectionType: SectionTypes.PARTIES },
+      },
+    } as React.ContextType<typeof ControlContext>['control'],
+  })
+
+  expect(screen.getByTestId('preview-header')).toBeTruthy()
+  expect(setSelectStatus).not.toHaveBeenCalled()
+
+  unmount()
+  expect(setSelectStatus).not.toHaveBeenCalled()
+})
+
+it('retains the selection-navigation lifecycle for previews outside settings', () => {
+  const setSelectStatus = jest.fn()
+  const { unmount } = renderPreview(false, undefined, form, {
+    inSettings: false,
+    setSelectStatus,
+  })
+
+  expect(setSelectStatus).toHaveBeenCalledWith(
+    NavbarSelectStatus.ON_WITHOUT_SELECT,
+  )
+
+  unmount()
+  expect(setSelectStatus).toHaveBeenLastCalledWith(NavbarSelectStatus.OFF)
+})
+
+it('places the preview controls inside the form header', () => {
+  renderPreview(false)
+  const header = within(screen.getByTestId('preview-header'))
+
+  expect(header.getByRole('button', { name: 'Farsímasýn' })).toBeTruthy()
+  expect(header.getByRole('button', { name: /english/i })).toBeTruthy()
+  expect(header.getByRole('button', { name: 'Loka forskoðun' })).toBeTruthy()
+})
+
+it('toggles mobile view without resetting entered values or the current screen', async () => {
+  renderPreview(true)
+  fireEvent.change(screen.getByRole('textbox', { name: 'required' }), {
+    target: { value: 'Saved preview value' },
+  })
+
+  const toggle = screen.getByRole('button', { name: 'Farsímasýn' })
+  expect(toggle.getAttribute('aria-pressed')).toBe('false')
+  fireEvent.click(toggle)
+  expect(toggle.getAttribute('aria-pressed')).toBe('true')
+  expect(
+    screen.getByTestId('preview-viewport').getAttribute('data-mobile'),
+  ).toBe('true')
+  expect(screen.getByRole('textbox', { name: 'required' })).toHaveProperty(
+    'value',
+    'Saved preview value',
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  await waitFor(() => expect(screen.getByText('Last screen')).toBeTruthy())
+  fireEvent.click(toggle)
+  expect(toggle.getAttribute('aria-pressed')).toBe('false')
+  expect(screen.getByText('Last screen')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+  expect(screen.getByRole('textbox', { name: 'required' })).toHaveProperty(
+    'value',
+    'Saved preview value',
+  )
+})
 
 it.each([false, true])(
   'shows the warning below the header in restricted preview: %s',
@@ -360,6 +544,66 @@ it('keeps ordinary preview at the selected screen and does not block invalid fie
     expect(screen.getByText('Conditional screen')).toBeTruthy(),
   )
 })
+
+it('loads the decimal format when switching preview languages and preserves the answer', async () => {
+  const nativeNumberFormat = Intl.NumberFormat
+  const nativeToLocaleString = Number.prototype.toLocaleString
+  jest.requireActual('@formatjs/intl-numberformat/polyfill-force')
+  jest.requireActual('@formatjs/intl-numberformat/locale-data/is')
+  try {
+    expect(Intl.NumberFormat.supportedLocalesOf('en')).toEqual([])
+    await checkPreviewDecimalLocale()
+  } finally {
+    Intl.NumberFormat = nativeNumberFormat
+    Number.prototype.toLocaleString = nativeToLocaleString
+  }
+})
+
+const checkPreviewDecimalLocale = async () => {
+  renderPreview(false, undefined, {
+    ...form,
+    sections: [
+      { id: 'input', sectionType: SectionTypes.INPUT },
+      { id: 'summary', sectionType: SectionTypes.SUMMARY },
+    ],
+    screens: [{ id: 'last', sectionId: 'input' }],
+    fields: [
+      {
+        id: 'decimal',
+        screenId: 'last',
+        name: { is: 'Tala', en: 'Number' },
+        fieldType: FieldTypesEnum.NUMBERBOX,
+        fieldSettings: { isDecimal: true },
+        isRequired: false,
+        isPartOfMultiset: false,
+      },
+    ],
+  })
+
+  const input = screen.getByRole('textbox', { name: 'Tala' })
+  await act(async () => {
+    fireEvent.change(input, { target: { value: '1234.56789' } })
+    fireEvent.blur(input)
+  })
+  expect(input).toHaveProperty('value', '1234,56789')
+
+  fireEvent.click(screen.getByText('EN', { selector: 'button' }))
+  expect(await screen.findByRole('textbox', { name: 'Number' })).toHaveProperty(
+    'value',
+    '1234.56789',
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  await screen.findByRole('button', { name: 'Edit first screen' })
+  fireEvent.click(screen.getByText('IS', { selector: 'button' }))
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+  })
+  expect(screen.getByRole('textbox', { name: 'Tala' })).toHaveProperty(
+    'value',
+    '1234,56789',
+  )
+}
 
 it.each([false, true, undefined])(
   'preserves optional rule failures in summary with bypass=%s and clears them after correction',

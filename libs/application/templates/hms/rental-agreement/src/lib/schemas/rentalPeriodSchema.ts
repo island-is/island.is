@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { YesOrNoEnum } from '@island.is/application/core'
 import * as m from '../messages'
-import { isRentalPeriodStartDateTooFarAhead } from '../../utils/utils'
+import { isRentalPeriodStartDateBeyondCeiling } from '../../utils/utils'
 
 export const rentalPeriodSchema = z
   .object({
@@ -20,7 +20,7 @@ export const rentalPeriodSchema = z
     const end = endDate ? new Date(endDate) : ''
     const isDefiniteChecked = isDefinite?.includes(YesOrNoEnum.YES)
 
-    if (isRentalPeriodStartDateTooFarAhead(startDate)) {
+    if (isRentalPeriodStartDateBeyondCeiling(startDate)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['startDate'],

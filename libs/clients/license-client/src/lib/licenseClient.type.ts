@@ -4,7 +4,7 @@ import { VinnuvelaDto } from '@island.is/clients/adr-and-machine-license'
 import { OrorkuSkirteini } from '@island.is/clients/disability-license'
 import { DtoV5DriverLicenseDto } from '@island.is/clients/driving-license'
 import { BasicCardInfoDTO } from '@island.is/clients/icelandic-health-insurance/rights-portal'
-import { Staediskortamal } from '@island.is/clients/p-card'
+import { Staediskortamal } from '@island.is/clients/district-commissioners'
 import {
   IdentityDocument,
   IdentityDocumentChild,

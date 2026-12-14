@@ -9,7 +9,7 @@ import addMonths from 'date-fns/addMonths'
 import format from 'date-fns/format'
 
 import { minimumPeriodStartBeforeExpectedDateOfBirth } from '../config'
-import { MANUAL, ParentalRelations } from '../constants'
+import { ApplicationAction, MANUAL, ParentalRelations } from '../constants'
 import { answerValidators } from './answerValidators'
 import set from 'lodash/set'
 import { errorMessages, parentalLeaveFormMessages } from './messages'
@@ -1017,6 +1017,53 @@ describe('when selecting a child', () => {
         application,
       ),
     ).toBeUndefined()
+  })
+
+  // The residence grant is started from the leave's own application, which is
+  // unfinished while VMST has not approved it, so the child it seeds is always
+  // linked to one. The guard is about picking a child, which it never does.
+  it('should accept the child of a residence grant started from an unfinished leave', () => {
+    const application = withChildren([
+      {
+        expectedDateOfBirth: DEFAULT_DOB,
+        parentalRelation: ParentalRelations.primary,
+        vmstApplicationId: 'waiting-for-approval-id',
+        inProgressApplicationId: 'waiting-for-approval-id',
+      },
+    ])
+    set(
+      application,
+      'answers.applicationAction',
+      ApplicationAction.RESIDENCE_GRANT,
+    )
+
+    expect(
+      answerValidators[AnswerValidationConstants.SELECTED_CHILD](
+        '0',
+        application,
+      ),
+    ).toBeUndefined()
+  })
+
+  it('should still refuse a child in progress when applying for a new leave', () => {
+    const application = withChildren([
+      {
+        expectedDateOfBirth: DEFAULT_DOB,
+        parentalRelation: ParentalRelations.primary,
+        inProgressApplicationId: 'waiting-for-approval-id',
+      },
+    ])
+    set(application, 'answers.applicationAction', ApplicationAction.APPLY)
+
+    expect(
+      answerValidators[AnswerValidationConstants.SELECTED_CHILD](
+        '0',
+        application,
+      ),
+    ).toMatchObject({
+      message: parentalLeaveFormMessages.selectChild.childInProgressError,
+      path: 'selectedChild',
+    })
   })
 })
 

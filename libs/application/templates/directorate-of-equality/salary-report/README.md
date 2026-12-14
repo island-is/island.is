@@ -64,6 +64,35 @@ Directorate of Equality (Jafnréttisstofa).
 The template is feature flagged via
 `Features.isDirectorateOfEqualityApplicationsEnabled`.
 
+## Decisions
+
+How kynsegin (`NEUTRAL`) employees are handled from DMR calculation `v5`:
+
+- **Only men vs women is binding.** Kynsegin are left out of the leiðréttur
+  gap, the 3,9% verdict and the úrbótaáætlun, and can never be in the
+  lágmarksmengi.
+- **`neutralComparison` is the one switch.** It is null on `v4` reports, on
+  analyses stored before `v5`, and when there are no kynsegin; the results
+  screen is then exactly as before. When it is set, the screen shows a
+  "Karlar og konur" / "Með kynsegin" switch.
+- **"Karlar og konur" (the default) shows the salary PDF's figures:** no
+  kynsegin anywhere, ábendingar from `payDispersionWithoutNeutral`, and
+  Samtals from `benefitsBreakdown.overallWithoutNeutral`.
+- **"Með kynsegin"** adds a kynsegin hourly-wage card, a men vs kynsegin
+  comparison shown for information only, a third chart series and pay-component
+  group, and ábendingar from `payDispersion`.
+- **The same in both views:** the men vs women gap, the verdict, the
+  úrbótaáætlun and the chart's curve, which spans men and women only.
+- **Aukagreiðslur and viðbótarlaun come from DMR** (`benefitsBreakdown`).
+  Analyses stored before `v5` have none, so the review states still derive the
+  figures from the stored employee list, with kynsegin counted with women.
+
+Submitting:
+
+- **The chief executive's gender is required on submit.** Submit is refused,
+  pointing to the "Æðsti stjórnandi" screen, so DMR never gets a gender nobody
+  chose.
+
 ## Running unit tests
 
 Run `nx test application-templates-directorate-of-equality-salary-report` to

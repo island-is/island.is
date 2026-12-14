@@ -2,7 +2,7 @@ import { Browser, BrowserContext, expect, Page } from '@playwright/test'
 import { existsSync, mkdirSync } from 'fs'
 import { join } from 'path'
 import { cognitoLogin, idsLogin } from './login'
-import { JUDICIAL_SYSTEM_HOME_URL, urls } from './urls'
+import { urls } from './urls'
 import { debug } from './utils'
 
 export const sessionsPath = join(__dirname, 'tmp-sessions')
@@ -153,24 +153,5 @@ export async function session({
   await expect(sessionValidation?.url()).toMatch(homeUrl)
   await sessionValidationPage.context().storageState({ path: storageStatePath })
   await sessionValidationPage.close()
-  return context
-}
-
-export async function judicialSystemSession({
-  browser,
-  homeUrl,
-}: {
-  browser: Browser
-  homeUrl?: string
-}) {
-  const context = await browser.newContext()
-  const page = await context.newPage()
-  const authUrlPrefix = urls.authUrl
-  await ensureCognitoSessionIfNeeded(
-    page,
-    homeUrl ?? JUDICIAL_SYSTEM_HOME_URL,
-    authUrlPrefix,
-  )
-  await page.close()
   return context
 }

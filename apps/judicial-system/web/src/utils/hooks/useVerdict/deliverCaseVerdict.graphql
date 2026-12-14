@@ -1,5 +1,0 @@
-mutation DeliverCaseVerdict($input: DeliverCaseVerdictQueryInput!) {
-  deliverCaseVerdict(input: $input) {
-    queued
-  }
-}

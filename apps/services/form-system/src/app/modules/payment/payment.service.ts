@@ -4,6 +4,7 @@ import { PaymentsApi } from '@island.is/clients/payments'
 import { CreatePaymentFlowInputAvailablePaymentMethodsEnum } from '@island.is/form-system/enums'
 import { Logger, LOGGER_PROVIDER } from '@island.is/logging'
 import { AuditService } from '@island.is/nest/audit'
+import type { Locale } from '@island.is/shared/types'
 import { Inject, Injectable, NotFoundException } from '@nestjs/common'
 import { ConfigType } from '@nestjs/config'
 import { InjectModel } from '@nestjs/sequelize'
@@ -73,6 +74,7 @@ export class PaymentService {
     paymentId: string,
     paymentUrl: string,
     requestId: string,
+    locale: Locale,
   ): Promise<void> {
     const payment = await this.findPaymentByApplicationId(applicationId)
     const definition = (payment?.definition as Record<string, unknown>) ?? {}
@@ -81,6 +83,7 @@ export class PaymentService {
         definition: {
           ...definition,
           paymentUrl: paymentUrl,
+          locale,
         } as object,
         requestId: requestId,
       },
@@ -266,16 +269,15 @@ export class PaymentService {
           chargeItemSubjectId: paymentModel.id.substring(0, 22), // chargeItemSubjectId has maxlength of 22 characters
         },
       })
-    paymentUrl =
-      locale && locale === 'en'
-        ? paymentFlowUrls.urls.en
-        : paymentFlowUrls.urls.is
+    const paymentLocale = locale === 'en' ? 'en' : 'is'
+    paymentUrl = paymentFlowUrls.urls[paymentLocale]
 
     await this.addPaymentUrlAndRequestId(
       applicationId,
       paymentModel.id,
       paymentUrl,
       paymentFlowUrls.id,
+      paymentLocale,
     )
     await paymentModel.reload()
 

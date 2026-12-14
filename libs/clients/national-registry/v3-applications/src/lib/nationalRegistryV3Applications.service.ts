@@ -63,7 +63,7 @@ export class NationalRegistryV3ApplicationsClientService {
     })
 
     return (
-      res.forsjaAdilarList?.map((x) => x.forsjaKt || '')?.filter((x) => !!x) ||
+      res?.forsjaAdilarList?.map((x) => x.forsjaKt || '')?.filter((x) => !!x) ||
       []
     )
   }
@@ -104,7 +104,7 @@ export class NationalRegistryV3ApplicationsClientService {
     })
 
     return (
-      res.forsjaBornList?.map((x) => x.barnKt || '')?.filter((x) => !!x) || []
+      res?.forsjaBornList?.map((x) => x.barnKt || '')?.filter((x) => !!x) || []
     )
   }
 
@@ -116,7 +116,7 @@ export class NationalRegistryV3ApplicationsClientService {
     })
 
     return (
-      res.forsjaAdilarList?.map((x) => x.forsjaKt || '')?.filter((x) => !!x) ||
+      res?.forsjaAdilarList?.map((x) => x.forsjaKt || '')?.filter((x) => !!x) ||
       []
     )
   }
@@ -132,7 +132,7 @@ export class NationalRegistryV3ApplicationsClientService {
     })
 
     return (
-      res.forsjaAdilarList?.map((x) => x.forsjaKt || '')?.filter((x) => !!x) ||
+      res?.forsjaAdilarList?.map((x) => x.forsjaKt || '')?.filter((x) => !!x) ||
       []
     )
   }
@@ -148,7 +148,7 @@ export class NationalRegistryV3ApplicationsClientService {
     })
 
     return (
-      res.forsjaAdilarList?.map((x) => x.forsjaKt || '')?.filter((x) => !!x) ||
+      res?.forsjaAdilarList?.map((x) => x.forsjaKt || '')?.filter((x) => !!x) ||
       []
     )
   }
@@ -161,7 +161,7 @@ export class NationalRegistryV3ApplicationsClientService {
     })
 
     return (
-      res.forsjaAdilarList?.map((x) => x.forsjaKt || '')?.filter((x) => !!x) ||
+      res?.forsjaAdilarList?.map((x) => x.forsjaKt || '')?.filter((x) => !!x) ||
       []
     )
   }
@@ -175,6 +175,11 @@ export class NationalRegistryV3ApplicationsClientService {
     ).einstaklingarKennitalaHjuskapurGet({
       kennitala: nationalId,
     })
+
+    // A 204 No Content (no marital/cohabitation record) is mapped to null in apiConfig
+    if (!res) {
+      return null
+    }
 
     if (res.sambud?.sambud) {
       return formatCohabitationDtoV3FromSam(res.sambud, res.hjuskapur)
@@ -200,7 +205,7 @@ export class NationalRegistryV3ApplicationsClientService {
     })
 
     return (
-      res.logheimilistengslmedlimir
+      res?.logheimilistengslmedlimir
         ?.map((x) => x.kennitala || '')
         ?.filter((x) => !!x) || []
     )
@@ -216,7 +221,7 @@ export class NationalRegistryV3ApplicationsClientService {
       kennitala: nationalId,
     })
 
-    return formatCohabitantsDetailedDto(res.logheimiliseinstaklingar)
+    return formatCohabitantsDetailedDto(res?.logheimiliseinstaklingar)
   }
 
   async getCurrentResidence(

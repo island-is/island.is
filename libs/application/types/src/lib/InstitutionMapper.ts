@@ -576,6 +576,11 @@ export const institutionMapper = {
     slug: InstitutionTypes.FJARSKIPTASTOFA,
     contentfulId: InstitutionContentfulIds.FJARSKIPTASTOFA,
   },
+  [ApplicationTypes.OVERNIGHT_STAYS_REGISTRATION]: {
+    nationalId: InstitutionNationalIds.SYSLUMENN,
+    slug: InstitutionTypes.SYSLUMENN,
+    contentfulId: InstitutionContentfulIds.SYSLUMENN,
+  },
   [ApplicationTypes.SPEECH_THERAPY_WAITING_LIST_REGISTRATION]: {
     nationalId: InstitutionNationalIds.SJUKRATRYGGINGAR_ISLANDS,
     slug: InstitutionTypes.SJUKRATRYGGINGAR_ISLANDS,

@@ -1,5 +1,0 @@
-mutation DeleteCourtSession($input: DeleteCourtSessionInput!) {
-  deleteCourtSession(input: $input) {
-    deleted
-  }
-}

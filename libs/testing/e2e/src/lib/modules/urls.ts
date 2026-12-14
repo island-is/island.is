@@ -4,7 +4,6 @@ export enum BaseAuthority {
   dev = 'beta.dev01.devland.is',
   staging = 'beta.staging01.devland.is',
   ads = 'loftbru.dev01.devland.is',
-  judicialSystem = 'judicial-system.dev01.devland.is',
   prod = 'island.is',
   local = 'localhost',
 }
@@ -15,14 +14,6 @@ export enum AuthUrl {
   prod = 'https://innskra.island.is',
   local = dev,
 }
-
-export const JUDICIAL_SYSTEM_HOME_URL = '/api/auth/login?nationalId=9999999999'
-export const JUDICIAL_SYSTEM_JUDGE_HOME_URL =
-  '/api/auth/login?nationalId=0000000000'
-export const JUDICIAL_SYSTEM_COA_JUDGE_HOME_URL =
-  '/api/auth/login?nationalId=0000000001'
-export const JUDICIAL_SYSTEM_DEFENDER_HOME_URL =
-  '/api/auth/login?nationalId=0909090909'
 
 // This set of query params is used to hide the onboarding modal as well as force locale to Icelandic.
 // Useful if you need to test something that is using Icelandic labels, for example.
@@ -52,34 +43,27 @@ const envs: Record<
     authUrl: string
     islandisBaseUrl: string
     adsBaseUrl: string
-    judicialSystemBaseUrl: string
   }
 > = {
   dev: {
     authUrl: AuthUrl.dev,
     islandisBaseUrl: getEnvironmentBaseUrl(BaseAuthority.dev),
     adsBaseUrl: getEnvironmentBaseUrl(BaseAuthority.ads),
-    judicialSystemBaseUrl: getEnvironmentBaseUrl(BaseAuthority.judicialSystem),
   },
   staging: {
     authUrl: AuthUrl.staging,
     islandisBaseUrl: getEnvironmentBaseUrl(BaseAuthority.staging),
     adsBaseUrl: getEnvironmentBaseUrl('loftbru.staging01.devland.is'),
-    judicialSystemBaseUrl: getEnvironmentBaseUrl(
-      'judicial-system.staging01.devland.is',
-    ),
   },
   prod: {
     authUrl: AuthUrl.prod,
     islandisBaseUrl: getEnvironmentBaseUrl(BaseAuthority.prod),
     adsBaseUrl: getEnvironmentBaseUrl('loftbru.island.is'),
-    judicialSystemBaseUrl: getEnvironmentBaseUrl(BaseAuthority.prod),
   },
   local: {
     authUrl: AuthUrl.local,
     islandisBaseUrl: localUrl,
     adsBaseUrl: localUrl,
-    judicialSystemBaseUrl: localUrl,
   },
 }
 
@@ -88,20 +72,6 @@ const hotEnv = process.env.TEST_URL
   ? { islandisBaseUrl: process.env.TEST_URL }
   : {}
 export const urls = { ...envs[env], ...hotEnv }
-
-/**
- * Determines if the navigation to the given URL should be skipped.
- *
- * @param url - The URL to check.
- * @returns `true` if the URL is in the list of URLs to skip navigation for, otherwise `false`.
- */
-export const shouldSkipNavigation = (url: string) =>
-  [
-    JUDICIAL_SYSTEM_COA_JUDGE_HOME_URL,
-    JUDICIAL_SYSTEM_DEFENDER_HOME_URL,
-    JUDICIAL_SYSTEM_HOME_URL,
-    JUDICIAL_SYSTEM_JUDGE_HOME_URL,
-  ].includes(url)
 
 /**
  * Appends Icelandic language and no-popup query parameters to the given URL.
