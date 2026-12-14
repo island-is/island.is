@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import add from 'date-fns/add'
 import format from 'date-fns/format'
-import is from 'date-fns/locale/is'
 import { useQuery } from '@apollo/client'
 
 import {
@@ -52,8 +51,7 @@ import {
 import { useAuthDelegationsGroupedByIdentityOutgoingQuery } from '../delegations/outgoing/DelegationsGroupedByIdentityOutgoing.generated'
 import * as styles from './Modals.css'
 
-type IncomingRequest =
-  AuthDelegationRequestsIncomingQuery['authDelegationRequestsIncoming'][number]
+type IncomingRequest = AuthDelegationRequestsIncomingQuery['authDelegationRequestsIncoming'][number]
 
 const resolvedBadge: Partial<
   Record<AuthDelegationRequestStatus, typeof m.requestApprovedBadge>
@@ -63,9 +61,6 @@ const resolvedBadge: Partial<
   [AuthDelegationRequestStatus.cancelled]: m.requestCancelledBadge,
   [AuthDelegationRequestStatus.expired]: m.requestExpiredBadge,
 }
-
-const formatBadgeDate = (date: string | Date) =>
-  format(new Date(date), 'd. MMMM yyyy', { locale: is })
 
 const isSameDay = (a?: Date | null, b?: Date | null) =>
   Boolean(a && b) && a?.toDateString() === b?.toDateString()
@@ -97,7 +92,9 @@ export const ReviewRequestModal = ({
   readOnly?: boolean
   direction?: 'incoming' | 'outgoing'
 }) => {
-  const { formatMessage, lang } = useLocale()
+  const { formatMessage, formatDateFns, lang } = useLocale()
+  const formatBadgeDate = (date: string | Date) =>
+    formatDateFns(date, 'd. MMMM yyyy')
   const userInfo = useUserInfo()
   const isOutgoing = direction === 'outgoing'
   const isGrantorReview = !readOnly && !isOutgoing
@@ -109,8 +106,10 @@ export const ReviewRequestModal = ({
     start: StepUpStart
   }>()
   const { check } = useDelegationConfirmationStepUp(stepUp?.confirmationId)
-  const { canGrant: canGrantSensitiveScopes, reason: sensitiveUnavailable } =
-    useSensitiveScopesAvailability()
+  const {
+    canGrant: canGrantSensitiveScopes,
+    reason: sensitiveUnavailable,
+  } = useSensitiveScopesAvailability()
 
   useEffect(() => {
     if (request) {
@@ -127,13 +126,15 @@ export const ReviewRequestModal = ({
     }
   }, [request, canGrantSensitiveScopes])
 
-  const [approveDelegationRequest, { loading: approveLoading, client }] =
-    useApproveAuthDelegationRequestMutation({
-      refetchQueries: [
-        { query: AuthDelegationRequestsIncomingDocument },
-        'AuthDelegationsGroupedByIdentityOutgoing',
-      ],
-    })
+  const [
+    approveDelegationRequest,
+    { loading: approveLoading, client },
+  ] = useApproveAuthDelegationRequestMutation({
+    refetchQueries: [
+      { query: AuthDelegationRequestsIncomingDocument },
+      'AuthDelegationsGroupedByIdentityOutgoing',
+    ],
+  })
   const refetchIncoming = () =>
     client.refetchQueries({
       include: [
@@ -185,11 +186,13 @@ export const ReviewRequestModal = ({
     onClose()
   }
 
-  const { data: categoriesData, loading: categoriesLoading } =
-    useQuery<AuthScopeCategoriesQuery>(AuthScopeCategoriesDocument, {
-      variables: { lang, direction: AuthDelegationDirection.outgoing },
-      skip: !isGrantorReview || !request,
-    })
+  const {
+    data: categoriesData,
+    loading: categoriesLoading,
+  } = useQuery<AuthScopeCategoriesQuery>(AuthScopeCategoriesDocument, {
+    variables: { lang, direction: AuthDelegationDirection.outgoing },
+    skip: !isGrantorReview || !request,
+  })
   const { data: tagsData, loading: tagsLoading } = useQuery<AuthScopeTagsQuery>(
     AuthScopeTagsDocument,
     {
@@ -226,11 +229,12 @@ export const ReviewRequestModal = ({
   const hasSelection = request?.scopes.some((s) => isSelected(s.scopeName))
   // Same rule as the server: someone acting for the grantor can only decline what they could grant.
   const cannotReject = cannotGrant && Boolean(userInfo?.profile.actor)
-  const { data: outgoingData } =
-    useAuthDelegationsGroupedByIdentityOutgoingQuery({
-      variables: { lang },
-      skip: !isGrantorReview || !request,
-    })
+  const {
+    data: outgoingData,
+  } = useAuthDelegationsGroupedByIdentityOutgoingQuery({
+    variables: { lang },
+    skip: !isGrantorReview || !request,
+  })
   const alreadyGranted = (
     outgoingData?.authDelegationsGroupedByIdentityOutgoing ?? []
   )

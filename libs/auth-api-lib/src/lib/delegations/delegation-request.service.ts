@@ -46,6 +46,7 @@ import {
   DelegationRequestEligibilityDTO,
 } from './dto/delegation-request.dto'
 import { DelegationRequestDelegation } from './models/delegation-request-delegation.model'
+import { Delegation } from './models/delegation.model'
 import { DelegationRequestScope } from './models/delegation-request-scope.model'
 import { DelegationRequestConfirmation } from './models/delegation-request-confirmation.model'
 import { DelegationConfirmation } from '../delegation-confirmation/models/delegation-confirmation.model'
@@ -343,12 +344,14 @@ export class DelegationRequestService {
       id,
       (r) => this.isGrantorOf(user, r),
       async (locked, transaction) => {
-        const { delegationIds, pendingConfirmations } =
-          await this.delegationsOutgoingService.createBatchInTransaction(
-            user,
-            batch,
-            transaction,
-          )
+        const {
+          delegationIds,
+          pendingConfirmations,
+        } = await this.delegationsOutgoingService.createBatchInTransaction(
+          user,
+          batch,
+          transaction,
+        )
 
         if (pendingConfirmations.length > 0) {
           await this.delegationRequestConfirmationModel.bulkCreate(
@@ -436,7 +439,15 @@ export class DelegationRequestService {
         id: [...new Set(links.map((link) => link.delegationRequestId))],
         status: DelegationRequestStatus.Pending,
       },
-      include: this.requestIncludes,
+      include: [
+        ...this.requestIncludes.filter(
+          (include) => include.model !== DelegationRequestDelegation,
+        ),
+        {
+          model: DelegationRequestDelegation,
+          include: [{ model: Delegation, attributes: ['domainName'] }],
+        },
+      ],
     })
     for (const request of requests) {
       const confirmed = request.requestConfirmations?.find(
@@ -449,7 +460,8 @@ export class DelegationRequestService {
           user,
           request.toNationalId,
           DELEGATION_REQUEST_APPROVED_TEMPLATE_ID,
-          request.requestScopes?.map((s) => s.apiScope?.domainName) ?? [],
+          request.resolvedDelegations?.map((d) => d.delegation?.domainName) ??
+            [],
         )
         for (const link of links) {
           if (link.delegationRequestId === request.id) {

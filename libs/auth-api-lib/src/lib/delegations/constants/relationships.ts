@@ -14,4 +14,6 @@ const RELATIONSHIP_LABELS_IS: Record<string, string> = {
 
 // Older requests saved the label itself.
 export const relationshipLabelIs = (relationship: string): string =>
-  RELATIONSHIP_LABELS_IS[relationship] ?? relationship
+  Object.prototype.hasOwnProperty.call(RELATIONSHIP_LABELS_IS, relationship)
+    ? RELATIONSHIP_LABELS_IS[relationship]
+    : relationship

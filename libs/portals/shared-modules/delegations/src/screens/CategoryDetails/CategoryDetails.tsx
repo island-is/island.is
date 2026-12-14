@@ -5,7 +5,7 @@ import {
   AuthScopeTagBySlugDocument,
   AuthScopeTagBySlugQuery,
 } from '../ServiceCategories/ServiceCategories.generated'
-import { useLocale } from '@island.is/localization'
+import { useLocale, useNamespaces } from '@island.is/localization'
 import { useParams } from 'react-router-dom'
 import { IntroHeader } from '@island.is/portals/core'
 import { ScopesTable } from '../../components/ScopesTable/ScopesTable'
@@ -32,6 +32,7 @@ import { AccessPeriod } from '../../components/GrantAccessSteps/AccessPeriod'
 import { ConfirmAccessModal } from '../../components/modals/ConfirmAccessModal'
 
 export const CategoryDetails = () => {
+  useNamespaces(['sp.access-control-delegations'])
   const { lang } = useLocale()
   const { slug } = useParams()
   const { formatMessage } = useLocale()
@@ -62,8 +63,12 @@ export const CategoryDetails = () => {
     },
     skip: !slug,
   })
-  const { selectedScopes, setSelectedScopes, setIdentities, clearForm } =
-    useDelegationForm()
+  const {
+    selectedScopes,
+    setSelectedScopes,
+    setIdentities,
+    clearForm,
+  } = useDelegationForm()
   const defaultDate = add(new Date(), { years: 1 })
 
   const data =
@@ -72,8 +77,10 @@ export const CategoryDetails = () => {
   const loading = categoriesLoading || tagsLoading
   const error = categoriesError || tagsError
 
-  const { canGrant: canGrantSensitiveScopes, reason: sensitiveUnavailable } =
-    useSensitiveScopesAvailability()
+  const {
+    canGrant: canGrantSensitiveScopes,
+    reason: sensitiveUnavailable,
+  } = useSensitiveScopesAvailability()
 
   const onSelectScope = (scope: AuthApiScope) => {
     if (selectedScopes.some((s) => s.name === scope.name)) {
