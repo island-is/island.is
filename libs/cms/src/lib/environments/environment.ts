@@ -14,6 +14,7 @@ export default {
     'organizationPage',
     'organizationSubpage',
     'projectPage',
+    'projectSubpage',
     'supportQNA',
     'link',
     'frontpage',
@@ -108,6 +109,8 @@ export default {
     'numberBullet',
     'genericList',
     'fund',
+    // A new project slug needs to update the links of its subpages
+    'projectPage',
   ],
   // Content types that have the 'activeTranslations' JSON field
   localizedContentTypes: ['article', 'organizationPage'],
