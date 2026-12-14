@@ -37,6 +37,22 @@ export const serviceErrors = {
       description: 'Summary of the submitAdditionalDocuments error',
     },
   }),
+  // TODO: Have the wording reviewed (and added to Contentful) before release.
+  existingApplication: defineMessages({
+    title: {
+      id: 'fa.application:section.serviceErrors.existingApplication.title',
+      defaultMessage: 'Þú átt nú þegar umsókn',
+      description:
+        'Title of the error when the applicant already has an application in the current period',
+    },
+    summary: {
+      id: 'fa.application:section.serviceErrors.existingApplication.summary',
+      defaultMessage:
+        'Þú hefur nú þegar sótt um fjárhagsaðstoð hjá sveitarfélaginu fyrir þetta tímabil. Þú getur fylgst með stöðu umsóknarinnar á Mínum síðum. Hafðu samband við sveitarfélagið ef þú hefur spurningar.',
+      description:
+        'Summary of the error when the applicant already has an application in the current period',
+    },
+  }),
   tax: defineMessages({
     title: {
       id: 'fa.application:section.serviceErrors.tax.title',

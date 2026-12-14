@@ -86,6 +86,9 @@ const FinancialAidTemplate: ApplicationTemplate<
   codeOwner: CodeOwners.Origo,
   dataSchema,
   translationNamespaces: [ApplicationConfigurations.FinancialAid.translation],
+  // One draft at a time, so two drafts cannot both pass the existing
+  // application check before either is submitted.
+  allowMultipleApplicationsInDraft: false,
   stateMachineConfig: {
     initial: ApplicationStates.PREREQUISITES,
     states: {
