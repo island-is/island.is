@@ -10,6 +10,7 @@ import {
 import { otherInformationMessages } from '../../lib/messages'
 import { getApplicationAnswers } from '../../utils/getApplicationAnswers'
 import {
+  excludeValuesInOtherRows,
   getLanguageOptions,
   getLocationOptions,
   getSpeechPathologistOptions,
@@ -49,17 +50,14 @@ export const otherInformationSection = buildSection({
               width: 'full',
               options: ({ application }) =>
                 getLanguageOptions(application.externalData),
-              filterOptions: (options, { application, index }) => {
-                const { languages } = getApplicationAnswers(application.answers)
-
-                const selectedLanguages = languages
-                  .filter((_, idx) => idx !== index)
-                  .map(({ language }) => language)
-
-                return options.filter(
-                  ({ value }) => !selectedLanguages.includes(value),
-                )
-              },
+              filterOptions: (options, { application, index }) =>
+                excludeValuesInOtherRows(
+                  options,
+                  getApplicationAnswers(application.answers).languages.map(
+                    ({ language }) => language,
+                  ),
+                  index,
+                ),
             },
           },
         }),
@@ -88,17 +86,14 @@ export const otherInformationSection = buildSection({
               width: 'full',
               options: ({ application }) =>
                 getLocationOptions(application.externalData),
-              filterOptions: (options, { application, index }) => {
-                const { locations } = getApplicationAnswers(application.answers)
-
-                const selectedLocations = locations
-                  .filter((_, idx) => idx !== index)
-                  .map(({ location }) => location)
-
-                return options.filter(
-                  ({ value }) => !selectedLocations.includes(value),
-                )
-              },
+              filterOptions: (options, { application, index }) =>
+                excludeValuesInOtherRows(
+                  options,
+                  getApplicationAnswers(application.answers).locations.map(
+                    ({ location }) => location,
+                  ),
+                  index,
+                ),
             },
           },
         }),

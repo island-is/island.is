@@ -53,6 +53,15 @@ export const getRejectionReasonOptions = (
   }))
 }
 
+export const excludeValuesInOtherRows = <T extends { value: string }>(
+  options: T[],
+  rowValues: Array<string | null | undefined>,
+  index: number,
+) => {
+  const otherValues = rowValues.filter((_, idx) => idx !== index)
+  return options.filter(({ value }) => !otherValues.includes(value))
+}
+
 export const getOptionLabel = (
   options: Array<{ value: string; label: string }>,
   value?: string,
