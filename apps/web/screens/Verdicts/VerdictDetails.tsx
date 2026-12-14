@@ -82,7 +82,14 @@ const downloadPdf = (base64String: string, filename = 'download.pdf') => {
 // it with all the usual options.
 const openPdfForPrinting = (base64String: string) => {
   const objectUrl = URL.createObjectURL(getPdfBlob(base64String))
-  window.open(objectUrl, '_blank')
+  const newTab = window.open(objectUrl, '_blank')
+
+  // A popup blocker stopped the new tab, so download the PDF instead
+  if (!newTab) {
+    URL.revokeObjectURL(objectUrl)
+    downloadPdf(base64String)
+    return
+  }
 
   // The new tab keeps the document once loaded, the URL is only needed long
   // enough for it to load
