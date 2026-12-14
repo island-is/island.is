@@ -581,4 +581,9 @@ export const institutionMapper = {
     slug: InstitutionTypes.SYSLUMENN,
     contentfulId: InstitutionContentfulIds.SYSLUMENN,
   },
+  [ApplicationTypes.MACHINE_LICENSE_RENEWAL]: {
+    nationalId: InstitutionNationalIds.VINNUEFTIRLITID,
+    slug: InstitutionTypes.VINNUEFTIRLITID,
+    contentfulId: InstitutionContentfulIds.VINNUEFTIRLITID,
+  },
 }
