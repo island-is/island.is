@@ -31,6 +31,7 @@ import cn from 'classnames'
 const divWithSmallText = cn(getTextStyles({ variant: 'small' }))
 
 const WAIT_FOR_OTHER_RUN_MS = 5000
+const MAX_WAIT_FOR_OTHER_RUN_MS = 2 * 60 * 1000
 
 export interface PaymentPendingProps {
   application: Application
@@ -64,8 +65,11 @@ export const PaymentPending: FC<
       refetch,
       event: targetEvent,
     })
-  const waitingForOtherRun = isTransitionInProgress(submitError)
+  const [gaveUpWaiting, setGaveUpWaiting] = useState(false)
+  const waitingForOtherRun =
+    isTransitionInProgress(submitError) && !gaveUpWaiting
   const [pollAttempt, setPollAttempt] = useState(0)
+  const waitStartedAt = useRef<number | null>(null)
 
   const [submitCancelApplication, { error: submitCancelError }] =
     useSubmitApplication({
@@ -113,8 +117,13 @@ export const PaymentPending: FC<
   useEffect(() => {
     if (!waitingForOtherRun) return
 
+    const startedAt = (waitStartedAt.current ??= Date.now())
     let cancelled = false
     const timer = setTimeout(async () => {
+      if (Date.now() - startedAt >= MAX_WAIT_FOR_OTHER_RUN_MS) {
+        setGaveUpWaiting(true)
+        return
+      }
       try {
         const { data } = await client.query({
           query: APPLICATION_APPLICATION,
