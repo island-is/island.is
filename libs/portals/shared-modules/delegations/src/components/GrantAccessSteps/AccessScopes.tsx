@@ -9,7 +9,7 @@ import {
 } from '../../screens/ServiceCategories/ServiceCategories.generated'
 import { useLocale } from '@island.is/localization'
 import {
-  categoryState,
+  isChosenInCategory,
   countsForCategory,
   ScopesCategoriesList,
 } from '../ScopesCategoriesList'
@@ -77,8 +77,11 @@ export const AccessScopes = ({
       },
     },
   )
-  const { selectedScopes, setSelectedScopes, requestedScopeNames } =
-    useDelegationForm()
+  const {
+    selectedScopes,
+    setSelectedScopes,
+    requestedScopeNames,
+  } = useDelegationForm()
   const sensitiveScopes = useSensitiveScopesAvailability()
   const canGrantSensitiveScopes =
     Boolean(requestGrantorType) || sensitiveScopes.canGrant
@@ -198,13 +201,7 @@ export const AccessScopes = ({
 
   const onSelectCategory = (scopes: AuthApiScope[], categoryId: string) => {
     const names = new Set(scopes.map((s) => s.name))
-    const state = categoryState(
-      selectedScopes,
-      scopes,
-      categoryId,
-      canGrantSensitiveScopes,
-    )
-    if (state !== 'none') {
+    if (isChosenInCategory(selectedScopes, scopes, categoryId)) {
       // A scope chosen only in another category stays selected there.
       setSelectedScopes(
         selectedScopes.flatMap((s) => {

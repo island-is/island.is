@@ -17,7 +17,18 @@ import { canSelectScope } from '../hooks/useCanGrantSensitiveScopes'
 export const countsForCategory = (scope: ScopeSelection, categoryId: string) =>
   !scope.selectedIn?.length || scope.selectedIn.includes(categoryId)
 
-/** Ticked only for scopes chosen in this category, so a shared scope doesn't tick the others. */
+export const isChosenInCategory = (
+  selectedScopes: ScopeSelection[],
+  scopes: AuthApiScope[],
+  categoryId: string,
+) =>
+  selectedScopes.some(
+    (s) =>
+      countsForCategory(s, categoryId) &&
+      scopes.some((scope) => scope.name === s.name),
+  )
+
+/** Ticked only for scopes chosen in this category; one chosen in another category makes it indeterminate. */
 export const categoryState = (
   selectedScopes: ScopeSelection[],
   scopes: AuthApiScope[],
@@ -29,13 +40,14 @@ export const categoryState = (
       .filter((s) => countsForCategory(s, categoryId))
       .map((s) => s.name),
   )
+  const selected = new Set(selectedScopes.map((s) => s.name))
   const selectable = scopes.filter((s) =>
     canSelectScope(s, canGrantSensitiveScopes ?? false),
   )
   if (selectable.length > 0 && selectable.every((s) => counted.has(s.name))) {
     return 'checked'
   }
-  return scopes.some((s) => counted.has(s.name)) ? 'indeterminate' : 'none'
+  return scopes.some((s) => selected.has(s.name)) ? 'indeterminate' : 'none'
 }
 
 export const ScopesCategoriesList = ({
@@ -70,6 +82,18 @@ export const ScopesCategoriesList = ({
             cat.id,
             canGrantSensitiveScopes,
           )
+          const canToggle =
+            cat.scopes.some((s) =>
+              canSelectScope(
+                s as AuthApiScope,
+                canGrantSensitiveScopes ?? false,
+              ),
+            ) ||
+            isChosenInCategory(
+              selectedScopes ?? [],
+              cat.scopes as AuthApiScope[],
+              cat.id,
+            )
 
           return (
             <AccordionCard
@@ -82,7 +106,7 @@ export const ScopesCategoriesList = ({
                       name={`mobile-category-${cat.id}`}
                       checked={state === 'checked'}
                       indeterminate={state === 'indeterminate'}
-                      disabled={cat.scopes.length === 0}
+                      disabled={!canToggle}
                       onChange={() =>
                         onSelectCategory?.(cat.scopes as AuthApiScope[], cat.id)
                       }

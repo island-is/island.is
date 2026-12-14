@@ -37,7 +37,6 @@ import {
   DELEGATION_REQUEST_REJECTED_TEMPLATE_ID,
   DELEGATION_REQUEST_TEMPLATE_ID,
 } from './constants/hnipp'
-import { relationshipLabelIs } from './constants/relationships'
 import { DelegationConfig } from './DelegationConfig'
 import {
   ApproveDelegationRequestDTO,
@@ -46,7 +45,6 @@ import {
   DelegationRequestEligibilityDTO,
 } from './dto/delegation-request.dto'
 import { DelegationRequestDelegation } from './models/delegation-request-delegation.model'
-import { Delegation } from './models/delegation.model'
 import { DelegationRequestScope } from './models/delegation-request-scope.model'
 import { DelegationRequestConfirmation } from './models/delegation-request-confirmation.model'
 import { DelegationConfirmation } from '../delegation-confirmation/models/delegation-confirmation.model'
@@ -213,7 +211,6 @@ export class DelegationRequestService {
     void this.notifyNewRequest(
       user,
       granterNationalId,
-      dto.relationship,
       grantableScopes.map((s) => s.domainName),
     )
 
@@ -387,7 +384,6 @@ export class DelegationRequestService {
         user,
         request.toNationalId,
         DELEGATION_REQUEST_APPROVED_TEMPLATE_ID,
-        [...scopesByDomain.keys()],
       )
     }
 
@@ -437,15 +433,7 @@ export class DelegationRequestService {
         id: [...new Set(links.map((link) => link.delegationRequestId))],
         status: DelegationRequestStatus.Pending,
       },
-      include: [
-        ...this.requestIncludes.filter(
-          (include) => include.model !== DelegationRequestDelegation,
-        ),
-        {
-          model: DelegationRequestDelegation,
-          include: [{ model: Delegation, attributes: ['domainName'] }],
-        },
-      ],
+      include: this.requestIncludes,
     })
     for (const request of requests) {
       const confirmed = request.requestConfirmations?.find(
@@ -458,8 +446,6 @@ export class DelegationRequestService {
           user,
           request.toNationalId,
           DELEGATION_REQUEST_APPROVED_TEMPLATE_ID,
-          request.resolvedDelegations?.map((d) => d.delegation?.domainName) ??
-            [],
         )
         for (const link of links) {
           if (link.delegationRequestId === request.id) {
@@ -806,7 +792,6 @@ export class DelegationRequestService {
   private async notifyNewRequest(
     user: User,
     recipient: string,
-    relationship: string,
     domainNames: Array<string | null | undefined>,
   ): Promise<void> {
     try {
@@ -820,7 +805,6 @@ export class DelegationRequestService {
       )
       await this.sendNotification(recipient, DELEGATION_REQUEST_TEMPLATE_ID, [
         { key: 'name', value: requesterName },
-        { key: 'relationship', value: relationshipLabelIs(relationship) },
         { key: 'domainNameIs', value: domainNameIs },
         { key: 'domainNameEn', value: domainNameEn },
       ])
@@ -835,22 +819,26 @@ export class DelegationRequestService {
     user: User,
     recipient: string,
     templateId: string,
-    domainNames: Array<string | null | undefined>,
+    domainNames?: Array<string | null | undefined>,
   ): Promise<void> {
     try {
       if (!(await this.notificationsEnabled(user))) {
         return
       }
-      const granterName = await this.namesService.getUserName(user)
-      const { domainNameIs, domainNameEn } = await this.resolveDomainNames(
-        user,
-        domainNames,
-      )
-      await this.sendNotification(recipient, templateId, [
-        { key: 'name', value: granterName },
-        { key: 'domainNameIs', value: domainNameIs },
-        { key: 'domainNameEn', value: domainNameEn },
-      ])
+      const args = [
+        { key: 'name', value: await this.namesService.getUserName(user) },
+      ]
+      if (domainNames) {
+        const { domainNameIs, domainNameEn } = await this.resolveDomainNames(
+          user,
+          domainNames,
+        )
+        args.push(
+          { key: 'domainNameIs', value: domainNameIs },
+          { key: 'domainNameEn', value: domainNameEn },
+        )
+      }
+      await this.sendNotification(recipient, templateId, args)
     } catch {
       this.logger.error(
         `Failed to send delegation request notification (template: ${templateId})`,

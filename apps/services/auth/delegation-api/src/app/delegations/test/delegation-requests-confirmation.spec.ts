@@ -13,6 +13,7 @@ import {
   DelegationRequestStatus,
   DelegationScope,
   DelegationsIndexService,
+  DelegationsOutgoingService,
   NamesService,
   NotificationsApi,
   UserIdentitiesService,
@@ -253,6 +254,10 @@ describe('Delegation requests with sensitive scopes', () => {
     const id = await createRequest()
     const approved = await approveBoth(id)
     notifySpy.mockClear()
+    const notifyConfirmedSpy = jest.spyOn(
+      DelegationsOutgoingService.prototype,
+      'notifyConfirmed',
+    )
 
     const res = await confirmedOnPhone(
       approved.pendingConfirmations?.[0].id as string,
@@ -261,8 +266,8 @@ describe('Delegation requests with sensitive scopes', () => {
 
     expect(res.status).toEqual(200)
     expect(stored.status).toEqual(DelegationRequestStatus.Approved)
-    // Room for a delegation notification to arrive if one were sent.
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(notifyConfirmedSpy).toHaveBeenCalledWith(expect.anything(), [])
+    await waitFor(() => notifySpy.mock.calls.length > 0)
     expect(
       notifySpy.mock.calls.map(([arg]) => arg.createHnippNotificationDto),
     ).toEqual([
@@ -271,6 +276,7 @@ describe('Delegation requests with sensitive scopes', () => {
         templateId: 'HNIPP.UMBOD.BEIDNI_UM_UMBOD_SAMTHYKKT',
       }),
     ])
+    notifyConfirmedSpy.mockRestore()
   })
 
   it('falls back to the delegation notification when the request is no longer pending', async () => {

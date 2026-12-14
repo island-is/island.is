@@ -11,6 +11,7 @@ import {
   DelegationRequestStatus,
   Delegation,
   DelegationScope,
+  DelegationsOutgoingService,
   Domain,
   NamesService,
   NotificationsApi,
@@ -124,7 +125,7 @@ describe('DelegationRequestsController', () => {
     expect(notifySpy).toHaveBeenCalledTimes(1)
   })
 
-  it('tells the grantor the relationship in Icelandic', async () => {
+  it('stores the relationship key', async () => {
     const res = await server
       .post(path)
       .send({ ...validBody(), relationship: 'parent' })
@@ -132,10 +133,6 @@ describe('DelegationRequestsController', () => {
     expect(res.status).toEqual(201)
     expect(res.body.relationship).toEqual('parent')
     expect(res.body.resolvedAt).toBeNull()
-    await waitForCall(notifySpy)
-    expect(
-      notifySpy.mock.calls[0][0].createHnippNotificationDto.args,
-    ).toContainEqual({ key: 'relationship', value: 'Foreldri' })
   })
 
   it('stores a repeated scope only once', async () => {
@@ -256,7 +253,10 @@ describe('DelegationRequestsController', () => {
     )
 
     expect(results.map((res) => res.status).sort()).toEqual([
-      201, 201, 400, 400,
+      201,
+      201,
+      400,
+      400,
     ])
   })
 
@@ -362,9 +362,8 @@ describe('DelegationRequestsController', () => {
       const unrelated = await factory.createCustomDelegation({
         fromNationalId: granterNationalId,
         toNationalId: requester.nationalId,
-        domainName: (
-          await factory.createDomain({ name: faker.random.word() })
-        ).name,
+        domainName: (await factory.createDomain({ name: faker.random.word() }))
+          .name,
       })
 
       const result = await svc.approve(granter, created.body.id, {
@@ -387,15 +386,18 @@ describe('DelegationRequestsController', () => {
       const created = await server.post(path).send(validBody())
       await waitForCall(notifySpy)
       notifySpy.mockClear()
+      const delegationNotifySpy = jest.spyOn(
+        DelegationsOutgoingService.prototype as never,
+        'notifyByRecipient',
+      )
 
       const result = await svc.approve(granter, created.body.id, {
         scopes: [{ name: scope.name, validTo: inOneYear() }],
       })
 
       expect(result.resolvedAt).toBeTruthy()
+      expect(delegationNotifySpy).not.toHaveBeenCalled()
       await waitForCall(notifySpy)
-      // Room for a delegation notification to arrive if one were sent.
-      await new Promise((resolve) => setTimeout(resolve, 300))
       expect(
         notifySpy.mock.calls.map(([arg]) => arg.createHnippNotificationDto),
       ).toEqual([
@@ -404,6 +406,7 @@ describe('DelegationRequestsController', () => {
           templateId: 'HNIPP.UMBOD.BEIDNI_UM_UMBOD_SAMTHYKKT',
         }),
       ])
+      delegationNotifySpy.mockRestore()
     })
 
     it('cannot approve a request twice', async () => {
