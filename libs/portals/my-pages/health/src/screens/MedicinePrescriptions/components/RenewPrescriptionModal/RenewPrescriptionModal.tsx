@@ -79,9 +79,9 @@ const RenewPrescriptionModal: React.FC<Props> = ({
     HealthDirectoratePrescriptionRenewalBlockedReason.NoHealthClinic
       ? messages.prescriptionBlockedNoHealthClinic
       : renewalTargets?.blockedReason ===
-          HealthDirectoratePrescriptionRenewalBlockedReason.RecipientExcludesAtc
-        ? messages.prescriptionBlockedRecipientExcludesAtc
-        : messages.renewalNoTarget
+        HealthDirectoratePrescriptionRenewalBlockedReason.RecipientExcludesAtc
+      ? messages.prescriptionBlockedRecipientExcludesAtc
+      : messages.renewalNoTarget
   const targetOptions = targets.map((t) => ({
     label: t.name,
     value: `${t.groupId}:${t.nodeId}`,
@@ -290,9 +290,7 @@ const RenewPrescriptionModal: React.FC<Props> = ({
                     type="submit"
                     loading={loading || recipientsPending}
                     disabled={
-                      loading ||
-                      recipientsPending ||
-                      targetOptions.length === 0
+                      loading || recipientsPending || targetOptions.length === 0
                     }
                     onClick={() => submitForm()}
                   >
