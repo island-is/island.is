@@ -385,6 +385,27 @@ describe('extractClickableGenericListIds', () => {
     ).toEqual(['text-list'])
   })
 
+  it('finds lists embedded in two column text and accordion slices', () => {
+    const richText = (listId: string) => textSlice(listId).fields.content
+    expect(
+      extractClickableGenericListIds({
+        slices: [
+          {
+            sys: { contentType: { sys: { id: 'twoColumnText' } } },
+            fields: {
+              leftContent: richText('left-list'),
+              rightContent: richText('right-list'),
+            },
+          },
+          {
+            sys: { contentType: { sys: { id: 'accordionSlice' } } },
+            fields: { accordionItems: [textSlice('accordion-list')] },
+          },
+        ],
+      }),
+    ).toEqual(['left-list', 'right-list', 'accordion-list'])
+  })
+
   it('only finds lists in text slices and the description with the dropdown renderer', () => {
     expect(
       extractClickableGenericListIds({

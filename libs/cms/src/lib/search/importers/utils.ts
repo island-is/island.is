@@ -307,7 +307,13 @@ export const extractChildEntryIds = <T>(rootNode: {
 
 interface EntryLike {
   sys?: { id?: string; contentType?: { sys?: { id?: string } } }
-  fields?: { itemType?: string; content?: RichTextNodeLike }
+  fields?: {
+    itemType?: string
+    content?: RichTextNodeLike
+    leftContent?: RichTextNodeLike
+    rightContent?: RichTextNodeLike
+    accordionItems?: EntryLike[]
+  }
 }
 
 interface RichTextNodeLike {
@@ -318,10 +324,10 @@ interface RichTextNodeLike {
 
 /**
  * Ids of the clickable generic lists a page shows, either as a slice or
- * embedded in its description or a text slice. Follows what the page renders:
- * the custom slice renderers only show text slices, and the table of contents
- * renderer hides the description. Links to other entries (e.g. other pages
- * that show lists) are not followed.
+ * embedded in its description or in the text of a slice. Follows what the
+ * page renders: the custom slice renderers only show one column text slices,
+ * and the table of contents renderer hides the description. Links to other
+ * entries (e.g. other pages that show lists) are not followed.
  */
 export const extractClickableGenericListIds = (fields: {
   description?: RichTextNodeLike
@@ -345,12 +351,26 @@ export const extractClickableGenericListIds = (fields: {
     }
   }
 
-  const onlyTextSlicesAreShown = Boolean(fields.sliceCustomRenderer)
+  const onlyOneColumnTextIsShown = Boolean(fields.sliceCustomRenderer)
   for (const slice of (fields.slices ?? []) as EntryLike[]) {
-    if (slice?.sys?.contentType?.sys?.id === 'oneColumnText') {
-      collectEmbeddedEntries(slice.fields?.content)
-    } else if (!onlyTextSlicesAreShown) {
-      entries.push(slice)
+    const sliceType = slice?.sys?.contentType?.sys?.id
+    if (onlyOneColumnTextIsShown && sliceType !== 'oneColumnText') continue
+
+    switch (sliceType) {
+      case 'oneColumnText':
+        collectEmbeddedEntries(slice.fields?.content)
+        break
+      case 'twoColumnText':
+        collectEmbeddedEntries(slice.fields?.leftContent)
+        collectEmbeddedEntries(slice.fields?.rightContent)
+        break
+      case 'accordionSlice':
+        for (const item of slice.fields?.accordionItems ?? []) {
+          collectEmbeddedEntries(item?.fields?.content)
+        }
+        break
+      default:
+        entries.push(slice)
     }
   }
 

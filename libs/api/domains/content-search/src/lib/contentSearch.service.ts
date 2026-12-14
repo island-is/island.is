@@ -29,7 +29,9 @@ interface PageDocument {
   tags?: { key: string; type: string; value?: string }[]
 }
 
-const PAGE_LOOKUP_SIZE = 1000
+// Elasticsearch's default max result window, far more pages than an
+// organization has
+const PAGE_LOOKUP_SIZE = 10000
 
 /** The page a generic list is shown on */
 interface GenericListPage {
@@ -238,23 +240,17 @@ export class ContentSearchService {
       },
     }
 
-    // Read every page, a missing page would leave its list's items out
-    const hits: { _source: PageDocument }[] = []
-    for (;;) {
-      const response = await this.elasticService.findByQuery<
-        SearchResponse<PageDocument>,
-        Record<string, unknown>
-      >(index, {
-        size: PAGE_LOOKUP_SIZE,
-        from: hits.length,
-        sort: ['_doc'],
-        _source: ['type', 'response', 'tags'],
-        query,
-      })
-      const pageHits = response.body.hits.hits
-      hits.push(...pageHits)
-      if (pageHits.length < PAGE_LOOKUP_SIZE) break
-    }
+    // A single request gives a consistent view of the pages. A missing page
+    // would leave its list's items out of the results.
+    const response = await this.elasticService.findByQuery<
+      SearchResponse<PageDocument>,
+      Record<string, unknown>
+    >(index, {
+      size: PAGE_LOOKUP_SIZE,
+      _source: ['type', 'response', 'tags'],
+      query,
+    })
+    const hits = response.body.hits.hits
 
     const urlPrefix = getOrganizationPageUrlPrefix(language ?? 'is')
 

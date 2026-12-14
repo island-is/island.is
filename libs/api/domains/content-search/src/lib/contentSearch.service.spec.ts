@@ -83,6 +83,10 @@ describe('ContentSearchService generic list items', () => {
       tags: [organizationTag],
     })
 
+    // The pages are read in one request, within Elasticsearch's result window
+    expect(elasticService.findByQuery).toHaveBeenCalledTimes(1)
+    expect(elasticService.findByQuery.mock.calls[0][1].size).toBe(10000)
+
     const [, query] = elasticService.search.mock.calls[0]
     expect(query.types).toEqual([
       SearchableContentTypes.webArticle,
@@ -116,29 +120,6 @@ describe('ContentSearchService generic list items', () => {
       href: '/s/landspitali/deildir/allar/hjartadeild',
       pageTitle: 'Allar deildir',
     })
-  })
-
-  it('reads every organization page before searching', async () => {
-    const { service, elasticService } = createService()
-    const fullPage = Array.from({ length: 1000 }, () => pageHits[0])
-    elasticService.findByQuery
-      .mockResolvedValueOnce({ body: { hits: { hits: fullPage } } })
-      .mockResolvedValueOnce({ body: { hits: { hits: [pageHits[1]] } } })
-
-    await service.find({
-      queryString: 'hjarta',
-      types: [SearchableContentTypes.webGenericListItem],
-      tags: [organizationTag],
-    })
-
-    expect(
-      elasticService.findByQuery.mock.calls.map(([, query]) => query.from),
-    ).toEqual([0, 1000])
-    const [, query] = elasticService.search.mock.calls[0]
-    expect(query.typeTagOverrides[0].tags).toEqual([
-      { type: 'referencedBy', key: 'list-a' },
-      { type: 'referencedBy', key: 'list-b' },
-    ])
   })
 
   it('leaves the items out when the search is not filtered by organization', async () => {
