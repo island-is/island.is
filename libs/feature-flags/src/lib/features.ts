@@ -166,6 +166,7 @@ export enum Features {
 
   // New/updated delegation notification
   isDelegationNotificationEnabled = 'isDelegationNotificationEnabled',
+  isDelegationExpiryNotificationEnabled = 'isDelegationExpiryNotificationEnabled',
 
   isDelegationConfirmationEnabled = 'isDelegationConfirmationEnabled',
 
