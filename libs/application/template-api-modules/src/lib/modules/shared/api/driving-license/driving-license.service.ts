@@ -241,8 +241,23 @@ export class DrivingLicenseProviderService extends BaseTemplateApiService {
       return { result: true, errorCode: null, messageIs: null, messageEn: null }
     }
 
-    const { result, errorCode } =
-      await this.drivingLicenseService.getCanApplyForRenewal65({ auth })
+    let answer
+    try {
+      answer = await this.drivingLicenseService.getCanApplyForRenewal65({
+        auth,
+      })
+    } catch (e) {
+      // Not fatal: eligibility then fails with "no answer, try again later".
+      this.logger.warn('RLS canApply for renewal 65 failed', { error: e })
+      return {
+        result: false,
+        errorCode: null,
+        messageIs: null,
+        messageEn: null,
+        lookupFailed: true,
+      }
+    }
+    const { result, errorCode } = answer
     if (result || !errorCode) {
       return {
         result,

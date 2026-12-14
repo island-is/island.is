@@ -139,11 +139,6 @@ export const m = defineMessages({
     defaultMessage: 'Fullnaðarskírteini',
     description: 'Requirement card title: full B license',
   },
-  requirementNoRemarksTitle: {
-    id: 'dlr65.application:requirement.noRemarksTitle',
-    defaultMessage: 'Ökuskírteinaskrá',
-    description: 'Requirement card title: no blocking remarks',
-  },
   requirementRegistryTitle: {
     id: 'dlr65.application:requirement.registryTitle',
     defaultMessage: 'Heimild í ökuskírteinaskrá',
@@ -170,6 +165,13 @@ export const m = defineMessages({
     description:
       'Requirement not met: the license registry refused without an error code',
   },
+  requirementRegistryRemarks: {
+    id: 'dlr65.application:requirement.registryRemarks',
+    defaultMessage:
+      'Á ökuskírteininu er tákntala sem hindrar endurnýjun. Hafðu samband við sýslumann.',
+    description:
+      'Requirement not met: the current license has a remark code that blocks the renewal',
+  },
   requirementRegistryMissing: {
     id: 'dlr65.application:requirement.registryMissing',
     defaultMessage:
@@ -191,12 +193,6 @@ export const m = defineMessages({
     id: 'dlr65.application:requirement.fullLicense',
     defaultMessage: 'Umsækjandi er með fullnaðarskírteini í B-flokki',
     description: 'Requirement: full B license',
-  },
-  requirementNoRemarks: {
-    id: 'dlr65.application:requirement.noRemarks',
-    defaultMessage:
-      'Engar athugasemdir í ökuskírteinaskrá sem hindra endurnýjun',
-    description: 'Requirement: no blocking remarks',
   },
   startApplication: {
     id: 'dlr65.application:startApplication',

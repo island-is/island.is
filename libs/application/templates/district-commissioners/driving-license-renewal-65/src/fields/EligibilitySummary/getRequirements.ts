@@ -2,7 +2,8 @@ import { Eligibility, RegistryCanApply } from '../../lib/eligibility'
 import { m } from '../../lib/messages'
 import type { Requirement } from './ReviewSection'
 
-// Prefers RLS's own description of a refusal.
+// RLS's verdict and our blocking remarks share one card, as in the
+// driving-license template. RLS's own description of a refusal comes first.
 const getRegistryRequirement = (
   eligibility: Eligibility,
   registryCanApply: RegistryCanApply | undefined,
@@ -10,10 +11,16 @@ const getRegistryRequirement = (
 ): Requirement => {
   const base = {
     title: m.requirementRegistryTitle,
-    isMet: eligibility.registryAllowsRenewal,
+    isMet:
+      eligibility.registryAllowsRenewal && eligibility.hasNoBlockingRemarks,
   }
   if (eligibility.registryAllowsRenewal) {
-    return { ...base, description: m.requirementRegistry }
+    return {
+      ...base,
+      description: eligibility.hasNoBlockingRemarks
+        ? m.requirementRegistry
+        : m.requirementRegistryRemarks,
+    }
   }
   if (!registryCanApply) {
     return { ...base, description: m.requirementRegistryMissing }
@@ -52,11 +59,6 @@ export const getRequirements = (
     title: m.requirementFullLicenseTitle,
     description: m.requirementFullLicense,
     isMet: eligibility.hasFullBLicense,
-  },
-  {
-    title: m.requirementNoRemarksTitle,
-    description: m.requirementNoRemarks,
-    isMet: eligibility.hasNoBlockingRemarks,
   },
   getRegistryRequirement(eligibility, registryCanApply, lang),
 ]

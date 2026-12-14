@@ -1,5 +1,6 @@
 import { getValueViaPath, YES } from '@island.is/application/core'
 import { ExternalData, FormValue } from '@island.is/application/types'
+import { isRunningOnEnvironment } from '@island.is/shared/utils'
 import {
   extendedLicenseCategories,
   MINIMUM_AGE,
@@ -48,23 +49,39 @@ export interface Eligibility {
 
 const getRegistryCanApply = (
   externalData: ExternalData,
-): RegistryCanApply | undefined =>
-  getValueViaPath<string>(externalData, 'canApplyForRenewal65.status') ===
-  'success'
-    ? getValueViaPath<RegistryCanApply>(
-        externalData,
-        'canApplyForRenewal65.data',
-      )
-    : undefined
+): RegistryCanApply | undefined => {
+  if (
+    getValueViaPath<string>(externalData, 'canApplyForRenewal65.status') !==
+    'success'
+  ) {
+    return undefined
+  }
+  const answer = getValueViaPath<RegistryCanApply & { lookupFailed?: boolean }>(
+    externalData,
+    'canApplyForRenewal65.data',
+  )
+  return answer?.lookupFailed ? undefined : answer
+}
+
+// TEMPORARY: fake data is ignored in production, whatever the answers say,
+// since the feature flag only hides its screen.
+export const usesFakeData = (answers: FormValue) =>
+  !isRunningOnEnvironment('production') &&
+  getValueViaPath<string>(answers, 'fakeData.useFakeData') === YES
 
 // TEMPORARY: the national registry is not faked, so fake data sets the age.
 const getFakeAge = (answers: FormValue): number | undefined => {
-  if (getValueViaPath<string>(answers, 'fakeData.useFakeData') !== YES) {
+  if (!usesFakeData(answers)) {
     return undefined
   }
   const age = Number(getValueViaPath<string>(answers, 'fakeData.age'))
   return Number.isFinite(age) && age > 0 ? age : undefined
 }
+
+// The extended list mixes cases (Bfar, Far, FAR); codes here are upper case.
+const extendedCodes = extendedLicenseCategories.map((code) =>
+  code.toUpperCase(),
+)
 
 export const getApplicantFacts = (
   externalData: ExternalData,
@@ -87,9 +104,8 @@ export const getApplicantFacts = (
         category.nr?.toUpperCase() === 'B' &&
         category.validToCode !== TEMPORARY_LICENSE_VALID_TO_CODE,
     ),
-    hasExtendedCategory: categories.some(
-      (category) =>
-        !!category.nr && extendedLicenseCategories.includes(category.nr),
+    hasExtendedCategory: categories.some((category) =>
+      extendedCodes.includes(category.nr?.toUpperCase() ?? ''),
     ),
     hasBlockingRemarks:
       license?.remarks?.some((remark) =>
@@ -129,11 +145,6 @@ export interface CurrentCategory {
   name?: string
   isExtended: boolean
 }
-
-// The extended list mixes cases (Bfar, Far, FAR); codes here are upper case.
-const extendedCodes = extendedLicenseCategories.map((code) =>
-  code.toUpperCase(),
-)
 
 // Each category once, in the registry's order.
 export const getCurrentCategories = (

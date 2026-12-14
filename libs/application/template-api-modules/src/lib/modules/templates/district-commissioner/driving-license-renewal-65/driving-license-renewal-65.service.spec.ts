@@ -149,6 +149,69 @@ describe('DrivingLicenseRenewal65Service.submitApplication', () => {
     )
   })
 
+  it('sends Kópavogur for post, ignoring a district chosen before', async () => {
+    const { service, applyForRenewal65 } = setup()
+
+    await service.submitApplication({
+      application: application({
+        answers: { delivery: { deliveryMethod: 'post', jurisdiction: '12' } },
+      }),
+      auth,
+    } as never)
+
+    expect(applyForRenewal65).toHaveBeenCalledWith(
+      auth,
+      expect.objectContaining({ jurisdiction: 37, sendPlasticToPerson: true }),
+    )
+  })
+
+  describe('when RLS already holds the renewal', () => {
+    const alreadyExists = Object.assign(new Error('already exists'), {
+      status: 400,
+      problem: { title: 'APPLICATION_ALREADY_EXISTS' },
+    })
+    const withPriorGuid = (guid?: string) => {
+      const app = application()
+      return {
+        ...app,
+        externalData: {
+          ...app.externalData,
+          ...(guid && {
+            submitApplication: {
+              data: { success: true, applicationGuid: guid },
+              date: new Date(),
+              status: 'success',
+            },
+          }),
+        },
+      } as ApplicationWithAttachments
+    }
+
+    it('succeeds with the stored guid when this application created it', async () => {
+      const { service, applyForRenewal65 } = setup()
+      applyForRenewal65.mockRejectedValue(alreadyExists)
+
+      const result = await service.submitApplication({
+        application: withPriorGuid('earlier-guid'),
+        auth,
+      } as never)
+
+      expect(result).toEqual({ success: true, applicationGuid: 'earlier-guid' })
+    })
+
+    it('fails when no earlier run of this application stored a guid', async () => {
+      const { service, applyForRenewal65 } = setup()
+      applyForRenewal65.mockRejectedValue(alreadyExists)
+
+      await expect(
+        service.submitApplication({
+          application: withPriorGuid(),
+          auth,
+        } as never),
+      ).rejects.toThrow()
+    })
+  })
+
   it('sends nothing to RLS when the payment is not fulfilled', async () => {
     const { service, applyForRenewal65 } = setup({ paid: false })
 

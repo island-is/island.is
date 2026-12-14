@@ -10,5 +10,6 @@ export {
   needsHealthCertificate,
 } from './lib/health'
 export { getFacialPhotos } from './lib/photo'
+export { usesFakeData } from './lib/eligibility'
 
 export default template

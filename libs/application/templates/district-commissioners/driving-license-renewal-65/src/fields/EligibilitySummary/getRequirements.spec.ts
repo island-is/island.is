@@ -21,7 +21,6 @@ describe('getRequirements', () => {
     expect(getRequirements(eligibility).map((r) => r.title)).toEqual([
       m.requirementAgeTitle,
       m.requirementFullLicenseTitle,
-      m.requirementNoRemarksTitle,
       m.requirementRegistryTitle,
     ])
   })
@@ -32,7 +31,7 @@ describe('getRequirements', () => {
       hasFullBLicense: false,
       isEligible: false,
     })
-    expect(cards.map((r) => r.isMet)).toEqual([true, false, true, true])
+    expect(cards.map((r) => r.isMet)).toEqual([true, false, true])
   })
 
   describe('registry card', () => {
@@ -42,7 +41,26 @@ describe('getRequirements', () => {
       isEligible: false,
     }
     const registryCard = (...args: Parameters<typeof getRequirements>) =>
-      getRequirements(...args)[3]
+      getRequirements(...args)[2]
+
+    it('fails on a blocking remark that RLS allows', () => {
+      const card = registryCard({
+        ...eligibility,
+        hasNoBlockingRemarks: false,
+        isEligible: false,
+      })
+      expect(card.isMet).toBe(false)
+      expect(card.description).toBe(m.requirementRegistryRemarks)
+    })
+
+    it('shows RLS refusal when both fail', () => {
+      const card = registryCard(
+        { ...notAllowed, hasNoBlockingRemarks: false },
+        refused,
+      )
+      expect(card.isMet).toBe(false)
+      expect(card.descriptionText).toBe('Of margir punktar')
+    })
 
     it('shows RLS description in the page language', () => {
       expect(registryCard(notAllowed, refused, 'is').descriptionText).toBe(

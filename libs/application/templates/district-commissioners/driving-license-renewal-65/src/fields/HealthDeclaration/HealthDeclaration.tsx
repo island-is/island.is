@@ -6,7 +6,10 @@ import { Box, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { RadioController } from '@island.is/shared/form-fields'
 import { m } from '../../lib/messages'
-import { needsHealthCertificate } from '../../lib/health'
+import {
+  declarationScreenAsksForHealthCertificate,
+  shouldClearHealthCertificate,
+} from '../../lib/health'
 
 interface Props extends FieldBaseProps {
   field: CustomField
@@ -26,9 +29,9 @@ export const HealthDeclaration: FC<React.PropsWithChildren<Props>> = ({
     first?: boolean
   }
 
-  // Client form only: a stored file is harmless, since it is read only
-  // through needsHealthCertificate.
-  const clearHealthCertificateIfNotNeeded = (value: string) => {
+  // An empty upload that a "no" hides could not show its error. The answer
+  // just selected is not in the form values yet.
+  const clearEmptyHealthCertificate = (value: string) => {
     const formValues = getValues()
     const currentAnswers = {
       ...formValues,
@@ -37,8 +40,11 @@ export const HealthDeclaration: FC<React.PropsWithChildren<Props>> = ({
         [id.replace('healthDeclaration.', '')]: value,
       },
     }
-
-    if (!needsHealthCertificate(currentAnswers, application.externalData)) {
+    const showsUpload = declarationScreenAsksForHealthCertificate(
+      currentAnswers,
+      application.externalData,
+    )
+    if (shouldClearHealthCertificate(currentAnswers, showsUpload)) {
       setValue('healthCertificate', undefined)
     }
   }
@@ -62,7 +68,7 @@ export const HealthDeclaration: FC<React.PropsWithChildren<Props>> = ({
             { label: formatMessage(m.yes), value: YES },
             { label: formatMessage(m.no), value: NO },
           ]}
-          onSelect={clearHealthCertificateIfNotNeeded}
+          onSelect={clearEmptyHealthCertificate}
         />
       </Box>
     </>

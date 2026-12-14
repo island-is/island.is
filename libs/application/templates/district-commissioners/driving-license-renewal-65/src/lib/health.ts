@@ -110,33 +110,39 @@ export const needsHealthCertificate = (
   isRenewingWithHealthCertificate(answers, externalData) ||
   declarationScreenAsksForHealthCertificate(answers, externalData)
 
-// One certificate serves both screens, so it is asked for only once.
-export const renewalScreenAsksForHealthCertificate = (
+// "With" chosen on the renewal type screen. One certificate serves both
+// screens: it is uploaded there only when the declaration did not ask for it.
+const choseWithHealthCertificate = (
   answers: FormValue,
   externalData: ExternalData,
 ) =>
   choosesRenewalType(answers, externalData) &&
-  isRenewingWithHealthCertificate(answers, externalData) &&
+  isRenewingWithHealthCertificate(answers, externalData)
+
+export const renewalScreenAsksForHealthCertificate = (
+  answers: FormValue,
+  externalData: ExternalData,
+) =>
+  choseWithHealthCertificate(answers, externalData) &&
   !declarationScreenAsksForHealthCertificate(answers, externalData)
 
 export const usesDeclarationCertificateForRenewal = (
   answers: FormValue,
   externalData: ExternalData,
 ) =>
-  choosesRenewalType(answers, externalData) &&
-  isRenewingWithHealthCertificate(answers, externalData) &&
+  choseWithHealthCertificate(answers, externalData) &&
   declarationScreenAsksForHealthCertificate(answers, externalData)
 
-// Clear an empty list (the schema rejects it, with no visible error) or a file
-// no longer needed.
+// Clear an empty list once the current screen hides its upload: the schema
+// rejects it, and a hidden upload cannot show the error. While the upload is
+// shown the empty list stays, so Continue is blocked until a file is uploaded.
+// A file is kept even when no longer needed: a hidden upload is not saved, so
+// clearing it only in the form would leave it on the server. It is sent only
+// while needsHealthCertificate holds.
 export const shouldClearHealthCertificate = (
   answers: FormValue,
-  externalData: ExternalData,
+  screenShowsUpload: boolean,
 ) => {
   const files = getValueViaPath<unknown[]>(answers, 'healthCertificate')
-  if (files === undefined) return false
-  return (
-    (Array.isArray(files) && files.length === 0) ||
-    !needsHealthCertificate(answers, externalData)
-  )
+  return Array.isArray(files) && files.length === 0 && !screenShowsUpload
 }

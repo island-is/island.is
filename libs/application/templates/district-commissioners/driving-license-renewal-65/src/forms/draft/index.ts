@@ -268,7 +268,7 @@ const overviewSubSection = buildSubSection({
               'is-IS',
             )} kr.`,
         }),
-        // Upload screens allow Continue without a file; PAYMENT checks it.
+        // Backstop: PAYMENT also checks the certificate.
         buildAlertMessageField({
           id: 'healthCertificateMissing',
           alertType: 'error',

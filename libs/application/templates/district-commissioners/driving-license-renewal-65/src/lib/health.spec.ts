@@ -348,53 +348,27 @@ describe('showsYesNeedsCertificate', () => {
 
 describe('shouldClearHealthCertificate', () => {
   const file = { name: 'vottord.pdf', key: 'k' }
-  const without = { renewalType: RenewalType.WITHOUT_HEALTH_CERTIFICATE }
-  const withCert = { renewalType: RenewalType.WITH_HEALTH_CERTIFICATE }
-  const yesAnswer = { healthDeclaration: { hasDiabetes: YES } }
 
   it('leaves an untouched upload alone', () => {
-    expect(shouldClearHealthCertificate(without, withExtendedRights)).toBe(
+    expect(shouldClearHealthCertificate({}, false)).toBe(false)
+  })
+
+  it('clears an empty list once the screen hides its upload', () => {
+    expect(shouldClearHealthCertificate({ healthCertificate: [] }, false)).toBe(
+      true,
+    )
+  })
+
+  it('keeps an empty list while the upload is shown, to block Continue', () => {
+    expect(shouldClearHealthCertificate({ healthCertificate: [] }, true)).toBe(
       false,
     )
   })
 
-  it('clears an empty list, even when a certificate is needed', () => {
-    // Continue without a file on "with", then a switch to "without".
+  it('keeps a file, even one no longer needed', () => {
+    // Clearing it only in the form would leave it on the server.
     expect(
-      shouldClearHealthCertificate(
-        { ...without, healthCertificate: [] },
-        withExtendedRights,
-      ),
-    ).toBe(true)
-    expect(
-      shouldClearHealthCertificate(
-        { ...without, ...yesAnswer, healthCertificate: [] },
-        withExtendedRights,
-      ),
-    ).toBe(true)
-  })
-
-  it('clears a file nothing asks for any more', () => {
-    expect(
-      shouldClearHealthCertificate(
-        { ...without, healthCertificate: [file] },
-        withExtendedRights,
-      ),
-    ).toBe(true)
-  })
-
-  it('keeps a file the health declaration or the choice asks for', () => {
-    expect(
-      shouldClearHealthCertificate(
-        { ...without, ...yesAnswer, healthCertificate: [file] },
-        withExtendedRights,
-      ),
-    ).toBe(false)
-    expect(
-      shouldClearHealthCertificate(
-        { ...withCert, healthCertificate: [file] },
-        withExtendedRights,
-      ),
+      shouldClearHealthCertificate({ healthCertificate: [file] }, false),
     ).toBe(false)
   })
 })

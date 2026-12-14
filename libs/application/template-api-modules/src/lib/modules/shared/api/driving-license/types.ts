@@ -9,6 +9,8 @@ export type CanApplyForRenewal65 = {
   // RLS's description of `errorCode`, when it has one.
   messageIs: string | null
   messageEn: string | null
+  // RLS could not be asked; the eligibility screen says no answer came.
+  lookupFailed?: boolean
 }
 export type HasQualitySignature = {
   hasQualitySignature: boolean

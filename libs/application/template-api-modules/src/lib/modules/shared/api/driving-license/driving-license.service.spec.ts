@@ -368,6 +368,22 @@ describe('DrivingLicenseProviderService — fakeData photo modes', () => {
       })
       expect(logger.warn).toHaveBeenCalled()
     })
+
+    it('stores a failed lookup instead of failing the data step', async () => {
+      drivingLicenseService.getCanApplyForRenewal65 = jest.fn(async () => {
+        throw Object.assign(new Error('Request Header Fields Too Large'), {
+          status: 431,
+        })
+      })
+      expect(await service.canApplyForRenewal65(buildProps())).toEqual({
+        result: false,
+        errorCode: null,
+        messageIs: null,
+        messageEn: null,
+        lookupFailed: true,
+      })
+      expect(logger.warn).toHaveBeenCalled()
+    })
   })
 
   describe('currentLicense withCategoryNames', () => {

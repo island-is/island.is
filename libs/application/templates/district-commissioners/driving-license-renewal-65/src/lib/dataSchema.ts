@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { NO, YES } from '@island.is/application/core'
+import { isRunningOnEnvironment } from '@island.is/shared/utils'
 import { parsePhoneNumberFromString } from 'libphonenumber-js'
 import { Pickup, RenewalType } from './constants'
 import { m } from './messages'
@@ -21,6 +22,8 @@ export const dataSchema = z.object({
       hasExtendedRights: z.enum([YES, NO]).optional(),
       advancedCategories: z.array(z.string()).optional(),
     })
+    // Not accepted in production: the feature flag only hides the screen.
+    .refine(() => !isRunningOnEnvironment('production'))
     .optional(),
   approveExternalData: z.boolean().refine((v) => v),
   email: z.string().email(),
@@ -48,6 +51,8 @@ export const dataSchema = z.object({
       hasOtherDiseases: z.enum([YES, NO]),
     })
     .optional(),
+  // Blocks Continue on a screen that shows the upload: the upload stores an
+  // empty list as soon as it is shown.
   healthCertificate: z
     .array(z.object({ name: z.string(), key: z.string() }))
     .refine((files) => files.length > 0, {

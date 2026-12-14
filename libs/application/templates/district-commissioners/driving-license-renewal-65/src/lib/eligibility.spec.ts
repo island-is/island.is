@@ -1,4 +1,5 @@
 import { ExternalData } from '@island.is/application/types'
+import { isRunningOnEnvironment } from '@island.is/shared/utils'
 import {
   getApplicantFacts,
   getCurrentCategories,
@@ -7,6 +8,10 @@ import {
   isEligible,
   RegistryCanApply,
 } from './eligibility'
+
+jest.mock('@island.is/shared/utils', () => ({
+  isRunningOnEnvironment: jest.fn(() => false),
+}))
 
 const externalData = ({
   age = 70,
@@ -82,6 +87,20 @@ describe('eligibility', () => {
     expect(isEligible(failed)).toBe(false)
   })
 
+  it('treats a canApply lookup that could not reach RLS as no answer', () => {
+    const data = externalData({
+      canApply: {
+        result: false,
+        errorCode: null,
+        messageIs: null,
+        messageEn: null,
+        lookupFailed: true,
+      } as RegistryCanApply,
+    })
+    expect(isEligible(data)).toBe(false)
+    expect(getApplicantFacts(data).registryCanApply).toBeUndefined()
+  })
+
   it('rejects when registry data is missing', () => {
     expect(isEligible({} as ExternalData)).toBe(false)
   })
@@ -94,6 +113,16 @@ describe('eligibility', () => {
     ).toBe(true)
     expect(
       isEligible(young, { fakeData: { useFakeData: 'no', age: '70' } }),
+    ).toBe(false)
+  })
+
+  // TEMPORARY: remove with fakeDataSubSection.
+  it('ignores fake data in production', () => {
+    jest.mocked(isRunningOnEnvironment).mockReturnValueOnce(true)
+    expect(
+      isEligible(externalData({ age: 40 }), {
+        fakeData: { useFakeData: 'yes', age: '70' },
+      }),
     ).toBe(false)
   })
 
@@ -131,6 +160,22 @@ describe('eligibility', () => {
       ),
     ).toBe(false)
   })
+
+  it.each(['BFAR', 'bfar', 'c1', 'FAR'])(
+    'detects extended category %s whatever its case',
+    (nr) => {
+      expect(
+        hasExtendedRights(
+          externalData({
+            categories: [
+              { nr: 'B', validToCode: 9 },
+              { nr, validToCode: 9 },
+            ],
+          }),
+        ),
+      ).toBe(true)
+    },
+  )
 
   it.each(['400', '450', '95'])('rejects blocking remark %s', (code) => {
     expect(isEligible(externalData({ remarks: [{ code }] }))).toBe(false)
