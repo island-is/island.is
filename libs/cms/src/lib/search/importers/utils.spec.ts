@@ -385,25 +385,34 @@ describe('extractClickableGenericListIds', () => {
     ).toEqual(['text-list'])
   })
 
-  it('finds lists embedded in two column text and accordion slices', () => {
-    const richText = (listId: string) => textSlice(listId).fields.content
+  it('finds lists embedded in accordion items that show their content', () => {
+    const accordion = (type: string, listId: string) => ({
+      sys: { contentType: { sys: { id: 'accordionSlice' } } },
+      fields: { type, accordionItems: [textSlice(listId)] },
+    })
+    expect(
+      extractClickableGenericListIds({
+        slices: [
+          accordion('accordion', 'accordion-list'),
+          accordion('accordion_minimal', 'minimal-list'),
+          // Category cards only show the text of their items
+          accordion('category_card', 'category-card-list'),
+        ],
+      }),
+    ).toEqual(['accordion-list', 'minimal-list'])
+  })
+
+  it('does not find lists in two column text, which only renders html', () => {
     expect(
       extractClickableGenericListIds({
         slices: [
           {
             sys: { contentType: { sys: { id: 'twoColumnText' } } },
-            fields: {
-              leftContent: richText('left-list'),
-              rightContent: richText('right-list'),
-            },
-          },
-          {
-            sys: { contentType: { sys: { id: 'accordionSlice' } } },
-            fields: { accordionItems: [textSlice('accordion-list')] },
+            fields: { leftContent: textSlice('left-list').fields.content },
           },
         ],
       }),
-    ).toEqual(['left-list', 'right-list', 'accordion-list'])
+    ).toEqual([])
   })
 
   it('only finds lists in text slices and the description with the dropdown renderer', () => {

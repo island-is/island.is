@@ -309,9 +309,8 @@ interface EntryLike {
   sys?: { id?: string; contentType?: { sys?: { id?: string } } }
   fields?: {
     itemType?: string
+    type?: string
     content?: RichTextNodeLike
-    leftContent?: RichTextNodeLike
-    rightContent?: RichTextNodeLike
     accordionItems?: EntryLike[]
   }
 }
@@ -324,10 +323,11 @@ interface RichTextNodeLike {
 
 /**
  * Ids of the clickable generic lists a page shows, either as a slice or
- * embedded in its description or in the text of a slice. Follows what the
- * page renders: the custom slice renderers only show one column text slices,
- * and the table of contents renderer hides the description. Links to other
- * entries (e.g. other pages that show lists) are not followed.
+ * embedded in its description, a one column text slice or an accordion item.
+ * Follows what the page renders: the custom slice renderers only show one
+ * column text slices, the table of contents renderer hides the description,
+ * and category card accordions only show the text of their items. Links to
+ * other entries (e.g. other pages that show lists) are not followed.
  */
 export const extractClickableGenericListIds = (fields: {
   description?: RichTextNodeLike
@@ -360,11 +360,8 @@ export const extractClickableGenericListIds = (fields: {
       case 'oneColumnText':
         collectEmbeddedEntries(slice.fields?.content)
         break
-      case 'twoColumnText':
-        collectEmbeddedEntries(slice.fields?.leftContent)
-        collectEmbeddedEntries(slice.fields?.rightContent)
-        break
       case 'accordionSlice':
+        if (slice.fields?.type === 'category_card') break
         for (const item of slice.fields?.accordionItems ?? []) {
           collectEmbeddedEntries(item?.fields?.content)
         }
