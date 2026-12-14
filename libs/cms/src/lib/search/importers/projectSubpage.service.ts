@@ -92,7 +92,6 @@ export class ProjectSubpageSyncService
             type: 'webProjectSubpage',
             response: JSON.stringify({
               ...mapped,
-              projectSlug,
               typename: 'ProjectSubpage',
             }),
             tags: [

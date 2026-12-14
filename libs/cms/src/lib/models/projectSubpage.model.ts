@@ -22,7 +22,6 @@ export class ProjectSubpage {
   @Field()
   slug!: string
 
-  // Only set on search results, so they can link to the subpage
   @Field(() => String, { nullable: true })
   projectSlug?: string
 
@@ -61,6 +60,7 @@ export const mapProjectSubpage = (
   title: fields.title ?? '',
   shortTitle: fields.shortTitle || fields.title,
   slug: (fields.slug ?? '').trim(),
+  projectSlug: fields.projectPage?.fields?.slug?.trim(),
   contentLastReviewed: fields.contentLastReviewed,
   showDateOfTheMostRecentReview: fields.showDateOfTheLastReview,
   content: fields.content
