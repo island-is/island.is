@@ -77,11 +77,8 @@ export const AccessScopes = ({
       },
     },
   )
-  const {
-    selectedScopes,
-    setSelectedScopes,
-    requestedScopeNames,
-  } = useDelegationForm()
+  const { selectedScopes, setSelectedScopes, requestedScopeNames } =
+    useDelegationForm()
   const sensitiveScopes = useSensitiveScopesAvailability()
   const canGrantSensitiveScopes =
     Boolean(requestGrantorType) || sensitiveScopes.canGrant

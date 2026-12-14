@@ -253,10 +253,7 @@ describe('DelegationRequestsController', () => {
     )
 
     expect(results.map((res) => res.status).sort()).toEqual([
-      201,
-      201,
-      400,
-      400,
+      201, 201, 400, 400,
     ])
   })
 
@@ -362,8 +359,9 @@ describe('DelegationRequestsController', () => {
       const unrelated = await factory.createCustomDelegation({
         fromNationalId: granterNationalId,
         toNationalId: requester.nationalId,
-        domainName: (await factory.createDomain({ name: faker.random.word() }))
-          .name,
+        domainName: (
+          await factory.createDomain({ name: faker.random.word() })
+        ).name,
       })
 
       const result = await svc.approve(granter, created.body.id, {
