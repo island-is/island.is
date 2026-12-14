@@ -161,6 +161,22 @@ describe('ContentSearchService generic list items', () => {
     ])
   })
 
+  it('keeps an empty tag key in the page lookup', async () => {
+    const { service, elasticService } = createService()
+
+    await service.find({
+      queryString: 'botnlangi',
+      types: [SearchableContentTypes.webGenericListItem],
+      tags: [{ ...organizationTag, key: '' }],
+    })
+
+    const [, pageQuery] = elasticService.findByQuery.mock.calls[0]
+    expect(tagKeyFilters(pageQuery)[0]).toEqual([
+      { term: { 'tags.type': 'organization' } },
+      { term: { 'tags.key': '' } },
+    ])
+  })
+
   it('leaves the items out when the search is not filtered by organization or project', async () => {
     const { service, elasticService } = createService()
 

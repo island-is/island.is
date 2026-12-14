@@ -42,7 +42,7 @@ const nestedTagQuery = (type: string, key?: string) => ({
       bool: {
         must: [
           { term: { 'tags.type': type } },
-          ...(key ? [{ term: { 'tags.key': key } }] : []),
+          ...(key !== undefined ? [{ term: { 'tags.key': key } }] : []),
         ],
       },
     },
