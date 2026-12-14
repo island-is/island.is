@@ -4,6 +4,7 @@ import { useLocale } from '@island.is/localization'
 import { useEffect, useRef, useState } from 'react'
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form'
 import { uuid } from 'uuidv4'
+import cloneDeep from 'lodash/cloneDeep'
 import { setObjectWithNestedKey } from './utils'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -101,11 +102,9 @@ export const useTableRows = ({
   useEffect(() => {
     const oldValues = methods.getValues(id) || []
     if (initActiveFieldIfEmpty && oldValues.length === 0) {
-      const newValues = {}
+      const newValues = cloneDeep(methods.getValues())
       setObjectWithNestedKey(newValues, id, [{ isUnsaved: true }])
-      methods.reset({
-        ...newValues,
-      })
+      methods.reset(newValues)
       setActiveIndex(0)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
