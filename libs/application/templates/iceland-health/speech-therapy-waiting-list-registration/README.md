@@ -72,7 +72,7 @@ An applicant with no child awaiting approval is stopped in this step with the er
 
 The applicant is also stopped here if Sjúkratryggingar returns no languages, no locations or no rejection reasons, because accepting requires at least one language and one location, and declining requires a reason. This stops the applicant whichever answer they intend to give. An empty speech pathologist list does not stop the applicant, because choosing a speech pathologist is optional.
 
-If `verify` fails for any child with a status other than `403` or `404`, or any of the option lists fails to load, the whole step fails and the applicant sees the generic error. They can retry.
+If `verify` fails for any child with a status other than `403` or `404`, or any of the option lists fails to load, the whole step fails with "Ekki tókst að sækja upplýsingar til Sjúkratrygginga. Vinsamlegast reynið aftur síðar." They can retry. The step does not show the children that did verify, because a missing child would look as if it were not on the waiting list.
 
 ### Draft
 
@@ -95,7 +95,7 @@ On entry, the application is sent to Sjúkratryggingar. The waiting list entry i
 
 Only a child that `verify` approved in the prerequisites step is sent. The kennitala is taken from the verified children in external data, not from the answers.
 
-If the call to Sjúkratryggingar fails, the application stays in draft. A `404` (the entry is no longer awaiting the applicant's approval, for example because the other guardian has already answered, see [Decisions](#decisions)) or a `403` (the applicant is no longer the child's guardian) shows "Ekki er hægt að senda svar", which tells the applicant that the child is no longer awaiting their approval and that they can delete the application. Any other failure shows the generic error.
+If the call to Sjúkratryggingar fails, the application stays in draft. A `404` (the entry is no longer awaiting the applicant's approval, for example because the other guardian has already answered, see [Decisions](#decisions)) or a `403` (the applicant is no longer the child's guardian) shows "Ekki er hægt að senda svar", which tells the applicant that the child is no longer awaiting their approval and that they can delete the application. Any other failure shows "Ekki tókst að sækja upplýsingar til Sjúkratrygginga. Vinsamlegast reynið aftur síðar."
 
 ## Decisions
 

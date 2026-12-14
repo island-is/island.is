@@ -1,9 +1,10 @@
-import { NO, YES } from '@island.is/application/core'
+import { coreErrorMessages, NO, YES } from '@island.is/application/core'
 import { createApplication } from '@island.is/application/testing'
+import { errorMessages } from '@island.is/application/templates/iceland-health/speech-therapy-waiting-list-registration'
 import { ApplicationTypes, FormValue } from '@island.is/application/types'
 import type { DigitalIcelandApi } from '@island.is/clients/icelandic-health-insurance/speech-therapy'
 import { FetchError } from '@island.is/clients/middlewares'
-import { TemplateApiError } from '@island.is/nest/problem'
+import { StaticText } from '@island.is/shared/types'
 import { createCurrentUser } from '@island.is/testing/fixtures'
 import type { TemplateApiModuleActionProps } from '../../../../types'
 import type { NationalRegistryV3Service } from '../../../shared/api/national-registry-v3/national-registry-v3.service'
@@ -22,6 +23,7 @@ const mockDigitalIcelandApi = {
   getV1DigitalIcelandEntriesKennitalaVerify: jest.fn(),
   getV1DigitalIcelandLanguages: jest.fn(),
   getV1DigitalIcelandAvailableLocations: jest.fn(),
+  getV1DigitalIcelandSpeechPathologists: jest.fn(),
   getV1DigitalIcelandRejectionReasons: jest.fn(),
   putV1DigitalIcelandEntriesKennitala: jest.fn(),
   putV1DigitalIcelandEntriesKennitalaReject: jest.fn(),
@@ -43,6 +45,18 @@ const createActionProps = (answers: FormValue = {}) =>
     auth: createCurrentUser(),
     currentUserLocale: 'is',
   } as TemplateApiModuleActionProps)
+
+const templateApiError = (
+  status: number,
+  title: StaticText,
+  summary: StaticText,
+) => ({ problem: { status, errorReason: { title, summary } } })
+
+const unavailable = templateApiError(
+  500,
+  coreErrorMessages.defaultTemplateApiError,
+  coreErrorMessages.errorDataProviderHealthInsuranceCantBeReached,
+)
 
 const mockVerify = (statusByChild: Record<string, number>) =>
   mockDigitalIcelandApi.getV1DigitalIcelandEntriesKennitalaVerify.mockImplementation(
@@ -102,12 +116,18 @@ describe('SpeechTherapyWaitingListRegistrationService', () => {
         [CHILD_NOT_GUARDIAN]: 403,
       })
 
-      await expect(service.getChildren(createActionProps())).rejects.toThrow(
-        TemplateApiError,
+      await expect(
+        service.getChildren(createActionProps()),
+      ).rejects.toMatchObject(
+        templateApiError(
+          400,
+          errorMessages.noChildOnWaitingListTitle,
+          errorMessages.noChildOnWaitingListSummary,
+        ),
       )
     })
 
-    it('rethrows other verify errors', async () => {
+    it('reports Sjúkratryggingar as unreachable when verify fails', async () => {
       mockVerify({
         [CHILD_ON_LIST]: 204,
         [CHILD_NOT_ON_LIST]: 500,
@@ -116,21 +136,61 @@ describe('SpeechTherapyWaitingListRegistrationService', () => {
 
       await expect(
         service.getChildren(createActionProps()),
-      ).rejects.toMatchObject({ name: 'FetchError', status: 500 })
+      ).rejects.toMatchObject(unavailable)
     })
+  })
+
+  it.each([
+    [
+      'getLanguages',
+      'getV1DigitalIcelandLanguages',
+      errorMessages.languagesUnavailableSummary,
+    ],
+    [
+      'getAvailableLocations',
+      'getV1DigitalIcelandAvailableLocations',
+      errorMessages.locationsUnavailableSummary,
+    ],
+    [
+      'getRejectionReasons',
+      'getV1DigitalIcelandRejectionReasons',
+      errorMessages.rejectionReasonsUnavailableSummary,
+    ],
+  ] as const)(
+    '%s throws when there are no options',
+    async (action, clientMethod, summary) => {
+      mockDigitalIcelandApi[clientMethod].mockResolvedValue([])
+
+      await expect(service[action](createActionProps())).rejects.toMatchObject(
+        templateApiError(400, errorMessages.optionsUnavailableTitle, summary),
+      )
+    },
+  )
+
+  it('getSpeechPathologists allows an empty list', async () => {
+    mockDigitalIcelandApi.getV1DigitalIcelandSpeechPathologists.mockResolvedValue(
+      [],
+    )
+
+    await expect(
+      service.getSpeechPathologists(createActionProps()),
+    ).resolves.toEqual([])
   })
 
   it.each([
     ['getLanguages', 'getV1DigitalIcelandLanguages'],
     ['getAvailableLocations', 'getV1DigitalIcelandAvailableLocations'],
+    ['getSpeechPathologists', 'getV1DigitalIcelandSpeechPathologists'],
     ['getRejectionReasons', 'getV1DigitalIcelandRejectionReasons'],
   ] as const)(
-    '%s throws when there are no options',
+    '%s reports Sjúkratryggingar as unreachable when the request fails',
     async (action, clientMethod) => {
-      mockDigitalIcelandApi[clientMethod].mockResolvedValue([])
+      mockDigitalIcelandApi[clientMethod].mockRejectedValue(
+        await FetchError.buildMock({ status: 500 }),
+      )
 
-      await expect(service[action](createActionProps())).rejects.toThrow(
-        TemplateApiError,
+      await expect(service[action](createActionProps())).rejects.toMatchObject(
+        unavailable,
       )
     },
   )
@@ -182,6 +242,49 @@ describe('SpeechTherapyWaitingListRegistrationService', () => {
       ).not.toHaveBeenCalled()
     })
 
+    it.each([
+      [
+        'there are no languages',
+        {
+          ...acceptAnswers,
+          otherInformation: {
+            ...acceptAnswers.otherInformation,
+            languages: [],
+          },
+        },
+      ],
+      [
+        'the only location row is empty',
+        {
+          ...acceptAnswers,
+          otherInformation: {
+            ...acceptAnswers.otherInformation,
+            locations: [{ location: '' }],
+          },
+        },
+      ],
+      [
+        'the decline reason is empty',
+        { waitingList: { consent: NO, declineReason: '' } },
+      ],
+      [
+        'the decline reason is not an id',
+        { waitingList: { consent: NO, declineReason: 'abc' } },
+      ],
+      ['consent is missing', { waitingList: {} }],
+    ])('sends nothing when %s', async (_, answers) => {
+      await expect(
+        service.sendApplication(createActionProps(answers)),
+      ).rejects.toThrow()
+
+      expect(
+        mockDigitalIcelandApi.putV1DigitalIcelandEntriesKennitala,
+      ).not.toHaveBeenCalled()
+      expect(
+        mockDigitalIcelandApi.putV1DigitalIcelandEntriesKennitalaReject,
+      ).not.toHaveBeenCalled()
+    })
+
     it('sends nothing when the selected child was not verified', async () => {
       await expect(
         service.sendApplication(
@@ -200,42 +303,41 @@ describe('SpeechTherapyWaitingListRegistrationService', () => {
       ).not.toHaveBeenCalled()
     })
 
-    it.each([
-      ['accept', acceptAnswers, 'putV1DigitalIcelandEntriesKennitala', 404],
-      ['accept', acceptAnswers, 'putV1DigitalIcelandEntriesKennitala', 403],
-      [
-        'reject',
-        declineAnswers,
-        'putV1DigitalIcelandEntriesKennitalaReject',
-        404,
-      ],
-      [
-        'reject',
-        declineAnswers,
-        'putV1DigitalIcelandEntriesKennitalaReject',
-        403,
-      ],
-    ] as const)(
-      'throws a TemplateApiError when the %s PUT returns %s',
-      async (_, answers, clientMethod, status) => {
+    const putCases = [
+      ['accept', acceptAnswers, 'putV1DigitalIcelandEntriesKennitala'],
+      ['reject', declineAnswers, 'putV1DigitalIcelandEntriesKennitalaReject'],
+    ] as const
+
+    it.each(putCases)(
+      'reports that the entry is no longer awaiting approval when the %s PUT returns 404',
+      async (_, answers, clientMethod) => {
         mockDigitalIcelandApi[clientMethod].mockRejectedValue(
-          await FetchError.buildMock({ status }),
+          await FetchError.buildMock({ status: 404 }),
         )
 
         await expect(
           service.sendApplication(createActionProps(answers)),
-        ).rejects.toThrow(TemplateApiError)
+        ).rejects.toMatchObject(
+          templateApiError(
+            400,
+            errorMessages.notAwaitingApprovalTitle,
+            errorMessages.notAwaitingApprovalSummary,
+          ),
+        )
       },
     )
 
-    it('rethrows other errors from Sjúkratryggingar', async () => {
-      mockDigitalIcelandApi.putV1DigitalIcelandEntriesKennitalaReject.mockRejectedValue(
-        await FetchError.buildMock({ status: 500 }),
-      )
+    it.each(putCases)(
+      'reports Sjúkratryggingar as unreachable when the %s PUT returns 500',
+      async (_, answers, clientMethod) => {
+        mockDigitalIcelandApi[clientMethod].mockRejectedValue(
+          await FetchError.buildMock({ status: 500 }),
+        )
 
-      await expect(
-        service.sendApplication(createActionProps(declineAnswers)),
-      ).rejects.toMatchObject({ name: 'FetchError', status: 500 })
-    })
+        await expect(
+          service.sendApplication(createActionProps(answers)),
+        ).rejects.toMatchObject(unavailable)
+      },
+    )
   })
 })

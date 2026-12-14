@@ -1,4 +1,4 @@
-import { NO, YES } from '@island.is/application/core'
+import { coreErrorMessages, NO, YES } from '@island.is/application/core'
 import {
   errorMessages,
   getApplicationAnswers,
@@ -72,6 +72,19 @@ export class SpeechTherapyWaitingListRegistrationService extends BaseTemplateApi
     )
   }
 
+  // The client's error log middleware has already logged the failed request.
+  private unavailableError(cause: unknown) {
+    return new TemplateApiError(
+      {
+        title: coreErrorMessages.defaultTemplateApiError,
+        summary:
+          coreErrorMessages.errorDataProviderHealthInsuranceCantBeReached,
+      },
+      500,
+      { cause },
+    )
+  }
+
   private async isAwaitingApproval(childNationalId: string, auth: User) {
     try {
       await this.digitalIcelandApiWithAuth(
@@ -84,17 +97,24 @@ export class SpeechTherapyWaitingListRegistrationService extends BaseTemplateApi
       if (this.isNotAwaitingApproval(error)) {
         return false
       }
-      throw error
+      throw this.unavailableError(error)
     }
   }
 
   // Accepting requires a language and a location, and declining requires a
   // reason, so an empty list from Sjúkratryggingar would leave the applicant
   // stuck in the draft.
-  private throwIfEmpty<T>(options: T[], summary: StaticText): T[] {
-    if (options.length === 0) {
+  private async fetchOptions<T>(
+    request: Promise<T[]>,
+    emptySummary?: StaticText,
+  ): Promise<T[]> {
+    const options = await request.catch((error) => {
+      throw this.unavailableError(error)
+    })
+
+    if (emptySummary && options.length === 0) {
       throw new TemplateApiError(
-        { title: errorMessages.optionsUnavailableTitle, summary },
+        { title: errorMessages.optionsUnavailableTitle, summary: emptySummary },
         400,
       )
     }
@@ -112,19 +132,19 @@ export class SpeechTherapyWaitingListRegistrationService extends BaseTemplateApi
         400,
       )
     }
-    throw error
+    throw this.unavailableError(error)
   }
 
   async getLanguages({ auth }: TemplateApiModuleActionProps) {
-    return this.throwIfEmpty(
-      await this.digitalIcelandApiWithAuth(auth).getV1DigitalIcelandLanguages(),
+    return this.fetchOptions(
+      this.digitalIcelandApiWithAuth(auth).getV1DigitalIcelandLanguages(),
       errorMessages.languagesUnavailableSummary,
     )
   }
 
   async getAvailableLocations({ auth }: TemplateApiModuleActionProps) {
-    return this.throwIfEmpty(
-      await this.digitalIcelandApiWithAuth(
+    return this.fetchOptions(
+      this.digitalIcelandApiWithAuth(
         auth,
       ).getV1DigitalIcelandAvailableLocations(),
       errorMessages.locationsUnavailableSummary,
@@ -132,14 +152,16 @@ export class SpeechTherapyWaitingListRegistrationService extends BaseTemplateApi
   }
 
   async getSpeechPathologists({ auth }: TemplateApiModuleActionProps) {
-    return this.digitalIcelandApiWithAuth(
-      auth,
-    ).getV1DigitalIcelandSpeechPathologists()
+    return this.fetchOptions(
+      this.digitalIcelandApiWithAuth(
+        auth,
+      ).getV1DigitalIcelandSpeechPathologists(),
+    )
   }
 
   async getRejectionReasons({ auth }: TemplateApiModuleActionProps) {
-    return this.throwIfEmpty(
-      await this.digitalIcelandApiWithAuth(
+    return this.fetchOptions(
+      this.digitalIcelandApiWithAuth(
         auth,
       ).getV1DigitalIcelandRejectionReasons(),
       errorMessages.rejectionReasonsUnavailableSummary,
