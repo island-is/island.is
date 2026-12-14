@@ -79,6 +79,31 @@ describe('TableRepeater setup and side effects', () => {
     expect(getForm().getValues('people')).toEqual([{ isUnsaved: true }])
   })
 
+  it('initActiveFieldIfEmpty keeps the rest of the answers for item callbacks', async () => {
+    const options = jest.fn(({ application }) =>
+      (application.answers.machines as string[]).map((m) => ({
+        value: m,
+        label: m,
+      })),
+    )
+    const { getForm } = setup(
+      {
+        initActiveFieldIfEmpty: true,
+        fields: { machine: { component: 'select', label: 'Vél', options } },
+      },
+      { machines: ['AA1234', 'BB5678'] },
+    )
+
+    await waitFor(() =>
+      expect(getForm().getValues('people')).toEqual([{ isUnsaved: true }]),
+    )
+    expect(getForm().getValues('machines')).toEqual(['AA1234', 'BB5678'])
+    expect(options).toHaveLastReturnedWith([
+      { value: 'AA1234', label: 'AA1234' },
+      { value: 'BB5678', label: 'BB5678' },
+    ])
+  })
+
   it('initActiveFieldIfEmpty does nothing when rows exist', () => {
     setup(
       { initActiveFieldIfEmpty: true },

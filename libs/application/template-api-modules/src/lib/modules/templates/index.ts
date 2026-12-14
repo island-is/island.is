@@ -1,3 +1,5 @@
+import { MachineLicenseRenewalModule } from './aosh/machine-license-renewal/machine-license-renewal.module'
+import { MachineLicenseRenewalService } from './aosh/machine-license-renewal/machine-license-renewal.service'
 import { FjarskiptastofaSelfAssessmentModule } from './fjarskiptastofa/self-assessment/self-assessment.module'
 import { FjarskiptastofaSelfAssessmentService } from './fjarskiptastofa/self-assessment/self-assessment.service'
 import { OvernightStaysRegistrationModule } from './district-commissioner/overnight-stays-registration/overnight-stays-registration.module'
@@ -313,6 +315,7 @@ export const modules = [
   DirectorateOfEqualityModule,
   PayDebtsModule,
   U2CertificateModule,
+  MachineLicenseRenewalModule,
   FjarskiptastofaSelfAssessmentModule,
   OvernightStaysRegistrationModule,
 ]
@@ -420,6 +423,7 @@ export const services = [
   DirectorateOfEqualityService,
   PayDebtsService,
   U2CertificateService,
+  MachineLicenseRenewalService,
   FjarskiptastofaSelfAssessmentService,
   OvernightStaysRegistrationService,
 ]
