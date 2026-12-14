@@ -41,16 +41,16 @@ export const otherInformationSection = buildSection({
           fields: {
             language: {
               component: 'select',
-              label: (index) => ({
+              label: ({ index }) => ({
                 ...otherInformationMessages.languageSelectionTitle,
                 values: { index: index + 1 },
               }),
               placeholder: otherInformationMessages.languagePlaceholder,
               width: 'full',
-              options: (application) =>
+              options: ({ application }) =>
                 getLanguageOptions(application.externalData),
-              filterOptions: (options, answers, index) => {
-                const { languages } = getApplicationAnswers(answers)
+              filterOptions: (options, { application, index }) => {
+                const { languages } = getApplicationAnswers(application.answers)
 
                 const selectedLanguages = languages
                   .filter((_, idx) => idx !== index)
@@ -80,16 +80,16 @@ export const otherInformationSection = buildSection({
           fields: {
             location: {
               component: 'select',
-              label: (index) => ({
+              label: ({ index }) => ({
                 ...otherInformationMessages.locationSelectionTitle,
                 values: { index: index + 1 },
               }),
               placeholder: otherInformationMessages.locationPlaceholder,
               width: 'full',
-              options: (application) =>
+              options: ({ application }) =>
                 getLocationOptions(application.externalData),
-              filterOptions: (options, answers, index) => {
-                const { locations } = getApplicationAnswers(answers)
+              filterOptions: (options, { application, index }) => {
+                const { locations } = getApplicationAnswers(application.answers)
 
                 const selectedLocations = locations
                   .filter((_, idx) => idx !== index)
