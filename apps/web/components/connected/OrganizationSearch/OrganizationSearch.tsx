@@ -24,6 +24,13 @@ export const OrganizationSearch = ({ slice }: OrganizationSearchProps) => {
       ? 'Leita'
       : 'Search'
 
+  const quickContentLabel =
+    typeof slice.json?.quickContentLabel === 'string'
+      ? slice.json.quickContentLabel
+      : activeLocale === 'is'
+      ? 'Beint að efninu'
+      : 'Go straight to the content'
+
   return (
     <SearchInput
       id={`organization-search-${id}`}
@@ -32,6 +39,7 @@ export const OrganizationSearch = ({ slice }: OrganizationSearchProps) => {
       placeholder={placeholder}
       autocomplete={true}
       autosuggest={true}
+      quickContentLabel={quickContentLabel}
       // Without a slug the search falls back to the site-wide search
       organization={organizationSlug || undefined}
     />
