@@ -64,6 +64,9 @@ export const modalScreenOptions: StackScreenProps['options'] = {
   get headerStyle() {
     return { backgroundColor: sheetHeaderBackgroundColor() }
   },
+  get contentStyle() {
+    return { backgroundColor: sheetHeaderBackgroundColor() }
+  },
   ...sheetHeaderTitleOptions,
   sheetGrabberVisible: true,
   sheetCornerRadius: 16,
