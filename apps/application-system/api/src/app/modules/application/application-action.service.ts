@@ -50,6 +50,9 @@ export class ApplicationActionService {
     )
 
     if (!claimedAt) {
+      this.logger.info(
+        'Transition refused: another transition is in progress or the state has changed',
+      )
       throw new TransitionInProgress()
     }
 
