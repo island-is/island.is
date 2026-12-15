@@ -851,50 +851,47 @@ export class ApplicationController {
         answers: mergedAnswers,
       }
 
-      return this.applicationActionService.withTransitionClaim(
+      const {
+        hasChanged,
+        hasError,
+        error,
+        application: updatedApplication,
+      } = await this.applicationActionService.withTransitionClaim(
         existingApplication,
-        async () => {
-          const {
-            hasChanged,
-            hasError,
-            error,
-            application: updatedApplication,
-          } = await this.applicationActionService.changeState(
+        () =>
+          this.applicationActionService.changeState(
             mergedApplication,
             template,
             updateApplicationStateDto.event,
             user,
             locale,
-          )
-
-          this.auditService.audit({
-            auth: user,
-            action: 'submitApplication',
-            resources: existingApplication.id,
-            meta: {
-              event: updateApplicationStateDto.event,
-              before: existingApplication.state,
-              after: updatedApplication.state,
-              fields: Object.keys(permittedAnswers),
-            },
-          })
-
-          if (hasError && error) {
-            this.logger.error(`Application submission ended with an error`)
-            throw new TemplateApiError(error, 500)
-          }
-
-          this.logger.info(`Application submission ended successfully`)
-
-          if (hasChanged) {
-            return updatedApplication
-          }
-
-          return existingApplication
-        },
-        () =>
-          this.applicationActionService.waitForOtherRun(existingApplication),
+          ),
       )
+
+      this.auditService.audit({
+        auth: user,
+        action: 'submitApplication',
+        resources: existingApplication.id,
+        meta: {
+          event: updateApplicationStateDto.event,
+          before: existingApplication.state,
+          after: updatedApplication.state,
+          fields: Object.keys(permittedAnswers),
+        },
+      })
+
+      if (hasError && error) {
+        this.logger.error(`Application submission ended with an error`)
+        throw new TemplateApiError(error, 500)
+      }
+
+      this.logger.info(`Application submission ended successfully`)
+
+      if (hasChanged) {
+        return updatedApplication
+      }
+
+      return existingApplication
     })
   }
 

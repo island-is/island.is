@@ -14,10 +14,7 @@ import { ProblemType } from '@island.is/shared/problem'
 
 import { setup } from '../../../../test/setup'
 import { AppModule } from '../../app.module'
-import {
-  ApplicationActionService,
-  transitionWait,
-} from './application-action.service'
+import { ApplicationActionService } from './application-action.service'
 import { MockFeatureFlagService } from './e2e/mockFeatureFlagService'
 
 let app: INestApplication
@@ -106,9 +103,6 @@ const submit = (id: string) =>
   server.put(`/applications/${id}/submit`).send({ event: 'SUBMIT' })
 
 beforeAll(async () => {
-  transitionWait.timeoutMs = 2000
-  transitionWait.pollMs = 50
-
   app = await setup(AppModule, {
     override: (builder) =>
       builder
@@ -155,29 +149,6 @@ describe('Transition claim', () => {
     expect(changeStateSpy).toHaveBeenCalledTimes(1)
     const refused = responses.find((response) => response.status === 409)
     expect(refused?.body.type).toBe(ProblemType.TRANSITION_IN_PROGRESS)
-  })
-
-  it('returns the result of the run that moved the state', async () => {
-    const id = await createApplication()
-    const model = app.get(getModelToken(Application))
-    changeStateSpy.mockImplementation(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 500))
-      await model.update({ state: 'draft' }, { where: { id } })
-      return {
-        hasChanged: true,
-        hasError: false,
-        application: await model.findByPk(id),
-      }
-    })
-
-    const responses = await Promise.all([submit(id), submit(id)])
-
-    expect(responses.map((response) => response.status)).toEqual([200, 200])
-    expect(responses.map((response) => response.body.state)).toEqual([
-      'draft',
-      'draft',
-    ])
-    expect(changeStateSpy).toHaveBeenCalledTimes(1)
   })
 
   it('takes over a claim older than the ttl and releases its own', async () => {
