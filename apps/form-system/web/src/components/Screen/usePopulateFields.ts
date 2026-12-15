@@ -14,6 +14,7 @@ import {
   hasNationalIdValue,
   hasRealEstateValue,
   hasVehicleValue,
+  isDependencyController,
   isRealEstateField,
   isVehicleField,
   NotificationCommands,
@@ -27,6 +28,7 @@ import {
 } from '@island.is/form-system/graphql'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useApplicationContext } from '../../context/ApplicationProvider'
+import { toScreenInput } from '../../utils/toScreenInput'
 
 type Status = 'loading' | 'done' | 'failed'
 
@@ -95,7 +97,12 @@ export function usePopulateFields(fields: FormSystemField[]) {
   const populate = useCallback(
     async (field: FormSystemField) => {
       const fieldId = field.id
-      if (!screenId || attempts.current.get(fieldId) === 'loading') return
+      if (
+        !screenId ||
+        !currentScreen?.data ||
+        attempts.current.get(fieldId) === 'loading'
+      )
+        return
       const transientOptions = usesTransientPopulationOptions(field)
       const optionsOnly = isMulti && field.isPartOfMultiset
       const requestGeneration = requestGenerations.current.get(fieldId) ?? 0
@@ -113,10 +120,26 @@ export function usePopulateFields(fields: FormSystemField[]) {
         payload: { id: fieldId, loading: true },
       })
       try {
+        const controllers = fields.filter((candidate) =>
+          application.dependencies?.some(
+            (dependency) =>
+              dependency?.childProps?.includes(fieldId) &&
+              isDependencyController(candidate, dependency.parentProp),
+          ),
+        )
         const { data } = await notify({
           variables: {
             input: {
               command: NotificationCommands.POPULATE,
+              ...(controllers.length && {
+                screenDto: toScreenInput(
+                  removeTypename({
+                    ...currentScreen.data,
+                    fields: controllers,
+                  }),
+                  true,
+                ),
+              }),
               fieldId,
               applicationId: id,
               nationalId: '',
@@ -169,6 +192,9 @@ export function usePopulateFields(fields: FormSystemField[]) {
     },
     [
       screenId,
+      currentScreen,
+      fields,
+      application.dependencies,
       isMulti,
       dispatch,
       notify,
