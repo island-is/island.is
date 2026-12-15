@@ -41,3 +41,11 @@ export const emptyDropZoneContent = style({
 })
 
 export const hidden = style({ display: 'none' })
+
+export const tokenPreview = style({
+  border: `${theme.border.width.standard}px dashed ${theme.border.color.standard}`,
+  borderRadius: theme.border.radius.standard,
+  padding: theme.spacing[1],
+})
+
+export const toolbarEnd = style({ marginLeft: 'auto' })
