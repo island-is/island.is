@@ -60,20 +60,16 @@ export default function RenewPrescriptionScreen() {
       skip: !params.id,
     })
 
-  const renewalTargets =
-    data?.healthDirectoratePrescriptionRenewalTargetsResult
-  const targets = useMemo(
-    () => renewalTargets?.targets ?? [],
-    [renewalTargets],
-  )
+  const renewalTargets = data?.healthDirectoratePrescriptionRenewalTargetsResult
+  const targets = useMemo(() => renewalTargets?.targets ?? [], [renewalTargets])
   const emptyTargetsMessageId =
     renewalTargets?.blockedReason ===
     HealthDirectoratePrescriptionRenewalBlockedReason.NoHealthClinic
       ? 'health.prescriptions.renewalModal.noHealthClinic'
       : renewalTargets?.blockedReason ===
-          HealthDirectoratePrescriptionRenewalBlockedReason.RecipientExcludesAtc
-        ? 'health.prescriptions.renewalModal.recipientExcludesAtc'
-        : 'health.prescriptions.renewalModal.noTargets'
+        HealthDirectoratePrescriptionRenewalBlockedReason.RecipientExcludesAtc
+      ? 'health.prescriptions.renewalModal.recipientExcludesAtc'
+      : 'health.prescriptions.renewalModal.noTargets'
 
   const options = useMemo(
     () =>
