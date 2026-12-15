@@ -265,6 +265,10 @@ export const farmerLandsMessages = defineMessages({
     id: 'sp.farmer-lands:subsidy-next-page',
     defaultMessage: 'Næsta síða',
   },
+  resultCount: {
+    id: 'sp.farmer-lands:result-count',
+    defaultMessage: '{count, plural, one {# niðurstaða} other {# niðurstöður}}',
+  },
   // Subsidies columns
   subsidyOffset: {
     id: 'sp.farmer-lands:subsidy-offset',

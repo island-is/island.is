@@ -96,6 +96,7 @@ export const RightsHolders = ({ beneficiaries, loading, error }: Props) => {
         columns={paymentColumns}
         data={payments}
         emptyMessage={m.noData}
+        srCaption={row.original.name ?? undefined}
         mobileTitleKey="category"
         cellBox={{ body: { background: 'white' } }}
       />
@@ -110,6 +111,7 @@ export const RightsHolders = ({ beneficiaries, loading, error }: Props) => {
         loading={loading}
         error={error}
         emptyMessage={formatMessage(m.noData)}
+        srCaption={formatMessage(fm.tabRightsHolders)}
         mobileTitleKey="name"
         renderExpandedRow={renderExpandedRow}
       />

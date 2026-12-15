@@ -1,5 +1,11 @@
-import { useCallback, useMemo, useState } from 'react'
-import { Box, Button, Text, getTextStyles } from '@island.is/island-ui/core'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Box,
+  Button,
+  Text,
+  VisuallyHidden,
+  getTextStyles,
+} from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import {
   PortalTable,
@@ -50,7 +56,7 @@ const DetailCell = ({
   span?: number
 }) => (
   <Box
-    component="span"
+    component={label ? 'dt' : 'dd'}
     style={{ gridColumn: `span ${span}`, marginLeft: gap ? 16 : undefined }}
     background={white ? 'white' : undefined}
     paddingX={3}
@@ -65,7 +71,10 @@ const DetailCell = ({
 )
 
 const DetailRow = ({ children }: { children: React.ReactNode }) => (
-  <Box style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr' }}>
+  <Box
+    component="dl"
+    style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr' }}
+  >
     {children}
   </Box>
 )
@@ -74,7 +83,6 @@ const columnHelper = createColumnHelper<FarmerLandSubsidy>()
 
 const fieldMap: Partial<Record<string, FarmerLandSubsidyOrderField>> = {
   paymentDate: FarmerLandSubsidyOrderField.PaymentDate,
-  contract: FarmerLandSubsidyOrderField.Contract,
 }
 
 export const Subsidies = ({ farmId }: Props) => {
@@ -83,6 +91,11 @@ export const Subsidies = ({ farmId }: Props) => {
 
   const [filters, setFilters] = useState<SubsidiesState>({})
   const [sorting, setSorting] = useState<SortingState>([])
+  const [announcement, setAnnouncement] = useState('')
+  const announcedFilters = useRef(filters)
+  const pageAction = useRef<'prev' | 'next' | null>(null)
+  const prevPageRef = useRef<HTMLButtonElement>(null)
+  const nextPageRef = useRef<HTMLButtonElement>(null)
 
   const { data, previousData, loading, error } = useFarmerLandSubsidiesQuery({
     variables: {
@@ -93,8 +106,36 @@ export const Subsidies = ({ farmId }: Props) => {
     },
   })
 
-  const pageInfo = data?.farmerLandSubsidies?.pageInfo
+  const pageInfo = (data ?? previousData)?.farmerLandSubsidies?.pageInfo
   const subsidies = useMemo(() => data?.farmerLandSubsidies?.data ?? [], [data])
+
+  useEffect(() => {
+    if (loading || announcedFilters.current === filters) return
+    announcedFilters.current = filters
+    setAnnouncement(formatMessage(fm.resultCount, { count: subsidies.length }))
+  }, [filters, loading, subsidies, formatMessage])
+
+  useEffect(() => {
+    if (loading || !pageAction.current) return
+    if (pageAction.current === 'next' && !pageInfo?.hasNextPage) {
+      prevPageRef.current?.focus()
+    }
+    if (pageAction.current === 'prev' && !pageInfo?.hasPreviousPage) {
+      nextPageRef.current?.focus()
+    }
+    pageAction.current = null
+  }, [loading, pageInfo])
+
+  const goToPage = (direction: 'prev' | 'next') => {
+    if (loading) return
+    pageAction.current = direction
+    setFilters({
+      ...filters,
+      cursor:
+        (direction === 'next' ? pageInfo?.endCursor : pageInfo?.startCursor) ??
+        undefined,
+    })
+  }
   const filterOptions = (data ?? previousData)?.farmerLandSubsidies
     ?.filterOptions
   const summary = (data ?? previousData)?.farmerLandSubsidies?.summary
@@ -178,14 +219,20 @@ export const Subsidies = ({ farmId }: Props) => {
     () => [
       columnHelper.accessor('paymentDate', {
         header: formatMessage(m.date),
-        cell: ({ getValue }) => {
+        cell: ({ getValue, row }) => {
           const value = getValue()
-          return value ? new Date(value).toLocaleDateString('is-IS') : ''
+          return (
+            <>
+              {value ? new Date(value).toLocaleDateString('is-IS') : ''}
+              <VisuallyHidden>, {row.original.paymentCategory}</VisuallyHidden>
+            </>
+          )
         },
-        footer: () => `${formatMessage(m.total)}:`,
+        footer: () => formatMessage(m.total),
       }),
       columnHelper.accessor('paymentCategory', {
         header: formatMessage(m.type),
+        enableSorting: false,
       }),
       columnHelper.accessor('grossAmount', {
         header: formatMessage(m.amount),
@@ -317,6 +364,9 @@ export const Subsidies = ({ farmId }: Props) => {
           }}
         />
       </Box>
+      <VisuallyHidden>
+        <span role="status">{announcement}</span>
+      </VisuallyHidden>
       <PortalTable
         columns={columns}
         data={subsidies}
@@ -334,30 +384,22 @@ export const Subsidies = ({ farmId }: Props) => {
       {(pageInfo?.hasPreviousPage || pageInfo?.hasNextPage) && (
         <Box display="flex" justifyContent="spaceBetween" marginTop={3}>
           <Button
+            ref={prevPageRef}
             variant="utility"
             icon="arrowBack"
             iconType="outline"
             disabled={!pageInfo?.hasPreviousPage}
-            onClick={() =>
-              setFilters({
-                ...filters,
-                cursor: pageInfo?.startCursor ?? undefined,
-              })
-            }
+            onClick={() => goToPage('prev')}
           >
             {formatMessage(fm.subsidyPrevPage)}
           </Button>
           <Button
+            ref={nextPageRef}
             variant="utility"
             icon="arrowForward"
             iconType="outline"
             disabled={!pageInfo?.hasNextPage}
-            onClick={() =>
-              setFilters({
-                ...filters,
-                cursor: pageInfo?.endCursor ?? undefined,
-              })
-            }
+            onClick={() => goToPage('next')}
           >
             {formatMessage(fm.subsidyNextPage)}
           </Button>

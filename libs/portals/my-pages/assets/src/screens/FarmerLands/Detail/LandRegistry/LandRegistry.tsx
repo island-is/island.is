@@ -66,6 +66,7 @@ export const LandRegistry = ({ landRegistry, loading, error }: Props) => {
         columns={propertyColumns}
         data={properties}
         emptyMessage={m.noData}
+        srCaption={row.original.ownerName ?? undefined}
         mobileTitleKey="ownershipType"
         cellBox={{ body: { background: 'white' } }}
       />
@@ -80,6 +81,7 @@ export const LandRegistry = ({ landRegistry, loading, error }: Props) => {
         loading={loading}
         error={error}
         emptyMessage={formatMessage(m.noData)}
+        srCaption={formatMessage(fm.tabLandRegistry)}
         mobileTitleKey="ownerName"
         renderExpandedRow={renderExpandedRow}
       />
