@@ -1,11 +1,8 @@
-import { FC, useEffect, useRef, useState } from 'react'
-import { useApolloClient } from '@apollo/client'
+import { FC, useEffect } from 'react'
 import {
-  coreErrorMessages,
   getValueViaPath,
   getErrorReasonIfPresent,
 } from '@island.is/application/core'
-import { APPLICATION_APPLICATION } from '@island.is/application/graphql'
 import {
   CustomField,
   DefaultEvents,
@@ -17,13 +14,7 @@ import { useSubmitApplication, usePaymentStatus } from './hooks'
 import { getRedirectUrl, isComingFromRedirect } from './util'
 import { PersonsOnComputers } from '@island.is/application/assets/graphics'
 import { useLocale } from '@island.is/localization'
-import {
-  findProblemInApolloError,
-  ProblemType,
-} from '@island.is/shared/problem'
-
-const WAIT_FOR_OTHER_RUN_MS = 5000
-const MAX_WAIT_FOR_OTHER_RUN_MS = 2 * 60 * 1000
+import { findProblemInApolloError } from '@island.is/shared/problem'
 
 export interface Props extends FieldBaseProps {
   field: CustomField
@@ -84,8 +75,7 @@ const ForwardToPaymentFlow: FC<{ url: string; message: string }> = ({
 }
 
 const PollingForPayment: FC<Props> = ({ error, application, refetch }) => {
-  const { formatMessage, lang: locale } = useLocale()
-  const client = useApolloClient()
+  const { formatMessage } = useLocale()
 
   const { paymentStatus, stopPolling, pollingError } = usePaymentStatus(
     application.id,
@@ -96,56 +86,6 @@ const PollingForPayment: FC<Props> = ({ error, application, refetch }) => {
     refetch,
     event: DefaultEvents.SUBMIT,
   })
-
-  const transitionInProgress = !!findProblemInApolloError(submitError, [
-    ProblemType.TRANSITION_IN_PROGRESS,
-  ])
-  const [gaveUpWaiting, setGaveUpWaiting] = useState(false)
-  const waitingForOtherRun = transitionInProgress && !gaveUpWaiting
-  const waitStartedAt = useRef<number | null>(null)
-
-  useEffect(() => {
-    if (!waitingForOtherRun) return
-
-    const giveUpAt =
-      (waitStartedAt.current ??= Date.now()) + MAX_WAIT_FOR_OTHER_RUN_MS
-    let cancelled = false
-
-    const wait = async () => {
-      while (Date.now() < giveUpAt) {
-        await new Promise((resolve) =>
-          setTimeout(resolve, WAIT_FOR_OTHER_RUN_MS),
-        )
-        if (cancelled) return
-        try {
-          const { data } = await client.query({
-            query: APPLICATION_APPLICATION,
-            variables: { input: { id: application.id }, locale },
-            fetchPolicy: 'network-only',
-          })
-          if (cancelled) return
-          if (data?.applicationApplication?.state !== application.state) {
-            refetch?.()
-          }
-        } catch {
-          if (cancelled) return
-        }
-      }
-      if (!cancelled) setGaveUpWaiting(true)
-    }
-
-    wait()
-    return () => {
-      cancelled = true
-    }
-  }, [
-    waitingForOtherRun,
-    client,
-    application.id,
-    application.state,
-    locale,
-    refetch,
-  ])
 
   // automatically go to done state if payment has been fulfilled
   useEffect(() => {
@@ -162,7 +102,7 @@ const PollingForPayment: FC<Props> = ({ error, application, refetch }) => {
     return <Text>{formatMessage(m.examplePaymentPendingFieldError)}</Text>
   }
 
-  if (submitError && !waitingForOtherRun) {
+  if (submitError) {
     const problem = findProblemInApolloError(submitError)
     const errorReason =
       problem && 'errorReason' in problem
@@ -173,9 +113,7 @@ const PollingForPayment: FC<Props> = ({ error, application, refetch }) => {
       <PaymentError
         title={formatMessage(errorReason?.title ?? m.submitErrorTitle)}
         errorMessage={formatMessage(
-          transitionInProgress
-            ? coreErrorMessages.transitionInProgress
-            : errorReason?.summary ?? m.submitErrorMessage,
+          errorReason?.summary ?? m.submitErrorMessage,
         )}
         buttonCaption={formatMessage(m.submitErrorButtonCaption)}
         onClick={() => refetch?.()}
