@@ -27,9 +27,9 @@ export const applicantTypeGroups = {
 export const applicantLoginOptions = [
   { id: 'individual', label: 'individual' },
   { id: 'procuration', label: 'individualWithPowerOfAttorney' },
-  { id: 'individualDelegation', label: 'individualOnBehalfPerson' },
   { id: 'legalEntityDelegation', label: 'individualOnBehalfLegalEntity' },
   { id: 'legalGuardian', label: 'legalGuardian' },
+  { id: 'individualDelegation', label: 'individualOnBehalfPerson' },
 ] as const
 
 export const getEnabledApplicantLoginOptions = (

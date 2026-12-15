@@ -84,6 +84,26 @@ it.each([
 )
 
 it.each([
+  [ApplicantTypesEnum.INDIVIDUAL_WITH_PROCURATION, false],
+  [ApplicantTypesEnum.INDIVIDUAL_WITH_DELEGATION_FROM_LEGAL_ENTITY, false],
+  [ApplicantTypesEnum.INDIVIDUAL, true],
+])(
+  'sets the personal email lookup default for %s on creation',
+  async (applicantTypeId, fetchEmailFromMyPages) => {
+    const { service } = setup()
+    const screen = await service.create(user, {
+      formId: 'form',
+      applicantTypeId,
+    })
+
+    expect(screen.fields?.[0].fieldSettings).toMatchObject({
+      fetchEmailFromMyPages,
+      isEmailRequired: true,
+    })
+  },
+)
+
+it.each([
   [ApplicantTypesEnum.INDIVIDUAL, 'Umsækjandi', 'Applicant'],
   [
     ApplicantTypesEnum.INDIVIDUAL_WITH_DELEGATION_FROM_INDIVIDUAL,
