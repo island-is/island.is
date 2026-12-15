@@ -371,6 +371,26 @@ describe('CHANGE_SUBMISSION_URL', () => {
     },
   )
 
+  it('removes only Zendesk mappings when choosing an external URL on a copy', () => {
+    const { state, field } = setup()
+    state.form.submissionServiceUrl = ''
+    const settings = { ...field.fieldSettings, zendeskTicketFieldId: '123' }
+    field.fieldSettings = {
+      ...settings,
+      zendeskIsCustomField: true,
+      zendeskCustomFieldId: '456',
+    }
+    state.activeItem = { type: 'Field', data: field }
+    const result = controlReducer(state, {
+      type: 'CHANGE_SUBMISSION_URL',
+      payload: { value: 'external' },
+    })
+    expect(result.form.fields?.[0]?.fieldSettings).toEqual(settings)
+    expect(result.activeItem.data).toBe(result.form.fields?.[0])
+    expect(result.form.screens).toBe(state.form.screens)
+    expect(result.form.validateEligibility).toBe(true)
+  })
+
   it('preserves connections when switching between non-Zendesk services', () => {
     const { state } = setup()
     const result = controlReducer(state, {

@@ -1,3 +1,4 @@
+import { canShowServiceSettings } from '../../../../lib/utils/submissionService'
 import { FormSystemLanguageType } from '@island.is/api/schema'
 import {
   Box,
@@ -39,7 +40,7 @@ export const Premises = ({ onPreview }: { onPreview: () => void }) => {
     control,
     controlDispatch,
     formUpdate,
-    isSwitchingToZendesk,
+    isSwitchingSubmissionService,
     focus,
     setFocus,
     getTranslation,
@@ -165,7 +166,7 @@ export const Premises = ({ onPreview }: { onPreview: () => void }) => {
           </Text>
         </Column>
       </Row>
-      {control.form.submissionServiceUrl !== 'zendesk' && (
+      {canShowServiceSettings(control.form.submissionServiceUrl) && (
         <>
           <Row>
             <Column span="8/10">
@@ -184,7 +185,7 @@ export const Premises = ({ onPreview }: { onPreview: () => void }) => {
                   name="validateEligibility"
                   label={formatMessage(m.screenValidate)}
                   checked={control.form.validateEligibility ?? false}
-                  disabled={isReadOnly || isSwitchingToZendesk}
+                  disabled={isReadOnly || isSwitchingSubmissionService}
                   onChange={(e) =>
                     controlDispatch({
                       type: 'TOGGLE_VALIDATE_ELIGIBILITY',

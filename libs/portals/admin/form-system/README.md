@@ -126,6 +126,10 @@ and PDFs. JSON submissions, notification fields, and the downloadable JSON examp
 include `displayMetadata: { label }` beside each checkbox/file answer's `json` only when
 the stored metadata label is nonblank in at least one language. This object
 contains only the label, not sublabels or tooltips; stored values remain unchanged.
+Until a submission URL is selected, the editor shows both external-service and
+Zendesk settings, including on copied forms. Selecting an external service asks
+for confirmation if Zendesk custom-field mappings would be removed. Confirming
+removes only those mappings, not identifiers, list sources or organization settings.
 Zendesk submission forms do not support POPULATE and do not interpret display metadata.
 Switching the submission service to Zendesk clears every screen's saved
 `inputFieldIds` to `[]` and removes `shouldPopulate`, `inputFieldIds`, and
@@ -136,7 +140,7 @@ The editor asks for confirmation before switching if any Populate or Validate
 settings or request connections would be removed. Cancelling leaves the form
 unchanged; forms without these connections switch immediately.
 Submission-service choices and the eligibility validation checkbox are disabled
-while the Zendesk transition is pending, even when switching settings tabs.
+while a submission-service change is pending, even when switching settings tabs.
 Form updates wait for pending field and screen saves. Saves queued during a
 submission-service change wait for it to finish and omit the removed connection
 settings when Zendesk is active. Field and screen updates also lock the owning
