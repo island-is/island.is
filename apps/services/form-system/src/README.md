@@ -139,8 +139,9 @@ vehicle population preserves meaningful saved registration/model/color values,
 while cleared values can be repopulated. Local development mocks use the
 configured asset type.
 ISK_NUMBERBOX population requires an `iskNumber` string using the existing ISK
-format, for example `{ "iskNumber": "125.000" }`. Amounts are nonnegative whole
-kronur with dot-separated thousands; `"0"` is valid. Saved amounts, including
+format, for example `{ "iskNumber": "-125.000" }`. Amounts are whole kronur
+with dot-separated thousands and an optional leading minus sign for negative
+amounts. `"0"` is valid. Saved amounts, including
 zero, are preserved. Cleared amounts can be repopulated despite old metadata.
 EMAIL and PHONE_NUMBER population require `email` and `phoneNumber` strings
 matching the existing input formats, for example `{ "email": "demo@example.com" }`

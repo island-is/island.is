@@ -1,3 +1,7 @@
+import {
+  canShowServiceSettings,
+  showZendeskSettings,
+} from '../../../../lib/utils/submissionService'
 import { FormSystemField } from '@island.is/api/schema'
 import { FieldTypesEnum, ListTypesEnum } from '@island.is/form-system/enums'
 import { m } from '@island.is/form-system/ui'
@@ -79,14 +83,17 @@ export const FieldContent = ({
     fieldType === FieldTypesEnum.DROPDOWN_LIST &&
     (pendingPredeterminedListId === currentItem.id ||
       Boolean(listType && listType !== ListTypesEnum.CUSTOM))
-  const hasZendeskSettings = control.form.submissionServiceUrl === 'zendesk'
-  const showIdentifier = control.form.submissionServiceUrl !== 'zendesk'
+  const hasZendeskSettings = showZendeskSettings(
+    control.form.submissionServiceUrl,
+  )
+  const showServiceSettings = canShowServiceSettings(
+    control.form.submissionServiceUrl,
+  )
   const screen = control.form.screens?.find(
     (screen) => screen?.id === currentItem.screenId,
   )
-  const hasService = Boolean(control.form.submissionServiceUrl?.trim())
   const showPopulate =
-    !hasZendeskSettings &&
+    showServiceSettings &&
     !isPredeterminedDropdown &&
     supportsPopulation(currentItem)
   const populationBlockedByMultiset = Boolean(
@@ -157,18 +164,9 @@ export const FieldContent = ({
                         : undefined
                     }
                     checked={currentItem.fieldSettings?.shouldPopulate ?? false}
-                    disabled={
-                      control.isReadOnly ||
-                      populationBlockedByMultiset ||
-                      (!hasService &&
-                        !currentItem.fieldSettings?.shouldPopulate)
-                    }
+                    disabled={control.isReadOnly || populationBlockedByMultiset}
                     onChange={(event) => {
-                      if (
-                        control.isReadOnly ||
-                        populationBlockedByMultiset ||
-                        (event.target.checked && !hasService)
-                      )
+                      if (control.isReadOnly || populationBlockedByMultiset)
                         return
                       if (
                         event.target.checked &&
@@ -236,7 +234,7 @@ export const FieldContent = ({
               )}
             </AccordionItem>
           </SettingsAccordion>
-          {showIdentifier && (
+          {showServiceSettings && (
             <SettingsAccordion>
               <AccordionItem
                 id={`field-identifier-${currentItem.id}`}
@@ -272,16 +270,18 @@ export const FieldContent = ({
               </AccordionItem>
             </SettingsAccordion>
           )}
-          {hasZendeskSettings && currentItem.fieldSettings && (
+          {hasZendeskSettings && (
             <SettingsAccordion>
               <InitiallyExpandedAccordionItem
                 id={`field-zendesk-${currentItem.id}`}
                 label="Zendesk"
                 startExpanded={
-                  currentItem.fieldSettings.zendeskIsCustomField ?? false
+                  currentItem.fieldSettings?.zendeskIsCustomField ?? false
                 }
               >
-                <ZendeskSettings fieldSettings={currentItem.fieldSettings} />
+                <ZendeskSettings
+                  fieldSettings={currentItem.fieldSettings ?? {}}
+                />
               </InitiallyExpandedAccordionItem>
             </SettingsAccordion>
           )}
@@ -326,14 +326,11 @@ export const FieldContent = ({
                   {formatMessage(m.cancel)}
                 </Button>
                 <Button
-                  disabled={
-                    control.isReadOnly || !populationEnabled || !hasService
-                  }
+                  disabled={control.isReadOnly || !populationEnabled}
                   onClick={() => {
                     if (
                       !control.isReadOnly &&
                       populationEnabled &&
-                      hasService &&
                       pendingPopulateFieldId === currentItem.id &&
                       !currentItem.fieldSettings?.shouldPopulate
                     ) {

@@ -155,6 +155,11 @@ export const updateActiveItemFn = async (
                         'inputFieldIds',
                         'isReadonly',
                       ])
+                    : saveQueue.submissionServiceUrl?.trim() && fieldSettings
+                    ? omit(fieldSettings, [
+                        'zendeskIsCustomField',
+                        'zendeskCustomFieldId',
+                      ])
                     : fieldSettings,
                 fieldType,
                 isRequired: isRequired ? isRequired : false,

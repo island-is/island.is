@@ -116,7 +116,7 @@ describe('parsePopulation', () => {
     )
   })
 
-  it.each(['0', '500', '125.000'])(
+  it.each(['0', '500', '125.000', '-100', '-125.000'])(
     'accepts formatted ISK amount %s',
     (iskNumber) => {
       expect(
@@ -134,7 +134,8 @@ describe('parsePopulation', () => {
     {},
     { iskNumber: '' },
     { iskNumber: '12.34' },
-    { iskNumber: '-100' },
+    { iskNumber: '-' },
+    { iskNumber: '--100' },
     { iskNumber: '1,5' },
     { iskNumber: 100 },
     { text: '100' },
