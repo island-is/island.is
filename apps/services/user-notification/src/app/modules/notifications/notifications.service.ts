@@ -619,8 +619,9 @@ export class NotificationsService {
   private withoutActionableOnlyCategories(
     templateRows: UserNotificationSender[],
   ): UserNotificationSender[] {
+    // JSON tuples keep a null category distinct from a 'null' slug
     const groupKey = (row: UserNotificationSender) =>
-      `${row.recipient}-${row.senderId}-${row.category}`
+      JSON.stringify([row.recipient, row.senderId, row.category])
 
     const groups = new Map<string, UserNotificationSender[]>()
     for (const row of templateRows) {
@@ -639,7 +640,7 @@ export class NotificationsService {
       }
 
       const { senderId, category } = rows[0]
-      const mixedKey = `${senderId}-${category}`
+      const mixedKey = JSON.stringify([senderId, category])
       if (
         actionable.length > 0 &&
         actionable.length < rows.length &&
@@ -688,10 +689,14 @@ export class NotificationsService {
     templateRows: UserNotificationSender[],
     labels: Map<string, NotificationCategoryLabelDto>,
   ): NotificationCategoryDto[] {
-    // Rows are per template, so several templates can share a category
+    // Rows are per template, so several templates can share a category.
+    // JSON tuples keep a null category distinct from a 'null' slug.
     const rows = [
       ...new Map(
-        templateRows.map((row) => [`${row.senderId}-${row.category}`, row]),
+        templateRows.map((row) => [
+          JSON.stringify([row.senderId, row.category]),
+          row,
+        ]),
       ).values(),
     ]
 

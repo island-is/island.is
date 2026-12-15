@@ -321,6 +321,66 @@ describe('MeNotificationsController - GET /v1/me/notifications/categories', () =
     })
   })
 
+  it("should keep an uncategorized group separate from a category slugged 'null'", async () => {
+    await userNotificationSenderModel.bulkCreate([
+      {
+        recipient: user.nationalId,
+        senderId,
+        templateId: 'HNIPP.GENERAL',
+        category: null,
+        priorityType: 'Informative',
+      },
+      {
+        recipient: user.nationalId,
+        senderId,
+        templateId: 'HNIPP.NULL_CATEGORY',
+        category: 'null',
+        priorityType: 'Actionable',
+      },
+    ])
+
+    const res = await server.get('/v1/me/notifications/categories')
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({
+      categories: [
+        {
+          senderId,
+          category: 'almennt',
+          categoryLabel: { is: 'Almennt', en: 'General' },
+        },
+      ],
+    })
+  })
+
+  it("should drop an actionable uncategorized group but keep a category slugged 'null'", async () => {
+    await userNotificationSenderModel.bulkCreate([
+      {
+        recipient: user.nationalId,
+        senderId,
+        templateId: 'HNIPP.ACTION',
+        category: null,
+        priorityType: 'Actionable',
+      },
+      {
+        recipient: user.nationalId,
+        senderId,
+        templateId: 'HNIPP.NULL_CATEGORY',
+        category: 'null',
+        priorityType: 'Informative',
+      },
+    ])
+
+    const res = await server.get('/v1/me/notifications/categories')
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({
+      categories: [
+        { senderId, category: 'null', categoryLabel: { is: 'null' } },
+      ],
+    })
+  })
+
   it('should return a category used by both actionable and non-actionable templates', async () => {
     await userNotificationSenderModel.bulkCreate([
       {
