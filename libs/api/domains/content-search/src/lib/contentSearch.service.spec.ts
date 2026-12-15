@@ -1,4 +1,5 @@
 import { ElasticService } from '@island.is/content-search-toolkit'
+import { logger } from '@island.is/logging'
 import { ContentSearchService } from './contentSearch.service'
 import { ContentLanguage } from './enums/contentLanguage.enum'
 import { SearchableContentTypes } from './enums/searchableContentTypes'
@@ -9,40 +10,44 @@ const organizationTag = {
   key: 'landspitali',
 }
 
-const listTag = (listId: string, href: string, title: string) => ({
-  type: 'showsGenericList',
+const listBucket = (listId: string, pageValue: string) => ({
   key: listId,
-  value: JSON.stringify({ href, title }),
+  doc_count: 1,
+  page: {
+    sum_other_doc_count: 0,
+    buckets: [{ key: pageValue, doc_count: 1 }],
+  },
 })
 
-const pageHits = [
-  {
-    _source: {
-      tags: [
-        { type: 'organization', key: 'landspitali' },
-        listTag(
-          'list-a',
-          '/s/landspitali/fraedsluefni',
-          'Fræðsluefni Landspítala',
-        ),
-      ],
-    },
-  },
-  {
-    _source: {
-      tags: [
-        listTag('list-b', '/s/landspitali/deildir/allar', 'Allar deildir'),
-        { type: 'showsGenericList', key: 'list-c', value: 'malformed' },
-        { type: 'showsGenericList', key: 'list-d', value: '123' },
-        {
-          type: 'showsGenericList',
-          key: 'list-e',
-          value: JSON.stringify({ href: '/s/landspitali' }),
-        },
-      ],
-    },
-  },
+const pageValue = (href: string, title: string) =>
+  JSON.stringify({ href, title })
+
+const listBuckets = [
+  listBucket(
+    'list-a',
+    pageValue('/s/landspitali/fraedsluefni', 'Fræðsluefni Landspítala'),
+  ),
+  listBucket(
+    'list-b',
+    pageValue('/s/landspitali/deildir/allar', 'Allar deildir'),
+  ),
+  listBucket('list-c', 'malformed'),
+  listBucket('list-d', '123'),
+  listBucket('list-e', JSON.stringify({ href: '/s/landspitali' })),
 ]
+
+const pageAggregation = (buckets = listBuckets, sumOtherDocCount = 0) => ({
+  body: {
+    hits: { hits: [] },
+    aggregations: {
+      tags: {
+        showsGenericList: {
+          lists: { sum_other_doc_count: sumOtherDocCount, buckets },
+        },
+      },
+    },
+  },
+})
 
 const itemHit = (listId: string, slug?: string) => ({
   _source: {
@@ -57,9 +62,7 @@ const itemHit = (listId: string, slug?: string) => ({
 
 const createService = (searchHits = [itemHit('list-a', 'botnlangataka')]) => {
   const elasticService = {
-    findByQuery: jest
-      .fn()
-      .mockResolvedValue({ body: { hits: { hits: pageHits } } }),
+    findByQuery: jest.fn().mockResolvedValue(pageAggregation()),
     search: jest.fn().mockResolvedValue({
       body: { hits: { total: { value: searchHits.length }, hits: searchHits } },
     }),
@@ -74,9 +77,10 @@ const createService = (searchHits = [itemHit('list-a', 'botnlangataka')]) => {
 
 const tagKeyFilters = (pageQuery: {
   query: {
-    bool: { must: { nested: { query: { bool: { must: unknown[] } } } }[] }
+    bool: { filter: { nested: { query: { bool: { filter: unknown[] } } } }[] }
   }
-}) => pageQuery.query.bool.must.map((clause) => clause.nested.query.bool.must)
+}) =>
+  pageQuery.query.bool.filter.map((clause) => clause.nested.query.bool.filter)
 
 describe('ContentSearchService generic list items', () => {
   it('searches the items of lists shown on the organization pages', async () => {
@@ -92,12 +96,21 @@ describe('ContentSearchService generic list items', () => {
       tags: [organizationTag],
     })
 
-    // The pages are read in one request, within Elasticsearch's result window,
-    // and only their tags are needed
+    // The lists are read from an aggregation in one request, without the pages
     expect(elasticService.findByQuery).toHaveBeenCalledTimes(1)
     const [, pageQuery] = elasticService.findByQuery.mock.calls[0]
-    expect(pageQuery.size).toBe(10000)
-    expect(pageQuery._source).toEqual(['tags'])
+    expect(pageQuery.size).toBe(0)
+    expect(pageQuery.aggs.tags.aggs.showsGenericList).toEqual({
+      filter: { term: { 'tags.type': 'showsGenericList' } },
+      aggs: {
+        lists: {
+          terms: { field: 'tags.key', size: 1000 },
+          aggs: {
+            page: { terms: { field: 'tags.value.keyword', size: 1 } },
+          },
+        },
+      },
+    })
 
     const [, query] = elasticService.search.mock.calls[0]
     expect(query.types).toEqual([
@@ -211,5 +224,52 @@ describe('ContentSearchService generic list items', () => {
 
     expect(elasticService.search).not.toHaveBeenCalled()
     expect(result.total).toBe(0)
+  })
+
+  it('searches the lists it got when the aggregation left some out', async () => {
+    const { service, elasticService } = createService()
+    elasticService.findByQuery.mockResolvedValue(
+      pageAggregation([listBuckets[0]], 3),
+    )
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => logger)
+
+    const result = await service.find({
+      queryString: 'botnlangi',
+      types: [SearchableContentTypes.webGenericListItem],
+      tags: [organizationTag],
+    })
+
+    const [, query] = elasticService.search.mock.calls[0]
+    expect(query.typeTagOverrides[0].tags).toEqual([
+      { type: 'referencedBy', key: 'list-a' },
+    ])
+    expect(result.items[0]).toMatchObject({
+      href: '/s/landspitali/fraedsluefni/botnlangataka',
+    })
+    expect(warn).toHaveBeenCalledWith('Generic list search left lists out', {
+      filterType: 'organization',
+      maxLists: 1000,
+    })
+    warn.mockRestore()
+  })
+
+  it('leaves the items out when no page shows a list', async () => {
+    const { service, elasticService } = createService()
+    elasticService.findByQuery.mockResolvedValue({
+      body: { hits: { hits: [] } },
+    })
+
+    await service.find({
+      queryString: 'botnlangi',
+      types: [
+        SearchableContentTypes.webArticle,
+        SearchableContentTypes.webGenericListItem,
+      ],
+      tags: [organizationTag],
+    })
+
+    const [, query] = elasticService.search.mock.calls[0]
+    expect(query.types).toEqual([SearchableContentTypes.webArticle])
+    expect(query.typeTagOverrides).toBeUndefined()
   })
 })

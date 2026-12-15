@@ -22,9 +22,9 @@ import {
 import type { SearchResponse } from '@island.is/shared/types'
 import { SearchableContentTypes } from './enums/searchableContentTypes'
 
-// Elasticsearch's default max result window, far more pages than an
-// organization or project has
-const PAGE_LOOKUP_SIZE = 10000
+// Most generic lists the pages of one organization or project are expected
+// to show, a warning is logged if they show more
+const MAX_GENERIC_LISTS = 1000
 
 // Pages that show generic lists are found by these filters
 const GENERIC_LIST_PAGE_FILTERS = ['organization', 'project']
@@ -33,6 +33,20 @@ const GENERIC_LIST_PAGE_FILTERS = ['organization', 'project']
 interface GenericListPage {
   href: string
   title: string
+}
+
+interface TermsAggregation<Bucket = unknown> {
+  sum_other_doc_count: number
+  buckets: ({ key: string; doc_count: number } & Bucket)[]
+}
+
+/** The `showsGenericList` tags of the pages, by list and then page */
+interface GenericListPageAggregation {
+  tags: {
+    showsGenericList: {
+      lists: TermsAggregation<{ page: TermsAggregation }>
+    }
+  }
 }
 
 /** Reads a `showsGenericList` tag value, a malformed one is skipped instead of breaking the search */
@@ -52,7 +66,7 @@ const nestedTagQuery = (type: string, key?: string) => ({
     path: 'tags',
     query: {
       bool: {
-        must: [
+        filter: [
           { term: { 'tags.type': type } },
           ...(key !== undefined ? [{ term: { 'tags.key': key } }] : []),
         ],
@@ -232,31 +246,54 @@ export class ContentSearchService {
       return pages
     }
 
+    // The lists are read from an aggregation over the pages' tags, so no pages
+    // are returned
     const response = await this.elasticService.findByQuery<
-      SearchResponse<{
-        tags?: { key: string; type: string; value?: string }[]
-      }>,
+      SearchResponse<unknown, GenericListPageAggregation>,
       Record<string, unknown>
     >(index, {
-      size: PAGE_LOOKUP_SIZE,
-      _source: ['tags'],
+      size: 0,
       query: {
         bool: {
-          must: [
+          filter: [
             // Each tag has to match, like the tags of the other types
             ...tags.map((tag) => nestedTagQuery(filterType, tag.key)),
             nestedTagQuery('showsGenericList'),
           ],
         },
       },
+      aggs: {
+        tags: {
+          nested: { path: 'tags' },
+          aggs: {
+            showsGenericList: {
+              filter: { term: { 'tags.type': 'showsGenericList' } },
+              aggs: {
+                lists: {
+                  terms: { field: 'tags.key', size: MAX_GENERIC_LISTS },
+                  aggs: {
+                    // A list shown on more than one page links to one of them
+                    page: { terms: { field: 'tags.value.keyword', size: 1 } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
     })
 
-    for (const hit of response.body.hits.hits) {
-      for (const tag of hit._source.tags ?? []) {
-        if (tag.type !== 'showsGenericList' || pages.has(tag.key)) continue
-        const page = parseGenericListPage(tag.value)
-        if (page) pages.set(tag.key, page)
-      }
+    const lists = response.body.aggregations?.tags.showsGenericList.lists
+    if (lists?.sum_other_doc_count) {
+      logger.warn('Generic list search left lists out', {
+        filterType,
+        maxLists: MAX_GENERIC_LISTS,
+      })
+    }
+
+    for (const list of lists?.buckets ?? []) {
+      const page = parseGenericListPage(list.page.buckets[0]?.key)
+      if (page) pages.set(list.key, page)
     }
 
     return pages
