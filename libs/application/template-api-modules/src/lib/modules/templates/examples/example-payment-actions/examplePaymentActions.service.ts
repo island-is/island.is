@@ -57,6 +57,8 @@ export class ExamplePaymentActionsService extends BaseTemplateApiService {
   async submitApplication({
     application,
   }: TemplateApiModuleActionProps): Promise<{ success: boolean }> {
+    await new Promise((resolve) => setTimeout(resolve, 70_000))
+
     const paymentStatus = await this.sharedTemplateAPIService.getPaymentStatus(
       application.id,
     )
