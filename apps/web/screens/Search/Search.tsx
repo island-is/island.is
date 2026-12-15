@@ -105,9 +105,10 @@ const ALL_TYPES: `${SearchableContentTypes}`[] = [
   'webProjectSubpage',
 ]
 
-// Generic list items are only searched when the search is filtered by
-// organization or project, then the API finds the lists shown on its pages
-const PAGE_FILTER_ONLY_TYPES: `${SearchableContentTypes}`[] = [
+// Generic list items have no type filter of their own. They are only shown
+// with all results, when the search is filtered by organization or project,
+// then the API finds the lists shown on its pages
+const ALL_RESULTS_ONLY_TYPES: `${SearchableContentTypes}`[] = [
   'webGenericListItem',
 ]
 
@@ -168,7 +169,6 @@ const connectedTypes: Partial<
   webLifeEventPage: ['WebLifeEventPage'],
   webManual: ['WebManual', 'WebManualChapterItem'],
   webCourse: ['WebCourse'],
-  webGenericListItem: ['WebGenericListItem'],
 }
 
 const stringToArray = (value: string | string[] | undefined) =>
@@ -330,7 +330,6 @@ const Search: Screen<CategoryProps> = ({
       webLifeEventPage: n('webLifeEventPage', 'Lífsviðburðir'),
       webManual: n('webManual', 'Handbækur'),
       webManualChapterItem: n('webManual', 'Handbækur'),
-      webGenericListItem: n('webGenericListItem', 'Annað efni'),
     }),
     [n],
   )
@@ -991,9 +990,7 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
       // @ts-ignore make web strict
       (x: SearchableContentTypes) => x,
     )
-    .filter(
-      (x) => hasPageFilter || !(PAGE_FILTER_ONLY_TYPES as string[]).includes(x),
-    )
+    .filter((x) => !(ALL_RESULTS_ONLY_TYPES as string[]).includes(x))
 
   const ensureContentTypeExists = (
     types: string[],
@@ -1009,7 +1006,6 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
     },
     namespace,
     referencedByTitleResponse,
-    pageFilterCountResponse,
   ] = await Promise.all([
     apolloClient.query<GetSearchResultsDetailedQuery, QuerySearchResultsArgs>({
       fetchPolicy: 'no-cache', // overriding because at least local caching is broken
@@ -1023,7 +1019,7 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
             : ensureContentTypeExists(ALL_TYPES)
             ? ([
                 ...ALL_TYPES,
-                ...(hasPageFilter ? PAGE_FILTER_ONLY_TYPES : []),
+                ...(hasPageFilter ? ALL_RESULTS_ONLY_TYPES : []),
               ] as SearchableContentTypes[])
             : [],
           ...(tags.length && { tags }),
@@ -1084,25 +1080,6 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
           },
         })
       : null,
-    // The counts above are not filtered by organization, but generic list
-    // items are only searched within an organization or project, so they are
-    // counted with the filters
-    hasPageFilter
-      ? apolloClient.query<GetSearchCountTagsQuery, QuerySearchResultsArgs>({
-          fetchPolicy: 'no-cache',
-          query: GET_SEARCH_COUNT_QUERY,
-          variables: {
-            query: {
-              language: locale as ContentLanguage,
-              queryString,
-              types: PAGE_FILTER_ONLY_TYPES as SearchableContentTypes[],
-              tags,
-              countTypes: true,
-              size: 1,
-            },
-          },
-        })
-      : null,
   ])
 
   if (searchResults.items.length === 0 && page > 1) {
@@ -1112,16 +1089,7 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
   return {
     q: queryString,
     searchResults,
-    countResults: {
-      ...countResults,
-      total:
-        countResults.total +
-        (pageFilterCountResponse?.data?.searchResults?.total ?? 0),
-      typesCount: [
-        ...(countResults.typesCount ?? []),
-        ...(pageFilterCountResponse?.data?.searchResults?.typesCount ?? []),
-      ],
-    },
+    countResults,
     namespace,
     showSearchInHeader: false,
     page,
