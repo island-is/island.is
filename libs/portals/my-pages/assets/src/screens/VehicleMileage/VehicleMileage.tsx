@@ -121,8 +121,8 @@ const VehicleMileage = () => {
     // Clear form, state and errors on success.
     reset()
     toast.success(formatMessage(messages.postSuccess))
-    await refetch().catch(() => undefined)
-    setFocusStatus(true)
+    const refetched = await refetch().catch(() => undefined)
+    if (refetched) setFocusStatus(true)
   }
 
   // InputController doesn't attach RHF's field.ref, so RHF can't focus the field itself.

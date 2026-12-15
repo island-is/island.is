@@ -2,7 +2,7 @@ import { VehiclesMileageRegistrationHistory } from '@island.is/api/schema'
 import { Box, Button, Inline, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import {
-  LinkResolver,
+  LinkButton,
   NestedFullTable,
   SimpleBarChart,
   formatDate,
@@ -74,9 +74,9 @@ export const VehicleBulkMileageSubData = ({
 
   const nestedTable = useMemo(() => {
     if (!data) {
-      return [[]]
+      return []
     }
-    const tableData: Array<Array<string>> = [[]]
+    const tableData: Array<Array<string>> = []
     for (const mileageRegistration of data.mileageRegistrationHistory?.slice(
       0,
       5,
@@ -104,7 +104,6 @@ export const VehicleBulkMileageSubData = ({
           variant="utility"
           icon={displayMode === 'table' ? 'gridView' : 'menu'}
           colorScheme="white"
-          aria-pressed={displayMode === 'chart'}
           onClick={() =>
             setDisplayMode(displayMode === 'table' ? 'chart' : 'table')
           }
@@ -152,22 +151,17 @@ export const VehicleBulkMileageSubData = ({
       <VehicleCO2 co2={co2} />
       <Box marginTop={2}>
         <Inline space={1}>
-          <LinkResolver
-            href={AssetsPaths.AssetsVehiclesDetailMileage.replace(
+          <LinkButton
+            to={AssetsPaths.AssetsVehiclesDetailMileage.replace(
               ':id',
               vehicleId.toString(),
             )}
-          >
-            <Button
-              icon="arrowForward"
-              iconType="outline"
-              size="small"
-              variant="utility"
-              colorScheme="white"
-            >
-              {formatMessage(vehicleMessage.viewRegistrationHistory)}
-            </Button>
-          </LinkResolver>
+            text={formatMessage(vehicleMessage.viewRegistrationHistory)}
+            icon="arrowForward"
+            size="small"
+            variant="utility"
+            colorScheme="white"
+          />
         </Inline>
       </Box>
     </Box>

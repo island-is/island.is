@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { Box, Button, Icon, Table as T, Text } from '@island.is/island-ui/core'
+import { helperStyles } from '@island.is/island-ui/theme'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   SAMGONGUSTOFA_SLUG,
@@ -56,9 +58,14 @@ const VehicleBulkMileageJobDetail = () => {
     },
   })
 
-  const handleRefresh = () => {
-    refetch()
-    registrationRefresh()
+  const [refreshDone, setRefreshDone] = useState(false)
+
+  const handleRefresh = async () => {
+    setRefreshDone(false)
+    const ok = await Promise.all([refetch(), registrationRefresh()])
+      .then(() => true)
+      .catch(() => false)
+    if (ok) setRefreshDone(true)
   }
 
   const jobsStatus: VehiclesBulkMileageRegistrationRequestStatus | undefined =
@@ -129,6 +136,9 @@ const VehicleBulkMileageJobDetail = () => {
         ],
       }}
     >
+      <Box aria-live="polite" className={helperStyles.srOnly}>
+        {refreshDone ? formatMessage(vehicleMessage.jobStatusUpdated) : ''}
+      </Box>
       {!error && !loading && !jobsStatus && (
         <Problem
           type="no_data"
@@ -196,7 +206,7 @@ const VehicleBulkMileageJobDetail = () => {
               alignItems="flexEnd"
               marginBottom={'gutter'}
             >
-              <Text fontWeight="semiBold">
+              <Text as="h2" fontWeight="semiBold">
                 {formatMessage(vehicleMessage.jobsSubmitted)}
               </Text>
               <Button
@@ -227,44 +237,48 @@ const VehicleBulkMileageJobDetail = () => {
               </T.Head>
 
               <T.Body>
-                {displayRegistrationData
-                  ? registrations?.requests.map((j) => (
-                      <T.Row key={j.vehicleId}>
-                        <T.Data>
-                          <Box display="flex" justifyContent="spaceBetween">
-                            <Icon
-                              icon={
-                                j.returnCode !== 'E' ? 'checkmark' : 'warning'
-                              }
-                              color={
-                                j.returnCode !== 'E' ? 'mint400' : 'red400'
-                              }
-                            />
-                            {j.vehicleId}
-                          </Box>
-                        </T.Data>
-                        <T.Data>
-                          {displayWithUnit(j.mileage, 'km', true)}
-                        </T.Data>
-                        <T.Data>
-                          {(j.errors ?? [])
-                            .map((j) => j.warningText)
-                            .join(', ')}
-                        </T.Data>
-                      </T.Row>
-                    ))
-                  : null}
+                {displayRegistrationData ? (
+                  registrations?.requests.map((j) => (
+                    <T.Row key={j.vehicleId}>
+                      <T.Data>
+                        <Box display="flex" justifyContent="spaceBetween">
+                          <Icon
+                            icon={
+                              j.returnCode !== 'E' ? 'checkmark' : 'warning'
+                            }
+                            color={j.returnCode !== 'E' ? 'mint400' : 'red400'}
+                          />
+                          <span className={helperStyles.srOnly}>
+                            {formatMessage(
+                              j.returnCode !== 'E' ? m.saved : m.errorTitle,
+                            )}
+                          </span>
+                          {j.vehicleId}
+                        </Box>
+                      </T.Data>
+                      <T.Data>{displayWithUnit(j.mileage, 'km', true)}</T.Data>
+                      <T.Data>
+                        {(j.errors ?? []).map((j) => j.warningText).join(', ')}
+                      </T.Data>
+                    </T.Row>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={3}>
+                      <EmptyTable
+                        message={formatMessage(
+                          vehicleMessage.noRegistrationsFound,
+                        )}
+                        loading={
+                          registrationLoading ||
+                          registrationNetworkStatus === NetworkStatus.refetch
+                        }
+                      />
+                    </td>
+                  </tr>
+                )}
               </T.Body>
             </T.Table>
-            {!displayRegistrationData && (
-              <EmptyTable
-                message={formatMessage(vehicleMessage.noRegistrationsFound)}
-                loading={
-                  registrationLoading ||
-                  registrationNetworkStatus === NetworkStatus.refetch
-                }
-              />
-            )}
           </Box>
         </Box>
       )}

@@ -1163,10 +1163,6 @@ export const vehicleMessage = defineMessages({
     id: 'sp.vehicles:search-for-plate',
     defaultMessage: 'Leita eftir bílnúmeri',
   },
-  mileageInputTooLow: {
-    id: 'sp.vehicles:mileage-errors-input-too-low',
-    defaultMessage: 'Verður að vera hærri en síðasta staðfesta skráning',
-  },
   mileageInputTooLowValue: {
     id: 'sp.vehicles:mileage-errors-input-too-low-value',
     defaultMessage:
@@ -1370,6 +1366,10 @@ export const vehicleMessage = defineMessages({
   refreshJob: {
     id: 'sp.vehicles:refresh-job',
     defaultMessage: 'Uppfæra stöðu',
+  },
+  jobStatusUpdated: {
+    id: 'sp.vehicles:job-status-updated',
+    defaultMessage: 'Staða verks uppfærð',
   },
   mileagePostSuccess: {
     id: 'sp.vehicles:mileage-post-success',

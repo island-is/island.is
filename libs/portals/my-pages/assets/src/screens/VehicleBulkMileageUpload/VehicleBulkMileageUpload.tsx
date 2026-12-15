@@ -179,9 +179,15 @@ const VehicleBulkMileageUpload = () => {
       }}
     >
       <Box aria-live="polite">
-        {(showUploadError || templateError || showUploadSuccess) && (
+        {((error ?? errorURL) ||
+          showUploadError ||
+          templateError ||
+          showUploadSuccess) && (
           <Box marginBottom={2}>
             <Stack space={2}>
+              {(error ?? errorURL) && (
+                <Problem error={error ?? errorURL} noBorder={false} />
+              )}
               {showUploadError && (
                 <AlertMessage
                   type="warning"
@@ -230,9 +236,6 @@ const VehicleBulkMileageUpload = () => {
         )}
       </Box>
       <Stack space={2}>
-        {(error ?? errorURL) && (
-          <Problem error={error ?? errorURL} noBorder={false} />
-        )}
         <InputFileUpload
           name={'vehicle-file-upload'}
           title={formatMessage(vehicleMessage.dragFileToUpload)}
