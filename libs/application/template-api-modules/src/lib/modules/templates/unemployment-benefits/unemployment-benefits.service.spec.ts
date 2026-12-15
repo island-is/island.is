@@ -18,9 +18,11 @@ describe('UnemploymentBenefitsService', () => {
   let service: UnemploymentBenefitsService
   let getEmptyApplication: jest.Mock
   let createSameMonthApplicationNotification: jest.Mock
+  let resolveApplicant: jest.Mock
 
   beforeEach(async () => {
     getEmptyApplication = jest.fn()
+    resolveApplicant = jest.fn().mockResolvedValue({ applicantId: 'abc' })
     createSameMonthApplicationNotification = jest
       .fn()
       .mockResolvedValue({ success: true })
@@ -35,6 +37,7 @@ describe('UnemploymentBenefitsService', () => {
           provide: VmstUnemploymentClientService,
           useValue: {
             getEmptyApplication,
+            resolveApplicant,
             createSameMonthApplicationNotification,
           },
         },
@@ -58,22 +61,19 @@ describe('UnemploymentBenefitsService', () => {
         currentUserLocale: 'is',
       } as Parameters<typeof service.getEmptyApplication>[0])
 
-    it('saves the same-month flag and applicant id', async () => {
+    it('saves the same-month flag', async () => {
       getEmptyApplication.mockResolvedValue({
         canApply: true,
-        unemploymentApplication: { applicantId: null },
+        unemploymentApplication: {},
         hasApplicationInLast4Weeks: true,
-        applicantId: 'abc',
       })
 
       const result = await run()
 
       expect(result.hasApplicationInLast4Weeks).toBe(true)
-      expect(result.sameMonthApplicantId).toBe('abc')
-      expect(result.applicantId).toBeNull()
     })
 
-    it('treats a missing flag as false and a missing applicant id as null', async () => {
+    it('treats a missing flag as false', async () => {
       getEmptyApplication.mockResolvedValue({
         canApply: true,
         unemploymentApplication: {},
@@ -82,7 +82,6 @@ describe('UnemploymentBenefitsService', () => {
       const result = await run()
 
       expect(result.hasApplicationInLast4Weeks).toBe(false)
-      expect(result.sameMonthApplicantId).toBeNull()
     })
 
     it('still stops applicants VMST says cannot apply', async () => {
@@ -120,10 +119,7 @@ describe('UnemploymentBenefitsService', () => {
         currentUserLocale: 'is',
       } as Parameters<typeof service.sendSameMonthNotification>[0])
 
-    const flagged = {
-      hasApplicationInLast4Weeks: true,
-      sameMonthApplicantId: 'abc',
-    }
+    const flagged = { hasApplicationInLast4Weeks: true }
 
     const sameMonthError = {
       problem: {
@@ -132,34 +128,36 @@ describe('UnemploymentBenefitsService', () => {
       },
     }
 
-    it('sends the notification once with the saved applicant id', async () => {
+    it('sends the notification once with the resolved applicant id', async () => {
       await expect(run(makeApplication(flagged))).resolves.toBeUndefined()
 
+      expect(resolveApplicant).toHaveBeenCalledTimes(1)
       expect(createSameMonthApplicationNotification).toHaveBeenCalledTimes(1)
       expect(createSameMonthApplicationNotification).toHaveBeenCalledWith('abc')
     })
 
     it('refuses without calling VMST when the applicant is not flagged', async () => {
-      const application = makeApplication({
-        ...flagged,
-        hasApplicationInLast4Weeks: false,
-      })
+      const application = makeApplication({ hasApplicationInLast4Weeks: false })
       const errorSpy = jest.spyOn(logger, 'error')
 
       const error = await run(application).catch((e: unknown) => e)
 
       expect(error).toBeInstanceOf(TemplateApiError)
       expect(error).toMatchObject(sameMonthError)
+      expect(resolveApplicant).not.toHaveBeenCalled()
       expect(createSameMonthApplicationNotification).not.toHaveBeenCalled()
       expect(errorSpy).toHaveBeenCalledTimes(1)
       expect(errorSpy).toHaveBeenCalledWith(
-        '[VMST-Unemployment]: Same-month notification refused, applicant not flagged or applicantId missing',
+        '[VMST-Unemployment]: Same-month notification refused, applicant not flagged',
         { applicationId: application.id },
       )
     })
 
-    it('refuses without calling VMST when the applicant id is missing', async () => {
-      const application = makeApplication({ hasApplicationInLast4Weeks: true })
+    it('fails with a user-facing error when the applicant cannot be resolved', async () => {
+      resolveApplicant.mockRejectedValue(
+        new Error('Failed to fetch applicant Id'),
+      )
+      const application = makeApplication(flagged)
       const errorSpy = jest.spyOn(logger, 'error')
 
       const error = await run(application).catch((e: unknown) => e)
@@ -169,8 +167,11 @@ describe('UnemploymentBenefitsService', () => {
       expect(createSameMonthApplicationNotification).not.toHaveBeenCalled()
       expect(errorSpy).toHaveBeenCalledTimes(1)
       expect(errorSpy).toHaveBeenCalledWith(
-        '[VMST-Unemployment]: Same-month notification refused, applicant not flagged or applicantId missing',
-        { applicationId: application.id },
+        '[VMST-Unemployment]: Same-month notification failed to resolve applicant',
+        expect.objectContaining({
+          applicationId: application.id,
+          message: 'Failed to fetch applicant Id',
+        }),
       )
     })
 
