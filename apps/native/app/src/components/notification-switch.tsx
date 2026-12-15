@@ -5,6 +5,8 @@ type NotificationSwitchProps = {
   value: boolean
   disabled?: boolean
   onValueChange: (value: boolean) => void
+  /** The setting's localized title, read out by screen readers. */
+  accessibilityLabel?: string
 }
 
 // Same look as the other settings switches. thumbColor is Android-only: iOS
@@ -13,6 +15,7 @@ export const NotificationSwitch = ({
   value,
   disabled,
   onValueChange,
+  accessibilityLabel,
 }: NotificationSwitchProps) => {
   const theme = useTheme()
 
@@ -22,6 +25,7 @@ export const NotificationSwitch = ({
         onValueChange={onValueChange}
         disabled={disabled}
         value={value}
+        accessibilityLabel={accessibilityLabel}
         thumbColor={Platform.select({
           android: theme.tokens.app.background.neutral,
         })}

@@ -1,6 +1,12 @@
-import React, { useRef } from 'react'
+import React, { useRef, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Linking, Alert as RNAlert, ScrollView, View } from 'react-native'
+import {
+  Linking,
+  RefreshControl,
+  Alert as RNAlert,
+  ScrollView,
+  View,
+} from 'react-native'
 import { useTheme } from 'styled-components/native'
 
 import { useFeatureFlag } from '@/components/providers/feature-flag-provider'
@@ -10,7 +16,7 @@ import {
   useGetProfileQuery,
   useUpdateProfileMutation,
 } from '@/graphql/types/schema'
-import { SectionHeader, TableViewCell, TableViewGroup, Typography } from '@/ui'
+import { StatusMessage, TableViewCell, TableViewGroup, Typography } from '@/ui'
 import { NotificationSwitch } from '@/components/notification-switch'
 import { NotificationsPermissionAlert } from '@/components/notifications-permission-alert'
 import { useNotificationsPermission } from '@/hooks/use-notifications-permission'
@@ -20,7 +26,8 @@ export default function NotificationChannelSettingsScreen() {
   const intl = useIntl()
   const theme = useTheme()
 
-  const { data, loading } = useGetProfileQuery()
+  const { data, error, refetch } = useGetProfileQuery()
+  const [refetching, setRefetching] = useState(false)
   const [updateProfileMutation] = useUpdateProfileMutation()
   const isSmsNotificationEnabled = useFeatureFlag(
     'isSmsNotificationEnabled',
@@ -42,7 +49,8 @@ export default function NotificationChannelSettingsScreen() {
   // drawn dimmed, so all of them would flicker on every tap. An ignored tap
   // just snaps back, since its `value` prop never changed.
   const updatePendingRef = useRef(false)
-  const switchesDisabled = loading && !data
+  // Never editable without a profile: the switches would read as "off".
+  const switchesDisabled = !profile
 
   const {
     status: osNotificationsStatus,
@@ -158,8 +166,28 @@ export default function NotificationChannelSettingsScreen() {
     }
   }
 
+  const emailTitle = intl.formatMessage({
+    id: 'notificationsChannels.emailLabel',
+  })
+  const inAppTitle = intl.formatMessage({
+    id: 'notificationsChannels.inAppLabel',
+  })
+  const smsTitle = intl.formatMessage({ id: 'notificationsChannels.smsLabel' })
+
   return (
-    <ScrollView>
+    <ScrollView
+      refreshControl={
+        <RefreshControl
+          refreshing={refetching}
+          onRefresh={() => {
+            setRefetching(true)
+            refetch()
+              .catch(() => undefined)
+              .finally(() => setRefetching(false))
+          }}
+        />
+      }
+    >
       <View
         style={{
           marginHorizontal: theme.spacing[2],
@@ -173,74 +201,78 @@ export default function NotificationChannelSettingsScreen() {
           />
         </Typography>
       </View>
-      <TableViewGroup>
-        {notificationsNotEnabledYet && (
-          <NotificationsPermissionAlert
-            titleId="settings.communication.notificationsNotEnabledTitle"
-            messageId="settings.communication.notificationsNotEnabledDescription"
-            linkTextId="settings.communication.notificationsNotEnabledLinkText"
-            onPress={onAllowNotificationsPress}
-          />
-        )}
-        {notificationsBlockedByOs && (
-          <NotificationsPermissionAlert
-            titleId="settings.communication.notificationsBlockedTitle"
-            messageId="settings.communication.notificationsBlockedDescription"
-            linkTextId="settings.communication.notificationsBlockedLinkText"
-            onPress={onNotificationsBlockedPress}
-          />
-        )}
-        <TableViewCell
-          title={intl.formatMessage({
-            id: 'notificationsChannels.emailLabel',
-          })}
-          subtitle={intl.formatMessage({
-            id: 'notificationsChannels.emailDescription',
-          })}
-          accessory={
-            <NotificationSwitch
-              value={emailNotifications}
-              disabled={switchesDisabled}
-              onValueChange={(value) => updateProfile({ canNudge: value })}
+      {!profile && error ? (
+        // Pull to refresh retries.
+        <View style={{ marginHorizontal: theme.spacing[2] }}>
+          <StatusMessage error={error} />
+        </View>
+      ) : (
+        <TableViewGroup>
+          {notificationsNotEnabledYet && (
+            <NotificationsPermissionAlert
+              titleId="settings.communication.notificationsNotEnabledTitle"
+              messageId="settings.communication.notificationsNotEnabledDescription"
+              linkTextId="settings.communication.notificationsNotEnabledLinkText"
+              onPress={onAllowNotificationsPress}
             />
-          }
-        />
-        <TableViewCell
-          title={intl.formatMessage({
-            id: 'notificationsChannels.inAppLabel',
-          })}
-          subtitle={intl.formatMessage({
-            id: 'notificationsChannels.inAppDescription',
-          })}
-          accessory={
-            <NotificationSwitch
-              value={documentNotifications}
-              disabled={switchesDisabled}
-              onValueChange={onDocumentNotificationsChange}
+          )}
+          {notificationsBlockedByOs && (
+            <NotificationsPermissionAlert
+              titleId="settings.communication.notificationsBlockedTitle"
+              messageId="settings.communication.notificationsBlockedDescription"
+              linkTextId="settings.communication.notificationsBlockedLinkText"
+              onPress={onNotificationsBlockedPress}
             />
-          }
-        />
-        {/* null until the flag resolves, so the cell never flashes in and out. */}
-        {isSmsNotificationEnabled && (
+          )}
           <TableViewCell
-            title={intl.formatMessage({
-              id: 'notificationsChannels.smsLabel',
-            })}
+            title={emailTitle}
             subtitle={intl.formatMessage({
-              id: 'notificationsChannels.smsDescription',
+              id: 'notificationsChannels.emailDescription',
             })}
             accessory={
               <NotificationSwitch
-                value={smsNotifications}
+                value={emailNotifications}
+                accessibilityLabel={emailTitle}
                 disabled={switchesDisabled}
-                onValueChange={(value) =>
-                  updateProfile({ smsNotifications: value })
-                }
+                onValueChange={(value) => updateProfile({ canNudge: value })}
               />
             }
           />
-        )}
-      </TableViewGroup>
+          <TableViewCell
+            title={inAppTitle}
+            subtitle={intl.formatMessage({
+              id: 'notificationsChannels.inAppDescription',
+            })}
+            accessory={
+              <NotificationSwitch
+                value={documentNotifications}
+                accessibilityLabel={inAppTitle}
+                disabled={switchesDisabled}
+                onValueChange={onDocumentNotificationsChange}
+              />
+            }
+          />
+          {/* null until the flag resolves, so the cell never flashes in and out. */}
+          {isSmsNotificationEnabled && (
+            <TableViewCell
+              title={smsTitle}
+              subtitle={intl.formatMessage({
+                id: 'notificationsChannels.smsDescription',
+              })}
+              accessory={
+                <NotificationSwitch
+                  value={smsNotifications}
+                  accessibilityLabel={smsTitle}
+                  disabled={switchesDisabled}
+                  onValueChange={(value) =>
+                    updateProfile({ smsNotifications: value })
+                  }
+                />
+              }
+            />
+          )}
+        </TableViewGroup>
+      )}
     </ScrollView>
   )
 }

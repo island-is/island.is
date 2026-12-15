@@ -126,6 +126,17 @@ export const useUpdateCategory = () => {
           })),
         },
       },
+      // The API answers a successful save with `senders: []` when it can't
+      // read the settings back, so write the saved value directly too.
+      update: (cache) => {
+        cache.modify({
+          id: cache.identify({
+            __typename: 'NotificationCategorySetting',
+            key: category.key,
+          }),
+          fields: { blocked: () => blocked },
+        })
+      },
     }).catch(() => showSettingsError(intl))
   }
 }

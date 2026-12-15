@@ -5,9 +5,10 @@ import {
   TableViewGroup,
   Typography,
 } from '@/ui'
-import { useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams, useNavigation } from 'expo-router'
+import { useCallback } from 'react'
 import { useIntl } from 'react-intl'
-import { Platform, ScrollView, Switch, View } from 'react-native'
+import { Platform, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from 'styled-components/native'
 import {
@@ -16,6 +17,7 @@ import {
   useNotificationSettings,
   useUpdateCategory,
 } from '@/components/notification-categories'
+import { NotificationSwitch } from '@/components/notification-switch'
 import { StackScreen } from '@/components/stack-screen'
 import { blueBackItem } from '@/constants/screen-options'
 
@@ -24,6 +26,12 @@ export default function NotificationSenderCategoriesScreen() {
   const intl = useIntl()
   const { bottom } = useSafeAreaInsets()
   const { senderId } = useLocalSearchParams<{ senderId: string }>()
+  const navigation = useNavigation()
+  // This page is pushed inside the sheet's own stack, so the close item has
+  // to dismiss the parent (the sheet), not just pop back to the list.
+  const closeSheet = useCallback(() => navigation.getParent()?.goBack(), [
+    navigation,
+  ])
 
   const isEnabled = useNotificationCategoriesEnabled()
   // Already in the cache from the list page, so this doesn't refetch.
@@ -36,13 +44,13 @@ export default function NotificationSenderCategoriesScreen() {
   const senderSetting = allSenders.find((s) => s.sender?.id === senderId)
 
   if (isEnabled === null) {
-    return <StackScreen closeable />
+    return <StackScreen closeable onClose={closeSheet} />
   }
 
   if (!isEnabled) {
     return (
       <>
-        <StackScreen closeable />
+        <StackScreen closeable onClose={closeSheet} />
         <NotificationCategoriesUnavailable />
       </>
     )
@@ -68,18 +76,12 @@ export default function NotificationSenderCategoriesScreen() {
                 <Typography weight="400" style={{ flex: 1 }}>
                   {category.label}
                 </Typography>
-                <Switch
+                <NotificationSwitch
                   value={!category.blocked}
+                  accessibilityLabel={category.label}
                   onValueChange={(enabled) =>
                     updateCategory(allSenders, senderSetting, category, enabled)
                   }
-                  thumbColor={Platform.select({
-                    android: theme.tokens.app.background.neutral,
-                  })}
-                  trackColor={{
-                    false: theme.tokens.app.border.neutral,
-                    true: theme.tokens.interactive.background.primary,
-                  }}
                 />
               </View>
             </TableViewCell>
@@ -114,6 +116,7 @@ export default function NotificationSenderCategoriesScreen() {
     <>
       <StackScreen
         closeable
+        onClose={closeSheet}
         networkStatus={networkStatus}
         options={{
           title: senderSetting?.sender?.title ?? '',

@@ -8,7 +8,7 @@ import {
   Typography,
 } from '@/ui'
 import { router } from 'expo-router'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { FlatList, Image, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -86,11 +86,17 @@ export default function NotificationCategoriesSettingsScreen() {
     networkStatus,
   } = useNotificationSettings(isEnabled !== true)
 
-  const { data: profileData } = useGetProfileQuery({
+  const { data: profileData, error: profileError } = useGetProfileQuery({
     skip: isEnabled !== true,
   })
   const profile = profileData?.getUserProfile
+  // No profile to edit, so show the error instead of a switch reading "off".
+  const profileFailed = !profile && !!profileError
   const [updateProfile] = useUpdateProfileMutation()
+  // One save at a time, so an older response can't land last and overwrite
+  // the user's final choice. The ref drops taps before the re-render.
+  const savingRef = useRef(false)
+  const [saving, setSaving] = useState(false)
 
   const actionableAvailable = useFeatureFlag(
     'isOnlyActionablePriorityNotificationsEnabled',
@@ -125,9 +131,11 @@ export default function NotificationCategoriesSettingsScreen() {
   )
 
   const onOnlyActionableChange = (checked: boolean) => {
-    if (!profile) {
+    if (!profile || savingRef.current) {
       return
     }
+    savingRef.current = true
+    setSaving(true)
     updateProfile({
       variables: { input: { onlyActionablePriorityNotifications: checked } },
       optimisticResponse: {
@@ -143,7 +151,12 @@ export default function NotificationCategoriesSettingsScreen() {
           onlyActionablePriorityNotifications: checked,
         },
       },
-    }).catch(() => showSettingsError(intl))
+    })
+      .catch(() => showSettingsError(intl))
+      .finally(() => {
+        savingRef.current = false
+        setSaving(false)
+      })
   }
 
   if (isEnabled === null) {
@@ -159,21 +172,29 @@ export default function NotificationCategoriesSettingsScreen() {
     )
   }
 
+  const actionableOnlyTitle = intl.formatMessage({
+    id: 'notificationsCategories.actionableOnlyTitle',
+  })
+
   const header = (
     <>
-      {actionableAvailable && (
+      {actionableAvailable && profileFailed && (
+        <View style={{ paddingHorizontal: theme.spacing[2] }}>
+          {profileError && <StatusMessage error={profileError} />}
+        </View>
+      )}
+      {actionableAvailable && !profileFailed && (
         <TableViewGroup>
           <TableViewCell
-            title={intl.formatMessage({
-              id: 'notificationsCategories.actionableOnlyTitle',
-            })}
+            title={actionableOnlyTitle}
             subtitle={intl.formatMessage({
               id: 'notificationsCategories.actionableOnlyDescription',
             })}
             accessory={
               <NotificationSwitch
                 value={onlyActionable}
-                disabled={!profile}
+                accessibilityLabel={actionableOnlyTitle}
+                disabled={!profile || saving}
                 onValueChange={onOnlyActionableChange}
               />
             }
