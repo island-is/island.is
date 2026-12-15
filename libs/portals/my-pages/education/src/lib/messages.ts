@@ -532,15 +532,30 @@ export const educationOverviewMessages = defineMessages({
     defaultMessage: 'Engar upplýsingar um námsferil fundust.',
     description: 'Shown when no school level has education history',
   },
-  historyMore: {
-    id: 'sp.education-overview:history-more',
-    defaultMessage: 'og {count} til viðbótar',
-    description: 'Appended to a school level card when it has more items',
-  },
   historyLoading: {
     id: 'sp.education-overview:history-loading',
     defaultMessage: 'Sæki upplýsingar um námsferil',
     description: 'Announced to screen readers while education history loads',
+  },
+  historyGraduated: {
+    id: 'sp.education-overview:history-graduated',
+    defaultMessage: 'Brautskráning {date}',
+    description: 'Graduation date line on an education history card',
+  },
+  historyAllUniversity: {
+    id: 'sp.education-overview:history-all-university',
+    defaultMessage: 'Allt háskólanám',
+    description: 'Link from the university section to all graduations',
+  },
+  historyAllDiplomas: {
+    id: 'sp.education-overview:history-all-diplomas',
+    defaultMessage: 'Öll prófskírteini',
+    description: 'Link from the upper secondary section to all diplomas',
+  },
+  historyPrimaryNote: {
+    id: 'sp.education-overview:history-primary-note',
+    defaultMessage: 'Hér birtast aðeins niðurstöður samræmdra könnunarprófa.',
+    description: 'Note under the primary school heading in education history',
   },
   quickLinksLabel: {
     id: 'sp.education-overview:quick-links-label',

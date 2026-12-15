@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 import { render, screen, within } from '@testing-library/react'
-import { ReactNode } from 'react'
+import { ElementType, ReactNode } from 'react'
 import { EducationPaths } from '../../lib/paths'
 import { EducationHistory } from './EducationHistory'
 import {
@@ -22,39 +22,66 @@ jest.mock('@island.is/localization', () => ({
   useLocale: () => ({ formatMessage: format }),
 }))
 
-jest.mock('@island.is/island-ui/core', () => ({
-  Box: ({
-    children,
-    component: Component = 'div',
-    role,
-    'aria-labelledby': labelledBy,
-    'aria-busy': busy,
-  }: {
-    children?: ReactNode
-    component?: 'div' | 'section'
-    role?: string
-    'aria-labelledby'?: string
-    'aria-busy'?: boolean
-  }) => (
-    <Component role={role} aria-labelledby={labelledBy} aria-busy={busy}>
-      {children}
-    </Component>
-  ),
-  Text: ({ children, id }: { children?: ReactNode; id?: string }) => (
-    <h2 id={id}>{children}</h2>
-  ),
-  VisuallyHidden: ({ children }: { children?: ReactNode }) => (
-    <span>{children}</span>
-  ),
-  AlertMessage: ({ title, message }: { title: string; message: string }) => (
-    <div role="alert">
-      <p>{title}</p>
-      <p>{message}</p>
-    </div>
-  ),
-}))
+jest.mock('./EducationHistoryCard.css', () => ({}))
+
+jest.mock('@island.is/island-ui/core', () => {
+  const Passthrough = ({ children }: { children?: ReactNode }) => (
+    <div>{children}</div>
+  )
+  return {
+    Box: ({
+      children,
+      component: Component = 'div',
+      role,
+      'aria-labelledby': labelledBy,
+      'aria-busy': busy,
+    }: {
+      children?: ReactNode
+      component?: ElementType
+      role?: string
+      'aria-labelledby'?: string
+      'aria-busy'?: boolean
+    }) => (
+      <Component role={role} aria-labelledby={labelledBy} aria-busy={busy}>
+        {children}
+      </Component>
+    ),
+    Text: ({
+      children,
+      id,
+      as: Component = 'p',
+    }: {
+      children?: ReactNode
+      id?: string
+      as?: ElementType
+    }) => <Component id={id}>{children}</Component>,
+    VisuallyHidden: ({ children }: { children?: ReactNode }) => (
+      <span>{children}</span>
+    ),
+    GridContainer: Passthrough,
+    GridRow: Passthrough,
+    GridColumn: Passthrough,
+    Icon: () => null,
+    Tag: ({ children }: { children?: ReactNode }) => (
+      <span data-testid="tag">{children}</span>
+    ),
+    AlertMessage: ({ title, message }: { title: string; message: string }) => (
+      <div role="alert">
+        <p>{title}</p>
+        <p>{message}</p>
+      </div>
+    ),
+  }
+})
 
 jest.mock('@island.is/portals/my-pages/core', () => ({
+  formatDate: (date?: string) => (date ? `date(${date})` : ''),
+  LinkResolver: ({ href, children }: { href: string; children: ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+  LinkButton: ({ to, text }: { to: string; text: string }) => (
+    <a href={to}>{text}</a>
+  ),
   m: {
     educationGrunnskoli: { defaultMessage: 'Grunnskóli' },
     educationFramhskoli: { defaultMessage: 'Framhaldsskóli' },
@@ -68,7 +95,6 @@ jest.mock('@island.is/portals/my-pages/core', () => ({
   }: {
     cards: Array<{
       title: string
-      description?: string
       to?: string
       loading?: boolean
       error?: boolean
@@ -78,16 +104,14 @@ jest.mock('@island.is/portals/my-pages/core', () => ({
     cards.length === 0 ? (
       <p>{empty?.title}</p>
     ) : (
-      <ul>
+      <div>
         {cards.map((card) => (
-          <li key={card.title} data-testid="card" data-to={card.to}>
-            <span>{card.title}</span>
+          <div key={card.title} data-testid="state-card" data-to={card.to}>
             {card.loading && <span>loading</span>}
             {card.error && <span>error</span>}
-            {card.description && <p>{card.description}</p>}
-          </li>
+          </div>
         ))}
-      </ul>
+      </div>
     ),
 }))
 
@@ -97,6 +121,7 @@ const item = (
 ): EducationHistoryItem => ({
   id: `${overrides.level}-1`,
   title: 'Title',
+  to: '/somewhere',
   ...overrides,
 })
 
@@ -113,6 +138,8 @@ const fullState = (): EducationHistoryState => ({
       item({
         level: 'primarySchool',
         title: 'Samræmd könnunarpróf',
+        to: EducationPaths.EducationPrimarySchool,
+        institution: 'Menntamálastofnun',
         period: '2019 - 2022',
       }),
     ],
@@ -122,14 +149,10 @@ const fullState = (): EducationHistoryState => ({
     items: [
       item({
         level: 'secondarySchool',
-        title: 'Sveinspróf',
+        title: 'Sveinspróf í rafvirkjun',
+        to: '/menntun/framhaldsskoli/utskrift/102',
         institution: 'Tækniskólinn',
-      }),
-      item({
-        level: 'secondarySchool',
-        id: 'secondarySchool-2',
-        title: 'Stúdentspróf',
-        institution: 'Menntaskólinn í Reykjavík',
+        date: '2019-06-14',
       }),
     ],
   },
@@ -139,70 +162,135 @@ const fullState = (): EducationHistoryState => ({
     items: [
       item({
         level: 'university',
-        title: 'M.Ed. Grunnskólakennarafræði',
+        title: 'M.Ed. – Grunnskólakennarafræði',
+        to: '/menntun/haskoli/brautskraning/unak/2',
         institution: 'Háskólinn á Akureyri',
+        unit: 'Hug- og félagsvísindasvið · Kennaradeild',
+        date: '2024-06-15',
+        tag: 'Framhaldsstig',
+      }),
+      item({
+        level: 'university',
+        id: 'university-2',
+        title: 'BA – Lögfræði',
+        to: '/menntun/haskoli/brautskraning/hi/4',
+        institution: 'Háskóli Íslands',
+        logoUrl: 'https://images.example/hi.png',
       }),
     ],
   },
 })
 
-const cards = () => screen.queryAllByTestId('card')
-const card = (title: string) => {
-  const found = cards().find((element) =>
-    within(element).queryByText(title, { exact: true }),
-  )
-  if (!found) throw new Error(`No card titled ${title}`)
-  return found
+const levelSection = (name: string) => screen.getByRole('region', { name })
+const cardFor = (title: string) => {
+  const link = screen.getByRole('heading', { name: title }).closest('a')
+  if (!link) throw new Error(`No card titled ${title}`)
+  return link
 }
 
 describe('EducationHistory', () => {
-  it('renders a labelled section with one card per school level, in order', () => {
+  it('renders a labelled section with one section per school level, newest level first', () => {
     render(<EducationHistory history={fullState()} />)
 
-    const heading = screen.getByRole('heading', { name: 'Námsferill' })
+    const heading = screen.getByRole('heading', { level: 2 })
     const section = screen.getByRole('region', { name: 'Námsferill' })
     expect(section.getAttribute('aria-labelledby')).toBe(heading.id)
     expect(
-      cards().map((element) => element.querySelector('span')?.textContent),
-    ).toEqual(['Grunnskóli', 'Framhaldsskóli', 'Háskóli'])
+      screen
+        .getAllByRole('heading', { level: 3 })
+        .map((element) => element.textContent),
+    ).toEqual(['Háskóli', 'Framhaldsskóli', 'Grunnskóli'])
   })
 
-  it('links each card to its school level page', () => {
+  it('shows one linked card per item', () => {
     render(<EducationHistory history={fullState()} />)
 
-    expect(card('Grunnskóli').dataset.to).toBe(
+    expect(
+      within(levelSection('Háskóli')).getAllByRole('heading', { level: 4 }),
+    ).toHaveLength(2)
+    expect(cardFor('M.Ed. – Grunnskólakennarafræði').getAttribute('href')).toBe(
+      '/menntun/haskoli/brautskraning/unak/2',
+    )
+    expect(cardFor('Sveinspróf í rafvirkjun').getAttribute('href')).toBe(
+      '/menntun/framhaldsskoli/utskrift/102',
+    )
+    expect(cardFor('Samræmd könnunarpróf').getAttribute('href')).toBe(
       EducationPaths.EducationPrimarySchool,
     )
-    expect(card('Framhaldsskóli').dataset.to).toBe(
-      EducationPaths.EducationFramhskoliGraduationOverview,
-    )
-    expect(card('Háskóli').dataset.to).toBe(
-      EducationPaths.EducationHaskoliGraduation,
-    )
   })
 
-  it('describes each level from its first item', () => {
+  it('shows the institution, faculty, graduation date and level on a university card', () => {
+    render(<EducationHistory history={fullState()} />)
+
+    const card = within(cardFor('M.Ed. – Grunnskólakennarafræði'))
+    expect(card.getByText('Háskólinn á Akureyri')).toBeTruthy()
+    expect(
+      card.getByText('Hug- og félagsvísindasvið · Kennaradeild'),
+    ).toBeTruthy()
+    expect(card.getByText('Brautskráning date(2024-06-15)')).toBeTruthy()
+    expect(card.getByTestId('tag').textContent).toBe('Framhaldsstig')
+  })
+
+  it('shows the logo when there is one and initials otherwise', () => {
+    render(<EducationHistory history={fullState()} />)
+
+    const withLogo = cardFor('BA – Lögfræði')
+    expect(withLogo.querySelector('img')?.getAttribute('src')).toBe(
+      'https://images.example/hi.png',
+    )
+    const withoutLogo = cardFor('M.Ed. – Grunnskólakennarafræði')
+    expect(withoutLogo.querySelector('img')).toBeNull()
+    expect(within(withoutLogo).getByText('HA')).toBeTruthy()
+    expect(
+      within(cardFor('Sveinspróf í rafvirkjun')).getByText('T'),
+    ).toBeTruthy()
+  })
+
+  it('shows the primary school note and the exam period without a logo', () => {
+    render(<EducationHistory history={fullState()} />)
+
+    const primary = within(levelSection('Grunnskóli'))
+    expect(
+      primary.getByText(
+        'Hér birtast aðeins niðurstöður samræmdra könnunarprófa.',
+      ),
+    ).toBeTruthy()
+    const card = cardFor('Samræmd könnunarpróf')
+    expect(
+      within(card).getByText('Menntamálastofnun · 2019 - 2022'),
+    ).toBeTruthy()
+    expect(card.querySelector('img')).toBeNull()
+  })
+
+  it('links each level with items to all of its items', () => {
     render(<EducationHistory history={fullState()} />)
 
     expect(
-      within(card('Grunnskóli')).getByText('Samræmd könnunarpróf, 2019 - 2022'),
-    ).toBeTruthy()
+      within(levelSection('Háskóli'))
+        .getByRole('link', { name: 'Allt háskólanám' })
+        .getAttribute('href'),
+    ).toBe(EducationPaths.EducationHaskoliGraduation)
     expect(
-      within(card('Háskóli')).getByText(
-        'M.Ed. Grunnskólakennarafræði, Háskólinn á Akureyri',
-      ),
-    ).toBeTruthy()
+      within(levelSection('Framhaldsskóli'))
+        .getByRole('link', { name: 'Öll prófskírteini' })
+        .getAttribute('href'),
+    ).toBe(EducationPaths.EducationFramhskoliGraduationOverview)
+    expect(
+      within(levelSection('Grunnskóli')).getAllByRole('link'),
+    ).toHaveLength(1)
   })
 
-  it('counts the remaining items when a level has more than one', () => {
-    render(<EducationHistory history={fullState()} />)
+  it('shows at most four cards per level', () => {
+    const history = emptyState()
+    history.university.items = Array.from({ length: 6 }, (_, index) =>
+      item({ level: 'university', id: `u-${index}`, title: `Gráða ${index}` }),
+    )
+
+    render(<EducationHistory history={history} />)
 
     expect(
-      within(card('Framhaldsskóli')).getByText(
-        'Sveinspróf, Tækniskólinn og 1 til viðbótar',
-      ),
-    ).toBeTruthy()
-    expect(within(card('Háskóli')).queryByText(/til viðbótar/)).toBeNull()
+      within(levelSection('Háskóli')).getAllByRole('heading', { level: 4 }),
+    ).toHaveLength(4)
   })
 
   it('leaves out levels without items', () => {
@@ -211,33 +299,23 @@ describe('EducationHistory', () => {
 
     render(<EducationHistory history={history} />)
 
-    expect(cards()).toHaveLength(1)
-    expect(card('Framhaldsskóli')).toBeTruthy()
-  })
-
-  it('omits empty parts of a description', () => {
-    const history = emptyState()
-    history.primarySchool.items = [
-      item({ level: 'primarySchool', title: 'Samræmd könnunarpróf' }),
-    ]
-
-    render(<EducationHistory history={history} />)
-
     expect(
-      within(card('Grunnskóli')).getByText('Samræmd könnunarpróf'),
-    ).toBeTruthy()
+      screen
+        .getAllByRole('heading', { level: 3 })
+        .map((element) => element.textContent),
+    ).toEqual(['Framhaldsskóli'])
   })
 
   it('shows the empty message when no level has items', () => {
     render(<EducationHistory history={emptyState()} />)
 
-    expect(cards()).toHaveLength(0)
+    expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0)
     expect(
       screen.getByText('Engar upplýsingar um námsferil fundust.'),
     ).toBeTruthy()
   })
 
-  it('shows a loading card per loading level and announces it', () => {
+  it('shows a loading card for a loading level and announces it', () => {
     const history = fullState()
     history.university = {
       items: [],
@@ -247,9 +325,15 @@ describe('EducationHistory', () => {
 
     render(<EducationHistory history={history} />)
 
-    expect(within(card('Háskóli')).getByText('loading')).toBeTruthy()
-    expect(within(card('Grunnskóli')).queryByText('loading')).toBeNull()
-    expect(screen.getByRole('region').getAttribute('aria-busy')).toBe('true')
+    const university = within(levelSection('Háskóli'))
+    expect(university.getByText('loading')).toBeTruthy()
+    expect(university.queryByRole('link')).toBeNull()
+    expect(within(levelSection('Grunnskóli')).queryByText('loading')).toBeNull()
+    expect(
+      screen
+        .getByRole('region', { name: 'Námsferill' })
+        .getAttribute('aria-busy'),
+    ).toBe('true')
     expect(
       within(screen.getByRole('status')).getByText(
         'Sæki upplýsingar um námsferil',
@@ -260,7 +344,11 @@ describe('EducationHistory', () => {
   it('is not busy and announces nothing once everything has loaded', () => {
     render(<EducationHistory history={fullState()} />)
 
-    expect(screen.getByRole('region').getAttribute('aria-busy')).toBe('false')
+    expect(
+      screen
+        .getByRole('region', { name: 'Námsferill' })
+        .getAttribute('aria-busy'),
+    ).toBe('false')
     expect(screen.getByRole('status').textContent).toBe('')
   })
 
@@ -274,11 +362,13 @@ describe('EducationHistory', () => {
 
     render(<EducationHistory history={history} />)
 
-    expect(within(card('Framhaldsskóli')).getByText('error')).toBeTruthy()
-    expect(card('Framhaldsskóli').dataset.to).toBe(
+    const secondary = within(levelSection('Framhaldsskóli'))
+    expect(secondary.getByText('error')).toBeTruthy()
+    expect(secondary.getByTestId('state-card').dataset.to).toBe(
       EducationPaths.EducationFramhskoliGraduationOverview,
     )
-    expect(cards()).toHaveLength(3)
+    expect(secondary.queryByRole('link')).toBeNull()
+    expect(cardFor('Samræmd könnunarpróf')).toBeTruthy()
   })
 
   it('warns about universities that could not be reached', () => {
@@ -290,7 +380,7 @@ describe('EducationHistory', () => {
 
     render(<EducationHistory history={history} />)
 
-    const alert = screen.getByRole('alert')
+    const alert = within(levelSection('Háskóli')).getByRole('alert')
     expect(
       within(alert).getByText(
         'Ekki náðist í: Háskólinn á Hólum, Háskólinn á Bifröst',
@@ -298,14 +388,18 @@ describe('EducationHistory', () => {
     ).toBeTruthy()
   })
 
-  it('shows the university warning without a university card', () => {
+  it('shows the university warning without university cards', () => {
     const history = emptyState()
     history.university.failedInstitutions = ['Háskóli Íslands']
 
     render(<EducationHistory history={history} />)
 
-    expect(screen.getByRole('alert')).toBeTruthy()
-    expect(cards()).toHaveLength(0)
+    const university = within(levelSection('Háskóli'))
+    expect(university.getByRole('alert')).toBeTruthy()
+    expect(university.queryByRole('link')).toBeNull()
+    expect(
+      screen.queryByText('Engar upplýsingar um námsferil fundust.'),
+    ).toBeNull()
   })
 
   it('holds the university warning back while universities are loading', () => {

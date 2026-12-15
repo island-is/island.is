@@ -1,4 +1,5 @@
 import { UniversityCareersUniversityId } from '@island.is/api/schema'
+import { EducationPaths } from '../../lib/paths'
 import {
   EducationHistoryState,
   isHistoryEmpty,
@@ -15,7 +16,9 @@ const transcript = (
     graduationDate: string
     degree: string | null
     studyProgram: string | null
+    school: string
     faculty: string
+    level: string | null
   }> = {},
 ) => ({
   trackNumber: 4,
@@ -23,10 +26,13 @@ const transcript = (
   institution: {
     id: UniversityCareersUniversityId.UNIVERSITY_OF_ICELAND,
     displayName: 'Háskóli Íslands',
+    logoUrl: 'https://images.example/hi.png',
   },
+  school: 'Félagsvísindasvið',
   faculty: 'Lagadeild',
   studyProgram: 'Lögfræði',
   degree: 'BA',
+  level: 'Grunnstig',
   ...overrides,
 })
 
@@ -56,6 +62,7 @@ describe('mapPrimarySchool', () => {
         id: 'primarySchool-0',
         level: 'primarySchool',
         title: 'Samræmd könnunarpróf',
+        to: EducationPaths.EducationPrimarySchool,
         institution: 'Menntamálastofnun',
         period: '2019 - 2022',
       },
@@ -95,15 +102,31 @@ describe('mapSecondarySchool', () => {
     expect(items[0].id).toBe('secondarySchool-102')
   })
 
-  it('falls back to the long name', () => {
+  it('prefers the long name and links to the diploma', () => {
     const [item] = mapSecondarySchool({
       innaDiplomas: {
-        items: [{ diplomaLongName: 'Stúdentspróf af málabraut' }],
+        items: [
+          {
+            diplomaId: 101,
+            diplomaName: 'Stúdentspróf',
+            diplomaLongName: 'Stúdentspróf af málabraut',
+          },
+        ],
       },
     })
 
     expect(item.title).toBe('Stúdentspróf af málabraut')
+    expect(item.to).toBe('/menntun/framhaldsskoli/utskrift/101')
     expect(item.date).toBeUndefined()
+  })
+
+  it('links to all diplomas when a diploma has no id', () => {
+    const [item] = mapSecondarySchool({
+      innaDiplomas: { items: [{ diplomaName: 'Stúdentspróf' }] },
+    })
+
+    expect(item.title).toBe('Stúdentspróf')
+    expect(item.to).toBe(EducationPaths.EducationFramhskoliGraduationOverview)
   })
 
   it('puts diplomas without a valid date last', () => {
@@ -130,10 +153,35 @@ describe('mapUniversity', () => {
     expect(item).toEqual({
       id: 'university-UNIVERSITY_OF_ICELAND-4',
       level: 'university',
-      title: 'BA Lögfræði',
+      title: 'BA – Lögfræði',
+      to: '/menntun/haskoli/brautskraning/hi/4',
       institution: 'Háskóli Íslands',
+      logoUrl: 'https://images.example/hi.png',
+      unit: 'Félagsvísindasvið · Lagadeild',
       date: '2021-11-24T00:00:00.000Z',
+      tag: 'Grunnstig',
     })
+  })
+
+  it('leaves out an empty school, level and logo', () => {
+    const [item] = mapUniversity({
+      universityCareersStudentTrackHistory: {
+        transcripts: [
+          {
+            ...transcript({ school: '', level: null }),
+            institution: {
+              id: UniversityCareersUniversityId.UNIVERSITY_OF_ICELAND,
+              displayName: 'Háskóli Íslands',
+              logoUrl: null,
+            },
+          },
+        ],
+      },
+    })
+
+    expect(item.unit).toBe('Lagadeild')
+    expect(item.tag).toBeUndefined()
+    expect(item.logoUrl).toBeUndefined()
   })
 
   it('uses the faculty when degree and study program are missing', () => {
@@ -244,6 +292,7 @@ describe('isHistoryEmpty and isHistoryLoading', () => {
                 id: 'primarySchool-0',
                 level: 'primarySchool',
                 title: 'Samræmd könnunarpróf',
+                to: EducationPaths.EducationPrimarySchool,
               },
             ],
             loading: false,

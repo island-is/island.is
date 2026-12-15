@@ -14,6 +14,7 @@ import {
   m,
   MMS_SLUG,
 } from '@island.is/portals/my-pages/core'
+import { Features, useFeatureFlag } from '@island.is/react/feature-flags'
 import { Problem } from '@island.is/react-spa/shared'
 import { sharedMessages } from '@island.is/shared/translations'
 import { formatPhoneNumberWithIcelandicCountryCode } from '@island.is/shared/utils'
@@ -24,6 +25,7 @@ import { KeyInfoSection } from '../PrimarySchool/PrimarySchoolOverview/keyInfo/K
 import { SectionError } from '../PrimarySchool/PrimarySchoolOverview/keyInfo/SectionError'
 import { EducationHistory } from './EducationHistory'
 import { isHistoryEmpty } from './educationHistory.mapper'
+import { EducationQuickLinks } from './EducationQuickLinks'
 import { useEducationHistory } from './useEducationHistory'
 import { toE164, useOwnContact } from './useOwnContact'
 
@@ -32,9 +34,13 @@ export const EducationOverview = () => {
   const { formatMessage } = useLocale()
   const navigate = useNavigate()
   const { contact, hasContact, loading, error } = useOwnContact()
-  const history = useEducationHistory()
+  const { value: historyEnabled } = useFeatureFlag(
+    Features.isServicePortalEducationHistoryEnabled,
+    false,
+  )
+  const history = useEducationHistory(historyEnabled)
   const showEmptyLanding =
-    !loading && !error && !contact && isHistoryEmpty(history)
+    historyEnabled && !loading && !error && !contact && isHistoryEmpty(history)
 
   const goToEdit = () => navigate(EducationPaths.EducationOverviewContactEdit)
 
@@ -126,6 +132,7 @@ export const EducationOverview = () => {
         tooltip: formatMessage(m.mmsTooltip),
       }}
     >
+      {historyEnabled && <EducationQuickLinks />}
       {showEmptyLanding ? (
         <Box marginTop={8}>
           <Problem
@@ -139,7 +146,7 @@ export const EducationOverview = () => {
       ) : (
         <>
           {renderContent()}
-          <EducationHistory history={history} />
+          {historyEnabled && <EducationHistory history={history} />}
         </>
       )}
     </IntroWrapper>

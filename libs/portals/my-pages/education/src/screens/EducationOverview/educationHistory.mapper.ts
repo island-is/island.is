@@ -1,4 +1,6 @@
 import { isDefined } from '@island.is/shared/utils'
+import { EducationPaths } from '../../lib/paths'
+import { mapUniversityToSlug } from '../../utils/mapUniversitySlug'
 import {
   EducationHistoryPrimarySchoolQuery,
   EducationHistorySecondarySchoolQuery,
@@ -11,12 +13,16 @@ export interface EducationHistoryItem {
   id: string
   level: EducationLevel
   title: string
+  to: string
   institution?: string
+  logoUrl?: string
+  unit?: string
   date?: string
   period?: string
+  tag?: string
 }
 
-interface LevelState {
+export interface LevelState {
   items: EducationHistoryItem[]
   loading: boolean
   error?: unknown
@@ -59,6 +65,7 @@ export const mapPrimarySchool = (
       id: `primarySchool-${item.familyIndex}`,
       level: 'primarySchool',
       title: item.organizationName,
+      to: EducationPaths.EducationPrimarySchool,
       institution: item.organizationType || undefined,
       period: item.yearInterval || undefined,
     }))
@@ -70,7 +77,13 @@ export const mapSecondarySchool = (
     (data?.innaDiplomas?.items ?? []).map((item, index) => ({
       id: `secondarySchool-${item.diplomaId ?? index}`,
       level: 'secondarySchool',
-      title: item.diplomaName || item.diplomaLongName || '',
+      title: item.diplomaLongName || item.diplomaName || '',
+      to: item.diplomaId
+        ? EducationPaths.EducationFramhskoliGraduationSingle.replace(
+            ':id',
+            String(item.diplomaId),
+          )
+        : EducationPaths.EducationFramhskoliGraduationOverview,
       institution: item.organisation || undefined,
       date: item.diplomaDate || undefined,
     })),
@@ -85,10 +98,18 @@ export const mapUniversity = (
         id: `university-${item.institution.id}-${item.trackNumber}`,
         level: 'university',
         title:
-          [item.degree, item.studyProgram].filter(Boolean).join(' ') ||
+          [item.degree, item.studyProgram].filter(Boolean).join(' – ') ||
           item.faculty,
+        to: EducationPaths.EducationHaskoliGraduationDetail.replace(
+          ':uni',
+          mapUniversityToSlug(item.institution.id),
+        ).replace(':id', String(item.trackNumber)),
         institution: item.institution.displayName || undefined,
+        logoUrl: item.institution.logoUrl || undefined,
+        unit:
+          [item.school, item.faculty].filter(Boolean).join(' · ') || undefined,
         date: item.graduationDate || undefined,
+        tag: item.level || undefined,
       }),
     ),
   )

@@ -1,27 +1,117 @@
 import {
   AlertMessage,
   Box,
+  GridColumn,
+  GridContainer,
+  GridRow,
   Text,
   VisuallyHidden,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import {
   InfoCardGrid,
-  InfoCardProps,
+  LinkButton,
   m as coreMessages,
 } from '@island.is/portals/my-pages/core'
-import { isDefined } from '@island.is/shared/utils'
+import { ReactNode } from 'react'
 import { educationOverviewMessages as om } from '../../lib/messages'
 import { EducationPaths } from '../../lib/paths'
 import {
   EducationHistoryState,
+  EducationLevel,
+  isHistoryEmpty,
   isHistoryLoading,
+  LevelState,
 } from './educationHistory.mapper'
+import { EducationHistoryCard } from './EducationHistoryCard'
 
 const HEADING_ID = 'education-history-heading'
+const MAX_CARDS = 4
 
-const joinDefined = (parts: Array<string | null | undefined>) =>
-  parts.filter(Boolean).join(', ')
+interface LevelSectionProps {
+  level: EducationLevel
+  title: string
+  href: string
+  state: LevelState
+  seeAllLabel?: string
+  note?: string
+  alert?: ReactNode
+}
+
+const LevelSection = ({
+  level,
+  title,
+  href,
+  state,
+  seeAllLabel,
+  note,
+  alert,
+}: LevelSectionProps) => {
+  const headingId = `education-history-${level}`
+  const items = state.items.slice(0, MAX_CARDS)
+
+  let content: ReactNode = null
+  if (state.loading) {
+    content = <InfoCardGrid cards={[{ title, loading: true }]} />
+  } else if (state.error) {
+    content = <InfoCardGrid cards={[{ title, to: href, error: true }]} />
+  } else if (items.length > 0) {
+    content = (
+      <GridContainer>
+        <GridRow rowGap={2}>
+          {items.map((item) => (
+            <GridColumn
+              key={item.id}
+              span={['12/12', '12/12', '12/12', '6/12']}
+            >
+              <EducationHistoryCard item={item} />
+            </GridColumn>
+          ))}
+        </GridRow>
+      </GridContainer>
+    )
+  }
+
+  if (!content && !alert) return null
+
+  return (
+    <Box component="section" aria-labelledby={headingId} marginBottom={5}>
+      <Box
+        display="flex"
+        justifyContent="spaceBetween"
+        alignItems="flexEnd"
+        columnGap={2}
+        marginBottom={2}
+      >
+        <Box>
+          <Text
+            variant="eyebrow"
+            as="h3"
+            id={headingId}
+            color="foregroundBrandSecondary"
+          >
+            {title}
+          </Text>
+          {note && (
+            <Text variant="small" marginTop={1}>
+              {note}
+            </Text>
+          )}
+        </Box>
+        {seeAllLabel && items.length > 0 && (
+          <LinkButton
+            to={href}
+            text={seeAllLabel}
+            variant="text"
+            icon="arrowForward"
+          />
+        )}
+      </Box>
+      {alert}
+      {content}
+    </Box>
+  )
+}
 
 export const EducationHistory = ({
   history,
@@ -31,60 +121,6 @@ export const EducationHistory = ({
   const { formatMessage } = useLocale()
   const { primarySchool, secondarySchool, university } = history
   const loading = isHistoryLoading(history)
-
-  const withMore = (text: string, total: number) =>
-    total > 1
-      ? `${text} ${formatMessage(om.historyMore, { count: total - 1 })}`
-      : text
-
-  const levelCard = (
-    title: string,
-    to: string,
-    state: { loading: boolean; error?: unknown },
-    content: Partial<InfoCardProps> | null | undefined,
-  ): InfoCardProps | null => {
-    if (state.loading) return { title, loading: true }
-    if (state.error) return { title, to, error: true }
-    return content ? { title, to, ...content } : null
-  }
-
-  const primary = primarySchool.items[0]
-  const secondary = secondarySchool.items[0]
-  const latestUniversity = university.items[0]
-
-  const cards = [
-    levelCard(
-      formatMessage(coreMessages.educationGrunnskoli),
-      EducationPaths.EducationPrimarySchool,
-      primarySchool,
-      primary && {
-        description: joinDefined([primary.title, primary.period]),
-      },
-    ),
-    levelCard(
-      formatMessage(coreMessages.educationFramhskoli),
-      EducationPaths.EducationFramhskoliGraduationOverview,
-      secondarySchool,
-      secondary && {
-        description: withMore(
-          joinDefined([secondary.title, secondary.institution]),
-          secondarySchool.items.length,
-        ),
-      },
-    ),
-    levelCard(
-      formatMessage(coreMessages.educationHaskoli),
-      EducationPaths.EducationHaskoliGraduation,
-      university,
-      latestUniversity && {
-        description: withMore(
-          joinDefined([latestUniversity.title, latestUniversity.institution]),
-          university.items.length,
-        ),
-      },
-    ),
-  ].filter(isDefined)
-
   const failedUniversities = university.failedInstitutions.join(', ')
 
   return (
@@ -108,23 +144,51 @@ export const EducationHistory = ({
           {loading ? formatMessage(om.historyLoading) : ''}
         </VisuallyHidden>
       </Box>
-      {!university.loading && failedUniversities && (
-        <Box marginBottom={2}>
-          <AlertMessage
-            type="warning"
-            title={formatMessage(coreMessages.couldNotFetchAllItems)}
-            message={formatMessage(coreMessages.couldNotFetchAllItemsDetail, {
-              arg: failedUniversities,
-            })}
+      {isHistoryEmpty(history) ? (
+        <InfoCardGrid
+          cards={[]}
+          empty={{ title: formatMessage(om.historyEmpty) }}
+        />
+      ) : (
+        <>
+          <LevelSection
+            level="university"
+            title={formatMessage(coreMessages.educationHaskoli)}
+            href={EducationPaths.EducationHaskoliGraduation}
+            state={university}
+            seeAllLabel={formatMessage(om.historyAllUniversity)}
+            alert={
+              !university.loading &&
+              failedUniversities && (
+                <Box marginBottom={2}>
+                  <AlertMessage
+                    type="warning"
+                    title={formatMessage(coreMessages.couldNotFetchAllItems)}
+                    message={formatMessage(
+                      coreMessages.couldNotFetchAllItemsDetail,
+                      { arg: failedUniversities },
+                    )}
+                  />
+                </Box>
+              )
+            }
           />
-        </Box>
+          <LevelSection
+            level="secondarySchool"
+            title={formatMessage(coreMessages.educationFramhskoli)}
+            href={EducationPaths.EducationFramhskoliGraduationOverview}
+            state={secondarySchool}
+            seeAllLabel={formatMessage(om.historyAllDiplomas)}
+          />
+          <LevelSection
+            level="primarySchool"
+            title={formatMessage(coreMessages.educationGrunnskoli)}
+            href={EducationPaths.EducationPrimarySchool}
+            state={primarySchool}
+            note={formatMessage(om.historyPrimaryNote)}
+          />
+        </>
       )}
-      <InfoCardGrid
-        variant="link"
-        showArrow="hover"
-        cards={cards}
-        empty={{ title: formatMessage(om.historyEmpty) }}
-      />
     </Box>
   )
 }

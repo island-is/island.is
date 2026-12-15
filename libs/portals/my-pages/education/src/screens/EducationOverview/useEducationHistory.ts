@@ -1,17 +1,24 @@
 import { LocaleEnum, UniversityCareersStudyType } from '@island.is/api/schema'
 import { useLocale } from '@island.is/localization'
 import {
-  useEducationHistoryDrivingSchoolQuery,
   useEducationHistoryPrimarySchoolQuery,
   useEducationHistorySecondarySchoolQuery,
   useEducationHistoryUniversityQuery,
 } from './EducationHistory.generated'
+import {
+  EducationHistoryState,
+  mapPrimarySchool,
+  mapSecondarySchool,
+  mapUniversity,
+  mapUniversityFailures,
+} from './educationHistory.mapper'
 
-export const useEducationHistory = () => {
+export const useEducationHistory = (enabled = true): EducationHistoryState => {
   const { lang } = useLocale()
+  const skip = !enabled
 
-  const primary = useEducationHistoryPrimarySchoolQuery()
-  const secondary = useEducationHistorySecondarySchoolQuery()
+  const primary = useEducationHistoryPrimarySchoolQuery({ skip })
+  const secondary = useEducationHistorySecondarySchoolQuery({ skip })
   const university = useEducationHistoryUniversityQuery({
     variables: {
       input: {
@@ -19,34 +26,25 @@ export const useEducationHistory = () => {
         studyType: UniversityCareersStudyType.UNIVERSITY_STUDIES,
       },
     },
+    skip,
   })
-  const driving = useEducationHistoryDrivingSchoolQuery()
-
-  const trackHistory = university.data?.universityCareersStudentTrackHistory
 
   return {
     primarySchool: {
-      items: (primary.data?.educationExamFamilyOverviews ?? []).filter(
-        (item) => !item.isChild,
-      ),
+      items: mapPrimarySchool(primary.data),
       loading: primary.loading,
       error: primary.error,
     },
     secondarySchool: {
-      items: secondary.data?.innaDiplomas?.items ?? [],
+      items: mapSecondarySchool(secondary.data),
       loading: secondary.loading,
       error: secondary.error,
     },
     university: {
-      items: trackHistory?.transcripts ?? [],
-      institutionErrors: trackHistory?.errors ?? [],
+      items: mapUniversity(university.data),
+      failedInstitutions: mapUniversityFailures(university.data),
       loading: university.loading,
       error: university.error,
-    },
-    drivingSchool: {
-      book: driving.data?.drivingLicenseBookUserBook?.book ?? null,
-      loading: driving.loading,
-      error: driving.error,
     },
   }
 }

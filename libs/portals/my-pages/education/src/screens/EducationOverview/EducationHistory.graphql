@@ -28,10 +28,13 @@ query EducationHistoryUniversity($input: UniversityCareersStudentInfoInput!) {
       institution {
         id
         displayName
+        logoUrl
       }
+      school
       faculty
       studyProgram
       degree
+      level
     }
     errors {
       institution {
