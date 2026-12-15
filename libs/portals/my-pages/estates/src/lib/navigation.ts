@@ -10,7 +10,7 @@ export const estatesNavigation: PortalNavigationItem = {
   breadcrumbHide: true,
   searchHide: true,
   icon: {
-    icon: 'heart',
+    icon: 'sprig',
   },
   children: [
     {
