@@ -114,10 +114,8 @@ export const FormProvider: React.FC<{
   const [getGoogleTranslation] = useMutation(GET_GOOGLE_TRANSLATION)
   const [selectedUrls, setSelectedUrls] = useState<string[]>([])
   const [submissionUrlInput, setSubmissionUrlInput] = useState<string>('')
-  const [
-    isSwitchingSubmissionService,
-    setIsSwitchingSubmissionService,
-  ] = useState(false)
+  const [isSwitchingSubmissionService, setIsSwitchingSubmissionService] =
+    useState(false)
   const [submissionUrls, setSubmissionUrls] = useState<string[]>(
     formBuilder.submissionUrls ? (formBuilder.submissionUrls as string[]) : [],
   )
