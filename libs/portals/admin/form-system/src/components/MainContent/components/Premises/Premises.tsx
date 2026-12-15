@@ -1,3 +1,4 @@
+import { hasSubmissionService } from '../../hasSubmissionService'
 import { FormSystemLanguageType } from '@island.is/api/schema'
 import {
   Box,
@@ -165,7 +166,7 @@ export const Premises = ({ onPreview }: { onPreview: () => void }) => {
           </Text>
         </Column>
       </Row>
-      {control.form.submissionServiceUrl !== 'zendesk' && (
+      {hasSubmissionService(control.form.submissionServiceUrl) && (
         <>
           <Row>
             <Column span="8/10">

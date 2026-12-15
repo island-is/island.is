@@ -1688,7 +1688,7 @@ export const controlReducer = (
       const newField = {
         ...field,
         fieldSettings: {
-          ...removeTypename(field.fieldSettings),
+          ...removeTypename(field.fieldSettings ?? {}),
           [property]: value,
         },
       }
