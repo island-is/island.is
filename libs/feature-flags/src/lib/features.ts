@@ -46,6 +46,7 @@ export enum Features {
   parentalLeaveV2 = 'isParentalLeaveV2Enabled',
   overnightStaysRegistration = 'isOvernightStaysRegistrationEnabled',
   documentProviderOnboarding = 'isDocumentProviderOnboardingEnabled',
+  machineLicenseRenewal = 'isMachineLicenseRenewalEnabled',
 
   // Application System Delegations active
   applicationSystemDelegations = 'applicationSystemDelegations',

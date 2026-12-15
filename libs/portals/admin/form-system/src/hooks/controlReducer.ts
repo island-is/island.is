@@ -300,6 +300,7 @@ type InputSettingsActions =
           | 'isLarge'
           | 'fetchBankAccountFromMyPages'
           | 'isSingleColumn'
+          | 'isCheckboxGroup'
           | 'isReadonly'
         value: boolean
         update: (updatedActiveItem?: ActiveItem) => void
@@ -341,15 +342,23 @@ type InputSettingsActions =
       type: 'CHANGE_LIST_ITEM'
       payload:
         | {
-            property: 'label' | 'description'
+            property: 'label' | 'tooltip' | 'subLabel'
             lang: 'is' | 'en'
             value: string
             id: UniqueIdentifier
+            fieldId?: string
           }
         | {
             property: 'value'
             value: string
             id: UniqueIdentifier
+            fieldId?: string
+          }
+        | {
+            property: 'isRequired'
+            value: boolean
+            id: UniqueIdentifier
+            fieldId: string
           }
     }
   | { type: 'ADD_LIST_ITEM'; payload: { newListItem: FormSystemListItem } }
@@ -718,7 +727,10 @@ export const controlReducer = (
           fieldType: newValue,
           isPartOfMultiset: false,
           fieldSettings: removeTypename(fieldSettings),
-          list: isListType ? currentData.list : [],
+          list:
+            isListType && currentData.fieldType !== FieldTypesEnum.CHECKBOX
+              ? currentData.list
+              : [],
         },
       }
       let newFields = fields?.map((field) =>
@@ -1543,22 +1555,52 @@ export const controlReducer = (
     case 'SET_FIELD_SETTINGS': {
       const field = activeItem.data as FormSystemField
       const { property, value, update } = action.payload
+      const isClearingGroup =
+        property === 'isCheckboxGroup' &&
+        !value &&
+        Boolean(field.fieldSettings?.isCheckboxGroup)
+      const removedOptionIds = new Set(
+        isClearingGroup
+          ? field.list?.flatMap((item) => (item?.id ? [item.id] : []))
+          : [],
+      )
       const newField = {
         ...field,
+        ...(isClearingGroup && { list: [] }),
+        ...(property === 'isCheckboxGroup' &&
+          value && { isPartOfMultiset: false }),
         fieldSettings: {
           ...field.fieldSettings,
           [property]: value,
+          ...(property === 'isCheckboxGroup' &&
+            value && {
+              shouldPopulate: undefined,
+              inputFieldIds: undefined,
+              isReadonly: undefined,
+            }),
         },
       }
       update({ type: 'Field', data: newField })
       return {
         ...state,
+        ...(isClearingGroup && { activeListItem: null }),
         activeItem: {
           type: 'Field',
           data: newField,
         },
         form: {
           ...form,
+          dependencies:
+            property === 'isCheckboxGroup' && value
+              ? form.dependencies?.filter(
+                  (dependency) => dependency?.parentProp !== field.id,
+                )
+              : isClearingGroup
+              ? form.dependencies?.filter(
+                  (dependency) =>
+                    !removedOptionIds.has(dependency?.parentProp ?? ''),
+                )
+              : form.dependencies,
           fields: fields?.map((i) => (i?.id === field.id ? newField : i)),
         },
       }
@@ -1583,12 +1625,26 @@ export const controlReducer = (
     case 'SET_ANY_FIELD_SETTING': {
       const field = activeItem.data as FormSystemField
       const { property, value, update } = action.payload
+      const isEnablingPopulation =
+        property === 'shouldPopulate' && value === true
+      const isClearingGroup = Boolean(
+        isEnablingPopulation &&
+          field.fieldType === FieldTypesEnum.CHECKBOX &&
+          field.fieldSettings?.isCheckboxGroup,
+      )
+      const removedOptionIds = new Set(
+        isClearingGroup
+          ? field.list?.flatMap((item) => (item?.id ? [item.id] : []))
+          : [],
+      )
       const fieldSettings = { ...field.fieldSettings, [property]: value }
+      if (isClearingGroup) fieldSettings.isCheckboxGroup = false
       if (property === 'shouldPopulate' && value === false) {
         delete fieldSettings.isReadonly
       }
       const newField = {
         ...field,
+        ...(isClearingGroup && { list: [] }),
         isRequired:
           field.fieldType === FieldTypesEnum.FAMILY &&
           property === 'familyType' &&
@@ -1608,12 +1664,20 @@ export const controlReducer = (
       }
       return {
         ...state,
+        ...(isClearingGroup && { activeListItem: null }),
         activeItem: {
           type: 'Field',
           data: newField,
         },
         form: {
           ...form,
+          dependencies: isEnablingPopulation
+            ? form.dependencies?.filter(
+                (dependency) =>
+                  dependency?.parentProp !== field.id &&
+                  !removedOptionIds.has(dependency?.parentProp ?? ''),
+              )
+            : form.dependencies,
           fields: fields?.map((i) => (i?.id === field.id ? newField : i)),
         },
       }
@@ -1710,6 +1774,8 @@ export const controlReducer = (
           .map((l: FormSystemListItem) =>
             l.id === id
               ? { ...l, isSelected: !l.isSelected }
+              : field.fieldSettings?.isCheckboxGroup
+              ? l
               : { ...l, isSelected: false },
           ),
       }
@@ -1789,26 +1855,34 @@ export const controlReducer = (
       }
     }
     case 'CHANGE_LIST_ITEM': {
-      const field = activeItem.data as FormSystemField
-      const list = field.list as FormSystemListItem[]
-      const { value, id } = action.payload
-      const listItem = list?.find((l) => l?.id === id) as FormSystemListItem
+      const { value, id, fieldId } = action.payload
+      const isActive =
+        activeItem.type === 'Field' &&
+        (!fieldId || activeItem.data?.id === fieldId)
+      // A queued requirement save can finish after the editor switches fields.
+      if (!isActive && action.payload.property !== 'isRequired') return state
+      const field = isActive
+        ? (activeItem.data as FormSystemField)
+        : fields?.find((item) => item?.id === fieldId)
+      if (!field) return state
+      const list = field.list ?? []
+      const listItem = list.find((l) => l?.id === id)
+      if (!listItem) return state
 
       const newListItem = {
         ...listItem,
-        [action.payload.property]:
-          action.payload.property === 'value'
-            ? value
-            : {
-                ...listItem[action.payload.property],
-                [action.payload.lang]: value,
-              },
+        [action.payload.property]: !('lang' in action.payload)
+          ? value
+          : {
+              ...listItem[action.payload.property],
+              [action.payload.lang]: value,
+            },
       }
 
       const newField = {
         ...field,
         list: list
-          .filter((l) => l !== null)
+          .filter((l): l is FormSystemListItem => l != null)
           .map((l: FormSystemListItem) => {
             if (l.id === id) {
               return newListItem
@@ -1819,10 +1893,7 @@ export const controlReducer = (
 
       return {
         ...state,
-        activeItem: {
-          type: 'Field',
-          data: newField,
-        },
+        activeItem: isActive ? { type: 'Field', data: newField } : activeItem,
         form: {
           ...form,
           fields: fields?.map((i) => (i?.id === field.id ? newField : i)),
@@ -2010,7 +2081,10 @@ export const controlReducer = (
       const newField: FormSystemField = {
         ...fieldItem,
         list: arrayMove<FormSystemListItem>(list, activeIndex, overIndex).map(
-          (l: FormSystemListItem, i: number) => ({ ...l, displayOrder: i }),
+          (l: FormSystemListItem, i: number) => ({
+            ...l,
+            displayOrder: i,
+          }),
         ),
       }
       return {

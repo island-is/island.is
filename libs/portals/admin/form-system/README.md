@@ -111,9 +111,11 @@ choice defaults, with an explanation of options versus populated values.
 Response examples include tooltips only for field types offering Hjálpartexti
 or radio options offering Upplýsingabóla in Listasmiður.
 Only CHECKBOX response examples include `subLabel`.
-CHECKBOX examples use `displayMetadata.label`, `displayMetadata.tooltip`, and
-`displayMetadata.subLabel`; their values contain `checkboxValue` and an optional
+CHECKBOX examples use `displayMetadata.label`, `displayMetadata.tooltip`,
+`displayMetadata.subLabel`, and the optional boolean `displayMetadata.isRequired`;
+their values contain `checkboxValue` and an optional
 stable `value` identifier, not a label.
+The preview and local POPULATE mock require only the first checkbox.
 DROPDOWN_LIST examples omit `displayMetadata`; option labels are in `value.label`.
 FILE upload-slot titles use `displayMetadata.label`; population slot identifiers
 are in `value.value`, not a label. Uploaded answers store storage keys separately
@@ -385,6 +387,90 @@ Radio fields offer **Birta einn valkost í hverri línu**, stored as the boolean
 row on larger screens in both previews and live forms. Smaller screens retain
 their existing single-column layout.
 The layout checkbox and its label are clickable; empty space in the row is not.
+
+Fields with empty or whitespace-only **Heiti** use **Upplýsingatexti** in the
+navigation instead, with HTML formatting removed.
+
+Checkbox fields default to **Eitt hakbox**. **Listi af hakboxum** sets
+`fieldSettings.isCheckboxGroup` and opens up **Listasmiður** for editing option
+labels, help text, and sublabels. **Heiti** and **Heiti á
+ensku** stay on the field and become the heading above the options. Switching
+back to single mode asks for confirmation when options exist. Accepting removes
+all list items and dependencies where those items are parents; cancelling keeps
+the group unchanged. Empty groups switch without a prompt.
+The **Upplýsingatexti** switch appears directly below **Heiti á ensku**, followed
+by the **Eitt hakbox** / **Listi af hakboxum** radio buttons. The **Stórt hakbox**
+setting appears directly below **Krafist**.
+Both checkbox settings radio groups use a single-column layout.
+The required-rule radio buttons are indented beneath **Krafist**.
+Each group option gets its own `value` row when an application is created, with
+its list value and `checkboxValue`, just like populated checkboxes. Static option
+labels, tooltips, and sublabels come from `list_item`; only Populate-generated
+values use display metadata. The Populate accordion remains available in both
+single and group modes. Enabling Populate for a configured group asks for
+confirmation before deleting all list items and dependencies where those items
+or the field are parents. Cancelling preserves the list and its connections.
+Confirming clears `isCheckboxGroup` so populated options replace the static list.
+The **Eitt hakbox** / **Listi af hakboxum** radios and **Listasmiður** are hidden
+while Populate is enabled. Disabling Populate returns to an empty single
+checkbox without restoring deleted items or connections.
+Group options are not multiset repetitions.
+Group captions and sublabels do not toggle selection; the checkbox control supports
+mouse and keyboard activation. Inline preview selections reset when ordered option
+IDs change, but label-only edits preserve selections.
+The **Tilbúnir fellilistar** dropdown and each item's **Sjálfvalið** switch are
+hidden in Listasmiður for checkbox fields.
+Populated checkbox fields display **Heiti** once as a heading above their options
+in the application and preview. Each option keeps its populated label, tooltip,
+and sublabel.
+The application summary displays every configured checkbox option with its label
+and **Valið** or **Ekki valið**, just like populated checkboxes. Options with no
+saved answer are displayed as **Ekki valið**.
+PDF and Zendesk displays render each configured or populated checkbox option as
+a standalone checkbox, with its own label and checked/unchecked answer. Configured
+option sublabels are also included in the PDF. Zendesk custom fields retain the
+standalone-checkbox behavior of including only checked option labels.
+In the PDF, a configured or populated checkbox list's **Upplýsingatexti** appears
+once, above its first checkbox.
+In **Listasmiður**, use **Krafist** beside **Tengja** to require individual
+checkboxes. For populated lists, set `displayMetadata.isRequired` to `true`
+on each required item. Every marked option must be selected, even if the field-level
+**Krafist** is off. Each required option has its own red star. The error appears
+only when the user tries to continue with a required option unchecked and
+clears when all marked options are selected.
+
+The field-level label reads **Krafist (Velja þarf að minnsta kosti eitt hakbox
+ef ekki er krafist tiltekinna valkosta)**. When checked and no individual options are required, both
+applications and previews require at least one selection. The red required
+star appears on **Heiti**, or on **Upplýsingatexti** if the name is empty.
+If no option is checked, including when the list is empty, validation shows
+**Að minnsta kosti eitt hakbox þarf að vera valið** once below the list.
+Enabling **Populate** asks for confirmation if the field is a dependency parent.
+Confirming removes all dependencies where that field is `parentProp`; incoming
+and other fields' dependencies remain unchanged. Cancelling leaves the field and
+its dependencies unchanged. While Populate is enabled, **Tengja**, **Hjálpartexti**,
+and **Undirtexti** are hidden; the Populate request-input connection switch remains
+available.
+Selecting group mode asks for confirmation if the field is a dependency parent.
+Accepting removes those dependencies and hides the field-level **Tengja** switch;
+cancelling keeps the single checkbox unchanged. No prompt is shown when the field
+is not a dependency parent. Dependencies targeting the field and
+option-level connections are preserved. Switching back to single mode shows
+the field-level switch again but does not restore removed connections.
+Each option in **Listasmiður** also supports **Tengja**. Those connections are
+active only while that specific option is checked, independently of other
+options. Option connections are inactive in single-checkbox mode.
+Changing fields or the list length clears the Listasmiður connection session along
+with its switches. Each option input has a unique label association. Pending
+English option translations apply only if the Icelandic source is unchanged and
+the English input has not been edited, including typing and then clearing it.
+They do not apply after the original field or option has been removed, the
+Listasmiður option editor has closed, or the form has become read-only. Accepted
+option translations are saved even if the input has already blurred.
+Option saves share the form provider's queue, keyed by option ID. Closing and
+reopening Listasmiður preserves save ordering, so newer manual edits are saved
+after previously accepted translations.
+
 Opening the preview focuses its header without drawing a focus outline around
 the whole header. Interactive controls retain their keyboard-focus styling.
 The sticky mobile stepper stays above the form content while scrolling, so the

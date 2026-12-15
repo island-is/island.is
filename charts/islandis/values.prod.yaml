@@ -1194,6 +1194,8 @@ cms-importer-fsre-buildings-import:
 cms-importer-my-pages-notion:
   args:
     - 'main.cjs'
+    - '--job'
+    - 'my-pages-notion'
   command:
     - 'node'
   concurrencyPolicy: 'Forbid'

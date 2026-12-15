@@ -4,6 +4,7 @@ import { getHiddenMultisetFieldIds } from '@island.is/form-system/shared'
 import {
   ApplicationState,
   FieldTypesEnum,
+  isFieldRequired,
   m,
   SectionTypes,
 } from '@island.is/form-system/ui'
@@ -58,7 +59,7 @@ export const Summary = ({ state }: Props) => {
         for (const field of screen.fields ?? []) {
           if (!field || field.isHidden) continue
           if (field.fieldType === FieldTypesEnum.MESSAGE) continue
-          if (!field.isRequired) continue
+          if (!isFieldRequired(field)) continue
 
           const valueCount = field.values?.some(
             (value) => value?.displayMetadata != null,
@@ -77,7 +78,7 @@ export const Summary = ({ state }: Props) => {
               ).has(field.id)
             )
               continue
-            if (field.isRequired && hasError(field, valueIndex)) return true
+            if (hasError(field, valueIndex)) return true
           }
         }
       }
@@ -224,7 +225,7 @@ export const Summary = ({ state }: Props) => {
                             <Display
                               field={field}
                               requiredMissing={
-                                Boolean(field.isRequired) && hasError(field, 0)
+                                isFieldRequired(field) && hasError(field, 0)
                               }
                             />
                           </Box>
@@ -249,7 +250,7 @@ export const Summary = ({ state }: Props) => {
                                 .filter(
                                   (field) =>
                                     (field.values?.[itemIndex] ||
-                                      field.isRequired) &&
+                                      isFieldRequired(field)) &&
                                     !getHiddenMultisetFieldIds(
                                       screen ?? {},
                                       state?.application.dependencies,
@@ -266,7 +267,7 @@ export const Summary = ({ state }: Props) => {
                                       field={field}
                                       valueIndex={itemIndex}
                                       requiredMissing={
-                                        Boolean(field.isRequired) &&
+                                        isFieldRequired(field) &&
                                         hasError(field, itemIndex)
                                       }
                                     />
@@ -282,7 +283,7 @@ export const Summary = ({ state }: Props) => {
                             <Display
                               field={field}
                               requiredMissing={
-                                Boolean(field.isRequired) && hasError(field, 0)
+                                isFieldRequired(field) && hasError(field, 0)
                               }
                             />
                           </Box>

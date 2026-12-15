@@ -11,6 +11,56 @@ interface ApplicationFieldGroup {
   fields: FieldDto[]
 }
 
+export const getApplicationFieldItems = (field: FieldDto): FieldDto[] => {
+  if (
+    field.fieldType === FieldTypesEnum.CHECKBOX &&
+    field.fieldSettings?.isCheckboxGroup &&
+    field.list?.length
+  ) {
+    return field.list.map((option, index) => ({
+      ...field,
+      name: option.label,
+      fieldSettings: {
+        ...field.fieldSettings,
+        isCheckboxGroup: false,
+        subLabel: option.subLabel,
+      },
+      values: [
+        field.values?.[index] ?? {
+          id: option.id,
+          order: index,
+          json: { checkboxValue: false },
+        },
+      ],
+    }))
+  }
+
+  if (
+    (field.fieldType !== FieldTypesEnum.CHECKBOX &&
+      field.fieldType !== FieldTypesEnum.FILE) ||
+    !field.values?.some((value) => value.displayMetadata != null)
+  ) {
+    return [field]
+  }
+
+  return field.values.map((value) => {
+    const metadata = value.displayMetadata
+    const label = metadata?.label
+    return {
+      ...field,
+      name:
+        label?.is?.trim() || label?.en?.trim()
+          ? { is: label.is?.trim() ?? '', en: label.en?.trim() ?? '' }
+          : field.name,
+      fieldSettings: {
+        ...field.fieldSettings,
+        ...(metadata?.subLabel && { subLabel: metadata.subLabel }),
+      },
+      values: [value],
+    }
+  })
+}
+
 export const getApplicationFieldGroups = (
   screen: ScreenDto,
   dependencies?: Dependency[],

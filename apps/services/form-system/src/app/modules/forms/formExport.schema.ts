@@ -11,7 +11,12 @@ const language = z
 const node = z
   .object({ id: z.string().uuid(), identifier: z.string() })
   .passthrough()
-const listItem = node.extend({ displayOrder: z.number().int() })
+const listItem = node.extend({
+  displayOrder: z.number().int(),
+  tooltip: language.nullish(),
+  subLabel: language.nullish(),
+  isRequired: z.boolean().optional(),
+})
 const field = node.extend({
   name: language,
   displayOrder: z.number().int(),

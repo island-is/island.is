@@ -38,6 +38,7 @@ export interface IControlContext {
   setInSettings: Dispatch<boolean>
   inSettings: boolean
   updateActiveItem: (updatedActiveItem?: ActiveItem) => void
+  queueItemSave: (id: string, save: () => Promise<void>) => Promise<void>
   getField: (fieldId: string) => FormSystemField | undefined
   focus: string
   setFocus: Dispatch<string>
@@ -77,6 +78,12 @@ export const ControlContext = createContext<IControlContext>({
     throw new Error('Function not implemented.')
   },
   updateActiveItem: function (_updatedActiveItem?: ActiveItem): void {
+    throw new Error('Function not implemented.')
+  },
+  queueItemSave: function (
+    _id: string,
+    _save: () => Promise<void>,
+  ): Promise<void> {
     throw new Error('Function not implemented.')
   },
   getField: function (_fieldId: string): FormSystemField | undefined {

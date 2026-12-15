@@ -581,6 +581,11 @@ export const institutionMapper = {
     slug: InstitutionTypes.SYSLUMENN,
     contentfulId: InstitutionContentfulIds.SYSLUMENN,
   },
+  [ApplicationTypes.MACHINE_LICENSE_RENEWAL]: {
+    nationalId: InstitutionNationalIds.VINNUEFTIRLITID,
+    slug: InstitutionTypes.VINNUEFTIRLITID,
+    contentfulId: InstitutionContentfulIds.VINNUEFTIRLITID,
+  },
   [ApplicationTypes.SPEECH_THERAPY_WAITING_LIST_REGISTRATION]: {
     nationalId: InstitutionNationalIds.SJUKRATRYGGINGAR_ISLANDS,
     slug: InstitutionTypes.SJUKRATRYGGINGAR_ISLANDS,

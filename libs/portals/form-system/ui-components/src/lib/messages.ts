@@ -89,6 +89,11 @@ export const m = defineMessages({
       'Ekki tókst að flytja inn eyðublað. Athugaðu skrána og stillingar stofnunar.',
     description: 'Form import failed',
   },
+  saveListItemError: {
+    id: 'form.system:save-list-item-error',
+    defaultMessage: 'Ekki tókst að vista valkostinn. Reyndu aftur.',
+    description: 'Error when saving a list item fails',
+  },
   saveApplicantNameError: {
     id: 'form.system:save-applicant-name-error',
     defaultMessage: 'Ekki tókst að vista heiti aðila. Reyndu aftur.',
@@ -1251,6 +1256,66 @@ export const m = defineMessages({
     defaultMessage: 'Stórt hakbox',
     description: 'Large checkbox',
   },
+  singleCheckbox: {
+    id: 'form.system:single-checkbox',
+    defaultMessage: 'Eitt hakbox',
+    description: 'Single checkbox',
+  },
+  checkboxGroup: {
+    id: 'form.system:checkbox-group',
+    defaultMessage: 'Listi af hakboxum',
+    description: 'Checkbox group',
+  },
+  checkboxListRequired: {
+    id: 'form.system:checkbox-list-required',
+    defaultMessage:
+      'Krafist (Velja þarf að minnsta kosti eitt hakbox ef ekki er krafist tiltekinna valkosta)',
+    description:
+      'Field-level requirement when no individual checkbox is required',
+  },
+  checkboxRequiredOptions: {
+    id: 'form.system:checkbox-required-options',
+    defaultMessage: 'Velja þarf öll hakbox sem eru merkt með stjörnu',
+    description: 'All checkboxes marked with an asterisk must be selected',
+  },
+  checkboxRequireAtLeastOne: {
+    id: 'form.system:checkbox-require-at-least-one',
+    defaultMessage: 'Að minnsta kosti eitt hakbox þarf að vera valið',
+    description: 'At least one checkbox must be checked',
+  },
+  clearCheckboxGroupConfirm: {
+    id: 'form.system:clear-checkbox-group-confirm',
+    defaultMessage:
+      'Ef þú velur eitt hakbox verða allir listaliðir fjarlægðir og allar tengingar þar sem þeir eru foreldrar hreinsaðar. Ertu viss um að þú viljir halda áfram?',
+    description:
+      'Switching to a single checkbox removes all list items and all dependencies where those items are parents. Are you sure you want to continue?',
+  },
+  clearCheckboxDependenciesConfirm: {
+    id: 'form.system:clear-checkbox-dependencies-confirm',
+    defaultMessage:
+      'Ef þú velur lista af hakboxum verða allar tengingar þar sem reiturinn er foreldri hreinsaðar. Ertu viss um að þú viljir halda áfram?',
+    description:
+      'Switching to a checkbox group removes all dependencies where this field is the parent. Are you sure you want to continue?',
+  },
+  checkboxGroupPopulation: {
+    id: 'form.system:checkbox-group-population',
+    defaultMessage: 'Slökktu á Populate til að nota lista af hakboxum.',
+    description: 'Turn off Populate to use a checkbox group.',
+  },
+  clearPopulationDependenciesConfirm: {
+    id: 'form.system:clear-population-dependencies-confirm',
+    defaultMessage:
+      'Ef þú virkjar Populate verða allar tengingar þar sem reiturinn er foreldri hreinsaðar. Ertu viss um að þú viljir halda áfram?',
+    description:
+      'Enabling Populate removes all dependencies where this field is the parent. Are you sure you want to continue?',
+  },
+  clearCheckboxListPopulationConfirm: {
+    id: 'form.system:clear-checkbox-list-population-confirm',
+    defaultMessage:
+      'Ef þú virkjar Populate verða allir listaliðir fjarlægðir og allar tengingar þar sem reiturinn eða listaliðirnir eru foreldrar hreinsaðar. Ertu viss um að þú viljir halda áfram?',
+    description:
+      'Enabling Populate removes all checkbox list items and dependencies where the field or its items are parents. Are you sure you want to continue?',
+  },
   hasSublabel: {
     id: 'form.system:has-sublabel',
     defaultMessage: 'Hefur undirtexta',
@@ -1330,12 +1395,12 @@ export const m = defineMessages({
   subLabel: {
     id: 'form.system:sub-label',
     defaultMessage: 'Undirtexti',
-    description: 'Checkbox sublabel',
+    description: 'Checkbox or radio option sublabel',
   },
   subLabelEnglish: {
     id: 'form.system:sub-label-english',
     defaultMessage: 'Undirtexti á ensku',
-    description: 'Checkbox sublabel in English',
+    description: 'Checkbox or radio option sublabel in English',
   },
   inProgress: {
     id: 'form.system:in-progress',

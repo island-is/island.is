@@ -114,6 +114,7 @@ export enum ApplicationTypes {
   U2_CERTIFICATE = 'U2Certificate',
   FJARSKIPTASTOFA_SELF_ASSESSMENT = 'FjarskiptastofaSelfAssessment',
   OVERNIGHT_STAYS_REGISTRATION = 'OvernightStaysRegistration',
+  MACHINE_LICENSE_RENEWAL = 'MachineLicenseRenewal',
   SPEECH_THERAPY_WAITING_LIST_REGISTRATION = 'SpeechTherapyWaitingListRegistration',
 }
 
@@ -581,6 +582,10 @@ export const ApplicationConfigurations = {
   [ApplicationTypes.OVERNIGHT_STAYS_REGISTRATION]: {
     slug: 'skraning-a-nytingu-gistinatta',
     translation: ['osr.application', 'uiForms.application'],
+  },
+  [ApplicationTypes.MACHINE_LICENSE_RENEWAL]: {
+    slug: 'endurnyjun-vinnuvelaskirteinis',
+    translation: ['aosh.mlr.application', 'uiForms.application'],
   },
   [ApplicationTypes.SPEECH_THERAPY_WAITING_LIST_REGISTRATION]: {
     slug: 'skraning-a-bidlista-talmeinathjalfunar',
