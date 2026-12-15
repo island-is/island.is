@@ -258,11 +258,8 @@ export const ActorNotificationSettingsV2 = () => {
 
   return (
     <Box dataTestId="actor-profile-settings-list">
-      <Text variant="h4" as="h2" paddingTop={6} paddingBottom={1}>
+      <Text variant="h4" as="h2" paddingTop={6} paddingBottom={2}>
         {formatMessage(mNotifications.delegations)}
-      </Text>
-      <Text as="p" paddingBottom={[2, 3]}>
-        {formatMessage(mNotifications.delegationsDescription)}
       </Text>
       {getContent()}
     </Box>
