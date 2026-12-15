@@ -165,19 +165,9 @@ export const en: TranslatedMessages = {
   'settings.communication.categoriesLinkLabel': 'Institutions',
   'settings.communication.categoriesLinkDescription':
     'Choose which institution or category you want to receive notifications from',
-  'settings.communication.newNotificationsEmailLabel': 'Notifications in email',
-  'settings.communication.newNotificationsEmailDescription':
-    'Government agencies can send you notifications in email.',
   'settings.communication.newNotificationsErrorTitle': 'Error',
   'settings.communication.newNotificationsErrorDescription':
     'Failed to update settings',
-  'settings.communication.newNotificationsInAppLabel':
-    'Notifications in the Island.is app',
-  'settings.communication.newNotificationsInAppDescription':
-    'Government agencies can send you notifications in the Island.is app.',
-  'settings.communication.newNotificationsSmsLabel': 'Notifications by SMS',
-  'settings.communication.newNotificationsSmsDescription':
-    "If you don't have the Island.is app, you can receive certain notifications from government agencies by text message.",
   'settings.communication.notificationsNotEnabledTitle':
     'Notifications are not enabled on this device',
   'settings.communication.notificationsNotEnabledDescription':
@@ -200,6 +190,15 @@ export const en: TranslatedMessages = {
   'notificationsChannels.title': 'Communication channels',
   'notificationsChannels.description':
     'Choose how you want to receive notifications from institutions.',
+  'notificationsChannels.emailLabel': 'Notifications in email',
+  'notificationsChannels.emailDescription':
+    'Government agencies can send you notifications in email.',
+  'notificationsChannels.inAppLabel': 'Notifications in the Island.is app',
+  'notificationsChannels.inAppDescription':
+    'Government agencies can send you notifications in the Island.is app.',
+  'notificationsChannels.smsLabel': 'Notifications by SMS',
+  'notificationsChannels.smsDescription':
+    'You can receive certain notifications from government agencies by text message.',
 
   // Notification categories screen (opened from settings)
   'notificationsCategories.title': 'Institutions',

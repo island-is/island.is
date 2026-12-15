@@ -1,13 +1,6 @@
 import React, { useRef } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import {
-  Linking,
-  Platform,
-  Alert as RNAlert,
-  ScrollView,
-  Switch,
-  View,
-} from 'react-native'
+import { Linking, Alert as RNAlert, ScrollView, View } from 'react-native'
 import { useTheme } from 'styled-components/native'
 
 import { useFeatureFlag } from '@/components/providers/feature-flag-provider'
@@ -18,42 +11,10 @@ import {
   useUpdateProfileMutation,
 } from '@/graphql/types/schema'
 import { SectionHeader, TableViewCell, TableViewGroup, Typography } from '@/ui'
+import { NotificationSwitch } from '@/components/notification-switch'
 import { NotificationsPermissionAlert } from '@/components/notifications-permission-alert'
 import { useNotificationsPermission } from '@/hooks/use-notifications-permission'
 import { ensureNotificationsPermission } from '@/utils/permissions'
-
-type NotificationSwitchProps = {
-  value: boolean
-  disabled: boolean
-  onValueChange: (value: boolean) => void
-}
-
-// Same look as the other settings switches. thumbColor is Android-only: iOS
-// keeps its native white thumb.
-const NotificationSwitch = ({
-  value,
-  disabled,
-  onValueChange,
-}: NotificationSwitchProps) => {
-  const theme = useTheme()
-
-  return (
-    <View>
-      <Switch
-        onValueChange={onValueChange}
-        disabled={disabled}
-        value={value}
-        thumbColor={Platform.select({
-          android: theme.tokens.app.background.neutral,
-        })}
-        trackColor={{
-          false: theme.tokens.app.border.neutral,
-          true: theme.tokens.interactive.background.primary,
-        }}
-      />
-    </View>
-  )
-}
 
 export default function NotificationChannelSettingsScreen() {
   const intl = useIntl()
@@ -202,15 +163,9 @@ export default function NotificationChannelSettingsScreen() {
       <View
         style={{
           marginHorizontal: theme.spacing[2],
-          marginBottom: theme.spacing[2],
+          marginVertical: theme.spacing[2],
         }}
       >
-        <SectionHeader>
-          <FormattedMessage
-            id="notificationsChannels.title"
-            defaultMessage="Samskiptaleiðir"
-          />
-        </SectionHeader>
         <Typography>
           <FormattedMessage
             id="notificationsChannels.description"
@@ -237,10 +192,10 @@ export default function NotificationChannelSettingsScreen() {
         )}
         <TableViewCell
           title={intl.formatMessage({
-            id: 'settings.communication.newNotificationsEmailLabel',
+            id: 'notificationsChannels.emailLabel',
           })}
           subtitle={intl.formatMessage({
-            id: 'settings.communication.newNotificationsEmailDescription',
+            id: 'notificationsChannels.emailDescription',
           })}
           accessory={
             <NotificationSwitch
@@ -252,10 +207,10 @@ export default function NotificationChannelSettingsScreen() {
         />
         <TableViewCell
           title={intl.formatMessage({
-            id: 'settings.communication.newNotificationsInAppLabel',
+            id: 'notificationsChannels.inAppLabel',
           })}
           subtitle={intl.formatMessage({
-            id: 'settings.communication.newNotificationsInAppDescription',
+            id: 'notificationsChannels.inAppDescription',
           })}
           accessory={
             <NotificationSwitch
@@ -269,10 +224,10 @@ export default function NotificationChannelSettingsScreen() {
         {isSmsNotificationEnabled && (
           <TableViewCell
             title={intl.formatMessage({
-              id: 'settings.communication.newNotificationsSmsLabel',
+              id: 'notificationsChannels.smsLabel',
             })}
             subtitle={intl.formatMessage({
-              id: 'settings.communication.newNotificationsSmsDescription',
+              id: 'notificationsChannels.smsDescription',
             })}
             accessory={
               <NotificationSwitch

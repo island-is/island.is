@@ -4,11 +4,12 @@ import { Platform } from 'react-native'
 import { navbarCloseItem } from '../components/navbar/navbar-items'
 import { theme } from '../ui'
 
+// Props are undefined when StackScreen precomputes items on Android.
 export const blueBackItem = ({
   canGoBack,
 }: {
   canGoBack?: boolean
-}): NativeStackHeaderItem[] =>
+} = {}): NativeStackHeaderItem[] =>
   canGoBack
     ? [
         {

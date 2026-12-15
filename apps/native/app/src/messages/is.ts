@@ -164,21 +164,9 @@ export const is = {
   'settings.communication.categoriesLinkLabel': 'Stofnanir',
   'settings.communication.categoriesLinkDescription':
     'Veldu frá hvaða stofnun eða flokki þú vilt fá tilkynningar',
-  'settings.communication.newNotificationsEmailLabel':
-    'Tilkynningar í tölvupósti',
-  'settings.communication.newNotificationsEmailDescription':
-    'Stofnanir geta sent þér tilkynningu með tölvupósti.',
   'settings.communication.newNotificationsErrorTitle': 'Villa',
   'settings.communication.newNotificationsErrorDescription':
     'Ekki tókst að uppfæra stillingar',
-  'settings.communication.newNotificationsInAppLabel':
-    'Tilkynningar í Ísland.is appinu',
-  'settings.communication.newNotificationsInAppDescription':
-    'Stofnanir geta sent þér tilkynningu í Ísland.is appið.',
-  'settings.communication.newNotificationsSmsLabel':
-    'Tilkynningar í smáskilaboðum (SMS)',
-  'settings.communication.newNotificationsSmsDescription':
-    'Ef þú ert ekki með Ísland.is appið getur þú fengið ákveðnar tilkynningar frá stofnunum sendar sem smáskilaboð.',
   'settings.communication.notificationsNotEnabledTitle':
     'Tilkynningar eru ekki virkar í tækinu',
   'settings.communication.notificationsNotEnabledDescription':
@@ -202,6 +190,15 @@ export const is = {
   'notificationsChannels.title': 'Samskiptaleiðir',
   'notificationsChannels.description':
     'Veldu hvernig þú vilt fá tilkynningar frá stofnunum.',
+  'notificationsChannels.emailLabel': 'Tilkynningar í tölvupósti',
+  'notificationsChannels.emailDescription':
+    'Stofnanir geta sent þér tilkynningu með tölvupósti.',
+  'notificationsChannels.inAppLabel': 'Tilkynningar í Ísland.is appinu',
+  'notificationsChannels.inAppDescription':
+    'Stofnanir geta sent þér tilkynningu í Ísland.is appið.',
+  'notificationsChannels.smsLabel': 'Tilkynningar í smáskilaboðum (SMS)',
+  'notificationsChannels.smsDescription':
+    'Þú getur fengið ákveðnar tilkynningar frá stofnunum sendar sem smáskilaboð.',
 
   // Notification categories screen (opened from settings)
   'notificationsCategories.title': 'Stofnanir',

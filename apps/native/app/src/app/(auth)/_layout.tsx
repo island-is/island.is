@@ -142,7 +142,7 @@ export default function AuthLayout() {
         options={{
           ...modalScreenOptions,
           headerTitle: intl.formatMessage({
-            id: 'settings.communication.groupTitle',
+            id: 'notificationsChannels.title',
           }),
         }}
       />
@@ -150,9 +150,8 @@ export default function AuthLayout() {
         name="(modals)/notifications-categories-settings"
         options={{
           ...modalScreenOptions,
-          headerTitle: intl.formatMessage({
-            id: 'settings.communication.groupTitle',
-          }),
+          // Has its own stack (list + per-sender page) with its own headers.
+          headerShown: false,
         }}
       />
       <Stack.Screen
