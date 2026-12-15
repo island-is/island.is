@@ -10,6 +10,10 @@ lists framework behaviour that a single template does not reveal.
   renamed.
 - Adding an application type: follow "Making a new application" in
   `templates/examples/README.md`.
+- Server-driven (SDF) templates, and the API module that runs them
+  (`apps/application-system/api/src/app/modules/sdf`), have their own rules in
+  that module's `AGENTS.md`. Where they differ from this file, that file wins
+  for SDF.
 - Settled business rules belong in a template's README, under a heading such
   as `## Decisions` or `## Business rules`. Read them before you change what
   the template does, and update them when your change warrants it.
