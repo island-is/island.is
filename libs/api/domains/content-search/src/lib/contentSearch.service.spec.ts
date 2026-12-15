@@ -33,6 +33,12 @@ const pageHits = [
       tags: [
         listTag('list-b', '/s/landspitali/deildir/allar', 'Allar deildir'),
         { type: 'showsGenericList', key: 'list-c', value: 'malformed' },
+        { type: 'showsGenericList', key: 'list-d', value: '123' },
+        {
+          type: 'showsGenericList',
+          key: 'list-e',
+          value: JSON.stringify({ href: '/s/landspitali' }),
+        },
       ],
     },
   },
@@ -98,7 +104,7 @@ describe('ContentSearchService generic list items', () => {
       SearchableContentTypes.webArticle,
       SearchableContentTypes.webGenericListItem,
     ])
-    // A malformed tag is skipped
+    // Malformed tags are skipped
     expect(query.typeTagOverrides).toEqual([
       {
         types: [SearchableContentTypes.webGenericListItem],

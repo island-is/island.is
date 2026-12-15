@@ -35,6 +35,18 @@ interface GenericListPage {
   title: string
 }
 
+/** Reads a `showsGenericList` tag value, a malformed one is skipped instead of breaking the search */
+const parseGenericListPage = (value?: string): GenericListPage | null => {
+  try {
+    const page = JSON.parse(value ?? '')
+    return typeof page?.href === 'string' && typeof page?.title === 'string'
+      ? { href: page.href, title: page.title }
+      : null
+  } catch {
+    return null
+  }
+}
+
 const nestedTagQuery = (type: string, key?: string) => ({
   nested: {
     path: 'tags',
@@ -242,11 +254,8 @@ export class ContentSearchService {
     for (const hit of response.body.hits.hits) {
       for (const tag of hit._source.tags ?? []) {
         if (tag.type !== 'showsGenericList' || pages.has(tag.key)) continue
-        try {
-          pages.set(tag.key, JSON.parse(tag.value ?? ''))
-        } catch {
-          // A malformed tag should not break the search
-        }
+        const page = parseGenericListPage(tag.value)
+        if (page) pages.set(tag.key, page)
       }
     }
 

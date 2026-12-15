@@ -1009,7 +1009,7 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
     },
     namespace,
     referencedByTitleResponse,
-    organizationOnlyCountResponse,
+    pageFilterCountResponse,
   ] = await Promise.all([
     apolloClient.query<GetSearchResultsDetailedQuery, QuerySearchResultsArgs>({
       fetchPolicy: 'no-cache', // overriding because at least local caching is broken
@@ -1116,11 +1116,10 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
       ...countResults,
       total:
         countResults.total +
-        (organizationOnlyCountResponse?.data?.searchResults?.total ?? 0),
+        (pageFilterCountResponse?.data?.searchResults?.total ?? 0),
       typesCount: [
         ...(countResults.typesCount ?? []),
-        ...(organizationOnlyCountResponse?.data?.searchResults?.typesCount ??
-          []),
+        ...(pageFilterCountResponse?.data?.searchResults?.typesCount ?? []),
       ],
     },
     namespace,
