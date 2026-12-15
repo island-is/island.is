@@ -13,14 +13,17 @@ import {
 } from '../../../../../../../lib/utils/updateActiveItem'
 import {
   Box,
+  Checkbox,
   Icon,
   Input,
+  toast,
   ToggleSwitchCheckbox,
 } from '@island.is/island-ui/core'
 
 jest.mock('./ListItem.css', () => ({ dragHandle: 'drag-handle' }))
 
 jest.mock('@island.is/island-ui/core', () => ({
+  toast: { error: jest.fn() },
   Box: ({ children, onClick }: ComponentProps<typeof Box>) => (
     <div onClick={onClick}>{children}</div>
   ),
@@ -50,6 +53,22 @@ jest.mock('@island.is/island-ui/core', () => ({
         readOnly={readOnly}
       />
     </>
+  ),
+  Checkbox: ({
+    label,
+    checked,
+    disabled,
+    onChange,
+  }: ComponentProps<typeof Checkbox>) => (
+    <label>
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={onChange}
+      />
+      {label}
+    </label>
   ),
   ToggleSwitchCheckbox: ({
     label,
@@ -86,6 +105,8 @@ jest.mock('@island.is/form-system/ui', () => ({
   m: Object.fromEntries(
     [
       'connect',
+      'required',
+      'saveListItemError',
       'selected',
       'hasConnections',
       'name',
@@ -272,6 +293,53 @@ const renderTranslation = (
     unmount: result.unmount,
   }
 }
+
+it.each([false, true])(
+  'saves the changed requirement for only the edited option (initial: %s)',
+  async (isRequired) => {
+    const { field, option, change, controlDispatch } = renderTranslation()
+    change({ ...field, list: [{ ...option, isRequired }] })
+    const checkbox = screen.getByRole('checkbox', { name: 'required' })
+    expect(checkbox).toHaveProperty('checked', isRequired)
+    await userEvent.setup().click(checkbox)
+    expect(controlDispatch).toHaveBeenCalledWith({
+      type: 'CHANGE_LIST_ITEM',
+      payload: {
+        id: option.id,
+        fieldId: field.id,
+        property: 'isRequired',
+        value: !isRequired,
+      },
+    })
+    expect(mockUpdateListItem).toHaveBeenCalledWith({
+      variables: {
+        input: {
+          id: option.id,
+          updateListItemDto: { isRequired: !isRequired },
+        },
+      },
+    })
+  },
+)
+
+it('restores the saved requirement and reports a failed save', async () => {
+  const { controlDispatch } = renderTranslation()
+  let rejectSave: (error: Error) => void
+  mockUpdateListItem.mockReturnValueOnce(
+    new Promise((_, reject) => {
+      rejectSave = reject
+    }),
+  )
+  const checkbox = screen.getByRole('checkbox', { name: 'required' })
+  await userEvent.setup().click(checkbox)
+  expect(checkbox).toHaveProperty('checked', true)
+  expect(checkbox).toHaveProperty('disabled', true)
+  await act(async () => rejectSave(new Error('Save failed')))
+  expect(toast.error).toHaveBeenCalledWith('saveListItemError')
+  expect(checkbox).toHaveProperty('checked', false)
+  expect(checkbox).toHaveProperty('disabled', false)
+  expect(controlDispatch).not.toHaveBeenCalled()
+})
 
 it.each(['label', 'tooltip', 'subLabel'] as const)(
   'applies and saves the %s translation to the original option after blur',
@@ -511,6 +579,9 @@ it.each([
     const { controlDispatch } = renderOption(false, false, fieldType)
     const selected = screen.queryByRole('checkbox', { name: 'selected' })
     expect(selected !== null).toBe(visible)
+    expect(screen.queryByRole('checkbox', { name: 'required' }) !== null).toBe(
+      !visible,
+    )
     if (selected) {
       fireEvent.click(selected)
       expect(controlDispatch).toHaveBeenCalledWith({
@@ -549,6 +620,10 @@ it.each([false, true])(
 it('disables the option connection switch in read-only mode', async () => {
   const { controlDispatch, setSelectStatus } = renderOption(false, true)
   const toggle = screen.getByRole('checkbox', { name: 'connect' })
+  expect(screen.getByRole('checkbox', { name: 'required' })).toHaveProperty(
+    'disabled',
+    true,
+  )
   expect(toggle).toHaveProperty('disabled', true)
   await userEvent.click(toggle)
   expect(controlDispatch).not.toHaveBeenCalled()

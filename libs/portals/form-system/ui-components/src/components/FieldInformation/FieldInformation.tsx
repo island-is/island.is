@@ -3,7 +3,10 @@ import { Box, Text, Tooltip } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { FieldTypesEnum } from '../../lib/enums'
 import { renderInformationText } from '../../lib/renderInformationText'
-import { isCheckboxList } from '../../lib/hasFieldValueError'
+import {
+  hasRequiredCheckboxes,
+  isCheckboxList,
+} from '../../lib/hasFieldValueError'
 
 interface Props {
   item: FormSystemField
@@ -35,9 +38,7 @@ export const FieldInformation = ({
     informationOnly || hideStandaloneTooltip ? '' : item.tooltip?.[lang] ?? ''
   const name = showName ? item.name?.[lang]?.trim() : undefined
   const isList = isCheckboxList(item)
-  const showRequiredStar = Boolean(
-    item.isRequired && (!isList || !item.fieldSettings?.requireAllCheckboxes),
-  )
+  const showRequiredStar = item.isRequired && !hasRequiredCheckboxes(item)
   const informationRequired = Boolean(
     isList && showRequiredStar && !item.name?.[lang]?.trim(),
   )

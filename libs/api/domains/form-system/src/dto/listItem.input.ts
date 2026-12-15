@@ -38,6 +38,9 @@ export class UpdateListItemDto {
 
   @Field(() => Boolean, { nullable: true })
   isSelected?: boolean
+
+  @Field(() => Boolean, { nullable: true })
+  isRequired?: boolean
 }
 
 @InputType('FormSystemUpdateListItemInput')
@@ -89,6 +92,9 @@ export class ListItemInput {
 
   @Field(() => Boolean, { nullable: true })
   isSelected?: boolean
+
+  @Field(() => Boolean, { nullable: true })
+  isRequired?: boolean
 }
 
 @InputType('FormSystemTemplateListInput')

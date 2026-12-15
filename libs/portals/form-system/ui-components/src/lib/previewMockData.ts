@@ -59,6 +59,7 @@ const previewPopulationMockData: Partial<
     return {
       json: { checkboxValue: false, value: `option-${number}` },
       displayMetadata: {
+        isRequired: index === 0,
         label,
         subLabel: {
           is: `Lýsing á valkosti ${number}`,

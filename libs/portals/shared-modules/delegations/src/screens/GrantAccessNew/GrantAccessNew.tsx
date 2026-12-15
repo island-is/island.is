@@ -18,7 +18,6 @@ import { isCompany } from '@island.is/shared/utils'
 import { useDelegationForm } from '../../context'
 import { FlowStep, FlowStepper } from '@island.is/island-ui/core'
 import { AccessRecipients } from '../../components/GrantAccessSteps/AccessRecipients'
-import { m as coreMessages } from '@island.is/portals/core'
 import { AccessScopes } from '../../components/GrantAccessSteps/AccessScopes'
 import { ConfirmAccessModal } from '../../components/modals/ConfirmAccessModal'
 import { useEffect, useState } from 'react'
@@ -104,7 +103,7 @@ const GrantAccess = () => {
       <div>
         <FlowStepper
           steps={steps}
-          cancelButtonLabel={formatMessage(coreMessages.buttonCancel)}
+          cancelButtonLabel={formatMessage(m.buttonCancel)}
           onCancel={() => {
             navigate(DelegationPaths.DelegationsNew)
           }}

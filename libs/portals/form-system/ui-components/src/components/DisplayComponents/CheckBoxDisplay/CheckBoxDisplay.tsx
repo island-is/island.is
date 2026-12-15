@@ -1,6 +1,7 @@
 import { FormSystemField } from '@island.is/api/schema'
 import { Box, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
+import { hasRequiredCheckboxes } from '../../../lib/hasFieldValueError'
 
 interface Props {
   item: FormSystemField
@@ -29,9 +30,10 @@ const normalizeCheckboxValue = (rawValue: unknown): 'true' | 'false' => {
 export const CheckBoxDisplay = ({
   item,
   valueIndex,
-  requiredMissing = false,
+  requiredMissing: fieldMissing = false,
 }: Props) => {
   const { lang } = useLocale()
+  const hasRequiredOptions = hasRequiredCheckboxes(item)
 
   const options = item.fieldSettings?.isCheckboxGroup
     ? (item.list ?? [])
@@ -39,21 +41,32 @@ export const CheckBoxDisplay = ({
         .map((option, index) => ({
           id: option.id,
           name: option.label,
+          isRequired: option.isRequired,
           index,
         }))
     : []
   const rows =
     options.length > 0
       ? options
-      : [{ id: item.id, name: item.name, index: valueIndex }]
+      : [
+          {
+            id: item.id,
+            name: item.name,
+            index: valueIndex,
+            isRequired: item.values?.[valueIndex]?.displayMetadata?.isRequired,
+          },
+        ]
 
   return (
     <>
-      {rows.map(({ id, name, index }) => {
+      {rows.map(({ id, name, index, isRequired }) => {
         const value = normalizeCheckboxValue(
           item.values?.[index]?.json?.checkboxValue,
         )
         const answer = ANSWER_MAP[lang][value]
+        const requiredMissing =
+          fieldMissing &&
+          (!hasRequiredOptions || (isRequired && value === 'false'))
         return (
           <Box
             key={id}

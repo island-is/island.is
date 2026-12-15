@@ -200,7 +200,6 @@ describe('FieldsService.update', () => {
           shouldPopulate: true,
           isCheckboxGroup,
           inputFieldIds: ['input'],
-          requireAllCheckboxes: true,
         },
       })
       expect(destroy).toHaveBeenCalledWith({
@@ -213,7 +212,6 @@ describe('FieldsService.update', () => {
           shouldPopulate: true,
           isCheckboxGroup: false,
           inputFieldIds: ['input'],
-          requireAllCheckboxes: true,
         },
       })
       expect(form.dependencies).toEqual(kept)
@@ -265,7 +263,7 @@ describe('FieldsService.update', () => {
     expect(form.save).not.toHaveBeenCalled()
   })
 
-  it.each([{}, { requireAllCheckboxes: true }])(
+  it.each([{}, { isLarge: true }])(
     'cleans up options when replacement settings omit group mode (%j)',
     async (fieldSettings) => {
       const { service, field, form, destroy, transaction } = setup(

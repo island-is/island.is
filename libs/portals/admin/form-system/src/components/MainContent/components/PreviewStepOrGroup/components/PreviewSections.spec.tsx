@@ -18,11 +18,11 @@ jest.mock('@island.is/form-system/ui', () => ({
   ...jest.requireActual<typeof import('@island.is/form-system/enums')>(
     '@island.is/form-system/enums',
   ),
-  hasFieldValueError: jest.requireActual<
+  ...jest.requireActual<
     typeof import('../../../../../../../../form-system/ui-components/src/lib/hasFieldValueError')
   >(
     '../../../../../../../../form-system/ui-components/src/lib/hasFieldValueError',
-  ).hasFieldValueError,
+  ),
   ApplicantDisplay: jest.requireActual<
     typeof import('../../../../../../../../form-system/ui-components/src/components/DisplayComponents/ApplicantDisplay/ApplicantDisplay')
   >(

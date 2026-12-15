@@ -7,7 +7,6 @@ import {
 import { m } from '@island.is/form-system/ui'
 import {
   AccordionItem,
-  Box,
   Bullet,
   BulletList,
   Checkbox,
@@ -16,7 +15,6 @@ import {
   Input,
   Option,
   GridRow as Row,
-  RadioButton,
   Select,
   Stack,
   Text,
@@ -45,6 +43,10 @@ export const BaseInput = () => {
   } = useContext(ControlContext)
   const { activeItem, form, isReadOnly } = control
   const currentItem = activeItem.data as FormSystemField
+  const isCheckboxList =
+    currentItem.fieldType === FieldTypesEnum.CHECKBOX &&
+    (currentItem.fieldSettings?.isCheckboxGroup ||
+      currentItem.fieldSettings?.shouldPopulate)
   const isChildFamilyField =
     currentItem.fieldType === FieldTypesEnum.FAMILY &&
     currentItem.fieldSettings?.familyType === FamilyTypes.CHILD
@@ -304,11 +306,15 @@ export const BaseInput = () => {
             currentItem.fieldSettings?.familyType === FamilyTypes.SPOUSE)
         ) && (
           <Row>
-            <Column span={isChildFamilyField ? '10/10' : '5/10'}>
+            <Column
+              span={isChildFamilyField || isCheckboxList ? '10/10' : '5/10'}
+            >
               <Checkbox
                 label={
                   isChildFamilyField
                     ? 'Krafist (Merkir að a.m.k. eitt barn þarf að vera valið)'
+                    : isCheckboxList
+                    ? formatMessage(m.checkboxListRequired)
                     : formatMessage(m.required)
                 }
                 checked={currentItem.isRequired ?? false}
@@ -322,55 +328,6 @@ export const BaseInput = () => {
                   })
                 }
               />
-            </Column>
-          </Row>
-        )}
-      {currentItem.fieldType === FieldTypesEnum.CHECKBOX &&
-        currentItem.isRequired &&
-        (currentItem.fieldSettings?.isCheckboxGroup ||
-          currentItem.fieldSettings?.shouldPopulate) && (
-          <Row>
-            <Column span="10/10">
-              <Box paddingLeft={3}>
-                <Stack space={2}>
-                  <RadioButton
-                    id={`checkbox-required-${currentItem.id}-any`}
-                    name={`checkbox-required-${currentItem.id}`}
-                    label={formatMessage(m.checkboxRequireAtLeastOne)}
-                    checked={!currentItem.fieldSettings?.requireAllCheckboxes}
-                    disabled={isReadOnly}
-                    onChange={() =>
-                      controlDispatch({
-                        type: 'SET_FIELD_SETTINGS',
-                        payload: {
-                          property: 'requireAllCheckboxes',
-                          value: false,
-                          update: updateActiveItem,
-                        },
-                      })
-                    }
-                  />
-                  <RadioButton
-                    id={`checkbox-required-${currentItem.id}-all`}
-                    name={`checkbox-required-${currentItem.id}`}
-                    label={formatMessage(m.checkboxRequireAll)}
-                    checked={
-                      currentItem.fieldSettings?.requireAllCheckboxes ?? false
-                    }
-                    disabled={isReadOnly}
-                    onChange={() =>
-                      controlDispatch({
-                        type: 'SET_FIELD_SETTINGS',
-                        payload: {
-                          property: 'requireAllCheckboxes',
-                          value: true,
-                          update: updateActiveItem,
-                        },
-                      })
-                    }
-                  />
-                </Stack>
-              </Box>
             </Column>
           </Row>
         )}

@@ -123,15 +123,8 @@ export class FieldSettingsFactory {
           {
             ...fieldSettings,
             isCheckboxGroup: fieldSettings.isCheckboxGroup ?? false,
-            requireAllCheckboxes: fieldSettings.requireAllCheckboxes ?? false,
           },
-          [
-            'isLarge',
-            'subLabel',
-            'isCheckboxGroup',
-            'requireAllCheckboxes',
-            ...keys,
-          ],
+          ['isLarge', 'subLabel', 'isCheckboxGroup', ...keys],
         )
       case FieldTypesEnum.NATIONAL_ID: {
         keys = ['showAddress', ...keys]

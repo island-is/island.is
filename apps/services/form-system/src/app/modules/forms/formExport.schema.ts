@@ -15,6 +15,7 @@ const listItem = node.extend({
   displayOrder: z.number().int(),
   tooltip: language.nullish(),
   subLabel: language.nullish(),
+  isRequired: z.boolean().optional(),
 })
 const field = node.extend({
   name: language,
