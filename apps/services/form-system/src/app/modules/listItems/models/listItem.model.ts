@@ -77,6 +77,14 @@ export class ListItem extends Model<ListItem> {
   })
   isSelected!: boolean
 
+  @Column({
+    type: DataType.BOOLEAN,
+    field: 'is_required',
+    allowNull: false,
+    defaultValue: false,
+  })
+  isRequired!: boolean
+
   @ForeignKey(() => Field)
   @Column({
     type: DataType.STRING,

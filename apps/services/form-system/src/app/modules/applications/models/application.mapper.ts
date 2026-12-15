@@ -187,6 +187,7 @@ export class ApplicationMapper {
                       displayOrder: list.displayOrder,
                       value: list.value,
                       isSelected: list.isSelected,
+                      isRequired: list.isRequired,
                     } as ListItemDto
                   }),
                   values: field.values?.map((value) => {

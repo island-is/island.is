@@ -179,32 +179,27 @@ it.each(['is', 'en'])(
   },
 )
 
-it.each([false, true])(
-  'places the required marker on populated information only in at-least-one mode (all: %s)',
-  (requireAllCheckboxes) => {
-    render(
-      <FieldInformation
-        item={{
-          id: 'unnamed',
-          fieldType: 'CHECKBOX',
-          name: { is: ' ' },
-          screenId: 'screen',
-          isPartOfMultiset: false,
-          isRequired: true,
-          informationText: { is: '<strong>Choose</strong> an option' },
-          fieldSettings: { shouldPopulate: true, requireAllCheckboxes },
-        }}
-        informationOnly
-        showName
-      />,
-    )
-    const information = screen.getByText('Choose').closest('p')
-    expect(information?.textContent).toBe(
-      requireAllCheckboxes ? 'Choose an option' : 'Choose an option\u00a0*',
-    )
-    expect(screen.queryByRole('heading')).toBeNull()
-  },
-)
+it('places the required marker on populated information when the name is empty', () => {
+  render(
+    <FieldInformation
+      item={{
+        id: 'unnamed',
+        fieldType: 'CHECKBOX',
+        name: { is: ' ' },
+        screenId: 'screen',
+        isPartOfMultiset: false,
+        isRequired: true,
+        informationText: { is: '<strong>Choose</strong> an option' },
+        fieldSettings: { shouldPopulate: true },
+      }}
+      informationOnly
+      showName
+    />,
+  )
+  const information = screen.getByText('Choose').closest('p')
+  expect(information?.textContent).toBe('Choose an option\u00a0*')
+  expect(screen.queryByRole('heading')).toBeNull()
+})
 
 it.each([
   'TEXTBOX',

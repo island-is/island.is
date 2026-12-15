@@ -42,9 +42,11 @@ export enum Features {
   isDirectorateOfEqualityApplicationsEnabled = 'isDirectorateOfEqualityApplicationsEnabled',
   isFjarskiptastofaSelfAssessmentEnabled = 'isFjarskiptastofaSelfAssessmentEnabled',
   isConfirmJobOrIncomeEnabled = 'isConfirmJobOrIncomeEnabled',
+  isSpeechTherapyWaitingListRegistrationEnabled = 'isSpeechTherapyWaitingListRegistrationEnabled',
   parentalLeaveV2 = 'isParentalLeaveV2Enabled',
   overnightStaysRegistration = 'isOvernightStaysRegistrationEnabled',
   documentProviderOnboarding = 'isDocumentProviderOnboardingEnabled',
+  machineLicenseRenewal = 'isMachineLicenseRenewalEnabled',
 
   // Application System Delegations active
   applicationSystemDelegations = 'applicationSystemDelegations',

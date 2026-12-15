@@ -323,6 +323,12 @@ const templates: Record<ApplicationTypes, () => Promise<unknown>> = {
     import(
       '@island.is/application/templates/district-commissioners/overnight-stays-registration'
     ),
+  [ApplicationTypes.MACHINE_LICENSE_RENEWAL]: () =>
+    import('@island.is/application/templates/aosh/machine-license-renewal'),
+  [ApplicationTypes.SPEECH_THERAPY_WAITING_LIST_REGISTRATION]: () =>
+    import(
+      '@island.is/application/templates/iceland-health/speech-therapy-waiting-list-registration'
+    ),
 }
 
 export default templates

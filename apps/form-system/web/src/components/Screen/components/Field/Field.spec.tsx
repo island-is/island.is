@@ -44,9 +44,7 @@ jest.mock('@island.is/form-system/ui', () => ({
     <span>{item.name.is}</span>
   ),
   CheckboxListError: ({ item }: { item: FormSystemField }) =>
-    item.isRequired && !item.fieldSettings?.requireAllCheckboxes ? (
-      <span>Krafist</span>
-    ) : null,
+    item.isRequired ? <span>Krafist</span> : null,
   CheckBoxDisplay: ({ item }: { item: FormSystemField }) => (
     <span>{item.name.is}</span>
   ),
@@ -134,40 +132,34 @@ it('renders a single field heading above populated checkbox labels', () => {
   }
 })
 
-it.each([false, true])(
-  'renders the populated list-level error only in at-least-one mode (all: %s)',
-  (requireAllCheckboxes) => {
-    render(
-      <Field
-        field={{
-          id: 'notifications',
-          fieldType: FieldTypesEnum.CHECKBOX,
-          name: { is: 'Notifications' },
-          screenId: 'screen',
-          isPartOfMultiset: false,
-          isRequired: true,
-          fieldSettings: { shouldPopulate: true, requireAllCheckboxes },
-          values: [
-            {
-              json: { checkboxValue: false },
-              displayMetadata: { label: { is: 'Email' } },
-            },
-            {
-              json: { checkboxValue: false },
-              displayMetadata: { label: { is: 'SMS' } },
-            },
-          ],
-        }}
-      />,
-    )
-    if (requireAllCheckboxes) expect(screen.queryByText('Krafist')).toBeNull()
-    else {
-      const error = screen.getByText('Krafist')
-      expect(screen.getAllByText('Krafist')).toHaveLength(1)
-      expect(screen.getByText('SMS').compareDocumentPosition(error) & 4).toBe(4)
-    }
-  },
-)
+it('renders the populated list-level error below the last option', () => {
+  render(
+    <Field
+      field={{
+        id: 'notifications',
+        fieldType: FieldTypesEnum.CHECKBOX,
+        name: { is: 'Notifications' },
+        screenId: 'screen',
+        isPartOfMultiset: false,
+        isRequired: true,
+        fieldSettings: { shouldPopulate: true },
+        values: [
+          {
+            json: { checkboxValue: false },
+            displayMetadata: { label: { is: 'Email' } },
+          },
+          {
+            json: { checkboxValue: false },
+            displayMetadata: { label: { is: 'SMS' } },
+          },
+        ],
+      }}
+    />,
+  )
+  const error = screen.getByText('Krafist')
+  expect(screen.getAllByText('Krafist')).toHaveLength(1)
+  expect(screen.getByText('SMS').compareDocumentPosition(error) & 4).toBe(4)
+})
 
 it('renders metadata-less values alongside populated inputs using the field label', () => {
   render(<Field field={mixedField} />)

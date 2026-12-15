@@ -10,11 +10,111 @@ import { Checkbox, CheckboxListError } from './Checkbox'
 import { CheckBoxDisplay } from '../../DisplayComponents/CheckBoxDisplay/CheckBoxDisplay'
 import { FieldInformation } from '../../FieldInformation/FieldInformation'
 import { populatedItemField } from '../../../lib/populatedItemField'
-import { hasFieldValueError } from '../../../lib/hasFieldValueError'
+import {
+  hasFieldValueError,
+  isFieldRequired,
+} from '../../../lib/hasFieldValueError'
 
 jest.mock('@island.is/localization', () => ({
   useLocale: () => ({ lang: 'is' }),
 }))
+
+it.each([
+  [false, false],
+  [false, true],
+  [true, false],
+  [true, true],
+])(
+  'requires every marked option (field required: %s, populated: %s)',
+  async (isRequired, populated) => {
+    const user = userEvent.setup()
+    const onSubmit = jest.fn()
+    const options = [
+      { id: 'a', label: { is: 'Terms' }, isRequired: true },
+      { id: 'b', label: { is: 'Newsletter' }, isRequired: false },
+      { id: 'c', label: { is: 'Privacy' }, isRequired: true },
+    ]
+    const item: FormSystemField = {
+      id: 'consents',
+      fieldType: 'CHECKBOX',
+      screenId: 'screen',
+      isPartOfMultiset: false,
+      name: { is: 'Consents' },
+      isRequired,
+      fieldSettings: { isCheckboxGroup: !populated, shouldPopulate: populated },
+      list: populated ? undefined : options,
+      values: options.map(({ label, isRequired }) => ({
+        json: { checkboxValue: false },
+        displayMetadata: populated ? { label, isRequired } : undefined,
+      })),
+    }
+    const Form = () => {
+      const methods = useForm({ mode: 'onChange' })
+      return (
+        <IntlProvider locale="is" defaultLocale="is">
+          <FormProvider {...methods}>
+            <form onSubmit={methods.handleSubmit(onSubmit)}>
+              {populated ? (
+                <>
+                  <FieldInformation item={item} informationOnly showName />
+                  {options.map(({ id }, index) => (
+                    <Checkbox
+                      key={id}
+                      item={populatedItemField(item, index)}
+                      valueIndex={index}
+                    />
+                  ))}
+                  <CheckboxListError item={item} />
+                </>
+              ) : (
+                <Checkbox item={item} />
+              )}
+              <button type="submit">Continue</button>
+            </form>
+          </FormProvider>
+        </IntlProvider>
+      )
+    }
+    render(<Form />)
+    expect(isFieldRequired(item)).toBe(true)
+    expect(screen.getAllByText('*')).toHaveLength(2)
+    const terms = screen.getByRole('checkbox', { name: /^Terms/ })
+    const privacy = screen.getByRole('checkbox', { name: /^Privacy/ })
+    const optional = screen.getByRole('checkbox', { name: 'Newsletter' })
+    const submit = screen.getByRole('button')
+    await user.click(terms)
+    const message = m.checkboxRequiredOptions.defaultMessage
+    expect(screen.queryByText(message)).toBeNull()
+    expect(privacy.getAttribute('aria-invalid')).toBeNull()
+    await user.click(submit)
+    expect(await screen.findByText(message)).toBeTruthy()
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(privacy.getAttribute('aria-invalid')).toBe('true')
+    expect(terms.getAttribute('aria-invalid')).toBeNull()
+    expect(optional.getAttribute('aria-invalid')).toBeNull()
+    const values = item.values?.map((value, index) => ({
+      ...value,
+      json: { checkboxValue: index === 0 },
+    }))
+    expect(hasFieldValueError({ ...item, values })).toBe(true)
+    await user.click(privacy)
+    await waitFor(() => expect(screen.queryByText(message)).toBeNull())
+    await user.click(privacy)
+    expect(screen.queryByText(message)).toBeNull()
+    await user.click(privacy)
+    await user.click(submit)
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(
+      hasFieldValueError({
+        ...item,
+        values: values?.map((value, index) => ({
+          ...value,
+          json: { checkboxValue: index !== 1 },
+        })),
+      }),
+    ).toBe(false)
+  },
+)
 
 it('displays every checkbox label and answer from the field list without display metadata', () => {
   render(
@@ -157,324 +257,188 @@ it.each([false, true])(
   },
 )
 
-it.each([false, true])(
-  'validates static checkbox requirements and positions stars (all: %s)',
-  async (requireAllCheckboxes) => {
-    const user = userEvent.setup()
-    const requiredMessage = requireAllCheckboxes
-      ? m.required.defaultMessage
-      : m.checkboxRequireAtLeastOne.defaultMessage
-    const item: FormSystemField = {
-      id: 'required-group',
-      fieldType: 'CHECKBOX',
-      name: { is: 'Notifications' },
-      isRequired: true,
-      screenId: 'screen',
-      isPartOfMultiset: false,
-      fieldSettings: { isCheckboxGroup: true, requireAllCheckboxes },
-      list: [
-        { id: 'email', label: { is: 'Email' } },
-        { id: 'sms', label: { is: 'SMS' } },
-      ],
-      values: [
-        { json: { checkboxValue: false } },
-        { json: { checkboxValue: false } },
-      ],
-    }
-    const Form = () => {
-      const methods = useForm()
-      return (
-        <IntlProvider locale="is" defaultLocale="is">
-          <FormProvider {...methods}>
-            <form onSubmit={methods.handleSubmit(jest.fn())}>
-              <Checkbox item={item} />
-              <button type="submit">Continue</button>
-            </form>
-          </FormProvider>
-        </IntlProvider>
-      )
-    }
-    render(<Form />)
-    const heading = screen.getByRole('heading', { name: /^Notifications/ })
-    expect(heading.textContent?.includes('*')).toBe(!requireAllCheckboxes)
-    expect(
-      screen
-        .getAllByText('*')
-        .filter((star) => !star.closest('[aria-hidden="true"]')),
-    ).toHaveLength(requireAllCheckboxes ? 2 : 1)
-    const email = screen.getByRole('checkbox', { name: /^Email/ })
-    const sms = screen.getByRole('checkbox', { name: /^SMS/ })
-    await user.click(screen.getByRole('button', { name: 'Continue' }))
-    const initialErrors = await screen.findAllByText(requiredMessage)
-    expect(initialErrors).toHaveLength(requireAllCheckboxes ? 2 : 1)
-    if (requireAllCheckboxes) {
-      for (const checkbox of [email, sms]) {
-        const errorId = checkbox.getAttribute('aria-describedby')
-        if (!errorId) throw new Error('Missing checkbox error description')
-        const error = document.getElementById(errorId)
-        expect(error?.textContent).toBe(requiredMessage)
-        if (!error) throw new Error('Missing checkbox error')
-        expect(checkbox.compareDocumentPosition(error) & 4).toBe(4)
-      }
-    } else {
-      expect(sms.compareDocumentPosition(initialErrors[0]) & 4).toBe(4)
-      expect(email.getAttribute('aria-describedby')).toBe(initialErrors[0].id)
-      expect(sms.getAttribute('aria-describedby')).toBe(initialErrors[0].id)
-    }
-    await user.click(email)
-    if (requireAllCheckboxes)
-      expect(await screen.findByText(m.required.defaultMessage)).toBeTruthy()
-    else expect(screen.queryByText(requiredMessage)).toBeNull()
-    expect(
-      hasFieldValueError(
-        {
-          ...item,
-          values: [
-            { json: { checkboxValue: true } },
-            { json: { checkboxValue: false } },
-          ],
-        },
-        1,
-      ),
-    ).toBe(requireAllCheckboxes)
-    await user.click(sms)
-    await waitFor(() => expect(screen.queryByText(requiredMessage)).toBeNull())
-    await user.click(email)
-    if (requireAllCheckboxes)
-      expect(await screen.findByText(m.required.defaultMessage)).toBeTruthy()
-    else expect(screen.queryByText(requiredMessage)).toBeNull()
-  },
-)
-
-it.each([false, true])(
-  'validates populated checkbox requirements across all rows (all: %s)',
-  async (requireAllCheckboxes) => {
-    const user = userEvent.setup()
-    const requiredMessage = requireAllCheckboxes
-      ? m.required.defaultMessage
-      : m.checkboxRequireAtLeastOne.defaultMessage
-    const onSubmit = jest.fn()
-    const item: FormSystemField = {
-      id: 'populated-required',
-      fieldType: 'CHECKBOX',
-      name: { is: 'Notifications' },
-      isRequired: true,
-      screenId: 'screen',
-      isPartOfMultiset: false,
-      fieldSettings: { shouldPopulate: true, requireAllCheckboxes },
-      values: [
-        {
-          json: { checkboxValue: false },
-          displayMetadata: { label: { is: 'Email' } },
-        },
-        {
-          json: { checkboxValue: false },
-          displayMetadata: { label: { is: 'SMS' } },
-        },
-      ],
-    }
-    const Form = () => {
-      const methods = useForm()
-      return (
-        <IntlProvider locale="is" defaultLocale="is">
-          <FormProvider {...methods}>
-            <form onSubmit={methods.handleSubmit(onSubmit)}>
-              <FieldInformation item={item} informationOnly showName />
-              <Checkbox item={populatedItemField(item, 0)} valueIndex={0} />
-              <Checkbox item={populatedItemField(item, 1)} valueIndex={1} />
-              <CheckboxListError item={item} />
-              <button type="submit">Continue</button>
-            </form>
-          </FormProvider>
-        </IntlProvider>
-      )
-    }
-    render(<Form />)
-    expect(
-      screen
-        .getByRole('heading', { name: /^Notifications/ })
-        .textContent?.includes('*'),
-    ).toBe(!requireAllCheckboxes)
-    expect(screen.getAllByText('*')).toHaveLength(requireAllCheckboxes ? 2 : 1)
-    await user.click(screen.getByRole('button', { name: 'Continue' }))
-    const initialErrors = await screen.findAllByText(requiredMessage)
-    expect(initialErrors).toHaveLength(requireAllCheckboxes ? 2 : 1)
-    const email = screen.getByRole('checkbox', { name: 'Email' })
-    const sms = screen.getByRole('checkbox', { name: 'SMS' })
-    if (requireAllCheckboxes) {
-      expect(email.compareDocumentPosition(initialErrors[0]) & 4).toBe(4)
-      expect(initialErrors[0].compareDocumentPosition(sms) & 4).toBe(4)
-      expect(sms.compareDocumentPosition(initialErrors[1]) & 4).toBe(4)
-    } else {
-      expect(sms.compareDocumentPosition(initialErrors[0]) & 4).toBe(4)
-      expect(email.getAttribute('aria-describedby')).toBe(initialErrors[0].id)
-      expect(sms.getAttribute('aria-describedby')).toBe(initialErrors[0].id)
-    }
-    await user.click(screen.getByRole('checkbox', { name: 'Email' }))
-    await user.click(screen.getByRole('button', { name: 'Continue' }))
-    if (requireAllCheckboxes) {
-      expect(await screen.findByText(m.required.defaultMessage)).toBeTruthy()
-      expect(onSubmit).not.toHaveBeenCalled()
-    } else {
-      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
-      expect(screen.queryByText(requiredMessage)).toBeNull()
-    }
-    expect(
-      hasFieldValueError(
-        {
-          ...item,
-          values: [
-            { json: { checkboxValue: true } },
-            { json: { checkboxValue: false } },
-          ],
-        },
-        1,
-      ),
-    ).toBe(requireAllCheckboxes)
-    await user.click(screen.getByRole('checkbox', { name: 'SMS' }))
-    await user.click(screen.getByRole('button', { name: 'Continue' }))
-    await waitFor(() =>
-      expect(onSubmit).toHaveBeenCalledTimes(requireAllCheckboxes ? 1 : 2),
+it('validates static checkbox requirements and positions stars', async () => {
+  const user = userEvent.setup()
+  const requiredMessage = m.checkboxRequireAtLeastOne.defaultMessage
+  const item: FormSystemField = {
+    id: 'required-group',
+    fieldType: 'CHECKBOX',
+    name: { is: 'Notifications' },
+    isRequired: true,
+    screenId: 'screen',
+    isPartOfMultiset: false,
+    fieldSettings: { isCheckboxGroup: true },
+    list: [
+      { id: 'email', label: { is: 'Email' } },
+      { id: 'sms', label: { is: 'SMS' } },
+    ],
+    values: [
+      { json: { checkboxValue: false } },
+      { json: { checkboxValue: false } },
+    ],
+  }
+  const Form = () => {
+    const methods = useForm()
+    return (
+      <IntlProvider locale="is" defaultLocale="is">
+        <FormProvider {...methods}>
+          <form onSubmit={methods.handleSubmit(jest.fn())}>
+            <Checkbox item={item} />
+            <button type="submit">Continue</button>
+          </form>
+        </FormProvider>
+      </IntlProvider>
     )
-    await user.click(screen.getByRole('checkbox', { name: 'Email' }))
-    await user.click(screen.getByRole('button', { name: 'Continue' }))
-    if (requireAllCheckboxes)
-      expect(await screen.findByText(m.required.defaultMessage)).toBeTruthy()
-    else await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(3))
-  },
-)
-
-it.each([false, true])(
-  'only validates changed all-required options until Continue (populated: %s)',
-  async (shouldPopulate) => {
-    const user = userEvent.setup()
-    const item: FormSystemField = {
-      id: 'required-options',
-      fieldType: 'CHECKBOX',
-      name: { is: 'Notifications' },
-      isRequired: true,
-      screenId: 'screen',
-      isPartOfMultiset: false,
-      fieldSettings: {
-        isCheckboxGroup: !shouldPopulate,
-        shouldPopulate,
-        requireAllCheckboxes: true,
+  }
+  render(<Form />)
+  const heading = screen.getByRole('heading', { name: /^Notifications/ })
+  expect(heading.textContent?.includes('*')).toBe(true)
+  expect(
+    screen
+      .getAllByText('*')
+      .filter((star) => !star.closest('[aria-hidden="true"]')),
+  ).toHaveLength(1)
+  const email = screen.getByRole('checkbox', { name: /^Email/ })
+  const sms = screen.getByRole('checkbox', { name: /^SMS/ })
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+  const initialErrors = await screen.findAllByText(requiredMessage)
+  expect(initialErrors).toHaveLength(1)
+  expect(sms.compareDocumentPosition(initialErrors[0]) & 4).toBe(4)
+  expect(email.getAttribute('aria-describedby')).toBe(initialErrors[0].id)
+  expect(sms.getAttribute('aria-describedby')).toBe(initialErrors[0].id)
+  await user.click(email)
+  expect(screen.queryByText(requiredMessage)).toBeNull()
+  expect(
+    hasFieldValueError(
+      {
+        ...item,
+        values: [
+          { json: { checkboxValue: true } },
+          { json: { checkboxValue: false } },
+        ],
       },
-      list: [
-        { id: 'email', label: { is: 'Email' } },
-        { id: 'sms', label: { is: 'SMS' } },
-      ],
-      values: [
-        {
-          json: { checkboxValue: false },
-          displayMetadata: { label: { is: 'Email' } },
-        },
-        {
-          json: { checkboxValue: false },
-          displayMetadata: { label: { is: 'SMS' } },
-        },
-      ],
-    }
-    const Form = () => {
-      const methods = useForm({ mode: 'onChange' })
-      return (
-        <IntlProvider locale="is" defaultLocale="is">
-          <FormProvider {...methods}>
-            {shouldPopulate ? (
-              <>
-                <Checkbox item={populatedItemField(item, 0)} valueIndex={0} />
-                <Checkbox item={populatedItemField(item, 1)} valueIndex={1} />
-              </>
-            ) : (
-              <Checkbox item={item} />
-            )}
-            <button type="button" onClick={() => methods.trigger()}>
-              Continue
-            </button>
-          </FormProvider>
-        </IntlProvider>
-      )
-    }
-    render(<Form />)
-    const email = screen.getByRole('checkbox', { name: /^Email/ })
-    const sms = screen.getByRole('checkbox', { name: /^SMS/ })
-    await user.click(email)
-    expect(screen.queryByText(m.required.defaultMessage)).toBeNull()
-    await user.click(email)
-    expect(await screen.findAllByText(m.required.defaultMessage)).toHaveLength(
       1,
-    )
-    expect(email.getAttribute('aria-invalid')).toBe('true')
-    expect(sms.getAttribute('aria-describedby')).toBeNull()
-    await user.click(email)
-    await waitFor(() =>
-      expect(screen.queryByText(m.required.defaultMessage)).toBeNull(),
-    )
-    await user.click(screen.getByRole('button', { name: 'Continue' }))
-    expect(await screen.findAllByText(m.required.defaultMessage)).toHaveLength(
-      1,
-    )
-    expect(sms.getAttribute('aria-invalid')).toBe('true')
-    await user.click(email)
-    expect(await screen.findAllByText(m.required.defaultMessage)).toHaveLength(
-      2,
-    )
-    await user.click(email)
-    expect(await screen.findAllByText(m.required.defaultMessage)).toHaveLength(
-      1,
-    )
-    await user.click(sms)
-    await waitFor(() =>
-      expect(screen.queryByText(m.required.defaultMessage)).toBeNull(),
-    )
-    await user.click(screen.getByRole('button', { name: 'Continue' }))
-    expect(screen.queryByText(m.required.defaultMessage)).toBeNull()
-  },
-)
+    ),
+  ).toBe(false)
+  await user.click(sms)
+  await waitFor(() => expect(screen.queryByText(requiredMessage)).toBeNull())
+  await user.click(email)
+  expect(screen.queryByText(requiredMessage)).toBeNull()
+})
 
-it.each([false, true])(
-  'shows an error for an empty required checkbox group (all: %s)',
-  async (requireAllCheckboxes) => {
-    const user = userEvent.setup()
-    const Form = () => {
-      const methods = useForm()
-      return (
-        <IntlProvider locale="is" defaultLocale="is">
-          <FormProvider {...methods}>
-            <form onSubmit={methods.handleSubmit(jest.fn())}>
-              <Checkbox
-                item={{
-                  id: 'empty-group',
-                  fieldType: 'CHECKBOX',
-                  name: { is: 'Empty group' },
-                  screenId: 'screen',
-                  isRequired: true,
-                  isPartOfMultiset: false,
-                  fieldSettings: {
-                    isCheckboxGroup: true,
-                    requireAllCheckboxes,
-                  },
-                  list: [],
-                  values: [],
-                }}
-              />
-              <button type="submit">Continue</button>
-            </form>
-          </FormProvider>
-        </IntlProvider>
-      )
-    }
-    render(<Form />)
-    await user.click(screen.getByRole('button', { name: 'Continue' }))
-    expect(
-      await screen.findAllByText(
-        requireAllCheckboxes
-          ? m.required.defaultMessage
-          : m.checkboxRequireAtLeastOne.defaultMessage,
-      ),
-    ).toHaveLength(1)
-  },
-)
+it('validates populated checkbox requirements across all rows', async () => {
+  const user = userEvent.setup()
+  const requiredMessage = m.checkboxRequireAtLeastOne.defaultMessage
+  const onSubmit = jest.fn()
+  const item: FormSystemField = {
+    id: 'populated-required',
+    fieldType: 'CHECKBOX',
+    name: { is: 'Notifications' },
+    isRequired: true,
+    screenId: 'screen',
+    isPartOfMultiset: false,
+    fieldSettings: { shouldPopulate: true },
+    values: [
+      {
+        json: { checkboxValue: false },
+        displayMetadata: { label: { is: 'Email' } },
+      },
+      {
+        json: { checkboxValue: false },
+        displayMetadata: { label: { is: 'SMS' } },
+      },
+    ],
+  }
+  const Form = () => {
+    const methods = useForm()
+    return (
+      <IntlProvider locale="is" defaultLocale="is">
+        <FormProvider {...methods}>
+          <form onSubmit={methods.handleSubmit(onSubmit)}>
+            <FieldInformation item={item} informationOnly showName />
+            <Checkbox item={populatedItemField(item, 0)} valueIndex={0} />
+            <Checkbox item={populatedItemField(item, 1)} valueIndex={1} />
+            <CheckboxListError item={item} />
+            <button type="submit">Continue</button>
+          </form>
+        </FormProvider>
+      </IntlProvider>
+    )
+  }
+  render(<Form />)
+  expect(
+    screen
+      .getByRole('heading', { name: /^Notifications/ })
+      .textContent?.includes('*'),
+  ).toBe(true)
+  expect(screen.getAllByText('*')).toHaveLength(1)
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+  const initialErrors = await screen.findAllByText(requiredMessage)
+  expect(initialErrors).toHaveLength(1)
+  const email = screen.getByRole('checkbox', { name: 'Email' })
+  const sms = screen.getByRole('checkbox', { name: 'SMS' })
+  expect(sms.compareDocumentPosition(initialErrors[0]) & 4).toBe(4)
+  expect(email.getAttribute('aria-describedby')).toBe(initialErrors[0].id)
+  expect(sms.getAttribute('aria-describedby')).toBe(initialErrors[0].id)
+  await user.click(screen.getByRole('checkbox', { name: 'Email' }))
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+  expect(screen.queryByText(requiredMessage)).toBeNull()
+  expect(
+    hasFieldValueError(
+      {
+        ...item,
+        values: [
+          { json: { checkboxValue: true } },
+          { json: { checkboxValue: false } },
+        ],
+      },
+      1,
+    ),
+  ).toBe(false)
+  await user.click(screen.getByRole('checkbox', { name: 'SMS' }))
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2))
+  await user.click(screen.getByRole('checkbox', { name: 'Email' }))
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(3))
+})
+
+it('shows an error for an empty required checkbox group', async () => {
+  const user = userEvent.setup()
+  const Form = () => {
+    const methods = useForm()
+    return (
+      <IntlProvider locale="is" defaultLocale="is">
+        <FormProvider {...methods}>
+          <form onSubmit={methods.handleSubmit(jest.fn())}>
+            <Checkbox
+              item={{
+                id: 'empty-group',
+                fieldType: 'CHECKBOX',
+                name: { is: 'Empty group' },
+                screenId: 'screen',
+                isRequired: true,
+                isPartOfMultiset: false,
+                fieldSettings: {
+                  isCheckboxGroup: true,
+                },
+                list: [],
+                values: [],
+              }}
+            />
+            <button type="submit">Continue</button>
+          </form>
+        </FormProvider>
+      </IntlProvider>
+    )
+  }
+  render(<Form />)
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+  expect(
+    await screen.findAllByText(m.checkboxRequireAtLeastOne.defaultMessage),
+  ).toHaveLength(1)
+})
 
 it('places the at-least-one required star on information when a checkbox group has no name', () => {
   const item: FormSystemField = {
@@ -510,17 +474,13 @@ it('places the at-least-one required star on information when a checkbox group h
 })
 
 it.each([
-  [false, [], true],
-  [true, [], true],
-  [false, [false, false], true],
-  [true, [false, false], true],
-  [false, [false, true], false],
-  [true, [false, true], true],
-  [false, [true, true], false],
-  [true, [true, true], false],
+  [[], true],
+  [[false, false], true],
+  [[false, true], false],
+  [[true, true], false],
 ] as const)(
-  'validates checkbox row selections (all: %s, selected: %j)',
-  (requireAllCheckboxes, selected, expected) => {
+  'validates checkbox row selections (selected: %j)',
+  (selected, expected) => {
     expect(
       hasFieldValueError({
         id: 'field',
@@ -529,7 +489,7 @@ it.each([
         screenId: 'screen',
         isRequired: true,
         isPartOfMultiset: false,
-        fieldSettings: { shouldPopulate: true, requireAllCheckboxes },
+        fieldSettings: { shouldPopulate: true },
         values: selected.map((checkboxValue) => ({ json: { checkboxValue } })),
       }),
     ).toBe(expected)
