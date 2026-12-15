@@ -31,9 +31,7 @@ const toOptionValue = (
   nodeId: string,
   treatmentId?: string | null,
 ) =>
-  treatmentId
-    ? `${groupId}:${nodeId}:${treatmentId}`
-    : `${groupId}:${nodeId}`
+  treatmentId ? `${groupId}:${nodeId}:${treatmentId}` : `${groupId}:${nodeId}`
 
 const recipientFromValue = (value: string) => {
   const [groupId, nodeId, ...treatmentIdParts] = value.split(':')
@@ -75,11 +73,7 @@ export default function RenewPrescriptionScreen() {
     () =>
       targets.map((target) => ({
         label: target.name,
-        value: toOptionValue(
-          target.groupId,
-          target.nodeId,
-          target.treatmentId,
-        ),
+        value: toOptionValue(target.groupId, target.nodeId, target.treatmentId),
       })),
     [targets],
   )
