@@ -5,6 +5,40 @@ import {
   FieldTypesEnum,
 } from '@island.is/form-system/enums'
 
+export const isCheckboxList = (field: FormSystemField): boolean =>
+  field.fieldType === FieldTypesEnum.CHECKBOX &&
+  Boolean(
+    field.fieldSettings?.isCheckboxGroup ||
+      field.fieldSettings?.shouldPopulate ||
+      field.values?.some((value) => value?.displayMetadata != null),
+  )
+
+export const hasRequiredCheckboxes = (field: FormSystemField): boolean =>
+  field.fieldType === FieldTypesEnum.CHECKBOX &&
+  Boolean(
+    field.fieldSettings?.isCheckboxGroup
+      ? field.list?.some((option) => option?.isRequired)
+      : field.values?.some((value) => value?.displayMetadata?.isRequired),
+  )
+
+export const isFieldRequired = (field: FormSystemField): boolean =>
+  Boolean(field.isRequired) || hasRequiredCheckboxes(field)
+
+export const hasCheckboxSelectionError = (
+  field: FormSystemField,
+  isChecked: (index: number) => boolean,
+): boolean => {
+  const options = field.fieldSettings?.isCheckboxGroup
+    ? field.list?.filter((option) => option != null)
+    : field.values?.map((value) => value?.displayMetadata)
+  let anyChecked = false
+  for (const [index, option] of (options ?? []).entries()) {
+    if (isChecked(index)) anyChecked = true
+    else if (option?.isRequired) return true
+  }
+  return !anyChecked
+}
+
 export const hasFieldValueError = (
   field: FormSystemField,
   valueIndex = 0,
@@ -16,13 +50,19 @@ export const hasFieldValueError = (
   ) {
     return !field.values?.some((value) => value?.json?.nationalId)
   }
+  if (isCheckboxList(field)) {
+    return hasCheckboxSelectionError(
+      field,
+      (index) => field.values?.[index]?.json?.checkboxValue === true,
+    )
+  }
 
   const value = field?.values?.[valueIndex]?.json as FormSystemValue
   if (!value) return true
 
   switch (fieldType) {
     case FieldTypesEnum.CHECKBOX:
-      return !value?.checkboxValue
+      return !value.checkboxValue
     case FieldTypesEnum.BANK_ACCOUNT:
       return !validateBanknumber(value?.bankAccount ?? '')
     case FieldTypesEnum.TEXTBOX:

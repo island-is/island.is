@@ -17,6 +17,7 @@ import {
   usesTransientPopulationOptions,
 } from '@island.is/form-system/shared'
 import { FieldTypesEnum } from './enums'
+import { getCheckboxGroupValues } from './getCheckboxGroupValues'
 
 export const previewMockData = {
   [FieldTypesEnum.BANK_ACCOUNT]: {
@@ -58,6 +59,7 @@ const previewPopulationMockData: Partial<
     return {
       json: { checkboxValue: false, value: `option-${number}` },
       displayMetadata: {
+        isRequired: index === 0,
         label,
         subLabel: {
           is: `Lýsing á valkosti ${number}`,
@@ -163,6 +165,13 @@ export const getPreviewPopulationOptions = (
 export const getPreviewPopulatedField = (
   field: FormSystemField,
 ): FormSystemField => {
+  if (field.fieldSettings?.isCheckboxGroup) {
+    return {
+      ...field,
+      isPartOfMultiset: false,
+      values: getCheckboxGroupValues(field),
+    }
+  }
   const options = getPreviewPopulationOptions(field)
   if (!options) return field
 

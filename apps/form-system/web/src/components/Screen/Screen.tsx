@@ -38,6 +38,12 @@ export const Screen = () => {
   const multiMax = currentScreen?.data?.multiMax ?? 1
   const isMulti = currentScreen?.data?.isMulti ?? false
 
+  useEffect(() => {
+    if (state.screenError?.hasError && !state.isNavigating) {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }, [state.screenError, state.isNavigating])
+
   const visibleFields = useMemo(
     () =>
       currentScreen?.data?.fields?.filter(

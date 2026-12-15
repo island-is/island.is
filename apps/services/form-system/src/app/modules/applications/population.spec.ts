@@ -273,6 +273,11 @@ describe('parsePopulation', () => {
         const mock = getLocalPopulationMock(fieldType, true)
         const items = parsePopulation(mock, fieldType).items
         expect(items.length).toBeGreaterThan(0)
+        if (fieldType === FieldTypesEnum.CHECKBOX) {
+          expect(
+            items.filter((item) => item.displayMetadata.isRequired),
+          ).toEqual([items[0]])
+        }
         for (const item of items) {
           expect(item.value).not.toHaveProperty('label')
           expect(item.displayMetadata.label).toEqual({
@@ -285,6 +290,30 @@ describe('parsePopulation', () => {
       }
     },
   )
+
+  it('accepts only boolean requirements on checkbox metadata', () => {
+    expect(() =>
+      parsePopulation(
+        {
+          items: [
+            {
+              value: { checkboxValue: false },
+              displayMetadata: { isRequired: 'true' },
+            },
+          ],
+        },
+        FieldTypesEnum.CHECKBOX,
+      ),
+    ).toThrow(BadGatewayException)
+    expect(() =>
+      parsePopulation(
+        {
+          items: [{ displayMetadata: { isRequired: true } }],
+        },
+        FieldTypesEnum.FILE,
+      ),
+    ).toThrow(BadGatewayException)
+  })
 
   it.each([FieldTypesEnum.FILE, FieldTypesEnum.CHECKBOX])(
     'rejects misplaced %s value labels',
