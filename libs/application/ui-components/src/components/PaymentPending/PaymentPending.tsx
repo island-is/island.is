@@ -1,7 +1,5 @@
-import React, { FC, useEffect, useRef, useState } from 'react'
-import { useApolloClient } from '@apollo/client'
+import React, { FC, useEffect, useRef } from 'react'
 import { coreErrorMessages, coreMessages } from '@island.is/application/core'
-import { APPLICATION_APPLICATION } from '@island.is/application/graphql'
 import {
   Application,
   DefaultEvents,
@@ -22,16 +20,12 @@ import { useSubmitApplication, usePaymentStatus, useMsg } from './hooks'
 import {
   getRedirectStatus,
   isComingFromRedirect,
-  isTransitionInProgress,
   getSubmitErrorReasonToToast,
 } from './util'
 import { useSearchParams } from 'react-router-dom'
 import cn from 'classnames'
 
 const divWithSmallText = cn(getTextStyles({ variant: 'small' }))
-
-const WAIT_FOR_OTHER_RUN_MS = 5000
-const MAX_WAIT_FOR_OTHER_RUN_MS = 2 * 60 * 1000
 
 export interface PaymentPendingProps {
   application: Application
@@ -46,8 +40,7 @@ export const PaymentPending: FC<
   React.PropsWithChildren<PaymentPendingProps>
 > = ({ application, refetch, targetEvent, showSubmitErrorReason }) => {
   const msg = useMsg(application)
-  const { formatMessage, lang: locale } = useLocale()
-  const client = useApolloClient()
+  const { formatMessage } = useLocale()
   const { paymentStatus, stopPolling, pollingError } = usePaymentStatus(
     application.id,
   )
@@ -65,11 +58,6 @@ export const PaymentPending: FC<
       refetch,
       event: targetEvent,
     })
-  const [gaveUpWaiting, setGaveUpWaiting] = useState(false)
-  const waitingForOtherRun =
-    isTransitionInProgress(submitError) && !gaveUpWaiting
-  const [pollAttempt, setPollAttempt] = useState(0)
-  const waitStartedAt = useRef<number | null>(null)
 
   const [submitCancelApplication, { error: submitCancelError }] =
     useSubmitApplication({
@@ -114,49 +102,6 @@ export const PaymentPending: FC<
     setSearchParams,
   ])
 
-  useEffect(() => {
-    if (!waitingForOtherRun) return
-
-    const startedAt = (waitStartedAt.current ??= Date.now())
-    let cancelled = false
-    const timer = setTimeout(async () => {
-      if (Date.now() - startedAt >= MAX_WAIT_FOR_OTHER_RUN_MS) {
-        setGaveUpWaiting(true)
-        return
-      }
-      try {
-        const { data } = await client.query({
-          query: APPLICATION_APPLICATION,
-          variables: { input: { id: application.id }, locale },
-          fetchPolicy: 'network-only',
-        })
-        if (cancelled) return
-        if (data?.applicationApplication?.state === application.state) {
-          submitApplication()
-        } else {
-          refetch?.()
-        }
-      } catch {
-        if (!cancelled) setPollAttempt((attempt) => attempt + 1)
-      }
-    }, WAIT_FOR_OTHER_RUN_MS)
-
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [
-    waitingForOtherRun,
-    submitError,
-    pollAttempt,
-    client,
-    application.id,
-    application.state,
-    locale,
-    submitApplication,
-    refetch,
-  ])
-
   // A post-payment submission failure keeps the generic error screen below. When
   // the consumer opts in (showSubmitErrorReason) and the TemplateApiError carries
   // a specific, user-facing reason, also surface that reason as a toast so the
@@ -182,7 +127,7 @@ export const PaymentPending: FC<
     return <Text>{msg(coreErrorMessages.paymentStatusError)}</Text>
   }
 
-  if (submitError && !waitingForOtherRun) {
+  if (submitError) {
     return (
       <Box>
         <Box
@@ -244,7 +189,7 @@ export const PaymentPending: FC<
       ) : (
         <Text variant="h3">
           {msg(
-            submitting || waitingForOtherRun
+            submitting
               ? coreMessages.paymentSubmittingIndicator
               : coreMessages.paymentPollingIndicator,
           )}

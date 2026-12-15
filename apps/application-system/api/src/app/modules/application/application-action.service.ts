@@ -28,6 +28,11 @@ import { TransitionInProgress } from '@island.is/nest/problem'
 
 const TRANSITION_CLAIM_TTL_MS = 5 * 60 * 1000
 
+export const transitionWait = {
+  timeoutMs: 40 * 1000,
+  pollMs: 1000,
+}
+
 @Injectable()
 export class ApplicationActionService {
   constructor(
@@ -42,6 +47,8 @@ export class ApplicationActionService {
   async withTransitionClaim<T>(
     application: { id: string; state: string },
     run: () => Promise<T>,
+    whenHeld: () => Promise<T> = () =>
+      Promise.reject(new TransitionInProgress()),
   ): Promise<T> {
     const claimedAt = await this.applicationService.claimTransition(
       application.id,
@@ -50,7 +57,7 @@ export class ApplicationActionService {
     )
 
     if (!claimedAt) {
-      throw new TransitionInProgress()
+      return whenHeld()
     }
 
     try {
@@ -64,6 +71,21 @@ export class ApplicationActionService {
       } catch (e) {
         this.logger.error('Failed to release the transition claim', e)
       }
+    }
+  }
+
+  async waitForOtherRun(application: { id: string; state: string }) {
+    const giveUpAt = Date.now() + transitionWait.timeoutMs
+
+    for (;;) {
+      const current = await this.applicationService.findOneById(application.id)
+      if (current && current.state !== application.state) {
+        return current
+      }
+      if (!current?.transitionStartedAt || Date.now() >= giveUpAt) {
+        throw new TransitionInProgress()
+      }
+      await new Promise((resolve) => setTimeout(resolve, transitionWait.pollMs))
     }
   }
 
