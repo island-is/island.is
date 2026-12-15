@@ -36,7 +36,10 @@ import Election, {
 import Scale, { SCALE_ICON_ID } from '../../components/AnimatedIcon/Scale'
 import Sprig, { SPRIG_ICON_ID } from '../../components/AnimatedIcon/Sprig'
 
-const ICON_TYPE = {
+const defineIconTypes = <T extends Record<string, IconMapIcon>>(types: T) =>
+  types
+
+const ICON_TYPE = defineIconTypes({
   // Starfsleyfi
   RECEIPT: 'receipt',
   // Ökutæki
@@ -79,7 +82,7 @@ const ICON_TYPE = {
   SCALE: 'scale',
   // Dánarbú
   SPRIG: 'sprig',
-} as const satisfies Record<string, IconMapIcon>
+} as const)
 
 export const iconIdMapper = (iconType: string) => {
   switch (iconType) {
