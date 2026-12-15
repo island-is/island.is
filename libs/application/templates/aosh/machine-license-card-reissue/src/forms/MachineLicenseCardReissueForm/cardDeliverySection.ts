@@ -52,7 +52,10 @@ export const cardDeliverySection = buildSection({
                         ),
                       },
                     }
-                  : cardDelivery.labels.currentAddressNoAddress,
+                  : cardDelivery.labels.currentAddressUnavailable,
+                subLabel: isDeliverable
+                  ? undefined
+                  : cardDelivery.labels.currentAddressUnavailableSubLabel,
                 disabled: !isDeliverable,
               },
               {

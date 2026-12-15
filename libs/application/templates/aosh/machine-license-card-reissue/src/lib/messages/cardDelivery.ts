@@ -26,12 +26,17 @@ export const cardDelivery = {
       defaultMessage: 'Sent á lögheimili ({address})',
       description: 'Sent to legal domicile ({address})',
     },
-    currentAddressNoAddress: {
-      id: 'aosh.mlcr.application:cardDelivery.labels.currentAddressNoAddress',
+    currentAddressUnavailable: {
+      id: 'aosh.mlcr.application:cardDelivery.labels.currentAddressUnavailable',
+      defaultMessage: 'Sent á lögheimili',
+      description: 'Sent to legal domicile',
+    },
+    currentAddressUnavailableSubLabel: {
+      id: 'aosh.mlcr.application:cardDelivery.labels.currentAddressUnavailableSubLabel',
       defaultMessage:
-        'Sent á lögheimili (ekkert lögheimili fannst í Þjóðskrá – veldu annað heimilisfang)',
+        'Ekki hægt að senda á lögheimili þar sem fullt heimilisfang fannst ekki í Þjóðskrá. Veldu að skrá annað heimilisfang.',
       description:
-        'Sent to legal domicile (no legal domicile found in Registers Iceland, choose another address)',
+        'Delivery to legal domicile is not possible as a complete address was not found in Registers Iceland. Choose to enter another address.',
     },
     otherAddress: {
       id: 'aosh.mlcr.application:cardDelivery.labels.otherAddress',
