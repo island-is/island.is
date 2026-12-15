@@ -527,6 +527,7 @@ export class HealthDirectorateService {
     await this.healthApi.postRenewalPrescription(auth, input.id, {
       nodeId: input.nodeId,
       groupId: input.groupId,
+      ...(input.treatmentId ? { treatmentId: input.treatmentId } : {}),
     })
 
     return null
@@ -573,12 +574,14 @@ export class HealthDirectorateService {
     nodeId: string
     name: string
     description?: string | null
+    treatmentId?: string | null
   }): PrescriptionRenewalTarget {
     return {
       groupId: item.groupId,
       nodeId: item.nodeId,
       name: item.name,
       description: item.description ?? undefined,
+      treatmentId: item.treatmentId ?? undefined,
     }
   }
 

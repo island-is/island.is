@@ -15,6 +15,9 @@ export class PrescriptionRenewalTarget {
 
   @Field({ nullable: true })
   description?: string
+
+  @Field({ nullable: true })
+  treatmentId?: string
 }
 
 @ObjectType('HealthDirectoratePrescriptionRenewalTargetsResult')

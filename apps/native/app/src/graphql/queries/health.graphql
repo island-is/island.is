@@ -152,6 +152,7 @@ query GetPrescriptionRenewalTargets($prescriptionId: String!) {
       nodeId
       name
       description
+      treatmentId
     }
     blockedReason
   }

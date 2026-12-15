@@ -25,8 +25,25 @@ type RenewPrescriptionParams = {
 }
 
 // Encodes a target's composite key into a single Select option value.
-const toOptionValue = (groupId: number, nodeId: string) =>
-  `${groupId}:${nodeId}`
+// treatmentId distinguishes a care team from a clinic that shares its node.
+const toOptionValue = (
+  groupId: number,
+  nodeId: string,
+  treatmentId?: string | null,
+) =>
+  treatmentId
+    ? `${groupId}:${nodeId}:${treatmentId}`
+    : `${groupId}:${nodeId}`
+
+const recipientFromValue = (value: string) => {
+  const [groupId, nodeId, ...treatmentIdParts] = value.split(':')
+  const treatmentId = treatmentIdParts.join(':')
+  return {
+    groupId: Number(groupId),
+    nodeId,
+    ...(treatmentId ? { treatmentId } : {}),
+  }
+}
 
 export default function RenewPrescriptionScreen() {
   const intl = useIntl()
@@ -62,7 +79,11 @@ export default function RenewPrescriptionScreen() {
     () =>
       targets.map((target) => ({
         label: target.name,
-        value: toOptionValue(target.groupId, target.nodeId),
+        value: toOptionValue(
+          target.groupId,
+          target.nodeId,
+          target.treatmentId,
+        ),
       })),
     [targets],
   )
@@ -128,14 +149,21 @@ export default function RenewPrescriptionScreen() {
       )
       return
     }
-    const [groupId, nodeId] = selected.split(':')
+    const recipient = recipientFromValue(selected)
     try {
       // The mutation resolves to `null` on success (the backend fires the
       // request and returns nothing), so success is "it didn't throw / no
       // GraphQL errors" rather than a non-null payload.
       const res = await postRenewal({
         variables: {
-          input: { id: params.id, nodeId, groupId: Number(groupId) },
+          input: {
+            id: params.id,
+            nodeId: recipient.nodeId,
+            groupId: recipient.groupId,
+            ...(recipient.treatmentId
+              ? { treatmentId: recipient.treatmentId }
+              : {}),
+          },
         },
       })
       if (res.errors?.length) {

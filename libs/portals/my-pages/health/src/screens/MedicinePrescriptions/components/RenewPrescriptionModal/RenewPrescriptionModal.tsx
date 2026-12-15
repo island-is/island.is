@@ -27,6 +27,27 @@ import {
 } from '../../Prescriptions.generated'
 import * as styles from './RenewPrescriptionModal.css'
 
+type RenewalRecipient = {
+  nodeId: string
+  groupId: number
+  treatmentId?: string | null
+}
+
+const recipientKey = (recipient: RenewalRecipient) =>
+  recipient.treatmentId
+    ? `${recipient.groupId}:${recipient.nodeId}:${recipient.treatmentId}`
+    : `${recipient.groupId}:${recipient.nodeId}`
+
+const recipientFromKey = (value: string): RenewalRecipient => {
+  const [groupId, nodeId, ...treatmentIdParts] = value.split(':')
+  const treatmentId = treatmentIdParts.join(':')
+  return {
+    groupId: Number(groupId),
+    nodeId,
+    ...(treatmentId ? { treatmentId } : {}),
+  }
+}
+
 interface Props {
   id: string
   activePrescription: PrescriptionItem
@@ -50,10 +71,9 @@ const RenewPrescriptionModal: React.FC<Props> = ({
     return index % 2 === 0
   }
   const [modalVisible, setModalVisible] = useState<boolean>(isVisible ?? false)
-  const [selectedTarget, setSelectedTarget] = useState<{
-    nodeId: string
-    groupId: number
-  } | null>(null)
+  const [selectedTarget, setSelectedTarget] = useState<RenewalRecipient | null>(
+    null,
+  )
 
   useEffect(() => {
     setModalVisible(isVisible)
@@ -84,14 +104,12 @@ const RenewPrescriptionModal: React.FC<Props> = ({
         : messages.renewalNoTarget
   const targetOptions = targets.map((t) => ({
     label: t.name,
-    value: `${t.groupId}:${t.nodeId}`,
+    value: recipientKey(t),
   }))
   const selectedOption =
     selectedTarget !== null
-      ? targetOptions.find(
-          (o) =>
-            o.value === `${selectedTarget.groupId}:${selectedTarget.nodeId}`,
-        ) ?? null
+      ? targetOptions.find((o) => o.value === recipientKey(selectedTarget)) ??
+        null
       : targetOptions[0] ?? null
 
   const [postRenewal, { loading }] = usePostPrescriptionRenewalMutation({
@@ -134,11 +152,7 @@ const RenewPrescriptionModal: React.FC<Props> = ({
       return
     }
 
-    const active =
-      selectedTarget ??
-      (targets[0]
-        ? { nodeId: targets[0].nodeId, groupId: targets[0].groupId }
-        : null)
+    const active = selectedTarget ?? targets[0] ?? null
 
     try {
       const data = await postRenewal({
@@ -146,7 +160,13 @@ const RenewPrescriptionModal: React.FC<Props> = ({
           input: {
             id: activePrescription.id,
             ...(active
-              ? { nodeId: active.nodeId, groupId: active.groupId }
+              ? {
+                  nodeId: active.nodeId,
+                  groupId: active.groupId,
+                  ...(active.treatmentId
+                    ? { treatmentId: active.treatmentId }
+                    : {}),
+                }
               : {}),
           },
         },
@@ -208,8 +228,7 @@ const RenewPrescriptionModal: React.FC<Props> = ({
               value={selectedOption}
               onChange={(opt) => {
                 if (!opt) return
-                const [groupId, nodeId] = opt.value.split(':')
-                setSelectedTarget({ nodeId, groupId: Number(groupId) })
+                setSelectedTarget(recipientFromKey(opt.value))
               }}
               backgroundColor="blue"
               size="sm"
