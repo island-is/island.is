@@ -6,6 +6,8 @@ import { OvernightStaysRegistrationModule } from './district-commissioner/overni
 import { OvernightStaysRegistrationService } from './district-commissioner/overnight-stays-registration/overnight-stays-registration.service'
 import { PayDebtsModule } from './pay-debts/pay-debts.module'
 import { PayDebtsService } from './pay-debts/pay-debts.service'
+import { SpeechTherapyWaitingListRegistrationModule } from './iceland-health/speech-therapy-waiting-list-registration/speech-therapy-waiting-list-registration.module'
+import { SpeechTherapyWaitingListRegistrationService } from './iceland-health/speech-therapy-waiting-list-registration/speech-therapy-waiting-list-registration.service'
 import { ConfirmJobOrIncomeModule } from './vmst/confirm-job-or-income/confirm-job-or-income.module'
 import { ConfirmJobOrIncomeService } from './vmst/confirm-job-or-income/confirm-job-or-income.service'
 import { U2CertificateModule } from './vmst/u2-certificate/u2-certificate.module'
@@ -321,6 +323,7 @@ export const modules = [
   MachineLicenseRenewalModule,
   FjarskiptastofaSelfAssessmentModule,
   OvernightStaysRegistrationModule,
+  SpeechTherapyWaitingListRegistrationModule,
 ]
 
 export const services = [
@@ -430,4 +433,5 @@ export const services = [
   MachineLicenseRenewalService,
   FjarskiptastofaSelfAssessmentService,
   OvernightStaysRegistrationService,
+  SpeechTherapyWaitingListRegistrationService,
 ]

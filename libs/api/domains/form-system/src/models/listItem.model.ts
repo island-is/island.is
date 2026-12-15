@@ -23,6 +23,9 @@ export class ListItem {
 
   @Field(() => Boolean, { nullable: true })
   isSelected?: boolean
+
+  @Field(() => Boolean, { nullable: true })
+  isRequired?: boolean
 }
 
 @ObjectType('FormSystemListType')

@@ -13,12 +13,31 @@ export const isCheckboxList = (field: FormSystemField): boolean =>
       field.values?.some((value) => value?.displayMetadata != null),
   )
 
+export const hasRequiredCheckboxes = (field: FormSystemField): boolean =>
+  field.fieldType === FieldTypesEnum.CHECKBOX &&
+  Boolean(
+    field.fieldSettings?.isCheckboxGroup
+      ? field.list?.some((option) => option?.isRequired)
+      : field.values?.some((value) => value?.displayMetadata?.isRequired),
+  )
+
+export const isFieldRequired = (field: FormSystemField): boolean =>
+  Boolean(field.isRequired) || hasRequiredCheckboxes(field)
+
 export const hasCheckboxSelectionError = (
-  selected: readonly boolean[],
-  requireAll = false,
-): boolean =>
-  selected.length === 0 ||
-  (requireAll ? selected.some((checked) => !checked) : !selected.some(Boolean))
+  field: FormSystemField,
+  isChecked: (index: number) => boolean,
+): boolean => {
+  const options = field.fieldSettings?.isCheckboxGroup
+    ? field.list?.filter((option) => option != null)
+    : field.values?.map((value) => value?.displayMetadata)
+  let anyChecked = false
+  for (const [index, option] of (options ?? []).entries()) {
+    if (isChecked(index)) anyChecked = true
+    else if (option?.isRequired) return true
+  }
+  return !anyChecked
+}
 
 export const hasFieldValueError = (
   field: FormSystemField,
@@ -32,19 +51,9 @@ export const hasFieldValueError = (
     return !field.values?.some((value) => value?.json?.nationalId)
   }
   if (isCheckboxList(field)) {
-    const selected =
-      field.fieldSettings?.isCheckboxGroup && field.list
-        ? field.list
-            .filter((option) => option != null)
-            .map(
-              (_, index) => field.values?.[index]?.json?.checkboxValue === true,
-            )
-        : (field.values ?? [])
-            .filter((value) => value != null)
-            .map((value) => value.json?.checkboxValue === true)
     return hasCheckboxSelectionError(
-      selected,
-      field.fieldSettings?.requireAllCheckboxes ?? false,
+      field,
+      (index) => field.values?.[index]?.json?.checkboxValue === true,
     )
   }
 

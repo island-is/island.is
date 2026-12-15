@@ -76,34 +76,24 @@ const downloadPdf = (base64String: string, filename = 'download.pdf') => {
   URL.revokeObjectURL(link.href)
 }
 
-const printPdf = (base64String: string) => {
-  const blob = getPdfBlob(base64String)
-  const objectUrl = URL.createObjectURL(blob)
-  const printFrame = document.createElement('iframe')
+// Printing the PDF from a hidden iframe is unreliable: Chrome closes the print
+// dialog when a page range is picked, Edge ignores the call and Firefox prints
+// blank pages. Opening the PDF in the browser's own viewer lets the user print
+// it with all the usual options.
+const openPdfForPrinting = (base64String: string) => {
+  const objectUrl = URL.createObjectURL(getPdfBlob(base64String))
+  const newTab = window.open(objectUrl, '_blank')
 
-  printFrame.style.position = 'fixed'
-  printFrame.style.right = '0'
-  printFrame.style.bottom = '0'
-  printFrame.style.width = '0'
-  printFrame.style.height = '0'
-  printFrame.style.border = '0'
-  printFrame.src = objectUrl
-
-  const cleanup = () => {
+  // A popup blocker stopped the new tab, so download the PDF instead
+  if (!newTab) {
     URL.revokeObjectURL(objectUrl)
-    if (printFrame.parentNode) {
-      printFrame.parentNode.removeChild(printFrame)
-    }
+    downloadPdf(base64String)
+    return
   }
 
-  printFrame.onload = () => {
-    printFrame.contentWindow?.focus()
-    printFrame.contentWindow?.print()
-
-    window.setTimeout(cleanup, 1000)
-  }
-
-  document.body.appendChild(printFrame)
+  // The new tab keeps the document once loaded, the URL is only needed long
+  // enough for it to load
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000)
 }
 
 interface VerdictDetailsProps {
@@ -163,7 +153,7 @@ const PdfView = ({ item }: VerdictDetailsProps) => {
                         iconType="outline"
                         size="small"
                         onClick={() => {
-                          printPdf(item.pdfString as string)
+                          openPdfForPrinting(item.pdfString as string)
                         }}
                       >
                         {formatMessage(m.verdictPage.print)}

@@ -276,6 +276,31 @@ describe('ApplicationsService POPULATE', () => {
     },
   )
 
+  it('persists and reuses checkbox requirements in display metadata, not answer JSON', async () => {
+    const items = [true, false].map((isRequired) => ({
+      value: { checkboxValue: false },
+      displayMetadata: { isRequired },
+    }))
+    const { run, create, sendNotification } = setup(
+      { items },
+      FieldTypesEnum.CHECKBOX,
+    )
+    const result = await run()
+    const expected = items.map(({ value, displayMetadata }) => ({
+      json: value,
+      displayMetadata,
+    }))
+    expect(
+      create.mock.calls.map(([row]) => ({
+        json: row.json,
+        displayMetadata: row.displayMetadata,
+      })),
+    ).toEqual(expected)
+    expect(result.screen?.fields?.[0].values).toMatchObject(expected)
+    expect(await run()).toEqual(result)
+    expect(sendNotification).toHaveBeenCalledTimes(1)
+  })
+
   it('saves upload-slot labels as metadata beside their optional value and reuses the rows', async () => {
     const { run, create, sendNotification } = setup({
       items: [
@@ -422,7 +447,9 @@ describe('ApplicationsService POPULATE', () => {
       if (count) {
         expect(savedRows[0].update).toHaveBeenCalledWith(
           expect.objectContaining({ order: 0 }),
-          { transaction },
+          {
+            transaction,
+          },
         )
         await expect(run()).resolves.toEqual(result)
         expect(sendNotification).toHaveBeenCalledTimes(1)
@@ -1375,7 +1402,10 @@ describe('ApplicationsService.createApplicationPdf', () => {
     expect(image).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledWith(
       'Failed to download organization logo for PDF',
-      { applicationId: 'application-id', error },
+      {
+        applicationId: 'application-id',
+        error,
+      },
     )
   })
 })
@@ -2569,7 +2599,10 @@ describe('ApplicationsService.submit payment visibility', () => {
       expect(transactionActive).toBe(true)
       expect(service.applicationModel.findByPk).toHaveBeenCalledWith(
         application.id,
-        { transaction, lock: Transaction.LOCK.UPDATE },
+        {
+          transaction,
+          lock: Transaction.LOCK.UPDATE,
+        },
       )
       expect(application.save).not.toHaveBeenCalled()
       return true

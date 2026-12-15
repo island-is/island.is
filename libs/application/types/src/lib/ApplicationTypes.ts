@@ -116,6 +116,7 @@ export enum ApplicationTypes {
   FJARSKIPTASTOFA_SELF_ASSESSMENT = 'FjarskiptastofaSelfAssessment',
   OVERNIGHT_STAYS_REGISTRATION = 'OvernightStaysRegistration',
   MACHINE_LICENSE_RENEWAL = 'MachineLicenseRenewal',
+  SPEECH_THERAPY_WAITING_LIST_REGISTRATION = 'SpeechTherapyWaitingListRegistration',
 }
 
 export const ApplicationConfigurations = {
@@ -590,5 +591,9 @@ export const ApplicationConfigurations = {
   [ApplicationTypes.MACHINE_LICENSE_RENEWAL]: {
     slug: 'endurnyjun-vinnuvelaskirteinis',
     translation: ['aosh.mlr.application', 'uiForms.application'],
+  },
+  [ApplicationTypes.SPEECH_THERAPY_WAITING_LIST_REGISTRATION]: {
+    slug: 'skraning-a-bidlista-talmeinathjalfunar',
+    translation: ['stwlr.application', 'uiForms.application'],
   },
 }

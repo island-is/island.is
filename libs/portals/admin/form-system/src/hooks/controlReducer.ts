@@ -301,7 +301,6 @@ type InputSettingsActions =
           | 'fetchBankAccountFromMyPages'
           | 'isSingleColumn'
           | 'isCheckboxGroup'
-          | 'requireAllCheckboxes'
           | 'isReadonly'
         value: boolean
         update: (updatedActiveItem?: ActiveItem) => void
@@ -354,6 +353,12 @@ type InputSettingsActions =
             value: string
             id: UniqueIdentifier
             fieldId?: string
+          }
+        | {
+            property: 'isRequired'
+            value: boolean
+            id: UniqueIdentifier
+            fieldId: string
           }
     }
   | { type: 'ADD_LIST_ITEM'; payload: { newListItem: FormSystemListItem } }
@@ -1850,24 +1855,28 @@ export const controlReducer = (
       }
     }
     case 'CHANGE_LIST_ITEM': {
-      const field = activeItem.data as FormSystemField
       const { value, id, fieldId } = action.payload
-      if (activeItem.type !== 'Field' || (fieldId && fieldId !== field.id)) {
-        return state
-      }
+      const isActive =
+        activeItem.type === 'Field' &&
+        (!fieldId || activeItem.data?.id === fieldId)
+      // A queued requirement save can finish after the editor switches fields.
+      if (!isActive && action.payload.property !== 'isRequired') return state
+      const field = isActive
+        ? (activeItem.data as FormSystemField)
+        : fields?.find((item) => item?.id === fieldId)
+      if (!field) return state
       const list = field.list ?? []
       const listItem = list.find((l) => l?.id === id)
       if (!listItem) return state
 
       const newListItem = {
         ...listItem,
-        [action.payload.property]:
-          action.payload.property === 'value'
-            ? value
-            : {
-                ...listItem[action.payload.property],
-                [action.payload.lang]: value,
-              },
+        [action.payload.property]: !('lang' in action.payload)
+          ? value
+          : {
+              ...listItem[action.payload.property],
+              [action.payload.lang]: value,
+            },
       }
 
       const newField = {
@@ -1884,10 +1893,7 @@ export const controlReducer = (
 
       return {
         ...state,
-        activeItem: {
-          type: 'Field',
-          data: newField,
-        },
+        activeItem: isActive ? { type: 'Field', data: newField } : activeItem,
         form: {
           ...form,
           fields: fields?.map((i) => (i?.id === field.id ? newField : i)),
@@ -2075,7 +2081,10 @@ export const controlReducer = (
       const newField: FormSystemField = {
         ...fieldItem,
         list: arrayMove<FormSystemListItem>(list, activeIndex, overIndex).map(
-          (l: FormSystemListItem, i: number) => ({ ...l, displayOrder: i }),
+          (l: FormSystemListItem, i: number) => ({
+            ...l,
+            displayOrder: i,
+          }),
         ),
       }
       return {

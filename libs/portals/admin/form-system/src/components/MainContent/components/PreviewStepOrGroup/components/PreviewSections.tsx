@@ -17,6 +17,7 @@ import {
   FieldTypesEnum,
   FileUploadDisplay,
   hasFieldValueError,
+  isFieldRequired,
   IndividualApplicant,
   LegalEntity,
   m,
@@ -162,7 +163,7 @@ const SummaryField = ({
           labelsOnly={field.fieldType === FieldTypesEnum.APPLICANT}
           requiredMissing={
             hasValidationError?.(field, index) ||
-            (Boolean(field.isRequired) && hasFieldValueError(field, index))
+            (isFieldRequired(field) && hasFieldValueError(field, index))
           }
         />
       ))}
