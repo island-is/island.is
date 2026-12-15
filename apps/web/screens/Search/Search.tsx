@@ -57,6 +57,8 @@ import {
   ProjectPage,
   ProjectSubpage,
   QueryGetNamespaceArgs,
+  Query,
+  QueryGetProjectPageArgs,
   QuerySearchResultsArgs,
   SearchableContentTypes,
   SearchableTags,
@@ -80,6 +82,7 @@ import {
   GET_SEARCH_COUNT_QUERY,
   GET_SEARCH_RESULTS_QUERY_DETAILED,
   GET_SEARCH_RESULTS_TOTAL,
+  GET_PROJECT_PAGE_TITLE_QUERY,
   GET_SINGLE_ENTRY_TITLE_BY_ID_QUERY,
 } from '../queries'
 import { CategoriesProps, FilterLabels, FilterMenu } from './FilterMenu'
@@ -124,6 +127,7 @@ interface CategoryProps {
   countResults: GetSearchCountTagsQuery['searchResults']
   namespace: Record<string, string>
   referencedByTitle?: string
+  projectTitle?: string
 }
 
 type TagsList = {
@@ -181,6 +185,7 @@ const Search: Screen<CategoryProps> = ({
   countResults,
   namespace,
   referencedByTitle,
+  projectTitle,
 }) => {
   const { query } = useRouter()
   const [state, dispatch] = useReducer(reducer, {
@@ -610,6 +615,23 @@ const Search: Screen<CategoryProps> = ({
       })
     }
 
+    // The search is kept within a project when it's made on a project page
+    for (const project of stringToArray(state.query.project)) {
+      filterTags.push({
+        label: projectTitle || project,
+        onClick: () => {
+          dispatch({
+            type: ActionType.SET_PARAMS,
+            payload: {
+              query: {
+                project: [],
+              },
+            },
+          })
+        },
+      })
+    }
+
     for (const category of categories) {
       for (const selectedCategory of category.selected) {
         const label = category.filters.find(
@@ -634,7 +656,13 @@ const Search: Screen<CategoryProps> = ({
     }
 
     return filterTags
-  }, [categories, referencedBy, referencedByTitle])
+  }, [
+    categories,
+    referencedBy,
+    referencedByTitle,
+    projectTitle,
+    state.query.project,
+  ])
 
   return (
     <>
@@ -1006,6 +1034,7 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
     },
     namespace,
     referencedByTitleResponse,
+    projectTitleResponse,
   ] = await Promise.all([
     apolloClient.query<GetSearchResultsDetailedQuery, QuerySearchResultsArgs>({
       fetchPolicy: 'no-cache', // overriding because at least local caching is broken
@@ -1080,6 +1109,20 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
           },
         })
       : null,
+    project
+      ? apolloClient
+          .query<Query, QueryGetProjectPageArgs>({
+            query: GET_PROJECT_PAGE_TITLE_QUERY,
+            variables: {
+              input: {
+                slug: project,
+                lang: locale as ContentLanguage,
+              },
+            },
+          })
+          // The filter tag shows the slug if the title can't be fetched
+          .catch(() => null)
+      : null,
   ])
 
   if (searchResults.items.length === 0 && page > 1) {
@@ -1095,6 +1138,7 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
     page,
     referencedByTitle:
       referencedByTitleResponse?.data?.getSingleEntryTitleById?.title,
+    projectTitle: projectTitleResponse?.data?.getProjectPage?.title,
   }
 }
 

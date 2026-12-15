@@ -373,3 +373,12 @@ export const GET_SINGLE_ENTRY_TITLE_BY_ID_QUERY = gql`
     }
   }
 `
+
+export const GET_PROJECT_PAGE_TITLE_QUERY = gql`
+  query GetProjectPageTitle($input: GetProjectPageInput!) {
+    getProjectPage(input: $input) {
+      id
+      title
+    }
+  }
+`
