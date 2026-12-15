@@ -151,10 +151,8 @@ const renderSubmissionUrls = (
     .fn<IControlContext['formUpdate']>()
     .mockResolvedValue({})
   const Settings = () => {
-    const [
-      isSwitchingSubmissionService,
-      setIsSwitchingSubmissionService,
-    ] = useState(false)
+    const [isSwitchingSubmissionService, setIsSwitchingSubmissionService] =
+      useState(false)
     const [showPremises, setShowPremises] = useState(false)
     return (
       <IntlProvider locale="en">
