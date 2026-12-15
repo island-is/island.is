@@ -1,4 +1,4 @@
-import { hasSubmissionService } from './hasSubmissionService'
+import { canShowServiceSettings } from '../../lib/utils/submissionService'
 import {
   FormSystemField,
   FormSystemScreen,
@@ -70,7 +70,7 @@ export const MainContent = ({
   const [fieldPreviewEnabled, setFieldPreviewEnabled] = useState(false)
   const [identifierExpanded, setIdentifierExpanded] = useState(false)
 
-  const showServiceSettings = hasSubmissionService(form.submissionServiceUrl)
+  const showServiceSettings = canShowServiceSettings(form.submissionServiceUrl)
   const showIdentifier = showServiceSettings && activeItem.type === 'Screen'
 
   const activeScreen =

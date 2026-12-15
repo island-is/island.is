@@ -35,6 +35,7 @@ jest.mock('@island.is/form-system/ui', () => ({
     addFormUrl: { id: 'add', defaultMessage: 'Add URL' },
     newFormUrlButton: { id: 'new', defaultMessage: 'New URL' },
     urlReuseEncouragement: { id: 'reuse', defaultMessage: 'Reuse URL' },
+    zendeskPrivate: { id: 'private', defaultMessage: 'Private Zendesk' },
     switchToZendeskTitle: {
       id: 'switch',
       defaultMessage: 'Switch to Zendesk?',
@@ -44,6 +45,14 @@ jest.mock('@island.is/form-system/ui', () => ({
       defaultMessage: 'All Populate and Validate connections will be lost.',
     },
     switchToZendeskError: { id: 'error', defaultMessage: 'Switch failed' },
+    switchToExternalServiceTitle: {
+      id: 'external',
+      defaultMessage: 'Choose external service?',
+    },
+    switchToExternalServiceMessage: {
+      id: 'remove-mappings',
+      defaultMessage: 'Zendesk custom field mappings will be deleted.',
+    },
     preview: { id: 'preview', defaultMessage: 'Preview' },
     screenValidate: { id: 'validate', defaultMessage: 'Validate eligibility' },
     cancel: { id: 'cancel', defaultMessage: 'Cancel' },
@@ -142,7 +151,10 @@ const renderSubmissionUrls = (
     .fn<IControlContext['formUpdate']>()
     .mockResolvedValue({})
   const Settings = () => {
-    const [isSwitchingToZendesk, setIsSwitchingToZendesk] = useState(false)
+    const [
+      isSwitchingSubmissionService,
+      setIsSwitchingSubmissionService,
+    ] = useState(false)
     const [showPremises, setShowPremises] = useState(false)
     return (
       <IntlProvider locale="en">
@@ -179,9 +191,10 @@ const renderSubmissionUrls = (
                 controlDispatch,
                 formUpdate,
                 submissionUrls: options.submissionUrls ?? ['external'],
+                setSubmissionUrls: jest.fn(),
                 submissionUrlInput: options.submissionUrlInput ?? '',
-                isSwitchingToZendesk,
-                setIsSwitchingToZendesk,
+                isSwitchingSubmissionService,
+                setIsSwitchingSubmissionService,
               }}
             >
               {options.withPremises && (
@@ -213,8 +226,61 @@ it('does not offer a form-wide Validate checkbox for an external service', () =>
   expect(screen.queryByRole('checkbox')).toBeNull()
 })
 
+it('shows eligibility and Zendesk settings before a service is selected', () => {
+  renderSubmissionUrls(
+    { submissionServiceUrl: '', validateEligibility: true },
+    { withPremises: true },
+  )
+  expect(screen.getByRole('checkbox', { name: 'Private Zendesk' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Premises tab' }))
+  expect(
+    screen.getByRole('checkbox', { name: 'Validate eligibility' }),
+  ).toHaveProperty('checked', true)
+})
+
+it.each([
+  { submissionServiceUrl: '', url: 'external' },
+  { submissionServiceUrl: null, url: 'custom' },
+  { submissionServiceUrl: 'zendesk', url: 'external' },
+])(
+  'confirms removal of Zendesk mappings for %j',
+  async ({ submissionServiceUrl, url }) => {
+    const { controlDispatch, formUpdate } = renderSubmissionUrls(
+      {
+        submissionServiceUrl,
+        fields: [{ ...field, fieldSettings: { zendeskCustomFieldId: '123' } }],
+      },
+      { submissionUrlInput: 'custom' },
+    )
+    const choice = screen.getByRole('radio', { name: url })
+    fireEvent.click(choice)
+    expect(
+      screen.getByText('Zendesk custom field mappings will be deleted.'),
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(formUpdate).not.toHaveBeenCalled()
+    expect(controlDispatch).not.toHaveBeenCalled()
+    fireEvent.click(choice)
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    await waitFor(() =>
+      expect(controlDispatch).toHaveBeenCalledWith({
+        type: 'CHANGE_SUBMISSION_URL',
+        payload: { value: url },
+      }),
+    )
+    expect(formUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ submissionServiceUrl: url }),
+    )
+  },
+)
+
 describe('switching to Zendesk', () => {
   it.each<Partial<FormSystemForm>>([
+    { submissionServiceUrl: '', validateEligibility: true },
+    {
+      submissionServiceUrl: null,
+      fields: [{ ...field, fieldSettings: { shouldPopulate: true } }],
+    },
     { fields: [{ ...field, fieldSettings: { shouldPopulate: true } }] },
     {
       fields: [
@@ -256,7 +322,7 @@ describe('switching to Zendesk', () => {
     expect(mockMutation).not.toHaveBeenCalled()
     expect(screen.getByRole('radio', { name: 'external' })).toHaveProperty(
       'checked',
-      true,
+      form.submissionServiceUrl === undefined,
     )
   })
 
@@ -393,10 +459,12 @@ describe('switching to Zendesk', () => {
     expect(formUpdate).toHaveBeenCalledTimes(1)
 
     fireEvent.click(remountedUrl)
-    expect(controlDispatch).toHaveBeenLastCalledWith({
-      type: 'CHANGE_SUBMISSION_URL',
-      payload: { value: 'other-service' },
-    })
+    await waitFor(() =>
+      expect(controlDispatch).toHaveBeenLastCalledWith({
+        type: 'CHANGE_SUBMISSION_URL',
+        payload: { value: 'other-service' },
+      }),
+    )
     expect(formUpdate).toHaveBeenCalledTimes(2)
   })
 

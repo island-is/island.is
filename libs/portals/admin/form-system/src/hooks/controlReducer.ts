@@ -25,6 +25,7 @@ import {
 import { FILE_TYPE_MAP } from '../lib/utils/fileTypes'
 import { ActiveItem } from '../lib/utils/interfaces'
 import { removeTypename } from '../lib/utils/removeTypename'
+import { hasZendeskMappings } from '../lib/utils/submissionService'
 
 // TODO
 // This is a very long reducer that is handling many responsibilities making it difficult to read and maintain. You can simplify it by splitting it into smaller more focused reducers.
@@ -1147,6 +1148,8 @@ export const controlReducer = (
       const nextUrl = action.payload.value
       const switchingToZendesk =
         nextUrl === 'zendesk' && form.submissionServiceUrl !== 'zendesk'
+      const clearZendeskMappings =
+        nextUrl.trim() && nextUrl !== 'zendesk' && hasZendeskMappings(form)
 
       // Only force these flags when switching to Zendesk
       const nextFields =
@@ -1184,6 +1187,18 @@ export const controlReducer = (
                 },
               }
             })
+          : clearZendeskMappings
+          ? fields?.map((field) =>
+              field?.fieldSettings
+                ? {
+                    ...field,
+                    fieldSettings: omit(field.fieldSettings, [
+                      'zendeskIsCustomField',
+                      'zendeskCustomFieldId',
+                    ]),
+                  }
+                : field,
+            )
           : fields
       const nextScreens = switchingToZendesk
         ? screens?.map((screen) =>

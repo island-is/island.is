@@ -26,6 +26,10 @@ import { useContext, useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
 import omit from 'lodash/omit'
 import { ControlContext } from '../../../../context/ControlContext'
+import {
+  hasZendeskMappings,
+  showZendeskSettings,
+} from '../../../../lib/utils/submissionService'
 
 type ZendeskInstanceConfig = {
   serviceSystemInstance: string
@@ -51,15 +55,18 @@ export const SubmissionUrls = () => {
     setSubmissionUrls,
     submissionUrlInput,
     setSubmissionUrlInput,
-    isSwitchingToZendesk,
-    setIsSwitchingToZendesk,
+    isSwitchingSubmissionService,
+    setIsSwitchingSubmissionService,
   } = useContext(ControlContext)
   const { form, isReadOnly } = control
   const [updateField] = useMutation(UPDATE_FIELD)
   const [showInput, setShowInput] = useState(false)
-  const [showSwitchToZendeskModal, setShowSwitchToZendeskModal] =
-    useState(false)
-  const submissionServiceDisabled = isReadOnly || isSwitchingToZendesk
+  const [pendingUrl, setPendingUrl] = useState<string>()
+  const switchTitle =
+    pendingUrl === 'zendesk'
+      ? m.switchToZendeskTitle
+      : m.switchToExternalServiceTitle
+  const submissionServiceDisabled = isReadOnly || isSwitchingSubmissionService
   const [getZendeskInstance] = useLazyQuery(GET_ORGANIZATION_ZENDESK_INSTANCE, {
     fetchPolicy: 'no-cache',
   })
@@ -132,47 +139,57 @@ export const SubmissionUrls = () => {
         (field?.fieldSettings?.inputFieldIds?.length ?? 0) > 0,
     )
 
-  const switchToZendesk = async () => {
-    setIsSwitchingToZendesk(true)
+  const switchService = async (url: string) => {
+    const zendesk = url === 'zendesk'
+    const errorMessage = zendesk
+      ? m.switchToZendeskError
+      : m.switchToExternalServiceError
+    setIsSwitchingSubmissionService(true)
     try {
       let response: UpdateFormResponse
       try {
         response = await formUpdate({
           ...form,
-          submissionServiceUrl: 'zendesk',
-          validateEligibility: false,
+          submissionServiceUrl: url,
+          ...(zendesk && { validateEligibility: false }),
         })
       } catch (error) {
-        console.error('Error switching to Zendesk:', error)
-        toast.error(formatMessage(m.switchToZendeskError))
+        console.error('Error switching submission service:', error)
+        toast.error(formatMessage(errorMessage))
         return
       }
       if (response.updateSuccess === false) {
         toast.error(
-          response.errors?.[0]?.message ??
-            formatMessage(m.switchToZendeskError),
+          response.errors?.[0]?.message ?? formatMessage(errorMessage),
         )
         return
       }
       controlDispatch({
         type: 'CHANGE_SUBMISSION_URL',
-        payload: { value: 'zendesk' },
+        payload: { value: url },
       })
-      await persistZendeskApplicantRequirements()
+      if (zendesk) {
+        await persistZendeskApplicantRequirements()
+      } else if (url === submissionUrlInput.trim()) {
+        setSubmissionUrls((urls) =>
+          urls.includes(url) ? urls : [url, ...urls],
+        )
+      }
     } finally {
-      setIsSwitchingToZendesk(false)
+      setIsSwitchingSubmissionService(false)
     }
   }
 
-  const requestZendeskSwitch = async () => {
-    if (
-      form.submissionServiceUrl !== 'zendesk' &&
-      hasPopulateOrValidateConnections
-    ) {
-      setShowSwitchToZendeskModal(true)
+  const requestSwitch = (url: string) => {
+    const losesSettings =
+      url === 'zendesk'
+        ? hasPopulateOrValidateConnections
+        : hasZendeskMappings(form)
+    if (losesSettings) {
+      setPendingUrl(url)
       return
     }
-    await switchToZendesk()
+    return switchService(url)
   }
 
   const updateZendeskInstance = async () => {
@@ -332,7 +349,7 @@ export const SubmissionUrls = () => {
         </Row>
       )}
 
-      {submissionUrlInput && (
+      {submissionUrlInput.trim() && (
         <Row>
           <Column span="10/10">
             <RadioButton
@@ -341,28 +358,8 @@ export const SubmissionUrls = () => {
               name="submissionUrl"
               id="customSubmissionUrl"
               disabled={submissionServiceDisabled}
-              checked={form.submissionServiceUrl === submissionUrlInput}
-              onChange={async () => {
-                if (submissionUrlInput === 'zendesk') {
-                  await requestZendeskSwitch()
-                  return
-                }
-                controlDispatch({
-                  type: 'CHANGE_SUBMISSION_URL',
-                  payload: { value: submissionUrlInput },
-                })
-                formUpdate({
-                  ...form,
-                  submissionServiceUrl: submissionUrlInput,
-                })
-                setSubmissionUrls((prevUrls) => {
-                  const next = submissionUrlInput.trim()
-                  if (!next) return prevUrls
-                  return prevUrls.includes(next)
-                    ? prevUrls
-                    : [next, ...prevUrls]
-                })
-              }}
+              checked={form.submissionServiceUrl === submissionUrlInput.trim()}
+              onChange={() => requestSwitch(submissionUrlInput.trim())}
             />
           </Column>
         </Row>
@@ -371,7 +368,8 @@ export const SubmissionUrls = () => {
       <Stack space={2}>
         {submissionUrls?.map(
           (url) =>
-            url !== submissionUrlInput && (
+            url?.trim() &&
+            url !== submissionUrlInput.trim() && (
               <Row key={url}>
                 <Column span="10/10">
                   <RadioButton
@@ -381,17 +379,7 @@ export const SubmissionUrls = () => {
                     id={`submission-url-${sanitizeId(url ?? '')}`}
                     disabled={submissionServiceDisabled}
                     checked={form.submissionServiceUrl === url}
-                    onChange={async () => {
-                      if (url === 'zendesk') {
-                        await requestZendeskSwitch()
-                        return
-                      }
-                      controlDispatch({
-                        type: 'CHANGE_SUBMISSION_URL',
-                        payload: { value: url ?? '' },
-                      })
-                      formUpdate({ ...form, submissionServiceUrl: url ?? '' })
-                    }}
+                    onChange={() => requestSwitch(url.trim())}
                   />
                 </Column>
               </Row>
@@ -408,13 +396,15 @@ export const SubmissionUrls = () => {
               id="zendesk"
               checked={form.submissionServiceUrl === 'zendesk'}
               disabled={submissionServiceDisabled}
-              onChange={requestZendeskSwitch}
+              onChange={() => requestSwitch('zendesk')}
             />
             <ModalBase
               baseId="switch-to-zendesk-confirm"
-              isVisible={showSwitchToZendeskModal}
-              onVisibilityChange={setShowSwitchToZendeskModal}
-              modalLabel={formatMessage(m.switchToZendeskTitle)}
+              isVisible={!!pendingUrl}
+              onVisibilityChange={(visible) => {
+                if (!visible) setPendingUrl(undefined)
+              }}
+              modalLabel={formatMessage(switchTitle)}
               removeOnClose
             >
               {({ closeModal }: { closeModal: () => void }) => (
@@ -429,10 +419,14 @@ export const SubmissionUrls = () => {
                   }}
                 >
                   <Text variant="h3" marginBottom={2}>
-                    {formatMessage(m.switchToZendeskTitle)}
+                    {formatMessage(switchTitle)}
                   </Text>
                   <Text marginBottom={4}>
-                    {formatMessage(m.switchToZendeskMessage)}
+                    {formatMessage(
+                      pendingUrl === 'zendesk'
+                        ? m.switchToZendeskMessage
+                        : m.switchToExternalServiceMessage,
+                    )}
                   </Text>
                   <Box
                     display="flex"
@@ -446,7 +440,7 @@ export const SubmissionUrls = () => {
                       disabled={submissionServiceDisabled}
                       onClick={async () => {
                         closeModal()
-                        await switchToZendesk()
+                        if (pendingUrl) await switchService(pendingUrl)
                       }}
                     >
                       {formatMessage(m.confirm)}
@@ -478,7 +472,7 @@ export const SubmissionUrls = () => {
             </Column>
           )} */}
         </Row>
-        {form.submissionServiceUrl === 'zendesk' && (
+        {showZendeskSettings(form.submissionServiceUrl) && (
           <>
             <Row>
               <Column span="8/10">

@@ -771,11 +771,11 @@ it('keeps screen validation examples when validation is unchecked', () => {
 })
 
 it.each([null, '', '   '])(
-  'hides screen and field service settings for submission URL %p',
+  'shows both service types for submission URL %p',
   (url) => {
     const { selectItem } = renderMainContent(false, url, true)
-    expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Identifier' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Validate' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Identifier' })).toBeTruthy()
 
     selectItem({
       type: 'Field',
@@ -786,8 +786,9 @@ it.each([null, '', '   '])(
         fieldSettings: { shouldPopulate: true },
       },
     })
-    expect(screen.queryByRole('button', { name: 'Populate' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Identifier' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Populate' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Identifier' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Zendesk' })).toBeTruthy()
   },
 )
 

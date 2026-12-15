@@ -1,4 +1,7 @@
-import { hasSubmissionService } from '../../hasSubmissionService'
+import {
+  canShowServiceSettings,
+  showZendeskSettings,
+} from '../../../../lib/utils/submissionService'
 import { FormSystemField } from '@island.is/api/schema'
 import { FieldTypesEnum, ListTypesEnum } from '@island.is/form-system/enums'
 import { m } from '@island.is/form-system/ui'
@@ -80,8 +83,10 @@ export const FieldContent = ({
     fieldType === FieldTypesEnum.DROPDOWN_LIST &&
     (pendingPredeterminedListId === currentItem.id ||
       Boolean(listType && listType !== ListTypesEnum.CUSTOM))
-  const hasZendeskSettings = control.form.submissionServiceUrl === 'zendesk'
-  const showServiceSettings = hasSubmissionService(
+  const hasZendeskSettings = showZendeskSettings(
+    control.form.submissionServiceUrl,
+  )
+  const showServiceSettings = canShowServiceSettings(
     control.form.submissionServiceUrl,
   )
   const screen = control.form.screens?.find(
