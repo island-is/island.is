@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react'
-import { ApolloError, useMutation } from '@apollo/client'
+import { ApolloError, useApolloClient, useMutation } from '@apollo/client'
 import {
   coreErrorMessages,
   coreMessages,
@@ -35,6 +35,7 @@ import {
   ToastContainer,
 } from '@island.is/island-ui/core'
 import {
+  APPLICATION_APPLICATION,
   SUBMIT_APPLICATION,
   UPDATE_APPLICATION,
 } from '@island.is/application/graphql'
@@ -60,6 +61,9 @@ import RefetchContext from '../context/RefetchContext'
 import { Locale } from '@island.is/shared/types'
 import { useUserInfo } from '@island.is/react-spa/bff'
 import { uuid } from 'uuidv4'
+
+const WAIT_FOR_OTHER_RUN_MS = 5000
+const MAX_WAIT_FOR_OTHER_RUN_MS = 2 * 60 * 1000
 
 type ScreenProps = {
   activeScreenIndex: number
@@ -175,20 +179,67 @@ const Screen: FC<React.PropsWithChildren<ScreenProps>> = ({
         return handleServerError(e, formatMessage)
       },
     })
+  const client = useApolloClient()
+  const otherRunError = useRef<ApolloError | null>(null)
+
+  const showSubmitError = (e: ApolloError) => {
+    if (submitField?.formatLongErrorMessage) {
+      setServerErrorMessage(
+        getServerErrorMessage(e, submitField?.formatLongErrorMessage),
+      )
+    } else {
+      handleServerError(e, formatMessage)
+    }
+  }
+
   const [submitApplication, { loading: loadingSubmit }] = useMutation(
     SUBMIT_APPLICATION,
     {
       onError: (e) => {
-        if (submitField?.formatLongErrorMessage) {
-          setServerErrorMessage(
-            getServerErrorMessage(e, submitField?.formatLongErrorMessage),
-          )
-        } else {
-          handleServerError(e, formatMessage)
+        if (findProblemInApolloError(e, [ProblemType.TRANSITION_IN_PROGRESS])) {
+          otherRunError.current = e
+          return
         }
+        showSubmitError(e)
       },
     },
   )
+
+  const fetchApplicationState = async () => {
+    try {
+      const { data } = await client.query({
+        query: APPLICATION_APPLICATION,
+        variables: { input: { id: applicationId }, locale },
+        fetchPolicy: 'network-only',
+      })
+      return data?.applicationApplication?.state as string | undefined
+    } catch {
+      return undefined
+    }
+  }
+
+  const submitAndWaitForOtherRun = async (
+    variables: Parameters<typeof submitApplication>[0],
+  ) => {
+    const response = await submitApplication(variables)
+    const error = otherRunError.current
+    if (!error) return response
+    otherRunError.current = null
+
+    const giveUpAt = Date.now() + MAX_WAIT_FOR_OTHER_RUN_MS
+    while (Date.now() < giveUpAt) {
+      await new Promise((resolve) => setTimeout(resolve, WAIT_FOR_OTHER_RUN_MS))
+      const state = await fetchApplicationState()
+      if (state !== undefined && state !== application.state) {
+        refetch()
+        return response
+      }
+    }
+
+    refetch()
+    showSubmitError(error)
+    return response
+  }
   const {
     handleSubmit,
     formState: { errors: formErrors },
@@ -323,7 +374,7 @@ const Screen: FC<React.PropsWithChildren<ScreenProps>> = ({
     if (submitField !== undefined) {
       const finalAnswers = { ...formValue, ...data }
 
-      response = await submitApplication({
+      response = await submitAndWaitForOtherRun({
         variables: {
           input: {
             id: applicationId,
