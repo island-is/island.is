@@ -29,9 +29,10 @@ export default function NotificationSenderCategoriesScreen() {
   const navigation = useNavigation()
   // This page is pushed inside the sheet's own stack, so the close item has
   // to dismiss the parent (the sheet), not just pop back to the list.
-  const closeSheet = useCallback(() => navigation.getParent()?.goBack(), [
-    navigation,
-  ])
+  const closeSheet = useCallback(
+    () => navigation.getParent()?.goBack(),
+    [navigation],
+  )
 
   const isEnabled = useNotificationCategoriesEnabled()
   // Already in the cache from the list page, so this doesn't refetch.
