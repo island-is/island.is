@@ -488,7 +488,7 @@ export class NotificationsService {
 
   async findCategories(nationalId: string): Promise<NotificationCategoriesDto> {
     const templateRows = await this.userNotificationSenderModel.findAll({
-      attributes: ['senderId', 'templateId', 'category'],
+      attributes: ['senderId', 'templateId', 'category', 'priorityType'],
       where: { recipient: nationalId },
       order: [
         ['senderId', 'ASC'],
@@ -568,10 +568,16 @@ export class NotificationsService {
         } => !!triple.recipient && !!triple.senderId && !!triple.templateId,
       )
 
-    const templateRows =
+    const allTemplateRows =
       received.length > 0
         ? await this.userNotificationSenderModel.findAll({
-            attributes: ['recipient', 'senderId', 'templateId', 'category'],
+            attributes: [
+              'recipient',
+              'senderId',
+              'templateId',
+              'category',
+              'priorityType',
+            ],
             where: { [Op.or]: received },
             order: [
               ['senderId', 'ASC'],
@@ -579,6 +585,7 @@ export class NotificationsService {
             ],
           })
         : []
+    const templateRows = this.withoutActionableOnlyCategories(allTemplateRows)
 
     const labels = await this.findCategoryLabels(templateRows)
     return {
@@ -593,10 +600,69 @@ export class NotificationsService {
   }
 
   private async buildCategories(
-    templateRows: UserNotificationSender[],
+    allTemplateRows: UserNotificationSender[],
   ): Promise<NotificationCategoriesDto> {
+    const templateRows = this.withoutActionableOnlyCategories(allTemplateRows)
     const labels = await this.findCategoryLabels(templateRows)
     return { categories: this.toCategories(templateRows, labels) }
+  }
+
+  /**
+   * Actionable notifications are never blocked by category, so categories
+   * whose templates are all actionable are not offered for blocking. A
+   * category should only be used by templates of one priority type, but that
+   * is not enforced in the CMS, so a mixed category is kept (it still
+   * filters its non-actionable templates) and logged for monitoring.
+   * Rows without a priority type predate it being stored and are treated as
+   * non-actionable.
+   */
+  private withoutActionableOnlyCategories(
+    templateRows: UserNotificationSender[],
+  ): UserNotificationSender[] {
+    const groupKey = (row: UserNotificationSender) =>
+      `${row.recipient}-${row.senderId}-${row.category}`
+
+    const groups = new Map<string, UserNotificationSender[]>()
+    for (const row of templateRows) {
+      const key = groupKey(row)
+      groups.set(key, [...(groups.get(key) ?? []), row])
+    }
+
+    const keptKeys = new Set<string>()
+    const loggedMixed = new Set<string>()
+    for (const [key, rows] of groups) {
+      const actionable = rows.filter(
+        ({ priorityType }) => priorityType === 'Actionable',
+      )
+      if (actionable.length < rows.length) {
+        keptKeys.add(key)
+      }
+
+      const { senderId, category } = rows[0]
+      const mixedKey = `${senderId}-${category}`
+      if (
+        actionable.length > 0 &&
+        actionable.length < rows.length &&
+        !loggedMixed.has(mixedKey)
+      ) {
+        loggedMixed.add(mixedKey)
+        this.logger.warn(
+          'Notification category is used by both actionable and non-actionable templates',
+          {
+            senderId,
+            category: category ?? DEFAULT_CATEGORY,
+            actionableTemplateIds: actionable.map(
+              ({ templateId }) => templateId,
+            ),
+            nonActionableTemplateIds: rows
+              .filter(({ priorityType }) => priorityType !== 'Actionable')
+              .map(({ templateId }) => templateId),
+          },
+        )
+      }
+    }
+
+    return templateRows.filter((row) => keptKeys.has(groupKey(row)))
   }
 
   /**
