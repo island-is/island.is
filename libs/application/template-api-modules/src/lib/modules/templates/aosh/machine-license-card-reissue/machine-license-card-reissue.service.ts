@@ -34,10 +34,7 @@ export class MachineLicenseCardReissueTemplateService extends BaseTemplateApiSer
         application.id,
       )
     } catch (error) {
-      this.logger.error(
-        '[machine-license-card-reissue]: Error fetching work machine license from VER',
-        error,
-      )
+      this.logger.error('Error fetching work machine license from VER', error)
       throw new TemplateApiError(
         {
           title: coreErrorMessages.defaultTemplateApiError,
@@ -70,10 +67,7 @@ export class MachineLicenseCardReissueTemplateService extends BaseTemplateApiSer
         getOrderApplicationDto(application),
       )
     } catch (error) {
-      this.logger.error(
-        '[machine-license-card-reissue]: Error submitting card order',
-        error,
-      )
+      this.logger.error('Error submitting card order', error)
       if (error instanceof FetchError && error.status === 400) {
         throw new TemplateApiError(
           {
