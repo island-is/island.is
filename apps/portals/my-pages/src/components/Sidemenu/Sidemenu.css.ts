@@ -235,5 +235,10 @@ export const itemContainer = style({
 
 export const itemText = style({
   fontSize: 14,
+  lineHeight: 1.25,
   textAlign: 'center',
+  display: '-webkit-box',
+  WebkitLineClamp: 2,
+  WebkitBoxOrient: 'vertical',
+  overflow: 'hidden',
 })
