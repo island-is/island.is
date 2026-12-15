@@ -514,7 +514,9 @@ export const SubmissionUrls = () => {
                       id={zendeskBrandInputId}
                       checked={selectedZendeskBrandId === brandId}
                       disabled={
-                        isReadOnly || !brandId || isUnsupportedZendeskInstance
+                        submissionServiceDisabled ||
+                        !brandId ||
+                        isUnsupportedZendeskInstance
                       }
                       onChange={() => {
                         controlDispatch({
@@ -566,7 +568,7 @@ export const SubmissionUrls = () => {
                 <Checkbox
                   label={formatMessage(m.zendeskPrivate)}
                   checked={!!form.zendeskInternal}
-                  disabled={isReadOnly}
+                  disabled={submissionServiceDisabled}
                   onChange={(e) => {
                     controlDispatch({
                       type: 'CHANGE_ZENDESK_INTERNAL',

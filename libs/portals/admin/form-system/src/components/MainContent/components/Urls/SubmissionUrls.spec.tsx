@@ -274,6 +274,29 @@ it.each([
   },
 )
 
+it('blocks Zendesk edits while switching to an external service', async () => {
+  const { formUpdate, controlDispatch } = renderSubmissionUrls({
+    submissionServiceUrl: 'zendesk',
+    organizationZendeskInstance: { zendeskBrandId: '123;456' },
+  })
+  const brand = screen.getByRole('radio', { name: 'Brand Id: 456' })
+  const internal = screen.getByRole('checkbox', { name: 'Private Zendesk' })
+  expect(brand).toHaveProperty('disabled', false)
+  expect(internal).toHaveProperty('disabled', false)
+
+  fireEvent.click(screen.getByRole('radio', { name: 'external' }))
+  expect(brand).toHaveProperty('disabled', true)
+  expect(internal).toHaveProperty('disabled', true)
+
+  await waitFor(() =>
+    expect(controlDispatch).toHaveBeenCalledWith({
+      type: 'CHANGE_SUBMISSION_URL',
+      payload: { value: 'external' },
+    }),
+  )
+  expect(formUpdate).toHaveBeenCalledTimes(1)
+})
+
 describe('switching to Zendesk', () => {
   it.each<Partial<FormSystemForm>>([
     { submissionServiceUrl: '', validateEligibility: true },
