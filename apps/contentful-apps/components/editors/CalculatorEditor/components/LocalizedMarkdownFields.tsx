@@ -12,7 +12,6 @@ import type { CalculatorTokenOption } from '../tokens'
 import { unknownTokens } from '../tokens'
 import { isBlankMarkdown } from '../utils'
 import { InsertValueMenu } from './InsertValueMenu'
-import { TokenPreview } from './TokenPreview'
 
 const LOCALES: { id: 'is' | 'en'; suffix: string }[] = [
   { id: 'is', suffix: 'Icelandic' },
@@ -79,20 +78,13 @@ export const LocalizedMarkdownFields = ({
                 setLocale(locale.id, serialized)
               }}
             >
-              {tokenOptions && tokenOptions.length > 0 && (
+              {tokenOptions?.some((o) => o.placed) && (
                 <InsertValueMenu
                   options={tokenOptions}
                   targetLabel={localeLabel}
                 />
               )}
             </MarkdownEditor>
-            {tokenOptions && markdown && (
-              <TokenPreview
-                markdown={markdown}
-                options={tokenOptions}
-                label={`Preview (${locale.suffix})`}
-              />
-            )}
             <div aria-live="polite" id={messageId}>
               {tokens.map((token) => (
                 <FormControl.ValidationMessage key={token}>

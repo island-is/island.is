@@ -45,7 +45,9 @@ export const InsertValueMenu = ({
         </Menu.Trigger>
         <Menu.List>
           {GROUPS.map((group) => {
-            const items = options.filter((o) => o.source === group.source)
+            const items = options.filter(
+              (o) => o.source === group.source && o.placed,
+            )
             if (items.length === 0) return null
             return [
               <Menu.SectionTitle key={group.source}>

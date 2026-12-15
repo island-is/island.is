@@ -17,6 +17,7 @@ export interface CalculatorTokenOption {
   source: CalculatorTokenSource
   key: string
   label: string
+  placed: boolean
 }
 
 export const inputTokenOptions = (
@@ -30,15 +31,19 @@ export const inputTokenOptions = (
       source: 'input',
       key: field.key,
       label: field.label?.is?.trim() || field.key,
+      placed: true,
     }))
 
 export const outputTokenOptions = (
   sections: CalculatorOutputSection[],
   contract: OutputFieldContract,
 ): CalculatorTokenOption[] => {
+  const outputFields = sections.flatMap((section) =>
+    section.fields.filter(isOutputValueField),
+  )
+  const placedKeys = new Set(outputFields.map((field) => field.key))
   const placedLabels = new Map(
-    sections
-      .flatMap((section) => section.fields.filter(isOutputValueField))
+    outputFields
       .filter((field) => field.key && field.label?.is?.trim())
       .map((field) => [field.key, field.label?.is?.trim() ?? field.key]),
   )
@@ -52,6 +57,7 @@ export const outputTokenOptions = (
       source: 'output',
       key: field.key,
       label: placedLabels.get(field.key) ?? field.key,
+      placed: placedKeys.has(field.key),
     }))
 }
 
