@@ -56,8 +56,8 @@ import {
   OrganizationSubpage,
   ProjectPage,
   ProjectSubpage,
-  QueryGetNamespaceArgs,
   Query,
+  QueryGetNamespaceArgs,
   QueryGetProjectPageArgs,
   QuerySearchResultsArgs,
   SearchableContentTypes,
@@ -79,10 +79,10 @@ import { hasProcessEntries } from '@island.is/web/utils/article'
 import { Screen } from '../../types'
 import {
   GET_NAMESPACE_QUERY,
+  GET_PROJECT_PAGE_TITLE_QUERY,
   GET_SEARCH_COUNT_QUERY,
   GET_SEARCH_RESULTS_QUERY_DETAILED,
   GET_SEARCH_RESULTS_TOTAL,
-  GET_PROJECT_PAGE_TITLE_QUERY,
   GET_SINGLE_ENTRY_TITLE_BY_ID_QUERY,
 } from '../queries'
 import { CategoriesProps, FilterLabels, FilterMenu } from './FilterMenu'
