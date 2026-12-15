@@ -5,6 +5,7 @@ import { useLocale } from '@island.is/localization'
 import { theme } from '@island.is/island-ui/theme'
 import { useWindowSize } from 'react-use'
 import { m } from '@island.is/portals/my-pages/core'
+import { Features, useFeatureFlag } from '@island.is/react/feature-flags'
 import NotificationMenu from './NotificationMenu'
 import { MenuTypes } from '../Header/Header'
 import * as styles from './Notifications.css'
@@ -27,6 +28,10 @@ const NotificationButton = ({
   onButtonClick,
 }: Props) => {
   const { formatMessage, lang } = useLocale()
+  const { value: isNewNotificationLineEnabled } = useFeatureFlag(
+    Features.isServicePortalNewNotificationLineEnabled,
+    false,
+  )
   const [hasMarkedLocally, setHasMarkedLocally] = useState(false)
   const [markAllAsSeen] = useMarkAllNotificationsAsSeenMutation()
   const { width } = useWindowSize()
@@ -92,6 +97,7 @@ const NotificationButton = ({
         sideMenuOpen={showMenu}
         rightPosition={ref.current?.getBoundingClientRect().right}
         data={data}
+        isNewNotificationLineEnabled={isNewNotificationLineEnabled}
       />
     </Box>
   )

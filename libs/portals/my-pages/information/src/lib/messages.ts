@@ -564,6 +564,50 @@ export const mNotifications = defineMessages({
   },
 })
 
+export const mNotificationLine = defineMessages({
+  markAsRead: {
+    id: 'sp.notification-line:mark-as-read',
+    defaultMessage: 'Merkja tilkynningu sem lesna',
+  },
+  markAsReadError: {
+    id: 'sp.notification-line:mark-as-read-error',
+    defaultMessage: 'Ekki tókst að merkja tilkynninguna sem lesna',
+  },
+  priorityInformative: {
+    id: 'sp.notification-line:priority-informative',
+    defaultMessage: 'Upplýsingar',
+  },
+  priorityImportant: {
+    id: 'sp.notification-line:priority-important',
+    defaultMessage: 'Mikilvægt',
+  },
+  priorityActionable: {
+    id: 'sp.notification-line:priority-actionable',
+    defaultMessage: 'Krefst aðgerðar',
+  },
+  today: {
+    id: 'sp.notification-line:today',
+    defaultMessage: 'Í dag',
+  },
+  yesterday: {
+    id: 'sp.notification-line:yesterday',
+    defaultMessage: 'Í gær',
+  },
+  deadlineRemaining: {
+    id: 'sp.notification-line:deadline-remaining',
+    defaultMessage:
+      'Frestur: {days, plural, one {# dagur} other {# dagar}} · til {date}',
+  },
+  deadlineExpired: {
+    id: 'sp.notification-line:deadline-expired',
+    defaultMessage: 'Frestur rann út {date}',
+  },
+  deadlineToday: {
+    id: 'sp.notification-line:deadline-today',
+    defaultMessage: 'Frestur rennur út í dag',
+  },
+})
+
 export const emailsMsg = defineMessages({
   registerEmail: {
     id: 'sp.settings:register-email',

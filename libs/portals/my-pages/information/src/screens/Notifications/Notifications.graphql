@@ -11,6 +11,7 @@ fragment NotificationMetadataFields on NotificationMetadata {
 
 fragment NotificationSenderFields on NotificationSender {
   id
+  title
   logoUrl
 }
 

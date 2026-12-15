@@ -1,8 +1,15 @@
-import { Box, Icon, SkeletonLoader, Text } from '@island.is/island-ui/core'
+import {
+  Box,
+  Icon,
+  SkeletonLoader,
+  Stack,
+  Text,
+} from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import { AvatarImage, LinkResolver, m } from '@island.is/portals/my-pages/core'
 import { RequestDelegationButton } from '@island.is/portals/core'
 import { useUserInfo } from '@island.is/react-spa/bff'
+import { Features, useFeatureFlag } from '@island.is/react/feature-flags'
 import { Problem } from '@island.is/react-spa/shared'
 import {
   hasNotificationScopes,
@@ -16,6 +23,7 @@ import { InformationPaths } from '../../lib/paths'
 import { mInformationNotifications } from '../../lib/messages'
 import { COAT_OF_ARMS, resolveLink } from '../../utils/notificationLinkResolver'
 import * as styles from './NotificationsBox.css'
+import { NotificationLine } from '../NotificationLine/NotificationLine'
 
 interface Props {
   limit: number
@@ -64,6 +72,10 @@ export const NotificationsBox = ({
 }: Props) => {
   useNamespaces('sp.information-notifications')
   const { formatMessage, lang } = useLocale()
+  const { value: isNewNotificationLineEnabled } = useFeatureFlag(
+    Features.isServicePortalNewNotificationLineEnabled,
+    false,
+  )
   const userInfo = useUserInfo()
   const hasDelegationAccess = hasNotificationScopes(userInfo?.scopes)
 
@@ -185,6 +197,24 @@ export const NotificationsBox = ({
       {!loading &&
         hasDelegationAccess &&
         !error &&
+        isNewNotificationLineEnabled && (
+          <Stack space={1}>
+            {notifications.map((item) => (
+              <NotificationLine
+                key={item.notificationId}
+                id={item.id}
+                data={item}
+                compact
+                fallbackHref={InformationPaths.Notifications}
+              />
+            ))}
+          </Stack>
+        )}
+
+      {!loading &&
+        hasDelegationAccess &&
+        !error &&
+        !isNewNotificationLineEnabled &&
         notifications.map((item) => {
           const href =
             resolveLink(item.message.link) || InformationPaths.Notifications
