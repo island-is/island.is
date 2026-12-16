@@ -9,6 +9,9 @@ export enum ApplicationStates {
   MUNCIPALITYNOTREGISTERED = 'muncipalityNotRegistered',
   // Veita only: the municipality has asked the applicant for more documents.
   ADDITIONALDOCUMENTS = 'additionalDocuments',
+  // Veita only: terminal states for the municipality's decision.
+  APPROVED = 'approved',
+  REJECTED = 'rejected',
 }
 
 export enum Roles {
@@ -93,6 +96,10 @@ export enum Routes {
   ADDITIONALDOCUMENTSREQUESTMESSAGE = 'additionalDocumentsRequestMessage',
   ADDITIONALDOCUMENTSFILES = 'additionalDocuments.files',
   ADDITIONALDOCUMENTSCOMMENT = 'additionalDocuments.comment',
+  RVKAPPROVED = 'rvkApproved',
+  RVKREJECTED = 'rvkRejected',
+  RVKSPOUSEAPPROVED = 'rvkSpouseApproved',
+  RVKSPOUSEREJECTED = 'rvkSpouseRejected',
 }
 
 export enum ApiActions {

@@ -48,6 +48,17 @@ Keep the selected backend and Veita tenant available for existing applications.
 - The missing files `EDIT` in `submitted` is closed for the Veita route; this
   state replaces it.
 
+### Approved and rejected (Veita only)
+
+- Veita sends `APPROVE` or `REJECT` to `PUT /applications/:id/submit` with
+  its machine client. Both are only possible from `submitted` on the Veita
+  route, and `approved` and `rejected` are terminal.
+- Veita sends no answers with the decision, so the screens are static: a
+  result alert and, for a rejection, the old flow's rules link and appeal
+  text, plus the municipality's links. The spouse gets a short text. Built
+  with core fields only.
+- Both states keep `ONE_MONTH` pruning from state entry, like `submitted`.
+
 ### Existing application (Veita only)
 
 - The current application provider asks Veita

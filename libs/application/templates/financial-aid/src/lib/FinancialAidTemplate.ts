@@ -61,6 +61,8 @@ type Events =
   | { type: DefaultEvents.SUBMIT }
   | { type: DefaultEvents.EDIT }
   | { type: FinancialAidEvents.ADDITIONALDOCUMENTSREQUIRED }
+  | { type: DefaultEvents.APPROVE }
+  | { type: DefaultEvents.REJECT }
 
 const oneMonthLifeCycle = {
   shouldBeListed: true,
@@ -346,6 +348,16 @@ const FinancialAidTemplate: ApplicationTemplate<
                   name: 'Request additional documents',
                   type: 'primary',
                 },
+                {
+                  event: DefaultEvents.APPROVE,
+                  name: 'Approve',
+                  type: 'primary',
+                },
+                {
+                  event: DefaultEvents.REJECT,
+                  name: 'Reject',
+                  type: 'reject',
+                },
               ],
               // Veita may only write its own request, and does not need to read
               // the applicant's answers back.
@@ -361,6 +373,15 @@ const FinancialAidTemplate: ApplicationTemplate<
             target: ApplicationStates.ADDITIONALDOCUMENTS,
             cond: isVeitaRoute,
             actions: 'startAdditionalDocumentsRound',
+          },
+          // Veita's decision. Only reachable from SUBMITTED, and final.
+          [DefaultEvents.APPROVE]: {
+            target: ApplicationStates.APPROVED,
+            cond: isVeitaRoute,
+          },
+          [DefaultEvents.REJECT]: {
+            target: ApplicationStates.REJECTED,
+            cond: isVeitaRoute,
           },
         },
       },
@@ -411,6 +432,73 @@ const FinancialAidTemplate: ApplicationTemplate<
           SUBMIT: { target: ApplicationStates.SUBMITTED },
         },
       },
+      // Veita only. Terminal: no events leave these states.
+      [ApplicationStates.APPROVED]: {
+        meta: {
+          name: application.name.defaultMessage,
+          status: 'approved',
+          // TODO: Confirm pruning with Veita. Same as SUBMITTED for now.
+          lifecycle: oneMonthLifeCycle,
+          actionCard: {
+            description: stateDescriptions.approved,
+            tag: {
+              label: stateTags.approved,
+              variant: 'mint',
+            },
+          },
+          roles: [
+            {
+              id: Roles.APPLICANT,
+              formLoader: () =>
+                import('../forms/Decision').then((module) =>
+                  Promise.resolve(module.ApplicantApproved),
+                ),
+              read: 'all',
+            },
+            {
+              id: Roles.SPOUSE,
+              formLoader: () =>
+                import('../forms/Decision').then((module) =>
+                  Promise.resolve(module.SpouseApproved),
+                ),
+              read: 'all',
+            },
+          ],
+        },
+      },
+      [ApplicationStates.REJECTED]: {
+        meta: {
+          name: application.name.defaultMessage,
+          status: 'rejected',
+          // TODO: Confirm pruning with Veita. Same as SUBMITTED for now.
+          lifecycle: oneMonthLifeCycle,
+          actionCard: {
+            description: stateDescriptions.rejected,
+            tag: {
+              label: stateTags.rejected,
+              variant: 'red',
+            },
+          },
+          roles: [
+            {
+              id: Roles.APPLICANT,
+              formLoader: () =>
+                import('../forms/Decision').then((module) =>
+                  Promise.resolve(module.ApplicantRejected),
+                ),
+              read: 'all',
+            },
+            {
+              id: Roles.SPOUSE,
+              formLoader: () =>
+                import('../forms/Decision').then((module) =>
+                  Promise.resolve(module.SpouseRejected),
+                ),
+              read: 'all',
+            },
+          ],
+        },
+      },
       [ApplicationStates.MUNCIPALITYNOTREGISTERED]: {
         meta: {
           name: application.name.defaultMessage,
@@ -447,8 +535,10 @@ const FinancialAidTemplate: ApplicationTemplate<
         },
       })),
       assignToSpouse: assign((context) => {
-        const { externalData, answers } =
-          context.application as unknown as FAApplication
+        const {
+          externalData,
+          answers,
+        } = (context.application as unknown) as FAApplication
         const spouse =
           externalData.nationalRegistrySpouse.data?.nationalId ||
           answers.relationshipStatus.spouseNationalId

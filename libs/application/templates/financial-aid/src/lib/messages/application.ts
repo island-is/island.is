@@ -151,6 +151,16 @@ export const stateDescriptions = defineMessages({
     defaultMessage: 'Sveitarfélagið óskar eftir viðbótargögnum',
     description: 'Description for the additional documents state',
   },
+  approved: {
+    id: 'fa.application:stateDescriptions.approved',
+    defaultMessage: 'Umsókn samþykkt hjá sveitarfélagi',
+    description: 'Description for the approved state',
+  },
+  rejected: {
+    id: 'fa.application:stateDescriptions.rejected',
+    defaultMessage: 'Umsókn synjað hjá sveitarfélagi',
+    description: 'Description for the rejected state',
+  },
 })
 
 export const stateTags = defineMessages({
@@ -163,6 +173,16 @@ export const stateTags = defineMessages({
     id: 'fa.application:stateTags.additionalDocuments',
     defaultMessage: 'Vantar gögn',
     description: 'Action card tag for the additional documents state',
+  },
+  approved: {
+    id: 'fa.application:stateTags.approved',
+    defaultMessage: 'Samþykkt',
+    description: 'Action card tag for the approved state',
+  },
+  rejected: {
+    id: 'fa.application:stateTags.rejected',
+    defaultMessage: 'Synjað',
+    description: 'Action card tag for the rejected state',
   },
 })
 

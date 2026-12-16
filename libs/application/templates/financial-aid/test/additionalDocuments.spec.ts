@@ -134,9 +134,10 @@ describe('additional documents (Veita)', () => {
     // A self-transition without actions never reports `changed` in xstate, so
     // the guard is tested directly.
     it('closes the missing files EDIT for Veita but keeps it for municipalities', () => {
-      const edit = FinancialAidTemplate.stateMachineConfig.states[
+      const transitions = FinancialAidTemplate.stateMachineConfig.states[
         ApplicationStates.SUBMITTED
-      ].on?.[DefaultEvents.EDIT] as {
+      ].on as Record<string, unknown>
+      const edit = transitions[DefaultEvents.EDIT] as {
         target: string
         cond: typeof isNotVeitaRoute
       }
@@ -157,13 +158,15 @@ describe('additional documents (Veita)', () => {
       ).toBe(true)
     })
 
-    it('lets Veita send only the request event and write only its own key', () => {
+    it('lets Veita send only its own events and write only its own key', () => {
       const role = FinancialAidTemplate.stateMachineConfig.states[
         ApplicationStates.SUBMITTED
       ].meta?.roles?.find((r) => r.id === Roles.ORGANIZATION_REVIEWER)
 
       expect(role?.actions?.map((a) => a.event)).toEqual([
         FinancialAidEvents.ADDITIONALDOCUMENTSREQUIRED,
+        DefaultEvents.APPROVE,
+        DefaultEvents.REJECT,
       ])
       expect(role?.write).toEqual({ answers: ['additionalDocumentsRequest'] })
     })
