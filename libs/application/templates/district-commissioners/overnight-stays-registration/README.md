@@ -166,11 +166,13 @@ registers a native `<input>`, which is meant for string values.
   when 31 December is selected and adds that night instead
   (`setNewYearsEveNight()`). There is never more than one guest a night, so a
   visit ending on 31 December is extended to 1 January; otherwise a one-night
-  visit from 31 December is added. If a stay's start day has been picked in the
-  calendar but not its end, ticking the box finishes that stay on 1 January
-  instead (`getVisitsForNewYearsEve()`; the calendar's open range is
-  controlled through `pendingStart`). Unticking undoes either, and the box is
-  ticked whenever a visit ends on 1 January (`coversNewYearsEve()`).
+  visit from 31 December is added. An unfinished selection shows the checkbox
+  on its own only when its start is 31 December. If an existing selected range
+  includes 31 December, the checkbox remains visible even while another start
+  is pending. Ticking it with a pending start finishes that range on 1 January,
+  merging overlaps (`getVisitsForNewYearsEve()`; the calendar's open range is
+  controlled through `pendingStart`). Unticking removes the night, and the box
+  is ticked whenever a visit ends on 1 January (`coversNewYearsEve()`).
   - On the Verð screen such a visit is shown to its last night,
     "28.12.2026 - 31.12.2026", with "(með nóttinni til 1. jan.)" after the
     "Tímabil" label (`getVisitPeriod()`), and the "Vinsamlegast athugaðu"
@@ -246,8 +248,9 @@ Settled product choices. Record who decided and when for each one.
   - It is sent to Sýslumenn in a December range ending on 31 December, with the
     night counted in `numberOfNights`; a stay of only that night is sent as
     31.12 to 31.12 with 1 night.
-  - Ticking the box while a stay's start day is picked in the calendar
-    finishes that stay on 1 January, wherever in the year it started.
+  - An unfinished selection shows the box when its start is 31 December; an
+    existing range that includes 31 December also keeps it visible. Ticking
+    the box with a pending start finishes that range on 1 January.
   - Changing a stay with the box changes its per-visit key, so an amount
     already entered for that stay is cleared and entered again.
 
