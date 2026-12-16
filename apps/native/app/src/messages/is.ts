@@ -158,17 +158,15 @@ export const is = {
   'settings.usersettings.email': 'Netfang',
   'settings.usersettings.bankinfo': 'Reikningsnúmer',
   'settings.communication.groupTitle': 'Tilkynningar og samskipti',
-  'settings.communication.newNotificationsEmailLabel':
-    'Tilkynningar í tölvupósti',
-  'settings.communication.newNotificationsEmailDescription':
-    'Stofnanir geta sent þér tilkynningu með tölvupósti.',
+  'settings.communication.channelLinkLabel': 'Samskiptaleiðir',
+  'settings.communication.channelLinkDescription':
+    'Veldu hvernig þú vilt fá tilkynningar frá stofnunum',
+  'settings.communication.categoriesLinkLabel': 'Stofnanir',
+  'settings.communication.categoriesLinkDescription':
+    'Veldu frá hvaða stofnun eða flokki þú vilt fá tilkynningar',
   'settings.communication.newNotificationsErrorTitle': 'Villa',
   'settings.communication.newNotificationsErrorDescription':
     'Ekki tókst að uppfæra stillingar',
-  'settings.communication.newNotificationsInAppLabel':
-    'Tilkynningar í Ísland.is appinu',
-  'settings.communication.newNotificationsInAppDescription':
-    'Stofnanir geta sent þér tilkynningu í Ísland.is appið.',
   'settings.communication.notificationsNotEnabledTitle':
     'Tilkynningar eru ekki virkar í tækinu',
   'settings.communication.notificationsNotEnabledDescription':
@@ -188,6 +186,46 @@ export const is = {
   'settings.communication.notificationsBlockedAlertCancelButton': 'Ekki núna',
   'settings.communication.notificationsBlockedAlertOpenSettingsButton':
     'Opna stillingar',
+  // Notification channels screen (opened from settings)
+  'notificationsChannels.title': 'Samskiptaleiðir',
+  'notificationsChannels.description':
+    'Veldu hvernig þú vilt fá tilkynningar frá stofnunum.',
+  'notificationsChannels.emailLabel': 'Tilkynningar í tölvupósti',
+  'notificationsChannels.emailDescription':
+    'Stofnanir geta sent þér tilkynningu með tölvupósti.',
+  'notificationsChannels.inAppLabel': 'Tilkynningar í Ísland.is appinu',
+  'notificationsChannels.inAppDescription':
+    'Stofnanir geta sent þér tilkynningu í Ísland.is appið.',
+  'notificationsChannels.smsLabel': 'Tilkynningar í smáskilaboðum (SMS)',
+  'notificationsChannels.smsDescription':
+    'Þú getur fengið ákveðnar tilkynningar frá stofnunum sendar sem smáskilaboð.',
+
+  // Notification categories screen (opened from settings)
+  'notificationsCategories.title': 'Stofnanir',
+  'notificationsCategories.description':
+    'Veldu frá hvaða stofnun eða flokki þú vilt fá tilkynningar.',
+  'notificationsCategories.disclaimer':
+    'Hér birtast aðeins stofnanir og flokkar sem þú hefur þegar fengið skilaboð frá.',
+  'notificationsCategories.actionableOnlyTitle': 'Aðeins viðbragðstilkynningar',
+  'notificationsCategories.actionableOnlyDescription':
+    'Aðeins tilkynningar sem krefjast viðbragðs frá þér, svo þú missir ekki af mikilvægum atriðum þótt þú viljir ekki fá allar tilkynningar.',
+  'notificationsCategories.senderBlocked': 'Stofnun afþökkuð',
+  'notificationsCategories.blockedCountOne': '{count} flokkur afþakkaður',
+  'notificationsCategories.blockedCountOther': '{count} flokkar afþakkaðir',
+  'notificationsCategories.emptyTitle': 'Engir flokkar',
+  'notificationsCategories.emptyDescription':
+    'Þú hefur ekki fengið tilkynningar með flokkum enn. Þangað til verður þessi listi ekki fylltur.',
+  'notificationsCategories.unavailableTitle': 'Ekki í boði',
+  'notificationsCategories.unavailableDescription':
+    'Þessi stilling er ekki í boði eins og er.',
+  'notificationsCategories.searchPlaceholder': 'Leita að stofnun eða flokki',
+  'notificationsCategories.noResultsTitle': 'Engar niðurstöður',
+  'notificationsCategories.noResultsDescription':
+    'Engin stofnun eða flokkur passar við leitina.',
+  'notificationsCategories.actionableOnlyActiveTitle': 'Flokkar eiga ekki við',
+  'notificationsCategories.actionableOnlyActiveDescription':
+    'Þegar aðeins viðbragðstilkynningar eru virkar eiga flokkar ekki við. Slökktu á stillingunni til að velja flokka.',
+
   'settings.security.privacyTitle': 'Persónuverndarstefna',
   'settings.security.privacySubTitle': 'Stafrænt Íslands',
   'settings.security.groupTitle': 'Öryggi og persónuvernd',

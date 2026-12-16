@@ -7,14 +7,16 @@ import {
   CourseApi,
   CourseDTO,
   FileUploadDto,
-  RegistrationApi,
   IndividualApi,
-  IndividualDTO,
   IndividualCourseValidationDto,
+  IndividualDTO,
   PaymentRecievedApi,
   PaymentRecievedDto,
+  RegistrationApi,
   WorkMachineLicenseApi,
   WorkMachineLicenseDto,
+  WorkMachineLicenseOrderApplicationApi,
+  WorkMachineLicenseOrderApplicationDto,
   WorkMachineLicenseRenewalApplicationApi,
   WorkMachineLicenseRenewalApplicationDto,
 } from '../../gen/fetch'
@@ -29,6 +31,7 @@ export class SeminarsClientService {
     private readonly workMachineLicenseApi: WorkMachineLicenseApi,
     private readonly paymentRecievedApi: PaymentRecievedApi,
     private readonly workMachineLicenseRenewalApplicationApi: WorkMachineLicenseRenewalApplicationApi,
+    private readonly workMachineLicenseOrderApplicationApi: WorkMachineLicenseOrderApplicationApi,
   ) {}
 
   private courseApiWithAuth = (user: User) =>
@@ -45,6 +48,10 @@ export class SeminarsClientService {
     this.paymentRecievedApi.withMiddleware(new AuthMiddleware(user as Auth))
   private workMachineLicenseRenewalApplicationApiWithAuth = (user: User) =>
     this.workMachineLicenseRenewalApplicationApi.withMiddleware(
+      new AuthMiddleware(user as Auth),
+    )
+  private workMachineLicenseOrderApplicationApiWithAuth = (user: User) =>
+    this.workMachineLicenseOrderApplicationApi.withMiddleware(
       new AuthMiddleware(user as Auth),
     )
 
@@ -134,6 +141,18 @@ export class SeminarsClientService {
         applicationId,
         medicalCertificate,
       },
+    })
+  }
+
+  async orderWorkMachineLicenseCard(
+    auth: User,
+    order: WorkMachineLicenseOrderApplicationDto,
+  ): Promise<void> {
+    return this.workMachineLicenseOrderApplicationApiWithAuth(
+      auth,
+    ).apiWorkMachineLicenseOrderApplicationPost({
+      xCorrelationID: order.applicationId,
+      workMachineLicenseOrderApplicationDto: order,
     })
   }
 }

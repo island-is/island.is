@@ -7,11 +7,12 @@ import {
   sheetHeaderBackgroundColor,
 } from '../utils/header-tint'
 
+// Props are undefined when StackScreen precomputes items on Android.
 export const blueBackItem = ({
   canGoBack,
 }: {
   canGoBack?: boolean
-}): NativeStackHeaderItem[] =>
+} = {}): NativeStackHeaderItem[] =>
   canGoBack
     ? [
         {

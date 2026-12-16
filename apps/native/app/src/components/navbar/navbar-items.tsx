@@ -4,9 +4,9 @@ import { NativeStackHeaderItem } from '@react-navigation/native-stack'
 import { NetworkStatus } from '@apollo/client'
 import { headerTintColor } from '../../utils/header-tint'
 
-export function navbarOfflineItem(
+export const navbarOfflineItem = (
   networkStatus?: NetworkStatus | NetworkStatus[],
-): NativeStackHeaderItem {
+): NativeStackHeaderItem => {
   return {
     type: 'custom',
     element: <OfflineIcon networkStatus={networkStatus} />,
@@ -14,7 +14,9 @@ export function navbarOfflineItem(
   }
 }
 
-export function navbarCloseItem(): NativeStackHeaderItem {
+export const navbarCloseItem = (
+  onPress: () => void = () => router.back(),
+): NativeStackHeaderItem => {
   return {
     type: 'button',
     label: 'Close',
@@ -24,6 +26,6 @@ export function navbarCloseItem(): NativeStackHeaderItem {
   }
 }
 
-export function navbarAndroidOfflineItem() {
+export const navbarAndroidOfflineItem = () => {
   return <OfflineIcon />
 }
