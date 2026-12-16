@@ -15,8 +15,6 @@ import {
 } from '@island.is/auth/step-up'
 import { ApiScope } from '@island.is/auth/scopes'
 import { Audit, AuditService } from '@island.is/nest/audit'
-import { CodeOwner } from '@island.is/nest/core'
-import { CodeOwners } from '@island.is/shared/constants'
 import {
   FeatureFlag,
   FeatureFlagGuard,
@@ -114,7 +112,6 @@ export class MedicineResolver {
     nullable: true,
     name: 'healthDirectoratePrescriptionRenewalTargetsResult',
   })
-  @CodeOwner(CodeOwners.Hugsmidjan)
   @Audit()
   @Scopes(ApiScope.internal, ApiScope.healthPrescription)
   @FeatureFlag(Features.servicePortalHealthMedicineLandlaeknirPageEnabled)
