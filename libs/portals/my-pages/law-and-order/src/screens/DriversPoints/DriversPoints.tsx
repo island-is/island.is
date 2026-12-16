@@ -24,12 +24,13 @@ import { messages } from '../../lib/messages'
 import { useGetDriversDeprivationQuery } from '../DriversDeprivations/DriversDeprivations.generated'
 import { useGetDriversPenaltyPointsQuery } from './DriversPoints.generated'
 
-const columnHelper = createColumnHelper<
-  Pick<
-    DrivingLicensePenaltyPointDetail,
-    'offenseDate' | 'penalty' | 'points' | 'expiryDate'
-  >
->()
+const columnHelper =
+  createColumnHelper<
+    Pick<
+      DrivingLicensePenaltyPointDetail,
+      'offenseDate' | 'penalty' | 'points' | 'expiryDate'
+    >
+  >()
 
 const DriversPoints = () => {
   useNamespaces('sp.law-and-order')
