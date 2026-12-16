@@ -71,10 +71,7 @@ const DetailCell = ({
 )
 
 const DetailRow = ({ children }: { children: React.ReactNode }) => (
-  <Box
-    component="dl"
-    style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr' }}
-  >
+  <Box component="dl" className={styles.detailRow}>
     {children}
   </Box>
 )
@@ -93,7 +90,8 @@ export const Subsidies = ({ farmId }: Props) => {
   const [sorting, setSorting] = useState<SortingState>([])
   const [announcement, setAnnouncement] = useState('')
   const announcedFilters = useRef(filters)
-  const pageAction = useRef<'prev' | 'next' | null>(null)
+  const tableAction = useRef<'prev' | 'next' | 'sort' | null>(null)
+  const tableRef = useRef<HTMLDivElement>(null)
   const prevPageRef = useRef<HTMLButtonElement>(null)
   const nextPageRef = useRef<HTMLButtonElement>(null)
 
@@ -106,29 +104,51 @@ export const Subsidies = ({ farmId }: Props) => {
     },
   })
 
-  const pageInfo = (data ?? previousData)?.farmerLandSubsidies?.pageInfo
-  const subsidies = useMemo(() => data?.farmerLandSubsidies?.data ?? [], [data])
+  const result = error ? undefined : data?.farmerLandSubsidies
+  const { pageInfo, summary } =
+    result ??
+    (loading && !error ? previousData?.farmerLandSubsidies : undefined) ??
+    {}
+  const subsidies = useMemo(() => result?.data ?? [], [result])
 
   useEffect(() => {
-    if (loading || announcedFilters.current === filters) return
+    if (loading || !result) {
+      setAnnouncement('')
+      return
+    }
+    if (announcedFilters.current === filters) return
     announcedFilters.current = filters
-    setAnnouncement(formatMessage(fm.resultCount, { count: subsidies.length }))
-  }, [filters, loading, subsidies, formatMessage])
+    const count = formatMessage(fm.resultCount, { count: result.totalCount })
+    const direction = tableAction.current
+    setAnnouncement(
+      direction && direction !== 'sort'
+        ? formatMessage(
+            direction === 'next' ? fm.subsidyNextPage : fm.subsidyPrevPage,
+          ) +
+            '. ' +
+            count
+        : count,
+    )
+  }, [filters, loading, result, formatMessage])
 
   useEffect(() => {
-    if (loading || !pageAction.current) return
-    if (pageAction.current === 'next' && !pageInfo?.hasNextPage) {
+    if (loading || !tableAction.current) return
+    if (error && document.activeElement === document.body) {
+      tableRef.current?.focus()
+    }
+    if (tableAction.current === 'next' && !pageInfo?.hasNextPage) {
       prevPageRef.current?.focus()
     }
-    if (pageAction.current === 'prev' && !pageInfo?.hasPreviousPage) {
+    if (tableAction.current === 'prev' && !pageInfo?.hasPreviousPage) {
       nextPageRef.current?.focus()
     }
-    pageAction.current = null
-  }, [loading, pageInfo])
+    tableAction.current = null
+  }, [loading, pageInfo, error])
 
   const goToPage = (direction: 'prev' | 'next') => {
     if (loading) return
-    pageAction.current = direction
+    tableAction.current = direction
+    setAnnouncement('')
     setFilters({
       ...filters,
       cursor:
@@ -138,7 +158,6 @@ export const Subsidies = ({ farmId }: Props) => {
   }
   const filterOptions = (data ?? previousData)?.farmerLandSubsidies
     ?.filterOptions
-  const summary = (data ?? previousData)?.farmerLandSubsidies?.summary
 
   const statsItems = useMemo(
     () =>
@@ -181,6 +200,7 @@ export const Subsidies = ({ farmId }: Props) => {
 
   const handleSortingChange: OnChangeFn<SortingState> = useCallback(
     (updater) => {
+      tableAction.current = 'sort'
       setSorting((prev) => {
         const next = typeof updater === 'function' ? updater(prev) : updater
         if (next.length === 0) {
@@ -367,20 +387,23 @@ export const Subsidies = ({ farmId }: Props) => {
       <VisuallyHidden>
         <span role="status">{announcement}</span>
       </VisuallyHidden>
-      <PortalTable
-        columns={columns}
-        data={subsidies}
-        loading={loading}
-        error={error}
-        emptyMessage={formatMessage(m.noData)}
-        srCaption={formatMessage(fm.tabSubsidies)}
-        mobileTitleKey="paymentDate"
-        renderExpandedRow={renderExpandedRow}
-        getRowId={(row) => row.id}
-        manualSorting
-        sorting={sorting}
-        onSortingChange={handleSortingChange}
-      />
+      <div ref={tableRef} tabIndex={error ? -1 : undefined}>
+        <PortalTable
+          columns={columns}
+          data={subsidies}
+          loading={loading}
+          keepHeaderOnLoading
+          error={error}
+          emptyMessage={formatMessage(m.noData)}
+          srCaption={formatMessage(fm.tabSubsidies)}
+          mobileTitleKey="paymentDate"
+          renderExpandedRow={renderExpandedRow}
+          getRowId={(row) => row.id}
+          manualSorting
+          sorting={sorting}
+          onSortingChange={handleSortingChange}
+        />
+      </div>
       {(pageInfo?.hasPreviousPage || pageInfo?.hasNextPage) && (
         <Box display="flex" justifyContent="spaceBetween" marginTop={3}>
           <Button

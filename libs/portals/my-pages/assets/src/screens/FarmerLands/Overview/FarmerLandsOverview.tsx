@@ -36,14 +36,14 @@ export const FarmerLandsOverview = () => {
 
   useDebounce(
     () => {
-      if (search !== undefined && !loading) {
+      if (search !== undefined && !loading && !error) {
         setAnnouncement(
           formatMessage(fm.resultCount, { count: farmerLands.length }),
         )
       }
     },
     500,
-    [search, farmerLands.length, loading],
+    [search, farmerLands.length, loading, error],
   )
 
   return (
@@ -61,7 +61,7 @@ export const FarmerLandsOverview = () => {
     >
       <Box marginBottom={3}>
         <GridRow>
-          <GridColumn span="4/12">
+          <GridColumn span={['12/12', '6/12', '6/12', '6/12', '4/12']}>
             <Input
               icon={{ name: 'search' }}
               backgroundColor="blue"
@@ -69,6 +69,7 @@ export const FarmerLandsOverview = () => {
               label={formatMessage(m.searchLabel)}
               value={search ?? ''}
               onChange={(search) => {
+                setAnnouncement('')
                 setSearch(search.target.value)
               }}
               name={formatMessage(m.searchLabel)}
@@ -78,7 +79,7 @@ export const FarmerLandsOverview = () => {
         </GridRow>
       </Box>
       <VisuallyHidden>
-        <span role="status">{announcement}</span>
+        <span role="status">{loading || error ? '' : announcement}</span>
       </VisuallyHidden>
 
       {loading && !error && (
@@ -103,7 +104,7 @@ export const FarmerLandsOverview = () => {
           noBorder={false}
         />
       )}
-      <Stack space={4}>
+      <Stack space={2}>
         {!error &&
           farmerLands.map((land) => {
             if (!land.id) return null
