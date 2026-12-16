@@ -82,6 +82,7 @@ export default async function handler(
   <channel>
   <title>Ákvarðanir Hæstaréttar á Ísland.is</title>
   <link>${escape(baseUrl)}</link>
+  <description>Nýjustu ákvarðanir Hæstaréttar um áfrýjunar- og kæruleyfi</description>
   ${itemString}
   </channel>
   </rss>`

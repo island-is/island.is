@@ -76,6 +76,7 @@ export default async function handler(
   <channel>
   <title>Dómar og úrskurðir á Ísland.is</title>
   <link>${escape(baseUrl)}</link>
+  <description>Nýjustu dómar og úrskurðir dómstóla</description>
   ${itemString}
   </channel>
   </rss>`
