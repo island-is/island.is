@@ -197,11 +197,32 @@ export class CommunicationsService {
     let recipient: string | string[] = form.recipientList ?? []
 
     const emailConfig = form.recipientFormFieldDecider?.emailConfig
-    const key: string | undefined = input.recipientFormFieldDeciderValue
+    // Dropdown options and email config keys are typed in by CMS editors, so
+    // stray whitespace must not stop a match
+    const key = input.recipientFormFieldDeciderValue?.trim()
 
     // The CMS might have a form field which decides what the recipient email address is
-    if (!!key && emailConfig && emailConfig[key]) {
-      recipient = emailConfig[key]
+    if (key && emailConfig) {
+      const deciderRecipient = Object.entries(emailConfig).find(
+        ([configKey]) => configKey.trim() === key,
+      )?.[1]
+      if (deciderRecipient) {
+        recipient = deciderRecipient
+      }
+    }
+
+    const hasRecipient = Array.isArray(recipient)
+      ? recipient.some((address) => Boolean(address?.trim()))
+      : Boolean(recipient?.trim())
+
+    if (!hasRecipient) {
+      // Without this, the email service fails with a generic error that does not say which form is misconfigured
+      this.logger.error('Form has no recipient configured in the CMS', {
+        formId: form.id,
+        formTitle: form.title,
+        recipientFormFieldDeciderId: form.recipientFormFieldDecider?.id,
+      })
+      return false
     }
 
     const attachments = await Promise.all(
