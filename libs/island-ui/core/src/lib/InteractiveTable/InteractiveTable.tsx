@@ -1,5 +1,5 @@
 import '@tanstack/react-table'
-import { Fragment, useEffect, useId, useMemo, useState } from 'react'
+import React, { Fragment, useEffect, useId, useMemo, useState } from 'react'
 import {
   createColumnHelper as _createColumnHelper,
   ColumnDef,
@@ -35,6 +35,8 @@ declare module '@tanstack/react-table' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface ColumnMeta<TData extends RowData, TValue> {
     align?: 'left' | 'right'
+    /** Accessible name for a column header containing additional controls. */
+    headerLabel?: string
     /** Skip the `<Text>` wrapper — use for interactive cells (input, button) */
     type?: 'text' | 'interactive'
     span?: 1 | 2
@@ -194,7 +196,7 @@ export const InteractiveTable = <TData extends object>({
                   aria-label={
                     header.column.id === 'expander'
                       ? resolvedExpanderLabel
-                      : undefined
+                      : header.column.columnDef.meta?.headerLabel
                   }
                   aria-sort={
                     header.column.getCanSort()
