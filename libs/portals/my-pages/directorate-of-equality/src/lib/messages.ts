@@ -912,10 +912,6 @@ export const messages = defineMessages({
     defaultMessage:
       'Jafnréttisstofa hafnaði síðustu umsókn: {reason}. Hægt er að sækja um aftur.',
   },
-  applyServiceProviderQuestionsTitle: {
-    id: 'sp.directorate-of-equality:apply-service-provider-questions-title',
-    defaultMessage: 'Er þjónustuaðili rétta leiðin?',
-  },
   applyServiceProviderFormTitle: {
     id: 'sp.directorate-of-equality:apply-service-provider-form-title',
     defaultMessage: 'Upplýsingar um launakerfi',

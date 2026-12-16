@@ -186,11 +186,11 @@ const ApplyServiceProvider = () => {
                 id={HEADING_ID}
                 step={step}
                 total={TOTAL_STEPS}
-                title={formatMessage(
-                  step === 1
-                    ? messages.applyServiceProviderQuestionsTitle
-                    : messages.applyServiceProviderFormTitle,
-                )}
+                title={
+                  step === 2
+                    ? formatMessage(messages.applyServiceProviderFormTitle)
+                    : undefined
+                }
               />
             )}
             {canApply && step === 1 && (
