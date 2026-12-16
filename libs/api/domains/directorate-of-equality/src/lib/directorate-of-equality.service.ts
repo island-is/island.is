@@ -1,4 +1,9 @@
-import { ForbiddenException, Inject, Injectable } from '@nestjs/common'
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+} from '@nestjs/common'
 import type { ConfigType } from '@nestjs/config'
 import kennitala from 'kennitala'
 
@@ -366,10 +371,14 @@ export class DirectorateOfEqualityService {
     input: ApplyServiceProviderInput,
   ): Promise<ApplyServiceProviderResult> {
     this.assertCompany(user)
+    const payrollSystemName = input.payrollSystemName.trim()
+    if (!payrollSystemName) {
+      throw new BadRequestException('Payroll system name is required')
+    }
     try {
       await this.directorateOfEqualityClientService.submitPartnerClientApplication(
         user,
-        { payrollSystemName: input.payrollSystemName.trim() },
+        { payrollSystemName },
       )
     } catch (error) {
       if (

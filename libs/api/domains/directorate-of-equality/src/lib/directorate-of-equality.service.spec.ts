@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing'
+import { BadRequestException } from '@nestjs/common'
 
 import { DirectorateOfEqualityClientService } from '@island.is/clients/directorate-of-equality'
 import { FetchError } from '@island.is/clients/middlewares'
@@ -251,6 +252,13 @@ describe('DirectorateOfEqualityService', () => {
       expect(submitPartnerClientApplication).toHaveBeenCalledWith(user, {
         payrollSystemName: 'Kjarni',
       })
+    })
+
+    it('refuses a name that is blank after trimming', async () => {
+      await expect(
+        service.applyServiceProvider(user, { payrollSystemName: '   ' }),
+      ).rejects.toThrow(BadRequestException)
+      expect(submitPartnerClientApplication).not.toHaveBeenCalled()
     })
 
     it.each([400, 409, 502])(

@@ -67,6 +67,9 @@ const ApplyServiceProvider = () => {
   const { data, loading, error, refetch } =
     useDirectorateOfEqualityServiceProviderApplicationSummaryQuery({
       fetchPolicy: 'network-only',
+      // Reports loading during the refetch after a submission, so the form
+      // stays closed until the new application shows as pending.
+      notifyOnNetworkStatusChange: true,
     })
   const summary = data?.directorateOfEqualityServiceProviderApplicationSummary
   // Being a provider comes from the live provider record: a revoked
