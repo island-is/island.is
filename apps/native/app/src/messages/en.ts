@@ -159,16 +159,15 @@ export const en: TranslatedMessages = {
   'settings.usersettings.email': 'Email',
   'settings.usersettings.bankinfo': 'Bank info',
   'settings.communication.groupTitle': 'Notifications and communication',
-  'settings.communication.newNotificationsEmailLabel': 'Notifications in email',
-  'settings.communication.newNotificationsEmailDescription':
-    'Government agencies can send you notifications in email.',
+  'settings.communication.channelLinkLabel': 'Communication channels',
+  'settings.communication.channelLinkDescription':
+    'Choose how you want to receive notifications from institutions',
+  'settings.communication.categoriesLinkLabel': 'Institutions',
+  'settings.communication.categoriesLinkDescription':
+    'Choose which institution or category you want to receive notifications from',
   'settings.communication.newNotificationsErrorTitle': 'Error',
   'settings.communication.newNotificationsErrorDescription':
     'Failed to update settings',
-  'settings.communication.newNotificationsInAppLabel':
-    'Notifications in the Island.is app',
-  'settings.communication.newNotificationsInAppDescription':
-    'Government agencies can send you notifications in the Island.is app.',
   'settings.communication.notificationsNotEnabledTitle':
     'Notifications are not enabled on this device',
   'settings.communication.notificationsNotEnabledDescription':
@@ -187,6 +186,49 @@ export const en: TranslatedMessages = {
   'settings.communication.notificationsBlockedAlertCancelButton': 'Not now',
   'settings.communication.notificationsBlockedAlertOpenSettingsButton':
     'Open settings',
+  // Notification channels screen (opened from settings)
+  'notificationsChannels.title': 'Communication channels',
+  'notificationsChannels.description':
+    'Choose how you want to receive notifications from institutions.',
+  'notificationsChannels.emailLabel': 'Notifications in email',
+  'notificationsChannels.emailDescription':
+    'Government agencies can send you notifications in email.',
+  'notificationsChannels.inAppLabel': 'Notifications in the Island.is app',
+  'notificationsChannels.inAppDescription':
+    'Government agencies can send you notifications in the Island.is app.',
+  'notificationsChannels.smsLabel': 'Notifications by SMS',
+  'notificationsChannels.smsDescription':
+    'You can receive certain notifications from government agencies by text message.',
+
+  // Notification categories screen (opened from settings)
+  'notificationsCategories.title': 'Institutions',
+  'notificationsCategories.description':
+    'Choose which institution or category you want to receive notifications from.',
+  'notificationsCategories.disclaimer':
+    'Only institutions and categories you have already received messages from are shown here.',
+  'notificationsCategories.actionableOnlyTitle':
+    'Actionable notifications only',
+  'notificationsCategories.actionableOnlyDescription':
+    'Only notifications that require action from you, so you do not miss important items even if you do not want all notifications.',
+  'notificationsCategories.senderBlocked': 'Institution declined',
+  'notificationsCategories.blockedCountOne': '{count} category declined',
+  'notificationsCategories.blockedCountOther': '{count} categories declined',
+  'notificationsCategories.emptyTitle': 'No categories',
+  'notificationsCategories.emptyDescription':
+    'You have not received any notifications with categories yet, so this list stays empty until you do.',
+  'notificationsCategories.unavailableTitle': 'Not available',
+  'notificationsCategories.unavailableDescription':
+    'This setting is not available at the moment.',
+  'notificationsCategories.searchPlaceholder':
+    'Search institutions or categories',
+  'notificationsCategories.noResultsTitle': 'No results',
+  'notificationsCategories.noResultsDescription':
+    'No institution or category matches your search.',
+  'notificationsCategories.actionableOnlyActiveTitle':
+    'Categories do not apply',
+  'notificationsCategories.actionableOnlyActiveDescription':
+    'When only actionable notifications are on, categories do not apply. Turn this off to choose categories.',
+
   'settings.security.privacyTitle': 'Privacy Policy',
   'settings.security.privacySubTitle': 'Digital Iceland',
   'settings.security.groupTitle': 'Security and privacy',

@@ -4,6 +4,7 @@ import { expect, it, jest } from '@jest/globals'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import {
   ButtonHTMLAttributes,
+  HTMLAttributes,
   InputHTMLAttributes,
   ReactNode,
   useContext,
@@ -12,11 +13,25 @@ import { FormsContext } from '../../context/FormsContext'
 import { Forms } from './Forms'
 import type { SortColumn } from './components/Table/TableHeader'
 
+const mockLoadStatusTotals = jest.fn()
+const statusTotals = {
+  formSystemFormStatusTotals: {
+    published: 12,
+    inDevelopment: 8,
+    publishedBeingChanged: 0,
+  },
+}
+const mockStatusTotalsResult = jest.fn<() => { data?: typeof statusTotals }>(
+  () => ({ data: statusTotals }),
+)
+
 jest.mock('@apollo/client', () => ({
   useMutation: () => [jest.fn()],
+  useLazyQuery: () => [mockLoadStatusTotals, mockStatusTotalsResult()],
 }))
 jest.mock('@island.is/form-system/graphql', () => ({
   CREATE_FORM: 'CREATE_FORM',
+  GET_FORM_STATUS_TOTALS: 'GET_FORM_STATUS_TOTALS',
   IMPORT_FORM: 'IMPORT_FORM',
 }))
 jest.mock('react-router-dom', () => ({
@@ -42,7 +57,7 @@ jest.mock('@island.is/form-system/ui', () => ({
   },
 }))
 jest.mock('../OrganizationSelect', () => ({
-  OrganizationSelect: () => null,
+  OrganizationSelect: () => <section aria-label="Organization selection" />,
 }))
 jest.mock('../tableHeader.css', () => ({}))
 jest.mock('./Forms.css', () => ({
@@ -67,11 +82,19 @@ jest.mock('@island.is/island-ui/core', () => {
     Box: ({
       children,
       onClick,
-    }: {
-      children?: ReactNode
-      onClick?: () => void
-    }) => <div onClick={onClick}>{children}</div>,
-    Stack: Container,
+      role,
+      'aria-hidden': hidden,
+      'aria-label': label,
+    }: HTMLAttributes<HTMLDivElement>) => (
+      <div
+        onClick={onClick}
+        role={role}
+        aria-hidden={hidden}
+        aria-label={label}
+      >
+        {children}
+      </div>
+    ),
     GridRow: Container,
     GridColumn: Container,
     Text: Container,
@@ -93,19 +116,6 @@ jest.mock('@island.is/island-ui/core', () => {
     }: ButtonHTMLAttributes<HTMLButtonElement>) => (
       <button onClick={onClick}>{children}</button>
     ),
-    Checkbox: () => null,
-    Filter: ({
-      labelOpen,
-      filterInput,
-    }: {
-      labelOpen: string
-      filterInput: ReactNode
-    }) => (
-      <div>
-        <button>{labelOpen}</button>
-        {filterInput}
-      </div>
-    ),
     FilterInput: ({
       placeholder,
       value,
@@ -120,13 +130,20 @@ jest.mock('@island.is/island-ui/core', () => {
       />
     ),
     Icon: () => null,
+    LoadingDots: () => <span data-testid="loading-dots" />,
   }
 })
 
-const FormsWithContext = ({ forms }: { forms: FormListItem[] }) => {
+const FormsWithContext = ({
+  forms,
+  isAdmin = false,
+}: {
+  forms: FormListItem[]
+  isAdmin?: boolean
+}) => {
   const context = useContext(FormsContext)
   return (
-    <FormsContext.Provider value={{ ...context, forms }}>
+    <FormsContext.Provider value={{ ...context, forms, isAdmin }}>
       <Forms />
     </FormsContext.Provider>
   )
@@ -158,23 +175,19 @@ it('keeps the status header static while retaining name and date sorting', () =>
   expect(onSort).toHaveBeenLastCalledWith('lastModified')
 })
 
-const expectCountsAboveFilters = (counts: [number, number, number]) => {
+const expectCountsBelowSearch = (counts: [number, number, number]) => {
   const expected = [
     `Útgefið${counts[0]}`,
     `Í vinnslu${counts[1]}`,
     `Útgefið í vinnslu${counts[2]}`,
   ].join('')
 
-  const filters = screen.getByRole('button', { name: 'Opna síu' }).parentElement
-  if (!filters) throw new Error('Missing form filters')
-  expect(filters.previousElementSibling?.textContent).toBe(expected)
-  expect(
-    within(filters).getByPlaceholderText('Sía eftir leitarorði'),
-  ).toBeTruthy()
+  const search = screen.getByPlaceholderText('Sía eftir leitarorði')
+  expect(search.nextElementSibling?.textContent).toBe(expected)
   expect(screen.getAllByText('Útgefið')).toHaveLength(1)
 }
 
-it('shows each status total together above the filter and search controls', () => {
+it('shows status totals below keyword search without a status filter button', () => {
   render(
     <FormsWithContext
       forms={makeForms([
@@ -189,18 +202,75 @@ it('shows each status total together above the filter and search controls', () =
     />,
   )
 
-  expectCountsAboveFilters([2, 1, 3])
+  expect(screen.queryByRole('button', { name: 'Opna síu' })).toBeNull()
+  expectCountsBelowSearch([2, 1, 3])
+})
+
+it('shows non-clickable global totals above organization selection only for admins', () => {
+  mockLoadStatusTotals.mockClear()
+  const forms = makeForms([FormStatus.PUBLISHED])
+  const { rerender } = render(<FormsWithContext forms={forms} />)
+
+  expect(
+    screen.queryByRole('region', { name: 'Organization selection' }),
+  ).toBeNull()
+  expect(mockLoadStatusTotals).not.toHaveBeenCalled()
+
+  rerender(<FormsWithContext forms={forms} isAdmin />)
+
+  const selection = screen.getByRole('region', {
+    name: 'Organization selection',
+  })
+  const totals = selection.previousElementSibling
+  if (!(totals instanceof HTMLElement)) throw new Error('Missing global totals')
+  expect(totals.textContent).toBe(
+    'Allar stofnanirÚtgefið12Í vinnslu8Útgefið í vinnslu0',
+  )
+  expect(within(totals).queryAllByRole('button')).toHaveLength(0)
+  expect(screen.getByRole('button', { name: 'Útgefið' })).toBeTruthy()
+  expect(mockLoadStatusTotals).toHaveBeenCalledTimes(1)
+
+  rerender(
+    <FormsWithContext forms={makeForms([FormStatus.IN_DEVELOPMENT])} isAdmin />,
+  )
+  expect(mockLoadStatusTotals).toHaveBeenCalledTimes(2)
+})
+
+it('shows loading dots in the reserved totals row until global totals arrive', () => {
+  mockStatusTotalsResult.mockReturnValueOnce({})
+  const forms = makeForms([FormStatus.PUBLISHED])
+  const { rerender } = render(<FormsWithContext forms={forms} isAdmin />)
+  const selection = screen.getByRole('region', {
+    name: 'Organization selection',
+  })
+  const slot = selection.previousElementSibling
+  if (!(slot instanceof HTMLElement)) throw new Error('Missing totals row')
+  expect(
+    within(
+      within(slot).getByRole('status', {
+        name: 'Sæki heildarfjölda eyðublaða',
+      }),
+    ).getByTestId('loading-dots'),
+  ).toBeTruthy()
+  expect(slot.firstElementChild?.getAttribute('aria-hidden')).toBe('true')
+
+  rerender(<FormsWithContext forms={forms} isAdmin />)
+
+  expect(selection.previousElementSibling).toBe(slot)
+  expect(within(slot).queryByRole('status')).toBeNull()
+  expect(slot.firstElementChild?.getAttribute('aria-hidden')).toBe('false')
+  expect(within(slot).getByText('12')).toBeTruthy()
 })
 
 it('shows zero counts for an empty organization and updates when forms change', () => {
   const { rerender } = render(<FormsWithContext forms={[]} />)
-  expectCountsAboveFilters([0, 0, 0])
+  expectCountsBelowSearch([0, 0, 0])
 
   rerender(<FormsWithContext forms={makeForms([FormStatus.IN_DEVELOPMENT])} />)
-  expectCountsAboveFilters([0, 1, 0])
+  expectCountsBelowSearch([0, 1, 0])
 
   rerender(<FormsWithContext forms={[]} />)
-  expectCountsAboveFilters([0, 0, 0])
+  expectCountsBelowSearch([0, 0, 0])
 })
 
 it.each([
@@ -229,7 +299,7 @@ it.each([
   expect(
     screen.getByRole('button', { name: label, pressed: true }),
   ).toBeTruthy()
-  expectCountsAboveFilters([2, 2, 2])
+  expectCountsBelowSearch([2, 2, 2])
 })
 
 it('replaces the selected status priority and resets it when sorting by a column', () => {
@@ -264,7 +334,7 @@ it('preserves search filters and keeps forms visible when a status has no matche
     />,
   )
   fireEvent.change(screen.getByPlaceholderText('Sía eftir leitarorði'), {
-    target: { value: 'Form 1' },
+    target: { value: 'form 1' },
   })
 
   fireEvent.click(screen.getByRole('button', { name: 'Í vinnslu' }))
@@ -279,5 +349,5 @@ it('preserves search filters and keeps forms visible when a status has no matche
   expect(
     screen.getAllByTestId('form-row').map((row) => row.textContent),
   ).toEqual(['Form 0', 'Form 1'])
-  expectCountsAboveFilters([1, 1, 0])
+  expectCountsBelowSearch([1, 1, 0])
 })

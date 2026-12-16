@@ -158,7 +158,7 @@ export const myPagesNotionSetup = (services: {
         '/k8s/cms-importer/MY_PAGES_NOTION_IMPORT_API_KEY',
     })
     .command('node')
-    .args('main.cjs')
+    .args('main.cjs', '--job', 'my-pages-notion')
     .concurrencyPolicy('Forbid')
     .schedule({
       dev: '0 6 * * *',
