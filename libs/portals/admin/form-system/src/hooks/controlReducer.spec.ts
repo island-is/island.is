@@ -34,6 +34,235 @@ const createState = (sections: FormSystemSection[] = []): ControlState => ({
   isReadOnly: false,
 })
 
+it('applies a saved requirement to its original field after navigation', () => {
+  const state = createState()
+  state.form.fields = [
+    {
+      id: 'group',
+      name: {},
+      fieldType: FieldTypesEnum.CHECKBOX,
+      screenId: 'screen',
+      isRequired: false,
+      isPartOfMultiset: false,
+      list: [{ id: 'option' }, { id: 'other' }],
+    },
+  ]
+  const updated = controlReducer(state, {
+    type: 'CHANGE_LIST_ITEM',
+    payload: {
+      fieldId: 'group',
+      id: 'option',
+      property: 'isRequired',
+      value: true,
+    },
+  })
+  expect(updated.activeItem).toBe(state.activeItem)
+  expect(updated.form.fields?.[0]?.list).toEqual([
+    { id: 'option', isRequired: true },
+    { id: 'other' },
+  ])
+})
+
+it.each(['missing option', 'different field', 'non-field selection'])(
+  'ignores stale list-item changes for %s',
+  (change) => {
+    const state = createState()
+    const field: FormSystemField = {
+      id: 'field',
+      name: {},
+      screenId: 'screen',
+      isRequired: false,
+      isPartOfMultiset: false,
+      list: [{ id: 'option', subLabel: { en: 'Manual edit' } }],
+    }
+    if (change !== 'non-field selection')
+      state.activeItem = { type: 'Field', data: field }
+    state.form.fields = [field]
+    expect(
+      controlReducer(state, {
+        type: 'CHANGE_LIST_ITEM',
+        payload: {
+          property: 'subLabel',
+          lang: 'en',
+          value: 'Translated',
+          id: change === 'missing option' ? 'removed' : 'option',
+          fieldId: change === 'different field' ? 'different' : 'field',
+        },
+      }),
+    ).toBe(state)
+  },
+)
+
+it('keeps other default selections when checking a checkbox-group option', () => {
+  const state = createState()
+  const field: FormSystemField = {
+    id: 'field',
+    name: { is: 'Field' },
+    screenId: 'screen',
+    fieldType: FieldTypesEnum.CHECKBOX,
+    isRequired: false,
+    isPartOfMultiset: false,
+    fieldSettings: { isCheckboxGroup: true },
+    list: [
+      { id: 'email', isSelected: true },
+      { id: 'sms', isSelected: false },
+    ],
+  }
+  state.activeItem = { type: 'Field', data: field }
+  state.form.fields = [field]
+
+  const result = controlReducer(state, {
+    type: 'SET_LIST_ITEM_SELECTED',
+    payload: { id: 'sms' },
+  })
+
+  expect(result.form.fields?.[0]?.list).toEqual([
+    { id: 'email', isSelected: true },
+    { id: 'sms', isSelected: true },
+  ])
+})
+
+it('clears only field-parent dependencies when enabling checkbox group mode', () => {
+  const state = createState()
+  const field: FormSystemField = {
+    id: 'field',
+    name: {},
+    screenId: 'screen',
+    fieldType: FieldTypesEnum.CHECKBOX,
+    isRequired: false,
+    isPartOfMultiset: false,
+    fieldSettings: { isCheckboxGroup: false },
+    list: [{ id: 'option' }],
+  }
+  state.activeItem = { type: 'Field', data: field }
+  state.form.fields = [field]
+  const dependencies = [
+    { parentProp: field.id, childProps: ['child'] },
+    { parentProp: 'option', childProps: ['option-child'] },
+    { parentProp: 'other-parent', childProps: [field.id, 'other-child'] },
+  ]
+  state.form.dependencies = dependencies
+  const update = jest.fn()
+  const group = controlReducer(state, {
+    type: 'SET_FIELD_SETTINGS',
+    payload: { property: 'isCheckboxGroup', value: true, update },
+  })
+  expect(group.form.dependencies).toEqual(dependencies.slice(1))
+  expect(state.form.dependencies).toEqual(dependencies)
+  expect(state.form.dependencies).toHaveLength(3)
+  expect(update).toHaveBeenCalledWith({
+    type: 'Field',
+    data: expect.objectContaining({
+      fieldSettings: expect.objectContaining({ isCheckboxGroup: true }),
+    }),
+  })
+
+  const single = controlReducer(group, {
+    type: 'SET_FIELD_SETTINGS',
+    payload: { property: 'isCheckboxGroup', value: false, update },
+  })
+  expect(single.form.dependencies).toEqual(dependencies.slice(2))
+  expect(single.form.fields?.[0]?.list).toEqual([])
+  expect(single.activeListItem).toBeNull()
+  expect(field.list).toEqual([{ id: 'option' }])
+})
+
+it.each([false, true])(
+  'removes field-parent dependencies only when enabling Populate (enabled: %s)',
+  (shouldPopulate) => {
+    const state = createState()
+    const field: FormSystemField = {
+      id: 'field',
+      name: {},
+      screenId: 'screen',
+      fieldType: FieldTypesEnum.CHECKBOX,
+      isRequired: false,
+      isPartOfMultiset: false,
+      fieldSettings: { shouldPopulate: false },
+    }
+    const dependencies = [
+      { parentProp: field.id, childProps: ['child'] },
+      { parentProp: 'option', childProps: ['option-child'] },
+      { parentProp: 'other-parent', childProps: [field.id] },
+    ]
+    state.activeItem = { type: 'Field', data: field }
+    state.form.fields = [field]
+    state.form.dependencies = dependencies
+    const update = jest.fn()
+    const result = controlReducer(state, {
+      type: 'SET_ANY_FIELD_SETTING',
+      payload: { property: 'shouldPopulate', value: shouldPopulate, update },
+    })
+    expect(result.form.dependencies).toEqual(
+      shouldPopulate ? dependencies.slice(1) : dependencies,
+    )
+    expect(state.form.dependencies).toEqual(dependencies)
+    expect(state.form.dependencies).toHaveLength(3)
+    expect(update).toHaveBeenCalledWith({
+      type: 'Field',
+      data: expect.objectContaining({
+        fieldSettings: expect.objectContaining({ shouldPopulate }),
+      }),
+    })
+  },
+)
+
+it('clears checkbox list items and only their parent dependencies when enabling Populate', () => {
+  const state = createState()
+  const field: FormSystemField = {
+    id: 'field',
+    name: {},
+    screenId: 'screen',
+    fieldType: FieldTypesEnum.CHECKBOX,
+    isRequired: true,
+    isPartOfMultiset: false,
+    fieldSettings: { isCheckboxGroup: true },
+    list: [{ id: 'option' }],
+  }
+  const dependencies = [
+    { parentProp: field.id, childProps: ['child'] },
+    { parentProp: 'option', childProps: ['option-child'] },
+    { parentProp: 'other-parent', childProps: [field.id] },
+  ]
+  state.activeItem = { type: 'Field', data: field }
+  state.activeListItem = { id: 'option' }
+  state.form.fields = [field]
+  state.form.dependencies = dependencies
+  const update = jest.fn()
+  const populated = controlReducer(state, {
+    type: 'SET_ANY_FIELD_SETTING',
+    payload: { property: 'shouldPopulate', value: true, update },
+  })
+  expect(populated.form.dependencies).toEqual(dependencies.slice(2))
+  expect(populated.form.fields?.[0]).toMatchObject({
+    list: [],
+    fieldSettings: {
+      shouldPopulate: true,
+      isCheckboxGroup: false,
+    },
+  })
+  expect(populated.activeListItem).toBeNull()
+  expect(update).toHaveBeenCalledWith({
+    type: 'Field',
+    data: expect.objectContaining({
+      list: [],
+      fieldSettings: expect.objectContaining({
+        isCheckboxGroup: false,
+        shouldPopulate: true,
+      }),
+    }),
+  })
+  expect(state.form.dependencies).toEqual(dependencies)
+  expect(field.list).toEqual([{ id: 'option' }])
+  const restored = controlReducer(populated, {
+    type: 'SET_ANY_FIELD_SETTING',
+    payload: { property: 'shouldPopulate', value: false, update },
+  })
+  expect(restored.form.fields?.[0]?.list).toEqual([])
+  expect(restored.form.fields?.[0]?.fieldSettings?.isCheckboxGroup).toBe(false)
+  expect(restored.form.dependencies).toEqual(dependencies.slice(2))
+})
+
 it('updates screen request connections without changing dependencies or the previous state', () => {
   const state = createState()
   const screen: FormSystemScreen = {
@@ -141,6 +370,26 @@ describe('CHANGE_SUBMISSION_URL', () => {
       expect(switchedBack.form.screens).toBe(result.form.screens)
     },
   )
+
+  it('removes only Zendesk mappings when choosing an external URL on a copy', () => {
+    const { state, field } = setup()
+    state.form.submissionServiceUrl = ''
+    const settings = { ...field.fieldSettings, zendeskTicketFieldId: '123' }
+    field.fieldSettings = {
+      ...settings,
+      zendeskIsCustomField: true,
+      zendeskCustomFieldId: '456',
+    }
+    state.activeItem = { type: 'Field', data: field }
+    const result = controlReducer(state, {
+      type: 'CHANGE_SUBMISSION_URL',
+      payload: { value: 'external' },
+    })
+    expect(result.form.fields?.[0]?.fieldSettings).toEqual(settings)
+    expect(result.activeItem.data).toBe(result.form.fields?.[0])
+    expect(result.form.screens).toBe(state.form.screens)
+    expect(result.form.validateEligibility).toBe(true)
+  })
 
   it('preserves connections when switching between non-Zendesk services', () => {
     const { state } = setup()
@@ -345,6 +594,45 @@ it('clears read-only when Populate is disabled and does not restore it', () => {
   expect(enabled.form.fields?.[0]?.fieldSettings).toEqual({
     shouldPopulate: true,
   })
+})
+
+describe('family field requirements', () => {
+  it.each([
+    [FieldTypesEnum.FAMILY, FamilyTypes.SPOUSE, false],
+    [FieldTypesEnum.FAMILY, FamilyTypes.APPLICANT_INFO, false],
+    [FieldTypesEnum.FAMILY, FamilyTypes.CHILD, true],
+    [FieldTypesEnum.FAMILY, FamilyTypes.NATIONAL_ID_ESTATE, true],
+    [FieldTypesEnum.TEXTBOX, FamilyTypes.SPOUSE, true],
+  ])(
+    'updates Required for %s when selecting %s (expected: %s)',
+    (fieldType, familyType, expectedRequired) => {
+      const field: FormSystemField = {
+        id: 'family',
+        name: { is: 'Family' },
+        screenId: 'screen',
+        isRequired: true,
+        isPartOfMultiset: false,
+        fieldType,
+        fieldSettings: { familyType: FamilyTypes.CHILD },
+      }
+      const state = createState()
+      state.activeItem = { type: 'Field', data: field }
+      state.form.fields = [field]
+      const update = jest.fn()
+
+      const result = controlReducer(state, {
+        type: 'SET_ANY_FIELD_SETTING',
+        payload: { property: 'familyType', value: familyType, update },
+      })
+
+      expect(result.form.fields?.[0]?.isRequired).toBe(expectedRequired)
+      expect(result.form.fields?.[0]?.fieldSettings?.familyType).toBe(
+        familyType,
+      )
+      expect(result.activeItem.data).toBe(result.form.fields?.[0])
+      expect(update).toHaveBeenCalledWith(result.activeItem)
+    },
+  )
 })
 
 describe('child multiset membership', () => {

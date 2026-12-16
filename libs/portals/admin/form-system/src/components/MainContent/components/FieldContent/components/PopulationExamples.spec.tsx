@@ -180,6 +180,12 @@ it.each([
       fieldType === FieldTypesEnum.CHECKBOX,
     )
     if (fieldType === FieldTypesEnum.CHECKBOX) {
+      expect(response.population.items[0].displayMetadata?.isRequired).toBe(
+        true,
+      )
+      expect(response.population.items[1].displayMetadata?.isRequired).toBe(
+        false,
+      )
       for (const item of response.population.items) {
         expect(item.value).not.toHaveProperty('label')
         expect(item.displayMetadata?.label).toEqual({

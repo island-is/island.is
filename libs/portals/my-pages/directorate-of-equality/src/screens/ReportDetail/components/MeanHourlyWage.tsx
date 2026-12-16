@@ -12,14 +12,17 @@ import { directionMessage } from './AdjustedGap'
 export const MeanHourlyWage = ({
   wage,
   rawGap,
+  showNeutral = false,
 }: {
   wage?: DirectorateOfEqualityMeanHourlyWage | null
   rawGap?: DirectorateOfEqualityGap | null
+  showNeutral?: boolean
 }) => {
   const { formatMessage } = useLocale()
   const hourlyWageUnit = formatMessage(messages.hourlyWageUnit)
   const male = wage?.male
   const female = wage?.female
+  const neutral = showNeutral ? wage?.neutral : undefined
   return (
     <>
       <Text variant="h4" as="h3" marginBottom={1}>
@@ -28,7 +31,7 @@ export const MeanHourlyWage = ({
       <Text marginBottom={3}>
         {formatMessage(messages.meanHourlyWageIntro)}
       </Text>
-      {male == null && female == null ? (
+      {male == null && female == null && neutral == null ? (
         <Text variant="small" color="dark300">
           {formatMessage(messages.notComputable)}
         </Text>
@@ -51,6 +54,23 @@ export const MeanHourlyWage = ({
               female == null ? '–' : formatHourlyWage(female, hourlyWageUnit)
             }
           />
+          {showNeutral && (
+            <StatisticCard
+              title={formatMessage(messages.meanHourlyWageNeutral)}
+              content={
+                neutral == null
+                  ? '–'
+                  : formatHourlyWage(neutral, hourlyWageUnit)
+              }
+              subtext={
+                wage?.neutralCount != null
+                  ? formatMessage(messages.meanHourlyWageNeutralCount, {
+                      count: wage.neutralCount,
+                    })
+                  : undefined
+              }
+            />
+          )}
         </Box>
       )}
       {rawGap && (

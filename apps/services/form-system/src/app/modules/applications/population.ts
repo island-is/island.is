@@ -9,6 +9,7 @@ const language = z.object({
 })
 
 const metadata = z.object({
+  isRequired: z.boolean().optional(),
   label: language.optional(),
   subLabel: language.optional(),
   tooltip: language.optional(),
@@ -39,7 +40,7 @@ const scalarValue = z
     iskNumber: z
       .string()
       .max(255)
-      .regex(/^\d{1,3}(\.\d{3})*$/)
+      .regex(/^-?\d{1,3}(\.\d{3})*$/)
       .optional(),
     propertyNumber: z
       .string()
@@ -166,6 +167,7 @@ export function getPopulationMock(
               value: `option-${number}`,
             },
             displayMetadata: {
+              isRequired: index === 0,
               label: { is: `Valkostur ${number}`, en: `Option ${number}` },
               subLabel: {
                 is: `Lýsing á valkosti ${number}`,
@@ -272,8 +274,10 @@ export function parsePopulation(
   )
   if (
     parsed.data.items.some(
-      ({ value, isSelected }) =>
+      ({ value, isSelected, displayMetadata }) =>
         (requiredKey !== null && value[requiredKey] === undefined) ||
+        (displayMetadata.isRequired !== undefined &&
+          fieldType !== FieldTypesEnum.CHECKBOX) ||
         (isSelected !== undefined &&
           fieldType !== FieldTypesEnum.DROPDOWN_LIST &&
           fieldType !== FieldTypesEnum.RADIO_BUTTONS) ||

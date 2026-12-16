@@ -1,18 +1,20 @@
 import { FormSystemField } from '@island.is/api/schema'
-import {
-  Box,
-  Checkbox as CheckboxField,
-  InputError,
-  Text,
-} from '@island.is/island-ui/core'
+import { Box, InputError, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { Dispatch } from 'react'
-import { Controller, useFormContext } from 'react-hook-form'
+import { Controller, useFormContext, useFormState } from 'react-hook-form'
 import { Action } from '../../../lib'
 import { getValue } from '../../../lib/getValue'
+import {
+  hasRequiredCheckboxes,
+  isCheckboxList,
+  isFieldRequired,
+} from '../../../lib/hasFieldValueError'
 import { m } from '../../../lib/messages'
 import { useIntl } from 'react-intl'
 import { FieldTooltip } from '../FieldTooltip'
+import { CheckboxGroup } from './CheckboxGroup'
+import { CheckboxInput as CheckboxField } from './CheckboxInput'
 import * as styles from './Checkbox.css'
 
 interface Props {
@@ -21,18 +23,56 @@ interface Props {
   dispatch?: Dispatch<Action>
 }
 
-export const Checkbox = ({ item, valueIndex = 0, dispatch }: Props) => {
-  const { control, trigger } = useFormContext()
+export const Checkbox = ({ item, valueIndex = 0, dispatch }: Props) =>
+  item.fieldSettings?.isCheckboxGroup ? (
+    <CheckboxGroup key={item.id} item={item} dispatch={dispatch} />
+  ) : (
+    <SingleCheckbox item={item} valueIndex={valueIndex} dispatch={dispatch} />
+  )
+
+export const CheckboxListError = ({ item }: Pick<Props, 'item'>) => {
+  const { control, getFieldState } = useFormContext()
+  const formState = useFormState({ control, name: item.id })
+  if (
+    !isFieldRequired(item) ||
+    !isCheckboxList(item) ||
+    item.fieldSettings?.isCheckboxGroup
+  ) {
+    return null
+  }
+  const error = Array.from(
+    { length: Math.max(item.values?.length ?? 0, 1) },
+    (_, index) => getFieldState(`${item.id}.${index}`, formState).error,
+  ).find((error) => error?.message)
+  if (!error?.message) return null
+
+  return (
+    <Box marginTop={1} aria-live="assertive">
+      <InputError
+        id={`${item.id}-checkbox-list-error`}
+        errorMessage={error.message}
+      />
+    </Box>
+  )
+}
+
+const SingleCheckbox = ({ item, valueIndex = 0, dispatch }: Props) => {
+  const { control, trigger, getValues, getFieldState, setValue } =
+    useFormContext()
   const { formatMessage } = useIntl()
   const { fieldSettings } = item
   const { isLarge, subLabel } = fieldSettings ?? {}
   const { lang } = useLocale()
   const tooltipText = item.tooltip?.[lang]?.trim()
   const tooltip = tooltipText ? <FieldTooltip text={tooltipText} /> : undefined
-  const subLabelText =
-    isLarge || item.values?.[valueIndex]?.displayMetadata != null
-      ? subLabel?.[lang]?.trim()
-      : undefined
+  const subLabelText = subLabel?.[lang]?.trim()
+  const isList = isCheckboxList(item)
+  const hasRequiredOptions = hasRequiredCheckboxes(item)
+  const isIndividuallyRequired = Boolean(
+    isList
+      ? item.values?.[valueIndex]?.displayMetadata?.isRequired
+      : item.isRequired,
+  )
 
   return (
     <Controller
@@ -42,9 +82,24 @@ export const Checkbox = ({ item, valueIndex = 0, dispatch }: Props) => {
       defaultValue={getValue(item, 'checkboxValue', valueIndex) ?? false}
       rules={{
         required: {
-          value: item.isRequired ?? false,
-          message: formatMessage(m.required),
+          value: isIndividuallyRequired,
+          message: formatMessage(
+            isList ? m.checkboxRequiredOptions : m.required,
+          ),
         },
+        validate: (checked: boolean) =>
+          !item.isRequired ||
+          !isList ||
+          hasRequiredOptions ||
+          item.values?.some(
+            (value, index) =>
+              value != null &&
+              (index === valueIndex
+                ? checked
+                : (getValues(`${item.id}.${index}`) ??
+                    value.json?.checkboxValue) === true),
+          ) ||
+          formatMessage(m.checkboxRequireAtLeastOne),
       }}
       render={({ field, fieldState }) => (
         <>
@@ -60,12 +115,24 @@ export const Checkbox = ({ item, valueIndex = 0, dispatch }: Props) => {
             <Box className={styles.control}>
               <CheckboxField
                 name={field.name}
-                ariaLabel={[item.name?.[lang], subLabelText]
+                ariaLabel={[
+                  item.name?.[lang],
+                  subLabelText,
+                  isList && isIndividuallyRequired && formatMessage(m.required),
+                ]
                   .filter(Boolean)
                   .join(' ')}
                 checked={field.value ?? false}
                 onChange={(e) => {
-                  field.onChange(e.target.checked)
+                  if (hasRequiredOptions) {
+                    setValue(field.name, e.target.checked, {
+                      shouldDirty: true,
+                      shouldValidate: getFieldState(item.id).invalid,
+                    })
+                  } else {
+                    field.onChange(e.target.checked)
+                    trigger(item.id)
+                  }
                   if (dispatch) {
                     dispatch({
                       type: 'SET_CHECKBOX_VALUE',
@@ -76,15 +143,15 @@ export const Checkbox = ({ item, valueIndex = 0, dispatch }: Props) => {
                       },
                     })
                   }
-                  trigger(item.id)
                 }}
                 hasError={!!fieldState.error}
+                errorId={isList ? `${item.id}-checkbox-list-error` : undefined}
               />
             </Box>
             <Box marginLeft={2} flexGrow={1}>
               <Text fontWeight={field.value ? 'semiBold' : 'regular'}>
                 {item.name?.[lang] ?? ''}
-                {item.isRequired && (
+                {isIndividuallyRequired && (
                   <Text as="span" fontWeight="regular" color="red600">
                     {' '}
                     *
@@ -103,7 +170,7 @@ export const Checkbox = ({ item, valueIndex = 0, dispatch }: Props) => {
             </Box>
             {tooltip}
           </Box>
-          {fieldState.error && (
+          {fieldState.error && !isList && (
             <Box marginTop={1} aria-live="assertive">
               <InputError
                 id={`${field.name}-error`}

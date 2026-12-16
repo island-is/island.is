@@ -27,6 +27,13 @@ export const ToggleConnection = ({
     if (status !== NavbarSelectStatus.REQUEST_FIELDS) return
     return () => setSelectStatus(NavbarSelectStatus.OFF)
   }, [control.activeItem.data?.id, status, setSelectStatus])
+  if (
+    !isRequestConnection &&
+    control.activeItem.type === 'Field' &&
+    (control.activeItem.data as FormSystemField)?.fieldSettings?.shouldPopulate
+  ) {
+    return null
+  }
   return (
     <Row>
       <Column>
@@ -50,3 +57,4 @@ export const ToggleConnection = ({
     </Row>
   )
 }
+import { FormSystemField } from '@island.is/api/schema'

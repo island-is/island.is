@@ -13,6 +13,11 @@ jest.mock('@island.is/form-system/graphql', () => ({
   UPDATE_APPLICATION_SETTINGS: {},
 }))
 jest.mock('@island.is/form-system/ui', () => ({
+  ...jest.requireActual<
+    typeof import('../../../../../../../../libs/portals/form-system/ui-components/src/lib/hasFieldValueError')
+  >(
+    '../../../../../../../../libs/portals/form-system/ui-components/src/lib/hasFieldValueError',
+  ),
   ...jest.requireActual<typeof import('@island.is/form-system/enums')>(
     '@island.is/form-system/enums',
   ),

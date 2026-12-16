@@ -15,8 +15,14 @@ import {
 } from '../../../../lib/utils/applicantTypeGroups'
 import { removeTypename } from '../../../../lib/utils/removeTypename'
 import { PartyType } from './components/PartyType'
+import type { ApplicantNames } from './useApplicantNames'
 
-export const RelevantParties = ({ onPreview }: { onPreview: () => void }) => {
+interface Props {
+  onPreview: () => void
+  applicantNames: ApplicantNames
+}
+
+export const RelevantParties = ({ onPreview, applicantNames }: Props) => {
   const [createApplicant] = useMutation(CREATE_APPLICANT)
   const [deleteApplicant] = useMutation(DELETE_APPLICANT)
   const { control, controlDispatch } = useContext(ControlContext)
@@ -133,6 +139,7 @@ export const RelevantParties = ({ onPreview }: { onPreview: () => void }) => {
           formApplicantFields={applicantFields.filter(
             (f) => f.fieldType === 'APPLICANT',
           )}
+          applicantNames={applicantNames}
           handleCheckboxChange={handleCheckboxChange}
         />
       ))}

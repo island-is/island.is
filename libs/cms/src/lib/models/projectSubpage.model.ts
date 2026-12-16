@@ -22,6 +22,9 @@ export class ProjectSubpage {
   @Field()
   slug!: string
 
+  @Field(() => String, { nullable: true })
+  projectSlug?: string
+
   @Field({ nullable: true })
   contentLastReviewed?: string
 
@@ -57,6 +60,7 @@ export const mapProjectSubpage = (
   title: fields.title ?? '',
   shortTitle: fields.shortTitle || fields.title,
   slug: (fields.slug ?? '').trim(),
+  projectSlug: fields.projectPage?.fields?.slug?.trim(),
   contentLastReviewed: fields.contentLastReviewed,
   showDateOfTheMostRecentReview: fields.showDateOfTheLastReview,
   content: fields.content
