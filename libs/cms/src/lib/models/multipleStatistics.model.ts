@@ -32,7 +32,7 @@ export class MultipleStatistics {
   hasBorderAbove?: boolean
 
   // Nullable: slices indexed before this field existed don't have it
-  @Field(() => Variant, { nullable: true })
+  @CacheField(() => Variant, { nullable: true })
   displayVariant?: Variant
 }
 

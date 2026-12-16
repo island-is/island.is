@@ -75,7 +75,7 @@ const BoxView = ({ slice }: SliceProps) => (
           {statistics.statistics.map((s, sIndex) => (
             <GridColumn
               key={`stat-${index}-${sIndex}`}
-              span={['1/1', '1/2', '1/2', '1/3']}
+              span={['1/1', '1/2', '1/2', '1/2', '1/3']}
               paddingBottom={3}
             >
               <Box
