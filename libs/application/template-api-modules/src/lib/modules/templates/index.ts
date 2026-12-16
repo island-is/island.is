@@ -6,6 +6,8 @@ import { OvernightStaysRegistrationModule } from './district-commissioner/overni
 import { OvernightStaysRegistrationService } from './district-commissioner/overnight-stays-registration/overnight-stays-registration.service'
 import { PayDebtsModule } from './pay-debts/pay-debts.module'
 import { PayDebtsService } from './pay-debts/pay-debts.service'
+import { SpeechTherapyWaitingListRegistrationModule } from './iceland-health/speech-therapy-waiting-list-registration/speech-therapy-waiting-list-registration.module'
+import { SpeechTherapyWaitingListRegistrationService } from './iceland-health/speech-therapy-waiting-list-registration/speech-therapy-waiting-list-registration.service'
 import { ConfirmJobOrIncomeModule } from './vmst/confirm-job-or-income/confirm-job-or-income.module'
 import { ConfirmJobOrIncomeService } from './vmst/confirm-job-or-income/confirm-job-or-income.service'
 import { U2CertificateModule } from './vmst/u2-certificate/u2-certificate.module'
@@ -198,6 +200,8 @@ import { SecondarySchoolModule } from './secondary-school/secondary-school.modul
 import { SecondarySchoolService } from './secondary-school/secondary-school.service'
 import { TrainingLicenseOnAWorkMachineTemplateModule } from './aosh/training-license-on-a-work-machine/training-license-on-a-work-machine.module'
 import { TrainingLicenseOnAWorkMachineTemplateService } from './aosh/training-license-on-a-work-machine/training-license-on-a-work-machine.service'
+import { MachineLicenseCardReissueTemplateModule } from './aosh/machine-license-card-reissue/machine-license-card-reissue.module'
+import { MachineLicenseCardReissueTemplateService } from './aosh/machine-license-card-reissue/machine-license-card-reissue.service'
 import { PracticalExamTemplateModule } from './aosh/practical-exam/practical-exam.module'
 import { PracticalExamTemplateService } from './aosh/practical-exam/practical-exam.service'
 import { LegalGazetteTemplateModule } from './legal-gazette/legal-gazette.module'
@@ -289,6 +293,7 @@ export const modules = [
   SeminarsTemplateModule,
   SecondarySchoolModule,
   TrainingLicenseOnAWorkMachineTemplateModule,
+  MachineLicenseCardReissueTemplateModule,
   UnemploymentBenefitsModule,
   CarRentalFeeCategoryModule,
   CarRentalDayrateReturnsModule,
@@ -318,6 +323,7 @@ export const modules = [
   MachineLicenseRenewalModule,
   FjarskiptastofaSelfAssessmentModule,
   OvernightStaysRegistrationModule,
+  SpeechTherapyWaitingListRegistrationModule,
 ]
 
 export const services = [
@@ -397,6 +403,7 @@ export const services = [
   MunicipalListSigningService,
   SecondarySchoolService,
   TrainingLicenseOnAWorkMachineTemplateService,
+  MachineLicenseCardReissueTemplateService,
   UnemploymentBenefitsService,
   CarRentalFeeCategoryService,
   CarRentalDayrateReturnsService,
@@ -426,4 +433,5 @@ export const services = [
   MachineLicenseRenewalService,
   FjarskiptastofaSelfAssessmentService,
   OvernightStaysRegistrationService,
+  SpeechTherapyWaitingListRegistrationService,
 ]

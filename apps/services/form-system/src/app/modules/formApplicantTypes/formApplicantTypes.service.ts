@@ -137,7 +137,11 @@ export class FormApplicantTypesService {
               isAddressRequired: false,
               isPhoneRequired: true,
               isEmailRequired: true,
-              fetchEmailFromMyPages: true,
+              fetchEmailFromMyPages:
+                applicantType.id !==
+                  ApplicantTypesEnum.INDIVIDUAL_WITH_PROCURATION &&
+                applicantType.id !==
+                  ApplicantTypesEnum.INDIVIDUAL_WITH_DELEGATION_FROM_LEGAL_ENTITY,
             }
           : {}),
       }

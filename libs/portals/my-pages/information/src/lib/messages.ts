@@ -484,6 +484,11 @@ export const mNotifications = defineMessages({
     id: 'sp.notifications:update-error',
     defaultMessage: 'Ekki tókst að vista stillingar',
   },
+  refreshError: {
+    id: 'sp.notifications:refresh-error',
+    defaultMessage:
+      'Stillingarnar voru vistaðar en ekki tókst að endurhlaða þær.',
+  },
   noDelegationsTitle: {
     id: 'sp.notifications:no-delegations-title',
     defaultMessage: 'Engin umboð skráð',
@@ -525,7 +530,7 @@ export const mNotifications = defineMessages({
   actionablePriorityOnlyAlertMessage: {
     id: 'sp.notifications:actionable-priority-only-alert-message',
     defaultMessage:
-      'Á meðan kveikt er á að fá aðeins viðbragðstilkynningar er ekki hægt að breyta stillingum fyrir einstakar stofnanir.',
+      'Á meðan kveikt er á viðbragðstilkynningum er ekki hægt að breyta stillingum fyrir ákveðnar stofnanir',
   },
   howIntro: {
     id: 'sp.notifications:notifications-how-intro',
@@ -561,6 +566,10 @@ export const mNotifications = defineMessages({
     id: 'sp.notifications:actor-notification-settings-intro',
     defaultMessage:
       'Hér stillir þú tilkynningar sem þú færð í umboði fyrir aðra, ekki þínar eigin. Þú velur hvernig og hvaða tilkynningar þú færð fyrir hvern aðila sem hefur veitt þér umboð. Tilkynningar sem krefjast viðbragða berast þér alltaf á meðan umboðið er í gildi.',
+  },
+  actorNoCategories: {
+    id: 'sp.notifications:no-categories',
+    defaultMessage: 'Engar tilkynningar hafa borist fyrir þetta umboð.',
   },
 })
 

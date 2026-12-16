@@ -361,6 +361,11 @@ export class FormsService {
     const switchingToZendesk =
       form.submissionServiceUrl !== 'zendesk' &&
       updateFormDto.submissionServiceUrl === 'zendesk'
+    const switchingToExternal =
+      (!form.submissionServiceUrl?.trim() ||
+        form.submissionServiceUrl === 'zendesk') &&
+      updateFormDto.submissionServiceUrl?.trim() &&
+      updateFormDto.submissionServiceUrl !== 'zendesk'
 
     Object.assign(form, updateFormDto)
 
@@ -396,36 +401,33 @@ export class FormsService {
         )
         await form.save({ transaction })
 
-        if (switchingToZendesk) {
+        if (switchingToZendesk || switchingToExternal) {
           const sections = await this.sectionModel.findAll({
             attributes: ['id'],
             where: { formId: id },
             transaction,
           })
 
-          await this.screenModel.update(
-            {
-              shouldValidate: false,
-              inputFieldIds: [],
-            },
-            {
-              where: {
-                sectionId: { [Op.in]: sections.map((section) => section.id) },
-              },
-              transaction,
-            },
-          )
+          const where = {
+            sectionId: { [Op.in]: sections.map((section) => section.id) },
+          }
+          if (switchingToZendesk) {
+            await this.screenModel.update(
+              { shouldValidate: false, inputFieldIds: [] },
+              { where, transaction },
+            )
+          }
           const screens = await this.screenModel.findAll({
             attributes: ['id'],
-            where: {
-              sectionId: { [Op.in]: sections.map((section) => section.id) },
-            },
+            where,
             transaction,
           })
           await this.fieldModel.update(
             {
               fieldSettings: this.sequelize.literal(
-                `"field_settings"::jsonb - 'shouldPopulate' - 'inputFieldIds' - 'isReadonly'`,
+                switchingToZendesk
+                  ? `"field_settings"::jsonb - 'shouldPopulate' - 'inputFieldIds' - 'isReadonly'`
+                  : `"field_settings"::jsonb - 'zendeskIsCustomField' - 'zendeskCustomFieldId'`,
               ),
             },
             {
