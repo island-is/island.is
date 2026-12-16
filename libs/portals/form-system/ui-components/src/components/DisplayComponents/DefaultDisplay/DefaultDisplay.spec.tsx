@@ -1,13 +1,19 @@
 import { FormSystemField } from '@island.is/api/schema'
 import { FieldTypesEnum } from '@island.is/form-system/enums'
-import { expect, it, jest } from '@jest/globals'
+import { afterEach, expect, it, jest } from '@jest/globals'
 import { render, screen } from '@testing-library/react'
 import { ReactNode } from 'react'
 import { DefaultDisplay } from './DefaultDisplay'
 
+let mockLang = 'is'
+
 jest.mock('@island.is/localization', () => ({
-  useLocale: () => ({ lang: 'is', formatMessage: () => '' }),
+  useLocale: () => ({ lang: mockLang, formatMessage: () => '' }),
 }))
+
+afterEach(() => {
+  mockLang = 'is'
+})
 
 jest.mock('@island.is/island-ui/core', () => ({
   Box: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -65,17 +71,55 @@ it('formats the selected multiset entry', () => {
   expect(screen.getByText('2.000 kr.')).toBeTruthy()
 })
 
-it('does not add a currency suffix to ordinary numbers', () => {
-  const { container } = render(
-    <DefaultDisplay
-      item={{
-        ...item,
-        fieldType: FieldTypesEnum.NUMBERBOX,
-        values: [{ json: { number: '1234' } }],
-      }}
-      valueIndex={0}
-    />,
-  )
+it.each([
+  { locale: 'is', number: 3.14, formatted: '3,14' },
+  { locale: 'en', number: 3.14, formatted: '3.14' },
+  { locale: 'is', number: -1234.56789, formatted: '-1.234,56789' },
+  { locale: 'en', number: -1234.56789, formatted: '-1,234.56789' },
+])(
+  'displays $number as $formatted in $locale',
+  ({ locale, number, formatted }) => {
+    mockLang = locale
+    render(
+      <DefaultDisplay
+        item={{
+          ...item,
+          fieldType: FieldTypesEnum.NUMBERBOX,
+          values: [{ json: { number } }],
+        }}
+        valueIndex={0}
+      />,
+    )
 
-  expect(container.textContent).toBe('Amount1234')
+    expect(screen.getByText(formatted)).toBeTruthy()
+  },
+)
+
+it('does not expose floating-point artifacts in the preview number formatter', () => {
+  const nativeNumberFormat = Intl.NumberFormat
+  const nativeToLocaleString = Number.prototype.toLocaleString
+  jest.requireActual('@formatjs/intl-numberformat/polyfill-force')
+  jest.requireActual('@formatjs/intl-numberformat/locale-data/is')
+  try {
+    render(
+      <>
+        {[2.2, 1234.56789].map((number) => (
+          <DefaultDisplay
+            key={number}
+            item={{
+              ...item,
+              fieldType: FieldTypesEnum.NUMBERBOX,
+              values: [{ json: { number } }],
+            }}
+            valueIndex={0}
+          />
+        ))}
+      </>,
+    )
+    expect(screen.getByText('2,2')).toBeTruthy()
+    expect(screen.getByText('1.234,56789')).toBeTruthy()
+  } finally {
+    Intl.NumberFormat = nativeNumberFormat
+    Number.prototype.toLocaleString = nativeToLocaleString
+  }
 })

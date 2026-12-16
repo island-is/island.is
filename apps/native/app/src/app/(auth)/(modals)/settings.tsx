@@ -1,12 +1,10 @@
 import { useApolloClient } from '@apollo/client'
 import * as Application from 'expo-application'
-import { authenticateAsync } from 'expo-local-authentication'
-import { useRouter } from 'expo-router'
-import React, { useEffect, useState } from 'react'
+import { useFocusEffect, useRouter } from 'expo-router'
+import React, { useCallback, useState } from 'react'
 import { useIntl } from 'react-intl'
 import {
   Image,
-  Linking,
   Platform,
   Alert as RNAlert,
   ScrollView,
@@ -25,6 +23,8 @@ import {
   useDeletePasskeyMutation,
   useGetProfileQuery,
 } from '@/graphql/types/schema'
+import { useEnableBiometrics } from '@/hooks/use-enable-biometrics'
+import { getIasClient } from '@/lib/ias'
 import { authStore } from '@/stores/auth-store'
 import {
   Locale,
@@ -40,9 +40,6 @@ import {
   TableViewGroup,
 } from '@/ui'
 import { useBiometricType } from '../../../hooks/use-biometric-type'
-import { NotificationsPermissionAlert } from '@/components/notifications-permission-alert'
-import { useNotificationsPermission } from '@/hooks/use-notifications-permission'
-import { ensureNotificationsPermission } from '@/utils/permissions'
 import { testIDs } from '@/utils/test-ids'
 
 import chevronForward from '@/ui/assets/icons/chevron-forward.png'
@@ -64,14 +61,14 @@ type MenuCellProps = {
 
 // A row that opens a native pull-down menu anchored to it (UIMenu on iOS,
 // PopupMenu on Android). The selected option gets a checkmark.
-function MenuCell({
+const MenuCell = ({
   title,
   subtitle,
   value,
   options,
   selected,
   onSelect,
-}: MenuCellProps) {
+}: MenuCellProps) => {
   const theme = useTheme()
 
   return (
@@ -109,52 +106,56 @@ export default function SettingsScreen() {
   const intl = useIntl()
   const theme = useTheme()
 
-  const {
-    dismiss,
-    dismissed,
-    locale,
-    setLocale,
-    hasAcceptedBiometrics,
-    useBiometrics,
-    setUseBiometrics,
-    appLockTimeout,
-    hasCreatedPasskey,
-  } = usePreferencesStore()
+  const { dismiss, dismissed, locale, setLocale, hasCreatedPasskey } =
+    usePreferencesStore()
 
   const isInfoDismissed = dismissed.includes('userSettingsInformational')
-  const { authenticationTypes, isEnrolledBiometrics } = useUiStore()
+  const {
+    authenticationTypes,
+    isEnrolledBiometrics,
+    hasBiometricHardware,
+    hasStrongBiometricHardware,
+  } = useUiStore()
   const biometricType = useBiometricType(authenticationTypes)
+  // Turned off for this app in the phone's settings: turning it on here says
+  // where to turn it back on.
+  const isBiometricsTurnedOff =
+    Platform.OS === 'ios' &&
+    authenticationTypes.length > 0 &&
+    !hasBiometricHardware
+  // Biometrics that can unlock the app: on Android not weak ones only.
+  const supportsBiometrics = hasStrongBiometricHardware || isBiometricsTurnedOff
   const isPasskeyEnabled = useFeatureFlag('isPasskeyEnabled', false)
+  const isNotificationCategoriesEnabled = useFeatureFlag(
+    'isAppNotificationBlockedCategoriesEnabled',
+    false,
+  )
+
+  // Biometrics are a key registered with IAS.
+  const { isEnabling, enableBiometrics } = useEnableBiometrics()
+  const [hasBiometricKey, setHasBiometricKey] = useState(() =>
+    getIasClient().isBiometricsEnabled(),
+  )
+  // The key can go while Settings is under the lock, e.g. one that stopped
+  // working.
+  useFocusEffect(
+    useCallback(() => {
+      setHasBiometricKey(getIasClient().isBiometricsEnabled())
+    }, []),
+  )
+  const onBiometricsChange = async (value: boolean) => {
+    if (value) {
+      await enableBiometrics()
+    } else {
+      await getIasClient()
+        .disableBiometrics()
+        .catch((error) => console.warn('Turning off biometrics failed', error))
+    }
+    setHasBiometricKey(getIasClient().isBiometricsEnabled())
+  }
 
   const userProfile = useGetProfileQuery()
   const [deletePasskey] = useDeletePasskeyMutation()
-
-  const [documentNotifications, setDocumentNotifications] = useState(
-    userProfile.data?.getUserProfile?.documentNotifications,
-  )
-  const [emailNotifications, setEmailNotifications] = useState(
-    !!userProfile.data?.getUserProfile?.canNudge,
-  )
-  const {
-    status: osNotificationsStatus,
-    refresh: refreshNotificationsPermission,
-  } = useNotificationsPermission()
-
-  // The toggle is only a preference, so warn when the OS disagrees: `denied` can
-  // only be undone in system settings, `undetermined` can still be prompted for.
-  const notificationsBlockedByOs =
-    !!documentNotifications && osNotificationsStatus === 'denied'
-  const notificationsNotEnabledYet =
-    !!documentNotifications && osNotificationsStatus === 'undetermined'
-
-  useEffect(() => {
-    if (userProfile) {
-      setDocumentNotifications(
-        userProfile.data?.getUserProfile?.documentNotifications,
-      )
-      setEmailNotifications(!!userProfile.data?.getUserProfile?.canNudge)
-    }
-  }, [userProfile])
 
   const onLogoutPress = async () => {
     await authStore.getState().logout()
@@ -192,136 +193,11 @@ export default function SettingsScreen() {
     )
   }
 
-  const updateDocumentNotifications = (value: boolean) => {
-    client
-      .mutate<UpdateProfileMutation, UpdateProfileMutationVariables>({
-        mutation: UpdateProfileDocument,
-        update(cache, { data }) {
-          cache.modify({
-            fields: {
-              getUserProfile: (existing) => ({
-                ...existing,
-                ...data?.updateProfile,
-              }),
-            },
-          })
-        },
-        variables: { input: { documentNotifications: value } },
-      })
-      .catch(() => {
-        RNAlert.alert(
-          intl.formatMessage({
-            id: 'settings.communication.newNotificationsErrorTitle',
-          }),
-          intl.formatMessage({
-            id: 'settings.communication.newNotificationsErrorDescription',
-          }),
-        )
-      })
-  }
-
-  const onNotificationsBlockedPress = () => {
-    Linking.openSettings()
-  }
-
-  const onAllowNotificationsPress = async () => {
-    try {
-      await ensureNotificationsPermission()
-    } catch {
-      // Nothing to tell the user: the refresh below leaves the banner showing
-      // whatever the OS actually reports.
-    } finally {
-      refreshNotificationsPermission()
-    }
-  }
-
-  const onDocumentNotificationsChange = async (value: boolean) => {
-    updateDocumentNotifications(value)
-    setDocumentNotifications(value)
-
-    // Turning it off cannot revoke the OS permission, so there is nothing to do.
-    if (!value) {
-      return
-    }
-
-    try {
-      const outcome = await ensureNotificationsPermission()
-
-      // No prompt is possible, so offer system settings instead.
-      if (outcome === 'blocked') {
-        RNAlert.alert(
-          intl.formatMessage({
-            id: 'settings.communication.notificationsBlockedAlertTitle',
-          }),
-          intl.formatMessage({
-            id: 'settings.communication.notificationsBlockedAlertDescription',
-          }),
-          [
-            {
-              text: intl.formatMessage({
-                id: 'settings.communication.notificationsBlockedAlertCancelButton',
-              }),
-              style: 'cancel',
-            },
-            {
-              text: intl.formatMessage({
-                id: 'settings.communication.notificationsBlockedAlertOpenSettingsButton',
-              }),
-              onPress: onNotificationsBlockedPress,
-            },
-          ],
-        )
-      }
-    } catch {
-      // Reading or requesting the permission failed; the banner stays in sync
-      // with the OS through the refresh below.
-    } finally {
-      refreshNotificationsPermission()
-    }
-  }
-
-  const updateEmailNotifications = (value: boolean) => {
-    client
-      .mutate<UpdateProfileMutation, UpdateProfileMutationVariables>({
-        mutation: UpdateProfileDocument,
-        update(cache, { data }) {
-          cache.modify({
-            fields: {
-              getUserProfile: (existing) => ({
-                ...existing,
-                ...data?.updateProfile,
-              }),
-            },
-          })
-        },
-        variables: { input: { canNudge: value } },
-      })
-      .catch(() => {
-        RNAlert.alert(
-          intl.formatMessage({
-            id: 'settings.communication.newNotificationsErrorTitle',
-          }),
-          intl.formatMessage({
-            id: 'settings.communication.newNotificationsErrorDescription',
-          }),
-        )
-      })
-  }
-
   const updateLocale = (value: string) => {
     client
       .mutate<UpdateProfileMutation, UpdateProfileMutationVariables>({
         mutation: UpdateProfileDocument,
-        update(cache, { data }) {
-          cache.modify({
-            fields: {
-              getUserProfile: (existing) => ({
-                ...existing,
-                ...data?.updateProfile,
-              }),
-            },
-          })
-        },
+        // UserProfile is normalized by nationalId, so the result merges in.
         variables: { input: { locale: value } },
       })
       .catch(() => {
@@ -434,88 +310,15 @@ export default function SettingsScreen() {
             id: 'settings.communication.groupTitle',
           })}
         >
-          {notificationsNotEnabledYet && (
-            <NotificationsPermissionAlert
-              titleId="settings.communication.notificationsNotEnabledTitle"
-              messageId="settings.communication.notificationsNotEnabledDescription"
-              linkTextId="settings.communication.notificationsNotEnabledLinkText"
-              onPress={onAllowNotificationsPress}
-            />
-          )}
-          {notificationsBlockedByOs && (
-            <NotificationsPermissionAlert
-              titleId="settings.communication.notificationsBlockedTitle"
-              messageId="settings.communication.notificationsBlockedDescription"
-              linkTextId="settings.communication.notificationsBlockedLinkText"
-              onPress={onNotificationsBlockedPress}
-            />
-          )}
-          <TableViewCell
-            title={intl.formatMessage({
-              id: 'settings.communication.newNotificationsEmailLabel',
-            })}
-            subtitle={intl.formatMessage({
-              id: 'settings.communication.newNotificationsEmailDescription',
-            })}
-            accessory={
-              <View>
-                <Switch
-                  onValueChange={(value) => {
-                    updateEmailNotifications(value)
-                    setEmailNotifications(value)
-                  }}
-                  disabled={userProfile.loading && !userProfile.data}
-                  value={emailNotifications}
-                  thumbColor={Platform.select({
-                    android: theme.tokens.app.background.neutral,
-                  })}
-                  trackColor={{
-                    false: theme.tokens.app.border.neutral,
-                    true: theme.tokens.interactive.background.primary,
-                  }}
-                />
-              </View>
-            }
-          />
-          <TableViewCell
-            title={intl.formatMessage({
-              id: 'settings.communication.newNotificationsInAppLabel',
-            })}
-            subtitle={intl.formatMessage({
-              id: 'settings.communication.newNotificationsInAppDescription',
-            })}
-            accessory={
-              <View>
-                <Switch
-                  onValueChange={onDocumentNotificationsChange}
-                  disabled={userProfile.loading && !userProfile.data}
-                  value={documentNotifications}
-                  thumbColor={Platform.select({
-                    android: theme.tokens.app.background.neutral,
-                  })}
-                  trackColor={{
-                    false: theme.tokens.app.border.neutral,
-                    true: theme.tokens.interactive.background.primary,
-                  }}
-                />
-              </View>
-            }
-          />
-        </TableViewGroup>
-
-        {/* Security */}
-        <TableViewGroup
-          header={intl.formatMessage({ id: 'settings.security.groupTitle' })}
-        >
           <PressableHighlight
-            onPress={() => router.navigate('/onboarding/pin?from=settings')}
+            onPress={() => router.navigate('/notifications-channels-settings')}
           >
             <TableViewCell
               title={intl.formatMessage({
-                id: 'settings.security.changePinLabel',
+                id: 'settings.communication.channelLinkLabel',
               })}
               subtitle={intl.formatMessage({
-                id: 'settings.security.changePinDescription',
+                id: 'settings.communication.channelLinkDescription',
               })}
               accessory={
                 <Image
@@ -525,51 +328,66 @@ export default function SettingsScreen() {
               }
             />
           </PressableHighlight>
+          {isNotificationCategoriesEnabled && (
+            <PressableHighlight
+              onPress={() =>
+                router.navigate('/notifications-categories-settings')
+              }
+            >
+              <TableViewCell
+                title={intl.formatMessage({
+                  id: 'settings.communication.categoriesLinkLabel',
+                })}
+                subtitle={intl.formatMessage({
+                  id: 'settings.communication.categoriesLinkDescription',
+                })}
+                accessory={
+                  <Image
+                    source={chevronForward}
+                    style={{ width: 24, height: 24 }}
+                  />
+                }
+              />
+            </PressableHighlight>
+          )}
+        </TableViewGroup>
+
+        {/* Security */}
+        <TableViewGroup
+          header={intl.formatMessage({ id: 'settings.security.groupTitle' })}
+        >
           <TableViewCell
             title={intl.formatMessage(
-              { id: 'settings.security.useBiometricsLabel' },
+              { id: 'settings.security.enableBiometricsLabel' },
               { biometricType: biometricType.text },
             )}
             subtitle={
-              authenticationTypes.length === 0
+              !supportsBiometrics
                 ? intl.formatMessage({
                     id: 'onboarding.biometrics.noAuthenticationTypes',
                   })
-                : isEnrolledBiometrics
+                : isEnrolledBiometrics || isBiometricsTurnedOff
                 ? intl.formatMessage(
-                    { id: 'settings.security.useBiometricsDescription' },
+                    { id: 'settings.security.enableBiometricsDescription' },
                     { biometricType: biometricType.text },
                   )
                 : intl.formatMessage(
-                    { id: 'onboarding.biometrics.notEnrolled' },
+                    {
+                      id:
+                        Platform.OS === 'android'
+                          ? 'onboarding.biometrics.strongNotEnrolled'
+                          : 'onboarding.biometrics.notEnrolled',
+                    },
                     { biometricType: biometricType.text },
                   )
             }
             accessory={
               <View>
                 <Switch
-                  onValueChange={(value) => {
-                    if (value && !hasAcceptedBiometrics) {
-                      authenticateAsync({
-                        disableDeviceFallback: true,
-                        fallbackLabel: '',
-                        cancelLabel: intl.formatMessage({
-                          id: 'biometrics.cancel',
-                        }),
-                      }).then((result) => {
-                        if (result.success) {
-                          setUseBiometrics(true)
-                          preferencesStore.setState({
-                            hasAcceptedBiometrics: true,
-                          })
-                        }
-                      })
-                    } else {
-                      setUseBiometrics(value)
-                    }
-                  }}
-                  disabled={!isEnrolledBiometrics}
-                  value={useBiometrics}
+                  onValueChange={(value) => void onBiometricsChange(value)}
+                  // Without biometrics set up, a tap says where to do it.
+                  disabled={!supportsBiometrics || isEnabling}
+                  value={hasBiometricKey}
                   thumbColor={Platform.select({
                     android: theme.tokens.app.background.neutral,
                   })}
@@ -609,35 +427,6 @@ export default function SettingsScreen() {
               />
             </PressableHighlight>
           )}
-          <MenuCell
-            title={intl.formatMessage({
-              id: 'settings.security.appLockTimeoutLabel',
-            })}
-            subtitle={intl.formatMessage({
-              id: 'settings.security.appLockTimeoutDescription',
-            })}
-            value={`${intl.formatNumber(Math.floor(appLockTimeout / 1000), {
-              style: 'decimal',
-              unitDisplay: 'short',
-              unit: 'second',
-            })} ${intl.formatMessage({
-              id: 'settings.security.appLockTimeoutSeconds',
-            })}`}
-            options={[5, 10, 15].map((seconds) => ({
-              id: String(seconds * 1000),
-              title: `${intl.formatNumber(seconds, {
-                style: 'decimal',
-                unitDisplay: 'long',
-                unit: 'second',
-              })} ${intl.formatMessage({
-                id: 'settings.security.appLockTimeoutSeconds',
-              })}`,
-            }))}
-            selected={String(appLockTimeout)}
-            onSelect={(id) => {
-              preferencesStore.setState({ appLockTimeout: Number(id) })
-            }}
-          />
           <PressableHighlight
             onPress={() =>
               openBrowserAsync(

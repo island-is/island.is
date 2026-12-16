@@ -1,0 +1,13 @@
+query EducationOwnContact {
+  educationOwnContact {
+    email
+    phone
+  }
+}
+
+mutation UpdateEducationOwnContact($input: EducationUpdateOwnContactInput!) {
+  updateEducationOwnContact(input: $input) {
+    email
+    phone
+  }
+}

@@ -38,6 +38,7 @@ import { NotificationsApi } from '../user-notification'
 import { DelegationRequestError } from './constants/delegation-request-errors'
 import {
   DELEGATION_EXTENSION_REQUEST_TEMPLATE_ID,
+  DELEGATION_REQUEST_APPROVED_TEMPLATE_ID,
   DELEGATION_REQUEST_REJECTED_TEMPLATE_ID,
   DELEGATION_REQUEST_TEMPLATE_ID,
 } from './constants/hnipp'
@@ -176,7 +177,6 @@ export class DelegationRequestService {
     void this.notifyNewRequest(
       user,
       granterNationalId,
-      dto.relationship,
       grantableScopes.map((s) => s.domainName),
     )
 
@@ -429,6 +429,14 @@ export class DelegationRequestService {
       },
     )
 
+    if (pendingConfirmations.length === 0) {
+      void this.notifyRequester(
+        user,
+        request.toNationalId,
+        DELEGATION_REQUEST_APPROVED_TEMPLATE_ID,
+      )
+    }
+
     const result = await this.findById(user, id)
     return pendingConfirmations.length > 0
       ? { ...result, pendingConfirmations }
@@ -505,6 +513,69 @@ export class DelegationRequestService {
         }
         throw error
       })
+  }
+
+  /**
+   * Approves the requests held for these confirmations, which the grantor just completed.
+   * Returns the confirmations whose requester was sent the approval notification here.
+   */
+  async approveConfirmed(
+    user: User,
+    confirmationIds: string[],
+  ): Promise<Set<string>> {
+    const notified = new Set<string>()
+    if (confirmationIds.length === 0) {
+      return notified
+    }
+    try {
+      await this.approveConfirmedRequests(user, confirmationIds, notified)
+    } catch {
+      // The step-up already succeeded; the next listing approves the request instead.
+      this.logger.error(
+        'Failed to approve requests for completed confirmations',
+      )
+    }
+    return notified
+  }
+
+  private async approveConfirmedRequests(
+    user: User,
+    confirmationIds: string[],
+    notified: Set<string>,
+  ): Promise<void> {
+    const links = await this.delegationRequestConfirmationModel.findAll({
+      attributes: ['delegationRequestId', 'delegationConfirmationId'],
+      where: { delegationConfirmationId: confirmationIds },
+    })
+    if (links.length === 0) {
+      return
+    }
+    const requests = await this.delegationRequestModel.findAll({
+      where: {
+        id: [...new Set(links.map((link) => link.delegationRequestId))],
+        status: DelegationRequestStatus.Pending,
+      },
+      include: this.requestIncludes,
+    })
+    for (const request of requests) {
+      const confirmed = request.requestConfirmations?.find(
+        ({ delegationConfirmation }) =>
+          delegationConfirmation?.status ===
+          DelegationConfirmationStatus.Confirmed,
+      )?.delegationConfirmation
+      if (confirmed && (await this.markApproved(request, confirmed))) {
+        void this.notifyRequester(
+          user,
+          request.toNationalId,
+          DELEGATION_REQUEST_APPROVED_TEMPLATE_ID,
+        )
+        for (const link of links) {
+          if (link.delegationRequestId === request.id) {
+            notified.add(link.delegationConfirmationId)
+          }
+        }
+      }
+    }
   }
 
   private async findAllWhere(
@@ -822,7 +893,7 @@ export class DelegationRequestService {
     request: DelegationRequest,
     confirmation: DelegationConfirmation,
     transaction?: Transaction,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const resolvedByNationalId =
       confirmation.confirmingNationalId ?? request.fromNationalId
     const [updated] = await this.delegationRequestModel.update(
@@ -835,13 +906,14 @@ export class DelegationRequestService {
     if (updated === 1) {
       request.status = DelegationRequestStatus.Approved
       request.resolvedByNationalId = resolvedByNationalId
+      request.setDataValue('modified', new Date())
     }
+    return updated === 1
   }
 
   private async notifyNewRequest(
     user: User,
     recipient: string,
-    relationship: string,
     domainNames: Array<string | null | undefined>,
   ): Promise<void> {
     try {
@@ -855,7 +927,6 @@ export class DelegationRequestService {
       )
       await this.sendNotification(recipient, DELEGATION_REQUEST_TEMPLATE_ID, [
         { key: 'name', value: requesterName },
-        { key: 'relationship', value: relationship },
         { key: 'domainNameIs', value: domainNameIs },
         { key: 'domainNameEn', value: domainNameEn },
       ])
@@ -897,22 +968,26 @@ export class DelegationRequestService {
     user: User,
     recipient: string,
     templateId: string,
-    domainNames: Array<string | null | undefined>,
+    domainNames?: Array<string | null | undefined>,
   ): Promise<void> {
     try {
       if (!(await this.notificationsEnabled(user))) {
         return
       }
-      const granterName = await this.namesService.getUserName(user)
-      const { domainNameIs, domainNameEn } = await this.resolveDomainNames(
-        user,
-        domainNames,
-      )
-      await this.sendNotification(recipient, templateId, [
-        { key: 'name', value: granterName },
-        { key: 'domainNameIs', value: domainNameIs },
-        { key: 'domainNameEn', value: domainNameEn },
-      ])
+      const args = [
+        { key: 'name', value: await this.namesService.getUserName(user) },
+      ]
+      if (domainNames) {
+        const { domainNameIs, domainNameEn } = await this.resolveDomainNames(
+          user,
+          domainNames,
+        )
+        args.push(
+          { key: 'domainNameIs', value: domainNameIs },
+          { key: 'domainNameEn', value: domainNameEn },
+        )
+      }
+      await this.sendNotification(recipient, templateId, args)
     } catch {
       this.logger.error(
         `Failed to send delegation request notification (template: ${templateId})`,

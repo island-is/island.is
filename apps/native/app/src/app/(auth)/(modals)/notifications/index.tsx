@@ -14,6 +14,7 @@ import styled from 'styled-components/native'
 import { router } from 'expo-router'
 
 import { StackScreen } from '@/components/stack-screen'
+import { useFeatureFlag } from '@/components/providers/feature-flag-provider'
 import {
   Button,
   NotificationCard,
@@ -74,6 +75,10 @@ export default function NotificationsScreen() {
   const intl = useIntl()
   const theme = useTheme()
   const client = useApolloClient()
+  const isNotificationCategoriesEnabled = useFeatureFlag(
+    'isAppNotificationBlockedCategoriesEnabled',
+    false,
+  )
   const [loadingMore, setLoadingMore] = useState(false)
   const updateNavigationUnseenCount = useNotificationsStore(
     ({ updateNavigationUnseenCount }) => updateNavigationUnseenCount,
@@ -280,7 +285,13 @@ export default function NotificationsScreen() {
                 id: 'notifications.settings',
                 defaultMessage: 'Mínar stillingar',
               })}
-              onPress={() => router.navigate('/settings')}
+              onPress={() =>
+                router.navigate(
+                  isNotificationCategoriesEnabled
+                    ? '/notifications-categories-settings'
+                    : '/notifications-channels-settings',
+                )
+              }
               icon={settings}
               style={{
                 maxWidth: 145,

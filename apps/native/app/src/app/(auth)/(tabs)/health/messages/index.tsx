@@ -219,7 +219,7 @@ export default function HealthMessagesScreen() {
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       {/* The custom `headerRight` opts out of the native header items, so the
           loading/offline indicator is rendered here instead. */}
-      <OfflineIcon networkStatus={messagesRes.networkStatus} />
+      <OfflineIcon networkStatus={messagesRes.networkStatus} plain />
       {renderHeaderIconSegment(
         filterIcon,
         () => router.push('/health/messages/filter'),

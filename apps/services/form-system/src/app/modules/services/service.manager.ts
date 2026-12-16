@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+import type { Locale } from '@island.is/shared/types'
 import { ZendeskService } from './zendesk.service'
 import { NotifyService } from './notify.service'
 import { ApplicationDto } from '../applications/models/dto/application.dto'
@@ -27,6 +28,7 @@ export class ServiceManager {
     applicationDto: ApplicationDto,
     zendeskInstance?: string,
     zendeskBrandId?: string,
+    locale?: Locale,
   ): Promise<boolean | NotificationResponseDto> {
     const submitUrl = applicationDto.submissionServiceUrl
 
@@ -39,6 +41,7 @@ export class ServiceManager {
         applicationDto,
         zendeskInstance,
         zendeskBrandId,
+        locale,
       )
     } else if (submitUrl !== 'zendesk') {
       const notificationDto = {

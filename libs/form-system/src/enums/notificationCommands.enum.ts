@@ -1,5 +1,6 @@
 export const NotificationCommands = {
   SUBMIT: 'SUBMIT',
+  POPULATE: 'POPULATE',
   VALIDATE: 'VALIDATE',
   VALIDATE_ELIGIBILITY: 'VALIDATE_ELIGIBILITY',
 }

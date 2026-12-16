@@ -5,6 +5,8 @@ import { Button } from '@island.is/island-ui/core'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ComponentProps, ReactNode } from 'react'
 import { ControlContext } from '../../context/ControlContext'
+import { partiesStep } from '../../lib/utils/customSections'
+import { NavComponent } from '../NavComponent/NavComponent'
 import { Navbar } from './Navbar'
 
 jest.mock('@apollo/client', () => ({
@@ -26,7 +28,9 @@ jest.mock('@island.is/island-ui/core', () => ({
   ),
 }))
 jest.mock('@dnd-kit/core', () => ({
-  DndContext: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  DndContext: ({ children }: { children: ReactNode }) => (
+    <div data-testid="sortable-navbar">{children}</div>
+  ),
   DragOverlay: () => null,
 }))
 jest.mock('@dnd-kit/sortable', () => ({
@@ -39,9 +43,19 @@ jest.mock('react-animate-height', () => ({
   default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }))
 jest.mock('../../lib/utils/useNavbarDnd', () => ({ useNavbarDnD: () => ({}) }))
-jest.mock('../../lib/utils/customSections', () => ({}))
-jest.mock('../../lib/utils/getBaseSettingsSection', () => ({}))
-jest.mock('../NavComponent/NavComponent', () => ({ NavComponent: () => null }))
+jest.mock('../NavComponent/NavComponent', () => ({
+  NavComponent: ({
+    data,
+    focusComponent,
+    index,
+    type,
+  }: ComponentProps<typeof NavComponent>) => (
+    <button onClick={() => focusComponent?.(type, data.id)}>
+      {index === undefined ? '' : `${index} `}
+      {data.name?.is ?? data.id}
+    </button>
+  ),
+}))
 jest.mock('./Navbar.css', () => ({}))
 
 const createSection = jest.fn()
@@ -110,6 +124,22 @@ beforeEach(() => {
 })
 
 afterEach(() => jest.restoreAllMocks())
+
+it('numbers Aðilar first and selects it without changing the form', () => {
+  renderNavbar()
+  const parties = screen.getByRole('button', { name: '1 Aðilar' })
+  expect(screen.getByRole('button', { name: '2 input' })).toBeTruthy()
+  expect(
+    parties.compareDocumentPosition(screen.getByTestId('sortable-navbar')) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  fireEvent.click(parties)
+  expect(controlDispatch).toHaveBeenCalledWith({
+    type: 'SET_ACTIVE_ITEM',
+    payload: { activeItem: { type: 'Section', data: partiesStep } },
+  })
+  expect(updateDisplayOrder).not.toHaveBeenCalled()
+})
 
 it('creates at an unused order and waits for reordering before adding local state', async () => {
   let resolveReorder!: () => void

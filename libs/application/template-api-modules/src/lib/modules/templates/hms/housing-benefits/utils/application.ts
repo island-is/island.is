@@ -11,6 +11,7 @@ import {
 } from '@island.is/clients/hms-housing-benefits'
 import {
   getCompletedAssigneeNationalIdSet,
+  getAssigneeSubmittableExemptionReason,
   getRejectedAssigneeNationalIdsFromAnswers,
   LegalDomicileOption,
 } from '@island.is/application/templates/hms/housing-benefits'
@@ -135,20 +136,44 @@ const EXEMPTION_REASON_TO_EXEMPTION_TYPE: Record<string, ExemptionType> = {
 }
 
 /**
- * The legal domicile section is only shown to the applicant (when their legal domicile
- * does not match the lease), so this is only ever set on the applicant's entry.
- * Returns undefined when the applicant did not choose to apply for an exemption.
+ * Maps a legal domicile exemption choice to the HMS exemption type. `basePath` is '' for the
+ * applicant (root-level answers) or '<kennitala>.wrongHome.' for a household member.
+ * Returns undefined unless the exemption option is selected, so a stale reason left
+ * behind after switching options is never sent.
  */
-export const getApplicantExemptionNumber = (
+const getExemptionNumber = (
   answers: ApplicationWithAttachments['answers'],
+  basePath: string,
 ): ExemptionType | undefined => {
   const exemptionRequested =
-    getValueViaPath<string>(answers, 'legalDomicileOption') ===
+    getValueViaPath<string>(answers, `${basePath}legalDomicileOption`) ===
     LegalDomicileOption.EXEMPTION
   if (!exemptionRequested) {
     return undefined
   }
-  const reason = getValueViaPath<string>(answers, 'exemptionReason')
+  const reason = getValueViaPath<string>(answers, `${basePath}exemptionReason`)
+  return reason ? EXEMPTION_REASON_TO_EXEMPTION_TYPE[reason] : undefined
+}
+
+/** The applicant's exemption, chosen in the main form's legal domicile sub section. */
+export const getApplicantExemptionNumber = (
+  answers: ApplicationWithAttachments['answers'],
+): ExemptionType | undefined => getExemptionNumber(answers, '')
+
+/**
+ * A household member's exemption, chosen on their own wrong-home screen. Only sent while that
+ * screen applies (their legal domicile does not match the lease); once it matches, an earlier
+ * exemption answer is an abandoned branch and is not sent.
+ */
+export const getAssigneeExemptionNumber = (
+  application: Pick<ApplicationWithAttachments, 'answers' | 'externalData'>,
+  nationalId: string,
+): ExemptionType | undefined => {
+  const reason = getAssigneeSubmittableExemptionReason(
+    application.answers,
+    application.externalData,
+    normalizeNationalId(nationalId),
+  )
   return reason ? EXEMPTION_REASON_TO_EXEMPTION_TYPE[reason] : undefined
 }
 
@@ -209,7 +234,7 @@ const getOptionalDescription = (
 }
 
 const getAssigneeHouseholdMemberFieldsFromAnswers = (
-  answers: ApplicationWithAttachments['answers'],
+  application: Pick<ApplicationWithAttachments, 'answers' | 'externalData'>,
   nationalId: string,
 ): Pick<
   HouseholdMember,
@@ -222,7 +247,9 @@ const getAssigneeHouseholdMemberFieldsFromAnswers = (
   | 'acceptedPrivacyPolicy'
   | 'assetDeclaration'
   | 'incomeDeclaration'
+  | 'exemptionNumber'
 > => {
+  const { answers } = application
   const normalizedId = normalizeNationalId(nationalId)
   const email = getValueViaPath<string>(
     answers,
@@ -258,6 +285,7 @@ const getAssigneeHouseholdMemberFieldsFromAnswers = (
     answers,
     `${normalizedId}.incomeDeclarationTextField`,
   )?.trim()
+  const exemptionNumber = getAssigneeExemptionNumber(application, nationalId)
   return {
     ...(email ? { email } : {}),
     ...(phoneNumber ? { phoneNumber } : {}),
@@ -270,6 +298,7 @@ const getAssigneeHouseholdMemberFieldsFromAnswers = (
     acceptedPrivacyPolicy: true,
     ...(assetDeclaration ? { assetDeclaration } : {}),
     ...(incomeDeclaration ? { incomeDeclaration } : {}),
+    ...(exemptionNumber ? { exemptionNumber } : {}),
   }
 }
 
@@ -317,7 +346,7 @@ const getHouseholdMembersForSubmission = (
     seen.add(key)
     members.push({
       kennitala: key,
-      ...getAssigneeHouseholdMemberFieldsFromAnswers(application.answers, id),
+      ...getAssigneeHouseholdMemberFieldsFromAnswers(application, id),
     })
   }
 

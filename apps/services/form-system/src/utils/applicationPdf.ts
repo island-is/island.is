@@ -1,14 +1,21 @@
 import {
   FamilyTypes,
   FieldTypesEnum,
+  formatFormNumber,
+  formatMessageLinkUrl,
   SectionTypes,
 } from '@island.is/form-system/shared'
 import type { Locale } from '@island.is/shared/types'
+import { logger } from '@island.is/logging'
 import PDFDocument from 'pdfkit'
 import sanitizeHtml from 'sanitize-html'
 import { getLanguageTypeForValueTypeAttribute } from '../app/dataTypes/valueTypes/valueType.helper'
 import { ApplicationDto } from '../app/modules/applications/models/dto/application.dto'
-import { getApplicationFieldGroups } from './applicationFieldGroups'
+import { FieldDto } from '../app/modules/fields/models/dto/field.dto'
+import {
+  getApplicationFieldGroups,
+  getApplicationFieldItems,
+} from './applicationFieldGroups'
 
 const colors = {
   ink: '#00003C',
@@ -129,6 +136,10 @@ const formatValue = (
 
   if (fieldType === FieldTypesEnum.BANK_ACCOUNT && value === '--') return ''
 
+  if (fieldType === FieldTypesEnum.NUMBERBOX && typeof value === 'number') {
+    return formatFormNumber(value, locale)
+  }
+
   if (
     fieldType === FieldTypesEnum.DROPDOWN_LIST ||
     fieldType === FieldTypesEnum.RADIO_BUTTONS ||
@@ -176,7 +187,6 @@ const drawPageChrome = (
   const pageNumber = `${textFor(translations.page, locale)} ${page}`
 
   document.save()
-  document.fillColor(colors.accent).rect(0, 0, width, 8).fill()
   document.fillColor(colors.muted).font('Helvetica').fontSize(8)
   if (page === 1) {
     if (logo) {
@@ -205,14 +215,7 @@ const ensureSpace = (document: PDFKit.PDFDocument, height: number) => {
 
 type ValueLine = { prefix: string; text: string }
 
-const fieldLines = (
-  field: {
-    fieldType: string
-    fieldSettings?: { isAddressRequired?: boolean; familyType?: string }
-    values?: Array<{ json?: unknown }>
-  },
-  locale: Locale,
-): ValueLine[] => {
+const fieldLines = (field: FieldDto, locale: Locale): ValueLine[] => {
   const values = field.values ?? []
   const isChild =
     field.fieldType === FieldTypesEnum.CHILD ||
@@ -235,6 +238,9 @@ const fieldLines = (
     }
 
     const entries = Object.entries(json).filter(([key]) => {
+      if (field.fieldType === FieldTypesEnum.CHECKBOX) {
+        return key === 'checkboxValue'
+      }
       if (['delegationType', 'isLoggedInUser', 'applicantType'].includes(key)) {
         return false
       }
@@ -374,12 +380,16 @@ const drawValue = (
   document.y = top + blockHeight + 8
 }
 
+type MessageLink = { label: string; url: string }
+
 const drawMessage = (
   document: PDFKit.PDFDocument,
   header: string,
   description: string,
+  link?: MessageLink,
+  spacingAfter = 14,
 ) => {
-  if (!header && !description) return
+  if (!header && !description && !link) return
 
   const textOptions = { width: contentWidth - fieldIndent - 32 }
   const headerHeight = header
@@ -394,7 +404,17 @@ const drawMessage = (
         .fontSize(10)
         .heightOfString(description, textOptions)
     : 0
-  ensureSpace(document, headerHeight + descriptionHeight + 24)
+  const linkHeight = link
+    ? document
+        .font('Helvetica')
+        .fontSize(10)
+        .heightOfString(link.label, textOptions) +
+      (header || description ? 6 : 0)
+    : 0
+  ensureSpace(
+    document,
+    headerHeight + descriptionHeight + linkHeight + 10 + spacingAfter,
+  )
   document.y += 10
   document.fillColor(colors.ink)
   if (header) {
@@ -410,43 +430,58 @@ const drawMessage = (
       .fontSize(10)
       .text(description, pageMargin + fieldIndent + 16, document.y, textOptions)
   }
-  document.y += 14
+  if (link) {
+    if (header || description) document.y += 6
+    document
+      .fillColor(colors.accent)
+      .font('Helvetica')
+      .fontSize(10)
+      .text(link.label, pageMargin + fieldIndent + 16, document.y, {
+        ...textOptions,
+        link: link.url,
+        underline: true,
+      })
+  }
+  document.y += spacingAfter
 }
 
 const drawField = (
   document: PDFKit.PDFDocument,
-  field: {
-    name: { is: string }
-    informationText?: { is?: string; en?: string }
-    isRequired?: boolean
-    fieldType: string
-    fieldSettings?: {
-      isAddressRequired?: boolean
-      familyType?: string
-      subLabel?: { is?: string; en?: string }
-    }
-    values?: Array<{ json?: unknown }>
-  },
+  field: FieldDto,
   showLabel: boolean,
   locale: Locale,
 ) => {
   if (field.fieldType === FieldTypesEnum.MESSAGE) {
+    let link: MessageLink | undefined
+    if (field.fieldSettings?.hasLink) {
+      const label = textFor(field.fieldSettings.buttonText, locale).trim()
+      const url = field.fieldSettings.url?.trim()
+      if (label && url) {
+        link = { label, url: formatMessageLinkUrl(url) }
+      } else {
+        logger.warn(
+          'Omitting message PDF link because its URL or button label is missing',
+        )
+      }
+    }
     drawMessage(
       document,
       textFor(field.name, locale),
       informationTextFor(field.informationText, locale),
+      link,
     )
     return
   }
 
   const informationText = informationTextFor(field.informationText, locale)
   if (field.fieldType !== FieldTypesEnum.APPLICANT && informationText.trim()) {
-    drawMessage(document, '', informationText)
+    drawMessage(document, '', informationText, undefined, 8)
   }
   const lines = fieldLines(field, locale)
   const label = `${textFor(field.name, locale)}${field.isRequired ? ' *' : ''}`
   const subLabel =
-    field.fieldType === FieldTypesEnum.CHECKBOX
+    field.fieldType === FieldTypesEnum.CHECKBOX &&
+    !field.fieldSettings?.isCheckboxGroup
       ? field.fieldSettings?.subLabel?.[locale] ?? ''
       : ''
   drawValue(
@@ -641,12 +676,18 @@ export const buildApplicationPdf = (
             document.y += 8
           }
           for (const field of group.fields) {
-            drawField(
-              document,
+            for (const [index, item] of getApplicationFieldItems(
               field,
-              section.sectionType !== SectionTypes.PARTIES,
-              locale,
-            )
+            ).entries()) {
+              drawField(
+                document,
+                field.fieldType === FieldTypesEnum.CHECKBOX && index > 0
+                  ? { ...item, informationText: { is: '', en: '' } }
+                  : item,
+                section.sectionType !== SectionTypes.PARTIES,
+                locale,
+              )
+            }
           }
         }
       }

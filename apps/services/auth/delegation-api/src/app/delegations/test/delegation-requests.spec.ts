@@ -16,6 +16,7 @@ import {
   DelegationRequestStatus,
   Delegation,
   DelegationScope,
+  DelegationsOutgoingService,
   Domain,
   EXTENSION_DAYS_AFTER_EXPIRY,
   EXTENSION_DAYS_BEFORE_EXPIRY,
@@ -129,6 +130,16 @@ describe('DelegationRequestsController', () => {
     expect(res.body.scopes[0].scopeName).toEqual(scope.name)
     await waitForCall(notifySpy)
     expect(notifySpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('stores the relationship key', async () => {
+    const res = await server
+      .post(path)
+      .send({ ...validBody(), relationship: 'parent' })
+
+    expect(res.status).toEqual(201)
+    expect(res.body.relationship).toEqual('parent')
+    expect(res.body.resolvedAt).toBeNull()
   })
 
   it('stores a repeated scope only once', async () => {
@@ -374,6 +385,33 @@ describe('DelegationRequestsController', () => {
         domainName: domain.name,
       })
       expect(result.resolvedDelegationId).not.toEqual(unrelated.id)
+    })
+
+    it('tells the requester with the approval notification only', async () => {
+      const created = await server.post(path).send(validBody())
+      await waitForCall(notifySpy)
+      notifySpy.mockClear()
+      const delegationNotifySpy = jest.spyOn(
+        DelegationsOutgoingService.prototype as never,
+        'notifyByRecipient',
+      )
+
+      const result = await svc.approve(granter, created.body.id, {
+        scopes: [{ name: scope.name, validTo: inOneYear() }],
+      })
+
+      expect(result.resolvedAt).toBeTruthy()
+      expect(delegationNotifySpy).not.toHaveBeenCalled()
+      await waitForCall(notifySpy)
+      expect(
+        notifySpy.mock.calls.map(([arg]) => arg.createHnippNotificationDto),
+      ).toEqual([
+        expect.objectContaining({
+          recipient: requester.nationalId,
+          templateId: 'HNIPP.UMBOD.BEIDNI_UM_UMBOD_SAMTHYKKT',
+        }),
+      ])
+      delegationNotifySpy.mockRestore()
     })
 
     it('cannot approve a request twice', async () => {
@@ -876,5 +914,6 @@ describe('DelegationRequestsController', () => {
 
     expect(res.status).toEqual(200)
     expect(res.body.status).toEqual(DelegationRequestStatus.Cancelled)
+    expect(res.body.resolvedAt).toBeTruthy()
   })
 })

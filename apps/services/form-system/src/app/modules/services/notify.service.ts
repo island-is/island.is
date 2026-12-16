@@ -9,11 +9,13 @@ import { NotificationResponseDto } from '../applications/models/dto/notification
 import { NotificationDto } from '../applications/models/dto/notification.dto'
 import { BodyRequestDto } from './models/body.request.dto'
 import { NotificationCommands } from '@island.is/form-system/shared'
+import nodeFetch from 'node-fetch'
 import { AuthService } from './auth.service'
 
 @Injectable()
 export class NotifyService {
   enhancedFetch: EnhancedFetchAPI
+  private readonly populateFetch: EnhancedFetchAPI
 
   constructor(
     private readonly authService: AuthService,
@@ -27,19 +29,46 @@ export class NotifyService {
       timeout: 40000,
       logErrorResponseBody: true,
     })
+    this.populateFetch = createEnhancedFetch({
+      name: 'form-system-populate-service',
+      organizationSlug: 'stafraent-island',
+      timeout: 40000,
+      logErrorResponseBody: false,
+      fetch: (input, init) =>
+        nodeFetch(input, { ...init, size: 16 * 1024 * 1024 }),
+    })
   }
   private readonly xroadBase = this.xRoadConfig.xRoadBasePath
   private readonly xroadClient = this.xRoadConfig.xRoadClient
 
+  logRequest(
+    notificationDto: NotificationDto & { fieldIdentifier?: string },
+    destination: string,
+  ): void {
+    if (
+      (!process.env.name || process.env.name === 'local') &&
+      (notificationDto.command === NotificationCommands.POPULATE ||
+        notificationDto.command === NotificationCommands.VALIDATE)
+    ) {
+      console.log(
+        `Form system ${notificationDto.command} request to ${destination}:`,
+        JSON.stringify({ notification: notificationDto }, null, 2),
+      )
+    }
+  }
+
   async sendNotification(
-    notificationDto: NotificationDto,
+    notificationDto: NotificationDto & { fieldIdentifier?: string },
     url: string,
-  ): Promise<NotificationResponseDto> {
+  ): Promise<NotificationResponseDto & { population?: unknown }> {
     const logContext = {
       applicationId: notificationDto.applicationId,
       formSlug: notificationDto.slug,
       isTest: notificationDto.isTest,
       notificationCommand: notificationDto.command,
+      ...(notificationDto.fieldIdentifier !== undefined && {
+        fieldIdentifier: notificationDto.fieldIdentifier,
+      }),
       organizationNationalId: notificationDto.organizationNationalId,
       url,
     }
@@ -75,8 +104,11 @@ export class NotifyService {
 
     const xRoadPath = `${this.xroadBase}${url}`
 
+    const populate = notificationDto.command === NotificationCommands.POPULATE
     try {
-      const response = await this.enhancedFetch(xRoadPath, {
+      this.logRequest(notificationDto, xRoadPath)
+      const fetch = populate ? this.populateFetch : this.enhancedFetch
+      const response = await fetch(xRoadPath, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -93,12 +125,20 @@ export class NotifyService {
           ...logContext,
           status: response.status,
           statusText: response.statusText,
-          responseError: responseData.error,
+          ...(!populate && { responseError: responseData.error }),
           datadogEvent: 'form_system_notification_send_failed',
         })
       }
 
       let operationSuccessful = response.ok
+
+      if (populate && response.ok && responseData.success === false) {
+        this.logger.warn('form system population rejected', {
+          ...logContext,
+          datadogEvent: 'form_system_notification_send_failed',
+        })
+        operationSuccessful = false
+      }
 
       if (notificationDto.command === NotificationCommands.SUBMIT) {
         if (response.ok && responseData.success !== true) {
@@ -112,10 +152,14 @@ export class NotifyService {
         operationSuccessful = response.ok && responseData.success === true
       }
 
-      const externalSystemResponse: NotificationResponseDto = {
+      const externalSystemResponse = {
         operationSuccessful: operationSuccessful,
         screen: responseData.screen,
         screenError: responseData.screenError,
+        ...(populate &&
+          operationSuccessful && {
+            population: responseData.population,
+          }),
       }
       if (operationSuccessful) {
         this.logger.info('form system notification sent', {
@@ -129,7 +173,7 @@ export class NotifyService {
       this.logger.error('form system notification send failed', {
         ...logContext,
         datadogEvent: 'form_system_notification_send_failed',
-        error,
+        ...(!populate && { error }),
       })
       return { operationSuccessful: false }
     }

@@ -4,6 +4,7 @@ import {
   formatPercentMagnitude,
   formatSignedPercentMagnitude,
   hasIdentifiableRegressionFit,
+  neutralComparisonWarnings,
 } from './wageGap'
 
 const decomposition = (
@@ -224,5 +225,39 @@ describe('hasIdentifiableRegressionFit', () => {
         xSumSquares: 100,
       }),
     ).toBe(false)
+  })
+})
+
+describe('neutralComparisonWarnings', () => {
+  it('keeps the pairwise score warnings, which the binding gap may not have', () => {
+    expect(
+      neutralComparisonWarnings({
+        available: true,
+        warnings: [
+          'ROWS_EXCLUDED_NON_POSITIVE_WAGE',
+          'NO_SCORE_OVERLAP',
+          'NEUTRAL_EXCLUDED_FROM_GAP',
+          'NO_SCORE_VARIATION',
+        ],
+      }),
+    ).toEqual(['NO_SCORE_OVERLAP', 'NO_SCORE_VARIATION'])
+  })
+
+  it('drops unknown codes', () => {
+    expect(
+      neutralComparisonWarnings({
+        available: true,
+        warnings: ['SOMETHING_NEW'] as unknown as ['NO_SCORE_OVERLAP'],
+      }),
+    ).toEqual([])
+  })
+
+  it('shows none when the comparison is blocked', () => {
+    expect(
+      neutralComparisonWarnings({
+        available: false,
+        warnings: ['NO_SCORE_OVERLAP'],
+      }),
+    ).toEqual([])
   })
 })

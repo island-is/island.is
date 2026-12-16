@@ -71,3 +71,20 @@ it.each([true, false])(
     })
   },
 )
+
+it('preserves localized list option tooltips and sublabels', () => {
+  const option = {
+    id: '00000000-0000-4000-8000-000000000005',
+    identifier: 'option',
+    displayOrder: 0,
+    tooltip: { is: 'Help', en: 'English help' },
+    subLabel: { is: 'Additional details', en: 'English details' },
+  }
+
+  const { list } = parseField({
+    fieldType: FieldTypesEnum.RADIO_BUTTONS,
+    list: [option],
+  })
+
+  expect(list).toEqual([option])
+})

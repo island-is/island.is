@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/shared'
+import {
+  FieldTypesEnum,
+  isApplicantDependencyParent,
+  SectionTypes,
+} from '@island.is/form-system/shared'
 
 const language = z
   .object({ is: z.string(), en: z.string().optional() })
@@ -7,7 +11,12 @@ const language = z
 const node = z
   .object({ id: z.string().uuid(), identifier: z.string() })
   .passthrough()
-const listItem = node.extend({ displayOrder: z.number().int() })
+const listItem = node.extend({
+  displayOrder: z.number().int(),
+  tooltip: language.nullish(),
+  subLabel: language.nullish(),
+  isRequired: z.boolean().optional(),
+})
 const field = node.extend({
   name: language,
   displayOrder: z.number().int(),
@@ -19,6 +28,9 @@ const field = node.extend({
   fieldSettings: z
     .object({
       subLabel: language.nullish(),
+      shouldPopulate: z.boolean().nullish(),
+      isReadonly: z.boolean().nullish(),
+      inputFieldIds: z.array(z.string().uuid()).nullish(),
     })
     .passthrough()
     .nullish(),
@@ -28,6 +40,7 @@ const screen = node.extend({
   name: language,
   displayOrder: z.number().int(),
   fields: z.array(field),
+  inputFieldIds: z.array(z.string().uuid()).optional(),
 })
 const section = node.extend({
   name: language,
@@ -48,7 +61,10 @@ export const formExportSchema = z.object({
     dependencies: z
       .array(
         z.object({
-          parentProp: z.string().uuid(),
+          parentProp: z
+            .string()
+            .uuid()
+            .or(z.string().refine(isApplicantDependencyParent)),
           childProps: z.array(z.string().uuid()),
           isSelected: z.boolean(),
         }),

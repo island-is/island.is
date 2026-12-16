@@ -1,7 +1,8 @@
 import { FormSystemField } from '@island.is/api/schema'
+import { formatFormNumber } from '@island.is/form-system/shared'
 import { Box, Input } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
-import { Dispatch, useEffect } from 'react'
+import { Dispatch, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Controller, useFormContext } from 'react-hook-form'
 import { Action } from '../../../lib'
 import { getValue } from '../../../lib/getValue'
@@ -13,11 +14,25 @@ interface Props {
   valueIndex?: number
 }
 
+const decimalInputPattern =
+  /^[+-]?(?:(?:\d+[.,]?\d*|[.,]\d+)(?:[eE][+-]?\d*)?|[.,]?)$/
+
 export const NumberInput = ({ item, dispatch, valueIndex = 0 }: Props) => {
   const { fieldSettings } = item
   const { control, trigger, getFieldState } = useFormContext()
   const { lang, formatMessage } = useLocale()
   const { minLength, maxLength } = fieldSettings || {}
+  const [decimalDraft, setDecimalDraft] = useState<{
+    fieldName: string
+    raw: string
+    value: number | ''
+  }>()
+  const pendingSelection = useRef<{
+    input: HTMLInputElement | HTMLTextAreaElement
+    start: number
+    end: number
+    direction: HTMLInputElement['selectionDirection']
+  } | null>(null)
 
   const defaultNumberValue: number | '' = (() => {
     const v = getValue(item, 'number', valueIndex)
@@ -27,9 +42,29 @@ export const NumberInput = ({ item, dispatch, valueIndex = 0 }: Props) => {
   })()
 
   const isDecimal = fieldSettings?.isDecimal ?? false
+  const decimalSeparator = isDecimal
+    ? new Intl.NumberFormat(lang)
+        .formatToParts(1.1)
+        .find(({ type }) => type === 'decimal')?.value
+    : undefined
   const minValue = fieldSettings?.minValue ?? Number.MIN_SAFE_INTEGER
   const maxValue = fieldSettings?.maxValue ?? Number.MAX_SAFE_INTEGER
   const fieldName = `${item.id}.${valueIndex}`
+
+  useLayoutEffect(() => {
+    const selection = pendingSelection.current
+    pendingSelection.current = null
+    if (
+      selection &&
+      selection.input === selection.input.ownerDocument.activeElement
+    ) {
+      selection.input.setSelectionRange(
+        selection.start,
+        selection.end,
+        selection.direction ?? undefined,
+      )
+    }
+  }, [decimalDraft])
 
   useEffect(() => {
     const { isDirty, isTouched } = getFieldState(fieldName)
@@ -70,12 +105,9 @@ export const NumberInput = ({ item, dispatch, valueIndex = 0 }: Props) => {
             if (value === '' || value === null || value === undefined) {
               return true
             }
-            const digitCount = Number(value)
-              .toLocaleString('en-US', {
-                useGrouping: false,
-                maximumSignificantDigits: 21,
-              })
-              .replace(/\D/g, '').length
+            const digitCount = formatFormNumber(Number(value), 'en-US', {
+              useGrouping: false,
+            }).replace(/\D/g, '').length
 
             if (
               minLength != null &&
@@ -97,13 +129,25 @@ export const NumberInput = ({ item, dispatch, valueIndex = 0 }: Props) => {
           <Input
             label={item?.name?.[lang] ?? ''}
             name={field.name}
-            type="number"
-            max={maxValue}
-            min={minValue}
+            type={isDecimal ? 'text' : 'number'}
+            inputMode={isDecimal ? 'decimal' : undefined}
+            max={isDecimal ? undefined : maxValue}
+            min={isDecimal ? undefined : minValue}
             required={item.isRequired ?? false}
             tooltip={item.tooltip?.[lang]?.trim() || undefined}
             backgroundColor="blue"
-            value={field.value ?? ''}
+            value={
+              isDecimal &&
+              decimalDraft?.fieldName === field.name &&
+              decimalDraft.value === field.value
+                ? decimalDraft.raw.replace(
+                    /[.,]/,
+                    (separator) => decimalSeparator ?? separator,
+                  )
+                : isDecimal && typeof field.value === 'number'
+                ? formatFormNumber(field.value, lang, { useGrouping: false })
+                : field.value ?? ''
+            }
             onChange={(e) => {
               const raw = e.target.value
               if (
@@ -112,11 +156,46 @@ export const NumberInput = ({ item, dispatch, valueIndex = 0 }: Props) => {
               ) {
                 return
               }
-              const parsed = isDecimal ? parseFloat(raw) : parseInt(raw, 10)
+              if (isDecimal && !decimalInputPattern.test(raw)) {
+                return
+              }
+              const parsed = isDecimal
+                ? Number(raw.replace(',', '.'))
+                : parseInt(raw, 10)
 
               const nextValue =
-                raw === '' ? '' : Number.isNaN(parsed) ? '' : parsed
+                raw === '' || !Number.isFinite(parsed) ? '' : parsed
 
+              if (isDecimal) {
+                const input = e.target
+                const { selectionStart, selectionEnd, selectionDirection } =
+                  input
+                const separatorIndex = raw.search(/[.,]/)
+                if (
+                  decimalSeparator &&
+                  separatorIndex !== -1 &&
+                  raw[separatorIndex] !== decimalSeparator &&
+                  selectionStart !== null &&
+                  selectionEnd !== null
+                ) {
+                  const adjust = (position: number) =>
+                    position > separatorIndex
+                      ? position + decimalSeparator.length - 1
+                      : position
+                  pendingSelection.current = {
+                    input,
+                    start: adjust(selectionStart),
+                    end: adjust(selectionEnd),
+                    direction: selectionDirection,
+                  }
+                }
+                // Preserve intermediate edits while the form stores a number.
+                setDecimalDraft({
+                  fieldName: field.name,
+                  raw,
+                  value: nextValue,
+                })
+              }
               field.onChange(nextValue)
 
               if (dispatch) {
@@ -132,6 +211,9 @@ export const NumberInput = ({ item, dispatch, valueIndex = 0 }: Props) => {
               if (nextValue !== '') trigger(field.name)
             }}
             onBlur={(e) => {
+              if (isDecimal && field.value === '') {
+                setDecimalDraft(undefined)
+              }
               if (e.target.value === null || e.target.value === '') {
                 field.onChange('')
               }

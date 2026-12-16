@@ -35,7 +35,11 @@ import {
   OpenComponents,
 } from '../lib/utils/interfaces'
 import { removeTypename } from '../lib/utils/removeTypename'
-import { updateActiveItemFn } from '../lib/utils/updateActiveItem'
+import {
+  ItemSaveQueue,
+  queueItemSaveFn,
+  updateActiveItemFn,
+} from '../lib/utils/updateActiveItem'
 import { updateDnd } from '../lib/utils/updateDnd'
 import { updateFormFn } from '../lib/utils/updateFormFn'
 import { ControlContext, IControlContext } from './ControlContext'
@@ -52,6 +56,12 @@ export const FormProvider: React.FC<{
   const [selectStatus, setSelectStatus] = useState<NavbarSelectStatus>(
     NavbarSelectStatus.OFF,
   )
+  const [applicantDependencyParent, setApplicantDependencyParent] =
+    useState<string>()
+  const [
+    selectedApplicantDependencyParent,
+    setSelectedApplicantDependencyParent,
+  ] = useState<string>()
   const [openComponents, setOpenComponents] = useState<OpenComponents>({
     sections: [],
     screens: [],
@@ -77,7 +87,15 @@ export const FormProvider: React.FC<{
   }
   const [control, controlDispatch] = useReducer(controlReducer, initialControl)
   const controlRef = useRef(control)
-  const fieldSaveQueue = useRef(new Map<string, Promise<void>>())
+  const saveQueue = useRef<ItemSaveQueue>({
+    pending: new Map(),
+    submissionServiceUrl: initialControl.form.submissionServiceUrl,
+  })
+  const queueItemSave = useCallback(
+    (id: string, save: () => Promise<void>) =>
+      queueItemSaveFn(id, save, saveQueue.current),
+    [],
+  )
   controlRef.current = control
   const getField = useCallback(
     (fieldId: string) =>
@@ -96,6 +114,8 @@ export const FormProvider: React.FC<{
   const [getGoogleTranslation] = useMutation(GET_GOOGLE_TRANSLATION)
   const [selectedUrls, setSelectedUrls] = useState<string[]>([])
   const [submissionUrlInput, setSubmissionUrlInput] = useState<string>('')
+  const [isSwitchingSubmissionService, setIsSwitchingSubmissionService] =
+    useState(false)
   const [submissionUrls, setSubmissionUrls] = useState<string[]>(
     formBuilder.submissionUrls ? (formBuilder.submissionUrls as string[]) : [],
   )
@@ -136,7 +156,7 @@ export const FormProvider: React.FC<{
         updateSection,
         updateScreen,
         updateField,
-        fieldSaveQueue.current,
+        saveQueue.current,
         updatedActiveItem,
       ),
     [control.activeItem, updateSection, updateScreen, updateField],
@@ -168,9 +188,15 @@ export const FormProvider: React.FC<{
 
   const formUpdate = useCallback(
     (updatedForm?: FormSystemForm) => {
-      return updateFormFn(control, updateForm, updatedForm, userName)
+      return updateFormFn(
+        controlRef.current,
+        updateForm,
+        updatedForm,
+        userName,
+        saveQueue.current,
+      )
     },
-    [control, updateForm, userName],
+    [updateForm, userName],
   )
 
   useEffect(() => {
@@ -192,15 +218,22 @@ export const FormProvider: React.FC<{
       setOrganizationDelegations,
       submissionUrlInput,
       setSubmissionUrlInput,
+      isSwitchingSubmissionService,
+      setIsSwitchingSubmissionService,
       setInSettings,
       inSettings,
       updateActiveItem,
+      queueItemSave,
       getField,
       focus,
       setFocus,
       updateDnD: updateDragAndDrop,
       selectStatus,
       setSelectStatus,
+      applicantDependencyParent,
+      setApplicantDependencyParent,
+      selectedApplicantDependencyParent,
+      setSelectedApplicantDependencyParent,
       setInListBuilder,
       inListBuilder,
       formUpdate,
@@ -214,14 +247,18 @@ export const FormProvider: React.FC<{
     [
       control,
       controlDispatch,
+      queueItemSave,
       getField,
       inListBuilder,
       selectStatus,
       selectedUrls,
+      applicantDependencyParent,
+      selectedApplicantDependencyParent,
       openComponents,
       organizationDelegations,
       setOrganizationDelegations,
       submissionUrlInput,
+      isSwitchingSubmissionService,
     ],
   )
   useEffect(() => {

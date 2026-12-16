@@ -1,0 +1,38 @@
+query GetNotificationSettings($locale: String) {
+  userNotificationSettings(locale: $locale) {
+    senders {
+      sender {
+        id
+        title
+        logoUrl
+      }
+      categories {
+        key
+        category
+        label
+        blocked
+      }
+    }
+  }
+}
+
+mutation UpdateNotificationCategorySettings(
+  $input: UpdateNotificationCategoriesInput!
+  $locale: String
+) {
+  updateNotificationCategorySettings(input: $input, locale: $locale) {
+    senders {
+      sender {
+        id
+        title
+        logoUrl
+      }
+      categories {
+        key
+        category
+        label
+        blocked
+      }
+    }
+  }
+}

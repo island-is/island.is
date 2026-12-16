@@ -9,10 +9,16 @@ export class Company {
   nextEqualityPlanDeadline?: Date
 
   @Field(() => Boolean)
+  equalityPlanOverdue!: boolean
+
+  @Field(() => Boolean)
   salaryReportRequired!: boolean
 
   @Field(() => Date, { nullable: true })
   nextSalaryReportDeadline?: Date
+
+  @Field(() => Boolean)
+  salaryReportOverdue!: boolean
 
   @Field(() => Date, {
     nullable: true,

@@ -1,6 +1,6 @@
 import { Field, Int, ObjectType } from '@nestjs/graphql'
 import { LanguageType } from './languageType.model'
-import { Value } from './value.model'
+import { DisplayMetadata, Value } from './value.model'
 
 @ObjectType('FormSystemApplicationJsonValue')
 export class ApplicationJsonValue {
@@ -9,6 +9,9 @@ export class ApplicationJsonValue {
 
   @Field(() => Value)
   json!: Value
+
+  @Field(() => DisplayMetadata, { nullable: true })
+  displayMetadata?: DisplayMetadata
 }
 
 @ObjectType('FormSystemApplicationJsonFieldSettings')

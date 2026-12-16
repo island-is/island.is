@@ -11,6 +11,7 @@ import pick from 'lodash/pick'
 import zipObject from 'lodash/zipObject'
 import { ApplicantTypes } from '../../dataTypes/applicantTypes/applicantType.model'
 import {
+  applicantNameDefaults,
   ApplicantTypesEnum,
   FieldTypesEnum,
   SectionTypes,
@@ -23,6 +24,7 @@ import { FieldSettings } from '../../dataTypes/fieldSettings/fieldSettings.model
 import { FieldDto } from '../fields/models/dto/field.dto'
 import { DeleteFormApplicantTypeDto } from './models/dto/deleteFormApplicantType.dto'
 import { Sequelize } from 'sequelize-typescript'
+import { Transaction } from 'sequelize'
 import { User } from '@island.is/auth-nest-tools'
 import { AdminPortalScope } from '@island.is/auth/scopes'
 
@@ -55,47 +57,69 @@ export class FormApplicantTypesService {
       )
     }
 
-    const form = await this.formModel.findByPk(
-      createFormApplicantTypeDto.formId,
-      {
+    return this.sequelize.transaction(async (transaction) => {
+      const form = await this.formModel.findByPk(
+        createFormApplicantTypeDto.formId,
+        {
+          transaction,
+          lock: Transaction.LOCK.UPDATE,
+          include: [
+            {
+              model: Section,
+              as: 'sections',
+              where: { sectionType: SectionTypes.PARTIES },
+            },
+          ],
+        },
+      )
+
+      if (!form) {
+        throw new NotFoundException(
+          `Form with id '${createFormApplicantTypeDto.formId}' not found`,
+        )
+      }
+
+      const formOwnerNationalId = form.organizationNationalId
+      if (user.nationalId !== formOwnerNationalId && !isAdmin) {
+        throw new UnauthorizedException(
+          `User does not have permission to create form applicant type with id '${createFormApplicantTypeDto.applicantTypeId}'`,
+        )
+      }
+
+      // Read after acquiring the form lock so concurrent creates see the first insert.
+      const sectionId = form.sections[0].id
+      const screens = await this.screenModel.findAll({
+        where: { sectionId },
         include: [
           {
-            model: Section,
-            as: 'sections',
-            where: { sectionType: SectionTypes.PARTIES },
+            model: Field,
+            as: 'fields',
+            where: { fieldType: FieldTypesEnum.APPLICANT },
           },
         ],
-      },
-    )
+        transaction,
+      })
+      for (const screen of screens) {
+        const field = screen.fields.find(
+          (field) => field.fieldSettings?.applicantType === applicantType.id,
+        )
+        if (field) {
+          return this.mapToScreenDto(screen, field)
+        }
+      }
 
-    if (!form) {
-      throw new NotFoundException(
-        `Form with id '${createFormApplicantTypeDto.formId}' not found`,
-      )
-    }
+      const displayOrder =
+        applicantType.id === ApplicantTypesEnum.LEGAL_ENTITY ||
+        applicantType.id ===
+          ApplicantTypesEnum.LEGAL_ENTITY_OF_PROCURATION_HOLDER ||
+        applicantType.id === ApplicantTypesEnum.INDIVIDUAL_GIVING_DELEGATION ||
+        applicantType.id === ApplicantTypesEnum.WARD_OF_LEGAL_GUARDIAN
+          ? 1
+          : 0
 
-    const formOwnerNationalId = form.organizationNationalId
-    if (user.nationalId !== formOwnerNationalId && !isAdmin) {
-      throw new UnauthorizedException(
-        `User does not have permission to create form applicant type with id '${createFormApplicantTypeDto.applicantTypeId}'`,
-      )
-    }
-
-    let screenDto = new ScreenDto()
-
-    const displayOrder =
-      applicantType.id === ApplicantTypesEnum.LEGAL_ENTITY ||
-      applicantType.id ===
-        ApplicantTypesEnum.LEGAL_ENTITY_OF_PROCURATION_HOLDER ||
-      applicantType.id === ApplicantTypesEnum.INDIVIDUAL_GIVING_DELEGATION ||
-      applicantType.id === ApplicantTypesEnum.WARD_OF_LEGAL_GUARDIAN
-        ? 1
-        : 0
-
-    await this.sequelize.transaction(async (transaction) => {
       const newScreen = await this.screenModel.create(
         {
-          sectionId: form.sections[0].id, // PARTIES is the only section
+          sectionId,
           name: applicantType.description,
           displayOrder: displayOrder,
         } as Screen,
@@ -113,7 +137,11 @@ export class FormApplicantTypesService {
               isAddressRequired: false,
               isPhoneRequired: true,
               isEmailRequired: true,
-              fetchEmailFromMyPages: true,
+              fetchEmailFromMyPages:
+                applicantType.id !==
+                  ApplicantTypesEnum.INDIVIDUAL_WITH_PROCURATION &&
+                applicantType.id !==
+                  ApplicantTypesEnum.INDIVIDUAL_WITH_DELEGATION_FROM_LEGAL_ENTITY,
             }
           : {}),
       }
@@ -121,15 +149,15 @@ export class FormApplicantTypesService {
       const newField = await this.fieldModel.create(
         {
           screenId: newScreen.id,
+          name: { ...applicantNameDefaults[applicantType.id] },
           fieldType: FieldTypesEnum.APPLICANT,
           fieldSettings: fieldSettings,
         } as Field,
         { transaction },
       )
 
-      screenDto = this.mapToScreenDto(newScreen, newField)
+      return this.mapToScreenDto(newScreen, newField)
     })
-    return screenDto
   }
 
   async delete(
@@ -198,8 +226,29 @@ export class FormApplicantTypesService {
 
     screenDto = this.mapToScreenDto(targetScreen, targetScreen.fields[0])
 
-    await this.screenModel.destroy({
-      where: { id: targetScreen.id },
+    await this.sequelize.transaction(async (transaction) => {
+      const lockedForm = await this.formModel.findByPk(form.id, {
+        transaction,
+        lock: Transaction.LOCK.UPDATE,
+      })
+      if (!lockedForm) {
+        throw new NotFoundException(`Form with id '${form.id}' not found`)
+      }
+      const removedType = deleteFormApplicantTypeDto.applicantTypeId
+      if (
+        lockedForm.dependencies?.some(
+          ({ parentProp }) => parentProp === removedType,
+        )
+      ) {
+        lockedForm.dependencies = lockedForm.dependencies.filter(
+          ({ parentProp }) => parentProp !== removedType,
+        )
+        await lockedForm.save({ fields: ['dependencies'], transaction })
+      }
+      await this.screenModel.destroy({
+        where: { id: targetScreen.id },
+        transaction,
+      })
     })
 
     return screenDto

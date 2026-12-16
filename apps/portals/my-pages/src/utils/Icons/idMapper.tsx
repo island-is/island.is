@@ -1,77 +1,131 @@
-import Receipt from '../../components/AnimatedIcon/Receipt'
-import Home from '../../components/AnimatedIcon/Home'
-import Car from '../../components/AnimatedIcon/Car'
-import FileTrayFull from '../../components/AnimatedIcon/FileTrayFull'
+import type { IconMapIcon } from '@island.is/island-ui/core'
+
+import Receipt, { RECEIPT_ICON_ID } from '../../components/AnimatedIcon/Receipt'
+import Home, { HOME_ICON_ID } from '../../components/AnimatedIcon/Home'
+import Car, { CAR_ICON_ID } from '../../components/AnimatedIcon/Car'
+import FileTrayFull, {
+  FILE_TRAY_FULL_ICON_ID,
+} from '../../components/AnimatedIcon/FileTrayFull'
 import Reader from '../../components/AnimatedIcon/Reader'
-import Mail from '../../components/AnimatedIcon/Mail'
-import School from '../../components/AnimatedIcon/School'
-import LockClosed from '../../components/AnimatedIcon/LockClosed'
-import Wallet from '../../components/AnimatedIcon/Wallet'
-import Cellular from '../../components/AnimatedIcon/Cellular'
-import Person from '../../components/AnimatedIcon/Person'
-import Business from '../../components/AnimatedIcon/Business'
-import LogOut from '../../components/AnimatedIcon/LogOut'
-import People from '../../components/AnimatedIcon/People'
-import Airplane from '../../components/AnimatedIcon/Airplane'
-import Heart from '../../components/AnimatedIcon/Heart'
-import CardWithCheckmark from '../../components/AnimatedIcon/CardWithCheckmark'
-import Gavel from '../../components/AnimatedIcon/Gavel'
-import Election from '../../components/AnimatedIcon/Election'
+import Mail, { MAIL_ICON_ID } from '../../components/AnimatedIcon/Mail'
+import School, { SCHOOL_ICON_ID } from '../../components/AnimatedIcon/School'
+import LockClosed, {
+  LOCK_CLOSED_ICON_ID,
+} from '../../components/AnimatedIcon/LockClosed'
+import Wallet, { WALLET_ICON_ID } from '../../components/AnimatedIcon/Wallet'
+import Cellular, {
+  CELLULAR_ICON_ID,
+} from '../../components/AnimatedIcon/Cellular'
+import Person, { PERSON_ICON_ID } from '../../components/AnimatedIcon/Person'
+import Business, {
+  BUSINESS_ICON_ID,
+} from '../../components/AnimatedIcon/Business'
+import LogOut, { LOG_OUT_ICON_ID } from '../../components/AnimatedIcon/LogOut'
+import People, { PEOPLE_ICON_ID } from '../../components/AnimatedIcon/People'
+import Airplane, {
+  AIRPLANE_ICON_ID,
+} from '../../components/AnimatedIcon/Airplane'
+import Heart, { HEART_ICON_ID } from '../../components/AnimatedIcon/Heart'
+import CardWithCheckmark, {
+  CARD_WITH_CHECKMARK_ICON_ID,
+} from '../../components/AnimatedIcon/CardWithCheckmark'
+import Gavel, { GAVEL_ICON_ID } from '../../components/AnimatedIcon/Gavel'
+import Election, {
+  ELECTION_ICON_ID,
+} from '../../components/AnimatedIcon/Election'
+import Scale, { SCALE_ICON_ID } from '../../components/AnimatedIcon/Scale'
+import Sprig, { SPRIG_ICON_ID } from '../../components/AnimatedIcon/Sprig'
+
+const defineIconTypes = <T extends Record<string, IconMapIcon>>(types: T) =>
+  types
+
+const ICON_TYPE = defineIconTypes({
+  // Starfsleyfi
+  RECEIPT: 'receipt',
+  // Ökutæki
+  CAR: 'car',
+  // Umsóknir
+  FILE_TRAY_FULL: 'fileTrayFull',
+  // Pósthólf
+  READER: 'reader',
+  // Nýtt pósthólf
+  MAIL: 'mail',
+  // Fjármál
+  CELLULAR: 'cellular',
+  // Fasteignir
+  HOME_WITH_CAR: 'homeWithCar',
+  // Aðgangsstýringar
+  LOCK_CLOSED: 'lockClosed',
+  // Aðgangsstýringar vol.2
+  PEOPLE: 'people',
+  // Menntun
+  SCHOOL: 'school',
+  // Útskrá
+  LOG_OUT: 'logOut',
+  // Notandi
+  PERSON: 'person',
+  // Skírteini
+  WALLET: 'wallet',
+  // Fyrirtæki
+  BUSINESS: 'business',
+  // Loftbrú
+  AIRPLANE: 'airplane',
+  // Heilsa
+  HEART: 'heart',
+  // Framfærslur
+  CARD_WITH_CHECKMARK: 'cardWithCheckmark',
+  // Lög og reglur
+  GAVEL: 'gavel',
+  // Kosningar
+  ELECTION: 'election',
+  // Jafnrétti í vinnu
+  SCALE: 'scale',
+  // Dánarbú
+  SPRIG: 'sprig',
+} as const)
 
 export const iconIdMapper = (iconType: string) => {
   switch (iconType) {
-    // Starfsleyfi
-    case 'receipt':
-      return 'ewgOroGbfLV1'
-    // Ökutæki
-    case 'car':
-      return 'eduo83RxKIs1'
-    // Umsóknir
-    case 'fileTrayFull':
-      return 'e3ZnzYAx2SK1'
-    // Pósthólf
-    case 'mail':
-      return 'postholf-ms-svg'
-    // Fjármál
-    case 'cellular':
-      return 'eD0ZSxAV3eT1'
-    // Eignir
-    case 'homeWithCar':
-      return 'ebYEDB473Vf1'
-    // Aðgangsstýringar
-    case 'lockClosed':
-      return 'eA2KDqNP3G51'
-    // Aðgangsstýringar vol.2
-    case 'people':
-      return 'eje81k4ND7o1'
-    // Menntun
-    case 'school':
-      return 'eVQnqf4I9CK1'
-    // Útskrá
-    case 'logOut':
-      return 'ewCybegck7n1'
-    // Fyrirtæki
-    case 'business':
-      return 'eeXs6xtr1n01'
-    // Person
-    case 'person':
-      return 'egckEbLIq2T1'
-    // Skírteini
-    case 'wallet':
-      return 'eEhIQFj01l21'
-    // Loftbrú
-    case 'airplane':
-      return 'eVmYWJSTuUd1'
-    // Heilsa
-    case 'heart':
-      return 'ehtpZ79segF1'
-    // Framfærslur
-    case 'cardWithCheckmark':
-      return 'eyzGY9baL4Z1'
-    case 'gavel':
-      return 'eDi3AOmSGXe1'
-    case 'election':
-      return 'epyxrSILKQP1'
+    case ICON_TYPE.RECEIPT:
+      return RECEIPT_ICON_ID
+    case ICON_TYPE.CAR:
+      return CAR_ICON_ID
+    case ICON_TYPE.FILE_TRAY_FULL:
+      return FILE_TRAY_FULL_ICON_ID
+    case ICON_TYPE.MAIL:
+      return MAIL_ICON_ID
+    case ICON_TYPE.CELLULAR:
+      return CELLULAR_ICON_ID
+    case ICON_TYPE.HOME_WITH_CAR:
+      return HOME_ICON_ID
+    case ICON_TYPE.LOCK_CLOSED:
+      return LOCK_CLOSED_ICON_ID
+    case ICON_TYPE.PEOPLE:
+      return PEOPLE_ICON_ID
+    case ICON_TYPE.SCHOOL:
+      return SCHOOL_ICON_ID
+    case ICON_TYPE.LOG_OUT:
+      return LOG_OUT_ICON_ID
+    case ICON_TYPE.BUSINESS:
+      return BUSINESS_ICON_ID
+    case ICON_TYPE.PERSON:
+      return PERSON_ICON_ID
+    case ICON_TYPE.WALLET:
+      return WALLET_ICON_ID
+    case ICON_TYPE.AIRPLANE:
+      return AIRPLANE_ICON_ID
+    case ICON_TYPE.HEART:
+      return HEART_ICON_ID
+    case ICON_TYPE.CARD_WITH_CHECKMARK:
+      return CARD_WITH_CHECKMARK_ICON_ID
+    case ICON_TYPE.GAVEL:
+      return GAVEL_ICON_ID
+    case ICON_TYPE.ELECTION:
+      return ELECTION_ICON_ID
+    case ICON_TYPE.SCALE:
+      return SCALE_ICON_ID
+    case ICON_TYPE.SPRIG:
+      return SPRIG_ICON_ID
     default:
       return ''
   }
@@ -79,62 +133,48 @@ export const iconIdMapper = (iconType: string) => {
 
 export const iconTypeToSVG = (iconType: string) => {
   switch (iconType) {
-    // Starfsleyfi
-    case 'receipt':
+    case ICON_TYPE.RECEIPT:
       return <Receipt />
-    // Ökutæki
-    case 'car':
+    case ICON_TYPE.CAR:
       return <Car />
-    // Umsóknir
-    case 'fileTrayFull':
+    case ICON_TYPE.FILE_TRAY_FULL:
       return <FileTrayFull />
-    // Pósthólf
-    case 'reader':
+    case ICON_TYPE.READER:
       return <Reader />
-    // Nýtt pósthólf
-    case 'mail':
+    case ICON_TYPE.MAIL:
       return <Mail />
-    // Fjármál
-    case 'cellular':
+    case ICON_TYPE.CELLULAR:
       return <Cellular />
-    // Fasteignir
-    case 'homeWithCar':
+    case ICON_TYPE.HOME_WITH_CAR:
       return <Home />
-    // Aðgangsstýringar
-    case 'lockClosed':
+    case ICON_TYPE.LOCK_CLOSED:
       return <LockClosed />
-    // Aðgangsstýringar vol.2
-    case 'people':
+    case ICON_TYPE.PEOPLE:
       return <People />
-    // Menntun
-    case 'school':
+    case ICON_TYPE.SCHOOL:
       return <School />
-    // Útskrá
-    case 'logOut':
+    case ICON_TYPE.LOG_OUT:
       return <LogOut />
-    // Person ?
-    case 'person':
+    case ICON_TYPE.PERSON:
       return <Person />
-    // Skírteini
-    case 'wallet':
+    case ICON_TYPE.WALLET:
       return <Wallet />
-    // Fyrirtæki
-    case 'business':
+    case ICON_TYPE.BUSINESS:
       return <Business />
-    // Loftbrú
-    case 'airplane':
+    case ICON_TYPE.AIRPLANE:
       return <Airplane />
-    // Heilsa
-    case 'heart':
+    case ICON_TYPE.HEART:
       return <Heart />
-    // Framfærslur
-    case 'cardWithCheckmark':
+    case ICON_TYPE.CARD_WITH_CHECKMARK:
       return <CardWithCheckmark />
-    // Lög og reglur
-    case 'gavel':
+    case ICON_TYPE.GAVEL:
       return <Gavel />
-    case 'election':
+    case ICON_TYPE.ELECTION:
       return <Election />
+    case ICON_TYPE.SCALE:
+      return <Scale />
+    case ICON_TYPE.SPRIG:
+      return <Sprig />
     default:
       return undefined
   }

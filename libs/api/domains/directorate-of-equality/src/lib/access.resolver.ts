@@ -63,6 +63,7 @@ export class AccessResolver {
     name: 'directorateOfEqualityServiceProviders',
     nullable: true,
   })
+  @FeatureFlag(Features.isServicePortalEqualityServiceProviderEnabled)
   @Audit()
   serviceProviders(
     @CurrentUser() user: User,
@@ -74,6 +75,7 @@ export class AccessResolver {
     name: 'directorateOfEqualityAvailableServiceProviders',
     nullable: true,
   })
+  @FeatureFlag(Features.isServicePortalEqualityServiceProviderEnabled)
   @Audit()
   availableServiceProviders(
     @CurrentUser() user: User,
@@ -104,6 +106,7 @@ export class AccessResolver {
   @Mutation(() => MutationResult, {
     name: 'grantDirectorateOfEqualityServiceProvider',
   })
+  @FeatureFlag(Features.isServicePortalEqualityServiceProviderEnabled)
   @Audit()
   grantServiceProvider(
     @Args('input') input: GrantServiceProviderInput,
@@ -115,6 +118,7 @@ export class AccessResolver {
   @Mutation(() => MutationResult, {
     name: 'revokeDirectorateOfEqualityServiceProvider',
   })
+  @FeatureFlag(Features.isServicePortalEqualityServiceProviderEnabled)
   @Audit()
   revokeServiceProvider(
     @Args('input') input: RevokeServiceProviderInput,

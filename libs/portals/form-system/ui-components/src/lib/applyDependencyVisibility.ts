@@ -4,6 +4,7 @@ import {
   getHiddenMultisetFieldIds,
   isDependencyController,
   isDependencySelected,
+  isDependencyTargetVisible,
   SectionTypes,
 } from '@island.is/form-system/shared'
 
@@ -46,10 +47,7 @@ export const applyDependencyVisibility = (
       const parents = nextDependencies.filter((dependency) =>
         id ? dependency.childProps?.includes(id) : false,
       )
-      return (
-        parents.length > 0 &&
-        !parents.some((dependency) => dependency.isSelected)
-      )
+      return !isDependencyTargetVisible(parents)
     }
 
     nextSections = nextSections.map((section) => {

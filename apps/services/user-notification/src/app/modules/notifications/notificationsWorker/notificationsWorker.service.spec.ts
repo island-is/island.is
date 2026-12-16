@@ -19,6 +19,7 @@ import {
   BlockedCategoryDto,
   UserProfileDto,
   UserProfileControllerFindUserProfileIncludeEnum as UserProfileInclude,
+  UserProfileControllerGetActorProfileIncludeEnum as ActorProfileInclude,
   V2UsersApi,
 } from '@island.is/clients/user-profile'
 import { AuthDelegationType } from '@island.is/shared/types'
@@ -88,6 +89,17 @@ const insideWorkingHours = new Date(2021, 1, 1, 9, 0, 0)
 const outsideWorkingHours = new Date(2021, 1, 1, 7, 0, 0)
 
 let mockBlockedCategories: BlockedCategoryDto[] = []
+// Actor profiles are separate from user profiles, so the delegate's own
+// onlyActionablePriorityNotifications never leaks into the actor profile
+let mockActorOnlyActionable = false
+let mockActorBlockedCategories: BlockedCategoryDto[] = []
+
+// The generated client sends an empty array as `include=`, which the
+// user-profile service rejects with a 400, so the mock rejects it too.
+const rejectEmptyInclude = (include?: unknown[]) =>
+  include?.length === 0
+    ? Promise.reject(new Error('Invalid include: '))
+    : undefined
 
 export const MockV2UsersApi = {
   userProfileControllerFindUserProfile: jest.fn(
@@ -102,20 +114,38 @@ export const MockV2UsersApi = {
         (u) => u.nationalId === xParamNationalId,
       ) as UserProfileDto
 
-      return Promise.resolve(
-        include?.includes(UserProfileInclude.NotificationSettings)
-          ? { ...userProfile, blockedCategories: mockBlockedCategories }
-          : userProfile,
+      return (
+        rejectEmptyInclude(include) ??
+        Promise.resolve(
+          include?.includes(UserProfileInclude.NotificationSettings)
+            ? { ...userProfile, blockedCategories: mockBlockedCategories }
+            : userProfile,
+        )
       )
     },
   ),
 
   userProfileControllerGetActorProfile: jest.fn(
-    ({ xParamToNationalId }: { xParamToNationalId: string }) => {
-      return Promise.resolve(
-        userProfiles.find(
-          (u) => u.nationalId === xParamToNationalId,
-        ) as UserProfileDto,
+    ({
+      xParamToNationalId,
+      include,
+    }: {
+      xParamToNationalId: string
+      include?: UserProfileInclude[]
+    }) => {
+      const profile = userProfiles.find(
+        (u) => u.nationalId === xParamToNationalId,
+      ) as UserProfileDto
+
+      return (
+        rejectEmptyInclude(include) ??
+        Promise.resolve({
+          ...profile,
+          onlyActionablePriorityNotifications: mockActorOnlyActionable,
+          ...(include?.includes(UserProfileInclude.NotificationSettings)
+            ? { blockedCategories: mockActorBlockedCategories }
+            : {}),
+        })
       )
     },
   ),
@@ -1073,7 +1103,7 @@ describe('NotificationsWorkerService', () => {
       // mockImplementation that may persist on the original jest.fn() after mockRestore()
       jest
         .spyOn(userProfileApi, 'userProfileControllerGetActorProfile')
-        .mockImplementation(({ xParamToNationalId }) => {
+        .mockImplementation(({ xParamToNationalId, include }) => {
           const profile = userProfiles.find(
             (u) => u.nationalId === xParamToNationalId,
           )
@@ -1083,6 +1113,12 @@ describe('NotificationsWorkerService', () => {
             email: profile?.email,
             emailVerified: profile?.emailVerified ?? false,
             documentNotifications: profile?.documentNotifications ?? false,
+            // This override persists for later tests, so it must keep
+            // honouring what the actor profile preference tests toggle
+            onlyActionablePriorityNotifications: mockActorOnlyActionable,
+            ...(include?.includes(ActorProfileInclude.NotificationSettings)
+              ? { blockedCategories: mockActorBlockedCategories }
+              : {}),
           } as ActorProfileDto)
         })
 
@@ -1705,6 +1741,126 @@ describe('NotificationsWorkerService', () => {
 
       await expectDelivered(false)
       expect(smsService.sendSms).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Actor profile preferences', () => {
+    const delegator = userWithDelegations
+    const delegate = userWithNoDelegations
+
+    // Enqueues the actor message directly, isolating the actor profile filter
+    // from the fan-out from the delegator.
+    const sendToActor = async ({
+      urgent,
+      senderId,
+      forceSmsToMinorGuardian,
+    }: {
+      urgent?: boolean
+      senderId?: string
+      forceSmsToMinorGuardian?: boolean
+    } = {}) => {
+      const root = await notificationModel.create({
+        messageId: randomUUID(),
+        recipient: delegator.nationalId,
+        templateId: mockTemplateId,
+        args: [{ key: 'organization', value: 'Test Crew' }],
+        scope: '@island.is/documents',
+        wasSent: true,
+      })
+
+      await queue.add({
+        recipient: delegate.nationalId,
+        senderId,
+        templateId: mockTemplateId,
+        urgent,
+        args: [{ key: 'organization', value: 'Test Crew' }],
+        rootMessageId: root.messageId,
+        forceSmsToMinorGuardian,
+        onBehalfOf: { nationalId: delegator.nationalId, name: delegator.name },
+      })
+      await wait(5)
+
+      return actorNotificationModel.findOne({
+        where: { recipient: delegate.nationalId },
+      })
+    }
+
+    describe('onlyActionablePriorityNotifications', () => {
+      beforeEach(() => {
+        mockActorOnlyActionable = true
+        jest
+          .spyOn(notificationsService, 'getTemplate')
+          .mockResolvedValue(
+            getMockHnippTemplate({ priorityType: 'Informative' }),
+          )
+      })
+
+      afterEach(() => {
+        mockActorOnlyActionable = false
+      })
+
+      it('should not email the delegate an informative notification', async () => {
+        const actorNotification = await sendToActor()
+
+        expect(actorNotification?.wasSent).toBe(false)
+        expect(emailService.sendEmail).not.toHaveBeenCalled()
+      })
+
+      it('should email the delegate an urgent notification', async () => {
+        const actorNotification = await sendToActor({ urgent: true })
+
+        expect(actorNotification?.wasSent).toBe(true)
+        expect(emailService.sendEmail).toHaveBeenCalledTimes(1)
+      })
+    })
+
+    describe('blocked categories', () => {
+      const senderId = createNationalId('company')
+
+      beforeEach(() => {
+        mockActorBlockedCategories = [
+          {
+            key: `${senderId}-heilbrigdismal`,
+            senderId,
+            category: 'heilbrigdismal',
+            categoryLabel: { is: 'heilbrigdismal' },
+          },
+        ]
+        jest.spyOn(notificationsService, 'getTemplate').mockResolvedValue(
+          getMockHnippTemplate({
+            hnippCategory: 'Heilbrigðismál',
+            hnippCategoryIs: 'Heilbrigðismál',
+          }),
+        )
+      })
+
+      afterEach(() => {
+        mockActorBlockedCategories = []
+      })
+
+      it('should not email the delegate when the actor profile blocks the category', async () => {
+        const actorNotification = await sendToActor({ senderId })
+
+        expect(actorNotification?.wasSent).toBe(false)
+        expect(emailService.sendEmail).not.toHaveBeenCalled()
+      })
+
+      it('should email the delegate for urgent notifications despite the block', async () => {
+        const actorNotification = await sendToActor({ senderId, urgent: true })
+
+        expect(actorNotification?.wasSent).toBe(true)
+        expect(emailService.sendEmail).toHaveBeenCalledTimes(1)
+      })
+
+      it('should still send a forced minor-guardian SMS when the category is blocked', async () => {
+        await sendToActor({ senderId, forceSmsToMinorGuardian: true })
+
+        expect(emailService.sendEmail).not.toHaveBeenCalled()
+        const calledNumbers = (smsService.sendSms as jest.Mock).mock.calls.map(
+          (call) => call[0],
+        )
+        expect(calledNumbers).toContain(delegate.mobilePhoneNumber)
+      })
     })
   })
 

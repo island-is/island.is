@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import { ReactComponent as Svg } from '../../assets/icons/sidebar/reader.svg'
 
+export const READER_ICON_ID = 'eMqxBJgT6pi1'
+
 export default function Reader() {
   useEffect(() => {
     // ... javascript goes here
@@ -24,7 +26,7 @@ export default function Reader() {
     })(
       '91c80d77',
       {
-        root: 'eMqxBJgT6pi1',
+        root: READER_ICON_ID,
         version: '2022-05-04',
         animations: [
           {

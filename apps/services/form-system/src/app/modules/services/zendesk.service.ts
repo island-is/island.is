@@ -7,10 +7,12 @@ import {
 import {
   ApplicantTypesEnum,
   FieldTypesEnum,
+  formatFormNumber,
   getHiddenMultisetFieldIds,
   SectionTypes,
 } from '@island.is/form-system/shared'
 import { AssetTypes } from '@island.is/form-system/enums'
+import type { Locale } from '@island.is/shared/types'
 import { getLanguageTypeForValueTypeAttribute } from '../../dataTypes/valueTypes/valueType.helper'
 import { CustomField } from './models/zendeskCustomField.dto'
 import { environment } from '../../../environments'
@@ -23,7 +25,10 @@ import {
   normalizeZendeskInstance,
 } from '../../../utils/zendeskPartiesCustomFieldIds'
 import { FileService } from '../file/file.service'
-import { getApplicationFieldGroups } from '../../../utils/applicationFieldGroups'
+import {
+  getApplicationFieldGroups,
+  getApplicationFieldItems,
+} from '../../../utils/applicationFieldGroups'
 
 @Injectable()
 export class ZendeskService {
@@ -57,6 +62,7 @@ export class ZendeskService {
     applicationDto: ApplicationDto,
     storedInstance?: string,
     storedBrandId?: string,
+    locale: Locale = 'is',
   ): Promise<boolean> {
     let zendeskUser = 'stafraentisland@gmail.com'
     let zendeskBrandId: string | undefined = undefined
@@ -104,12 +110,15 @@ export class ZendeskService {
     const credentials = Buffer.from(`${username}:${apiKey}`).toString('base64')
 
     const { name, email } = this.getNameAndEmail(applicationDto)
-    const { body: initialBody, attachmentKeys } =
-      this.constructBody(applicationDto)
+    const { body: initialBody, attachmentKeys } = this.constructBody(
+      applicationDto,
+      locale,
+    )
 
     const customFields = this.getCustomFields(
       applicationDto,
       supportedZendeskInstance,
+      locale,
     )
     const subject = applicationDto.formName?.is ?? 'No subject'
     const isInternal = applicationDto.zendeskInternal === true
@@ -422,7 +431,10 @@ export class ZendeskService {
       .replace(/'/g, '&#039;')
   }
 
-  private constructBody(applicationDto: ApplicationDto): {
+  private constructBody(
+    applicationDto: ApplicationDto,
+    locale: Locale,
+  ): {
     body: string
     attachmentKeys: string[]
   } {
@@ -536,13 +548,17 @@ export class ZendeskService {
                 h(5, `${group.number}.`, `margin:0;${indent(20)}`),
               )
             }
-            for (const field of group.fields) {
+            for (const field of group.fields.flatMap((field) =>
+              field.fieldType === FieldTypesEnum.CHECKBOX
+                ? getApplicationFieldItems(field)
+                : [field],
+            )) {
               if (section.sectionType !== SectionTypes.PARTIES) {
                 const requiredMark = field.isRequired ? '*' : ''
                 parts.push(
                   h(
                     5,
-                    `${field.name.is}${requiredMark}`,
+                    `${this.escapeHtml(field.name?.is ?? '')}${requiredMark}`,
                     `margin:0;${indent(20)}`,
                   ),
                 )
@@ -609,9 +625,10 @@ export class ZendeskService {
                         ]
                       : undefined
                     : undefined
-                const entries = Object.entries(json).filter(
-                  ([key]) =>
-                    !assetAttributeKeys || assetAttributeKeys.includes(key),
+                const entries = Object.entries(json).filter(([key]) =>
+                  field.fieldType === FieldTypesEnum.CHECKBOX
+                    ? key === 'checkboxValue'
+                    : !assetAttributeKeys || assetAttributeKeys.includes(key),
                 )
                 const isMultiAttribute = entries.length > 1
 
@@ -645,7 +662,7 @@ export class ZendeskService {
                     continue
                   }
 
-                  const val = this.formatValue(raw, field.fieldType)
+                  const val = this.formatValue(raw, field.fieldType, locale)
                   if (
                     (field.fieldType === FieldTypesEnum.APPLICANT ||
                       isMultiAttribute) &&
@@ -732,6 +749,7 @@ export class ZendeskService {
   private getCustomFields(
     applicationDto: ApplicationDto,
     zendeskInstance: Instance,
+    locale: Locale,
   ): CustomField[] {
     const customFields: CustomField[] = []
 
@@ -752,122 +770,146 @@ export class ZendeskService {
 
     sections?.forEach((section) => {
       section?.screens?.forEach((screen) => {
-        screen.fields?.forEach((field) => {
-          if (section.sectionType === SectionTypes.PARTIES) {
-            if (
-              field.fieldSettings?.applicantType ===
-              ApplicantTypesEnum.INDIVIDUAL
-            ) {
-              const json = field.values?.[0]?.json ?? {}
-              const mappedApplicant = mapToCustomFields(zendeskInstance, json)
-              customFields.push(...mappedApplicant)
-            }
-          }
-
-          if (field.fieldSettings?.zendeskIsCustomField === true) {
-            const rawId = field.fieldSettings?.zendeskCustomFieldId
-            let customFieldId = 0
-            if (typeof rawId === 'string' && /^\d+$/.test(rawId)) {
-              const n = Number(rawId)
-              customFieldId = Number.isSafeInteger(n) && n > 0 ? n : 0
-            }
-
-            if (customFieldId === 0) {
-              return
-            }
-
-            const values: string[] = []
-            const isMulti = (field.values?.length ?? 0) > 1
-
-            for (
-              let valueIndex = 0;
-              valueIndex < (field.values?.length ?? 0);
-              valueIndex++
-            ) {
+        screen.fields
+          ?.flatMap((field) =>
+            field.fieldType === FieldTypesEnum.CHECKBOX
+              ? getApplicationFieldItems(field)
+              : [field],
+          )
+          .forEach((field) => {
+            if (section.sectionType === SectionTypes.PARTIES) {
               if (
-                getHiddenMultisetFieldIds(
-                  screen,
-                  applicationDto.dependencies,
-                  valueIndex,
-                ).has(field.id)
-              )
-                continue
-              const fieldValue = field.values?.[valueIndex]
-              const rawJson = fieldValue?.json
-              const json =
-                rawJson && typeof rawJson === 'object'
-                  ? (rawJson as Record<string, unknown>)
-                  : {}
+                field.fieldSettings?.applicantType ===
+                ApplicantTypesEnum.INDIVIDUAL
+              ) {
+                const json = field.values?.[0]?.json ?? {}
+                const mappedApplicant = mapToCustomFields(zendeskInstance, json)
+                customFields.push(...mappedApplicant)
+              }
+            }
 
-              const formattedEntries = Object.entries(json)
-                .map(([key, rawVal]) => {
-                  if (rawVal === null || rawVal === undefined) {
-                    return undefined
-                  }
-
-                  let value = this.formatValue(rawVal, field.fieldType)
-
-                  if (!value) {
-                    return undefined
-                  }
-
-                  // if field is a checkbox and value is false, do not include it in custom fields
-                  if (field.fieldType === FieldTypesEnum.CHECKBOX) {
-                    if (value === this.CHECKBOX_FALSE) {
-                      return undefined
-                    }
-                    value = field.name.is
-                  }
-
-                  return {
-                    key,
-                    value,
-                  }
-                })
-                .filter((entry): entry is { key: string; value: string } =>
-                  Boolean(entry),
-                )
-
-              if (formattedEntries.length === 0) {
-                continue
+            if (field.fieldSettings?.zendeskIsCustomField === true) {
+              const rawId = field.fieldSettings?.zendeskCustomFieldId
+              let customFieldId = 0
+              if (typeof rawId === 'string' && /^\d+$/.test(rawId)) {
+                const n = Number(rawId)
+                customFieldId = Number.isSafeInteger(n) && n > 0 ? n : 0
               }
 
-              const itemValue =
-                formattedEntries.length > 1
-                  ? formattedEntries
-                      .map(({ key, value }) => {
-                        const attribute =
-                          getLanguageTypeForValueTypeAttribute(key)
-                        return `${attribute.is}: ${value}`
-                      })
-                      .join(' | ')
-                  : formattedEntries[0].value
+              if (customFieldId === 0) {
+                return
+              }
 
-              values.push(
-                isMulti ? `${valueIndex + 1}. ${itemValue}` : itemValue,
+              const values: string[] = []
+              const isMulti = (field.values?.length ?? 0) > 1
+
+              for (
+                let valueIndex = 0;
+                valueIndex < (field.values?.length ?? 0);
+                valueIndex++
+              ) {
+                if (
+                  getHiddenMultisetFieldIds(
+                    screen,
+                    applicationDto.dependencies,
+                    valueIndex,
+                  ).has(field.id)
+                )
+                  continue
+                const fieldValue = field.values?.[valueIndex]
+                const rawJson = fieldValue?.json
+                const json =
+                  rawJson && typeof rawJson === 'object'
+                    ? (rawJson as Record<string, unknown>)
+                    : {}
+
+                const formattedEntries = Object.entries(json)
+                  .map(([key, rawVal]) => {
+                    if (rawVal === null || rawVal === undefined) {
+                      return undefined
+                    }
+
+                    if (
+                      field.fieldType === FieldTypesEnum.CHECKBOX &&
+                      key !== 'checkboxValue'
+                    ) {
+                      return undefined
+                    }
+
+                    let value = this.formatValue(
+                      rawVal,
+                      field.fieldType,
+                      locale,
+                    )
+
+                    if (!value) {
+                      return undefined
+                    }
+
+                    // if field is a checkbox and value is false, do not include it in custom fields
+                    if (field.fieldType === FieldTypesEnum.CHECKBOX) {
+                      if (value === this.CHECKBOX_FALSE) {
+                        return undefined
+                      }
+                      value = field.name.is
+                    }
+
+                    return {
+                      key,
+                      value,
+                    }
+                  })
+                  .filter((entry): entry is { key: string; value: string } =>
+                    Boolean(entry),
+                  )
+
+                if (formattedEntries.length === 0) {
+                  continue
+                }
+
+                const itemValue =
+                  formattedEntries.length > 1
+                    ? formattedEntries
+                        .map(({ key, value }) => {
+                          const attribute =
+                            getLanguageTypeForValueTypeAttribute(key)
+                          return `${attribute.is}: ${value}`
+                        })
+                        .join(' | ')
+                    : formattedEntries[0].value
+
+                values.push(
+                  isMulti ? `${valueIndex + 1}. ${itemValue}` : itemValue,
+                )
+              }
+
+              if (values.length === 0) {
+                return
+              }
+
+              if (
+                field.fieldType === FieldTypesEnum.CHECKBOX &&
+                values.length === 0
+              ) {
+                return
+              }
+
+              // iterate through customFields and check if id already exists.
+              // if it does, append the value to the existing field, separated by a comma
+              // if it doesn't, add a new field
+              const existingField = customFields.find(
+                (f) => f.id === customFieldId,
               )
+              if (existingField) {
+                existingField.value += `, ${values.join(', ')}`
+              } else {
+                customFields.push({
+                  id: customFieldId,
+                  value: values.join(', '),
+                })
+              }
             }
-
-            if (values.length === 0) {
-              return
-            }
-
-            // iterate through customFields and check if id already exists.
-            // if it does, append the value to the existing field, separated by a comma
-            // if it doesn't, add a new field
-            const existingField = customFields.find(
-              (f) => f.id === customFieldId,
-            )
-            if (existingField) {
-              existingField.value += `, ${values.join(', ')}`
-            } else {
-              customFields.push({
-                id: customFieldId,
-                value: values.join(', '),
-              })
-            }
-          }
-        })
+          })
       })
     })
 
@@ -875,7 +917,11 @@ export class ZendeskService {
   }
 
   // eslint-disable-next-line
-  private formatValue(val: any, fieldType: string): string {
+  private formatValue(val: any, fieldType: string, locale: Locale): string {
+    if (fieldType === FieldTypesEnum.NUMBERBOX && typeof val === 'number') {
+      return formatFormNumber(val, locale)
+    }
+
     if (fieldType === FieldTypesEnum.CHECKBOX) {
       if (val === true) {
         return this.CHECKBOX_TRUE

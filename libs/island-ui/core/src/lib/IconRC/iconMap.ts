@@ -73,7 +73,9 @@ export type Icon =
   | 'reader'
   | 'receipt'
   | 'removeCircle'
+  | 'scale'
   | 'school'
+  | 'sprig'
   | 'search'
   | 'settings'
   | 'star'
@@ -187,7 +189,9 @@ export default {
     receipt: 'Receipt',
     removeCircle: 'RemoveCircle',
     star: 'Star',
+    scale: 'Scale',
     school: 'School',
+    sprig: 'Sprig',
     search: 'Search',
     settings: 'Settings',
     trash: 'Trash',
@@ -296,7 +300,9 @@ export default {
     reader: 'ReaderOutline',
     receipt: 'ReceiptOutline',
     removeCircle: 'RemoveCircleOutline',
+    scale: 'ScaleOutline',
     school: 'SchoolOutline',
+    sprig: 'Sprig',
     search: 'SearchOutline',
     settings: 'SettingsOutline',
     star: 'StarOutline',

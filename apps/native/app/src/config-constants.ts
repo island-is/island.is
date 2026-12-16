@@ -9,7 +9,9 @@ export const isTestingApp =
 export const config = {
   bundleId,
   isTestingApp,
-  idsClientId: '@island.is/app',
+  idsClientId: '@island.is/native-app',
+  // Older versions' browser login, whose tokens an upgrade revokes.
+  idsBrowserClientId: '@island.is/app',
   idsScopes: [
     'openid',
     'profile',

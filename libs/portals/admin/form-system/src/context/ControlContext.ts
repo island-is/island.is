@@ -33,15 +33,22 @@ export interface IControlContext {
   setSubmissionUrls: Dispatch<React.SetStateAction<string[]>>
   submissionUrlInput: string
   setSubmissionUrlInput: Dispatch<string>
+  isSwitchingSubmissionService: boolean
+  setIsSwitchingSubmissionService: Dispatch<boolean>
   setInSettings: Dispatch<boolean>
   inSettings: boolean
   updateActiveItem: (updatedActiveItem?: ActiveItem) => void
+  queueItemSave: (id: string, save: () => Promise<void>) => Promise<void>
   getField: (fieldId: string) => FormSystemField | undefined
   focus: string
   setFocus: Dispatch<string>
   updateDnD: (updatedForm?: FormSystemForm) => void
   selectStatus: NavbarSelectStatus
   setSelectStatus: Dispatch<NavbarSelectStatus>
+  applicantDependencyParent?: string
+  setApplicantDependencyParent: Dispatch<string | undefined>
+  selectedApplicantDependencyParent?: string
+  setSelectedApplicantDependencyParent: Dispatch<string | undefined>
   setInListBuilder: Dispatch<SetStateAction<boolean>>
   inListBuilder: boolean
   formUpdate: (updatedForm?: FormSystemForm) => Promise<UpdateFormResponse>
@@ -73,6 +80,12 @@ export const ControlContext = createContext<IControlContext>({
   updateActiveItem: function (_updatedActiveItem?: ActiveItem): void {
     throw new Error('Function not implemented.')
   },
+  queueItemSave: function (
+    _id: string,
+    _save: () => Promise<void>,
+  ): Promise<void> {
+    throw new Error('Function not implemented.')
+  },
   getField: function (_fieldId: string): FormSystemField | undefined {
     throw new Error('Function not implemented.')
   },
@@ -90,8 +103,20 @@ export const ControlContext = createContext<IControlContext>({
   setSubmissionUrlInput: function (_value: string): void {
     throw new Error('Function not implemented.')
   },
+  isSwitchingSubmissionService: false,
+  setIsSwitchingSubmissionService: function (_value: boolean): void {
+    throw new Error('Function not implemented.')
+  },
   selectStatus: NavbarSelectStatus.OFF,
   setSelectStatus: function (_value: NavbarSelectStatus): void {
+    throw new Error('Function not implemented.')
+  },
+  setApplicantDependencyParent: function (_value: string | undefined): void {
+    throw new Error('Function not implemented.')
+  },
+  setSelectedApplicantDependencyParent: function (
+    _value: string | undefined,
+  ): void {
     throw new Error('Function not implemented.')
   },
   setInListBuilder: function (_value: SetStateAction<boolean>): void {

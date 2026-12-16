@@ -51,23 +51,13 @@ import { downloadHealthAttachment } from '@/utils/download-health-attachment'
 import { HealthConversationMessageContent } from '@/components/health-conversation-message-content'
 import { DocumentListItem } from '@/components/document-list-item'
 import { toast } from '@/components/toast'
+import { isSingularCount } from '@/utils/is-singular-count'
 
 type ConversationMessage = NonNullable<
   GetHealthConversationQuery['healthDirectorateHealthConversation']
 >['messages'][number]
 
 type FlatListItem = ConversationMessage | { __typename: 'Skeleton'; id: string }
-
-// Hermes ships no Intl.PluralRules and the app has no polyfill for it, so ICU
-// `plural` syntax silently falls back to the raw pattern. Pick the form by
-// hand instead: Icelandic takes the singular for numbers ending in 1 except
-// 11 (1, 21, 31 ...), English only for exactly 1.
-const isSingularDayCount = (days: number, locale: string): boolean => {
-  if (locale.startsWith('is')) {
-    return days % 10 === 1 && days % 100 !== 11
-  }
-  return days === 1
-}
 
 // The list and detail queries normalize to separate cache entries, so the list's
 // title survives a failed detail fetch. Read it to fall back on for the header.
@@ -206,7 +196,7 @@ export default function HealthMessageDetailScreen() {
     replyWindowDays != null
       ? intl.formatMessage(
           {
-            id: isSingularDayCount(replyWindowDays, intl.locale)
+            id: isSingularCount(replyWindowDays, intl.locale)
               ? 'health.messages.replyBlocked.windowExpiredDay'
               : 'health.messages.replyBlocked.windowExpiredDays',
           },
@@ -499,7 +489,7 @@ export default function HealthMessageDetailScreen() {
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   {/* Custom headerRight opts out of the native items API, so the
                       loading/offline indicator is rendered here instead. */}
-                  <OfflineIcon networkStatus={res.networkStatus} />
+                  <OfflineIcon networkStatus={res.networkStatus} plain />
                   <Pressable onPress={onToggleArchive} hitSlop={8}>
                     <Image
                       source={

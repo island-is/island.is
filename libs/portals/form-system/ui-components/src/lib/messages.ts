@@ -89,6 +89,16 @@ export const m = defineMessages({
       'Ekki tókst að flytja inn eyðublað. Athugaðu skrána og stillingar stofnunar.',
     description: 'Form import failed',
   },
+  saveListItemError: {
+    id: 'form.system:save-list-item-error',
+    defaultMessage: 'Ekki tókst að vista valkostinn. Reyndu aftur.',
+    description: 'Error when saving a list item fails',
+  },
+  saveApplicantNameError: {
+    id: 'form.system:save-applicant-name-error',
+    defaultMessage: 'Ekki tókst að vista heiti aðila. Reyndu aftur.',
+    description: 'Error when saving an applicant heading fails',
+  },
   newApplication: {
     id: 'form.system:new-application',
     defaultMessage: 'Ný umsókn',
@@ -570,6 +580,13 @@ export const m = defineMessages({
     defaultMessage: 'Tilbúnir fellilistar',
     description: 'Predetermined lists',
   },
+  clearDropdownPopulationConfirm: {
+    id: 'form.system:clear-dropdown-population-confirm',
+    defaultMessage:
+      'Ef þú velur tilbúinn fellilista verða allar Populate-stillingar reitsins hreinsaðar. Ertu viss um að þú viljir halda áfram?',
+    description:
+      'Selecting a predefined dropdown list clears all Populate settings for this field. Are you sure you want to continue?',
+  },
   max30Days: {
     id: 'form.system:max-30-days',
     defaultMessage: 'Hámark 30 dagar',
@@ -589,6 +606,13 @@ export const m = defineMessages({
     id: 'form.system:choose-list-type',
     defaultMessage: 'Veldu lista',
     description: 'Choose list',
+  },
+  listFromUrlDeprecationWarning: {
+    id: 'form.system:list-from-url-deprecation-warning',
+    defaultMessage:
+      'Valkosturinn „Listi frá slóð“ verður tekinn úr notkun. Notaðu „Sækja gögn þegar skjár opnast (POPULATE)“ í staðinn.',
+    description:
+      'The “List from URL” option will be deprecated. Use the Populate feature instead.',
   },
   overwriteListConfirm: {
     id: 'form.system:overwrite-list-confirm',
@@ -626,6 +650,12 @@ export const m = defineMessages({
     id: 'form.system:connect',
     defaultMessage: 'Tengja',
     description: 'Connect',
+  },
+  connectRequestInputs: {
+    id: 'form.system:connect-request-inputs',
+    defaultMessage: 'Velja reiti af fyrri skjám til að senda svör með beiðni',
+    description:
+      'Select fields from earlier screens whose answers are included in population or validation requests',
   },
   hasConnections: {
     id: 'form.system:has-connections',
@@ -1226,6 +1256,66 @@ export const m = defineMessages({
     defaultMessage: 'Stórt hakbox',
     description: 'Large checkbox',
   },
+  singleCheckbox: {
+    id: 'form.system:single-checkbox',
+    defaultMessage: 'Eitt hakbox',
+    description: 'Single checkbox',
+  },
+  checkboxGroup: {
+    id: 'form.system:checkbox-group',
+    defaultMessage: 'Listi af hakboxum',
+    description: 'Checkbox group',
+  },
+  checkboxListRequired: {
+    id: 'form.system:checkbox-list-required',
+    defaultMessage:
+      'Krafist (Velja þarf að minnsta kosti eitt hakbox ef ekki er krafist tiltekinna valkosta)',
+    description:
+      'Field-level requirement when no individual checkbox is required',
+  },
+  checkboxRequiredOptions: {
+    id: 'form.system:checkbox-required-options',
+    defaultMessage: 'Velja þarf öll hakbox sem eru merkt með stjörnu',
+    description: 'All checkboxes marked with an asterisk must be selected',
+  },
+  checkboxRequireAtLeastOne: {
+    id: 'form.system:checkbox-require-at-least-one',
+    defaultMessage: 'Að minnsta kosti eitt hakbox þarf að vera valið',
+    description: 'At least one checkbox must be checked',
+  },
+  clearCheckboxGroupConfirm: {
+    id: 'form.system:clear-checkbox-group-confirm',
+    defaultMessage:
+      'Ef þú velur eitt hakbox verða allir listaliðir fjarlægðir og allar tengingar þar sem þeir eru foreldrar hreinsaðar. Ertu viss um að þú viljir halda áfram?',
+    description:
+      'Switching to a single checkbox removes all list items and all dependencies where those items are parents. Are you sure you want to continue?',
+  },
+  clearCheckboxDependenciesConfirm: {
+    id: 'form.system:clear-checkbox-dependencies-confirm',
+    defaultMessage:
+      'Ef þú velur lista af hakboxum verða allar tengingar þar sem reiturinn er foreldri hreinsaðar. Ertu viss um að þú viljir halda áfram?',
+    description:
+      'Switching to a checkbox group removes all dependencies where this field is the parent. Are you sure you want to continue?',
+  },
+  checkboxGroupPopulation: {
+    id: 'form.system:checkbox-group-population',
+    defaultMessage: 'Slökktu á Populate til að nota lista af hakboxum.',
+    description: 'Turn off Populate to use a checkbox group.',
+  },
+  clearPopulationDependenciesConfirm: {
+    id: 'form.system:clear-population-dependencies-confirm',
+    defaultMessage:
+      'Ef þú virkjar Populate verða allar tengingar þar sem reiturinn er foreldri hreinsaðar. Ertu viss um að þú viljir halda áfram?',
+    description:
+      'Enabling Populate removes all dependencies where this field is the parent. Are you sure you want to continue?',
+  },
+  clearCheckboxListPopulationConfirm: {
+    id: 'form.system:clear-checkbox-list-population-confirm',
+    defaultMessage:
+      'Ef þú virkjar Populate verða allir listaliðir fjarlægðir og allar tengingar þar sem reiturinn eða listaliðirnir eru foreldrar hreinsaðar. Ertu viss um að þú viljir halda áfram?',
+    description:
+      'Enabling Populate removes all checkbox list items and dependencies where the field or its items are parents. Are you sure you want to continue?',
+  },
   hasSublabel: {
     id: 'form.system:has-sublabel',
     defaultMessage: 'Hefur undirtexta',
@@ -1305,12 +1395,12 @@ export const m = defineMessages({
   subLabel: {
     id: 'form.system:sub-label',
     defaultMessage: 'Undirtexti',
-    description: 'Checkbox sublabel',
+    description: 'Checkbox or radio option sublabel',
   },
   subLabelEnglish: {
     id: 'form.system:sub-label-english',
     defaultMessage: 'Undirtexti á ensku',
-    description: 'Checkbox sublabel in English',
+    description: 'Checkbox or radio option sublabel in English',
   },
   inProgress: {
     id: 'form.system:in-progress',
@@ -1378,21 +1468,38 @@ export const m = defineMessages({
     description:
       'Mark applications as internal/private in Zendesk. This way, the content of the applications will not be included in communication with the applicant from Zendesk.',
   },
-  useValidate: {
-    id: 'form.system:use-validate',
-    defaultMessage: 'Nota þjónustuna til að yfirfara (e. validate) gögnin',
-    description: 'Use the service to validate the data',
+  switchToExternalServiceTitle: {
+    id: 'form.system:switch-to-external-service-title',
+    defaultMessage: 'Velja vefþjónustu?',
+    description: 'External submission service confirmation title',
   },
-  disableUseValidateTitle: {
-    id: 'form.system:disable-use-validate-title',
-    defaultMessage: 'Slökkva á yfirferð gagna?',
-    description: 'Disable data validation title',
-  },
-  disableUseValidateMessage: {
-    id: 'form.system:disable-use-validate-message',
+  switchToExternalServiceMessage: {
+    id: 'form.system:switch-to-external-service-message',
     defaultMessage:
-      'Ef slökkt er á yfirferð gagna verður yfirferð fjarlægð af öllum skjám í forminu.',
-    description: 'Disable data validation confirmation message',
+      'Ef þú velur vefþjónustu eyðast allar tengingar við sérsniðna Zendesk reiti í forminu. Ekki er hægt að endurheimta þær með því að skipta til baka. Viltu halda áfram?',
+    description: 'Warning before removing Zendesk custom field mappings',
+  },
+  switchToExternalServiceError: {
+    id: 'form.system:switch-to-external-service-error',
+    defaultMessage: 'Ekki tókst að velja vefþjónustu. Reyndu aftur.',
+    description: 'Error when selecting an external submission service',
+  },
+  switchToZendeskTitle: {
+    id: 'form.system:switch-to-zendesk-title',
+    defaultMessage: 'Skipta yfir í Zendesk?',
+    description: 'Switch to Zendesk confirmation title',
+  },
+  switchToZendeskMessage: {
+    id: 'form.system:switch-to-zendesk-message',
+    defaultMessage:
+      'Ef skipt er yfir í Zendesk tapast allar tengingar fyrir Populate og Validate í forminu. Ekki er hægt að endurheimta þær með því að skipta til baka. Viltu halda áfram?',
+    description:
+      'Warn that switching to Zendesk permanently removes all Populate and Validate connections',
+  },
+  switchToZendeskError: {
+    id: 'form.system:switch-to-zendesk-error',
+    defaultMessage: 'Ekki tókst að skipta yfir í Zendesk. Reyndu aftur.',
+    description: 'Error when switching the submission service to Zendesk fails',
   },
   screenValidate: {
     id: 'form.system:screen-validate',

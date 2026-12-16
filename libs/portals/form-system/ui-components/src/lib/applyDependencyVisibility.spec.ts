@@ -1,5 +1,7 @@
 import { FormSystemField, FormSystemSection } from '@island.is/api/schema'
 import {
+  ApplicantTypesEnum,
+  applyApplicantDependencySelections,
   FieldTypesEnum,
   getHiddenMultisetFieldIds,
   SectionTypes,
@@ -30,6 +32,156 @@ const sectionsFor = (fields: FormSystemField[]): FormSystemSection[] => [
 ]
 
 describe('multiset dependencies', () => {
+  it.each([
+    [true, false],
+    [false, true],
+    [true, true],
+    [false, false],
+  ])(
+    'resolves checkbox options independently (first=%s, second=%s)',
+    (first, second) => {
+      const result = applyDependencyVisibility(
+        sectionsFor([
+          field('parent', FieldTypesEnum.CHECKBOX, {
+            isPartOfMultiset: false,
+            fieldSettings: { isCheckboxGroup: true },
+            list: [
+              null,
+              { id: 'first', label: { en: 'Option' }, value: 'tag' },
+              null,
+              { id: 'second', label: { en: 'Option' }, value: 'tag' },
+            ],
+            values: [
+              { json: { checkboxValue: first, value: 'tag' } },
+              { json: { checkboxValue: second, value: 'tag' } },
+            ],
+          }),
+          field('first-child', FieldTypesEnum.TEXTBOX),
+          field('second-child', FieldTypesEnum.TEXTBOX),
+          field('either-child', FieldTypesEnum.TEXTBOX),
+          field('aggregate-child', FieldTypesEnum.TEXTBOX),
+        ]),
+        [
+          { parentProp: 'first', childProps: ['first-child', 'either-child'] },
+          {
+            parentProp: 'second',
+            childProps: ['second-child', 'either-child'],
+          },
+          { parentProp: 'parent', childProps: ['aggregate-child'] },
+        ],
+      )
+      expect(result.dependencies.map(({ isSelected }) => isSelected)).toEqual([
+        first,
+        second,
+        first || second,
+      ])
+      expect(
+        result.sections[0].screens?.[0]?.fields
+          ?.slice(1)
+          .map((item) => item?.isHidden),
+      ).toEqual([!first, !second, !(first || second), !(first || second)])
+    },
+  )
+
+  it('deactivates retained option connections in single-checkbox mode', () => {
+    const result = applyDependencyVisibility(
+      sectionsFor([
+        field('parent', FieldTypesEnum.CHECKBOX, {
+          isPartOfMultiset: false,
+          fieldSettings: { isCheckboxGroup: false },
+          list: [{ id: 'retained-option' }],
+          values: [{ json: { checkboxValue: true } }],
+        }),
+        field('child', FieldTypesEnum.TEXTBOX),
+      ]),
+      [
+        {
+          parentProp: 'retained-option',
+          childProps: ['child'],
+          isSelected: true,
+        },
+      ],
+    )
+    expect(result.dependencies[0].isSelected).toBe(false)
+    expect(result.sections[0].screens?.[0]?.fields?.[1]?.isHidden).toBe(true)
+  })
+
+  it('clears hidden group options and hides their connected descendants', () => {
+    const result = applyDependencyVisibility(
+      sectionsFor([
+        field('parent', FieldTypesEnum.CHECKBOX, {
+          isPartOfMultiset: false,
+          values: [{ json: { checkboxValue: false } }],
+        }),
+        field('group', FieldTypesEnum.CHECKBOX, {
+          isPartOfMultiset: false,
+          fieldSettings: { isCheckboxGroup: true },
+          list: [{ id: 'first' }, { id: 'second' }],
+          values: [
+            { json: { checkboxValue: true } },
+            { json: { checkboxValue: true } },
+          ],
+        }),
+        field('child', FieldTypesEnum.TEXTBOX),
+      ]),
+      [
+        { parentProp: 'parent', childProps: ['group'], isSelected: true },
+        { parentProp: 'second', childProps: ['child'], isSelected: true },
+      ],
+    )
+    const fields = result.sections[0].screens?.[0]?.fields
+    expect(fields?.[1]?.values?.map((row) => row?.json?.checkboxValue)).toEqual(
+      [false, false],
+    )
+    expect(fields?.[2]?.isHidden).toBe(true)
+    expect(result.dependencies.map(({ isSelected }) => isSelected)).toEqual([
+      false,
+      false,
+    ])
+  })
+
+  it('requires both a matching login and a selected checkbox in the same row', () => {
+    const sections = sectionsFor([
+      field('parent', FieldTypesEnum.CHECKBOX, {
+        values: [
+          { json: { checkboxValue: false } },
+          { json: { checkboxValue: true } },
+        ],
+      }),
+      field('child', FieldTypesEnum.TEXTBOX),
+    ])
+    const rules = [
+      { parentProp: 'parent', childProps: ['child'], isSelected: false },
+      {
+        parentProp: ApplicantTypesEnum.INDIVIDUAL,
+        childProps: ['child'],
+        isSelected: false,
+      },
+      {
+        parentProp: ApplicantTypesEnum.LEGAL_GUARDIAN,
+        childProps: ['child'],
+        isSelected: false,
+      },
+    ]
+    const run = (loginType: string) =>
+      applyDependencyVisibility(
+        sections,
+        applyApplicantDependencySelections(rules, [loginType]),
+      )
+
+    const allowed = run(ApplicantTypesEnum.LEGAL_GUARDIAN)
+    const screen = allowed.sections[0].screens?.[0] ?? {}
+    expect(screen.fields?.[1]?.isHidden).toBe(false)
+    expect(getHiddenMultisetFieldIds(screen, allowed.dependencies, 0)).toEqual(
+      new Set(['child']),
+    )
+    expect(getHiddenMultisetFieldIds(screen, allowed.dependencies, 1)).toEqual(
+      new Set(),
+    )
+    const denied = run(ApplicantTypesEnum.INDIVIDUAL_WITH_PROCURATION)
+    expect(denied.sections[0].screens?.[0]?.fields?.[1]?.isHidden).toBe(true)
+  })
+
   it('uses the matching row locally and any selected row for standalone and other-screen dependents', () => {
     const sections = sectionsFor([
       field('parent', FieldTypesEnum.CHECKBOX, {

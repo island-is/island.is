@@ -6,7 +6,16 @@ import type {
   FormSystemSection,
 } from '@island.is/api/schema'
 import { SectionTypes } from '@island.is/form-system/enums'
-import { Action, applyDependencyVisibility } from '@island.is/form-system/ui'
+import {
+  applyApplicantDependencySelections,
+  isDependencyTargetVisible,
+  supportsMultisetPopulation,
+} from '@island.is/form-system/shared'
+import {
+  Action,
+  applyDependencyVisibility,
+  getPreviewPopulatedField,
+} from '@island.is/form-system/ui'
 
 export const PREVIEW_APPLICANT_SCREEN_ID = 'preview-applicant-login'
 
@@ -93,9 +102,24 @@ export interface PreviewState {
 }
 
 export const createPreviewState = (form: FormSystemForm): PreviewState => ({
-  fields: (form.fields ?? []).filter(
-    (field): field is FormSystemField => !!field,
-  ),
+  fields: (form.fields ?? [])
+    .filter((field): field is FormSystemField => !!field)
+    .map((field) =>
+      field.fieldSettings?.shouldPopulate &&
+      (form.submissionServiceUrl === 'zendesk' ||
+        form.screens?.some(
+          (screen) =>
+            screen?.id === field.screenId &&
+            screen.isMulti &&
+            field.isPartOfMultiset &&
+            !supportsMultisetPopulation(field),
+        ))
+        ? {
+            ...field,
+            fieldSettings: { ...field.fieldSettings, shouldPopulate: false },
+          }
+        : getPreviewPopulatedField(field),
+    ),
   dependencies: (form.dependencies ?? []).filter(
     (dependency): dependency is FormSystemDependency => !!dependency,
   ),
@@ -119,10 +143,7 @@ export const getPreviewSections = (
     const dependencies = state.dependencies.filter((dependency) =>
       id ? dependency.childProps?.includes(id) : false,
     )
-    return (
-      dependencies.length > 0 &&
-      !dependencies.some((dependency) => dependency.isSelected)
-    )
+    return !isDependencyTargetVisible(dependencies)
   }
 
   return state.sections.map((section) => {
@@ -170,11 +191,16 @@ export const getPreviewSections = (
 export const updateRestrictedPreview = (
   state: PreviewState,
   action: Action,
+  applicantTypes: readonly string[] = [],
 ): PreviewState => {
   const updatedFields = updatePreviewFields(state.fields, action)
-  const result = applyDependencyVisibility(
-    getPreviewSections({ ...state, fields: updatedFields }, true),
+  const dependencies = applyApplicantDependencySelections(
     state.dependencies,
+    applicantTypes,
+  )
+  const result = applyDependencyVisibility(
+    getPreviewSections({ ...state, fields: updatedFields, dependencies }, true),
+    dependencies,
   )
   const fieldsById = new Map(
     result.sections

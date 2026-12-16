@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FC, PropsWithChildren } from 'react'
 import { FormProvider, useForm, UseFormReturn } from 'react-hook-form'
@@ -352,5 +352,98 @@ describe('InteractiveTableFormField expanded row link column', () => {
     expect(
       screen.getAllByRole('columnheader', { name: 'Reikningur' }),
     ).toHaveLength(1)
+  })
+})
+
+describe('InteractiveTableFormField on a phone', () => {
+  const desktopWidth = window.innerWidth
+
+  beforeEach(() => {
+    window.innerWidth = 375
+  })
+
+  afterEach(() => {
+    window.innerWidth = desktopWidth
+  })
+
+  it('lists each row as a card and leaves out empty cells', async () => {
+    render(
+      <InteractiveTableFormField
+        field={
+          buildInteractiveTableField({
+            id: 'selectedDebts',
+            selectable: true,
+            header: ['Gjaldflokkur', 'Gjaldgrunnur', 'Eindagi', 'Skuldir'],
+            rows: [
+              ['Bifreiðagjald', '453-78857-53', '31.08.2025', '565.990 kr.'],
+              ['Þing- og sveitarsjóðsgjöld', '', '', '120.000 kr.'],
+            ],
+          }) as InteractiveTableField
+        }
+        application={application}
+      />,
+      { wrapper: Wrapper },
+    )
+
+    const [first, second] = await screen.findAllByRole('listitem')
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(
+      within(first)
+        .getAllByRole('term')
+        .map((term) => term.textContent),
+    ).toEqual(['Gjaldgrunnur', 'Eindagi', 'Skuldir'])
+    expect(
+      within(second)
+        .getAllByRole('term')
+        .map((term) => term.textContent),
+    ).toEqual(['Skuldir'])
+  })
+
+  it('unchecks a row when its amount is cleared', async () => {
+    let form: UseFormReturn | undefined
+    const CapturingWrapper: FC<PropsWithChildren> = ({ children }) => {
+      form = useForm()
+
+      return <FormProvider {...form}>{children}</FormProvider>
+    }
+
+    render(
+      <InteractiveTableFormField
+        field={
+          buildInteractiveTableField({
+            id: 'selectedDebts',
+            selectable: true,
+            header: [
+              'Gjaldflokkur',
+              'Gjaldgrunnur',
+              'Eindagi',
+              'Skuldir',
+              'Til greiðslu',
+            ],
+            rows: makeRows(1),
+            inputColumn: {
+              id: 'debtsToPay',
+              getMaxAmount: () => [565990],
+            },
+          }) as InteractiveTableField
+        }
+        application={application}
+      />,
+      { wrapper: CapturingWrapper },
+    )
+
+    await screen.findByRole('listitem')
+    await userEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'Gjaldflokkur 0, 453-78857-53, 31.08.2025, 565.990 kr.',
+      }),
+    )
+    const amount = screen.getByRole('textbox', {
+      name: 'Til greiðslu: Gjaldflokkur 0, 453-78857-53, 31.08.2025, 565.990 kr.',
+    })
+    await userEvent.clear(amount)
+    await userEvent.tab()
+
+    await waitFor(() => expect(form?.getValues('selectedDebts[0]')).toBe(false))
   })
 })

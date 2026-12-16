@@ -1,7 +1,8 @@
 import { FormSystemField } from '@island.is/api/schema'
+import { formatMessageLinkUrl } from '@island.is/form-system/shared'
 import { Box, Button, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
-import { Dispatch } from 'react'
+import { Dispatch, ReactNode } from 'react'
 import { Action } from '../../../lib'
 import { renderInformationText } from '../../../lib/renderInformationText'
 
@@ -9,17 +10,10 @@ interface Props {
   item: FormSystemField
   dispatch?: Dispatch<Action>
   hasError?: boolean
+  children?: ReactNode
 }
 
-export const MessageWithLink = ({ item }: Props) => {
-  const formatUrl = (url: string): string => {
-    if (url.startsWith('http://')) {
-      url = url.replace('http://', 'https://')
-    } else if (!url.startsWith('https://')) {
-      url = 'https://' + url
-    }
-    return url
-  }
+export const MessageWithLink = ({ item, children }: Props) => {
   const { lang } = useLocale()
   return (
     <Box
@@ -33,20 +27,27 @@ export const MessageWithLink = ({ item }: Props) => {
         flexDirection="column"
         style={{ flex: 1, minWidth: 0 }}
       >
-        <Box paddingBottom={1}>
-          <Text variant="h4">{item?.name?.[lang]}</Text>
-        </Box>
-        <Box overflow="hidden">
-          <Text whiteSpace="breakSpaces" textAlign="justify">
-            {renderInformationText(item?.informationText?.[lang] ?? '')}
-          </Text>
-        </Box>
+        {children ?? (
+          <>
+            <Box paddingBottom={1}>
+              <Text variant="h4">{item?.name?.[lang]}</Text>
+            </Box>
+            <Box overflow="hidden">
+              <Text whiteSpace="breakSpaces" textAlign="justify">
+                {renderInformationText(item?.informationText?.[lang] ?? '')}
+              </Text>
+            </Box>
+          </>
+        )}
       </Box>
       {item.fieldSettings?.hasLink && (
         <Box display="flex" justifyContent="flexEnd" paddingTop={1}>
           <Button
             onClick={() => {
-              window.open(formatUrl(item.fieldSettings?.url ?? ''), '_blank')
+              window.open(
+                formatMessageLinkUrl(item.fieldSettings?.url ?? ''),
+                '_blank',
+              )
             }}
             size="small"
             icon="open"

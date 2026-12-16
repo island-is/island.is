@@ -17,6 +17,15 @@ interface Props {
   withToggle?: boolean
 }
 
+export const supportsFieldTooltip = (fieldType?: string | null) =>
+  [
+    FieldTypesEnum.TEXTBOX,
+    FieldTypesEnum.NUMBERBOX,
+    FieldTypesEnum.CHECKBOX,
+    FieldTypesEnum.NATIONAL_ID,
+    FieldTypesEnum.EMAIL,
+  ].includes(fieldType ?? '')
+
 export const FieldTextInput = ({
   field,
   property,
@@ -57,16 +66,7 @@ export const FieldTextInput = ({
       },
     })
 
-  if (
-    property === 'tooltip' &&
-    ![
-      FieldTypesEnum.TEXTBOX,
-      FieldTypesEnum.NUMBERBOX,
-      FieldTypesEnum.CHECKBOX,
-      FieldTypesEnum.NATIONAL_ID,
-      FieldTypesEnum.EMAIL,
-    ].includes(currentItem.fieldType ?? '')
-  ) {
+  if (property === 'tooltip' && !supportsFieldTooltip(currentItem.fieldType)) {
     return null
   }
 

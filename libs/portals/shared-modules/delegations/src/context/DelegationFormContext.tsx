@@ -14,6 +14,8 @@ import {
 export type ScopeSelection = AuthApiScope & {
   validTo?: Date
   delegationId?: string
+  /** The categories it was chosen in, since one scope can be in several. */
+  selectedIn?: string[]
 }
 
 export type Identity = {

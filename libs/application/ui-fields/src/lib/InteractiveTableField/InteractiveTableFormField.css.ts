@@ -96,9 +96,8 @@ globalStyle(`${expandedTable} > div::-webkit-scrollbar`, {
 })
 
 globalStyle(`${tableWrapper} ${expandedTable} table`, {
-  tableLayout: 'auto',
+  tableLayout: 'fixed',
   width: '100%',
-  minWidth: TABLE_MIN_WIDTH,
 })
 
 const expandedCell = {
@@ -131,4 +130,27 @@ export const invoiceLinkButton = style({
   background: 'transparent',
   padding: 0,
   cursor: 'pointer',
+})
+
+export const pairs = style({
+  display: 'grid',
+  gridTemplateColumns: '150px minmax(0, 1fr)',
+  columnGap: theme.spacing[2],
+  rowGap: theme.spacing[1],
+  alignItems: 'center',
+})
+
+globalStyle(`${pairs} dd`, {
+  margin: 0,
+  overflowWrap: 'anywhere',
+})
+
+globalStyle(`${pairs} ${invoiceLinkButton}`, {
+  justifyContent: 'flex-start',
+  width: 'auto',
+})
+
+export const bleed = style({
+  marginLeft: 'calc(50% - 50vw)',
+  marginRight: 'calc(50% - 50vw)',
 })

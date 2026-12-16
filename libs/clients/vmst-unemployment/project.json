@@ -28,7 +28,7 @@
     "codegen/backend-client": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "yarn openapi-generator -o libs/clients/vmst-unemployment/gen/fetch -i libs/clients/vmst-unemployment/src/clientConfig.json"
+        "command": "yarn openapi-generator -o libs/clients/vmst-unemployment/gen/fetch -i libs/clients/vmst-unemployment/src/clientConfig.json --type-mappings AnyType=object"
       },
       "outputs": ["{projectRoot}/gen/fetch"]
     }

@@ -1,14 +1,22 @@
-import { Box, Divider, Stack, Text } from '@island.is/island-ui/core'
+import {
+  AlertMessage,
+  Box,
+  Divider,
+  Stack,
+  Text,
+} from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import { SOCIAL_INSURANCE_NAMESPACE } from '../../../lib/messages'
 import { Problem } from '@island.is/react-spa/shared'
 import {
+  CardLoader,
   IntroWrapper,
   LinkButton,
   UserInfoLine,
   amountFormat,
   m as coreMessages,
 } from '@island.is/portals/my-pages/core'
+import { Features, useFeatureFlag } from '@island.is/react/feature-flags'
 import { m } from '../../../lib/messages'
 import { PaymentGroupTable } from '../../../components'
 import { useGetPreviousPaymentsQuery } from './PaymentPlan.generated'
@@ -18,7 +26,15 @@ const PaymentPlan = () => {
   useNamespaces(SOCIAL_INSURANCE_NAMESPACE)
   const { formatMessage } = useLocale()
 
-  const { data, loading, error } = useGetPreviousPaymentsQuery()
+  const { value: isPaymentPlanInProgress, loading: flagLoading } =
+    useFeatureFlag(
+      Features.servicePortalSocialInsurancePaymentPlanInProgress,
+      false,
+    )
+
+  const { data, loading, error } = useGetPreviousPaymentsQuery({
+    skip: flagLoading || isPaymentPlanInProgress,
+  })
 
   return (
     <Box>
@@ -32,7 +48,15 @@ const PaymentPlan = () => {
           tooltip: formatMessage(coreMessages.socialInsuranceTooltip),
         }}
       >
-        {error && !loading ? (
+        {flagLoading ? (
+          <CardLoader />
+        ) : isPaymentPlanInProgress ? (
+          <AlertMessage
+            type="info"
+            title={formatMessage(coreMessages.paymentPlan)}
+            message={formatMessage(m.paymentPlanInProgress)}
+          />
+        ) : error && !loading ? (
           <Problem error={error} noBorder={false} />
         ) : !error && !loading && !data?.socialInsurancePayments ? (
           <Problem

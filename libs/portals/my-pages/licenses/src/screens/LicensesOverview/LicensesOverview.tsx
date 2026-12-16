@@ -15,12 +15,10 @@ import { Problem } from '@island.is/react-spa/shared'
 import { m } from '../../lib/messages'
 import { getPathFromType } from '../../utils/mapPaths'
 import { useGenericLicenseCollectionQuery } from './LicensesOverview.generated'
-import { useNavigate } from 'react-router-dom'
 
 export const LicensesOverview = () => {
   useNamespaces('sp.license')
   const { formatMessage, lang } = useLocale()
-  const navigate = useNavigate()
 
   const { data, loading, error } = useGenericLicenseCollectionQuery({
     variables: {
@@ -60,13 +58,13 @@ export const LicensesOverview = () => {
           label:
             userLicense.payload?.metadata.ctaLink?.label ??
             formatMessage(m.seeDetails),
-          onClick: () =>
-            navigate(
-              userLicense.payload?.metadata.ctaLink?.value ??
-                `${getPathFromType(userLicense.license.type)}/${
-                  userLicense.payload?.metadata.licenseId
-                }`,
-            ),
+          // url (not navigate) so LinkResolver can open external ctaLinks,
+          // e.g. the passport application page when there is no valid passport
+          url:
+            userLicense.payload?.metadata.ctaLink?.value ??
+            `${getPathFromType(userLicense.license.type)}/${
+              userLicense.payload?.metadata.licenseId
+            }`,
           variant: 'text',
         }}
         backgroundColor={userLicense.payload?.data?.length ? 'white' : 'blue'}

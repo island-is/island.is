@@ -50,9 +50,17 @@ export interface BiometricPromptOptions {
   cancel: string
 }
 
+/**
+ * A failure's message can end with the system's own error code in brackets,
+ * e.g. "[DCError 3]" or "[KeyStoreException -1000]", for IAS's attestation
+ * error reports.
+ */
 export type DeviceKeyErrorCode =
   | 'ERR_DEVICE_KEY_CANCELLED'
+  // Too many failed attempts: until the phone is unlocked with its passcode.
   | 'ERR_DEVICE_KEY_LOCKOUT'
+  // Android: the same, but only for 30 seconds.
+  | 'ERR_DEVICE_KEY_LOCKOUT_TEMPORARY'
   // The enrolled biometrics changed since the biometric key was created.
   | 'ERR_DEVICE_KEY_INVALIDATED'
   | 'ERR_DEVICE_KEY_NOT_FOUND'
@@ -112,6 +120,26 @@ export function getDeviceKeyErrorCode(
     : undefined
 }
 
+/**
+ * The enrolled biometrics changed, so the biometric key can never sign
+ * again. The IAS client deletes it: biometrics are off until enabled again.
+ */
+export function isBiometricKeyInvalidated(error: unknown) {
+  return getDeviceKeyErrorCode(error) === 'ERR_DEVICE_KEY_INVALIDATED'
+}
+
+/**
+ * The system error code this module puts in brackets at the end of its
+ * messages, e.g. "OSStatus -25293". IAS takes it in attestation error
+ * reports as long as it's a code: letters, digits, space and `.-_:`, at most
+ * 60 characters, never a message.
+ */
+export function getSystemErrorCode(error: unknown): string | undefined {
+  const message = error instanceof Error ? error.message : ''
+  const codes = message.match(/\[[A-Za-z0-9 ._:-]{1,60}\]/g)
+  return codes?.[codes.length - 1].slice(1, -1)
+}
+
 export function isDeviceKeysAvailable(): boolean {
   return DeviceKeys !== null
 }
@@ -148,7 +176,7 @@ export function signWithInstallKey(data: string): Promise<string> {
 /**
  * Shows the biometric prompt and signs like `signWithInstallKey`. Rejects
  * with ERR_DEVICE_KEY_INVALIDATED without prompting when the enrolled
- * biometrics changed since the key was created.
+ * biometrics changed, or were all removed, since the key was created.
  */
 export function signWithBiometricKey(
   data: string,

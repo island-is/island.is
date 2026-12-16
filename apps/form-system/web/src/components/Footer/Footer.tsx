@@ -25,6 +25,7 @@ import { useLocale } from '@island.is/localization'
 import { useFormContext } from 'react-hook-form'
 import { useApplicationContext } from '../../context/ApplicationProvider'
 import { getPaymentFlow, getVisiblePaymentFields } from '../../utils/payment'
+import { toScreenInput } from '../../utils/toScreenInput'
 import * as styles from './Footer.css'
 
 const emptyScreenError = {
@@ -63,41 +64,31 @@ const paymentCatalogError = {
   },
 }
 
-const stripFieldListsFromSections = (
-  sections: FormSystemSection[],
-): FormSystemSection[] =>
+const toSectionInputs = (sections: FormSystemSection[]): FormSystemSection[] =>
   sections.map((section) => ({
     ...section,
     screens: section.screens?.map((screen) =>
-      screen
-        ? {
-            ...screen,
-            fields: screen.fields?.map((field) => {
-              if (!field) return field
-
-              return {
-                ...field,
-                list: undefined,
-              }
-            }),
-          }
-        : screen,
+      screen ? toScreenInput(screen, true) : screen,
     ),
   }))
 
 interface Props {
   externalDataAgreement: boolean
   isValidateEligibilityError: boolean
+  isPopulating?: boolean
+  hasPopulationError?: boolean
   onConfirmPremises?: () => Promise<boolean>
 }
 
 export const Footer = ({
   externalDataAgreement,
   isValidateEligibilityError,
+  isPopulating = false,
+  hasPopulationError = false,
   onConfirmPremises,
 }: Props) => {
   const { state, dispatch } = useApplicationContext()
-  const { formatMessage } = useLocale()
+  const { formatMessage, lang } = useLocale()
   const { trigger } = useFormContext()
   const { currentSection } = state
   const currentSectionType = currentSection?.data?.sectionType
@@ -206,9 +197,7 @@ export const Footer = ({
               screenId: state.currentScreen?.data?.id,
               sectionId: state.currentSection.data.id,
               increment,
-              sections: stripFieldListsFromSections(
-                removeTypename(state.sections),
-              ),
+              sections: toSectionInputs(removeTypename(state.sections)),
             },
           },
         },
@@ -344,6 +333,7 @@ export const Footer = ({
             createChargeRequestDto: {
               performingOrganizationID,
               chargeItems,
+              locale: lang,
             },
           },
         },
@@ -371,7 +361,9 @@ export const Footer = ({
               slug: state.application.slug,
               isTest: state.application.isTest,
               command: NotificationCommands.VALIDATE,
-              screenDto: removeTypename(state.currentScreen.data),
+              screenDto: toScreenInput(
+                removeTypename(state.currentScreen.data),
+              ),
             },
           },
         })
@@ -411,7 +403,7 @@ export const Footer = ({
       if (!updatedDependencies) return
 
       const { data } = await submitApplication({
-        variables: { input: { id: state.application.id } },
+        variables: { input: { id: state.application.id, locale: lang } },
       })
       if (data?.submitFormSystemApplication?.submissionFailed) {
         dispatch({
@@ -444,7 +436,14 @@ export const Footer = ({
   }
 
   const handleIncrement = async () => {
-    if (isPaymentLoading || isUploading || isFieldLoading) return
+    if (
+      isPaymentLoading ||
+      isUploading ||
+      isFieldLoading ||
+      isPopulating ||
+      hasPopulationError
+    )
+      return
     if (isCompletedSection) {
       window.open('/minarsidur', '_blank', 'noopener,noreferrer')
       return
@@ -459,7 +458,7 @@ export const Footer = ({
   }
 
   const handleDecrement = async () => {
-    if (isUploading) return
+    if (isUploading || isPopulating) return
     if (dispatch({ type: 'START_NAVIGATION' }) === false) return
 
     try {
@@ -496,6 +495,8 @@ export const Footer = ({
               disabled={
                 isUploading ||
                 isFieldLoading ||
+                isPopulating ||
+                hasPopulationError ||
                 state.isNavigating ||
                 !enableContinueButton ||
                 isValidateEligibilityError ||
@@ -518,6 +519,7 @@ export const Footer = ({
                 onClick={handleDecrement}
                 disabled={
                   isUploading ||
+                  isPopulating ||
                   state.isNavigating ||
                   submitLoading ||
                   notifyLoading ||

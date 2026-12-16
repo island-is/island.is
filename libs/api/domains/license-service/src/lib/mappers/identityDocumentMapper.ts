@@ -92,6 +92,7 @@ export class IdentityDocumentMapper implements GenericLicenseMapper {
     const isExpired = document.expiryStatus?.toLowerCase() === 'expired'
     const isLost = document.expiryStatus?.toLowerCase() === 'lost'
     const isExpiring = document.expiresWithinNoticeTime
+    const isRenewable = document.expiresWithinRenewalTime
     const isInvalid = document.status
       ? document.status.toLowerCase() === 'invalid'
       : undefined
@@ -220,7 +221,7 @@ export class IdentityDocumentMapper implements GenericLicenseMapper {
         : undefined
 
     const links: Array<GenericUserLicenseMetaLinks> = [
-      isExpired || isExpiring || isLost
+      isExpired || isRenewable || isLost
         ? {
             label: formatMessage(m.renewLicense, {
               arg: formatMessage(m.identityDocument).toLowerCase(),

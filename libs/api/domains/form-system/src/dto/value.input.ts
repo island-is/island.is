@@ -71,7 +71,7 @@ export class ValueInput {
   isNullReport?: boolean
 
   @Field(() => [MonthInput], { nullable: 'itemsAndList' })
-  months?: MonthInput[]
+  months?: MonthInput[] | null
 
   @Field(() => String, { nullable: true })
   email?: string

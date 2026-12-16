@@ -87,6 +87,9 @@ export class DelegationRequest {
   @Field(() => Date, { nullable: true })
   createdAt?: Date | null
 
+  @Field(() => Date, { nullable: true })
+  resolvedAt?: Date | null
+
   @Field(() => String, { nullable: true })
   resolvedDelegationId?: string | null
 

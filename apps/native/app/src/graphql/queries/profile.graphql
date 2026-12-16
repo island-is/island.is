@@ -10,6 +10,8 @@ query GetProfile {
     bankInfo
     modified
     canNudge
+    smsNotifications
+    onlyActionablePriorityNotifications
   }
 }
 
@@ -19,6 +21,10 @@ mutation UpdateProfile($input: UpdateUserProfileInput!) {
     mobilePhoneNumber
     locale
     email
+    documentNotifications
+    canNudge
+    smsNotifications
+    onlyActionablePriorityNotifications
   }
 }
 
