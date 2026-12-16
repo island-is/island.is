@@ -362,7 +362,12 @@ const InteractiveTableFormFieldRowComponent: FC<Props> = ({
         borderColor="blue200"
         background={isOpen ? 'blue100' : undefined}
       >
-        <Box display="flex" justifyContent="spaceBetween" columnGap={2}>
+        <Box
+          className={styles.mobileCardHeader}
+          display="flex"
+          justifyContent="spaceBetween"
+          columnGap={2}
+        >
           {isExpandable && columns[titleIndex]?.expandable ? (
             <ExpandableCell
               value={title}
@@ -398,7 +403,9 @@ const InteractiveTableFormFieldRowComponent: FC<Props> = ({
             pair(
               `row-${rowIndex}-input`,
               inputColumnLabel,
-              <dd {...inputHandlers}>{input}</dd>,
+              <dd className={styles.mobileInputCell} {...inputHandlers}>
+                {input}
+              </dd>,
             )}
         </Box>
         {isExpandable && expandedContent}
