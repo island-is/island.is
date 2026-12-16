@@ -102,7 +102,7 @@ The answers are defined in `src/lib/dataSchema.ts`. The non-obvious parts:
 | `noActiveAdvertisement`   | `string[]`                         | Checkbox answers are arrays, so "no active link" is `['true']`. Use `hasActiveAdvertisement()` from `src/utils/answers.ts` instead of reading it directly.                                                                                                                                                                                                                |
 | `advertisements`          | `{ url: string }[]`                | One object per "Hlekkur á gistingu" row, produced by `buildFieldsRepeaterField`. The field is optional so that `clearOnChange` on the checkbox can drop it entirely; when present, every row must contain an `http(s)` URL. Use `getAdvertisementUrls()` to read the URLs as they are sent: trimmed, non empty, without query string or fragment, and without duplicates. |
 | `pricing.monthlyAmounts`  | `Record<string, string \| number>` | Keyed `month0`…`month11`. Numeric keys must be avoided: react-hook-form turns paths such as `monthlyAmounts.1` into arrays, which silently fails the schema. The inputs store whole krónur as integer numeric strings (`'175000'`); the schema also accepts numbers, and `null` for a cleared amount (see “Clearing amounts” below). Read them with `parseAmount()`.      |
-| `pricing.perVisitAmounts` | `Record<string, string \| number>` | Keyed by the visit's ISO start and end dates. Used when “Heildarupphæð á heimsókn” is selected. Same amount format as `monthlyAmounts`.                                                                                                                                                                                                                                   |
+| `pricing.perVisitAmounts` | `Record<string, string \| number>` | Keyed by the visit's ISO start and end dates. Used when “Heildarupphæð fyrir skráð tímabil” is selected. Same amount format as `monthlyAmounts`.                                                                                                                                                                                                                         |
 
 When pricing by visit, each visit selected in the calendar is shown as a
 separate pricing row. A visit crossing a month boundary keeps one
@@ -162,7 +162,8 @@ registers a native `<input>`, which is meant for string values.
   another year are never prefilled on the Verð screen.
 - **The night of 31 December:** the calendar shows only the reporting year, so
   no stay can be picked to end on 1 January. A checkbox below the calendar
-  ("Gestur gisti nóttina til 1. janúar") adds that night instead
+  ("Gestur gisti nóttina frá 31. desember ... til 1. janúar ...") appears
+  when 31 December is selected and adds that night instead
   (`setNewYearsEveNight()`). There is never more than one guest a night, so a
   visit ending on 31 December is extended to 1 January; otherwise a one-night
   visit from 31 December is added. If a stay's start day has been picked in the
@@ -173,7 +174,8 @@ registers a native `<input>`, which is meant for string values.
   - On the Verð screen such a visit is shown to its last night,
     "28.12.2026 - 31.12.2026", with "(með nóttinni til 1. jan.)" after the
     "Tímabil" label (`getVisitPeriod()`), and the "Vinsamlegast athugaðu"
-    notice says the night counts in December.
+    notice says the night counts in December and shows registration guidance
+    for stays spanning New Year.
   - The answers keep 1 January as the checkout, but `buildSubmissionPayload()`
     sends that December range ending on 31 December, so no date outside the
     reporting year reaches Sýslumenn; `numberOfNights` still counts the night
