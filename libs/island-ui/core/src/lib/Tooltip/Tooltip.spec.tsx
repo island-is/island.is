@@ -20,6 +20,14 @@ describe('Tooltip', () => {
     expect(anchor).toHaveFocus()
   })
 
+  it('names the default trigger from label and keeps the description', async () => {
+    render(<Tooltip text="More information" label="Seller: details" />)
+    await screen.findByTestId('icon-informationCircle')
+
+    const trigger = screen.getByRole('button', { name: 'Seller: details' })
+    expect(trigger).toHaveAccessibleDescription('More information')
+  })
+
   it('keeps inline content open when moving from a child to the tooltip', async () => {
     const user = userEvent.setup()
     const { container } = render(

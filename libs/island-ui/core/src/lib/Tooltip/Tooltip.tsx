@@ -2,14 +2,16 @@ import React, { ElementType, FC, ReactElement } from 'react'
 import cn from 'classnames'
 import {
   Tooltip as AriakitTooltip,
-  TooltipArrow,
   TooltipAnchor,
+  TooltipArrow,
   useTooltipStore,
 } from '@ariakit/react'
-import * as styles from './Tooltip.css'
+
+import { Colors, theme } from '@island.is/island-ui/theme'
+
 import { Icon } from '../IconRC/Icon'
 import { Size } from '../IconRC/types'
-import { Colors, theme } from '@island.is/island-ui/theme'
+import * as styles from './Tooltip.css'
 
 type Placement = 'top' | 'right' | 'bottom' | 'left'
 
@@ -22,6 +24,8 @@ interface TooltipProps {
   fullWidth?: boolean
   renderInPortal?: boolean
   as?: ElementType
+  /** Accessible name for the default ⓘ trigger, e.g. "{item}: nánar". */
+  label?: string
 }
 
 export const Tooltip: FC<React.PropsWithChildren<TooltipProps>> = ({
@@ -33,6 +37,7 @@ export const Tooltip: FC<React.PropsWithChildren<TooltipProps>> = ({
   as: Anchor = 'span',
   fullWidth,
   renderInPortal = true,
+  label,
 }) => {
   const tooltip = useTooltipStore({ placement, showTimeout: 0 })
 
@@ -52,7 +57,13 @@ export const Tooltip: FC<React.PropsWithChildren<TooltipProps>> = ({
               'aria-describedby': cn(children.props['aria-describedby'], id),
             })
           ) : (
-            <Anchor aria-describedby={id} className={styles.icon} tabIndex={0}>
+            <Anchor
+              aria-describedby={id}
+              aria-label={label}
+              role={label ? 'button' : undefined}
+              className={styles.icon}
+              tabIndex={0}
+            >
               <Icon icon="informationCircle" color={color} size={iconSize} />
             </Anchor>
           )

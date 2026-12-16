@@ -17,7 +17,13 @@ export const Default = {
     <Box padding="gutter">
       <Text variant="p" as="span">
         Here is some text that has a tooltip with the default icon at the end of
-        it. <Tooltip placement="right" as="button" text={tooltipText} />
+        it.{' '}
+        <Tooltip
+          placement="right"
+          as="button"
+          text={tooltipText}
+          label="More information"
+        />
       </Text>
     </Box>
   ),

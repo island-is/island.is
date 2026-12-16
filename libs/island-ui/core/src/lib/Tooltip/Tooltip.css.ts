@@ -26,12 +26,19 @@ export const tooltip = style({
 })
 
 export const icon = style({
-  display: 'inline-block',
+  display: 'inline-flex',
   lineHeight: 1,
   position: 'relative',
   backgroundColor: 'transparent',
   padding: 0,
   border: 0,
+  borderRadius: '50%',
+  selectors: {
+    '&:focus-visible': {
+      outline: `3px solid ${theme.color.mint400}`,
+      outlineOffset: 1,
+    },
+  },
 })
 
 export const fullWidth = style({
@@ -39,6 +46,6 @@ export const fullWidth = style({
   whiteSpace: 'pre-line',
 })
 
-globalStyle(`${icon}:hover path`, {
+globalStyle(`${icon}:is(:hover, :focus-visible) path`, {
   fill: theme.color.blue400,
 })
