@@ -228,6 +228,7 @@ export enum Features {
 
   isDelegationRequestsEnabled = 'isDelegationRequestsEnabled',
   isDelegationRequestNotificationEnabled = 'isDelegationRequestNotificationEnabled',
+  isDelegationExtensionEnabled = 'isDelegationExtensionEnabled',
 
   // Validate Personal representative delegations at syslumenn
   usePersonalRepresentativesFromSyslumenn = 'usePersonalRepresentativesFromSyslumenn',

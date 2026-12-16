@@ -262,7 +262,8 @@ export const ReviewRequestModal = ({
   const cannotReject = cannotGrant && Boolean(userInfo?.profile.actor)
   const { data: outgoingData } =
     useAuthDelegationsGroupedByIdentityOutgoingQuery({
-      variables: { lang },
+      // Same variables as the overview, so both share one cached result.
+      variables: { lang, includeRecentlyExpired: true },
       skip: !isGrantorReview || !request,
     })
   const alreadyGranted = (

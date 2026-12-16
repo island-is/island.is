@@ -103,6 +103,7 @@ export class DelegationRequestResolver {
   @Mutation(() => DelegationRequest, {
     name: 'createAuthDelegationExtensionRequest',
   })
+  @FeatureFlag(Features.isDelegationExtensionEnabled)
   createExtension(
     @CurrentUser() user: User,
     @Args('input', { type: () => CreateDelegationExtensionRequestInput })

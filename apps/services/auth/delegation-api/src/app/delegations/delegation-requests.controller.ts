@@ -156,6 +156,8 @@ export class DelegationRequestsController {
   }
 
   @Post('extension')
+  // Replaces the class-level flag: extensions ship separately from requests.
+  @FeatureFlag(Features.isDelegationExtensionEnabled)
   @Documentation({
     description:
       'Asks the grantor to extend custom delegation scopes that expire soon or expired recently.',

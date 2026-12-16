@@ -94,6 +94,10 @@ const AccessControlNew = () => {
     Features.isDelegationRequestsEnabled,
     false,
   )
+  const { value: extensionEnabled } = useFeatureFlag(
+    Features.isDelegationExtensionEnabled,
+    false,
+  )
   const { data: incomingRequestsData } = useAuthDelegationRequestsIncomingQuery(
     {
       skip: !delegationRequestsEnabled,
@@ -113,7 +117,7 @@ const AccessControlNew = () => {
     loading: outgoingLoading,
     error: outgoingError,
   } = useAuthDelegationsGroupedByIdentityOutgoingQuery({
-    variables: { lang, includeRecentlyExpired: true },
+    variables: { lang, includeRecentlyExpired: extensionEnabled },
     fetchPolicy: 'cache-and-network',
     errorPolicy: 'all',
   })
@@ -142,7 +146,7 @@ const AccessControlNew = () => {
     loading: incomingLoading,
     error: incomingError,
   } = useAuthDelegationsGroupedByIdentityIncomingQuery({
-    variables: { lang, includeRecentlyExpired: true },
+    variables: { lang, includeRecentlyExpired: extensionEnabled },
     fetchPolicy: 'cache-and-network',
     errorPolicy: 'all',
   })
@@ -265,7 +269,7 @@ const AccessControlNew = () => {
         </Box>
       )}
 
-      {expiringCount > 0 && (
+      {extensionEnabled && expiringCount > 0 && (
         <Box marginBottom={[2, 2, 3]}>
           <AlertMessage
             type="warning"

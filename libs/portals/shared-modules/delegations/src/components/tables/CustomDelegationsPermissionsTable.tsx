@@ -74,9 +74,13 @@ export const CustomDelegationsPermissionsTable = ({
     Features.isDelegationRequestsEnabled,
     false,
   )
+  const { value: extensionEnabled } = useFeatureFlag(
+    Features.isDelegationExtensionEnabled,
+    false,
+  )
   // The grantor extends directly; the holder has to ask, which is a delegation request.
   const onExtend =
-    direction === 'outgoing' || delegationRequestsEnabled
+    extensionEnabled && (direction === 'outgoing' || delegationRequestsEnabled)
       ? () => setExtending(true)
       : undefined
 

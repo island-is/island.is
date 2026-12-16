@@ -74,9 +74,13 @@ export default function CustomDelegationsTable({
     Features.isDelegationRequestsEnabled,
     false,
   )
+  const { value: extensionEnabled } = useFeatureFlag(
+    Features.isDelegationExtensionEnabled,
+    false,
+  )
   // The grantor renews directly; the holder has to ask, which is a delegation request.
   const onClickRenew =
-    direction === 'outgoing' || delegationRequestsEnabled
+    extensionEnabled && (direction === 'outgoing' || delegationRequestsEnabled)
       ? setPersonToRenew
       : undefined
   const { setSelectedScopes, setIdentities, clearForm, skipNextClear } =

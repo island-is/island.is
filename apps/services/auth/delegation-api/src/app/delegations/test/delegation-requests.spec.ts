@@ -904,6 +904,29 @@ describe('DelegationRequestsController', () => {
         [otherScope.name]: addYears(today, 2),
       })
     })
+
+    it('approving does not move back an end date the grantor already extended', async () => {
+      const delegation = await giveDelegation(addDays(today, 5))
+      const created = await server.post(extensionPath).send(extensionBody())
+      const extendedDirectly = addYears(today, 3)
+      await app
+        .get(getModelToken(DelegationScope))
+        .update(
+          { validTo: extendedDirectly },
+          { where: { delegationId: delegation.id, scopeName: scope.name } },
+        )
+
+      await svc.approve(granter, created.body.id, {
+        scopes: [{ name: scope.name, validTo: addYears(today, 1) }],
+      })
+
+      const updated = await app
+        .get(getModelToken(DelegationScope))
+        .findOne({
+          where: { delegationId: delegation.id, scopeName: scope.name },
+        })
+      expect(updated?.validTo).toEqual(extendedDirectly)
+    })
   })
 
   it('lets the requester cancel their own pending request', async () => {

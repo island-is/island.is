@@ -257,7 +257,7 @@ export class DelegationRequestService {
       scopes,
     )
 
-    void this.notifyGranter(
+    void this.notify(
       user,
       granterNationalId,
       DELEGATION_EXTENSION_REQUEST_TEMPLATE_ID,
@@ -325,7 +325,7 @@ export class DelegationRequestService {
         ),
     )
 
-    void this.notifyRequester(
+    void this.notify(
       user,
       request.toNationalId,
       DELEGATION_REQUEST_REJECTED_TEMPLATE_ID,
@@ -363,12 +363,16 @@ export class DelegationRequestService {
         scope.apiScope?.domainName,
       ]),
     )
-    const scopes = [
+    const approved = [
       ...new Map(dto.scopes.map((scope) => [scope.name, scope])).values(),
     ]
-    if (scopes.some((scope) => !requestedDomains.get(scope.name))) {
+    if (approved.some((scope) => !requestedDomains.get(scope.name))) {
       throw new BadRequestException('Only requested scopes can be approved.')
     }
+    const scopes =
+      request.kind === DelegationRequestKind.Extension
+        ? await this.keepLaterValidTo(user, request.toNationalId, approved)
+        : approved
 
     const scopesByDomain = new Map<string, typeof scopes>()
     for (const scope of scopes) {
@@ -430,7 +434,7 @@ export class DelegationRequestService {
     )
 
     if (pendingConfirmations.length === 0) {
-      void this.notifyRequester(
+      void this.notify(
         user,
         request.toNationalId,
         DELEGATION_REQUEST_APPROVED_TEMPLATE_ID,
@@ -516,6 +520,38 @@ export class DelegationRequestService {
   }
 
   /**
+   * The grantor may have extended a scope directly since the extension was requested.
+   * Approving the request must not move its end date back.
+   */
+  private async keepLaterValidTo<T extends { name: string; validTo: Date }>(
+    user: User,
+    toNationalId: string,
+    scopes: T[],
+  ): Promise<T[]> {
+    const current = await this.delegationScopeModel.findAll({
+      attributes: ['scopeName', 'validTo'],
+      where: { scopeName: scopes.map((scope) => scope.name) },
+      include: [
+        {
+          model: Delegation,
+          required: true,
+          attributes: [],
+          where: { fromNationalId: user.nationalId, toNationalId },
+        },
+      ],
+    })
+    const currentValidTo = new Map(
+      current.map((scope) => [scope.scopeName, scope.validTo]),
+    )
+    return scopes.map((scope) => {
+      const existing = currentValidTo.get(scope.name)
+      return existing && new Date(existing) > new Date(scope.validTo)
+        ? { ...scope, validTo: new Date(existing) }
+        : scope
+    })
+  }
+
+  /**
    * Approves the requests held for these confirmations, which the grantor just completed.
    * Returns the confirmations whose requester was sent the approval notification here.
    */
@@ -564,7 +600,7 @@ export class DelegationRequestService {
           DelegationConfirmationStatus.Confirmed,
       )?.delegationConfirmation
       if (confirmed && (await this.markApproved(request, confirmed))) {
-        void this.notifyRequester(
+        void this.notify(
           user,
           request.toNationalId,
           DELEGATION_REQUEST_APPROVED_TEMPLATE_ID,
@@ -937,34 +973,7 @@ export class DelegationRequestService {
     }
   }
 
-  private async notifyGranter(
-    user: User,
-    recipient: string,
-    templateId: string,
-    domainNames: Array<string | null | undefined>,
-  ): Promise<void> {
-    try {
-      if (!(await this.notificationsEnabled(user))) {
-        return
-      }
-      const requesterName = await this.namesService.getUserName(user)
-      const { domainNameIs, domainNameEn } = await this.resolveDomainNames(
-        user,
-        domainNames,
-      )
-      await this.sendNotification(recipient, templateId, [
-        { key: 'name', value: requesterName },
-        { key: 'domainNameIs', value: domainNameIs },
-        { key: 'domainNameEn', value: domainNameEn },
-      ])
-    } catch {
-      this.logger.error(
-        `Failed to send delegation request notification (template: ${templateId})`,
-      )
-    }
-  }
-
-  private async notifyRequester(
+  private async notify(
     user: User,
     recipient: string,
     templateId: string,
