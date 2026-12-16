@@ -17,6 +17,8 @@ describe('DirectorateOfEqualityService', () => {
   let getPartnerClientKeys: jest.Mock
   let getPartnerDelegations: jest.Mock
   let getPartnerProviders: jest.Mock
+  let getPartnerClientApplications: jest.Mock
+  let submitPartnerClientApplication: jest.Mock
 
   beforeEach(async () => {
     getCompany = jest.fn()
@@ -24,6 +26,10 @@ describe('DirectorateOfEqualityService', () => {
     getPartnerClientKeys = jest.fn().mockResolvedValue({ keys: [] })
     getPartnerDelegations = jest.fn().mockResolvedValue({ delegations: [] })
     getPartnerProviders = jest.fn().mockResolvedValue({ providers: [] })
+    getPartnerClientApplications = jest
+      .fn()
+      .mockResolvedValue({ applications: [] })
+    submitPartnerClientApplication = jest.fn().mockResolvedValue({})
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -38,6 +44,8 @@ describe('DirectorateOfEqualityService', () => {
             getPartnerClientKeys,
             getPartnerDelegations,
             getPartnerProviders,
+            getPartnerClientApplications,
+            submitPartnerClientApplication,
           },
         },
       ],
@@ -144,6 +152,108 @@ describe('DirectorateOfEqualityService', () => {
       await expect(service.getAvailableServiceProviders(user)).resolves.toEqual(
         { items: [] },
       )
+    })
+  })
+
+  describe('getServiceProviderApplications', () => {
+    it('maps applications, dates as ISO strings', async () => {
+      getPartnerClientApplications.mockResolvedValue({
+        applications: [
+          {
+            id: 'application-1',
+            name: 'Prófunarfélag ehf.',
+            payrollSystemName: 'Kjarni',
+            status: 'REJECTED',
+            createdAt: new Date('2026-12-14T10:00:00.000Z'),
+            submittedByName: null,
+            decidedAt: new Date('2026-12-15T09:00:00.000Z'),
+            rejectionReason: 'Vantar upplýsingar',
+          },
+        ],
+      })
+
+      await expect(
+        service.getServiceProviderApplications(user),
+      ).resolves.toEqual({
+        items: [
+          {
+            id: 'application-1',
+            name: 'Prófunarfélag ehf.',
+            payrollSystemName: 'Kjarni',
+            status: 'REJECTED',
+            createdAt: '2026-12-14T10:00:00.000Z',
+            submittedByName: null,
+            decidedAt: '2026-12-15T09:00:00.000Z',
+            rejectionReason: 'Vantar upplýsingar',
+          },
+        ],
+      })
+    })
+
+    it('returns null when the company is not registered', async () => {
+      getPartnerClientApplications.mockRejectedValue(
+        await FetchError.buildMock({ status: 404 }),
+      )
+
+      await expect(
+        service.getServiceProviderApplications(user),
+      ).resolves.toBeNull()
+    })
+  })
+
+  describe('applyServiceProvider', () => {
+    it('sends the trimmed payroll system name', async () => {
+      await expect(
+        service.applyServiceProvider(user, { payrollSystemName: '  Kjarni ' }),
+      ).resolves.toEqual({ success: true, errorMessage: null })
+      expect(submitPartnerClientApplication).toHaveBeenCalledWith(user, {
+        payrollSystemName: 'Kjarni',
+      })
+    })
+
+    it.each([400, 409, 502])(
+      'returns the Icelandic reason DMR gives with %s',
+      async (status) => {
+        // The client includes JSON error bodies (logErrorResponseBody).
+        const error = await FetchError.buildMock({ status })
+        error.body = { translatedMessage: 'Umsókn bíður afgreiðslu' }
+        submitPartnerClientApplication.mockRejectedValue(error)
+
+        await expect(
+          service.applyServiceProvider(user, { payrollSystemName: 'Kjarni' }),
+        ).resolves.toEqual({
+          success: false,
+          errorMessage: 'Umsókn bíður afgreiðslu',
+        })
+      },
+    )
+
+    it('returns no reason when DMR gave none', async () => {
+      submitPartnerClientApplication.mockRejectedValue(
+        await FetchError.buildMock({ status: 409 }),
+      )
+
+      await expect(
+        service.applyServiceProvider(user, { payrollSystemName: 'Kjarni' }),
+      ).resolves.toEqual({ success: false, errorMessage: null })
+    })
+
+    it('rethrows other errors', async () => {
+      const error = await FetchError.buildMock({ status: 500 })
+      submitPartnerClientApplication.mockRejectedValue(error)
+
+      await expect(
+        service.applyServiceProvider(user, { payrollSystemName: 'Kjarni' }),
+      ).rejects.toBe(error)
+    })
+
+    it('refuses a person', async () => {
+      const person = createCurrentUser({ nationalIdType: 'person' })
+
+      await expect(
+        service.applyServiceProvider(person, { payrollSystemName: 'Kjarni' }),
+      ).rejects.toThrow()
+      expect(submitPartnerClientApplication).not.toHaveBeenCalled()
     })
   })
 })

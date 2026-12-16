@@ -1,4 +1,4 @@
-import { Stack, Text } from '@island.is/island-ui/core'
+import { Inline, Stack, Text } from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   ActionCard,
@@ -50,12 +50,20 @@ const ServiceProviders = () => {
         ]}
         action={
           !isNotRegistered && (
-            <LinkButton
-              to={DirectorateOfEqualityPaths.GrantServiceProvider}
-              text={formatMessage(messages.newServiceProvider)}
-              icon="add"
-              size="small"
-            />
+            <Inline space={2} alignY="center">
+              <LinkButton
+                to={DirectorateOfEqualityPaths.ApplyServiceProvider}
+                text={formatMessage(messages.applyServiceProviderLink)}
+                variant="ghost"
+                size="small"
+              />
+              <LinkButton
+                to={DirectorateOfEqualityPaths.GrantServiceProvider}
+                text={formatMessage(messages.newServiceProvider)}
+                icon="add"
+                size="small"
+              />
+            </Inline>
           )
         }
       />

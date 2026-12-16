@@ -19,15 +19,18 @@ import {
 import { CodeOwners } from '@island.is/shared/constants'
 
 import { DirectorateOfEqualityService } from './directorate-of-equality.service'
+import { ApplyServiceProviderInput } from './dto/applyServiceProvider.input'
 import { GrantServiceProviderInput } from './dto/grantServiceProvider.input'
 import { IssueApiKeyInput } from './dto/issueApiKey.input'
 import { RevokeApiKeyInput } from './dto/revokeApiKey.input'
 import { RevokeServiceProviderInput } from './dto/revokeServiceProvider.input'
 import { ApiKeys } from './models/apiKeys.model'
+import { ApplyServiceProviderResult } from './models/applyServiceProviderResult.model'
 import { AvailableServiceProviders } from './models/availableServiceProviders.model'
 import { Company } from './models/company.model'
 import { IssuedApiKey } from './models/issuedApiKey.model'
 import { MutationResult } from './models/mutationResult.model'
+import { ServiceProviderApplications } from './models/serviceProviderApplications.model'
 import { ServiceProviders } from './models/serviceProviders.model'
 
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
@@ -125,5 +128,31 @@ export class AccessResolver {
     @CurrentUser() user: User,
   ): Promise<MutationResult> {
     return this.directorateOfEqualityService.revokeServiceProvider(user, input)
+  }
+
+  @Query(() => ServiceProviderApplications, {
+    name: 'directorateOfEqualityServiceProviderApplications',
+    nullable: true,
+  })
+  @FeatureFlag(Features.isServicePortalEqualityServiceProviderEnabled)
+  @Audit()
+  serviceProviderApplications(
+    @CurrentUser() user: User,
+  ): Promise<ServiceProviderApplications | null> {
+    return this.directorateOfEqualityService.getServiceProviderApplications(
+      user,
+    )
+  }
+
+  @Mutation(() => ApplyServiceProviderResult, {
+    name: 'applyDirectorateOfEqualityServiceProvider',
+  })
+  @FeatureFlag(Features.isServicePortalEqualityServiceProviderEnabled)
+  @Audit()
+  applyServiceProvider(
+    @Args('input') input: ApplyServiceProviderInput,
+    @CurrentUser() user: User,
+  ): Promise<ApplyServiceProviderResult> {
+    return this.directorateOfEqualityService.applyServiceProvider(user, input)
   }
 }

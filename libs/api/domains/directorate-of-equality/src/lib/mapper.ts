@@ -9,6 +9,8 @@ import {
   ApplicationReportListItemDto,
   CompanyReportDto,
   PartnerClientKeyDto,
+  PartnerClientApplicationApplicantDto,
+  PartnerClientApplicationStatusEnum,
   NeutralComparisonBlockerEnum,
   NeutralComparisonDto,
   NeutralGapDirectionEnum,
@@ -40,9 +42,11 @@ import {
   DirectorateOfEqualitySubmissionChannel,
   DirectorateOfEqualitySubmissionStatus,
   DirectorateOfEqualitySubmissionType,
+  DirectorateOfEqualityServiceProviderApplicationStatus,
 } from './models/enums'
 import { EqualityPlan } from './models/equalityPlan.model'
 import { Gap } from './models/gap.model'
+import { ServiceProviderApplication } from './models/serviceProviderApplication.model'
 import { ImprovementAction } from './models/improvementAction.model'
 import { MeanHourlyWage } from './models/meanHourlyWage.model'
 import { NeutralComparison, NeutralGap } from './models/neutralComparison.model'
@@ -565,3 +569,25 @@ export const mapAvailableServiceProviders = (
     .filter((provider) => !granted.has(provider.id))
     .map(({ id, name, nationalId }) => ({ id, name, nationalId }))
 }
+
+const APPLICATION_STATUS: Record<
+  PartnerClientApplicationStatusEnum,
+  DirectorateOfEqualityServiceProviderApplicationStatus
+> = {
+  PENDING: DirectorateOfEqualityServiceProviderApplicationStatus.PENDING,
+  APPROVED: DirectorateOfEqualityServiceProviderApplicationStatus.APPROVED,
+  REJECTED: DirectorateOfEqualityServiceProviderApplicationStatus.REJECTED,
+}
+
+export const mapServiceProviderApplication = (
+  application: PartnerClientApplicationApplicantDto,
+): ServiceProviderApplication => ({
+  id: application.id,
+  name: application.name,
+  payrollSystemName: application.payrollSystemName,
+  status: APPLICATION_STATUS[application.status],
+  createdAt: application.createdAt.toISOString(),
+  submittedByName: application.submittedByName ?? null,
+  decidedAt: application.decidedAt?.toISOString() ?? null,
+  rejectionReason: application.rejectionReason ?? null,
+})

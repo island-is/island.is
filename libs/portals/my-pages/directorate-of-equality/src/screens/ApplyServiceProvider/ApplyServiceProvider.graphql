@@ -1,0 +1,21 @@
+query DirectorateOfEqualityServiceProviderApplications {
+  directorateOfEqualityServiceProviderApplications {
+    items {
+      id
+      payrollSystemName
+      status
+      createdAt
+      decidedAt
+      rejectionReason
+    }
+  }
+}
+
+mutation DirectorateOfEqualityApplyServiceProvider(
+  $input: DirectorateOfEqualityApplyServiceProviderInput!
+) {
+  applyDirectorateOfEqualityServiceProvider(input: $input) {
+    success
+    errorMessage
+  }
+}
