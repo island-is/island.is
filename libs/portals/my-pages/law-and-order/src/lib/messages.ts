@@ -326,6 +326,10 @@ export const messages = defineMessages({
     id: 'sp.law-and-order:drivers-points-column-expires-date',
     defaultMessage: 'Fyrnist dags.',
   },
+  driversPointsMissingValue: {
+    id: 'sp.law-and-order:drivers-points-missing-value',
+    defaultMessage: 'Ekki skráð',
+  },
   driversPointsTotalPoints: {
     id: 'sp.law-and-order:drivers-points-total-points',
     defaultMessage: 'Samtals punktar:',
