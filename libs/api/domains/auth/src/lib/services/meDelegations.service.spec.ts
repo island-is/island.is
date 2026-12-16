@@ -369,5 +369,34 @@ describe('MeDelegationsService', () => {
         '@test.is/read',
       ])
     })
+
+    it('drops scopes that expired before the extension window', async () => {
+      const longAgo = addDays(startOfDay(new Date()), -31)
+      mockDelegationsApi.meDelegationsControllerFindAll.mockResolvedValue([
+        makeDelegation({
+          id: 'del-long-expired',
+          toNationalId: '1234567890',
+          domainName: '@test.is',
+          type: AuthDelegationType.Custom,
+          scopes: [
+            {
+              id: 'long-expired-scope',
+              scopeName: '@test.is/read',
+              displayName: 'Read',
+              delegationId: 'del-long-expired',
+              validFrom: addDays(longAgo, -10),
+              validTo: longAgo,
+            },
+          ],
+        }),
+      ])
+
+      const result = await service.getDelegationsGroupedByIdentity(mockUser, {
+        direction: MeDelegationsControllerFindAllDirectionEnum.outgoing,
+        includeRecentlyExpired: true,
+      })
+
+      expect(result.flatMap((group) => group.scopes)).toEqual([])
+    })
   })
 })

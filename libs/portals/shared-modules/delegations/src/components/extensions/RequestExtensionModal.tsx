@@ -28,7 +28,7 @@ export const RequestExtensionModal = ({
   person: ExtendablePerson | null
   onClose: () => void
 }) => {
-  const { formatMessage } = useLocale()
+  const { formatMessage, lang } = useLocale()
   const scopes = useMemo(() => getExtendableScopes(person), [person])
 
   const [selected, setSelected] = useState<Record<string, boolean>>({})
@@ -131,7 +131,7 @@ export const RequestExtensionModal = ({
               <Box style={{ maxWidth: 240 }}>
                 <DatePicker
                   name="extension-valid-to"
-                  locale="is"
+                  locale={lang}
                   minDate={minValidTo}
                   placeholderText={formatMessage(m.headerNewValidTo)}
                   selected={validTo ?? undefined}

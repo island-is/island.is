@@ -132,7 +132,7 @@ export const OutgoingRequests = ({ search = '' }: { search?: string }) => {
                   <T.Data>
                     <Text variant="medium">
                       {formatMessage(
-                        request.kind === AuthDelegationRequestKind.extension
+                        request.kind === AuthDelegationRequestKind.EXTENSION
                           ? m.requestKindExtension
                           : m.requestKindNew,
                       )}

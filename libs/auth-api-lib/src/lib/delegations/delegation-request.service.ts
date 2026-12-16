@@ -520,8 +520,8 @@ export class DelegationRequestService {
   }
 
   /**
-   * The grantor may have extended a scope directly since the extension was requested.
-   * Approving the request must not move its end date back.
+   * An extension only updates scopes the holder still has. The grantor may also have
+   * extended one directly since it was requested, and approving must not move it back.
    */
   private async keepLaterValidTo<T extends { name: string; validTo: Date }>(
     user: User,
@@ -543,6 +543,11 @@ export class DelegationRequestService {
     const currentValidTo = new Map(
       current.map((scope) => [scope.scopeName, scope.validTo]),
     )
+    if (scopes.some((scope) => !currentValidTo.has(scope.name))) {
+      throw new BadRequestException(
+        'The delegation no longer has a scope this extension was requested for.',
+      )
+    }
     return scopes.map((scope) => {
       const existing = currentValidTo.get(scope.name)
       return existing && new Date(existing) > new Date(scope.validTo)

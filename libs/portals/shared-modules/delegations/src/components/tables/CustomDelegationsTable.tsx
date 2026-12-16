@@ -89,23 +89,24 @@ export default function CustomDelegationsTable({
   const { deleteByPerson, loading: deleteLoading } =
     useDeleteDelegationsByPerson({ direction })
 
-  const mapScopesToScopeSelection = (person: DelegationsByPerson) => {
-    // Expired scopes are extended, not edited.
-    return person.scopes
-      .filter((scope) => getScopeExpiry(scope.validTo) !== 'expired')
-      .map((scope) => ({
-        name: scope.name,
-        displayName: scope.displayName,
-        description: scope.apiScope?.description,
-        domain: scope.domain as AuthDomain,
-        delegationId: scope.delegationId ?? undefined,
-        validTo: scope.validTo ? new Date(scope.validTo) : undefined,
-        validFrom: scope.validFrom ? new Date(scope.validFrom) : undefined,
-        allowsWrite: scope.apiScope?.allowsWrite ?? false,
-      }))
-  }
+  const mapScopesToScopeSelection = (scopes: DelegationsByPerson['scopes']) =>
+    scopes.map((scope) => ({
+      name: scope.name,
+      displayName: scope.displayName,
+      description: scope.apiScope?.description,
+      domain: scope.domain as AuthDomain,
+      delegationId: scope.delegationId ?? undefined,
+      validTo: scope.validTo ? new Date(scope.validTo) : undefined,
+      validFrom: scope.validFrom ? new Date(scope.validFrom) : undefined,
+      allowsWrite: scope.apiScope?.allowsWrite ?? false,
+    }))
   const onClickEdit = (person: DelegationsByPerson) => {
-    const scopes = mapScopesToScopeSelection(person)
+    // Expired scopes are extended, not edited.
+    const scopes = mapScopesToScopeSelection(
+      person.scopes.filter(
+        (scope) => getScopeExpiry(scope.validTo) !== 'expired',
+      ),
+    )
     setSelectedScopes(scopes)
 
     setIdentities([
@@ -122,7 +123,7 @@ export default function CustomDelegationsTable({
   }
 
   const onClickDelete = (person: DelegationsByPerson) => {
-    const scopes = mapScopesToScopeSelection(person)
+    const scopes = mapScopesToScopeSelection(person.scopes)
     setSelectedScopes(scopes)
     setPersonToDelete(person)
   }

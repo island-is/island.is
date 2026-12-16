@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { AlertMessage, Box, Text, toast } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
@@ -59,26 +59,36 @@ export const ExtendDelegationModal = ({
   }>()
   const { check } = useDelegationConfirmationStepUp(stepUp?.confirmationId)
 
+  // A session is one opening of the modal for one person. Refetched data for the
+  // same person must not reset the form or a step-up in progress.
+  const sessionKey = person?.nationalId ?? null
+  const session = useRef(0)
+  const latestScopes = useRef(scopes)
+  latestScopes.current = scopes
+
   useEffect(() => {
-    if (!person) return
-    setSelected(
-      Object.fromEntries(
-        scopes.map((scope) => [
-          scope.name,
-          isSelectable(scope, canGrantSensitiveScopes),
-        ]),
-      ),
-    )
+    session.current += 1
+    setStepUp(undefined)
     setNewValidTo(
       Object.fromEntries(
-        scopes.map((scope) => [
+        latestScopes.current.map((scope) => [
           scope.name,
           defaultExtendedValidTo(scope.validTo),
         ]),
       ),
     )
-    setStepUp(undefined)
-  }, [person, scopes, canGrantSensitiveScopes])
+  }, [sessionKey])
+
+  useEffect(() => {
+    setSelected(
+      Object.fromEntries(
+        latestScopes.current.map((scope) => [
+          scope.name,
+          isSelectable(scope, canGrantSensitiveScopes),
+        ]),
+      ),
+    )
+  }, [sessionKey, canGrantSensitiveScopes])
 
   const selectedScopes = scopes.filter(
     (scope) =>
@@ -99,6 +109,7 @@ export const ExtendDelegationModal = ({
 
   const onExtend = async () => {
     if (!person || selectedScopes.length === 0) return
+    const submittedIn = session.current
     try {
       const { data } = await createDelegations({
         variables: {
@@ -112,6 +123,7 @@ export const ExtendDelegationModal = ({
           },
         },
       })
+      if (submittedIn !== session.current) return
       const [held] =
         data?.createAuthDelegations?.flatMap((delegation) =>
           delegation.__typename === 'AuthCustomDelegation'
@@ -131,6 +143,7 @@ export const ExtendDelegationModal = ({
       toast.success(formatMessage(m.extendDelegationSuccess))
       onClose()
     } catch (error) {
+      if (submittedIn !== session.current) return
       const status = findProblemInApolloError(error as never)?.status
       toast.error(
         formatMessage(

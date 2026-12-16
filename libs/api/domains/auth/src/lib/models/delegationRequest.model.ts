@@ -3,14 +3,17 @@ import { Field, ID, ObjectType, registerEnumType } from '@nestjs/graphql'
 import { PendingDelegationConfirmation } from './delegationConfirmation.model'
 
 import { Identity } from '@island.is/api/domains/identity'
-import {
-  DelegationRequestKind,
-  DelegationRequestStatus,
-} from '@island.is/clients/auth/delegation-api'
+import { DelegationRequestStatus } from '@island.is/clients/auth/delegation-api'
 
 registerEnumType(DelegationRequestStatus, {
   name: 'AuthDelegationRequestStatus',
 })
+
+/** Values match the delegation API's request kinds. */
+export enum DelegationRequestKind {
+  NEW = 'new',
+  EXTENSION = 'extension',
+}
 
 registerEnumType(DelegationRequestKind, {
   name: 'AuthDelegationRequestKind',

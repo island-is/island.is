@@ -26,6 +26,10 @@ import { DelegationByOtherUserInput } from '../dto/delegationByOtherUser.input'
 import { DelegationsGroupedByIdentity } from '../dto/delegationsGroupedByIdentity.dto'
 import { DelegationScope } from '../models/delegationScope.model'
 import startOfDay from 'date-fns/startOfDay'
+import subDays from 'date-fns/subDays'
+
+/** Must match `EXTENSION_DAYS_AFTER_EXPIRY` in `@island.is/auth-api-lib`. */
+const EXTENSION_DAYS_AFTER_EXPIRY = 30
 
 @Injectable()
 export class MeDelegationsService {
@@ -238,8 +242,8 @@ export class MeDelegationsService {
   }
 
   /**
-   * Drops expired scopes, unless the delegation API was asked for recently
-   * expired ones, which have already been limited to the extension window.
+   * Drops expired scopes, or with keepExpired only those that ended before the
+   * extension window, whatever the delegation API returned.
    */
   private includeDomainNameInScopes(
     delegation: DelegationDTO,
@@ -250,12 +254,17 @@ export class MeDelegationsService {
     }
 
     const today = startOfDay(new Date())
+    const extensionWindowStart = subDays(today, EXTENSION_DAYS_AFTER_EXPIRY)
 
     return {
       ...delegation,
       scopes: delegation.scopes
         ?.filter(
-          (scope) => scope?.validTo && (keepExpired || scope.validTo > today),
+          (scope) =>
+            scope?.validTo &&
+            (keepExpired
+              ? scope.validTo >= extensionWindowStart
+              : scope.validTo > today),
         )
         .map((scope) => ({
           ...scope,

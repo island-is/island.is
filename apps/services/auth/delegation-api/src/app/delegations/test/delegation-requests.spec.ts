@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common'
 import { getModelToken } from '@nestjs/sequelize'
 import addDays from 'date-fns/addDays'
 import addYears from 'date-fns/addYears'
@@ -920,12 +921,28 @@ describe('DelegationRequestsController', () => {
         scopes: [{ name: scope.name, validTo: addYears(today, 1) }],
       })
 
-      const updated = await app
-        .get(getModelToken(DelegationScope))
-        .findOne({
-          where: { delegationId: delegation.id, scopeName: scope.name },
-        })
+      const updated = await app.get(getModelToken(DelegationScope)).findOne({
+        where: { delegationId: delegation.id, scopeName: scope.name },
+      })
       expect(updated?.validTo).toEqual(extendedDirectly)
+    })
+
+    it('rejects approving an extension for a scope the grantor removed', async () => {
+      const delegation = await giveDelegation(addDays(today, 5))
+      const created = await server.post(extensionPath).send(extensionBody())
+      await app.get(getModelToken(DelegationScope)).destroy({
+        where: { delegationId: delegation.id, scopeName: scope.name },
+      })
+
+      await expect(
+        svc.approve(granter, created.body.id, {
+          scopes: [{ name: scope.name, validTo: addYears(today, 1) }],
+        }),
+      ).rejects.toThrow(BadRequestException)
+      const recreated = await app.get(getModelToken(DelegationScope)).findOne({
+        where: { delegationId: delegation.id, scopeName: scope.name },
+      })
+      expect(recreated).toBeNull()
     })
   })
 

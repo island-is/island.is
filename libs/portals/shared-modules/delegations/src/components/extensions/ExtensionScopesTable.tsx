@@ -55,7 +55,7 @@ export const ExtensionScopesTable = ({
   onChangeNewValidTo?: (name: string, date: Date) => void
   readOnly?: boolean
 }) => {
-  const { formatMessage } = useLocale()
+  const { formatMessage, lang } = useLocale()
   const showNewValidTo = rows.some((row) => row.newValidTo !== undefined)
 
   const headers = [
@@ -135,7 +135,7 @@ export const ExtensionScopesTable = ({
                   ) : (
                     <DatePicker
                       name={`new-valid-to-${row.name}`}
-                      locale="is"
+                      locale={lang}
                       placeholderText={formatMessage(m.headerNewValidTo)}
                       minDate={minNewValidTo(row.validTo)}
                       selected={row.newValidTo ?? undefined}

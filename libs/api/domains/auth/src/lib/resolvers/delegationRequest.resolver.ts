@@ -15,6 +15,7 @@ import type {
   DelegationRequestDTO,
   DelegationRequestEligibilityDTO,
 } from '@island.is/clients/auth/delegation-api'
+import { DelegationRequestKind as ClientDelegationRequestKind } from '@island.is/clients/auth/delegation-api'
 import { IdentityClientService } from '@island.is/clients/identity'
 import { OrganizationLogoByNationalIdLoader } from '@island.is/cms'
 import type {
@@ -38,6 +39,7 @@ import {
 } from '../dto/delegationRequest.input'
 import {
   DelegationRequest,
+  DelegationRequestKind,
   DelegationRequestScope,
 } from '../models/delegationRequest.model'
 import { DelegationRequestEligibility } from '../models/delegationRequestEligibility.model'
@@ -137,6 +139,14 @@ export class DelegationRequestResolver {
     input: ApproveDelegationRequestInput,
   ): Promise<DelegationRequestDTO> {
     return this.delegationRequestsService.approve(user, input)
+  }
+
+  // A delegation API without request kinds only has new requests.
+  @ResolveField('kind', () => DelegationRequestKind)
+  resolveKind(@Parent() request: DelegationRequestDTO): DelegationRequestKind {
+    return request.kind === ClientDelegationRequestKind.extension
+      ? DelegationRequestKind.EXTENSION
+      : DelegationRequestKind.NEW
   }
 
   @ResolveField('from', () => Identity)

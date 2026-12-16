@@ -151,7 +151,7 @@ export const ReviewRequestModal = ({
       ],
     })
 
-  const isExtension = request?.kind === AuthDelegationRequestKind.extension
+  const isExtension = request?.kind === AuthDelegationRequestKind.EXTENSION
   // An extension asks for a new end date per scope; a new delegation shares one.
   const validToFor = (scopeName: string) =>
     isExtension ? scopeValidTo[scopeName] ?? null : validTo
