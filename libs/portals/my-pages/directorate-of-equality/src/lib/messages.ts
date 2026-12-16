@@ -848,4 +848,112 @@ export const messages = defineMessages({
     id: 'sp.directorate-of-equality:hourly-wage-unit',
     defaultMessage: 'kr./klst.',
   },
+  applyServiceProviderLink: {
+    id: 'sp.directorate-of-equality:apply-service-provider-link',
+    defaultMessage: 'Sækja um að verða þjónustuaðili',
+  },
+  applyServiceProviderTitle: {
+    id: 'sp.directorate-of-equality:apply-service-provider-title',
+    defaultMessage: 'Sækja um að verða þjónustuaðili',
+  },
+  applyServiceProviderIntro: {
+    id: 'sp.directorate-of-equality:apply-service-provider-intro',
+    defaultMessage:
+      'Fyrirtæki sem skila gögnum til Jafnréttisstofu fyrir hönd annarra geta sótt um að verða þjónustuaðilar. Jafnréttisstofa fer yfir umsóknina og samþykkir hana eða hafnar henni.',
+  },
+  applyServiceProviderPayrollLabel: {
+    id: 'sp.directorate-of-equality:apply-service-provider-payroll-label',
+    defaultMessage: 'Nafn launakerfis',
+  },
+  applyServiceProviderPayrollPlaceholder: {
+    id: 'sp.directorate-of-equality:apply-service-provider-payroll-placeholder',
+    defaultMessage: 'Launakerfið sem fyrirtækið notar',
+  },
+  applyServiceProviderPayrollError: {
+    id: 'sp.directorate-of-equality:apply-service-provider-payroll-error',
+    defaultMessage: 'Skráðu nafn launakerfis',
+  },
+  applyServiceProviderSubmit: {
+    id: 'sp.directorate-of-equality:apply-service-provider-submit',
+    defaultMessage: 'Senda umsókn',
+  },
+  applyServiceProviderSubmitted: {
+    id: 'sp.directorate-of-equality:apply-service-provider-submitted',
+    defaultMessage: 'Umsóknin hefur verið send',
+  },
+  applyServiceProviderPendingTitle: {
+    id: 'sp.directorate-of-equality:apply-service-provider-pending-title',
+    defaultMessage: 'Umsókn bíður afgreiðslu',
+  },
+  applyServiceProviderPendingMessage: {
+    id: 'sp.directorate-of-equality:apply-service-provider-pending-message',
+    defaultMessage:
+      'Umsókn með launakerfinu {payrollSystem} var send {date} og bíður afgreiðslu hjá Jafnréttisstofu.',
+  },
+  applyServiceProviderApprovedTitle: {
+    id: 'sp.directorate-of-equality:apply-service-provider-approved-title',
+    defaultMessage: 'Umsókn samþykkt',
+  },
+  applyServiceProviderApprovedMessage: {
+    id: 'sp.directorate-of-equality:apply-service-provider-approved-message',
+    defaultMessage: 'Fyrirtækið er skráður þjónustuaðili hjá Jafnréttisstofu.',
+  },
+  applyServiceProviderRejectedTitle: {
+    id: 'sp.directorate-of-equality:apply-service-provider-rejected-title',
+    defaultMessage: 'Umsókn hafnað',
+  },
+  applyServiceProviderRejectedMessage: {
+    id: 'sp.directorate-of-equality:apply-service-provider-rejected-message',
+    defaultMessage:
+      'Jafnréttisstofa hafnaði síðustu umsókn. Hægt er að sækja um aftur.',
+  },
+  applyServiceProviderRejectedReason: {
+    id: 'sp.directorate-of-equality:apply-service-provider-rejected-reason',
+    defaultMessage:
+      'Jafnréttisstofa hafnaði síðustu umsókn: {reason}. Hægt er að sækja um aftur.',
+  },
+  applyServiceProviderFormTitle: {
+    id: 'sp.directorate-of-equality:apply-service-provider-form-title',
+    defaultMessage: 'Upplýsingar um launakerfi',
+  },
+  applyServiceProviderQuestionOnBehalf: {
+    id: 'sp.directorate-of-equality:apply-service-provider-question-on-behalf',
+    defaultMessage:
+      'Mun fyrirtækið skila gögnum til Jafnréttisstofu fyrir hönd annarra fyrirtækja?',
+  },
+  applyServiceProviderQuestionPayroll: {
+    id: 'sp.directorate-of-equality:apply-service-provider-question-payroll',
+    defaultMessage:
+      'Býður fyrirtækið öðrum fyrirtækjum launakerfi, launavinnslu eða mannauðsþjónustu?',
+  },
+  applyServiceProviderQuestionDelegation: {
+    id: 'sp.directorate-of-equality:apply-service-provider-question-delegation',
+    defaultMessage:
+      'Munu viðskiptavinir fyrirtækisins veita því heimild á Mínum síðum til að skila fyrir sína hönd?',
+  },
+  applyServiceProviderYes: {
+    id: 'sp.directorate-of-equality:apply-service-provider-yes',
+    defaultMessage: 'Já',
+  },
+  applyServiceProviderNo: {
+    id: 'sp.directorate-of-equality:apply-service-provider-no',
+    defaultMessage: 'Nei',
+  },
+  applyServiceProviderQuestionsError: {
+    id: 'sp.directorate-of-equality:apply-service-provider-questions-error',
+    defaultMessage: 'Svaraðu öllum spurningunum til að halda áfram',
+  },
+  applyServiceProviderGuidanceTitle: {
+    id: 'sp.directorate-of-equality:apply-service-provider-guidance-title',
+    defaultMessage: 'Þú gætir verið að leita að aðgangslykli',
+  },
+  applyServiceProviderGuidanceMessage: {
+    id: 'sp.directorate-of-equality:apply-service-provider-guidance-message',
+    defaultMessage:
+      'Fyrirtæki sem skilar aðeins eigin gögnum þarf ekki að verða þjónustuaðili. Það nægir að stofna aðgangslykil fyrir launakerfið sitt. Þú getur samt haldið áfram með umsóknina.',
+  },
+  applyServiceProviderGuidanceLink: {
+    id: 'sp.directorate-of-equality:apply-service-provider-guidance-link',
+    defaultMessage: 'Stofna aðgangslykil',
+  },
 })
