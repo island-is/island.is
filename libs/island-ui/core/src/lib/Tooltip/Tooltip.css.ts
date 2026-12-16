@@ -18,7 +18,7 @@ export const tooltip = style({
   fontFamily: theme.typography.fontFamily,
   color: theme.color.dark400,
   selectors: {
-    '[data-enter] &': {
+    '&[data-enter]': {
       opacity: 1,
       transform: 'translate3d(0, 0, 0)',
     },

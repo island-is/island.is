@@ -31,7 +31,7 @@ export const WithChildren = {
       <Text variant="p" as="span">
         Here is some text that has a tooltip wrapped around{' '}
         <Tooltip placement="top" as="span" text={tooltipText}>
-          <span>this text</span>
+          <span style={{ textDecoration: 'underline dotted' }}>this text</span>
         </Tooltip>
         .
       </Text>
