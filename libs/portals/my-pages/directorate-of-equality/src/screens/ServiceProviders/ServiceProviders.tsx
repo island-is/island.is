@@ -1,4 +1,4 @@
-import { Inline, Stack, Text } from '@island.is/island-ui/core'
+import { Box, Stack, Text } from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   ActionCard,
@@ -49,25 +49,14 @@ const ServiceProviders = () => {
           },
         ]}
         action={
-          // Applying needs no entry in the employer register, so a payroll
-          // vendor that is not an employer itself can still apply. Granting
-          // a provider does need one.
-          <Inline space={2} alignY="center">
+          !isNotRegistered && (
             <LinkButton
-              to={DirectorateOfEqualityPaths.ApplyServiceProvider}
-              text={formatMessage(messages.applyServiceProviderLink)}
-              variant="ghost"
+              to={DirectorateOfEqualityPaths.GrantServiceProvider}
+              text={formatMessage(messages.newServiceProvider)}
+              icon="add"
               size="small"
             />
-            {!isNotRegistered && (
-              <LinkButton
-                to={DirectorateOfEqualityPaths.GrantServiceProvider}
-                text={formatMessage(messages.newServiceProvider)}
-                icon="add"
-                size="small"
-              />
-            )}
-          </Inline>
+          )
         }
       />
       {loading && <ActionCardLoader repeat={2} />}
@@ -131,6 +120,19 @@ const ServiceProviders = () => {
             ))}
           </Stack>
         </>
+      )}
+      {/* Deliberately low-key: most companies need a grant or an API key,
+          not this. Shown whether or not the company is in the employer
+          register, since a payroll vendor need not be an employer itself. */}
+      {!loading && (
+        <Box marginTop={6}>
+          <LinkButton
+            to={DirectorateOfEqualityPaths.ApplyServiceProvider}
+            text={formatMessage(messages.applyServiceProviderLink)}
+            variant="text"
+            size="small"
+          />
+        </Box>
       )}
     </IntroWrapper>
   )
