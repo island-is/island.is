@@ -336,17 +336,28 @@ export class DirectorateOfEqualityService {
     return { success: true }
   }
 
+  // Neither DMR route needs the company in the employer register, so a
+  // payroll vendor that is not an employer itself still gets an answer.
+  // Provider status comes from the live provider record (404 when there is
+  // none, or it was revoked), not from the newest application.
   async getServiceProviderApplications(
     user: User,
-  ): Promise<ServiceProviderApplications | null> {
+  ): Promise<ServiceProviderApplications> {
     this.assertCompany(user)
-    const response = await this.directorateOfEqualityClientService
-      .getPartnerClientApplications(user)
-      .catch(handle404)
-    if (!response) {
-      return null
+    const [applications, partnerClient] = await Promise.all([
+      this.directorateOfEqualityClientService
+        .getPartnerClientApplications(user)
+        .catch(handle404),
+      this.directorateOfEqualityClientService
+        .getPartnerClient(user)
+        .catch(handle404),
+    ])
+    return {
+      isServiceProvider: !!partnerClient,
+      items: (applications?.applications ?? []).map(
+        mapServiceProviderApplication,
+      ),
     }
-    return { items: response.applications.map(mapServiceProviderApplication) }
   }
 
   async applyServiceProvider(

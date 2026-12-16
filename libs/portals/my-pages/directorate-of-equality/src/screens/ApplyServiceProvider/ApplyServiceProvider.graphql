@@ -1,5 +1,6 @@
 query DirectorateOfEqualityServiceProviderApplications {
   directorateOfEqualityServiceProviderApplications {
+    isServiceProvider
     items {
       id
       payrollSystemName

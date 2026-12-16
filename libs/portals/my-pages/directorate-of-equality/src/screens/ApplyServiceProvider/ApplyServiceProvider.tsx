@@ -69,21 +69,25 @@ const ApplyServiceProvider = () => {
     useDirectorateOfEqualityServiceProviderApplicationsQuery({
       fetchPolicy: 'network-only',
     })
-  const isNotRegistered =
-    !loading &&
-    !error &&
-    !data?.directorateOfEqualityServiceProviderApplications
-  // Newest first, so the first is the one that decides what the page offers.
+  // Being a provider comes from the live provider record: a revoked
+  // provider can apply again, and one Jafnréttisstofa created directly has
+  // no application. The newest application only says whether one is
+  // pending or was rejected.
+  const isServiceProvider =
+    data?.directorateOfEqualityServiceProviderApplications.isServiceProvider ??
+    false
   const latest =
-    data?.directorateOfEqualityServiceProviderApplications?.items[0] ?? null
+    data?.directorateOfEqualityServiceProviderApplications.items[0] ?? null
   const isPending =
+    !isServiceProvider &&
     latest?.status ===
-    DirectorateOfEqualityServiceProviderApplicationStatus.PENDING
-  const isApproved =
+      DirectorateOfEqualityServiceProviderApplicationStatus.PENDING
+  const isRejected =
+    !isServiceProvider &&
     latest?.status ===
-    DirectorateOfEqualityServiceProviderApplicationStatus.APPROVED
+      DirectorateOfEqualityServiceProviderApplicationStatus.REJECTED
   const canApply =
-    !loading && !error && !isNotRegistered && !isPending && !isApproved
+    !loading && !error && !!data && !isServiceProvider && !isPending
 
   const [apply, { loading: applying }] =
     useDirectorateOfEqualityApplyServiceProviderMutation({
@@ -137,17 +141,6 @@ const ApplyServiceProvider = () => {
         <GridColumn span={['12/12', '12/12', '12/12', '9/12']}>
           {loading && <SkeletonLoader height={72} repeat={1} />}
           {!loading && error && <Problem error={error} noBorder={false} />}
-          {isNotRegistered && (
-            <Problem
-              type="no_data"
-              noBorder={false}
-              title={formatMessage(messages.noDataTitle)}
-              message={formatMessage(messages.companyNotRegisteredMessage)}
-              imgSrc="./assets/images/nodata.svg"
-              imgAlt=""
-              titleSize="h2"
-            />
-          )}
           <Stack space={3}>
             {latest && isPending && (
               <AlertMessage
@@ -162,7 +155,7 @@ const ApplyServiceProvider = () => {
                 )}
               />
             )}
-            {latest && isApproved && (
+            {isServiceProvider && (
               <AlertMessage
                 type="success"
                 title={formatMessage(
@@ -173,26 +166,24 @@ const ApplyServiceProvider = () => {
                 )}
               />
             )}
-            {latest &&
-              latest.status ===
-                DirectorateOfEqualityServiceProviderApplicationStatus.REJECTED && (
-                <AlertMessage
-                  type="warning"
-                  title={formatMessage(
-                    messages.applyServiceProviderRejectedTitle,
-                  )}
-                  message={
-                    latest.rejectionReason
-                      ? formatMessage(
-                          messages.applyServiceProviderRejectedReason,
-                          { reason: latest.rejectionReason },
-                        )
-                      : formatMessage(
-                          messages.applyServiceProviderRejectedMessage,
-                        )
-                  }
-                />
-              )}
+            {latest && isRejected && (
+              <AlertMessage
+                type="warning"
+                title={formatMessage(
+                  messages.applyServiceProviderRejectedTitle,
+                )}
+                message={
+                  latest.rejectionReason
+                    ? formatMessage(
+                        messages.applyServiceProviderRejectedReason,
+                        { reason: latest.rejectionReason },
+                      )
+                    : formatMessage(
+                        messages.applyServiceProviderRejectedMessage,
+                      )
+                }
+              />
+            )}
             {canApply && (
               <StepHeading
                 id={HEADING_ID}

@@ -132,13 +132,12 @@ export class AccessResolver {
 
   @Query(() => ServiceProviderApplications, {
     name: 'directorateOfEqualityServiceProviderApplications',
-    nullable: true,
   })
   @FeatureFlag(Features.isServicePortalEqualityServiceProviderEnabled)
   @Audit()
   serviceProviderApplications(
     @CurrentUser() user: User,
-  ): Promise<ServiceProviderApplications | null> {
+  ): Promise<ServiceProviderApplications> {
     return this.directorateOfEqualityService.getServiceProviderApplications(
       user,
     )

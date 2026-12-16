@@ -49,22 +49,25 @@ const ServiceProviders = () => {
           },
         ]}
         action={
-          !isNotRegistered && (
-            <Inline space={2} alignY="center">
-              <LinkButton
-                to={DirectorateOfEqualityPaths.ApplyServiceProvider}
-                text={formatMessage(messages.applyServiceProviderLink)}
-                variant="ghost"
-                size="small"
-              />
+          // Applying needs no entry in the employer register, so a payroll
+          // vendor that is not an employer itself can still apply. Granting
+          // a provider does need one.
+          <Inline space={2} alignY="center">
+            <LinkButton
+              to={DirectorateOfEqualityPaths.ApplyServiceProvider}
+              text={formatMessage(messages.applyServiceProviderLink)}
+              variant="ghost"
+              size="small"
+            />
+            {!isNotRegistered && (
               <LinkButton
                 to={DirectorateOfEqualityPaths.GrantServiceProvider}
                 text={formatMessage(messages.newServiceProvider)}
                 icon="add"
                 size="small"
               />
-            </Inline>
-          )
+            )}
+          </Inline>
         }
       />
       {loading && <ActionCardLoader repeat={2} />}

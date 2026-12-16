@@ -18,6 +18,7 @@ describe('DirectorateOfEqualityService', () => {
   let getPartnerDelegations: jest.Mock
   let getPartnerProviders: jest.Mock
   let getPartnerClientApplications: jest.Mock
+  let getPartnerClient: jest.Mock
   let submitPartnerClientApplication: jest.Mock
 
   beforeEach(async () => {
@@ -30,6 +31,9 @@ describe('DirectorateOfEqualityService', () => {
       .fn()
       .mockResolvedValue({ applications: [] })
     submitPartnerClientApplication = jest.fn().mockResolvedValue({})
+    getPartnerClient = jest
+      .fn()
+      .mockRejectedValue(await FetchError.buildMock({ status: 404 }))
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -46,6 +50,7 @@ describe('DirectorateOfEqualityService', () => {
             getPartnerProviders,
             getPartnerClientApplications,
             submitPartnerClientApplication,
+            getPartnerClient,
           },
         },
       ],
@@ -175,6 +180,7 @@ describe('DirectorateOfEqualityService', () => {
       await expect(
         service.getServiceProviderApplications(user),
       ).resolves.toEqual({
+        isServiceProvider: false,
         items: [
           {
             id: 'application-1',
@@ -190,14 +196,32 @@ describe('DirectorateOfEqualityService', () => {
       })
     })
 
-    it('returns null when the company is not registered', async () => {
+    it('reads a 404 as no applications, not as unregistered', async () => {
       getPartnerClientApplications.mockRejectedValue(
         await FetchError.buildMock({ status: 404 }),
       )
 
       await expect(
         service.getServiceProviderApplications(user),
-      ).resolves.toBeNull()
+      ).resolves.toEqual({ isServiceProvider: false, items: [] })
+    })
+
+    it('takes provider status from the live provider record', async () => {
+      getPartnerClientApplications.mockResolvedValue({ applications: [] })
+      getPartnerClient.mockResolvedValue({ id: 'client-1' })
+
+      await expect(
+        service.getServiceProviderApplications(user),
+      ).resolves.toEqual({ isServiceProvider: true, items: [] })
+    })
+
+    it('rethrows other errors from the provider lookup', async () => {
+      const error = await FetchError.buildMock({ status: 500 })
+      getPartnerClient.mockRejectedValue(error)
+
+      await expect(service.getServiceProviderApplications(user)).rejects.toBe(
+        error,
+      )
     })
   })
 
