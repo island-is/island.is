@@ -28,7 +28,10 @@ import {
   Features,
 } from '@island.is/nest/feature-flags'
 
-import { CreateDelegationRequestInput } from '../dto/createDelegationRequest.input'
+import {
+  CreateDelegationExtensionRequestInput,
+  CreateDelegationRequestInput,
+} from '../dto/createDelegationRequest.input'
 import {
   ApproveDelegationRequestInput,
   DelegationRequestInput,
@@ -95,6 +98,17 @@ export class DelegationRequestResolver {
     input: CreateDelegationRequestInput,
   ): Promise<DelegationRequestDTO> {
     return this.delegationRequestsService.create(user, input)
+  }
+
+  @Mutation(() => DelegationRequest, {
+    name: 'createAuthDelegationExtensionRequest',
+  })
+  createExtension(
+    @CurrentUser() user: User,
+    @Args('input', { type: () => CreateDelegationExtensionRequestInput })
+    input: CreateDelegationExtensionRequestInput,
+  ): Promise<DelegationRequestDTO> {
+    return this.delegationRequestsService.createExtension(user, input)
   }
 
   @Mutation(() => DelegationRequest, { name: 'rejectAuthDelegationRequest' })

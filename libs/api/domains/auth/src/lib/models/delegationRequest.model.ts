@@ -3,10 +3,17 @@ import { Field, ID, ObjectType, registerEnumType } from '@nestjs/graphql'
 import { PendingDelegationConfirmation } from './delegationConfirmation.model'
 
 import { Identity } from '@island.is/api/domains/identity'
-import { DelegationRequestStatus } from '@island.is/clients/auth/delegation-api'
+import {
+  DelegationRequestKind,
+  DelegationRequestStatus,
+} from '@island.is/clients/auth/delegation-api'
 
 registerEnumType(DelegationRequestStatus, {
   name: 'AuthDelegationRequestStatus',
+})
+
+registerEnumType(DelegationRequestKind, {
+  name: 'AuthDelegationRequestKind',
 })
 
 @ObjectType('AuthDelegationRequestScope')
@@ -39,6 +46,13 @@ export class DelegationRequestScope {
 
   @Field(() => Date, { nullable: true })
   validTo?: Date | null
+
+  @Field(() => Date, {
+    nullable: true,
+    description:
+      'For an extension: when the scope ran out at the time of the request.',
+  })
+  previousValidTo?: Date | null
 }
 
 @ObjectType('AuthDelegationRequest')
@@ -52,11 +66,14 @@ export class DelegationRequest {
   @Field(() => Identity)
   to!: Identity
 
-  @Field(() => String)
-  relationship!: string
+  @Field(() => DelegationRequestKind)
+  kind!: DelegationRequestKind
 
-  @Field(() => String)
-  reason!: string
+  @Field(() => String, { nullable: true })
+  relationship?: string | null
+
+  @Field(() => String, { nullable: true })
+  reason?: string | null
 
   @Field(() => DelegationRequestStatus)
   status!: DelegationRequestStatus

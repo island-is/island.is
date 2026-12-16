@@ -13,4 +13,7 @@ export enum DelegationValidity {
 
   /** Same as 'NOW' but also includes delegations that will become active in the future */
   INCLUDE_FUTURE = 'includeFuture',
+
+  /** Same as 'INCLUDE_FUTURE' but also includes delegations that expired recently enough to be extended */
+  INCLUDE_RECENTLY_EXPIRED = 'includeRecentlyExpired',
 }

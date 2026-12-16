@@ -17,6 +17,10 @@ import {
 import { Sequelize } from 'sequelize-typescript'
 import { uuid } from 'uuidv4'
 import kennitala from 'kennitala'
+import addDays from 'date-fns/addDays'
+import addYears from 'date-fns/addYears'
+import startOfDay from 'date-fns/startOfDay'
+import subDays from 'date-fns/subDays'
 
 import { User } from '@island.is/auth-nest-tools'
 import { Features } from '@island.is/feature-flags'
@@ -33,12 +37,18 @@ import { DelegationsOutgoingService } from './delegations-outgoing.service'
 import { NotificationsApi } from '../user-notification'
 import { DelegationRequestError } from './constants/delegation-request-errors'
 import {
+  DELEGATION_EXTENSION_REQUEST_TEMPLATE_ID,
   DELEGATION_REQUEST_REJECTED_TEMPLATE_ID,
   DELEGATION_REQUEST_TEMPLATE_ID,
 } from './constants/hnipp'
+import {
+  EXTENSION_DAYS_AFTER_EXPIRY,
+  EXTENSION_DAYS_BEFORE_EXPIRY,
+} from './constants/delegation-extension'
 import { DelegationConfig } from './DelegationConfig'
 import {
   ApproveDelegationRequestDTO,
+  CreateDelegationExtensionRequestDTO,
   CreateDelegationRequestDTO,
   DelegationRequestDTO,
   DelegationRequestEligibilityDTO,
@@ -50,7 +60,10 @@ import { DelegationConfirmation } from '../delegation-confirmation/models/delega
 import { DelegationConfirmationService } from '../delegation-confirmation/delegation-confirmation.service'
 import { DelegationConfirmationStatus } from '../delegation-confirmation/types/delegation-confirmation-status'
 import { DelegationRequest } from './models/delegation-request.model'
+import { Delegation } from './models/delegation.model'
+import { DelegationScope } from './models/delegation-scope.model'
 import { NamesService } from './names.service'
+import { DelegationRequestKind } from './types/delegationRequestKind'
 import { DelegationRequestStatus } from './types/delegationRequestStatus'
 
 const REQUEST_TTL_DAYS = 30
@@ -65,6 +78,8 @@ export class DelegationRequestService {
     private delegationRequestScopeModel: typeof DelegationRequestScope,
     @InjectModel(ApiScope)
     private apiScopeModel: typeof ApiScope,
+    @InjectModel(DelegationScope)
+    private delegationScopeModel: typeof DelegationScope,
     @InjectModel(DelegationRequestDelegation)
     private delegationRequestDelegationModel: typeof DelegationRequestDelegation,
     @InjectModel(DelegationRequestConfirmation)
@@ -144,74 +159,109 @@ export class DelegationRequestService {
       await this.namesService.validateRecipientNotDeceased(granterNationalId)
     }
 
-    const expiresAt = new Date()
-    expiresAt.setDate(expiresAt.getDate() + REQUEST_TTL_DAYS)
-
-    const request = await this.sequelize
-      .transaction(async (transaction) => {
-        // Serializes a requester's submissions so concurrent ones can't slip past the limits.
-        await this.sequelize.query(
-          'SELECT pg_advisory_xact_lock(hashtext(:key))',
-          {
-            replacements: { key: `delegation-request:${requesterNationalId}` },
-            transaction,
-          },
-        )
-
-        await this.refreshStatuses(
-          await this.findPendingSent(requesterNationalId, transaction),
-          transaction,
-        )
-        const limit = await this.findLimitReached(
-          requesterNationalId,
-          granterNationalId,
-          transaction,
-        )
-        if (limit === DelegationRequestError.Blocked) {
-          throw new ForbiddenException(limit)
-        }
-        if (limit) {
-          throw new BadRequestException(limit)
-        }
-
-        const created = await this.delegationRequestModel.create(
-          {
-            id: uuid(),
-            fromNationalId: granterNationalId,
-            toNationalId: requesterNationalId,
-            relationship: dto.relationship,
-            reason: dto.reason,
-            status: DelegationRequestStatus.Pending,
-            createdByNationalId: requesterNationalId,
-            expiresAt,
-          },
-          { transaction },
-        )
-
-        await this.delegationRequestScopeModel.bulkCreate(
-          requestedScopes.map((scope) => ({
-            id: uuid(),
-            delegationRequestId: created.id,
-            scopeName: scope.scopeName,
-            validTo: scope.validTo ?? null,
-          })),
-          { transaction },
-        )
-
-        return created
-      })
-      .catch((error) => {
-        if (error instanceof UniqueConstraintError) {
-          throw new BadRequestException(DelegationRequestError.DuplicatePending)
-        }
-        throw error
-      })
+    const request = await this.insertPendingRequest(
+      {
+        fromNationalId: granterNationalId,
+        toNationalId: requesterNationalId,
+        kind: DelegationRequestKind.New,
+        relationship: dto.relationship,
+        reason: dto.reason,
+      },
+      requestedScopes.map((scope) => ({
+        scopeName: scope.scopeName,
+        validTo: scope.validTo ?? null,
+      })),
+    )
 
     void this.notifyNewRequest(
       user,
       granterNationalId,
       dto.relationship,
       grantableScopes.map((s) => s.domainName),
+    )
+
+    return this.findById(user, request.id)
+  }
+
+  /** Asks the grantor to extend scopes that are about to expire or recently did. */
+  async createExtensionRequest(
+    user: User,
+    dto: CreateDelegationExtensionRequestDTO,
+  ): Promise<DelegationRequestDTO> {
+    this.assertActingAsSelf(user)
+
+    const requesterNationalId = user.nationalId
+    const granterNationalId = this.toGranterNationalId(dto.toGranterNationalId)
+
+    const requestedScopes = [
+      ...new Map(dto.scopes.map((s) => [s.scopeName, s])).values(),
+    ]
+    const today = startOfDay(new Date())
+    const extendable = await this.delegationScopeModel.findAll({
+      where: {
+        scopeName: requestedScopes.map((s) => s.scopeName),
+        validTo: {
+          [Op.gte]: subDays(today, EXTENSION_DAYS_AFTER_EXPIRY),
+          [Op.lt]: addDays(today, EXTENSION_DAYS_BEFORE_EXPIRY + 1),
+        },
+      },
+      include: [
+        {
+          model: Delegation,
+          required: true,
+          attributes: [],
+          where: {
+            fromNationalId: granterNationalId,
+            toNationalId: requesterNationalId,
+          },
+        },
+        {
+          model: ApiScope,
+          required: true,
+          attributes: ['domainName'],
+          where: { enabled: true },
+        },
+      ],
+    })
+    const currentValidTo = new Map(
+      extendable.map((scope) => [scope.scopeName, scope]),
+    )
+    if (requestedScopes.some((s) => !currentValidTo.has(s.scopeName))) {
+      throw new BadRequestException(
+        'Only scopes that expire soon or expired recently can be extended.',
+      )
+    }
+
+    const scopes = requestedScopes.map((scope) => {
+      const previousValidTo = currentValidTo.get(scope.scopeName)
+        ?.validTo as Date
+      const validTo = scope.validTo
+        ? startOfDay(new Date(scope.validTo))
+        : addYears(today, 1)
+      if (validTo <= previousValidTo || validTo < today) {
+        throw new BadRequestException(
+          'The new end date must be later than the current one.',
+        )
+      }
+      return { scopeName: scope.scopeName, validTo, previousValidTo }
+    })
+
+    const request = await this.insertPendingRequest(
+      {
+        fromNationalId: granterNationalId,
+        toNationalId: requesterNationalId,
+        kind: DelegationRequestKind.Extension,
+        relationship: null,
+        reason: dto.reason?.trim() || null,
+      },
+      scopes,
+    )
+
+    void this.notifyGranter(
+      user,
+      granterNationalId,
+      DELEGATION_EXTENSION_REQUEST_TEMPLATE_ID,
+      extendable.map((scope) => scope.apiScope?.domainName),
     )
 
     return this.findById(user, request.id)
@@ -383,6 +433,78 @@ export class DelegationRequestService {
     return pendingConfirmations.length > 0
       ? { ...result, pendingConfirmations }
       : result
+  }
+
+  private async insertPendingRequest(
+    request: Pick<
+      DelegationRequest,
+      'fromNationalId' | 'toNationalId' | 'kind' | 'relationship' | 'reason'
+    >,
+    scopes: Array<
+      Pick<DelegationRequestScope, 'scopeName' | 'validTo' | 'previousValidTo'>
+    >,
+  ): Promise<DelegationRequest> {
+    const expiresAt = new Date()
+    expiresAt.setDate(expiresAt.getDate() + REQUEST_TTL_DAYS)
+    const requesterNationalId = request.toNationalId
+
+    return this.sequelize
+      .transaction(async (transaction) => {
+        // Serializes a requester's submissions so concurrent ones can't slip past the limits.
+        await this.sequelize.query(
+          'SELECT pg_advisory_xact_lock(hashtext(:key))',
+          {
+            replacements: { key: `delegation-request:${requesterNationalId}` },
+            transaction,
+          },
+        )
+
+        await this.refreshStatuses(
+          await this.findPendingSent(requesterNationalId, transaction),
+          transaction,
+        )
+        const limit = await this.findLimitReached(
+          requesterNationalId,
+          request.fromNationalId,
+          transaction,
+        )
+        if (limit === DelegationRequestError.Blocked) {
+          throw new ForbiddenException(limit)
+        }
+        if (limit) {
+          throw new BadRequestException(limit)
+        }
+
+        const created = await this.delegationRequestModel.create(
+          {
+            ...request,
+            id: uuid(),
+            status: DelegationRequestStatus.Pending,
+            createdByNationalId: requesterNationalId,
+            expiresAt,
+          },
+          { transaction },
+        )
+
+        await this.delegationRequestScopeModel.bulkCreate(
+          scopes.map((scope) => ({
+            id: uuid(),
+            delegationRequestId: created.id,
+            scopeName: scope.scopeName,
+            validTo: scope.validTo ?? null,
+            previousValidTo: scope.previousValidTo ?? null,
+          })),
+          { transaction },
+        )
+
+        return created
+      })
+      .catch((error) => {
+        if (error instanceof UniqueConstraintError) {
+          throw new BadRequestException(DelegationRequestError.DuplicatePending)
+        }
+        throw error
+      })
   }
 
   private async findAllWhere(
@@ -740,6 +862,33 @@ export class DelegationRequestService {
     } catch {
       this.logger.error(
         `Failed to send delegation request notification (template: ${DELEGATION_REQUEST_TEMPLATE_ID})`,
+      )
+    }
+  }
+
+  private async notifyGranter(
+    user: User,
+    recipient: string,
+    templateId: string,
+    domainNames: Array<string | null | undefined>,
+  ): Promise<void> {
+    try {
+      if (!(await this.notificationsEnabled(user))) {
+        return
+      }
+      const requesterName = await this.namesService.getUserName(user)
+      const { domainNameIs, domainNameEn } = await this.resolveDomainNames(
+        user,
+        domainNames,
+      )
+      await this.sendNotification(recipient, templateId, [
+        { key: 'name', value: requesterName },
+        { key: 'domainNameIs', value: domainNameIs },
+        { key: 'domainNameEn', value: domainNameEn },
+      ])
+    } catch {
+      this.logger.error(
+        `Failed to send delegation request notification (template: ${templateId})`,
       )
     }
   }

@@ -10,6 +10,7 @@ fragment AuthDelegationRequestData on AuthDelegationRequest {
     name
     type
   }
+  kind
   relationship
   reason
   status
@@ -27,6 +28,7 @@ fragment AuthDelegationRequestData on AuthDelegationRequest {
     allowsWrite
     requiresConfirmation
     validTo
+    previousValidTo
   }
 }
 
@@ -52,6 +54,14 @@ mutation CreateAuthDelegationRequest(
   $input: AuthCreateDelegationRequestInput!
 ) {
   createAuthDelegationRequest(input: $input) {
+    ...AuthDelegationRequestData
+  }
+}
+
+mutation CreateAuthDelegationExtensionRequest(
+  $input: AuthCreateDelegationExtensionRequestInput!
+) {
+  createAuthDelegationExtensionRequest(input: $input) {
     ...AuthDelegationRequestData
   }
 }

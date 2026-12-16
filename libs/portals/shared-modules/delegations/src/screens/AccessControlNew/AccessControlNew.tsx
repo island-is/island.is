@@ -32,6 +32,7 @@ import { useAuthDelegationRequestsIncomingQuery } from '../../components/delegat
 import { Features, useFeatureFlag } from '@island.is/react/feature-flags'
 import { AuthDelegationRequestStatus } from '@island.is/api/schema'
 import { m } from '../../lib/messages'
+import { getScopeExpiry } from '../../lib/expiry'
 import { DelegationPaths } from '../../lib/paths'
 import { DelegationsTable } from '../../components/tables/DelegationsTable'
 import {
@@ -112,7 +113,7 @@ const AccessControlNew = () => {
     loading: outgoingLoading,
     error: outgoingError,
   } = useAuthDelegationsGroupedByIdentityOutgoingQuery({
-    variables: { lang },
+    variables: { lang, includeRecentlyExpired: true },
     fetchPolicy: 'cache-and-network',
     errorPolicy: 'all',
   })
@@ -141,7 +142,7 @@ const AccessControlNew = () => {
     loading: incomingLoading,
     error: incomingError,
   } = useAuthDelegationsGroupedByIdentityIncomingQuery({
-    variables: { lang },
+    variables: { lang, includeRecentlyExpired: true },
     fetchPolicy: 'cache-and-network',
     errorPolicy: 'all',
   })
@@ -189,6 +190,17 @@ const AccessControlNew = () => {
   }
 
   const loading = outgoingLoading || incomingLoading
+
+  const expiringCount = [
+    ...(outgoingDelegations ?? []),
+    ...(onlyOutgoingDelegations ? [] : incomingDelegations ?? []),
+  ].filter(
+    (person) =>
+      person.type === AuthDelegationType.Custom &&
+      person.scopes.some(
+        (scope) => getScopeExpiry(scope.validTo) === 'expiring',
+      ),
+  ).length
 
   return (
     <>
@@ -249,6 +261,18 @@ const AccessControlNew = () => {
                 {formatMessage(m.requestsAlertLink)}
               </Button>
             }
+          />
+        </Box>
+      )}
+
+      {expiringCount > 0 && (
+        <Box marginBottom={[2, 2, 3]}>
+          <AlertMessage
+            type="warning"
+            title={formatMessage(m.expiringAlertTitle, {
+              count: expiringCount,
+            })}
+            message={formatMessage(m.expiringAlertMessage)}
           />
         </Box>
       )}

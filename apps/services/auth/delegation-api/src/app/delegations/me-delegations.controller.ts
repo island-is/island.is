@@ -135,6 +135,10 @@ export class MeDelegationsController {
           user,
           domainName,
           otherUser,
+          // Incoming has always listed only valid delegations; the other values keep doing that.
+          validity === DelegationValidity.INCLUDE_RECENTLY_EXPIRED
+            ? validity
+            : undefined,
         )
         break
       }

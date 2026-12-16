@@ -1,7 +1,6 @@
 import {
   Box,
   Button,
-  DatePicker,
   Icon,
   Link,
   Stack,
@@ -20,7 +19,15 @@ import { Reference, useApolloClient } from '@apollo/client'
 import { ScopeSelection, useDelegationForm } from '../../context'
 import { AuthDelegationScope, AuthDomain } from '@island.is/api/schema'
 import { DeleteAccessModal } from '../modals/DeleteAccessModal'
-import { Features, useFeatureFlagClient } from '@island.is/react/feature-flags'
+import {
+  Features,
+  useFeatureFlag,
+  useFeatureFlagClient,
+} from '@island.is/react/feature-flags'
+import { isExtendable } from '../../lib/expiry'
+import { ScopeExpiryIndicator } from '../extensions/ExpiryTag'
+import { ExtendDelegationModal } from '../extensions/ExtendDelegationModal'
+import { RequestExtensionModal } from '../extensions/RequestExtensionModal'
 import { usePatchAuthDelegationMutation } from '../../screens/EditAccess.tsx/EditAccess.generated'
 import { useDeleteAuthDelegationScopesMutation } from './DeleteDelegationScopes.generated'
 import * as styles from './Tables.css'
@@ -62,6 +69,16 @@ export const CustomDelegationsPermissionsTable = ({
   const { setSelectedScopes, clearForm } = useDelegationForm()
 
   const [scopeToDelete, setScopeToDelete] = useState<Scope | null>(null)
+  const [extending, setExtending] = useState(false)
+  const { value: delegationRequestsEnabled } = useFeatureFlag(
+    Features.isDelegationRequestsEnabled,
+    false,
+  )
+  // The grantor extends directly; the holder has to ask, which is a delegation request.
+  const onExtend =
+    direction === 'outgoing' || delegationRequestsEnabled
+      ? () => setExtending(true)
+      : undefined
 
   const personCacheId = client.cache.identify({
     __typename: 'AuthDelegationsGroupedByIdentity',
@@ -69,50 +86,6 @@ export const CustomDelegationsPermissionsTable = ({
     type: data.type,
     direction,
   })
-
-  const handleDateChange = async (
-    scope: typeof scopes[number],
-    newDate: Date,
-  ) => {
-    const delegationId =
-      'delegationId' in scope ? scope.delegationId : undefined
-    if (!delegationId) return
-
-    try {
-      await patchDelegation({
-        variables: {
-          input: {
-            delegationId,
-            updateScopes: [
-              {
-                name: scope.name,
-                validTo: newDate,
-              },
-            ],
-          },
-        },
-        update: (cache) => {
-          const scopeId = cache.identify({
-            __typename: 'AuthDelegationScope',
-            id: scope.id,
-          })
-          if (scopeId) {
-            cache.modify({
-              id: scopeId,
-              fields: {
-                validTo() {
-                  return newDate.toISOString()
-                },
-              },
-            })
-          }
-        },
-      })
-      toast.success(formatMessage(m.scopeValidityPeriodUpdated))
-    } catch {
-      toast.error(formatMessage(coreMessages.somethingWrong))
-    }
-  }
 
   const handleDeleteScope = async (
     delegationId?: string,
@@ -205,20 +178,20 @@ export const CustomDelegationsPermissionsTable = ({
           scopes={scopes}
           subjectId={data.subjectId}
           direction={direction}
-          handleDateChange={handleDateChange}
           setScopeToDelete={setScopeToDelete}
           setSelectedScopes={setSelectedScopes}
           showThirdPartyUrl={showThirdPartyUrl}
+          onExtend={onExtend}
         />
       ) : (
         <DesktopCustomDelegationsPermissionsTable
           scopes={scopes}
           subjectId={data.subjectId}
           direction={direction}
-          handleDateChange={handleDateChange}
           setScopeToDelete={setScopeToDelete}
           setSelectedScopes={setSelectedScopes}
           showThirdPartyUrl={showThirdPartyUrl}
+          onExtend={onExtend}
         />
       )}
       <DeleteAccessModal
@@ -240,6 +213,17 @@ export const CustomDelegationsPermissionsTable = ({
         }}
         loading={patchLoading}
       />
+      {direction === 'outgoing' ? (
+        <ExtendDelegationModal
+          person={extending ? data : null}
+          onClose={() => setExtending(false)}
+        />
+      ) : (
+        <RequestExtensionModal
+          person={extending ? data : null}
+          onClose={() => setExtending(false)}
+        />
+      )}
     </>
   )
 }
@@ -248,18 +232,18 @@ const DesktopCustomDelegationsPermissionsTable = ({
   scopes,
   subjectId,
   direction,
-  handleDateChange,
   setScopeToDelete,
   setSelectedScopes,
   showThirdPartyUrl,
+  onExtend,
 }: {
   scopes: Scope[]
   subjectId: string | null | undefined
   direction: 'outgoing' | 'incoming'
-  handleDateChange: (scope: Scope, newDate: Date) => void
   setScopeToDelete: (scope: Scope) => void
   setSelectedScopes: (scopes: ScopeSelection[]) => void
   showThirdPartyUrl: boolean
+  onExtend?: () => void
 }) => {
   const { formatMessage } = useLocale()
   const headerArray = [
@@ -313,26 +297,14 @@ const DesktopCustomDelegationsPermissionsTable = ({
                   </Text>
                 </T.Data>
                 <T.Data style={{ paddingInline: 16, maxWidth: 180 }}>
-                  {direction === 'incoming' ? (
+                  <Box display="flex" alignItems="center" columnGap={1}>
                     <Text variant="medium">
                       {scope.validTo
                         ? format(new Date(scope.validTo), 'dd.MM.yyyy')
                         : '-'}
                     </Text>
-                  ) : (
-                    <DatePicker
-                      name={`validTo-${scope.id}`}
-                      locale="is"
-                      placeholderText={formatMessage(m.headerValidityPeriod)}
-                      selected={
-                        scope.validTo ? new Date(scope.validTo) : undefined
-                      }
-                      handleChange={(date) => handleDateChange(scope, date)}
-                      size="xs"
-                      backgroundColor="blue"
-                      detachedCalendar={true}
-                    />
-                  )}
+                    <ScopeExpiryIndicator validTo={scope.validTo} />
+                  </Box>
                 </T.Data>
                 {showThirdPartyUrl && (
                   <T.Data style={{ paddingInline: 16 }}>
@@ -358,7 +330,23 @@ const DesktopCustomDelegationsPermissionsTable = ({
                   </T.Data>
                 )}
                 <T.Data style={{ paddingInline: 16 }}>
-                  <Box display="flex" justifyContent="flexEnd">
+                  <Box display="flex" justifyContent="flexEnd" columnGap={2}>
+                    {onExtend && isExtendable(scope.validTo) && (
+                      <Box flexShrink={0}>
+                        <Button
+                          variant="text"
+                          icon="arrowForward"
+                          size="small"
+                          onClick={onExtend}
+                        >
+                          {formatMessage(
+                            direction === 'outgoing'
+                              ? m.extendDelegation
+                              : m.requestExtension,
+                          )}
+                        </Button>
+                      </Box>
+                    )}
                     <Box flexShrink={0}>
                       <Button
                         variant="text"
@@ -401,21 +389,24 @@ const DesktopCustomDelegationsPermissionsTable = ({
 const MobileCustomDelegationsPermissionsTable = ({
   scopes,
   direction,
-  handleDateChange,
   setScopeToDelete,
   setSelectedScopes,
   subjectId,
   showThirdPartyUrl,
+  onExtend,
 }: {
   scopes: Scope[]
   direction: 'outgoing' | 'incoming'
-  handleDateChange: (scope: Scope, newDate: Date) => void
   setScopeToDelete: (scope: Scope) => void
   setSelectedScopes: (scopes: ScopeSelection[]) => void
   subjectId: string | null | undefined
   showThirdPartyUrl: boolean
+  onExtend?: () => void
 }) => {
   const { formatMessage } = useLocale()
+  const extendLabel = formatMessage(
+    direction === 'outgoing' ? m.extendDelegation : m.requestExtension,
+  )
   return (
     <Box>
       {scopes?.map((scope, idx) => {
@@ -489,26 +480,14 @@ const MobileCustomDelegationsPermissionsTable = ({
                     </Text>
                   </Box>
                   <Box width="half">
-                    {direction === 'incoming' ? (
+                    <Box display="flex" alignItems="center" columnGap={1}>
                       <Text variant="medium">
                         {scope.validTo
                           ? format(new Date(scope.validTo), 'dd.MM.yyyy')
                           : '-'}
                       </Text>
-                    ) : (
-                      <DatePicker
-                        name={`validTo-${scope.id}`}
-                        locale="is"
-                        placeholderText={formatMessage(m.headerValidityPeriod)}
-                        selected={
-                          scope.validTo ? new Date(scope.validTo) : undefined
-                        }
-                        handleChange={(date) => handleDateChange(scope, date)}
-                        size="xs"
-                        backgroundColor="blue"
-                        detachedCalendar={true}
-                      />
-                    )}
+                      <ScopeExpiryIndicator validTo={scope.validTo} />
+                    </Box>
                   </Box>
                 </Box>
                 {showThirdPartyUrl &&
@@ -530,7 +509,18 @@ const MobileCustomDelegationsPermissionsTable = ({
                       </Link>
                     </Box>
                   )}
-                <Box display="flex" paddingTop={2}>
+                <Box display="flex" paddingTop={2} columnGap={1}>
+                  {onExtend && isExtendable(scope.validTo) && (
+                    <Button
+                      variant="ghost"
+                      icon="arrowForward"
+                      size="small"
+                      fluid
+                      onClick={onExtend}
+                    >
+                      {extendLabel}
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     icon="trash"

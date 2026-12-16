@@ -65,6 +65,13 @@ export class DelegationRequestScope extends Model<
   })
   validTo?: Date | null
 
+  /** For an extension: when the scope ran out at the time of the request. */
+  @Column({
+    type: DataType.DATE,
+    allowNull: true,
+  })
+  previousValidTo?: Date | null
+
   @CreatedAt
   @ApiProperty({ type: Date })
   readonly created!: CreationOptional<Date>
@@ -84,6 +91,7 @@ export class DelegationRequestScope extends Model<
       allowsWrite: this.apiScope?.allowsWrite ?? null,
       requiresConfirmation: this.apiScope?.requiresConfirmation ?? false,
       validTo: this.validTo,
+      previousValidTo: this.previousValidTo ?? null,
     }
   }
 }

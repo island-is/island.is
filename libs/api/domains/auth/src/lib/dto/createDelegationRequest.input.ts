@@ -23,3 +23,15 @@ export class CreateDelegationRequestInput {
   @Field(() => [RequestDelegationScopeInput])
   scopes!: RequestDelegationScopeInput[]
 }
+
+@InputType('AuthCreateDelegationExtensionRequestInput')
+export class CreateDelegationExtensionRequestInput {
+  @Field(() => String)
+  toGranterNationalId!: string
+
+  @Field(() => String, { nullable: true })
+  reason?: string | null
+
+  @Field(() => [RequestDelegationScopeInput])
+  scopes!: RequestDelegationScopeInput[]
+}

@@ -38,6 +38,7 @@ import { DelegationScope } from './models/delegation-scope.model'
 import { Delegation } from './models/delegation.model'
 import { NationalRegistryV3FeatureService } from './national-registry-v3-feature.service'
 import { DelegationRecordType } from './types/delegationRecord'
+import { DelegationValidity } from './types/delegationValidity'
 
 type ClientDelegationInfo = Pick<
   Client,
@@ -101,6 +102,7 @@ export class DelegationsIncomingService {
     user: User,
     domainName?: string,
     otherUser?: string,
+    customValidity = DelegationValidity.NOW,
   ): Promise<DelegationDTO[]> {
     if (user.actor) {
       throw new BadRequestException(
@@ -126,6 +128,7 @@ export class DelegationsIncomingService {
         {
           nationalId: user.nationalId,
           domainName,
+          validity: customValidity,
         },
         false,
         user,

@@ -47,7 +47,9 @@ export class MeDelegationsService {
         input.direction ?? MeDelegationsControllerFindAllDirectionEnum.outgoing,
       validity: MeDelegationsControllerFindAllValidityEnum.includeFuture,
     })
-    return delegations.map(this.includeDomainNameInScopes)
+    return delegations.map((delegation) =>
+      this.includeDomainNameInScopes(delegation),
+    )
   }
 
   async getDelegationById(
@@ -235,7 +237,14 @@ export class MeDelegationsService {
     return scopeA.name === scopeB.name && scopeA.validTo === scopeB.validTo
   }
 
-  private includeDomainNameInScopes(delegation: DelegationDTO): DelegationDTO {
+  /**
+   * Drops expired scopes, unless the delegation API was asked for recently
+   * expired ones, which have already been limited to the extension window.
+   */
+  private includeDomainNameInScopes(
+    delegation: DelegationDTO,
+    keepExpired = false,
+  ): DelegationDTO {
     if (!delegation) {
       return delegation
     }
@@ -245,7 +254,9 @@ export class MeDelegationsService {
     return {
       ...delegation,
       scopes: delegation.scopes
-        ?.filter((scope) => scope?.validTo && scope.validTo > today)
+        ?.filter(
+          (scope) => scope?.validTo && (keepExpired || scope.validTo > today),
+        )
         .map((scope) => ({
           ...scope,
           domainName: delegation.domainName,
@@ -257,14 +268,19 @@ export class MeDelegationsService {
     user: User,
     input: {
       direction: MeDelegationsControllerFindAllDirectionEnum
+      includeRecentlyExpired?: boolean
     },
   ): Promise<DelegationsGroupedByIdentity[]> {
     const allDelegations = (
       await this.delegationsApiWithAuth(user).meDelegationsControllerFindAll({
         direction: input.direction,
-        validity: MeDelegationsControllerFindAllValidityEnum.includeFuture,
+        validity: input.includeRecentlyExpired
+          ? MeDelegationsControllerFindAllValidityEnum.includeRecentlyExpired
+          : MeDelegationsControllerFindAllValidityEnum.includeFuture,
       })
-    ).map((delegation) => this.includeDomainNameInScopes(delegation))
+    ).map((delegation) =>
+      this.includeDomainNameInScopes(delegation, input.includeRecentlyExpired),
+    )
 
     const isOutgoing =
       input.direction === MeDelegationsControllerFindAllDirectionEnum.outgoing

@@ -20,6 +20,7 @@ import { Modal } from '@island.is/react/components'
 import { m as coreMessages, formatNationalId } from '@island.is/portals/core'
 import {
   AuthDelegationDirection,
+  AuthDelegationRequestKind,
   AuthDelegationRequestStatus,
 } from '@island.is/api/schema'
 
@@ -49,6 +50,7 @@ import {
   AuthDelegationRequestsIncomingQuery,
 } from '../delegationRequests/DelegationRequests.generated'
 import { useAuthDelegationsGroupedByIdentityOutgoingQuery } from '../delegations/outgoing/DelegationsGroupedByIdentityOutgoing.generated'
+import { ExtensionScopesTable } from '../extensions/ExtensionScopesTable'
 import * as styles from './Modals.css'
 
 type IncomingRequest =
@@ -91,6 +93,7 @@ export const ReviewRequestModal = ({
 
   const [selected, setSelected] = useState<Record<string, boolean>>({})
   const [validTo, setValidTo] = useState<Date | null>(null)
+  const [scopeValidTo, setScopeValidTo] = useState<Record<string, Date>>({})
   const [stepUp, setStepUp] = useState<{
     confirmationId: string
     start: StepUpStart
@@ -110,6 +113,14 @@ export const ReviewRequestModal = ({
         ),
       )
       setValidTo(defaultValidity(request))
+      setScopeValidTo(
+        Object.fromEntries(
+          request.scopes.map((s) => [
+            s.scopeName,
+            s.validTo ? new Date(s.validTo) : defaultValidity(request),
+          ]),
+        ),
+      )
       setStepUp(undefined)
     }
   }, [request, canGrantSensitiveScopes])
@@ -129,18 +140,37 @@ export const ReviewRequestModal = ({
       ],
     })
 
+  const isExtension = request?.kind === AuthDelegationRequestKind.extension
+  // An extension asks for a new end date per scope; a new delegation shares one.
+  const validToFor = (scopeName: string) =>
+    isExtension ? scopeValidTo[scopeName] ?? null : validTo
+
   const onApprove = async (request: IncomingRequest) => {
     const scopes = request.scopes
       .filter((scope) => isSelected(scope.scopeName))
-      .map((scope) => ({ name: scope.scopeName, validTo }))
-    if (scopes.length === 0 || !validTo) {
+      .map((scope) => ({
+        name: scope.scopeName,
+        validTo: validToFor(scope.scopeName),
+      }))
+    if (
+      scopes.length === 0 ||
+      scopes.some((scope): boolean => !scope.validTo)
+    ) {
       toast.error(formatMessage(m.requestApproveError))
       return
     }
 
     try {
       const { data } = await approveDelegationRequest({
-        variables: { input: { requestId: request.id, scopes } },
+        variables: {
+          input: {
+            requestId: request.id,
+            scopes: scopes.map((scope) => ({
+              name: scope.name,
+              validTo: scope.validTo as Date,
+            })),
+          },
+        },
       })
       const [held] =
         data?.approveAuthDelegationRequest.pendingConfirmations ?? []
@@ -154,7 +184,13 @@ export const ReviewRequestModal = ({
         })
         return
       }
-      toast.success(formatMessage(m.requestApproveSuccess))
+      toast.success(
+        formatMessage(
+          isExtension
+            ? m.requestExtensionApproveSuccess
+            : m.requestApproveSuccess,
+        ),
+      )
       onClose()
     } catch (error) {
       const status = findProblemInApolloError(error as never)?.status
@@ -235,7 +271,7 @@ export const ReviewRequestModal = ({
             granted.name === s.scopeName &&
             isSameDay(
               granted.validTo ? new Date(granted.validTo) : null,
-              validTo,
+              validToFor(s.scopeName),
             ),
         ),
     )
@@ -245,7 +281,14 @@ export const ReviewRequestModal = ({
     !!sensitiveUnavailable &&
     !!request?.scopes.some((s) => s.requiresConfirmation)
 
-  const title = isOutgoing ? m.requestSentTitle : m.requestReviewTitle
+  const title = isExtension
+    ? m.requestExtensionReviewTitle
+    : isOutgoing
+    ? m.requestSentTitle
+    : m.requestReviewTitle
+  const isScopeDisabled = (scope: IncomingRequest['scopes'][number]) =>
+    !canSelectScope(scope, canGrantSensitiveScopes) ||
+    isUngrantable(scope.scopeName)
 
   return (
     <Modal
@@ -312,14 +355,22 @@ export const ReviewRequestModal = ({
 
             {!readOnly && (
               <Text variant="default">
-                {formatMessage(m.requestReviewIntro)}
+                {isExtension
+                  ? formatMessage(m.requestExtensionReviewIntro, {
+                      name: request.to.name,
+                    })
+                  : formatMessage(m.requestReviewIntro)}
               </Text>
             )}
 
             <Box display="flex" flexDirection="column" rowGap={2}>
               <Text variant="h5">
                 {formatMessage(
-                  isOutgoing
+                  isExtension
+                    ? isOutgoing
+                      ? m.delegationGrantor
+                      : m.delegationHolder
+                    : isOutgoing
                     ? m.requestAskingSectionTitle
                     : m.requestRequesterSectionTitle,
                 )}
@@ -346,154 +397,196 @@ export const ReviewRequestModal = ({
               </Box>
             </Box>
 
-            <Box display="flex" flexDirection="column" rowGap={[1, 1, 2]}>
-              <Text variant="h5">
-                {formatMessage(m.requestScopesSectionTitle)}
-              </Text>
-              <div className={styles.reviewScopesTable}>
-                <T.Table>
-                  <T.Head>
-                    <T.Row>
-                      {!readOnly && (
+            {isExtension && (
+              <Box display="flex" flexDirection="column" rowGap={[1, 1, 2]}>
+                <Text variant="h5">{formatMessage(m.expiringScopesTitle)}</Text>
+                <ExtensionScopesTable
+                  readOnly={readOnly}
+                  rows={request.scopes.map((scope) => ({
+                    name: scope.scopeName,
+                    displayName: scope.displayName ?? scope.scopeName,
+                    domainDisplayName: scope.domainDisplayName,
+                    organisationLogoUrl: scope.organisationLogoUrl,
+                    description: scope.description,
+                    validTo: scope.previousValidTo,
+                    newValidTo: validToFor(scope.scopeName),
+                    requiresConfirmation: scope.requiresConfirmation,
+                    disabled: isScopeDisabled(scope),
+                  }))}
+                  selected={Object.fromEntries(
+                    request.scopes.map((scope) => [
+                      scope.scopeName,
+                      isSelected(scope.scopeName),
+                    ]),
+                  )}
+                  onToggle={(name) =>
+                    setSelected((prev) => ({ ...prev, [name]: !prev[name] }))
+                  }
+                  onChangeNewValidTo={(name, date) =>
+                    setScopeValidTo((prev) => ({ ...prev, [name]: date }))
+                  }
+                />
+              </Box>
+            )}
+
+            {!isExtension && (
+              <Box display="flex" flexDirection="column" rowGap={[1, 1, 2]}>
+                <Text variant="h5">
+                  {formatMessage(m.requestScopesSectionTitle)}
+                </Text>
+                <div className={styles.reviewScopesTable}>
+                  <T.Table>
+                    <T.Head>
+                      <T.Row>
+                        {!readOnly && (
+                          <T.HeadData>
+                            <Text variant="medium" fontWeight="semiBold">
+                              {formatMessage(m.reviewScopeSelect)}
+                            </Text>
+                          </T.HeadData>
+                        )}
                         <T.HeadData>
                           <Text variant="medium" fontWeight="semiBold">
-                            {formatMessage(m.reviewScopeSelect)}
+                            {formatMessage(m.headerScopeName)}
                           </Text>
                         </T.HeadData>
-                      )}
-                      <T.HeadData>
-                        <Text variant="medium" fontWeight="semiBold">
-                          {formatMessage(m.headerScopeName)}
-                        </Text>
-                      </T.HeadData>
-                      <T.HeadData>
-                        <Text variant="medium" fontWeight="semiBold">
-                          {formatMessage(m.reviewScopeDescription)}
-                        </Text>
-                      </T.HeadData>
-                      <T.HeadData>
-                        <Text variant="medium" fontWeight="semiBold">
-                          {formatMessage(m.reviewScopeType)}
-                        </Text>
-                      </T.HeadData>
-                    </T.Row>
-                  </T.Head>
-                  <T.Body>
-                    {request.scopes.map((scope) => {
-                      const rowBox = isUngrantable(scope.scopeName)
-                        ? ({ background: 'yellow200' } as const)
-                        : undefined
-                      return (
-                        <T.Row key={scope.scopeName}>
-                          {!readOnly && (
+                        <T.HeadData>
+                          <Text variant="medium" fontWeight="semiBold">
+                            {formatMessage(m.reviewScopeDescription)}
+                          </Text>
+                        </T.HeadData>
+                        <T.HeadData>
+                          <Text variant="medium" fontWeight="semiBold">
+                            {formatMessage(m.reviewScopeType)}
+                          </Text>
+                        </T.HeadData>
+                      </T.Row>
+                    </T.Head>
+                    <T.Body>
+                      {request.scopes.map((scope) => {
+                        const rowBox = isUngrantable(scope.scopeName)
+                          ? ({ background: 'yellow200' } as const)
+                          : undefined
+                        return (
+                          <T.Row key={scope.scopeName}>
+                            {!readOnly && (
+                              <T.Data box={rowBox}>
+                                <Checkbox
+                                  name={`select-${scope.scopeName}`}
+                                  disabled={isScopeDisabled(scope)}
+                                  checked={isSelected(scope.scopeName)}
+                                  onChange={() =>
+                                    setSelected((prev) => ({
+                                      ...prev,
+                                      [scope.scopeName]: !prev[scope.scopeName],
+                                    }))
+                                  }
+                                />
+                              </T.Data>
+                            )}
                             <T.Data box={rowBox}>
-                              <Checkbox
-                                name={`select-${scope.scopeName}`}
-                                disabled={
-                                  !canSelectScope(
-                                    scope,
-                                    canGrantSensitiveScopes,
-                                  ) || isUngrantable(scope.scopeName)
-                                }
-                                checked={isSelected(scope.scopeName)}
-                                onChange={() =>
-                                  setSelected((prev) => ({
-                                    ...prev,
-                                    [scope.scopeName]: !prev[scope.scopeName],
-                                  }))
-                                }
-                              />
+                              <Box display="flex" flexDirection="column">
+                                <Box
+                                  display="flex"
+                                  alignItems="center"
+                                  columnGap={1}
+                                >
+                                  {scope.organisationLogoUrl && (
+                                    <img
+                                      src={scope.organisationLogoUrl}
+                                      alt=""
+                                      width={16}
+                                      height={16}
+                                    />
+                                  )}
+                                  <Text variant="small" color="dark400">
+                                    {scope.domainDisplayName}
+                                  </Text>
+                                </Box>
+                                <Text variant="medium">
+                                  {scope.displayName ?? scope.scopeName}
+                                </Text>
+                              </Box>
                             </T.Data>
-                          )}
-                          <T.Data box={rowBox}>
-                            <Box display="flex" flexDirection="column">
+                            <T.Data box={rowBox}>
+                              <Text variant="small" color="dark400">
+                                {scope.description}
+                              </Text>
+                            </T.Data>
+                            <T.Data box={rowBox}>
                               <Box
                                 display="flex"
                                 alignItems="center"
-                                columnGap={1}
+                                justifyContent="spaceBetween"
+                                columnGap={2}
                               >
-                                {scope.organisationLogoUrl && (
-                                  <img
-                                    src={scope.organisationLogoUrl}
-                                    alt=""
-                                    width={16}
-                                    height={16}
-                                  />
-                                )}
-                                <Text variant="small" color="dark400">
-                                  {scope.domainDisplayName}
+                                <Text variant="medium">
+                                  {formatMessage(
+                                    scope.allowsWrite
+                                      ? m.accessTypeReadWrite
+                                      : m.accessTypeRead,
+                                  )}
                                 </Text>
-                              </Box>
-                              <Text variant="medium">
-                                {scope.displayName ?? scope.scopeName}
-                              </Text>
-                            </Box>
-                          </T.Data>
-                          <T.Data box={rowBox}>
-                            <Text variant="small" color="dark400">
-                              {scope.description}
-                            </Text>
-                          </T.Data>
-                          <T.Data box={rowBox}>
-                            <Box
-                              display="flex"
-                              alignItems="center"
-                              justifyContent="spaceBetween"
-                              columnGap={2}
-                            >
-                              <Text variant="medium">
-                                {formatMessage(
-                                  scope.allowsWrite
-                                    ? m.accessTypeReadWrite
-                                    : m.accessTypeRead,
+                                {scope.requiresConfirmation && (
+                                  <Tag variant="red" disabled>
+                                    {formatMessage(m.sensitiveScopeTag)}
+                                  </Tag>
                                 )}
-                              </Text>
-                              {scope.requiresConfirmation && (
-                                <Tag variant="red" disabled>
-                                  {formatMessage(m.sensitiveScopeTag)}
-                                </Tag>
-                              )}
-                            </Box>
-                          </T.Data>
-                        </T.Row>
-                      )
-                    })}
-                  </T.Body>
-                </T.Table>
-              </div>
-            </Box>
-
-            <Box display="flex" flexDirection="column" rowGap={1}>
-              <Text variant="h5">
-                {formatMessage(m.requestExplanationTitle)}
-              </Text>
-              <div className={styles.reviewReasonBox}>
-                <Text variant="default">{request.reason}</Text>
-              </div>
-            </Box>
-
-            <Box display="flex" flexDirection="column" rowGap={1} width="half">
-              <Text variant="h5">{formatMessage(m.validityPeriod)}</Text>
-              {readOnly ? (
-                <div className={styles.reviewReasonBox}>
-                  <Text variant="default">
-                    {validTo ? format(validTo, 'dd.MM.yyyy') : '-'}
-                  </Text>
+                              </Box>
+                            </T.Data>
+                          </T.Row>
+                        )
+                      })}
+                    </T.Body>
+                  </T.Table>
                 </div>
-              ) : (
-                <DatePicker
-                  name="review-valid-to"
-                  locale="is"
-                  minDate={new Date()}
-                  placeholderText={formatMessage(m.validityPeriod)}
-                  selected={validTo ?? undefined}
-                  handleChange={(date) => setValidTo(date)}
-                  size="sm"
-                  backgroundColor="blue"
-                  required
-                />
-              )}
-            </Box>
+              </Box>
+            )}
+
+            {(!isExtension || request.reason) && (
+              <Box display="flex" flexDirection="column" rowGap={1}>
+                <Text variant="h5">
+                  {formatMessage(
+                    isExtension
+                      ? m.requestReasonHeader
+                      : m.requestExplanationTitle,
+                  )}
+                </Text>
+                <div className={styles.reviewReasonBox}>
+                  <Text variant="default">{request.reason}</Text>
+                </div>
+              </Box>
+            )}
+
+            {!isExtension && (
+              <Box
+                display="flex"
+                flexDirection="column"
+                rowGap={1}
+                width="half"
+              >
+                <Text variant="h5">{formatMessage(m.validityPeriod)}</Text>
+                {readOnly ? (
+                  <div className={styles.reviewReasonBox}>
+                    <Text variant="default">
+                      {validTo ? format(validTo, 'dd.MM.yyyy') : '-'}
+                    </Text>
+                  </div>
+                ) : (
+                  <DatePicker
+                    name="review-valid-to"
+                    locale="is"
+                    minDate={new Date()}
+                    placeholderText={formatMessage(m.validityPeriod)}
+                    selected={validTo ?? undefined}
+                    handleChange={(date) => setValidTo(date)}
+                    size="sm"
+                    backgroundColor="blue"
+                    required
+                  />
+                )}
+              </Box>
+            )}
           </Box>
 
           {hasSensitiveScopeSelected && (
@@ -587,10 +680,22 @@ export const ReviewRequestModal = ({
                     variant="primary"
                     icon="checkmark"
                     loading={approveLoading}
-                    disabled={!hasSelection || !validTo || catalogLoading}
+                    disabled={
+                      !hasSelection ||
+                      request.scopes.some(
+                        (scope) =>
+                          isSelected(scope.scopeName) &&
+                          !validToFor(scope.scopeName),
+                      ) ||
+                      catalogLoading
+                    }
                     onClick={() => onApprove(request)}
                   >
-                    {formatMessage(m.requestConfirmReviewButton)}
+                    {formatMessage(
+                      isExtension
+                        ? m.extendDelegationButton
+                        : m.requestConfirmReviewButton,
+                    )}
                   </Button>
                 </Box>
               )}

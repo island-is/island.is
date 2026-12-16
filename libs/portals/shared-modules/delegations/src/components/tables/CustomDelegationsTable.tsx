@@ -29,9 +29,22 @@ import { useWindowSize } from 'react-use'
 import { theme } from '@island.is/island-ui/theme'
 import AnimateHeight from 'react-animate-height'
 import { m as coreMessages } from '@island.is/portals/core'
+import { getGroupExpiry, getScopeExpiry } from '../../lib/expiry'
+import { GroupExpiryTag } from '../extensions/ExpiryTag'
+import { ExtendDelegationModal } from '../extensions/ExtendDelegationModal'
+import { RequestExtensionModal } from '../extensions/RequestExtensionModal'
+import { Features, useFeatureFlag } from '@island.is/react/feature-flags'
 
 export type DelegationsByPerson =
   AuthDelegationsGroupedByIdentityOutgoingQuery['authDelegationsGroupedByIdentityOutgoing'][number]
+
+const formatGroupValidity = (
+  person: DelegationsByPerson,
+  formatMessage: ReturnType<typeof useLocale>['formatMessage'],
+) =>
+  person.latestValidTo
+    ? format(new Date(person.latestValidTo), 'dd.MM.yyyy')
+    : formatMessage(m.noValidToDate)
 
 export default function CustomDelegationsTable({
   title,
@@ -55,6 +68,17 @@ export default function CustomDelegationsTable({
 
   const [personToDelete, setPersonToDelete] =
     useState<DelegationsByPerson | null>(null)
+  const [personToRenew, setPersonToRenew] =
+    useState<DelegationsByPerson | null>(null)
+  const { value: delegationRequestsEnabled } = useFeatureFlag(
+    Features.isDelegationRequestsEnabled,
+    false,
+  )
+  // The grantor renews directly; the holder has to ask, which is a delegation request.
+  const onClickRenew =
+    direction === 'outgoing' || delegationRequestsEnabled
+      ? setPersonToRenew
+      : undefined
   const { setSelectedScopes, setIdentities, clearForm, skipNextClear } =
     useDelegationForm()
 
@@ -62,16 +86,19 @@ export default function CustomDelegationsTable({
     useDeleteDelegationsByPerson({ direction })
 
   const mapScopesToScopeSelection = (person: DelegationsByPerson) => {
-    return person.scopes.map((scope) => ({
-      name: scope.name,
-      displayName: scope.displayName,
-      description: scope.apiScope?.description,
-      domain: scope.domain as AuthDomain,
-      delegationId: scope.delegationId ?? undefined,
-      validTo: scope.validTo ? new Date(scope.validTo) : undefined,
-      validFrom: scope.validFrom ? new Date(scope.validFrom) : undefined,
-      allowsWrite: scope.apiScope?.allowsWrite ?? false,
-    }))
+    // Expired scopes are extended, not edited.
+    return person.scopes
+      .filter((scope) => getScopeExpiry(scope.validTo) !== 'expired')
+      .map((scope) => ({
+        name: scope.name,
+        displayName: scope.displayName,
+        description: scope.apiScope?.description,
+        domain: scope.domain as AuthDomain,
+        delegationId: scope.delegationId ?? undefined,
+        validTo: scope.validTo ? new Date(scope.validTo) : undefined,
+        validFrom: scope.validFrom ? new Date(scope.validFrom) : undefined,
+        allowsWrite: scope.apiScope?.allowsWrite ?? false,
+      }))
   }
   const onClickEdit = (person: DelegationsByPerson) => {
     const scopes = mapScopesToScopeSelection(person)
@@ -120,6 +147,7 @@ export default function CustomDelegationsTable({
             setExpandedRow={setExpandedRow}
             onClickDelete={onClickDelete}
             onClickEdit={onClickEdit}
+            onClickRenew={onClickRenew}
           />
         ) : (
           <DesktopCustomDelegationsTable
@@ -129,6 +157,7 @@ export default function CustomDelegationsTable({
             setExpandedRow={setExpandedRow}
             onClickDelete={onClickDelete}
             onClickEdit={onClickEdit}
+            onClickRenew={onClickRenew}
           />
         )}
       </Box>
@@ -152,6 +181,17 @@ export default function CustomDelegationsTable({
         }}
         direction={direction}
       />
+      {direction === 'outgoing' ? (
+        <ExtendDelegationModal
+          person={personToRenew}
+          onClose={() => setPersonToRenew(null)}
+        />
+      ) : (
+        <RequestExtensionModal
+          person={personToRenew}
+          onClose={() => setPersonToRenew(null)}
+        />
+      )}
     </>
   )
 }
@@ -163,6 +203,7 @@ const DesktopCustomDelegationsTable = ({
   setExpandedRow,
   onClickDelete,
   onClickEdit,
+  onClickRenew,
 }: {
   data: DelegationsByPerson[]
   direction: 'outgoing' | 'incoming'
@@ -170,6 +211,7 @@ const DesktopCustomDelegationsTable = ({
   setExpandedRow: (expandedRow: string | null | undefined) => void
   onClickDelete: (person: DelegationsByPerson) => void
   onClickEdit: (person: DelegationsByPerson) => void
+  onClickRenew?: (person: DelegationsByPerson) => void
 }) => {
   const { formatMessage } = useLocale()
 
@@ -202,6 +244,7 @@ const DesktopCustomDelegationsTable = ({
               name: person.name,
               type: person.type,
             }
+            const isExpired = getGroupExpiry(person.scopes) === 'expired'
 
             return (
               <ExpandableRow
@@ -228,14 +271,39 @@ const DesktopCustomDelegationsTable = ({
                     ),
                   },
                   {
-                    value: person.latestValidTo
-                      ? format(new Date(person.latestValidTo), 'dd.MM.yyyy')
-                      : formatMessage(m.noValidToDate),
+                    value: (
+                      <Box
+                        display="flex"
+                        flexDirection="column"
+                        alignItems="flexStart"
+                        rowGap={1}
+                      >
+                        <Text variant="medium">
+                          {formatGroupValidity(person, formatMessage)}
+                        </Text>
+                        <GroupExpiryTag scopes={person.scopes} />
+                      </Box>
+                    ),
                   },
                   {
                     value: (
                       <Box flexShrink={0} display="flex" columnGap={2}>
-                        {direction === 'outgoing' && (
+                        {isExpired && onClickRenew && (
+                          <Button
+                            variant="text"
+                            icon="reload"
+                            size="small"
+                            colorScheme="default"
+                            onClick={() => onClickRenew(person)}
+                          >
+                            {formatMessage(
+                              direction === 'outgoing'
+                                ? m.renewDelegation
+                                : m.requestRenewal,
+                            )}
+                          </Button>
+                        )}
+                        {direction === 'outgoing' && !isExpired && (
                           <Button
                             variant="text"
                             icon="pencil"
@@ -249,18 +317,20 @@ const DesktopCustomDelegationsTable = ({
                             {formatMessage(coreMessages.buttonEdit)}
                           </Button>
                         )}
-                        <Button
-                          variant="text"
-                          icon="trash"
-                          iconType="outline"
-                          size="small"
-                          colorScheme="destructive"
-                          onClick={() => {
-                            onClickDelete(person)
-                          }}
-                        >
-                          {formatMessage(coreMessages.buttonDestroy)}
-                        </Button>
+                        {!isExpired && (
+                          <Button
+                            variant="text"
+                            icon="trash"
+                            iconType="outline"
+                            size="small"
+                            colorScheme="destructive"
+                            onClick={() => {
+                              onClickDelete(person)
+                            }}
+                          >
+                            {formatMessage(coreMessages.buttonDestroy)}
+                          </Button>
+                        )}
                       </Box>
                     ),
                     align: 'right',
@@ -287,6 +357,7 @@ const MobileCustomDelegationsTable = ({
   setExpandedRow,
   onClickDelete,
   onClickEdit,
+  onClickRenew,
 }: {
   data: DelegationsByPerson[]
   direction: 'outgoing' | 'incoming'
@@ -294,12 +365,14 @@ const MobileCustomDelegationsTable = ({
   setExpandedRow: (expandedRow: string | null | undefined) => void
   onClickDelete: (person: DelegationsByPerson) => void
   onClickEdit: (person: DelegationsByPerson) => void
+  onClickRenew?: (person: DelegationsByPerson) => void
 }) => {
   const { formatMessage } = useLocale()
   return (
     <Box marginTop={1}>
       {data?.map((person) => {
         const isExpanded = expandedRow === `${person.nationalId}-${person.type}`
+        const isExpired = getGroupExpiry(person.scopes) === 'expired'
 
         return (
           <Box
@@ -372,32 +445,55 @@ const MobileCustomDelegationsTable = ({
                       {formatMessage(m.validityPeriod)}
                     </Text>
                   </Box>
-                  <Box width="half">
+                  <Box
+                    width="half"
+                    display="flex"
+                    flexDirection="column"
+                    alignItems="flexStart"
+                    rowGap={1}
+                  >
                     <Text variant="medium">
-                      {person.latestValidTo
-                        ? format(new Date(person.latestValidTo), 'dd.MM.yyyy')
-                        : formatMessage(m.noValidToDate)}
+                      {formatGroupValidity(person, formatMessage)}
                     </Text>
+                    <GroupExpiryTag scopes={person.scopes} />
                   </Box>
                 </Box>
               </Stack>
             </Box>
 
             <Box display="flex" marginBottom={1} columnGap={1}>
-              <Button
-                variant="ghost"
-                icon="trash"
-                iconType="outline"
-                size="small"
-                colorScheme="destructive"
-                fluid
-                onClick={() => {
-                  onClickDelete(person)
-                }}
-              >
-                {formatMessage(coreMessages.buttonDestroy)}
-              </Button>
-              {direction === 'outgoing' && (
+              {!isExpired && (
+                <Button
+                  variant="ghost"
+                  icon="trash"
+                  iconType="outline"
+                  size="small"
+                  colorScheme="destructive"
+                  fluid
+                  onClick={() => {
+                    onClickDelete(person)
+                  }}
+                >
+                  {formatMessage(coreMessages.buttonDestroy)}
+                </Button>
+              )}
+              {isExpired && onClickRenew && (
+                <Button
+                  variant="ghost"
+                  icon="reload"
+                  size="small"
+                  colorScheme="default"
+                  fluid
+                  onClick={() => onClickRenew(person)}
+                >
+                  {formatMessage(
+                    direction === 'outgoing'
+                      ? m.renewDelegation
+                      : m.requestRenewal,
+                  )}
+                </Button>
+              )}
+              {direction === 'outgoing' && !isExpired && (
                 <Button
                   variant="ghost"
                   icon="pencil"
