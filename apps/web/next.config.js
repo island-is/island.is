@@ -34,6 +34,14 @@ const nextConfig = {
         destination: '/api/domar/rss',
       },
       {
+        source: '/rss/akvardanir',
+        destination: '/api/akvardanir/rss',
+      },
+      {
+        source: '/rss/akvardanir.xml',
+        destination: '/api/akvardanir/rss',
+      },
+      {
         source: '/rss/dagskra-domstola',
         destination: '/api/dagskra-domstola/rss',
       },
