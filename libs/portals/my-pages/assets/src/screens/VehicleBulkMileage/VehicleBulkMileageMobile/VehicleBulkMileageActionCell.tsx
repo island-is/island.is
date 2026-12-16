@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import '@tanstack/react-table'
 import type { RowData } from '@tanstack/react-table'
 import {
@@ -8,6 +8,7 @@ import {
   Stack,
   Text,
 } from '@island.is/island-ui/core'
+import { helperStyles } from '@island.is/island-ui/theme'
 import { useLocale } from '@island.is/localization'
 import { m, useIsMobile } from '@island.is/portals/my-pages/core'
 import { InputController } from '@island.is/shared/form-fields'
@@ -52,151 +53,184 @@ export const VehicleBulkMileageActionCell = ({
   const isLoading = postStatus === 'posting' || postStatus === 'waiting'
   const isError = postStatus === 'error'
   const isSuccess = postStatus === 'success'
+  const cellRef = useRef<HTMLElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const successRef = useRef<HTMLElement>(null)
-  const inputLabel = `${formatMessage(vehicleMessage.odometerBulkColumn)} – ${
-    row.original.vehicleId
-  }`
+  const [announcement, setAnnouncement] = useState('')
+  const vehicleId = row.original.vehicleId
+  const inputLabel = `${formatMessage(
+    vehicleMessage.odometerBulkColumn,
+  )} – ${vehicleId}`
+  const errorMessage = postError ?? formatMessage(m.errorTitle)
+
+  const ownsFocus = () => {
+    const active = document.activeElement
+    return (
+      !active || active === document.body || !!cellRef.current?.contains(active)
+    )
+  }
 
   useEffect(() => {
-    if (isError) inputRef.current?.focus()
+    if (!isError) return
+    if (ownsFocus()) inputRef.current?.focus()
+    else setAnnouncement(`${vehicleId} – ${errorMessage}`)
   }, [isError])
 
   useEffect(() => {
-    if (isSuccess) successRef.current?.focus()
+    if (!isSuccess) return
+    if (ownsFocus()) successRef.current?.focus()
+    else
+      setAnnouncement(
+        `${vehicleId} – ${formatMessage(vehicleMessage.mileagePostSuccess)}`,
+      )
   }, [isSuccess])
 
-  if (isSuccess) {
-    return (
-      <Box ref={successRef} tabIndex={-1}>
-        <AlertMessage
-          type="success"
-          message={formatMessage(vehicleMessage.mileagePostSuccess)}
-        />
-      </Box>
-    )
-  }
+  useEffect(() => {
+    if (!isError && !isSuccess) setAnnouncement('')
+  }, [isError, isSuccess])
 
-  const inputRules = {
-    required: {
-      value: true,
-      message: formatMessage(vehicleMessage.mileageInputMinLength),
-    },
-    min: {
-      value: 1,
-      message: formatMessage(vehicleMessage.mileageInputPositive),
-    },
-  }
-
-  if (isMobile) {
-    const mobileId = `mobile-${row.original.vehicleId}`
-    return (
-      <Stack space={1}>
-        <Text variant="default" fontWeight="semiBold">
-          {formatMessage(vehicleMessage.odometerBulkColumn)}
-        </Text>
-        <Box
-          display="flex"
-          alignItems="flexStart"
-          justifyContent="spaceBetween"
-          columnGap={2}
-        >
-          <Box
-            flexGrow={1}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                onSaveButtonClick()
-              }
-            }}
-          >
-            <InputController
-              control={control}
-              id={mobileId}
-              name={row.original.vehicleId}
-              ariaLabel={inputLabel}
-              ref={inputRef}
-              inputMode="numeric"
-              backgroundColor={inputBackground}
-              placeholder={unit}
-              type="number"
-              suffix={' ' + unit}
-              thousandSeparator
-              decimalScale={0}
-              size="sm"
-              maxLength={12}
-              defaultValue={''}
-              onChange={onInputChange}
-              error={postError ?? undefined}
-              rules={inputRules}
-            />
-          </Box>
-          <Box flexGrow={0}>
-            <Button
-              fluid
-              size="small"
-              type="button"
-              loading={isLoading}
-              variant="primary"
-              disabled={isError}
-              icon={isError ? 'closeCircle' : 'pencil'}
-              onClick={onSaveButtonClick}
-              aria-label={`${
-                isError ? formatMessage(m.errorTitle) : formatMessage(m.save)
-              } – ${row.original.vehicleId}`}
-            >
-              {isError ? formatMessage(m.errorTitle) : formatMessage(m.save)}
-            </Button>
-          </Box>
+  const renderContent = () => {
+    if (isSuccess) {
+      return (
+        <Box ref={successRef} tabIndex={-1}>
+          <AlertMessage
+            type="success"
+            message={formatMessage(vehicleMessage.mileagePostSuccess)}
+          />
         </Box>
-      </Stack>
+      )
+    }
+
+    const inputRules = {
+      required: {
+        value: true,
+        message: formatMessage(vehicleMessage.mileageInputMinLength),
+      },
+      min: {
+        value: 1,
+        message: formatMessage(vehicleMessage.mileageInputPositive),
+      },
+    }
+
+    if (isMobile) {
+      const mobileId = `mobile-${row.original.vehicleId}`
+      return (
+        <Stack space={1}>
+          <Text variant="default" fontWeight="semiBold">
+            {formatMessage(vehicleMessage.odometerBulkColumn)}
+          </Text>
+          <Box
+            display="flex"
+            alignItems="flexStart"
+            justifyContent="spaceBetween"
+            columnGap={2}
+          >
+            <Box
+              flexGrow={1}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  onSaveButtonClick()
+                }
+              }}
+            >
+              <InputController
+                control={control}
+                id={mobileId}
+                name={row.original.vehicleId}
+                ariaLabel={inputLabel}
+                ref={inputRef}
+                inputMode="numeric"
+                backgroundColor={inputBackground}
+                placeholder={unit}
+                type="number"
+                suffix={' ' + unit}
+                thousandSeparator
+                decimalScale={0}
+                size="sm"
+                maxLength={12}
+                defaultValue={''}
+                onChange={onInputChange}
+                error={postError ?? undefined}
+                rules={inputRules}
+              />
+            </Box>
+            <Box flexGrow={0}>
+              <Button
+                fluid
+                size="small"
+                type="button"
+                loading={isLoading}
+                variant="primary"
+                disabled={isError}
+                icon={isError ? 'closeCircle' : 'pencil'}
+                onClick={onSaveButtonClick}
+                aria-label={`${
+                  isError ? formatMessage(m.errorTitle) : formatMessage(m.save)
+                } – ${row.original.vehicleId}`}
+              >
+                {isError ? formatMessage(m.errorTitle) : formatMessage(m.save)}
+              </Button>
+            </Box>
+          </Box>
+        </Stack>
+      )
+    }
+
+    const desktopId = row.original.vehicleId
+    return (
+      <Box
+        display="flex"
+        alignItems="center"
+        justifyContent="spaceBetween"
+        columnGap={2}
+      >
+        <Box
+          className={styles.mwInput}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              onSaveButtonClick()
+            }
+          }}
+        >
+          <InputController
+            control={control}
+            id={desktopId}
+            name={desktopId}
+            ariaLabel={inputLabel}
+            ref={inputRef}
+            inputMode="numeric"
+            backgroundColor={inputBackground}
+            placeholder={unit}
+            type="number"
+            suffix={' ' + unit}
+            thousandSeparator
+            decimalScale={0}
+            size="xs"
+            maxLength={12}
+            defaultValue={''}
+            onChange={onInputChange}
+            error={postError ?? undefined}
+            rules={inputRules}
+          />
+        </Box>
+        <VehicleBulkMileageSaveButton
+          submissionStatus={isError ? 'error' : isLoading ? 'loading' : 'idle'}
+          onClick={onSaveButtonClick}
+          disabled={isError}
+          ariaLabelSuffix={desktopId}
+        />
+      </Box>
     )
   }
 
-  const desktopId = row.original.vehicleId
   return (
-    <Box
-      display="flex"
-      alignItems="center"
-      justifyContent="spaceBetween"
-      columnGap={2}
-    >
-      <Box
-        className={styles.mwInput}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault()
-            onSaveButtonClick()
-          }
-        }}
-      >
-        <InputController
-          control={control}
-          id={desktopId}
-          name={desktopId}
-          ariaLabel={inputLabel}
-          ref={inputRef}
-          inputMode="numeric"
-          backgroundColor={inputBackground}
-          placeholder={unit}
-          type="number"
-          suffix={' ' + unit}
-          thousandSeparator
-          decimalScale={0}
-          size="xs"
-          maxLength={12}
-          defaultValue={''}
-          onChange={onInputChange}
-          error={postError ?? undefined}
-          rules={inputRules}
-        />
+    <Box ref={cellRef}>
+      <Box aria-live="polite" className={helperStyles.srOnly}>
+        {announcement}
       </Box>
-      <VehicleBulkMileageSaveButton
-        submissionStatus={isError ? 'error' : isLoading ? 'loading' : 'idle'}
-        onClick={onSaveButtonClick}
-        disabled={isError}
-        ariaLabelSuffix={desktopId}
-      />
+      {renderContent()}
     </Box>
   )
 }
