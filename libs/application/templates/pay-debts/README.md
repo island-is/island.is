@@ -5,22 +5,17 @@
 Application for paying debts owed to the Icelandic state ("Greiðum
 ríkinu", `ApplicationTypes.PAY_DEBTS`, slug `greida-skuld`). The
 applicant picks one or more outstanding debts fetched from Fjársýsla
-ríkisins (FJS) and pays them through services-payments.
-
-A debt can currently only be paid in full — there is no per-row partial
-amount.
+ríkisins (FJS) and pays them through services-payments, in full or in
+part.
 
 - [Template-api-module](https://github.com/island-is/island.is/blob/main/libs/application/template-api-modules/src/lib/modules/templates/pay-debts/pay-debts.service.ts)
 - [Finance v3 client (X-Road)](https://github.com/island-is/island.is/tree/main/libs/clients/finance-v3)
 
 ## Decisions
 
-- **Debts are paid in full.** FJS does not yet accept a partial payment.
-  Its code is kept: the commented-out `inputColumn` in `debtsSection.ts`
-  (a per-row amount saved as `debtsToPay`), the footer total beside it,
-  and `getAmountToPay` in `getSelectedDebts.ts`, which clamps a typed
-  amount. Re-enable them to bring partial payment back. Clearing a row's
-  amount then unchecks the row; this is intended.
+- **A debt may be paid in part.** Each row takes an amount, saved as
+  `debtsToPay`; `getAmountToPay` keeps it between 1 kr. and the debt.
+  Clearing a row's amount unchecks the row; this is intended.
 - **Up to 100 debts** (agreed by all involved). Someone with more debts
   will not use this flow to pay them off. FJS returns them all in one
   response, so `nextKey` paging is not used. When FJS sets `moreDebts`,
@@ -83,9 +78,9 @@ The only state the applicant actively fills in. Data fetching from:
   outstanding debts via X-Road. See [Setup § X-Road](#x-road) below.
 
 The applicant sees a table of debts (`DebtsLoader` +
-`buildInteractiveTableField`) and ticks the ones they want to pay. There
-is no per-row amount input — a ticked row always pays the full debt — so
-submit is blocked until at least one row is ticked. `Draft` runs on
+`buildInteractiveTableField`), ticks the ones they want to pay and may
+lower the amount on each. Submit is blocked until at least one row is
+ticked. `Draft` runs on
 `EphemeralStateLifeCycle`, so merely opening the form doesn't leave a
 30-day draft on Mínar síður.
 

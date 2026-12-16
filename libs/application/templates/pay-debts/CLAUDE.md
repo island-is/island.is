@@ -4,7 +4,7 @@ Pays debts owed to the state, fetched from Fjársýsla ríkisins (FJS). The nx p
 
 ## The selection is paired with payIDs
 
-`selectedDebts` is a per-row `boolean[]`. The table also saves each row's `payID` to `selectedDebtIds`, in the same order, and both are saved together on Continue. A refetch replaces the debt list in the database at once, so a row number from the answers may point at a different debt by the time it is read.
+`selectedDebts` is a per-row `boolean[]`, and `debtsToPay` holds each row's typed amount. The table also saves each row's `payID` to `selectedDebtIds`, in the same order, and all three are saved together on Continue. A refetch replaces the debt list in the database at once, so a row number from the answers may point at a different debt by the time it is read.
 
 Read the selection only through `getSelectedDebts`. It matches each tick to its `payID` and drops ids the current list no longer holds.
 
