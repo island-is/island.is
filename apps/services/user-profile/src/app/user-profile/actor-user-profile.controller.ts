@@ -140,7 +140,7 @@ export class ActorUserProfileController {
   @Get('/actor-profiles')
   @Documentation({
     description:
-      'Get details for all actor profiles for the current user, including the sender categories blocked for each of them.',
+      'Get details for all actor profiles for the current user, including the senders and sender categories blocked for each of them.',
     response: {
       status: 200,
       type: PaginatedActorProfileWithNotificationSettingsDto,
@@ -150,12 +150,16 @@ export class ActorUserProfileController {
     @CurrentUser() user: User,
   ): Promise<PaginatedActorProfileWithNotificationSettingsDto> {
     const findActorProfiles = async () => {
-      const [actorProfiles, blockedCategories] = await Promise.all([
-        this.userProfileService.getActorProfiles(user.nationalId),
-        this.notificationSettingsService.findAllActorBlockedCategories(
-          user.nationalId,
-        ),
-      ])
+      const [actorProfiles, blockedCategories, blockedSenders] =
+        await Promise.all([
+          this.userProfileService.getActorProfiles(user.nationalId),
+          this.notificationSettingsService.findAllActorBlockedCategories(
+            user.nationalId,
+          ),
+          this.notificationSettingsService.findAllActorBlockedSenders(
+            user.nationalId,
+          ),
+        ])
 
       return {
         ...actorProfiles,
@@ -163,6 +167,7 @@ export class ActorUserProfileController {
           ...actorProfile,
           blockedCategories:
             blockedCategories.get(actorProfile.fromNationalId) ?? [],
+          blockedSenders: blockedSenders.get(actorProfile.fromNationalId) ?? [],
         })),
       }
     }
@@ -326,7 +331,7 @@ export class ActorUserProfileController {
   @Get('/actor-profiles/.from-national-id/notification-settings')
   @Documentation({
     description:
-      'Get notification settings for the delegation from the given user, including the sender categories blocked for it.',
+      'Get notification settings for the delegation from the given user, including the senders and sender categories blocked for it.',
     request: {
       header: {
         'X-Param-From-National-Id': {
@@ -338,8 +343,10 @@ export class ActorUserProfileController {
     response: { status: 200, type: ActorNotificationSettingsDto },
   })
   @Audit<ActorNotificationSettingsDto>({
-    resources: (settings) =>
-      settings.blockedCategories.map((blockedCategory) => blockedCategory.key),
+    resources: (settings) => [
+      ...settings.blockedCategories.map(({ key }) => key),
+      ...settings.blockedSenders.map(({ senderId }) => senderId),
+    ],
   })
   findActorNotificationSettings(
     @CurrentActor() actor: User,
@@ -355,7 +362,7 @@ export class ActorUserProfileController {
   @ActorScopes(UserProfileScope.write)
   @Documentation({
     description:
-      'Blocks or unblocks notifications in the given sender categories for the delegation from the given user.',
+      'Blocks or unblocks notifications from the given senders and sender categories for the delegation from the given user.',
     request: {
       header: {
         'X-Param-From-National-Id': {
@@ -372,9 +379,13 @@ export class ActorUserProfileController {
     @Body() input: UpdateNotificationSettingsDto,
   ): Promise<void> {
     const keysWhere = (blocked: boolean) =>
-      input.categories
+      (input.categories ?? [])
         .filter((category) => category.blocked === blocked)
         .map(({ senderId, category }) => toCategoryKey(senderId, category))
+    const sendersWhere = (blocked: boolean) =>
+      (input.senders ?? [])
+        .filter((sender) => sender.blocked === blocked)
+        .map(({ senderId }) => senderId)
 
     return this.auditService.auditPromise(
       {
@@ -386,12 +397,14 @@ export class ActorUserProfileController {
           fromNationalId,
           blocked: keysWhere(true),
           unblocked: keysWhere(false),
+          blockedSenders: sendersWhere(true),
+          unblockedSenders: sendersWhere(false),
         },
       },
-      this.notificationSettingsService.updateActorCategories(
+      this.notificationSettingsService.updateActorSettings(
         actor.nationalId,
         fromNationalId,
-        input.categories,
+        input,
       ),
     )
   }

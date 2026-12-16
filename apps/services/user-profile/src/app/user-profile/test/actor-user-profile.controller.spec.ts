@@ -873,6 +873,7 @@ describe('GET v2/actor/actor-profiles', () => {
       emailsId: email1.id,
       onlyActionablePriorityNotifications: false,
       blockedCategories: [],
+      blockedSenders: [],
     })
     // Should default to true because we don't have a record for this delegation
     expect(res.body.data[1]).toStrictEqual({
@@ -882,6 +883,7 @@ describe('GET v2/actor/actor-profiles', () => {
       emailVerified: false,
       onlyActionablePriorityNotifications: false,
       blockedCategories: [],
+      blockedSenders: [],
     })
 
     expect(
@@ -1009,6 +1011,7 @@ describe('GET v2/actor/actor-profiles', () => {
       emailVerified: email1.emailStatus === DataStatus.VERIFIED,
       onlyActionablePriorityNotifications: false,
       blockedCategories: [],
+      blockedSenders: [],
     })
     expect(res.body.data[1]).toStrictEqual({
       fromNationalId: testNationalId2,
@@ -1018,6 +1021,7 @@ describe('GET v2/actor/actor-profiles', () => {
       emailVerified: email2.emailStatus === DataStatus.VERIFIED,
       onlyActionablePriorityNotifications: false,
       blockedCategories: [],
+      blockedSenders: [],
     })
   })
 
@@ -1103,7 +1107,7 @@ describe('GET v2/actor/actor-profiles', () => {
     })
   })
 
-  it('should return the blocked categories of each actor profile', async () => {
+  it('should return the blocked senders and categories of each actor profile', async () => {
     const fromNationalId1 = createNationalId('person')
     const fromNationalId2 = createNationalId('company')
     const senderId = createNationalId('company')
@@ -1136,6 +1140,10 @@ describe('GET v2/actor/actor-profiles', () => {
       actorProfileId: actorProfile.id,
       senderId,
     })
+    await fixtureFactory.createActorBlockedNotificationSender({
+      actorProfileId: actorProfile.id,
+      senderId,
+    })
 
     const res = await server.get('/v2/actor/actor-profiles')
 
@@ -1148,7 +1156,9 @@ describe('GET v2/actor/actor-profiles', () => {
         categoryLabel: { is: 'Almennt', en: 'General' },
       },
     ])
+    expect(res.body.data[0].blockedSenders).toEqual([{ senderId }])
     expect(res.body.data[1].blockedCategories).toEqual([])
+    expect(res.body.data[1].blockedSenders).toEqual([])
   })
 })
 
@@ -2198,6 +2208,7 @@ describe('GET/POST v2/actor/actor-profiles/.from-national-id/notification-settin
           categoryLabel,
         },
       ],
+      blockedSenders: [],
     })
 
     // The delegate's own settings are separate
@@ -2218,6 +2229,41 @@ describe('GET/POST v2/actor/actor-profiles/.from-national-id/notification-settin
       .set('X-Param-From-National-Id', fromNationalId)
 
     expect(afterRes.body.blockedCategories).toEqual([])
+  })
+
+  it("should block and unblock a sender without touching the actor profile's categories", async () => {
+    mockDelegations([fromNationalId])
+    const category = { senderId, category: 'almennt' }
+
+    await server
+      .post(path)
+      .set('X-Param-From-National-Id', fromNationalId)
+      .send({
+        categories: [{ ...category, blocked: true, categoryLabel }],
+        senders: [{ senderId, blocked: true }],
+      })
+      .expect(204)
+
+    const blockedRes = await server
+      .get(path)
+      .set('X-Param-From-National-Id', fromNationalId)
+
+    expect(blockedRes.body.blockedSenders).toEqual([{ senderId }])
+    expect(blockedRes.body.blockedCategories).toHaveLength(1)
+
+    await server
+      .post(path)
+      .set('X-Param-From-National-Id', fromNationalId)
+      .send({ senders: [{ senderId, blocked: false }] })
+      .expect(204)
+
+    const unblockedRes = await server
+      .get(path)
+      .set('X-Param-From-National-Id', fromNationalId)
+
+    expect(unblockedRes.body.blockedSenders).toEqual([])
+    // Unblocking the sender restores the earlier category choices
+    expect(unblockedRes.body.blockedCategories).toHaveLength(1)
   })
 
   it('should return 400 when the delegation does not exist', async () => {
