@@ -3,6 +3,7 @@ import React from 'react'
 import {
   Box,
   Button,
+  ButtonSizes,
   GridColumn,
   GridContainer,
   GridRow,
@@ -10,13 +11,21 @@ import {
   Text,
 } from '@island.is/island-ui/core'
 import { BorderAbove } from '@island.is/web/components'
-import { MultipleStatistics as MultipleStatisticsSchema } from '@island.is/web/graphql/schema'
+import {
+  MultipleStatistics as MultipleStatisticsSchema,
+  MultipleStatisticsVariant,
+} from '@island.is/web/graphql/schema'
 
 interface SliceProps {
   slice: MultipleStatisticsSchema
 }
 
-const SeeMoreLink = ({ link }: { link: MultipleStatisticsSchema['link'] }) =>
+interface SeeMoreLinkProps {
+  link: MultipleStatisticsSchema['link']
+  size?: ButtonSizes
+}
+
+const SeeMoreLink = ({ link, size }: SeeMoreLinkProps) =>
   link ? (
     <Link href={link.url}>
       <Button
@@ -24,7 +33,7 @@ const SeeMoreLink = ({ link }: { link: MultipleStatisticsSchema['link'] }) =>
         iconType="filled"
         type="button"
         variant="text"
-        size="small"
+        size={size}
       >
         {link.text}
       </Button>
@@ -53,7 +62,7 @@ const BoxView = ({ slice }: SliceProps) => (
           {slice.title}
         </Text>
       )}
-      <SeeMoreLink link={slice.link} />
+      <SeeMoreLink link={slice.link} size="small" />
     </Box>
     {slice.statistics.map((statistics, index) => (
       <Box key={`statistics-${index}`}>
@@ -93,7 +102,9 @@ const BoxView = ({ slice }: SliceProps) => (
 export const MultipleStatistics: React.FC<
   React.PropsWithChildren<SliceProps>
 > = ({ slice }) => {
-  if (slice.displayVariant === 'Box') return <BoxView slice={slice} />
+  if (slice.displayVariant === MultipleStatisticsVariant.Box) {
+    return <BoxView slice={slice} />
+  }
 
   return (
     <section
@@ -138,16 +149,7 @@ export const MultipleStatistics: React.FC<
         ))}
         {slice.link && (
           <Box display="flex" justifyContent="flexEnd">
-            <Link href={slice.link.url}>
-              <Button
-                icon="arrowForward"
-                iconType="filled"
-                type="button"
-                variant="text"
-              >
-                {slice.link.text}
-              </Button>
-            </Link>
+            <SeeMoreLink link={slice.link} />
           </Box>
         )}
       </Box>

@@ -1,9 +1,18 @@
-import { Field, ID, ObjectType } from '@nestjs/graphql'
+import { Field, ID, ObjectType, registerEnumType } from '@nestjs/graphql'
 import { CacheField } from '@island.is/nest/graphql'
 import { SystemMetadata } from '@island.is/shared/types'
 import { IMultipleStatistics } from '../generated/contentfulTypes'
 import { Statistics, mapStatistics } from './statistics.model'
 import { Link, mapLink } from './link.model'
+
+enum Variant {
+  Default = 'Default',
+  Box = 'Box',
+}
+
+registerEnumType(Variant, {
+  name: 'MultipleStatisticsVariant',
+})
 
 @ObjectType()
 export class MultipleStatistics {
@@ -22,8 +31,9 @@ export class MultipleStatistics {
   @Field(() => Boolean, { nullable: true })
   hasBorderAbove?: boolean
 
-  @Field(() => String, { nullable: true })
-  displayVariant?: string
+  // Nullable: slices indexed before this field existed don't have it
+  @Field(() => Variant, { nullable: true })
+  displayVariant?: Variant
 }
 
 export const mapMultipleStatistics = ({
@@ -36,5 +46,5 @@ export const mapMultipleStatistics = ({
   statistics: (fields.statistics ?? []).map(mapStatistics),
   link: fields.link ? mapLink(fields.link) : null,
   hasBorderAbove: fields.hasBorderAbove ?? true,
-  displayVariant: fields.variant ?? 'Default',
+  displayVariant: fields.variant === 'Box' ? Variant.Box : Variant.Default,
 })
