@@ -93,7 +93,6 @@ import { NO, YES, validateAnswers } from '@island.is/application/core'
 import { dataSchema } from './dataSchema'
 import {
   ApplicationTypeSubSection,
-  FollowUpSubSection,
   FosterCareOrAdoptionSubSection,
   MockDataSubSection,
   NoChildrenFoundSubSection,
@@ -1637,15 +1636,6 @@ describe('prerequisites screens hidden for a follow-up application', () => {
     },
   )
 
-  it('should show the follow-up screen only for a follow-up', () => {
-    expect(
-      FollowUpSubSection.condition?.(
-        { applicationAction: ApplicationAction.CHANGE },
-        externalData,
-      ),
-    ).toBe(true)
-    expect(FollowUpSubSection.condition?.({}, externalData)).toBe(false)
-  })
 })
 
 describe('multiple births questions on the select-child screen', () => {

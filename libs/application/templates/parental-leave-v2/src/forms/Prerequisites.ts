@@ -825,48 +825,6 @@ export const ApplicationTypeSubSection = buildSubSection({
   ],
 })
 
-/**
- * Prerequisites for a follow-up application — a change or a residence grant.
- *
- * Everything the select-child and application-type screens would ask is already
- * known to VMST for the leave this one continues, and is prefilled from it on
- * exit from prerequisites (`prefillFromVMST`). So all that is left is a submit,
- * which routes to the form for whichever action this application was created
- * for.
- */
-export const FollowUpSubSection = buildSubSection({
-  id: 'followUp',
-  title: parentalLeaveFormMessages.selectChild.screenTitle,
-  condition: (answers) => isFollowUpApplication(answers),
-  children: [
-    buildMultiField({
-      id: 'followUpScreen',
-      title: parentalLeaveFormMessages.selectChild.screenTitle,
-      description: parentalLeaveFormMessages.selectChild.followUpDescription,
-      children: [
-        buildSubmitField({
-          id: 'toFollowUpForm',
-          refetchApplicationAfterSubmit: true,
-          actions: [
-            {
-              event: DefaultEvents.SUBMIT,
-              dataTestId: 'continue-follow-up',
-              name: parentalLeaveFormMessages.selectChild.choose,
-              type: 'primary',
-            },
-          ],
-        }),
-      ],
-    }),
-    // Sibling of the multiField, not a child of it: the submit button does not
-    // render unless a screen follows. Same workaround as ApplicationTypeSubSection.
-    buildDescriptionField({
-      id: 'followUp.unused',
-      description: '',
-    }),
-  ],
-})
-
 const shouldRenderMockDataSubSection = !isRunningOnEnvironment('production')
 
 export const PrerequisitesForm: Form = buildForm({
@@ -889,7 +847,6 @@ export const PrerequisitesForm: Form = buildForm({
         NewChildBirthSubSection,
         NoPrimaryParentSubSection,
         ApplicationTypeSubSection,
-        FollowUpSubSection,
       ],
     }),
   ],

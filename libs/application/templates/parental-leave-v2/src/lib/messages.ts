@@ -1223,13 +1223,6 @@ export const parentalLeaveFormMessages = {
       defaultMessage: 'Fæðingardagur eða áætlaður fæðingardagur barns',
       description: 'Date of birth or expected date of birth of the child',
     },
-    followUpDescription: {
-      id: 'plv2.application:selectChild.followUpDescription',
-      defaultMessage:
-        'Upplýsingarnar úr fyrri umsókn þinni verða notaðar. Haltu áfram til að gera breytingar.',
-      description:
-        'Description shown in prerequisites of a follow-up application',
-    },
   }),
 
   notEligible: defineMessages({
