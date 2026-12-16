@@ -2,6 +2,7 @@ import { FormSystemField } from '@island.is/api/schema'
 import {
   Banknumber,
   Checkbox,
+  CheckboxListError,
   CurrencyField,
   CurrencySumField,
   DatePicker,
@@ -102,12 +103,19 @@ export const Field = ({
     </Box>
   )
 
-  if (populatedItems.some(({ value }) => value.displayMetadata != null)) {
+  if (
+    !field.fieldSettings?.isCheckboxGroup &&
+    populatedItems.some(({ value }) => value.displayMetadata != null)
+  ) {
     return (
       <Box marginTop={4}>
         {groupHeading}
         {field.fieldType !== FieldTypesEnum.MESSAGE && (
-          <FieldInformation item={field} informationOnly />
+          <FieldInformation
+            item={field}
+            informationOnly
+            showName={field.fieldType === FieldTypesEnum.CHECKBOX}
+          />
         )}
         {populatedItems
           .filter(({ index }) => !isMultisetItem || index === valueIndex)
@@ -143,6 +151,9 @@ export const Field = ({
               </Box>
             )
           })}
+        {field.fieldType === FieldTypesEnum.CHECKBOX && (
+          <CheckboxListError item={field} />
+        )}
       </Box>
     )
   }
@@ -152,6 +163,10 @@ export const Field = ({
       {groupHeading}
       <FieldInformation item={field} />
       {FieldComponent ? <FieldComponent {...fieldItems} /> : null}
+      {field.fieldType === FieldTypesEnum.CHECKBOX &&
+        !field.fieldSettings?.isCheckboxGroup && (
+          <CheckboxListError item={field} />
+        )}
     </Box>
   )
 }

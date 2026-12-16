@@ -20,10 +20,7 @@
       "associatedDomains": ["webcredentials:island.is", "applinks:island.is"],
       "entitlements": {
         "com.apple.security.application-groups": ["group.is.island.app"],
-        "keychain-access-groups": [
-          "$(AppIdentifierPrefix)is.island.app",
-          "$(AppIdentifierPrefix)is.island.app.dev"
-        ]
+        "keychain-access-groups": ["$(AppIdentifierPrefix)is.island.app"]
       },
       "infoPlist": {
         "CFBundleDevelopmentRegion": "en",

@@ -28,6 +28,7 @@ import { ControlContext } from '../../../../../context/ControlContext'
 import { NavbarSelectStatus } from '../../../../../lib/utils/interfaces'
 import { FieldTextInput } from './FieldTextInput'
 import { SettingsAccordion } from '../../SettingsAccordion'
+import { CheckboxModeSettings } from './FieldSettings/components/CheckboxSettings'
 
 export const BaseInput = () => {
   const {
@@ -42,6 +43,13 @@ export const BaseInput = () => {
   } = useContext(ControlContext)
   const { activeItem, form, isReadOnly } = control
   const currentItem = activeItem.data as FormSystemField
+  const isCheckboxList =
+    currentItem.fieldType === FieldTypesEnum.CHECKBOX &&
+    (currentItem.fieldSettings?.isCheckboxGroup ||
+      currentItem.fieldSettings?.shouldPopulate)
+  const isChildFamilyField =
+    currentItem.fieldType === FieldTypesEnum.FAMILY &&
+    currentItem.fieldSettings?.familyType === FamilyTypes.CHILD
   const defaultValue = fieldTypes?.find(
     (fieldType) => fieldType?.id === currentItem.fieldType,
   )
@@ -199,13 +207,29 @@ export const BaseInput = () => {
           withToggle={currentItem.fieldType !== FieldTypesEnum.MESSAGE}
         />
       )}
-      <FieldTextInput
-        key={`${currentItem.id}-tooltip`}
-        property="tooltip"
-        label={formatMessage(m.tooltip)}
-        englishLabel={formatMessage(m.tooltipEnglish)}
-        withToggle
-      />
+      {currentItem.fieldType === FieldTypesEnum.CHECKBOX &&
+        !currentItem.fieldSettings?.shouldPopulate && <CheckboxModeSettings />}
+      {!currentItem.fieldSettings?.isCheckboxGroup &&
+        !currentItem.fieldSettings?.shouldPopulate && (
+          <FieldTextInput
+            key={`${currentItem.id}-tooltip`}
+            property="tooltip"
+            label={formatMessage(m.tooltip)}
+            englishLabel={formatMessage(m.tooltipEnglish)}
+            withToggle
+          />
+        )}
+      {currentItem.fieldType === FieldTypesEnum.CHECKBOX &&
+        !currentItem.fieldSettings?.isCheckboxGroup &&
+        !currentItem.fieldSettings?.shouldPopulate && (
+          <FieldTextInput
+            key={`${currentItem.id}-subLabel`}
+            property="subLabel"
+            label={formatMessage(m.subLabel)}
+            englishLabel={formatMessage(m.subLabelEnglish)}
+            withToggle
+          />
+        )}
       {/* Required checkbox */}
       {screen?.isMulti &&
         currentItem.fieldType !== FieldTypesEnum.FILE &&
@@ -219,7 +243,11 @@ export const BaseInput = () => {
               <Checkbox
                 label={formatMessage(m.isPartOfMulti)}
                 checked={currentItem.isPartOfMultiset ?? false}
-                disabled={isReadOnly || populationBlocksMultiset}
+                disabled={
+                  isReadOnly ||
+                  populationBlocksMultiset ||
+                  Boolean(currentItem.fieldSettings?.isCheckboxGroup)
+                }
                 onChange={() =>
                   controlDispatch({
                     type: 'CHANGE_IS_PART_OF_MULTI',
@@ -233,6 +261,11 @@ export const BaseInput = () => {
                 <Text variant="small" marginTop={1}>
                   Ekki er hægt að nota Populate fyrir reiti í fjölmengi. Slökktu
                   á Populate til að virkja þennan valkost.
+                </Text>
+              )}
+              {currentItem.fieldSettings?.isCheckboxGroup && (
+                <Text variant="small" marginTop={1}>
+                  Listi af hakboxum er ekki hluti af fjölmengi.
                 </Text>
               )}
             </Column>
@@ -264,17 +297,53 @@ export const BaseInput = () => {
           </Column>
         </Row>
       )}
-      {currentItem.fieldType !== FieldTypesEnum.ISK_SUMBOX && (
+      {currentItem.fieldType !== FieldTypesEnum.ISK_SUMBOX &&
+        !(
+          currentItem.fieldType === FieldTypesEnum.FAMILY &&
+          !currentItem.isRequired &&
+          (currentItem.fieldSettings?.familyType ===
+            FamilyTypes.APPLICANT_INFO ||
+            currentItem.fieldSettings?.familyType === FamilyTypes.SPOUSE)
+        ) && (
+          <Row>
+            <Column
+              span={isChildFamilyField || isCheckboxList ? '10/10' : '5/10'}
+            >
+              <Checkbox
+                label={
+                  isChildFamilyField
+                    ? 'Krafist (Merkir að a.m.k. eitt barn þarf að vera valið)'
+                    : isCheckboxList
+                    ? formatMessage(m.checkboxListRequired)
+                    : formatMessage(m.required)
+                }
+                checked={currentItem.isRequired ?? false}
+                disabled={isReadOnly}
+                onChange={() =>
+                  controlDispatch({
+                    type: 'CHANGE_IS_REQUIRED',
+                    payload: {
+                      update: updateActiveItem,
+                    },
+                  })
+                }
+              />
+            </Column>
+          </Row>
+        )}
+      {currentItem.fieldType === FieldTypesEnum.CHECKBOX && (
         <Row>
           <Column span="5/10">
             <Checkbox
-              label={formatMessage(m.required)}
-              checked={currentItem.isRequired ?? false}
+              checked={currentItem.fieldSettings?.isLarge ?? false}
+              label={formatMessage(m.largeCheckbox)}
               disabled={isReadOnly}
-              onChange={() =>
+              onChange={(event) =>
                 controlDispatch({
-                  type: 'CHANGE_IS_REQUIRED',
+                  type: 'SET_FIELD_SETTINGS',
                   payload: {
+                    property: 'isLarge',
+                    value: event.target.checked,
                     update: updateActiveItem,
                   },
                 })

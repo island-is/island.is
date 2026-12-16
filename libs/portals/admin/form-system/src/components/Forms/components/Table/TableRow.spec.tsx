@@ -21,6 +21,7 @@ const mockUpdateFormStatus = jest.fn<(options: unknown) => Promise<unknown>>()
 const mockGetForm = jest.fn<(options: unknown) => Promise<unknown>>()
 const mockGetForms = jest.fn<(options: unknown) => Promise<unknown>>()
 const mockGetAdmin = jest.fn<(options: unknown) => Promise<unknown>>()
+const mockNavigate = jest.fn()
 
 const deferred = () => {
   let resolve!: (value: unknown) => void
@@ -74,7 +75,7 @@ jest.mock('react-intl', () => ({
   }),
 }))
 jest.mock('react-router-dom', () => ({
-  useNavigate: () => jest.fn(),
+  useNavigate: () => mockNavigate,
   useLocation: () => ({ search: '' }),
 }))
 jest.mock('../../../StatusTag/StatusTag', () => ({
@@ -101,7 +102,9 @@ jest.mock('@island.is/island-ui/core', () => {
   }) => <div onClick={onClick}>{children}</div>
   return {
     Box: Container,
-    Button: () => null,
+    Button: ({ title, onClick }: { title?: string; onClick?: () => void }) => (
+      <button onClick={onClick}>{title}</button>
+    ),
     GridColumn: Container,
     DialogPrompt: ({
       description,
@@ -284,6 +287,62 @@ describe('publishing a form', () => {
     )
     return { formsUpdated, getContext: () => latestContext }
   }
+
+  it.each([FormStatus.IN_DEVELOPMENT, FormStatus.PUBLISHED_BEING_CHANGED])(
+    'waits for the pencil update before opening a %s form',
+    async (status) => {
+      const form = createForm({ status })
+      const update = deferred()
+      mockUpdateFormStatus.mockReturnValueOnce(update.promise)
+      renderChangedForm(form)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Breyta' }))
+
+      expect(mockUpdateFormStatus).toHaveBeenCalledWith({
+        variables: {
+          input: {
+            id: form.id,
+            updateFormStatusDto: { newStatus: status },
+          },
+        },
+      })
+      expect(mockNavigate).not.toHaveBeenCalled()
+
+      await act(async () => update.resolve({}))
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        expect.stringContaining(form.id),
+        { state: { id: form.id } },
+      )
+    },
+  )
+
+  it('shows an error and stays in the list if opening for editing fails', async () => {
+    mockUpdateFormStatus.mockRejectedValueOnce(new Error('Save failed'))
+    renderChangedForm()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Breyta' }))
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'Ekki tókst að opna eyðublaðið til breytinga.',
+      ),
+    )
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it('opens the eye view without a modifying request', () => {
+    const form = createForm()
+    renderChangedForm(form)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skoða' }))
+
+    expect(mockUpdateFormStatus).not.toHaveBeenCalled()
+    expect(mockNavigate).toHaveBeenCalledWith(
+      expect.stringContaining(form.id),
+      { state: { id: form.id, readOnly: true } },
+    )
+  })
 
   it('warns after creating a revision and removes it from state when the original is unpublished', async () => {
     const original = createForm({
