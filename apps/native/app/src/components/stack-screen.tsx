@@ -10,8 +10,8 @@ import {
   Image,
   Platform,
   Text,
+  TextStyle,
   TouchableNativeFeedback,
-  View,
 } from 'react-native'
 import { navbarCloseItem, navbarOfflineItem } from './navbar/navbar-items'
 
@@ -29,15 +29,17 @@ export type StackScreenOptions = Omit<
 
 export type StackScreenProps = {
   closeable?: boolean
+  /** Replaces the close item's default `router.back()`. */
+  onClose?: () => void
   networkStatus?: NetworkStatus | NetworkStatus[]
   options?: StackScreenOptions
   name?: string
 }
 
-function mapAndroidHeaderItem(
+const mapAndroidHeaderItem = (
   item: NativeStackHeaderItem | undefined,
   index: number,
-) {
+) => {
   if (!item) {
     return null
   }
@@ -62,7 +64,8 @@ function mapAndroidHeaderItem(
             style={{
               fontFamily: item.labelStyle?.fontFamily,
               fontSize: item.labelStyle?.fontSize,
-              fontWeight: item.labelStyle?.fontWeight as any,
+              fontWeight: item.labelStyle
+                ?.fontWeight as TextStyle['fontWeight'],
               color: item.tintColor,
             }}
           >
@@ -74,21 +77,22 @@ function mapAndroidHeaderItem(
   }
 }
 
-function callbackOrValue<T>(
+const callbackOrValue = <T,>(
   callbackOrValue?: T | ((props: NativeStackHeaderItemProps) => T) | undefined,
   props?: NativeStackHeaderItemProps,
-): T | undefined {
+): T | undefined => {
   if (typeof callbackOrValue === 'function') {
-    return (callbackOrValue as Function)(props)
+    return (callbackOrValue as (props?: NativeStackHeaderItemProps) => T)(props)
   }
   return callbackOrValue
 }
 
-export function StackScreen({
+export const StackScreen = ({
   networkStatus,
   options,
   closeable,
-}: StackScreenProps) {
+  onClose,
+}: StackScreenProps) => {
   const headerLeftItems = useCallback(
     (props?: NativeStackHeaderItemProps) => {
       const currentLeftItems =
@@ -115,12 +119,14 @@ export function StackScreen({
           ? undefined
           : navbarOfflineItem(networkStatus),
         ...currentRightItems,
-        closeable && Platform.OS === 'ios' ? navbarCloseItem() : undefined,
+        closeable && Platform.OS === 'ios'
+          ? navbarCloseItem(onClose)
+          : undefined,
       ].filter(Boolean) as NativeStackHeaderItem[]
 
       return result
     },
-    [options?.headerRightItems, networkStatus, closeable],
+    [options?.headerRightItems, networkStatus, closeable, onClose],
   )
 
   // Android doesn't support dynamic header items, so we need to compute them here.
