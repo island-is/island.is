@@ -20,6 +20,7 @@ export const getApplicationFieldItems = (field: FieldDto): FieldDto[] => {
     return field.list.map((option, index) => ({
       ...field,
       name: option.label,
+      isRequired: false,
       fieldSettings: {
         ...field.fieldSettings,
         isCheckboxGroup: false,
@@ -48,6 +49,8 @@ export const getApplicationFieldItems = (field: FieldDto): FieldDto[] => {
     const label = metadata?.label
     return {
       ...field,
+      isRequired:
+        field.fieldType === FieldTypesEnum.CHECKBOX ? false : field.isRequired,
       name:
         label?.is?.trim() || label?.en?.trim()
           ? { is: label.is?.trim() ?? '', en: label.en?.trim() ?? '' }

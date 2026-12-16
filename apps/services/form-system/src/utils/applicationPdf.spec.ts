@@ -5,6 +5,7 @@ import {
 } from '@island.is/form-system/shared'
 import PDFDocument from 'pdfkit'
 import { logger } from '@island.is/logging'
+import { SectionInfo } from '../app/dataTypes/sectionInfo.model'
 import { ApplicationDto } from '../app/modules/applications/models/dto/application.dto'
 import { buildApplicationPdf } from './applicationPdf'
 import { FieldDto } from '../app/modules/fields/models/dto/field.dto'
@@ -25,7 +26,17 @@ describe('buildApplicationPdf layout', () => {
   })
 
   it('renders each configured checkbox as a standalone checkbox including missing answers', async () => {
-    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    const originalText = PDFDocument.prototype.text
+    const bottoms = new Map<unknown, number>()
+    const text = jest
+      .spyOn(PDFDocument.prototype, 'text')
+      .mockImplementation(function (this: PDFKit.PDFDocument, ...args) {
+        const result = originalText.apply(this, args)
+        bottoms.set(args[0], this.y)
+        return result
+      })
+    const boxes = jest.spyOn(PDFDocument.prototype, 'roundedRect')
+    const font = jest.spyOn(PDFDocument.prototype, 'font')
     await buildApplicationPdf(
       applicationWithFields([
         Object.assign(new FieldDto(), {
@@ -35,6 +46,7 @@ describe('buildApplicationPdf layout', () => {
             en: 'Choose notifications.',
           },
           fieldType: FieldTypesEnum.CHECKBOX,
+          isRequired: true,
           fieldSettings: { isCheckboxGroup: true },
           list: [
             {
@@ -78,10 +90,27 @@ describe('buildApplicationPdf layout', () => {
     expect(
       content.filter((value) => value === 'Choose notifications.'),
     ).toHaveLength(1)
-    expect(content.indexOf('Choose notifications.')).toBeLessThan(
-      content.indexOf('Email\nDescription'),
+    expect(content.filter((value) => value === 'Notifications')).toHaveLength(1)
+    const titleIndex = content.indexOf('Notifications')
+    expect(text.mock.calls[titleIndex][2]).toBeCloseTo(
+      Number(bottoms.get('Choose notifications.')) + 8,
     )
-    expect(content).not.toContain('Notifications')
+    const titleBottom = Number(bottoms.get('Notifications'))
+    const firstOption = boxes.mock.calls.find(
+      ([, y]) => Number(y) >= titleBottom,
+    )
+    expect(firstOption?.[1]).toBeCloseTo(titleBottom + 6)
+    expect(text.mock.calls[titleIndex][1]).toBe(
+      text.mock.calls[content.indexOf('Choose notifications.')][1],
+    )
+    expect(content.indexOf('Choose notifications.')).toBeLessThan(titleIndex)
+    expect(titleIndex).toBeLessThan(content.indexOf('Email\nDescription'))
+    const titleOrder = text.mock.invocationCallOrder[titleIndex]
+    expect(
+      font.mock.calls
+        .filter((_, index) => font.mock.invocationCallOrder[index] < titleOrder)
+        .pop()?.[0],
+    ).toBe('Helvetica-Bold')
     expect(content).not.toContain('Email: checked\nSMS: Not checked')
     expect(content.join('\n')).not.toContain('email-tag')
   })
@@ -133,7 +162,10 @@ describe('buildApplicationPdf layout', () => {
       expect(content.filter((value) => value === informationText)).toHaveLength(
         1,
       )
-      expect(content.indexOf(informationText)).toBeLessThan(
+      expect(content).toContain('Generic checkboxes')
+      const titleIndex = content.indexOf('Generic checkboxes')
+      expect(content.indexOf(informationText)).toBeLessThan(titleIndex)
+      expect(titleIndex).toBeLessThan(
         content.indexOf(`${checkboxLabels[0][locale]}\n${subLabel[locale]}`),
       )
       expect(content).toEqual(
@@ -150,7 +182,6 @@ describe('buildApplicationPdf layout', () => {
       )
       expect(content.join('\n')).not.toContain('checkbox-id-')
       expect(content.join('\n')).not.toContain('slot-id-')
-      expect(content).not.toContain('Generic checkboxes')
       expect(content).not.toContain('Generic files')
     },
   )
@@ -187,15 +218,15 @@ describe('buildApplicationPdf layout', () => {
   )
 
   it.each([
-    { locale: 'is', decimal: '3,14', precise: '1.234,56789' },
-    { locale: 'en', decimal: '3.14', precise: '1,234.56789' },
+    { locale: 'is', decimal: '3,14', precise: '1234,56789' },
+    { locale: 'en', decimal: '3.14', precise: '1234.56789' },
   ] as const)(
-    'formats number answers for $locale without rounding off decimals',
+    'formats number answers for $locale without grouping or rounding',
     async ({ locale, decimal, precise }) => {
       const text = jest.spyOn(PDFDocument.prototype, 'text')
       await buildApplicationPdf(
         applicationWithFields(
-          [3.14, 1234.56789].map((number) =>
+          [3.14, 1234.56789, 1234567].map((number) =>
             Object.assign(new FieldDto(), {
               name: { is: 'Tala', en: 'Number' },
               fieldType: FieldTypesEnum.NUMBERBOX,
@@ -207,15 +238,16 @@ describe('buildApplicationPdf layout', () => {
       )
 
       expect(text.mock.calls.map(([value]) => value)).toEqual(
-        expect.arrayContaining([decimal, precise]),
+        expect.arrayContaining([decimal, precise, '1234567']),
       )
     },
   )
 
   it.each([1, 2])(
-    'renders %s multiset groups in summary order with one number per group',
+    'renders %s multiset groups with numbered outer borders only for multiple groups',
     async (itemCount) => {
       const text = jest.spyOn(PDFDocument.prototype, 'text')
+      const boxes = jest.spyOn(PDFDocument.prototype, 'roundedRect')
       const field = (name: string, values: string[], repeated = false) =>
         Object.assign(new FieldDto(), {
           id: name,
@@ -273,17 +305,77 @@ describe('buildApplicationPdf layout', () => {
           .filter(
             (value) =>
               typeof value === 'string' &&
-              (relevant.has(value) || /^\d+\.\s*$/.test(value)),
+              (relevant.has(value) || /^\d+\.?\s*$/.test(value)),
           ),
       ).toEqual(expected)
+      const borders = boxes.mock.calls.map((box) => box.map(Number))
+      const enclosedCounts = borders.map(
+        ([left, top, width, height]) =>
+          borders.filter(
+            ([x, y, w, h]) =>
+              x > left &&
+              y > top &&
+              x + w < left + width &&
+              y + h < top + height,
+          ).length,
+      )
+      expect(enclosedCounts.filter(Boolean)).toEqual(
+        itemCount > 1 ? Array(itemCount).fill(2) : [],
+      )
+      if (itemCount > 1) {
+        const groups = borders.filter((_, index) => enclosedCounts[index] > 0)
+        groups.forEach(([left, top], index) => {
+          const number = text.mock.calls.find(
+            ([value]) => value === `${index + 1}.`,
+          )
+          expect(number?.[1]).toBe(left + 8)
+          expect(number?.[2]).toBe(top + 7)
+        })
+      }
       expect(
         text.mock.calls.filter(
           ([value]) => value === 'Original message content',
         ),
       ).toHaveLength(1)
-      expect(text.mock.calls.map(([value]) => value)).not.toContain('1. ')
     },
   )
+
+  it('indents data collection text from the agreement field border', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    const boxes = jest.spyOn(PDFDocument.prototype, 'roundedRect')
+    const sectionInfo = new SectionInfo()
+    sectionInfo.additionalPremises = [
+      {
+        title: { is: 'Title', en: 'Title' },
+        description: { is: 'Description', en: 'Description' },
+      },
+    ]
+    await buildApplicationPdf({ sectionInfo }, 'en')
+    const left = Number(boxes.mock.calls[boxes.mock.calls.length - 1][0])
+    for (const line of ['Title', 'Description']) {
+      expect(text.mock.calls.find(([value]) => value === line)?.[1]).toBe(
+        left + 6,
+      )
+    }
+  })
+
+  it('aligns the data collection heading with other screen names', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    const application = applicationWithFields([])
+    const screen = application.sections?.[0]?.screens?.[0]
+    if (!screen) throw new Error('Missing screen fixture')
+    screen.name = { is: 'Screen', en: 'Screen' }
+    await buildApplicationPdf({
+      ...application,
+      sectionInfo: new SectionInfo(),
+    })
+    const leftOf = (line: string) =>
+      text.mock.calls.find(([value]) => value === line)?.[1]
+    expect(leftOf('Screen')).toEqual(expect.any(Number))
+    expect(leftOf('Eftirfarandi upplýsingar verða sóttar rafrænt.')).toBe(
+      leftOf('Screen'),
+    )
+  })
 
   it('omits hidden dependent multiset answers from the PDF', async () => {
     const text = jest.spyOn(PDFDocument.prototype, 'text')
@@ -344,7 +436,7 @@ describe('buildApplicationPdf layout', () => {
       )
 
       const expected =
-        'Nafn: First child\nKennitala: 0101232989\n\nNafn: Second child\nKennitala: 0101212989'
+        'Nafn: First child\nKennitala: 010123-2989\n\nNafn: Second child\nKennitala: 010121-2989'
       expect(text.mock.calls.map(([value]) => value)).toContain(expected)
       expect(height.mock.calls.map(([value]) => value)).toContain(expected)
       expect(
@@ -354,6 +446,30 @@ describe('buildApplicationPdf layout', () => {
       ).toBe(false)
     },
   )
+
+  it('formats national IDs without changing unrelated ten-digit values', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    await buildApplicationPdf(
+      applicationWithFields([
+        Object.assign(new FieldDto(), {
+          fieldType: FieldTypesEnum.APPLICANT,
+          values: [{ json: { nationalId: '0101232989' } }],
+        }),
+        Object.assign(new FieldDto(), {
+          fieldType: FieldTypesEnum.NATIONAL_ID,
+          values: [{ json: { nationalId: '010121-2989' } }],
+        }),
+        Object.assign(new FieldDto(), {
+          fieldType: FieldTypesEnum.TEXTBOX,
+          values: [{ json: { text: '1234567890' } }],
+        }),
+      ]),
+      'en',
+    )
+    expect(text.mock.calls.map(([value]) => value)).toEqual(
+      expect.arrayContaining(['010123-2989', '010121-2989', '1234567890']),
+    )
+  })
 
   it('keeps numbering for repeated values in other fields', async () => {
     const text = jest.spyOn(PDFDocument.prototype, 'text')
@@ -442,7 +558,7 @@ describe('buildApplicationPdf layout', () => {
       const information = 'First information line\nSecond information line'
       const originalText = PDFDocument.prototype.text
       let informationBottom: number | undefined
-      jest
+      const text = jest
         .spyOn(PDFDocument.prototype, 'text')
         .mockImplementation(function (this: PDFKit.PDFDocument, ...args) {
           const result = originalText.apply(this, args)
@@ -481,6 +597,8 @@ describe('buildApplicationPdf layout', () => {
         ([, top]) => typeof top === 'number' && top >= bottom,
       )
       expect(answerBox?.[1]).toBeCloseTo(bottom + expectedGap)
+      const info = text.mock.calls.find(([value]) => value === information)
+      expect(info?.[1]).toBe(Number(answerBox?.[0]) + 6)
     },
   )
 

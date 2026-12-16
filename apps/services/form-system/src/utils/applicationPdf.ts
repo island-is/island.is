@@ -7,6 +7,7 @@ import {
 } from '@island.is/form-system/shared'
 import type { Locale } from '@island.is/shared/types'
 import { logger } from '@island.is/logging'
+import { format as formatNationalId } from 'kennitala'
 import PDFDocument from 'pdfkit'
 import sanitizeHtml from 'sanitize-html'
 import { getLanguageTypeForValueTypeAttribute } from '../app/dataTypes/valueTypes/valueType.helper'
@@ -38,6 +39,7 @@ const sectionContentReservation = 150
 const screenContentReservation = 90
 const screenIndent = 10
 const fieldIndent = 20
+const outsideTextIndent = fieldIndent + 6
 
 const translations = {
   application: { is: 'Umsókn', en: 'Application' },
@@ -127,7 +129,16 @@ const formatValue = (
   value: unknown,
   fieldType: string,
   locale: Locale,
+  key?: string,
 ): string => {
+  if (
+    key === 'nationalId' &&
+    typeof value === 'string' &&
+    /^\d{10}$/.test(value)
+  ) {
+    return formatNationalId(value)
+  }
+
   if (fieldType === FieldTypesEnum.CHECKBOX) {
     return value === true
       ? textFor(translations.selected, locale)
@@ -137,7 +148,7 @@ const formatValue = (
   if (fieldType === FieldTypesEnum.BANK_ACCOUNT && value === '--') return ''
 
   if (fieldType === FieldTypesEnum.NUMBERBOX && typeof value === 'number') {
-    return formatFormNumber(value, locale)
+    return formatFormNumber(value, locale, { useGrouping: false })
   }
 
   if (
@@ -266,7 +277,7 @@ const fieldLines = (field: FieldDto, locale: Locale): ValueLine[] => {
       const formatted =
         field.fieldType === FieldTypesEnum.DATE_PICKER && key === 'date'
           ? formatDate(entry as Date | string | null | undefined, locale)
-          : formatValue(entry, field.fieldType, locale)
+          : formatValue(entry, field.fieldType, locale, key)
       if (!formatted) return []
 
       const itemPrefix = entryIndex === 0 ? prefix : ''
@@ -291,6 +302,62 @@ const fieldLines = (field: FieldDto, locale: Locale): ValueLine[] => {
     )
 }
 
+type FieldBlock = { height: number; draw: () => void }
+
+const drawBlock = (
+  document: PDFKit.PDFDocument,
+  group: FieldBlock[] | undefined,
+  height: number,
+  draw: () => void,
+) => {
+  if (group) {
+    group.push({ height, draw })
+    return
+  }
+  ensureSpace(document, height)
+  draw()
+}
+
+const drawRepeatedGroup = (
+  document: PDFKit.PDFDocument,
+  blocks: FieldBlock[],
+  groupNumber: number,
+) => {
+  const padding = 8
+  const topPadding = 19
+  const pageHeight =
+    document.page.height - pageMargin - footerHeight - contentTop
+  let start = 0
+  while (start < blocks.length) {
+    let height = topPadding + blocks[start].height
+    let end = start + 1
+    while (end < blocks.length && height + blocks[end].height <= pageHeight) {
+      height += blocks[end].height
+      end++
+    }
+    ensureSpace(document, height)
+    const top = document.y
+    document
+      .roundedRect(
+        pageMargin + fieldIndent - padding,
+        top,
+        contentWidth - fieldIndent + 2 * padding,
+        height,
+        6,
+      )
+      .stroke(colors.border)
+    document
+      .fillColor(colors.muted)
+      .font('Helvetica-Bold')
+      .fontSize(10)
+      .text(`${groupNumber}.`, pageMargin + fieldIndent, top + 7)
+    document.y = top + topPadding
+    for (const block of blocks.slice(start, end)) block.draw()
+    document.y += 8
+    start = end
+  }
+}
+
 const drawValue = (
   document: PDFKit.PDFDocument,
   label: string,
@@ -298,16 +365,14 @@ const drawValue = (
   showLabel: boolean,
   hasValue: boolean,
   valueLines?: ValueLine[],
+  group?: FieldBlock[],
 ) => {
-  const labelHeight = showLabel
-    ? document
-        .font('Helvetica-Bold')
-        .fontSize(9)
-        .heightOfString(label, {
-          width: contentWidth - fieldIndent - 32,
-        }) + 6
-    : 0
   const valueWidth = contentWidth - fieldIndent - 32
+  const labelHeight = showLabel
+    ? document.font('Helvetica-Bold').fontSize(9).heightOfString(label, {
+        width: valueWidth,
+      }) + 6
+    : 0
   document.fontSize(10)
   const valueHeight = valueLines
     ? valueLines.reduce((height, line) => {
@@ -325,59 +390,60 @@ const drawValue = (
     : document.font('Helvetica').heightOfString(value, { width: valueWidth })
   const blockHeight = Math.max(42, labelHeight + valueHeight + 28)
 
-  ensureSpace(document, blockHeight + 8)
-  const top = document.y
-  document
-    .roundedRect(
-      pageMargin + fieldIndent,
-      top,
-      contentWidth - fieldIndent,
-      blockHeight,
-      4,
-    )
-    .fillAndStroke(colors.surface, colors.border)
-
-  let textTop = top + 14
-  if (showLabel) {
+  drawBlock(document, group, blockHeight + 8, () => {
+    const top = document.y
     document
-      .fillColor(colors.ink)
-      .font('Helvetica-Bold')
-      .fontSize(9)
-      .text(label, pageMargin + fieldIndent + 16, textTop, {
-        width: contentWidth - fieldIndent - 32,
-      })
-    textTop += labelHeight
-  }
+      .roundedRect(
+        pageMargin + fieldIndent,
+        top,
+        contentWidth - fieldIndent,
+        blockHeight,
+        4,
+      )
+      .fillAndStroke(colors.surface, colors.border)
 
-  document
-    .fillColor(hasValue ? colors.ink : colors.muted)
-    .font('Helvetica')
-    .fontSize(10)
-  if (valueLines) {
-    document.y = textTop
-    for (const line of valueLines) {
-      if (line.prefix) {
-        document
-          .font('Helvetica-Bold')
-          .text(line.prefix, pageMargin + fieldIndent + 16, document.y, {
-            width: valueWidth,
-            continued: true,
-          })
-        document.font('Helvetica').text(line.text, { continued: false })
-      } else {
-        document
-          .font('Helvetica')
-          .text(line.text, pageMargin + fieldIndent + 16, document.y, {
-            width: valueWidth,
-          })
-      }
+    let textTop = top + 14
+    if (showLabel) {
+      document
+        .fillColor(colors.ink)
+        .font('Helvetica-Bold')
+        .fontSize(9)
+        .text(label, pageMargin + fieldIndent + 16, textTop, {
+          width: valueWidth,
+        })
+      textTop += labelHeight
     }
-  } else {
-    document.text(value, pageMargin + fieldIndent + 16, textTop, {
-      width: valueWidth,
-    })
-  }
-  document.y = top + blockHeight + 8
+
+    document
+      .fillColor(hasValue ? colors.ink : colors.muted)
+      .font('Helvetica')
+      .fontSize(10)
+    if (valueLines) {
+      document.y = textTop
+      for (const line of valueLines) {
+        if (line.prefix) {
+          document
+            .font('Helvetica-Bold')
+            .text(line.prefix, pageMargin + fieldIndent + 16, document.y, {
+              width: valueWidth,
+              continued: true,
+            })
+          document.font('Helvetica').text(line.text, { continued: false })
+        } else {
+          document
+            .font('Helvetica')
+            .text(line.text, pageMargin + fieldIndent + 16, document.y, {
+              width: valueWidth,
+            })
+        }
+      }
+    } else {
+      document.text(value, pageMargin + fieldIndent + 16, textTop, {
+        width: valueWidth,
+      })
+    }
+    document.y = top + blockHeight + 8
+  })
 }
 
 type MessageLink = { label: string; url: string }
@@ -386,12 +452,22 @@ const drawMessage = (
   document: PDFKit.PDFDocument,
   header: string,
   description: string,
-  link?: MessageLink,
-  spacingAfter = 14,
+  {
+    link,
+    spacingBefore = 10,
+    spacingAfter = 14,
+    group,
+  }: {
+    link?: MessageLink
+    spacingBefore?: number
+    spacingAfter?: number
+    group?: FieldBlock[]
+  } = {},
 ) => {
   if (!header && !description && !link) return
 
-  const textOptions = { width: contentWidth - fieldIndent - 32 }
+  const left = pageMargin + outsideTextIndent
+  const textOptions = { width: contentWidth - outsideTextIndent }
   const headerHeight = header
     ? document
         .font('Helvetica-Bold')
@@ -411,38 +487,38 @@ const drawMessage = (
         .heightOfString(link.label, textOptions) +
       (header || description ? 6 : 0)
     : 0
-  ensureSpace(
-    document,
-    headerHeight + descriptionHeight + linkHeight + 10 + spacingAfter,
-  )
-  document.y += 10
-  document.fillColor(colors.ink)
-  if (header) {
-    document
-      .font('Helvetica-Bold')
-      .fontSize(11)
-      .text(header, pageMargin + fieldIndent + 16, document.y, textOptions)
-    document.y += 6
-  }
-  if (description) {
-    document
-      .font('Helvetica')
-      .fontSize(10)
-      .text(description, pageMargin + fieldIndent + 16, document.y, textOptions)
-  }
-  if (link) {
-    if (header || description) document.y += 6
-    document
-      .fillColor(colors.accent)
-      .font('Helvetica')
-      .fontSize(10)
-      .text(link.label, pageMargin + fieldIndent + 16, document.y, {
-        ...textOptions,
-        link: link.url,
-        underline: true,
-      })
-  }
-  document.y += spacingAfter
+  const height =
+    headerHeight + descriptionHeight + linkHeight + spacingBefore + spacingAfter
+  drawBlock(document, group, height, () => {
+    document.y += spacingBefore
+    document.fillColor(colors.ink)
+    if (header) {
+      document
+        .font('Helvetica-Bold')
+        .fontSize(11)
+        .text(header, left, document.y, textOptions)
+      document.y += 6
+    }
+    if (description) {
+      document
+        .font('Helvetica')
+        .fontSize(10)
+        .text(description, left, document.y, textOptions)
+    }
+    if (link) {
+      if (header || description) document.y += 6
+      document
+        .fillColor(colors.accent)
+        .font('Helvetica')
+        .fontSize(10)
+        .text(link.label, left, document.y, {
+          ...textOptions,
+          link: link.url,
+          underline: true,
+        })
+    }
+    document.y += spacingAfter
+  })
 }
 
 const drawField = (
@@ -450,6 +526,8 @@ const drawField = (
   field: FieldDto,
   showLabel: boolean,
   locale: Locale,
+  checkboxListTitle = '',
+  group?: FieldBlock[],
 ) => {
   if (field.fieldType === FieldTypesEnum.MESSAGE) {
     let link: MessageLink | undefined
@@ -468,14 +546,21 @@ const drawField = (
       document,
       textFor(field.name, locale),
       informationTextFor(field.informationText, locale),
-      link,
+      { link },
     )
     return
   }
 
   const informationText = informationTextFor(field.informationText, locale)
   if (field.fieldType !== FieldTypesEnum.APPLICANT && informationText.trim()) {
-    drawMessage(document, '', informationText, undefined, 8)
+    drawMessage(document, '', informationText, { spacingAfter: 8, group })
+  }
+  if (checkboxListTitle) {
+    drawMessage(document, checkboxListTitle, '', {
+      spacingBefore: informationText.trim() ? 0 : 10,
+      spacingAfter: 0,
+      group,
+    })
   }
   const lines = fieldLines(field, locale)
   const label = `${textFor(field.name, locale)}${field.isRequired ? ' *' : ''}`
@@ -492,12 +577,14 @@ const drawField = (
     showLabel,
     lines.length > 0,
     lines.some((line) => line.prefix) ? lines : undefined,
+    group,
   )
 }
 
 const drawScreenHeading = (document: PDFKit.PDFDocument, name: string) => {
   if (!name) return
 
+  const padding = 12
   ensureSpace(document, screenContentReservation)
   document.moveDown(0.4)
   const top = document.y
@@ -513,8 +600,8 @@ const drawScreenHeading = (document: PDFKit.PDFDocument, name: string) => {
     .fillColor(colors.ink)
     .font('Helvetica-Bold')
     .fontSize(11)
-    .text(name, pageMargin + screenIndent + 12, top + 9, {
-      width: contentWidth - screenIndent - 24,
+    .text(name, pageMargin + screenIndent + padding, top + 9, {
+      width: contentWidth - screenIndent - 2 * padding,
     })
   document.y = top + 38
 }
@@ -660,22 +747,21 @@ export const buildApplicationPdf = (
         if (screen.isHidden) continue
         drawScreenHeading(document, textFor(screen.name, locale))
 
-        for (const group of getApplicationFieldGroups(
+        const groups = getApplicationFieldGroups(
           screen,
           application.dependencies,
-        )) {
-          if (group.number !== undefined) {
-            ensureSpace(document, screenContentReservation)
-            document
-              .fillColor(colors.ink)
-              .font('Helvetica-Bold')
-              .fontSize(11)
-              .text(`${group.number}.`, pageMargin + fieldIndent, document.y, {
-                width: contentWidth - fieldIndent,
-              })
-            document.y += 8
-          }
+        )
+        const multipleGroups =
+          groups.filter((group) => group.number !== undefined).length > 1
+        for (const group of groups) {
+          const number = multipleGroups ? group.number : undefined
+          const blocks: FieldBlock[] = []
           for (const field of group.fields) {
+            const showLabel = section.sectionType !== SectionTypes.PARTIES
+            const isCheckboxList =
+              field.fieldType === FieldTypesEnum.CHECKBOX &&
+              ((field.fieldSettings?.isCheckboxGroup && field.list?.length) ||
+                field.values?.some((value) => value.displayMetadata != null))
             for (const [index, item] of getApplicationFieldItems(
               field,
             ).entries()) {
@@ -684,11 +770,16 @@ export const buildApplicationPdf = (
                 field.fieldType === FieldTypesEnum.CHECKBOX && index > 0
                   ? { ...item, informationText: { is: '', en: '' } }
                   : item,
-                section.sectionType !== SectionTypes.PARTIES,
+                showLabel,
                 locale,
+                showLabel && isCheckboxList && index === 0
+                  ? textFor(field.name, locale).trim()
+                  : '',
+                number === undefined ? undefined : blocks,
               )
             }
           }
+          if (number !== undefined) drawRepeatedGroup(document, blocks, number)
         }
       }
     }

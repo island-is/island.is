@@ -52,7 +52,7 @@ export const DefaultDisplay = ({
     item.fieldType === FieldTypesEnum.NUMBERBOX &&
     typeof extracted === 'number'
   ) {
-    displayValue = formatFormNumber(extracted, lang)
+    displayValue = formatFormNumber(extracted, lang, { useGrouping: false })
   } else {
     displayValue =
       extracted == null

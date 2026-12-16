@@ -341,6 +341,19 @@ it('restores the saved requirement and reports a failed save', async () => {
   expect(controlDispatch).not.toHaveBeenCalled()
 })
 
+it.each([FieldTypesEnum.CHECKBOX, FieldTypesEnum.RADIO_BUTTONS])(
+  'shows both sublabels before the tooltips for %s',
+  (fieldType) => {
+    renderOption(false, false, fieldType)
+    expect(screen.getAllByLabelText(/^(subLabel|tooltip)/)).toEqual([
+      screen.getByLabelText('subLabel'),
+      screen.getByLabelText('subLabelEnglish'),
+      screen.getByLabelText('tooltip'),
+      screen.getByLabelText('tooltipEnglish'),
+    ])
+  },
+)
+
 it.each(['label', 'tooltip', 'subLabel'] as const)(
   'applies and saves the %s translation to the original option after blur',
   async (property) => {
@@ -595,8 +608,12 @@ it.each([
 it.each([false, true])(
   'toggles a checkbox option connection from checked=%s',
   (connecting) => {
-    const { controlDispatch, setSelectStatus, setConnecting, option } =
-      renderOption(connecting)
+    const {
+      controlDispatch,
+      setSelectStatus,
+      setConnecting,
+      option,
+    } = renderOption(connecting)
     const toggle = screen.getByRole('checkbox', { name: 'connect' })
     expect(toggle).toHaveProperty('checked', connecting)
     fireEvent.click(toggle)

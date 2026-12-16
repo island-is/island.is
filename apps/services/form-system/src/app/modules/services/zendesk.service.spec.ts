@@ -101,6 +101,7 @@ describe('ZendeskService', () => {
             id: 'notifications',
             name: { is: 'Tilkynningar' },
             fieldType: FieldTypesEnum.CHECKBOX,
+            isRequired: true,
             isPartOfMultiset: false,
             fieldSettings: {
               isCheckboxGroup: !populated,
@@ -156,6 +157,7 @@ describe('ZendeskService', () => {
       expect(ticket.comment.html_body).not.toContain('sms-tag')
       expect(ticket.comment.html_body).not.toContain('<strong>1.</strong>')
       const body = ticket.comment.html_body as string
+      expect(body).not.toMatch(/(Tölvupóstur|SMS|Ýtitilkynning)\s*\*/)
       expect(body.match(/>Valið<\/p>/g)).toHaveLength(1)
       expect(body.match(/>Ekki valið<\/p>/g)).toHaveLength(2)
       expect(ticket.custom_fields).toContainEqual({
