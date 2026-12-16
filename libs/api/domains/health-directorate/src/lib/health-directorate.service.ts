@@ -553,20 +553,14 @@ export class HealthDirectorateService {
   ): Promise<PrescriptionRenewalTargetsResult | null> {
     const options = await this.healthApi.getRenewalTargetsV2(auth, id)
 
-    if (options) {
-      return {
-        targets: options.targets.map((item) => this.toRenewalTarget(item)),
-        blockedReason: mapRenewalRecipientBlockedReason(options.blockedReason),
-      }
-    }
-
-    const targets = await this.getPrescriptionRenewalTargets(auth, id)
-
-    if (!targets) {
+    if (!options) {
       return null
     }
 
-    return { targets, blockedReason: null }
+    return {
+      targets: options.targets.map((item) => this.toRenewalTarget(item)),
+      blockedReason: mapRenewalRecipientBlockedReason(options.blockedReason),
+    }
   }
 
   private toRenewalTarget(item: {
