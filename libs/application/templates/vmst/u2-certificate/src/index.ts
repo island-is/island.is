@@ -1,6 +1,6 @@
 import template from './lib/template'
 
-export { errorMessages } from './lib/messages'
+export * from './lib/messages'
 
 export const getFields = () => import('./fields/')
 
