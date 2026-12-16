@@ -34,12 +34,6 @@ const configFactory = (
   // 400 "Invalid JWT Token" while `jwttoken` resolves the caller. The generated
   // v6 client has no `initOverrides`, so the header cannot be set per call and
   // has to be injected here.
-  //
-  // `authSource: 'context'` additionally makes `withAuth` set `Authorization`
-  // from the same token, so requests carry both headers. That combination is
-  // dev-verified. If RLS ever rejects it, note that the wrapper below reads
-  // `getAuthContext()` directly and does NOT need `authSource: 'context'`:
-  // dropping it sends only `jwttoken`. Do not "tidy" the wrapper away.
   forwardUserToken = false,
 ) => {
   const enhancedFetch = createEnhancedFetch({
@@ -47,7 +41,6 @@ const configFactory = (
       ? 'clients-driving-license-v6'
       : 'clients-driving-license',
     organizationSlug: 'rikislogreglustjori',
-    ...(forwardUserToken ? { authSource: 'context' as const } : {}),
   })
 
   const fetchApi: typeof enhancedFetch = forwardUserToken

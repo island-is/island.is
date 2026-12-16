@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import { ReactComponent as Svg } from '../../assets/icons/sidebar/cellular.svg'
 
+export const CELLULAR_ICON_ID = 'eD0ZSxAV3eT1'
+
 export default function Cellular() {
   useEffect(() => {
     // prettier-ignore
@@ -22,7 +24,7 @@ export default function Cellular() {
     })(
       '91c80d77',
       {
-        root: 'eD0ZSxAV3eT1',
+        root: CELLULAR_ICON_ID,
         version: '2022-05-04',
         animations: [
           {

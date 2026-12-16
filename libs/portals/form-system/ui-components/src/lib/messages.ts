@@ -1468,6 +1468,22 @@ export const m = defineMessages({
     description:
       'Mark applications as internal/private in Zendesk. This way, the content of the applications will not be included in communication with the applicant from Zendesk.',
   },
+  switchToExternalServiceTitle: {
+    id: 'form.system:switch-to-external-service-title',
+    defaultMessage: 'Velja vefþjónustu?',
+    description: 'External submission service confirmation title',
+  },
+  switchToExternalServiceMessage: {
+    id: 'form.system:switch-to-external-service-message',
+    defaultMessage:
+      'Ef þú velur vefþjónustu eyðast allar tengingar við sérsniðna Zendesk reiti í forminu. Ekki er hægt að endurheimta þær með því að skipta til baka. Viltu halda áfram?',
+    description: 'Warning before removing Zendesk custom field mappings',
+  },
+  switchToExternalServiceError: {
+    id: 'form.system:switch-to-external-service-error',
+    defaultMessage: 'Ekki tókst að velja vefþjónustu. Reyndu aftur.',
+    description: 'Error when selecting an external submission service',
+  },
   switchToZendeskTitle: {
     id: 'form.system:switch-to-zendesk-title',
     defaultMessage: 'Skipta yfir í Zendesk?',

@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import { ReactComponent as Svg } from '../../assets/icons/sidebar/election.svg'
 
+export const ELECTION_ICON_ID = 'epyxrSILKQP1'
+
 export default function Election() {
   useEffect(() => {
     // prettier-ignore
@@ -25,7 +27,7 @@ export default function Election() {
     })(
       '7c8cb2ed',
       {
-        root: 'epyxrSILKQP1',
+        root: ELECTION_ICON_ID,
         version: '2025-04-07',
         animations: [
           {
@@ -117,7 +119,7 @@ export default function Election() {
       document,
     )
 
-    const svgEl = document.querySelector('#epyxrSILKQP1')
+    const svgEl = document.querySelector(`#${ELECTION_ICON_ID}`)
     if (svgEl?.svgatorPlayer) {
       const setupHover = (player) => {
         svgEl.style.cursor = 'pointer'
