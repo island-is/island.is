@@ -133,17 +133,27 @@ export const Subsidies = ({ farmId }: Props) => {
 
   useEffect(() => {
     if (loading || !tableAction.current) return
-    if (error && document.activeElement === document.body) {
+    const action = tableAction.current
+    tableAction.current = null
+    const active = document.activeElement
+    if (error && active === document.body) {
       tableRef.current?.focus()
     }
-    if (tableAction.current === 'next' && !pageInfo?.hasNextPage) {
+    if (
+      action === 'next' &&
+      !pageInfo?.hasNextPage &&
+      (active === nextPageRef.current || active === document.body)
+    ) {
       prevPageRef.current?.focus()
     }
-    if (tableAction.current === 'prev' && !pageInfo?.hasPreviousPage) {
+    if (
+      action === 'prev' &&
+      !pageInfo?.hasPreviousPage &&
+      (active === prevPageRef.current || active === document.body)
+    ) {
       nextPageRef.current?.focus()
     }
-    tableAction.current = null
-  }, [loading, pageInfo, error])
+  }, [filters, loading, pageInfo, error])
 
   const goToPage = (direction: 'prev' | 'next') => {
     if (loading) return
@@ -201,6 +211,7 @@ export const Subsidies = ({ farmId }: Props) => {
   const handleSortingChange: OnChangeFn<SortingState> = useCallback(
     (updater) => {
       tableAction.current = 'sort'
+      setAnnouncement('')
       setSorting((prev) => {
         const next = typeof updater === 'function' ? updater(prev) : updater
         if (next.length === 0) {
@@ -228,6 +239,12 @@ export const Subsidies = ({ farmId }: Props) => {
     },
     [],
   )
+
+  const applyFilters = (next: SubsidiesState) => {
+    tableAction.current = null
+    setAnnouncement('')
+    setFilters(next)
+  }
 
   const filterCount = [
     filters.contractId,
@@ -357,21 +374,21 @@ export const Subsidies = ({ farmId }: Props) => {
           contractItems={contractItems}
           categoryItems={categoryItems}
           onContractChange={(value) => {
-            setFilters({
+            applyFilters({
               ...filters,
               contractId: value,
               cursor: undefined,
             })
           }}
           onCategoryChange={(value) => {
-            setFilters({
+            applyFilters({
               ...filters,
               paymentCategoryId: value,
               cursor: undefined,
             })
           }}
           onDateChange={(start, end) => {
-            setFilters({
+            applyFilters({
               ...filters,
               dateFrom: start,
               dateTo: end,
@@ -379,7 +396,7 @@ export const Subsidies = ({ farmId }: Props) => {
             })
           }}
           onClear={() => {
-            setFilters({})
+            applyFilters({})
             setSorting([])
           }}
         />
