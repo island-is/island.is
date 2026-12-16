@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import { ReactComponent as Svg } from '../../assets/icons/sidebar/airplane.svg'
 
+export const AIRPLANE_ICON_ID = 'eVmYWJSTuUd1'
+
 export default function Airplane() {
   useEffect(() => {
     // ... javascript goes here
@@ -25,7 +27,7 @@ export default function Airplane() {
     })(
       '91c80d77',
       {
-        root: 'eVmYWJSTuUd1',
+        root: AIRPLANE_ICON_ID,
         version: '2022-05-04',
         animations: [
           {

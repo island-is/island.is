@@ -309,7 +309,9 @@ export const InteractiveTable = <TData extends object>({
               const isExpanded = row.getIsExpanded()
               const isCollapsing = collapsingRows.has(row.id)
               const rowBackground =
-                isExpanded || isCollapsing ? 'blue100' : undefined
+                isExpanded || isCollapsing
+                  ? 'blue100'
+                  : cellBox?.body?.background
 
               return (
                 <Fragment key={row.id}>
@@ -551,7 +553,11 @@ export const InteractiveTable = <TData extends object>({
             return (
               <Box
                 key={row.id}
-                background={isExpanded || isCollapsing ? 'blue100' : undefined}
+                background={
+                  isExpanded || isCollapsing
+                    ? 'blue100'
+                    : cellBox?.body?.background
+                }
                 className={cn(styles.mobileRow, {
                   [styles.mobileRowBeforeFooter]:
                     hasFooter && rowIndex === rows.length - 1,
