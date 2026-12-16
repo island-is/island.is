@@ -21,6 +21,9 @@ export class MultipleStatistics {
 
   @Field(() => Boolean, { nullable: true })
   hasBorderAbove?: boolean
+
+  @Field(() => String, { nullable: true })
+  displayVariant?: string
 }
 
 export const mapMultipleStatistics = ({
@@ -33,4 +36,5 @@ export const mapMultipleStatistics = ({
   statistics: (fields.statistics ?? []).map(mapStatistics),
   link: fields.link ? mapLink(fields.link) : null,
   hasBorderAbove: fields.hasBorderAbove ?? true,
+  displayVariant: fields.variant ?? 'Default',
 })
