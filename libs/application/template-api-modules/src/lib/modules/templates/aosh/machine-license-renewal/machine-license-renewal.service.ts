@@ -65,10 +65,9 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
           application.id,
         )
     } catch (error) {
-      this.logger.error(
-        '[machine-license-renewal.service]: Error fetching the machine license from AOSH',
-        { error },
-      )
+      this.logger.error('Error fetching the machine license from AOSH', {
+        error,
+      })
       throw new TemplateApiError(
         {
           title: coreErrorMessages.errorDataProvider,
@@ -155,10 +154,7 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
         renewalApplication,
       )
     } catch (error) {
-      this.logger.error(
-        '[machine-license-renewal.service]: Error submitting the renewal to AOSH',
-        { error },
-      )
+      this.logger.error('Error submitting the renewal to AOSH', { error })
 
       if (error instanceof FetchError && error.status === 400) {
         throw new TemplateApiError(
@@ -187,9 +183,7 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
     const { paymentId } = getApplicationExternalData(application.externalData)
 
     if (!paymentId) {
-      this.logger.error(
-        '[machine-license-renewal.service]: Payment id not found in external data',
-      )
+      this.logger.error('Payment id not found in external data')
       throw new TemplateApiError(
         {
           title: coreErrorMessages.failedDataProviderSubmit,
@@ -207,10 +201,7 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
         paymentId,
       )
     } catch (error) {
-      this.logger.error(
-        '[machine-license-renewal.service]: Error checking the payment with AOSH',
-        { error },
-      )
+      this.logger.error('Error checking the payment with AOSH', { error })
       throw new TemplateApiError(
         {
           title: coreErrorMessages.failedDataProviderSubmit,
@@ -306,10 +297,9 @@ export class MachineLicenseRenewalService extends BaseTemplateApiService {
         certificate,
       )
     } catch (error) {
-      this.logger.error(
-        '[machine-license-renewal.service]: Error sending the new medical certificate to AOSH',
-        { error },
-      )
+      this.logger.error('Error sending the new medical certificate to AOSH', {
+        error,
+      })
 
       // AOSH returns 400 when the application is already approved or rejected
       // on their side, or when the request fails validation, and 404 when they
