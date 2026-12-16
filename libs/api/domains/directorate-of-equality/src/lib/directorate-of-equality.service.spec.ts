@@ -160,68 +160,86 @@ describe('DirectorateOfEqualityService', () => {
     })
   })
 
-  describe('getServiceProviderApplications', () => {
-    it('maps applications, dates as ISO strings', async () => {
+  describe('getServiceProviderApplicationSummary', () => {
+    const application = (id: string, status: string) => ({
+      id,
+      name: 'Prófunarfélag ehf.',
+      payrollSystemName: 'Kjarni',
+      status,
+      createdAt: new Date('2026-12-14T10:00:00.000Z'),
+      submittedByName: null,
+      decidedAt: new Date('2026-12-15T09:00:00.000Z'),
+      rejectionReason: 'Vantar upplýsingar',
+    })
+
+    it('returns the newest application, dates as Date', async () => {
       getPartnerClientApplications.mockResolvedValue({
         applications: [
-          {
-            id: 'application-1',
-            name: 'Prófunarfélag ehf.',
-            payrollSystemName: 'Kjarni',
-            status: 'REJECTED',
-            createdAt: new Date('2026-12-14T10:00:00.000Z'),
-            submittedByName: null,
-            decidedAt: new Date('2026-12-15T09:00:00.000Z'),
-            rejectionReason: 'Vantar upplýsingar',
-          },
+          application('newest', 'REJECTED'),
+          application('older', 'REJECTED'),
         ],
       })
 
       await expect(
-        service.getServiceProviderApplications(user),
+        service.getServiceProviderApplicationSummary(user),
       ).resolves.toEqual({
         isServiceProvider: false,
-        items: [
-          {
-            id: 'application-1',
-            name: 'Prófunarfélag ehf.',
-            payrollSystemName: 'Kjarni',
-            status: 'REJECTED',
-            createdAt: '2026-12-14T10:00:00.000Z',
-            submittedByName: null,
-            decidedAt: '2026-12-15T09:00:00.000Z',
-            rejectionReason: 'Vantar upplýsingar',
-          },
-        ],
+        latestApplication: {
+          id: 'newest',
+          name: 'Prófunarfélag ehf.',
+          payrollSystemName: 'Kjarni',
+          status: 'REJECTED',
+          createdAt: new Date('2026-12-14T10:00:00.000Z'),
+          submittedByName: null,
+          decidedAt: new Date('2026-12-15T09:00:00.000Z'),
+          rejectionReason: 'Vantar upplýsingar',
+        },
       })
     })
 
-    it('reads a 404 as no applications, not as unregistered', async () => {
-      getPartnerClientApplications.mockRejectedValue(
-        await FetchError.buildMock({ status: 404 }),
-      )
+    it('has no latest application before the company applies', async () => {
+      await expect(
+        service.getServiceProviderApplicationSummary(user),
+      ).resolves.toEqual({ isServiceProvider: false, latestApplication: null })
+    })
+
+    it('treats a 404 on the applications list as an error', async () => {
+      const error = await FetchError.buildMock({ status: 404 })
+      getPartnerClientApplications.mockRejectedValue(error)
 
       await expect(
-        service.getServiceProviderApplications(user),
-      ).resolves.toEqual({ isServiceProvider: false, items: [] })
+        service.getServiceProviderApplicationSummary(user),
+      ).rejects.toBe(error)
     })
 
     it('takes provider status from the live provider record', async () => {
-      getPartnerClientApplications.mockResolvedValue({ applications: [] })
+      getPartnerClientApplications.mockResolvedValue({
+        applications: [application('newest', 'APPROVED')],
+      })
       getPartnerClient.mockResolvedValue({ id: 'client-1' })
 
       await expect(
-        service.getServiceProviderApplications(user),
-      ).resolves.toEqual({ isServiceProvider: true, items: [] })
+        service.getServiceProviderApplicationSummary(user),
+      ).resolves.toMatchObject({ isServiceProvider: true })
+    })
+
+    it('is not a provider once the provider record is gone', async () => {
+      getPartnerClientApplications.mockResolvedValue({
+        applications: [application('newest', 'APPROVED')],
+      })
+
+      await expect(
+        service.getServiceProviderApplicationSummary(user),
+      ).resolves.toMatchObject({ isServiceProvider: false })
     })
 
     it('rethrows other errors from the provider lookup', async () => {
       const error = await FetchError.buildMock({ status: 500 })
       getPartnerClient.mockRejectedValue(error)
 
-      await expect(service.getServiceProviderApplications(user)).rejects.toBe(
-        error,
-      )
+      await expect(
+        service.getServiceProviderApplicationSummary(user),
+      ).rejects.toBe(error)
     })
   })
 

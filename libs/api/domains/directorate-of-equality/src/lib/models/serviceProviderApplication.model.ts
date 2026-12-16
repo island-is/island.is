@@ -16,14 +16,14 @@ export class ServiceProviderApplication {
   @Field(() => DirectorateOfEqualityServiceProviderApplicationStatus)
   status!: DirectorateOfEqualityServiceProviderApplicationStatus
 
-  @Field(() => String, { description: 'ISO timestamp of submission' })
-  createdAt!: string
+  @Field(() => Date, { description: 'When the application was submitted' })
+  createdAt!: Date
 
   @Field(() => String, { nullable: true })
   submittedByName?: string | null
 
-  @Field(() => String, { nullable: true })
-  decidedAt?: string | null
+  @Field(() => Date, { nullable: true })
+  decidedAt?: Date | null
 
   @Field(() => String, { nullable: true })
   rejectionReason?: string | null

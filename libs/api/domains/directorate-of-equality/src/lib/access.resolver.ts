@@ -30,7 +30,7 @@ import { AvailableServiceProviders } from './models/availableServiceProviders.mo
 import { Company } from './models/company.model'
 import { IssuedApiKey } from './models/issuedApiKey.model'
 import { MutationResult } from './models/mutationResult.model'
-import { ServiceProviderApplications } from './models/serviceProviderApplications.model'
+import { ServiceProviderApplicationSummary } from './models/serviceProviderApplicationSummary.model'
 import { ServiceProviders } from './models/serviceProviders.model'
 
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
@@ -130,15 +130,16 @@ export class AccessResolver {
     return this.directorateOfEqualityService.revokeServiceProvider(user, input)
   }
 
-  @Query(() => ServiceProviderApplications, {
-    name: 'directorateOfEqualityServiceProviderApplications',
+  @Query(() => ServiceProviderApplicationSummary, {
+    name: 'directorateOfEqualityServiceProviderApplicationSummary',
+    nullable: true,
   })
   @FeatureFlag(Features.isServicePortalEqualityServiceProviderEnabled)
   @Audit()
-  serviceProviderApplications(
+  serviceProviderApplicationSummary(
     @CurrentUser() user: User,
-  ): Promise<ServiceProviderApplications> {
-    return this.directorateOfEqualityService.getServiceProviderApplications(
+  ): Promise<ServiceProviderApplicationSummary> {
+    return this.directorateOfEqualityService.getServiceProviderApplicationSummary(
       user,
     )
   }

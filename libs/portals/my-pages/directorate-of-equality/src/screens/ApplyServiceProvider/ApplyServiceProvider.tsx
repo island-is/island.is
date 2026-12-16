@@ -34,9 +34,8 @@ import { NAMESPACE } from '../../lib/constants'
 import { messages } from '../../lib/messages'
 import { DirectorateOfEqualityPaths } from '../../lib/paths'
 import {
-  DirectorateOfEqualityServiceProviderApplicationsDocument,
   useDirectorateOfEqualityApplyServiceProviderMutation,
-  useDirectorateOfEqualityServiceProviderApplicationsQuery,
+  useDirectorateOfEqualityServiceProviderApplicationSummaryQuery,
 } from './ApplyServiceProvider.generated'
 
 const PAYROLL_SYSTEM_MAX_LENGTH = 256
@@ -65,19 +64,17 @@ const ApplyServiceProvider = () => {
   const allAnswered = QUESTIONS.every(({ id }) => answers[id])
   const anyNo = QUESTIONS.some(({ id }) => answers[id] === 'no')
 
-  const { data, loading, error } =
-    useDirectorateOfEqualityServiceProviderApplicationsQuery({
+  const { data, loading, error, refetch } =
+    useDirectorateOfEqualityServiceProviderApplicationSummaryQuery({
       fetchPolicy: 'network-only',
     })
+  const summary = data?.directorateOfEqualityServiceProviderApplicationSummary
   // Being a provider comes from the live provider record: a revoked
   // provider can apply again, and one Jafnréttisstofa created directly has
   // no application. The newest application only says whether one is
   // pending or was rejected.
-  const isServiceProvider =
-    data?.directorateOfEqualityServiceProviderApplications.isServiceProvider ??
-    false
-  const latest =
-    data?.directorateOfEqualityServiceProviderApplications.items[0] ?? null
+  const isServiceProvider = summary?.isServiceProvider ?? false
+  const latest = summary?.latestApplication ?? null
   const isPending =
     !isServiceProvider &&
     latest?.status ===
@@ -87,14 +84,13 @@ const ApplyServiceProvider = () => {
     latest?.status ===
       DirectorateOfEqualityServiceProviderApplicationStatus.REJECTED
   const canApply =
-    !loading && !error && !!data && !isServiceProvider && !isPending
+    !loading && !error && !!summary && !isServiceProvider && !isPending
 
   const [apply, { loading: applying }] =
     useDirectorateOfEqualityApplyServiceProviderMutation({
-      refetchQueries: [
-        { query: DirectorateOfEqualityServiceProviderApplicationsDocument },
-      ],
-      awaitRefetchQueries: true,
+      // The outcome is reported before the page refreshes, so a failed
+      // refresh cannot replace it; that failure shows as the page's own
+      // load error instead.
       onCompleted: (result) => {
         const { success, errorMessage } =
           result.applyDirectorateOfEqualityServiceProvider
@@ -102,10 +98,11 @@ const ApplyServiceProvider = () => {
           toast.error(errorMessage ?? formatMessage(messages.mutationError))
           return
         }
+        toast.success(formatMessage(messages.applyServiceProviderSubmitted))
         setPayrollSystemName('')
         setAnswers({})
         setStep(1)
-        toast.success(formatMessage(messages.applyServiceProviderSubmitted))
+        refetch().catch(() => undefined)
       },
       onError: () => toast.error(formatMessage(messages.mutationError)),
     })

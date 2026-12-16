@@ -46,7 +46,7 @@ import { ImprovementAction } from './models/improvementAction.model'
 import { IssuedApiKey } from './models/issuedApiKey.model'
 import { MutationResult } from './models/mutationResult.model'
 import { ReportWithContext } from './models/report.model'
-import { ServiceProviderApplications } from './models/serviceProviderApplications.model'
+import { ServiceProviderApplicationSummary } from './models/serviceProviderApplicationSummary.model'
 import { ServiceProviders } from './models/serviceProviders.model'
 import { Submission } from './models/submission.model'
 import { Submissions } from './models/submissions.model'
@@ -339,24 +339,25 @@ export class DirectorateOfEqualityService {
   // Neither DMR route needs the company in the employer register, so a
   // payroll vendor that is not an employer itself still gets an answer.
   // Provider status comes from the live provider record (404 when there is
-  // none, or it was revoked), not from the newest application.
-  async getServiceProviderApplications(
+  // none, or it was revoked), not from the newest application. The
+  // applications route never answers 404, so one is an error, not "none".
+  async getServiceProviderApplicationSummary(
     user: User,
-  ): Promise<ServiceProviderApplications> {
+  ): Promise<ServiceProviderApplicationSummary> {
     this.assertCompany(user)
     const [applications, partnerClient] = await Promise.all([
-      this.directorateOfEqualityClientService
-        .getPartnerClientApplications(user)
-        .catch(handle404),
+      this.directorateOfEqualityClientService.getPartnerClientApplications(
+        user,
+      ),
       this.directorateOfEqualityClientService
         .getPartnerClient(user)
         .catch(handle404),
     ])
+    // DMR lists newest first.
+    const [latest] = applications.applications
     return {
       isServiceProvider: !!partnerClient,
-      items: (applications?.applications ?? []).map(
-        mapServiceProviderApplication,
-      ),
+      latestApplication: latest ? mapServiceProviderApplication(latest) : null,
     }
   }
 

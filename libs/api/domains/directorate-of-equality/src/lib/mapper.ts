@@ -586,8 +586,8 @@ export const mapServiceProviderApplication = (
   name: application.name,
   payrollSystemName: application.payrollSystemName,
   status: APPLICATION_STATUS[application.status],
-  createdAt: application.createdAt.toISOString(),
+  createdAt: application.createdAt,
   submittedByName: application.submittedByName ?? null,
-  decidedAt: application.decidedAt?.toISOString() ?? null,
+  decidedAt: application.decidedAt ?? null,
   rejectionReason: application.rejectionReason ?? null,
 })

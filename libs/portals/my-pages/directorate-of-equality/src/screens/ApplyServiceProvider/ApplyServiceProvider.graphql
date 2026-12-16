@@ -1,7 +1,7 @@
-query DirectorateOfEqualityServiceProviderApplications {
-  directorateOfEqualityServiceProviderApplications {
+query DirectorateOfEqualityServiceProviderApplicationSummary {
+  directorateOfEqualityServiceProviderApplicationSummary {
     isServiceProvider
-    items {
+    latestApplication {
       id
       payrollSystemName
       status
