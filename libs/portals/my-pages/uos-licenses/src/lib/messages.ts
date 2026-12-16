@@ -39,6 +39,10 @@ export const messages = defineMessages({
     id: 'sp.uos-licenses:valid-to',
     defaultMessage: 'Rennur út',
   },
+  downloadLicense: {
+    id: 'sp.uos-licenses:download-license',
+    defaultMessage: 'Sækja leyfisbréf',
+  },
   status: {
     id: 'sp.uos-licenses:status',
     defaultMessage: 'Staða',

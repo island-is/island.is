@@ -23,6 +23,7 @@ const registration: License = {
   issuer: 'Umhverfis- og orkustofnun',
   effective_date: new Date('2026-11-01'),
   expiration_date: null,
+  license_url: null,
 }
 
 const researchLicense: License = {
@@ -50,7 +51,28 @@ describe('mapUosLicense', () => {
       issuer: 'Umhverfis- og orkustofnun',
       validFrom: new Date('2026-11-01'),
       validTo: undefined,
+      documentUrl: undefined,
     })
+  })
+
+  it('maps the license PDF url', () => {
+    const url =
+      'https://vefskrar.orkustofnun.is/utgefin-leyfi/2024/Starfsleyfi-UST-2024-L020-01.pdf'
+    expect(
+      mapUosLicense({ ...researchLicense, license_url: url })?.documentUrl,
+    ).toBe(url)
+  })
+
+  it('drops license urls that are not https', () => {
+    for (const url of [
+      'javascript:alert(1)',
+      'http://vefskrar.orkustofnun.is/a.pdf',
+      'not a url',
+    ]) {
+      expect(
+        mapUosLicense({ ...researchLicense, license_url: url })?.documentUrl,
+      ).toBeUndefined()
+    }
   })
 
   it('marks a license with a past expiration date as expired', () => {

@@ -11,5 +11,6 @@ query getUosLicense($input: UosLicenseInput!) {
     issuedDate
     validFrom
     validTo
+    documentUrl
   }
 }

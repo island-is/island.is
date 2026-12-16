@@ -31,6 +31,19 @@ export const getUosLicenseStatus = (
   return UosLicenseStatus.IN_EFFECT
 }
 
+/** Only allow https links, since the URL is rendered as a link in my-pages. */
+const toSafeUrl = (value?: string | null): string | undefined => {
+  if (!value) {
+    return undefined
+  }
+  try {
+    const url = new URL(value.trim())
+    return url.protocol === 'https:' ? url.toString() : undefined
+  } catch {
+    return undefined
+  }
+}
+
 const join = (values?: Array<string> | null): string | undefined =>
   values?.length ? values.join(', ') : undefined
 
@@ -72,6 +85,7 @@ export const mapUosLicense = (
     issuedDate: license.issue_date ?? undefined,
     validFrom: license.effective_date ?? undefined,
     validTo: license.expiration_date ?? undefined,
+    documentUrl: toSafeUrl(license.license_url),
     lastModified: license.modified_on ?? undefined,
   }
 }

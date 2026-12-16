@@ -7,6 +7,7 @@ import {
   InfoLine,
   InfoLineStack,
   IntroWrapper,
+  LinkButton,
 } from '@island.is/portals/my-pages/core'
 import { Problem } from '@island.is/react-spa/shared'
 
@@ -43,6 +44,21 @@ const UosLicenseDetail = () => {
       title={license?.title ?? license?.id ?? ''}
       loading={loading}
       serviceProvider={{ slug: UOS_ORGANIZATION_SLUG }}
+      buttonGroup={
+        license?.documentUrl
+          ? {
+              actions: [
+                <LinkButton
+                  key="license-document"
+                  variant="utility"
+                  to={license.documentUrl}
+                  text={formatMessage(messages.downloadLicense)}
+                  icon="document"
+                />,
+              ],
+            }
+          : undefined
+      }
       desktopContentSpan="10/12"
     >
       {error && !loading && <Problem error={error} noBorder={false} />}

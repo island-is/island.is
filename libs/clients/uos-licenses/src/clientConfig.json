@@ -452,6 +452,13 @@
             "description": "Útgefandi leyfis",
             "example": "Umhverfis- og orkustofnun"
           },
+          "license_url": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Slóð á útgefið leyfisskjal (PDF). null ef ekkert skjal er birt",
+            "example": "https://vefskrar.orkustofnun.is/utgefin-leyfi/2026/Leyfi-UOS-2026-L005-01.pdf"
+          },
           "modified_on": {
             "type": "string",
             "format": "date-time",

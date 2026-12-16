@@ -45,6 +45,9 @@ export class UosLicense {
   @Field(() => Date, { nullable: true })
   validTo?: Date
 
+  @Field({ nullable: true, description: 'Public URL to the license PDF' })
+  documentUrl?: string
+
   @Field(() => Date, { nullable: true })
   lastModified?: Date
 }
