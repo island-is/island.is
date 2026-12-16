@@ -199,3 +199,5 @@ For **AlreadyCreatedCharge**: reconcile the flow/fulfillment with the existing F
 - A refund of a debt payment that may already be registered with FJS is refused and logged as a warning with `debtRefundRefused: true`. Monitors count on that field. A payment saga that rolls back and finds the same logs it as an error with the same field, since the payer was told the payment went through while the organisation may not have been: check that `payment_completed` and `payment_finalized` reached the application, and that FJS has the payment.
 - The debt pass logs the same skip and defer lines for debt payment flows, and ends with `Debt payment run complete — settled: X, failed: Y, skipped (manual intervention): Z, deferred (retry delay): W`.
 - Optional: add metrics for flows processed, succeeded, failed, skipped, and deferred.
+
+<!-- TODO: remove before merging #24835; only forces services-payments into the feature deploy -->
