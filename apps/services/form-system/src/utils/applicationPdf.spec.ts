@@ -857,8 +857,7 @@ describe('buildApplicationPdf layout', () => {
         Object.assign(new FieldDto(), {
           fieldType: FieldTypesEnum.TEXTBOX,
           informationText: {
-            is:
-              'Sjá [Lesa meira á Ísland.is](https://island.is) og [meira](https://example.is?a=1&b=2).',
+            is: 'Sjá [Lesa meira á Ísland.is](https://island.is) og [meira](https://example.is?a=1&b=2).',
           },
         }),
       ]),

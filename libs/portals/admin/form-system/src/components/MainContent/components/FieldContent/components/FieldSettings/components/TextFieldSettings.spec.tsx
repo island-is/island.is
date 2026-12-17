@@ -975,12 +975,8 @@ it.each([
 ])(
   'edits, translates and saves $property',
   async ({ property, label, text }) => {
-    const {
-      controlDispatch,
-      updateActiveItem,
-      setFocus,
-      getTranslation,
-    } = renderSettings('CHECKBOX', false, { is: 'Checkbox text', en: '' })
+    const { controlDispatch, updateActiveItem, setFocus, getTranslation } =
+      renderSettings('CHECKBOX', false, { is: 'Checkbox text', en: '' })
     const input = screen.getByRole('textbox', { name: label })
     fireEvent.focus(input)
     expect(setFocus).toHaveBeenCalledWith(text)
@@ -1072,11 +1068,8 @@ it('omits applicant tooltip and information editors', () => {
 it.each(['Typed translation', ''])(
   'does not overwrite an English edit made during translation: %j',
   async (value) => {
-    const {
-      getTranslation,
-      controlDispatch,
-      updateActiveItem,
-    } = renderSettings()
+    const { getTranslation, controlDispatch, updateActiveItem } =
+      renderSettings()
     let resolveTranslation!: (value: { translation: string }) => void
     getTranslation.mockImplementationOnce(
       () =>
@@ -1273,8 +1266,7 @@ it.each(['group', 'populate'])(
       },
     })
     const required = screen.getByRole('checkbox', {
-      name:
-        'Required (Select at least one if no specific options are required)',
+      name: 'Required (Select at least one if no specific options are required)',
     })
     expect(required).toHaveProperty('checked', true)
     expect(screen.queryAllByRole('radio')).toHaveLength(

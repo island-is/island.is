@@ -275,8 +275,7 @@ it.each(['TEXTBOX', 'MESSAGE'])(
   (type) => {
     renderField(type, {
       informationText: {
-        is:
-          'Sjá <strong>[Lesa meira á Ísland.is](https://island.is)</strong>\nog [meira](https://example.is/?a=1&b=2).',
+        is: 'Sjá <strong>[Lesa meira á Ísland.is](https://island.is)</strong>\nog [meira](https://example.is/?a=1&b=2).',
       },
     })
     const [first, second] = screen.getAllByRole('link')
@@ -317,8 +316,7 @@ it('leaves unsupported link schemes and incomplete links as plain text', () => {
 it('removes unsupported HTML and attributes from information text', () => {
   const { container } = renderField('TEXTBOX', {
     informationText: {
-      is:
-        '<script>alert(1)</script><img src="x" onerror="alert(1)"><strong onclick="alert(1)" style="color:red">Safe</strong><em class="unsafe">emphasis</em><a href="javascript:alert(1)">text</a>',
+      is: '<script>alert(1)</script><img src="x" onerror="alert(1)"><strong onclick="alert(1)" style="color:red">Safe</strong><em class="unsafe">emphasis</em><a href="javascript:alert(1)">text</a>',
     },
   })
 

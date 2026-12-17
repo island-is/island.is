@@ -84,9 +84,10 @@ jest.mock('../Display/Display', () => ({
   Display: (props: ComponentProps<typeof Display>) => {
     const { field, valueIndex = 0, requiredMissing } = props
     if (props.isParties) {
-      const { Display } = jest.requireActual<
-        typeof import('../Display/Display')
-      >('../Display/Display')
+      const { Display } =
+        jest.requireActual<typeof import('../Display/Display')>(
+          '../Display/Display',
+        )
       return <Display {...props} />
     }
     return (
@@ -127,8 +128,7 @@ it('renders premise links and formatting alongside the current agreement', () =>
           {
             title: { is: 'Privacy' },
             description: {
-              is:
-                'Read the **terms** and [policy](https://example.is/privacy).',
+              is: 'Read the **terms** and [policy](https://example.is/privacy).',
             },
           },
           {
