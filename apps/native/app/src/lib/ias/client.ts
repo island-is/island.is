@@ -198,6 +198,25 @@ export function createIasClient(options: IasClientOptions): IasClient {
   const isFresh = (attestation: StoredAttestation) =>
     attestation.expiresAt > Date.now() + RENEW_MARGIN_MS
 
+  /**
+   * Random, not made from anything on the phone, so it can't say whose phone
+   * it is. Only POST /app/attestation sends it, never a login. One at a time,
+   * so two attempts can't each create one. Left out when the phone's storage
+   * fails: an attestation never waits on it.
+   */
+  const getInstallationId = deduplicatePromise(async () => {
+    try {
+      let id = await storage.getInstallationId()
+      if (!id) {
+        id = device.randomUUID()
+        await storage.setInstallationId(id)
+      }
+      return id
+    } catch {
+      return undefined
+    }
+  })
+
   async function getAttestationChallenge(): Promise<string> {
     const { challenge } = await request<{ challenge: string }>(
       'POST',
@@ -256,6 +275,7 @@ export function createIasClient(options: IasClientOptions): IasClient {
       challenge,
       ...evidence,
       ...options.deviceDetails,
+      installationId: await getInstallationId(),
     }
     const response = await request<AttestationResponse>(
       'POST',
@@ -307,6 +327,7 @@ export function createIasClient(options: IasClientOptions): IasClient {
           error: reason,
           ...(detail ? { errorDetail: detail } : {}),
           ...options.deviceDetails,
+          installationId: await getInstallationId(),
         },
       })
     } catch {
