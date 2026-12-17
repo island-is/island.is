@@ -1,4 +1,6 @@
 import {
+  ApplicantTypesEnum,
+  AssetTypes,
   FamilyTypes,
   FieldTypesEnum,
   SectionTypes,
@@ -522,10 +524,22 @@ describe('buildApplicationPdf layout', () => {
         ]),
       )
 
-      const expected =
-        'Nafn: First child\nKennitala: 010123-2989\n\nNafn: Second child\nKennitala: 010121-2989'
-      expect(text.mock.calls.map(([value]) => value)).toContain(expected)
-      expect(height.mock.calls.map(([value]) => value)).toContain(expected)
+      const content = text.mock.calls.map(([value]) => value)
+      const first = content.indexOf('Nafn: ')
+      expect(content.slice(first, first + 9)).toEqual([
+        'Nafn: ',
+        'First child',
+        'Kennitala: ',
+        '010123-2989',
+        ' ',
+        'Nafn: ',
+        'Second child',
+        'Kennitala: ',
+        '010121-2989',
+      ])
+      expect(height.mock.calls.map(([value]) => value)).toContain(' ')
+      const y = (offset: number) => Number(text.mock.calls[first + offset][2])
+      expect(y(5) - y(2)).toBeCloseTo(2 * (y(2) - y(0)))
       expect(
         text.mock.calls.some(
           ([value]) => typeof value === 'string' && /^\d+\. /.test(value),
@@ -835,6 +849,109 @@ describe('buildApplicationPdf layout', () => {
       expect(pdf.toString('latin1')).not.toContain('/Subtype /Link')
     },
   )
+
+  it('links only the inline Markdown labels in information text', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    const pdf = await buildApplicationPdf(
+      applicationWithFields([
+        Object.assign(new FieldDto(), {
+          fieldType: FieldTypesEnum.TEXTBOX,
+          informationText: {
+            is:
+              'Sjá [Lesa meira á Ísland.is](https://island.is) og [meira](https://example.is?a=1&b=2).',
+          },
+        }),
+      ]),
+    )
+    const content = pdf.toString('latin1')
+    expect(content.match(/\/Subtype \/Link/g)).toHaveLength(2)
+    expect(content).toContain('/URI (https://island.is)')
+    expect(content).toContain('/URI (https://example.is?a=1&b=2)')
+    expect(text.mock.calls.map(([value]) => value)).toEqual(
+      expect.arrayContaining([
+        'Sjá ',
+        'Lesa meira á Ísland.is',
+        ' og ',
+        'meira',
+        '.',
+      ]),
+    )
+  })
+
+  it('prints vehicle registration, model and color in display order', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    const font = jest.spyOn(PDFDocument.prototype, 'font')
+    await buildApplicationPdf(
+      applicationWithFields([
+        Object.assign(new FieldDto(), {
+          fieldType: FieldTypesEnum.ASSETS,
+          fieldSettings: { assetType: AssetTypes.VEHICLE },
+          values: [
+            {
+              json: {
+                color: { is: 'Blár' },
+                model: 'Toyota',
+                registrationNumber: 'AB123',
+              },
+            },
+          ],
+        }),
+      ]),
+    )
+    const first = text.mock.calls.findIndex(
+      ([value]) => value === 'Skráningarnúmer: ',
+    )
+    const rows = text.mock.calls
+      .slice(first, first + 6)
+      .map(([value], index) => {
+        const order = text.mock.invocationCallOrder[first + index]
+        const face = font.mock.calls
+          .filter((_, i) => font.mock.invocationCallOrder[i] < order)
+          .pop()?.[0]
+        return [value, face]
+      })
+    expect(rows).toEqual([
+      ['Skráningarnúmer: ', 'Helvetica-Bold'],
+      ['AB123', 'Helvetica'],
+      ['Tegund: ', 'Helvetica-Bold'],
+      ['Toyota', 'Helvetica'],
+      ['Litur: ', 'Helvetica-Bold'],
+      ['Blár', 'Helvetica'],
+    ])
+  })
+
+  it('labels the signed-in person and represented company in the parties section', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    const application = applicationWithFields([
+      Object.assign(new FieldDto(), {
+        fieldType: FieldTypesEnum.APPLICANT,
+        name: { is: 'Tengiliður', en: 'Contact person' },
+        values: [{ json: { name: 'Alex', isLoggedInUser: true } }],
+      }),
+      Object.assign(new FieldDto(), {
+        fieldType: FieldTypesEnum.APPLICANT,
+        fieldSettings: { applicantType: ApplicantTypesEnum.LEGAL_ENTITY },
+        values: [
+          {
+            json: {
+              name: 'Company',
+              applicantType:
+                ApplicantTypesEnum.LEGAL_ENTITY_OF_PROCURATION_HOLDER,
+            },
+          },
+        ],
+      }),
+    ])
+    const section = application.sections?.[0]
+    if (!section) throw new Error('Missing test section')
+    section.sectionType = SectionTypes.PARTIES
+    await buildApplicationPdf(application, 'en')
+    const content = text.mock.calls.map(([value]) => value)
+    expect(content).toContain('Contact person')
+    expect(content).toContain('Signed-in person')
+    expect(content).toContain('Holds procuration for')
+    expect(content).not.toContain('Acting on behalf of')
+  })
 
   it('includes information and checkbox sublabels, renders message bodies once, and omits tooltips', async () => {
     const text = jest.spyOn(PDFDocument.prototype, 'text')

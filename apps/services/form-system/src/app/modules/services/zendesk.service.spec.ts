@@ -3,7 +3,12 @@ import { Test } from '@nestjs/testing'
 import { environment } from '../../../environments'
 import { FileService } from '../file/file.service'
 import { ZendeskService } from './zendesk.service'
-import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/shared'
+import {
+  ApplicantTypesEnum,
+  AssetTypes,
+  FieldTypesEnum,
+  SectionTypes,
+} from '@island.is/form-system/shared'
 import { ApplicationDto } from '../applications/models/dto/application.dto'
 import { FieldDto } from '../fields/models/dto/field.dto'
 import { ScreenDto } from '../screens/models/dto/screen.dto'
@@ -180,6 +185,58 @@ describe('ZendeskService', () => {
     },
   )
 
+  it('renders inline links with escaped labels and URLs in premise descriptions', async () => {
+    process.env.name = 'local'
+    const { service, fetch } = await setup()
+    const application = applicationWithFields([], false)
+    application.sectionInfo = new SectionInfo()
+    application.sectionInfo.additionalPremises = [
+      {
+        title: { is: 'Title', en: '' },
+        description: {
+          is:
+            'Sjá [Lesa meira á Ísland.is](https://island.is)\n[A & B](https://example.is?a=1&b=2) [Other](javascript:void(0))',
+          en: '',
+        },
+      },
+    ]
+    await service.sendToZendesk(application)
+    const body = JSON.parse(fetch.mock.calls[0][1].body).ticket.comment
+      .html_body
+    expect(body).toContain(
+      'Sjá <a href="https://island.is">Lesa meira á Ísland.is</a><br /><a href="https://example.is?a=1&amp;b=2">A &amp; B</a> [Other](javascript:void(0))',
+    )
+  })
+
+  it('lists vehicle registration, model and color in display order', async () => {
+    process.env.name = 'local'
+    const { service, fetch } = await setup()
+    const application = applicationWithFields(
+      [
+        Object.assign(new FieldDto(), {
+          fieldType: FieldTypesEnum.ASSETS,
+          fieldSettings: { assetType: AssetTypes.VEHICLE },
+          values: [
+            {
+              json: {
+                color: { is: 'Blár' },
+                model: 'Toyota',
+                registrationNumber: 'AB123',
+              },
+            },
+          ],
+        }),
+      ],
+      false,
+    )
+    await service.sendToZendesk(application)
+    const body = JSON.parse(fetch.mock.calls[0][1].body).ticket.comment
+      .html_body
+    expect(body).toContain(
+      '<strong>Skráningarnúmer:</strong> AB123<br /><strong>Tegund:</strong> Toyota<br /><strong>Litur:</strong> Blár',
+    )
+  })
+
   it('renders localized PDF content and escaped message links in the ticket body', async () => {
     process.env.name = 'local'
     const { service, fetch } = await setup()
@@ -263,6 +320,49 @@ describe('ZendeskService', () => {
     expect(body).toContain('Rafræn skilríki')
     expect(body).not.toContain('Aðilar')
   })
+
+  it.each([
+    [ApplicantTypesEnum.INDIVIDUAL_GIVING_DELEGATION, 'Í umboði fyrir'],
+    [ApplicantTypesEnum.LEGAL_ENTITY, 'Í umboði fyrir'],
+    [
+      ApplicantTypesEnum.LEGAL_ENTITY_OF_PROCURATION_HOLDER,
+      'Með prókúru fyrir',
+    ],
+    [ApplicantTypesEnum.WARD_OF_LEGAL_GUARDIAN, 'Með forsjá yfir'],
+  ])(
+    'identifies the signed-in person and represented %s independently of the screen title',
+    async (applicantType, role) => {
+      process.env.name = 'local'
+      const { service, fetch } = await setup()
+      const application = applicationWithFields(
+        [
+          Object.assign(new FieldDto(), {
+            fieldType: FieldTypesEnum.APPLICANT,
+            name: { is: 'Tengiliður' },
+            values: [{ json: { name: 'Alex', isLoggedInUser: true } }],
+          }),
+          Object.assign(new FieldDto(), {
+            fieldType: FieldTypesEnum.APPLICANT,
+            values: [{ json: { name: 'Sam', applicantType } }],
+          }),
+        ],
+        false,
+      )
+      const section = application.sections?.[0]
+      if (!section) throw new Error('Missing parties fixture')
+      section.sectionType = SectionTypes.PARTIES
+      await service.sendToZendesk(application)
+      const body = JSON.parse(fetch.mock.calls[0][1].body).ticket.comment
+        .html_body
+      expect(body).toMatch(
+        /Tengiliður<\/h4>.*Rafræn skilríki einstaklings.*Alex/,
+      )
+      expect(body).not.toContain('Screen</h4>')
+      expect(body).toContain(`>${role}</h5>`)
+      expect(body.indexOf(role)).toBeLessThan(body.indexOf('Sam'))
+      expect(body).not.toContain(applicantType)
+    },
+  )
 
   it('escapes populated checkbox labels in the ticket body', async () => {
     process.env.name = 'local'

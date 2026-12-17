@@ -1,5 +1,9 @@
 import { FormSystemField } from '@island.is/api/schema'
-import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/enums'
+import {
+  ApplicantTypesEnum,
+  FieldTypesEnum,
+  SectionTypes,
+} from '@island.is/form-system/enums'
 import { ApplicationState } from '@island.is/form-system/ui'
 import { beforeEach, expect, it, jest } from '@jest/globals'
 import { fireEvent, render, screen } from '@testing-library/react'
@@ -22,14 +26,30 @@ jest.mock('@island.is/form-system/ui', () => ({
     '@island.is/form-system/enums',
   ),
   m: { reviewApplication2: 'Review', edit: 'Edit' },
+  ApplicantDisplay: ({ item }: { item: FormSystemField }) => (
+    <span>{item.id}</span>
+  ),
 }))
 jest.mock('@island.is/localization', () => ({
   useLocale: () => ({ lang: 'is' }),
 }))
+jest.mock(
+  '../../../../../../../../libs/shared/components/src/Markdown/Markdown.css',
+  () => ({ container: 'markdown' }),
+)
+jest.mock('@island.is/shared/components', () =>
+  jest.requireActual(
+    '../../../../../../../../libs/shared/components/src/Markdown/Markdown',
+  ),
+)
 jest.mock('react-intl', () => ({
   useIntl: () => ({ formatMessage: (message: string) => message }),
 }))
 jest.mock('@island.is/island-ui/core', () => ({
+  Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  LinkV2: ({ href, children }: { href: string; children: ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
   Box: ({ children, border }: { children: ReactNode; border?: string }) => (
     <div data-border={border}>{children}</div>
   ),
@@ -61,15 +81,20 @@ jest.mock('../Display/Display', () => ({
     '../Display/Display',
   ),
   AnswerBox: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Display: ({
-    field,
-    valueIndex = 0,
-    requiredMissing,
-  }: ComponentProps<typeof Display>) => (
-    <output
-      data-missing={requiredMissing}
-    >{`${field.id}:${valueIndex}`}</output>
-  ),
+  Display: (props: ComponentProps<typeof Display>) => {
+    const { field, valueIndex = 0, requiredMissing } = props
+    if (props.isParties) {
+      const { Display } = jest.requireActual<
+        typeof import('../Display/Display')
+      >('../Display/Display')
+      return <Display {...props} />
+    }
+    return (
+      <output
+        data-missing={requiredMissing}
+      >{`${field.id}:${valueIndex}`}</output>
+    )
+  },
 }))
 
 beforeEach(() => {
@@ -91,14 +116,26 @@ const field = (
   values: Array.from({ length: count }, () => ({ json: { text: 'value' } })),
 })
 
-it('shows the current data collection checkbox answer', () => {
+it('renders premise links and formatting alongside the current agreement', () => {
   const state: ApplicationState = {
     application: {
       id: 'application',
       hasPayment: false,
       sectionInfo: {
         additionalInfo: [],
-        additionalPremises: [],
+        additionalPremises: [
+          {
+            title: { is: 'Privacy' },
+            description: {
+              is:
+                'Read the **terms** and [policy](https://example.is/privacy).',
+            },
+          },
+          {
+            title: { is: 'Registry' },
+            description: { is: 'Plain description' },
+          },
+        ],
         confirmationHeader: { is: '' },
         confirmationText: { is: '' },
         title: { is: 'Gagnaöflun' },
@@ -109,9 +146,66 @@ it('shows the current data collection checkbox answer', () => {
     currentSection: { index: 0, data: { id: 'premises' } },
   }
   const { rerender } = render(<Summary state={state} externalDataAgreement />)
+  expect(
+    screen.getByRole('link', { name: 'policy' }).getAttribute('href'),
+  ).toBe('https://example.is/privacy')
+  expect(screen.getByText('terms').tagName).toBe('STRONG')
+  expect(screen.getByText('Plain description')).toBeTruthy()
   expect(screen.getByText('Hakað við')).toBeTruthy()
   rerender(<Summary state={state} externalDataAgreement={false} />)
   expect(screen.getByText('Ekki hakað við')).toBeTruthy()
+})
+
+it('labels parties by signed-in status and configured applicant type', () => {
+  const state: ApplicationState = {
+    application: { id: 'application', hasPayment: false },
+    sections: [
+      {
+        id: 'section',
+        sectionType: SectionTypes.PARTIES,
+        screens: [
+          {
+            id: 'screen',
+            sectionId: 'section',
+            name: { is: 'Parties' },
+            fields: [
+              {
+                ...field('person', false),
+                name: { is: 'Tengiliður' },
+                fieldType: FieldTypesEnum.APPLICANT,
+                values: [{ json: { isLoggedInUser: true } }],
+              },
+              {
+                ...field('company', false),
+                fieldType: FieldTypesEnum.APPLICANT,
+                fieldSettings: {
+                  applicantType:
+                    ApplicantTypesEnum.LEGAL_ENTITY_OF_PROCURATION_HOLDER,
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    screens: [],
+    currentSection: { index: 0, data: { id: 'section' } },
+  }
+  render(<Summary state={state} />)
+  expect(screen.getByText('Tengiliður')).toBeTruthy()
+  expect(screen.queryByText('Parties')).toBeNull()
+  expect(
+    screen
+      .getByText('person')
+      .closest('[data-border]')
+      ?.contains(screen.getByText('Rafræn skilríki einstaklings')),
+  ).toBe(true)
+  expect(
+    screen
+      .getByText('company')
+      .closest('[data-border]')
+      ?.contains(screen.getByText('Með prókúru fyrir')),
+  ).toBe(true)
 })
 
 it('omits hidden dependent rows from summaries and required-field validation', () => {

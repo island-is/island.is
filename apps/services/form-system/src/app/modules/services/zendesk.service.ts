@@ -9,6 +9,9 @@ import {
   FieldTypesEnum,
   formatFormNumber,
   getHiddenMultisetFieldIds,
+  parseInformationLinks,
+  partyRole,
+  partyScreenName,
   SectionTypes,
 } from '@island.is/form-system/shared'
 import { AssetTypes } from '@island.is/form-system/enums'
@@ -480,8 +483,16 @@ export class ZendeskService {
       parts.push('<div style="margin:10px 0 8px 6px">')
       if (heading)
         parts.push(`<h5 style="margin:0 0 6px">${escape(heading)}</h5>`)
-      if (description)
-        parts.push(`<p style="margin:0">${escape(description)}</p>`)
+      if (description) {
+        const html = parseInformationLinks(description)
+          .map(({ text, href }) =>
+            href
+              ? `<a href="${this.escapeHtml(href)}">${escape(text)}</a>`
+              : escape(text),
+          )
+          .join('')
+        parts.push(`<p style="margin:0">${html}</p>`)
+      }
       if (link)
         parts.push(
           `<a href="${this.escapeHtml(link.url)}">${escape(link.label)}</a>`,
@@ -546,7 +557,10 @@ export class ZendeskService {
       const showLabel = !isParties
       for (const screen of section.screens ?? []) {
         if (screen.isHidden) continue
-        screenHeading(textFor(screen.name, locale))
+        screenHeading(
+          (isParties && partyScreenName(screen.fields, locale)) ||
+            textFor(screen.name, locale),
+        )
         for (const { number, fields } of displayGroups(
           screen,
           application,
@@ -589,9 +603,7 @@ export class ZendeskService {
                 ? item.fieldSettings?.assetType
                 : undefined
             const allowedKeys =
-              assetType === AssetTypes.VEHICLE
-                ? ['color', 'model', 'registrationNumber']
-                : assetType === AssetTypes.REAL_ESTATE
+              assetType === AssetTypes.REAL_ESTATE
                 ? ['address', 'postalCode', 'municipality', 'propertyNumber']
                 : undefined
             const html = fieldLines(item, locale, allowedKeys)
@@ -601,7 +613,16 @@ export class ZendeskService {
                   : escape(text),
               )
               .join('<br />')
-            answer(showLabel ? fieldLabel(item, locale) : '', html)
+            const label = showLabel
+              ? fieldLabel(item, locale)
+              : item.fieldType === FieldTypesEnum.APPLICANT
+              ? partyRole(
+                  item.values?.[0]?.json,
+                  item.fieldSettings?.applicantType,
+                  locale,
+                )
+              : ''
+            answer(label, html)
           }
           parts.push('</div>')
         }

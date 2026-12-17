@@ -1,4 +1,5 @@
 import { FormSystemField } from '@island.is/api/schema'
+import { partyRole } from '@island.is/form-system/shared'
 import {
   ApplicantDisplay,
   AssetDisplay,
@@ -21,6 +22,7 @@ import { hasError } from '../../../../utils/validation'
 
 interface Props {
   field: FormSystemField
+  isParties?: boolean
   valueIndex?: number
   requiredMissing?: boolean
 }
@@ -111,6 +113,7 @@ const withFormattedIds = (item: FormSystemField): FormSystemField => {
 
 export const Display = ({
   field,
+  isParties = false,
   valueIndex,
   requiredMissing = false,
 }: Props) => {
@@ -234,6 +237,10 @@ export const Display = ({
           ? populatedItemField(formattedField, index)
           : formattedField
         const value = field.values?.[index]
+        const role =
+          isParties && field.fieldType === FieldTypesEnum.APPLICANT
+            ? partyRole(value?.json, field.fieldSettings?.applicantType, lang)
+            : ''
         const file = field.fieldType === FieldTypesEnum.FILE
         const missing =
           file && populated
@@ -254,7 +261,7 @@ export const Display = ({
           return (
             <AnswerBox key={value?.id ?? index}>
               <Text fontWeight="semiBold">
-                {item.name?.[lang]}
+                {role || item.name?.[lang]}
                 {labelSuffix}
               </Text>
               <Box marginLeft={2}>
@@ -265,15 +272,23 @@ export const Display = ({
             </AnswerBox>
           )
         }
+        const details = (
+          <FieldComponent
+            compactAssetRows
+            labelSuffix={labelSuffix}
+            item={file ? { ...item, values: value ? [value] : [] } : item}
+            valueIndex={index}
+            requiredMissing={missing}
+          />
+        )
         return (
           <AnswerBox key={value?.id ?? index}>
-            <FieldComponent
-              compactAssetRows
-              labelSuffix={labelSuffix}
-              item={file ? { ...item, values: value ? [value] : [] } : item}
-              valueIndex={index}
-              requiredMissing={missing}
-            />
+            {role && <Text fontWeight="semiBold">{role}</Text>}
+            {field.fieldType === FieldTypesEnum.APPLICANT ? (
+              <Box marginLeft={2}>{details}</Box>
+            ) : (
+              details
+            )}
           </AnswerBox>
         )
       })}

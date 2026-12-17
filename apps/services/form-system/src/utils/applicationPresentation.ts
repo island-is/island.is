@@ -1,4 +1,5 @@
 import {
+  AssetTypes,
   FamilyTypes,
   FieldTypesEnum,
   formatFormNumber,
@@ -10,6 +11,7 @@ import type { Locale } from '@island.is/shared/types'
 import { format as formatNationalId } from 'kennitala'
 import { parsePhoneNumberFromString } from 'libphonenumber-js'
 import sanitizeHtml from 'sanitize-html'
+import { ValueTypeFactory } from '../app/dataTypes/valueTypes/valueType.factory'
 import { getLanguageTypeForValueTypeAttribute } from '../app/dataTypes/valueTypes/valueType.helper'
 import { ApplicationDto } from '../app/modules/applications/models/dto/application.dto'
 import { FieldDto } from '../app/modules/fields/models/dto/field.dto'
@@ -178,6 +180,11 @@ export const fieldLines = (
   allowedKeys?: string[],
 ): ValueLine[] => {
   const values = field.values ?? []
+  const vehicleKeys =
+    field.fieldType === FieldTypesEnum.ASSETS &&
+    field.fieldSettings?.assetType === AssetTypes.VEHICLE
+      ? ValueTypeFactory.getKeys(FieldTypesEnum.VEHICLE)
+      : undefined
   const isChild =
     field.fieldType === FieldTypesEnum.CHILD ||
     (field.fieldType === FieldTypesEnum.FAMILY &&
@@ -198,7 +205,10 @@ export const fieldLines = (
       return formatted ? [{ prefix, text: formatted }] : []
     }
 
-    const entries = Object.entries(json).filter(([key]) => {
+    const attributes = vehicleKeys
+      ? vehicleKeys.map((key) => [key, json[key]] as const)
+      : Object.entries(json)
+    const entries = attributes.filter(([key]) => {
       if (allowedKeys && !allowedKeys.includes(key)) return false
       if (field.fieldType === FieldTypesEnum.CHECKBOX) {
         return key === 'checkboxValue'
@@ -232,17 +242,10 @@ export const fieldLines = (
       if (!formatted) return []
 
       const itemPrefix = entryIndex === 0 ? prefix : ''
-      return isMultiAttribute
-        ? [
-            {
-              prefix: itemPrefix,
-              text: `${textFor(
-                getLanguageTypeForValueTypeAttribute(key),
-                locale,
-              )}: ${formatted}`,
-            },
-          ]
-        : [{ prefix: itemPrefix, text: formatted }]
+      const property = isMultiAttribute
+        ? `${textFor(getLanguageTypeForValueTypeAttribute(key), locale)}: `
+        : ''
+      return [{ prefix: itemPrefix + property, text: formatted }]
     })
   })
 

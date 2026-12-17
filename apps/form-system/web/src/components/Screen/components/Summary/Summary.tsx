@@ -1,7 +1,10 @@
 import { useMutation } from '@apollo/client'
 import type { FormSystemField, FormSystemScreen } from '@island.is/api/schema'
 import { UPDATE_APPLICATION_SETTINGS } from '@island.is/form-system/graphql'
-import { getHiddenMultisetFieldIds } from '@island.is/form-system/shared'
+import {
+  getHiddenMultisetFieldIds,
+  partyScreenName,
+} from '@island.is/form-system/shared'
 import {
   ApplicationState,
   FieldTypesEnum,
@@ -11,6 +14,7 @@ import {
 } from '@island.is/form-system/ui'
 import { Box, Button, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
+import { Markdown } from '@island.is/shared/components'
 import { useIntl } from 'react-intl'
 import { useApplicationContext } from '../../../../context/ApplicationProvider'
 import { AnswerBox, CheckboxAnswer, Display } from '../Display/Display'
@@ -88,9 +92,11 @@ const ScreenHeading = ({ name, edit }: { name: string; edit?: () => void }) => {
 
 const ScreenAnswers = ({
   screen,
+  isParties,
   dependencies,
 }: {
   screen: FormSystemScreen
+  isParties: boolean
   dependencies: ApplicationState['application']['dependencies']
 }) => {
   const fields = (screen.fields ?? []).filter(
@@ -104,6 +110,7 @@ const ScreenAnswers = ({
     <Display
       key={field.id}
       field={field}
+      isParties={isParties}
       valueIndex={index}
       requiredMissing={
         field.fieldType !== FieldTypesEnum.MESSAGE &&
@@ -260,7 +267,7 @@ export const Summary = ({ state, externalDataAgreement }: Props) => {
             {sources.map(({ title, description }, index) => (
               <Box key={index} marginTop={2} paddingLeft={1}>
                 <Text fontWeight="semiBold">{title}</Text>
-                <Text whiteSpace="breakSpaces">{description}</Text>
+                <Markdown>{description ?? ''}</Markdown>
               </Box>
             ))}
             <AnswerBox>
@@ -288,12 +295,11 @@ export const Summary = ({ state, externalDataAgreement }: Props) => {
             {title && <SectionHeading name={title} />}
             {section.screens.map((screen, screenIndex) => {
               if (!screen || screen.isHidden) return null
+              const isParties = section.sectionType === SectionTypes.PARTIES
               const name =
+                (isParties && partyScreenName(screen.fields, lang)) ||
                 screen.name?.[lang] ||
-                screen.name?.is ||
-                (section.sectionType === SectionTypes.PARTIES
-                  ? screen.fields?.[0]?.name?.[lang]
-                  : '')
+                screen.name?.is
               return (
                 <Box key={screen.id}>
                   <ScreenHeading
@@ -303,6 +309,7 @@ export const Summary = ({ state, externalDataAgreement }: Props) => {
                   <Box marginLeft={[0, 2]}>
                     <ScreenAnswers
                       screen={screen}
+                      isParties={isParties}
                       dependencies={application.dependencies}
                     />
                   </Box>

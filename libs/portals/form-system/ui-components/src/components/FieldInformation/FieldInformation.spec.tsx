@@ -22,6 +22,9 @@ jest.mock('@island.is/localization', () => ({
 }))
 
 jest.mock('@island.is/island-ui/core', () => ({
+  LinkV2: ({ children, href }: { children: ReactNode; href: string }) => (
+    <a href={href}>{children}</a>
+  ),
   Box: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   GridColumn: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   GridRow: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -267,10 +270,37 @@ it.each(['\n', '\n\n', '\r\n'])(
   },
 )
 
+it.each(['TEXTBOX', 'MESSAGE'])(
+  'renders inline links alongside formatted %s information',
+  (type) => {
+    renderField(type, {
+      informationText: {
+        is:
+          'Sjá <strong>[Lesa meira á Ísland.is](https://island.is)</strong>\nog [meira](https://example.is/?a=1&b=2).',
+      },
+    })
+    const [first, second] = screen.getAllByRole('link')
+    expect(first.getAttribute('href')).toBe('https://island.is')
+    expect(first.closest('strong')?.textContent).toBe('Lesa meira á Ísland.is')
+    expect(second.getAttribute('href')).toBe('https://example.is/?a=1&b=2')
+    expect(second.closest('p')?.textContent).toBe(
+      'Sjá Lesa meira á Ísland.is\nog meira.',
+    )
+  },
+)
+
+it('leaves unsupported link schemes and incomplete links as plain text', () => {
+  const text = '[Other](javascript:void(0)) [Incomplete](https://island.is'
+  renderField('TEXTBOX', { informationText: { is: text } })
+  expect(screen.queryByRole('link')).toBeNull()
+  expect(screen.getByText(text)).toBeTruthy()
+})
+
 it('removes unsupported HTML and attributes from information text', () => {
   const { container } = renderField('TEXTBOX', {
     informationText: {
-      is: '<script>alert(1)</script><img src="x" onerror="alert(1)"><strong onclick="alert(1)" style="color:red">Safe</strong><em class="unsafe">emphasis</em><a href="javascript:alert(1)">text</a>',
+      is:
+        '<script>alert(1)</script><img src="x" onerror="alert(1)"><strong onclick="alert(1)" style="color:red">Safe</strong><em class="unsafe">emphasis</em><a href="javascript:alert(1)">text</a>',
     },
   })
 

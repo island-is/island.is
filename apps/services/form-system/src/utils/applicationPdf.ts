@@ -1,4 +1,10 @@
-import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/shared'
+import {
+  FieldTypesEnum,
+  parseInformationLinks,
+  partyRole,
+  partyScreenName,
+  SectionTypes,
+} from '@island.is/form-system/shared'
 import type { Locale } from '@island.is/shared/types'
 import PDFDocument from 'pdfkit'
 import { ApplicationDto } from '../app/modules/applications/models/dto/application.dto'
@@ -168,7 +174,7 @@ const drawValue = (
           .widthOfString(line.prefix)
         return (
           height +
-          document.font('Helvetica').heightOfString(line.text, {
+          document.font('Helvetica').heightOfString(line.text || ' ', {
             width: valueWidth,
             indent: prefixWidth,
           })
@@ -211,9 +217,11 @@ const drawValue = (
             })
           document.font('Helvetica').text(line.text, { continued: false })
         } else {
-          document.font('Helvetica').text(line.text, valueLeft, document.y, {
-            width: valueWidth,
-          })
+          document
+            .font('Helvetica')
+            .text(line.text || ' ', valueLeft, document.y, {
+              width: valueWidth,
+            })
         }
       }
     } else {
@@ -254,11 +262,12 @@ const drawMessage = (
         .fontSize(12)
         .heightOfString(header, textOptions) + 6
     : 0
+  const parts = parseInformationLinks(description)
   const descriptionHeight = description
     ? document
         .font('Helvetica')
         .fontSize(11)
-        .heightOfString(description, textOptions)
+        .heightOfString(parts.map(({ text }) => text).join(''), textOptions)
     : 0
   const linkHeight = link
     ? document
@@ -280,10 +289,18 @@ const drawMessage = (
       document.y += 6
     }
     if (description) {
-      document
-        .font('Helvetica')
-        .fontSize(11)
-        .text(description, left, document.y, textOptions)
+      document.font('Helvetica').fontSize(11)
+      parts.forEach(({ text, href }, index) => {
+        document
+          .fillColor(href ? colors.accent : colors.ink)
+          .text(text, left, document.y, {
+            ...textOptions,
+            continued: index < parts.length - 1,
+            // @ts-expect-error PDFKit requires null to clear a continued link; undefined inherits it.
+            link: href ?? null,
+            underline: !!href,
+          })
+      })
     }
     if (link) {
       if (header || description) document.y += 6
@@ -328,12 +345,21 @@ const drawField = (
     })
   }
   const lines = fieldLines(field, locale)
+  const label = showLabel
+    ? fieldLabel(field, locale)
+    : field.fieldType === FieldTypesEnum.APPLICANT
+    ? partyRole(
+        field.values?.[0]?.json,
+        field.fieldSettings?.applicantType,
+        locale,
+      )
+    : ''
   drawValue(
     document,
-    fieldLabel(field, locale),
+    label,
     lines.map((line) => `${line.prefix}${line.text}`).join('\n') ||
       textFor(translations.noAnswer, locale),
-    showLabel,
+    showLabel || !!label,
     lines.length > 0,
     lines.some((line) => line.prefix) ? lines : undefined,
     group,
@@ -481,16 +507,18 @@ export const buildApplicationPdf = (
       document.y = top + 40
 
       let firstInSection = true
+      const isParties = section.sectionType === SectionTypes.PARTIES
       for (const screen of section.screens ?? []) {
         if (screen.isHidden) continue
         drawScreenHeading(
           document,
-          textFor(screen.name, locale),
+          (isParties && partyScreenName(screen.fields, locale)) ||
+            textFor(screen.name, locale),
           firstInSection,
         )
         firstInSection = false
 
-        const showLabel = section.sectionType !== SectionTypes.PARTIES
+        const showLabel = !isParties
         for (const { number, fields } of displayGroups(
           screen,
           application,
