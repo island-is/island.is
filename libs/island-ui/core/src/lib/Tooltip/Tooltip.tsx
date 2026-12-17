@@ -51,6 +51,12 @@ export const Tooltip: FC<React.PropsWithChildren<TooltipProps>> = ({
     <>
       <TooltipAnchor
         store={tooltip}
+        onBlur={({ relatedTarget }) => {
+          const { contentElement } = tooltip.getState()
+          if (!contentElement?.contains(relatedTarget)) {
+            tooltip.hide()
+          }
+        }}
         render={
           children ? (
             React.cloneElement(children, {

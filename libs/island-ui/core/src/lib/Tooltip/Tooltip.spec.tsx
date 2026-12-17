@@ -20,6 +20,17 @@ describe('Tooltip', () => {
     expect(anchor).toHaveFocus()
   })
 
+  it('closes when focus leaves the page from the trigger', async () => {
+    const user = userEvent.setup()
+    render(<Tooltip text="More information" />)
+
+    await user.tab()
+    await screen.findByRole('tooltip')
+    await user.tab()
+    expect(document.body).toHaveFocus()
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+  })
+
   it('names the default trigger from label and keeps the description', async () => {
     render(<Tooltip text="More information" label="Seller: details" />)
     await screen.findByTestId('icon-informationCircle')
