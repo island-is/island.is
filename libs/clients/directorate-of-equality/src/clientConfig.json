@@ -2545,6 +2545,138 @@
         "tags": ["Application"]
       }
     },
+    "/api/v1/application/partner-client-applications": {
+      "post": {
+        "description": "Applies for the signed-in organisation to become a partner client. The organisation is the one signed in; only the payroll system name is sent. Only a company (lögaðili) may apply: a personal kennitala answers `400`. `502` if the login carried no organisation name and the company registry could not be reached for it. Waits for a Jafnréttisstofa admin to approve or reject it. `409` if the organisation is already an approved provider or already has an application waiting.",
+        "operationId": "submitApplicationPartnerClientApplication",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePartnerClientApplicationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerClientApplicationApplicantDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "",
+        "tags": ["Application"]
+      },
+      "get": {
+        "description": "The signed-in organisation’s own applications, newest first, with each decision and any rejection reason. Empty if it has never applied.",
+        "operationId": "getApplicationPartnerClientApplications",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetPartnerClientApplicantApplicationsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "",
+        "tags": ["Application"]
+      }
+    },
     "/api/v1/application/reports/draft": {
       "post": {
         "description": "Opens a DRAFT report at \"initial contact\" (the applicant leaving the prerequisites step upstream). The report is invisible to reviewers until submitted; the portal builds it up via the bulk sync endpoint. Idempotent on the upstream (provider_type, provider_id) tuple — a retried call returns the existing draft. Auto-provisions the company on first contact.",
@@ -6353,6 +6485,11 @@
         "properties": {
           "id": { "type": "string", "format": "uuid" },
           "name": { "type": "string" },
+          "payrollSystemName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The payroll system the provider runs, when known."
+          },
           "nationalId": {
             "type": "string",
             "description": "The firm’s kennitala."
@@ -6456,6 +6593,11 @@
             "description": "The firm’s kennitala."
           },
           "name": { "type": "string" },
+          "payrollSystemName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The payroll system the firm runs, from its approved application. Null for firms an admin created directly."
+          },
           "scopes": {
             "type": "array",
             "description": "The ceiling on what the firm may ever do. What it may do for a given company is this intersected with that company’s delegation.",
@@ -6616,6 +6758,78 @@
           }
         },
         "required": ["key", "id", "partnerClientId", "keyId", "createdAt"]
+      },
+      "CreatePartnerClientApplicationDto": {
+        "type": "object",
+        "properties": {
+          "payrollSystemName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "The payroll system the organisation runs (nafn launakerfis)."
+          }
+        },
+        "required": ["payrollSystemName"]
+      },
+      "PartnerClientApplicationStatusEnum": {
+        "type": "string",
+        "enum": ["PENDING", "APPROVED", "REJECTED"]
+      },
+      "PartnerClientApplicationApplicantDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": {
+            "type": "string",
+            "description": "The organisation’s name as recorded."
+          },
+          "payrollSystemName": {
+            "type": "string",
+            "description": "The payroll system named in the application."
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PartnerClientApplicationStatusEnum"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-02-19T10:30:00.000Z",
+            "description": "When the application was submitted."
+          },
+          "submittedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who submitted it, by name, when the login carried one."
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-02-19T10:30:00.000Z",
+            "nullable": true
+          },
+          "rejectionReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why it was rejected, when a reason was given."
+          }
+        },
+        "required": ["id", "name", "payrollSystemName", "status", "createdAt"]
+      },
+      "GetPartnerClientApplicantApplicationsResponseDto": {
+        "type": "object",
+        "properties": {
+          "applications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartnerClientApplicationApplicantDto"
+            }
+          }
+        },
+        "required": ["applications"]
       },
       "CreateDraftCompanyDto": {
         "type": "object",

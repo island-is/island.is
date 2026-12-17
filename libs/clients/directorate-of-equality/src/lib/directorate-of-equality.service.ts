@@ -5,6 +5,7 @@ import {
   addApplicationEqualityAttachment,
   getApplicationApiKeys,
   getApplicationPartnerClient,
+  getApplicationPartnerClientApplications,
   getApplicationPartnerClientKeys,
   getApplicationPartnerDelegations,
   getApplicationPartnerProviders,
@@ -14,6 +15,7 @@ import {
   revokeApplicationApiKey,
   revokeApplicationPartnerClientKey,
   revokeApplicationPartnerDelegation,
+  submitApplicationPartnerClientApplication,
   analyzeApplicationSalaryReport,
   createApplicationReportDraft,
   deleteApplicationEqualityAttachment,
@@ -102,6 +104,9 @@ import type {
   SubmitSalaryReportDto,
   SyncDraftDto,
   UpdateDraftDto,
+  CreatePartnerClientApplicationDto,
+  GetPartnerClientApplicantApplicationsResponseDto,
+  PartnerClientApplicationApplicantDto,
 } from '../../gen/fetch'
 
 @Injectable()
@@ -553,5 +558,23 @@ export class DirectorateOfEqualityClientService {
     return this.unwrap(user, () =>
       revokeApplicationPartnerDelegation({ path: { id } }),
     )
+  }
+
+  // The signed-in organisation applies to become a partner client
+  // (þjónustuaðili). DMR takes the organisation and submitter from the token;
+  // the body carries only the payroll system name.
+  async submitPartnerClientApplication(
+    user: User,
+    body: CreatePartnerClientApplicationDto,
+  ): Promise<PartnerClientApplicationApplicantDto> {
+    return this.unwrap(user, () =>
+      submitApplicationPartnerClientApplication({ body }),
+    )
+  }
+
+  async getPartnerClientApplications(
+    user: User,
+  ): Promise<GetPartnerClientApplicantApplicationsResponseDto> {
+    return this.unwrap(user, () => getApplicationPartnerClientApplications())
   }
 }

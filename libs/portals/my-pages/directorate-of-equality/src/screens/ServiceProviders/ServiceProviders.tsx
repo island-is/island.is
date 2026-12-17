@@ -1,4 +1,4 @@
-import { Stack, Text } from '@island.is/island-ui/core'
+import { Box, Stack, Text } from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   ActionCard,
@@ -120,6 +120,19 @@ const ServiceProviders = () => {
             ))}
           </Stack>
         </>
+      )}
+      {/* Deliberately low-key: most companies need a grant or an API key,
+          not this. Shown whether or not the company is in the employer
+          register, since a payroll vendor need not be an employer itself. */}
+      {!loading && (
+        <Box marginTop={6}>
+          <LinkButton
+            to={DirectorateOfEqualityPaths.ApplyServiceProvider}
+            text={formatMessage(messages.applyServiceProviderLink)}
+            variant="text"
+            size="small"
+          />
+        </Box>
       )}
     </IntroWrapper>
   )
