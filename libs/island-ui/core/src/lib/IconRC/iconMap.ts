@@ -75,6 +75,7 @@ export type Icon =
   | 'removeCircle'
   | 'scale'
   | 'school'
+  | 'sprig'
   | 'search'
   | 'settings'
   | 'star'
@@ -190,6 +191,7 @@ export default {
     star: 'Star',
     scale: 'Scale',
     school: 'School',
+    sprig: 'Sprig',
     search: 'Search',
     settings: 'Settings',
     trash: 'Trash',
@@ -300,6 +302,7 @@ export default {
     removeCircle: 'RemoveCircleOutline',
     scale: 'ScaleOutline',
     school: 'SchoolOutline',
+    sprig: 'Sprig',
     search: 'SearchOutline',
     settings: 'SettingsOutline',
     star: 'StarOutline',

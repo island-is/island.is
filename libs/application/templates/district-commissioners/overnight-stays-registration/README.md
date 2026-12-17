@@ -102,7 +102,7 @@ The answers are defined in `src/lib/dataSchema.ts`. The non-obvious parts:
 | `noActiveAdvertisement`   | `string[]`                         | Checkbox answers are arrays, so "no active link" is `['true']`. Use `hasActiveAdvertisement()` from `src/utils/answers.ts` instead of reading it directly.                                                                                                                                                                                                                |
 | `advertisements`          | `{ url: string }[]`                | One object per "Hlekkur á gistingu" row, produced by `buildFieldsRepeaterField`. The field is optional so that `clearOnChange` on the checkbox can drop it entirely; when present, every row must contain an `http(s)` URL. Use `getAdvertisementUrls()` to read the URLs as they are sent: trimmed, non empty, without query string or fragment, and without duplicates. |
 | `pricing.monthlyAmounts`  | `Record<string, string \| number>` | Keyed `month0`…`month11`. Numeric keys must be avoided: react-hook-form turns paths such as `monthlyAmounts.1` into arrays, which silently fails the schema. The inputs store whole krónur as integer numeric strings (`'175000'`); the schema also accepts numbers, and `null` for a cleared amount (see “Clearing amounts” below). Read them with `parseAmount()`.      |
-| `pricing.perVisitAmounts` | `Record<string, string \| number>` | Keyed by the visit's ISO start and end dates. Used when “Heildarupphæð á heimsókn” is selected. Same amount format as `monthlyAmounts`.                                                                                                                                                                                                                                   |
+| `pricing.perVisitAmounts` | `Record<string, string \| number>` | Keyed by the visit's ISO start and end dates. Used when “Heildarupphæð fyrir skráð tímabil” is selected. Same amount format as `monthlyAmounts`.                                                                                                                                                                                                                         |
 
 When pricing by visit, each visit selected in the calendar is shown as a
 separate pricing row. A visit crossing a month boundary keeps one
@@ -162,18 +162,22 @@ registers a native `<input>`, which is meant for string values.
   another year are never prefilled on the Verð screen.
 - **The night of 31 December:** the calendar shows only the reporting year, so
   no stay can be picked to end on 1 January. A checkbox below the calendar
-  ("Gestur gisti nóttina til 1. janúar") adds that night instead
+  ("Gestur gisti nóttina frá 31. desember ... til 1. janúar ...") appears
+  when 31 December is selected and adds that night instead
   (`setNewYearsEveNight()`). There is never more than one guest a night, so a
   visit ending on 31 December is extended to 1 January; otherwise a one-night
-  visit from 31 December is added. If a stay's start day has been picked in the
-  calendar but not its end, ticking the box finishes that stay on 1 January
-  instead (`getVisitsForNewYearsEve()`; the calendar's open range is
-  controlled through `pendingStart`). Unticking undoes either, and the box is
-  ticked whenever a visit ends on 1 January (`coversNewYearsEve()`).
+  visit from 31 December is added. An unfinished selection shows the checkbox
+  on its own only when its start is 31 December. If an existing selected range
+  includes 31 December, the checkbox remains visible even while another start
+  is pending. Ticking it with a pending start finishes that range on 1 January,
+  merging overlaps (`getVisitsForNewYearsEve()`; the calendar's open range is
+  controlled through `pendingStart`). Unticking removes the night, and the box
+  is ticked whenever a visit ends on 1 January (`coversNewYearsEve()`).
   - On the Verð screen such a visit is shown to its last night,
     "28.12.2026 - 31.12.2026", with "(með nóttinni til 1. jan.)" after the
     "Tímabil" label (`getVisitPeriod()`), and the "Vinsamlegast athugaðu"
-    notice says the night counts in December.
+    notice says the night counts in December and shows registration guidance
+    for stays spanning New Year.
   - The answers keep 1 January as the checkout, but `buildSubmissionPayload()`
     sends that December range ending on 31 December, so no date outside the
     reporting year reaches Sýslumenn; `numberOfNights` still counts the night
@@ -244,8 +248,9 @@ Settled product choices. Record who decided and when for each one.
   - It is sent to Sýslumenn in a December range ending on 31 December, with the
     night counted in `numberOfNights`; a stay of only that night is sent as
     31.12 to 31.12 with 1 night.
-  - Ticking the box while a stay's start day is picked in the calendar
-    finishes that stay on 1 January, wherever in the year it started.
+  - An unfinished selection shows the box when its start is 31 December; an
+    existing range that includes 31 December also keeps it visible. Ticking
+    the box with a pending start finishes that range on 1 January.
   - Changing a stay with the box changes its per-visit key, so an amount
     already entered for that stay is cleared and entered again.
 

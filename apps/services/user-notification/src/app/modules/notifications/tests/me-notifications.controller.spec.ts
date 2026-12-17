@@ -274,6 +274,140 @@ describe('MeNotificationsController - GET /v1/me/notifications/categories', () =
       ],
     })
   })
+
+  it('should omit categories whose templates are all actionable, since those are never blocked', async () => {
+    await userNotificationSenderModel.bulkCreate([
+      {
+        recipient: user.nationalId,
+        senderId,
+        templateId: 'HNIPP.TAXES.PAYMENT_DUE',
+        category: 'skattar',
+        priorityType: 'Actionable',
+      },
+      {
+        recipient: user.nationalId,
+        senderId,
+        templateId: 'HNIPP.TAXES.SIGN',
+        category: 'skattar',
+        priorityType: 'Actionable',
+      },
+      {
+        recipient: user.nationalId,
+        senderId,
+        templateId: 'HNIPP.ACTION',
+        category: null,
+        priorityType: 'Actionable',
+      },
+      {
+        recipient: user.nationalId,
+        senderId: otherSenderId,
+        templateId: 'HNIPP.TAXES.PAYMENT_DUE',
+        category: 'skattar',
+        priorityType: 'Important',
+      },
+    ])
+
+    const res = await server.get('/v1/me/notifications/categories')
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({
+      categories: [
+        {
+          senderId: otherSenderId,
+          category: 'skattar',
+          categoryLabel: { is: 'skattar' },
+        },
+      ],
+    })
+  })
+
+  it("should keep an uncategorized group separate from a category slugged 'null'", async () => {
+    await userNotificationSenderModel.bulkCreate([
+      {
+        recipient: user.nationalId,
+        senderId,
+        templateId: 'HNIPP.GENERAL',
+        category: null,
+        priorityType: 'Informative',
+      },
+      {
+        recipient: user.nationalId,
+        senderId,
+        templateId: 'HNIPP.NULL_CATEGORY',
+        category: 'null',
+        priorityType: 'Actionable',
+      },
+    ])
+
+    const res = await server.get('/v1/me/notifications/categories')
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({
+      categories: [
+        {
+          senderId,
+          category: 'almennt',
+          categoryLabel: { is: 'Almennt', en: 'General' },
+        },
+      ],
+    })
+  })
+
+  it("should drop an actionable uncategorized group but keep a category slugged 'null'", async () => {
+    await userNotificationSenderModel.bulkCreate([
+      {
+        recipient: user.nationalId,
+        senderId,
+        templateId: 'HNIPP.ACTION',
+        category: null,
+        priorityType: 'Actionable',
+      },
+      {
+        recipient: user.nationalId,
+        senderId,
+        templateId: 'HNIPP.NULL_CATEGORY',
+        category: 'null',
+        priorityType: 'Informative',
+      },
+    ])
+
+    const res = await server.get('/v1/me/notifications/categories')
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({
+      categories: [
+        { senderId, category: 'null', categoryLabel: { is: 'null' } },
+      ],
+    })
+  })
+
+  it('should return a category used by both actionable and non-actionable templates', async () => {
+    await userNotificationSenderModel.bulkCreate([
+      {
+        recipient: user.nationalId,
+        senderId,
+        templateId: 'HNIPP.TAXES.PAYMENT_DUE',
+        category: 'skattar',
+        priorityType: 'Actionable',
+      },
+      {
+        recipient: user.nationalId,
+        senderId,
+        templateId: 'HNIPP.TAXES.ASSESSMENT',
+        category: 'skattar',
+        priorityType: 'Informative',
+      },
+    ])
+
+    const res = await server.get('/v1/me/notifications/categories')
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({
+      categories: [
+        { senderId, category: 'skattar', categoryLabel: { is: 'skattar' } },
+      ],
+    })
+  })
 })
 
 describe('MeNotificationsController - GET /v1/me/notifications/actor-categories', () => {
@@ -412,6 +546,55 @@ describe('MeNotificationsController - GET /v1/me/notifications/actor-categories'
             expect.objectContaining({ senderId, category: 'skattar' }),
           ],
         },
+      ],
+    })
+  })
+
+  it('should omit categories the delegate only received actionable notifications in', async () => {
+    const otherPrincipalNationalId = createNationalId('person')
+    await userNotificationSenderModel.bulkCreate([
+      {
+        recipient: otherPrincipalNationalId,
+        senderId,
+        templateId: 'HNIPP.TAXES.PAYMENT_DUE',
+        category: 'skattar',
+        priorityType: 'Actionable',
+      },
+      {
+        recipient: otherPrincipalNationalId,
+        senderId,
+        templateId: 'HNIPP.HEALTH',
+        category: 'heilbrigdismal',
+        priorityType: 'Informative',
+      },
+    ])
+    const notifications = await notificationModel.bulkCreate(
+      ['HNIPP.TAXES.PAYMENT_DUE', 'HNIPP.HEALTH'].map((templateId) => ({
+        messageId: randomUUID(),
+        recipient: otherPrincipalNationalId,
+        senderId,
+        templateId,
+        scope: DocumentsScope.main,
+        args: [],
+        wasSent: true,
+      })),
+    )
+    await actorNotificationModel.bulkCreate(
+      notifications.map(({ id }) => ({
+        messageId: randomUUID(),
+        userNotificationId: id,
+        recipient: delegate.nationalId,
+      })),
+    )
+
+    const res = await server
+      .get('/v1/me/notifications/actor-categories')
+      .set('X-Param-From-National-Id', otherPrincipalNationalId)
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({
+      categories: [
+        expect.objectContaining({ senderId, category: 'heilbrigdismal' }),
       ],
     })
   })
