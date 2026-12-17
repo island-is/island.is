@@ -340,12 +340,16 @@ const drawField = (
   )
 }
 
-const drawScreenHeading = (document: PDFKit.PDFDocument, name: string) => {
+const drawScreenHeading = (
+  document: PDFKit.PDFDocument,
+  name: string,
+  firstInSection: boolean,
+) => {
   if (!name) return
 
   const padding = 12
   ensureSpace(document, screenContentReservation)
-  document.moveDown(0.4)
+  if (!firstInSection) document.moveDown(0.4)
   const top = document.y
   document
     .roundedRect(
@@ -443,6 +447,7 @@ export const buildApplicationPdf = (
       drawScreenHeading(
         document,
         textFor(translations.premisesIntroduction, locale),
+        true,
       )
       for (const premise of premises.values) {
         drawMessage(
@@ -475,9 +480,15 @@ export const buildApplicationPdf = (
         })
       document.y = top + 40
 
+      let firstInSection = true
       for (const screen of section.screens ?? []) {
         if (screen.isHidden) continue
-        drawScreenHeading(document, textFor(screen.name, locale))
+        drawScreenHeading(
+          document,
+          textFor(screen.name, locale),
+          firstInSection,
+        )
+        firstInSection = false
 
         const showLabel = section.sectionType !== SectionTypes.PARTIES
         for (const { number, fields } of displayGroups(

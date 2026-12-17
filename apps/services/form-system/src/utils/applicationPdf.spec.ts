@@ -437,6 +437,7 @@ describe('buildApplicationPdf layout', () => {
 
   it('aligns the data collection heading with other screen names', async () => {
     const text = jest.spyOn(PDFDocument.prototype, 'text')
+    const boxes = jest.spyOn(PDFDocument.prototype, 'roundedRect')
     const application = applicationWithFields([])
     const screen = application.sections?.[0]?.screens?.[0]
     if (!screen) throw new Error('Missing screen fixture')
@@ -451,6 +452,16 @@ describe('buildApplicationPdf layout', () => {
     expect(leftOf('Eftirfarandi upplýsingar verða sóttar rafrænt.')).toBe(
       leftOf('Screen'),
     )
+    const headings = boxes.mock.calls.filter(
+      ([, , , height]) => height === 32 || height === 30,
+    )
+    expect(headings).toHaveLength(4)
+    for (const index of [0, 2]) {
+      const [, top, , height] = headings[index]
+      expect(headings[index + 1][1]).toBeCloseTo(
+        Number(top) + Number(height) + 8,
+      )
+    }
   })
 
   it('omits hidden dependent multiset answers from the PDF', async () => {
