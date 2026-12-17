@@ -2,6 +2,7 @@ import { useIntl } from 'react-intl'
 import { useQuery } from '@apollo/client'
 
 import { Box, Table as T, Text } from '@island.is/island-ui/core'
+import { helperStyles } from '@island.is/island-ui/theme'
 import { formatCurrency } from '@island.is/shared/utils'
 import {
   IcelandicGovernmentInstitutionsInvoicePaymentsGroup,
@@ -13,6 +14,14 @@ import { GET_ICELANDIC_GOVERNMENT_INSTITUTIONS_INVOICE_GROUP } from '../../queri
 import { EmptyTable } from '../components/EmptyTable/EmptyTable'
 import { m } from '../messages'
 import * as styles from './Overview.css'
+
+const rowHeaderText = { variant: 'small' } as const
+
+const rowHeaderBox = {
+  textAlign: 'left',
+  paddingTop: 'p5',
+  paddingBottom: 'p5',
+} as const
 
 interface Props {
   supplierLegalId: string
@@ -59,7 +68,9 @@ export const NestedLines = ({
 
   const renderItemizations = () => {
     if (error) {
-      return <EmptyTable message={formatMessage(m.overview.errorLoading)} />
+      return (
+        <EmptyTable error message={formatMessage(m.overview.errorLoading)} />
+      )
     }
 
     if (loading || !payments.length) {
@@ -81,6 +92,15 @@ export const NestedLines = ({
       const paidRowIndex = itemizationsCount + (showInvoiceTotal ? 1 : 0)
       const paidBackground = paidRowIndex % 2 === 0 ? 'white' : undefined
 
+      const paymentDate = format(new Date(payment.date), 'do MMMM yyyy')
+      const invoiceHeading =
+        payment.invoice.number != null
+          ? formatMessage(m.totals.invoiceHeading, {
+              number: payment.invoice.number,
+              linked: String(!isFullyPaid),
+            })
+          : undefined
+
       return (
         <Box
           paddingBottom={3}
@@ -88,36 +108,34 @@ export const NestedLines = ({
           paddingRight={2}
           key={payment.id}
         >
-          <Box marginBottom={2} display="flex">
+          <Box marginBottom={2} display="flex" aria-hidden>
             <Box marginRight={2}>
               <Text variant="small" fontWeight="semiBold">
-                {format(new Date(payment.date), 'do MMMM yyyy')}
+                {paymentDate}
               </Text>
             </Box>
-            {payment.invoice.number != null && (
-              <Text variant="small">
-                {formatMessage(m.totals.invoiceHeading, {
-                  number: payment.invoice.number,
-                  linked: String(!isFullyPaid),
-                })}
-              </Text>
-            )}
+            {invoiceHeading && <Text variant="small">{invoiceHeading}</Text>}
           </Box>
           <T.Table>
+            <caption className={helperStyles.srOnly}>
+              {[paymentDate, invoiceHeading].filter(Boolean).join(', ')}
+            </caption>
             <T.Body>
               {payment.invoice.itemizations?.map((invoiceItem, i) => {
                 const background = i % 2 === 0 ? 'white' : undefined
                 return (
                   <T.Row key={invoiceItem.id}>
-                    <T.Data
+                    <T.HeadData
+                      scope="row"
+                      text={rowHeaderText}
                       box={{
-                        textAlign: 'left',
+                        ...rowHeaderBox,
                         background,
                         className: styles.noBorder,
                       }}
                     >
                       <Text variant="small">{invoiceItem.label}</Text>
-                    </T.Data>
+                    </T.HeadData>
                     <T.Data
                       box={{
                         textAlign: 'right',
@@ -134,8 +152,11 @@ export const NestedLines = ({
               })}
               {showInvoiceTotal && (
                 <T.Row>
-                  <T.Data
+                  <T.HeadData
+                    scope="row"
+                    text={rowHeaderText}
                     box={{
+                      ...rowHeaderBox,
                       background: invoiceAmountBackground,
                       className: styles.noBorder,
                     }}
@@ -143,7 +164,7 @@ export const NestedLines = ({
                     <Text variant="small">
                       {formatMessage(m.totals.invoiceAmount)}
                     </Text>
-                  </T.Data>
+                  </T.HeadData>
                   <T.Data
                     box={{
                       textAlign: 'right',
@@ -156,8 +177,11 @@ export const NestedLines = ({
                 </T.Row>
               )}
               <T.Row>
-                <T.Data
+                <T.HeadData
+                  scope="row"
+                  text={rowHeaderText}
                   box={{
+                    ...rowHeaderBox,
                     background: paidBackground,
                     className: styles.noBorder,
                   }}
@@ -165,7 +189,7 @@ export const NestedLines = ({
                   <Text fontWeight="semiBold" variant="small">
                     {formatMessage(m.totals.paid)}
                   </Text>
-                </T.Data>
+                </T.HeadData>
                 <T.Data
                   box={{
                     textAlign: 'right',

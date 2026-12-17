@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { FormEvent, useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import cn from 'classnames'
 
@@ -100,6 +100,18 @@ export const OverviewFilter = ({
   title,
 }: Props) => {
   const { formatMessage } = useIntl()
+
+  const apply = () => {
+    if (applyDisabled) {
+      return
+    }
+    onApply()
+  }
+
+  const onSubmit = (e: FormEvent<HTMLElement>) => {
+    e.preventDefault()
+    apply()
+  }
 
   const clear = () => {
     for (const category of categories) {
@@ -235,10 +247,7 @@ export const OverviewFilter = ({
           component="form"
           className={styles.form}
           action={url}
-          onSubmit={(e) => {
-            e.preventDefault()
-            onApply()
-          }}
+          onSubmit={onSubmit}
         >
           <Box ref={scrollRef} className={styles.scrollArea}>
             <Box className={styles.cardTop}>{categoryList}</Box>
@@ -255,14 +264,7 @@ export const OverviewFilter = ({
                 </Box>
               )}
               <Box paddingX={3} paddingY={3}>
-                <Button
-                  type="submit"
-                  variant="ghost"
-                  size="small"
-                  fluid
-                  disabled={applyDisabled}
-                  loading={applyDisabled}
-                >
+                <Button type="submit" variant="ghost" size="small" fluid>
                   {formatMessage(m.search.viewResults)}
                 </Button>
               </Box>
@@ -278,10 +280,7 @@ export const OverviewFilter = ({
       component="form"
       borderRadius="large"
       action={url}
-      onSubmit={(e) => {
-        e.preventDefault()
-        onApply()
-      }}
+      onSubmit={onSubmit}
     >
       {isMounted && (
         <Filter
@@ -293,7 +292,7 @@ export const OverviewFilter = ({
           labelResult={formatMessage(m.search.viewResults)}
           resultCount={hits}
           onFilterClear={clear}
-          onFilterResult={onApply}
+          onFilterResult={apply}
           variant={variant}
           align={'right'}
           usePopoverDiscloureButtonStyling
