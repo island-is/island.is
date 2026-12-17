@@ -254,6 +254,7 @@ export const TranslationWorkspacePreviewArea = ({
                   activeLocale={activeLocale}
                   previewScreens={previewScreens}
                   previewFieldValues={previewFieldValues}
+                  previewAnswers={previewApplication.answers}
                   resolvePreviewString={resolvePreviewString}
                   extraMessageDescriptors={extraMessageDescriptors}
                 >

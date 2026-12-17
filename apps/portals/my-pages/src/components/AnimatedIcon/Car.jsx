@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import { ReactComponent as Svg } from '../../assets/icons/sidebar/car.svg'
 
+export const CAR_ICON_ID = 'eduo83RxKIs1'
+
 export default function Car() {
   useEffect(() => {
     // ... javascript goes here
@@ -24,7 +26,7 @@ export default function Car() {
     })(
       '91c80d77',
       {
-        root: 'eduo83RxKIs1',
+        root: CAR_ICON_ID,
         version: '2022-05-04',
         animations: [
           {

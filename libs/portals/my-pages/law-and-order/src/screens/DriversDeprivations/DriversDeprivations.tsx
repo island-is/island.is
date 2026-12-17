@@ -1,4 +1,9 @@
-import { AlertMessage, Box, Text } from '@island.is/island-ui/core'
+import {
+  AlertMessage,
+  Box,
+  Text,
+  VisuallyHidden,
+} from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   CardLoader,
@@ -54,6 +59,9 @@ const DriversDeprivations = () => {
       <Box role="status" aria-live="polite">
         {loading && !error && (
           <Box width="full">
+            <VisuallyHidden>
+              {formatMessage(coreMessages.loadingData)}
+            </VisuallyHidden>
             <CardLoader />
           </Box>
         )}
@@ -69,6 +77,7 @@ const DriversDeprivations = () => {
               messages.driversDeprivationsEmptyDescription,
             )}
             imgSrc="./assets/images/sofa.svg"
+            imgAlt=""
           />
         )}
 

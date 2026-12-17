@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import { ReactComponent as Svg } from '../../assets/icons/sidebar/fileTrayFull.svg'
 
+export const FILE_TRAY_FULL_ICON_ID = 'e3ZnzYAx2SK1'
+
 export default function FileTrayFull() {
   useEffect(() => {
     // prettier-ignore
@@ -22,7 +24,7 @@ export default function FileTrayFull() {
     })(
       '91c80d77',
       {
-        root: 'e3ZnzYAx2SK1',
+        root: FILE_TRAY_FULL_ICON_ID,
         version: '2022-05-04',
         animations: [
           {
