@@ -11,7 +11,6 @@ import {
   DOMSMALARADUNEYTID_SLUG,
   InfoLine,
   IntroWrapper,
-  LinkButton,
   m,
   Modal,
 } from '@island.is/portals/my-pages/core'
@@ -20,7 +19,6 @@ import { Problem } from '@island.is/react-spa/shared'
 import { AppealForm } from '../../components/VerdictInfoLines/AppealForm'
 import VerdictInfoLines from '../../components/VerdictInfoLines/VerdictInfoLines'
 import { messages } from '../../lib/messages'
-import { LawAndOrderPaths } from '../../lib/paths'
 import {
   useGetCourtCaseVerdictQuery,
   useSubmitVerdictAppealDecisionMutation,
@@ -107,22 +105,6 @@ const CourtCaseDetail = () => {
         slug: DOMSMALARADUNEYTID_SLUG,
         tooltip: formatMessage(m.domsmalaraduneytidTooltip),
       }}
-      buttonGroup={
-        verdict && id
-          ? {
-              actions: [
-                <LinkButton
-                  key="back"
-                  to={LawAndOrderPaths.CourtCaseDetail.replace(':id', id)}
-                  text={formatMessage(messages.goBackToCourtCase)}
-                  preTextIcon="arrowBack"
-                  preTextIconType="outline"
-                  variant="utility"
-                />,
-              ],
-            }
-          : undefined
-      }
       desktopContentSpan="10/12"
     >
       {error && !loading && <Problem error={error} noBorder={false} />}

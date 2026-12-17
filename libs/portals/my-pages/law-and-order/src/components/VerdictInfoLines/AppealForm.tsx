@@ -37,6 +37,9 @@ export const AppealForm = ({
   const titleId = useId()
   // Use group.label or group.id as the field name
   const radioFieldName = group.label ?? 'radio-button-group'
+  const firstOptionIndex = group.items?.findIndex(
+    (item) => item.type === LawAndOrderItemType.RadioButton,
+  )
 
   // Set default value: use POSTPONE if appealDecision is NO_ANSWER, otherwise use existing appealDecision
   const getDefaultValue = () => {
@@ -69,7 +72,7 @@ export const AppealForm = ({
             as="h2"
             variant="eyebrow"
             color="purple400"
-            marginBottom={2}
+            marginBottom={4}
           >
             {group.label}
           </Text>
@@ -92,7 +95,11 @@ export const AppealForm = ({
                 return <></>
               }
               return (
-                <Box marginBottom={1} key={i}>
+                <Box
+                  key={i}
+                  marginTop={i === firstOptionIndex ? (popUp ? 4 : 3) : 0}
+                  marginBottom={3}
+                >
                   <RadioButton
                     id={`${titleId}-${item.value}`}
                     name={radioFieldName}
@@ -108,7 +115,7 @@ export const AppealForm = ({
           </Box>
         )}
       />
-      <Box marginY={3}>
+      <Box marginTop={popUp ? 6 : 4} marginBottom={3}>
         <Button
           size="small"
           type="submit"
