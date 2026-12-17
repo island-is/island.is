@@ -25,6 +25,8 @@ import {
   UpdateNotificationDto,
   RenderedNotificationDto,
   ExtendedPaginationDto,
+  MeNotificationsQueryDto,
+  NotificationListFilter,
   UnseenNotificationsCountDto,
   UnreadNotificationsCountDto,
   NotificationCategoriesDto,
@@ -52,7 +54,7 @@ import {
   GetOrganizationByNationalId,
 } from '@island.is/clients/cms'
 import { ApiScope, DocumentsScope } from '@island.is/auth/scopes'
-import { Op } from 'sequelize'
+import { Op, WhereOptions } from 'sequelize'
 
 /**
  * These are the properties that can be replaced in the template
@@ -386,9 +388,36 @@ export class NotificationsService {
     })
   }
 
+  /**
+   * Extra where conditions for the list filter. Returns an empty object when
+   * no filter is given, so the unfiltered query stays unchanged.
+   *
+   * priority_type is nullable (rows created before it was stored), and those
+   * rows count as not Actionable. The exclude filter checks IS NULL explicitly,
+   * since `NOT (... priority_type = 'Actionable')` is NULL for those rows and
+   * would drop them. COALESCE(priority_type, '') can't be used, as '' is not a
+   * valid value of the enum type.
+   */
+  private getListFilterWhere(filter?: NotificationListFilter): WhereOptions {
+    switch (filter) {
+      case NotificationListFilter.ACTIONABLE_UNREAD:
+        return { read: false, priorityType: 'Actionable' }
+      case NotificationListFilter.EXCLUDE_ACTIONABLE_UNREAD:
+        return {
+          [Op.or]: [
+            { read: true },
+            { priorityType: { [Op.ne]: 'Actionable' } },
+            { priorityType: null },
+          ],
+        }
+      default:
+        return {}
+    }
+  }
+
   async findManyWithTemplate(
     nationalId: string,
-    query: ExtendedPaginationDto,
+    query: MeNotificationsQueryDto,
     scopes: string[],
   ): Promise<PaginatedNotificationDto> {
     const locale = mapToLocale(query.locale as Locale)
@@ -412,6 +441,7 @@ export class NotificationsService {
                 [Op.in]: scopes || [DocumentsScope.main],
               },
             }),
+        ...this.getListFilterWhere(query.filter),
       },
     })
 

@@ -222,6 +222,27 @@ export class AdminNotificationDeliveriesInput {
 @InputType()
 export class NotificationsInput extends PaginationInput() {}
 
+/** Values match NotificationListFilter in the user-notification service */
+export enum UserNotificationsFilter {
+  ACTIONABLE_UNREAD = 'ACTIONABLE_UNREAD',
+  EXCLUDE_ACTIONABLE_UNREAD = 'EXCLUDE_ACTIONABLE_UNREAD',
+}
+
+registerEnumType(UserNotificationsFilter, {
+  name: 'UserNotificationsFilter',
+  description:
+    'Splits the notifications list. Each value is paginated independently.',
+  valuesMap: {
+    ACTIONABLE_UNREAD: {
+      description: 'Only unread notifications with priority type Actionable',
+    },
+    EXCLUDE_ACTIONABLE_UNREAD: {
+      description:
+        'Every notification except unread Actionable ones, including notifications without a stored priority type',
+    },
+  },
+})
+
 @ObjectType('Notifications')
 export class NotificationsResponse extends PaginatedResponse(Notification) {
   @Field(() => Int, { nullable: true })
