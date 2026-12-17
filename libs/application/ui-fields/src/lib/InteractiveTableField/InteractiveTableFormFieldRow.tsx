@@ -278,11 +278,12 @@ const InteractiveTableFormFieldRowComponent: FC<Props> = ({
     onFocus: () => setFocused(true),
     onBlur: () => {
       setFocused(false)
-      if (checked && !amountValue) {
+      if (checked && !parseInt(amountValue ?? '', 10)) {
         setValue(checkboxFieldId, false, {
           shouldDirty: true,
           shouldTouch: true,
         })
+        setInputAmount(false)
       }
     },
   }
