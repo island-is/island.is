@@ -1,6 +1,4 @@
-export const formatMessageLinkUrl = (url: string): string => {
-  if (url.startsWith('http://')) {
-    return url.replace('http://', 'https://')
-  }
-  return url.startsWith('https://') ? url : `https://${url}`
-}
+export const formatMessageLinkUrl = (url: string): string =>
+  /^https?:\/\//i.test(url)
+    ? url.replace(/^https?:\/\//i, 'https://')
+    : `https://${url}`

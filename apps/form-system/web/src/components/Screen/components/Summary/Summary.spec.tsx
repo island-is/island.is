@@ -1,8 +1,12 @@
 import { FormSystemField } from '@island.is/api/schema'
-import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/enums'
+import {
+  ApplicantTypesEnum,
+  FieldTypesEnum,
+  SectionTypes,
+} from '@island.is/form-system/enums'
 import { ApplicationState } from '@island.is/form-system/ui'
 import { beforeEach, expect, it, jest } from '@jest/globals'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { ComponentProps, ReactNode } from 'react'
 import { Display } from '../Display/Display'
 import { Summary } from './Summary'
@@ -22,25 +26,41 @@ jest.mock('@island.is/form-system/ui', () => ({
     '@island.is/form-system/enums',
   ),
   m: { reviewApplication2: 'Review', edit: 'Edit' },
+  ApplicantDisplay: ({ item }: { item: FormSystemField }) => (
+    <span>{item.id}</span>
+  ),
 }))
 jest.mock('@island.is/localization', () => ({
   useLocale: () => ({ lang: 'is' }),
 }))
+jest.mock(
+  '../../../../../../../../libs/shared/components/src/Markdown/Markdown.css',
+  () => ({ container: 'markdown' }),
+)
+jest.mock('@island.is/shared/components', () =>
+  jest.requireActual(
+    '../../../../../../../../libs/shared/components/src/Markdown/Markdown',
+  ),
+)
 jest.mock('react-intl', () => ({
   useIntl: () => ({ formatMessage: (message: string) => message }),
 }))
 jest.mock('@island.is/island-ui/core', () => ({
-  Box: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  GridContainer: ({ children }: { children: ReactNode }) => (
-    <div>{children}</div>
+  Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  LinkV2: ({ href, children }: { href: string; children: ReactNode }) => (
+    <a href={href}>{children}</a>
   ),
-  GridRow: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  GridColumn: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  Box: ({ children, border }: { children: ReactNode; border?: string }) => (
+    <div data-border={border}>{children}</div>
+  ),
   Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
-  Button: ({ children }: { children: ReactNode }) => (
-    <button>{children}</button>
-  ),
-  Divider: () => null,
+  Button: ({
+    children,
+    onClick,
+  }: {
+    children: ReactNode
+    onClick: () => void
+  }) => <button onClick={onClick}>{children}</button>,
 }))
 const mockDispatch = jest.fn()
 jest.mock('../../../../context/ApplicationProvider', () => ({
@@ -49,14 +69,33 @@ jest.mock('../../../../context/ApplicationProvider', () => ({
 jest.mock('../../../../utils/validation', () => ({
   hasError: jest.fn(() => false),
 }))
+const mockPayment = jest.fn((): string[] => [])
 jest.mock('../../../../utils/payment', () => ({
-  getVisiblePaymentFields: () => [],
+  getVisiblePaymentFields: () => mockPayment(),
 }))
-jest.mock('../Payment/Payment', () => ({ Payment: () => null }))
+jest.mock('../Payment/Payment', () => ({
+  Payment: () => <div>Payment step</div>,
+}))
 jest.mock('../Display/Display', () => ({
-  Display: ({ field, valueIndex = 0 }: ComponentProps<typeof Display>) => (
-    <output>{`${field.id}:${valueIndex}`}</output>
+  ...jest.requireActual<typeof import('../Display/Display')>(
+    '../Display/Display',
   ),
+  AnswerBox: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  Display: (props: ComponentProps<typeof Display>) => {
+    const { field, valueIndex = 0, requiredMissing } = props
+    if (props.isParties) {
+      const { Display } =
+        jest.requireActual<typeof import('../Display/Display')>(
+          '../Display/Display',
+        )
+      return <Display {...props} />
+    }
+    return (
+      <output
+        data-missing={requiredMissing}
+      >{`${field.id}:${valueIndex}`}</output>
+    )
+  },
 }))
 
 beforeEach(() => {
@@ -76,6 +115,97 @@ const field = (
   fieldType: FieldTypesEnum.TEXTBOX,
   isPartOfMultiset,
   values: Array.from({ length: count }, () => ({ json: { text: 'value' } })),
+})
+
+it('renders premise links and formatting alongside the current agreement', () => {
+  const state: ApplicationState = {
+    application: {
+      id: 'application',
+      hasPayment: false,
+      sectionInfo: {
+        additionalInfo: [],
+        additionalPremises: [
+          {
+            title: { is: 'Privacy' },
+            description: {
+              is: 'Read the **terms** and [policy](https://example.is/privacy).',
+            },
+          },
+          {
+            title: { is: 'Registry' },
+            description: { is: 'Plain description' },
+          },
+        ],
+        confirmationHeader: { is: '' },
+        confirmationText: { is: '' },
+        title: { is: 'Gagnaöflun' },
+      },
+    },
+    sections: [{ id: 'premises', sectionType: SectionTypes.PREMISES }],
+    screens: [],
+    currentSection: { index: 0, data: { id: 'premises' } },
+  }
+  const { rerender } = render(<Summary state={state} externalDataAgreement />)
+  expect(
+    screen.getByRole('link', { name: 'policy' }).getAttribute('href'),
+  ).toBe('https://example.is/privacy')
+  expect(screen.getByText('terms').tagName).toBe('STRONG')
+  expect(screen.getByText('Plain description')).toBeTruthy()
+  expect(screen.getByText('Hakað við')).toBeTruthy()
+  rerender(<Summary state={state} externalDataAgreement={false} />)
+  expect(screen.getByText('Ekki hakað við')).toBeTruthy()
+})
+
+it('labels parties by signed-in status and configured applicant type', () => {
+  const state: ApplicationState = {
+    application: { id: 'application', hasPayment: false },
+    sections: [
+      {
+        id: 'section',
+        sectionType: SectionTypes.PARTIES,
+        screens: [
+          {
+            id: 'screen',
+            sectionId: 'section',
+            name: { is: 'Parties' },
+            fields: [
+              {
+                ...field('person', false),
+                name: { is: 'Tengiliður' },
+                fieldType: FieldTypesEnum.APPLICANT,
+                values: [{ json: { isLoggedInUser: true } }],
+              },
+              {
+                ...field('company', false),
+                fieldType: FieldTypesEnum.APPLICANT,
+                fieldSettings: {
+                  applicantType:
+                    ApplicantTypesEnum.LEGAL_ENTITY_OF_PROCURATION_HOLDER,
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    screens: [],
+    currentSection: { index: 0, data: { id: 'section' } },
+  }
+  render(<Summary state={state} />)
+  expect(screen.getByText('Tengiliður')).toBeTruthy()
+  expect(screen.queryByText('Parties')).toBeNull()
+  expect(
+    screen
+      .getByText('person')
+      .closest('[data-border]')
+      ?.contains(screen.getByText('Rafræn skilríki einstaklings')),
+  ).toBe(true)
+  expect(
+    screen
+      .getByText('company')
+      .closest('[data-border]')
+      ?.contains(screen.getByText('Með prókúru fyrir')),
+  ).toBe(true)
 })
 
 it('omits hidden dependent rows from summaries and required-field validation', () => {
@@ -195,7 +325,7 @@ it.each([
               multiMax: 3,
               fields: [
                 { ...field('required', true), isRequired: true },
-                { ...field('not-rendered', true, 3), ...rowCountField },
+                { ...field('message', true, 3), ...rowCountField },
               ],
             },
           ],
@@ -209,15 +339,66 @@ it.each([
 
     expect(
       screen.getAllByRole('status').map((output) => output.textContent),
-    ).toEqual(
-      Array.from({ length: expectedRows }, (_, index) => `required:${index}`),
-    )
+    ).toEqual([
+      ...Array.from(
+        { length: expectedRows },
+        (_, index) => `required:${index}`,
+      ),
+      ...(rowCountField.isHidden ? [] : ['message:0']),
+    ])
+
     expect(mockDispatch).toHaveBeenLastCalledWith({
       type: 'SET_VALIDITY',
       payload: { isValid: expectedRows === 1 },
     })
   },
 )
+
+it('keeps edits, missing answers and payment without repeating the application header', () => {
+  mockPayment.mockReturnValueOnce(['payment'])
+  jest.mocked(hasError).mockReturnValue(true)
+  const state: ApplicationState = {
+    application: {
+      id: 'application',
+      hasPayment: true,
+      formName: { is: 'Form name' },
+      organizationName: { is: 'Organization name' },
+      submittedAt: '2026-01-01T12:00:00Z',
+    },
+    sections: [
+      { id: 'hidden', isHidden: true },
+      {
+        id: 'section',
+        sectionType: SectionTypes.INPUT,
+        name: { is: 'Section' },
+        screens: [
+          { id: 'hidden-screen', sectionId: 'section', isHidden: true },
+          {
+            id: 'screen',
+            sectionId: 'section',
+            name: { is: 'Screen' },
+            fields: [{ ...field('answer', false), isRequired: true }],
+          },
+        ],
+      },
+    ],
+    screens: [],
+    currentSection: { index: 0, data: { id: 'section' } },
+  }
+  render(<Summary state={state} />)
+  expect(
+    screen.queryByText(/Form name|Organization name|Móttekin|2026/),
+  ).toBeNull()
+  expect(screen.getByText('Section')).toBeTruthy()
+  expect(screen.getByText('Screen')).toBeTruthy()
+  expect(screen.getByText('answer:0').getAttribute('data-missing')).toBe('true')
+  expect(screen.getByText('Payment step')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(mockDispatch).toHaveBeenCalledWith({
+    type: 'INDEX_SCREEN',
+    payload: expect.objectContaining({ sectionIndex: 1, screenIndex: 1 }),
+  })
+})
 
 it.each([true, false])(
   'matches screen ordering with multiset=%s',
@@ -241,6 +422,16 @@ it.each([true, false])(
     } as unknown as ApplicationState
     render(<Summary state={state} />)
 
+    if (isMulti) {
+      for (const index of [0, 1]) {
+        const group = screen.getByText(`${index + 1}.`).closest('[data-border]')
+        expect(group?.contains(screen.getByText(`first:${index}`))).toBe(true)
+        expect(group?.contains(screen.getByText(`second:${index}`))).toBe(true)
+        expect(group?.contains(screen.getByText('leading:0'))).toBe(false)
+      }
+    } else {
+      expect(screen.queryByText('1.')).toBeNull()
+    }
     expect(
       screen.getAllByRole('status').map((output) => output.textContent),
     ).toEqual(
