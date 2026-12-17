@@ -5,7 +5,6 @@ export const formSystemScopes = [
   ApplicationScope.read,
   ApplicationScope.write,
   ApiScope.assets,
-  ApiScope.meDetails,
   ApiScope.vehicles,
   ApiScope.ships,
 ]

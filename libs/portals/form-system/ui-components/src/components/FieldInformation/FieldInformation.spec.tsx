@@ -289,6 +289,24 @@ it.each(['TEXTBOX', 'MESSAGE'])(
   },
 )
 
+it('links labels containing formatting and upgrades HTTP links', () => {
+  renderField('TEXTBOX', {
+    informationText: {
+      is:
+        'Sjá [Lesa <strong>meira</strong> á <em>Ísland.is</em>](http://island.is) og <strong>[brotið</strong>](https://example.is)',
+    },
+  })
+  const [link] = screen.getAllByRole('link')
+  expect(screen.getAllByRole('link')).toHaveLength(1)
+  expect(link.getAttribute('href')).toBe('https://island.is')
+  expect(link.textContent).toBe('Lesa meira á Ísland.is')
+  expect(link.querySelector('strong')?.textContent).toBe('meira')
+  expect(link.querySelector('em')?.textContent).toBe('Ísland.is')
+  expect(link.closest('p')?.textContent).toBe(
+    'Sjá Lesa meira á Ísland.is og [brotið](https://example.is)',
+  )
+})
+
 it('leaves unsupported link schemes and incomplete links as plain text', () => {
   const text = '[Other](javascript:void(0)) [Incomplete](https://island.is'
   renderField('TEXTBOX', { informationText: { is: text } })
