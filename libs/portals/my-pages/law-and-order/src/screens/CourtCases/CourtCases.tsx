@@ -1,4 +1,6 @@
-import { Box, TagVariant, ActionCard } from '@island.is/island-ui/core'
+import { useNavigate } from 'react-router-dom'
+
+import { ActionCard, Box, Stack, TagVariant } from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   CardLoader,
@@ -7,10 +9,10 @@ import {
   m,
 } from '@island.is/portals/my-pages/core'
 import { Problem } from '@island.is/react-spa/shared'
+
 import { messages } from '../../lib/messages'
 import { LawAndOrderPaths } from '../../lib/paths'
 import { useGetCourtCasesQuery } from './CourtCases.generated'
-import { useNavigate } from 'react-router-dom'
 
 const CourtCases = () => {
   useNamespaces('sp.law-and-order')
@@ -43,12 +45,11 @@ const CourtCases = () => {
 
       {error && !loading && <Problem error={error} noBorder={false} />}
 
-      {!loading &&
-        cases &&
-        cases.length > 0 &&
-        cases.map((x) => (
-          <Box marginTop={2}>
+      {!loading && cases && cases.length > 0 && (
+        <Stack space={2}>
+          {cases.map((x) => (
             <ActionCard
+              key={x.id}
               heading={x.caseNumberTitle ?? ''}
               headingVariant="h4"
               text={x.type ?? ''}
@@ -66,8 +67,9 @@ const CourtCases = () => {
                   ),
               }}
             />
-          </Box>
-        ))}
+          ))}
+        </Stack>
+      )}
       {!loading && !error && cases?.length === 0 && (
         <Problem
           type="no_data"

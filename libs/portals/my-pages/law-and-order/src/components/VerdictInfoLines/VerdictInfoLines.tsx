@@ -46,11 +46,12 @@ const VerdictInfoLines: React.FC<React.PropsWithChildren<Props>> = (props) => {
         }
         return (
           <>
-            <Box marginTop={4} />
+            {index > 0 && <Box marginTop={4} />}
             {group.items?.map((item, i) => (
               <>
                 {group.label && i === 0 && (
                   <Text
+                    as="h2"
                     variant="eyebrow"
                     color="purple400"
                     marginBottom={[0, 2]}
