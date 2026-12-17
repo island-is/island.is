@@ -16,7 +16,7 @@ import {
 import { attestationPop, deviceKeyAssertion, dpopProof } from './jwt'
 import { isNetworkError } from '../../utils/errors'
 import { sleep } from '../../utils/sleep'
-import { fetchWithTimeout } from '../../utils/with-timeout'
+import { fetchWithTimeout, withTimeout } from '../../utils/with-timeout'
 import { deduplicatePromise } from '../../utils/deduplicatePromise'
 import type {
   AttestationEvidence,
@@ -103,6 +103,9 @@ const APP_ATTEST_RETRY_DELAYS_MS = [2_000, 4_000]
 // How long a request to IAS may take before it counts as failed: without a
 // limit a stalled connection waits forever on Android.
 const REQUEST_TIMEOUT_MS = 15_000
+// How long an attestation waits for the installation ID. Storage answers in
+// milliseconds; when it doesn't, the request goes without the ID.
+const INSTALLATION_ID_TIMEOUT_MS = 1_000
 
 const encodeForm = (values: Record<string, string>) =>
   Object.entries(values)
@@ -198,24 +201,30 @@ export function createIasClient(options: IasClientOptions): IasClient {
   const isFresh = (attestation: StoredAttestation) =>
     attestation.expiresAt > Date.now() + RENEW_MARGIN_MS
 
+  // One at a time, so two attempts can't each create one. A slow one goes on,
+  // and the next attempt gets the ID from it.
+  const loadInstallationId = deduplicatePromise(async () => {
+    let id = await storage.getInstallationId()
+    if (!id) {
+      id = device.randomUUID()
+      await storage.setInstallationId(id)
+    }
+    return id
+  })
+
   /**
    * Random, not made from anything on the phone, so it can't say whose phone
-   * it is. Only POST /app/attestation sends it, never a login. One at a time,
-   * so two attempts can't each create one. Left out when the phone's storage
-   * fails: an attestation never waits on it.
+   * it is. Only POST /app/attestation sends it, never a login. Left out when
+   * the phone's storage fails or is slow: an attestation never waits long on
+   * it.
    */
-  const getInstallationId = deduplicatePromise(async () => {
+  const getInstallationId = async (): Promise<string | undefined> => {
     try {
-      let id = await storage.getInstallationId()
-      if (!id) {
-        id = device.randomUUID()
-        await storage.setInstallationId(id)
-      }
-      return id
+      return await withTimeout(loadInstallationId(), INSTALLATION_ID_TIMEOUT_MS)
     } catch {
       return undefined
     }
-  })
+  }
 
   async function getAttestationChallenge(): Promise<string> {
     const { challenge } = await request<{ challenge: string }>(
