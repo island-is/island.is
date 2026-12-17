@@ -161,6 +161,7 @@ const Subpoena = () => {
           {defenderPopUp && (
             <Modal
               id="defender-pop-up"
+              label={formatMessage(messages.chooseDefenderTitle)}
               onCloseModal={() => setDefenderPopUp(false)}
             >
               <DefenderChoices

@@ -151,7 +151,14 @@ const CourtCaseDetail = () => {
       )}
 
       {verdictPopUp && radioButtonGroup && (
-        <Modal id="verdict-pop-up" onCloseModal={() => setVerdictPopUp(false)}>
+        <Modal
+          id="verdict-pop-up"
+          label={
+            radioButtonGroup.label ??
+            formatMessage(messages.verdictAppealDecision)
+          }
+          onCloseModal={() => setVerdictPopUp(false)}
+        >
           <AppealForm
             popUp
             group={radioButtonGroup}

@@ -1,3 +1,6 @@
+import { useId } from 'react'
+import { Controller, useForm } from 'react-hook-form'
+
 import {
   LawAndOrderAppealDecision,
   LawAndOrderGroup,
@@ -5,7 +8,7 @@ import {
 } from '@island.is/api/schema'
 import { Box, Button, RadioButton, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
-import { Controller, useForm } from 'react-hook-form'
+
 import { messages } from '../../lib/messages'
 import { SubmitHandler } from '../../utils/types'
 import { RenderItem } from './RenderItem'
@@ -31,6 +34,7 @@ export const AppealForm = ({
   popUp = false,
 }: Props) => {
   const { formatMessage } = useLocale()
+  const titleId = useId()
   // Use group.label or group.id as the field name
   const radioFieldName = group.label ?? 'radio-button-group'
 
@@ -54,22 +58,31 @@ export const AppealForm = ({
 
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
-      {popUp ? (
-        <Text variant="h3" marginBottom={1}>
-          {group.label}
-        </Text>
-      ) : (
-        <Text variant="eyebrow" color="purple400" marginBottom={2}>
-          {group.label}
-        </Text>
-      )}
+      {group.label &&
+        (popUp ? (
+          <Text id={titleId} as="h2" variant="h3" marginBottom={1}>
+            {group.label}
+          </Text>
+        ) : (
+          <Text
+            id={titleId}
+            as="h2"
+            variant="eyebrow"
+            color="purple400"
+            marginBottom={2}
+          >
+            {group.label}
+          </Text>
+        ))}
 
       <Controller
         name={radioFieldName}
         control={control}
         render={({ field }) => (
-          // eslint-disable-next-line react/jsx-no-useless-fragment
-          <>
+          <Box
+            role="radiogroup"
+            aria-labelledby={group.label ? titleId : undefined}
+          >
             {group.items?.map((item, i) => {
               if (item.type !== LawAndOrderItemType.RadioButton) {
                 return <RenderItem key={i} item={item} />
@@ -81,7 +94,8 @@ export const AppealForm = ({
               return (
                 <Box marginBottom={1} key={i}>
                   <RadioButton
-                    name={`${radioFieldName}.${item.value}`}
+                    id={`${titleId}-${item.value}`}
+                    name={radioFieldName}
                     label={item.label ?? ''}
                     value={item.value}
                     checked={field.value === item.value}
@@ -91,7 +105,7 @@ export const AppealForm = ({
                 </Box>
               )
             })}
-          </>
+          </Box>
         )}
       />
       <Box marginY={3}>
