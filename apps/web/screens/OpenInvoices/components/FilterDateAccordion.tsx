@@ -102,29 +102,29 @@ export const FilterDateAccordion = ({
             aria-describedby={maxRangeDays != null ? hintId : undefined}
           >
             <Inline space={2}>
-            <DatePicker
-              name={`${id}-from`}
-              backgroundColor="blue"
-              label={formatMessage(m.search.dateFrom)}
-              placeholderText=""
-              size="xs"
-              locale={locale}
-              selected={valueFrom}
-              maxDate={maxSelectableDate}
-              handleChange={handleFromChange}
-            />
-            <DatePicker
-              name={`${id}-to`}
-              backgroundColor="blue"
-              placeholderText=""
-              label={formatMessage(m.search.dateTo)}
-              size="xs"
-              locale={locale}
-              selected={valueTo}
-              minDate={valueFrom}
-              maxDate={toMaxDate}
-              handleChange={(date) => onChange(valueFrom, date)}
-            />
+              <DatePicker
+                name={`${id}-from`}
+                backgroundColor="blue"
+                label={formatMessage(m.search.dateFrom)}
+                placeholderText=""
+                size="xs"
+                locale={locale}
+                selected={valueFrom}
+                maxDate={maxSelectableDate}
+                handleChange={handleFromChange}
+              />
+              <DatePicker
+                name={`${id}-to`}
+                backgroundColor="blue"
+                placeholderText=""
+                label={formatMessage(m.search.dateTo)}
+                size="xs"
+                locale={locale}
+                selected={valueTo}
+                minDate={valueFrom}
+                maxDate={toMaxDate}
+                handleChange={(date) => onChange(valueFrom, date)}
+              />
             </Inline>
           </Box>
           {maxRangeDays != null && (

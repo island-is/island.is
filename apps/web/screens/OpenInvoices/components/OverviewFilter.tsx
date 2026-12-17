@@ -276,12 +276,7 @@ export const OverviewFilter = ({
   }
 
   return (
-    <Box
-      component="form"
-      borderRadius="large"
-      action={url}
-      onSubmit={onSubmit}
-    >
+    <Box component="form" borderRadius="large" action={url} onSubmit={onSubmit}>
       {isMounted && (
         <Filter
           labelClearAll={formatMessage(m.search.clearFilters)}
