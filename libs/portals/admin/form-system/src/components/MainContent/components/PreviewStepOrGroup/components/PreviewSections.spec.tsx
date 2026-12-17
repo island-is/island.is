@@ -5,16 +5,11 @@ import {
   SectionTypes,
 } from '@island.is/form-system/enums'
 import { expect, it, jest } from '@jest/globals'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { ReactNode } from 'react'
 import { PreviewSummary } from './PreviewSections'
 
 jest.mock('@island.is/form-system/ui', () => ({
-  populatedItemField: jest.requireActual<
-    typeof import('../../../../../../../../form-system/ui-components/src/lib/populatedItemField')
-  >(
-    '../../../../../../../../form-system/ui-components/src/lib/populatedItemField',
-  ).populatedItemField,
   ...jest.requireActual<typeof import('@island.is/form-system/enums')>(
     '@island.is/form-system/enums',
   ),
@@ -23,44 +18,51 @@ jest.mock('@island.is/form-system/ui', () => ({
   >(
     '../../../../../../../../form-system/ui-components/src/lib/hasFieldValueError',
   ),
-  ApplicantDisplay: jest.requireActual<
-    typeof import('../../../../../../../../form-system/ui-components/src/components/DisplayComponents/ApplicantDisplay/ApplicantDisplay')
+  ...jest.requireActual<
+    typeof import('../../../../../../../../form-system/ui-components/src/components/Summary/SummaryLayout')
   >(
-    '../../../../../../../../form-system/ui-components/src/components/DisplayComponents/ApplicantDisplay/ApplicantDisplay',
-  ).ApplicantDisplay,
-  m: { reviewApplication2: 'Review', edit: 'Edit' },
-  DefaultDisplay: ({
-    item,
-    valueIndex,
-    requiredMissing,
-  }: {
-    item: FormSystemField
-    valueIndex: number
-    requiredMissing?: boolean
-  }) => (
-    <output data-label={item.name?.is}>
-      {`${item.id}:${valueIndex}`}
-      {requiredMissing && <span>Vantar gildi</span>}
-    </output>
+    '../../../../../../../../form-system/ui-components/src/components/Summary/SummaryLayout',
   ),
+  m: {},
 }))
+jest.mock(
+  '../../../../../../../../form-system/ui-components/src/components/DisplayComponents/DefaultDisplay/DefaultDisplay',
+  () => ({
+    DefaultDisplay: ({
+      item,
+      valueIndex,
+      requiredMissing,
+    }: {
+      item: FormSystemField
+      valueIndex: number
+      requiredMissing?: boolean
+    }) => (
+      <output data-label={item.name?.is}>
+        {`${item.id}:${valueIndex}`}
+        {requiredMissing && <span>Vantar gildi</span>}
+      </output>
+    ),
+  }),
+)
 jest.mock('@island.is/localization', () => ({
   useLocale: () => ({
     lang: 'is',
-    formatMessage: (message: string) => message,
+    formatMessage: (message: string | { defaultMessage: string }) =>
+      typeof message === 'string' ? message : message?.defaultMessage,
   }),
 }))
 jest.mock('@island.is/shared/components', () => ({ Markdown: () => null }))
 jest.mock('@island.is/island-ui/core', () => ({
   Box: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  GridRow: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  GridColumn: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Button: ({ children }: { children: ReactNode }) => (
-    <button>{children}</button>
-  ),
-  Divider: () => null,
+  Button: ({
+    children,
+    onClick,
+  }: {
+    children: ReactNode
+    onClick?: () => void
+  }) => <button onClick={onClick}>{children}</button>,
 }))
 
 const field = (
@@ -213,13 +215,13 @@ it.each([
         },
       ],
     }
-    const sections = [
+    const sections = ([
       {
         id: 'section',
         sectionType: SectionTypes.PARTIES,
         screens: [{ id: 'screen', fields: [applicant] }],
       },
-    ] as unknown as FormSystemSection[]
+    ] as unknown) as FormSystemSection[]
     render(<PreviewSummary sections={sections} onNavigate={jest.fn()} />)
 
     expect(screen.getByText('Kennitala')).toBeTruthy()
@@ -235,6 +237,12 @@ it.each([
     expect(screen.queryByText('Símanúmer') !== null).toBe(
       applicantType === ApplicantTypesEnum.INDIVIDUAL && isPhoneRequired,
     )
+    expect(screen.queryByText('Rafræn skilríki einstaklings') !== null).toBe(
+      applicantType === ApplicantTypesEnum.INDIVIDUAL,
+    )
+    expect(screen.queryByText('Í umboði fyrir') !== null).toBe(
+      applicantType === ApplicantTypesEnum.LEGAL_ENTITY,
+    )
   },
 )
 
@@ -248,13 +256,13 @@ it.each([true, false])(
       field('second', true, 2),
       field('trailing', false),
     ]
-    const sections = [
+    const sections = ([
       {
         id: 'section',
         sectionType: SectionTypes.INPUT,
         screens: [{ id: 'screen', isMulti, fields }],
       },
-    ] as unknown as FormSystemSection[]
+    ] as unknown) as FormSystemSection[]
     render(<PreviewSummary sections={sections} onNavigate={jest.fn()} />)
 
     expect(
@@ -276,7 +284,7 @@ it.each([true, false])(
 )
 
 it('marks invalid standalone and repeated values without marking valid or hidden fields', () => {
-  const sections = [
+  const sections = ([
     {
       id: 'section',
       sectionType: SectionTypes.INPUT,
@@ -293,7 +301,7 @@ it('marks invalid standalone and repeated values without marking valid or hidden
         },
       ],
     },
-  ] as unknown as FormSystemSection[]
+  ] as unknown) as FormSystemSection[]
   render(
     <PreviewSummary
       sections={sections}
@@ -313,7 +321,7 @@ it('marks invalid standalone and repeated values without marking valid or hidden
 })
 
 it('uses application missing-value validation for required fields even without captured errors', () => {
-  const sections = [
+  const sections = ([
     {
       id: 'section',
       sectionType: SectionTypes.INPUT,
@@ -334,14 +342,49 @@ it('uses application missing-value validation for required fields even without c
         },
       ],
     },
-  ] as unknown as FormSystemSection[]
+  ] as unknown) as FormSystemSection[]
   render(<PreviewSummary sections={sections} onNavigate={jest.fn()} />)
   expect(
     screen.getAllByRole('status').map((output) => output.textContent),
-  ).toEqual([
-    'required:0Vantar gildi',
-    'email:0Vantar gildi',
-    'optional:0',
-    'valid:0',
-  ])
+  ).toEqual(['required:0Vantar gildi', 'email:0Vantar gildi', 'valid:0'])
+  expect(screen.getByText('Ekkert svar skráð')).toBeTruthy()
+})
+
+it('groups screens under section headings with edit buttons and the external data agreement like the application summary', () => {
+  const onNavigate = jest.fn()
+  render(
+    <PreviewSummary
+      form={{
+        id: 'form',
+        sectionInfo: {
+          additionalPremises: [
+            { title: { is: 'Extra source' }, description: { is: '' } },
+          ],
+        },
+      }}
+      externalDataAgreement
+      sections={[
+        { id: 'premises', sectionType: SectionTypes.PREMISES },
+        {
+          id: 'section',
+          sectionType: SectionTypes.INPUT,
+          name: { is: 'Section name' },
+          screens: [
+            {
+              id: 'screen',
+              name: { is: 'Screen name' },
+              fields: [field('answer', false)],
+            },
+          ],
+        },
+      ]}
+      onNavigate={onNavigate}
+    />,
+  )
+  expect(screen.getByText('Extra source')).toBeTruthy()
+  expect(screen.getByText('Hakað við')).toBeTruthy()
+  expect(screen.getByText('Section name')).toBeTruthy()
+  expect(screen.getByText('Screen name')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Breyta' }))
+  expect(onNavigate).toHaveBeenCalledWith('section', 'screen')
 })

@@ -8,7 +8,6 @@ import { ApplicationState } from '@island.is/form-system/ui'
 import { beforeEach, expect, it, jest } from '@jest/globals'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { ComponentProps, ReactNode } from 'react'
-import { Display } from '../Display/Display'
 import { Summary } from './Summary'
 import { hasError } from '../../../../utils/validation'
 
@@ -25,13 +24,27 @@ jest.mock('@island.is/form-system/ui', () => ({
   ...jest.requireActual<typeof import('@island.is/form-system/enums')>(
     '@island.is/form-system/enums',
   ),
-  m: { reviewApplication2: 'Review', edit: 'Edit' },
-  ApplicantDisplay: ({ item }: { item: FormSystemField }) => (
-    <span>{item.id}</span>
+  ...jest.requireActual<
+    typeof import('../../../../../../../../libs/portals/form-system/ui-components/src/components/Summary/SummaryLayout')
+  >(
+    '../../../../../../../../libs/portals/form-system/ui-components/src/components/Summary/SummaryLayout',
   ),
+  m: { reviewApplication2: 'Review', edit: 'Edit' },
 }))
+jest.mock(
+  '../../../../../../../../libs/portals/form-system/ui-components/src/components/DisplayComponents/ApplicantDisplay/ApplicantDisplay',
+  () => ({
+    ApplicantDisplay: ({ item }: { item: FormSystemField }) => (
+      <span>{item.id}</span>
+    ),
+  }),
+)
 jest.mock('@island.is/localization', () => ({
-  useLocale: () => ({ lang: 'is' }),
+  useLocale: () => ({
+    lang: 'is',
+    formatMessage: (message: string | { defaultMessage: string }) =>
+      typeof message === 'string' ? message : message.defaultMessage,
+  }),
 }))
 jest.mock(
   '../../../../../../../../libs/shared/components/src/Markdown/Markdown.css',
@@ -43,6 +56,7 @@ jest.mock('@island.is/shared/components', () =>
   ),
 )
 jest.mock('react-intl', () => ({
+  defineMessages: <T,>(messages: T) => messages,
   useIntl: () => ({ formatMessage: (message: string) => message }),
 }))
 jest.mock('@island.is/island-ui/core', () => ({
@@ -76,27 +90,35 @@ jest.mock('../../../../utils/payment', () => ({
 jest.mock('../Payment/Payment', () => ({
   Payment: () => <div>Payment step</div>,
 }))
-jest.mock('../Display/Display', () => ({
-  ...jest.requireActual<typeof import('../Display/Display')>(
-    '../Display/Display',
-  ),
-  AnswerBox: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Display: (props: ComponentProps<typeof Display>) => {
-    const { field, valueIndex = 0, requiredMissing } = props
-    if (props.isParties) {
-      const { Display } =
-        jest.requireActual<typeof import('../Display/Display')>(
-          '../Display/Display',
-        )
-      return <Display {...props} />
-    }
-    return (
-      <output
-        data-missing={requiredMissing}
-      >{`${field.id}:${valueIndex}`}</output>
+jest.mock(
+  '../../../../../../../../libs/portals/form-system/ui-components/src/components/Summary/SummaryDisplay',
+  () => {
+    const actual = jest.requireActual<
+      typeof import('../../../../../../../../libs/portals/form-system/ui-components/src/components/Summary/SummaryDisplay')
+    >(
+      '../../../../../../../../libs/portals/form-system/ui-components/src/components/Summary/SummaryDisplay',
     )
+    return {
+      ...actual,
+      AnswerBox: ({ children }: { children: ReactNode }) => (
+        <div>{children}</div>
+      ),
+      SummaryDisplay: (
+        props: ComponentProps<
+          typeof import('../../../../../../../../libs/portals/form-system/ui-components/src/components/Summary/SummaryDisplay').SummaryDisplay
+        >,
+      ) => {
+        const { field, valueIndex = 0, requiredMissing } = props
+        if (props.isParties) return <actual.SummaryDisplay {...props} />
+        return (
+          <output
+            data-missing={requiredMissing}
+          >{`${field.id}:${valueIndex}`}</output>
+        )
+      },
+    }
   },
-}))
+)
 
 beforeEach(() => {
   jest.clearAllMocks()
@@ -128,7 +150,8 @@ it('renders premise links and formatting alongside the current agreement', () =>
           {
             title: { is: 'Privacy' },
             description: {
-              is: 'Read the **terms** and [policy](https://example.is/privacy).',
+              is:
+                'Read the **terms** and [policy](https://example.is/privacy).',
             },
           },
           {
@@ -393,7 +416,7 @@ it('keeps edits, missing answers and payment without repeating the application h
   expect(screen.getByText('Screen')).toBeTruthy()
   expect(screen.getByText('answer:0').getAttribute('data-missing')).toBe('true')
   expect(screen.getByText('Payment step')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Breyta' }))
   expect(mockDispatch).toHaveBeenCalledWith({
     type: 'INDEX_SCREEN',
     payload: expect.objectContaining({ sectionIndex: 1, screenIndex: 1 }),
@@ -410,7 +433,7 @@ it.each([true, false])(
       field('second', true, 2),
       field('trailing', false),
     ]
-    const state = {
+    const state = ({
       application: { hasPayment: false },
       sections: [
         {
@@ -419,7 +442,7 @@ it.each([true, false])(
           screens: [{ id: 'screen', isMulti, fields }],
         },
       ],
-    } as unknown as ApplicationState
+    } as unknown) as ApplicationState
     render(<Summary state={state} />)
 
     if (isMulti) {

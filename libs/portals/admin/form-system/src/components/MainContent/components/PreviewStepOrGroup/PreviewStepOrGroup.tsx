@@ -128,6 +128,7 @@ const PreviewStepOrGroupContent = ({
   const { activeItem, form } = control
   const [mobileView, setMobileView] = useState(false)
   const methods = useForm({ shouldUnregister: enforceRestrictions })
+  const [externalDataAgreement, setExternalDataAgreement] = useState(false)
   const [validationErrors, setValidationErrors] = useState<
     Record<string, boolean>
   >({})
@@ -377,13 +378,21 @@ const PreviewStepOrGroupContent = ({
                                 </Text>
                               )}
                             {sectionType === SectionTypes.PREMISES && (
-                              <PreviewPremises form={form} />
+                              <PreviewPremises
+                                form={form}
+                                externalDataAgreement={externalDataAgreement}
+                                onExternalDataAgreementChange={
+                                  setExternalDataAgreement
+                                }
+                              />
                             )}
                             {sectionType === SectionTypes.COMPLETED && (
                               <PreviewCompleted form={form} />
                             )}
                             {sectionType === SectionTypes.SUMMARY && (
                               <PreviewSummary
+                                form={form}
+                                externalDataAgreement={externalDataAgreement}
                                 sections={summarySections}
                                 dependencies={
                                   enforceRestrictions
