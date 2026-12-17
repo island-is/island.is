@@ -278,11 +278,12 @@ const InteractiveTableFormFieldRowComponent: FC<Props> = ({
     onFocus: () => setFocused(true),
     onBlur: () => {
       setFocused(false)
-      if (checked && !amountValue) {
+      if (checked && !parseInt(amountValue ?? '', 10)) {
         setValue(checkboxFieldId, false, {
           shouldDirty: true,
           shouldTouch: true,
         })
+        setInputAmount(false)
       }
     },
   }
@@ -362,7 +363,12 @@ const InteractiveTableFormFieldRowComponent: FC<Props> = ({
         borderColor="blue200"
         background={isOpen ? 'blue100' : undefined}
       >
-        <Box display="flex" justifyContent="spaceBetween" columnGap={2}>
+        <Box
+          className={styles.mobileCardHeader}
+          display="flex"
+          justifyContent="spaceBetween"
+          columnGap={2}
+        >
           {isExpandable && columns[titleIndex]?.expandable ? (
             <ExpandableCell
               value={title}
@@ -398,7 +404,9 @@ const InteractiveTableFormFieldRowComponent: FC<Props> = ({
             pair(
               `row-${rowIndex}-input`,
               inputColumnLabel,
-              <dd {...inputHandlers}>{input}</dd>,
+              <dd className={styles.mobileInputCell} {...inputHandlers}>
+                {input}
+              </dd>,
             )}
         </Box>
         {isExpandable && expandedContent}

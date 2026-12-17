@@ -57,7 +57,7 @@ describe('debtsSection', () => {
     expect(table?.rowIds?.id).toBe('selectedDebtIds')
   })
 
-  it('offers no per-row amount, since a debt can only be paid in full', () => {
+  it('offers a per-row amount to pay, saved as debtsToPay', () => {
     const table = findByType(FieldTypes.INTERACTIVE_TABLE) as
       | InteractiveTableField
       | undefined
@@ -70,12 +70,12 @@ describe('debtsSection', () => {
       throw new Error('Expected a static header')
     }
 
-    expect(table?.inputColumn).toBeUndefined()
-    expect(header).toHaveLength(4)
-    expect(footer?.watchFieldIds).toEqual(['selectedDebts'])
+    expect(table?.inputColumn?.id).toBe('debtsToPay')
+    expect(header).toHaveLength(5)
+    expect(footer?.watchFieldIds).toEqual(['debtsToPay', 'selectedDebts'])
   })
 
-  it('sums the full debt of every ticked row in the sticky footer', () => {
+  it('sums the typed amounts in the sticky footer', () => {
     const footer = findByType(FieldTypes.STICKY_FOOTER) as
       | StickyFooterField
       | undefined
@@ -87,12 +87,12 @@ describe('debtsSection', () => {
 
     const application = {
       externalData: fetched([debt, { ...debt, debts: 10000 }]),
-      answers: { selectedDebts: [false, true] },
+      answers: { selectedDebts: [false, true], debtsToPay: ['', '2500'] },
     } as unknown as Application
 
     expect(rows(application)).toEqual([
-      { label: messages.table.totalToPayLabel, value: '10.000 kr.' },
-      { label: messages.table.totalLeftLabel, value: '565.990 kr.' },
+      { label: messages.table.totalToPayLabel, value: '2.500 kr.' },
+      { label: messages.table.totalLeftLabel, value: '573.490 kr.' },
     ])
   })
 

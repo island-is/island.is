@@ -180,7 +180,7 @@ describe('PayDebtsService', () => {
     expect(logger.warn).toHaveBeenCalled()
   })
 
-  it('pays only the ticked debts, each in full', async () => {
+  it('pays only the ticked debts', async () => {
     const debt = (payID: string, debts: number) => ({
       payID,
       chargeTypeId: 'A1',
