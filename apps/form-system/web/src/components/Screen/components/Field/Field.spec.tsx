@@ -17,12 +17,33 @@ jest.mock('../../../../context/ApplicationProvider', () => ({
 }))
 jest.mock('react-hook-form', () => ({ useFormContext: () => ({}) }))
 jest.mock('@island.is/localization', () => ({
-  useLocale: () => ({ lang: 'is' }),
+  useLocale: () => ({
+    lang: 'is',
+    formatMessage: (message: string | { defaultMessage: string }) =>
+      typeof message === 'string' ? message : message.defaultMessage,
+  }),
 }))
 jest.mock('@island.is/island-ui/core', () => ({
-  Box: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Text: ({ children, variant }: { children: ReactNode; variant?: string }) =>
-    variant === 'h4' ? <h4>{children}</h4> : <span>{children}</span>,
+  LinkV2: ({ children, href }: { children: ReactNode; href: string }) => (
+    <a href={href}>{children}</a>
+  ),
+  Box: ({ children, border }: { children: ReactNode; border?: string }) => (
+    <div data-border={border}>{children}</div>
+  ),
+  Text: ({
+    children,
+    variant,
+    color,
+  }: {
+    children: ReactNode
+    variant?: string
+    color?: string
+  }) =>
+    variant === 'h4' ? (
+      <h4>{children}</h4>
+    ) : (
+      <span data-color={color}>{children}</span>
+    ),
   Button: ({
     children,
     onClick,
@@ -32,6 +53,7 @@ jest.mock('@island.is/island-ui/core', () => ({
   }) => <button onClick={onClick}>{children}</button>,
 }))
 jest.mock('@island.is/form-system/ui', () => ({
+  m: { missingValue: 'Vantar gildi' },
   populatedItemField: jest.requireActual(
     '../../../../../../../../libs/portals/form-system/ui-components/src/lib/populatedItemField',
   ).populatedItemField,
@@ -67,13 +89,9 @@ jest.mock('@island.is/form-system/ui', () => ({
       defaultValue={item.values?.[valueIndex]?.json?.text ?? ''}
     />
   ),
-  DefaultDisplay: ({
-    item,
-    valueIndex = 0,
-  }: {
-    item: FormSystemField
-    valueIndex?: number
-  }) => <span>{item.values?.[valueIndex]?.json?.text}</span>,
+  DefaultDisplay: jest.requireActual(
+    '../../../../../../../../libs/portals/form-system/ui-components/src/components/DisplayComponents/DefaultDisplay/DefaultDisplay',
+  ).DefaultDisplay,
   MessageWithLink: jest.requireActual(
     '../../../../../../../../libs/portals/form-system/ui-components/src/components/FieldComponents/MessageWithLink/MessageWithLink',
   ).MessageWithLink,
@@ -176,6 +194,74 @@ it('displays every populated value even when a sibling omits metadata', () => {
   expect(screen.getByText('Answer without metadata')).toBeTruthy()
 })
 
+it('marks answered required fields in black and keeps missing stars red', () => {
+  const field = {
+    ...mixedField,
+    isRequired: true,
+    values: [{ json: { text: 'Answer' } }],
+  }
+  const { rerender } = render(<Display field={field} />)
+  expect(screen.getByText('*').getAttribute('data-color')).toBe('black')
+  rerender(<Display field={{ ...field, values: [] }} requiredMissing />)
+  expect(screen.getByText('*').getAttribute('data-color')).toBe('red600')
+  rerender(<Display field={{ ...field, isRequired: false }} />)
+  expect(screen.queryByText('*')).toBeNull()
+})
+
+it('marks a required checkbox list once, not each optional choice', () => {
+  render(
+    <Display
+      field={{
+        ...mixedField,
+        fieldType: FieldTypesEnum.CHECKBOX,
+        isRequired: true,
+        fieldSettings: { isCheckboxGroup: true },
+        list: [
+          { id: 'email', label: { is: 'Email' } },
+          { id: 'sms', label: { is: 'SMS' } },
+        ],
+        values: [{ json: { checkboxValue: true } }],
+      }}
+    />,
+  )
+  const star = screen.getByText('*')
+  expect(star.getAttribute('data-color')).toBe('black')
+  expect(screen.getByRole('heading').contains(star)).toBe(true)
+})
+
+it('keeps checkbox information outside the answer borders and flags the missing option', () => {
+  render(
+    <Display
+      requiredMissing
+      field={{
+        ...mixedField,
+        screenId: 'screen',
+        isRequired: false,
+        isPartOfMultiset: false,
+        fieldType: FieldTypesEnum.CHECKBOX,
+        name: { is: 'Notifications' },
+        informationText: { is: 'Choose notifications' },
+        fieldSettings: { isCheckboxGroup: true },
+        list: [
+          { id: 'email', label: { is: 'Email' }, subLabel: { is: 'Inbox' } },
+          { id: 'sms', label: { is: 'SMS' }, isRequired: true },
+        ],
+        values: [{ json: { checkboxValue: true } }],
+      }}
+    />,
+  )
+  expect(
+    screen.getByText('Choose notifications').closest('[data-border]'),
+  ).toBeNull()
+  expect(screen.getByText('Notifications').closest('[data-border]')).toBeNull()
+  const email = screen.getByText('Email').closest('[data-border]')
+  const sms = screen.getByText('SMS').closest('[data-border]')
+  expect(email?.textContent).toContain('Inbox')
+  expect(email?.textContent).toContain('Hakað við')
+  expect(sms?.textContent).toContain('Ekki hakað við')
+  expect(sms?.contains(screen.getByText('Vantar gildi'))).toBe(true)
+})
+
 it.each([Field, Display])(
   'renders a checkbox group once instead of splitting its value rows',
   (Component) => {
@@ -253,6 +339,26 @@ it.each([
     }
   },
 )
+
+it('renders a message link as text instead of a button on the summary', () => {
+  render(
+    <Display
+      field={{
+        ...mixedField,
+        fieldType: FieldTypesEnum.MESSAGE,
+        fieldSettings: {
+          hasLink: true,
+          url: 'example.is',
+          buttonText: { is: 'Lesa meira' },
+        },
+      }}
+    />,
+  )
+  expect(
+    screen.getByRole('link', { name: 'Lesa meira' }).getAttribute('href'),
+  ).toBe('https://example.is')
+  expect(screen.queryByRole('button')).toBeNull()
+})
 
 it.each([true, false, undefined])(
   'shows the URL button beneath a populated message only when hasLink is enabled: %s',

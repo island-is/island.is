@@ -11,6 +11,7 @@ interface Props {
   item: FormSystemField
   valueIndex?: number
   requiredMissing?: boolean
+  labelSuffix?: React.ReactNode
 }
 
 export const NationalIdDisplay = (props: Props) => {
@@ -40,6 +41,7 @@ export const NationalIdDisplay = (props: Props) => {
     <Stack space={0}>
       <Text as="p" fontWeight="semiBold" lineHeight="sm">
         {item.name?.[lang]}
+        {props.labelSuffix}
       </Text>
       {selectedIndexes.length === 0 ? (
         <Box marginLeft={2}>
@@ -66,6 +68,7 @@ const NationalIdValueDisplay = ({
   item,
   valueIndex = 0,
   requiredMissing = false,
+  labelSuffix,
   showLabel = true,
 }: Props & { showLabel?: boolean }) => {
   const { lang, formatMessage } = useLocale()
@@ -96,6 +99,7 @@ const NationalIdValueDisplay = ({
         {showLabel && (
           <Text as="p" fontWeight="semiBold" lineHeight="sm">
             {item.name?.[lang]}
+            {labelSuffix}
             {requiredMissing && (
               <>
                 {' '}

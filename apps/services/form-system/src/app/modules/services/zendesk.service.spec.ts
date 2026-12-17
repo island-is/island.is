@@ -8,6 +8,7 @@ import { ApplicationDto } from '../applications/models/dto/application.dto'
 import { FieldDto } from '../fields/models/dto/field.dto'
 import { ScreenDto } from '../screens/models/dto/screen.dto'
 import { SectionDto } from '../sections/models/dto/section.dto'
+import { SectionInfo } from '../../dataTypes/sectionInfo.model'
 
 describe('ZendeskService', () => {
   const originalEnvironment = process.env.name
@@ -100,6 +101,7 @@ describe('ZendeskService', () => {
           Object.assign(new FieldDto(), {
             id: 'notifications',
             name: { is: 'Tilkynningar' },
+            informationText: { is: 'Veldu tilkynningar.' },
             fieldType: FieldTypesEnum.CHECKBOX,
             isRequired: true,
             isPartOfMultiset: false,
@@ -110,7 +112,11 @@ describe('ZendeskService', () => {
               zendeskCustomFieldId: '456',
             },
             list: [
-              { id: 'email', label: { is: 'Tölvupóstur', en: 'Email' } },
+              {
+                id: 'email',
+                label: { is: 'Tölvupóstur', en: 'Email' },
+                subLabel: { is: 'Lýsing' },
+              },
               { id: 'sms', label: { is: 'SMS', en: 'SMS' } },
               { id: 'push', label: { is: 'Ýtitilkynning', en: 'Push' } },
             ],
@@ -121,6 +127,7 @@ describe('ZendeskService', () => {
                 ...(populated && {
                   displayMetadata: {
                     label: { is: 'Tölvupóstur', en: 'Email' },
+                    subLabel: { is: 'Lýsing' },
                   },
                 }),
               },
@@ -152,20 +159,110 @@ describe('ZendeskService', () => {
       expect(ticket.comment.html_body).toContain('Tölvupóstur')
       expect(ticket.comment.html_body).toContain('SMS')
       expect(ticket.comment.html_body).toContain('Ýtitilkynning')
-      expect(ticket.comment.html_body).not.toContain('Tilkynningar')
       expect(ticket.comment.html_body).not.toContain('email-tag')
       expect(ticket.comment.html_body).not.toContain('sms-tag')
       expect(ticket.comment.html_body).not.toContain('<strong>1.</strong>')
       const body = ticket.comment.html_body as string
+      expect(body.match(/Veldu tilkynningar\./g)).toHaveLength(1)
+      expect(body.match(/Tilkynningar/g)).toHaveLength(1)
+      expect(body).toMatch(
+        /Veldu tilkynningar\..*>Tilkynningar \*<\/h5>.*>Tölvupóstur<br \/>Lýsing<\/h5>/,
+      )
       expect(body).not.toMatch(/(Tölvupóstur|SMS|Ýtitilkynning)\s*\*/)
-      expect(body.match(/>Valið<\/p>/g)).toHaveLength(1)
-      expect(body.match(/>Ekki valið<\/p>/g)).toHaveLength(2)
+      expect(body.match(/padding-left:16px">Hakað við<\/p>/g)).toHaveLength(1)
+      expect(
+        body.match(/padding-left:16px">Ekki hakað við<\/p>/g),
+      ).toHaveLength(2)
       expect(ticket.custom_fields).toContainEqual({
         id: 456,
         value: populated ? 'SMS' : 'Tölvupóstur',
       })
     },
   )
+
+  it('renders localized PDF content and escaped message links in the ticket body', async () => {
+    process.env.name = 'local'
+    const { service, fetch } = await setup()
+    const application = applicationWithFields(
+      [
+        Object.assign(new FieldDto(), {
+          fieldType: FieldTypesEnum.MESSAGE,
+          name: { en: 'Read <this>' },
+          informationText: { en: '<b>Important</b> &amp; helpful' },
+          fieldSettings: {
+            hasLink: true,
+            buttonText: { en: 'Read more' },
+            url: 'example.com?a=1&b=2',
+          },
+        }),
+        Object.assign(new FieldDto(), {
+          fieldType: FieldTypesEnum.NATIONAL_ID,
+          name: { en: 'Identity' },
+          values: [{ json: { nationalId: '0101232989' } }],
+        }),
+        Object.assign(new FieldDto(), {
+          fieldType: FieldTypesEnum.APPLICANT,
+          values: [{ json: { phoneNumber: '+3545812345' } }],
+        }),
+        Object.assign(new FieldDto(), {
+          fieldType: FieldTypesEnum.TEXTBOX,
+          name: { en: 'Notes' },
+          isRequired: true,
+        }),
+      ],
+      false,
+    )
+    application.sectionInfo = new SectionInfo()
+    application.formName = { is: 'Umsókn', en: 'Form & title' }
+    application.slug = 'sample-form'
+    application.organizationName = { is: 'Stofnun', en: 'Agency & Co' }
+    await service.sendToZendesk(application, undefined, undefined, 'en')
+    const body: string = JSON.parse(fetch.mock.calls[0][1].body).ticket.comment
+      .html_body
+    expect(body).not.toContain('Form &amp; title')
+    expect(body).toContain('padding-left:16px">Not checked</p>')
+    expect(body).toContain(
+      '<p style="margin:0">sample-form</p><p style="margin:0">Agency &amp; Co</p>',
+    )
+    expect(body).toMatch(
+      /Data collection.*Information from Registers Iceland.*Section.*Screen.*Read &lt;this&gt;/,
+    )
+    expect(body).toContain('Important &amp; helpful')
+    expect(body).toContain(
+      '<a href="https://example.com?a=1&amp;b=2">Read more</a>',
+    )
+    expect(body).toContain('010123-2989')
+    expect(body).toContain('+354 5812345')
+    expect(body).toMatch(/Notes \*.*padding-left:16px">No answer provided/)
+    expect(body).toContain('number: application')
+  })
+
+  it('does not substitute the form name for missing header details', async () => {
+    process.env.name = 'local'
+    const { service, fetch } = await setup()
+    await service.sendToZendesk({ formName: { is: 'Umsókn', en: 'Form' } })
+    const ticket = JSON.parse(fetch.mock.calls[0][1].body).ticket
+    expect(ticket.subject).toBe('Umsókn')
+    expect(ticket.comment.html_body).not.toContain('Umsókn')
+  })
+
+  it('uses Rafræn skilríki for the Icelandic parties heading', async () => {
+    process.env.name = 'local'
+    const { service, fetch } = await setup()
+    await service.sendToZendesk({
+      sections: [
+        Object.assign(new SectionDto(), {
+          sectionType: SectionTypes.PARTIES,
+          name: { is: 'Aðilar', en: 'Parties' },
+          screens: [],
+        }),
+      ],
+    })
+    const body = JSON.parse(fetch.mock.calls[0][1].body).ticket.comment
+      .html_body
+    expect(body).toContain('Rafræn skilríki')
+    expect(body).not.toContain('Aðilar')
+  })
 
   it('escapes populated checkbox labels in the ticket body', async () => {
     process.env.name = 'local'
@@ -198,12 +295,12 @@ describe('ZendeskService', () => {
   })
 
   it.each([
-    { locale: undefined, expected: '3,14159' },
-    { locale: 'is', expected: '3,14159' },
-    { locale: 'en', expected: '3.14159' },
+    { locale: undefined, expected: '12345,14159', custom: '12.345,14159' },
+    { locale: 'is', expected: '12345,14159', custom: '12.345,14159' },
+    { locale: 'en', expected: '12345.14159', custom: '12,345.14159' },
   ] as const)(
     'formats numeric answers in the ticket body and custom field for $locale',
-    async ({ locale, expected }) => {
+    async ({ locale, expected, custom }) => {
       process.env.name = 'local'
       const { service, fetch } = await setup()
       const application = applicationWithFields(
@@ -216,7 +313,7 @@ describe('ZendeskService', () => {
               zendeskIsCustomField: true,
               zendeskCustomFieldId: '456',
             },
-            values: [{ json: { number: 3.14159 } }],
+            values: [{ json: { number: 12345.14159 } }],
           }),
         ],
         false,
@@ -228,7 +325,7 @@ describe('ZendeskService', () => {
 
       const ticket = JSON.parse(fetch.mock.calls[0][1].body).ticket
       expect(ticket.comment.html_body).toContain(`>${expected}<`)
-      expect(ticket.custom_fields).toContainEqual({ id: 456, value: expected })
+      expect(ticket.custom_fields).toContainEqual({ id: 456, value: custom })
     },
   )
 

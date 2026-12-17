@@ -24,12 +24,14 @@ interface Props {
   item: FormSystemField
   valueIndex: number
   requiredMissing?: boolean
+  labelSuffix?: React.ReactNode
 }
 
 export const DefaultDisplay = ({
   item,
   valueIndex,
   requiredMissing = false,
+  labelSuffix,
 }: Props) => {
   const { lang, formatMessage } = useLocale()
 
@@ -79,6 +81,7 @@ export const DefaultDisplay = ({
     >
       <Text as="p" fontWeight="semiBold" lineHeight="sm">
         {item.name?.[lang]}
+        {labelSuffix}
         {requiredMissing && (
           <>
             {' '}

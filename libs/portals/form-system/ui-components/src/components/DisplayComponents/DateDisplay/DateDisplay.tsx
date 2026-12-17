@@ -7,12 +7,14 @@ interface Props {
   item: FormSystemField
   valueIndex: number
   requiredMissing?: boolean
+  labelSuffix?: React.ReactNode
 }
 
 export const DateDisplay = ({
   item,
   valueIndex,
   requiredMissing = false,
+  labelSuffix,
 }: Props) => {
   const { formatDate, lang, formatMessage } = useLocale()
 
@@ -45,6 +47,7 @@ export const DateDisplay = ({
     >
       <Text as="p" fontWeight="semiBold">
         {item.name?.[lang]}
+        {labelSuffix}
         {requiredMissing && (
           <>
             {' '}

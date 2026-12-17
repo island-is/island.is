@@ -25,6 +25,37 @@ describe('buildApplicationPdf layout', () => {
     ],
   })
 
+  it.each([true, false])(
+    'marks only individually required choices when populated: %s',
+    async (populated) => {
+      const text = jest.spyOn(PDFDocument.prototype, 'text')
+      const options = [
+        { label: { is: 'Email' }, isRequired: true },
+        { label: { is: 'SMS' }, isRequired: false },
+      ]
+      await buildApplicationPdf(
+        applicationWithFields([
+          Object.assign(new FieldDto(), {
+            fieldType: FieldTypesEnum.CHECKBOX,
+            name: { is: 'Tilkynningar' },
+            isRequired: true,
+            fieldSettings: { isCheckboxGroup: !populated },
+            list: populated ? [] : options,
+            values: options.map((option) => ({
+              json: { checkboxValue: true },
+              displayMetadata: populated ? option : undefined,
+            })),
+          }),
+        ]),
+      )
+      const labels = text.mock.calls.map(([value]) => value)
+      expect(labels).toEqual(
+        expect.arrayContaining(['Tilkynningar', 'Email *', 'SMS']),
+      )
+      expect(labels).not.toContain('Tilkynningar *')
+    },
+  )
+
   it('renders each configured checkbox as a standalone checkbox including missing answers', async () => {
     const originalText = PDFDocument.prototype.text
     const bottoms = new Map<unknown, number>()
@@ -90,12 +121,14 @@ describe('buildApplicationPdf layout', () => {
     expect(
       content.filter((value) => value === 'Choose notifications.'),
     ).toHaveLength(1)
-    expect(content.filter((value) => value === 'Notifications')).toHaveLength(1)
-    const titleIndex = content.indexOf('Notifications')
+    expect(content.filter((value) => value === 'Notifications *')).toHaveLength(
+      1,
+    )
+    const titleIndex = content.indexOf('Notifications *')
     expect(text.mock.calls[titleIndex][2]).toBeCloseTo(
       Number(bottoms.get('Choose notifications.')) + 8,
     )
-    const titleBottom = Number(bottoms.get('Notifications'))
+    const titleBottom = Number(bottoms.get('Notifications *'))
     const firstOption = boxes.mock.calls.find(
       ([, y]) => Number(y) >= titleBottom,
     )
@@ -272,7 +305,9 @@ describe('buildApplicationPdf layout', () => {
           values: Array.from({ length: 3 }, () => ({ json: {} })),
         }),
         field('Before', ['Before answer']),
-        field('First field', firstAnswers, true),
+        Object.assign(field('First field', firstAnswers, true), {
+          informationText: { is: 'Group information' },
+        }),
         field('Standalone field', ['Only once']),
         field('Second field', secondAnswers, true),
         field('After', ['After answer']),
@@ -324,7 +359,16 @@ describe('buildApplicationPdf layout', () => {
       )
       if (itemCount > 1) {
         const groups = borders.filter((_, index) => enclosedCounts[index] > 0)
-        groups.forEach(([left, top], index) => {
+        const info = text.mock.calls.filter(
+          ([value]) => value === 'Group information',
+        )
+        const regular = borders[borders.indexOf(groups[0]) - 1]
+        groups.forEach(([left, top, width], index) => {
+          expect([left, width]).toEqual([regular[0], regular[2]])
+          const inner = borders[borders.indexOf(groups[index]) + 1]
+          expect(inner[0]).toBe(left + 8)
+          expect(inner[2]).toBe(width - 16)
+          expect(info[index][1]).toBe(inner[0] + 6)
           const number = text.mock.calls.find(
             ([value]) => value === `${index + 1}.`,
           )
@@ -339,6 +383,38 @@ describe('buildApplicationPdf layout', () => {
       ).toHaveLength(1)
     },
   )
+
+  it('indents data collection, checkbox and text answers equally', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    const application = applicationWithFields([
+      Object.assign(new FieldDto(), {
+        name: { is: 'Val' },
+        fieldType: FieldTypesEnum.CHECKBOX,
+        values: [],
+      }),
+      Object.assign(new FieldDto(), {
+        name: { is: 'Nafn' },
+        fieldType: FieldTypesEnum.TEXTBOX,
+        values: [{ json: { text: 'Anna' } }],
+      }),
+    ])
+    application.sectionInfo = new SectionInfo()
+    application.sections?.unshift(
+      Object.assign(new SectionDto(), {
+        sectionType: SectionTypes.PREMISES,
+        isCompleted: false,
+      }),
+    )
+    await buildApplicationPdf(application)
+    const answers = text.mock.calls.filter(
+      ([value]) => value === 'Ekki hakað við' || value === 'Anna',
+    )
+    expect(answers).toHaveLength(3)
+    for (const answer of answers) {
+      const label = text.mock.calls[text.mock.calls.indexOf(answer) - 1]
+      expect(answer[1]).toBe(Number(label[1]) + 12)
+    }
+  })
 
   it('indents data collection text from the agreement field border', async () => {
     const text = jest.spyOn(PDFDocument.prototype, 'text')
@@ -446,6 +522,29 @@ describe('buildApplicationPdf layout', () => {
       ).toBe(false)
     },
   )
+
+  it('separates calling codes from phone numbers without changing local digits', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    await buildApplicationPdf(
+      applicationWithFields(
+        ['+3545812345', '+442079460123', '+354 5551234', '5812345'].map(
+          (phoneNumber) =>
+            Object.assign(new FieldDto(), {
+              fieldType: FieldTypesEnum.PHONE_NUMBER,
+              values: [{ json: { phoneNumber } }],
+            }),
+        ),
+      ),
+    )
+    expect(text.mock.calls.map(([value]) => value)).toEqual(
+      expect.arrayContaining([
+        '+354 5812345',
+        '+44 2079460123',
+        '+354 5551234',
+        '5812345',
+      ]),
+    )
+  })
 
   it('formats national IDs without changing unrelated ten-digit values', async () => {
     const text = jest.spyOn(PDFDocument.prototype, 'text')
@@ -719,7 +818,7 @@ describe('buildApplicationPdf layout', () => {
         ]),
       )
       expect(warn).toHaveBeenCalledWith(
-        'Omitting message PDF link because its URL or button label is missing',
+        'Omitting message link because its URL or button label is missing',
       )
       expect(text.mock.calls.map(([value]) => value)).toContain('Message body')
       expect(pdf.toString('latin1')).not.toContain('/Subtype /Link')
@@ -820,11 +919,11 @@ describe('buildApplicationPdf layout', () => {
               (_, index) => fontSize.mock.invocationCallOrder[index] < order,
             )
             .pop(),
-        ).toEqual([9])
+        ).toEqual([10])
       }
       const labelCall = text.mock.calls[labelIndex]
       const valueCall = text.mock.calls[labelIndex + 1]
-      expect(valueCall[1]).toBe(labelCall[1])
+      expect(valueCall[1]).toBe(Number(labelCall[1]) + 12)
       expect(Number(valueCall[2])).toBeCloseTo(
         Number(labelCall[2]) +
           Number(height.mock.results[heightIndex].value) +
@@ -951,10 +1050,14 @@ describe('buildApplicationPdf layout', () => {
         pageNumberPages[pageNumberPages.length - 1],
       ])
       expect(organizationNames).toHaveLength(1)
-      expect(organizationNames[0][1]).toBe(56)
+      const title = text.mock.calls.find(
+        ([value]) => value === application.formName?.[locale],
+      )
+      expect(title?.[1]).toBe(60)
+      expect(organizationNames[0][1]).toBe(title?.[1])
       expect(organizationNames[0][2]).toBeGreaterThan(titlePositions[0] + 20)
       expect(organizationNames[0][3]).toEqual({
-        width: 483,
+        width: 479,
         align: 'left',
       })
       expect(receivedDates).toHaveLength(1)

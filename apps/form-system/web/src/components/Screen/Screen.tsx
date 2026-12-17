@@ -126,8 +126,9 @@ export const Screen = () => {
       isValidateEligibilityNotificationLoading)
 
   const [notifyExternal] = useMutation(NOTIFY_EXTERNAL_SERVICE)
-  const [notificationError, setNotificationError] =
-    useState<ComponentProps<typeof ExternalData>['notificationError']>()
+  const [notificationError, setNotificationError] = useState<
+    ComponentProps<typeof ExternalData>['notificationError']
+  >()
   const [operationSuccessful, setOperationSuccessful] = useState<boolean>()
 
   const confirmPremises = async () => {
@@ -358,7 +359,12 @@ export const Screen = () => {
         {currentSectionType === SectionTypes.SUMMARY &&
           !!state.application.hasSummaryScreen &&
           !state.submitted &&
-          !currentSection?.data?.isHidden && <Summary state={state} />}
+          !currentSection?.data?.isHidden && (
+            <Summary
+              state={state}
+              externalDataAgreement={externalDataAgreement}
+            />
+          )}
 
         {(currentSectionType === SectionTypes.COMPLETED || state.submitted) && (
           <Completed />
