@@ -158,7 +158,7 @@ describe('additional documents (Veita)', () => {
       ).toBe(true)
     })
 
-    it('lets Veita send only its own events and write only its own key', () => {
+    it('lets Veita send only its own events and write only its own keys', () => {
       const role = FinancialAidTemplate.stateMachineConfig.states[
         ApplicationStates.SUBMITTED
       ].meta?.roles?.find((r) => r.id === Roles.ORGANIZATION_REVIEWER)
@@ -168,7 +168,9 @@ describe('additional documents (Veita)', () => {
         DefaultEvents.APPROVE,
         DefaultEvents.REJECT,
       ])
-      expect(role?.write).toEqual({ answers: ['additionalDocumentsRequest'] })
+      expect(role?.write).toEqual({
+        answers: ['additionalDocumentsRequest', 'rejection'],
+      })
     })
   })
 

@@ -498,7 +498,7 @@
         "tags": [
           "Applications"
         ],
-        "summary": "This allows for separate upsert of the calculation amounts for an application. This is useful for cases where the calculation amounts need to be updated without changing the status of the application.\r\nThe same flow is used downstream during application approval.",
+        "summary": "This allows for separate upsert of the calculation amounts for an application. This is useful for cases where the calculation amounts need to be updated without changing the status of the application.\nThe same flow is used downstream during application approval.",
         "operationId": "UpsertCalculationAmounts",
         "parameters": [
           {
@@ -797,7 +797,7 @@
         "tags": [
           "Applications"
         ],
-        "summary": "Assigns the application to the current user. \r\nApplications with status 'New' will have their status updated to 'In Progress'. NewStatus in request is ignored.",
+        "summary": "Assigns the application to the current user. \nApplications with status 'New' will have their status updated to 'In Progress'. NewStatus in request is ignored.",
         "operationId": "Assign",
         "parameters": [
           {
@@ -892,7 +892,7 @@
         "tags": [
           "Applications"
         ],
-        "summary": "Removes the assignment of the application from the current user.\r\nA user can only unassign an application that is assigned to them.",
+        "summary": "Removes the assignment of the application from the current user.\nA user can only unassign an application that is assigned to them.",
         "operationId": "Unassign",
         "parameters": [
           {
@@ -1055,7 +1055,7 @@
         "tags": [
           "Documents"
         ],
-        "summary": "Fetch list of documents associated with application. \r\nNote: does not return the actual file content, just metadata.",
+        "summary": "Fetch list of documents associated with application. \nNote: does not return the actual file content, just metadata.",
         "operationId": "GetDocumentList",
         "parameters": [
           {
@@ -1349,7 +1349,7 @@
         "tags": [
           "Documents"
         ],
-        "summary": "Returns the streaming Content and the ContentType.\r\nNOTE: Caller becomes responsible for disposing the stream.",
+        "summary": "Returns the streaming Content and the ContentType.\nNOTE: Caller becomes responsible for disposing the stream.",
         "parameters": [
           {
             "name": "id",
@@ -1791,8 +1791,8 @@
         "tags": [
           "ForIslandis"
         ],
-        "summary": "Accepts requested documents from island.is, validates the upload request, uploads files from presigned URLs to\r\nthe matched application, and updates the application status to InProgress.",
-        "description": "Uses the X-Tenant-Identifier request header to resolve the application within the\r\n            organization context before uploading documents.",
+        "summary": "Accepts requested documents from island.is, validates the upload request, uploads files from presigned URLs to\nthe matched application, and updates the application status to InProgress.",
+        "description": "Uses the X-Tenant-Identifier request header to resolve the application within the\n            organization context before uploading documents. The application must be in the NeedsInfo status.",
         "operationId": "AddRequestedDocuments",
         "parameters": [
           {
@@ -1815,7 +1815,7 @@
           }
         ],
         "requestBody": {
-          "description": "Contains the external application system identifier and the files to upload.",
+          "description": "Contains the municipality code, the external application system identifier, an optional comment (stored as the description of each document) and the files to upload.",
           "content": {
             "application/json": {
               "schema": {
@@ -2380,16 +2380,24 @@
     "schemas": {
       "AddRequestedDocumentsRequest": {
         "required": [
-          "applicationSystemId"
+          "applicationSystemId",
+          "municipalityCode"
         ],
         "type": "object",
         "properties": {
+          "municipalityCode": {
+            "type": "string",
+            "description": "Code of the municipality the application belongs to.",
+            "nullable": true
+          },
           "applicationSystemId": {
             "type": "string",
+            "description": "External application reference (island.is application system id) used to locate the application.",
             "nullable": true
           },
           "comment": {
             "type": "string",
+            "description": "Optional comment; stored as the description of each uploaded document.",
             "nullable": true
           },
           "files": {
@@ -2397,10 +2405,12 @@
             "items": {
               "$ref": "#/components/schemas/CreateApplicationDocument"
             },
+            "description": "Documents to fetch from presigned URLs. At least one is required, up to the configured maximum.",
             "nullable": true
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Request from island.is supplying documents requested for an application in the NeedsInfo status."
       },
       "ApiErrorResponse": {
         "type": "object",
@@ -2611,18 +2621,22 @@
         "properties": {
           "presignedUrl": {
             "type": "string",
+            "description": "The presigned URL to fetch the document from.",
             "nullable": true
           },
           "type": {
             "type": "string",
+            "description": "Note: not filetype/mimetype. Indication of what the document is (\"tekjuskjöl\", \"leigusamningur\", \"skattframtal\" etc.)",
             "nullable": true
           },
           "fileName": {
             "type": "string",
+            "description": "The name of the file being uploaded.",
             "nullable": true
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Document representation for application requests. Note size limits (e.g. 10MB)."
       },
       "CreateApplicationRequest": {
         "required": [

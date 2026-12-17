@@ -41,7 +41,7 @@ Keep the selected backend and Veita tenant available for existing applications.
   single uploader, with one comment for all files. There is no overview.
 - Leaving the state with `SUBMIT` sends the files to Veita's
   `POST /islandis/documents`
-  (`{ applicationSystemId, comment, files: [{ presignedUrl, type: 'other', fileName }] }`)
+  (`{ municipalityCode, applicationSystemId, comment, files: [{ presignedUrl, type: 'other', fileName }] }`)
   and returns to `submitted`. Veita downloads the files before it responds and
   sets its application back to in progress. A failed delivery keeps the
   applicant in the state. Veita notifies the applicant.
@@ -53,10 +53,16 @@ Keep the selected backend and Veita tenant available for existing applications.
 - Veita sends `APPROVE` or `REJECT` to `PUT /applications/:id/submit` with
   its machine client. Both are only possible from `submitted` on the Veita
   route, and `approved` and `rejected` are terminal.
-- Veita sends no answers with the decision, so the screens are static: a
-  result alert and, for a rejection, the old flow's rules link and appeal
-  text, plus the municipality's links. The spouse gets a short text. Built
-  with core fields only.
+- With `REJECT`, Veita writes `answers.rejection`: `{ message: { is, en? } }`,
+  the counsellor's reason. Same format as the additional documents request,
+  but English is optional (the viewer's language, falling back to
+  Icelandic). The state is terminal, so no stale value can survive a merge.
+  Veita sends no answers with `APPROVE`.
+- The rejected screen: an alert naming the month applied for (the month the
+  application was created, UTC), the reason, the rules link and the old
+  flow's appeal text, plus the municipality's links. The approved screen is
+  static. The spouse gets a short text without the reason. Built with core
+  fields only.
 - Both states keep `ONE_MONTH` pruning from state entry, like `submitted`.
 
 ### Existing application (Veita only)

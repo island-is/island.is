@@ -582,7 +582,6 @@ export class FinancialAidService extends BaseTemplateApiService {
         this.logger.warn('Could not read the Veita feature flag', { error })
         return false
       })
-
     return enabled ? veitaTenant : undefined
   }
 
@@ -701,11 +700,6 @@ export class FinancialAidService extends BaseTemplateApiService {
       )
     })
 
-    // Veita downloads the files from the presigned urls before it responds,
-    // so 300 seconds is enough. A throw keeps the applicant in the state.
-    // TODO: Veita does not deduplicate a repeated call (the client retries
-    // failed mutations); requestId is in answers.additionalDocumentsRequest
-    // if they want to.
     await this.rvkApplicationsApiWithAuth(auth)
       .addRequestedDocuments({
         addRequestedDocumentsRequest: request,

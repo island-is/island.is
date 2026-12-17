@@ -7,6 +7,8 @@ import {
 } from '@island.is/application/types'
 
 import FinancialAidTemplate from '../src/lib/FinancialAidTemplate'
+import { dataSchema } from '../src/lib/dataSchema'
+import { getAppliedMonthIndex, getRejectionMessage } from '../src/lib/utils'
 import {
   ApplicationStates,
   FinancialAidEvents,
@@ -144,4 +146,51 @@ describe('decision states (Veita)', () => {
       }
     },
   )
+})
+
+describe('rejection reason (Veita)', () => {
+  const schema = dataSchema.partial()
+
+  it('accepts a reason with or without English', () => {
+    expect(
+      schema.safeParse({ rejection: { message: { is: 'Tekjur yfir mörkum' } } })
+        .success,
+    ).toBe(true)
+    expect(
+      schema.safeParse({
+        rejection: {
+          message: { is: 'Tekjur yfir mörkum', en: 'Income too high' },
+        },
+      }).success,
+    ).toBe(true)
+  })
+
+  it('requires an Icelandic reason', () => {
+    expect(
+      schema.safeParse({ rejection: { message: { is: '', en: 'Reason' } } })
+        .success,
+    ).toBe(false)
+    expect(
+      schema.safeParse({ rejection: { message: { en: 'Reason' } } }).success,
+    ).toBe(false)
+  })
+
+  it('shows the reason in the viewer language, falling back to Icelandic', () => {
+    const answers = {
+      rejection: { message: { is: 'Ástæða.\nTakk', en: 'Reason.' } },
+    }
+    expect(getRejectionMessage(answers, 'en')).toBe('Reason.')
+    expect(getRejectionMessage(answers, 'is')).toBe('Ástæða.\n\nTakk')
+    expect(
+      getRejectionMessage({ rejection: { message: { is: 'Ástæða' } } }, 'en'),
+    ).toBe('Ástæða')
+    expect(getRejectionMessage({}, 'is')).toBe('')
+  })
+
+  it.each([
+    ['2026-12-07T12:00:00Z', 11],
+    ['2026-01-31T23:59:59Z', 0],
+  ])('an application created %s is for month %i', (created, month) => {
+    expect(getAppliedMonthIndex({ created: new Date(created) })).toBe(month)
+  })
 })

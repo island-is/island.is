@@ -6,10 +6,14 @@ import {
 
 const createApplication = (
   additionalDocuments?: FAApplication['answers']['additionalDocuments'],
+  municipalityCode: string | undefined = '1400',
 ) =>
   ({
     id: 'application-id',
     answers: { additionalDocuments },
+    externalData: {
+      nationalRegistry: { data: { address: { municipalityCode } } },
+    },
   } as unknown as FAApplication)
 
 const presign = async (key: string) => `https://s3/${key}`
@@ -28,6 +32,7 @@ describe('buildVeitaAdditionalDocumentsRequest', () => {
     )
 
     expect(request).toEqual({
+      municipalityCode: '1400',
       applicationSystemId: 'application-id',
       comment: 'Hér eru gögnin',
       files: [
@@ -71,6 +76,15 @@ describe('buildVeitaAdditionalDocumentsRequest', () => {
       buildVeitaAdditionalDocumentsRequest(
         createApplication({ files: [{ key: 'a', name: 'a.pdf' }] }),
         async () => undefined,
+      ),
+    ).rejects.toBeInstanceOf(AdditionalDocumentsValidationError)
+  })
+
+  it('refuses to send without a municipality code', async () => {
+    await expect(
+      buildVeitaAdditionalDocumentsRequest(
+        createApplication({ files: [{ key: 'a', name: 'a.pdf' }] }, ''),
+        presign,
       ),
     ).rejects.toBeInstanceOf(AdditionalDocumentsValidationError)
   })

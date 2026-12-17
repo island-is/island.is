@@ -359,9 +359,10 @@ const FinancialAidTemplate: ApplicationTemplate<
                   type: 'reject',
                 },
               ],
-              // Veita may only write its own request, and does not need to read
+              // Veita may only write its own keys (the additional documents
+              // request and the rejection reason), and does not need to read
               // the applicant's answers back.
-              write: { answers: ['additionalDocumentsRequest'] },
+              write: { answers: ['additionalDocumentsRequest', 'rejection'] },
             },
           ],
         },
@@ -535,10 +536,8 @@ const FinancialAidTemplate: ApplicationTemplate<
         },
       })),
       assignToSpouse: assign((context) => {
-        const {
-          externalData,
-          answers,
-        } = (context.application as unknown) as FAApplication
+        const { externalData, answers } =
+          context.application as unknown as FAApplication
         const spouse =
           externalData.nationalRegistrySpouse.data?.nationalId ||
           answers.relationshipStatus.spouseNationalId

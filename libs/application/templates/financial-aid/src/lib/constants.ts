@@ -30,6 +30,7 @@ export const VEITA_NATIONAL_ID = '5302697609'
 
 export const ADDITIONAL_DOCUMENTS_MESSAGE_MAX_LENGTH = 2000
 export const ADDITIONAL_DOCUMENTS_COMMENT_MAX_LENGTH = 2000
+export const REJECTION_MESSAGE_MAX_LENGTH = 2000
 // Every file uploaded in the additional documents state is sent to Veita with
 // this type, because a single uploader cannot tell which file is which.
 export const ADDITIONAL_DOCUMENTS_FILE_TYPE = 'other'

@@ -76,22 +76,38 @@ export const startAdditionalDocumentsRound = (
   additionalDocuments: { files: [], comment: '' },
 })
 
-// Veita's message in the viewer's language, falling back to Icelandic. Blank
-// lines separate paragraphs, so single line breaks are kept as paragraphs too.
-export const getAdditionalDocumentsMessage = (
+// A message from Veita ({ is, en }) in the viewer's language, falling back to
+// Icelandic. Blank lines separate paragraphs, so single line breaks are kept
+// as paragraphs too.
+const getVeitaMessage = (
   answers: FormValue,
+  path: string,
   locale: string,
 ): string => {
-  const message = getValueViaPath<{ is?: string; en?: string }>(
-    answers,
-    'additionalDocumentsRequest.message',
-  )
+  const message = getValueViaPath<{ is?: string; en?: string }>(answers, path)
   const text = ((locale === 'en' && message?.en?.trim()) || message?.is || '')
     .split(/\n+/)
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
   return text.join('\n\n')
 }
+
+export const getAdditionalDocumentsMessage = (
+  answers: FormValue,
+  locale: string,
+): string =>
+  getVeitaMessage(answers, 'additionalDocumentsRequest.message', locale)
+
+export const getRejectionMessage = (
+  answers: FormValue,
+  locale: string,
+): string => getVeitaMessage(answers, 'rejection.message', locale)
+
+// The month the aid was applied for. Drafts are pruned at the start of the
+// next month (UTC), so it is the month the application was created in.
+export const getAppliedMonthIndex = (
+  application: Pick<Application, 'created'>,
+): number => new Date(application.created).getUTCMonth()
 
 export const isValidEmail = (value: string) => EMAIL_REGEX.test(value)
 export const isValidPhone = (value: string) => {

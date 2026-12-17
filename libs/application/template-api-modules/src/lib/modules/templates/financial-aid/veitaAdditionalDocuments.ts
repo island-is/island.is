@@ -11,9 +11,17 @@ type GetPresignedUrl = (key: string) => Promise<string | undefined>
 // Builds Veita's payload from the applicant's answers. Each request is
 // validated alone, so the files are re-checked here before anything is sent.
 export const buildVeitaAdditionalDocumentsRequest = async (
-  application: Pick<FAApplication, 'id' | 'answers'>,
+  application: Pick<FAApplication, 'id' | 'answers' | 'externalData'>,
   getPresignedUrl: GetPresignedUrl,
 ): Promise<AddRequestedDocumentsRequest> => {
+  // The same snapshot createApplication sent, so Veita finds the application
+  // under the municipality it was created for even if the applicant has moved.
+  const municipalityCode =
+    application.externalData.nationalRegistry?.data?.address?.municipalityCode
+  if (!municipalityCode) {
+    throw new AdditionalDocumentsValidationError('No municipality code')
+  }
+
   const files = application.answers.additionalDocuments?.files ?? []
 
   if (files.length === 0) {
@@ -40,6 +48,7 @@ export const buildVeitaAdditionalDocumentsRequest = async (
   const comment = application.answers.additionalDocuments?.comment?.trim()
 
   return {
+    municipalityCode,
     // Veita matches the request to the application created with this id.
     applicationSystemId: application.id,
     ...(comment ? { comment } : {}),

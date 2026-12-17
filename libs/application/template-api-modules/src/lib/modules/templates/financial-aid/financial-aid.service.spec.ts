@@ -210,6 +210,9 @@ describe('FinancialAidService.submitAdditionalDocuments', () => {
           },
         },
         externalData: {
+          nationalRegistry: {
+            data: { address: { municipalityCode: MUNICIPALITY_CODE } },
+          },
           municipality: { data: { backend, veitaTenant: 'hafnarfjordur' } },
         },
       },
@@ -224,6 +227,7 @@ describe('FinancialAidService.submitAdditionalDocuments', () => {
 
     expect(addRequestedDocuments).toHaveBeenCalledWith({
       addRequestedDocumentsRequest: {
+        municipalityCode: MUNICIPALITY_CODE,
         applicationSystemId: 'application-id',
         comment: 'Hér eru gögnin',
         files: [

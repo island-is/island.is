@@ -15,13 +15,17 @@ import {
 } from '@island.is/application/types'
 import { createElement } from 'react'
 import type { MessageDescriptor } from 'react-intl'
+import { getMonth } from '@island.is/financial-aid/shared/lib'
 
 import { Routes } from '../lib/constants'
 import * as m from '../lib/messages'
+import { getAppliedMonthIndex, getRejectionMessage } from '../lib/utils'
 import { Logo } from '../components/Logo/Logo'
 
-// Veita only: the approved and rejected states. Veita sends no texts with the
-// decision, so every screen is static apart from the municipality's links.
+// Veita only: the approved and rejected states. Veita sends no texts with an
+// approval. With a rejection it sends the counsellor's reason
+// (answers.rejection); everything else is static apart from the
+// municipality's links.
 
 type MunicipalityLink = 'rulesHomepage' | 'homepage' | 'email'
 
@@ -36,13 +40,15 @@ const getRulesPage = (externalData: ExternalData) =>
   getMunicipalityLink(externalData, 'rulesHomepage') ??
   getMunicipalityLink(externalData, 'homepage')
 
-const withValues = (
-  message: MessageDescriptor,
-  getValues: (externalData: ExternalData) => Record<string, string>,
-): FormText => (application: Application) => ({
-  ...message,
-  values: getValues(application.externalData),
-})
+const withValues =
+  (
+    message: MessageDescriptor,
+    getValues: (externalData: ExternalData) => Record<string, string>,
+  ): FormText =>
+  (application: Application) => ({
+    ...message,
+    values: getValues(application.externalData),
+  })
 
 // The old flow's "Frekari aðgerðir í boði" section.
 const moreActionsFields = (id: string): Field[] => [
@@ -120,12 +126,24 @@ export const ApplicantRejected: Form = buildDecisionForm(
     buildAlertMessageField({
       id: `${Routes.RVKREJECTED}.alert`,
       title: m.header.rejected,
-      message: m.decision.rejected.message,
+      message: (application, locale) => ({
+        ...m.decision.rejected.message,
+        values: { month: getMonth(getAppliedMonthIndex(application), locale) },
+      }),
       alertType: 'warning',
+    }),
+    // The counsellor's reason, in the viewer's language. Hidden if Veita sent
+    // none.
+    buildDescriptionField({
+      id: `${Routes.RVKREJECTED}.reason`,
+      description: (application, locale) =>
+        getRejectionMessage(application.answers, locale),
+      marginTop: 3,
+      condition: (answers) => getRejectionMessage(answers, 'is').length > 0,
     }),
     buildDescriptionField({
       id: `${Routes.RVKREJECTED}.rules`,
-      description: m.rejectionMessage.explanationLink,
+      description: m.decision.rejected.rulesInfo,
       marginTop: 3,
       condition: (_, externalData) => Boolean(getRulesPage(externalData)),
     }),

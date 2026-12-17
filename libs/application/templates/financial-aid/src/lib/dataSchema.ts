@@ -9,6 +9,7 @@ import { ApproveOptions } from './types'
 import {
   ADDITIONAL_DOCUMENTS_COMMENT_MAX_LENGTH,
   ADDITIONAL_DOCUMENTS_MESSAGE_MAX_LENGTH,
+  REJECTION_MESSAGE_MAX_LENGTH,
 } from './constants'
 
 const relationshipStatusSchema = z
@@ -99,6 +100,16 @@ const additionalDocumentsRequestSchema = z.object({
   }),
 })
 
+// Written by Veita when it sends REJECT: the counsellor's reason for the
+// rejection. Same format as the additional documents request, but English is
+// optional. The rejected state is terminal, so a stale value cannot survive.
+const rejectionSchema = z.object({
+  message: z.object({
+    is: z.string().min(1).max(REJECTION_MESSAGE_MAX_LENGTH),
+    en: z.string().max(REJECTION_MESSAGE_MAX_LENGTH).optional(),
+  }),
+})
+
 // Written by the applicant in the additional documents state. Reset by the
 // template each time Veita sends a new request.
 const additionalDocumentsSchema = z.object({
@@ -174,6 +185,7 @@ export const dataSchema = z.object({
   spouseName: z.string().optional(),
   additionalDocumentsRequest: additionalDocumentsRequestSchema,
   additionalDocuments: additionalDocumentsSchema,
+  rejection: rejectionSchema,
 })
 
 export type answersSchema = z.infer<typeof dataSchema>
