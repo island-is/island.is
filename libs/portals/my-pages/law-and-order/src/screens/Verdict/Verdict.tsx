@@ -2,7 +2,7 @@ import {
   LawAndOrderAppealDecision,
   LawAndOrderItemType,
 } from '@island.is/api/schema'
-import { Divider, toast } from '@island.is/island-ui/core'
+import { Box, Divider, toast } from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   DOMSMALARADUNEYTID_SLUG,
@@ -122,7 +122,7 @@ const CourtCaseDetail = () => {
           extraInfoLine={
             currentCanAppeal &&
             currentAppealDecision !== LawAndOrderAppealDecision.NO_ANSWER ? (
-              <>
+              <Box>
                 <InfoLine
                   loading={loading}
                   label={messages.verdictAppealDecision}
@@ -131,6 +131,9 @@ const CourtCaseDetail = () => {
                       ? formatMessage(messages.postpone)
                       : formatMessage(messages.appeal)
                   }
+                  labelColumnSpan={['1/1', '5/12']}
+                  valueColumnSpan={['1/1', '4/12']}
+                  buttonColumnSpan={['1/1', '3/12']}
                   button={{
                     type: 'action',
                     variant: 'text',
@@ -144,7 +147,7 @@ const CourtCaseDetail = () => {
                   }}
                 />
                 <Divider />
-              </>
+              </Box>
             ) : null
           }
         />
