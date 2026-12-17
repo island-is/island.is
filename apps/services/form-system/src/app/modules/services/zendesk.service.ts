@@ -423,9 +423,7 @@ export class ZendeskService {
     return undefined
   }
 
-  private getNameAndEmail(
-    applicationDto: ApplicationDto,
-  ): {
+  private getNameAndEmail(applicationDto: ApplicationDto): {
     name: string
     email: string
   } {
@@ -798,9 +796,8 @@ export class ZendeskService {
                   formattedEntries.length > 1
                     ? formattedEntries
                         .map(({ key, value }) => {
-                          const attribute = getLanguageTypeForValueTypeAttribute(
-                            key,
-                          )
+                          const attribute =
+                            getLanguageTypeForValueTypeAttribute(key)
                           return `${attribute.is}: ${value}`
                         })
                         .join(' | ')

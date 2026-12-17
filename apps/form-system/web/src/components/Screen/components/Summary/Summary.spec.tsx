@@ -410,7 +410,7 @@ it.each([true, false])(
       field('second', true, 2),
       field('trailing', false),
     ]
-    const state = ({
+    const state = {
       application: { hasPayment: false },
       sections: [
         {
@@ -419,7 +419,7 @@ it.each([true, false])(
           screens: [{ id: 'screen', isMulti, fields }],
         },
       ],
-    } as unknown) as ApplicationState
+    } as unknown as ApplicationState
     render(<Summary state={state} />)
 
     if (isMulti) {
