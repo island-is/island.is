@@ -291,8 +291,7 @@ it.each(['TEXTBOX', 'MESSAGE'])(
 it('links labels containing formatting and upgrades HTTP links', () => {
   renderField('TEXTBOX', {
     informationText: {
-      is:
-        'Sjá [Lesa <strong>meira</strong> á <em>Ísland.is</em>](http://island.is) og <strong>[brotið</strong>](https://example.is)',
+      is: 'Sjá [Lesa <strong>meira</strong> á <em>Ísland.is</em>](http://island.is) og <strong>[brotið</strong>](https://example.is)',
     },
   })
   const [link] = screen.getAllByRole('link')
