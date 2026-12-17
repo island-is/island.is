@@ -35,3 +35,14 @@ globalStyle(
     top: '20px !important',
   },
 )
+
+export const detailRow = style({
+  display: 'grid',
+  gridTemplateColumns: 'repeat(4, 1fr)',
+  '@media': {
+    [`screen and (max-width: ${theme.breakpoints.sm - 1}px)`]: {
+      display: 'block',
+      overflowWrap: 'anywhere',
+    },
+  },
+})

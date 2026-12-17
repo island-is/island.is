@@ -1,4 +1,9 @@
-import { ForbiddenException, Inject, Injectable } from '@nestjs/common'
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+} from '@nestjs/common'
 import type { ConfigType } from '@nestjs/config'
 import kennitala from 'kennitala'
 
@@ -15,6 +20,7 @@ import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import { DownloadServiceConfig } from '@island.is/nest/config'
 
+import { ApplyServiceProviderInput } from './dto/applyServiceProvider.input'
 import { DetailInput } from './dto/detail.input'
 import { GrantServiceProviderInput } from './dto/grantServiceProvider.input'
 import { IssueApiKeyInput } from './dto/issueApiKey.input'
@@ -29,9 +35,11 @@ import {
   mapImprovementPlan,
   mapReport,
   mapServiceProvider,
+  mapServiceProviderApplication,
   mapSubmission,
 } from './mapper'
 import { ApiKeys } from './models/apiKeys.model'
+import { ApplyServiceProviderResult } from './models/applyServiceProviderResult.model'
 import { AvailableServiceProviders } from './models/availableServiceProviders.model'
 import { Company } from './models/company.model'
 import {
@@ -43,9 +51,22 @@ import { ImprovementAction } from './models/improvementAction.model'
 import { IssuedApiKey } from './models/issuedApiKey.model'
 import { MutationResult } from './models/mutationResult.model'
 import { ReportWithContext } from './models/report.model'
+import { ServiceProviderApplicationSummary } from './models/serviceProviderApplicationSummary.model'
 import { ServiceProviders } from './models/serviceProviders.model'
 import { Submission } from './models/submission.model'
 import { Submissions } from './models/submissions.model'
+
+// DMR's refusals of an application that the applicant can act on: not a
+// company (400), already a provider or already pending (409), and the company
+// registry being unreachable (502). Each carries an Icelandic
+// `translatedMessage`.
+const APPLICATION_REFUSAL_STATUSES = new Set([400, 409, 502])
+
+const translatedMessageOf = (body: unknown): string | null => {
+  const message = (body as { translatedMessage?: unknown } | null)
+    ?.translatedMessage
+  return typeof message === 'string' && message.trim() ? message : null
+}
 
 const OUTLIERS_PAGE_SIZE = 100
 const MAX_OUTLIER_PAGES = 50
@@ -318,5 +339,56 @@ export class DirectorateOfEqualityService {
       input.id,
     )
     return { success: true }
+  }
+
+  // Neither DMR route needs the company in the employer register, so a
+  // payroll vendor that is not an employer itself still gets an answer.
+  // Provider status comes from the live provider record (404 when there is
+  // none, or it was revoked), not from the newest application. The
+  // applications route never answers 404, so one is an error, not "none".
+  async getServiceProviderApplicationSummary(
+    user: User,
+  ): Promise<ServiceProviderApplicationSummary> {
+    this.assertCompany(user)
+    const [applications, partnerClient] = await Promise.all([
+      this.directorateOfEqualityClientService.getPartnerClientApplications(
+        user,
+      ),
+      this.directorateOfEqualityClientService
+        .getPartnerClient(user)
+        .catch(handle404),
+    ])
+    // DMR lists newest first.
+    const [latest] = applications.applications
+    return {
+      isServiceProvider: !!partnerClient,
+      latestApplication: latest ? mapServiceProviderApplication(latest) : null,
+    }
+  }
+
+  async applyServiceProvider(
+    user: User,
+    input: ApplyServiceProviderInput,
+  ): Promise<ApplyServiceProviderResult> {
+    this.assertCompany(user)
+    const payrollSystemName = input.payrollSystemName.trim()
+    if (!payrollSystemName) {
+      throw new BadRequestException('Payroll system name is required')
+    }
+    try {
+      await this.directorateOfEqualityClientService.submitPartnerClientApplication(
+        user,
+        { payrollSystemName },
+      )
+    } catch (error) {
+      if (
+        error instanceof FetchError &&
+        APPLICATION_REFUSAL_STATUSES.has(error.status)
+      ) {
+        return { success: false, errorMessage: translatedMessageOf(error.body) }
+      }
+      throw error
+    }
+    return { success: true, errorMessage: null }
   }
 }

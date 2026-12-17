@@ -43,6 +43,8 @@ type PortalTableProps<TData extends object> = {
   columns: ColumnDef<TData, any>[]
   data: TData[]
   loading?: boolean
+  /** Keep sortable headers mounted while fetching new rows. */
+  keepHeaderOnLoading?: boolean
   error?: ApolloError
   emptyMessage: string | MessageDescriptor
   getRowId?: (originalRow: TData, index: number) => string
@@ -60,6 +62,7 @@ export const PortalTable = <TData extends object>({
   columns,
   data,
   loading,
+  keepHeaderOnLoading,
   error,
   emptyMessage,
   renderExpandedRow,
@@ -80,7 +83,7 @@ export const PortalTable = <TData extends object>({
     return <Problem error={error} noBorder={false} />
   }
 
-  if (loading) {
+  if (loading && !keepHeaderOnLoading) {
     return <EmptyTable loading />
   }
 
@@ -91,6 +94,8 @@ export const PortalTable = <TData extends object>({
 
   const commonProps = {
     columns,
+    loading,
+    loadingLabel: formatMessage(m.loadingScreen),
     data,
     emptyMessage: resolvedEmpty,
     getRowId,

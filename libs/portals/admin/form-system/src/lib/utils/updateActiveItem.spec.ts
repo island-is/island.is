@@ -106,6 +106,27 @@ describe('submission-service save barrier', () => {
     jest.restoreAllMocks()
   })
 
+  it('keeps mappings until an external URL is saved and strips them from queued edits', async () => {
+    const { updateField, save, saveForm, queue } = setup()
+    queue.submissionServiceUrl = ''
+    const snapshot = {
+      ...field('field', 'Edited text'),
+      fieldSettings: {
+        zendeskIsCustomField: true,
+        zendeskCustomFieldId: '123',
+        isLarge: true,
+      },
+    }
+    await save(snapshot)
+    const switching = saveForm('external')
+    await Promise.all([switching, save(snapshot)])
+    expect(
+      updateField.mock.calls.map(
+        ([request]) => request?.variables?.input.updateFieldDto.fieldSettings,
+      ),
+    ).toEqual([snapshot.fieldSettings, { isLarge: true }])
+  })
+
   it('drains older field and screen saves and sanitizes snapshots queued during cleanup', async () => {
     const { updateField, save, saveScreen, saveForm, updateForm, queue } =
       setup()

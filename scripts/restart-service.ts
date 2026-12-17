@@ -29,7 +29,7 @@ const argv = yargs(process.argv.slice(2))
       default: 'dev-cluster02',
     },
     chart: {
-      choices: ['islandis', 'judicial-system'],
+      choices: ['islandis', 'identity-server'],
       demandOption: true,
       description: 'Name of the umbrella chart to use',
       default: 'islandis',

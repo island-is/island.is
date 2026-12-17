@@ -3289,6 +3289,9 @@ export interface IMultipleStatisticsFields {
 
   /** Has Border Above */
   hasBorderAbove?: boolean | undefined
+
+  /** Variant */
+  variant?: 'Default' | 'Box' | undefined
 }
 
 export interface IMultipleStatistics extends Entry<IMultipleStatisticsFields> {

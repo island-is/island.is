@@ -1,5 +1,6 @@
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
+  ActionCard,
   CardLoader,
   m,
   IntroWrapper,
@@ -8,29 +9,41 @@ import {
 import { farmerLandsMessages as fm } from '../../../lib/messages'
 import { useFarmerLandsOverviewQuery } from './FarmerLandsOverview.generated'
 import {
-  ActionCard,
   Box,
   GridColumn,
   GridRow,
   Input,
   Stack,
+  VisuallyHidden,
 } from '@island.is/island-ui/core'
 import { useState } from 'react'
+import { useDebounce } from 'react-use'
 import { Problem } from '@island.is/react-spa/shared'
 import { Markdown } from '@island.is/shared/components'
-import { useNavigate } from 'react-router-dom'
 import { AssetsPaths } from '../../../lib/paths'
 
 export const FarmerLandsOverview = () => {
   useNamespaces('sp.farmer-lands')
   const { formatMessage } = useLocale()
-  const navigate = useNavigate()
   const [search, setSearch] = useState<string>()
+  const [announcement, setAnnouncement] = useState('')
 
   const { data, loading, error } = useFarmerLandsOverviewQuery()
 
   const farmerLands = (data?.farmerLands?.data ?? []).filter((land) =>
     search ? land.name?.toLowerCase().includes(search.toLowerCase()) : true,
+  )
+
+  useDebounce(
+    () => {
+      if (search !== undefined && !loading && !error) {
+        setAnnouncement(
+          formatMessage(fm.resultCount, { count: farmerLands.length }),
+        )
+      }
+    },
+    500,
+    [search, farmerLands.length, loading, error],
   )
 
   return (
@@ -48,7 +61,7 @@ export const FarmerLandsOverview = () => {
     >
       <Box marginBottom={3}>
         <GridRow>
-          <GridColumn span="4/12">
+          <GridColumn span={['12/12', '6/12', '6/12', '6/12', '4/12']}>
             <Input
               icon={{ name: 'search' }}
               backgroundColor="blue"
@@ -56,6 +69,7 @@ export const FarmerLandsOverview = () => {
               label={formatMessage(m.searchLabel)}
               value={search ?? ''}
               onChange={(search) => {
+                setAnnouncement('')
                 setSearch(search.target.value)
               }}
               name={formatMessage(m.searchLabel)}
@@ -64,6 +78,9 @@ export const FarmerLandsOverview = () => {
           </GridColumn>
         </GridRow>
       </Box>
+      <VisuallyHidden>
+        <span role="status">{loading || error ? '' : announcement}</span>
+      </VisuallyHidden>
 
       {loading && !error && (
         <Box width="full">
@@ -87,7 +104,7 @@ export const FarmerLandsOverview = () => {
           noBorder={false}
         />
       )}
-      <Stack space={4}>
+      <Stack space={2}>
         {!error &&
           farmerLands.map((land) => {
             if (!land.id) return null
@@ -95,20 +112,19 @@ export const FarmerLandsOverview = () => {
               <ActionCard
                 key={land.id}
                 heading={land.name ?? ''}
-                headingVariant="h4"
                 text={formatMessage(fm.farmNumber, {
                   arg: land.id,
                 })}
                 cta={{
                   label: formatMessage(m.viewDetail),
+                  ariaLabel: `${formatMessage(m.viewDetail)}: ${
+                    land.name ?? land.id
+                  }`,
                   variant: 'text',
-                  onClick: () =>
-                    navigate(
-                      AssetsPaths.AssetsFarmerLandDetail.replace(
-                        ':id',
-                        land.id ?? '',
-                      ),
-                    ),
+                  url: AssetsPaths.AssetsFarmerLandDetail.replace(
+                    ':id',
+                    land.id,
+                  ),
                 }}
               />
             )

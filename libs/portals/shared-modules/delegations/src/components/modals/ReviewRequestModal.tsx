@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import add from 'date-fns/add'
 import format from 'date-fns/format'
-import is from 'date-fns/locale/is'
 import { useQuery } from '@apollo/client'
 
 import {
@@ -27,6 +26,7 @@ import { findProblemInApolloError } from '@island.is/shared/problem'
 import { useUserInfo } from '@island.is/react-spa/bff'
 
 import { m } from '../../lib/messages'
+import { formatRelationship } from '../../lib/relationships'
 import {
   canSelectScope,
   useSensitiveScopesAvailability,
@@ -53,6 +53,15 @@ import * as styles from './Modals.css'
 
 type IncomingRequest =
   AuthDelegationRequestsIncomingQuery['authDelegationRequestsIncoming'][number]
+
+const resolvedBadge: Partial<
+  Record<AuthDelegationRequestStatus, typeof m.requestApprovedBadge>
+> = {
+  [AuthDelegationRequestStatus.approved]: m.requestApprovedBadge,
+  [AuthDelegationRequestStatus.rejected]: m.requestRejectedBadge,
+  [AuthDelegationRequestStatus.cancelled]: m.requestCancelledBadge,
+  [AuthDelegationRequestStatus.expired]: m.requestExpiredBadge,
+}
 
 const isSameDay = (a?: Date | null, b?: Date | null) =>
   Boolean(a && b) && a?.toDateString() === b?.toDateString()
@@ -84,7 +93,9 @@ export const ReviewRequestModal = ({
   readOnly?: boolean
   direction?: 'incoming' | 'outgoing'
 }) => {
-  const { formatMessage, lang } = useLocale()
+  const { formatMessage, formatDateFns, lang } = useLocale()
+  const formatBadgeDate = (date: string | Date) =>
+    formatDateFns(date, 'd. MMMM yyyy')
   const userInfo = useUserInfo()
   const isOutgoing = direction === 'outgoing'
   const isGrantorReview = !readOnly && !isOutgoing
@@ -246,6 +257,7 @@ export const ReviewRequestModal = ({
     !!request?.scopes.some((s) => s.requiresConfirmation)
 
   const title = isOutgoing ? m.requestSentTitle : m.requestReviewTitle
+  const resolvedMessage = request && resolvedBadge[request.status]
 
   return (
     <Modal
@@ -292,22 +304,29 @@ export const ReviewRequestModal = ({
               <Text variant="h2" as="h2">
                 {formatMessage(title)}
               </Text>
-              {request.createdAt && (
-                <Box flexShrink={0}>
+              <Box
+                flexShrink={0}
+                display="flex"
+                flexDirection="column"
+                alignItems="flexEnd"
+                rowGap={1}
+              >
+                {request.createdAt && (
                   <Tag variant="blue" outlined disabled>
                     {formatMessage(
                       isOutgoing ? m.requestSentBadge : m.requestReceivedBadge,
-                      {
-                        date: format(
-                          new Date(request.createdAt),
-                          'd. MMMM yyyy',
-                          { locale: is },
-                        ),
-                      },
+                      { date: formatBadgeDate(request.createdAt) },
                     )}
                   </Tag>
-                </Box>
-              )}
+                )}
+                {resolvedMessage && request.resolvedAt && (
+                  <Tag variant="blue" outlined disabled>
+                    {formatMessage(resolvedMessage, {
+                      date: formatBadgeDate(request.resolvedAt),
+                    })}
+                  </Tag>
+                )}
+              </Box>
             </Box>
 
             {!readOnly && (
@@ -339,9 +358,9 @@ export const ReviewRequestModal = ({
                   {(isOutgoing ? request.from : request.to).name}
                 </Text>
                 <Text variant="default" color="dark400">
-                  {`kt. ${formatNationalId(
+                  {formatNationalId(
                     (isOutgoing ? request.from : request.to).nationalId,
-                  )}`}
+                  )}
                 </Text>
               </Box>
             </Box>
@@ -465,6 +484,17 @@ export const ReviewRequestModal = ({
 
             <Box display="flex" flexDirection="column" rowGap={1}>
               <Text variant="h5">
+                {formatMessage(m.requestRelationshipHeader)}
+              </Text>
+              <div className={styles.reviewReasonBox}>
+                <Text variant="default">
+                  {formatRelationship(formatMessage, request.relationship)}
+                </Text>
+              </div>
+            </Box>
+
+            <Box display="flex" flexDirection="column" rowGap={1}>
+              <Text variant="h5">
                 {formatMessage(m.requestExplanationTitle)}
               </Text>
               <div className={styles.reviewReasonBox}>
@@ -543,7 +573,7 @@ export const ReviewRequestModal = ({
               paddingBottom={[3, 3, 4]}
             >
               <Button size="small" variant="ghost" onClick={onClose}>
-                {formatMessage(coreMessages.buttonCancel)}
+                {formatMessage(m.buttonCancel)}
               </Button>
               {readOnly ? (
                 <>

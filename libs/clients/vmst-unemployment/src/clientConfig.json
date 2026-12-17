@@ -1,5 +1,5 @@
 {
-  "x-generator": "NSwag v13.20.0.0 (NJsonSchema v10.9.0.0 (Newtonsoft.Json v13.0.0.0))",
+  "x-generator": "NSwag v14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))",
   "openapi": "3.0.0",
   "info": {
     "title": "XROAD Galdur API",
@@ -1955,6 +1955,43 @@
         }
       }
     },
+    "/api/GrantAgrementInvoice": {
+      "post": {
+        "tags": ["GrantAgrementInvoice"],
+        "summary": "Skráir nýja beiðni/reikning (Styrkur_Reikningur) fyrir ráðningarstyrk",
+        "operationId": "GrantAgrementInvoice_Register",
+        "requestBody": {
+          "x-name": "command",
+          "description": "Upplýsingar um beiðnina/reikninginn sem á að skrá",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Galdur_Application_GrantAgrement_Commands_CreateGrantAgrementInvoice_CreateGrantAgrementInvoiceCommand"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "GrantAgrementInvoiceViewModel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galdur_Domain_Models_GrantAgrement_GrantAgrementInvoiceViewModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT": []
+          }
+        ]
+      }
+    },
     "/api/jobadvertisements": {
       "get": {
         "tags": ["JobAdvertisement"],
@@ -2015,6 +2052,164 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Galdur_XRoad_API_Models_JobSearchConfirmation_QuestionaireSchemaResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT": []
+          }
+        ]
+      }
+    },
+    "/api/applicants/{applicantId}/jobSearchConfirmationLetter/email": {
+      "post": {
+        "tags": ["JobSearchConfirmationLetter"],
+        "summary": "Sendir staðfestingu um atvinnuleit á netfang umsækjanda",
+        "operationId": "JobSearchConfirmationLetter_SendLetterByEmail",
+        "parameters": [
+          {
+            "name": "applicantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "guid"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galdur_Domain_Models_BaseViewModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galdur_Domain_Models_BaseViewModel"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft_AspNetCore_Mvc_ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT": []
+          }
+        ]
+      }
+    },
+    "/api/applicants/{applicantId}/jobSearchConfirmationLetter/pdf": {
+      "get": {
+        "tags": ["JobSearchConfirmationLetter"],
+        "summary": "Sækir staðfestingu um atvinnuleit sem PDF",
+        "operationId": "JobSearchConfirmationLetter_GetLetterPdf",
+        "parameters": [
+          {
+            "name": "applicantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "guid"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft_AspNetCore_Mvc_ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT": []
+          }
+        ]
+      }
+    },
+    "/api/applicants/{applicantId}/jobSearchConfirmationLetter/html": {
+      "get": {
+        "tags": ["JobSearchConfirmationLetter"],
+        "summary": "Sækir staðfestingu um atvinnuleit sem HTML",
+        "operationId": "JobSearchConfirmationLetter_GetLetterHtml",
+        "parameters": [
+          {
+            "name": "applicantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "guid"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft_AspNetCore_Mvc_ProblemDetails"
                 }
               }
             }
@@ -2488,6 +2683,55 @@
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "JWT": []
+          }
+        ]
+      }
+    },
+    "/api/UnemploymentApplication/samemonthnotification": {
+      "post": {
+        "tags": ["UnemploymentApplication"],
+        "summary": "Stofnar sjálfvirka tilkynningu til Greiðslustofu: \"Umsækjandi sækir um í sama mánuði\".\nKallað frá island.is þegar umsækjandi sækir um innan fjögurra vikna frá afskráningu.",
+        "operationId": "UnemploymentApplication_CreateSameMonthApplicationNotification",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Galdur_External_Domain_Requests_SameMonthApplicationNotificationRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "BaseViewModel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galdur_Domain_Models_BaseViewModel"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galdur_External_Domain_Models_Common_ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": ""
           }
         },
         "security": [
@@ -3217,7 +3461,6 @@
             "additionalProperties": false,
             "properties": {
               "activationGrant": {
-                "description": "Umsókn um virknistyrk",
                 "nullable": true,
                 "oneOf": [
                   {
@@ -3284,7 +3527,6 @@
             ]
           },
           "preferredJobs": {
-            "description": "Óskastörf",
             "nullable": true,
             "oneOf": [
               {
@@ -3293,7 +3535,6 @@
             ]
           },
           "educationHistory": {
-            "description": "Námsferill",
             "nullable": true,
             "oneOf": [
               {
@@ -3302,7 +3543,6 @@
             ]
           },
           "jobCareer": {
-            "description": "Starfsferill",
             "nullable": true,
             "oneOf": [
               {
@@ -3311,7 +3551,6 @@
             ]
           },
           "drivingLicense": {
-            "description": "Ökuréttindi",
             "nullable": true,
             "oneOf": [
               {
@@ -3320,7 +3559,6 @@
             ]
           },
           "attachments": {
-            "description": "Viðhengi",
             "nullable": true,
             "oneOf": [
               {
@@ -3329,7 +3567,6 @@
             ]
           },
           "childrenSupported": {
-            "description": "Börn á framfæri",
             "nullable": true,
             "oneOf": [
               {
@@ -4214,6 +4451,12 @@
           "JobAdvertisement",
           "DontKnow"
         ],
+        "x-enum-descriptions": [
+          "Umsókn um atvinnuleysisbætur",
+          "Atvinnuleitandi",
+          "Starf",
+          "Ekki vitað"
+        ],
         "enum": [0, 1, 2, 3]
       },
       "Galdur_Domain_Models_Settings_AttachmentStatus_AttachmentStatusDTO": {
@@ -4462,6 +4705,12 @@
         "type": "integer",
         "description": "",
         "x-enumNames": ["HasNoJob", "HasJob", "IsInSchool", "Other"],
+        "x-enum-descriptions": [
+          "Er ekki í vinnu",
+          "Er í vinnu",
+          "Er í skóla",
+          "Annað"
+        ],
         "enum": [0, 1, 2, 3]
       },
       "Galdur_Domain_Models_Applications_UnemploymentApplications_DTOs_OtherInformationDTO": {
@@ -5200,6 +5449,7 @@
         "type": "integer",
         "description": "",
         "x-enumNames": ["PensionFund", "PrivatePensionFund"],
+        "x-enum-descriptions": ["Lífeyrissjóður", "Séreignarsjóður"],
         "enum": [0, 1]
       },
       "Galdur_Domain_Models_Applicants_ApplicantProfile_DTOs_Union": {
@@ -6151,12 +6401,31 @@
           "Suðurland",
           "Suðurnes"
         ],
+        "x-enum-descriptions": [
+          "Annað",
+          "Höfuðborgarsvæðið",
+          "Vesturland",
+          "Vestfirðir",
+          "Norðurland",
+          "Austurland",
+          "Suðurland",
+          "Suðurnes"
+        ],
         "enum": [0, 1, 2, 3, 4, 5, 6, 7]
       },
       "Galdur_Domain_Enumerations_PostcodeDistrict": {
         "type": "integer",
         "description": "",
         "x-enumNames": [
+          "Annað",
+          "Reykjavík",
+          "Seltjarnanes",
+          "Kópavogur",
+          "Garðabær",
+          "Hafnarfjörður",
+          "Mosfellsbær"
+        ],
+        "x-enum-descriptions": [
           "Annað",
           "Reykjavík",
           "Seltjarnanes",
@@ -6672,10 +6941,6 @@
           "errorMessage": {
             "type": "string",
             "nullable": true
-          },
-          "taskId": {
-            "type": "string",
-            "nullable": true
           }
         }
       },
@@ -6684,7 +6949,6 @@
         "additionalProperties": false,
         "properties": {
           "activationGrant": {
-            "description": "Umsókn um virknistyrks",
             "nullable": true,
             "oneOf": [
               {
@@ -6733,7 +6997,6 @@
             ]
           },
           "preferredJobs": {
-            "description": "Óskastörf",
             "nullable": true,
             "oneOf": [
               {
@@ -6742,7 +7005,6 @@
             ]
           },
           "educationHistory": {
-            "description": "Námsferill",
             "nullable": true,
             "oneOf": [
               {
@@ -6751,7 +7013,6 @@
             ]
           },
           "jobCareer": {
-            "description": "Starfsferill",
             "nullable": true,
             "oneOf": [
               {
@@ -6760,7 +7021,6 @@
             ]
           },
           "drivingLicense": {
-            "description": "Ökuréttindi",
             "nullable": true,
             "oneOf": [
               {
@@ -6769,7 +7029,6 @@
             ]
           },
           "attachments": {
-            "description": "Viðhengi",
             "nullable": true,
             "oneOf": [
               {
@@ -8186,6 +8445,190 @@
           }
         }
       },
+      "Galdur_Domain_Models_GrantAgrement_GrantAgrementInvoiceViewModel": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Galdur_Domain_Models_BaseViewModel"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "invoice": {
+                "nullable": true,
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Galdur_Domain_Models_GrantAgrement_GrantAgrementInvoiceDTO"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "Galdur_Domain_Models_GrantAgrement_GrantAgrementInvoiceDTO": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "guid"
+          },
+          "applicantId": {
+            "type": "string",
+            "format": "guid",
+            "nullable": true
+          },
+          "applicantName": {
+            "type": "string",
+            "nullable": true
+          },
+          "applicantSSN": {
+            "type": "string",
+            "nullable": true
+          },
+          "employerId": {
+            "type": "string",
+            "format": "guid"
+          },
+          "employerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "employerSSN": {
+            "type": "string",
+            "nullable": true
+          },
+          "statusId": {
+            "type": "string",
+            "format": "guid"
+          },
+          "statusName": {
+            "type": "string",
+            "nullable": true
+          },
+          "typeId": {
+            "type": "string",
+            "format": "guid",
+            "nullable": true
+          },
+          "typeName": {
+            "type": "string",
+            "nullable": true
+          },
+          "grantId": {
+            "type": "string",
+            "format": "guid",
+            "nullable": true
+          },
+          "period": {
+            "type": "string",
+            "nullable": true
+          },
+          "batchId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "incomeAboveThreshold": {
+            "type": "boolean"
+          },
+          "isPayslipRequested": {
+            "type": "boolean"
+          },
+          "jobPercentage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "grantPercentage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "wagesRSK": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "repaymentPercentage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "repaymentAmount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "grantDateFrom": {
+            "type": "string",
+            "format": ""
+          },
+          "grantDateTo": {
+            "type": "string",
+            "format": ""
+          },
+          "isErrorChecked": {
+            "type": "boolean"
+          },
+          "errorCheckedDate": {
+            "type": "string",
+            "format": "",
+            "nullable": true
+          },
+          "hasErrors": {
+            "type": "boolean"
+          },
+          "created": {
+            "type": "string",
+            "format": ""
+          }
+        }
+      },
+      "Galdur_Application_GrantAgrement_Commands_CreateGrantAgrementInvoice_CreateGrantAgrementInvoiceCommand": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "applicantSSN": {
+            "type": "string",
+            "nullable": true
+          },
+          "employerSSN": {
+            "type": "string",
+            "nullable": true
+          },
+          "typeId": {
+            "type": "string",
+            "format": "guid",
+            "nullable": true
+          },
+          "period": {
+            "type": "string",
+            "nullable": true
+          },
+          "jobPercentage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "grantPercentage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "wagesRSK": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "repaymentPercentage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "repaymentAmount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "grantId": {
+            "type": "string",
+            "format": "guid",
+            "nullable": true
+          }
+        }
+      },
       "Galdur_External_Domain_Models_JobAdvertisement_JobAdvertisementListViewModel": {
         "allOf": [
           {
@@ -8384,6 +8827,39 @@
           }
         }
       },
+      "Microsoft_AspNetCore_Mvc_ProblemDetails": {
+        "type": "object",
+        "additionalProperties": {
+          "nullable": true
+        },
+        "properties": {
+          "type": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true
+          },
+          "instance": {
+            "type": "string",
+            "nullable": true
+          },
+          "extensions": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        }
+      },
       "Galdur_External_Domain_Models_SupportData_DelistingReasonDTO": {
         "allOf": [
           {
@@ -8500,7 +8976,6 @@
             "additionalProperties": false,
             "properties": {
               "unemploymentApplication": {
-                "description": "Umsókn um atvinnuleysisbætur",
                 "nullable": true,
                 "oneOf": [
                   {
@@ -8607,7 +9082,6 @@
             ]
           },
           "preferredJobs": {
-            "description": "Óskastörf",
             "nullable": true,
             "oneOf": [
               {
@@ -8616,7 +9090,6 @@
             ]
           },
           "educationHistory": {
-            "description": "Námsferill",
             "nullable": true,
             "oneOf": [
               {
@@ -8625,7 +9098,6 @@
             ]
           },
           "jobCareer": {
-            "description": "Starfsferill",
             "nullable": true,
             "oneOf": [
               {
@@ -8634,7 +9106,6 @@
             ]
           },
           "companyOwnership": {
-            "description": "Eignarhald á fyrirtækjum eða félögum",
             "nullable": true,
             "oneOf": [
               {
@@ -8643,7 +9114,6 @@
             ]
           },
           "drivingLicense": {
-            "description": "Ökuréttindi",
             "nullable": true,
             "oneOf": [
               {
@@ -8652,7 +9122,6 @@
             ]
           },
           "attachments": {
-            "description": "Viðhengi",
             "nullable": true,
             "oneOf": [
               {
@@ -8661,7 +9130,6 @@
             ]
           },
           "childrenSupported": {
-            "description": "Börn á framfæri",
             "nullable": true,
             "oneOf": [
               {
@@ -10402,7 +10870,6 @@
         "additionalProperties": false,
         "properties": {
           "unemploymentApplication": {
-            "description": "Umsókn um atvinnuleysisbætur",
             "nullable": true,
             "oneOf": [
               {
@@ -10470,7 +10937,6 @@
             ]
           },
           "preferredJobs": {
-            "description": "Óskastörf",
             "nullable": true,
             "oneOf": [
               {
@@ -10479,7 +10945,6 @@
             ]
           },
           "educationHistory": {
-            "description": "Námsferill",
             "nullable": true,
             "oneOf": [
               {
@@ -10488,7 +10953,6 @@
             ]
           },
           "jobCareer": {
-            "description": "Starfsferill",
             "nullable": true,
             "oneOf": [
               {
@@ -10497,7 +10961,6 @@
             ]
           },
           "companyOwnership": {
-            "description": "Eignarhald á fyrirtækjum eða félögum",
             "nullable": true,
             "oneOf": [
               {
@@ -10506,7 +10969,6 @@
             ]
           },
           "drivingLicense": {
-            "description": "Ökuréttindi",
             "nullable": true,
             "oneOf": [
               {
@@ -10515,7 +10977,6 @@
             ]
           },
           "attachments": {
-            "description": "Viðhengi",
             "nullable": true,
             "oneOf": [
               {
@@ -10524,7 +10985,6 @@
             ]
           },
           "childrenSupported": {
-            "description": "Börn á framfæri",
             "nullable": true,
             "oneOf": [
               {
@@ -10765,6 +11225,16 @@
                 "$ref": "#/components/schemas/Galdur_Domain_Models_Applications_UnemploymentApplications_DTOs_EmployerSettlementDTO"
               }
             ]
+          }
+        }
+      },
+      "Galdur_External_Domain_Requests_SameMonthApplicationNotificationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "applicantId": {
+            "type": "string",
+            "format": "guid"
           }
         }
       },

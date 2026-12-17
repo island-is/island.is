@@ -3177,7 +3177,7 @@ export const messages = defineMessages({
     id: 'sp.health:prescription-blocked-invalid-renewal-target',
   },
   prescriptionBlockedRecipientExcludesAtc: {
-    defaultMessage: 'Endurnýjun ekki í boði vegna',
+    defaultMessage: 'Engin stofnun leyfir endurnýjun á þessu lyfi',
     id: 'sp.health:prescription-blocked-recipient-excludes-atc',
   },
   prescriptionBlockedOther: {
