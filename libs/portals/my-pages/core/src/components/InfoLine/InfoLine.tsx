@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, Ref } from 'react'
 import { MessageDescriptor } from 'react-intl'
 import cn from 'classnames'
 
@@ -38,6 +38,7 @@ type ButtonProps =
       action: () => void
       disabled?: boolean
       tooltip?: string
+      ref?: Ref<HTMLButtonElement>
     }
 
 interface Props {
@@ -172,6 +173,7 @@ export const InfoLine = ({
                 ) : (
                   <>
                     <Button
+                      ref={button.ref}
                       variant={button.variant ?? 'text'}
                       size={button.variant === 'utility' ? 'default' : 'small'}
                       icon={button.icon}
