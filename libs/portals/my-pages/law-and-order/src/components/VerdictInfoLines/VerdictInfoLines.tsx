@@ -33,12 +33,15 @@ const VerdictInfoLines: React.FC<React.PropsWithChildren<Props>> = (props) => {
         )
         if (hasRadioButtons && !props.extraInfoLine && !props.modalOpen) {
           return (
-            <AppealForm
-              group={group}
-              onFormSubmit={props.onFormSubmit}
-              appealDecision={props.appealDecision}
-              loading={props.formLoading}
-            />
+            <>
+              {index > 0 && <Box marginTop={4} />}
+              <AppealForm
+                group={group}
+                onFormSubmit={props.onFormSubmit}
+                appealDecision={props.appealDecision}
+                loading={props.formLoading}
+              />
+            </>
           )
         } else if (hasRadioButtons) {
           // Don't render radio button groups when extraInfoLine is present
