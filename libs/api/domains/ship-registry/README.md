@@ -20,7 +20,6 @@ This module provides GraphQL resolvers and services for accessing ship registry 
   - `shipRegistryUserShips` - Get all ships associated with the current user
   - `shipRegistryUserShip` - Get a specific ship by ID
 - Requires authentication with `internal` scope
-- Protected by feature flag: `isServicePortalUserShipsPageEnabled`
 
 ## Module Structure
 
