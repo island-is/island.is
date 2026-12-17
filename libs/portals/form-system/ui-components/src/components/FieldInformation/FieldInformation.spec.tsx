@@ -275,7 +275,8 @@ it.each(['TEXTBOX', 'MESSAGE'])(
   (type) => {
     renderField(type, {
       informationText: {
-        is: 'Sjá <strong>[Lesa meira á Ísland.is](https://island.is)</strong>\nog [meira](https://example.is/?a=1&b=2).',
+        is:
+          'Sjá <strong>[Lesa meira á Ísland.is](https://island.is)</strong>\nog [meira](https://example.is/?a=1&b=2).',
       },
     })
     const [first, second] = screen.getAllByRole('link')
@@ -288,23 +289,25 @@ it.each(['TEXTBOX', 'MESSAGE'])(
   },
 )
 
-it('links labels containing formatting and upgrades HTTP links', () => {
-  renderField('TEXTBOX', {
-    informationText: {
-      is:
-        'Sjá [Lesa <strong>meira</strong> á <em>Ísland.is</em>](http://island.is) og <strong>[brotið</strong>](https://example.is)',
-    },
-  })
-  const [link] = screen.getAllByRole('link')
-  expect(screen.getAllByRole('link')).toHaveLength(1)
-  expect(link.getAttribute('href')).toBe('https://island.is')
-  expect(link.textContent).toBe('Lesa meira á Ísland.is')
-  expect(link.querySelector('strong')?.textContent).toBe('meira')
-  expect(link.querySelector('em')?.textContent).toBe('Ísland.is')
-  expect(link.closest('p')?.textContent).toBe(
-    'Sjá Lesa meira á Ísland.is og [brotið](https://example.is)',
-  )
-})
+it.each(['http', 'HTTP', 'HTTPS'])(
+  'links labels containing formatting and upgrades %s links',
+  (scheme) => {
+    renderField('TEXTBOX', {
+      informationText: {
+        is: `Sjá [Lesa <strong>meira</strong> á <em>Ísland.is</em>](${scheme}://island.is) og <strong>[brotið</strong>](https://example.is)`,
+      },
+    })
+    const [link] = screen.getAllByRole('link')
+    expect(screen.getAllByRole('link')).toHaveLength(1)
+    expect(link.getAttribute('href')).toBe('https://island.is')
+    expect(link.textContent).toBe('Lesa meira á Ísland.is')
+    expect(link.querySelector('strong')?.textContent).toBe('meira')
+    expect(link.querySelector('em')?.textContent).toBe('Ísland.is')
+    expect(link.closest('p')?.textContent).toBe(
+      'Sjá Lesa meira á Ísland.is og [brotið](https://example.is)',
+    )
+  },
+)
 
 it('leaves unsupported link schemes and incomplete links as plain text', () => {
   const text = '[Other](javascript:void(0)) [Incomplete](https://island.is'
@@ -316,7 +319,8 @@ it('leaves unsupported link schemes and incomplete links as plain text', () => {
 it('removes unsupported HTML and attributes from information text', () => {
   const { container } = renderField('TEXTBOX', {
     informationText: {
-      is: '<script>alert(1)</script><img src="x" onerror="alert(1)"><strong onclick="alert(1)" style="color:red">Safe</strong><em class="unsafe">emphasis</em><a href="javascript:alert(1)">text</a>',
+      is:
+        '<script>alert(1)</script><img src="x" onerror="alert(1)"><strong onclick="alert(1)" style="color:red">Safe</strong><em class="unsafe">emphasis</em><a href="javascript:alert(1)">text</a>',
     },
   })
 
