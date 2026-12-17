@@ -8,6 +8,9 @@ import { OneColumnText } from '@island.is/web/graphql/schema'
 import { useI18n } from '@island.is/web/i18n'
 import { webRichText } from '@island.is/web/utils/richText'
 
+// Languages that are written from right to left
+const RTL_LANGUAGES = ['ar', 'fa', 'he', 'ur']
+
 interface SliceProps {
   slice: OneColumnText
 }
@@ -16,11 +19,16 @@ export const OneColumnTextSlice: React.FC<
   React.PropsWithChildren<SliceProps>
 > = ({ slice }) => {
   const { activeLocale } = useI18n()
+  const textLanguage = slice.textLanguage || undefined
 
   return (
     <section
       key={slice.id}
       id={slice.id}
+      lang={textLanguage}
+      dir={
+        textLanguage && RTL_LANGUAGES.includes(textLanguage) ? 'rtl' : undefined
+      }
       aria-labelledby={
         slice.showTitle && slice.title ? 'sliceTitle-' + slice.id : undefined
       }

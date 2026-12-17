@@ -503,6 +503,7 @@ export const slices = gql`
     }
     dividerOnTop
     showTitle
+    textLanguage
   }
 
   fragment AccordionSliceFields on AccordionSlice {
