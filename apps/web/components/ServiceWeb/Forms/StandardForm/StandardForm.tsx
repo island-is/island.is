@@ -258,6 +258,10 @@ export const StandardForm = ({
     institutionSlug === 'utlendingastofnun' ||
     institutionSlug === 'directorate-of-immigration'
 
+  const showDistrictCommissionerField =
+    institutionSlug === 'syslumenn' &&
+    !n('hideDistrictCommissionerField', false)
+
   useDebounce(
     () => {
       if (!isChangingSubject) {
@@ -1100,7 +1104,7 @@ export const StandardForm = ({
                     span={['12/12', '12/12', '6/12', '6/12']}
                     paddingBottom={3}
                   >
-                    {institutionSlug === 'syslumenn' && (
+                    {showDistrictCommissionerField && (
                       <Controller
                         control={control}
                         name="syslumadur"
