@@ -46,6 +46,10 @@ export interface GatewayTimeoutProblem extends BaseProblem {
   type: ProblemType.GATEWAY_TIMEOUT
 }
 
+export interface TransitionInProgressProblem extends BaseProblem {
+  type: ProblemType.TRANSITION_IN_PROGRESS
+}
+
 export interface ProviderErrorReason {
   title: StaticText
   summary: StaticText

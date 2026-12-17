@@ -639,6 +639,37 @@ export class ApplicationService {
     return { numberOfAffectedRows, updatedApplication }
   }
 
+  async claimTransition(id: string, state: string, ttlMs: number) {
+    const claimedAt = new Date()
+    const [numberOfAffectedRows] = await this.applicationModel.update(
+      { transitionStartedAt: claimedAt },
+      {
+        where: {
+          id,
+          state,
+          [Op.or]: [
+            { transitionStartedAt: null },
+            {
+              transitionStartedAt: {
+                [Op.lt]: new Date(claimedAt.getTime() - ttlMs),
+              },
+            },
+          ],
+        },
+        silent: true,
+      },
+    )
+
+    return numberOfAffectedRows === 1 ? claimedAt : null
+  }
+
+  async releaseTransition(id: string, claimedAt: Date) {
+    await this.applicationModel.update(
+      { transitionStartedAt: null },
+      { where: { id, transitionStartedAt: claimedAt }, silent: true },
+    )
+  }
+
   async updateExternalData(
     id: string,
     oldExternalData: ExternalData,
