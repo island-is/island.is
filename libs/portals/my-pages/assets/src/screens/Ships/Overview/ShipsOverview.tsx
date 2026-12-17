@@ -74,7 +74,9 @@ export const ShipsOverview = () => {
               }
               cta={{
                 label: formatMessage(shipsMessages.view),
-                ariaLabel: `${formatMessage(shipsMessages.view)}: ${ship.name}`,
+                ariaLabel: `${formatMessage(shipsMessages.view)}: ${
+                  ship.name
+                } ${ship.registrationNumber}`,
                 variant: 'text',
                 icon: 'arrowForward',
                 onClick: () =>

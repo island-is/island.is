@@ -19,7 +19,7 @@ This module provides GraphQL resolvers and services for accessing ship registry 
 - **Queries**:
   - `shipRegistryUserShips` - Get all ships associated with the current user
   - `shipRegistryUserShip` - Get a specific ship by ID
-- Requires authentication with `internal` scope
+- Requires authentication with the `@island.is/ships` scope
 
 ## Module Structure
 
