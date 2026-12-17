@@ -312,6 +312,17 @@ const cache = new InMemoryCache({
         },
       },
     },
+    // UserProfile has no `id`, so without this it is stored inline under
+    // getUserProfile and mutation results (and optimistic responses) never
+    // reach it. Keyed by nationalId, updateProfile merges in automatically.
+    UserProfile: {
+      keyFields: ['nationalId'],
+    },
+    // Category rows are keyed by their `key` so optimistic updates and mutation
+    // results merge into the notification settings query.
+    NotificationCategorySetting: {
+      keyFields: ['key'],
+    },
     DocumentV2: {
       fields: {
         archived: {

@@ -117,10 +117,11 @@ describe('ApplicationsService POPULATE', () => {
         },
       },
     ) as ApplicationsService
-    const run = (fieldId = field.id) =>
+    const run = (fieldId = field.id, screenDto?: ScreenDto) =>
       service.notifyExternalService(
         {
           command: NotificationCommands.POPULATE,
+          screenDto,
           fieldId,
           applicationId: application.id,
           nationalId: '',
@@ -298,6 +299,41 @@ describe('ApplicationsService POPULATE', () => {
     ).toEqual(expected)
     expect(result.screen?.fields?.[0].values).toMatchObject(expected)
     expect(await run()).toEqual(result)
+    expect(sendNotification).toHaveBeenCalledTimes(1)
+  })
+
+  it('requires the current Tengja selection before populating a hidden field', async () => {
+    const { run, field, mapFormToApplicationDto, sendNotification } = setup({
+      items: [{ displayMetadata: { label: { is: 'Proof' } } }],
+    })
+    const controller = { id: 'toggle', fieldType: FieldTypesEnum.CHECKBOX }
+    const screen = {
+      id: 'screen-id',
+      fields: [controller, { ...field, isHidden: true }],
+    }
+    mapFormToApplicationDto.mockReturnValue({
+      dependencies: [
+        {
+          parentProp: controller.id,
+          childProps: [field.id],
+          isSelected: false,
+        },
+      ],
+      sections: [{ screens: [screen] }],
+    })
+    const input = (checkboxValue: boolean) =>
+      Object.assign(new ScreenDto(), {
+        id: screen.id,
+        fields: [{ id: controller.id, values: [{ json: { checkboxValue } }] }],
+      })
+
+    await expect(run(field.id, input(false))).rejects.toThrow(
+      BadRequestException,
+    )
+    expect(sendNotification).not.toHaveBeenCalled()
+    await expect(run(field.id, input(true))).resolves.toMatchObject({
+      operationSuccessful: true,
+    })
     expect(sendNotification).toHaveBeenCalledTimes(1)
   })
 

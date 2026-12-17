@@ -485,6 +485,7 @@ export const slices = gql`
       text
       url
     }
+    displayVariant
   }
 
   fragment OneColumnTextFields on OneColumnText {

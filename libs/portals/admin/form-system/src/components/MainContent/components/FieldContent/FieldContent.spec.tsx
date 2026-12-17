@@ -569,7 +569,7 @@ it('hides Populate on a saved predetermined dropdown even with stale settings', 
 
 const renderMainContent = (
   isReadOnly = false,
-  submissionServiceUrl = 'service',
+  submissionServiceUrl: string | null = 'service',
   shouldValidate = false,
 ) => {
   const controlDispatch = jest.fn()
@@ -770,10 +770,27 @@ it('keeps screen validation examples when validation is unchecked', () => {
   expect(screen.getByText('Validation examples')).toBeTruthy()
 })
 
-it('shows Validate even when no submission URL has been selected', () => {
-  renderMainContent(false, '')
-  expect(screen.getByRole('button', { name: 'Validate' })).toBeTruthy()
-})
+it.each([null, '', '   '])(
+  'shows both service types for submission URL %p',
+  (url) => {
+    const { selectItem } = renderMainContent(false, url, true)
+    expect(screen.getByRole('button', { name: 'Validate' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Identifier' })).toBeTruthy()
+
+    selectItem({
+      type: 'Field',
+      data: {
+        id: 'field',
+        screenId: 'screen',
+        fieldType: FieldTypesEnum.TEXTBOX,
+        fieldSettings: { shouldPopulate: true },
+      },
+    })
+    expect(screen.getByRole('button', { name: 'Populate' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Identifier' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Zendesk' })).toBeTruthy()
+  },
+)
 
 it('hides Validate for Zendesk even if screen validation was enabled', () => {
   renderMainContent(false, 'zendesk', true)
@@ -1026,6 +1043,34 @@ it.each([false, true])(
     expect(controlDispatch).not.toHaveBeenCalled()
   },
 )
+
+it('allows Zendesk mapping on a pregenerated field without settings', () => {
+  const { selectItem, controlDispatch, updateActiveItem } = renderMainContent(
+    false,
+    'zendesk',
+  )
+  selectItem({
+    type: 'Field',
+    data: {
+      id: 'field',
+      screenId: 'screen',
+      fieldType: FieldTypesEnum.TEXTBOX,
+      fieldSettings: null,
+    },
+  })
+  const toggle = screen.getByRole('button', { name: 'Zendesk' })
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(toggle)
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Zendesk reitur' }))
+  expect(controlDispatch).toHaveBeenCalledWith({
+    type: 'SET_ZENDESK_FIELD_SETTINGS',
+    payload: {
+      property: 'zendeskIsCustomField',
+      value: true,
+      update: updateActiveItem,
+    },
+  })
+})
 
 it('keeps the Zendesk checkbox behavior of disabling the mapping and clearing its field ID', () => {
   const { controlDispatch, updateActiveItem } = renderFieldContent(

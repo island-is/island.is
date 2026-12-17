@@ -1,56 +1,19 @@
 import React, { ElementType, FC, ReactElement } from 'react'
 import cn from 'classnames'
 import {
-  Tooltip as ReakitTooltip,
+  Tooltip as AriakitTooltip,
+  TooltipAnchor,
   TooltipArrow,
-  TooltipReference,
-  useTooltipState,
-} from 'reakit'
-import * as styles from './Tooltip.css'
-import { Icon } from '../IconRC/Icon'
-import { Size } from '../IconRC/types'
+  useTooltipStore,
+} from '@ariakit/react'
+
 import { Colors, theme } from '@island.is/island-ui/theme'
 
+import { Icon } from '../IconRC/Icon'
+import { Size } from '../IconRC/types'
+import * as styles from './Tooltip.css'
+
 type Placement = 'top' | 'right' | 'bottom' | 'left'
-
-interface ArrowIconProps {
-  placement: string
-}
-
-const ArrowIcon: FC<React.PropsWithChildren<ArrowIconProps>> = ({
-  placement,
-}) => {
-  let deg = 0
-
-  if (placement.startsWith('left')) {
-    deg = -90
-  } else if (placement.startsWith('right')) {
-    deg = 90
-  } else if (placement.startsWith('bottom')) {
-    deg = 180
-  }
-
-  const transform = `rotate(${deg}deg)`
-
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="16"
-      height="16"
-      fill="none"
-      viewBox="0 0 16 16"
-      style={{ transform }}
-    >
-      <path fill="#F2F7FF" d="M7 12l6.928-12H.072L7 12z"></path>
-      <path
-        fill="#CCDFFF"
-        fillRule="evenodd"
-        d="M6.998 12L.07 0h13.856L6.998 12zm0-2L1.22 0h11.56L6.998 10z"
-        clipRule="evenodd"
-      ></path>
-    </svg>
-  )
-}
 
 interface TooltipProps {
   placement?: Placement
@@ -61,6 +24,8 @@ interface TooltipProps {
   fullWidth?: boolean
   renderInPortal?: boolean
   as?: ElementType
+  /** Accessible name for the default ⓘ trigger, e.g. "{item}: nánar". */
+  label?: string
 }
 
 export const Tooltip: FC<React.PropsWithChildren<TooltipProps>> = ({
@@ -69,14 +34,14 @@ export const Tooltip: FC<React.PropsWithChildren<TooltipProps>> = ({
   iconSize = 'small',
   color = 'dark200',
   children,
-  as = 'span',
+  as: Anchor = 'span',
   fullWidth,
   renderInPortal = true,
+  label,
 }) => {
-  const tooltip = useTooltipState({
-    animated: 250,
-    ...(placement && { placement }),
-  })
+  const tooltip = useTooltipStore({ placement, showTimeout: 0 })
+
+  const id = React.useId()
 
   if (!text) {
     return null
@@ -84,33 +49,42 @@ export const Tooltip: FC<React.PropsWithChildren<TooltipProps>> = ({
 
   return (
     <>
-      {children ? (
-        <TooltipReference {...tooltip} {...children.props}>
-          {(referenceProps: any) =>
-            React.cloneElement(children, referenceProps)
+      <TooltipAnchor
+        store={tooltip}
+        onBlur={({ relatedTarget }) => {
+          const { contentElement } = tooltip.getState()
+          if (!contentElement?.contains(relatedTarget)) {
+            tooltip.hide()
           }
-        </TooltipReference>
-      ) : (
-        <TooltipReference {...tooltip} as={as} className={cn(styles.icon)}>
-          <Icon icon="informationCircle" color={color} size={iconSize} />
-        </TooltipReference>
-      )}
-      <ReakitTooltip
-        {...tooltip}
-        unstable_portal={renderInPortal}
+        }}
+        render={
+          children ? (
+            React.cloneElement(children, {
+              'aria-describedby': cn(children.props['aria-describedby'], id),
+            })
+          ) : (
+            <Anchor
+              aria-describedby={id}
+              aria-label={label}
+              role={label ? 'button' : undefined}
+              className={styles.icon}
+              tabIndex={0}
+            >
+              <Icon icon="informationCircle" color={color} size={iconSize} />
+            </Anchor>
+          )
+        }
+      />
+      <AriakitTooltip
+        store={tooltip}
+        id={id}
+        portal={renderInPortal}
+        className={cn(styles.tooltip, { [styles.fullWidth]: fullWidth })}
         style={{ zIndex: theme.zIndex.aboveModalBackdrop }}
       >
-        <div
-          className={cn(styles.tooltip, {
-            [styles.fullWidth]: fullWidth,
-          })}
-        >
-          <TooltipArrow {...tooltip}>
-            <ArrowIcon placement={tooltip.placement} />
-          </TooltipArrow>
-          {text}
-        </div>
-      </ReakitTooltip>
+        <TooltipArrow size={16} />
+        {text}
+      </AriakitTooltip>
     </>
   )
 }

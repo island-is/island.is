@@ -1,3 +1,4 @@
+import { canShowServiceSettings } from '../../lib/utils/submissionService'
 import {
   FormSystemField,
   FormSystemScreen,
@@ -69,8 +70,8 @@ export const MainContent = ({
   const [fieldPreviewEnabled, setFieldPreviewEnabled] = useState(false)
   const [identifierExpanded, setIdentifierExpanded] = useState(false)
 
-  const showIdentifier =
-    form.submissionServiceUrl !== 'zendesk' && activeItem.type === 'Screen'
+  const showServiceSettings = canShowServiceSettings(form.submissionServiceUrl)
+  const showIdentifier = showServiceSettings && activeItem.type === 'Screen'
 
   const activeScreen =
     activeItem.type === 'Screen'
@@ -278,7 +279,7 @@ export const MainContent = ({
               </Row>
               <Row>
                 <Column span="12/12">
-                  {form.submissionServiceUrl !== 'zendesk' && (
+                  {showServiceSettings && (
                     <Box marginTop={2}>
                       <Stack space={0}>
                         <SettingsAccordion key={activeItem.data.id}>

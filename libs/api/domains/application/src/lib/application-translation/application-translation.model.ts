@@ -104,6 +104,36 @@ export class StaticTableSummaryRowGql {
 }
 
 @ObjectType()
+export class PaymentChargeOverviewIntrospectionGql {
+  @Field(() => MessageDescriptorGql, { nullable: true })
+  forPaymentLabel?: MessageDescriptorGql | null
+
+  @Field(() => String, { nullable: true })
+  forPaymentLabelVariant?: string | null
+
+  @Field(() => MessageDescriptorGql, { nullable: true })
+  totalLabel?: MessageDescriptorGql | null
+
+  @Field(() => MessageDescriptorGql, { nullable: true })
+  additionalSummaryLabel?: MessageDescriptorGql | null
+
+  @Field(() => MessageDescriptorGql, { nullable: true })
+  unitPriceLabel?: MessageDescriptorGql | null
+
+  @Field(() => MessageDescriptorGql, { nullable: true })
+  quantityLabel?: MessageDescriptorGql | null
+
+  @Field(() => MessageDescriptorGql, { nullable: true })
+  quantityUnitLabel?: MessageDescriptorGql | null
+
+  @Field(() => MessageDescriptorGql, { nullable: true })
+  totalPerUnitLabel?: MessageDescriptorGql | null
+
+  @Field(() => Boolean)
+  simplifiedList!: boolean
+}
+
+@ObjectType()
 export class ScreenIntrospectionGql {
   @Field()
   id!: string
@@ -281,6 +311,45 @@ export class ScreenIntrospectionGql {
 
   @Field(() => [StaticTableSummaryRowGql], { nullable: true })
   staticTableSummary?: StaticTableSummaryRowGql[] | null
+
+  @Field(() => [MessageDescriptorGql], { nullable: 'itemsAndList' })
+  interactiveTableHeaders?: Array<MessageDescriptorGql | null> | null
+
+  @Field(() => [MessageDescriptorGql], { nullable: 'itemsAndList' })
+  interactiveTableExpandedHeaders?: Array<MessageDescriptorGql | null> | null
+
+  @Field(() => [MessageDescriptorGql], { nullable: 'itemsAndList' })
+  interactiveTableFooter?: Array<MessageDescriptorGql | null> | null
+
+  @Field(() => Boolean, { nullable: true })
+  interactiveTableSelectable?: boolean | null
+
+  @Field(() => Int, { nullable: true })
+  interactiveTableExpandableColumn?: number | null
+
+  @Field(() => [Int], { nullable: 'itemsAndList' })
+  interactiveTableColumnWidths?: Array<number | null> | null
+
+  @Field(() => [Int], { nullable: 'itemsAndList' })
+  interactiveTableExpandedColumnWidths?: Array<number | null> | null
+
+  @Field(() => [MessageDescriptorGql], { nullable: 'itemsAndList' })
+  stickyFooterLabels?: Array<MessageDescriptorGql | null> | null
+
+  @Field(() => [MessageDescriptorGql], { nullable: 'itemsAndList' })
+  stickyFooterValues?: Array<MessageDescriptorGql | null> | null
+
+  @Field(() => [String], { nullable: 'itemsAndList' })
+  stickyFooterValueTexts?: Array<string | null> | null
+
+  @Field(() => Int, { nullable: true })
+  stickyFooterLabelOffset?: number | null
+
+  @Field(() => Int, { nullable: true })
+  stickyFooterLabelMinWidth?: number | null
+
+  @Field(() => PaymentChargeOverviewIntrospectionGql, { nullable: true })
+  paymentChargeOverview?: PaymentChargeOverviewIntrospectionGql | null
 
   @Field(() => String, { nullable: true })
   alertType?: string | null

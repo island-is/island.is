@@ -1698,6 +1698,27 @@ describe('NotificationsWorkerService', () => {
       expectIncludesSettings(false)
     })
 
+    it('should deliver actionable notifications even when the category is blocked', async () => {
+      mockCategory('Heilbrigðismál', { priorityType: 'Actionable' })
+      block(senderId, 'heilbrigdismal')
+
+      await send()
+
+      await expectDelivered(true)
+    })
+
+    it.each(['Informative', 'Important'] as const)(
+      'should not deliver %s notifications when the category is blocked',
+      async (priorityType) => {
+        mockCategory('Heilbrigðismál', { priorityType })
+        block(senderId, 'heilbrigdismal')
+
+        await send()
+
+        await expectDelivered(false)
+      },
+    )
+
     it('should not look up settings when the notification has no sender', async () => {
       mockCategory('Heilbrigðismál')
 
@@ -1847,6 +1868,21 @@ describe('NotificationsWorkerService', () => {
 
       it('should email the delegate for urgent notifications despite the block', async () => {
         const actorNotification = await sendToActor({ senderId, urgent: true })
+
+        expect(actorNotification?.wasSent).toBe(true)
+        expect(emailService.sendEmail).toHaveBeenCalledTimes(1)
+      })
+
+      it('should email the delegate for actionable notifications despite the block', async () => {
+        jest.spyOn(notificationsService, 'getTemplate').mockResolvedValue(
+          getMockHnippTemplate({
+            hnippCategory: 'Heilbrigðismál',
+            hnippCategoryIs: 'Heilbrigðismál',
+            priorityType: 'Actionable',
+          }),
+        )
+
+        const actorNotification = await sendToActor({ senderId })
 
         expect(actorNotification?.wasSent).toBe(true)
         expect(emailService.sendEmail).toHaveBeenCalledTimes(1)
