@@ -4,6 +4,7 @@ import {
   Button,
   Divider,
   Icon,
+  ProblemTemplate,
   Text,
 } from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
@@ -15,7 +16,6 @@ import {
   MMS_SLUG,
 } from '@island.is/portals/my-pages/core'
 import { Features, useFeatureFlag } from '@island.is/react/feature-flags'
-import { Problem } from '@island.is/react-spa/shared'
 import { sharedMessages } from '@island.is/shared/translations'
 import { formatPhoneNumberWithIcelandicCountryCode } from '@island.is/shared/utils'
 import { useNavigate } from 'react-router-dom'
@@ -134,13 +134,14 @@ export const EducationOverview = () => {
     >
       {historyEnabled && <EducationQuickLinks />}
       {showEmptyLanding ? (
-        <Box marginTop={8}>
-          <Problem
-            type="no_data"
-            noBorder={false}
-            title={formatMessage(m.noData)}
-            message={formatMessage(om.noData)}
-            imgSrc="./assets/images/sofa.svg"
+        <Box marginTop={2}>
+          <ProblemTemplate
+            variant="error"
+            tag={formatMessage(om.noDataTag)}
+            title={formatMessage(om.noData)}
+            message={formatMessage(om.noDataMessage)}
+            imgSrc="./assets/images/hourglass.svg"
+            titleSize="h2"
           />
         </Box>
       ) : (

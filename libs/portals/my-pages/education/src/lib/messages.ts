@@ -452,10 +452,22 @@ export const educationOverviewMessages = defineMessages({
       'Hér er yfirlit yfir skólagöngu þína. Einnig sjást hér upplýsingar um skólagöngu barna í þinni forsjá upp að 18 ára aldri. Skólagögn eru ekki öll aðgengileg á rafrænan hátt enn sem komið er en þau munu birtast hér eftir því sem fram vindur.',
     description: 'Education overview (landing page) intro',
   },
+  noDataTag: {
+    id: 'sp.education-overview:no-data-tag',
+    defaultMessage: 'Engin gögn',
+    description: 'Tag on the empty education overview',
+  },
   noData: {
     id: 'sp.education-overview:no-data',
-    defaultMessage: 'Engar upplýsingar um menntun fundust.',
-    description: 'Education overview message when no data is found',
+    defaultMessage: 'Engar upplýsingar um menntun fundust',
+    description: 'Title of the empty education overview',
+  },
+  noDataMessage: {
+    id: 'sp.education-overview:no-data-message',
+    defaultMessage:
+      'Við fundum hvorki upplýsingar um nám þitt né tengiliðaskráningu hjá skólum. Ef þú hefur lokið námi sem ætti að birtast hér skaltu hafa samband við viðkomandi skóla.',
+    description:
+      'Shown when there is neither contact information nor education history',
   },
   contactTitle: {
     id: 'sp.education-overview:contact-title',
