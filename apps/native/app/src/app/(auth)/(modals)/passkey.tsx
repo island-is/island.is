@@ -11,10 +11,9 @@ import {
 import styled, { useTheme } from 'styled-components/native'
 import { router, useLocalSearchParams, useNavigation } from 'expo-router'
 
-import { Button, LinkText, token, Typography } from '@/ui'
+import { Button, DigitalServicesM1, LinkText, token, Typography } from '@/ui'
 import logo from '@/assets/logo/logo-64w.png'
 import externalLink from '@/assets/icons/external-link.png'
-import illustrationSrc from '@/assets/illustrations/digital-services-m1-dots.png'
 import { preferencesStore } from '@/stores/preferences-store'
 import { useRegisterPasskey } from '@/lib/passkeys/useRegisterPasskey'
 import { useAuthenticatePasskey } from '@/lib/passkeys/useAuthenticatePasskey'
@@ -145,22 +144,22 @@ export default function PasskeyScreen() {
                 )
               }
             >
-              <LinkText>
-                <FormattedMessage id="passkeys.furtherInformation" />{' '}
-                <Image source={externalLink} />
+              <LinkText icon={externalLink}>
+                <FormattedMessage id="passkeys.furtherInformation" />
               </LinkText>
             </TouchableOpacity>
           </LinkWrapper>
           {height > 650 && (
-            <Image
-              source={illustrationSrc}
+            <View
               style={{
                 flex: 1,
+                width: '100%',
                 maxWidth: 174,
                 maxHeight: 204,
               }}
-              resizeMode="contain"
-            />
+            >
+              <DigitalServicesM1 />
+            </View>
           )}
           <SettingsMessage variant="body3" isSmallDevice={isSmallDevice}>
             <FormattedMessage id="passkeys.settings" />
@@ -250,7 +249,7 @@ export default function PasskeyScreen() {
         <LoadingOverlay>
           <ActivityIndicator
             size="large"
-            color={theme.tokens.foreground.invert}
+            color={theme.tokens.app.overlay.foreground}
             style={{ marginTop: theme.spacing[4] }}
           />
         </LoadingOverlay>
