@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 
-import { ActionCard, Box, Stack } from '@island.is/island-ui/core'
+import { ActionCard, Box, Stack, Text } from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   CardLoader,
@@ -70,6 +70,13 @@ const PoliceCases = () => {
                 arg: c.number,
               })}
               headingVariant="h4"
+              renderHeading={() => (
+                <Text as="h2" variant="h4" color="currentColor">
+                  {formatMessage(messages.policeCaseCardTitle, {
+                    arg: c.number,
+                  })}
+                </Text>
+              )}
               text={
                 c.modified
                   ? formatMessage(messages.policeCaseCardText, {

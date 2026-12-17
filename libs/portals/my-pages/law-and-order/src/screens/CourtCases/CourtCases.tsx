@@ -1,6 +1,12 @@
 import { useNavigate } from 'react-router-dom'
 
-import { ActionCard, Box, Stack, TagVariant } from '@island.is/island-ui/core'
+import {
+  ActionCard,
+  Box,
+  Stack,
+  TagVariant,
+  Text,
+} from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   CardLoader,
@@ -52,6 +58,11 @@ const CourtCases = () => {
               key={x.id}
               heading={x.caseNumberTitle ?? ''}
               headingVariant="h4"
+              renderHeading={() => (
+                <Text as="h2" variant="h4" color="currentColor">
+                  {x.caseNumberTitle}
+                </Text>
+              )}
               text={x.type ?? ''}
               tag={{
                 label: x.state?.label ?? '',

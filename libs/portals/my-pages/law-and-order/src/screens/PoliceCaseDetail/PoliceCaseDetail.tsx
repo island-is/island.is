@@ -143,7 +143,7 @@ const PoliceCaseDetail = () => {
           policeCase &&
           data?.lawAndOrderPoliceCaseTimelineStructure?.milestones && (
             <>
-              <Text as="h2" variant="eyebrow" color="purple600">
+              <Text as="h2" variant="eyebrow" color="purple400">
                 {formatMessage(m.timeline)}
               </Text>
               <HistoryStepper
@@ -166,7 +166,7 @@ const PoliceCaseDetail = () => {
                         {formatMessage(label)}
                       </Text>
                     ) : (
-                      <Text lineHeight="lg" color="foregroundPrimaryMinimal">
+                      <Text lineHeight="lg" color="dark350">
                         {formatMessage(label)}
                       </Text>
                     )
