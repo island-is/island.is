@@ -153,22 +153,26 @@ const CourtCaseDetail = () => {
         />
       )}
 
-      {verdictPopUp && radioButtonGroup && (
+      {radioButtonGroup && (
         <Modal
           id="verdict-pop-up"
           label={
             radioButtonGroup.label ??
             formatMessage(messages.verdictAppealDecision)
           }
+          initialVisibility={false}
+          isVisible={verdictPopUp}
           onCloseModal={() => setVerdictPopUp(false)}
         >
-          <AppealForm
-            popUp
-            group={radioButtonGroup}
-            appealDecision={currentAppealDecision}
-            loading={postLoading}
-            onFormSubmit={handleSubmit}
-          />
+          {verdictPopUp && (
+            <AppealForm
+              popUp
+              group={radioButtonGroup}
+              appealDecision={currentAppealDecision}
+              loading={postLoading}
+              onFormSubmit={handleSubmit}
+            />
+          )}
         </Modal>
       )}
       {!loading && !error && verdict && verdict?.groups?.length === 0 && (

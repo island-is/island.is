@@ -158,20 +158,22 @@ const Subpoena = () => {
             />
           )}
 
-          {defenderPopUp && (
-            <Modal
-              id="defender-pop-up"
-              label={formatMessage(messages.chooseDefenderTitle)}
-              onCloseModal={() => setDefenderPopUp(false)}
-            >
+          <Modal
+            id="defender-pop-up"
+            label={formatMessage(messages.chooseDefenderTitle)}
+            initialVisibility={false}
+            isVisible={defenderPopUp}
+            onCloseModal={() => setDefenderPopUp(false)}
+          >
+            {defenderPopUp && (
               <DefenderChoices
                 popUp={{ setPopUp: setDefenderPopUp }}
                 id={id}
                 refetch={refetch}
                 choice={subpoena.data.defenderChoice}
               />
-            </Modal>
-          )}
+            )}
+          </Modal>
         </>
       )}
       {!loading && !error && subpoena === null && (

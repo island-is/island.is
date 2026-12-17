@@ -25,7 +25,6 @@ export const GeneralButton = ({
       <Button
         size="small"
         variant="text"
-        unfocusable
         icon={icon}
         iconType={iconType}
         {...restOfProps}
@@ -42,7 +41,6 @@ export const GeneralButton = ({
       size="default"
       type="text"
       variant="utility"
-      unfocusable
       {...restOfProps}
     >
       {children}
