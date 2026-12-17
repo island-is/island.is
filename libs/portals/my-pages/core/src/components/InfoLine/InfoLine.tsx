@@ -1,24 +1,25 @@
+import type { JSX } from 'react'
+import { MessageDescriptor } from 'react-intl'
+import cn from 'classnames'
+
 import {
   Box,
-  Text,
-  GridRow,
-  GridColumn,
-  GridColumnProps,
-  Tooltip,
-  ResponsiveSpace,
-  SkeletonLoader,
+  Button,
   ButtonProps as CoreButtonProps,
   Divider,
+  GridColumn,
+  GridColumnProps,
+  GridRow,
+  ResponsiveSpace,
+  SkeletonLoader,
+  Text,
+  Tooltip,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
-import { MessageDescriptor } from 'react-intl'
 import { sharedMessages } from '@island.is/shared/translations'
-import * as styles from './InfoLine.css'
-import cn from 'classnames'
-import { LinkButton } from '../LinkButton/LinkButton'
-import { GeneralButton } from '../GeneralButton/GeneralButton'
 
-import type { JSX } from 'react'
+import { LinkButton } from '../LinkButton/LinkButton'
+import * as styles from './InfoLine.css'
 
 type ButtonProps =
   | {
@@ -170,15 +171,16 @@ export const InfoLine = ({
                   />
                 ) : (
                   <>
-                    <GeneralButton
-                      icon={button.icon}
-                      onClick={button.action}
+                    <Button
                       variant={button.variant ?? 'text'}
+                      size={button.variant === 'utility' ? 'default' : 'small'}
+                      icon={button.icon}
                       iconType="outline"
+                      onClick={button.action}
                       disabled={button.disabled}
                     >
                       {button.label && formatMessage(button.label)}
-                    </GeneralButton>
+                    </Button>
                     {button.tooltip && (
                       <Tooltip placement="top" text={button.tooltip} />
                     )}
