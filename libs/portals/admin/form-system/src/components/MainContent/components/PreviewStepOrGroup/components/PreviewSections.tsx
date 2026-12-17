@@ -136,12 +136,10 @@ const withLoggedInApplicants = (
     loggedInApplicantTypes.has(field.fieldSettings?.applicantType ?? '')
       ? {
           ...field,
-          values: (field.values?.length ? field.values : [{}]).map(
-            (value) => ({
-              ...value,
-              json: { ...value?.json, isLoggedInUser: true },
-            }),
-          ),
+          values: (field.values?.length ? field.values : [{}]).map((value) => ({
+            ...value,
+            json: { ...value?.json, isLoggedInUser: true },
+          })),
         }
       : field,
   ),
