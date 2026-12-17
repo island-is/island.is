@@ -1,4 +1,4 @@
-import { Args, Query, Resolver } from '@nestjs/graphql'
+import { Args, Query, ResolveField, Resolver } from '@nestjs/graphql'
 import { UseGuards } from '@nestjs/common'
 import {
   CurrentUser,
@@ -8,6 +8,12 @@ import {
   type User,
 } from '@island.is/auth-nest-tools'
 import { ApiScope } from '@island.is/auth/scopes'
+import {
+  type LogoUrl,
+  type OrganizationLogoByReferenceIdDataLoader,
+  OrganizationLogoByReferenceIdLoader,
+} from '@island.is/cms'
+import { Loader } from '@island.is/nest/dataloader'
 import { Audit } from '@island.is/nest/audit'
 import { CodeOwner } from '@island.is/nest/core'
 import {
@@ -22,9 +28,12 @@ import { UosLicenses } from './models/uosLicenses.model'
 import { UosLicensesInput } from './dto/uosLicenses.input'
 import { UosLicenseInput } from './dto/uosLicense.input'
 
+/** Budget number (fjárlaganúmer) of Umhverfis- og orkustofnun, used to look up its logo in Contentful. */
+const UOS_REFERENCE_ID = '14211'
+
 @CodeOwner(CodeOwners.Deloitte)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
-@Scopes(ApiScope.company)
+@Scopes(ApiScope.uosLicenses)
 @FeatureFlag(Features.isServicePortalUosLicensesPageEnabled)
 @Audit({ namespace: '@island.is/api/uos-licenses' })
 @Resolver(() => UosLicense)
@@ -47,5 +56,13 @@ export class UosLicensesResolver {
     @Args('input') input: UosLicenseInput,
   ): Promise<UosLicense | null> {
     return this.service.getLicense(user, input.id, input.locale)
+  }
+
+  @ResolveField('logoUrl', () => String, { nullable: true })
+  resolveLogoUrl(
+    @Loader(OrganizationLogoByReferenceIdLoader)
+    organizationLogoLoader: OrganizationLogoByReferenceIdDataLoader,
+  ): Promise<LogoUrl> {
+    return organizationLogoLoader.load(UOS_REFERENCE_ID)
   }
 }

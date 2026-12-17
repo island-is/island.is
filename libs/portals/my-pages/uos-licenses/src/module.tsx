@@ -22,8 +22,8 @@ export const uosLicensesModule: PortalModule = {
   enabled: ({ isCompany }) => isCompany,
   routes: ({ userInfo }) => {
     const access = {
-      enabled: userInfo.scopes.includes(ApiScope.company),
-      requiredScopes: [ApiScope.company],
+      enabled: userInfo.scopes.includes(ApiScope.uosLicenses),
+      requiredScopes: [ApiScope.uosLicenses],
     }
 
     return [

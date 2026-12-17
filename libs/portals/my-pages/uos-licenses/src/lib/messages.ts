@@ -11,6 +11,11 @@ export const messages = defineMessages({
     defaultMessage:
       'Hér má sjá leyfi sem Umhverfis- og orkustofnun hefur gefið út til fyrirtækisins.',
   },
+  serviceProviderTooltip: {
+    id: 'sp.uos-licenses:service-provider-tooltip',
+    defaultMessage:
+      'Umhverfis- og orkustofnun hefur umsjón með gögnum um skráningar og leyfi.',
+  },
   issuedDate: {
     id: 'sp.uos-licenses:issued-date',
     defaultMessage: 'Útgáfudagur',

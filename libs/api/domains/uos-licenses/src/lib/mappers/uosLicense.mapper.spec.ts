@@ -91,6 +91,14 @@ describe('mapUosLicense', () => {
     expect(result?.status).toBe(UosLicenseStatus.NOT_IN_EFFECT)
   })
 
+  it('maps supervised activity without a license as a registration', () => {
+    const result = mapUosLicense({
+      ...researchLicense,
+      type_is: ['Eftirlitsskylt án leyfis'],
+    })
+    expect(result?.kind).toBe(UosLicenseKind.REGISTRATION)
+  })
+
   it('uses English values when present', () => {
     const result = mapUosLicense(researchLicense, LocaleEnum.En)
     expect(result?.title).toBe(

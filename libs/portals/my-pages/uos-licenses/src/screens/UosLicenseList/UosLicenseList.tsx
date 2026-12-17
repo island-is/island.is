@@ -7,7 +7,6 @@ import {
   IntroWrapper,
   m,
 } from '@island.is/portals/my-pages/core'
-import { useOrganization } from '@island.is/portals/my-pages/graphql'
 import { Problem } from '@island.is/react-spa/shared'
 
 import {
@@ -27,7 +26,6 @@ const UosLicenseList = ({ kind }: Props) => {
   useNamespaces(UOS_LICENSES_NAMESPACE)
   const { formatMessage, formatDateFns, lang } = useLocale()
   const locale = lang === 'en' ? LocaleEnum.En : LocaleEnum.Is
-  const { data: organization } = useOrganization(UOS_ORGANIZATION_SLUG)
 
   const { data, loading, error } = useGetUosLicensesQuery({
     variables: { input: { kind, locale } },
@@ -45,7 +43,10 @@ const UosLicenseList = ({ kind }: Props) => {
       intro={
         isRegistration ? messages.registrationsIntro : messages.licensesIntro
       }
-      serviceProvider={{ slug: UOS_ORGANIZATION_SLUG }}
+      serviceProvider={{
+        slug: UOS_ORGANIZATION_SLUG,
+        tooltip: formatMessage(messages.serviceProviderTooltip),
+      }}
       desktopContentSpan="10/12"
     >
       {error && !loading && <Problem error={error} noBorder={false} />}
@@ -93,7 +94,6 @@ const UosLicenseList = ({ kind }: Props) => {
                       encodeURIComponent(license.id),
                     ),
                   }}
-                  image={{ type: 'image', url: organization?.logo?.url }}
                 />
               )
             })}

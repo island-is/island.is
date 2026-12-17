@@ -3,7 +3,11 @@ import { LocaleEnum } from '@island.is/nest/graphql'
 import { UosLicense } from '../models/uosLicense.model'
 import { UosLicenseKind, UosLicenseStatus } from '../models/enums'
 
-const REGISTRATION_TYPE = 'Skráning'
+/**
+ * UOS types shown under Skráningar. "Eftirlitsskylt án leyfis" is supervised
+ * activity that needs no license, which UOS treats as a registration.
+ */
+const REGISTRATION_TYPES = ['Skráning', 'Eftirlitsskylt án leyfis']
 export const EXPIRING_THRESHOLD_DAYS = 60
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -61,7 +65,7 @@ export const mapUosLicense = (
 
   return {
     id: license.license_uid,
-    kind: license.type_is?.includes(REGISTRATION_TYPE)
+    kind: license.type_is?.some((type) => REGISTRATION_TYPES.includes(type))
       ? UosLicenseKind.REGISTRATION
       : UosLicenseKind.LICENSE,
     status: getUosLicenseStatus(license.in_effect, license.expiration_date),

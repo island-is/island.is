@@ -6,6 +6,7 @@ query getUosLicenses($input: UosLicensesInput) {
       status
       title
       issuedDate
+      logoUrl
     }
     totalCount
   }

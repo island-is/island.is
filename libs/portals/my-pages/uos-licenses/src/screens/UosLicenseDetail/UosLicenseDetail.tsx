@@ -43,7 +43,6 @@ const UosLicenseDetail = () => {
     <IntroWrapper
       title={license?.title ?? license?.id ?? ''}
       loading={loading}
-      serviceProvider={{ slug: UOS_ORGANIZATION_SLUG }}
       buttonGroup={
         license?.documentUrl
           ? {
@@ -59,6 +58,10 @@ const UosLicenseDetail = () => {
             }
           : undefined
       }
+      serviceProvider={{
+        slug: UOS_ORGANIZATION_SLUG,
+        tooltip: formatMessage(messages.serviceProviderTooltip),
+      }}
       desktopContentSpan="10/12"
     >
       {error && !loading && <Problem error={error} noBorder={false} />}
