@@ -170,6 +170,8 @@ it.each(['is', 'en'])(
           fieldType: 'CHECKBOX',
           name: { is: 'Tilkynningar', en: 'Notifications' },
           isRequired: true,
+          isPartOfMultiset: false,
+          screenId: 'screen',
         }}
         informationOnly
         showName
