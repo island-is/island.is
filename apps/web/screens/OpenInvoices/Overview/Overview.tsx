@@ -299,13 +299,20 @@ const OpenInvoicesOverviewPage: CustomScreen<OpenInvoicesOverviewProps> = ({
     id: 0,
   })
 
+  const latestRequest = useRef(0)
+
   const fetchInvoiceGroups = useCallback(
     (filters: AppliedFilters, page: number, announcePage = false) => {
-      const settle = () =>
+      const request = ++latestRequest.current
+      const settle = () => {
+        if (request !== latestRequest.current) {
+          return
+        }
         setSettled(({ id }) => ({
           id: id + 1,
           page: announcePage ? page : undefined,
         }))
+      }
       getInvoiceGroups({
         variables: { input: buildInput(filters, page) },
       }).then(settle, settle)
@@ -366,9 +373,6 @@ const OpenInvoicesOverviewPage: CustomScreen<OpenInvoicesOverviewProps> = ({
   }, [settled])
 
   const handlePageChange = (page: number) => {
-    if (invoiceGroupsLoading) {
-      return
-    }
     runInvoiceGroupsQuery(page, true)
   }
 
@@ -616,7 +620,6 @@ const OpenInvoicesOverviewPage: CustomScreen<OpenInvoicesOverviewProps> = ({
               onSearchUpdate={onSearchFilterUpdate}
               onReset={onResetFilter}
               onApply={() => applyFilters(draftFilters)}
-              applyDisabled={invoiceGroupsLoading}
               url={baseUrl}
               hits={totalPayments}
               locale={locale}
@@ -692,7 +695,6 @@ const OpenInvoicesOverviewPage: CustomScreen<OpenInvoicesOverviewProps> = ({
                   onSearchUpdate={onSearchFilterUpdate}
                   onReset={onResetFilter}
                   onApply={() => applyFilters(draftFilters)}
-                  applyDisabled={invoiceGroupsLoading}
                   url={baseUrl}
                   hits={totalPayments}
                   locale={locale}

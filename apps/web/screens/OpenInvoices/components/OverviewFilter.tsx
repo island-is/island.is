@@ -69,7 +69,6 @@ interface BaseProps {
   ) => void
   onReset: () => void
   onApply: () => void
-  applyDisabled?: boolean
   searchState?: SearchState
   url: string
   locale: Locale
@@ -90,7 +89,6 @@ export const OverviewFilter = ({
   onSearchUpdate,
   onReset,
   onApply,
-  applyDisabled,
   searchState,
   categories,
   locale,
@@ -101,16 +99,9 @@ export const OverviewFilter = ({
 }: Props) => {
   const { formatMessage } = useIntl()
 
-  const apply = () => {
-    if (applyDisabled) {
-      return
-    }
-    onApply()
-  }
-
   const onSubmit = (e: FormEvent<HTMLElement>) => {
     e.preventDefault()
-    apply()
+    onApply()
   }
 
   const clear = () => {
@@ -287,7 +278,7 @@ export const OverviewFilter = ({
           labelResult={formatMessage(m.search.viewResults)}
           resultCount={hits}
           onFilterClear={clear}
-          onFilterResult={apply}
+          onFilterResult={onApply}
           variant={variant}
           align={'right'}
           usePopoverDiscloureButtonStyling

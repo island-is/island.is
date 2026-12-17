@@ -24,7 +24,7 @@ export const EmptyTable: React.FC<Props> = ({
   return (
     <Box className={styles.emptyTable} background={background}>
       <Box className={styles.divider} />
-      <Box className={styles.emptyTableText} role={error ? 'alert' : 'status'}>
+      <Box className={styles.emptyTableText} role={error ? 'alert' : undefined}>
         {loading && (
           <>
             <LoadingDots />
