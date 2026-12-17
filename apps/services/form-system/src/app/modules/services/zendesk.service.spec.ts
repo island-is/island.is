@@ -194,8 +194,7 @@ describe('ZendeskService', () => {
       {
         title: { is: 'Title', en: '' },
         description: {
-          is:
-            'Sjá [Lesa meira á Ísland.is](https://island.is)\n[A & B](https://example.is?a=1&b=2) [Other](javascript:void(0))',
+          is: 'Sjá [Lesa meira á Ísland.is](https://island.is)\n[A & B](https://example.is?a=1&b=2) [Other](javascript:void(0))',
           en: '',
         },
       },
