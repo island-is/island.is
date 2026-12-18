@@ -438,7 +438,6 @@ const FinancialAidTemplate: ApplicationTemplate<
         meta: {
           name: application.name.defaultMessage,
           status: 'approved',
-          // TODO: Confirm pruning with Veita. Same as SUBMITTED for now.
           lifecycle: oneMonthLifeCycle,
           actionCard: {
             description: stateDescriptions.approved,
@@ -471,7 +470,6 @@ const FinancialAidTemplate: ApplicationTemplate<
         meta: {
           name: application.name.defaultMessage,
           status: 'rejected',
-          // TODO: Confirm pruning with Veita. Same as SUBMITTED for now.
           lifecycle: oneMonthLifeCycle,
           actionCard: {
             description: stateDescriptions.rejected,
