@@ -743,7 +743,12 @@ export const StandardForm = ({
     }
 
     message = Object.keys(labels)
-      .filter((k) => !skippedLabelsInMessage.includes(k))
+      .filter(
+        (k) =>
+          !skippedLabelsInMessage.includes(k) &&
+          // a hidden field can still hold an office picked before it was hidden
+          (showDistrictCommissionerField || k !== 'syslumadur'),
+      )
       .reduce((message, k) => {
         const label = labels[k]
         const value = values[k]
@@ -768,7 +773,7 @@ export const StandardForm = ({
       email: values.email,
       name: values.nafn,
       subject: values.vidfangsefni,
-      syslumadur: syslumadurId || '',
+      syslumadur: showDistrictCommissionerField ? syslumadurId : '',
       category: categoryId,
       institutionSlug,
       message,

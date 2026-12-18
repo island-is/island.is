@@ -46,25 +46,30 @@ const selectOption = async (label: string, option: string) => {
   fireEvent.click(await screen.findByText(option))
 }
 
+const renderForm = (
+  namespace: Record<string, unknown>,
+  onSubmit: jest.Mock,
+) => (
+  <MockedProvider mocks={[searchMock]}>
+    <I18n locale="is" translations={{}}>
+      <StandardForm
+        institutionSlug="syslumenn"
+        syslumenn={[office]}
+        supportCategories={[category]}
+        namespace={namespace as Record<string, string>}
+        formNamespace={{}}
+        stateEntities={[]}
+        loading={false}
+        onSubmit={onSubmit}
+      />
+    </I18n>
+  </MockedProvider>
+)
+
 const fillInForm = async (namespace: Record<string, unknown>) => {
   const onSubmit = jest.fn().mockResolvedValue(undefined)
 
-  render(
-    <MockedProvider mocks={[searchMock]}>
-      <I18n locale="is" translations={{}}>
-        <StandardForm
-          institutionSlug="syslumenn"
-          syslumenn={[office]}
-          supportCategories={[category]}
-          namespace={namespace as Record<string, string>}
-          formNamespace={{}}
-          stateEntities={[]}
-          loading={false}
-          onSubmit={onSubmit}
-        />
-      </I18n>
-    </MockedProvider>,
-  )
+  const { rerender } = render(renderForm(namespace, onSubmit))
 
   const type = (label: RegExp, value: string) =>
     fireEvent.change(screen.getByLabelText(label), { target: { value } })
@@ -78,7 +83,7 @@ const fillInForm = async (namespace: Record<string, unknown>) => {
   type(/^Tölvupóstfang/, 'test@example.com')
   type(/^Erindi/, 'Message')
 
-  return onSubmit
+  return { onSubmit, rerender }
 }
 
 const submitForm = () =>
@@ -86,7 +91,7 @@ const submitForm = () =>
 
 describe('StandardForm district commissioner field', () => {
   it('is required and decides the recipient by default', async () => {
-    const onSubmit = await fillInForm({})
+    const { onSubmit } = await fillInForm({})
 
     submitForm()
 
@@ -105,7 +110,9 @@ describe('StandardForm district commissioner field', () => {
   })
 
   it('can be hidden from the namespace without blocking submission', async () => {
-    const onSubmit = await fillInForm({ hideDistrictCommissionerField: true })
+    const { onSubmit } = await fillInForm({
+      hideDistrictCommissionerField: true,
+    })
 
     expect(screen.queryByText('Þinn sýslumaður')).toBeNull()
     submitForm()
@@ -116,6 +123,23 @@ describe('StandardForm district commissioner field', () => {
         syslumadur: '',
         category: category.id,
         message: expect.not.stringContaining('Sýslumannsembætti'),
+      }),
+    )
+  })
+
+  it('ignores an office picked before the field was hidden', async () => {
+    const { onSubmit, rerender } = await fillInForm({})
+    await selectOption('Þinn sýslumaður', office.title)
+
+    rerender(renderForm({ hideDistrictCommissionerField: true }, onSubmit))
+    expect(screen.queryByText('Þinn sýslumaður')).toBeNull()
+    submitForm()
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        syslumadur: '',
+        message: expect.not.stringContaining(office.title),
       }),
     )
   })
