@@ -2456,6 +2456,76 @@ export const otherParentApprovalFormMessages = defineMessages({
 })
 
 export const errorMessages = defineMessages({
+  vmstValidation: {
+    id: 'pl.application:submit.validation',
+    defaultMessage:
+      'Vinnumálastofnun hafnaði innsendingu. Vinsamlegast yfirfarðu upplýsingar í umsókninni.',
+    description: 'VMST rejected required or invalid application fields.',
+  },
+  vmstPrimaryParentRequired: {
+    id: 'pl.application:submit.primaryParentRequired',
+    defaultMessage: 'Móðir þarf að stofna umsókn fyrst.',
+    description: 'VMST requires an application from the mother first.',
+  },
+  vmstPeriodDays: {
+    id: 'pl.application:submit.periodDays',
+    defaultMessage: 'Vinsamlegast yfirfarðu dagafjölda á orlofstímabilum.',
+    description: 'VMST rejected the day-count format or value.',
+  },
+  vmstPeriodCapacity: {
+    id: 'pl.application:submit.periodCapacity',
+    defaultMessage: 'Valinn dagafjöldi rúmast ekki innan orlofstímabils.',
+    description: 'Requested days do not fit within a leave period.',
+  },
+  vmstDate: {
+    id: 'pl.application:submit.date',
+    defaultMessage: 'Vinsamlegast yfirfarðu dagsetningar í umsókninni.',
+    description: 'VMST rejected an unrecognized date.',
+  },
+  vmstBirthDateRequired: {
+    id: 'pl.application:submit.birthDateRequired',
+    defaultMessage: 'Upplýsingar um fæðingardag vantar í umsóknina.',
+    description: 'VMST requires birth date information.',
+  },
+  vmstPeriodTooEarly: {
+    id: 'pl.application:submit.periodTooEarly',
+    defaultMessage: 'Orlof má ekki hefjast meira en mánuði fyrir fæðingardag.',
+    description: 'VMST rejected a leave period starting too early.',
+  },
+  vmstPeriodTooLate: {
+    id: 'pl.application:submit.periodTooLate',
+    defaultMessage:
+      'Orlofstímabili lýkur of seint. Vinsamlegast yfirfarðu lokadagsetningu.',
+    description: 'VMST rejected a leave period ending too late.',
+  },
+  vmstTaxPercentage: {
+    id: 'pl.application:submit.taxPercentage',
+    defaultMessage: 'Vinsamlegast yfirfarðu hlutfall persónuafsláttar.',
+    description: 'VMST rejected a tax allowance percentage.',
+  },
+  vmstUnion: {
+    id: 'pl.application:submit.union',
+    defaultMessage: 'Vinsamlegast yfirfarðu val á stéttarfélagi.',
+    description: 'VMST did not recognize the selected union.',
+  },
+  vmstRightsDays: {
+    id: 'pl.application:submit.rightsDays',
+    defaultMessage:
+      'Dagafjöldi réttinda er ógildur. Vinsamlegast hafðu samband við Vinnumálastofnun.',
+    description: 'VMST rejected the application rights day count.',
+  },
+  vmstPensionFund: {
+    id: 'pl.application:submit.pensionFund',
+    defaultMessage: 'Vinsamlegast yfirfarðu val á lífeyris- og séreignarsjóði.',
+    description: 'VMST did not recognize a pension or private pension fund.',
+  },
+  vmstPrivatePensionRatio: {
+    id: 'pl.application:submit.privatePensionRatio',
+    defaultMessage:
+      'Hlutfall í séreignasjóð þarf að vera núll ef ekki er greitt í séreignarsjóð.',
+    description:
+      'A private pension contribution requires a private pension fund.',
+  },
   phoneNumber: {
     id: 'pl.application:dataSchema.phoneNumber',
     defaultMessage: 'Símanúmerið þarf að vera gilt.',

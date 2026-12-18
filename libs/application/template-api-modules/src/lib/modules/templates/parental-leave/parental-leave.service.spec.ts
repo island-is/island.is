@@ -17,6 +17,7 @@ import {
   ParentalLeaveGetPeriodEndDateRequest,
   PeriodLengthResponse,
   PeriodEndDateResponse,
+  Configuration,
 } from '@island.is/clients/vmst'
 import {
   Period,
@@ -24,6 +25,7 @@ import {
   PARENTAL_LEAVE,
   PARENTAL_GRANT,
   SINGLE,
+  errorMessages,
 } from '@island.is/application/templates/parental-leave'
 import { EmailService } from '@island.is/email-service'
 
@@ -36,8 +38,13 @@ import { PaymentService } from '@island.is/application/api/payment'
 import { sharedModuleConfig } from '../../shared/shared.config'
 import { ApplicationService } from '@island.is/application/api/core'
 import { S3Service } from '@island.is/nest/aws'
-import { NO, YES } from '@island.is/application/core'
+import { coreErrorMessages, NO, YES } from '@island.is/application/core'
 import { NationalRegistryV3Service } from '../../shared/api/national-registry-v3/national-registry-v3.service'
+import {
+  ApplicationApiAction,
+  TemplateAPIService,
+} from '../../template-api.service'
+import { TemplateApiError } from '@island.is/nest/problem'
 
 const nationalId = '1234564321'
 let id = 0
@@ -131,6 +138,7 @@ describe('ParentalLeaveService', () => {
   let parentalLeaveService: ParentalLeaveService
   let sharedService: SharedTemplateApiService
   let applicationGetApplicationInformation: jest.Mock
+  let parentalLeaveApi: ParentalLeaveApi
 
   beforeEach(async () => {
     applicationGetApplicationInformation = jest.fn(() => Promise.reject())
@@ -247,7 +255,297 @@ describe('ParentalLeaveService', () => {
 
     parentalLeaveService = module.get(ParentalLeaveService)
     sharedService = module.get(SharedTemplateApiService)
+    parentalLeaveApi = module.get(ParentalLeaveApi)
   })
+
+  describe.each(['validateApplication', 'sendApplication'] as const)(
+    '%s validation error delivery',
+    (actionName) => {
+      const validationBody = {
+        type: 'https://tools.ietf.org/html/rfc7231#section-6.5.1',
+        title: 'One or more validation errors occurred.',
+        status: 400,
+        traceId: 'local-reproduction',
+        errors: {
+          Periods: ['The Periods field is required.'],
+          Employers: ['The Employers field is required.'],
+          RightsCode: ['The RightsCode field is required.'],
+          PaymentInfo: ['The PaymentInfo field is required.'],
+        },
+      }
+      const businessValidationBody = {
+        status: 'Móðir þarf að stofna umsókn fyrst',
+        id: null,
+      }
+
+      const performAction = () => {
+        const templateApiService = new TemplateAPIService(logger, [
+          parentalLeaveService,
+        ])
+        const handleError = jest.spyOn(templateApiService, 'handleError')
+        const action: ApplicationApiAction = {
+          templateId: ApplicationTypes.PARENTAL_LEAVE,
+          actionId: actionName,
+          action: actionName,
+          props: {
+            application: createApplication(),
+          } as TemplateApiModuleActionProps,
+        }
+
+        return { templateApiService, handleError, action }
+      }
+
+      beforeEach(() => {
+        jest.spyOn(parentalLeaveService, 'getAttachments').mockResolvedValue([])
+        jest
+          .spyOn(parentalLeaveService, 'preparePeriodsAndRightsDTO')
+          .mockResolvedValue({ periodsDTO: [], rightsDTO: [] })
+      })
+
+      it('preserves successful validation and submission', async () => {
+        const { templateApiService, action } = performAction()
+
+        const result = await templateApiService.performAction(action)
+
+        expect(result).toEqual({
+          success: true,
+          response:
+            actionName === 'sendApplication' ? { id: '1337' } : undefined,
+        })
+      })
+
+      it('preserves an existing TemplateApiError', async () => {
+        const error = new TemplateApiError(errorMessages.vmstValidation, 400)
+        jest
+          .spyOn(parentalLeaveApi, 'parentalLeaveSetParentalLeave')
+          .mockRejectedValue(error)
+        const { templateApiService, action } = performAction()
+
+        const result = await templateApiService.performAction(action)
+
+        expect(result).toEqual({ success: false, error })
+      })
+
+      it.each([
+        {
+          status: 400,
+          body: validationBody,
+          contentType: 'application/problem+json; charset=utf-8',
+        },
+        {
+          status: 422,
+          body: { ...validationBody, status: 422 },
+          contentType: 'application/problem+json; charset=utf-8',
+        },
+        {
+          status: 500,
+          body: businessValidationBody,
+          contentType: 'application/json; charset=utf-8',
+        },
+      ])(
+        'delivers a localized validation error for an upstream HTTP $status',
+        async ({ status, body, contentType }) => {
+          const response = new Response(JSON.stringify(body), {
+            status,
+            headers: {
+              'Content-Type': contentType,
+            },
+          })
+          const fetchApi = jest.fn().mockResolvedValue(response)
+          const api = new ParentalLeaveApi(
+            new Configuration({
+              basePath: 'https://vmst.invalid',
+              fetchApi,
+            }),
+          )
+          jest
+            .spyOn(parentalLeaveApi, 'parentalLeaveSetParentalLeave')
+            .mockImplementation((request) =>
+              api.parentalLeaveSetParentalLeave(request),
+            )
+          const { templateApiService, handleError, action } = performAction()
+
+          const result = await templateApiService.performAction(action)
+
+          expect(fetchApi).toHaveBeenCalledTimes(1)
+          const [url, init] = fetchApi.mock.calls[0]
+          expect(url).toBe(
+            `https://vmst.invalid/users/${action.props.application.applicant}/parental-leaves`,
+          )
+          expect(init.method).toBe('POST')
+          expect(JSON.parse(init.body).testData).toBe(
+            actionName === 'validateApplication' ? 'true' : 'false',
+          )
+          expect(handleError).toHaveBeenCalledWith(
+            action,
+            expect.any(TemplateApiError),
+          )
+          expect(result).toMatchObject({
+            success: false,
+            error: {
+              problem: {
+                status: 400,
+                errorReason:
+                  status === 500
+                    ? errorMessages.vmstPrimaryParentRequired
+                    : errorMessages.vmstValidation,
+              },
+            },
+          })
+          expect(response.bodyUsed).toBe(false)
+          expect(await response.json()).toEqual(body)
+        },
+      )
+
+      it('delivers a localized decoded business rejection', async () => {
+        jest
+          .spyOn(parentalLeaveApi, 'parentalLeaveSetParentalLeave')
+          .mockRejectedValue(businessValidationBody)
+        const { templateApiService, handleError, action } = performAction()
+
+        const result = await templateApiService.performAction(action)
+
+        expect(handleError).toHaveBeenCalledWith(
+          action,
+          expect.any(TemplateApiError),
+        )
+        expect(result).toMatchObject({
+          success: false,
+          error: {
+            problem: {
+              status: 400,
+              errorReason: errorMessages.vmstPrimaryParentRequired,
+            },
+          },
+        })
+      })
+
+      it('delivers a safe message for decoded field validation without leaking upstream text', async () => {
+        jest
+          .spyOn(parentalLeaveApi, 'parentalLeaveSetParentalLeave')
+          .mockRejectedValue(validationBody)
+        const { templateApiService, handleError, action } = performAction()
+
+        const result = await templateApiService.performAction(action)
+
+        expect(handleError).toHaveBeenCalledWith(
+          action,
+          expect.any(TemplateApiError),
+        )
+        expect(result).toMatchObject({
+          success: false,
+          error: {
+            problem: {
+              status: 400,
+              errorReason: errorMessages.vmstValidation,
+            },
+          },
+        })
+      })
+
+      it('delivers validation from the non-production wrapper body', async () => {
+        const message =
+          '400 Bad Request: fields: Periods, Employers, RightsCode, PaymentInfo'
+        jest
+          .spyOn(parentalLeaveApi, 'parentalLeaveSetParentalLeave')
+          .mockRejectedValue(
+            Object.assign(new Error(message), {
+              name: 'VmstError',
+              status: 400,
+              body: validationBody,
+            }),
+          )
+        const { templateApiService, handleError, action } = performAction()
+
+        const result = await templateApiService.performAction(action)
+
+        expect(handleError).toHaveBeenCalledWith(
+          action,
+          expect.any(TemplateApiError),
+        )
+        expect(result).toMatchObject({
+          success: false,
+          error: {
+            problem: {
+              status: 400,
+              errorReason: errorMessages.vmstValidation,
+            },
+          },
+        })
+      })
+
+      it.each([
+        new Response(
+          JSON.stringify({
+            status: 500,
+            title: 'An error occured while processing your request.',
+            traceId: '|test-trace.',
+          }),
+          { status: 500 },
+        ),
+        new Response('<html>Bad gateway</html>', { status: 502 }),
+        { status: 'Unrecognized rejection with sensitive data', id: null },
+        new Error('Network failed with sensitive data'),
+      ])(
+        'keeps unknown failures generic without exposing the original error: %p',
+        async (error) => {
+          const logError = jest.spyOn(logger, 'error').mockImplementation()
+          jest
+            .spyOn(parentalLeaveApi, 'parentalLeaveSetParentalLeave')
+            .mockRejectedValue(error)
+          const { templateApiService, action } = performAction()
+
+          const result = await templateApiService.performAction(action)
+
+          expect(result).toMatchObject({
+            success: false,
+            error: {
+              problem: {
+                status: 500,
+                errorReason: coreErrorMessages.defaultTemplateApiError,
+              },
+            },
+          })
+          expect(JSON.stringify(result)).not.toContain('sensitive data')
+          expect(JSON.stringify(logError.mock.calls)).not.toContain(
+            'sensitive data',
+          )
+          expect(logError).toHaveBeenCalledWith(
+            'Failed to process the parental leave application',
+            expect.objectContaining({ code: 'UNKNOWN_UPSTREAM_ERROR' }),
+          )
+          logError.mockRestore()
+        },
+      )
+
+      it('logs only a safe code and metadata for a known rejection', async () => {
+        const warn = jest.spyOn(logger, 'warn').mockImplementation()
+        jest
+          .spyOn(parentalLeaveApi, 'parentalLeaveSetParentalLeave')
+          .mockRejectedValue({
+            status: 500,
+            body: {
+              status: 'Óþekkt dagsetning (sensitive-value)',
+              id: null,
+            },
+          })
+        const { templateApiService, action } = performAction()
+
+        const result = await templateApiService.performAction(action)
+
+        expect(warn).toHaveBeenCalledWith(
+          'VMST rejected the parental leave application',
+          expect.objectContaining({
+            code: 'INVALID_DATE',
+            httpStatus: 500,
+          }),
+        )
+        expect(JSON.stringify(warn.mock.calls)).not.toContain('sensitive-value')
+        expect(JSON.stringify(result)).not.toContain('sensitive-value')
+        warn.mockRestore()
+      })
+    },
+  )
 
   describe('setApplicationFundId', () => {
     it('should return applicationFundId from VMST application information', async () => {

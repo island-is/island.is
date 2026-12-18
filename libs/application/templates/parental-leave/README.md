@@ -125,6 +125,145 @@ To connect to VMST test API you'll want to start the [local proxy](../../../../R
 
 See [directorate of labour graphql API module](../../../api/domains/directorate-of-labour/src/lib/directorate-of-labour.module.ts) for examples of VMST communication.
 
+#### Observed upstream error objects
+
+These are **observations, not a guaranteed VMST API contract**. They were
+captured from the VMST v1 development endpoint on 2026-12-18 using synthetic
+data and validation-only requests. They do not establish which response is
+most common in production or enumerate every possible error.
+
+Endpoint: `POST /users/{nationalRegistryId}/parental-leaves`.
+
+| Category                | Observed HTTP status | Content-Type                              | Body discriminator                                               |
+| ----------------------- | -------------------- | ----------------------------------------- | ---------------------------------------------------------------- |
+| Field validation        | 400                  | `application/problem+json; charset=utf-8` | Numeric `status`, `errors` mapping field paths to message arrays |
+| String-status rejection | 500                  | `application/json; charset=utf-8`         | String `status`, `id: null`                                      |
+| Generic server failure  | 500                  | `application/problem+json; charset=utf-8` | Numeric `status`, no `errors` or specific rejection message      |
+
+##### Field validation
+
+Representative response (trace identifier replaced):
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc7231#section-6.5.1",
+  "title": "One or more validation errors occurred.",
+  "status": 400,
+  "traceId": "<upstream-trace-id>",
+  "errors": {
+    "Periods": ["The Periods field is required."],
+    "PaymentInfo.Union": ["The Union field is required."],
+    "Periods[0].From": ["The From field is required."]
+  }
+}
+```
+
+- `type`: string identifying the problem type.
+- `title`: string summarizing the failure, not a machine-readable error code.
+- `status`: numeric status in the body; record the actual HTTP status separately.
+- `traceId`: upstream trace identifier for investigation.
+- `errors`: object whose keys are case-sensitive upstream field paths and whose
+  values are arrays of message strings. Paths may refer to a whole field, a
+  nested property, or an indexed array item. Multiple errors can be returned.
+
+The example combines observed field paths to illustrate the shape; it is not
+a verbatim single response. Do not assume these upstream paths match the
+application form's answer IDs.
+
+##### String-status rejection
+
+Observed response:
+
+```json
+{
+  "status": "Móðir þarf að stofna umsókn fyrst",
+  "id": null
+}
+```
+
+- `status`: a rejection **message string**, not an HTTP status or error code.
+- `id`: `null` in the observed rejection responses; not an error identifier.
+- No `errors`, `errorCode` or `traceId` was present in these response bodies.
+
+The rejection-mapping tests preserve the observed messages. Some messages
+contain submitted values, so they cannot all be matched as fixed strings.
+Recognizing this object shape alone does not establish a known business rule;
+unknown messages still need a fallback.
+
+##### Generic server failure
+
+Observed response (trace identifier replaced; title spelling preserved):
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc7231#section-6.6.1",
+  "title": "An error occured while processing your request.",
+  "status": 500,
+  "traceId": "<upstream-trace-id>"
+}
+```
+
+The fields have the same meanings as in field-validation ProblemDetails,
+but no `errors` object or specific reason is supplied. This response does
+**not** tell us whether the cause was invalid input, an unexpected VMST
+exception, or another upstream failure. Use the trace identifier for
+investigation rather than inferring a business-rule code from this title.
+
+##### Implemented handling
+
+The VMST client's `readVmstError` reads native/polyfilled HTTP Responses,
+wrapped client errors, and decoded response bodies. It returns a discriminated
+union: `field-validation`, `rejection`, or `unknown`, keeping numeric
+`httpStatus` separate from any rejection message. Malformed or unreadable
+responses are explicitly categorized as unknown.
+
+The non-production fetch wrapper retains the decoded body as a non-enumerable
+error property for parsing. It does not include raw rejection messages in
+its error message or response-body logging. Production responses are decoded
+from a clone so the original response is not consumed.
+
+The v1 service converts recognized errors to `TemplateApiError`, which the
+shared application handler preserves:
+
+- Field-validation 400/422 responses receive a safe localized message asking
+  the applicant to review the application. Individual upstream messages and
+  paths remain available in the normalized object but are not sent to users.
+- The 13 observed rejection-message families map to stable local codes and
+  localized `pl.application:submit.*` descriptors. Known upstream 500
+  rejections become application validation errors with status 400.
+- Unknown rejection messages, generic ProblemDetails, network errors and
+  non-JSON responses retain the generic application error with status 500.
+- Logs contain category, local code, upstream HTTP status and a format-checked
+  trace identifier where available, not raw messages or response bodies.
+
+The new translation descriptors must be translated/published through the
+normal Contentful workflow. Icelandic default messages are provided in code.
+No retry policy or shared GraphQL error handler is changed.
+
+#### Reproducing submit validation errors
+
+The draft submit action calls `validateApplication`, which posts to
+`/users/{nationalRegistryId}/parental-leaves` with `testData: "true"`.
+`sendApplication` uses the same endpoint with `testData: "false"`; do not use
+that action for a validation-only probe.
+
+Use disposable test fixtures in IS-DEV for live investigation. Do not assume
+`testData: "true"` guarantees that every upstream operation is side-effect-free.
+Early validation failures can mask later checks.
+
+The [rejection mappings](../../template-api-modules/src/lib/modules/templates/parental-leave/parental-leave.errors.ts)
+are the source of truth for supported message patterns and local codes.
+Their [tests](../../template-api-modules/src/lib/modules/templates/parental-leave/parental-leave.errors.spec.ts)
+preserve the observed examples, including variable values and trailing whitespace.
+
+The [service tests](../../template-api-modules/src/lib/modules/templates/parental-leave/parental-leave.service.spec.ts)
+verify localized delivery and safe fallbacks for both validation and submission
+without making network requests:
+
+```sh
+NX_TASK_TARGET_PROJECT=application-template-api-modules yarn jest -c libs/application/template-api-modules/jest.config.ts --runInBand --runTestsByPath libs/application/template-api-modules/src/lib/modules/templates/parental-leave/parental-leave.service.spec.ts libs/application/template-api-modules/src/lib/modules/templates/parental-leave/parental-leave.errors.spec.ts
+```
+
 ### Localisation
 
 All localisation can be found on Contentful.
