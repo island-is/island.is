@@ -28,6 +28,7 @@ import { AliveStatusService } from './alive-status.service'
 import { DelegationConfig } from './DelegationConfig'
 import { DelegationProviderService } from './delegation-provider.service'
 import { DelegationScopeService } from './delegation-scope.service'
+import { DelegationExpiryNotificationService } from './delegation-expiry-notification.service'
 import { IncomingDelegationsCompanyService } from './delegations-incoming-company.service'
 import { DelegationsIncomingCustomService } from './delegations-incoming-custom.service'
 import { DelegationsIncomingRepresentativeService } from './delegations-incoming-representative.service'
@@ -122,6 +123,7 @@ import { NationalRegistryV3FeatureService } from './national-registry-v3-feature
     AliveStatusService,
     NationalRegistryV3FeatureService,
     DelegationConfirmationService,
+    DelegationExpiryNotificationService,
   ],
   exports: [
     DelegationsService,
@@ -136,6 +138,7 @@ import { NationalRegistryV3FeatureService } from './national-registry-v3-feature
     DelegationConfirmationService,
     CibaClientModule,
     DelegationOverviewService,
+    DelegationExpiryNotificationService,
   ],
 })
 export class DelegationsModule {}

@@ -327,5 +327,76 @@ describe('MeDelegationsService', () => {
         expect(result).toHaveLength(0)
       }
     })
+
+    it('keeps expired scopes when recently expired ones are requested', async () => {
+      const lastWeek = addDays(startOfDay(new Date()), -7)
+      const toNationalId = '1234567890'
+
+      mockDelegationsApi.meDelegationsControllerFindAll.mockResolvedValue([
+        makeDelegation({
+          id: 'del-recently-expired',
+          toNationalId,
+          domainName: '@test.is',
+          type: AuthDelegationType.Custom,
+          scopes: [
+            {
+              id: 'recently-expired-scope',
+              scopeName: '@test.is/read',
+              displayName: 'Read',
+              delegationId: 'del-recently-expired',
+              validFrom: addDays(lastWeek, -10),
+              validTo: lastWeek,
+            },
+          ],
+        }),
+      ])
+
+      const result = await service.getDelegationsGroupedByIdentity(mockUser, {
+        direction: MeDelegationsControllerFindAllDirectionEnum.outgoing,
+        includeRecentlyExpired: true,
+      })
+
+      expect(
+        mockDelegationsApi.meDelegationsControllerFindAll,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          validity:
+            MeDelegationsControllerFindAllValidityEnum.includeRecentlyExpired,
+        }),
+      )
+      const group = result.find((g) => g.nationalId === toNationalId)
+      expect(group?.scopes.map((scope) => scope.name)).toEqual([
+        '@test.is/read',
+      ])
+    })
+
+    it('drops scopes that expired before the extension window', async () => {
+      const longAgo = addDays(startOfDay(new Date()), -31)
+      mockDelegationsApi.meDelegationsControllerFindAll.mockResolvedValue([
+        makeDelegation({
+          id: 'del-long-expired',
+          toNationalId: '1234567890',
+          domainName: '@test.is',
+          type: AuthDelegationType.Custom,
+          scopes: [
+            {
+              id: 'long-expired-scope',
+              scopeName: '@test.is/read',
+              displayName: 'Read',
+              delegationId: 'del-long-expired',
+              validFrom: addDays(longAgo, -10),
+              validTo: longAgo,
+            },
+          ],
+        }),
+      ])
+
+      const result = await service.getDelegationsGroupedByIdentity(mockUser, {
+        direction: MeDelegationsControllerFindAllDirectionEnum.outgoing,
+        includeRecentlyExpired: true,
+      })
+
+      expect(result.flatMap((group) => group.scopes)).toEqual([])
+    })
   })
 })

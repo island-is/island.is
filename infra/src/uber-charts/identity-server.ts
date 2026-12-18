@@ -1,6 +1,9 @@
 import { serviceSetup as authAdminWebSetup } from '../../../apps/auth-admin-web/infra/auth-admin-web'
 import { serviceSetup as authAdminApiSetup } from '../../../apps/services/auth/admin-api/infra/auth-admin-api'
-import { serviceSetup as authDelegationApiSetup } from '../../../apps/services/auth/delegation-api/infra/delegation-api'
+import {
+  expiryNotificationsSetup as authDelegationApiExpiryNotificationsSetup,
+  serviceSetup as authDelegationApiSetup,
+} from '../../../apps/services/auth/delegation-api/infra/delegation-api'
 import { serviceSetup as identityServerSetup } from '../../../apps/services/auth/ids-api/infra/identity-server'
 import {
   cleanupSetup as authIdsApiCleanupWorkerSetup,
@@ -30,6 +33,8 @@ const personalRepresentative = personalRepresentativeSetup()
 const personalRepresentativePublic = personalRepresentativePublicSetup()
 
 const authIdsApiCleanupWorker = authIdsApiCleanupWorkerSetup()
+const authDelegationApiExpiryNotifications =
+  authDelegationApiExpiryNotificationsSetup({ userNotification })
 
 export const Services: EnvironmentServices = {
   prod: [
@@ -42,6 +47,7 @@ export const Services: EnvironmentServices = {
     personalRepresentative,
     personalRepresentativePublic,
     authIdsApiCleanupWorker,
+    authDelegationApiExpiryNotifications,
   ],
   staging: [
     identityServer,
@@ -53,6 +59,7 @@ export const Services: EnvironmentServices = {
     personalRepresentative,
     personalRepresentativePublic,
     authIdsApiCleanupWorker,
+    authDelegationApiExpiryNotifications,
   ],
   dev: [
     identityServer,
@@ -64,6 +71,7 @@ export const Services: EnvironmentServices = {
     personalRepresentative,
     personalRepresentativePublic,
     authIdsApiCleanupWorker,
+    authDelegationApiExpiryNotifications,
   ],
 }
 
