@@ -1,5 +1,6 @@
 import { CacheField } from '@island.is/nest/graphql'
 import { Field, ID, ObjectType } from '@nestjs/graphql'
+import { documentToPlainTextString } from '@contentful/rich-text-plain-text-renderer'
 import { SliceUnion, mapDocument } from '../unions/slice.union'
 import { GenericList, mapGenericList } from './genericList.model'
 import { IGenericListItem } from '../generated/contentfulTypes'
@@ -23,6 +24,10 @@ export class GenericListItem {
   @CacheField(() => [SliceUnion])
   cardIntro: Array<typeof SliceUnion> = []
 
+  /** Plain text version of cardIntro, used as the description in search results */
+  @Field(() => String, { nullable: true })
+  cardIntroText?: string | null
+
   @CacheField(() => [SliceUnion], { nullable: true })
   content?: Array<typeof SliceUnion>
 
@@ -43,6 +48,14 @@ export class GenericListItem {
 
   @Field(() => Boolean, { nullable: true })
   fullWidthImageInContent?: boolean
+
+  /** Link to the item on the page its list is shown on, only set in site search results */
+  @Field(() => String, { nullable: true })
+  href?: string | null
+
+  /** Title of the page the item's list is shown on, only set in site search results */
+  @Field(() => String, { nullable: true })
+  pageTitle?: string | null
 }
 
 export const mapGenericListItem = ({
@@ -67,6 +80,9 @@ export const mapGenericListItem = ({
     cardIntro: fields.cardIntro
       ? mapDocument(fields.cardIntro, `${sys.id}:cardIntro`)
       : [],
+    cardIntroText: fields.cardIntro
+      ? documentToPlainTextString(fields.cardIntro)
+      : null,
     content: fields.content
       ? mapDocument(fields.content, `${sys.id}:content`)
       : [],

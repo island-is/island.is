@@ -74,8 +74,9 @@ it('formats the selected multiset entry', () => {
 it.each([
   { locale: 'is', number: 3.14, formatted: '3,14' },
   { locale: 'en', number: 3.14, formatted: '3.14' },
-  { locale: 'is', number: -1234.56789, formatted: '-1.234,56789' },
-  { locale: 'en', number: -1234.56789, formatted: '-1,234.56789' },
+  { locale: 'is', number: 1234567, formatted: '1234567' },
+  { locale: 'is', number: -1234.56789, formatted: '-1234,56789' },
+  { locale: 'en', number: -1234.56789, formatted: '-1234.56789' },
 ])(
   'displays $number as $formatted in $locale',
   ({ locale, number, formatted }) => {
@@ -117,7 +118,7 @@ it('does not expose floating-point artifacts in the preview number formatter', (
       </>,
     )
     expect(screen.getByText('2,2')).toBeTruthy()
-    expect(screen.getByText('1.234,56789')).toBeTruthy()
+    expect(screen.getByText('1234,56789')).toBeTruthy()
   } finally {
     Intl.NumberFormat = nativeNumberFormat
     Number.prototype.toLocaleString = nativeToLocaleString

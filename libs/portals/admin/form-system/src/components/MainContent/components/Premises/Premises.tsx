@@ -270,8 +270,15 @@ export const Premises = ({ onPreview }: { onPreview: () => void }) => {
               disabled={isReadOnly}
             />
 
+            <Text variant="small" id={`description-link-help-${index}`}>
+              Þú getur sett hlekk í lýsinguna. Skrifaðu texta hlekksins í
+              hornklofa og vefslóðina í sviga strax á eftir.
+              <br />
+              Dæmi: [Lesa meira á Ísland.is](https://island.is)
+            </Text>
             <Input
               name={`description-is-${index}`}
+              aria-describedby={`description-link-help-${index}`}
               label="Lýsing"
               value={premise.description.is ?? ''}
               onChange={(e) =>
@@ -285,6 +292,7 @@ export const Premises = ({ onPreview }: { onPreview: () => void }) => {
 
             <Input
               name={`description-en-${index}`}
+              aria-describedby={`description-link-help-${index}`}
               label="Lýsing á ensku"
               value={premise.description.en ?? ''}
               onChange={(e) =>

@@ -1,4 +1,5 @@
-import { Box } from '@island.is/island-ui/core'
+import { useParams } from 'react-router-dom'
+
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   DOMSMALARADUNEYTID_SLUG,
@@ -7,7 +8,7 @@ import {
   m,
 } from '@island.is/portals/my-pages/core'
 import { Problem } from '@island.is/react-spa/shared'
-import { useParams } from 'react-router-dom'
+
 import InfoLines from '../../components/VerdictInfoLines/VerdictInfoLines'
 import { messages } from '../../lib/messages'
 import { LawAndOrderPaths } from '../../lib/paths'
@@ -35,6 +36,7 @@ const CourtCaseDetail = () => {
 
   const hasVerdict = courtCase?.data?.hasVerdict
   const hasVerdictBeenServed = courtCase?.data?.hasVerdictBeenServed
+  const hasSubpoenaBeenServed = courtCase?.data?.hasSubpoenaBeenServed
 
   return (
     <IntroWrapper
@@ -48,48 +50,50 @@ const CourtCaseDetail = () => {
         slug: DOMSMALARADUNEYTID_SLUG,
         tooltip: formatMessage(m.domsmalaraduneytidTooltip),
       }}
+      buttonGroup={
+        hasSubpoenaBeenServed || hasVerdict
+          ? {
+              actions: [
+                hasSubpoenaBeenServed && (
+                  <LinkButton
+                    key="subpoena"
+                    to={LawAndOrderPaths.SubpoenaDetail.replace(
+                      ':id',
+                      id?.toString() || '',
+                    )}
+                    text={formatMessage(messages.seeSubpoena)}
+                    icon="receipt"
+                    variant="utility"
+                    size="default"
+                  />
+                ),
+                hasVerdict && (
+                  <LinkButton
+                    key="verdict"
+                    to={
+                      hasVerdictBeenServed
+                        ? LawAndOrderPaths.VerdictDetail.replace(
+                            ':id',
+                            courtCase?.data?.id?.toString() || '',
+                          )
+                        : formatMessage(messages.mailboxLink)
+                    }
+                    text={
+                      hasVerdictBeenServed
+                        ? formatMessage(messages.verdict)
+                        : formatMessage(messages.openVerdictInMailbox)
+                    }
+                    icon="receipt"
+                    variant="utility"
+                    size="default"
+                  />
+                ),
+              ],
+            }
+          : undefined
+      }
       desktopContentSpan="10/12"
     >
-      <Box marginBottom={3} display="flex" flexWrap="wrap">
-        {data?.lawAndOrderCourtCaseDetail &&
-          !loading &&
-          courtCase?.data?.hasSubpoenaBeenServed && (
-            <Box paddingRight={2} marginBottom={[1]}>
-              <LinkButton
-                to={LawAndOrderPaths.SubpoenaDetail.replace(
-                  ':id',
-                  id?.toString() || '',
-                )}
-                text={formatMessage(messages.seeSubpoena)}
-                icon="receipt"
-                variant="utility"
-                size="default"
-              />
-            </Box>
-          )}
-        {hasVerdict && (
-          <Box paddingRight={2} marginBottom={[1]}>
-            <LinkButton
-              to={
-                hasVerdictBeenServed
-                  ? LawAndOrderPaths.VerdictDetail.replace(
-                      ':id',
-                      courtCase?.data?.id?.toString() || '',
-                    )
-                  : formatMessage(messages.mailboxLink)
-              }
-              text={
-                hasVerdictBeenServed
-                  ? formatMessage(messages.verdict)
-                  : formatMessage(messages.openVerdictInMailbox)
-              }
-              icon="receipt"
-              variant="utility"
-              size="default"
-            />
-          </Box>
-        )}
-      </Box>
       {error && !loading && <Problem error={error} noBorder={false} />}
       {!error && courtCase && courtCase?.data?.groups && (
         <InfoLines groups={courtCase?.data?.groups} loading={loading} />

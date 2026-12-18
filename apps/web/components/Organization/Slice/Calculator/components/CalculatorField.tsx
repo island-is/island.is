@@ -21,7 +21,7 @@ import {
 import type { InputContractField } from '../contract'
 import { inputSemantic } from '../utils/numberType'
 import { monthOptions, yearOptions } from '../utils/optionSources'
-import { localized } from '../utils/text'
+import { localized, optionLabel } from '../utils/text'
 
 interface Props {
   field: CalculatorInputValueField
@@ -88,10 +88,7 @@ export const CalculatorField = ({
           <SelectController
             {...select}
             options={(contractField.options ?? []).map((option) => ({
-              label:
-                (field.optionLabelsEnabled
-                  ? localized(field.optionLabels?.[option], locale)
-                  : undefined) ?? option,
+              label: optionLabel(field, option, locale),
               value: option,
             }))}
           />

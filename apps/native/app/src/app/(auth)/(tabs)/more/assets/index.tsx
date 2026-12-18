@@ -3,7 +3,6 @@ import { useIntl } from 'react-intl'
 import {
   Animated,
   FlatList,
-  Image,
   RefreshControl,
   SafeAreaView,
   TouchableHighlight,
@@ -12,11 +11,10 @@ import {
 import { useRouter } from 'expo-router'
 import { useTheme } from 'styled-components/native'
 
-import illustrationSrc from '@/assets/illustrations/le-moving-s1.png'
 import { MoreInfoContainer } from '@/components/more-info-container/more-info-container'
 import { useListAssetsQuery } from '@/graphql/types/schema'
 import { useMyPagesLinks } from '@/lib/my-pages-links'
-import { AssetCard, EmptyList, Skeleton, TopLine } from '@/ui'
+import { AssetCard, EmptyList, Skeleton, TopLine, LeMovingS1 } from '@/ui'
 import { testIDs } from '@/utils/test-ids'
 import { StackScreen } from '../../../../../components/stack-screen'
 
@@ -157,13 +155,7 @@ export default function AssetsOverviewScreen() {
             description={intl.formatMessage({
               id: 'assetsOverview.emptyListDescription',
             })}
-            image={
-              <Image
-                source={illustrationSrc}
-                style={{ width: 145, height: 192 }}
-                resizeMode="contain"
-              />
-            }
+            image={<LeMovingS1 width={145} height={192} />}
           />
         </View>
       )

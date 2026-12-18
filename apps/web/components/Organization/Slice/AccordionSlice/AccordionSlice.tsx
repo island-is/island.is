@@ -19,6 +19,7 @@ import {
 } from '@island.is/web/graphql/schema'
 import { extractHeadingLevels } from '@island.is/web/utils/navigation'
 import { webRichText } from '@island.is/web/utils/richText'
+import { getTextLanguageAttributes } from '@island.is/web/utils/textLanguage'
 
 interface SliceProps {
   slice: AccordionSliceSchema
@@ -55,27 +56,33 @@ export const AccordionSlice: React.FC<React.PropsWithChildren<SliceProps>> = ({
         {slice.type === 'accordion' &&
           (slice.accordionItems ?? []).map((item) => (
             <Box paddingY={1} key={item.id}>
-              <AccordionCard
-                id={item.id}
-                label={item.title}
-                labelUse={childHeading}
-              >
-                <Box>{webRichText(item.content ?? [])}</Box>
-              </AccordionCard>
+              <div {...getTextLanguageAttributes(item.textLanguage)}>
+                <AccordionCard
+                  id={item.id}
+                  label={item.title}
+                  labelUse={childHeading}
+                >
+                  <Box>{webRichText(item.content ?? [])}</Box>
+                </AccordionCard>
+              </div>
             </Box>
           ))}
         {slice.type === 'accordion_minimal' && (
           <Box paddingTop={showTitle ? 4 : 0}>
             <Accordion singleExpand={false}>
               {(slice.accordionItems ?? []).map((item) => (
-                <AccordionItem
+                <div
                   key={item.id}
-                  id={item.id}
-                  label={item.title}
-                  labelUse={childHeading}
+                  {...getTextLanguageAttributes(item.textLanguage)}
                 >
-                  <Text>{webRichText(item.content as SliceType[])}</Text>
-                </AccordionItem>
+                  <AccordionItem
+                    id={item.id}
+                    label={item.title}
+                    labelUse={childHeading}
+                  >
+                    <Text>{webRichText(item.content as SliceType[])}</Text>
+                  </AccordionItem>
+                </div>
               ))}
             </Accordion>
           </Box>

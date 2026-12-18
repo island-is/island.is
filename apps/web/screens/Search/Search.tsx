@@ -41,10 +41,10 @@ import {
   Article,
   ContentLanguage,
   Course,
+  GenericListItem,
   GetNamespaceQuery,
   GetSearchCountTagsQuery,
   GetSearchResultsDetailedQuery,
-  GetSearchResultsNewsQuery,
   GetSearchResultsTotalQuery,
   Image,
   LifeEventPage,
@@ -56,7 +56,9 @@ import {
   OrganizationSubpage,
   ProjectPage,
   ProjectSubpage,
+  Query,
   QueryGetNamespaceArgs,
+  QueryGetProjectPageArgs,
   QuerySearchResultsArgs,
   SearchableContentTypes,
   SearchableTags,
@@ -77,6 +79,7 @@ import { hasProcessEntries } from '@island.is/web/utils/article'
 import { Screen } from '../../types'
 import {
   GET_NAMESPACE_QUERY,
+  GET_PROJECT_PAGE_TITLE_QUERY,
   GET_SEARCH_COUNT_QUERY,
   GET_SEARCH_RESULTS_QUERY_DETAILED,
   GET_SEARCH_RESULTS_TOTAL,
@@ -105,6 +108,13 @@ const ALL_TYPES: `${SearchableContentTypes}`[] = [
   'webProjectSubpage',
 ]
 
+// Generic list items have no type filter of their own. They are only shown
+// with all results, when the search is filtered by organization or project,
+// then the API finds the lists shown on its pages
+const ALL_RESULTS_ONLY_TYPES: `${SearchableContentTypes}`[] = [
+  'webGenericListItem',
+]
+
 type SearchQueryFilters = {
   category: string
   type: string
@@ -117,6 +127,7 @@ interface CategoryProps {
   countResults: GetSearchCountTagsQuery['searchResults']
   namespace: Record<string, string>
   referencedByTitle?: string
+  projectTitle?: string
 }
 
 type TagsList = {
@@ -139,7 +150,8 @@ export type SearchEntryType = Article &
   Manual &
   ManualChapterItem &
   OrganizationParentSubpage &
-  Course
+  Course &
+  GenericListItem
 
 const connectedTypes: Partial<
   Record<
@@ -173,6 +185,7 @@ const Search: Screen<CategoryProps> = ({
   countResults,
   namespace,
   referencedByTitle,
+  projectTitle,
 }) => {
   const { query } = useRouter()
   const [state, dispatch] = useReducer(reducer, {
@@ -273,6 +286,9 @@ const Search: Screen<CategoryProps> = ({
         break
       case 'Course':
         if (item.organizationTitle) labels.push(item.organizationTitle)
+        break
+      case 'GenericListItem':
+        if (item.pageTitle) labels.push(item.pageTitle)
         break
       default:
         break
@@ -389,6 +405,10 @@ const Search: Screen<CategoryProps> = ({
       return ''
     }
 
+    if (item.__typename === 'GenericListItem') {
+      return item.assetUrl || item.externalUrl || item.href || ''
+    }
+
     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
     // @ts-ignore make web strict
     return linkResolver(item.__typename, item.url ?? item.slug?.split('/')).href
@@ -425,7 +445,11 @@ const Search: Screen<CategoryProps> = ({
     title: item.title,
     parentTitle: item.parent?.title ?? item.manual?.title,
     description:
-      item.intro ?? item.description ?? item.parent?.intro ?? item.subtitle,
+      item.intro ??
+      item.description ??
+      item.parent?.intro ??
+      item.subtitle ??
+      item.cardIntroText,
     link: getItemLink(item),
     categorySlug: item.category?.slug ?? item.parent?.category?.slug,
     category: item.category ?? item.parent?.category,
@@ -591,6 +615,23 @@ const Search: Screen<CategoryProps> = ({
       })
     }
 
+    // The search is kept within a project when it's made on a project page
+    for (const project of stringToArray(state.query.project)) {
+      filterTags.push({
+        label: projectTitle || project,
+        onClick: () => {
+          dispatch({
+            type: ActionType.SET_PARAMS,
+            payload: {
+              query: {
+                project: [],
+              },
+            },
+          })
+        },
+      })
+    }
+
     for (const category of categories) {
       for (const selectedCategory of category.selected) {
         const label = category.filters.find(
@@ -615,7 +656,13 @@ const Search: Screen<CategoryProps> = ({
     }
 
     return filterTags
-  }, [categories, referencedBy, referencedByTitle])
+  }, [
+    categories,
+    referencedBy,
+    referencedByTitle,
+    projectTitle,
+    state.query.project,
+  ])
 
   return (
     <>
@@ -959,11 +1006,19 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
     ),
   ]
 
-  const types: SearchableContentTypes[] = stringToArray(type).map(
-    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-    // @ts-ignore make web strict
-    (x: SearchableContentTypes) => x,
+  const hasPageFilter = tags.some(
+    (tag) =>
+      tag.type === ('organization' as SearchableTags) ||
+      tag.type === ('project' as SearchableTags),
   )
+
+  const types: SearchableContentTypes[] = stringToArray(type)
+    .map(
+      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+      // @ts-ignore make web strict
+      (x: SearchableContentTypes) => x,
+    )
+    .filter((x) => !(ALL_RESULTS_ONLY_TYPES as string[]).includes(x))
 
   const ensureContentTypeExists = (
     types: string[],
@@ -979,6 +1034,7 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
     },
     namespace,
     referencedByTitleResponse,
+    projectTitleResponse,
   ] = await Promise.all([
     apolloClient.query<GetSearchResultsDetailedQuery, QuerySearchResultsArgs>({
       fetchPolicy: 'no-cache', // overriding because at least local caching is broken
@@ -990,7 +1046,10 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
           types: types.length
             ? types
             : ensureContentTypeExists(ALL_TYPES)
-            ? ALL_TYPES
+            ? ([
+                ...ALL_TYPES,
+                ...(hasPageFilter ? ALL_RESULTS_ONLY_TYPES : []),
+              ] as SearchableContentTypes[])
             : [],
           ...(tags.length && { tags }),
           ...countTag,
@@ -1001,7 +1060,7 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
         },
       },
     }),
-    apolloClient.query<GetSearchResultsNewsQuery, QuerySearchResultsArgs>({
+    apolloClient.query<GetSearchCountTagsQuery, QuerySearchResultsArgs>({
       fetchPolicy: 'no-cache', // overriding because at least local caching is broken
       query: GET_SEARCH_COUNT_QUERY,
       variables: {
@@ -1050,6 +1109,20 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
           },
         })
       : null,
+    project
+      ? apolloClient
+          .query<Query, QueryGetProjectPageArgs>({
+            query: GET_PROJECT_PAGE_TITLE_QUERY,
+            variables: {
+              input: {
+                slug: project,
+                lang: locale as ContentLanguage,
+              },
+            },
+          })
+          // The filter tag shows the slug if the title can't be fetched
+          .catch(() => null)
+      : null,
   ])
 
   if (searchResults.items.length === 0 && page > 1) {
@@ -1065,6 +1138,7 @@ Search.getProps = async ({ apolloClient, locale, query }) => {
     page,
     referencedByTitle:
       referencedByTitleResponse?.data?.getSingleEntryTitleById?.title,
+    projectTitle: projectTitleResponse?.data?.getProjectPage?.title,
   }
 }
 

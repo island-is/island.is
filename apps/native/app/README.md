@@ -2,18 +2,18 @@
 
 The official mobile app for [island.is](https://island.is) — Iceland's digital government services platform. Built with **Expo SDK 55** and **React Native 0.83**, this app gives citizens access to their documents, licenses, health records, finances, and more.
 
-| | |
-|-|-|
-| **Platform** | iOS 15.1+ / Android SDK 23+ |
-| **Framework** | Expo SDK 55 (managed workflow with prebuild) |
-| **Navigation** | expo-router ~55 (file-based routing) |
-| **State** | Zustand 5 |
-| **Data** | Apollo Client 3 with MMKV-encrypted persistent cache |
-| **Auth** | OAuth 2.0 via react-native-app-auth |
-| **Styling** | styled-components 6 |
-| **i18n** | react-intl 8 (Icelandic / English) |
-| **Feature Flags** | ConfigCat |
-| **Monitoring** | Datadog + Firebase Analytics/Perf |
+|                   |                                                      |
+| ----------------- | ---------------------------------------------------- |
+| **Platform**      | iOS 15.1+ / Android SDK 23+                          |
+| **Framework**     | Expo SDK 55 (managed workflow with prebuild)         |
+| **Navigation**    | expo-router ~55 (file-based routing)                 |
+| **State**         | Zustand 5                                            |
+| **Data**          | Apollo Client 3 with MMKV-encrypted persistent cache |
+| **Auth**          | OAuth 2.0 via react-native-app-auth                  |
+| **Styling**       | styled-components 6                                  |
+| **i18n**          | react-intl 8 (Icelandic / English)                   |
+| **Feature Flags** | ConfigCat                                            |
+| **Monitoring**    | Datadog + Firebase Analytics/Perf                    |
 
 ## Prerequisites
 
@@ -87,7 +87,7 @@ apps/native/app/
 │   ├── constants/              # Environment configs, navigation constants
 │   ├── messages/               # i18n translations (Icelandic + English)
 │   ├── types/                  # TypeScript type declarations
-│   └── assets/                 # Icons, illustrations, fonts, logos, firebase configs
+│   └── assets/                 # Icons, fonts, logos, firebase configs
 ├── plugins/                    # Custom Expo config plugins
 │   ├── with-island-app.js      # Android signing, adaptive icons, app name
 │   └── license-widget/         # iOS WidgetKit + Android AppWidget plugin
@@ -162,18 +162,18 @@ src/app/
 
 State is managed through Zustand stores in `src/stores/`:
 
-| Store | Purpose | Persisted |
-|-------|---------|-----------|
-| `auth-store` | OAuth tokens, user info, session state | Keychain |
-| `preferences-store` | Locale, theme, onboarding flags, widget config | AsyncStorage |
-| `environment-store` | Active environment (prod/staging/dev/local/mock) | AsyncStorage |
-| `notifications-store` | FCM token, unseen badge count | No |
-| `offline-store` | Network connectivity state | No |
-| `ui-store` | Selected tab, modals, search queries | No |
-| `organizations-store` | Cached org data and logos | No |
-| `inbox-filter-store` | Inbox filtering preferences | No |
-| `prompt-store` | Alert/confirm dialog state | No |
-| `scan-result-store` | QR/barcode scan results | No |
+| Store                 | Purpose                                          | Persisted    |
+| --------------------- | ------------------------------------------------ | ------------ |
+| `auth-store`          | OAuth tokens, user info, session state           | Keychain     |
+| `preferences-store`   | Locale, theme, onboarding flags, widget config   | AsyncStorage |
+| `environment-store`   | Active environment (prod/staging/dev/local/mock) | AsyncStorage |
+| `notifications-store` | FCM token, unseen badge count                    | No           |
+| `offline-store`       | Network connectivity state                       | No           |
+| `ui-store`            | Selected tab, modals, search queries             | No           |
+| `organizations-store` | Cached org data and logos                        | No           |
+| `inbox-filter-store`  | Inbox filtering preferences                      | No           |
+| `prompt-store`        | Alert/confirm dialog state                       | No           |
+| `scan-result-store`   | QR/barcode scan results                          | No           |
 
 MMKV encrypted storage is initialized in `src/stores/mmkv.ts` and used for the Apollo cache.
 
@@ -241,13 +241,13 @@ Onboarding state is tracked in `preferences-store` and the tab layout redirects 
 
 The app supports 5 environments, configured in `src/constants/environments.ts`:
 
-| Environment | API | Auth Server | Use Case |
-|-------------|-----|-------------|----------|
-| **prod** | `island.is/api` | `innskra.island.is` | Production |
-| **staging** | `beta.staging01.devland.is/api` | `identity-server.staging01.devland.is` | Staging |
-| **dev** | `beta.dev01.devland.is/api` | `identity-server.dev01.devland.is` | Development |
-| **local** | `localhost:4444/api` | Uses dev IDS | Local API server |
-| **mock** | `localhost:4444/api` | Uses dev IDS | Mock data |
+| Environment | API                             | Auth Server                            | Use Case         |
+| ----------- | ------------------------------- | -------------------------------------- | ---------------- |
+| **prod**    | `island.is/api`                 | `innskra.island.is`                    | Production       |
+| **staging** | `beta.staging01.devland.is/api` | `identity-server.staging01.devland.is` | Staging          |
+| **dev**     | `beta.dev01.devland.is/api`     | `identity-server.dev01.devland.is`     | Development      |
+| **local**   | `localhost:4444/api`            | Uses dev IDS                           | Local API server |
+| **mock**    | `localhost:4444/api`            | Uses dev IDS                           | Mock data        |
 
 The development build (`APP_VARIANT=development`) allows switching environments at runtime. Production builds are locked to the `prod` environment.
 
@@ -255,36 +255,153 @@ The development build (`APP_VARIANT=development`) allows switching environments 
 
 The `APP_VARIANT` environment variable controls the build variant:
 
-| | `development` | `production` |
-|-|---------------|--------------|
-| **App name** | Ísland.dev | Ísland.is |
-| **Bundle ID** | `is.island.app.dev` | `is.island.app` |
-| **Icon** | Dev icon | Production icon |
-| **Environment** | Switchable | Locked to prod |
+|                 | `development`       | `production`    |
+| --------------- | ------------------- | --------------- |
+| **App name**    | Ísland.dev          | Ísland.is       |
+| **Bundle ID**   | `is.island.app.dev` | `is.island.app` |
+| **Icon**        | Dev icon            | Production icon |
+| **Environment** | Switchable          | Locked to prod  |
 
 ## Styling and Theming
 
-The app uses **styled-components** with a custom theme defined in `src/ui/utils/theme.ts`:
+The app uses **styled-components** with a theme assembled in
+`src/utils/get-theme-with-preferences.ts` from `src/ui/utils/theme.ts`:
 
 - **Spacing:** 8px unit system (0–30 steps)
 - **Typography:** IBM Plex Sans (7 weights)
-- **Colors:** Design system colors (blue, red, purple, etc.) with shade variants
-- **Dark mode:** Supported via `DynamicColorIOS` and theme provider
+- **Colors:** semantic tokens with a light and a dark value for each
 - **Theme preference:** Light / Dark / Automatic (follows system)
 
 The `src/ui/lib/` directory contains **40+ reusable UI primitives**: buttons, cards, inputs, badges, typography, loaders, skeleton screens, and more.
 
-**Usage:**
+### Colour tokens
+
+Never reach for a raw colour. `src/ui/utils/colors.ts` holds the raw palette
+(`blue400`, `darkSurface`, …) and exists only to feed the token layer.
+`src/ui/utils/tokens.ts` is what components use: a semantic set mirroring the
+„01 Colors Tokens“ collection in Figma, exported as `tokenModes.light` and
+`tokenModes.dark` with identical shapes.
+
+A Figma path `a/b/c-d` is `tokens.a.b.cD` here, so `interactive/background/primary-active`
+is `tokens.interactive.background.primaryActive`. Values the Brand Guide lacks
+live under `tokens.app`. Each dark value carries a comment saying where it came
+from: `figma` is read from the export, `inferred` is reasoned from the light
+value's role, `no figma equivalent` is a code-only decision.
+
+Because the shapes match, adding a token means adding it to **both** modes. The
+`Tokens` type is derived from the light set, so TypeScript fails the build if
+the dark set is missing a key.
+
+### Writing a theme-aware component
+
+Pick by context, and never read `theme.isDark` to branch on a colour.
+
+**In styled-components, use `token()`:**
 
 ```tsx
 import styled from 'styled-components/native'
-import { theme } from '@/ui'
+import { token } from '@/ui'
 
-const Container = styled.View`
-  padding: ${theme.spacing[2]}px;
-  background-color: ${theme.shade.background};
+const Card = styled.View`
+  background-color: ${token((t) => t.background.invert)};
+  border-color: ${token((t) => t.border.primary)};
+  padding: ${({ theme }) => theme.spacing[2]}px;
 `
 ```
+
+**In style props or plain values, use `useTokenColor()`:**
+
+```tsx
+import { useTokenColor } from '@/ui'
+
+function Row() {
+  const tokenColor = useTokenColor()
+  return (
+    <View
+      style={{ backgroundColor: tokenColor((t) => t.app.background.neutral) }}
+    />
+  )
+}
+```
+
+Both return a `DynamicColorIOS` value on iOS when the appearance preference is
+`automatic`, so the OS cross-fades the colour itself when the device flips. When
+the user has picked light or dark by hand, they resolve to a plain string,
+because `DynamicColorIOS` follows the device and would ignore that choice. On
+Android they always resolve to a string.
+
+`theme.tokens` (a flat read of the active mode) is available for cases neither
+helper fits, such as passing a colour into a third-party component. It is a
+static read: it will not cross-fade, and a value captured in JSX outside a
+render will go stale when the mode changes.
+
+### Theme preference
+
+`appearanceMode` (`automatic` | `light` | `dark`) lives in `preferences-store`
+and is surfaced in Settings under „Útlit og aðgengi“. `ThemeProvider`
+(`src/components/providers/theme-provider.tsx`) resolves it against
+`useColorScheme()`, feeds both the styled-components theme and the React
+Navigation theme, calls `Appearance.setColorScheme()` so native views follow a
+manual choice, and flips the status bar style.
+
+`useColorScheme()` reports `null` while the app is backgrounded on iOS, so the
+provider keeps the last real scheme in a ref. Without that the app flashes the
+wrong theme on resume.
+
+### Checking your work
+
+1. Run in light and dark, and flip while the app is open: iOS Simulator is
+   `Cmd+Shift+A`, Android is **Settings → Display → Dark theme**.
+2. Flip with the appearance set to Automatic **and** with it pinned to Dark.
+   These take different code paths in `dynamicColor()`, and a bug in the manual
+   path will not show up in the automatic one.
+3. Background and resume the app in dark mode, to catch the `null` scheme case.
+4. Watch for anything that stays light: a flat PNG icon with a colour baked in,
+   a hex literal, or a colour read from `theme.tokens` in module scope.
+
+## Illustrations
+
+The 12 illustrations in `src/ui/lib/illustration/` are **React components that
+draw SVG**, not image assets, and they are exported from `@/ui`:
+
+```tsx
+import { LeJobsS3 } from '@/ui'
+
+const Illustration = styled.View`
+  width: 153px;
+  height: 183px;
+`
+
+;<Illustration>
+  <LeJobsS3 />
+</Illustration>
+```
+
+Each component renders at `width="100%" height="100%"` inside its `viewBox`, so
+**the parent sets the size**. There is no intrinsic size and no `resizeMode`.
+The `viewBox` is cropped to the artwork, and aspect ratios letterbox rather than
+distort, so a parent that is the wrong shape leaves space instead of stretching.
+They accept any `SvgProps` if you need to pass `style` or an accessibility prop.
+
+**How they follow the theme.** The line work and accents read from the token
+layer through `useTheme()`, so they repaint with everything else:
+
+| Part of the artwork    | Token                       |
+| ---------------------- | --------------------------- |
+| Line work              | `foreground.brandSecondary` |
+| Accent dots and shapes | `foreground.brand`          |
+| Dot grid pattern       | `border.primary`            |
+| Knockout fills         | `background.invert`         |
+
+The brand gradients stay literal hex, by design. They are the island.is brand
+ramp and are meant to read the same in both modes.
+
+**Adding one.** Export the frame from Figma as SVG, convert it to a
+`react-native-svg` component, then replace the fill on the line work and accents
+with the tokens above. Keep the `viewBox` from the export, set
+`width="100%" height="100%"`, leave gradient stops as hex, and add the file to
+`src/ui/index.ts`. Duplicate `id` values across illustrations are safe:
+`react-native-svg` scopes `<Defs>` per `<Svg>`.
 
 ## Internationalization (i18n)
 
@@ -356,10 +473,10 @@ Widget data is synced from the React Native layer to native storage (UserDefault
 
 Native configuration that can't be expressed in `app.json` is handled via custom Expo config plugins:
 
-| Plugin | Purpose |
-|--------|---------|
+| Plugin                       | Purpose                                                                     |
+| ---------------------------- | --------------------------------------------------------------------------- |
 | `plugins/with-island-app.js` | Android app name, adaptive icon insets, release signing config (CI + local) |
-| `plugins/license-widget/` | iOS WidgetKit extension and Android AppWidget setup |
+| `plugins/license-widget/`    | iOS WidgetKit extension and Android AppWidget setup                         |
 
 Third-party plugins are configured in `app.json` under the `plugins` array (splash screen, Firebase, vision camera, etc.).
 
@@ -373,6 +490,7 @@ yarn nx codegen/frontend-client expo-app
 ```
 
 **Config:** `codegen.yml`
+
 - **Schema source:** `apps/api/src/api.graphql` + `src/graphql/types/client.gql`
 - **Documents:** all `*.graphql` files in `src/`
 - **Output:** `src/graphql/types/schema.tsx`
@@ -394,6 +512,7 @@ maestro test .maestro/home-flow.yaml
 ```
 
 Available test flows in `.maestro/`:
+
 - `login-screen` — authentication flow
 - `home-flow` — home screen interactions
 - `inbox-flow` — document inbox
@@ -448,23 +567,23 @@ Shared utilities (sign-in, tab selection, back navigation) are in `.maestro/util
 
 ## Key Dependencies
 
-| Package | Purpose |
-|---------|---------|
-| `expo` | App framework and build system |
-| `expo-router` | File-based navigation |
-| `@apollo/client` | GraphQL client |
-| `zustand` | State management |
-| `styled-components` | CSS-in-JS styling |
-| `react-intl` | Internationalization |
-| `react-native-app-auth` | OAuth authentication |
-| `react-native-keychain` | Secure token storage |
-| `react-native-mmkv-storage` | Encrypted key-value storage |
-| `react-native-vision-camera` | Barcode/QR scanning |
-| `configcat-js` | Feature flags |
-| `@react-native-firebase/*` | Analytics, push notifications, performance |
-| `@datadog/mobile-react-native` | Error tracking and RUM |
-| `react-native-reanimated` | Animations |
-| `react-native-passkey` | Passkey authentication |
+| Package                        | Purpose                                    |
+| ------------------------------ | ------------------------------------------ |
+| `expo`                         | App framework and build system             |
+| `expo-router`                  | File-based navigation                      |
+| `@apollo/client`               | GraphQL client                             |
+| `zustand`                      | State management                           |
+| `styled-components`            | CSS-in-JS styling                          |
+| `react-intl`                   | Internationalization                       |
+| `react-native-app-auth`        | OAuth authentication                       |
+| `react-native-keychain`        | Secure token storage                       |
+| `react-native-mmkv-storage`    | Encrypted key-value storage                |
+| `react-native-vision-camera`   | Barcode/QR scanning                        |
+| `configcat-js`                 | Feature flags                              |
+| `@react-native-firebase/*`     | Analytics, push notifications, performance |
+| `@datadog/mobile-react-native` | Error tracking and RUM                     |
+| `react-native-reanimated`      | Animations                                 |
+| `react-native-passkey`         | Passkey authentication                     |
 
 ## Useful Links
 

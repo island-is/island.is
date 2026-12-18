@@ -1,15 +1,14 @@
 import React from 'react'
 import { useIntl } from 'react-intl'
-import { ImageSourcePropType, TouchableOpacity } from 'react-native'
+import { TouchableOpacity, useWindowDimensions } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import styled, { useTheme } from 'styled-components/native'
 
-import fallbackIllustration from '@/assets/illustrations/digital-services-m2.png'
 import { DebugInfo } from '@/components/testing/debug-info'
 import { isTestingApp } from '@/config'
 import { useBrowser } from '@/hooks/use-browser'
 import { usePreferencesStore } from '@/stores/preferences-store'
-import { Button, LinkText, token, Typography } from '@/ui'
+import { Button, DigitalServicesM2, LinkText, token, Typography } from '@/ui'
 import { testIDs } from '@/utils/test-ids'
 import { HeaderTextButton, LoginHeader } from './login-header'
 
@@ -53,11 +52,12 @@ const IllustrationWrapper = styled.View`
 
 // The design's size at most, smaller when the screen is short. Above the
 // debug panel there's only room for a small one.
-const Illustration = styled.Image<{ isSmall: boolean }>`
+const IllustrationBox = styled.View<{ isSmall: boolean; isShort: boolean }>`
   width: 100%;
   height: 100%;
   max-width: ${({ isSmall }) => (isSmall ? 132 : 318)}px;
-  max-height: ${({ isSmall }) => (isSmall ? 150 : 362)}px;
+  max-height: ${({ isSmall, isShort }) =>
+    isSmall ? 150 : isShort ? 266 : 362}px;
 `
 
 const Footer = styled.View`
@@ -72,8 +72,6 @@ const Links = styled.View`
 `
 
 interface LoginWelcomeProps {
-  /** The front-page image from the CMS. Falls back to a bundled one. */
-  illustration?: ImageSourcePropType
   /**
    * The environment and Cognito settings, below a smaller illustration. On
    * in the testing app.
@@ -87,13 +85,13 @@ interface LoginWelcomeProps {
  * The first screen for someone who isn't logged in.
  */
 export function LoginWelcome({
-  illustration = fallbackIllustration,
   showDebugInfo = isTestingApp,
   onLoginPress,
   onLanguagePress,
 }: LoginWelcomeProps) {
   const intl = useIntl()
   const theme = useTheme()
+  const { height } = useWindowDimensions()
   const { openBrowser } = useBrowser()
   // Same split as the messages: anything but Icelandic gets English.
   const locale = usePreferencesStore(({ locale }) => locale)
@@ -127,11 +125,9 @@ export function LoginWelcome({
             {intl.formatMessage({ id: 'login.welcome.title' })}
           </Title>
           <IllustrationWrapper>
-            <Illustration
-              source={illustration}
-              resizeMode="contain"
-              isSmall={showDebugInfo}
-            />
+            <IllustrationBox isSmall={showDebugInfo} isShort={height < 800}>
+              <DigitalServicesM2 width="100%" height="100%" />
+            </IllustrationBox>
           </IllustrationWrapper>
           <Footer>
             <Button

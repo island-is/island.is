@@ -1,17 +1,16 @@
 import React, { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import {
-  DimensionValue,
-  Image,
-  ScrollView,
-  View,
-  ViewStyle,
-} from 'react-native'
+import { DimensionValue, ScrollView, View, ViewStyle } from 'react-native'
 import { initialWindowMetrics } from 'react-native-safe-area-context'
 import { useTheme } from 'styled-components/native'
 
-import illustrationSrc from '@/assets/illustrations/health-messages-intro.png'
-import { Button, Checkbox, Skeleton, Typography } from '@/ui'
+import {
+  Button,
+  Checkbox,
+  HealthMessagesIntro,
+  Skeleton,
+  Typography,
+} from '@/ui'
 
 // Less room than this and the illustration is dropped rather than squeezed.
 const MIN_ILLUSTRATION_HEIGHT = 96
@@ -176,15 +175,16 @@ export const HealthMessageIntro = ({
                 }}
               />
             ) : (
-              <Image
-                source={illustrationSrc}
+              <View
                 style={{
                   flex: 1,
+                  width: '100%',
                   maxWidth: ILLUSTRATION_WIDTH,
                   maxHeight: ILLUSTRATION_HEIGHT,
                 }}
-                resizeMode="contain"
-              />
+              >
+                <HealthMessagesIntro />
+              </View>
             )}
           </View>
         ) : (
