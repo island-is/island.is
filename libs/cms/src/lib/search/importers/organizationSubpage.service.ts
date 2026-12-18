@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import isCircular from 'is-circular'
 import { MappedData } from '@island.is/content-search-indexer/types'
+import { getOrganizationPageUrlPrefix } from '@island.is/shared/utils'
 import { logger } from '@island.is/logging'
 import { mapOrganizationSubpage } from '../../models/organizationSubpage.model'
 import { CmsSyncProvider, processSyncDataInput } from '../cmsSync.service'
@@ -9,6 +10,8 @@ import {
   extractStringsFromObject,
   pruneNonSearchableSliceUnionFields,
   extractChildEntryIds,
+  extractClickableGenericListIds,
+  createShowsGenericListTag,
 } from './utils'
 
 @Injectable()
@@ -104,6 +107,15 @@ export class OrganizationSubpageSyncService
                 key: id,
                 type: 'hasChildEntryWithId',
               })),
+              // Lets the site search find the items of lists shown on this page
+              ...extractClickableGenericListIds(entry.fields).map((id) =>
+                createShowsGenericListTag(id, {
+                  href: `/${getOrganizationPageUrlPrefix(
+                    entry.sys.locale,
+                  )}/${mapped.url.join('/')}`,
+                  title: mapped.title,
+                }),
+              ),
             ],
             dateCreated: entry.sys.createdAt,
             dateUpdated: new Date().getTime().toString(),
