@@ -73,6 +73,10 @@ export default ({ config }) => {
           backgroundColor: '#ffffff',
           image: `${getIconFolder()}/splashscreen.png`,
           imageWidth: 200,
+          dark: {
+            backgroundColor: '#151f31',
+            image: `${getIconFolder()}/splashscreen.png`,
+          },
         },
       ],
       './plugins/with-island-app',

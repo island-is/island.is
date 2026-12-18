@@ -341,6 +341,19 @@ it('restores the saved requirement and reports a failed save', async () => {
   expect(controlDispatch).not.toHaveBeenCalled()
 })
 
+it.each([FieldTypesEnum.CHECKBOX, FieldTypesEnum.RADIO_BUTTONS])(
+  'shows both sublabels before the tooltips for %s',
+  (fieldType) => {
+    renderOption(false, false, fieldType)
+    expect(screen.getAllByLabelText(/^(subLabel|tooltip)/)).toEqual([
+      screen.getByLabelText('subLabel'),
+      screen.getByLabelText('subLabelEnglish'),
+      screen.getByLabelText('tooltip'),
+      screen.getByLabelText('tooltipEnglish'),
+    ])
+  },
+)
+
 it.each(['label', 'tooltip', 'subLabel'] as const)(
   'applies and saves the %s translation to the original option after blur',
   async (property) => {

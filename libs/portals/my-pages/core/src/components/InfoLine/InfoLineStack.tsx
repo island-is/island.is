@@ -1,20 +1,29 @@
 import React from 'react'
+import { MessageDescriptor } from 'react-intl'
+
 import {
-  Text,
-  ResponsiveSpace,
-  Stack,
   Box,
   Divider,
+  ResponsiveSpace,
+  Stack,
+  Text,
+  TextProps,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
-import { MessageDescriptor } from 'react-intl'
 
 interface Props {
   space?: ResponsiveSpace
   marginBottom?: ResponsiveSpace
   children?: Array<React.ReactNode>
   label?: MessageDescriptor | string
-  labelPadding?: ResponsiveSpace
+  labelProps?: Omit<TextProps, 'children'>
+}
+
+const defaultLabelProps: Omit<TextProps, 'children'> = {
+  variant: 'eyebrow',
+  color: 'purple400',
+  as: 'h2',
+  paddingBottom: 2,
 }
 
 export const InfoLineStack = ({
@@ -22,7 +31,7 @@ export const InfoLineStack = ({
   marginBottom = 6,
   children,
   label,
-  labelPadding = 2,
+  labelProps,
 }: Props) => {
   const { formatMessage } = useLocale()
 
@@ -33,7 +42,7 @@ export const InfoLineStack = ({
   return (
     <Box marginBottom={marginBottom}>
       {label && (
-        <Text variant="eyebrow" color="purple400" paddingBottom={labelPadding}>
+        <Text {...defaultLabelProps} {...labelProps}>
           {formatMessage(label)}
         </Text>
       )}

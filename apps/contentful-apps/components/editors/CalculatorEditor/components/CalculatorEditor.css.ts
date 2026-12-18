@@ -41,3 +41,5 @@ export const emptyDropZoneContent = style({
 })
 
 export const hidden = style({ display: 'none' })
+
+export const toolbarEnd = style({ marginLeft: 'auto' })

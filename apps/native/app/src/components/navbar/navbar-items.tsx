@@ -2,7 +2,7 @@ import { OfflineIcon } from '../offline/offline-icon'
 import { router } from 'expo-router'
 import { NativeStackHeaderItem } from '@react-navigation/native-stack'
 import { NetworkStatus } from '@apollo/client'
-import { theme } from '../../ui'
+import { headerTintColor } from '../../utils/header-tint'
 
 export const navbarOfflineItem = (
   networkStatus?: NetworkStatus | NetworkStatus[],
@@ -21,8 +21,8 @@ export const navbarCloseItem = (
     type: 'button',
     label: 'Close',
     icon: { type: 'sfSymbol', name: 'xmark' },
-    tintColor: theme.tokens.interactive.foreground.primary,
-    onPress,
+    tintColor: headerTintColor(),
+    onPress: () => router.back(),
   }
 }
 

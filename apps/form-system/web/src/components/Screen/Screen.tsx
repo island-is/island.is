@@ -358,7 +358,12 @@ export const Screen = () => {
         {currentSectionType === SectionTypes.SUMMARY &&
           !!state.application.hasSummaryScreen &&
           !state.submitted &&
-          !currentSection?.data?.isHidden && <Summary state={state} />}
+          !currentSection?.data?.isHidden && (
+            <Summary
+              state={state}
+              externalDataAgreement={externalDataAgreement}
+            />
+          )}
 
         {(currentSectionType === SectionTypes.COMPLETED || state.submitted) && (
           <Completed />

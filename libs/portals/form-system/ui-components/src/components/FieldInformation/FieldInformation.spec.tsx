@@ -22,6 +22,9 @@ jest.mock('@island.is/localization', () => ({
 }))
 
 jest.mock('@island.is/island-ui/core', () => ({
+  LinkV2: ({ children, href }: { children: ReactNode; href: string }) => (
+    <a href={href}>{children}</a>
+  ),
   Box: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   GridColumn: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   GridRow: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -167,6 +170,8 @@ it.each(['is', 'en'])(
           fieldType: 'CHECKBOX',
           name: { is: 'Tilkynningar', en: 'Notifications' },
           isRequired: true,
+          isPartOfMultiset: false,
+          screenId: 'screen',
         }}
         informationOnly
         showName
@@ -266,6 +271,51 @@ it.each(['\n', '\n\n', '\r\n'])(
     )
   },
 )
+
+it.each(['TEXTBOX', 'MESSAGE'])(
+  'renders inline links alongside formatted %s information',
+  (type) => {
+    renderField(type, {
+      informationText: {
+        is: 'Sjá <strong>[Lesa meira á Ísland.is](https://island.is)</strong>\nog [meira](https://example.is/?a=1&b=2).',
+      },
+    })
+    const [first, second] = screen.getAllByRole('link')
+    expect(first.getAttribute('href')).toBe('https://island.is')
+    expect(first.closest('strong')?.textContent).toBe('Lesa meira á Ísland.is')
+    expect(second.getAttribute('href')).toBe('https://example.is/?a=1&b=2')
+    expect(second.closest('p')?.textContent).toBe(
+      'Sjá Lesa meira á Ísland.is\nog meira.',
+    )
+  },
+)
+
+it.each(['http', 'HTTP', 'HTTPS'])(
+  'links labels containing formatting and upgrades %s links',
+  (scheme) => {
+    renderField('TEXTBOX', {
+      informationText: {
+        is: `Sjá [Lesa <strong>meira</strong> á <em>Ísland.is</em>](${scheme}://island.is) og <strong>[brotið</strong>](https://example.is)`,
+      },
+    })
+    const [link] = screen.getAllByRole('link')
+    expect(screen.getAllByRole('link')).toHaveLength(1)
+    expect(link.getAttribute('href')).toBe('https://island.is')
+    expect(link.textContent).toBe('Lesa meira á Ísland.is')
+    expect(link.querySelector('strong')?.textContent).toBe('meira')
+    expect(link.querySelector('em')?.textContent).toBe('Ísland.is')
+    expect(link.closest('p')?.textContent).toBe(
+      'Sjá Lesa meira á Ísland.is og [brotið](https://example.is)',
+    )
+  },
+)
+
+it('leaves unsupported link schemes and incomplete links as plain text', () => {
+  const text = '[Other](javascript:void(0)) [Incomplete](https://island.is'
+  renderField('TEXTBOX', { informationText: { is: text } })
+  expect(screen.queryByRole('link')).toBeNull()
+  expect(screen.getByText(text)).toBeTruthy()
+})
 
 it('removes unsupported HTML and attributes from information text', () => {
   const { container } = renderField('TEXTBOX', {
