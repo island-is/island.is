@@ -45,6 +45,7 @@ export enum Features {
   isConfirmJobOrIncomeEnabled = 'isConfirmJobOrIncomeEnabled',
   isSpeechTherapyWaitingListRegistrationEnabled = 'isSpeechTherapyWaitingListRegistrationEnabled',
   parentalLeaveV2 = 'isParentalLeaveV2Enabled',
+  drivingLicenseRenewal65 = 'applicationTemplateDrivingLicense65Renewal',
   overnightStaysRegistration = 'isOvernightStaysRegistrationEnabled',
   documentProviderOnboarding = 'isDocumentProviderOnboardingEnabled',
   machineLicenseRenewal = 'isMachineLicenseRenewalEnabled',
