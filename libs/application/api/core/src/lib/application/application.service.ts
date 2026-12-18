@@ -136,22 +136,20 @@ export class ApplicationService {
         )
       }
 
-      const [
-        numberOfAffectedRows,
-        [updatedApplication],
-      ] = await this.applicationModel.update(
-        {
-          attachments: {
-            ...existingApplication.attachments,
-            [key]: url,
+      const [numberOfAffectedRows, [updatedApplication]] =
+        await this.applicationModel.update(
+          {
+            attachments: {
+              ...existingApplication.attachments,
+              [key]: url,
+            },
           },
-        },
-        {
-          where: { id },
-          returning: true,
-          transaction,
-        },
-      )
+          {
+            where: { id },
+            returning: true,
+            transaction,
+          },
+        )
 
       return { numberOfAffectedRows, updatedApplication }
     })
@@ -517,54 +515,46 @@ export class ApplicationService {
       >
     >,
   ) {
-    const [
-      numberOfAffectedRows,
-      [updatedApplication],
-    ] = await this.applicationModel.update(application, {
-      where: { id },
-      returning: true,
-    })
+    const [numberOfAffectedRows, [updatedApplication]] =
+      await this.applicationModel.update(application, {
+        where: { id },
+        returning: true,
+      })
     return { numberOfAffectedRows, updatedApplication }
   }
 
   async removeNonce(application: Application, assignNonce: string) {
-    const [
-      numberOfAffectedRows,
-      [updatedApplication],
-    ] = await this.applicationModel.update(
-      {
-        assignNonces: application.assignNonces.filter(
-          (nonce) => nonce !== assignNonce,
-        ),
-      },
-      { where: { id: application.id }, returning: true },
-    )
+    const [numberOfAffectedRows, [updatedApplication]] =
+      await this.applicationModel.update(
+        {
+          assignNonces: application.assignNonces.filter(
+            (nonce) => nonce !== assignNonce,
+          ),
+        },
+        { where: { id: application.id }, returning: true },
+      )
     return { numberOfAffectedRows, updatedApplication }
   }
 
   async clearNonces(id: string) {
-    const [
-      numberOfAffectedRows,
-      [updatedApplication],
-    ] = await this.applicationModel.update(
-      {
-        assignNonces: [],
-      },
-      { where: { id: id }, returning: true },
-    )
+    const [numberOfAffectedRows, [updatedApplication]] =
+      await this.applicationModel.update(
+        {
+          assignNonces: [],
+        },
+        { where: { id: id }, returning: true },
+      )
     return { numberOfAffectedRows, updatedApplication }
   }
 
   async addNonce(application: Application, assignNonce: string) {
-    const [
-      numberOfAffectedRows,
-      [updatedApplication],
-    ] = await this.applicationModel.update(
-      {
-        assignNonces: [...(application?.assignNonces ?? []), assignNonce],
-      },
-      { where: { id: application.id }, returning: true },
-    )
+    const [numberOfAffectedRows, [updatedApplication]] =
+      await this.applicationModel.update(
+        {
+          assignNonces: [...(application?.assignNonces ?? []), assignNonce],
+        },
+        { where: { id: application.id }, returning: true },
+      )
     return { numberOfAffectedRows, updatedApplication }
   }
 
@@ -637,9 +627,7 @@ export class ApplicationService {
 
   async reconcileDeadlineNotifications(
     snapshot: { id: string },
-    resolve: (
-      application: ApplicationWithAttachments,
-    ) => Promise<
+    resolve: (application: ApplicationWithAttachments) => Promise<
       {
         deadline_key: string
         template: string
@@ -759,16 +747,14 @@ export class ApplicationService {
     status: ApplicationStatus,
     lifecycle: ApplicationLifecycle,
   ) {
-    const [
-      numberOfAffectedRows,
-      [updatedApplication],
-    ] = await this.applicationModel.update(
-      { state, answers, assignees, status, ...lifecycle },
-      {
-        where: { id },
-        returning: true,
-      },
-    )
+    const [numberOfAffectedRows, [updatedApplication]] =
+      await this.applicationModel.update(
+        { state, answers, assignees, status, ...lifecycle },
+        {
+          where: { id },
+          returning: true,
+        },
+      )
 
     return { numberOfAffectedRows, updatedApplication }
   }
@@ -778,15 +764,13 @@ export class ApplicationService {
     oldExternalData: ExternalData,
     externalData: ExternalData,
   ) {
-    const [
-      numberOfAffectedRows,
-      [updatedApplication],
-    ] = await this.applicationModel.update(
-      {
-        externalData: { ...oldExternalData, ...externalData },
-      },
-      { where: { id }, returning: true },
-    )
+    const [numberOfAffectedRows, [updatedApplication]] =
+      await this.applicationModel.update(
+        {
+          externalData: { ...oldExternalData, ...externalData },
+        },
+        { where: { id }, returning: true },
+      )
 
     return { numberOfAffectedRows, updatedApplication }
   }

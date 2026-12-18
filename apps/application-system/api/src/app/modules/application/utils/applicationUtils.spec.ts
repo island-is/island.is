@@ -361,7 +361,7 @@ describe('Testing utility functions for applications', () => {
 
   describe('handleScheduledNotifications', () => {
     const createMockApplicationService = () =>
-      (({
+      ({
         cancelScheduledNotifications: jest.fn(),
         createScheduledNotifications: jest.fn(),
         reconcileDeadlineNotifications: jest.fn(
@@ -370,12 +370,12 @@ describe('Testing utility functions for applications', () => {
             resolve: (current: ApplicationWithAttachments) => Promise<unknown>,
           ) => resolve(application),
         ),
-      } as unknown) as ApplicationService)
+      } as unknown as ApplicationService)
 
     // Suffixes the formatted message with the requested locale so tests can
     // assert that `is` and `en` were actually resolved separately.
     const createMockIntlService = () =>
-      (({
+      ({
         useIntl: jest.fn((_namespaces: string[], locale: string) =>
           Promise.resolve({
             formatMessage: (descriptor: unknown) =>
@@ -386,7 +386,7 @@ describe('Testing utility functions for applications', () => {
                   }-${locale}`,
           }),
         ),
-      } as unknown) as IntlService)
+      } as unknown as IntlService)
 
     const createTemplateWithScheduledNotifications = (
       scheduledNotifications:
@@ -495,11 +495,8 @@ describe('Testing utility functions for applications', () => {
           daysBefore: [1],
         }
         states.review = { ...states.draft }
-        const {
-          service,
-          reminder,
-          notificationModel,
-        } = await createServiceWithDueReminder(application, deadline)
+        const { service, reminder, notificationModel } =
+          await createServiceWithDueReminder(application, deadline)
 
         await handleScheduledNotifications(
           service,
@@ -537,11 +534,8 @@ describe('Testing utility functions for applications', () => {
         if (reason === 'disabled flag') {
           application.answers.deadline = deadline.toISOString()
         }
-        const {
-          service,
-          reminder,
-          notificationModel,
-        } = await createServiceWithDueReminder(application, deadline)
+        const { service, reminder, notificationModel } =
+          await createServiceWithDueReminder(application, deadline)
 
         await handleScheduledNotifications(
           service,
@@ -572,11 +566,8 @@ describe('Testing utility functions for applications', () => {
         throw new Error('Missing deadline test configuration')
       }
       delete draft.meta.deadlineNotifications.featureFlag
-      const {
-        service,
-        reminder,
-        notificationModel,
-      } = await createServiceWithDueReminder(application, deadline, status)
+      const { service, reminder, notificationModel } =
+        await createServiceWithDueReminder(application, deadline, status)
 
       await handleScheduledNotifications(
         service,
@@ -598,9 +589,9 @@ describe('Testing utility functions for applications', () => {
         state: 'draft',
         answers: { deadline: deadline.toISOString() },
       })
-      const featureFlags = ({
+      const featureFlags = {
         getValue: jest.fn().mockResolvedValue(true),
-      } as unknown) as FeatureFlagService
+      } as unknown as FeatureFlagService
 
       await handleDeadlineNotifications(
         applicationService,
@@ -649,9 +640,9 @@ describe('Testing utility functions for applications', () => {
           createMockIntlService(),
           enabled === undefined
             ? undefined
-            : (({
+            : ({
                 getValue: jest.fn().mockResolvedValue(enabled),
-              } as unknown) as FeatureFlagService),
+              } as unknown as FeatureFlagService),
         )
         expect(
           applicationService.reconcileDeadlineNotifications,
@@ -760,9 +751,9 @@ describe('Testing utility functions for applications', () => {
           }),
           createDeadlineTemplate(),
           intlService,
-          ({
+          {
             getValue: jest.fn().mockResolvedValue(true),
-          } as unknown) as FeatureFlagService,
+          } as unknown as FeatureFlagService,
         ),
       ).rejects.toThrow('Contentful unavailable')
     })
@@ -840,9 +831,9 @@ describe('Testing utility functions for applications', () => {
       const applicationService = createMockApplicationService()
       const intlService = createMockIntlService()
       const application = createApplication()
-      const featureFlagService = ({
+      const featureFlagService = {
         getValue: jest.fn().mockResolvedValue(true),
-      } as unknown) as FeatureFlagService
+      } as unknown as FeatureFlagService
       const template = createTemplateWithScheduledNotifications({
         template: 'HNIPP.TEST',
         date: new Date('2026-08-08T23:59:00.000Z'),
@@ -878,9 +869,9 @@ describe('Testing utility functions for applications', () => {
       const applicationService = createMockApplicationService()
       const intlService = createMockIntlService()
       const application = createApplication()
-      const featureFlagService = ({
+      const featureFlagService = {
         getValue: jest.fn().mockResolvedValue(true),
-      } as unknown) as FeatureFlagService
+      } as unknown as FeatureFlagService
       const user = { nationalId: '1234567890' } as User
       const template = createTemplateWithScheduledNotifications({
         template: 'HNIPP.TEST',
@@ -909,9 +900,9 @@ describe('Testing utility functions for applications', () => {
       const applicationService = createMockApplicationService()
       const intlService = createMockIntlService()
       const application = createApplication()
-      const featureFlagService = ({
+      const featureFlagService = {
         getValue: jest.fn().mockResolvedValue(false),
-      } as unknown) as FeatureFlagService
+      } as unknown as FeatureFlagService
       const template = createTemplateWithScheduledNotifications({
         template: 'HNIPP.TEST',
         date: new Date('2026-08-08T23:59:00.000Z'),
@@ -1031,9 +1022,9 @@ describe('Testing utility functions for applications', () => {
 
     it('Should schedule a config without translation-dependent args when the CMS translation fetch fails, rather than rejecting', async () => {
       const applicationService = createMockApplicationService()
-      const intlService = ({
+      const intlService = {
         useIntl: jest.fn().mockRejectedValue(new Error('Contentful is down')),
-      } as unknown) as IntlService
+      } as unknown as IntlService
       const application = createApplication()
       const template = createTemplateWithScheduledNotifications({
         template: 'HNIPP.TEST',
@@ -1074,12 +1065,12 @@ describe('Testing utility functions for applications', () => {
       const applicationService = createMockApplicationService()
       const intlService = createMockIntlService()
       const application = createApplication()
-      const featureFlagService = ({
+      const featureFlagService = {
         getValue: jest
           .fn()
           .mockRejectedValueOnce(new Error('Flag service unavailable'))
           .mockResolvedValueOnce(true),
-      } as unknown) as FeatureFlagService
+      } as unknown as FeatureFlagService
       const template = createTemplateWithScheduledNotifications([
         {
           template: 'HNIPP.FAILING_FLAG',

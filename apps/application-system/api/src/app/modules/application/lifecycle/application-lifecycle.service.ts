@@ -91,7 +91,8 @@ export class ApplicationLifeCycleService {
   }
 
   private async fetchApplicationsToBePruned() {
-    const applications = (await this.applicationService.findAllDueToBePruned()) as PruningApplication[]
+    const applications =
+      (await this.applicationService.findAllDueToBePruned()) as PruningApplication[]
 
     this.logger.info(`Found ${applications.length} applications to be pruned.`)
 
@@ -140,9 +141,10 @@ export class ApplicationLifeCycleService {
     )
 
     // Fetch ids of applications that have invoice payments
-    const invoicePaymentApplicationIds = await this.applicationChargeService.getInvoicePaymentApplicationIds(
-      inCompleteApplicationIds,
-    )
+    const invoicePaymentApplicationIds =
+      await this.applicationChargeService.getInvoicePaymentApplicationIds(
+        inCompleteApplicationIds,
+      )
 
     for (const application of incompleteWithPayment) {
       if (invoicePaymentApplicationIds.has(application.application.id)) {
@@ -161,9 +163,10 @@ export class ApplicationLifeCycleService {
 
     for (const prunable of incompleteWithInvoicePayments) {
       try {
-        const applicationLink = await this.applicationChargeService.getApplicationLink(
-          prunable.application,
-        )
+        const applicationLink =
+          await this.applicationChargeService.getApplicationLink(
+            prunable.application,
+          )
         const oneMonthFromNow = addMonths(new Date(), 1)
         const notifications = createDailyCompletionNotifications(
           applicationLink,
@@ -191,7 +194,8 @@ export class ApplicationLifeCycleService {
   }
 
   private async fetchAndSendCurrentScheduledNotifications() {
-    const scheduledNotifications = await this.applicationService.findCurrentScheduledNotifications()
+    const scheduledNotifications =
+      await this.applicationService.findCurrentScheduledNotifications()
 
     this.logger.info(
       `Found ${scheduledNotifications.length} scheduled notifications to be processed.`,
@@ -225,8 +229,9 @@ export class ApplicationLifeCycleService {
                 const config = new ApplicationTemplateHelper(
                   application,
                   template,
-                ).getApplicationStateInformation(application.state)
-                  ?.deadlineNotifications
+                ).getApplicationStateInformation(
+                  application.state,
+                )?.deadlineNotifications
                 if (
                   !config ||
                   !resolveDeadlineNotifications(application, config, true).some(
@@ -552,11 +557,12 @@ export class ApplicationLifeCycleService {
     applicationId: string,
   ) {
     try {
-      const response = await this.notificationApi.notificationsControllerCreateHnippNotification(
-        {
-          createHnippNotificationDto: notification,
-        },
-      )
+      const response =
+        await this.notificationApi.notificationsControllerCreateHnippNotification(
+          {
+            createHnippNotificationDto: notification,
+          },
+        )
       this.logger.info(
         `Prune notification sent with response: ${JSON.stringify(response)}`,
       )
@@ -568,7 +574,8 @@ export class ApplicationLifeCycleService {
   }
 
   private async fetchApplicationsToBePostPruned() {
-    const applications = (await this.applicationService.findAllDueToBePostPruned()) as PruningApplication[]
+    const applications =
+      (await this.applicationService.findAllDueToBePostPruned()) as PruningApplication[]
 
     this.logger.info(
       `Found ${applications.length} applications to be post-pruned.`,
