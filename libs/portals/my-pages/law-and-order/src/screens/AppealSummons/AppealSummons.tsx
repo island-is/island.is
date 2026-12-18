@@ -1,23 +1,25 @@
+import { useState } from 'react'
+import { Navigate, useParams } from 'react-router-dom'
+
 import {
   AlertMessage,
   Box,
-  Button,
   Divider,
-  SkeletonLoader,
+  Stack,
   Text,
 } from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
+  CardLoader,
   DOMSMALARADUNEYTID_SLUG,
   InfoLine,
   IntroWrapper,
-  LinkResolver,
+  LinkButton,
   m,
   Modal,
 } from '@island.is/portals/my-pages/core'
 import { Problem } from '@island.is/react-spa/shared'
-import { useState } from 'react'
-import { Navigate, useParams } from 'react-router-dom'
+
 import AppealSummonsChoices from '../../components/AppealSummonsChoices/AppealSummonsChoices'
 import InfoLines from '../../components/VerdictInfoLines/VerdictInfoLines'
 import { appealSummonsRoleMessages } from '../../lib/appealSummonsRoleMessages'
@@ -49,36 +51,41 @@ const AppealSummons = () => {
     <IntroWrapper
       loading={loading}
       title={formatMessage(m.appealSummons)}
-      intro={summons?.description ?? ''}
+      introComponent={
+        summons?.description || summons?.confirmation ? (
+          <Stack space={5}>
+            {summons?.description ? <Text>{summons.description}</Text> : null}
+            {summons?.confirmation ? (
+              <AlertMessage type="success" message={summons.confirmation} />
+            ) : null}
+          </Stack>
+        ) : undefined
+      }
       serviceProvider={{
         slug: DOMSMALARADUNEYTID_SLUG,
         tooltip: formatMessage(m.domsmalaraduneytidTooltip),
       }}
+      buttonGroup={
+        summons
+          ? {
+              actions: [
+                <LinkButton
+                  key="back"
+                  to={courtCasePath}
+                  text={formatMessage(messages.goBackToCourtCase)}
+                  preTextIcon="arrowBack"
+                  preTextIconType="outline"
+                  variant="utility"
+                />,
+              ],
+            }
+          : undefined
+      }
       desktopContentSpan="10/12"
     >
-      {!loading && summons?.confirmation && (
-        <Box marginTop={4}>
-          <AlertMessage type="success" message={summons.confirmation} />
-        </Box>
-      )}
-
-      {loading && <SkeletonLoader space={2} repeat={4} height={24} />}
-
-      {!loading && summons && (
-        <Box marginTop={3} display="flex" flexWrap="wrap">
-          <LinkResolver href={courtCasePath}>
-            <Button
-              as="span"
-              unfocusable
-              colorScheme="default"
-              preTextIcon="arrowBack"
-              preTextIconType="outline"
-              size="default"
-              variant="utility"
-            >
-              {formatMessage(messages.goBackToCourtCase)}
-            </Button>
-          </LinkResolver>
+      {loading && !error && (
+        <Box width="full">
+          <CardLoader />
         </Box>
       )}
 
@@ -90,14 +97,15 @@ const AppealSummons = () => {
 
           {summons.hasChosen && (
             <>
-              <Box paddingTop={1} />
               <InfoLine
                 loading={loading}
                 label={appealSummonsRoleMessages[summons.role].title}
                 content={summons.chosenLawyer ?? ''}
+                paddingY={3}
+                paddingBottom={2}
                 labelColumnSpan={['1/1', '5/12']}
-                valueColumnSpan={['1/1', '5/12']}
-                buttonColumnSpan={['1/1', '2/12']}
+                valueColumnSpan={['1/1', '4/12']}
+                buttonColumnSpan={['1/1', '3/12']}
                 button={{
                   type: 'action',
                   variant: 'text',
@@ -110,19 +118,18 @@ const AppealSummons = () => {
                     : summons.courtContactInfo ?? '',
                 }}
               />
-              <Box paddingBottom={1} />
               <Divider />
             </>
           )}
 
           {summons.information && (
-            <Box paddingRight={[0, 0, 24]} marginTop={5}>
+            <Box paddingRight={[0, 0, 24]} marginTop={6}>
               <Text>{summons.information}</Text>
             </Box>
           )}
 
           {!summons.hasChosen && summons.canEditChoice === false && (
-            <Box paddingRight={[0, 0, 24]} marginTop={5}>
+            <Box paddingRight={[0, 0, 24]} marginTop={6}>
               <Text>{summons.courtContactInfo}</Text>
             </Box>
           )}
@@ -135,11 +142,14 @@ const AppealSummons = () => {
             />
           )}
 
-          {choicePopUp && (
-            <Modal
-              id="appeal-summons-pop-up"
-              onCloseModal={() => setChoicePopUp(false)}
-            >
+          <Modal
+            id="appeal-summons-pop-up"
+            label={formatMessage(appealSummonsRoleMessages[summons.role].title)}
+            initialVisibility={false}
+            isVisible={choicePopUp}
+            onCloseModal={() => setChoicePopUp(false)}
+          >
+            {choicePopUp && (
               <AppealSummonsChoices
                 caseId={id}
                 role={summons.role}
@@ -147,8 +157,8 @@ const AppealSummons = () => {
                 popUp={{ setPopUp: setChoicePopUp }}
                 refetch={refetch}
               />
-            </Modal>
-          )}
+            )}
+          </Modal>
         </>
       ) : null}
 

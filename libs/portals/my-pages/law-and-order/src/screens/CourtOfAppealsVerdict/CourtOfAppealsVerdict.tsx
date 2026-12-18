@@ -1,20 +1,22 @@
+import { useEffect, useRef, useState } from 'react'
+import { useParams } from 'react-router-dom'
+
 import {
   LawAndOrderAppealDecision,
   LawAndOrderItemType,
 } from '@island.is/api/schema'
-import { Box, Button, Divider, toast } from '@island.is/island-ui/core'
+import { Box, Divider, toast } from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   DOMSMALARADUNEYTID_SLUG,
   InfoLine,
   IntroWrapper,
-  LinkResolver,
+  LinkButton,
   m,
   Modal,
 } from '@island.is/portals/my-pages/core'
 import { Problem } from '@island.is/react-spa/shared'
-import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+
 import { AppealForm } from '../../components/VerdictInfoLines/AppealForm'
 import VerdictInfoLines from '../../components/VerdictInfoLines/VerdictInfoLines'
 import { messages } from '../../lib/messages'
@@ -33,6 +35,7 @@ const CourtOfAppealsVerdict = () => {
   const { formatMessage, lang } = useLocale()
   const { id } = useParams() as UseParams
   const [decisionPopUp, setDecisionPopUp] = useState(false)
+  const changeButtonRef = useRef<HTMLButtonElement>(null)
 
   const { data, loading, error, refetch } = useGetCourtOfAppealsVerdictQuery({
     variables: { input: { caseId: id }, locale: lang },
@@ -41,8 +44,10 @@ const CourtOfAppealsVerdict = () => {
   const verdict = data?.lawAndOrderCourtOfAppealsVerdict
   const courtCasePath = LawAndOrderPaths.CourtCaseDetail.replace(':id', id)
 
-  const [submitDecision, { loading: postLoading, data: postData }] =
-    useSubmitCourtOfAppealsVerdictAppealDecisionMutation()
+  const [
+    submitDecision,
+    { loading: postLoading, data: postData },
+  ] = useSubmitCourtOfAppealsVerdictAppealDecisionMutation()
   const posted = postData?.lawAndOrderCourtOfAppealsVerdictPost
 
   const appealDecision = posted?.appealDecision ?? verdict?.appealDecision
@@ -50,6 +55,15 @@ const CourtOfAppealsVerdict = () => {
   const radioButtonGroup = verdict?.groups?.find((group) =>
     group.items?.some((item) => item.type === LawAndOrderItemType.RadioButton),
   )
+
+  const submittedDecision = posted?.appealDecision
+
+  useEffect(() => {
+    if (!submittedDecision) return
+    // The text Button is a span that only gets its tabindex in a second render
+    const timeout = setTimeout(() => changeButtonRef.current?.focus(), 0)
+    return () => clearTimeout(timeout)
+  }, [submittedDecision])
 
   const handleSubmit = async (
     values: Record<string, unknown>,
@@ -86,26 +100,24 @@ const CourtOfAppealsVerdict = () => {
         slug: DOMSMALARADUNEYTID_SLUG,
         tooltip: formatMessage(m.domsmalaraduneytidTooltip),
       }}
+      buttonGroup={
+        verdict
+          ? {
+              actions: [
+                <LinkButton
+                  key="back"
+                  to={courtCasePath}
+                  text={formatMessage(messages.goBackToCourtCase)}
+                  preTextIcon="arrowBack"
+                  preTextIconType="outline"
+                  variant="utility"
+                />,
+              ],
+            }
+          : undefined
+      }
       desktopContentSpan="10/12"
     >
-      {!loading && verdict && (
-        <Box marginTop={3} display="flex" flexWrap="wrap">
-          <LinkResolver href={courtCasePath}>
-            <Button
-              as="span"
-              unfocusable
-              colorScheme="default"
-              preTextIcon="arrowBack"
-              preTextIconType="outline"
-              size="default"
-              variant="utility"
-            >
-              {formatMessage(messages.goBackToCourtCase)}
-            </Button>
-          </LinkResolver>
-        </Box>
-      )}
-
       {error && !loading && <Problem error={error} noBorder={false} />}
 
       {!error && verdict?.groups && (
@@ -123,7 +135,7 @@ const CourtOfAppealsVerdict = () => {
           modalOpen={decisionPopUp}
           extraInfoLine={
             hasDecision ? (
-              <>
+              <Box>
                 <InfoLine
                   loading={loading}
                   label={messages.verdictAppealDecision}
@@ -133,10 +145,11 @@ const CourtOfAppealsVerdict = () => {
                       : messages.appeal,
                   )}
                   labelColumnSpan={['1/1', '5/12']}
-                  valueColumnSpan={['1/1', '5/12']}
-                  buttonColumnSpan={['1/1', '2/12']}
+                  valueColumnSpan={['1/1', '4/12']}
+                  buttonColumnSpan={['1/1', '3/12']}
                   button={{
                     type: 'action',
+                    ref: changeButtonRef,
                     variant: 'text',
                     label: messages.change,
                     icon: 'pencil',
@@ -146,24 +159,32 @@ const CourtOfAppealsVerdict = () => {
                   }}
                 />
                 <Divider />
-              </>
+              </Box>
             ) : null
           }
         />
       )}
 
-      {decisionPopUp && radioButtonGroup && (
+      {radioButtonGroup && (
         <Modal
           id="court-of-appeals-verdict-pop-up"
+          label={
+            radioButtonGroup.label ??
+            formatMessage(messages.verdictAppealDecision)
+          }
+          initialVisibility={false}
+          isVisible={decisionPopUp}
           onCloseModal={() => setDecisionPopUp(false)}
         >
-          <AppealForm
-            popUp
-            group={radioButtonGroup}
-            appealDecision={appealDecision}
-            loading={postLoading}
-            onFormSubmit={handleSubmit}
-          />
+          {decisionPopUp && (
+            <AppealForm
+              popUp
+              group={radioButtonGroup}
+              appealDecision={appealDecision}
+              loading={postLoading}
+              onFormSubmit={handleSubmit}
+            />
+          )}
         </Modal>
       )}
 
