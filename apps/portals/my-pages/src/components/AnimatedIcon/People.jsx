@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import { ReactComponent as Svg } from '../../assets/icons/sidebar/people.svg'
 
+export const PEOPLE_ICON_ID = 'eje81k4ND7o1'
+
 export default function People() {
   useEffect(() => {
     // prettier-ignore
@@ -23,7 +25,7 @@ export default function People() {
     })(
       '91c80d77',
       {
-        root: 'eje81k4ND7o1',
+        root: PEOPLE_ICON_ID,
         version: '2022-05-04',
         animations: [
           {

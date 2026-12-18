@@ -38,6 +38,12 @@ export const GET_SEARCH_RESULTS_QUERY = gql`
           title
           slug
         }
+        ... on ProjectSubpage {
+          id
+          title
+          slug
+          projectSlug
+        }
         ... on OrganizationPage {
           id
           title
@@ -288,6 +294,12 @@ export const GET_SEARCH_RESULTS_QUERY_DETAILED = gql`
           slug
           subtitle
         }
+        ... on ProjectSubpage {
+          id
+          title
+          slug
+          projectSlug
+        }
 
         ... on Link {
           id
@@ -329,6 +341,15 @@ export const GET_SEARCH_RESULTS_QUERY_DETAILED = gql`
           intro
           courseHref
         }
+        ... on GenericListItem {
+          id
+          title
+          cardIntroText
+          href
+          pageTitle
+          assetUrl
+          externalUrl
+        }
       }
       tagCounts {
         key
@@ -348,6 +369,15 @@ export const GET_SEARCH_RESULTS_QUERY_DETAILED = gql`
 export const GET_SINGLE_ENTRY_TITLE_BY_ID_QUERY = gql`
   query GetSingleEntryTitleById($input: GetSingleEntryTitleByIdInput!) {
     getSingleEntryTitleById(input: $input) {
+      title
+    }
+  }
+`
+
+export const GET_PROJECT_PAGE_TITLE_QUERY = gql`
+  query GetProjectPageTitle($input: GetProjectPageInput!) {
+    getProjectPage(input: $input) {
+      id
       title
     }
   }

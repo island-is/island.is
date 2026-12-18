@@ -7,11 +7,10 @@ import React, { useEffect, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { AppState, Linking, Platform } from 'react-native'
 
-import { Button, Onboarding } from '@/ui'
+import { Button, Onboarding, DigitalServicesM1 } from '@/ui'
 import { ElectronicIdConfirmation } from '@/components/device-bound-auth/electronic-id-confirmation'
 import { useBiometricType } from '@/hooks/use-biometric-type'
 import { useEnableBiometrics } from '@/hooks/use-enable-biometrics'
-import onboardingBiometrics from '@/assets/illustrations/onboarding-biometrics.png'
 import { preferencesStore } from '@/stores/preferences-store'
 import { isStrongBiometricsEnrolledAsync } from '@/utils/biometrics'
 import { nextOnboardingStep } from '@/utils/onboarding'
@@ -100,7 +99,7 @@ export default function BiometricsScreen() {
   if (isTurnedOff) {
     return (
       <Onboarding
-        illustration={onboardingBiometrics}
+        illustration={<DigitalServicesM1 />}
         title={
           <FormattedMessage
             id="onboarding.biometrics.turnedOffTitle"
@@ -128,7 +127,7 @@ export default function BiometricsScreen() {
 
   return (
     <Onboarding
-      illustration={onboardingBiometrics}
+      illustration={<DigitalServicesM1 />}
       title={<FormattedMessage id="onboarding.biometrics.title" />}
       body={
         isEnrolled ? (

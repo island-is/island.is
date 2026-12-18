@@ -139,6 +139,23 @@ export default function AuthLayout() {
         }}
       />
       <Stack.Screen
+        name="(modals)/notifications-channels-settings"
+        options={{
+          ...modalScreenOptions,
+          headerTitle: intl.formatMessage({
+            id: 'notificationsChannels.title',
+          }),
+        }}
+      />
+      <Stack.Screen
+        name="(modals)/notifications-categories-settings"
+        options={{
+          ...modalScreenOptions,
+          // Has its own stack (list + per-sender page) with its own headers.
+          headerShown: false,
+        }}
+      />
+      <Stack.Screen
         name="(modals)/edit-phone"
         options={{
           ...modalScreenOptions,

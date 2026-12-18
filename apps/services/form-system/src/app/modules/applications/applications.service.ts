@@ -9,6 +9,8 @@ import {
   FieldTypesEnum,
   FormStatus,
   isApplicantDependencyParent,
+  isDependencyController,
+  isDependencySelected,
   isDependencyTargetVisible,
   ListTypesEnum,
   NotificationCommands,
@@ -240,6 +242,28 @@ export class ApplicationsService {
                         new ValueType(),
                         field.fieldSettings ?? {},
                       ) ?? {}
+                    if (
+                      field.fieldType === FieldTypesEnum.CHECKBOX &&
+                      field.fieldSettings?.isCheckboxGroup
+                    ) {
+                      return Promise.all(
+                        (field.list ?? []).map((item, order) =>
+                          this.valueModel.create(
+                            {
+                              fieldId: field.id,
+                              fieldType: field.fieldType,
+                              applicationId: newApplication.id,
+                              order,
+                              json: {
+                                checkboxValue: item.isSelected ?? false,
+                                value: item.value,
+                              },
+                            } as Value,
+                            { transaction },
+                          ),
+                        ),
+                      )
+                    }
                     if (field.fieldType === FieldTypesEnum.APPLICANT) {
                       const type = field.fieldSettings?.applicantType
                       if (type === ApplicantTypesEnum.INDIVIDUAL) {
@@ -1215,6 +1239,14 @@ export class ApplicationsService {
           'displayOrder',
           'ASC',
         ],
+        [
+          { model: Section, as: 'sections' },
+          { model: Screen, as: 'screens' },
+          { model: Field, as: 'fields' },
+          { model: ListItem, as: 'list' },
+          'displayOrder',
+          'ASC',
+        ],
       ],
     })
 
@@ -1406,7 +1438,10 @@ export class ApplicationsService {
                 this.valueModel.update(
                   {
                     json: this.mergeFieldValue(
-                      ValueTypeFactory.getKeys(field.fieldType) ?? [],
+                      ValueTypeFactory.getKeys(
+                        field.fieldType,
+                        field.fieldSettings,
+                      ) ?? [],
                       field.fieldType === FieldTypesEnum.CHECKBOX
                         ? { checkboxValue: false }
                         : { label: null, value: null },
@@ -1751,6 +1786,7 @@ export class ApplicationsService {
         notificationDto.fieldId,
         user,
         loginTypes,
+        notificationDto.screenDto,
       )
     }
 
@@ -1871,6 +1907,7 @@ export class ApplicationsService {
     fieldId: string | undefined,
     user: User,
     loginTypes: string[],
+    currentScreen?: ScreenDto,
   ): Promise<NotificationResponseDto> {
     if (
       application.pruned ||
@@ -1911,6 +1948,38 @@ export class ApplicationsService {
           screen.fields?.some((field) => field.id === fieldId),
       )
     const field = screen?.fields?.find((field) => field.id === fieldId)
+    // Same-screen selections are not persisted until navigation. Only use
+    // submitted answers, never client-provided visibility or field definitions.
+    if (field?.isHidden && screen && currentScreen?.id === screen.id) {
+      const parents = dto.dependencies?.filter((dependency) =>
+        dependency.childProps?.includes(field.id),
+      )
+      if (parents?.length) {
+        field.isHidden = !isDependencyTargetVisible(parents, (dependency) => {
+          const { parentProp } = dependency
+          if (isApplicantDependencyParent(parentProp)) {
+            return dependency.isSelected === true
+          }
+          const controller = screen.fields?.find((candidate) =>
+            isDependencyController(candidate, parentProp),
+          )
+          if (!controller) return dependency.isSelected !== false
+          const answer = currentScreen.fields?.find(
+            (candidate) => candidate.id === controller.id,
+          )
+          return (
+            !controller.isHidden &&
+            isDependencySelected(
+              { ...controller, values: answer?.values },
+              parentProp,
+              screen.isMulti && controller.isPartOfMultiset !== false
+                ? undefined
+                : 0,
+            )
+          )
+        })
+      }
+    }
     if (
       !screen ||
       !field ||

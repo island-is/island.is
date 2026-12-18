@@ -61,6 +61,9 @@ jest.mock('@island.is/form-system/ui', () => ({
   Checkbox: jest.requireActual(
     '../../../../../../../form-system/ui-components/src/components/FieldComponents/Checkbox/Checkbox',
   ).Checkbox,
+  CheckboxListError: jest.requireActual(
+    '../../../../../../../form-system/ui-components/src/components/FieldComponents/Checkbox/Checkbox',
+  ).CheckboxListError,
   List: jest.requireActual(
     '../../../../../../../form-system/ui-components/src/components/FieldComponents/List/List',
   ).List,
@@ -89,7 +92,22 @@ jest.mock('@island.is/island-ui/core', () => {
   )
   return {
     Box: Container,
-    Text: Container,
+    Text: ({
+      children,
+      variant,
+      as,
+    }: {
+      children: ReactNode
+      variant?: string
+      as?: string
+    }) =>
+      variant === 'h4' ? (
+        <h4>{children}</h4>
+      ) : as === 'span' ? (
+        <span>{children}</span>
+      ) : (
+        <div>{children}</div>
+      ),
     GridColumn: Container,
     GridRow: Container,
     Stack: Container,
@@ -263,6 +281,70 @@ const renderPreview = async (
   }
 }
 
+it.each(['replace', 'reorder', 'add', 'remove'])(
+  'resets checkbox preview answers and form values when option IDs change (%s)',
+  async (change) => {
+    const data = {
+      ...field(FieldTypesEnum.CHECKBOX),
+      fieldSettings: { isCheckboxGroup: true },
+      values: [],
+      list: [
+        { id: 'first', label: { is: 'First' } },
+        { id: 'second', label: { is: 'Second' } },
+      ],
+    }
+    const { rerender } = await renderPreview(data)
+    await act(async () =>
+      fireEvent.click(screen.getByRole('checkbox', { name: 'First' })),
+    )
+    expect(screen.getByRole('checkbox', { name: 'First' })).toHaveProperty(
+      'checked',
+      true,
+    )
+    const list =
+      change === 'replace'
+        ? [{ ...data.list[0], id: 'replacement' }, data.list[1]]
+        : change === 'reorder'
+        ? [...data.list].reverse()
+        : change === 'add'
+        ? [...data.list, { id: 'third', label: { is: 'Third' } }]
+        : [data.list[0]]
+    await rerender({ ...data, list })
+    expect(screen.getByRole('checkbox', { name: 'First' })).toHaveProperty(
+      'checked',
+      false,
+    )
+    await act(async () =>
+      fireEvent.click(screen.getByRole('checkbox', { name: 'First' })),
+    )
+    expect(screen.getByRole('checkbox', { name: 'First' })).toHaveProperty(
+      'checked',
+      true,
+    )
+  },
+)
+
+it('preserves checkbox preview answers when only option labels change', async () => {
+  const data = {
+    ...field(FieldTypesEnum.CHECKBOX),
+    fieldSettings: { isCheckboxGroup: true },
+    values: [],
+    list: [{ id: 'first', label: { is: 'First' } }],
+  }
+  const { rerender } = await renderPreview(data)
+  await act(async () =>
+    fireEvent.click(screen.getByRole('checkbox', { name: 'First' })),
+  )
+  await rerender({
+    ...data,
+    list: [{ id: 'first', label: { is: 'Renamed' } }],
+  })
+  expect(screen.getByRole('checkbox', { name: 'Renamed' })).toHaveProperty(
+    'checked',
+    true,
+  )
+})
+
 it.each([FieldTypesEnum.TEXTBOX, FieldTypesEnum.NATIONAL_ID])(
   'prefills %s using mock data without changing editor data or requesting a service',
   async (fieldType) => {
@@ -288,16 +370,41 @@ it.each([FieldTypesEnum.TEXTBOX, FieldTypesEnum.NATIONAL_ID])(
 it('renders every populated checkbox with item labels and preserves edits on rerender', async () => {
   const data = field(FieldTypesEnum.CHECKBOX)
   const { requests, rerender } = await renderPreview(data)
+  const heading = screen.getByRole('heading', {
+    name: 'Configured label',
+    level: 4,
+  })
+  expect(screen.getAllByText('Configured label')).toHaveLength(1)
   expect(screen.getAllByRole('checkbox')).toHaveLength(6)
   expect(screen.getByText('Lýsing á valkosti 6')).toBeTruthy()
   const checkbox = screen.getByRole('checkbox', {
     name: 'Valkostur 2 Lýsing á valkosti 2',
   })
+  expect(heading.compareDocumentPosition(checkbox) & 4).toBe(4)
   await act(async () => fireEvent.click(checkbox))
   await rerender({ ...data, name: { is: 'Renamed field' } })
+  expect(
+    screen.getByRole('heading', { name: 'Renamed field', level: 4 }),
+  ).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'Configured label' })).toBeNull()
   expect(checkbox).toHaveProperty('checked', true)
   expect(requests).not.toHaveBeenCalled()
   expect(data.values).toEqual([{ json: {} }])
+})
+
+it('marks only the first populated checkbox as required in preview', async () => {
+  const data = field(FieldTypesEnum.CHECKBOX)
+  data.isRequired = true
+  await renderPreview(data)
+  const heading = screen.getByRole('heading', { name: /^Configured label/ })
+  expect(heading.textContent?.includes('*')).toBe(false)
+  expect(screen.getAllByText('*')).toHaveLength(1)
+  const required = screen.getByRole('checkbox', {
+    name: /^Valkostur 1 .*Krafist$/,
+  })
+  await act(async () => fireEvent.click(required))
+  await act(async () => fireEvent.click(required))
+  expect(screen.queryAllByRole('alert')).toHaveLength(0)
 })
 
 it.each([

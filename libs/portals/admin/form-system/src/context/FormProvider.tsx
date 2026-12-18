@@ -37,6 +37,7 @@ import {
 import { removeTypename } from '../lib/utils/removeTypename'
 import {
   ItemSaveQueue,
+  queueItemSaveFn,
   updateActiveItemFn,
 } from '../lib/utils/updateActiveItem'
 import { updateDnd } from '../lib/utils/updateDnd'
@@ -90,6 +91,11 @@ export const FormProvider: React.FC<{
     pending: new Map(),
     submissionServiceUrl: initialControl.form.submissionServiceUrl,
   })
+  const queueItemSave = useCallback(
+    (id: string, save: () => Promise<void>) =>
+      queueItemSaveFn(id, save, saveQueue.current),
+    [],
+  )
   controlRef.current = control
   const getField = useCallback(
     (fieldId: string) =>
@@ -108,7 +114,8 @@ export const FormProvider: React.FC<{
   const [getGoogleTranslation] = useMutation(GET_GOOGLE_TRANSLATION)
   const [selectedUrls, setSelectedUrls] = useState<string[]>([])
   const [submissionUrlInput, setSubmissionUrlInput] = useState<string>('')
-  const [isSwitchingToZendesk, setIsSwitchingToZendesk] = useState(false)
+  const [isSwitchingSubmissionService, setIsSwitchingSubmissionService] =
+    useState(false)
   const [submissionUrls, setSubmissionUrls] = useState<string[]>(
     formBuilder.submissionUrls ? (formBuilder.submissionUrls as string[]) : [],
   )
@@ -211,11 +218,12 @@ export const FormProvider: React.FC<{
       setOrganizationDelegations,
       submissionUrlInput,
       setSubmissionUrlInput,
-      isSwitchingToZendesk,
-      setIsSwitchingToZendesk,
+      isSwitchingSubmissionService,
+      setIsSwitchingSubmissionService,
       setInSettings,
       inSettings,
       updateActiveItem,
+      queueItemSave,
       getField,
       focus,
       setFocus,
@@ -239,6 +247,7 @@ export const FormProvider: React.FC<{
     [
       control,
       controlDispatch,
+      queueItemSave,
       getField,
       inListBuilder,
       selectStatus,
@@ -249,7 +258,7 @@ export const FormProvider: React.FC<{
       organizationDelegations,
       setOrganizationDelegations,
       submissionUrlInput,
-      isSwitchingToZendesk,
+      isSwitchingSubmissionService,
     ],
   )
   useEffect(() => {

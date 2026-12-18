@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   ApolloClient,
   ApolloLink,
@@ -13,6 +13,9 @@ import {
   type FieldValues,
 } from 'react-hook-form'
 import { IntlProvider } from 'react-intl'
+import type { FormValue } from '@island.is/application/types'
+import { FormAlertBannerSlotContext } from '@island.is/application/ui-components'
+import { Box } from '@island.is/island-ui/core'
 import type { Locale } from '@island.is/shared/types'
 import { LocaleContext } from '@island.is/localization'
 import { noop } from '../../utils/translationWorkspaceFieldConstants'
@@ -60,11 +63,14 @@ const collectScreenFieldIdsDeep = (
 const buildTranslationWorkspacePreviewDefaultValues = (
   previewScreens: ScreenIntrospection[],
   previewFieldValues: Record<string, string>,
+  previewAnswers?: FormValue,
 ): Record<string, unknown> => {
-  const values: Record<string, unknown> = {}
+  const values: Record<string, unknown> = { ...previewAnswers }
   const ids = collectScreenFieldIdsDeep(previewScreens)
   for (const id of ids) {
-    values[id] = previewFieldValues[id] ?? ''
+    const answer = previewAnswers?.[id]
+    values[id] =
+      previewFieldValues[id] ?? (typeof answer === 'string' ? '' : answer ?? '')
   }
   return values
 }
@@ -73,6 +79,7 @@ interface TranslationWorkspacePreviewShellProps {
   activeLocale: 'is' | 'en'
   previewScreens: ScreenIntrospection[]
   previewFieldValues: Record<string, string>
+  previewAnswers?: FormValue
   resolvePreviewString: ResolvePreviewString
   extraMessageDescriptors?: MessageDescriptor[]
   children: ReactNode
@@ -86,10 +93,14 @@ export const TranslationWorkspacePreviewShell = ({
   activeLocale,
   previewScreens,
   previewFieldValues,
+  previewAnswers,
   resolvePreviewString,
   extraMessageDescriptors,
   children,
 }: TranslationWorkspacePreviewShellProps) => {
+  const [alertBannerSlot, setAlertBannerSlot] = useState<HTMLElement | null>(
+    null,
+  )
   const messages = useMemo(
     () =>
       buildTranslationWorkspacePreviewIntlMessages(
@@ -105,8 +116,9 @@ export const TranslationWorkspacePreviewShell = ({
       buildTranslationWorkspacePreviewDefaultValues(
         previewScreens,
         previewFieldValues,
+        previewAnswers,
       ),
-    [previewScreens, previewFieldValues],
+    [previewScreens, previewFieldValues, previewAnswers],
   )
 
   const methods = useForm({
@@ -115,13 +127,8 @@ export const TranslationWorkspacePreviewShell = ({
   })
 
   useEffect(() => {
-    methods.reset(
-      buildTranslationWorkspacePreviewDefaultValues(
-        previewScreens,
-        previewFieldValues,
-      ),
-    )
-  }, [previewScreens, previewFieldValues, activeLocale])
+    methods.reset(defaultValues as DefaultValues<FieldValues>)
+  }, [defaultValues, activeLocale])
 
   const localeCtx = useMemo(
     () => ({
@@ -143,7 +150,12 @@ export const TranslationWorkspacePreviewShell = ({
           messages={messages}
           defaultLocale="is"
         >
-          <FormProvider {...methods}>{children}</FormProvider>
+          <FormProvider {...methods}>
+            <Box ref={setAlertBannerSlot} />
+            <FormAlertBannerSlotContext.Provider value={alertBannerSlot}>
+              {children}
+            </FormAlertBannerSlotContext.Provider>
+          </FormProvider>
         </IntlProvider>
       </LocaleContext.Provider>
     </ApolloProvider>

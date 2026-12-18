@@ -92,6 +92,9 @@ export class FieldSettingsInput {
   isSingleColumn?: boolean
 
   @Field(() => Boolean, { nullable: true })
+  isCheckboxGroup?: boolean
+
+  @Field(() => Boolean, { nullable: true })
   zendeskIsCustomField?: boolean
 
   @Field(() => String, { nullable: true })

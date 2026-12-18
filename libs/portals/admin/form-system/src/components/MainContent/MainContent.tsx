@@ -1,3 +1,4 @@
+import { canShowServiceSettings } from '../../lib/utils/submissionService'
 import {
   FormSystemField,
   FormSystemScreen,
@@ -34,12 +35,14 @@ import { Payment } from './components/Payment/Payment'
 import { Premises } from './components/Premises/Premises'
 import { PreviewStepOrGroup } from './components/PreviewStepOrGroup/PreviewStepOrGroup'
 import { RelevantParties } from './components/RelevantParties/RelevantParties'
+import type { ApplicantNames } from './components/RelevantParties/useApplicantNames'
 import { Urls } from './components/Urls/Urls'
 import { Deadline } from './components/Deadline/Deadline'
 import * as styles from './MainContent.css'
 
 interface Props {
   onPreviewScreen: () => void
+  applicantNames: ApplicantNames
   openPreview: boolean
   setOpenPreview: Dispatch<SetStateAction<boolean>>
   enforcePreviewRestrictions?: boolean
@@ -47,6 +50,7 @@ interface Props {
 
 export const MainContent = ({
   onPreviewScreen,
+  applicantNames,
   openPreview,
   setOpenPreview,
   enforcePreviewRestrictions,
@@ -66,8 +70,8 @@ export const MainContent = ({
   const [fieldPreviewEnabled, setFieldPreviewEnabled] = useState(false)
   const [identifierExpanded, setIdentifierExpanded] = useState(false)
 
-  const showIdentifier =
-    form.submissionServiceUrl !== 'zendesk' && activeItem.type === 'Screen'
+  const showServiceSettings = canShowServiceSettings(form.submissionServiceUrl)
+  const showIdentifier = showServiceSettings && activeItem.type === 'Screen'
 
   const activeScreen =
     activeItem.type === 'Screen'
@@ -118,7 +122,10 @@ export const MainContent = ({
       ) : activeItem.type === 'Section' &&
         (activeItem.data as FormSystemSection).sectionType ===
           SectionTypes.PARTIES ? (
-        <RelevantParties onPreview={onPreviewScreen} />
+        <RelevantParties
+          onPreview={onPreviewScreen}
+          applicantNames={applicantNames}
+        />
       ) : (activeItem.data as FormSystemSection).sectionType ===
         SectionTypes.COMPLETED ? (
         <Completed onPreview={onPreviewScreen} />
@@ -272,7 +279,7 @@ export const MainContent = ({
               </Row>
               <Row>
                 <Column span="12/12">
-                  {form.submissionServiceUrl !== 'zendesk' && (
+                  {showServiceSettings && (
                     <Box marginTop={2}>
                       <Stack space={0}>
                         <SettingsAccordion key={activeItem.data.id}>

@@ -10,6 +10,9 @@ lists framework behaviour that a single template does not reveal.
   renamed.
 - Adding an application type: follow "Making a new application" in
   `templates/examples/README.md`.
+- A template's `src/index.ts` must `export * from './lib/messages'`. The
+  Translation Workspace lists only strings reachable from a form or from
+  those exports.
 - Settled business rules belong in a template's README, under a heading such
   as `## Decisions` or `## Business rules`. Read them before you change what
   the template does, and update them when your change warrants it.

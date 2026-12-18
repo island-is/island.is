@@ -1,6 +1,7 @@
 import {
   buildCustomField,
   buildForm,
+  buildInteractiveTableField,
   buildKeyValueField,
   buildMultiField,
   buildRepeater,
@@ -10,6 +11,7 @@ import {
 } from '@island.is/application/core'
 import { FormItemTypes } from '@island.is/application/types'
 import { walkForm, walkFormLeaf } from './form-walker.util'
+import { stubApplicationForOptionPreview } from './preview-stub.util'
 
 describe('walkFormLeaf legacy REPEATER', () => {
   it('walks repeater children and namespaces their ids', () => {
@@ -273,5 +275,70 @@ describe('walkForm', () => {
         'hms.application:key.value',
       ]),
     )
+  })
+
+  it('collects interactive table strings that depend on the preview application', () => {
+    const info = { id: 'pd.application:table.info', defaultMessage: 'Info' }
+    const tooltip = {
+      id: 'pd.application:table.tooltip',
+      defaultMessage: 'Tooltip',
+    }
+    const placeholder = {
+      id: 'pd.application:table.placeholder',
+      defaultMessage: 'Placeholder',
+    }
+    const previewApplication = {
+      ...stubApplicationForOptionPreview(),
+      externalData: {
+        debts: {
+          data: [{ info: true }],
+          date: new Date(),
+          status: 'success' as const,
+        },
+      },
+    }
+
+    const form = walkForm(
+      buildForm({
+        id: 'tableForm',
+        title: 'Table form',
+        children: [
+          buildSection({
+            id: 'debts',
+            title: 'Debts',
+            children: [
+              buildMultiField({
+                id: 'debtsScreen',
+                title: 'Debts',
+                children: [
+                  buildInteractiveTableField({
+                    id: 'debtsTable',
+                    header: [{ label: 'Amount', tooltip }],
+                    rows: [],
+                    inputColumn: { id: 'toPay', placeholder },
+                    expandedRows: {
+                      header: [],
+                      rows: [],
+                      info: (application) =>
+                        (
+                          application.externalData.debts?.data as Array<{
+                            info: boolean
+                          }>
+                        ).map((debt) => (debt.info ? info : undefined)),
+                    },
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+      undefined,
+      previewApplication,
+    )
+
+    expect(
+      form.sections[0].screens[0].messageDescriptors.map((d) => d.id),
+    ).toEqual(expect.arrayContaining([info.id, tooltip.id, placeholder.id]))
   })
 })

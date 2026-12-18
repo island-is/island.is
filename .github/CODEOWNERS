@@ -81,7 +81,7 @@
 /libs/application/templates/fjarskiptastofa/                                                                                 @island-is/juni
 /libs/application/template-api-modules/src/lib/modules/templates/fjarskiptastofa/                                            @island-is/juni
 /libs/clients/fjarskiptastofa/                                                                                               @island-is/juni
-/libs/api/domains/driving-license/                                                                                           @island-is/juni
+/libs/api/domains/driving-license/                                                                                           @island-is/juni @island-is/hugsmidjan
 /libs/api/domains/education/                                                                                                 @island-is/juni @island-is/hugsmidjan @island-is/deloitte
 /libs/application/templates/estate/                                                                                          @island-is/juni
 /libs/application/template-api-modules/src/lib/modules/templates/estate                                                      @island-is/juni
@@ -251,6 +251,7 @@ codemagic.yaml                                                                  
 /libs/portals/admin/regulations-admin/                                                                                       @island-is/hugsmidjan
 /libs/portals/admin/document-provider/                                                                                       @island-is/hugsmidjan @island-is/core
 /libs/clients/icelandic-health-insurance/rights-portal/                                                                      @island-is/hugsmidjan
+/libs/clients/icelandic-health-insurance/speech-therapy/                                                                     @island-is/deloitte
 /libs/clients/health-directorate                                                                                             @island-is/hugsmidjan
 /libs/clients/health-directorate/src/lib/clients/occupational-license                                                        @island-is/hugsmidjan @island-is/origo
 /libs/clients/farmers/                                                                                                       @island-is/hugsmidjan
@@ -280,6 +281,7 @@ codemagic.yaml                                                                  
 /libs/application/templates/iceland-health/european-health-insurance-card/                                                   @island-is/origo
 /libs/application/templates/iceland-health/health-insurance/                                                                 @island-is/origo
 /libs/application/templates/iceland-health/health-insurance-declaration/                                                     @island-is/origo
+/libs/application/templates/iceland-health/speech-therapy-waiting-list-registration/                                         @island-is/deloitte
 /libs/application/templates/inao/financial-statement-cemetery/                                                               @island-is/origo
 /libs/application/templates/inao/financial-statement-individual-election/                                                    @island-is/origo
 /libs/application/templates/inao/financial-statement-political-party/                                                        @island-is/origo
@@ -303,6 +305,7 @@ codemagic.yaml                                                                  
 /libs/application/template-api-modules/src/lib/modules/templates/iceland-health/european-health-insurance-card/              @island-is/origo
 /libs/application/template-api-modules/src/lib/modules/templates/iceland-health/health-insurance/                            @island-is/origo
 /libs/application/template-api-modules/src/lib/modules/templates/iceland-health/health-insurance-declaration/                @island-is/origo
+/libs/application/template-api-modules/src/lib/modules/templates/iceland-health/speech-therapy-waiting-list-registration/    @island-is/deloitte
 /libs/application/template-api-modules/src/lib/modules/templates/inao/financial-statement-cemetery/                          @island-is/origo
 /libs/application/template-api-modules/src/lib/modules/templates/inao/financial-statement-individual-election/               @island-is/origo
 /libs/application/template-api-modules/src/lib/modules/templates/inao/financial-statement-political-party/                   @island-is/origo
@@ -536,6 +539,11 @@ codemagic.yaml                                                                  
 /libs/application/templates/aosh/practical-exam                                                                              @island-is/origo
 /libs/application/templates/aosh/request-for-inspection                                                                      @island-is/origo
 /libs/application/template-api-modules/src/lib/modules/templates/aosh                                                        @island-is/origo
+/libs/application/templates/aosh/machine-license-card-reissue                                                                @island-is/deloitte
+/libs/application/template-api-modules/src/lib/modules/templates/aosh/machine-license-card-reissue                           @island-is/deloitte
+
+/libs/application/templates/aosh/machine-license-renewal/                                                                    @island-is/deloitte
+/libs/application/template-api-modules/src/lib/modules/templates/aosh/machine-license-renewal/                               @island-is/deloitte
 
 /libs/application/templates/healthcare-license-certificate/                                                                  @island-is/origo
 /libs/application/template-api-modules/src/lib/modules/templates/healthcare-license-certificate/                             @island-is/origo

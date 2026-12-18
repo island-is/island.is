@@ -1,25 +1,25 @@
 import { useMutation } from '@apollo/client'
 import { UPDATE_APPLICATION_SETTINGS } from '@island.is/form-system/graphql'
-import { getHiddenMultisetFieldIds } from '@island.is/form-system/shared'
+import {
+  getHiddenMultisetFieldIds,
+  partyScreenName,
+} from '@island.is/form-system/shared'
 import {
   ApplicationState,
   FieldTypesEnum,
+  isFieldRequired,
   m,
   SectionTypes,
+  SummaryExternalData,
+  SummaryScreenAnswers,
+  SummaryScreenHeading,
+  SummarySectionHeading,
+  summaryRowCount,
 } from '@island.is/form-system/ui'
-import {
-  Box,
-  Button,
-  Divider,
-  GridColumn,
-  GridContainer,
-  GridRow,
-  Text,
-} from '@island.is/island-ui/core'
+import { Box, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { useIntl } from 'react-intl'
 import { useApplicationContext } from '../../../../context/ApplicationProvider'
-import { Display } from '../Display/Display'
 import { Payment } from '../Payment/Payment'
 import { useEffect, useMemo } from 'react'
 import { hasError } from '../../../../utils/validation'
@@ -27,9 +27,10 @@ import { getVisiblePaymentFields } from '../../../../utils/payment'
 
 interface Props {
   state?: ApplicationState
+  externalDataAgreement?: boolean
 }
 
-export const Summary = ({ state }: Props) => {
+export const Summary = ({ state, externalDataAgreement }: Props) => {
   const { formatMessage } = useIntl()
   const { lang } = useLocale()
   const { dispatch } = useApplicationContext()
@@ -43,22 +44,12 @@ export const Summary = ({ state }: Props) => {
 
       for (const screen of section.screens ?? []) {
         if (!screen || screen.isHidden) continue
-        const multisetValueCount = screen.isMulti
-          ? Math.max(
-              1,
-              ...(screen.fields ?? [])
-                .filter(
-                  (field) =>
-                    field?.isPartOfMultiset !== false && !field?.isHidden,
-                )
-                .map((field) => field?.values?.length ?? 0),
-            )
-          : 1
+        const multisetValueCount = summaryRowCount(screen)
 
         for (const field of screen.fields ?? []) {
           if (!field || field.isHidden) continue
           if (field.fieldType === FieldTypesEnum.MESSAGE) continue
-          if (!field.isRequired) continue
+          if (!isFieldRequired(field)) continue
 
           const valueCount = field.values?.some(
             (value) => value?.displayMetadata != null,
@@ -77,7 +68,7 @@ export const Summary = ({ state }: Props) => {
               ).has(field.id)
             )
               continue
-            if (field.isRequired && hasError(field, valueIndex)) return true
+            if (hasError(field, valueIndex)) return true
           }
         }
       }
@@ -100,227 +91,97 @@ export const Summary = ({ state }: Props) => {
 
   const updateCompleted = useMutation(UPDATE_APPLICATION_SETTINGS)
 
-  const handleButtonClick = (sectionIndex?: number, screenIndex?: number) => {
+  const handleButtonClick = (sectionIndex: number, screenIndex: number) => {
     dispatch({
       type: 'INDEX_SCREEN',
       payload: {
-        screenIndex: screenIndex,
-        sectionIndex: sectionIndex,
+        screenIndex,
+        sectionIndex,
         updateCompleted,
       },
     })
   }
 
-  const sections = state?.sections?.filter(
-    (s) =>
-      !s?.isHidden &&
-      s.sectionType !== SectionTypes.PAYMENT &&
-      s.sectionType !== SectionTypes.COMPLETED &&
-      s.sectionType !== SectionTypes.SUMMARY,
+  if (!state) return null
+  const { application, sections } = state
+  const premises = sections.find(
+    (section) => section.sectionType === SectionTypes.PREMISES,
   )
+  const agreed = externalDataAgreement ?? premises?.isCompleted
+  const sources = [
+    {
+      title: formatMessage(m.icelandicRegistryTitle),
+      description: formatMessage(m.icelandicRegistryDescription),
+    },
+    {
+      title: formatMessage(m.myPagesTitle),
+      description: formatMessage(m.myPagesDescription),
+    },
+    ...(application.sectionInfo?.additionalPremises ?? []).map((source) => ({
+      title: source.title[lang],
+      description: source.description[lang],
+    })),
+  ]
 
   return (
-    <Box marginTop={2}>
-      <Text fontWeight="light" as="p">
-        {formatMessage(m.reviewApplication2)}
-      </Text>
-
-      {sections?.map((section, sectionIndex) =>
-        section?.screens
-          ?.filter((scr) => !scr?.isHidden)
-          .map((screen, screenIndex) => {
-            const visibleFields =
-              screen?.fields?.filter(
-                (field): field is NonNullable<typeof field> =>
-                  field != null && !field.isHidden,
-              ) ?? []
-            const answerFields = visibleFields.filter(
-              (field) => field.fieldType !== FieldTypesEnum.MESSAGE,
-            )
-
-            const firstMultisetFieldIndex = screen?.isMulti
-              ? answerFields.findIndex(
-                  (field) => field.isPartOfMultiset !== false,
-                )
-              : -1
-            const leadingFields =
-              firstMultisetFieldIndex === -1
-                ? answerFields
-                : answerFields.slice(0, firstMultisetFieldIndex)
-            const multisetFields =
-              firstMultisetFieldIndex === -1
-                ? []
-                : answerFields.filter(
-                    (field) => field.isPartOfMultiset !== false,
-                  )
-            const trailingFields =
-              firstMultisetFieldIndex === -1
-                ? []
-                : answerFields
-                    .slice(firstMultisetFieldIndex)
-                    .filter((field) => field.isPartOfMultiset === false)
-
-            const numberOfItems = screen?.isMulti
-              ? Math.max(
-                  1,
-                  ...visibleFields
-                    .filter((field) => field.isPartOfMultiset !== false)
-                    .map((field) => field.values?.length ?? 0),
-                )
-              : 1
-
-            return (
-              <Box
-                key={screen?.id ?? `screen-${sectionIndex}-${screenIndex}`}
-                marginTop={2}
-              >
-                <Divider />
-                <GridContainer>
-                  <GridRow>
-                    <GridColumn span={['12/12', '10/12']}>
-                      <Box marginTop={2}>
-                        {section.sectionType === SectionTypes.PARTIES ? (
-                          <Text as="h3" variant="h3" fontWeight="semiBold">
-                            {screen?.fields?.[0]?.name?.[lang] ??
-                              screen?.name?.[lang]}
-                          </Text>
-                        ) : (
-                          <Text as="h3" variant="h3" fontWeight="semiBold">
-                            {screen?.name?.[lang] ?? ''}
-                          </Text>
-                        )}
-                      </Box>
-
-                      <Box
-                        display={['flex', 'none']}
-                        marginTop={2}
-                        marginBottom={2}
-                        justifyContent={'flexStart'}
-                      >
-                        <Button
-                          icon="pencil"
-                          iconType="filled"
-                          variant="utility"
-                          inline={true}
-                          onClick={() => {
-                            handleButtonClick(
-                              sectionIndex ?? -1,
-                              section.sectionType === SectionTypes.PARTIES
-                                ? screen?.displayOrder ?? -1
-                                : screenIndex ?? -1,
-                            )
-                          }}
-                        >
-                          {formatMessage(m.edit)}
-                        </Button>
-                      </Box>
-
-                      <Box>
-                        {leadingFields.map((field, index) => (
-                          <Box
-                            key={field.id ?? `non-multi-${index}`}
-                            marginBottom={1}
-                          >
-                            <Display
-                              field={field}
-                              requiredMissing={
-                                Boolean(field.isRequired) && hasError(field, 0)
-                              }
-                            />
-                          </Box>
-                        ))}
-
-                        {Array.from({ length: numberOfItems }).map(
-                          (_, itemIndex) => (
-                            <Box
-                              key={`multiset-group-${
-                                screen?.id ?? `screen-${sectionIndex}`
-                              }-${itemIndex}`}
-                            >
-                              {numberOfItems > 1 && (
-                                <Text
-                                  as="p"
-                                  fontWeight="semiBold"
-                                  lineHeight="xs"
-                                >{`${itemIndex + 1}.`}</Text>
-                              )}
-
-                              {multisetFields
-                                .filter(
-                                  (field) =>
-                                    (field.values?.[itemIndex] ||
-                                      field.isRequired) &&
-                                    !getHiddenMultisetFieldIds(
-                                      screen ?? {},
-                                      state?.application.dependencies,
-                                      itemIndex,
-                                    ).has(field.id),
-                                )
-                                .map((field) => {
-                                  const key = `${
-                                    field.id ?? 'field'
-                                  }-${itemIndex}`
-
-                                  const content = (
-                                    <Display
-                                      field={field}
-                                      valueIndex={itemIndex}
-                                      requiredMissing={
-                                        Boolean(field.isRequired) &&
-                                        hasError(field, itemIndex)
-                                      }
-                                    />
-                                  )
-
-                                  return <Box key={key}>{content}</Box>
-                                })}
-                            </Box>
-                          ),
-                        )}
-                        {trailingFields.map((field) => (
-                          <Box key={field.id} marginBottom={1}>
-                            <Display
-                              field={field}
-                              requiredMissing={
-                                Boolean(field.isRequired) && hasError(field, 0)
-                              }
-                            />
-                          </Box>
-                        ))}
-                      </Box>
-                    </GridColumn>
-
-                    <GridColumn span={['12/12', '2/12']}>
-                      <Box
-                        display={['none', 'flex']}
-                        marginTop={4}
-                        justifyContent={'flexEnd'}
-                      >
-                        <Button
-                          icon="pencil"
-                          iconType="filled"
-                          variant="utility"
-                          inline={true}
-                          onClick={() => {
-                            handleButtonClick(
-                              sectionIndex ?? -1,
-                              section.sectionType === SectionTypes.PARTIES
-                                ? screen?.displayOrder ?? -1
-                                : screenIndex ?? -1,
-                            )
-                          }}
-                        >
-                          {formatMessage(m.edit)}
-                        </Button>
-                      </Box>
-                    </GridColumn>
-                  </GridRow>
-                </GridContainer>
-              </Box>
-            )
-          }),
+    <Box marginTop={2} style={{ overflowWrap: 'anywhere' }}>
+      <Text fontWeight="light">{formatMessage(m.reviewApplication2)}</Text>
+      {application.sectionInfo && !premises?.isHidden && (
+        <SummaryExternalData
+          name={premises?.name?.[lang]}
+          sources={sources}
+          agreed={!!agreed}
+        />
       )}
+      {sections.map((section, sectionIndex) => {
+        if (
+          section.isHidden ||
+          section.sectionType === SectionTypes.PREMISES ||
+          section.sectionType === SectionTypes.PAYMENT ||
+          section.sectionType === SectionTypes.COMPLETED ||
+          section.sectionType === SectionTypes.SUMMARY ||
+          !section.screens?.some((screen) => screen && !screen.isHidden)
+        )
+          return null
+        const title = section.name?.[lang] || section.name?.is
+        return (
+          <Box key={section.id} marginTop={3}>
+            {title && <SummarySectionHeading name={title} />}
+            {section.screens.map((screen, screenIndex) => {
+              if (!screen || screen.isHidden) return null
+              const isParties = section.sectionType === SectionTypes.PARTIES
+              const name =
+                (isParties && partyScreenName(screen.fields, lang)) ||
+                screen.name?.[lang] ||
+                screen.name?.is
+              return (
+                <Box key={screen.id}>
+                  <SummaryScreenHeading
+                    name={name ?? ''}
+                    edit={() => handleButtonClick(sectionIndex, screenIndex)}
+                  />
+                  <Box marginLeft={[0, 2]}>
+                    <SummaryScreenAnswers
+                      screen={screen}
+                      isParties={isParties}
+                      dependencies={application.dependencies}
+                      isMissing={(field, index) =>
+                        isFieldRequired(field) && hasError(field, index)
+                      }
+                    />
+                  </Box>
+                </Box>
+              )
+            })}
+          </Box>
+        )
+      })}
       {displayPayment && <Payment />}
+      {application.id && (
+        <Text variant="small" color="dark400" marginTop={3}>
+          {formatMessage(m.number)}: {application.id}
+        </Text>
+      )}
     </Box>
   )
 }

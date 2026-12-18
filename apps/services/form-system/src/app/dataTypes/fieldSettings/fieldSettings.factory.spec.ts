@@ -38,6 +38,17 @@ it('drops read-only settings for fields without population', () => {
   ).not.toHaveProperty('isReadonly')
 })
 
+it('defaults checkboxes to single mode and preserves group mode when normalizing settings', () => {
+  expect(
+    FieldSettingsFactory.getDefaultSettings(FieldTypesEnum.CHECKBOX),
+  ).toHaveProperty('isCheckboxGroup', false)
+  expect(
+    FieldSettingsFactory.getClass(FieldTypesEnum.CHECKBOX, {
+      isCheckboxGroup: true,
+    }),
+  ).toHaveProperty('isCheckboxGroup', true)
+})
+
 it.each([undefined, null, false, true])(
   'preserves radio layout preferences and defaults omitted isSingleColumn=%s to false',
   (isSingleColumn) => {

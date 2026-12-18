@@ -734,6 +734,108 @@ export const messages = defineMessages({
     defaultMessage:
       'Ekki er hægt að reikna þessa niðurstöðu út frá innsendum gögnum.',
   },
+  viewSwitchTitle: {
+    id: 'sp.directorate-of-equality:view-switch-title',
+    defaultMessage: 'Sýna niðurstöður fyrir',
+  },
+  viewMenAndWomen: {
+    id: 'sp.directorate-of-equality:view-men-and-women',
+    defaultMessage: 'Karlar og konur',
+  },
+  viewWithNeutral: {
+    id: 'sp.directorate-of-equality:view-with-neutral',
+    defaultMessage: 'Með kynsegin',
+  },
+  viewMenAndWomenHint: {
+    id: 'sp.directorate-of-equality:view-men-and-women-hint',
+    defaultMessage:
+      'Niðurstöður karla og kvenna, eins og reglugerðin kveður á um. Kynsegin starfsfólk er ekki með í neinum tölum.',
+  },
+  viewWithNeutralHint: {
+    id: 'sp.directorate-of-equality:view-with-neutral-hint',
+    defaultMessage:
+      'Kynsegin starfsfólk bætist við meðaltímakaup, dreifingu og ábendingar. Launamunur karla og kvenna og niðurstaða gagnvart 3,9% viðmiði eru óbreytt.',
+  },
+  meanHourlyWageNeutral: {
+    id: 'sp.directorate-of-equality:mean-hourly-wage-neutral',
+    defaultMessage: 'Meðaltímakaup kynsegin',
+  },
+  meanHourlyWageNeutralCount: {
+    id: 'sp.directorate-of-equality:mean-hourly-wage-neutral-count',
+    defaultMessage: 'Fjöldi kynsegin: {count}',
+  },
+  chartLegendNeutral: {
+    id: 'sp.directorate-of-equality:chart-legend-neutral',
+    defaultMessage: 'Kynsegin',
+  },
+  chartNeutralCaption: {
+    id: 'sp.directorate-of-equality:chart-neutral-caption',
+    defaultMessage:
+      'Ábendingar eru mældar frá línu yfir allt starfsfólk, ekki frá viðmiðslínunni.',
+  },
+  genderFemale: {
+    id: 'sp.directorate-of-equality:gender-female',
+    defaultMessage: 'Kona',
+  },
+  genderNeutral: {
+    id: 'sp.directorate-of-equality:gender-neutral',
+    defaultMessage: 'Kynsegin',
+  },
+  neutralComparisonTitle: {
+    id: 'sp.directorate-of-equality:neutral-comparison-title',
+    defaultMessage: 'Karlar og kynsegin',
+  },
+  neutralComparisonInfoOnly: {
+    id: 'sp.directorate-of-equality:neutral-comparison-info-only',
+    defaultMessage:
+      'Eingöngu til upplýsinga. Samanburðurinn er ekki borinn saman við viðmið og hefur ekki áhrif á niðurstöðu launagreiningarinnar.',
+  },
+  neutralComparisonAdjusted: {
+    id: 'sp.directorate-of-equality:neutral-comparison-adjusted',
+    defaultMessage: 'Leiðréttur launamunur karla og kynsegin',
+  },
+  neutralComparisonRaw: {
+    id: 'sp.directorate-of-equality:neutral-comparison-raw',
+    defaultMessage: 'Óleiðréttur launamunur karla og kynsegin',
+  },
+  neutralComparisonHeadcount: {
+    id: 'sp.directorate-of-equality:neutral-comparison-headcount',
+    defaultMessage:
+      'Fjöldi kynsegin starfsfólks: {headcount}. Fjöldi karla í samanburði: {male}, kynsegin í samanburði: {neutral}.',
+  },
+  directionNeutral: {
+    id: 'sp.directorate-of-equality:direction-neutral',
+    defaultMessage: 'í óhag kynsegin',
+  },
+  directionMenNeutralComparison: {
+    id: 'sp.directorate-of-equality:direction-men-neutral-comparison',
+    defaultMessage: 'í óhag karla',
+  },
+  neutralBlockerEmptyMale: {
+    id: 'sp.directorate-of-equality:neutral-blocker-empty-male',
+    defaultMessage:
+      'Ekki er hægt að bera saman við karla því engir karlar með gilt tímakaup eru í gögnunum.',
+  },
+  neutralBlockerEmptyNeutral: {
+    id: 'sp.directorate-of-equality:neutral-blocker-empty-neutral',
+    defaultMessage:
+      'Ekki er hægt að bera saman við kynsegin starfsfólk því ekkert þeirra er með gilt tímakaup í gögnunum.',
+  },
+  neutralRowsExcluded: {
+    id: 'sp.directorate-of-equality:neutral-rows-excluded',
+    defaultMessage:
+      '{excluded, plural, one {# kynsegin starfsmaður er undanskilinn þar sem reglulegt tímakaup reiknaðist ekki hærra en núll. Kannaðu greiddar stundir og laun hjá þeim starfsmanni.} other {# kynsegin starfsmenn eru undanskildir þar sem reglulegt tímakaup reiknaðist ekki hærra en núll. Kannaðu greiddar stundir og laun hjá þeim.}}',
+  },
+  neutralWarningNoScoreOverlap: {
+    id: 'sp.directorate-of-equality:neutral-warning-no-score-overlap',
+    defaultMessage:
+      'Karlar og kynsegin starfsfólk skarast ekki á starfsmatsstigum, sem gerir samanburðinn óvissari.',
+  },
+  neutralWarningNoScoreVariation: {
+    id: 'sp.directorate-of-equality:neutral-warning-no-score-variation',
+    defaultMessage:
+      'Starfsmatsstig eru þau sömu hjá öllum körlum og kynsegin starfsfólki, sem gerir samanburðinn óvissari.',
+  },
   chartLegendPayDispersion: {
     id: 'sp.directorate-of-equality:chart-legend-pay-dispersion',
     defaultMessage: 'Ábending',
@@ -745,5 +847,113 @@ export const messages = defineMessages({
   hourlyWageUnit: {
     id: 'sp.directorate-of-equality:hourly-wage-unit',
     defaultMessage: 'kr./klst.',
+  },
+  applyServiceProviderLink: {
+    id: 'sp.directorate-of-equality:apply-service-provider-link',
+    defaultMessage: 'Sækja um að verða þjónustuaðili',
+  },
+  applyServiceProviderTitle: {
+    id: 'sp.directorate-of-equality:apply-service-provider-title',
+    defaultMessage: 'Sækja um að verða þjónustuaðili',
+  },
+  applyServiceProviderIntro: {
+    id: 'sp.directorate-of-equality:apply-service-provider-intro',
+    defaultMessage:
+      'Fyrirtæki sem skila gögnum til Jafnréttisstofu fyrir hönd annarra geta sótt um að verða þjónustuaðilar. Jafnréttisstofa fer yfir umsóknina og samþykkir hana eða hafnar henni.',
+  },
+  applyServiceProviderPayrollLabel: {
+    id: 'sp.directorate-of-equality:apply-service-provider-payroll-label',
+    defaultMessage: 'Nafn launakerfis',
+  },
+  applyServiceProviderPayrollPlaceholder: {
+    id: 'sp.directorate-of-equality:apply-service-provider-payroll-placeholder',
+    defaultMessage: 'Launakerfið sem fyrirtækið notar',
+  },
+  applyServiceProviderPayrollError: {
+    id: 'sp.directorate-of-equality:apply-service-provider-payroll-error',
+    defaultMessage: 'Skráðu nafn launakerfis',
+  },
+  applyServiceProviderSubmit: {
+    id: 'sp.directorate-of-equality:apply-service-provider-submit',
+    defaultMessage: 'Senda umsókn',
+  },
+  applyServiceProviderSubmitted: {
+    id: 'sp.directorate-of-equality:apply-service-provider-submitted',
+    defaultMessage: 'Umsóknin hefur verið send',
+  },
+  applyServiceProviderPendingTitle: {
+    id: 'sp.directorate-of-equality:apply-service-provider-pending-title',
+    defaultMessage: 'Umsókn bíður afgreiðslu',
+  },
+  applyServiceProviderPendingMessage: {
+    id: 'sp.directorate-of-equality:apply-service-provider-pending-message',
+    defaultMessage:
+      'Umsókn með launakerfinu {payrollSystem} var send {date} og bíður afgreiðslu hjá Jafnréttisstofu.',
+  },
+  applyServiceProviderApprovedTitle: {
+    id: 'sp.directorate-of-equality:apply-service-provider-approved-title',
+    defaultMessage: 'Umsókn samþykkt',
+  },
+  applyServiceProviderApprovedMessage: {
+    id: 'sp.directorate-of-equality:apply-service-provider-approved-message',
+    defaultMessage: 'Fyrirtækið er skráður þjónustuaðili hjá Jafnréttisstofu.',
+  },
+  applyServiceProviderRejectedTitle: {
+    id: 'sp.directorate-of-equality:apply-service-provider-rejected-title',
+    defaultMessage: 'Umsókn hafnað',
+  },
+  applyServiceProviderRejectedMessage: {
+    id: 'sp.directorate-of-equality:apply-service-provider-rejected-message',
+    defaultMessage:
+      'Jafnréttisstofa hafnaði síðustu umsókn. Hægt er að sækja um aftur.',
+  },
+  applyServiceProviderRejectedReason: {
+    id: 'sp.directorate-of-equality:apply-service-provider-rejected-reason',
+    defaultMessage:
+      'Jafnréttisstofa hafnaði síðustu umsókn: {reason}. Hægt er að sækja um aftur.',
+  },
+  applyServiceProviderFormTitle: {
+    id: 'sp.directorate-of-equality:apply-service-provider-form-title',
+    defaultMessage: 'Upplýsingar um launakerfi',
+  },
+  applyServiceProviderQuestionOnBehalf: {
+    id: 'sp.directorate-of-equality:apply-service-provider-question-on-behalf',
+    defaultMessage:
+      'Mun fyrirtækið skila gögnum til Jafnréttisstofu fyrir hönd annarra fyrirtækja?',
+  },
+  applyServiceProviderQuestionPayroll: {
+    id: 'sp.directorate-of-equality:apply-service-provider-question-payroll',
+    defaultMessage:
+      'Býður fyrirtækið öðrum fyrirtækjum launakerfi, launavinnslu eða mannauðsþjónustu?',
+  },
+  applyServiceProviderQuestionDelegation: {
+    id: 'sp.directorate-of-equality:apply-service-provider-question-delegation',
+    defaultMessage:
+      'Munu viðskiptavinir fyrirtækisins veita því heimild á Mínum síðum til að skila fyrir sína hönd?',
+  },
+  applyServiceProviderYes: {
+    id: 'sp.directorate-of-equality:apply-service-provider-yes',
+    defaultMessage: 'Já',
+  },
+  applyServiceProviderNo: {
+    id: 'sp.directorate-of-equality:apply-service-provider-no',
+    defaultMessage: 'Nei',
+  },
+  applyServiceProviderQuestionsError: {
+    id: 'sp.directorate-of-equality:apply-service-provider-questions-error',
+    defaultMessage: 'Svaraðu öllum spurningunum til að halda áfram',
+  },
+  applyServiceProviderGuidanceTitle: {
+    id: 'sp.directorate-of-equality:apply-service-provider-guidance-title',
+    defaultMessage: 'Þú gætir verið að leita að aðgangslykli',
+  },
+  applyServiceProviderGuidanceMessage: {
+    id: 'sp.directorate-of-equality:apply-service-provider-guidance-message',
+    defaultMessage:
+      'Fyrirtæki sem skilar aðeins eigin gögnum þarf ekki að verða þjónustuaðili. Það nægir að stofna aðgangslykil fyrir launakerfið sitt. Þú getur samt haldið áfram með umsóknina.',
+  },
+  applyServiceProviderGuidanceLink: {
+    id: 'sp.directorate-of-equality:apply-service-provider-guidance-link',
+    defaultMessage: 'Stofna aðgangslykil',
   },
 })

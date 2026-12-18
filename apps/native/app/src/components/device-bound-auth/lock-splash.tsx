@@ -8,12 +8,11 @@ import {
   View,
   ViewStyle,
 } from 'react-native'
+import { useTheme } from 'styled-components'
 
 import { useAuthStore } from '@/stores/auth-store'
 import splashImage from '../../../assets/images/island_is/splashscreen.png'
 
-// The native splash screen's, from app.config.js: it's white in dark mode too.
-const SPLASH_BACKGROUND = '#ffffff'
 const SPLASH_IMAGE_SIZE = 200
 
 /**
@@ -21,6 +20,7 @@ const SPLASH_IMAGE_SIZE = 200
  * decides, and it covers the app until the lock is up.
  */
 export function LockSplash({ style }: { style?: StyleProp<ViewStyle> }) {
+  const theme = useTheme()
   return (
     <View
       style={[
@@ -28,7 +28,7 @@ export function LockSplash({ style }: { style?: StyleProp<ViewStyle> }) {
           flex: 1,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: SPLASH_BACKGROUND,
+          backgroundColor: theme.tokens.background.invert,
         },
         style,
       ]}
