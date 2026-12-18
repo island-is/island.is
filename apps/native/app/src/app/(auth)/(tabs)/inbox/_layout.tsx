@@ -3,8 +3,8 @@ import {
   modalScreenOptions,
   tabScreenOptions,
 } from '../../../../constants/screen-options'
+import { neutralHeaderBackgroundColor } from '@/utils/header-tint'
 import { useIntl } from 'react-intl'
-import { theme } from '@/ui'
 
 export const unstable_settings = {
   initialRouteName: 'index',
@@ -53,7 +53,7 @@ export default function InboxLayout() {
           headerShown: false,
           ...tabScreenOptions,
           headerTransparent: false,
-          headerStyle: { backgroundColor: theme.tokens.background.invert },
+          headerStyle: { backgroundColor: neutralHeaderBackgroundColor() },
           title: intl.formatMessage({
             id: 'documentDetail.buttonCommunications',
           }),

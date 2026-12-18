@@ -1,5 +1,6 @@
 import type { Locale } from '@island.is/shared/types'
 import { formatCurrency } from '@island.is/shared/utils'
+import type { CalculatorOutputValueField } from '@island.is/tax-calculators'
 import {
   TaxCalculatorOutputFieldSemantic,
   TaxCalculatorOutputFieldType,
@@ -53,6 +54,13 @@ export const formatOutputValue = (
     }
   }
 }
+
+export const withReductionSign = (
+  formatted: string,
+  field: CalculatorOutputValueField,
+  value: FormattableValue,
+): string =>
+  field.reduction && (value.numberValue ?? 0) > 0 ? `−${formatted}` : formatted
 
 const formatNumber = (
   value: number,

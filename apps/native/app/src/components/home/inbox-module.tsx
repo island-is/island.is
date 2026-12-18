@@ -1,6 +1,6 @@
 import React from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Image, SafeAreaView, TouchableOpacity } from 'react-native'
+import { SafeAreaView, TouchableOpacity } from 'react-native'
 import styled, { useTheme } from 'styled-components/native'
 import { ApolloError } from '@apollo/client'
 
@@ -11,8 +11,8 @@ import {
   ListItemSkeleton,
   EmptyCard,
   InboxCard,
+  LeCompanyS3,
 } from '@/ui'
-import leCompanys3 from '@/assets/illustrations/le-company-s3.png'
 import { router } from 'expo-router'
 import {
   ListDocumentsQuery,
@@ -108,13 +108,7 @@ const InboxModule = React.memo(({ data, loading, error }: InboxModuleProps) => {
               text={intl.formatMessage({
                 id: 'inbox.cardNoInboxDocuments',
               })}
-              image={
-                <Image
-                  source={leCompanys3}
-                  resizeMode="contain"
-                  style={{ height: 72, width: 55 }}
-                />
-              }
+              image={<LeCompanyS3 width={55} height={72} />}
               link={null}
             />
           </EmptyWrapper>

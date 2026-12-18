@@ -7,6 +7,8 @@ interface Props {
   to: string
   text: string
   icon?: ButtonProps['icon']
+  preTextIcon?: ButtonProps['preTextIcon']
+  preTextIconType?: ButtonProps['preTextIconType']
   size?: ButtonProps['size']
   disabled?: ButtonProps['disabled']
   skipOutboundTrack?: boolean

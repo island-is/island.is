@@ -6,7 +6,7 @@ import type { CalculatorOutputValueField } from '@island.is/tax-calculators'
 import { TaxCalculatorOutputFieldType } from '@island.is/web/graphql/schema'
 
 import type { OutputContractField } from '../contract'
-import { formatOutputValue } from '../utils/format'
+import { formatOutputValue, withReductionSign } from '../utils/format'
 import { outputSemantic } from '../utils/numberType'
 import { hasItemFields } from '../utils/outputDiagnostics'
 import { itemValue, type OutputValue } from '../utils/outputValues'
@@ -117,7 +117,7 @@ export const CalculatorOutputField = ({
           variant={emphasis ? 'h4' : 'default'}
           fontWeight={emphasis ? 'semiBold' : 'regular'}
         >
-          {formatted}
+          {withReductionSign(formatted, field, value)}
         </Text>
       </Box>
     </Box>

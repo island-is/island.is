@@ -364,7 +364,7 @@ export const ListItem = ({
       </Row>
 
       {(isRadio || isCheckboxGroup) &&
-        (['tooltip', 'subLabel'] as const).map((property) => (
+        (['subLabel', 'tooltip'] as const).map((property) => (
           <Row key={property} marginTop={2}>
             <Column span="5/10">
               <Input

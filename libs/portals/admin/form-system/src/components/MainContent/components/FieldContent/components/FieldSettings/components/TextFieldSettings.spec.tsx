@@ -868,6 +868,9 @@ it('shows HTML guidance above information inputs only while they are visible', (
 
   fireEvent.click(screen.getByRole('switch', { name: 'Information' }))
   const guidance = screen.getByText(/Upplýsingatextinn getur/)
+  expect(guidance.textContent).toContain(
+    '[Lesa meira á Ísland.is](https://island.is)',
+  )
   for (const name of ['Information', 'English information']) {
     expect(
       guidance.compareDocumentPosition(screen.getByRole('textbox', { name })) &

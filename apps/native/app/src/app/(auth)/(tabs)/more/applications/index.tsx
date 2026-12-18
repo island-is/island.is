@@ -1,16 +1,15 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
-import { Animated, Image, RefreshControl, View } from 'react-native'
+import { Animated, RefreshControl, View } from 'react-native'
 import styled, { useTheme } from 'styled-components/native'
 
-import illustrationSrc from '@/assets/illustrations/le-jobs-s3.png'
 import {
   Application,
   ApplicationResponseDtoStatusEnum,
   useListApplicationsQuery,
 } from '@/graphql/types/schema'
 import { useLocale } from '@/hooks/use-locale'
-import { EmptyList, StatusCardSkeleton, TopLine } from '@/ui'
+import { EmptyList, StatusCardSkeleton, TopLine, LeJobsS3 } from '@/ui'
 import { ApplicationsPreview } from '../../../../../components/applications-preview'
 import { sortApplicationsStatus } from '../../../../../utils/applications/sort-applications-status'
 import { StackScreen } from '../../../../../components/stack-screen'
@@ -72,12 +71,7 @@ export default function ApplicationsScreen() {
               description={intl.formatMessage({
                 id: 'applications.emptyDescription',
               })}
-              image={
-                <Image
-                  source={illustrationSrc}
-                  style={{ height: 210, width: 167 }}
-                />
-              }
+              image={<LeJobsS3 width={167} height={210} />}
             />
           </View>
         ) : null}
