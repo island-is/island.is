@@ -5,6 +5,7 @@ import {
   ScheduledNotificationArg,
   ScheduledNotificationConfig,
   StaticText,
+  DeadlineNotificationConfig,
 } from '@island.is/application/types'
 import { Features } from '@island.is/feature-flags'
 import format from 'date-fns/format'
@@ -148,3 +149,39 @@ export const schedulePeriodEndingReminders = (
       featureFlag,
       args: localizedDateArgs('periodEndDate', periodEndDate),
     }))
+
+export const resolveDeadlineNotifications = (
+  application: Application,
+  config: DeadlineNotificationConfig,
+  includeDue = false,
+): (ScheduledNotificationConfig & { deadlineKey: string })[] => {
+  const deadline = config.resolveDeadline(application)
+  if (deadline === undefined) return []
+  if (!(deadline instanceof Date) || !Number.isFinite(deadline.getTime())) {
+    throw new Error('Deadline notification resolver returned an invalid date')
+  }
+  if (config.daysBefore.some((days) => !Number.isInteger(days) || days < 0)) {
+    throw new Error('Deadline reminder offsets must be non-negative whole days')
+  }
+  if (deadline.getTime() <= Date.now()) return []
+
+  return [...new Set(config.daysBefore)].flatMap((days) => {
+    const date = new Date(deadline)
+    date.setUTCDate(date.getUTCDate() - days)
+    if (!includeDue && date.getTime() <= Date.now()) return []
+
+    return [
+      {
+        template:
+          NotificationConfig[NotificationType.ApplicationDeadlineReminder]
+            .templateId,
+        date,
+        deadlineKey: `${deadline.toISOString()}:${days}`,
+        featureFlag: config.featureFlag,
+        includeApplicationLink: true,
+        includeApplicationName: true,
+        args: localizedDateArgs('periodEndDate', deadline),
+      },
+    ]
+  })
+}

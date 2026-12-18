@@ -16,6 +16,7 @@ import {
   corePendingActionMessages,
   pruneAfterDays,
   schedulePeriodEndingReminders,
+  getValueViaPath,
 } from '@island.is/application/core'
 import { Features } from '@island.is/feature-flags'
 import {
@@ -42,6 +43,7 @@ import {
   getEndOfDayUTCDate,
   getLastRegistrationEndDate,
   ApplicationEvents,
+  ApplicationPeriod,
 } from '../utils'
 import { AuthDelegationType } from '@island.is/shared/types'
 import { ApiScope } from '@island.is/auth/scopes'
@@ -160,6 +162,30 @@ const template: ApplicationTemplate<
             ],
           },
           lifecycle: pruneAfterDays(7),
+          deadlineNotifications: {
+            daysBefore: [1],
+            featureFlag: Features.secondarySchoolScheduledNotifications,
+            resolveDeadline: (application) => {
+              const period = getValueViaPath<ApplicationPeriod>(
+                application.externalData,
+                'applicationPeriodInfo.data',
+              )
+
+              if (
+                !period?.allowFreshmanApplication ||
+                !period.registrationEndDateFreshman
+              ) {
+                return undefined
+              }
+
+              const deadline = new Date(period.registrationEndDateFreshman)
+              if (isNaN(deadline.getTime())) {
+                throw new Error('Invalid freshman registration end date')
+              }
+
+              return getEndOfDayUTCDate(deadline)
+            },
+          },
           onExit: defineTemplateApi({
             action: ApiActions.submitApplication,
           }),

@@ -80,6 +80,7 @@ import { verifyToken } from './utils/tokenUtils'
 import {
   getApplicationLifecycle,
   handleScheduledNotifications,
+  handleDeadlineNotifications,
   isHiddenFromApplicationSystemOverview,
   removeObjectWithKeyFromAnswers,
 } from './utils/application'
@@ -143,8 +144,10 @@ export class ApplicationController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @CurrentUser() user: User,
   ): Promise<ApplicationResponseDto> {
-    const existingApplication =
-      await this.applicationAccessService.findOneByIdAndNationalId(id, user)
+    const existingApplication = await this.applicationAccessService.findOneByIdAndNationalId(
+      id,
+      user,
+    )
 
     await this.validationService.validateThatApplicationIsReady(
       existingApplication as BaseApplication,
@@ -442,18 +445,16 @@ export class ApplicationController {
 
     // Make sure the application has the correct lifecycle values persisted to database.
     // Requires an application object that is created in the previous step.
-    const { updatedApplication } =
-      await this.applicationService.updateApplicationState(
-        createdApplication.id,
-        createdApplication.state,
-        createdApplication.answers as FormValue,
-        createdApplication.assignees,
-        createdApplication.status,
-        getApplicationLifecycle(
-          createdApplication as BaseApplication,
-          template,
-        ),
-      )
+    const {
+      updatedApplication,
+    } = await this.applicationService.updateApplicationState(
+      createdApplication.id,
+      createdApplication.state,
+      createdApplication.answers as FormValue,
+      createdApplication.assignees,
+      createdApplication.status,
+      getApplicationLifecycle(createdApplication as BaseApplication, template),
+    )
 
     this.auditService.audit({
       auth: user,
@@ -485,15 +486,16 @@ export class ApplicationController {
     ).getOnEntryStateAPIAction(updatedApplication.state)
 
     if (onEnterStateAction) {
-      const { updatedApplication: withUpdatedExternalData } =
-        await this.applicationActionService.performActionOnApplication(
-          actionDto,
-          template,
-          user,
-          onEnterStateAction,
-          locale,
-          'SUBMIT',
-        )
+      const {
+        updatedApplication: withUpdatedExternalData,
+      } = await this.applicationActionService.performActionOnApplication(
+        actionDto,
+        template,
+        user,
+        onEnterStateAction,
+        locale,
+        'SUBMIT',
+      )
 
       //Programmers responsible for handling failure status
       updatedApplication.externalData = withUpdatedExternalData.externalData
@@ -637,10 +639,13 @@ export class ApplicationController {
     @CurrentUser() user: User,
     @CurrentLocale() locale: Locale,
   ): Promise<ApplicationResponseDto> {
-    const existingApplication =
-      await this.applicationAccessService.findOneByIdAndNationalId(id, user, {
+    const existingApplication = await this.applicationAccessService.findOneByIdAndNationalId(
+      id,
+      user,
+      {
         shouldThrowIfPruned: true,
-      })
+      },
+    )
     const namespaces = await getApplicationTranslationNamespaces(
       existingApplication as BaseApplication,
     )
@@ -678,6 +683,18 @@ export class ApplicationController {
       },
     )
 
+    const template = await getApplicationTemplateByTypeId(
+      updatedApplication.typeId as ApplicationTypes,
+    )
+    await handleDeadlineNotifications(
+      this.applicationService,
+      updatedApplication as BaseApplication,
+      template,
+      this.intlService,
+      this.featureFlagService,
+      user,
+    )
+
     this.auditService.audit({
       auth: user,
       action: 'update',
@@ -704,8 +721,10 @@ export class ApplicationController {
     @CurrentUser() user: User,
     @CurrentLocale() locale: Locale,
   ): Promise<ApplicationResponseDto> {
-    const existingApplication =
-      await this.applicationAccessService.findOneByIdAndNationalId(id, user)
+    const existingApplication = await this.applicationAccessService.findOneByIdAndNationalId(
+      id,
+      user,
+    )
 
     const templateId = existingApplication.typeId as ApplicationTypes
     const template = await getApplicationTemplateByTypeId(templateId)
@@ -765,6 +784,15 @@ export class ApplicationController {
         )
       }
 
+      await handleDeadlineNotifications(
+        this.applicationService,
+        updatedApplication,
+        template,
+        this.intlService,
+        this.featureFlagService,
+        user,
+      )
+
       this.auditService.audit({
         auth: user,
         action: 'updateExternalData',
@@ -793,10 +821,13 @@ export class ApplicationController {
     @CurrentUser() user: User,
     @CurrentLocale() locale: Locale,
   ): Promise<ApplicationResponseDto> {
-    const existingApplication =
-      await this.applicationAccessService.findOneByIdAndNationalId(id, user, {
+    const existingApplication = await this.applicationAccessService.findOneByIdAndNationalId(
+      id,
+      user,
+      {
         shouldThrowIfPruned: true,
-      })
+      },
+    )
     const templateId = existingApplication.typeId as ApplicationTypes
     const template = await getApplicationTemplateByTypeId(templateId)
     // TODO
@@ -820,14 +851,13 @@ export class ApplicationController {
       )
       const intl = await this.intlService.useIntl(namespaces, locale)
 
-      const permittedAnswers =
-        await this.validationService.validateIncomingAnswers(
-          existingApplication as BaseApplication,
-          newAnswers,
-          user.nationalId,
-          false,
-          intl.formatMessage,
-        )
+      const permittedAnswers = await this.validationService.validateIncomingAnswers(
+        existingApplication as BaseApplication,
+        newAnswers,
+        user.nationalId,
+        false,
+        intl.formatMessage,
+      )
 
       await this.validationService.validateApplicationSchema(
         existingApplication as BaseApplication,
@@ -904,13 +934,14 @@ export class ApplicationController {
   ): Promise<ApplicationResponseDto> {
     const { key, url } = input
 
-    const { updatedApplication } =
-      await this.applicationService.updateAttachment(
-        id,
-        user.nationalId,
-        key,
-        url,
-      )
+    const {
+      updatedApplication,
+    } = await this.applicationService.updateAttachment(
+      id,
+      user.nationalId,
+      key,
+      url,
+    )
 
     await this.uploadQueue.add('upload', {
       applicationId: updatedApplication.id,
@@ -946,8 +977,10 @@ export class ApplicationController {
     @Body() input: DeleteAttachmentDto,
     @CurrentUser() user: User,
   ): Promise<ApplicationResponseDto> {
-    const existingApplication =
-      await this.applicationAccessService.findOneByIdAndNationalId(id, user)
+    const existingApplication = await this.applicationAccessService.findOneByIdAndNationalId(
+      id,
+      user,
+    )
     const { key } = input
 
     const { updatedApplication } = await this.applicationService.update(
@@ -959,6 +992,18 @@ export class ApplicationController {
           key,
         ),
       },
+    )
+
+    const template = await getApplicationTemplateByTypeId(
+      updatedApplication.typeId as ApplicationTypes,
+    )
+    await handleDeadlineNotifications(
+      this.applicationService,
+      updatedApplication as BaseApplication,
+      template,
+      this.intlService,
+      this.featureFlagService,
+      user,
     )
 
     this.auditService.audit({
@@ -999,8 +1044,10 @@ export class ApplicationController {
     @Param('attachmentKey') attachmentKey: string,
     @CurrentUser() user: User,
   ): Promise<PresignedUrlResponseDto> {
-    const existingApplication =
-      await this.applicationAccessService.findOneByIdAndNationalId(id, user)
+    const existingApplication = await this.applicationAccessService.findOneByIdAndNationalId(
+      id,
+      user,
+    )
 
     if (!existingApplication.attachments) {
       throw new NotFoundException('Attachments not found')
@@ -1030,11 +1077,10 @@ export class ApplicationController {
     @CurrentLocale() locale: Locale,
   ) {
     const { nationalId } = user
-    const existingApplication =
-      (await this.applicationAccessService.findOneByIdAndNationalId(
-        id,
-        user,
-      )) as BaseApplication
+    const existingApplication = (await this.applicationAccessService.findOneByIdAndNationalId(
+      id,
+      user,
+    )) as BaseApplication
     const canDelete = await this.applicationAccessService.canDeleteApplication(
       existingApplication,
       nationalId,

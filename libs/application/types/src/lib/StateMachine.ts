@@ -35,7 +35,7 @@ export type ReadWriteValues =
     }
 export interface RoleInState<
   T extends EventObject = AnyEventObject,
-  R = unknown,
+  R = unknown
 > {
   id: ApplicationRole
   read?: ReadWriteValues
@@ -167,9 +167,17 @@ export type ScheduledNotificationConfig = {
     }
 )
 
+export interface DeadlineNotificationConfig {
+  /** An absolute deadline, including time and timezone. Undefined means not yet known or eligible. */
+  resolveDeadline: (application: Application) => Date | undefined
+  /** Whole UTC days before the deadline, preserving its time of day. */
+  daysBefore: number[]
+  featureFlag?: Features
+}
+
 export interface ApplicationStateMeta<
   T extends EventObject = AnyEventObject,
-  R = unknown,
+  R = unknown
 > {
   name: string
   lifecycle: StateLifeCycle
@@ -243,6 +251,11 @@ export interface ApplicationStateMeta<
     | ((
         application: Application,
       ) => ScheduledNotificationConfig | ScheduledNotificationConfig[])
+  /**
+   * Opt-in deadline reminders for this state. Reconciled on state entry and
+   * saved answer/external-data changes, independently of scheduledNotifications.
+   */
+  deadlineNotifications?: DeadlineNotificationConfig
 }
 
 export interface ApplicationStateSchema<T extends EventObject = AnyEventObject>
@@ -256,14 +269,14 @@ export interface ApplicationStateSchema<T extends EventObject = AnyEventObject>
 export type ApplicationStateMachine<
   TContext extends ApplicationContext,
   TStateSchema extends ApplicationStateSchema<TEvents>,
-  TEvents extends EventObject,
+  TEvents extends EventObject
 > = StateMachine<TContext, TStateSchema, TEvents>
 
 // manually overwrites the initial state for the template as well so the interpreter starts in the current application state
 export const createApplicationMachine = <
   TContext extends ApplicationContext,
   TStateSchema extends ApplicationStateSchema<TEvent>,
-  TEvent extends EventObject = AnyEventObject,
+  TEvent extends EventObject = AnyEventObject
 >(
   application: Application,
   config: StateNodeConfig<TContext, TStateSchema, TEvent>,

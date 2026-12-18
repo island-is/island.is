@@ -36,6 +36,11 @@ export enum NotificationStatus {
         schedule_status: NotificationStatus.PENDING,
       },
     },
+    {
+      name: 'scheduled_notification_deadline_key_idx',
+      fields: ['application_id', 'deadline_key'],
+      unique: true,
+    },
   ],
 })
 export class ScheduledNotification extends Model {
@@ -100,4 +105,7 @@ export class ScheduledNotification extends Model {
   })
   @ApiPropertyOptional({ type: Object })
   args?: { key: string; value: string }[]
+
+  @Column({ type: DataType.STRING, allowNull: true })
+  deadline_key?: string | null
 }

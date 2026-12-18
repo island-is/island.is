@@ -3,6 +3,7 @@ import {
   getApplicationStatisticsNameTranslationString,
   getPaymentStatusForAdmin,
   handleScheduledNotifications,
+  handleDeadlineNotifications,
   isHiddenFromApplicationSystemOverview,
   removeObjectWithKeyFromAnswers,
 } from './application'
@@ -11,11 +12,26 @@ import {
   createApplicationTemplate,
 } from '@island.is/application/testing'
 import { DefaultStateLifeCycle } from '@island.is/application/core'
-import { ApplicationService } from '@island.is/application/api/core'
-import { ScheduledNotificationConfig } from '@island.is/application/types'
+import {
+  Application as ApplicationModel,
+  ApplicationService,
+  NotificationStatus,
+  ScheduledNotification,
+} from '@island.is/application/api/core'
+import { Test } from '@nestjs/testing'
+import { getModelToken } from '@nestjs/sequelize'
+import { Sequelize } from 'sequelize-typescript'
+import {
+  ScheduledNotificationConfig,
+  ApplicationWithAttachments,
+} from '@island.is/application/types'
 import { FeatureFlagService, Features } from '@island.is/nest/feature-flags'
 import { User } from '@island.is/auth-nest-tools'
 import { IntlService } from '@island.is/cms-translations'
+
+jest.mock('@island.is/application/template-loader', () => ({
+  getApplicationTranslationNamespaces: jest.fn().mockResolvedValue([]),
+}))
 
 describe('Testing utility functions for applications', () => {
   describe('getPaymentStatusForAdmin', () => {
@@ -345,15 +361,21 @@ describe('Testing utility functions for applications', () => {
 
   describe('handleScheduledNotifications', () => {
     const createMockApplicationService = () =>
-      ({
+      (({
         cancelScheduledNotifications: jest.fn(),
         createScheduledNotifications: jest.fn(),
-      } as unknown as ApplicationService)
+        reconcileDeadlineNotifications: jest.fn(
+          (
+            application: ApplicationWithAttachments,
+            resolve: (current: ApplicationWithAttachments) => Promise<unknown>,
+          ) => resolve(application),
+        ),
+      } as unknown) as ApplicationService)
 
     // Suffixes the formatted message with the requested locale so tests can
     // assert that `is` and `en` were actually resolved separately.
     const createMockIntlService = () =>
-      ({
+      (({
         useIntl: jest.fn((_namespaces: string[], locale: string) =>
           Promise.resolve({
             formatMessage: (descriptor: unknown) =>
@@ -364,7 +386,7 @@ describe('Testing utility functions for applications', () => {
                   }-${locale}`,
           }),
         ),
-      } as unknown as IntlService)
+      } as unknown) as IntlService)
 
     const createTemplateWithScheduledNotifications = (
       scheduledNotifications:
@@ -379,6 +401,371 @@ describe('Testing utility functions for applications', () => {
       }
       return template
     }
+
+    const createDeadlineTemplate = () => {
+      const template = createApplicationTemplate()
+      const state = template.stateMachineConfig.states?.draft
+      if (!state?.meta) throw new Error('Missing draft test state')
+      state.meta.deadlineNotifications = {
+        resolveDeadline: (application) =>
+          typeof application.answers.deadline === 'string'
+            ? new Date(application.answers.deadline)
+            : undefined,
+        daysBefore: [1],
+        featureFlag: Features.applicationSystemHistory,
+      }
+      return template
+    }
+
+    const createServiceWithDueReminder = async (
+      application: ApplicationWithAttachments,
+      deadline: Date,
+      status = NotificationStatus.PENDING,
+    ) => {
+      const reminder = {
+        deadline_key: `${deadline.toISOString()}:1`,
+        application_state: 'draft',
+        schedule_time: new Date(deadline.getTime() - 86400000),
+        schedule_status: status,
+        update: jest.fn(),
+      }
+      reminder.update.mockImplementation(async (changes) => {
+        Object.assign(reminder, changes)
+        return reminder
+      })
+      const notificationModel = {
+        findAll: jest.fn().mockResolvedValue([reminder]),
+        create: jest.fn(),
+        bulkCreate: jest.fn(),
+        update: jest.fn().mockImplementation(async (changes, { where }) => {
+          if (
+            reminder.schedule_status === where.schedule_status &&
+            (!('deadline_key' in where) ||
+              reminder.deadline_key === where.deadline_key)
+          ) {
+            Object.assign(reminder, changes)
+          }
+        }),
+      }
+      const transaction = { LOCK: { UPDATE: 'UPDATE' } }
+      const module = await Test.createTestingModule({
+        providers: [
+          ApplicationService,
+          {
+            provide: getModelToken(ApplicationModel),
+            useValue: {
+              findOne: jest.fn().mockResolvedValue({
+                ...application,
+                pruneAt: null,
+                toJSON: () => application,
+              }),
+            },
+          },
+          {
+            provide: getModelToken(ScheduledNotification),
+            useValue: notificationModel,
+          },
+          {
+            provide: Sequelize,
+            useValue: {
+              transaction: (
+                callback: (tx: typeof transaction) => Promise<unknown>,
+              ) => callback(transaction),
+            },
+          },
+        ],
+      }).compile()
+      return {
+        service: module.get(ApplicationService),
+        reminder,
+        notificationModel,
+      }
+    }
+
+    it.each(['draft', 'review'])(
+      'preserves a due reminder on entry to the eligible %s state',
+      async (state) => {
+        const deadline = new Date(Date.now() + 3600000)
+        const application = createApplication({ state })
+        const template = createDeadlineTemplate()
+        const states = template.stateMachineConfig.states
+        if (!states?.draft?.meta) throw new Error('Missing draft test state')
+        states.draft.meta.deadlineNotifications = {
+          resolveDeadline: () => deadline,
+          daysBefore: [1],
+        }
+        states.review = { ...states.draft }
+        const {
+          service,
+          reminder,
+          notificationModel,
+        } = await createServiceWithDueReminder(application, deadline)
+
+        await handleScheduledNotifications(
+          service,
+          application,
+          template,
+          state,
+          createMockIntlService(),
+        )
+
+        expect(reminder.schedule_status).toBe(NotificationStatus.PENDING)
+        expect(reminder.application_state).toBe(state)
+        expect(notificationModel.create).not.toHaveBeenCalled()
+        expect(notificationModel.update).toHaveBeenCalledWith(
+          { schedule_status: NotificationStatus.CANCELED },
+          {
+            where: {
+              application_id: application.id,
+              schedule_status: NotificationStatus.PENDING,
+              deadline_key: null,
+            },
+          },
+        )
+      },
+    )
+
+    it.each(['unconfigured', 'missing deadline', 'disabled flag'])(
+      'cancels a due reminder on entry to a state with %s',
+      async (reason) => {
+        const deadline = new Date(Date.now() + 3600000)
+        const application = createApplication({ state: 'draft' })
+        const template =
+          reason === 'unconfigured'
+            ? createApplicationTemplate()
+            : createDeadlineTemplate()
+        if (reason === 'disabled flag') {
+          application.answers.deadline = deadline.toISOString()
+        }
+        const {
+          service,
+          reminder,
+          notificationModel,
+        } = await createServiceWithDueReminder(application, deadline)
+
+        await handleScheduledNotifications(
+          service,
+          application,
+          template,
+          application.state,
+          createMockIntlService(),
+        )
+
+        expect(reminder.schedule_status).toBe(NotificationStatus.CANCELED)
+        expect(notificationModel.create).not.toHaveBeenCalled()
+      },
+    )
+
+    it.each([
+      NotificationStatus.CANCELED,
+      NotificationStatus.SENT,
+      NotificationStatus.FAILED,
+    ])('does not requeue a due %s reminder on state entry', async (status) => {
+      const deadline = new Date(Date.now() + 3600000)
+      const application = createApplication({
+        state: 'draft',
+        answers: { deadline: deadline.toISOString() },
+      })
+      const template = createDeadlineTemplate()
+      const draft = template.stateMachineConfig.states?.draft
+      if (!draft?.meta?.deadlineNotifications) {
+        throw new Error('Missing deadline test configuration')
+      }
+      delete draft.meta.deadlineNotifications.featureFlag
+      const {
+        service,
+        reminder,
+        notificationModel,
+      } = await createServiceWithDueReminder(application, deadline, status)
+
+      await handleScheduledNotifications(
+        service,
+        application,
+        template,
+        application.state,
+        createMockIntlService(),
+      )
+
+      expect(reminder.schedule_status).toBe(status)
+      expect(reminder.update).not.toHaveBeenCalled()
+      expect(notificationModel.create).not.toHaveBeenCalled()
+    })
+
+    it('reconciles deadline reminders with translated names and links on saved answers', async () => {
+      const applicationService = createMockApplicationService()
+      const deadline = new Date(Date.now() + 3 * 24 * 3600 * 1000)
+      const application = createApplication({
+        state: 'draft',
+        answers: { deadline: deadline.toISOString() },
+      })
+      const featureFlags = ({
+        getValue: jest.fn().mockResolvedValue(true),
+      } as unknown) as FeatureFlagService
+
+      await handleDeadlineNotifications(
+        applicationService,
+        application,
+        createDeadlineTemplate(),
+        createMockIntlService(),
+        featureFlags,
+      )
+      expect(
+        applicationService.cancelScheduledNotifications,
+      ).not.toHaveBeenCalled()
+      expect(
+        applicationService.createScheduledNotifications,
+      ).not.toHaveBeenCalled()
+      expect(
+        applicationService.reconcileDeadlineNotifications,
+      ).toHaveBeenCalledWith(application, expect.any(Function))
+      expect(
+        await jest.mocked(applicationService.reconcileDeadlineNotifications)
+          .mock.results[0].value,
+      ).toEqual([
+        expect.objectContaining({
+          deadline_key: `${deadline.toISOString()}:1`,
+          args: expect.arrayContaining([
+            expect.objectContaining({ key: 'applicationNameIs' }),
+            expect.objectContaining({ key: 'applicationNameEn' }),
+            expect.objectContaining({ key: 'applicationLink' }),
+          ]),
+        }),
+      ])
+    })
+
+    it.each([undefined, false])(
+      'reconciles an empty deadline schedule when the flag is %s',
+      async (enabled) => {
+        const applicationService = createMockApplicationService()
+        await handleDeadlineNotifications(
+          applicationService,
+          createApplication({
+            state: 'draft',
+            answers: {
+              deadline: new Date(Date.now() + 3 * 86400000).toISOString(),
+            },
+          }),
+          createDeadlineTemplate(),
+          createMockIntlService(),
+          enabled === undefined
+            ? undefined
+            : (({
+                getValue: jest.fn().mockResolvedValue(enabled),
+              } as unknown) as FeatureFlagService),
+        )
+        expect(
+          applicationService.reconcileDeadlineNotifications,
+        ).toHaveBeenCalledWith(expect.anything(), expect.any(Function))
+        expect(
+          await jest.mocked(applicationService.reconcileDeadlineNotifications)
+            .mock.results[0].value,
+        ).toEqual([])
+      },
+    )
+
+    it('cancels deadline schedules when the resolver no longer returns a deadline', async () => {
+      const applicationService = createMockApplicationService()
+      const application = createApplication({ state: 'draft' })
+      await handleDeadlineNotifications(
+        applicationService,
+        application,
+        createDeadlineTemplate(),
+        createMockIntlService(),
+      )
+      expect(
+        applicationService.reconcileDeadlineNotifications,
+      ).toHaveBeenCalledWith(application, expect.any(Function))
+      expect(
+        await jest.mocked(applicationService.reconcileDeadlineNotifications)
+          .mock.results[0].value,
+      ).toEqual([])
+    })
+
+    it('leaves non-opted-in templates and their existing schedules untouched', async () => {
+      const applicationService = createMockApplicationService()
+      await handleDeadlineNotifications(
+        applicationService,
+        createApplication({ state: 'draft' }),
+        createApplicationTemplate(),
+        createMockIntlService(),
+      )
+      expect(
+        applicationService.reconcileDeadlineNotifications,
+      ).not.toHaveBeenCalled()
+      expect(
+        applicationService.cancelScheduledNotifications,
+      ).not.toHaveBeenCalled()
+    })
+
+    it('surfaces invalid deadline errors without replacing existing schedules', async () => {
+      const applicationService = createMockApplicationService()
+      await expect(
+        handleDeadlineNotifications(
+          applicationService,
+          createApplication({
+            state: 'draft',
+            answers: { deadline: 'invalid' },
+          }),
+          createDeadlineTemplate(),
+          createMockIntlService(),
+        ),
+      ).rejects.toThrow('invalid date')
+      expect(
+        applicationService.reconcileDeadlineNotifications,
+      ).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not prevent ordinary state notifications when deadline reconciliation fails', async () => {
+      const applicationService = createMockApplicationService()
+      const template = createTemplateWithScheduledNotifications({
+        template: 'HNIPP.TEST',
+        date: new Date(Date.now() + 86400000),
+      })
+      const state = template.stateMachineConfig.states?.draft
+      if (!state?.meta) throw new Error('Missing draft test state')
+      state.meta.deadlineNotifications = {
+        resolveDeadline: () => new Date('invalid'),
+        daysBefore: [1],
+      }
+      await expect(
+        handleScheduledNotifications(
+          applicationService,
+          createApplication({ state: 'draft' }),
+          template,
+          'draft',
+          createMockIntlService(),
+        ),
+      ).rejects.toThrow('invalid date')
+      expect(
+        applicationService.createScheduledNotifications,
+      ).toHaveBeenCalledWith(expect.any(String), 'draft', [
+        expect.objectContaining({ template: 'HNIPP.TEST' }),
+      ])
+    })
+
+    it('surfaces translation failures rather than scheduling incomplete deadline messages', async () => {
+      const applicationService = createMockApplicationService()
+      const intlService = createMockIntlService()
+      jest
+        .mocked(intlService.useIntl)
+        .mockRejectedValue(new Error('Contentful unavailable'))
+      await expect(
+        handleDeadlineNotifications(
+          applicationService,
+          createApplication({
+            state: 'draft',
+            answers: {
+              deadline: new Date(Date.now() + 3 * 86400000).toISOString(),
+            },
+          }),
+          createDeadlineTemplate(),
+          intlService,
+          ({
+            getValue: jest.fn().mockResolvedValue(true),
+          } as unknown) as FeatureFlagService,
+        ),
+      ).rejects.toThrow('Contentful unavailable')
+    })
 
     it('Should append the applicationLink arg when includeApplicationLink is set', async () => {
       const applicationService = createMockApplicationService()
@@ -453,9 +840,9 @@ describe('Testing utility functions for applications', () => {
       const applicationService = createMockApplicationService()
       const intlService = createMockIntlService()
       const application = createApplication()
-      const featureFlagService = {
+      const featureFlagService = ({
         getValue: jest.fn().mockResolvedValue(true),
-      } as unknown as FeatureFlagService
+      } as unknown) as FeatureFlagService
       const template = createTemplateWithScheduledNotifications({
         template: 'HNIPP.TEST',
         date: new Date('2026-08-08T23:59:00.000Z'),
@@ -491,9 +878,9 @@ describe('Testing utility functions for applications', () => {
       const applicationService = createMockApplicationService()
       const intlService = createMockIntlService()
       const application = createApplication()
-      const featureFlagService = {
+      const featureFlagService = ({
         getValue: jest.fn().mockResolvedValue(true),
-      } as unknown as FeatureFlagService
+      } as unknown) as FeatureFlagService
       const user = { nationalId: '1234567890' } as User
       const template = createTemplateWithScheduledNotifications({
         template: 'HNIPP.TEST',
@@ -522,9 +909,9 @@ describe('Testing utility functions for applications', () => {
       const applicationService = createMockApplicationService()
       const intlService = createMockIntlService()
       const application = createApplication()
-      const featureFlagService = {
+      const featureFlagService = ({
         getValue: jest.fn().mockResolvedValue(false),
-      } as unknown as FeatureFlagService
+      } as unknown) as FeatureFlagService
       const template = createTemplateWithScheduledNotifications({
         template: 'HNIPP.TEST',
         date: new Date('2026-08-08T23:59:00.000Z'),
@@ -644,9 +1031,9 @@ describe('Testing utility functions for applications', () => {
 
     it('Should schedule a config without translation-dependent args when the CMS translation fetch fails, rather than rejecting', async () => {
       const applicationService = createMockApplicationService()
-      const intlService = {
+      const intlService = ({
         useIntl: jest.fn().mockRejectedValue(new Error('Contentful is down')),
-      } as unknown as IntlService
+      } as unknown) as IntlService
       const application = createApplication()
       const template = createTemplateWithScheduledNotifications({
         template: 'HNIPP.TEST',
@@ -687,12 +1074,12 @@ describe('Testing utility functions for applications', () => {
       const applicationService = createMockApplicationService()
       const intlService = createMockIntlService()
       const application = createApplication()
-      const featureFlagService = {
+      const featureFlagService = ({
         getValue: jest
           .fn()
           .mockRejectedValueOnce(new Error('Flag service unavailable'))
           .mockResolvedValueOnce(true),
-      } as unknown as FeatureFlagService
+      } as unknown) as FeatureFlagService
       const template = createTemplateWithScheduledNotifications([
         {
           template: 'HNIPP.FAILING_FLAG',

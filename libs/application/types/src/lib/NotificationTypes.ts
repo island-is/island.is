@@ -47,6 +47,7 @@ export enum NotificationType {
   HmsHousingBenefitsPruned = 'HmsHousingBenefitsPrunedNotification',
   ApplicationPruneReminder = 'ApplicationPruneReminderNotification',
   ApplicationPeriodEndingReminder = 'ApplicationPeriodEndingReminderNotification',
+  ApplicationDeadlineReminder = 'ApplicationDeadlineReminderNotification',
   ParentalLeaveRejected = 'ParentalLeaveRejectedNotification',
 }
 
@@ -160,7 +161,7 @@ interface NotificationKeysMap {
 }
 
 const defineNotificationConfig = <
-  T extends Record<NotificationType, { templateId: string }>,
+  T extends Record<NotificationType, { templateId: string }>
 >(
   config: T,
 ) => config
@@ -308,6 +309,9 @@ export const NotificationConfig = defineNotificationConfig({
   [NotificationType.ApplicationPeriodEndingReminder]: {
     templateId: 'HNIPP.AS.PERIOD.ENDING.REMINDER',
   },
+  [NotificationType.ApplicationDeadlineReminder]: {
+    templateId: 'HNIPP.AS.DEADLINE.REMINDER',
+  },
   [NotificationType.ParentalLeaveRejected]: {
     templateId: 'HNIPP.AS.PL.REJECTED',
   },
@@ -315,7 +319,8 @@ export const NotificationConfig = defineNotificationConfig({
 
 export type NotificationConfigType = typeof NotificationConfig
 export type NotificationTypeKey = keyof NotificationConfigType
-export type NotificationArgs<T extends NotificationType> =
-  T extends keyof NotificationKeysMap
-    ? NotificationKeysMap[T]
-    : Record<string, never>
+export type NotificationArgs<
+  T extends NotificationType
+> = T extends keyof NotificationKeysMap
+  ? NotificationKeysMap[T]
+  : Record<string, never>
