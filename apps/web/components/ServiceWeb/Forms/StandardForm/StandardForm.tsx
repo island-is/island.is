@@ -260,7 +260,7 @@ export const StandardForm = ({
 
   const showDistrictCommissionerField =
     institutionSlug === 'syslumenn' &&
-    !n('hideDistrictCommissionerField', false)
+    n('hideDistrictCommissionerField', false) !== true
 
   useDebounce(
     () => {
