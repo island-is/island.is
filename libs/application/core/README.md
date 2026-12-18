@@ -45,24 +45,17 @@ The API reconciles these reminders after state transitions, answer saves, extern
 
 The existing lifecycle worker delivers due reminders and rechecks the current state, resolved deadline and deletion/pruning status while holding database locks. It also evaluates any configured feature flag using the applicant's identity immediately before delivery: disabled flags cancel pending reminders, and evaluation errors are logged and mark them failed without sending. Delivery therefore follows the lifecycle worker's execution frequency, not an exact-time timer. Applicant actors receive the notification on behalf of the applicant when present; otherwise the applicant receives it.
 
-Deadline reminders use the separate `HNIPP.AS.DEADLINE.REMINDER` template, with translated application names, `periodEndDateIs`/`periodEndDateEn` and `applicationLink`. Existing `schedulePeriodEndingReminders` notifications continue to use `HNIPP.AS.PERIOD.ENDING.REMINDER` unchanged. Deadlines are not inferred from `pruneAt`, and opting in does not extend draft retention or backfill untouched applications. Existing applications are reconciled on their next relevant save or state entry. Deploy the `deadline_key` database migration and publish the new Contentful HNIPP template before enabling this feature.
+Deadline reminders reuse `HNIPP.AS.PERIOD.ENDING.REMINDER`, the same template used by `schedulePeriodEndingReminders`, with translated application names, `periodEndDateIs`/`periodEndDateEn` and `applicationLink`. No additional HNIPP template is needed. Deadlines are not inferred from `pruneAt`, and opting in does not extend draft retention or backfill untouched applications. Existing applications are reconciled on their next relevant save or state entry. Deploy the `deadline_key` database migration before enabling this feature.
 
-#### Contentful deadline template
+#### Contentful period-ending template
 
-Create and publish `HNIPP.AS.DEADLINE.REMINDER` in each target environment before deploying code that schedules it. Configure these required arguments: `applicationLink`, `applicationNameIs`, `applicationNameEn`, `periodEndDateIs`, `periodEndDateEn`. Set the click action URL to `{{applicationLink}}` and SMS delivery to `NEVER`.
-
-| Field | Icelandic | English |
-| --- | --- | --- |
-| Title | Umsóknarfrestur að renna út | Application deadline approaching |
-| External body | Umsóknarfrestur er að renna út: {{applicationNameIs}}. Síðasti umsóknardagur er {{periodEndDateIs}}. | Deadline approaching: {{applicationNameEn}}. Last day to apply: {{periodEndDateEn}}. |
-| Internal body | Þú átt ókláraða umsókn: {{applicationNameIs}}. Umsóknarfrestur er að renna út og síðasti umsóknardagur er {{periodEndDateIs}}. Mundu að senda inn umsóknina áður en fresturinn rennur út. | You have an unfinished application: {{applicationNameEn}}. The deadline is approaching and the last day to apply is {{periodEndDateEn}}. Remember to submit your application before the deadline. |
-| Link label | Opna umsókn | Open application |
+Use the existing published `HNIPP.AS.PERIOD.ENDING.REMINDER` template. Its arguments are `applicationLink`, `applicationNameIs`, `applicationNameEn`, `periodEndDateIs`, `periodEndDateEn`. The click action URL is `{{applicationLink}}`; keep SMS delivery set to `NEVER`.
 
 The external body has a 152-character limit. Validate the rendered text with the target application's translated name and formatted date; placeholders can expand beyond the limit for long names.
 
-Use an appropriate application notification scope/category for the target applications; do not inherit the legacy template's vehicle-specific scope blindly. This wording is for unfinished applications, so only opt in states where it is accurate.
+Review the shared wording in Contentful before rollout: text referring only to unfinished changes is not accurate for drafts. Any wording update affects legacy period-ending reminders too, so it must suit both unfinished applications and unfinished changes. Review the template's application notification scope/category for all target applications rather than assuming a vehicle-specific scope is appropriate.
 
-Pending deadline reminders created with the old template are updated on the next reconciliation; delivery uses the stored template and arguments, so untouched pending rows retain the old wording. Sent and failed rows are not requeued. Publishing Contentful content is a separate rollout step, not performed by this repository.
+Pending deadline reminders created with a different template during testing are updated on the next reconciliation; delivery uses the stored template and arguments, so untouched pending rows retain their previous template. Sent and failed rows are not requeued. Contentful changes are separate from this repository; creating another template is not required.
 
 ### Translations
 

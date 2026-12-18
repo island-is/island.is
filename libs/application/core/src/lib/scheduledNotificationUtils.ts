@@ -173,7 +173,7 @@ export const resolveDeadlineNotifications = (
     return [
       {
         template:
-          NotificationConfig[NotificationType.ApplicationDeadlineReminder]
+          NotificationConfig[NotificationType.ApplicationPeriodEndingReminder]
             .templateId,
         date,
         deadlineKey: `${deadline.toISOString()}:${days}`,

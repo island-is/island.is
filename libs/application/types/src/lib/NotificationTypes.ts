@@ -47,7 +47,6 @@ export enum NotificationType {
   HmsHousingBenefitsPruned = 'HmsHousingBenefitsPrunedNotification',
   ApplicationPruneReminder = 'ApplicationPruneReminderNotification',
   ApplicationPeriodEndingReminder = 'ApplicationPeriodEndingReminderNotification',
-  ApplicationDeadlineReminder = 'ApplicationDeadlineReminderNotification',
   ParentalLeaveRejected = 'ParentalLeaveRejectedNotification',
 }
 
@@ -308,9 +307,6 @@ export const NotificationConfig = defineNotificationConfig({
   },
   [NotificationType.ApplicationPeriodEndingReminder]: {
     templateId: 'HNIPP.AS.PERIOD.ENDING.REMINDER',
-  },
-  [NotificationType.ApplicationDeadlineReminder]: {
-    templateId: 'HNIPP.AS.DEADLINE.REMINDER',
   },
   [NotificationType.ParentalLeaveRejected]: {
     templateId: 'HNIPP.AS.PL.REJECTED',

@@ -34,12 +34,12 @@ describe('deadline notification configuration', () => {
     })
     expect(schedules).toMatchObject([
       {
-        template: 'HNIPP.AS.DEADLINE.REMINDER',
+        template: 'HNIPP.AS.PERIOD.ENDING.REMINDER',
         date: new Date('2026-06-07T20:30:00.000Z'),
         deadlineKey: '2026-06-08T20:30:00.000Z:1',
       },
       {
-        template: 'HNIPP.AS.DEADLINE.REMINDER',
+        template: 'HNIPP.AS.PERIOD.ENDING.REMINDER',
         date: new Date('2026-06-06T20:30:00.000Z'),
         deadlineKey: '2026-06-08T20:30:00.000Z:2',
       },

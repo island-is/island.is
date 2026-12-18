@@ -27,7 +27,7 @@ describe('deadline notification delivery', () => {
     application_id: 'app-id',
     application_state: 'draft',
     deadline_key: `${deadline.toISOString()}:1`,
-    template: 'HNIPP.AS.DEADLINE.REMINDER',
+    template: 'HNIPP.AS.PERIOD.ENDING.REMINDER',
     args: [],
   }
   let application = createApplication({ id: 'app-id', state: 'draft' })

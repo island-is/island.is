@@ -31,7 +31,7 @@ Users fill in personal information, school selection and additional information.
 
 When freshman applications are allowed, all drafts (including general-application drafts) opt in to deadline reminders for 23:59:59.999 UTC on the day before the overall freshman registration deadline. This uses `externalData.applicationPeriodInfo.data.registrationEndDateFreshman`, independently of school or program selection, and is gated by `isSecondarySchoolScheduledNotificationsEnabled`. The application system reconciles reminders on entry to draft and when answers or external data are saved. Missing deadlines produce no reminder, invalid deadlines are reported, and reminders whose send time has already passed are not newly scheduled. The existing seven-day draft expiry is unchanged, so drafts may expire before their reminder is due. Existing `EDIT` reminders remain seven and two days before the latest selected program deadline.
 
-Draft deadline reminders use `HNIPP.AS.DEADLINE.REMINDER`; publish the [dedicated Contentful template](../../core/README.md#contentful-deadline-template) before enabling them. EDIT reminders keep `HNIPP.AS.PERIOD.ENDING.REMINDER` and its existing wording.
+Draft deadline reminders and EDIT reminders both use the existing `HNIPP.AS.PERIOD.ENDING.REMINDER` template. Review its [shared Contentful wording](../../core/README.md#contentful-period-ending-template) for both unfinished applications and unfinished changes before rollout.
 
 #### Applicant Personal Information
 

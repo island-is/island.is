@@ -21,7 +21,7 @@ describe('deadline notification reconciliation', () => {
   }
   const desired = {
     deadline_key: '2026-06-08T23:59:59.999Z:1',
-    template: 'HNIPP.AS.DEADLINE.REMINDER',
+    template: 'HNIPP.AS.PERIOD.ENDING.REMINDER',
     schedule_time: new Date('2026-06-07T23:59:59.999Z'),
     args: [],
   }

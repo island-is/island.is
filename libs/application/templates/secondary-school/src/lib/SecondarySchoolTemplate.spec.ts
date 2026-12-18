@@ -63,7 +63,7 @@ describe('secondary school draft reminders', () => {
 
     expect(getNotifications(application)).toEqual([
       {
-        template: 'HNIPP.AS.DEADLINE.REMINDER',
+        template: 'HNIPP.AS.PERIOD.ENDING.REMINDER',
         date: new Date('2026-06-07T23:59:59.999Z'),
         includeApplicationLink: true,
         includeApplicationName: true,
