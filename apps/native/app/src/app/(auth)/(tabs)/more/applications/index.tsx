@@ -5,7 +5,7 @@ import styled, { useTheme } from 'styled-components/native'
 
 import illustrationSrc from '@/assets/illustrations/le-jobs-s3.png'
 import {
-  Application,
+  ApplicationCard,
   ApplicationResponseDtoStatusEnum,
   useListApplicationsQuery,
 } from '@/graphql/types/schema'
@@ -30,12 +30,12 @@ export default function ApplicationsScreen() {
   })
 
   const applications = useMemo(
-    () => applicationsRes.data?.applicationApplications ?? [],
+    () => applicationsRes.data?.ApplicationCard ?? [],
     [applicationsRes],
   )
 
   const sortedApplications = useMemo(
-    () => sortApplicationsStatus(applications as Application[]),
+    () => sortApplicationsStatus(applications as ApplicationCard[]),
     [applications],
   )
 

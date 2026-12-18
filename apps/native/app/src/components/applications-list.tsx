@@ -22,22 +22,25 @@ import {
 } from '@/ui'
 import illustrationSrc from '@/assets/illustrations/le-jobs-s3.png'
 import {
-  Application,
+  ApplicationCard,
+  ApplicationResponseDtoStatusEnum,
   ListApplicationsQueryResult,
 } from '@/graphql/types/schema'
 import { useBrowser } from '@/hooks/use-browser'
+import { useOrganizationsStore } from '@/stores/organizations-store'
 import { getApplicationUrl } from '@/utils/applications-utils'
 import { createSkeletonArr } from '@/utils/create-skeleton-arr'
 import { getBadgeVariant } from '../utils/applications/get-badge-variant'
 import { testIDs } from '../utils/test-ids'
 
 type FlatListItem =
-  | Application
+  | ApplicationCard
   | { __typename: 'Skeleton'; id: string }
   | { __typename: 'Empty'; id: string }
 
 interface ApplicationsListProps {
   applicationsRes: ListApplicationsQueryResult
+  status: ApplicationResponseDtoStatusEnum[]
   displayProgress: boolean
   displayDescription: boolean
   onRefetch: (refetching: boolean) => void
@@ -45,6 +48,7 @@ interface ApplicationsListProps {
 
 export const ApplicationsList = ({
   applicationsRes,
+  status,
   displayDescription,
   displayProgress,
   onRefetch,
@@ -53,12 +57,17 @@ export const ApplicationsList = ({
   const theme = useTheme()
   const [refetching, setRefetching] = useState(false)
   const intl = useIntl()
+  const { getOrganizationNameById } = useOrganizationsStore()
   const flatListRef = useRef<FlatList>(null)
   const scrollY = useRef(new Animated.Value(0)).current
 
+  // Filtered here since form-system applications ignore the status input
   const applications = useMemo(
-    () => applicationsRes.data?.applicationApplications ?? [],
-    [applicationsRes],
+    () =>
+      (applicationsRes.data?.ApplicationCard ?? []).filter((application) =>
+        status.includes(application.status),
+      ),
+    [applicationsRes, status],
   )
 
   const showError = applicationsRes.error && !applicationsRes.data
@@ -159,12 +168,12 @@ export const ApplicationsList = ({
               text: intl.formatMessage({
                 id: 'applicationStatusCard.openButtonLabel',
               }),
-              async onPress() {
-                openBrowser(await getApplicationUrl(item))
+              onPress() {
+                openBrowser(getApplicationUrl(item))
               },
             },
           ]}
-          institution={item.institution ?? ''}
+          institution={getOrganizationNameById(item.orgContentfulId)}
           style={{ marginHorizontal: theme.spacing[2] }}
         />
       )
