@@ -517,6 +517,7 @@ export const slices = gql`
     accordionItems {
       id
       title
+      textLanguage
       content {
         ...HtmlFields
         ...AssetFields
