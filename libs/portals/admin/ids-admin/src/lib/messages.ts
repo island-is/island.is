@@ -921,7 +921,7 @@ export const m = defineMessages({
   requiresConfirmationDescription: {
     id: 'ap.ids-admin:requires-confirmation-description',
     defaultMessage:
-      'When enabled, users must provide additional authentication (tvöfalt samþykki) to access sensitive information with this API scope.',
+      'When enabled, custom delegations that include this API scope only take effect after the grantor confirms them with electronic ID (tvöfalt samþykki). Use for scopes that give access to sensitive information.',
   },
   accessControl: {
     id: 'ap.ids-admin:access-control',
