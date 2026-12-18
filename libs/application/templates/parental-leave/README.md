@@ -225,16 +225,26 @@ from a clone so the original response is not consumed.
 The v1 service converts recognized errors to `TemplateApiError`, which the
 shared application handler preserves:
 
-- Field-validation 400/422 responses receive a safe localized message asking
-  the applicant to review the application. Individual upstream messages and
-  paths remain available in the normalized object but are not sent to users.
+- Field-validation 400/422 responses name recognized fields using allowlisted,
+  localized labels (for example, union, employer email or period start dates).
+  Repeated labels are deduplicated. Array fields identify the field category,
+  not a particular row; there is no screen navigation or inline highlighting.
+  Mixed known/unknown fields also include general guidance; unknown-only fields
+  retain the general validation message. Raw upstream messages, paths and
+  submitted values are never sent to users.
+  Labels are separate translation descriptors, composed by the v1 service using
+  the request locale and the existing CMS translation service. The UI receives
+  a plain translated string through the existing error contract; no shared UI or
+  text-type changes are required. If translation loading or formatting fails, a
+  safe error is logged and the general validation descriptor is returned.
 - The 13 observed rejection-message families map to stable local codes and
   localized `pl.application:submit.*` descriptors. Known upstream 500
   rejections become application validation errors with status 400.
 - Unknown rejection messages, generic ProblemDetails, network errors and
   non-JSON responses retain the generic application error with status 500.
 - Logs contain category, local code, upstream HTTP status and a format-checked
-  trace identifier where available, not raw messages or response bodies.
+  trace identifier where available. Field validation adds allowlisted field codes
+  and whether any fields were unrecognized, not raw paths, messages or bodies.
 
 The new translation descriptors must be translated/published through the
 normal Contentful workflow. Icelandic default messages are provided in code.

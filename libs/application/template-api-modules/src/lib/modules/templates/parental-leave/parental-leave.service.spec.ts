@@ -26,6 +26,7 @@ import {
   PARENTAL_GRANT,
   SINGLE,
   errorMessages,
+  vmstFieldLabels,
 } from '@island.is/application/templates/parental-leave'
 import { EmailService } from '@island.is/email-service'
 
@@ -45,8 +46,26 @@ import {
   TemplateAPIService,
 } from '../../template-api.service'
 import { TemplateApiError } from '@island.is/nest/problem'
+import { IntlService } from '@island.is/cms-translations'
+import { createIntl } from 'react-intl'
+import type { Locale } from '@island.is/shared/types'
 
 const nationalId = '1234564321'
+const useIntl = jest.fn(async (_namespaces: string[], locale: Locale) =>
+  createIntl({
+    locale,
+    defaultLocale: 'is',
+    messages:
+      locale === 'en'
+        ? {
+            [errorMessages.vmstFieldValidation.id]: 'Please review: {fields}',
+            [vmstFieldLabels.UNION.id]: 'Union.',
+            [vmstFieldLabels.EMPLOYER_EMAIL.id]: 'Employer email.',
+            [errorMessages.vmstUnknownFields.id]: 'Review other details too.',
+          }
+        : {},
+  }),
+)
 let id = 0
 
 const sendMail = () => ({
@@ -249,6 +268,10 @@ describe('ParentalLeaveService', () => {
           provide: S3Service,
           useValue: {},
         },
+        {
+          provide: IntlService,
+          useValue: { useIntl },
+        },
         SharedTemplateApiService,
       ],
     }).compile()
@@ -277,6 +300,8 @@ describe('ParentalLeaveService', () => {
         status: 'Móðir þarf að stofna umsókn fyrst',
         id: null,
       }
+      const fieldValidationReason =
+        'Vinsamlegast yfirfarðu eftirfarandi upplýsingar: Greiðsluupplýsingar. Orlofstímabil. Upplýsingar um vinnuveitendur. Einnig þarf að yfirfara aðrar upplýsingar í umsókninni. Ef ekki er ljóst hvað þarf að leiðrétta skaltu hafa samband við Vinnumálastofnun.'
 
       const performAction = () => {
         const templateApiService = new TemplateAPIService(logger, [
@@ -388,7 +413,7 @@ describe('ParentalLeaveService', () => {
                 errorReason:
                   status === 500
                     ? errorMessages.vmstPrimaryParentRequired
-                    : errorMessages.vmstValidation,
+                    : fieldValidationReason,
               },
             },
           })
@@ -437,7 +462,7 @@ describe('ParentalLeaveService', () => {
           error: {
             problem: {
               status: 400,
-              errorReason: errorMessages.vmstValidation,
+              errorReason: fieldValidationReason,
             },
           },
         })
@@ -468,10 +493,139 @@ describe('ParentalLeaveService', () => {
           error: {
             problem: {
               status: 400,
+              errorReason: fieldValidationReason,
+            },
+          },
+        })
+      })
+
+      it('delivers safe field guidance and logs only allowlisted field codes', async () => {
+        const warn = jest.spyOn(logger, 'warn').mockImplementation()
+        jest
+          .spyOn(parentalLeaveApi, 'parentalLeaveSetParentalLeave')
+          .mockRejectedValue({
+            ...validationBody,
+            errors: {
+              'PaymentInfo.Union': ['invalid sensitive-value'],
+              'Employers[0].Email': ['invalid sensitive-value'],
+              'Unknown.sensitive-path': ['invalid sensitive-value'],
+            },
+          })
+        const { templateApiService, action } = performAction()
+
+        const result = await templateApiService.performAction(action)
+
+        expect(result).toMatchObject({
+          success: false,
+          error: {
+            problem: {
+              status: 400,
+              errorReason:
+                'Vinsamlegast yfirfarðu eftirfarandi upplýsingar: Stéttarfélag. Netföng vinnuveitenda. Einnig þarf að yfirfara aðrar upplýsingar í umsókninni. Ef ekki er ljóst hvað þarf að leiðrétta skaltu hafa samband við Vinnumálastofnun.',
+            },
+          },
+        })
+        expect(warn).toHaveBeenCalledWith(
+          'VMST rejected the parental leave application',
+          {
+            kind: 'field-validation',
+            code: 'FIELD_VALIDATION',
+            httpStatus: 400,
+            traceId: 'local-reproduction',
+            fieldCodes: ['UNION', 'EMPLOYER_EMAIL'],
+            hasUnknownFields: true,
+          },
+        )
+        expect(JSON.stringify(result)).not.toContain('sensitive')
+        expect(JSON.stringify(warn.mock.calls)).not.toContain('sensitive')
+        warn.mockRestore()
+      })
+
+      it('keeps unknown-only field validation actionable without exposing raw fields', async () => {
+        jest
+          .spyOn(parentalLeaveApi, 'parentalLeaveSetParentalLeave')
+          .mockRejectedValue({
+            ...validationBody,
+            errors: {
+              'Unknown.sensitive-path': ['invalid sensitive-value'],
+            },
+          })
+        const { templateApiService, action } = performAction()
+
+        const result = await templateApiService.performAction(action)
+
+        expect(result).toMatchObject({
+          success: false,
+          error: {
+            problem: {
+              status: 400,
               errorReason: errorMessages.vmstValidation,
             },
           },
         })
+        expect(JSON.stringify(result)).not.toContain('sensitive')
+      })
+
+      it.each(['is', 'en'] as const)(
+        'composes field guidance server-side using the request locale %s',
+        async (locale) => {
+          jest
+            .spyOn(parentalLeaveApi, 'parentalLeaveSetParentalLeave')
+            .mockRejectedValue({
+              ...validationBody,
+              errors: {
+                'PaymentInfo.Union': ['private-value'],
+                'Employers[0].Email': ['private-value'],
+              },
+            })
+          const { templateApiService, action } = performAction()
+          action.props.currentUserLocale = locale
+
+          const result = await templateApiService.performAction(action)
+
+          expect(useIntl).toHaveBeenLastCalledWith(['pl.application'], locale)
+          expect(result).toMatchObject({
+            success: false,
+            error: {
+              problem: {
+                status: 400,
+                errorReason:
+                  locale === 'en'
+                    ? 'Please review: Union. Employer email.'
+                    : 'Vinsamlegast yfirfarðu eftirfarandi upplýsingar: Stéttarfélag. Netföng vinnuveitenda.',
+              },
+            },
+          })
+          expect(JSON.stringify(result)).not.toContain('private-value')
+        },
+      )
+
+      it('logs translation failure and preserves a safe validation fallback', async () => {
+        const logError = jest.spyOn(logger, 'error').mockImplementation()
+        useIntl.mockRejectedValueOnce(new Error('private-error-detail'))
+        jest
+          .spyOn(parentalLeaveApi, 'parentalLeaveSetParentalLeave')
+          .mockRejectedValue(validationBody)
+        const { templateApiService, action } = performAction()
+
+        const result = await templateApiService.performAction(action)
+
+        expect(result).toMatchObject({
+          success: false,
+          error: {
+            problem: {
+              status: 400,
+              errorReason: errorMessages.vmstValidation,
+            },
+          },
+        })
+        expect(logError).toHaveBeenCalledWith(
+          'Failed to translate parental leave validation fields',
+        )
+        expect(JSON.stringify(logError.mock.calls)).not.toContain(
+          'private-error-detail',
+        )
+        logError.mockRestore()
       })
 
       it.each([

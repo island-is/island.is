@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { S3Service } from '@island.is/nest/aws'
+import { IntlService } from '@island.is/cms-translations'
+import type { Locale } from '@island.is/shared/types'
 import {
   coreErrorMessages,
   getValueViaPath,
@@ -98,7 +100,11 @@ import {
 import parseISO from 'date-fns/parseISO'
 import { NationalRegistryV3Service } from '../../shared/api/national-registry-v3/national-registry-v3.service'
 import { TemplateApiError } from '@island.is/nest/problem'
-import { mapParentalLeaveRejection } from './parental-leave.errors'
+import {
+  mapParentalLeaveFieldErrors,
+  mapParentalLeaveRejection,
+  formatParentalLeaveFieldErrors,
+} from './parental-leave.errors'
 
 @Injectable()
 export class ParentalLeaveService extends BaseTemplateApiService {
@@ -113,11 +119,15 @@ export class ParentalLeaveService extends BaseTemplateApiService {
     private readonly childrenService: ChildrenService,
     private readonly nationalRegistryV3Service: NationalRegistryV3Service,
     private readonly s3Service: S3Service,
+    private readonly intlService: IntlService,
   ) {
     super(ApplicationTypes.PARENTAL_LEAVE)
   }
 
-  private async parseErrors(error: unknown): Promise<TemplateApiError> {
+  private async parseErrors(
+    error: unknown,
+    locale: Locale,
+  ): Promise<TemplateApiError> {
     if (error instanceof TemplateApiError) {
       return error
     }
@@ -126,6 +136,10 @@ export class ParentalLeaveService extends BaseTemplateApiService {
     const rejection =
       details.kind === 'rejection'
         ? mapParentalLeaveRejection(details.message)
+        : undefined
+    const fieldValidation =
+      details.kind === 'field-validation'
+        ? mapParentalLeaveFieldErrors(details.errors)
         : undefined
     const isValidation =
       details.kind === 'field-validation' || rejection !== undefined
@@ -138,6 +152,12 @@ export class ParentalLeaveService extends BaseTemplateApiService {
           : 'UNKNOWN_UPSTREAM_ERROR'),
       httpStatus: details.httpStatus,
       traceId: details.traceId,
+      ...(fieldValidation
+        ? {
+            fieldCodes: fieldValidation.codes,
+            hasUnknownFields: fieldValidation.hasUnknownFields,
+          }
+        : {}),
       ...(details.kind === 'unknown' ? { reason: details.reason } : {}),
     }
 
@@ -150,9 +170,27 @@ export class ParentalLeaveService extends BaseTemplateApiService {
       )
     }
 
+    if (fieldValidation?.codes.length) {
+      try {
+        const { formatMessage } = await this.intlService.useIntl(
+          ['pl.application'],
+          locale,
+        )
+        return new TemplateApiError(
+          formatParentalLeaveFieldErrors(fieldValidation, formatMessage),
+          400,
+        )
+      } catch {
+        this.logger.error(
+          'Failed to translate parental leave validation fields',
+        )
+        return new TemplateApiError(errorMessages.vmstValidation, 400)
+      }
+    }
+
     return new TemplateApiError(
       rejection?.message ??
-        (details.kind === 'field-validation'
+        (fieldValidation
           ? errorMessages.vmstValidation
           : coreErrorMessages.defaultTemplateApiError),
       isValidation ? 400 : 500,
@@ -956,6 +994,7 @@ export class ParentalLeaveService extends BaseTemplateApiService {
   async sendApplication({
     application,
     params = undefined,
+    currentUserLocale = 'is',
   }: TemplateApiModuleActionProps) {
     const {
       isSelfEmployed,
@@ -1058,11 +1097,14 @@ export class ParentalLeaveService extends BaseTemplateApiService {
 
       return response
     } catch (e) {
-      throw await this.parseErrors(e)
+      throw await this.parseErrors(e, currentUserLocale)
     }
   }
 
-  async validateApplication({ application }: TemplateApiModuleActionProps) {
+  async validateApplication({
+    application,
+    currentUserLocale = 'is',
+  }: TemplateApiModuleActionProps) {
     const nationalRegistryId = application.applicant
     const { previousState, periods, firstPeriodStart } = getApplicationAnswers(
       application.answers,
@@ -1100,7 +1142,7 @@ export class ParentalLeaveService extends BaseTemplateApiService {
 
       return
     } catch (e) {
-      throw await this.parseErrors(e)
+      throw await this.parseErrors(e, currentUserLocale)
     }
   }
 

@@ -1,4 +1,71 @@
-import { errorMessages } from '@island.is/application/templates/parental-leave'
+import {
+  errorMessages,
+  vmstFieldLabels,
+} from '@island.is/application/templates/parental-leave'
+import type { StaticTextObject } from '@island.is/application/types'
+
+const fieldMappings = [
+  ['EMAIL', /^Email$/],
+  ['PHONE_NUMBER', /^PhoneNumber$/],
+  ['OTHER_PARENT', /^OtherParentId$/],
+  ['EXPECTED_BIRTH_DATE', /^ExpectedDateOfBirth$/],
+  ['BIRTH_DATE', /^DateOfBirth$/],
+  ['ADOPTION_DATE', /^AdoptionDate$/],
+  ['PAYMENT_INFO', /^PaymentInfo$/],
+  ['BANK_ACCOUNT', /^PaymentInfo\.BankAccount$/],
+  ['PERSONAL_ALLOWANCE', /^PaymentInfo\.PersonalAllowance$/],
+  ['SPOUSE_ALLOWANCE', /^PaymentInfo\.PersonalAllowanceFromSpouse$/],
+  ['UNION', /^PaymentInfo\.Union(?:\.Id)?$/],
+  ['PENSION_FUND', /^PaymentInfo\.PensionFund(?:\.Id)?$/],
+  ['PRIVATE_PENSION_FUND', /^PaymentInfo\.PrivatePensionFund(?:\.Id)?$/],
+  ['PRIVATE_PENSION_RATIO', /^PaymentInfo\.PrivatePensionFundRatio$/],
+  ['PERIODS', /^Periods(?:\[\d+\])?$/],
+  ['PERIOD_START', /^Periods\[\d+\]\.From$/],
+  ['PERIOD_END', /^Periods\[\d+\]\.To$/],
+  ['PERIOD_DAYS', /^Periods\[\d+\]\.Ratio$/],
+  ['EMPLOYERS', /^Employers(?:\[\d+\])?$/],
+  ['EMPLOYER_EMAIL', /^Employers\[\d+\]\.Email$/],
+  ['EMPLOYER_ID', /^Employers\[\d+\]\.NationalRegistryId$/],
+  ['EMPLOYER_APPROVER_ID', /^Employers\[\d+\]\.ApproverNationalRegistryId$/],
+] as const
+
+export const mapParentalLeaveFieldErrors = (
+  errors: Record<string, string[]>,
+): {
+  codes: typeof fieldMappings[number][0][]
+  hasUnknownFields: boolean
+  labels: StaticTextObject[]
+} => {
+  const fields = Object.keys(errors).map(
+    (field) => fieldMappings.find(([, pattern]) => pattern.test(field))?.[0],
+  )
+  const codes = fieldMappings
+    .map(([code]) => code)
+    .filter((code) => fields.includes(code))
+  const hasUnknownFields = fields.some((code) => code === undefined)
+
+  return {
+    codes,
+    hasUnknownFields,
+    labels: codes.map((code) => vmstFieldLabels[code]),
+  }
+}
+
+export const formatParentalLeaveFieldErrors = (
+  fields: ReturnType<typeof mapParentalLeaveFieldErrors>,
+  formatMessage: (
+    descriptor: StaticTextObject,
+    values?: Record<string, string>,
+  ) => string,
+): string => {
+  const summary = formatMessage(errorMessages.vmstFieldValidation, {
+    fields: fields.labels.map((label) => formatMessage(label)).join(' '),
+  })
+
+  return fields.hasUnknownFields
+    ? `${summary} ${formatMessage(errorMessages.vmstUnknownFields)}`
+    : summary
+}
 
 const rejectionMappings = [
   {
