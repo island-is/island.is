@@ -44,10 +44,8 @@ const CourtOfAppealsVerdict = () => {
   const verdict = data?.lawAndOrderCourtOfAppealsVerdict
   const courtCasePath = LawAndOrderPaths.CourtCaseDetail.replace(':id', id)
 
-  const [
-    submitDecision,
-    { loading: postLoading, data: postData },
-  ] = useSubmitCourtOfAppealsVerdictAppealDecisionMutation()
+  const [submitDecision, { loading: postLoading, data: postData }] =
+    useSubmitCourtOfAppealsVerdictAppealDecisionMutation()
   const posted = postData?.lawAndOrderCourtOfAppealsVerdictPost
 
   const appealDecision = posted?.appealDecision ?? verdict?.appealDecision

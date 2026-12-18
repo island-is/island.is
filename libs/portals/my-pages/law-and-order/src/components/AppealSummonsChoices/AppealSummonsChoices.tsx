@@ -60,23 +60,21 @@ const AppealSummonsChoices = ({
   const titleId = useId()
   const selectedChoice = methods.watch('choice')
 
-  const [
-    postChoice,
-    { loading: postLoading },
-  ] = usePostAppealSummonsChoiceMutation({
-    onError: () => {
-      toast.error(formatMessage(messages.registrationError))
-    },
-    onCompleted: (result) => {
-      if (!result.lawAndOrderAppealSummonsChoicePost) {
+  const [postChoice, { loading: postLoading }] =
+    usePostAppealSummonsChoiceMutation({
+      onError: () => {
         toast.error(formatMessage(messages.registrationError))
-        return
-      }
-      popUp?.setPopUp(false)
-      toast.success(formatMessage(messages.registrationCompleted))
-      refetch?.()
-    },
-  })
+      },
+      onCompleted: (result) => {
+        if (!result.lawAndOrderAppealSummonsChoicePost) {
+          toast.error(formatMessage(messages.registrationError))
+          return
+        }
+        popUp?.setPopUp(false)
+        toast.success(formatMessage(messages.registrationCompleted))
+        refetch?.()
+      },
+    })
 
   const onSubmit = (form: FormData) => {
     if (!form.choice) return
