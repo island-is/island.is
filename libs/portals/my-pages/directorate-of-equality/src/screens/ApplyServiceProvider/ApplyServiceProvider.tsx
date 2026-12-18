@@ -31,6 +31,10 @@ import { Problem } from '@island.is/react-spa/shared'
 import { StepButtons } from '../../components/StepButtons/StepButtons'
 import { StepHeading } from '../../components/StepHeading/StepHeading'
 import { NAMESPACE } from '../../lib/constants'
+import {
+  CONTACT_EMAIL_MAX_LENGTH,
+  isValidContactEmail,
+} from '../../lib/contactEmail'
 import { messages } from '../../lib/messages'
 import { DirectorateOfEqualityPaths } from '../../lib/paths'
 import {
@@ -61,6 +65,10 @@ const ApplyServiceProvider = () => {
   const [showAnswersError, setShowAnswersError] = useState(false)
   const [payrollSystemName, setPayrollSystemName] = useState('')
   const [showError, setShowError] = useState(false)
+  // DMR accepts an application without one, but then the company never
+  // hears the decision, so the form asks for it.
+  const [contactEmail, setContactEmail] = useState('')
+  const [showEmailError, setShowEmailError] = useState(false)
   const allAnswered = QUESTIONS.every(({ id }) => answers[id])
   const anyNo = QUESTIONS.some(({ id }) => answers[id] === 'no')
 
@@ -103,6 +111,7 @@ const ApplyServiceProvider = () => {
         }
         toast.success(formatMessage(messages.applyServiceProviderSubmitted))
         setPayrollSystemName('')
+        setContactEmail('')
         setAnswers({})
         setStep(1)
         refetch().catch(() => undefined)
@@ -120,11 +129,19 @@ const ApplyServiceProvider = () => {
 
   const handleSubmit = () => {
     const trimmed = payrollSystemName.trim()
-    if (!trimmed) {
-      setShowError(true)
+    const email = contactEmail.trim()
+    const nameMissing = !trimmed
+    const emailInvalid = !isValidContactEmail(email)
+    setShowError(nameMissing)
+    setShowEmailError(emailInvalid)
+    if (nameMissing || emailInvalid) {
       return
     }
-    apply({ variables: { input: { payrollSystemName: trimmed } } })
+    apply({
+      variables: {
+        input: { payrollSystemName: trimmed, contactEmail: email },
+      },
+    })
   }
 
   return (
@@ -146,23 +163,28 @@ const ApplyServiceProvider = () => {
               <AlertMessage
                 type="info"
                 title={formatMessage(messages.applyServiceProviderPendingTitle)}
-                message={formatMessage(
-                  messages.applyServiceProviderPendingMessage,
-                  {
+                message={[
+                  formatMessage(messages.applyServiceProviderPendingMessage, {
                     payrollSystem: latest.payrollSystemName,
                     date: formatDate(latest.createdAt),
-                  },
-                )}
+                  }),
+                  latest.contactEmail &&
+                    formatMessage(messages.applyServiceProviderPendingEmail, {
+                      email: latest.contactEmail,
+                    }),
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
               />
             )}
             {isServiceProvider && (
               <AlertMessage
                 type="success"
                 title={formatMessage(
-                  messages.applyServiceProviderApprovedTitle,
+                  messages.applyServiceProviderRegisteredTitle,
                 )}
                 message={formatMessage(
-                  messages.applyServiceProviderApprovedMessage,
+                  messages.applyServiceProviderRegisteredMessage,
                 )}
               />
             )}
@@ -274,28 +296,55 @@ const ApplyServiceProvider = () => {
               </Stack>
             )}
             {canApply && step === 2 && (
-              <Input
-                name="payroll-system-name"
-                label={formatMessage(messages.applyServiceProviderPayrollLabel)}
-                placeholder={formatMessage(
-                  messages.applyServiceProviderPayrollPlaceholder,
-                )}
-                value={payrollSystemName}
-                onChange={(event) => {
-                  setPayrollSystemName(event.target.value)
-                  setShowError(false)
-                }}
-                hasError={showError}
-                errorMessage={
-                  showError
-                    ? formatMessage(messages.applyServiceProviderPayrollError)
-                    : undefined
-                }
-                backgroundColor="blue"
-                size="sm"
-                maxLength={PAYROLL_SYSTEM_MAX_LENGTH}
-                required
-              />
+              <Stack space={2}>
+                <Input
+                  name="payroll-system-name"
+                  label={formatMessage(
+                    messages.applyServiceProviderPayrollLabel,
+                  )}
+                  placeholder={formatMessage(
+                    messages.applyServiceProviderPayrollPlaceholder,
+                  )}
+                  value={payrollSystemName}
+                  onChange={(event) => {
+                    setPayrollSystemName(event.target.value)
+                    setShowError(false)
+                  }}
+                  hasError={showError}
+                  errorMessage={
+                    showError
+                      ? formatMessage(messages.applyServiceProviderPayrollError)
+                      : undefined
+                  }
+                  backgroundColor="blue"
+                  size="sm"
+                  maxLength={PAYROLL_SYSTEM_MAX_LENGTH}
+                  required
+                />
+                <Input
+                  name="contact-email"
+                  type="email"
+                  label={formatMessage(messages.applyServiceProviderEmailLabel)}
+                  placeholder={formatMessage(
+                    messages.applyServiceProviderEmailPlaceholder,
+                  )}
+                  value={contactEmail}
+                  onChange={(event) => {
+                    setContactEmail(event.target.value)
+                    setShowEmailError(false)
+                  }}
+                  hasError={showEmailError}
+                  errorMessage={
+                    showEmailError
+                      ? formatMessage(messages.applyServiceProviderEmailError)
+                      : undefined
+                  }
+                  backgroundColor="blue"
+                  size="sm"
+                  maxLength={CONTACT_EMAIL_MAX_LENGTH}
+                  required
+                />
+              </Stack>
             )}
           </Stack>
         </GridColumn>

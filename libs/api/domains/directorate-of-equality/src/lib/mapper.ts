@@ -585,6 +585,7 @@ export const mapServiceProviderApplication = (
   id: application.id,
   name: application.name,
   payrollSystemName: application.payrollSystemName,
+  contactEmail: application.contactEmail ?? null,
   status: APPLICATION_STATUS[application.status],
   createdAt: application.createdAt,
   submittedByName: application.submittedByName ?? null,
