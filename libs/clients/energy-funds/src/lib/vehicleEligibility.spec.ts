@@ -4,16 +4,22 @@ describe('getN2Ineligibility', () => {
   const eligible = {
     vehicleGroup: 'N2',
     permittedMass: 5000,
-    firstRegistrationDate: new Date('2027-01-01T00:00:00Z'),
+    registrationDate: new Date('2027-01-01T00:00:00Z'),
   }
 
-  it('accepts an N2 truck over 3,500 kg and under 7,000 kg first registered from 1 January 2027', () => {
+  it('accepts an N2 truck under 7,000 kg registered in Iceland from 1 January 2027', () => {
     expect(getN2Ineligibility(eligible)).toBeUndefined()
     expect(
-      getN2Ineligibility({ ...eligible, permittedMass: 3501 }),
+      getN2Ineligibility({ ...eligible, permittedMass: 6999 }),
+    ).toBeUndefined()
+  })
+
+  it('accepts an N2 truck of 3,500 kg or less', () => {
+    expect(
+      getN2Ineligibility({ ...eligible, permittedMass: 3500 }),
     ).toBeUndefined()
     expect(
-      getN2Ineligibility({ ...eligible, permittedMass: 6999 }),
+      getN2Ineligibility({ ...eligible, permittedMass: 3000 }),
     ).toBeUndefined()
   })
 
@@ -23,24 +29,21 @@ describe('getN2Ineligibility', () => {
     )
   })
 
-  it('rejects an N2 truck of 3,500 kg or less, or with unknown weight', () => {
-    expect(getN2Ineligibility({ ...eligible, permittedMass: 3500 })).toBe(
-      N2Ineligibility.WEIGHT_NOT_ELIGIBLE,
-    )
+  it('rejects an N2 truck with unknown weight', () => {
     expect(getN2Ineligibility({ ...eligible, permittedMass: null })).toBe(
-      N2Ineligibility.WEIGHT_NOT_ELIGIBLE,
+      N2Ineligibility.WEIGHT_UNKNOWN,
     )
   })
 
-  it('rejects an N2 truck first registered before 1 January 2027', () => {
+  it('rejects an N2 truck registered in Iceland before 1 January 2027', () => {
     expect(
       getN2Ineligibility({
         ...eligible,
-        firstRegistrationDate: '2026-12-31T23:59:59Z',
+        registrationDate: '2026-12-31T23:59:59Z',
       }),
     ).toBe(N2Ineligibility.REGISTERED_TOO_EARLY)
     expect(
-      getN2Ineligibility({ ...eligible, firstRegistrationDate: undefined }),
+      getN2Ineligibility({ ...eligible, registrationDate: undefined }),
     ).toBe(N2Ineligibility.REGISTERED_TOO_EARLY)
   })
 
@@ -49,7 +52,7 @@ describe('getN2Ineligibility', () => {
       getN2Ineligibility({
         vehicleGroup: 'N1',
         permittedMass: 9000,
-        firstRegistrationDate: '2024-01-01',
+        registrationDate: '2024-01-01',
       }),
     ).toBeUndefined()
     expect(getN2Ineligibility({ vehicleGroup: 'M1' })).toBeUndefined()

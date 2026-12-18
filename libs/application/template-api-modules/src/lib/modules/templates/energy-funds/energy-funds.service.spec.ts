@@ -86,12 +86,16 @@ describe('EnergyFundsService', () => {
       price,
       euGroup,
       savedCategory = euGroup ?? '',
+      confirmActiveBusiness = ['yes'],
     }: {
       price: string
       euGroup?: string
       savedCategory?: string
+      confirmActiveBusiness?: string[]
     }) => {
-      const props = createActionProps(price, savedCategory)
+      const props = createActionProps(price, savedCategory, {
+        confirmActiveBusiness,
+      })
       mockVehiclesApi.basicVehicleInformationGet.mockResolvedValue({
         euGroup,
         owners: [{ persidno: props.auth.nationalId }],
@@ -141,6 +145,36 @@ describe('EnergyFundsService', () => {
       expectSentWith('N1')
     })
 
+    it('rejects a van when active business is not confirmed', async () => {
+      const result = submit({
+        price: '9000000',
+        euGroup: 'N1',
+        confirmActiveBusiness: [],
+      })
+
+      await expect(result).rejects.toMatchObject({
+        problem: {
+          errorReason: {
+            summary: {
+              id: 'ef.application:error.confirmActiveBusinessRequired',
+            },
+          },
+        },
+      })
+    })
+
+    it('sends a passenger car without the active business confirmation', async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-10-31T23:00:00Z'))
+
+      await submit({
+        price: '9000000',
+        euGroup: 'M1',
+        confirmActiveBusiness: [],
+      })
+
+      expectSentWith('M1')
+    })
+
     it('uses the category from Samgöngustofa for both the cap and FJS', async () => {
       jest.useFakeTimers().setSystemTime(new Date('2026-11-01T08:00:00Z'))
 
@@ -161,11 +195,13 @@ describe('EnergyFundsService', () => {
   describe('submitApplication N2 trucks', () => {
     const submit = ({
       massladen = 5000,
-      firstregdate = new Date('2027-01-15T00:00:00Z'),
+      newregdate = new Date('2027-01-15T00:00:00Z'),
+      firstregdate = newregdate,
       confirmActiveBusiness = ['yes'],
       price = '25000000',
     }: {
       massladen?: number | null
+      newregdate?: Date
       firstregdate?: Date
       confirmActiveBusiness?: string[]
       price?: string
@@ -175,6 +211,7 @@ describe('EnergyFundsService', () => {
       })
       mockVehiclesApi.basicVehicleInformationGet.mockResolvedValue({
         euGroup: 'N2',
+        newregdate,
         firstregdate,
         technical: { mass: { massladen } },
         owners: [{ persidno: props.auth.nationalId }],
@@ -215,18 +252,34 @@ describe('EnergyFundsService', () => {
       )
     })
 
-    it('rejects a truck of 3,500 kg or less', async () => {
+    it('sends a truck of 3,500 kg or less', async () => {
+      await submit({ massladen: 3000 })
+
+      expect(
+        mockEnergyFundsClientService.submitEnergyFundsApplication,
+      ).toHaveBeenCalled()
+    })
+
+    it('rejects a truck with no registered weight', async () => {
       await expectRejectedWith(
-        submit({ massladen: 3500 }),
+        submit({ massladen: null }),
         'ef.application:error.truckNotEligible',
       )
     })
 
-    it('rejects a truck first registered before 1 January 2027', async () => {
+    it('rejects a truck registered in Iceland before 1 January 2027', async () => {
       await expectRejectedWith(
-        submit({ firstregdate: new Date('2026-12-31T12:00:00Z') }),
+        submit({ newregdate: new Date('2026-12-31T12:00:00Z') }),
         'ef.application:error.truckNotEligible',
       )
+    })
+
+    it('sends a truck first registered abroad in 2026 and in Iceland in 2027', async () => {
+      await submit({ firstregdate: new Date('2026-12-01T00:00:00Z') })
+
+      expect(
+        mockEnergyFundsClientService.submitEnergyFundsApplication,
+      ).toHaveBeenCalled()
     })
 
     it('rejects a truck when active business is not confirmed', async () => {

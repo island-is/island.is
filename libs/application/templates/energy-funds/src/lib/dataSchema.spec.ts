@@ -134,9 +134,23 @@ describe('active business confirmation', () => {
     expect(result.success).toBe(true)
   })
 
-  it('does not require the confirmation for other categories', () => {
+  it('requires the confirmation for an N1 vehicle', () => {
     expect(
       grantSchema.safeParse({ ...grant, vehicleRegistrationCode: 'N1' })
+        .success,
+    ).toBe(false)
+    expect(
+      grantSchema.safeParse({
+        ...grant,
+        vehicleRegistrationCode: 'N1',
+        confirmActiveBusiness: ['yes'],
+      }).success,
+    ).toBe(true)
+  })
+
+  it('does not require the confirmation for other categories', () => {
+    expect(
+      grantSchema.safeParse({ ...grant, vehicleRegistrationCode: 'M1' })
         .success,
     ).toBe(true)
     expect(

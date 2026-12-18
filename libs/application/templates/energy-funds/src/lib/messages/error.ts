@@ -54,21 +54,21 @@ export const error = defineMessages({
     defaultMessage:
       'Þú þarft að staðfesta að umsækjandi sé í atvinnurekstri til að geta sent umsóknina',
     description:
-      'Applicant for an N2 truck has not confirmed that they are in active business',
+      'Applicant for an N1 or N2 vehicle has not confirmed that they are in active business',
   },
   truckTooHeavy: {
     id: 'ef.application:error.truckTooHeavy',
     defaultMessage:
-      'Ökutæki með leyfða heildarþyngd 7.000 kg eða meira falla ekki undir þessa umsókn. Sótt er um styrk fyrir þau beint hjá Loftslags- og orkusjóði.',
+      'Ökutæki með leyfða heildarþyngd 7.000 kg eða meira falla ekki undir þessa umsókn. Sótt er um styrk fyrir þau hjá Loftslags- og orkusjóði á www.orkusjodur.is.',
     description:
       'N2 truck has a permitted total mass of 7,000 kg or more and is referred to the fund',
   },
   truckNotEligible: {
     id: 'ef.application:error.truckNotEligible',
     defaultMessage:
-      'Ökutækið uppfyllir ekki skilyrði fyrir styrk. Vörubifreiðar (N2) þurfa að hafa leyfða heildarþyngd yfir 3.500 kg og undir 7.000 kg og vera fyrst skráðar 1. janúar 2027 eða síðar.',
+      'Ökutækið uppfyllir ekki skilyrði fyrir styrk. Vörubifreiðar (N2) þurfa að vera nýskráðar á Íslandi 1. janúar 2027 eða síðar og hafa skráða leyfða heildarþyngd undir 7.000 kg.',
     description:
-      'N2 truck is outside the weight range or was first registered before 1 January 2027',
+      'N2 truck has no registered permitted total mass or was registered in Iceland before 1 January 2027',
   },
   requiredValidVehicle: {
     id: 'ef.application:error.requiredValidVehicle',

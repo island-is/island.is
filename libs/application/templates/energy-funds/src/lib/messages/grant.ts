@@ -22,7 +22,7 @@ export const grant = {
       defaultMessage:
         'Ég staðfesti að umsækjandi er lögaðili eða einstaklingur í atvinnurekstri.',
       description:
-        'N2 truck applicant confirms that they are a legal entity or an individual in active business',
+        'N1 or N2 vehicle applicant confirms that they are a legal entity or an individual in active business',
     },
     confirmPriceDefinition: {
       id: 'ef.application:grant.general.confirmPriceDefinition#markdown',

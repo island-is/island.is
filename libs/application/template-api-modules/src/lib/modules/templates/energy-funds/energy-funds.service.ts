@@ -23,6 +23,7 @@ import {
   N2Ineligibility,
   getN2Ineligibility,
   isTruckN2,
+  requiresActiveBusiness,
 } from '@island.is/clients/energy-funds'
 import format from 'date-fns/format'
 import { VehiclesCurrentVehicle, VehiclesWithTotalCount } from './types'
@@ -60,8 +61,7 @@ export class EnergyFundsService extends BaseTemplateApiService {
     return !getN2Ineligibility({
       vehicleGroup: details.euGroup || vehicle.vehicleRegistrationCode,
       permittedMass: details.technical?.mass?.massladen,
-      firstRegistrationDate:
-        details.firstregdate || vehicle.firstRegistrationDate,
+      registrationDate: details.newregdate || vehicle.newRegistrationDate,
     })
   }
 
@@ -258,9 +258,9 @@ export class EnergyFundsService extends BaseTemplateApiService {
     const n2Ineligibility = getN2Ineligibility({
       vehicleGroup,
       permittedMass: vehicleApiDetails.technical?.mass?.massladen,
-      firstRegistrationDate:
-        vehicleApiDetails.firstregdate ||
-        currentvehicleDetails?.firstRegistrationDate,
+      registrationDate:
+        vehicleApiDetails.newregdate ||
+        currentvehicleDetails?.newRegistrationDate,
     })
 
     if (n2Ineligibility) {
@@ -277,7 +277,7 @@ export class EnergyFundsService extends BaseTemplateApiService {
     }
 
     if (
-      isTruckN2(vehicleGroup) &&
+      requiresActiveBusiness(vehicleGroup) &&
       !applicationAnswers?.grant?.confirmActiveBusiness?.includes(YES)
     ) {
       throw new TemplateApiError(

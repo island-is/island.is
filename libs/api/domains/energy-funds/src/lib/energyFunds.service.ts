@@ -54,8 +54,8 @@ export class EnergyFundsService {
           vehicleGroup:
             basicVehicle.euGroup || currentVehicle.vehicleRegistrationCode,
           permittedMass: basicVehicle.technical?.mass?.massladen,
-          firstRegistrationDate:
-            basicVehicle.firstregdate || currentVehicle.firstRegistrationDate,
+          registrationDate:
+            basicVehicle.newregdate || currentVehicle.newRegistrationDate,
         })
       ) {
         return { vehicleGrant: 0, hasReceivedSubsidy }
@@ -107,7 +107,7 @@ export class EnergyFundsService {
     const isIneligibleTruck = !!getN2Ineligibility({
       vehicleGroup: basicVehicle.euGroup,
       permittedMass: basicVehicle.technical?.mass?.massladen,
-      firstRegistrationDate: basicVehicle.firstregdate,
+      registrationDate: basicVehicle.newregdate,
     })
 
     const vehicleGrantItem = isIneligibleTruck

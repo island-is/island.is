@@ -18,7 +18,7 @@ import {
   ExternalData,
   FormValue,
 } from '@island.is/application/types'
-import { getSelectedVehicle, isTruckN2 } from '../../../utils'
+import { getSelectedVehicle, requiresActiveBusiness } from '../../../utils'
 
 const getSelectedVehicleRegistrationCode = (
   externalData: ExternalData,
@@ -86,7 +86,7 @@ export const GrantSection = buildSection({
           required: true,
           spacing: 2,
           condition: (answers, externalData) =>
-            isTruckN2(
+            requiresActiveBusiness(
               getSelectedVehicleRegistrationCode(externalData, answers),
             ),
           options: [

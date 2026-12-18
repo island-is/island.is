@@ -2,7 +2,7 @@ import { z } from 'zod'
 import * as kennitala from 'kennitala'
 import { YES } from '@island.is/application/core'
 import { error } from './messages'
-import { getPriceCap, isTruckN2 } from '../utils'
+import { getPriceCap, requiresActiveBusiness } from '../utils'
 
 const UserSchemaBase = z.object({
   nationalId: z
@@ -54,7 +54,7 @@ export const EnergyFundsSchema = z.object({
     })
     .refine(
       ({ vehicleRegistrationCode, confirmActiveBusiness }) =>
-        !isTruckN2(vehicleRegistrationCode) ||
+        !requiresActiveBusiness(vehicleRegistrationCode) ||
         (confirmActiveBusiness?.includes(YES) ?? false),
       {
         params: error.confirmActiveBusinessRequired,

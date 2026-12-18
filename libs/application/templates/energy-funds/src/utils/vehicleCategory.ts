@@ -8,3 +8,9 @@ export const isPassengerCar = (vehicleRegistrationCode?: string | null) =>
 
 export const isTruckN2 = (vehicleRegistrationCode?: string | null) =>
   startsWithCategory(vehicleRegistrationCode, 'N2')
+
+export const requiresActiveBusiness = (
+  vehicleRegistrationCode?: string | null,
+) =>
+  startsWithCategory(vehicleRegistrationCode, 'N1') ||
+  isTruckN2(vehicleRegistrationCode)
