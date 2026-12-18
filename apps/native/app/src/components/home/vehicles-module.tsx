@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Image, SafeAreaView, TouchableOpacity } from 'react-native'
+import { SafeAreaView, TouchableOpacity } from 'react-native'
 import styled, { useTheme } from 'styled-components/native'
 import { ApolloError } from '@apollo/client'
 
@@ -11,8 +11,8 @@ import {
   ViewPager,
   EmptyCard,
   GeneralCardSkeleton,
+  LeMovingS4,
 } from '@/ui'
-import illustrationSrc from '@/assets/illustrations/le-moving-s4.png'
 import { router } from 'expo-router'
 import { VehicleItem } from '../vehicle-item'
 import {
@@ -154,9 +154,7 @@ const VehiclesModule = React.memo(
                   text={intl.formatMessage({
                     id: 'vehicles.emptyListDescription',
                   })}
-                  image={
-                    <Image source={illustrationSrc} resizeMode="contain" />
-                  }
+                  image={<LeMovingS4 width={56} height={80} />}
                   link={null}
                 />
               )}

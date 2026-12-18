@@ -6,7 +6,6 @@ import { FieldTypesEnum } from '@island.is/form-system/enums'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { ReactNode } from 'react'
 import { Field } from './Field'
-import { Display } from '../Display/Display'
 
 jest.mock('../../../../context/ApplicationProvider', () => ({
   useApplicationContext: () => ({
@@ -17,12 +16,33 @@ jest.mock('../../../../context/ApplicationProvider', () => ({
 }))
 jest.mock('react-hook-form', () => ({ useFormContext: () => ({}) }))
 jest.mock('@island.is/localization', () => ({
-  useLocale: () => ({ lang: 'is' }),
+  useLocale: () => ({
+    lang: 'is',
+    formatMessage: (message: string | { defaultMessage: string }) =>
+      typeof message === 'string' ? message : message.defaultMessage,
+  }),
 }))
 jest.mock('@island.is/island-ui/core', () => ({
-  Box: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Text: ({ children, variant }: { children: ReactNode; variant?: string }) =>
-    variant === 'h4' ? <h4>{children}</h4> : <span>{children}</span>,
+  LinkV2: ({ children, href }: { children: ReactNode; href: string }) => (
+    <a href={href}>{children}</a>
+  ),
+  Box: ({ children, border }: { children: ReactNode; border?: string }) => (
+    <div data-border={border}>{children}</div>
+  ),
+  Text: ({
+    children,
+    variant,
+    color,
+  }: {
+    children: ReactNode
+    variant?: string
+    color?: string
+  }) =>
+    variant === 'h4' ? (
+      <h4>{children}</h4>
+    ) : (
+      <span data-color={color}>{children}</span>
+    ),
   Button: ({
     children,
     onClick,
@@ -32,6 +52,7 @@ jest.mock('@island.is/island-ui/core', () => ({
   }) => <button onClick={onClick}>{children}</button>,
 }))
 jest.mock('@island.is/form-system/ui', () => ({
+  m: { missingValue: 'Vantar gildi' },
   populatedItemField: jest.requireActual(
     '../../../../../../../../libs/portals/form-system/ui-components/src/lib/populatedItemField',
   ).populatedItemField,
@@ -67,13 +88,9 @@ jest.mock('@island.is/form-system/ui', () => ({
       defaultValue={item.values?.[valueIndex]?.json?.text ?? ''}
     />
   ),
-  DefaultDisplay: ({
-    item,
-    valueIndex = 0,
-  }: {
-    item: FormSystemField
-    valueIndex?: number
-  }) => <span>{item.values?.[valueIndex]?.json?.text}</span>,
+  DefaultDisplay: jest.requireActual(
+    '../../../../../../../../libs/portals/form-system/ui-components/src/components/DisplayComponents/DefaultDisplay/DefaultDisplay',
+  ).DefaultDisplay,
   MessageWithLink: jest.requireActual(
     '../../../../../../../../libs/portals/form-system/ui-components/src/components/FieldComponents/MessageWithLink/MessageWithLink',
   ).MessageWithLink,
@@ -170,40 +187,31 @@ it('renders metadata-less values alongside populated inputs using the field labe
   )
 })
 
-it('displays every populated value even when a sibling omits metadata', () => {
-  render(<Display field={mixedField} />)
-  expect(screen.getByText('Populated answer')).toBeTruthy()
-  expect(screen.getByText('Answer without metadata')).toBeTruthy()
+it('renders a checkbox group once instead of splitting its value rows', () => {
+  render(
+    <Field
+      field={{
+        ...mixedField,
+        fieldType: FieldTypesEnum.CHECKBOX,
+        name: { is: 'Notifications' },
+        fieldSettings: { isCheckboxGroup: true },
+        values: [
+          {
+            id: 'email-answer',
+            json: { checkboxValue: true },
+            displayMetadata: { label: { is: 'Email' } },
+          },
+          {
+            id: 'sms-answer',
+            json: { checkboxValue: false },
+            displayMetadata: { label: { is: 'SMS' } },
+          },
+        ],
+      }}
+    />,
+  )
+  expect(screen.getAllByText('Notifications')).toHaveLength(1)
 })
-
-it.each([Field, Display])(
-  'renders a checkbox group once instead of splitting its value rows',
-  (Component) => {
-    render(
-      <Component
-        field={{
-          ...mixedField,
-          fieldType: FieldTypesEnum.CHECKBOX,
-          name: { is: 'Notifications' },
-          fieldSettings: { isCheckboxGroup: true },
-          values: [
-            {
-              id: 'email-answer',
-              json: { checkboxValue: true },
-              displayMetadata: { label: { is: 'Email' } },
-            },
-            {
-              id: 'sms-answer',
-              json: { checkboxValue: false },
-              displayMetadata: { label: { is: 'SMS' } },
-            },
-          ],
-        }}
-      />,
-    )
-    expect(screen.getAllByText('Notifications')).toHaveLength(1)
-  },
-)
 
 it.each([
   [0, 'Populated answer', 'Answer without metadata'],

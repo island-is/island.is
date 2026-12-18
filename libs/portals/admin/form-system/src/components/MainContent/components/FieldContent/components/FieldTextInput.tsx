@@ -86,6 +86,11 @@ export const FieldTextInput = ({
           {'Upplýsingatextinn getur innihaldið HTML-tögin <strong> fyrir feitletrun og <em> fyrir skáletrun. ' +
             'Hvert opnunartag þarf samsvarandi lokunartag, t.d. <strong> og </strong>. ' +
             'Dæmi: <strong>Feitletraður texti</strong> og <em>Skáletraður texti</em>.'}
+          <br />
+          Þú getur líka sett hlekk í textann. Skrifaðu texta hlekksins í
+          hornklofa og vefslóðina í sviga strax á eftir.
+          <br />
+          Dæmi: [Lesa meira á Ísland.is](https://island.is)
         </Text>
       )}
       {showInputs &&

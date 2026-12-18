@@ -1307,7 +1307,7 @@ export const is = {
   'health.prescriptions.renewalBlockedInvalidRenewalTarget':
     'Endurnýjun ekki í boði',
   'health.prescriptions.renewalBlockedRecipientExcludesAtc':
-    'Endurnýjun ekki í boði',
+    'Engin stofnun leyfir endurnýjun á þessu lyfi',
   'health.prescriptions.renewalBlockedOther': 'Óþekkt ástæða',
   'health.prescriptions.renewalModal.title': 'Beiðni um endurnýjun á lyfi',
   'health.prescriptions.renewalModal.description':
@@ -1318,6 +1318,10 @@ export const is = {
   'health.prescriptions.renewalModal.cancel': 'Hætta við',
   'health.prescriptions.renewalModal.noTargets':
     'Ekki tókst að finna stofnun til að senda endurnýjunarbeiðni til. Vinsamlegast hafið samband við heilsugæslu.',
+  'health.prescriptions.renewalModal.noHealthClinic':
+    'Endurnýjun ekki í boði vegna þess að engin heilsugæslustöð er skráð',
+  'health.prescriptions.renewalModal.recipientExcludesAtc':
+    'Engin stofnun leyfir endurnýjun á þessu lyfi',
   'health.prescriptions.renewalModal.success':
     'Endurnýjunarbeiðni hefur verið send. Vinsamlegast hafið samband við heilsugæslu ef þörf er á frekari upplýsingum.',
   'health.prescriptions.renewalModal.error':

@@ -508,6 +508,141 @@ describe('Calculator', () => {
     expect(text.indexOf('Laun')).toBeLessThan(text.indexOf('Eftir texti'))
   })
 
+  it('renders a section description as markdown', async () => {
+    renderSlice(
+      [{ request, result: { data: metadata } }],
+      slice({
+        ...config,
+        inputSections: [
+          {
+            ...config.inputSections[0],
+            description: { is: 'Sjá **leiðbeiningar**' },
+          },
+        ],
+      }),
+    )
+
+    expect(
+      await screen.findByText('leiðbeiningar', { selector: 'strong' }),
+    ).toBeTruthy()
+  })
+
+  it('fills an input token in a form text row as the visitor types', async () => {
+    renderSlice(
+      [{ request, result: { data: metadata } }],
+      slice({
+        ...config,
+        inputSections: [
+          {
+            ...config.inputSections[0],
+            fields: [
+              ...config.inputSections[0].fields,
+              {
+                uid: 't1',
+                kind: 'content',
+                content: { is: 'Þú slóst inn {{input.salary}}' },
+              },
+            ],
+          },
+        ],
+      }),
+    )
+
+    await screen.findByText('Laun')
+    expect(screen.queryByText(/Þú slóst inn/)).toBeNull()
+
+    fillSalary()
+
+    expect(await screen.findByText('Þú slóst inn 500.000 kr.')).toBeTruthy()
+  })
+
+  it('keeps the submitted input in result text until recalculated', async () => {
+    renderSlice(
+      [
+        { request, result: { data: metadata } },
+        { request: calculationRequest, result: { data: calculationResult } },
+      ],
+      slice({
+        ...config,
+        outputSections: [
+          {
+            ...config.outputSections[0],
+            fields: [
+              ...config.outputSections[0].fields,
+              {
+                uid: 'oc1',
+                kind: 'content',
+                content: { is: 'Reiknað út frá {{input.salary}}' },
+              },
+            ],
+          },
+        ],
+      }),
+    )
+
+    await screen.findByText('Laun')
+    fillSalary()
+    fireEvent.click(await screen.findByRole('button'))
+
+    expect(await screen.findByText('Reiknað út frá 500.000 kr.')).toBeTruthy()
+
+    fillSalary('600000')
+
+    await waitFor(() =>
+      expect(
+        screen.getByText('120.000 kr.').closest('[class*="opacity_0.5"]'),
+      ).not.toBeNull(),
+    )
+    expect(screen.getByText('Reiknað út frá 500.000 kr.')).toBeTruthy()
+  })
+
+  it('shows and announces the empty result when every row waits on a missing value', async () => {
+    renderSlice(
+      [
+        { request, result: { data: metadata } },
+        { request: calculationRequest, result: { data: calculationResult } },
+      ],
+      slice({
+        ...config,
+        outputTotal: {
+          uid: 'hero',
+          key: 'notReturned',
+          label: { is: 'Ekki skilað' },
+        },
+        outputSections: [
+          {
+            key: 'result',
+            fields: [
+              {
+                uid: 'o1',
+                kind: 'value',
+                key: 'total',
+                label: { is: 'Samtals fyrir {{input.childCount}} börn' },
+              },
+            ],
+          },
+        ],
+      }),
+    )
+
+    await screen.findByText('Laun')
+    fillSalary()
+    fireEvent.click(await screen.findByRole('button'))
+
+    expect(
+      await screen.findByText(
+        'Engin niðurstaða fannst fyrir þessar forsendur',
+        {
+          selector: ':not([role="status"] *)',
+        },
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByText('120.000 kr.')).toBeNull()
+    expect(screen.getByRole('status').textContent).toBe(
+      'Engin niðurstaða fannst fyrir þessar forsendur',
+    )
+  })
+
   it('hides a section whose fields are all omitted, text rows and all', async () => {
     renderSlice(
       [{ request, result: { data: metadata } }],
