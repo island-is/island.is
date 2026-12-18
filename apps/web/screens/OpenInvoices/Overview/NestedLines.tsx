@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { useQuery } from '@apollo/client'
 
@@ -44,6 +45,12 @@ export const NestedLines = ({
 }: Props) => {
   const { formatMessage } = useIntl()
   const { format } = useDateUtils()
+  const [liveRegionReady, setLiveRegionReady] = useState(false)
+
+  useEffect(() => {
+    const timer = setTimeout(() => setLiveRegionReady(true), 100)
+    return () => clearTimeout(timer)
+  }, [])
 
   const { data, error, loading } = useQuery<
     {
@@ -213,7 +220,9 @@ export const NestedLines = ({
     <Box background="blue100" paddingTop={3}>
       <div className={styles.line} />
       <Box aria-live="polite" className={helperStyles.srOnly}>
-        {loading
+        {!liveRegionReady
+          ? null
+          : loading
           ? formatMessage(m.search.loading)
           : !error && !payments.length
           ? formatMessage(m.overview.emptyTable)
