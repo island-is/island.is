@@ -1,30 +1,30 @@
 import { FormSystemField } from '@island.is/api/schema'
 import { partyRole } from '@island.is/form-system/shared'
-import {
-  ApplicantDisplay,
-  AssetDisplay,
-  DateDisplay,
-  DefaultDisplay,
-  FieldInformation,
-  FieldTypesEnum,
-  FileUploadDisplay,
-  MessageWithLink,
-  m,
-  NationalIdDisplay,
-  PhoneNumberDisplay,
-  populatedItemField,
-} from '@island.is/form-system/ui'
 import { Box, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import type { ReactNode } from 'react'
 import { format as formatNationalId } from 'kennitala'
-import { hasError } from '../../../../utils/validation'
+import { FieldTypesEnum } from '../../lib/enums'
+import { hasFieldValueError as hasError } from '../../lib/hasFieldValueError'
+import { m } from '../../lib/messages'
+import { populatedItemField } from '../../lib/populatedItemField'
+import { ApplicantDisplay } from '../DisplayComponents/ApplicantDisplay/ApplicantDisplay'
+import { AssetDisplay } from '../DisplayComponents/AssetDisplay/AssetDisplay'
+import { DateDisplay } from '../DisplayComponents/DateDisplay/DateDisplay'
+import { DefaultDisplay } from '../DisplayComponents/DefaultDisplay/DefaultDisplay'
+import { FileUploadDisplay } from '../DisplayComponents/FileUploadDisplay/FileUploadDisplay'
+import { NationalIdDisplay } from '../DisplayComponents/NationalIdDisplay/NationalIdDisplay'
+import { PhoneNumberDisplay } from '../DisplayComponents/PhoneNumberDisplay/PhoneNumberDisplay'
+import { MessageWithLink } from '../FieldComponents/MessageWithLink/MessageWithLink'
+import { FieldInformation } from '../FieldInformation/FieldInformation'
 
 interface Props {
   field: FormSystemField
   isParties?: boolean
   valueIndex?: number
   requiredMissing?: boolean
+  applicantLabelsOnly?: boolean
+  isRowMissing?: (valueIndex: number) => boolean
 }
 
 const FIELD_COMPONENT_MAP = {
@@ -111,11 +111,13 @@ const withFormattedIds = (item: FormSystemField): FormSystemField => {
   }
 }
 
-export const Display = ({
+export const SummaryDisplay = ({
   field,
   isParties = false,
   valueIndex,
   requiredMissing = false,
+  applicantLabelsOnly = false,
+  isRowMissing,
 }: Props) => {
   const { lang, formatMessage } = useLocale()
   if (field.fieldType === FieldTypesEnum.MESSAGE) {
@@ -242,9 +244,13 @@ export const Display = ({
             ? partyRole(value?.json, field.fieldSettings?.applicantType, lang)
             : ''
         const file = field.fieldType === FieldTypesEnum.FILE
+        const labelsOnly =
+          applicantLabelsOnly && field.fieldType === FieldTypesEnum.APPLICANT
         const missing =
           file && populated
             ? Boolean(field.isRequired) && hasError(field, index)
+            : populated && isRowMissing
+            ? isRowMissing(index)
             : requiredMissing
         const labelSuffix = item.isRequired && !missing && requiredStar
         const hasAnswer = Object.entries(value?.json ?? {}).some(
@@ -254,6 +260,7 @@ export const Display = ({
             String(entry).trim() !== '',
         )
         if (
+          !labelsOnly &&
           !hasAnswer &&
           !missing &&
           field.fieldType !== FieldTypesEnum.FAMILY
@@ -275,6 +282,7 @@ export const Display = ({
         const details = (
           <FieldComponent
             compactAssetRows
+            labelsOnly={labelsOnly}
             labelSuffix={labelSuffix}
             item={file ? { ...item, values: value ? [value] : [] } : item}
             valueIndex={index}
