@@ -91,10 +91,11 @@ export const information = {
         description: 'Vehicle title',
       },
       description: {
-        id: 'ef.application:information.labels.vehicle.description',
+        id: 'ef.application:information.labels.vehicle.descriptionWithTrucks',
         defaultMessage:
-          'Athugaðu að ekki er veittur styrkur fyrir kaup á bifreiðum sem kosta meira en 10.000.000 kr. Frá og með 1. nóvember 2026 er hámarkið fyrir fólksbíla (M1) 8.000.000 kr.',
-        description: 'Vehicle description',
+          'Athugaðu að ekki er veittur styrkur fyrir kaup á bifreiðum sem kosta meira en 10.000.000 kr. Frá og með 1. nóvember 2026 er hámarkið fyrir fólksbíla (M1) 8.000.000 kr. Ekkert hámark er á kaupverði vörubifreiða (N2).',
+        description:
+          'Vehicle description with the price caps per vehicle category',
       },
       plate: {
         id: 'ef.application:information.labels.vehicle.plate',

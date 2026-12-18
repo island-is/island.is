@@ -2,7 +2,7 @@ import { z } from 'zod'
 import * as kennitala from 'kennitala'
 import { YES } from '@island.is/application/core'
 import { error } from './messages'
-import { getPriceCap } from '../utils'
+import { getPriceCap, isTruckN2 } from '../utils'
 
 const UserSchemaBase = z.object({
   nationalId: z
@@ -33,20 +33,34 @@ export const EnergyFundsSchema = z.object({
       vehicleRegistrationCode: z.string().nullish(),
     })
     .refine(
-      ({ price, vehicleRegistrationCode }) =>
-        parseInt(price) <= getPriceCap(vehicleRegistrationCode),
+      ({ price, vehicleRegistrationCode }) => {
+        const priceCap = getPriceCap(vehicleRegistrationCode)
+        return priceCap === undefined || parseInt(price) <= priceCap
+      },
       { params: error.priceError, path: ['price'] },
     ),
-  grant: z.object({
-    bankNumber: z.string().min(1),
-    grantAmount: z.number().optional(),
-    confirmPriceDefinition: z
-      .array(z.string())
-      .optional()
-      .refine((v) => v?.includes(YES) ?? false, {
-        params: error.confirmPriceDefinitionRequired,
-      }),
-  }),
+  grant: z
+    .object({
+      bankNumber: z.string().min(1),
+      grantAmount: z.number().optional(),
+      vehicleRegistrationCode: z.string().nullish(),
+      confirmActiveBusiness: z.array(z.string()).optional(),
+      confirmPriceDefinition: z
+        .array(z.string())
+        .optional()
+        .refine((v) => v?.includes(YES) ?? false, {
+          params: error.confirmPriceDefinitionRequired,
+        }),
+    })
+    .refine(
+      ({ vehicleRegistrationCode, confirmActiveBusiness }) =>
+        !isTruckN2(vehicleRegistrationCode) ||
+        (confirmActiveBusiness?.includes(YES) ?? false),
+      {
+        params: error.confirmActiveBusinessRequired,
+        path: ['confirmActiveBusiness'],
+      },
+    ),
 })
 
 export type EnergyFunds = z.TypeOf<typeof EnergyFundsSchema>

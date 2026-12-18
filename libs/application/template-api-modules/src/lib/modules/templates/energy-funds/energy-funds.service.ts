@@ -13,8 +13,17 @@ import { TemplateApiError } from '@island.is/nest/problem'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import type { Logger } from '@island.is/logging'
 import { Auth, AuthMiddleware, User } from '@island.is/auth-nest-tools'
-import { coreErrorMessages, getValueViaPath } from '@island.is/application/core'
-import { EnergyFundsClientService } from '@island.is/clients/energy-funds'
+import {
+  YES,
+  coreErrorMessages,
+  getValueViaPath,
+} from '@island.is/application/core'
+import {
+  EnergyFundsClientService,
+  N2Ineligibility,
+  getN2Ineligibility,
+  isTruckN2,
+} from '@island.is/clients/energy-funds'
 import format from 'date-fns/format'
 import { VehiclesCurrentVehicle, VehiclesWithTotalCount } from './types'
 
@@ -30,6 +39,30 @@ export class EnergyFundsService extends BaseTemplateApiService {
 
   private vehiclesApiWithAuth(auth: Auth) {
     return this.vehiclesApi.withMiddleware(new AuthMiddleware(auth))
+  }
+
+  private async isEligibleUnlessTruckN2(auth: Auth, vehicle: VehicleMiniDto) {
+    if (!isTruckN2(vehicle.vehicleRegistrationCode)) {
+      return true
+    }
+    let details
+    try {
+      details = await this.vehiclesApiWithAuth(auth).basicVehicleInformationGet(
+        {
+          clientPersidno: auth.nationalId,
+          vin: vehicle.vin || '',
+        },
+      )
+    } catch (error) {
+      this.logger.warn('Failed to fetch N2 vehicle information', error)
+      return false
+    }
+    return !getN2Ineligibility({
+      vehicleGroup: details.euGroup || vehicle.vehicleRegistrationCode,
+      permittedMass: details.technical?.mass?.massladen,
+      firstRegistrationDate:
+        details.firstregdate || vehicle.firstRegistrationDate,
+    })
   }
 
   async getCurrentVehiclesWithDetails({ auth }: TemplateApiModuleActionProps) {
@@ -92,6 +125,9 @@ export class EnergyFundsService extends BaseTemplateApiService {
     if (onlyElectricVehicles.length < 6) {
       const withGrant = await Promise.all(
         onlyElectricVehicles.map(async (vehicle: VehicleMiniDto) => {
+          if (!(await this.isEligibleUnlessTruckN2(auth, vehicle))) {
+            return { ...vehicle, vehicleGrant: undefined }
+          }
           const vehicleGrant =
             await this.energyFundsClientService.getCatalogValueForVehicle(
               auth,
@@ -219,9 +255,43 @@ export class EnergyFundsService extends BaseTemplateApiService {
       vehicleApiDetails.euGroup ||
       currentvehicleDetails?.vehicleRegistrationCode ||
       ''
+    const n2Ineligibility = getN2Ineligibility({
+      vehicleGroup,
+      permittedMass: vehicleApiDetails.technical?.mass?.massladen,
+      firstRegistrationDate:
+        vehicleApiDetails.firstregdate ||
+        currentvehicleDetails?.firstRegistrationDate,
+    })
+
+    if (n2Ineligibility) {
+      throw new TemplateApiError(
+        {
+          title: errorMessages.submitApplicationError,
+          summary:
+            n2Ineligibility === N2Ineligibility.TOO_HEAVY
+              ? errorMessages.truckTooHeavy
+              : errorMessages.truckNotEligible,
+        },
+        400,
+      )
+    }
+
+    if (
+      isTruckN2(vehicleGroup) &&
+      !applicationAnswers?.grant?.confirmActiveBusiness?.includes(YES)
+    ) {
+      throw new TemplateApiError(
+        {
+          title: errorMessages.submitApplicationError,
+          summary: errorMessages.confirmActiveBusinessRequired,
+        },
+        400,
+      )
+    }
+
     const priceCap = getPriceCap(vehicleGroup)
 
-    if (purchasePrice > priceCap) {
+    if (priceCap !== undefined && purchasePrice > priceCap) {
       throw new TemplateApiError(
         {
           title: errorMessages.submitApplicationError,

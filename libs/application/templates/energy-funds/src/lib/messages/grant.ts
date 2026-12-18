@@ -17,6 +17,13 @@ export const grant = {
       defaultMessage: 'Senda umsókn',
       description: 'submit button label',
     },
+    confirmActiveBusiness: {
+      id: 'ef.application:grant.general.confirmActiveBusiness',
+      defaultMessage:
+        'Ég staðfesti að umsækjandi er lögaðili eða einstaklingur í atvinnurekstri.',
+      description:
+        'N2 truck applicant confirms that they are a legal entity or an individual in active business',
+    },
     confirmPriceDefinition: {
       id: 'ef.application:grant.general.confirmPriceDefinition#markdown',
       defaultMessage:

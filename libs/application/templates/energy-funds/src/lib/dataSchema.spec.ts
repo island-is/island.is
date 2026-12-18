@@ -17,6 +17,11 @@ describe('getPriceCap', () => {
     expect(getPriceCap(' m1 ', afterChange)).toBe(8000000)
   })
 
+  it('has no cap for N2 trucks', () => {
+    expect(getPriceCap('N2', afterChange)).toBeUndefined()
+    expect(getPriceCap('n2', beforeChange)).toBeUndefined()
+  })
+
   it('keeps the 10M cap for vans and unknown categories after the change', () => {
     expect(getPriceCap('N1', afterChange)).toBe(10000000)
     expect(getPriceCap(undefined, afterChange)).toBe(10000000)
@@ -63,6 +68,15 @@ describe('vehicleDetails price validation', () => {
     expect(result.success).toBe(true)
   })
 
+  it('accepts an N2 truck over 10M', () => {
+    const result = vehicleDetailsSchema.safeParse({
+      price: '25000000',
+      vehicleRegistrationCode: 'N2',
+    })
+
+    expect(result.success).toBe(true)
+  })
+
   it('rejects anything over 10M', () => {
     const result = vehicleDetailsSchema.safeParse({ price: '10000001' })
 
@@ -88,5 +102,45 @@ describe('grant confirmation', () => {
     expect(
       grantSchema.safeParse({ ...grant, confirmPriceDefinition: [] }).success,
     ).toBe(false)
+  })
+})
+
+describe('active business confirmation', () => {
+  const grantSchema = EnergyFundsSchema.shape.grant
+  const grant = {
+    bankNumber: '0101-26-123456',
+    confirmPriceDefinition: ['yes'],
+  }
+
+  it('requires the confirmation for an N2 truck', () => {
+    const result = grantSchema.safeParse({
+      ...grant,
+      vehicleRegistrationCode: 'N2',
+    })
+
+    expect(result.success).toBe(false)
+    expect(!result.success && result.error.issues[0].path).toEqual([
+      'confirmActiveBusiness',
+    ])
+  })
+
+  it('accepts an N2 truck when the applicant has confirmed', () => {
+    const result = grantSchema.safeParse({
+      ...grant,
+      vehicleRegistrationCode: 'N2',
+      confirmActiveBusiness: ['yes'],
+    })
+
+    expect(result.success).toBe(true)
+  })
+
+  it('does not require the confirmation for other categories', () => {
+    expect(
+      grantSchema.safeParse({ ...grant, vehicleRegistrationCode: 'N1' })
+        .success,
+    ).toBe(true)
+    expect(
+      grantSchema.safeParse({ ...grant, vehicleRegistrationCode: '' }).success,
+    ).toBe(true)
   })
 })

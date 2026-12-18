@@ -1,5 +1,5 @@
 import { createApplication } from '@island.is/application/testing'
-import { ApplicationTypes } from '@island.is/application/types'
+import { ApplicationTypes, FormValue } from '@island.is/application/types'
 import { createCurrentUser } from '@island.is/testing/fixtures'
 import type { EnergyFundsClientService } from '@island.is/clients/energy-funds'
 import type { VehicleSearchApi } from '@island.is/clients/vehicles'
@@ -27,6 +27,7 @@ const mockEnergyFundsClientService = {
 const createActionProps = (
   price: string,
   vehicleRegistrationCode: string,
+  grant?: FormValue,
 ): TemplateApiModuleActionProps => ({
   application: createApplication({
     typeId: ApplicationTypes.ENERGY_FUNDS,
@@ -37,6 +38,7 @@ const createActionProps = (
         grantItemCode: 'ITEM1',
       },
       vehicleDetails: { price },
+      ...(grant ? { grant } : {}),
     },
     externalData: {
       currentVehicles: {
@@ -153,6 +155,85 @@ describe('EnergyFundsService', () => {
       await expect(
         submit({ price: '9000000', savedCategory: 'M1' }),
       ).rejects.toBeInstanceOf(TemplateApiError)
+    })
+  })
+
+  describe('submitApplication N2 trucks', () => {
+    const submit = ({
+      massladen = 5000,
+      firstregdate = new Date('2027-01-15T00:00:00Z'),
+      confirmActiveBusiness = ['yes'],
+      price = '25000000',
+    }: {
+      massladen?: number | null
+      firstregdate?: Date
+      confirmActiveBusiness?: string[]
+      price?: string
+    } = {}) => {
+      const props = createActionProps(price, 'N2', {
+        confirmActiveBusiness,
+      })
+      mockVehiclesApi.basicVehicleInformationGet.mockResolvedValue({
+        euGroup: 'N2',
+        firstregdate,
+        technical: { mass: { massladen } },
+        owners: [{ persidno: props.auth.nationalId }],
+      })
+      return service.submitApplication(props)
+    }
+
+    const expectRejectedWith = async (
+      result: Promise<void>,
+      summaryId: string,
+    ) => {
+      await expect(result).rejects.toBeInstanceOf(TemplateApiError)
+      await expect(result).rejects.toMatchObject({
+        problem: { errorReason: { summary: { id: summaryId } } },
+      })
+      expect(
+        mockEnergyFundsClientService.submitEnergyFundsApplication,
+      ).not.toHaveBeenCalled()
+    }
+
+    it('sends an eligible N2 truck with no price cap', async () => {
+      await submit()
+
+      expect(
+        mockEnergyFundsClientService.submitEnergyFundsApplication,
+      ).toHaveBeenCalledWith(expect.anything(), {
+        subsidyInput: expect.objectContaining({
+          vehicleGroup: 'N2',
+          purchasePrice: 25000000,
+        }),
+      })
+    })
+
+    it('refers a truck of 7,000 kg or more to the fund', async () => {
+      await expectRejectedWith(
+        submit({ massladen: 7000 }),
+        'ef.application:error.truckTooHeavy',
+      )
+    })
+
+    it('rejects a truck of 3,500 kg or less', async () => {
+      await expectRejectedWith(
+        submit({ massladen: 3500 }),
+        'ef.application:error.truckNotEligible',
+      )
+    })
+
+    it('rejects a truck first registered before 1 January 2027', async () => {
+      await expectRejectedWith(
+        submit({ firstregdate: new Date('2026-12-31T12:00:00Z') }),
+        'ef.application:error.truckNotEligible',
+      )
+    })
+
+    it('rejects a truck when active business is not confirmed', async () => {
+      await expectRejectedWith(
+        submit({ confirmActiveBusiness: [] }),
+        'ef.application:error.confirmActiveBusinessRequired',
+      )
     })
   })
 })

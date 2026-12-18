@@ -2,6 +2,7 @@ import {
   buildAlertMessageField,
   buildCheckboxField,
   buildDescriptionField,
+  buildHiddenInput,
   buildMultiField,
   buildSection,
   buildSubmitField,
@@ -12,7 +13,17 @@ import {
 import { information } from '../../../lib/messages/information'
 import { Application } from '@island.is/api/schema'
 import { grant } from '../../../lib/messages/grant'
-import { DefaultEvents } from '@island.is/application/types'
+import {
+  DefaultEvents,
+  ExternalData,
+  FormValue,
+} from '@island.is/application/types'
+import { getSelectedVehicle, isTruckN2 } from '../../../utils'
+
+const getSelectedVehicleRegistrationCode = (
+  externalData: ExternalData,
+  answers: FormValue,
+) => getSelectedVehicle(externalData, answers)?.vehicleRegistrationCode
 
 export const GrantSection = buildSection({
   id: 'grant',
@@ -61,6 +72,29 @@ export const GrantSection = buildSection({
           title: information.labels.bankInformation.informationTitle,
           message: information.labels.bankInformation.informationDescription,
           alertType: 'info',
+        }),
+        buildHiddenInput({
+          id: 'grant.vehicleRegistrationCode',
+          defaultValue: (application: Application) =>
+            getSelectedVehicleRegistrationCode(
+              application.externalData,
+              application.answers,
+            ) ?? '',
+        }),
+        buildCheckboxField({
+          id: 'grant.confirmActiveBusiness',
+          required: true,
+          spacing: 2,
+          condition: (answers, externalData) =>
+            isTruckN2(
+              getSelectedVehicleRegistrationCode(externalData, answers),
+            ),
+          options: [
+            {
+              value: YES,
+              label: grant.general.confirmActiveBusiness,
+            },
+          ],
         }),
         buildCheckboxField({
           id: 'grant.confirmPriceDefinition',

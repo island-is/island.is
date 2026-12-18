@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common'
-import { EnergyFundsClientService } from '@island.is/clients/energy-funds'
+import {
+  EnergyFundsClientService,
+  getN2Ineligibility,
+  isTruckN2,
+} from '@island.is/clients/energy-funds'
 import { Auth, AuthMiddleware, User } from '@island.is/auth-nest-tools'
 import { VehicleMiniDto, VehicleSearchApi } from '@island.is/clients/vehicles'
 
@@ -32,6 +36,32 @@ export class EnergyFundsService {
       )
     }
 
+    const hasReceivedSubsidy =
+      await this.energyFundsClientService.checkVehicleSubsidyAvilability(
+        auth,
+        vin,
+      )
+
+    if (isTruckN2(currentVehicle.vehicleRegistrationCode)) {
+      const basicVehicle = await this.vehiclesApiWithAuth(
+        auth,
+      ).basicVehicleInformationGet({
+        clientPersidno: auth.nationalId,
+        vin,
+      })
+      if (
+        getN2Ineligibility({
+          vehicleGroup:
+            basicVehicle.euGroup || currentVehicle.vehicleRegistrationCode,
+          permittedMass: basicVehicle.technical?.mass?.massladen,
+          firstRegistrationDate:
+            basicVehicle.firstregdate || currentVehicle.firstRegistrationDate,
+        })
+      ) {
+        return { vehicleGrant: 0, hasReceivedSubsidy }
+      }
+    }
+
     const vehicleGrantItem =
       await this.energyFundsClientService.getCatalogValueForVehicle(
         auth,
@@ -40,12 +70,6 @@ export class EnergyFundsService {
 
     if (!vehicleGrantItem)
       throw new Error('Could not get available grants for this vehicle')
-
-    const hasReceivedSubsidy =
-      await this.energyFundsClientService.checkVehicleSubsidyAvilability(
-        auth,
-        vin,
-      )
 
     return {
       vehicleGrant: vehicleGrantItem[0]?.priceAmount,
@@ -80,13 +104,20 @@ export class EnergyFundsService {
 
     const vehicle = result.data[0]
 
-    const vehicleGrantItem =
-      await this.energyFundsClientService.getCatalogValueForVehicle(auth, {
-        vehicleRegistrationCode: basicVehicle.euGroup,
-        firstRegistrationDate: basicVehicle.firstregdate,
-        newRegistrationDate: basicVehicle.newregdate,
-        permno: vehicle.permno,
-      })
+    const isIneligibleTruck = !!getN2Ineligibility({
+      vehicleGroup: basicVehicle.euGroup,
+      permittedMass: basicVehicle.technical?.mass?.massladen,
+      firstRegistrationDate: basicVehicle.firstregdate,
+    })
+
+    const vehicleGrantItem = isIneligibleTruck
+      ? []
+      : await this.energyFundsClientService.getCatalogValueForVehicle(auth, {
+          vehicleRegistrationCode: basicVehicle.euGroup,
+          firstRegistrationDate: basicVehicle.firstregdate,
+          newRegistrationDate: basicVehicle.newregdate,
+          permno: vehicle.permno,
+        })
 
     if (!vehicleGrantItem)
       throw new Error('Could not get available grants for this vehicle')
