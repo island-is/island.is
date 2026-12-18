@@ -3489,6 +3489,9 @@ export interface IOneColumnTextFields {
 
   /** Show Title */
   showTitle?: boolean | undefined
+
+  /** Text language */
+  textLanguage?: 'is' | 'en' | 'es' | 'uk' | 'ar' | 'pl' | undefined
 }
 
 export interface IOneColumnText extends Entry<IOneColumnTextFields> {
