@@ -245,7 +245,7 @@ export const AsyncFilterSearchAccordion = ({
         <AccordionItem
           id={id}
           label={title}
-          labelUse="h5"
+          labelUse="h3"
           labelVariant="h5"
           labelColor={selected.length > 0 ? 'blue400' : 'currentColor'}
           iconVariant="small"
@@ -254,7 +254,7 @@ export const AsyncFilterSearchAccordion = ({
           <Box marginBottom={2}>
             <Input
               name={`${id}-search`}
-              aria-label={title}
+              aria-label={formatMessage(m.search.searchIn, { category: title })}
               placeholder={formatMessage(m.search.filterSearch)}
               size="xs"
               backgroundColor="blue"
@@ -266,6 +266,9 @@ export const AsyncFilterSearchAccordion = ({
 
           <Box
             ref={scrollListRef}
+            role="group"
+            aria-label={title}
+            aria-busy={loading}
             className={styles.scrollList}
             paddingLeft={1}
           >
@@ -288,7 +291,13 @@ export const AsyncFilterSearchAccordion = ({
                     </Box>
                     <Box className={styles.filterOptionTooltip}>
                       {item.tooltip && (
-                        <Tooltip text={item.tooltip} placement="right" />
+                        <Tooltip
+                          text={item.tooltip}
+                          placement="right"
+                          label={formatMessage(m.search.optionInfo, {
+                            name: item.label,
+                          })}
+                        />
                       )}
                     </Box>
                   </Box>
@@ -318,7 +327,9 @@ export const AsyncFilterSearchAccordion = ({
             })}
           </Box>
           <Box aria-live="polite" className={helperStyles.srOnly}>
-            {loadingMore
+            {loading
+              ? formatMessage(m.search.loading)
+              : loadingMore
               ? formatMessage(m.search.loadingMore)
               : error
               ? formatMessage(m.overview.errorLoading)

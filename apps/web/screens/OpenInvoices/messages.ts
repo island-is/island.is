@@ -56,10 +56,6 @@ export const m = {
       defaultMessage:
         'Þau skilyrði sem leitað er eftir skiluðu engum niðurstöðum.',
     },
-    noResultsIllustrationAlt: {
-      id: 'web.openinvoices:overview.noResultsIllustrationAlt',
-      defaultMessage: '',
-    },
     errorLoading: {
       id: 'web.openinvoices:overview.errorLoading',
       defaultMessage: 'Villa kom upp við að sækja gögn',
@@ -211,6 +207,34 @@ export const m = {
     fetchingResults: {
       id: 'web.openinvoices:search.fetchingResults',
       defaultMessage: 'Sæki greiðslur...',
+    },
+    loading: {
+      id: 'web.openinvoices:search.loading',
+      defaultMessage: 'Sæki niðurstöður',
+    },
+    searchIn: {
+      id: 'web.openinvoices:search.searchIn',
+      defaultMessage: 'Leita í {category}',
+    },
+    optionInfo: {
+      id: 'web.openinvoices:search.optionInfo',
+      defaultMessage: '{name}: nánar',
+    },
+    pagination: {
+      id: 'web.openinvoices:search.pagination',
+      defaultMessage: 'Síður',
+    },
+    goToPage: {
+      id: 'web.openinvoices:search.goToPage',
+      defaultMessage: 'Síða {page}',
+    },
+    previousPage: {
+      id: 'web.openinvoices:search.previousPage',
+      defaultMessage: 'Fyrri síða',
+    },
+    nextPage: {
+      id: 'web.openinvoices:search.nextPage',
+      defaultMessage: 'Næsta síða',
     },
   }),
 }
