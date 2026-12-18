@@ -11,6 +11,9 @@ export const getTextLanguageAttributes = (textLanguage?: string | null) => {
   }
   return {
     lang: textLanguage,
-    dir: RTL_LANGUAGES.includes(textLanguage) ? ('rtl' as const) : undefined,
+    // Set dir explicitly so the text doesn't inherit rtl from an ancestor
+    dir: RTL_LANGUAGES.includes(textLanguage)
+      ? ('rtl' as const)
+      : ('ltr' as const),
   }
 }
