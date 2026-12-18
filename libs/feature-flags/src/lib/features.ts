@@ -259,6 +259,8 @@ export enum Features {
   isNewCarRecyclingBackendEnabled = 'isNewCarRecyclingBackendEnabled',
   // Housing Benefits
   isHousingBenefitsEnabled = 'isHousingBenefitsApplicationEnabled',
+  // Law and order: Court of Appeals appeal summons and verdict
+  isLawAndOrderCourtOfAppealsEnabled = 'isLawAndOrderCourtOfAppealsEnabled',
 
   organizationFooterComesFromOrganizationPage = 'organizationFooterComesFromOrganizationPage',
 
