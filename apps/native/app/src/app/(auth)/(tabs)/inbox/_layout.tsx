@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router'
+import { coverWhenLocked } from '@/components/device-bound-auth/lock-splash'
 import {
   modalScreenOptions,
   tabScreenOptions,
@@ -24,6 +25,7 @@ export default function InboxLayout() {
   return (
     <Stack
       initialRouteName="index"
+      screenLayout={coverWhenLocked}
       screenOptions={{
         ...tabScreenOptions,
       }}

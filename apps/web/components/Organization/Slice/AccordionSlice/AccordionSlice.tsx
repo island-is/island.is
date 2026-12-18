@@ -56,33 +56,31 @@ export const AccordionSlice: React.FC<React.PropsWithChildren<SliceProps>> = ({
         {slice.type === 'accordion' &&
           (slice.accordionItems ?? []).map((item) => (
             <Box paddingY={1} key={item.id}>
-              <div {...getTextLanguageAttributes(item.textLanguage)}>
-                <AccordionCard
-                  id={item.id}
-                  label={item.title}
-                  labelUse={childHeading}
-                >
-                  <Box>{webRichText(item.content ?? [])}</Box>
-                </AccordionCard>
-              </div>
+              <AccordionCard
+                id={item.id}
+                label={item.title}
+                labelUse={childHeading}
+              >
+                <div {...getTextLanguageAttributes(item.textLanguage)}>
+                  {webRichText(item.content ?? [])}
+                </div>
+              </AccordionCard>
             </Box>
           ))}
         {slice.type === 'accordion_minimal' && (
           <Box paddingTop={showTitle ? 4 : 0}>
             <Accordion singleExpand={false}>
               {(slice.accordionItems ?? []).map((item) => (
-                <div
+                <AccordionItem
                   key={item.id}
-                  {...getTextLanguageAttributes(item.textLanguage)}
+                  id={item.id}
+                  label={item.title}
+                  labelUse={childHeading}
                 >
-                  <AccordionItem
-                    id={item.id}
-                    label={item.title}
-                    labelUse={childHeading}
-                  >
+                  <div {...getTextLanguageAttributes(item.textLanguage)}>
                     <Text>{webRichText(item.content as SliceType[])}</Text>
-                  </AccordionItem>
-                </div>
+                  </div>
+                </AccordionItem>
               ))}
             </Accordion>
           </Box>
