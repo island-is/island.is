@@ -375,10 +375,13 @@ export class DirectorateOfEqualityService {
     if (!payrollSystemName) {
       throw new BadRequestException('Payroll system name is required')
     }
+    // A blank address is left out, so the request is the same as one
+    // without an email.
+    const contactEmail = input.contactEmail?.trim()
     try {
       await this.directorateOfEqualityClientService.submitPartnerClientApplication(
         user,
-        { payrollSystemName },
+        { payrollSystemName, ...(contactEmail ? { contactEmail } : {}) },
       )
     } catch (error) {
       if (

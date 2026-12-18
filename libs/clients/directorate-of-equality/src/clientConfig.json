@@ -2547,7 +2547,7 @@
     },
     "/api/v1/application/partner-client-applications": {
       "post": {
-        "description": "Applies for the signed-in organisation to become a partner client. The organisation is the one signed in; only the payroll system name is sent. Only a company (lögaðili) may apply: a personal kennitala answers `400`. `502` if the login carried no organisation name and the company registry could not be reached for it. Waits for a Jafnréttisstofa admin to approve or reject it. `409` if the organisation is already an approved provider or already has an application waiting.",
+        "description": "Applies for the signed-in organisation to become a partner client. The organisation is the one signed in; the request carries the payroll system name and, optionally, a contact email. When a contact email is given, the decision is emailed to it once the application is approved or rejected. Only a company (lögaðili) may apply: a personal kennitala answers `400`. `502` if the login carried no organisation name and the company registry could not be reached for it. Waits for a Jafnréttisstofa admin to approve or reject it. `409` if the organisation is already an approved provider or already has an application waiting.",
         "operationId": "submitApplicationPartnerClientApplication",
         "parameters": [],
         "requestBody": {
@@ -4247,7 +4247,7 @@
           },
           "quarantined": {
             "type": "boolean",
-            "description": "Admin halt switch. `true` means all outbound activity (scheduled jobs, emails, notifications) for the company is suspended."
+            "description": "Admin halt switch. `true` means all outbound report activity (scheduled jobs, emails, notifications) for the company is suspended. Partner-client applications are not affected."
           },
           "nextEqualityReportDueAt": {
             "type": "string",
@@ -6767,6 +6767,12 @@
             "minLength": 1,
             "maxLength": 256,
             "description": "The payroll system the organisation runs (nafn launakerfis)."
+          },
+          "contactEmail": {
+            "type": "string",
+            "nullable": true,
+            "description": "Where the decision is emailed. Optional: without it no email is sent.",
+            "maxLength": 320
           }
         },
         "required": ["payrollSystemName"]
@@ -6786,6 +6792,11 @@
           "payrollSystemName": {
             "type": "string",
             "description": "The payroll system named in the application."
+          },
+          "contactEmail": {
+            "type": "string",
+            "nullable": true,
+            "description": "Where the decision is emailed, as given in the application."
           },
           "status": {
             "allOf": [
