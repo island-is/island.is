@@ -26,8 +26,10 @@ import { HealthDirectorateCreateCertificateRequestInput } from '../dto/createCer
 import { HealthDirectorateCertificate } from '../models/certificate.model'
 import { HealthDirectorateCertificateRequest } from '../models/certificateRequest.model'
 import { HealthDirectorateCertificatePaymentIntent } from '../models/paymentIntent.model'
+import { PasskeyRestricted } from '@island.is/auth/step-up'
 
 @CodeOwner(CodeOwners.Hugsmidjan)
+@PasskeyRestricted(Features.isHealthPasskeyRestricted)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace: '@island.is/api/health-directorate' })
 @Resolver()
