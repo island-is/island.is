@@ -167,6 +167,14 @@ export type ScheduledNotificationConfig = {
     }
 )
 
+export interface DeadlineNotificationConfig {
+  /** An absolute deadline, including time and timezone. Undefined means not yet known or eligible. */
+  resolveDeadline: (application: Application) => Date | undefined
+  /** Whole UTC days before the deadline, preserving its time of day. */
+  daysBefore: number[]
+  featureFlag?: Features
+}
+
 export interface ApplicationStateMeta<
   T extends EventObject = AnyEventObject,
   R = unknown,
@@ -243,6 +251,11 @@ export interface ApplicationStateMeta<
     | ((
         application: Application,
       ) => ScheduledNotificationConfig | ScheduledNotificationConfig[])
+  /**
+   * Opt-in deadline reminders for this state. Reconciled on state entry and
+   * saved answer/external-data changes, independently of scheduledNotifications.
+   */
+  deadlineNotifications?: DeadlineNotificationConfig
 }
 
 export interface ApplicationStateSchema<T extends EventObject = AnyEventObject>

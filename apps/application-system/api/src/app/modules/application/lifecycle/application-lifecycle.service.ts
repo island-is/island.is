@@ -1,5 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { ApplicationService } from '@island.is/application/api/core'
+import {
+  ApplicationService,
+  NotificationStatus,
+} from '@island.is/application/api/core'
+import {
+  ApplicationTemplateHelper,
+  resolveDeadlineNotifications,
+} from '@island.is/application/core'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import type { Logger } from '@island.is/logging'
 import { ApplicationChargeService } from '../charge/application-charge.service'
@@ -22,6 +29,7 @@ import {
 import { HistoryService } from '@island.is/application/api/history'
 import addMonths from 'date-fns/addMonths'
 import { createDailyCompletionNotifications } from '@island.is/application/api/payment'
+import { FeatureFlagService } from '@island.is/nest/feature-flags'
 
 export interface ApplicationPruning {
   pruned: boolean
@@ -48,6 +56,7 @@ export class ApplicationLifeCycleService {
     private fileService: FileService,
     private applicationChargeService: ApplicationChargeService,
     private readonly notificationApi: NotificationsApi,
+    private readonly featureFlagService: FeatureFlagService,
   ) {
     this.logger = logger.child({ context: 'ApplicationLifeCycleService' })
   }
@@ -199,6 +208,79 @@ export class ApplicationLifeCycleService {
     const failedIds: string[] = []
     for (const notification of scheduledNotifications) {
       try {
+        if (notification.deadline_key) {
+          await this.applicationService.processDeadlineNotification(
+            notification.application_id,
+            notification.id,
+            async (record, current) => {
+              const application = record.toJSON<ApplicationWithAttachments>()
+              if (
+                application.state !== current.application_state ||
+                record.userDeleted ||
+                record.pruned ||
+                (record.pruneAt && record.pruneAt.getTime() <= Date.now())
+              )
+                return NotificationStatus.CANCELED
+
+              try {
+                const template = await getApplicationTemplateByTypeId(
+                  application.typeId,
+                )
+                const config = new ApplicationTemplateHelper(
+                  application,
+                  template,
+                ).getApplicationStateInformation(
+                  application.state,
+                )?.deadlineNotifications
+                if (
+                  !config ||
+                  !resolveDeadlineNotifications(application, config, true).some(
+                    (schedule) => schedule.deadlineKey === current.deadline_key,
+                  )
+                )
+                  return NotificationStatus.CANCELED
+
+                if (
+                  config.featureFlag &&
+                  !(await this.featureFlagService.getValue(
+                    config.featureFlag,
+                    false,
+                    {
+                      nationalId: application.applicant,
+                      scope: [],
+                      authorization: '',
+                      client: '',
+                    },
+                  ))
+                ) {
+                  this.logger.info(
+                    `Canceling deadline notification ${current.id} for application ${application.id}: feature flag ${config.featureFlag} is disabled`,
+                  )
+                  return NotificationStatus.CANCELED
+                }
+
+                for (const dto of this.getScheduledNotificationDtos(
+                  application,
+                  current,
+                )) {
+                  await this.notificationApi.notificationsControllerCreateHnippNotification(
+                    {
+                      createHnippNotificationDto: dto,
+                    },
+                  )
+                }
+                return NotificationStatus.SENT
+              } catch (error) {
+                this.logger.error(
+                  `Failed to send deadline notification ${current.id} for application ${application.id}`,
+                  error,
+                )
+                return NotificationStatus.FAILED
+              }
+            },
+          )
+          continue
+        }
         // Fetch the application to get the applicant details
         const application = await this.applicationService.findOneById(
           notification.application_id,
@@ -206,32 +288,14 @@ export class ApplicationLifeCycleService {
         if (!application) {
           continue // Or handle missing application
         }
-        // Handle applicant actors (delegations) vs normal applicant
-        if (
-          application.applicantActors &&
-          application.applicantActors.length > 0
-        ) {
-          application.applicantActors.forEach((actor) => {
-            notificationsToSend.push({
-              notificationId: notification.id,
-              applicationId: application.id,
-              dto: {
-                recipient: actor,
-                onBehalfOf: { nationalId: application.applicant },
-                templateId: notification.template,
-                args: notification.args || [],
-              },
-            })
-          })
-        } else {
+        for (const dto of this.getScheduledNotificationDtos(
+          application,
+          notification,
+        )) {
           notificationsToSend.push({
             notificationId: notification.id,
             applicationId: application.id,
-            dto: {
-              recipient: application.applicant,
-              templateId: notification.template,
-              args: notification.args || [],
-            },
+            dto,
           })
         }
       } catch (error) {
@@ -250,6 +314,23 @@ export class ApplicationLifeCycleService {
     }
     // Pass them off to be sent
     await this.sendScheduledNotifications(notificationsToSend)
+  }
+
+  private getScheduledNotificationDtos(
+    application: { applicant: string; applicantActors?: string[] },
+    notification: { template: string; args?: { key: string; value: string }[] },
+  ): CreateHnippNotificationDto[] {
+    const actors = application.applicantActors ?? []
+    return (actors.length ? [...new Set(actors)] : [application.applicant]).map(
+      (recipient) => ({
+        recipient,
+        ...(actors.length
+          ? { onBehalfOf: { nationalId: application.applicant } }
+          : {}),
+        templateId: notification.template,
+        args: notification.args ?? [],
+      }),
+    )
   }
 
   private async sendScheduledNotifications(
