@@ -8,6 +8,7 @@ import {
   SocialInsuranceAdministrationPaymentTypesOverviewService,
   SocialInsuranceAdministrationPensionCalculatorService,
   SocialInsuranceAdministrationPersonalTaxCreditService,
+  SocialInsuranceAdministrationStraetoConsentService,
   TrWebContractsExternalDigitalIcelandPersonalTaxAllowanceSetPersonalTaxAllowanceInput,
   TrWebContractsExternalDigitalIcelandPersonalTaxAllowanceEditPersonalTaxAllowanceInput,
   TrWebContractsExternalDigitalIcelandPersonalTaxAllowanceDiscontinuePersonalTaxUsageInput,
@@ -23,7 +24,7 @@ import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import { isDefined } from '@island.is/shared/utils'
 import { Locale } from '@island.is/shared/types'
-import { Inject, Injectable } from '@nestjs/common'
+import { ForbiddenException, Inject, Injectable } from '@nestjs/common'
 import { PensionCalculationInput } from './dtos/pensionCalculation.input'
 import { TemporaryCalculationInput } from './dtos/temporaryCalculation.input'
 import { IncomePlan } from './models/income/incomePlan.model'
@@ -55,6 +56,7 @@ import { PaymentTypeOverview } from './models/paymentTypes/paymentTypeOverview.m
 import { ChildBenefitInformation } from './models/paymentTypes/childBenefitInformation.model'
 import { TaxBracketAction } from './enums/taxBracketAction'
 import { PersonalTaxCreditSpouseInfo } from './models/personalTaxCredit/spouseInfo.model'
+import { StraetoConsent } from './models/straeto/straetoConsent.model'
 
 @Injectable()
 export class SocialInsuranceService {
@@ -68,6 +70,7 @@ export class SocialInsuranceService {
     private readonly paymentService: SocialInsuranceAdministrationPaymentPlanService,
     private readonly personalTaxCreditClient: SocialInsuranceAdministrationPersonalTaxCreditService,
     private readonly paymentTypesOverviewClient: SocialInsuranceAdministrationPaymentTypesOverviewService,
+    private readonly straetoConsentClient: SocialInsuranceAdministrationStraetoConsentService,
   ) {}
 
   async getPayments(user: User): Promise<Payments | undefined> {
@@ -399,5 +402,28 @@ export class SocialInsuranceService {
     input: TrWebContractsExternalDigitalIcelandPersonalTaxAllowanceSpouseTaxCardUsageDueToDeathInput,
   ): Promise<void> {
     return this.personalTaxCreditClient.setSpouseTaxCardDueToDeath(user, input)
+  }
+
+  async getStraetoConsent(user: User): Promise<StraetoConsent> {
+    const canShare = await this.straetoConsentClient.canShareInformation(user)
+    // TODO: restore before PR
+    // if (!canShare) {
+    //   return { canShare, isSharing: false }
+    // }
+
+    const isSharing = await this.straetoConsentClient.isSharingInformation(user)
+    return { canShare, isSharing }
+  }
+
+  async toggleStraetoConsent(user: User): Promise<StraetoConsent> {
+    const canShare = await this.straetoConsentClient.canShareInformation(user)
+    // TODO: restore before PR
+    // if (!canShare) {
+    //   throw new ForbiddenException('Not eligible to share with Straeto')
+    // }
+
+    await this.straetoConsentClient.toggleSharingInformation(user)
+    const isSharing = await this.straetoConsentClient.isSharingInformation(user)
+    return { canShare, isSharing }
   }
 }

@@ -30,6 +30,7 @@ const UserProfile = () => {
         showIntroText={false}
         title={profile.name || ''}
         showRegisteredDevice
+        showStraetoConsent={!profile.actor}
       />
     </IntroWrapper>
   )

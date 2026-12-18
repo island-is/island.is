@@ -1,0 +1,13 @@
+query SocialInsuranceStraetoConsent {
+  socialInsuranceStraetoConsent {
+    canShare
+    isSharing
+  }
+}
+
+mutation SocialInsuranceToggleStraetoConsent {
+  socialInsuranceToggleStraetoConsent {
+    canShare
+    isSharing
+  }
+}
