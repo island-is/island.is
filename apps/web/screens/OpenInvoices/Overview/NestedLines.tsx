@@ -212,6 +212,13 @@ export const NestedLines = ({
   return (
     <Box background="blue100" paddingTop={3}>
       <div className={styles.line} />
+      <Box aria-live="polite" className={helperStyles.srOnly}>
+        {loading
+          ? formatMessage(m.search.loading)
+          : !error && !payments.length
+          ? formatMessage(m.overview.emptyTable)
+          : null}
+      </Box>
       {renderItemizations()}
       <Box paddingY={3} paddingLeft={2} background="blue100">
         <Box
