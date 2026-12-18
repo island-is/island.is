@@ -1,11 +1,10 @@
 import React from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import styled from 'styled-components/native'
-import { Image, SafeAreaView, View } from 'react-native'
+import { SafeAreaView, View } from 'react-native'
 import { ApolloError } from '@apollo/client'
 
-import { EmptyCard, StatusCardSkeleton, SectionHeader } from '@/ui'
-import leJobss3 from '@/assets/illustrations/le-jobs-s3.png'
+import { EmptyCard, StatusCardSkeleton, SectionHeader, LeJobsS3 } from '@/ui'
 import {
   Application,
   ListApplicationsQuery,
@@ -89,13 +88,7 @@ const ApplicationsModule = React.memo(
                     text={intl.formatMessage({
                       id: 'applications.emptyDescription',
                     })}
-                    image={
-                      <Image
-                        source={leJobss3}
-                        resizeMode="contain"
-                        style={{ height: 87, width: 69 }}
-                      />
-                    }
+                    image={<LeJobsS3 width={69} height={87} />}
                     link={null}
                   />
                 </Wrapper>

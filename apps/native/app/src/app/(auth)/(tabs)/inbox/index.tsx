@@ -20,7 +20,6 @@ import starIcon from '@/assets/icons/star.png'
 import { useApolloClient } from '@apollo/client'
 import filterIcon from '@/assets/icons/filter-icon.png'
 import inboxReadIcon from '@/assets/icons/inbox-read.png'
-import illustrationSrc from '@/assets/illustrations/le-company-s3.png'
 import { useFeatureFlag } from '@/components/providers/feature-flag-provider'
 import {
   DocumentCategory,
@@ -44,6 +43,7 @@ import {
   FilterChip,
   TopLine,
   Typography,
+  LeCompanyS3,
 } from '@/ui'
 import { isAndroid } from '@/utils/devices'
 import { testIDs } from '@/utils/test-ids'
@@ -389,13 +389,7 @@ export default function InboxScreen() {
               description={intl.formatMessage({
                 id: 'inbox.emptyListDescription',
               })}
-              image={
-                <Image
-                  source={illustrationSrc}
-                  style={{ width: 134, height: 176 }}
-                  resizeMode="contain"
-                />
-              }
+              image={<LeCompanyS3 width={134} height={176} />}
             />
           </View>
         )

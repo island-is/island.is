@@ -1,6 +1,6 @@
 import { Typography } from '../typography/typography'
 import React from 'react'
-import { ImageSourcePropType, Pressable, ViewProps } from 'react-native'
+import { Pressable, ViewProps } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import styled, { useTheme } from 'styled-components/native'
 import { font, token } from '../../utils'
@@ -73,6 +73,7 @@ const LinkText = styled.Text`
 const LinkIcon = styled.Image`
   width: 14px;
   height: 14px;
+  tint-color: ${token((t) => t.interactive.foreground.primary)};
 `
 
 const IllustrationWrapper = styled.View`
@@ -83,7 +84,7 @@ const IllustrationWrapper = styled.View`
   margin: 16px 0;
 `
 
-const IllustrationImage = styled.Image`
+const IllustrationSlot = styled.View`
   width: 75%;
   height: 75%;
 `
@@ -97,7 +98,7 @@ const PrimarySlot = styled.View`
 `
 
 interface OnboardingProps extends ViewProps {
-  illustration: ImageSourcePropType
+  illustration: React.ReactElement
   title: React.ReactNode
   body: React.ReactNode
   link?: { title: React.ReactNode; onPress: () => void }
@@ -140,7 +141,7 @@ export function Onboarding({
           </Pressable>
         )}
         <IllustrationWrapper>
-          <IllustrationImage source={illustration} resizeMode="contain" />
+          <IllustrationSlot>{illustration}</IllustrationSlot>
         </IllustrationWrapper>
         <ButtonStack>
           <PrimarySlot>{buttonSubmit}</PrimarySlot>

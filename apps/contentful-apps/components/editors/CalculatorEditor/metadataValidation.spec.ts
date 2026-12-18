@@ -1,23 +1,27 @@
-import {
-  TaxCalculatorInputFieldType,
-  TaxCalculatorOutputFieldType,
-} from '../../../graphql/schema'
-import type { InputFieldContract, OutputFieldContract } from './contract'
 import { hasMetadataValidationError } from './metadataValidation'
 
-const inputContract: InputFieldContract = new Map([
+jest.mock('../../../graphql/schema', () => ({
+  TaxCalculatorInputFieldType: { Number: 'NUMBER', Select: 'SELECT' },
+  TaxCalculatorOutputFieldType: {
+    Number: 'NUMBER',
+    Array: 'ARRAY',
+    Object: 'OBJECT',
+  },
+}))
+
+const inputContract = new Map([
   [
     'status',
     {
       key: 'status',
-      type: TaxCalculatorInputFieldType.Select,
+      type: 'SELECT',
       options: ['single', 'married'],
       required: false,
     },
   ],
-])
+]) as never
 
-const outputContract: OutputFieldContract = new Map()
+const outputContract = new Map()
 
 const configWithField = (extra = {}) =>
   ({
@@ -129,19 +133,133 @@ describe('hasMetadataValidationError', () => {
     ).toBe(false)
   })
 
+  describe('tokens', () => {
+    const tokenOutputContract = new Map([
+      ['total', { key: 'total', type: 'NUMBER' }],
+    ]) as never
+
+    const outputConfig = (field: object) =>
+      ({
+        inputSections: [],
+        outputTotal: { uid: 'hero', key: '', label: { is: '' } },
+        outputSections: [{ key: 'o1', fields: [field] }],
+      } as never)
+
+    it('fails for an unknown token in an output content row', () => {
+      expect(
+        hasMetadataValidationError(
+          outputConfig({
+            uid: 'c1',
+            kind: 'content',
+            content: { is: '{{output.nope}}' },
+          }),
+          inputContract,
+          tokenOutputContract,
+        ),
+      ).toBe(true)
+    })
+
+    it('fails for an unknown token in an output label', () => {
+      expect(
+        hasMetadataValidationError(
+          outputConfig({
+            uid: 'v1',
+            kind: 'value',
+            key: 'total',
+            label: { is: '{{output.nope}}' },
+          }),
+          inputContract,
+          tokenOutputContract,
+        ),
+      ).toBe(true)
+    })
+
+    it('fails for an output token in an input content row', () => {
+      expect(
+        hasMetadataValidationError(
+          {
+            inputSections: [
+              {
+                key: 's1',
+                fields: [
+                  {
+                    uid: 'c1',
+                    kind: 'content',
+                    content: { is: '{{output.total}}' },
+                  },
+                ],
+              },
+            ],
+            outputTotal: { uid: 'hero', key: '', label: { is: '' } },
+            outputSections: [],
+          } as never,
+          inputContract,
+          tokenOutputContract,
+        ),
+      ).toBe(true)
+    })
+
+    it('passes when every token resolves', () => {
+      expect(
+        hasMetadataValidationError(
+          {
+            inputSections: [
+              {
+                key: 's1',
+                fields: [
+                  {
+                    uid: 'u1',
+                    kind: 'field',
+                    key: 'status',
+                    size: 'large',
+                    label: { is: 'Hjúskaparstaða' },
+                  },
+                  {
+                    uid: 'c1',
+                    kind: 'content',
+                    content: { is: 'Sjá {{input.status}}' },
+                  },
+                ],
+              },
+            ],
+            outputTotal: { uid: 'hero', key: '', label: { is: '' } },
+            outputSections: [
+              {
+                key: 'o1',
+                fields: [
+                  {
+                    uid: 'v1',
+                    kind: 'value',
+                    key: 'total',
+                    label: { is: 'Samtals' },
+                  },
+                  {
+                    uid: 'c2',
+                    kind: 'content',
+                    content: { is: 'Samtals: {{output.total}}' },
+                  },
+                ],
+              },
+            ],
+          } as never,
+          inputContract,
+          tokenOutputContract,
+        ),
+      ).toBe(false)
+    })
+  })
+
   describe('object outputs', () => {
-    const objectOutputContract: OutputFieldContract = new Map([
+    const objectOutputContract = new Map([
       [
         'periodOne',
         {
           key: 'periodOne',
-          type: TaxCalculatorOutputFieldType.Object,
-          itemFields: [
-            { key: 'upphaed', type: TaxCalculatorOutputFieldType.Number },
-          ],
+          type: 'OBJECT',
+          itemFields: [{ key: 'upphaed', type: 'NUMBER' }],
         },
       ],
-    ])
+    ]) as never
 
     const configWithItem = (itemKey: string) =>
       ({

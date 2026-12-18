@@ -14,6 +14,8 @@ import type { CalculatorOutputValueField } from '@island.is/tax-calculators'
 
 import { TaxCalculatorOutputFieldType } from '../../../../graphql/schema'
 import type { OutputFieldContract } from '../contract'
+import type { CalculatorTokenOption } from '../tokens'
+import { unknownTokens } from '../tokens'
 import type { OutputSectionActions } from '../types'
 import { LocalizedTextFields } from './LocalizedTextFields'
 import { NumberTypeSelect } from './NumberTypeSelect'
@@ -28,6 +30,7 @@ interface Props {
   isLoading: boolean
   isDisabled?: boolean
   rowIssues: Map<string, string[]>
+  tokenOptions?: CalculatorTokenOption[]
   actions: OutputSectionActions
 }
 
@@ -38,6 +41,7 @@ export const OutputFieldRow = ({
   isLoading,
   isDisabled,
   rowIssues,
+  tokenOptions,
   actions,
 }: Props) => {
   const contractField = field.key ? contract.get(field.key) : undefined
@@ -54,6 +58,14 @@ export const OutputFieldRow = ({
   const hasError = isStaleKey || hasStrandedItems || Boolean(issues?.length)
   const available = contractField?.itemFields ?? []
   const usedItemKeys = new Set(itemFields.map((item) => item.key))
+  const labelTokens = tokenOptions
+    ? [
+        ...new Set([
+          ...unknownTokens(field.label?.is, tokenOptions),
+          ...unknownTokens(field.label?.en, tokenOptions),
+        ]),
+      ]
+    : []
 
   return (
     <Stack
@@ -137,28 +149,62 @@ export const OutputFieldRow = ({
             }
             clearWhenEmpty
           />
-          <Checkbox
-            isChecked={field.variant === 'emphasis'}
-            isDisabled={isDisabled}
-            onChange={() =>
-              actions.updateField(fieldIndex, {
-                variant: field.variant === 'emphasis' ? undefined : 'emphasis',
-              })
-            }
-          >
-            Bold
-          </Checkbox>
-          {contractField?.type === TaxCalculatorOutputFieldType.Number && (
-            <NumberTypeSelect
-              fieldKey={field.key}
-              value={field.numberType}
-              inferred={contractField.semantic}
-              isDisabled={isDisabled}
-              onChange={(numberType) =>
-                actions.updateField(fieldIndex, { numberType })
-              }
-            />
+          {tokenOptions && (
+            <div aria-live="polite">
+              {labelTokens.map((token) => (
+                <FormControl key={token} isInvalid marginBottom="none">
+                  <FormControl.ValidationMessage>
+                    {token} in the field label isn&apos;t a value this
+                    calculator has here.
+                  </FormControl.ValidationMessage>
+                </FormControl>
+              ))}
+            </div>
           )}
+          <Stack
+            role="group"
+            aria-label={`Display options for ${field.key}`}
+            flexDirection="column"
+            alignItems="stretch"
+            spacing="spacingXs"
+          >
+            <Checkbox
+              isChecked={field.variant === 'emphasis'}
+              isDisabled={isDisabled}
+              onChange={() =>
+                actions.updateField(fieldIndex, {
+                  variant:
+                    field.variant === 'emphasis' ? undefined : 'emphasis',
+                })
+              }
+            >
+              Bold
+            </Checkbox>
+            {contractField?.type === TaxCalculatorOutputFieldType.Number && (
+              <>
+                <Checkbox
+                  isChecked={Boolean(field.reduction)}
+                  isDisabled={isDisabled}
+                  onChange={() =>
+                    actions.updateField(fieldIndex, {
+                      reduction: field.reduction ? undefined : true,
+                    })
+                  }
+                >
+                  Reduction (shown as −)
+                </Checkbox>
+                <NumberTypeSelect
+                  fieldKey={field.key}
+                  value={field.numberType}
+                  inferred={contractField.semantic}
+                  isDisabled={isDisabled}
+                  onChange={(numberType) =>
+                    actions.updateField(fieldIndex, { numberType })
+                  }
+                />
+              </>
+            )}
+          </Stack>
         </>
       )}
 
@@ -177,6 +223,9 @@ export const OutputFieldRow = ({
               <SortableRow
                 key={item.uid}
                 id={item.uid}
+                data={{
+                  label: `Item field ${itemIndex + 1} of ${field.key}`,
+                }}
                 label={`Reorder item field ${itemIndex + 1}`}
                 isDisabled={isDisabled}
               >
