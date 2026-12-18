@@ -13,8 +13,10 @@ interface Successor {
  * Institutions whose FJS catalog moves to a new national id.
  *
  * The nine district commissioners merge into one institution on 1 January 2027.
- * Once FJS has closed the old national id, the entry can be removed and
- * InstitutionNationalIds.SYSLUMENN updated instead.
+ * Once FJS has closed the old national id and old payment links have expired,
+ * remove the entry and use the new national id where payments are set up.
+ * Don't change InstitutionNationalIds.SYSLUMENN itself: it is also used for
+ * application assignment and the institution mapper.
  */
 const SUCCESSORS: Partial<Record<string, Successor>> = {
   [InstitutionNationalIds.SYSLUMENN]: {
