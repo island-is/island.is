@@ -1,4 +1,3 @@
-import { useMutation } from '@apollo/client'
 import {
   Application,
   Field,
@@ -19,14 +18,9 @@ import has from 'lodash/has'
 import { FC } from 'react'
 
 import { YES } from '@island.is/application/core'
-import { SUBMIT_APPLICATION } from '@island.is/application/graphql'
 import { States } from '@island.is/application/templates/social-insurance-administration-core/lib/constants'
 import { socialInsuranceAdministrationMessage } from '@island.is/application/templates/social-insurance-administration-core/lib/messages'
-import {
-  RadioValue,
-  ReviewGroup,
-  handleServerError,
-} from '@island.is/application/ui-components'
+import { RadioValue, ReviewGroup } from '@island.is/application/ui-components'
 import { OverviewFormField } from '@island.is/application/ui-fields'
 import { oldAgePensionFormMessage } from '../../lib/messages'
 import { ApplicationType } from '../../utils/constants'
@@ -49,16 +43,13 @@ interface ReviewScreenProps {
   application: Application
   field: Field & { props?: { editable?: boolean } }
   goToScreen?: (id: string) => void
-  refetch?: () => void
   errors?: RecordObject
-  editable?: boolean
 }
 
 export const Review: FC<ReviewScreenProps> = ({
   application,
   field,
   goToScreen,
-  refetch,
   errors,
 }) => {
   const editable = field.props?.editable ?? false
@@ -77,30 +68,6 @@ export const Review: FC<ReviewScreenProps> = ({
     groupHasNoErrors,
     hasError,
     goToScreen,
-  }
-
-  const [submitApplication, { loading: loadingSubmit }] = useMutation(
-    SUBMIT_APPLICATION,
-    {
-      onError: (e) => handleServerError(e, formatMessage),
-    },
-  )
-
-  const handleSubmit = async (event: string) => {
-    const res = await submitApplication({
-      variables: {
-        input: {
-          id: application.id,
-          event,
-          answers: application.answers,
-        },
-      },
-    })
-
-    if (res?.data) {
-      // Takes them to the next state (which loads the relevant form)
-      refetch?.()
-    }
   }
 
   const canView =
@@ -159,23 +126,6 @@ export const Review: FC<ReviewScreenProps> = ({
           </Box>
 
           <Box display="flex" columnGap={2} alignItems="center">
-            {state === `${States.TRYGGINGASTOFNUN_SUBMITTED}` && (
-              <Button
-                colorScheme="default"
-                iconType="filled"
-                size="small"
-                type="button"
-                variant="text"
-                icon="pencil"
-                loading={loadingSubmit}
-                disabled={loadingSubmit}
-                onClick={() => handleSubmit('EDIT')}
-              >
-                {formatMessage(
-                  socialInsuranceAdministrationMessage.confirm.editButton,
-                )}
-              </Button>
-            )}
             <Button
               variant="utility"
               icon="print"
