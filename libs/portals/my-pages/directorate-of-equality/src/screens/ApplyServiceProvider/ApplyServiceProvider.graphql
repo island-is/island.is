@@ -4,6 +4,7 @@ query DirectorateOfEqualityServiceProviderApplicationSummary {
     latestApplication {
       id
       payrollSystemName
+      contactEmail
       status
       createdAt
       decidedAt
