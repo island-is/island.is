@@ -28,16 +28,19 @@ import checkmarkIcon from '@/ui/assets/icons/check.png'
 import { capitalizeEveryWord } from '@/utils/capitalize'
 
 const DispensationRowItem = styled.View`
+  flex: 1;
   flex-direction: row;
-  flex-wrap: wrap;
   align-items: center;
   gap: ${({ theme }) => theme.spacing[2]}px;
   margin-horizontal: ${({ theme }) => theme.spacing[1]}px;
 `
 
 const DispensationCheckmark = styled.View`
-  max-width: 15%;
   padding-right: ${({ theme }) => theme.spacing[2]}px;
+`
+
+const DispensationInfo = styled.View`
+  flex: 1;
 `
 
 const StatusPill = styled.View`
@@ -506,7 +509,7 @@ export const PrescriptionCard = ({
                   <DispensationCheckmark>
                     <Image source={checkmarkIcon} />
                   </DispensationCheckmark>
-                  <View>
+                  <DispensationInfo>
                     <Typography variant="eyebrow">
                       {intl.formatMessage(
                         {
@@ -515,12 +518,17 @@ export const PrescriptionCard = ({
                         { number: visibleIndex + 1 },
                       )}
                     </Typography>
+                    {!item.name && !item.strength ? null : (
+                      <Typography variant="body3" weight="600">
+                        {[item.name, item.strength].filter(Boolean).join(' ')}
+                      </Typography>
+                    )}
                     <Typography variant="body3">
                       {`${intl.formatDate(item.date)}${
                         item.pharmacy ? ' - ' + item.pharmacy : ''
                       }${item.amount ? ' - ' + item.amount : ''}`}
                     </Typography>
-                  </View>
+                  </DispensationInfo>
                 </DispensationRowItem>
               </TableRow>
             ))}

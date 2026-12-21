@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common'
+import { CmsTranslationsModule } from '@island.is/cms-translations'
 import { VMSTModule } from '@island.is/clients/vmst'
 import { SharedTemplateAPIModule } from '../../shared'
 import { ParentalLeaveService } from './parental-leave.service'
@@ -11,6 +12,7 @@ import { NationalRegistryV3Module } from '../../shared/api/national-registry-v3/
 @Module({
   imports: [
     VMSTModule,
+    CmsTranslationsModule,
     SharedTemplateAPIModule,
     SmsModule,
     ApplicationApiCoreModule,

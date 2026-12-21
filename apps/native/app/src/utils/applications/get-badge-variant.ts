@@ -1,11 +1,11 @@
 import {
-  Application,
+  ApplicationCard,
   ApplicationResponseDtoStatusEnum,
 } from '@/graphql/types/schema'
 
 type BadgeVariant = 'blue' | 'blueberry' | 'mint' | 'red'
 
-export const getBadgeVariant = (application: Application): BadgeVariant => {
+export const getBadgeVariant = (application: ApplicationCard): BadgeVariant => {
   switch (application.status) {
     case ApplicationResponseDtoStatusEnum.Draft:
       return 'blue'
