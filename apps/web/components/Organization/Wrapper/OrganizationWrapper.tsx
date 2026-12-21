@@ -196,6 +196,8 @@ export const OrganizationHeader: React.FC<
     ? organizationLogoAltText
     : organizationLogoAltTextFallback
 
+  const imageIsBackground = !!organizationPage.themeProperties.imageIsBackground
+
   const defaultProps: DefaultHeaderProps = {
     fullWidth: false,
     image: organizationPage.defaultHeaderImage?.url,
@@ -219,6 +221,12 @@ export const OrganizationHeader: React.FC<
         : organizationPage.themeProperties.imageObjectPosition === 'right'
         ? 'right'
         : 'right',
+    imageIsBackground,
+    // Only used for background images, so pages that already set a mobile
+    // background colour keep their current look
+    mobileBackground: imageIsBackground
+      ? organizationPage.themeProperties.mobileBackgroundColor || undefined
+      : undefined,
     logoAltText: logoAltText,
     hasLargerLogo: namespace['largerHeaderLogo'] ?? false,
     titleSectionPaddingLeft: organizationPage.themeProperties

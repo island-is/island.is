@@ -206,3 +206,19 @@ export const titleText = style({
     },
   }),
 })
+
+// The CSS variables are set in getBackgroundImageStyle in DefaultHeader.tsx
+export const backgroundImage = style({
+  backgroundImage:
+    'var(--default-header-overlay-mobile), var(--default-header-image-mobile)',
+  backgroundPosition: 'var(--default-header-image-position)',
+  backgroundRepeat: 'no-repeat',
+  backgroundSize: 'cover',
+  ...themeUtils.responsiveStyle({
+    lg: {
+      backgroundImage:
+        'var(--default-header-overlay), var(--default-header-image)',
+      borderRadius: theme.border.radius.large,
+    },
+  }),
+})

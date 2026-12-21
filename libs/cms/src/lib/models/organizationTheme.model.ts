@@ -13,6 +13,7 @@ interface IOrganizationTheme {
   imageIsFullHeight?: boolean
   imageObjectFit?: 'contain' | 'cover'
   imageObjectPosition?: 'left' | 'center' | 'right'
+  imageIsBackground?: boolean
   titleSectionPaddingLeft?: number
 }
 
@@ -51,6 +52,9 @@ export class OrganizationTheme {
   @Field(() => String, { nullable: true })
   imageObjectPosition?: string
 
+  @Field(() => Boolean, { nullable: true })
+  imageIsBackground?: boolean
+
   @Field(() => Int, { nullable: true })
   titleSectionPaddingLeft?: number
 }
@@ -76,6 +80,7 @@ export const mapOrganizationTheme = (
     imageIsFullHeight: theme.imageIsFullHeight ?? true,
     imageObjectFit: theme.imageObjectFit ?? 'contain',
     imageObjectPosition: theme.imageObjectPosition ?? 'right',
+    imageIsBackground: theme.imageIsBackground ?? false,
     titleSectionPaddingLeft: theme.titleSectionPaddingLeft,
   }
 }

@@ -29,6 +29,10 @@ export interface DefaultHeaderProps {
   imageIsFullHeight?: boolean
   imageObjectFit?: 'contain' | 'cover'
   imageObjectPosition?: 'left' | 'center' | 'right'
+  /** Show the image behind the whole header, with `background` painted over it */
+  imageIsBackground?: boolean
+  /** Used instead of `background` below the lg breakpoint, with a background image */
+  mobileBackground?: string
   className?: string
   titleClassName?: string
   logoImageClassName?: string
@@ -53,6 +57,8 @@ export const DefaultHeader: React.FC<
   imageIsFullHeight = true,
   imageObjectFit = 'contain',
   imageObjectPosition = 'center',
+  imageIsBackground = false,
+  mobileBackground,
   className,
   titleClassName,
   logoImageClassName,
@@ -67,6 +73,8 @@ export const DefaultHeader: React.FC<
   const LinkWrapper = logoHref ? Link : Box
 
   const isMobile = width < theme.breakpoints.lg
+
+  const showBackgroundImage = imageIsBackground && imageProvided && !!image
 
   const logoClassName =
     logoImageClassName || (hasLargerLogo ? styles.largerLogo : styles.logo)
@@ -100,10 +108,20 @@ export const DefaultHeader: React.FC<
         </Hidden>
       )}
       <div
-        className={cn({ [styles.gridContainerWidth]: !fullWidth })}
-        style={{
-          background,
-        }}
+        className={cn({
+          [styles.gridContainerWidth]: !fullWidth,
+          [styles.backgroundImage]: showBackgroundImage,
+        })}
+        style={
+          showBackgroundImage
+            ? getBackgroundImageStyle(
+                image,
+                background,
+                mobileBackground,
+                imageObjectPosition,
+              )
+            : { background }
+        }
       >
         <div
           className={cn(
@@ -185,7 +203,7 @@ export const DefaultHeader: React.FC<
               </Box>
             </div>
           </div>
-          {imageProvided && !isSubpage && (
+          {imageProvided && !isSubpage && !imageIsBackground && (
             <Hidden below="lg">
               <img
                 style={{
@@ -204,4 +222,39 @@ export const DefaultHeader: React.FC<
       </div>
     </>
   )
+}
+
+const backgroundImageUrl = (image: string, width: number) =>
+  // Let Contentful resize the image, unless it's an SVG
+  /\.svg$/i.test(image) ? image : `${image}?w=${width}&fm=webp&q=75`
+
+/**
+ * Sets the CSS variables DefaultHeader.css.ts uses to draw the image behind
+ * the header, with the background (usually a gradient) painted over it
+ */
+const getBackgroundImageStyle = (
+  image: string,
+  background = '',
+  mobileBackground = '',
+  position: DefaultHeaderProps['imageObjectPosition'] = 'center',
+) => {
+  // Only the bottom background layer can be a plain colour, so a colour
+  // painted over the image is turned into a gradient
+  const overlay = (value: string) =>
+    !value
+      ? 'none'
+      : /gradient\(|url\(/.test(value)
+      ? value
+      : `linear-gradient(${value}, ${value})`
+
+  return {
+    '--default-header-overlay': overlay(background),
+    '--default-header-overlay-mobile': overlay(mobileBackground || background),
+    '--default-header-image': `url("${backgroundImageUrl(image, 1920)}")`,
+    '--default-header-image-mobile': `url("${backgroundImageUrl(
+      image,
+      1080,
+    )}")`,
+    '--default-header-image-position': position,
+  } as React.CSSProperties
 }
