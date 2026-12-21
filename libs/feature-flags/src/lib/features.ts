@@ -46,7 +46,6 @@ export enum Features {
   isSpeechTherapyWaitingListRegistrationEnabled = 'isSpeechTherapyWaitingListRegistrationEnabled',
   parentalLeaveV2 = 'isParentalLeaveV2Enabled',
   overnightStaysRegistration = 'isOvernightStaysRegistrationEnabled',
-  documentProviderOnboarding = 'isDocumentProviderOnboardingEnabled',
   machineLicenseRenewal = 'isMachineLicenseRenewalEnabled',
 
   // Application System Delegations active
