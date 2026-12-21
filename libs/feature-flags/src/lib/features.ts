@@ -114,9 +114,6 @@ export enum Features {
   //Enable sailors page
   isServicePortalSailorsPageEnabled = 'isServicePortalSailorsPageEnabled',
 
-  //Enable user ships page
-  isServicePortalUserShipsPageEnabled = 'isServicePortalUserShipsPageEnabled',
-
   //Enable UOS licenses and registrations page for companies
   isServicePortalUosLicensesPageEnabled = 'isServicePortalUosLicensesPageEnabled',
 
