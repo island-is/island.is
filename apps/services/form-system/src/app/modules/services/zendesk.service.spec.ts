@@ -390,8 +390,7 @@ describe('ZendeskService', () => {
           Object.assign(new FieldDto(), {
             id: 'terms',
             name: {
-              is:
-                '<strong class="caption">Read</strong> [<conditions><em>the terms</em> &amp; notices](https://example.is/authored?a=1&b=2)',
+              is: '<strong class="caption">Read</strong> [<conditions><em>the terms</em> &amp; notices](https://example.is/authored?a=1&b=2)',
             },
             fieldType: FieldTypesEnum.CHECKBOX,
           }),
