@@ -411,6 +411,9 @@ codemagic.yaml                                                                  
 
 /apps/skilavottord/                                                                                                          @island-is/deloitte
 /libs/skilavottord/                                                                                                          @island-is/deloitte
+/libs/clients/uos-licenses/                                                                                                  @island-is/deloitte
+/libs/api/domains/uos-licenses/                                                                                              @island-is/deloitte
+/libs/portals/my-pages/uos-licenses/                                                                                         @island-is/deloitte
 /libs/application/templates/parental-leave/                                                                                  @island-is/deloitte
 /libs/application/template-api-modules/src/lib/modules/templates/parental-leave/                                             @island-is/deloitte
 /libs/clients/vmst/                                                                                                          @island-is/deloitte
