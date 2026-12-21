@@ -33,6 +33,7 @@ import {
   VerifyLicenseBarcodeError,
 } from '@/graphql/types/schema'
 import { isIos } from '@/utils/devices'
+import { neutralHeaderBackgroundColor } from '@/utils/header-tint'
 import { isJWT } from '@/utils/token'
 import {
   authStore,
@@ -246,6 +247,7 @@ export default function LicenseScannerScreen() {
         options={{
           title: intl.formatMessage({ id: 'licenseScanner.title' }),
           headerTransparent: false,
+          headerStyle: { backgroundColor: neutralHeaderBackgroundColor() },
         }}
       />
       <GestureHandlerRootView style={{ flex: 1 }}>

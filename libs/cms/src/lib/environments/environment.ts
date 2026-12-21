@@ -111,6 +111,9 @@ export default {
     'fund',
     // A new project slug needs to update the links of its subpages
     'projectPage',
+    // A changed subpage needs to update the parent subpage it belongs to,
+    // which indexes its content and the generic lists it shows
+    'organizationSubpage',
   ],
   // Content types that have the 'activeTranslations' JSON field
   localizedContentTypes: ['article', 'organizationPage'],

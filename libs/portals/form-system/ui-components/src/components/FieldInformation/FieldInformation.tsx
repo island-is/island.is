@@ -12,12 +12,14 @@ interface Props {
   item: FormSystemField
   informationOnly?: boolean
   showName?: boolean
+  requiredColor?: 'red600' | 'black'
 }
 
 export const FieldInformation = ({
   item,
   informationOnly = false,
   showName = false,
+  requiredColor = 'red600',
 }: Props) => {
   const { lang } = useLocale()
   const informationText =
@@ -58,7 +60,7 @@ export const FieldInformation = ({
             <Text id={`${item.id}-information`} whiteSpace="breakSpaces">
               {renderInformationText(informationText)}
               {informationRequired && (
-                <Text as="span" color="red600">
+                <Text as="span" color={requiredColor}>
                   {'\u00a0*'}
                 </Text>
               )}
@@ -71,7 +73,7 @@ export const FieldInformation = ({
         <Text as="h4" variant="h4" marginBottom={1}>
           {name}
           {showRequiredStar && (
-            <Text as="span" color="red600">
+            <Text as="span" color={requiredColor}>
               {'\u00a0*'}
             </Text>
           )}

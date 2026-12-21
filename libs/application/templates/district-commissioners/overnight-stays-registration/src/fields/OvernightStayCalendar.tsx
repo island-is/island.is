@@ -32,6 +32,10 @@ export const OvernightStayCalendar: FC<FieldBaseProps> = ({
   // The start day of a stay being picked in the calendar, so the checkbox can
   // finish it on 1 January instead of leaving it open.
   const [pendingStart, setPendingStart] = useState<string | null>(null)
+  const newYearsEve = `${year}-12-31`
+  const showNewYearsEveCheckbox =
+    pendingStart === newYearsEve ||
+    visits.some(({ from, to }) => from <= newYearsEve && to >= newYearsEve)
   const updateVisits = (ranges: OvernightStayDateRange[]) =>
     setValue('visits', ranges, { shouldDirty: true, shouldValidate: true })
 
@@ -106,26 +110,29 @@ export const OvernightStayCalendar: FC<FieldBaseProps> = ({
         pendingStart={pendingStart}
         onPendingStartChange={setPendingStart}
       />
-      {/* The calendar shows only the reporting year, so the night of 31
-          December, whose checkout is 1 January, is added with a checkbox. */}
-      <Box marginTop={3}>
-        <Checkbox
-          id="overnight-stay-new-years-eve"
-          label={formatMessage(m.newYearsEveLabel, { nextYear: year + 1 })}
-          checked={coversNewYearsEve(visits, year)}
-          onChange={(event) => {
-            updateVisits(
-              getVisitsForNewYearsEve({
-                visits,
-                year,
-                included: event.target.checked,
-                pendingStart,
-              }),
-            )
-            setPendingStart(null)
-          }}
-        />
-      </Box>
+      {showNewYearsEveCheckbox && (
+        <Box marginTop={3}>
+          <Checkbox
+            id="overnight-stay-new-years-eve"
+            label={formatMessage(m.newYearsEveLabel, {
+              year,
+              nextYear: year + 1,
+            })}
+            checked={coversNewYearsEve(visits, year)}
+            onChange={(event) => {
+              updateVisits(
+                getVisitsForNewYearsEve({
+                  visits,
+                  year,
+                  included: event.target.checked,
+                  pendingStart,
+                }),
+              )
+              setPendingStart(null)
+            }}
+          />
+        </Box>
+      )}
     </>
   )
 }

@@ -3,6 +3,11 @@ import { isInputValueField } from '@island.is/tax-calculators'
 
 import { TaxCalculatorOutputFieldType } from '../../../graphql/schema'
 import type { InputFieldContract, OutputFieldContract } from './contract'
+import {
+  hasUnknownTokens,
+  inputTokenOptions,
+  outputTokenOptions,
+} from './tokens'
 
 export const hasMetadataValidationError = (
   config: CalculatorConfig,
@@ -48,6 +53,35 @@ export const hasMetadataValidationError = (
   }
 
   if (config.outputTotal.key && !outputContract.has(config.outputTotal.key)) {
+    return true
+  }
+
+  const inputTokens = inputTokenOptions(
+    config.inputSections ?? [],
+    inputContract,
+  )
+  const allTokens = [
+    ...inputTokens,
+    ...outputTokenOptions(config.outputSections ?? [], outputContract),
+  ]
+
+  if (
+    (config.inputSections ?? []).some((section) =>
+      section.fields.some(
+        (field) =>
+          field.kind === 'content' &&
+          hasUnknownTokens(field.content, inputTokens),
+      ),
+    ) ||
+    (config.outputSections ?? []).some((section) =>
+      section.fields.some((field) =>
+        hasUnknownTokens(
+          field.kind === 'content' ? field.content : field.label,
+          allTokens,
+        ),
+      ),
+    )
+  ) {
     return true
   }
 

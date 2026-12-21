@@ -129,7 +129,7 @@ export const applicationMessages = defineMessages({
   },
   perVisitPricingOption: {
     id: 'osr.application:perVisitPricingOption',
-    defaultMessage: 'Heildarupphæð á heimsókn',
+    defaultMessage: 'Heildarupphæð fyrir skráð tímabil',
     description: 'Label for pricing each visit separately',
   },
   pricingNoticeTitle: {
@@ -148,6 +148,11 @@ export const applicationMessages = defineMessages({
     defaultMessage: 'Skoðaðu gistingar í {periods}.',
     description: 'Month pairs that cross month boundaries',
   },
+  pricingNoticePeriodsList: {
+    id: 'osr.application:pricingNoticePeriodsList',
+    defaultMessage: '{previous} og {last}',
+    description: 'Joins the final month pair to the preceding month pairs',
+  },
   pricingMonthBoundaryTooltip: {
     id: 'osr.application:pricingMonthBoundaryTooltip',
     defaultMessage: 'Athugaðu að gistinætur ná yfir mánaðamót.',
@@ -162,7 +167,7 @@ export const applicationMessages = defineMessages({
   pricingPrefillMessage: {
     id: 'osr.application:pricingPrefillMessage',
     defaultMessage:
-      'Upphæðum á heimsókn verður breytt í heildarupphæðir á mánuði. Skráðar upphæðir á heimsókn verða fjarlægðar og ekki er hægt að breyta mánaðarupphæðum sjálfkrafa aftur í upphæðir á heimsókn.',
+      'Upphæðum fyrir skráð tímabil verður breytt í heildarupphæðir á mánuði. Skráðar upphæðir fyrir tímabil verða fjarlægðar og ekki er hægt að breyta mánaðarupphæðum sjálfkrafa aftur í upphæðir fyrir tímabil.',
     description: 'Explanation of the one-way conversion from per-visit amounts',
   },
   pricingConvertTitle: {
@@ -173,7 +178,7 @@ export const applicationMessages = defineMessages({
   pricingConvertMessage: {
     id: 'osr.application:pricingConvertMessage',
     defaultMessage:
-      'Upphæðum á heimsókn verður breytt í heildarupphæðir á mánuði. Upphæðum gistitímabila sem ná yfir mánaðamót er skipt hlutfallslega eftir fjölda gistinátta. Skráðar upphæðir á heimsókn verða síðan fjarlægðar.',
+      'Upphæðum fyrir skráð tímabil verður breytt í heildarupphæðir á mánuði. Upphæðum gistitímabila sem ná yfir mánaðamót er skipt hlutfallslega eftir fjölda gistinátta. Skráðar upphæðir fyrir tímabil verða síðan fjarlægðar.',
     description: 'Confirmation text for converting visit amounts to months',
   },
   pricingConvertButton: {
@@ -183,18 +188,18 @@ export const applicationMessages = defineMessages({
   },
   pricingPerVisitSwitchTitle: {
     id: 'osr.application:pricingPerVisitSwitchTitle',
-    defaultMessage: 'Breyta í upphæð á heimsókn?',
+    defaultMessage: 'Breyta í upphæð fyrir skráð tímabil?',
     description: 'Title of the confirmation for switching to per-visit amounts',
   },
   pricingPerVisitSwitchMessage: {
     id: 'osr.application:pricingPerVisitSwitchMessage',
     defaultMessage:
-      'Skráðar mánaðarupphæðir verða fjarlægðar. Ekki er hægt að skipta þeim sjálfkrafa niður á heimsóknir og því þarf að skrá upphæð fyrir hverja heimsókn aftur.',
+      'Skráðar mánaðarupphæðir verða fjarlægðar. Ekki er hægt að skipta þeim sjálfkrafa niður á tímabil og því þarf að skrá upphæð fyrir hvert tímabil aftur.',
     description: 'Confirmation text for switching to per-visit amounts',
   },
   pricingPerVisitSwitchButton: {
     id: 'osr.application:pricingPerVisitSwitchButton',
-    defaultMessage: 'Byrja skráningu á heimsókn',
+    defaultMessage: 'Byrja skráningu fyrir tímabil',
     description: 'Button confirming the switch to per-visit amounts',
   },
   pricingPerVisitSplitMessage: {
@@ -212,7 +217,7 @@ export const applicationMessages = defineMessages({
   pricingDescription: {
     id: 'osr.application:pricingDescription',
     defaultMessage:
-      'Skráðu tekjur af útleigu. Heildarupphæð á að innihalda allan kostnað svo sem þrifa- eða þjónustugjöld.',
+      'Skráðu tekjur af útleigu. Heildarupphæð á að innihalda allan kostnað svo sem þrifa-, þjónustu- eða bókunargjöld.',
     description: 'Description above the pricing rows',
   },
   pricingPeriodLabel: {
@@ -242,6 +247,13 @@ export const applicationMessages = defineMessages({
       'Nóttin til 1. janúar {nextYear} er talin með í desember {year}.',
     description:
       'Added to the "Vinsamlegast athugaðu" notice on the pricing screen when a stay includes the night to 1 January',
+  },
+  newYearsRegistrationNotice: {
+    id: 'osr.application:newYearsRegistrationNotice',
+    defaultMessage:
+      'Ef gistitímabil nær yfir áramót þarf að gæta þess að skilyrði fyrir skráningu heimagistingar séu uppfyllt á báðum almanaksárum og sækja um endurnýjun skráningar á nýju ári eins fljótt og unnt er.',
+    description:
+      'Registration guidance shown on the pricing screen when a stay includes New Year’s Eve',
   },
   pricingIncludesNewYearsEve: {
     id: 'osr.application:pricingIncludesNewYearsEve',
@@ -321,7 +333,8 @@ export const applicationMessages = defineMessages({
   },
   newYearsEveLabel: {
     id: 'osr.application:newYearsEveLabel',
-    defaultMessage: 'Gestur gisti nóttina til 1. janúar {nextYear}',
+    defaultMessage:
+      'Gestur gisti nóttina frá 31. desember {year} til 1. janúar {nextYear}',
     description:
       'Checkbox below the calendar: the stay includes the night of 31 December, with checkout on 1 January',
   },
@@ -492,13 +505,12 @@ export const applicationMessages = defineMessages({
   },
   completionAlertTitle: {
     id: 'osr.application:completionAlertTitle',
-    defaultMessage: 'Sýslumaður hefur móttekið skráningu um gistinætur',
+    defaultMessage: 'Nýtingaryfirliti hefur verið skilað.',
     description: 'Completion alert title',
   },
   completionAlertMessage: {
     id: 'osr.application:completionAlertMessage',
-    defaultMessage:
-      'Við sendum þér tilkynningu í tölvupósti um skilaboð á Mínum síðum ef þörf er á frekari gögnum eða þegar umsókn þín hefur verið afgreidd.',
+    defaultMessage: 'Yfirlitið hefur verið sent sýslumanni.',
     description: 'Completion alert message',
   },
   completionHelpTitle: {
@@ -751,7 +763,7 @@ export const errorMessages = defineMessages({
   missingAmountsSummary: {
     id: 'osr.application:error.missingAmountsSummary',
     defaultMessage:
-      'Upphæð vantar fyrir gistinætur. Skráðu upphæð fyrir hvern mánuð eða hverja heimsókn.',
+      'Upphæð vantar fyrir gistinætur. Skráðu upphæð fyrir hvern mánuð eða hvert tímabil.',
     description:
       'Summary shown when a month or visit with nights has no rental income',
   },

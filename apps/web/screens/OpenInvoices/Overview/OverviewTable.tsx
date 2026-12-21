@@ -81,6 +81,7 @@ export const OverviewTable = ({
         columns={columns}
         data={data}
         loading={loading}
+        loadingLabel={formatMessage(m.search.fetchingResults)}
         manualSorting
         sorting={sorting}
         onSortingChange={onSortingChange}
@@ -94,6 +95,7 @@ export const OverviewTable = ({
         expanderLabel={formatMessage(m.overview.expandRow)}
         renderExpandedRow={(row) => (
           <NestedLines
+            expanded={row.getIsExpanded()}
             supplierLegalId={row.original.supplier.id}
             debtorId={row.original.debtor.id}
             total={row.original.totalPaymentsSum}

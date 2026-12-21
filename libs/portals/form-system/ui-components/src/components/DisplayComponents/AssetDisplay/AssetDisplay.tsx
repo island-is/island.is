@@ -13,12 +13,16 @@ interface Props {
   item: FormSystemField
   valueIndex: number
   requiredMissing?: boolean
+  labelSuffix?: React.ReactNode
+  compactAssetRows?: boolean
 }
 
 export const AssetDisplay = ({
   item,
   valueIndex,
   requiredMissing = false,
+  labelSuffix,
+  compactAssetRows = false,
 }: Props) => {
   const { lang, formatMessage } = useLocale()
 
@@ -88,6 +92,7 @@ export const AssetDisplay = ({
       <Stack space={0}>
         <Text as="p" fontWeight="semiBold" lineHeight="sm">
           {item.name?.[lang]}
+          {labelSuffix}
           {requiredMissing && (
             <>
               {' '}
@@ -99,7 +104,7 @@ export const AssetDisplay = ({
         </Text>
 
         <Box marginLeft={2}>
-          <Stack space={1}>
+          <Stack space={compactAssetRows ? 'smallGutter' : 1}>
             {fields.map((field) => (
               <Text key={field.label} fontWeight="medium" lineHeight="sm">
                 {`${field.label}:`}

@@ -19,6 +19,61 @@ import {
   ElasticsearchIndexLocale,
   getElasticsearchIndex,
 } from '@island.is/content-search-index-manager'
+import type { SearchResponse } from '@island.is/shared/types'
+import { SearchableContentTypes } from './enums/searchableContentTypes'
+
+// Most generic lists the pages of one organization or project are expected
+// to show, a warning is logged if they show more
+const MAX_GENERIC_LISTS = 1000
+
+// Pages that show generic lists are found by these filters
+const GENERIC_LIST_PAGE_FILTERS = ['organization', 'project']
+
+/** The page a generic list is shown on */
+interface GenericListPage {
+  href: string
+  title: string
+}
+
+interface TermsAggregation<Bucket = unknown> {
+  sum_other_doc_count: number
+  buckets: ({ key: string; doc_count: number } & Bucket)[]
+}
+
+/** The `showsGenericList` tags of the pages, by list and then page */
+interface GenericListPageAggregation {
+  tags: {
+    showsGenericList: {
+      lists: TermsAggregation<{ page: TermsAggregation }>
+    }
+  }
+}
+
+/** Reads a `showsGenericList` tag value, a malformed one is skipped instead of breaking the search */
+const parseGenericListPage = (value?: string): GenericListPage | null => {
+  try {
+    const page = JSON.parse(value ?? '')
+    return typeof page?.href === 'string' && typeof page?.title === 'string'
+      ? { href: page.href, title: page.title }
+      : null
+  } catch {
+    return null
+  }
+}
+
+const nestedTagQuery = (type: string, key?: string) => ({
+  nested: {
+    path: 'tags',
+    query: {
+      bool: {
+        filter: [
+          { term: { 'tags.type': type } },
+          ...(key !== undefined ? [{ term: { 'tags.key': key } }] : []),
+        ],
+      },
+    },
+  },
+})
 
 @Injectable()
 export class ContentSearchService {
@@ -88,20 +143,59 @@ export class ContentSearchService {
       sort = [{ popularityScore: { order } }]
     }
 
-    const query = {
-      ...restInput,
-      sort,
+    const index = this.getIndex(language)
+    let types = restInput.types
+    let genericListPages = new Map<string, GenericListPage>()
+
+    // Generic list items are only searched when the search is filtered by
+    // organization or project, and then only items of lists shown on its pages
+    if (types?.includes(SearchableContentTypes.webGenericListItem)) {
+      genericListPages = await this.getGenericListPages(
+        index,
+        restInput.tags ?? [],
+      )
+      if (genericListPages.size === 0) {
+        types = types.filter(
+          (type) => type !== SearchableContentTypes.webGenericListItem,
+        )
+        if (types.length === 0) {
+          return { total: 0, items: [], tagCounts: [], typesCount: [] }
+        }
+      }
     }
 
-    const { body } = await this.elasticService.search(
-      this.getIndex(language),
-      query,
-    )
+    const query = {
+      ...restInput,
+      types,
+      sort,
+      ...(genericListPages.size > 0 && {
+        typeTagOverrides: [
+          {
+            types: [SearchableContentTypes.webGenericListItem],
+            tags: Array.from(genericListPages.keys()).map((key) => ({
+              type: 'referencedBy',
+              key,
+            })),
+          },
+        ],
+      }),
+    }
+
+    const { body } = await this.elasticService.search(index, query)
 
     // intercept highlights
     const items = body.hits.hits.map((item) =>
       JSON.parse(item._source.response ?? '[]'),
     )
+
+    for (const item of items) {
+      if (item?.typename !== 'GenericListItem') continue
+      const page = genericListPages.get(item.genericList?.id)
+      if (page) {
+        item.pageTitle = page.title
+        item.href = item.slug ? `${page.href}/${item.slug}` : null
+      }
+    }
 
     // mix and match highlights
     if (query.highlightResults) {
@@ -129,6 +223,80 @@ export class ContentSearchService {
         body.aggregations as ProcessEntryAggregationResponse,
       ),
     }
+  }
+
+  /**
+   * Finds the generic lists shown on the pages of the organization or project
+   * in the tags, mapped to the page each list is shown on. Each page tags the
+   * lists it shows with the page's link and title. Empty if the tags filter by
+   * anything else, or by both organization and project, since list items have
+   * no other tags.
+   */
+  private async getGenericListPages(
+    index: string,
+    tags: { type: string; key: string }[],
+  ): Promise<Map<string, GenericListPage>> {
+    const pages = new Map<string, GenericListPage>()
+    const filterType = tags[0]?.type
+
+    if (
+      !GENERIC_LIST_PAGE_FILTERS.includes(filterType) ||
+      tags.some((tag) => tag.type !== filterType)
+    ) {
+      return pages
+    }
+
+    // The lists are read from an aggregation over the pages' tags, so no pages
+    // are returned
+    const response = await this.elasticService.findByQuery<
+      SearchResponse<unknown, GenericListPageAggregation>,
+      Record<string, unknown>
+    >(index, {
+      size: 0,
+      query: {
+        bool: {
+          filter: [
+            // Each tag has to match, like the tags of the other types
+            ...tags.map((tag) => nestedTagQuery(filterType, tag.key)),
+            nestedTagQuery('showsGenericList'),
+          ],
+        },
+      },
+      aggs: {
+        tags: {
+          nested: { path: 'tags' },
+          aggs: {
+            showsGenericList: {
+              filter: { term: { 'tags.type': 'showsGenericList' } },
+              aggs: {
+                lists: {
+                  terms: { field: 'tags.key', size: MAX_GENERIC_LISTS },
+                  aggs: {
+                    // A list shown on more than one page links to one of them
+                    page: { terms: { field: 'tags.value.keyword', size: 1 } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    })
+
+    const lists = response.body.aggregations?.tags.showsGenericList.lists
+    if (lists?.sum_other_doc_count) {
+      logger.warn('Generic list search left lists out', {
+        filterType,
+        maxLists: MAX_GENERIC_LISTS,
+      })
+    }
+
+    for (const list of lists?.buckets ?? []) {
+      const page = parseGenericListPage(list.page.buckets[0]?.key)
+      if (page) pages.set(list.key, page)
+    }
+
+    return pages
   }
 
   async fetchAutocompleteTerm(

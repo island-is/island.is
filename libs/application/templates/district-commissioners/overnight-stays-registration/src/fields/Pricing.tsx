@@ -2,6 +2,8 @@ import React, { FC, useState } from 'react'
 import {
   AlertMessage,
   Box,
+  Bullet,
+  BulletList,
   Button,
   GridColumn,
   GridRow,
@@ -20,7 +22,7 @@ import { usePricingState } from './usePricingState'
 import * as styles from './styles.css'
 
 export const Pricing: FC<FieldBaseProps> = () => {
-  const { formatMessage, formatList } = useLocale()
+  const { formatMessage } = useLocale()
   const { formState } = useFormContext()
   const { errors } = formState
   const [pendingPricingMethod, setPendingPricingMethod] =
@@ -43,9 +45,6 @@ export const Pricing: FC<FieldBaseProps> = () => {
   } = usePricingState()
   const hasMonthBoundaries = monthBoundaryPairs.length > 0
   const includesNewYearsEve = coversNewYearsEve(selectedVisits, year)
-  const newYearsEveNotice = includesNewYearsEve
-    ? formatMessage(m.pricingNewYearsEveNotice, { year, nextYear: year + 1 })
-    : null
 
   const monthBoundaryLabels = monthBoundaryPairs.map(([from, to]) =>
     [from, to]
@@ -54,6 +53,13 @@ export const Pricing: FC<FieldBaseProps> = () => {
       )
       .join('/'),
   )
+  const formattedMonthBoundaries =
+    monthBoundaryLabels.length > 1
+      ? formatMessage(m.pricingNoticePeriodsList, {
+          previous: monthBoundaryLabels.slice(0, -1).join(', '),
+          last: monthBoundaryLabels[monthBoundaryLabels.length - 1],
+        })
+      : monthBoundaryLabels.join('')
 
   const renderPricingOption = (
     method: PricingMethod,
@@ -119,34 +125,53 @@ export const Pricing: FC<FieldBaseProps> = () => {
           </GridRow>
         )}
       />
-      {pricingMethod === 'monthly' &&
-        (hasMonthBoundaries || includesNewYearsEve) && (
-          <Box marginBottom={4}>
-            <AlertMessage
-              type="warning"
-              title={formatMessage(m.pricingNoticeTitle)}
-              message={
-                <Text variant="small">
-                  {hasMonthBoundaries && (
-                    <>
-                      {formatMessage(m.pricingNoticeMessage)}{' '}
-                      {formatMessage(m.pricingNoticePeriods, {
-                        periods: (
-                          <Text as="span" variant="small" fontWeight="semiBold">
-                            {formatList(monthBoundaryLabels, {
-                              type: 'conjunction',
-                            })}
-                          </Text>
-                        ),
-                      })}{' '}
-                    </>
-                  )}
-                  {newYearsEveNotice}
-                </Text>
-              }
-            />
-          </Box>
-        )}
+      {(hasMonthBoundaries || includesNewYearsEve) && (
+        <Box marginBottom={4}>
+          <AlertMessage
+            type="warning"
+            title={formatMessage(m.pricingNoticeTitle)}
+            message={
+              <BulletList color="yellow600" space={2}>
+                {hasMonthBoundaries && (
+                  <Bullet variant="small">
+                    {pricingMethod === 'monthly' ? (
+                      <>
+                        {formatMessage(m.pricingNoticeMessage)}{' '}
+                        {formatMessage(m.pricingNoticePeriods, {
+                          periods: (
+                            <Text
+                              as="span"
+                              variant="small"
+                              fontWeight="semiBold"
+                            >
+                              {formattedMonthBoundaries}
+                            </Text>
+                          ),
+                        })}
+                      </>
+                    ) : (
+                      formatMessage(m.pricingPerVisitSplitMessage)
+                    )}
+                  </Bullet>
+                )}
+                {includesNewYearsEve && (
+                  <>
+                    <Bullet variant="small">
+                      {formatMessage(m.pricingNewYearsEveNotice, {
+                        year,
+                        nextYear: year + 1,
+                      })}
+                    </Bullet>
+                    <Bullet variant="small">
+                      {formatMessage(m.newYearsRegistrationNotice)}
+                    </Bullet>
+                  </>
+                )}
+              </BulletList>
+            }
+          />
+        </Box>
+      )}
       {pricingMethod === 'monthly' && hasPerVisitAmounts && (
         <Box marginBottom={4}>
           <AlertMessage
@@ -172,23 +197,6 @@ export const Pricing: FC<FieldBaseProps> = () => {
           />
         </Box>
       )}
-      {pricingMethod === 'perVisit' &&
-        (hasMonthBoundaries || includesNewYearsEve) && (
-          <Box marginBottom={4}>
-            <AlertMessage
-              type="warning"
-              title={formatMessage(m.pricingNoticeTitle)}
-              message={
-                <Text variant="small">
-                  {hasMonthBoundaries && (
-                    <>{formatMessage(m.pricingPerVisitSplitMessage)} </>
-                  )}
-                  {newYearsEveNotice}
-                </Text>
-              }
-            />
-          </Box>
-        )}
       <Box className={styles.pricingRows}>
         {pricingMethod === 'monthly' ? (
           <MonthlyAmountRows
