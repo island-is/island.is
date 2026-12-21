@@ -377,6 +377,9 @@ export { getApolloClientAsync, getApolloClient } from './client-instance'
 const initializeApolloClient = async () => {
   await persistCache({
     cache,
+    // No size limit: past one (1 MB by default) the library deletes the saved
+    // cache and stops saving, so the app opens with nothing, offline too.
+    maxSize: false,
     storage: new MMKVStorageWrapper({
       getItem: async (key) => {
         const value = await apolloMMKVStorage.getStringAsync(key)
