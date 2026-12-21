@@ -32,7 +32,7 @@ const UosLicenseDetail = () => {
   const locale = lang === 'en' ? LocaleEnum.En : LocaleEnum.Is
 
   const { data, loading, error } = useGetUosLicenseQuery({
-    variables: { input: { id: decodeURIComponent(id), locale } },
+    variables: { input: { id, locale } },
   })
 
   const license = data?.uosLicense

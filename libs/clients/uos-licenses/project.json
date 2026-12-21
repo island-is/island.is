@@ -19,7 +19,7 @@
       "executor": "nx:run-commands",
       "options": {
         "commands": [
-          "curl -H \"X-Road-Client: $XROAD_CLIENT_ID\" http://localhost:8081/r1/IS-DEV/GOV/10084/UOS-Protected/getOpenAPI?serviceCode=leyfi > src/clientConfig.json",
+          "curl --fail -sS -H \"X-Road-Client: $XROAD_CLIENT_ID\" -o src/clientConfig.json.tmp \"http://localhost:8081/r1/IS-DEV/GOV/10084/UOS-Protected/getOpenAPI?serviceCode=leyfi\" && node -e \"JSON.parse(require('fs').readFileSync('src/clientConfig.json.tmp', 'utf8'))\" && mv src/clientConfig.json.tmp src/clientConfig.json || { rm -f src/clientConfig.json.tmp; exit 1; }",
           "prettier --write src/clientConfig.json"
         ],
         "parallel": false,

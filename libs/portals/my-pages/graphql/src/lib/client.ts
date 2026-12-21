@@ -87,6 +87,9 @@ export const client = new ApolloClient({
       EducationPrimarySchoolAllergy: { keyFields: false },
       EducationPrimarySchoolLanguageEnvironment: { keyFields: false },
       EducationPrimarySchoolAgentRelationType: { keyFields: false },
+      // UOS licenses carry locale-resolved title/type under the same id, so they
+      // must not be normalized or switching language would overwrite them.
+      UosLicense: { keyFields: false },
       EducationPrimarySchoolStudent: {
         fields: {
           hasKeyInfo: {
