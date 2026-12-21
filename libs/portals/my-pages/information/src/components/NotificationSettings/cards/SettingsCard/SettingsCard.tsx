@@ -10,7 +10,6 @@ interface SettingsCardProps {
   onChange(active: boolean): void
   variant?: 'default' | 'card'
   disabled?: boolean
-  titleAs?: 'h2' | 'h3' | 'h4'
 }
 
 export const SettingsCard = ({
@@ -21,7 +20,6 @@ export const SettingsCard = ({
   onChange,
   variant = 'default',
   disabled = false,
-  titleAs = 'h4',
 }: SettingsCardProps) => {
   return (
     <Box
@@ -34,7 +32,7 @@ export const SettingsCard = ({
       padding={variant === 'card' ? 3 : undefined}
     >
       <div>
-        <Text variant="h5" as={titleAs} marginBottom={1}>
+        <Text variant="h5" as="h4" marginBottom={1}>
           {title}
         </Text>
         <Text variant="medium">{subtitle}</Text>

@@ -1,9 +1,14 @@
-import { Box, Divider, toast } from '@island.is/island-ui/core'
+import {
+  Box,
+  Divider,
+  Text,
+  ToggleSwitchButton,
+  toast,
+} from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { safeAwait } from '@island.is/shared/utils'
 
 import { mStraetoConsent } from '../../../lib/messages'
-import { SettingsCard } from '../../NotificationSettings/cards/SettingsCard/SettingsCard'
 import {
   useSocialInsuranceStraetoConsentQuery,
   useUpdateSocialInsuranceStraetoConsentMutation,
@@ -50,13 +55,26 @@ export const StraetoConsent = () => {
   return (
     <>
       <Divider />
-      <Box paddingTop={4}>
-        <SettingsCard
-          title={formatMessage(mStraetoConsent.title)}
-          subtitle={formatMessage(mStraetoConsent.description)}
-          titleAs="h2"
+      <Box
+        paddingTop={4}
+        display="flex"
+        alignItems="center"
+        justifyContent="spaceBetween"
+        columnGap={3}
+      >
+        <Box>
+          <Text variant="h5" as="h2" marginBottom={1}>
+            {formatMessage(mStraetoConsent.title)}
+          </Text>
+          <Text variant="medium">
+            {formatMessage(mStraetoConsent.description)}
+          </Text>
+        </Box>
+        <ToggleSwitchButton
+          label={formatMessage(mStraetoConsent.title)}
           checked={consent.isSharing}
           onChange={onChange}
+          hiddenLabel
         />
       </Box>
     </>
