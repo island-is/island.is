@@ -94,8 +94,6 @@ export const mapFeaturedGenericListItems = ({
       fields.seeMoreLinkText ||
       (sys.locale === 'is-IS' ? 'Sjá meira' : 'See more'),
     items: {
-      // Items without a title in the current locale (e.g. not translated to
-      // English) are skipped, same as in the search index
       items: (fields.items ?? [])
         .filter((item) => Boolean(item?.fields?.title))
         .map(mapGenericListItem),
