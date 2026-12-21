@@ -935,11 +935,6 @@ export const mStraetoConsent = defineMessages({
     defaultMessage:
       'Ég veiti Tryggingastofnun leyfi til að staðfesta við Strætó að ég eigi rétt á afslætti. Aðeins er veitt staðfesting á afsláttarrétti, engar aðrar upplýsingar.',
   },
-  ariaLabel: {
-    id: 'sp.settings:straeto-consent-aria-label',
-    defaultMessage:
-      'Leyfa Tryggingastofnun að staðfesta afsláttarrétt við Strætó',
-  },
   updateError: {
     id: 'sp.settings:straeto-consent-update-error',
     defaultMessage: 'Ekki tókst að vista stillingu',

@@ -404,26 +404,54 @@ export class SocialInsuranceService {
     return this.personalTaxCreditClient.setSpouseTaxCardDueToDeath(user, input)
   }
 
+  private refuseStraetoConsentForActor(user: User): void {
+    if (user.actor) {
+      this.logger.warn('Straeto consent refused, user is acting on behalf', {
+        category: LOG_CATEGORY,
+      })
+      throw new ForbiddenException('Straeto consent is not open to delegates')
+    }
+  }
+
   async getStraetoConsent(user: User): Promise<StraetoConsent> {
+    this.refuseStraetoConsentForActor(user)
+
     const canShare = await this.straetoConsentClient.canShareInformation(user)
-    // TODO: restore before PR
-    // if (!canShare) {
-    //   return { canShare, isSharing: false }
-    // }
+    if (!canShare) {
+      return { canShare, isSharing: false }
+    }
 
     const isSharing = await this.straetoConsentClient.isSharingInformation(user)
     return { canShare, isSharing }
   }
 
-  async toggleStraetoConsent(user: User): Promise<StraetoConsent> {
-    const canShare = await this.straetoConsentClient.canShareInformation(user)
-    // TODO: restore before PR
-    // if (!canShare) {
-    //   throw new ForbiddenException('Not eligible to share with Straeto')
-    // }
+  async setStraetoConsent(
+    user: User,
+    isSharing: boolean,
+  ): Promise<StraetoConsent> {
+    this.refuseStraetoConsentForActor(user)
+
+    const [canShare, current] = await Promise.all([
+      this.straetoConsentClient.canShareInformation(user),
+      this.straetoConsentClient.isSharingInformation(user),
+    ])
+    if (!canShare) {
+      this.logger.warn('Straeto consent update refused, user not eligible', {
+        category: LOG_CATEGORY,
+      })
+      throw new ForbiddenException('Not eligible to share with Straeto')
+    }
+    if (current === isSharing) {
+      return { canShare, isSharing: current }
+    }
 
     await this.straetoConsentClient.toggleSharingInformation(user)
-    const isSharing = await this.straetoConsentClient.isSharingInformation(user)
-    return { canShare, isSharing }
+    const confirmed = await this.straetoConsentClient.isSharingInformation(user)
+    if (confirmed !== isSharing) {
+      this.logger.warn('Straeto consent differs from request after toggle', {
+        category: LOG_CATEGORY,
+      })
+    }
+    return { canShare, isSharing: confirmed }
   }
 }

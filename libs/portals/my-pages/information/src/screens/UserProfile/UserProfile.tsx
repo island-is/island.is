@@ -5,6 +5,7 @@ import {
   m,
 } from '@island.is/portals/my-pages/core'
 import { useUserInfo } from '@island.is/react-spa/bff'
+import { Features, useFeatureFlag } from '@island.is/react/feature-flags'
 import { Markdown } from '@island.is/shared/components'
 import ProfileForm from '../../components/PersonalInformation/Forms/ProfileForm/ProfileForm'
 import { msg } from '../../lib/messages'
@@ -12,6 +13,10 @@ import { msg } from '../../lib/messages'
 const UserProfile = () => {
   const { formatMessage } = useLocale()
   const { profile } = useUserInfo()
+  const { value: isStraetoConsentEnabled } = useFeatureFlag(
+    Features.isServicePortalTRStraetoConsentEnabled,
+    false,
+  )
 
   return (
     <IntroWrapper
@@ -30,7 +35,7 @@ const UserProfile = () => {
         showIntroText={false}
         title={profile.name || ''}
         showRegisteredDevice
-        showStraetoConsent={!profile.actor}
+        showStraetoConsent={isStraetoConsentEnabled && !profile.actor}
       />
     </IntroWrapper>
   )

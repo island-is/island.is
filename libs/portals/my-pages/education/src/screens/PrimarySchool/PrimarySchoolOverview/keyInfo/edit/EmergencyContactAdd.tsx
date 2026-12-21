@@ -135,8 +135,8 @@ export const EmergencyContactAdd = () => {
               result is announced rather than only shown. */}
           <Box aria-live="polite">
             {name && (
-              <Box paddingTop={1} paddingLeft={2}>
-                <Text variant="medium" fontWeight="semiBold">
+              <Box paddingTop="smallGutter">
+                <Text variant="medium">
                   {name}
                 </Text>
               </Box>
