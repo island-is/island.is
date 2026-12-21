@@ -118,8 +118,8 @@ export const EmergencyContactEdit = () => {
                 label={formatMessage(kim.contactNationalId)}
                 value={kennitala.format(contact.nationalId)}
               />
-              <Box paddingTop="smallGutter">
-                <Text variant="medium">
+              <Box paddingTop={1} paddingLeft={2}>
+                <Text variant="medium" fontWeight="semiBold">
                   {contact.name}
                 </Text>
               </Box>
