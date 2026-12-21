@@ -44,6 +44,10 @@ globalStyle(`${tableWrapper} div:has(> div > input:not([type="checkbox"]))`, {
   background: theme.color.white,
 })
 
+globalStyle(`${tableWrapper} div:has(> div > input:disabled)`, {
+  background: 'transparent',
+})
+
 export const truncatedText = style({
   display: 'block',
   minWidth: 0,
