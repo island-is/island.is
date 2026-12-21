@@ -41,10 +41,28 @@ export class FeatureFlagsService {
     }
     if (clientAttributes?.appVersion) {
       attributes.appVersion = clientAttributes.appVersion
+      const appSemVer = toSemVer(clientAttributes.appVersion)
+      if (appSemVer) {
+        attributes.appSemVer = appSemVer
+      }
     }
     if (clientAttributes?.os) {
       attributes.os = clientAttributes.os
     }
     return { id: user.nationalId, attributes }
   }
+}
+
+/**
+ * "26.12.04" as "26.12.4": ConfigCat's SemVer comparators reject numbers
+ * with leading zeros, and skip the rule.
+ */
+const toSemVer = (version: string): string | undefined => {
+  if (!/^\d+\.\d+\.\d+$/.test(version)) {
+    return undefined
+  }
+  return version
+    .split('.')
+    .map((part) => String(Number(part)))
+    .join('.')
 }
