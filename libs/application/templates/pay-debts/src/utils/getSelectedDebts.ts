@@ -6,13 +6,7 @@ import { getDebts } from './getDebts'
 export const getAmountToPay = (
   debt: CustomerDebt,
   typedAmount: string | undefined,
-): number => {
-  const amount = parseInt(typedAmount ?? '', 10)
-
-  return Number.isNaN(amount)
-    ? debt.debts
-    : Math.min(Math.max(amount, 1), debt.debts)
-}
+): number => Math.min(parseInt(typedAmount ?? '', 10) || 0, debt.debts)
 
 export const pickSelectedDebts = (
   debts: CustomerDebt[],
@@ -40,7 +34,7 @@ export const getSelectedDebts = (application: Application): SelectedDebt[] =>
     getValueViaPath<boolean[]>(application.answers, 'selectedDebts'),
     getValueViaPath<string[]>(application.answers, 'selectedDebtIds'),
     getValueViaPath<string[]>(application.answers, 'debtsToPay'),
-  )
+  ).filter((debt) => debt.amountToPay > 0)
 
 export const getDebtPaymentItems = (application: Application) =>
   getSelectedDebts(application).map((debt) => ({

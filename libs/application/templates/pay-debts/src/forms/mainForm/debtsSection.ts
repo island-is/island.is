@@ -5,7 +5,6 @@ import {
   buildMultiField,
   buildSection,
   buildStickyFooterField,
-  getValueViaPath,
 } from '@island.is/application/core'
 import {
   Application,
@@ -21,6 +20,7 @@ import {
   hasFetchedDebts,
   hasMoreDebts,
 } from '../../utils/getDebts'
+import { getSelectedDebts } from '../../utils/getSelectedDebts'
 import { formatDate } from '../../utils/formatDate'
 import { CustomerDebt } from '../../utils/types'
 
@@ -165,7 +165,7 @@ export const debtsSection = buildSection({
           id: 'debtsSummaryFooter',
           condition: hasDebtsToPay,
           widthReferenceTestId: 'debts-table',
-          watchFieldIds: ['debtsToPay', 'selectedDebts'],
+          watchFieldIds: ['debtsToPay', 'selectedDebts', 'selectedDebtIds'],
           labelOffset: 56,
           labelMinWidth: 180,
           alignToRowTestId: 'interactive-table-footer-row',
@@ -175,9 +175,10 @@ export const debtsSection = buildSection({
               (total, debt) => total + debt.debts,
               0,
             )
-            const totalToPay = (
-              getValueViaPath<string[]>(application.answers, 'debtsToPay') ?? []
-            ).reduce((total, amount) => total + (parseInt(amount, 10) || 0), 0)
+            const totalToPay = getSelectedDebts(application).reduce(
+              (total, debt) => total + debt.amountToPay,
+              0,
+            )
 
             return [
               {

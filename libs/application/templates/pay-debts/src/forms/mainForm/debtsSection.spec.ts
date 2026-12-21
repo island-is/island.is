@@ -72,7 +72,11 @@ describe('debtsSection', () => {
 
     expect(table?.inputColumn?.id).toBe('debtsToPay')
     expect(header).toHaveLength(5)
-    expect(footer?.watchFieldIds).toEqual(['debtsToPay', 'selectedDebts'])
+    expect(footer?.watchFieldIds).toEqual([
+      'debtsToPay',
+      'selectedDebts',
+      'selectedDebtIds',
+    ])
   })
 
   it('sums the typed amounts in the sticky footer', () => {
@@ -86,8 +90,15 @@ describe('debtsSection', () => {
     }
 
     const application = {
-      externalData: fetched([debt, { ...debt, debts: 10000 }]),
-      answers: { selectedDebts: [false, true], debtsToPay: ['', '2500'] },
+      externalData: fetched([
+        { ...debt, payID: 'PAY-1' },
+        { ...debt, payID: 'PAY-2', debts: 10000 },
+      ]),
+      answers: {
+        selectedDebts: [false, true],
+        selectedDebtIds: ['PAY-1', 'PAY-2'],
+        debtsToPay: ['', '2500'],
+      },
     } as unknown as Application
 
     expect(rows(application)).toEqual([

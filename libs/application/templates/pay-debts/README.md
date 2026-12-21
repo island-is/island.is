@@ -14,8 +14,9 @@ part.
 ## Decisions
 
 - **A debt may be paid in part.** Each row takes an amount, saved as
-  `debtsToPay`; `getAmountToPay` keeps it between 1 kr. and the debt.
-  Clearing a row's amount unchecks the row; this is intended.
+  `debtsToPay`, between 1 kr. and the debt. `getSelectedDebts` caps it
+  at the debt and skips a row without a valid amount. Clearing a row's
+  amount unchecks the row; this is intended.
 - **Up to 100 debts** (agreed by all involved). Someone with more debts
   will not use this flow to pay them off. FJS returns them all in one
   response, so `nextKey` paging is not used. When FJS sets `moreDebts`,

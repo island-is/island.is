@@ -225,6 +225,7 @@ describe('PayDebtsService', () => {
         answers: {
           selectedDebts: [true, false, true],
           selectedDebtIds: debts.map((d) => d.payID),
+          debtsToPay: ['10000', '', '30000'],
         },
       } as unknown as ApplicationWithAttachments,
       auth,
