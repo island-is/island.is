@@ -453,6 +453,14 @@ export class ZendeskService {
     const attachmentKeys = new Set<string>()
     const escape = (text: string) =>
       this.escapeHtml(text).replace(/\r\n|\n|\r/g, '<br />')
+    const inlineLinks = (text: string) =>
+      parseInformationLinks(text)
+        .map(({ text, href }) =>
+          href
+            ? `<a href="${this.escapeHtml(href)}">${escape(text)}</a>`
+            : escape(text),
+        )
+        .join('')
     const border = `border:1px solid ${colors.border};border-radius:5px`
     const sectionHeading = (name: string) => {
       if (name)
@@ -481,25 +489,22 @@ export class ZendeskService {
       parts.push('<div style="margin:10px 0 8px 6px">')
       if (heading)
         parts.push(`<h5 style="margin:0 0 6px">${escape(heading)}</h5>`)
-      if (description) {
-        const html = parseInformationLinks(description)
-          .map(({ text, href }) =>
-            href
-              ? `<a href="${this.escapeHtml(href)}">${escape(text)}</a>`
-              : escape(text),
-          )
-          .join('')
-        parts.push(`<p style="margin:0">${html}</p>`)
-      }
+      if (description)
+        parts.push(`<p style="margin:0">${inlineLinks(description)}</p>`)
       if (link)
         parts.push(
           `<a href="${this.escapeHtml(link.url)}">${escape(link.label)}</a>`,
         )
       parts.push('</div>')
     }
-    const answer = (label: string, html: string) => {
+    const answer = (label: string, html: string, linkLabel = false) => {
       parts.push(`<div style="${border};padding:14px 16px;margin:0 0 8px">`)
-      if (label) parts.push(`<h5 style="margin:0 0 6px">${escape(label)}</h5>`)
+      if (label)
+        parts.push(
+          `<h5 style="margin:0 0 6px">${
+            linkLabel ? inlineLinks(label) : escape(label)
+          }</h5>`,
+        )
       parts.push(
         `<p style="margin:0;padding-left:16px">${
           html || escape(textFor(translations.noAnswer, locale))
@@ -586,7 +591,7 @@ export class ZendeskService {
             }
             if (showLabel && listTitle)
               parts.push(
-                `<h5 style="margin:0 0 6px 6px">${escape(listTitle)}</h5>`,
+                `<h5 style="margin:0 0 6px 6px">${inlineLinks(listTitle)}</h5>`,
               )
 
             if (item.fieldType === FieldTypesEnum.FILE) {
@@ -620,7 +625,7 @@ export class ZendeskService {
                   locale,
                 )
               : ''
-            answer(label, html)
+            answer(label, html, item.fieldType === FieldTypesEnum.CHECKBOX)
           }
           parts.push('</div>')
         }

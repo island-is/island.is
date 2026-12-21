@@ -6,9 +6,9 @@ import type {
 import { getHiddenMultisetFieldIds } from '@island.is/form-system/shared'
 import { Box, Button, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
-import { Markdown } from '@island.is/shared/components'
 import { FieldTypesEnum } from '../../lib/enums'
 import { m } from '../../lib/messages'
+import { PremiseDescription } from '../PremiseDescription/PremiseDescription'
 import { AnswerBox, CheckboxAnswer, SummaryDisplay } from './SummaryDisplay'
 
 export const summaryRowCount = (screen: FormSystemScreen) =>
@@ -175,7 +175,7 @@ export const SummaryExternalData = ({
         {sources.map(({ title, description }, index) => (
           <Box key={index} marginTop={2} paddingLeft={1}>
             <Text fontWeight="semiBold">{title}</Text>
-            <Markdown>{description ?? ''}</Markdown>
+            <PremiseDescription>{description ?? ''}</PremiseDescription>
           </Box>
         ))}
         <AnswerBox>

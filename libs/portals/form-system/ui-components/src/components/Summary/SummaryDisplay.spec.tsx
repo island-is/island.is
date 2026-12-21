@@ -12,6 +12,7 @@ jest.mock('@island.is/localization', () => ({
   }),
 }))
 jest.mock('@island.is/island-ui/core', () => ({
+  Icon: () => null,
   LinkV2: ({ children, href }: { children: ReactNode; href: string }) => (
     <a href={href}>{children}</a>
   ),
@@ -107,11 +108,15 @@ it('keeps checkbox information outside the answer borders and flags the missing 
         isRequired: false,
         isPartOfMultiset: false,
         fieldType: FieldTypesEnum.CHECKBOX,
-        name: { is: 'Notifications' },
+        name: { is: '[Notifications](https://example.is/preferences)' },
         informationText: { is: 'Choose notifications' },
         fieldSettings: { isCheckboxGroup: true },
         list: [
-          { id: 'email', label: { is: 'Email' }, subLabel: { is: 'Inbox' } },
+          {
+            id: 'email',
+            label: { is: '[Email](https://example.is/email)' },
+            subLabel: { is: '[Inbox](https://example.is/inbox)' },
+          },
           { id: 'sms', label: { is: 'SMS' }, isRequired: true },
         ],
         values: [{ json: { checkboxValue: true } }],
@@ -121,7 +126,20 @@ it('keeps checkbox information outside the answer borders and flags the missing 
   expect(
     screen.getByText('Choose notifications').closest('[data-border]'),
   ).toBeNull()
-  expect(screen.getByText('Notifications').closest('[data-border]')).toBeNull()
+  for (const [name, path] of [
+    ['Notifications', 'preferences'],
+    ['Email', 'email'],
+    ['Inbox', 'inbox'],
+  ]) {
+    expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(
+      `https://example.is/${path}`,
+    )
+  }
+  expect(
+    screen
+      .getByRole('link', { name: 'Notifications' })
+      .closest('[data-border]'),
+  ).toBeNull()
   const email = screen.getByText('Email').closest('[data-border]')
   const sms = screen.getByText('SMS').closest('[data-border]')
   expect(email?.textContent).toContain('Inbox')

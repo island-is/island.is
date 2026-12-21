@@ -8,6 +8,7 @@ import { FieldTypesEnum } from '../../lib/enums'
 import { hasFieldValueError as hasError } from '../../lib/hasFieldValueError'
 import { m } from '../../lib/messages'
 import { populatedItemField } from '../../lib/populatedItemField'
+import { renderInformationText } from '../../lib/renderInformationText'
 import { ApplicantDisplay } from '../DisplayComponents/ApplicantDisplay/ApplicantDisplay'
 import { AssetDisplay } from '../DisplayComponents/AssetDisplay/AssetDisplay'
 import { DateDisplay } from '../DisplayComponents/DateDisplay/DateDisplay'
@@ -180,7 +181,7 @@ export const SummaryDisplay = ({
         {list && field.name?.[lang] && (
           <Box marginTop={1} paddingLeft={1}>
             <Text variant="h4" as="h5">
-              {field.name[lang]}
+              {renderInformationText(field.name[lang])}
               {field.isRequired &&
                 !specificRequired &&
                 !requiredMissing &&
@@ -195,7 +196,9 @@ export const SummaryDisplay = ({
           return (
             <AnswerBox key={index}>
               <Text fontWeight="semiBold">
-                {label?.[lang] || label?.is || label?.en}
+                {renderInformationText(
+                  label?.[lang] || label?.is || label?.en || '',
+                )}
                 {required && !missing && requiredStar}
                 {!list && required && missing && (
                   <Text as="span" color="red600">
@@ -204,7 +207,9 @@ export const SummaryDisplay = ({
                 )}
               </Text>
               {subLabel?.[lang] && (
-                <Text variant="small">{subLabel[lang]}</Text>
+                <Text variant="small">
+                  {renderInformationText(subLabel[lang])}
+                </Text>
               )}
               <CheckboxAnswer checked={checked} missing={missing} />
               {missing && specificRequired && (

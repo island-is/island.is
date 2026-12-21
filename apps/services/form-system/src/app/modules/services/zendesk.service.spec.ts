@@ -363,7 +363,7 @@ describe('ZendeskService', () => {
     },
   )
 
-  it('escapes populated checkbox labels in the ticket body', async () => {
+  it('renders and escapes links in populated checkbox titles, labels and sublabels', async () => {
     process.env.name = 'local'
     const { service, fetch } = await setup()
     await service.sendToZendesk(
@@ -371,14 +371,19 @@ describe('ZendeskService', () => {
         [
           Object.assign(new FieldDto(), {
             id: 'consent',
-            name: { is: 'Consent' },
+            name: { is: '[Consent](https://example.is/consent)' },
             fieldType: FieldTypesEnum.CHECKBOX,
             isPartOfMultiset: false,
             values: [
               {
                 json: { checkboxValue: true },
                 displayMetadata: {
-                  label: { is: 'Accept <conditions> & notices', en: '' },
+                  label: {
+                    is:
+                      'Accept the [<conditions> & notices](https://example.is/terms?a=1&b=2)',
+                    en: '',
+                  },
+                  subLabel: { is: '[Details](https://example.is/details)' },
                 },
               },
             ],
@@ -389,7 +394,13 @@ describe('ZendeskService', () => {
     )
     const body = JSON.parse(fetch.mock.calls[0][1].body).ticket.comment
       .html_body
-    expect(body).toContain('Accept &lt;conditions&gt; &amp; notices')
+    expect(body).toContain('<a href="https://example.is/consent">Consent</a>')
+    expect(body).toContain(
+      'Accept the <a href="https://example.is/terms?a=1&amp;b=2">&lt;conditions&gt; &amp; notices</a>',
+    )
+    expect(body).toContain(
+      '<br /><a href="https://example.is/details">Details</a>',
+    )
     expect(body).not.toContain('<conditions>')
   })
 

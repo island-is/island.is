@@ -15,6 +15,10 @@ jest.mock('../../../../context/ApplicationProvider', () => ({
   }),
 }))
 jest.mock('react-hook-form', () => ({ useFormContext: () => ({}) }))
+jest.mock(
+  '../../../../../../../../libs/portals/form-system/ui-components/src/lib/renderInformationText.css',
+  () => ({}),
+)
 jest.mock('@island.is/localization', () => ({
   useLocale: () => ({
     lang: 'is',
@@ -23,6 +27,8 @@ jest.mock('@island.is/localization', () => ({
   }),
 }))
 jest.mock('@island.is/island-ui/core', () => ({
+  Icon: ({ icon }: { icon: string }) =>
+    icon === 'open' ? <svg aria-hidden="true" data-testid="icon-open" /> : null,
   LinkV2: ({ children, href }: { children: ReactNode; href: string }) => (
     <a href={href}>{children}</a>
   ),
@@ -110,6 +116,23 @@ const mixedField: FormSystemField = {
     { id: 'ordinary', json: { text: 'Answer without metadata' } },
   ],
 }
+
+it('shows an open icon at the end of an information text link', () => {
+  render(
+    <Field
+      field={{
+        id: 'field',
+        fieldType: FieldTypesEnum.TEXTBOX,
+        informationText: { is: 'See [the instructions](https://example.is).' },
+      }}
+    />,
+  )
+  const link = screen.getByRole('link', { name: 'the instructions' })
+  expect(link.getAttribute('href')).toBe('https://example.is')
+  const underlined = link.querySelector('span')
+  expect(underlined?.style.borderBottom).toBe('1px solid currentcolor')
+  expect(underlined?.lastElementChild).toBe(screen.getByTestId('icon-open'))
+})
 
 it('passes transient population options to radio fields', () => {
   render(

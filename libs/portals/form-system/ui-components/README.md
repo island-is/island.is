@@ -52,6 +52,11 @@ non-whitespace text; no `hasDescription` flag is required.
 Information text above inputs and message bodies support `<strong>` and `<em>`,
 including nested formatting, while preserving line breaks. Other HTML tags and
 all attributes are removed before rendering.
+Checkbox labels, sublabels, and group headings
+support the same `[link text](https://example.is)` syntax as information text.
+Links open in a new tab without changing the checkbox selection.
+The summary, application PDF, and Zendesk ticket body also render these links.
+PDF links use dark, underlined text without an icon.
 
 The editor uses a separate toggle for the checkbox sublabel, like the information
 and tooltip editors. The `isLarge` setting controls the bordered style

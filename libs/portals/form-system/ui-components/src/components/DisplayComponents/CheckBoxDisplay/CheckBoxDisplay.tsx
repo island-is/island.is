@@ -2,6 +2,7 @@ import { FormSystemField } from '@island.is/api/schema'
 import { Box, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { hasRequiredCheckboxes } from '../../../lib/hasFieldValueError'
+import { renderInformationText } from '../../../lib/renderInformationText'
 
 interface Props {
   item: FormSystemField
@@ -76,7 +77,7 @@ export const CheckBoxDisplay = ({
             height="full"
           >
             <Text as="p" fontWeight="semiBold">
-              {name?.[lang]}
+              {renderInformationText(name?.[lang] ?? '')}
               {requiredMissing && (
                 <>
                   {' '}

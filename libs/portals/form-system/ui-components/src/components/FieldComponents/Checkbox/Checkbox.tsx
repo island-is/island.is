@@ -11,6 +11,10 @@ import {
   isFieldRequired,
 } from '../../../lib/hasFieldValueError'
 import { m } from '../../../lib/messages'
+import {
+  getInformationTextLabel,
+  renderInformationText,
+} from '../../../lib/renderInformationText'
 import { useIntl } from 'react-intl'
 import { FieldTooltip } from '../FieldTooltip'
 import { CheckboxGroup } from './CheckboxGroup'
@@ -65,6 +69,7 @@ const SingleCheckbox = ({ item, valueIndex = 0, dispatch }: Props) => {
   const { lang } = useLocale()
   const tooltipText = item.tooltip?.[lang]?.trim()
   const tooltip = tooltipText ? <FieldTooltip text={tooltipText} /> : undefined
+  const label = item.name?.[lang] ?? ''
   const subLabelText = subLabel?.[lang]?.trim()
   const isList = isCheckboxList(item)
   const hasRequiredOptions = hasRequiredCheckboxes(item)
@@ -116,8 +121,8 @@ const SingleCheckbox = ({ item, valueIndex = 0, dispatch }: Props) => {
               <CheckboxField
                 name={field.name}
                 ariaLabel={[
-                  item.name?.[lang],
-                  subLabelText,
+                  getInformationTextLabel(label),
+                  subLabelText && getInformationTextLabel(subLabelText),
                   isList && isIndividuallyRequired && formatMessage(m.required),
                 ]
                   .filter(Boolean)
@@ -150,7 +155,7 @@ const SingleCheckbox = ({ item, valueIndex = 0, dispatch }: Props) => {
             </Box>
             <Box marginLeft={2} flexGrow={1}>
               <Text fontWeight={field.value ? 'semiBold' : 'regular'}>
-                {item.name?.[lang] ?? ''}
+                {renderInformationText(label)}
                 {isIndividuallyRequired && (
                   <Text as="span" fontWeight="regular" color="red600">
                     {' '}
@@ -164,7 +169,7 @@ const SingleCheckbox = ({ item, valueIndex = 0, dispatch }: Props) => {
                   variant="small"
                   fontWeight="regular"
                 >
-                  {subLabelText}
+                  {renderInformationText(subLabelText)}
                 </Text>
               )}
             </Box>

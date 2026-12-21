@@ -25,6 +25,10 @@ jest.mock('../PreviewStepOrGroup/components/PreviewSections', () => ({
   PreviewApplicant: () => null,
 }))
 jest.mock(
+  '../../../../../../../form-system/ui-components/src/lib/renderInformationText.css',
+  () => ({}),
+)
+jest.mock(
   '../../../../../../../form-system/ui-components/src/components/FieldComponents/Checkbox/Checkbox.css',
   () => ({}),
 )
@@ -87,8 +91,20 @@ jest.mock('@island.is/form-system/ui', () => ({
   ).FieldInformation,
 }))
 jest.mock('@island.is/island-ui/core', () => {
+  const { Children, isValidElement } = jest.requireActual<
+    typeof import('react')
+  >('react')
   const Container = ({ children }: { children: ReactNode }) => (
-    <div>{children}</div>
+    <div>
+      {Children.map(children, (child) =>
+        isValidElement<{ href?: string; children: ReactNode }>(child) &&
+        child.props.href ? (
+          <a href={child.props.href}>{child.props.children}</a>
+        ) : (
+          child
+        ),
+      )}
+    </div>
   )
   return {
     Box: Container,
@@ -111,7 +127,23 @@ jest.mock('@island.is/island-ui/core', () => {
     GridColumn: Container,
     GridRow: Container,
     Stack: Container,
-    Icon: () => null,
+    Icon: ({ icon }: { icon: string }) =>
+      icon === 'open' ? (
+        <svg aria-hidden="true" data-testid="icon-open" />
+      ) : null,
+    LinkV2: ({
+      children,
+      href,
+      newTab,
+    }: {
+      children: ReactNode
+      href: string
+      newTab?: boolean
+    }) => (
+      <a href={href} target={newTab ? '_blank' : undefined}>
+        {children}
+      </a>
+    ),
     LoadingDots: () => null,
     SkeletonLoader: () => null,
     InputError: ({ errorMessage }: { errorMessage: string }) => (
@@ -280,6 +312,22 @@ const renderPreview = async (
     },
   }
 }
+
+it('shows an open icon at the end of an information text link in preview', async () => {
+  await renderPreview(
+    {
+      ...field(FieldTypesEnum.TEXTBOX),
+      informationText: { is: 'See [the instructions](https://example.is).' },
+    },
+    { populationEnabled: false },
+  )
+  const link = screen.getByRole('link', { name: 'the instructions' })
+  expect(link.getAttribute('href')).toBe('https://example.is')
+  expect(link.getAttribute('target')).toBe('_blank')
+  const underlined = link.querySelector('span')
+  expect(underlined?.style.borderBottom).toBe('1px solid currentcolor')
+  expect(underlined?.lastElementChild).toBe(screen.getByTestId('icon-open'))
+})
 
 it.each(['replace', 'reorder', 'add', 'remove'])(
   'resets checkbox preview answers and form values when option IDs change (%s)',

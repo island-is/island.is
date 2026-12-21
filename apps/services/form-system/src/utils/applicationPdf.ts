@@ -145,6 +145,30 @@ const drawRepeatedGroup = (
   }
 }
 
+type InlineText = ReturnType<typeof parseInformationLinks>
+
+const inlineTextForMeasurement = (parts: InlineText) =>
+  parts.map(({ text }) => text).join('')
+
+const drawInlineText = (
+  document: PDFKit.PDFDocument,
+  parts: InlineText,
+  left: number,
+  top: number,
+  width: number,
+) => {
+  document.fillColor(colors.ink)
+  parts.forEach(({ text, href }, index) => {
+    document.text(text, left, index === 0 ? top : document.y, {
+      width,
+      continued: index < parts.length - 1,
+      // @ts-expect-error PDFKit requires null to clear a continued link; undefined inherits it.
+      link: href ?? null,
+      underline: !!href,
+    })
+  })
+}
+
 const drawValue = (
   document: PDFKit.PDFDocument,
   label: string,
@@ -153,16 +177,20 @@ const drawValue = (
   hasValue: boolean,
   valueLines?: ValueLine[],
   group?: FieldBlock[],
+  linkLabel = false,
 ) => {
   const { left, width } = fieldBounds(group)
   const indent = 12
   const valueLeft = left + 16 + indent
   const valueWidth = width - 32 - indent
+  const labelParts: InlineText = linkLabel
+    ? parseInformationLinks(label)
+    : [{ text: label }]
   const labelHeight = showLabel
     ? document
         .font('Helvetica-Bold')
         .fontSize(10)
-        .heightOfString(label, {
+        .heightOfString(inlineTextForMeasurement(labelParts), {
           width: width - 32,
         }) + 6
     : 0
@@ -191,13 +219,12 @@ const drawValue = (
 
     let textTop = top + 14
     if (showLabel) {
-      document
-        .fillColor(colors.ink)
-        .font('Helvetica-Bold')
-        .fontSize(10)
-        .text(label, left + 16, textTop, {
-          width: width - 32,
-        })
+      document.fillColor(colors.ink).font('Helvetica-Bold').fontSize(10)
+      if (labelParts.some(({ href }) => href)) {
+        drawInlineText(document, labelParts, left + 16, textTop, width - 32)
+      } else {
+        document.text(label, left + 16, textTop, { width: width - 32 })
+      }
       textTop += labelHeight
     }
 
@@ -244,11 +271,13 @@ const drawMessage = (
     spacingBefore = 10,
     spacingAfter = 14,
     group,
+    linkHeader = false,
   }: {
     link?: MessageLink
     spacingBefore?: number
     spacingAfter?: number
     group?: FieldBlock[]
+    linkHeader?: boolean
   } = {},
 ) => {
   if (!header && !description && !link) return
@@ -256,18 +285,21 @@ const drawMessage = (
   const bounds = fieldBounds(group)
   const left = bounds.left + 6
   const textOptions = { width: bounds.width - 6 }
+  const headerParts: InlineText = linkHeader
+    ? parseInformationLinks(header)
+    : [{ text: header }]
   const headerHeight = header
     ? document
         .font('Helvetica-Bold')
         .fontSize(12)
-        .heightOfString(header, textOptions) + 6
+        .heightOfString(inlineTextForMeasurement(headerParts), textOptions) + 6
     : 0
   const parts = parseInformationLinks(description)
   const descriptionHeight = description
     ? document
         .font('Helvetica')
         .fontSize(11)
-        .heightOfString(parts.map(({ text }) => text).join(''), textOptions)
+        .heightOfString(inlineTextForMeasurement(parts), textOptions)
     : 0
   const linkHeight = link
     ? document
@@ -282,37 +314,34 @@ const drawMessage = (
     document.y += spacingBefore
     document.fillColor(colors.ink)
     if (header) {
-      document
-        .font('Helvetica-Bold')
-        .fontSize(12)
-        .text(header, left, document.y, textOptions)
+      document.font('Helvetica-Bold').fontSize(12)
+      if (headerParts.some(({ href }) => href)) {
+        drawInlineText(
+          document,
+          headerParts,
+          left,
+          document.y,
+          textOptions.width,
+        )
+      } else {
+        document.text(header, left, document.y, textOptions)
+      }
       document.y += 6
     }
     if (description) {
       document.font('Helvetica').fontSize(11)
-      parts.forEach(({ text, href }, index) => {
-        document
-          .fillColor(href ? colors.accent : colors.ink)
-          .text(text, left, document.y, {
-            ...textOptions,
-            continued: index < parts.length - 1,
-            // @ts-expect-error PDFKit requires null to clear a continued link; undefined inherits it.
-            link: href ?? null,
-            underline: !!href,
-          })
-      })
+      drawInlineText(document, parts, left, document.y, textOptions.width)
     }
     if (link) {
       if (header || description) document.y += 6
-      document
-        .fillColor(colors.accent)
-        .font('Helvetica')
-        .fontSize(11)
-        .text(link.label, left, document.y, {
-          ...textOptions,
-          link: link.url,
-          underline: true,
-        })
+      document.font('Helvetica').fontSize(11)
+      drawInlineText(
+        document,
+        [{ text: link.label, href: link.url }],
+        left,
+        document.y,
+        textOptions.width,
+      )
     }
     document.y += spacingAfter
   })
@@ -342,6 +371,7 @@ const drawField = (
       spacingBefore: informationText.trim() ? 0 : 10,
       spacingAfter: 0,
       group,
+      linkHeader: true,
     })
   }
   const lines = fieldLines(field, locale)
@@ -363,6 +393,7 @@ const drawField = (
     lines.length > 0,
     lines.some((line) => line.prefix) ? lines : undefined,
     group,
+    field.fieldType === FieldTypesEnum.CHECKBOX,
   )
 }
 

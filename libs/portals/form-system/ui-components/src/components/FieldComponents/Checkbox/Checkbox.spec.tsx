@@ -19,6 +19,54 @@ jest.mock('@island.is/localization', () => ({
   useLocale: () => ({ lang: 'is' }),
 }))
 
+it.each([false, true])(
+  'opens links independently of checkbox selection (group: %s)',
+  async (group) => {
+    const user = userEvent.setup()
+    const label = { is: 'I accept [the terms](https://example.is/terms)' }
+    const subLabel = { is: 'Read [the policy](https://example.is/policy)' }
+    const item: FormSystemField = {
+      id: 'consent',
+      fieldType: 'CHECKBOX',
+      name: group
+        ? { is: 'Consents and [guidance](https://example.is/guidance)' }
+        : label,
+      fieldSettings: { isCheckboxGroup: group, subLabel },
+      list: group ? [{ id: 'terms', label, subLabel }] : undefined,
+    }
+    const Form = () => {
+      const methods = useForm()
+      return (
+        <IntlProvider locale="is" defaultLocale="is">
+          <FormProvider {...methods}>
+            <Checkbox item={item} />
+          </FormProvider>
+        </IntlProvider>
+      )
+    }
+    render(<Form />)
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'I accept the terms Read the policy',
+    })
+    const terms = screen.getByRole('link', { name: 'the terms' })
+    expect(terms.getAttribute('href')).toBe('https://example.is/terms')
+    expect(terms.getAttribute('target')).toBe('_blank')
+    expect(
+      screen.getByRole('link', { name: 'the policy' }).getAttribute('href'),
+    ).toBe('https://example.is/policy')
+    if (group) {
+      expect(
+        screen.getByRole('link', { name: 'guidance' }).getAttribute('href'),
+      ).toBe('https://example.is/guidance')
+    }
+
+    await user.click(terms)
+    expect(checkbox).toHaveProperty('checked', false)
+    await user.click(checkbox)
+    expect(checkbox).toHaveProperty('checked', true)
+  },
+)
+
 it.each([
   [false, false],
   [false, true],
