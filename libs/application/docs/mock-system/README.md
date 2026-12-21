@@ -1,7 +1,8 @@
 # Application system: local mock tools
 
-Local-only tools for testing applications without waiting for test data from
-agencies (children, licenses, age, ...) or for other parties to act.
+Tools for testing applications locally, without waiting for test data from
+agencies (children, licenses, age, ...) or for other parties to act. They are
+not meant to run in deployed environments, see [Guards](#guards).
 
 | Tool                                           | Solves                                            | Needs                                     |
 | ---------------------------------------------- | ------------------------------------------------- | ----------------------------------------- |
@@ -9,9 +10,9 @@ agencies (children, licenses, age, ...) or for other parties to act.
 | [Act as another party](#act-as-another-party)  | Agency or other user must approve mid-application | `APPLICATION_DEV_TOOLS=true`              |
 | [`/mock-scenario` skill](#mock-scenario-skill) | Write a scenario for a template with Claude Code  | Claude Code                               |
 
-Everything here is disabled in production, staging and dev
-(`isRunningOnEnvironment`). See [Design notes](#design-notes) for why they
-work the way they do.
+Both features are disabled in production, staging and dev
+(`isRunningOnEnvironment`). See [Guards](#guards) for exactly what is
+enforced, and [Design notes](#design-notes) for why they work the way they do.
 
 ## Mock scenarios
 
@@ -140,15 +141,28 @@ production in a scenario file.
   `tmp/` so it cannot be committed by accident.
 - **No full fidelity.** The goal is to get through an unfamiliar
   application's flow quickly, not to reproduce every agency response.
-- **Act-as is local-only and deliberately narrow.** Agencies and other
+- **Act-as is meant for local use and deliberately narrow.** Agencies and other
   parties act through the normal `PUT /applications/:id/submit` with their
   own national id, so the tool applies the same permitted-event rule (always
   enforced, ignoring the feature flag that can relax it there) and reuses
   `changeState`. It only skips what cannot work locally (login, scopes,
   delegations), needs an explicit `APPLICATION_DEV_TOOLS=true`, is not
   registered otherwise, and is hidden from the OpenAPI schema.
-- **Hard guards.** Both features are disabled in production, staging and dev
-  regardless of any setting.
+
+### Guards
+
+What the code enforces:
+
+- **Act-as:** an explicit `APPLICATION_DEV_TOOLS=true` **and** not a known
+  deployed environment (production, staging, dev). Without both the controller
+  is not registered.
+- **Mock scenarios:** not a known deployed environment, plus a scenario
+  selected in the git-ignored selection file (which is not present in deployed
+  images).
+
+What it does not enforce: the environment check is a denylist based on
+`process.env.name`, so an environment with any other name is not excluded. Never
+set `APPLICATION_DEV_TOOLS` in a deployed environment, whatever it is called.
 
 ### Not built
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Local-only helper for the application system dev tools.
+// Helper for the application system dev tools, meant for local use.
 // Needs the API started with APPLICATION_DEV_TOOLS=true.
 //
 //   node scripts/application-dev.mjs actors <applicationId>

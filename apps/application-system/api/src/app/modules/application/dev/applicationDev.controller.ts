@@ -45,7 +45,7 @@ export class SendEventBody {
 }
 
 /**
- * Local-only dev tools for driving applications through steps that other
+ * Dev tools for driving applications through steps that other
  * parties (agencies, other parents, ...) normally perform.
  * Not in the OpenAPI schema and only registered when dev tools are enabled.
  */

@@ -7,7 +7,7 @@ import { TemplateApiError } from '@island.is/nest/problem'
 import { isRunningOnEnvironment } from '@island.is/shared/utils'
 
 /**
- * Local-only mock scenarios for template api actions.
+ * Mock scenarios for template api actions, meant for local use.
  * See libs/application/docs/mock-system/README.md.
  *
  * - Scenario files: `**\/mocks/*.scenario.json` under libs/application/templates.
@@ -80,11 +80,12 @@ export class ApplicationMockScenariosService {
   selectionFile = defaultSelectionFile()
   private loggedSelectionFile = false
 
-  /** Hard guard: only ever active when running locally. */
+  /** Off in known deployed environments; see the comment below for what is not covered. */
   isEnabled(): boolean {
     // `local` needs NODE_ENV=development, which nx serve may not set, so
-    // anything that is not a known deployed environment counts. The
-    // git-ignored selection file is the opt-in and is absent when deployed.
+    // anything that is not a known deployed environment counts, including an
+    // environment with an unrecognised name. The only opt-in is the git-ignored
+    // selection file, which is not present in deployed images.
     return !(['production', 'staging', 'dev'] as const).some((env) =>
       isRunningOnEnvironment(env),
     )

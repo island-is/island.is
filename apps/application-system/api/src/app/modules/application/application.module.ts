@@ -56,7 +56,7 @@ import { IdentityClientModule } from '@island.is/clients/identity'
   controllers: [
     ApplicationController,
     AdminController,
-    // Local-only, needs APPLICATION_DEV_TOOLS=true (see dev/devTools.ts)
+    // Needs APPLICATION_DEV_TOOLS=true and a non-deployed environment (see dev/devTools.ts)
     ...(isApplicationDevToolsEnabled() ? [ApplicationDevController] : []),
   ],
   providers: [
