@@ -5,6 +5,8 @@ jest.mock('@island.is/logging', () => ({
 
 import fetch from 'isomorphic-fetch'
 import { createWrappedFetchWithLogging } from './utils'
+import { readVmstError } from './errors'
+import { logger } from '@island.is/logging'
 
 const mockFetch = fetch as unknown as jest.Mock
 
@@ -87,6 +89,76 @@ describe('createWrappedFetchWithLogging', () => {
     )
 
     expect(error.message).toBe('400 Bad Request: fields: employers, bank')
+    expect(await readVmstError(error)).toMatchObject({
+      kind: 'field-validation',
+      httpStatus: 400,
+      errors: {
+        employers: ['The employers field is required.'],
+        bank: ['0123-26-004567 is not a valid account'],
+      },
+    })
+    expect(JSON.stringify(jest.mocked(logger.error).mock.calls)).not.toContain(
+      '0123-26-004567',
+    )
+  })
+
+  it.each([
+    'Móðir þarf að stofna umsókn fyrst',
+    'Hlutfall (ratio) þarf að vera dagar (100)',
+    '15 dagar komast ekki fyrir á tímabilinu 2027-06-15 - 2027-06-01',
+    '9,999 dagar komast ekki fyrir á tímabilinu 2027-06-01 - 2027-06-15',
+    'Óþekkt dagsetning (not-a-date)',
+    'Engar upplýsingar um fæðingardag',
+    'Orlof má ekki hefjast meir en mánuði fyrir fæðingardag 05/01/27 (01/01/27)',
+    'Orlof verður að ljúka í síðasta lagi 05/31/29 (06/15/2030)',
+    'Óþekktur dagafjöldi (DINVALID)',
+    'Óþekkt skattprósenta (101)',
+    'Óþekkt skattprósenta (-1)',
+    'Óþekkt stéttarfélag (INVALID-PROBE)',
+    'Óþekktur dagafjöldi í days (INVALID) fyrir applicationRight M-L-GR ',
+    'Óþekkt lífeyrissjóður (INVALID-PROBE)',
+    'Prósenta (101%) fyrir séreignasjóð þarf að vera núll ef ekki er greitt í séreignarsjóð',
+  ])(
+    'should retain the observed business validation status "%s" in the body but not the error message',
+    async (status) => {
+      const body = { status, id: null }
+      const error = await failWith(500, 'Server Error', JSON.stringify(body))
+
+      expect(error.status).toBe(500)
+      expect(error.message).toBe('500 Server Error')
+      expect(error.body).toEqual(body)
+      expect(Object.keys(error)).not.toContain('body')
+      expect(await readVmstError(error)).toMatchObject({
+        kind: 'rejection',
+        httpStatus: 500,
+        message: status,
+      })
+      expect(
+        JSON.stringify(jest.mocked(logger.error).mock.calls),
+      ).not.toContain(status)
+    },
+  )
+
+  it('should not invent a business validation reason for a generic ProblemDetails 500', async () => {
+    const error = await failWith(
+      500,
+      'Server Error',
+      JSON.stringify({
+        type: 'https://tools.ietf.org/html/rfc7231#section-6.6.1',
+        title: 'An error occured while processing your request.',
+        status: 500,
+        traceId: 'local-reproduction',
+      }),
+    )
+
+    expect(error.status).toBe(500)
+    expect(error.message).toBe('500 Server Error')
+    expect(error.body).toMatchObject({ status: 500 })
+    expect(await readVmstError(error)).toMatchObject({
+      kind: 'unknown',
+      httpStatus: 500,
+      traceId: 'local-reproduction',
+    })
   })
 
   // VMST's messages can repeat what was submitted
