@@ -6,26 +6,26 @@ import { getDebts } from './getDebts'
 export const getAmountToPay = (
   debt: CustomerDebt,
   typedAmount: string | undefined,
-): number => {
-  const amount = parseInt(typedAmount ?? '', 10)
-
-  return Number.isNaN(amount)
-    ? debt.debts
-    : Math.min(Math.max(amount, 1), debt.debts)
-}
+): number => Math.min(parseInt(typedAmount ?? '', 10) || 0, debt.debts)
 
 export const pickSelectedDebts = (
   debts: CustomerDebt[],
   selectedFlags?: boolean[],
   payIds?: string[],
+  typedAmounts?: string[],
 ): SelectedDebt[] => {
-  const selectedPayIds = new Set(
-    (payIds ?? []).filter((_payId, index) => selectedFlags?.[index]),
+  const selectedAmounts = new Map(
+    (payIds ?? []).flatMap((payId, index) =>
+      selectedFlags?.[index] ? [[payId, typedAmounts?.[index]] as const] : [],
+    ),
   )
 
   return debts
-    .filter((debt) => selectedPayIds.has(debt.payID))
-    .map((debt) => ({ ...debt, amountToPay: debt.debts }))
+    .filter((debt) => selectedAmounts.has(debt.payID))
+    .map((debt) => ({
+      ...debt,
+      amountToPay: getAmountToPay(debt, selectedAmounts.get(debt.payID)),
+    }))
 }
 
 export const getSelectedDebts = (application: Application): SelectedDebt[] =>
@@ -33,7 +33,8 @@ export const getSelectedDebts = (application: Application): SelectedDebt[] =>
     getDebts(application),
     getValueViaPath<boolean[]>(application.answers, 'selectedDebts'),
     getValueViaPath<string[]>(application.answers, 'selectedDebtIds'),
-  )
+    getValueViaPath<string[]>(application.answers, 'debtsToPay'),
+  ).filter((debt) => debt.amountToPay > 0)
 
 export const getDebtPaymentItems = (application: Application) =>
   getSelectedDebts(application).map((debt) => ({

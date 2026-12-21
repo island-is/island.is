@@ -180,7 +180,7 @@ describe('PayDebtsService', () => {
     expect(logger.warn).toHaveBeenCalled()
   })
 
-  it('pays only the ticked debts, each in full', async () => {
+  it('pays only the ticked debts', async () => {
     const debt = (payID: string, debts: number) => ({
       payID,
       chargeTypeId: 'A1',
@@ -225,6 +225,7 @@ describe('PayDebtsService', () => {
         answers: {
           selectedDebts: [true, false, true],
           selectedDebtIds: debts.map((d) => d.payID),
+          debtsToPay: ['10000', '', '30000'],
         },
       } as unknown as ApplicationWithAttachments,
       auth,

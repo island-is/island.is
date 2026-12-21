@@ -44,6 +44,10 @@ globalStyle(`${tableWrapper} div:has(> div > input:not([type="checkbox"]))`, {
   background: theme.color.white,
 })
 
+globalStyle(`${tableWrapper} div:has(> div > input:disabled)`, {
+  background: 'transparent',
+})
+
 export const truncatedText = style({
   display: 'block',
   minWidth: 0,
@@ -67,6 +71,28 @@ globalStyle(`${expandableCell} svg`, {
 
 export const checkboxColumnStyle = { width: theme.spacing[7] }
 export const inputColumnHeaderStyle = { width: 155 }
+
+export const mobileCardHeader = style({})
+
+globalStyle(`${mobileCardHeader} label > div:first-child`, {
+  marginRight: 0,
+})
+
+export const mobileInputCell = style({})
+
+globalStyle(`${tableWrapper} ${mobileInputCell} div:has(> div > input)`, {
+  height: 32,
+  borderRadius: 4,
+})
+
+globalStyle(`${tableWrapper} ${mobileInputCell} div:has(> input)`, {
+  height: '100%',
+})
+
+globalStyle(`${tableWrapper} ${mobileInputCell} input:not([type="checkbox"])`, {
+  height: '100%',
+  padding: 6,
+})
 
 export const footerRowTestId = 'interactive-table-footer-row'
 

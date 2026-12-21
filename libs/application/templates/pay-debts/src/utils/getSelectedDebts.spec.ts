@@ -46,7 +46,7 @@ describe('getSelectedDebts', () => {
 
     expect(selected).toHaveLength(1)
     expect(selected[0].chargeTypeId).toBe('B')
-    expect(selected[0].amountToPay).toBe(1000)
+    expect(selected[0].amountToPay).toBe(250)
   })
 
   it('finds a ticked debt by payID after the list has shifted', () => {
@@ -62,17 +62,31 @@ describe('getSelectedDebts', () => {
     )
 
     expect(selected.map((d) => d.payID)).toEqual([second.payID])
-    expect(selected[0].amountToPay).toBe(1000)
+    expect(selected[0].amountToPay).toBe(250)
   })
 
-  it('charges the full debt whatever amount was typed', () => {
+  it('charges the typed amount, capped at the debt', () => {
     const debts = [debt({ debts: 1000 }), debt({ debts: 50 })]
 
     expect(
-      getSelectedDebts(applicationWith(debts, [true, true], ['1', '25'])).map(
-        (selected) => selected.amountToPay,
-      ),
-    ).toEqual([1000, 50])
+      getSelectedDebts(
+        applicationWith(debts, [true, true], ['250', '999']),
+      ).map((selected) => selected.amountToPay),
+    ).toEqual([250, 50])
+  })
+
+  it('drops a ticked debt whose amount is below 1 kr.', () => {
+    const debts = [debt(), debt(), debt(), debt(), debt()]
+
+    expect(
+      getSelectedDebts(
+        applicationWith(
+          debts,
+          [true, true, true, true, true],
+          ['0', '', '-5', 'abc', '1'],
+        ),
+      ).map((selected) => selected.payID),
+    ).toEqual([debts[4].payID])
   })
 
   it('drops a ticked debt that is no longer in the list', () => {
