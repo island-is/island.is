@@ -393,6 +393,17 @@ describe('ZendeskService', () => {
               is: '<strong class="caption">Read</strong> [<conditions><em>the terms</em> &amp; notices](https://example.is/authored?a=1&b=2)',
             },
             fieldType: FieldTypesEnum.CHECKBOX,
+            fieldSettings: {
+              subLabel: {
+                is: 'Read the [configured details](https://example.is/configured-details)',
+              },
+            },
+            values: [
+              {
+                json: { checkboxValue: true },
+                displayMetadata: { isRequired: true },
+              },
+            ],
           }),
         ],
         false,
@@ -407,6 +418,9 @@ describe('ZendeskService', () => {
     expect(body).toContain('<br />[Details](https://example.is/details)')
     expect(body).toContain(
       'Read <a href="https://example.is/authored?a=1&amp;b=2">the terms &amp; notices</a>',
+    )
+    expect(body).toContain(
+      '<br />Read the <a href="https://example.is/configured-details">configured details</a>',
     )
     expect(body).not.toContain('<a href="https://example.is/terms')
     expect(body).not.toContain('<a href="https://example.is/details')

@@ -364,24 +364,25 @@ export const fieldLabel = (
   const metadata = populatedCheckbox
     ? field.values?.[0]?.displayMetadata
     : undefined
-  const subLabel = populatedCheckbox
-    ? metadata?.subLabel?.[locale]
-    : !field.fieldSettings?.isCheckboxGroup
-    ? field.fieldSettings?.subLabel?.[locale]
-    : undefined
+  const providerLabel = getApplicationValueDisplayMetadata(
+    field.fieldType,
+    metadata,
+  )
+  const providerSubLabel = metadata?.subLabel?.[locale]
   const parts: {
     text: string
     href?: string
-  }[] = getApplicationValueDisplayMetadata(field.fieldType, metadata)
-    ? [{ text: label }]
-    : parseInformationText(label)
-  if (subLabel?.trim()) {
-    parts.push(
-      { text: '\n' },
-      ...(populatedCheckbox
-        ? [{ text: subLabel }]
-        : parseInformationText(subLabel)),
-    )
+  }[] = providerLabel ? [{ text: label }] : parseInformationText(label)
+  if (providerSubLabel?.trim()) {
+    parts.push({ text: '\n' }, { text: providerSubLabel })
+  } else if (
+    !providerLabel &&
+    (populatedCheckbox || !field.fieldSettings?.isCheckboxGroup)
+  ) {
+    const subLabel = field.fieldSettings?.subLabel?.[locale]
+    if (subLabel?.trim()) {
+      parts.push({ text: '\n' }, ...parseInformationText(subLabel))
+    }
   }
   return parts
 }

@@ -57,10 +57,6 @@ export const getApplicationFieldItems = (field: FieldDto): FieldDto[] => {
         label?.is?.trim() || label?.en?.trim()
           ? { is: label.is?.trim() ?? '', en: label.en?.trim() ?? '' }
           : field.name,
-      fieldSettings: {
-        ...field.fieldSettings,
-        ...(metadata?.subLabel && { subLabel: metadata.subLabel }),
-      },
       values: [value],
     }
   })

@@ -1002,6 +1002,40 @@ describe('buildApplicationPdf layout', () => {
     expect(pdf.toString('latin1')).not.toContain('/Subtype /Link')
   })
 
+  it('links the configured sublabel when populated checkbox metadata has no display text', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    const pdf = await buildApplicationPdf(
+      applicationWithFields([
+        Object.assign(new FieldDto(), {
+          fieldType: FieldTypesEnum.CHECKBOX,
+          name: { is: 'Configured choice' },
+          fieldSettings: {
+            subLabel: {
+              is: 'Read the [configured details](https://example.is/details)',
+            },
+          },
+          values: [
+            {
+              json: { checkboxValue: true },
+              displayMetadata: {
+                label: { is: ' ' },
+                subLabel: { is: ' ' },
+                isRequired: true,
+              },
+            },
+          ],
+        }),
+      ]),
+    )
+
+    expect(text.mock.calls.map(([value]) => value)).toEqual(
+      expect.arrayContaining(['Read the ', 'configured details']),
+    )
+    expect(pdf.toString('latin1')).toContain(
+      '/URI (https://example.is/details)',
+    )
+  })
+
   it('prints vehicle registration, model and color in display order', async () => {
     const text = jest.spyOn(PDFDocument.prototype, 'text')
     const font = jest.spyOn(PDFDocument.prototype, 'font')
