@@ -1,4 +1,5 @@
 import { FormSystemField } from '@island.is/api/schema'
+import { getApplicationValueDisplayMetadata } from '@island.is/form-system/shared'
 import { Box, InputError, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { Dispatch } from 'react'
@@ -11,6 +12,10 @@ import {
   isFieldRequired,
 } from '../../../lib/hasFieldValueError'
 import { m } from '../../../lib/messages'
+import {
+  getInformationTextLabel,
+  renderInformationText,
+} from '../../../lib/renderInformationText'
 import { useIntl } from 'react-intl'
 import { FieldTooltip } from '../FieldTooltip'
 import { CheckboxGroup } from './CheckboxGroup'
@@ -65,7 +70,14 @@ const SingleCheckbox = ({ item, valueIndex = 0, dispatch }: Props) => {
   const { lang } = useLocale()
   const tooltipText = item.tooltip?.[lang]?.trim()
   const tooltip = tooltipText ? <FieldTooltip text={tooltipText} /> : undefined
+  const label = item.name?.[lang] ?? ''
   const subLabelText = subLabel?.[lang]?.trim()
+  const metadata = item.values?.[valueIndex]?.displayMetadata
+  const providerLabel = getApplicationValueDisplayMetadata(
+    item.fieldType,
+    metadata,
+  )
+  const providerSubLabel = metadata?.subLabel?.[lang]?.trim()
   const isList = isCheckboxList(item)
   const hasRequiredOptions = hasRequiredCheckboxes(item)
   const isIndividuallyRequired = Boolean(
@@ -116,8 +128,11 @@ const SingleCheckbox = ({ item, valueIndex = 0, dispatch }: Props) => {
               <CheckboxField
                 name={field.name}
                 ariaLabel={[
-                  item.name?.[lang],
-                  subLabelText,
+                  providerLabel ? label : getInformationTextLabel(label),
+                  subLabelText &&
+                    (providerSubLabel
+                      ? subLabelText
+                      : getInformationTextLabel(subLabelText)),
                   isList && isIndividuallyRequired && formatMessage(m.required),
                 ]
                   .filter(Boolean)
@@ -150,7 +165,7 @@ const SingleCheckbox = ({ item, valueIndex = 0, dispatch }: Props) => {
             </Box>
             <Box marginLeft={2} flexGrow={1}>
               <Text fontWeight={field.value ? 'semiBold' : 'regular'}>
-                {item.name?.[lang] ?? ''}
+                {providerLabel ? label : renderInformationText(label)}
                 {isIndividuallyRequired && (
                   <Text as="span" fontWeight="regular" color="red600">
                     {' '}
@@ -164,7 +179,9 @@ const SingleCheckbox = ({ item, valueIndex = 0, dispatch }: Props) => {
                   variant="small"
                   fontWeight="regular"
                 >
-                  {subLabelText}
+                  {providerSubLabel
+                    ? subLabelText
+                    : renderInformationText(subLabelText)}
                 </Text>
               )}
             </Box>

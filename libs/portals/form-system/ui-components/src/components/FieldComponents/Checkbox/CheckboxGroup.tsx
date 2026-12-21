@@ -8,6 +8,10 @@ import { Action } from '../../../lib'
 import { m } from '../../../lib/messages'
 import { getCheckboxGroupValues } from '../../../lib/getCheckboxGroupValues'
 import {
+  getInformationTextLabel,
+  renderInformationText,
+} from '../../../lib/renderInformationText'
+import {
   hasCheckboxSelectionError,
   hasRequiredCheckboxes,
 } from '../../../lib/hasFieldValueError'
@@ -76,7 +80,7 @@ export const CheckboxGroup = ({ item, dispatch }: Props) => {
           <Stack space={1}>
             {heading && (
               <Text as="h4" variant="h4" id={headingId}>
-                {heading}
+                {renderInformationText(heading)}
                 {item.isRequired && !hasRequiredOptions && (
                   <Text as="span" color="red600">
                     {'\u00a0*'}
@@ -86,6 +90,7 @@ export const CheckboxGroup = ({ item, dispatch }: Props) => {
             )}
             {options.map((option, index) => {
               const checked = field.value[index] ?? false
+              const label = option.label?.[lang] ?? ''
               const subLabel = option.subLabel?.[lang]?.trim()
               return (
                 <Box
@@ -110,8 +115,8 @@ export const CheckboxGroup = ({ item, dispatch }: Props) => {
                       id={`${fieldName}-${option.id}`}
                       name={fieldName}
                       ariaLabel={[
-                        option.label?.[lang],
-                        subLabel,
+                        getInformationTextLabel(label),
+                        subLabel && getInformationTextLabel(subLabel),
                         option.isRequired && formatMessage(m.required),
                       ]
                         .filter(Boolean)
@@ -152,7 +157,7 @@ export const CheckboxGroup = ({ item, dispatch }: Props) => {
                   </Box>
                   <Box flexGrow={1}>
                     <Text fontWeight={checked ? 'semiBold' : 'regular'}>
-                      {option.label?.[lang]}
+                      {renderInformationText(label)}
                       {option.isRequired && (
                         <Text as="span" color="red600">
                           {'\u00a0*'}
@@ -161,7 +166,7 @@ export const CheckboxGroup = ({ item, dispatch }: Props) => {
                     </Text>
                     {subLabel && (
                       <Text variant="small" marginTop="smallGutter">
-                        {subLabel}
+                        {renderInformationText(subLabel)}
                       </Text>
                     )}
                   </Box>

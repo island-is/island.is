@@ -437,6 +437,23 @@ describe('buildApplicationPdf layout', () => {
     }
   })
 
+  it('renders clickable links in data collection descriptions', async () => {
+    const sectionInfo = new SectionInfo()
+    sectionInfo.additionalPremises = [
+      {
+        title: { is: 'Persónuvernd', en: 'Privacy' },
+        description: {
+          is: '',
+          en: 'Read [the policy](https://example.is/privacy) before continuing.',
+        },
+      },
+    ]
+    const pdf = await buildApplicationPdf({ sectionInfo }, 'en')
+    const content = pdf.toString('latin1')
+    expect(content.match(/\/Subtype \/Link/g)).toHaveLength(1)
+    expect(content).toContain('/URI (https://example.is/privacy)')
+  })
+
   it('aligns the data collection heading with other screen names', async () => {
     const text = jest.spyOn(PDFDocument.prototype, 'text')
     const boxes = jest.spyOn(PDFDocument.prototype, 'roundedRect')
@@ -852,6 +869,7 @@ describe('buildApplicationPdf layout', () => {
 
   it('links only the inline Markdown labels in information text', async () => {
     const text = jest.spyOn(PDFDocument.prototype, 'text')
+    const link = jest.spyOn(PDFDocument.prototype, 'link')
     const pdf = await buildApplicationPdf(
       applicationWithFields([
         Object.assign(new FieldDto(), {
@@ -866,6 +884,22 @@ describe('buildApplicationPdf layout', () => {
     expect(content.match(/\/Subtype \/Link/g)).toHaveLength(2)
     expect(content).toContain('/URI (https://island.is)')
     expect(content).toContain('/URI (https://example.is?a=1&b=2)')
+    expect(link.mock.calls).toEqual([
+      [
+        expect.any(Number),
+        expect.any(Number),
+        expect.any(Number),
+        expect.any(Number),
+        'https://island.is',
+      ],
+      [
+        expect.any(Number),
+        expect.any(Number),
+        expect.any(Number),
+        expect.any(Number),
+        'https://example.is?a=1&b=2',
+      ],
+    ])
     expect(text.mock.calls.map(([value]) => value)).toEqual(
       expect.arrayContaining([
         'Sjá ',
@@ -874,6 +908,131 @@ describe('buildApplicationPdf layout', () => {
         'meira',
         '.',
       ]),
+    )
+  })
+
+  it('renders clickable checkbox group titles, option labels and sublabels', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    const link = jest.spyOn(PDFDocument.prototype, 'link')
+    const pdf = await buildApplicationPdf(
+      applicationWithFields([
+        Object.assign(new FieldDto(), {
+          fieldType: FieldTypesEnum.CHECKBOX,
+          name: { is: '[Preferences](https://example.is/preferences)' },
+          fieldSettings: { isCheckboxGroup: true },
+          list: [
+            {
+              id: 'terms',
+              label: {
+                is: '<strong class="caption">I accept</strong> [the terms &amp; notices](https://example.is/terms)',
+              },
+              subLabel: {
+                is: '[Details](https://example.is/details)\r\n\r\n[More](https://example.is/more)',
+              },
+            },
+          ],
+          values: [{ json: { checkboxValue: true } }],
+        }),
+        Object.assign(new FieldDto(), {
+          fieldType: FieldTypesEnum.CHECKBOX,
+          name: { is: 'Provider options' },
+          values: [
+            {
+              json: { checkboxValue: true },
+              displayMetadata: {
+                label: {
+                  is: '<em>[Provider](https://example.is/provider)</em>',
+                },
+                subLabel: {
+                  is: '[Provider details](https://example.is/provider-details)',
+                },
+              },
+            },
+          ],
+        }),
+      ]),
+    )
+    const content = pdf.toString('latin1')
+    expect(content.match(/\/Subtype \/Link/g)).toHaveLength(4)
+    for (const [label, path] of [
+      ['Preferences', 'preferences'],
+      ['the terms & notices', 'terms'],
+      ['Details', 'details'],
+      ['More', 'more'],
+    ]) {
+      expect(content).toContain(`/URI (https://example.is/${path})`)
+      expect(text.mock.calls.map(([value]) => value)).toContain(label)
+    }
+    const [, [termsX, termsY], [detailsX, detailsY], [moreX, moreY]] =
+      link.mock.calls.map(([x, y]) => [Number(x), Number(y)])
+    expect(termsX).toBeGreaterThan(detailsX)
+    expect(moreX).toBeCloseTo(detailsX)
+    expect(detailsY).toBeGreaterThan(termsY)
+    expect(moreY - detailsY).toBeCloseTo(2 * (detailsY - termsY))
+    expect(text.mock.calls.map(([value]) => value)).toContain(
+      '<em>[Provider](https://example.is/provider)</em>\n[Provider details](https://example.is/provider-details)',
+    )
+  })
+
+  it('omits the configured sublabel when a populated checkbox has only a provider label', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    const pdf = await buildApplicationPdf(
+      applicationWithFields([
+        Object.assign(new FieldDto(), {
+          fieldType: FieldTypesEnum.CHECKBOX,
+          name: { is: 'Provider options' },
+          fieldSettings: {
+            subLabel: {
+              is: '[Configured details](https://example.is/details)',
+            },
+          },
+          values: [
+            {
+              json: { checkboxValue: true },
+              displayMetadata: { label: { is: 'Provider choice' } },
+            },
+          ],
+        }),
+      ]),
+    )
+
+    const captions = text.mock.calls.map(([value]) => String(value)).join('\n')
+    expect(captions).toContain('Provider choice')
+    expect(captions).not.toContain('Configured details')
+    expect(pdf.toString('latin1')).not.toContain('/Subtype /Link')
+  })
+
+  it('links the configured sublabel when populated checkbox metadata has no display text', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    const pdf = await buildApplicationPdf(
+      applicationWithFields([
+        Object.assign(new FieldDto(), {
+          fieldType: FieldTypesEnum.CHECKBOX,
+          name: { is: 'Configured choice' },
+          fieldSettings: {
+            subLabel: {
+              is: 'Read the [configured details](https://example.is/details)',
+            },
+          },
+          values: [
+            {
+              json: { checkboxValue: true },
+              displayMetadata: {
+                label: { is: ' ' },
+                subLabel: { is: ' ' },
+                isRequired: true,
+              },
+            },
+          ],
+        }),
+      ]),
+    )
+
+    expect(text.mock.calls.map(([value]) => value)).toEqual(
+      expect.arrayContaining(['Read the ', 'configured details']),
+    )
+    expect(pdf.toString('latin1')).toContain(
+      '/URI (https://example.is/details)',
     )
   })
 
