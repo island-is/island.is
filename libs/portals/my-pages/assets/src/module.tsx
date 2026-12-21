@@ -9,7 +9,6 @@ import { redirects } from './assetRedirects'
 import { isAllowedBulkMileageUploadLoader } from './loaders/isAllowedBulkMileageUploadloader'
 import { BulkMileageWrapper } from './wrappers/BulkMileageWrapper'
 
-const USER_SHIPS_FLAG = 'UserShips'
 const FARMERS_LANDS_FLAG = 'FarmersLands'
 
 const internalScopes = [ApiScope.internal, ApiScope.internalProcuring]
@@ -131,7 +130,6 @@ export const assetsModule: PortalModule = {
       {
         name: m.myShips,
         path: AssetsPaths.AssetsShips,
-        key: USER_SHIPS_FLAG,
         enabled: userInfo.scopes.includes(ApiScope.ships),
         requiredScopes: [ApiScope.ships],
         element: <ShipsOverview />,
@@ -139,7 +137,6 @@ export const assetsModule: PortalModule = {
       {
         name: m.myShips,
         path: AssetsPaths.AssetsShipDetail,
-        key: USER_SHIPS_FLAG,
         enabled: userInfo.scopes.includes(ApiScope.ships),
         requiredScopes: [ApiScope.ships],
         element: <ShipDetail />,
