@@ -57,7 +57,9 @@ support the same `[link text](https://example.is)` syntax as information text.
 Links open in a new tab without changing the checkbox selection.
 The summary, application PDF, and Zendesk ticket body also render these links.
 Provider-supplied checkbox labels and sublabels are displayed as plain text,
-not interpreted as HTML or link markup.
+not interpreted as HTML or link markup. If the provider supplies a checkbox label
+without a sublabel, the PDF and Zendesk ticket omit the configured sublabel
+beside that choice.
 PDF links use dark, underlined text without an icon.
 
 The editor uses a separate toggle for the checkbox sublabel, like the information

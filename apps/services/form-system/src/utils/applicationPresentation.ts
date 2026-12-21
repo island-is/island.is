@@ -361,11 +361,13 @@ export const fieldLabel = (
   const label = `${textFor(field.name, locale)}${field.isRequired ? ' *' : ''}`
   if (field.fieldType !== FieldTypesEnum.CHECKBOX) return label
 
-  const subLabel = !field.fieldSettings?.isCheckboxGroup
-    ? field.fieldSettings?.subLabel?.[locale]
-    : undefined
   const metadata = populatedCheckbox
     ? field.values?.[0]?.displayMetadata
+    : undefined
+  const subLabel = populatedCheckbox
+    ? metadata?.subLabel?.[locale]
+    : !field.fieldSettings?.isCheckboxGroup
+    ? field.fieldSettings?.subLabel?.[locale]
     : undefined
   const parts: {
     text: string
@@ -376,7 +378,7 @@ export const fieldLabel = (
   if (subLabel?.trim()) {
     parts.push(
       { text: '\n' },
-      ...(metadata?.subLabel
+      ...(populatedCheckbox
         ? [{ text: subLabel }]
         : parseInformationText(subLabel)),
     )

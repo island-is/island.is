@@ -976,6 +976,34 @@ describe('buildApplicationPdf layout', () => {
     )
   })
 
+  it('omits the configured sublabel when a populated checkbox has only a provider label', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    const pdf = await buildApplicationPdf(
+      applicationWithFields([
+        Object.assign(new FieldDto(), {
+          fieldType: FieldTypesEnum.CHECKBOX,
+          name: { is: 'Provider options' },
+          fieldSettings: {
+            subLabel: {
+              is: '[Configured details](https://example.is/details)',
+            },
+          },
+          values: [
+            {
+              json: { checkboxValue: true },
+              displayMetadata: { label: { is: 'Provider choice' } },
+            },
+          ],
+        }),
+      ]),
+    )
+
+    const captions = text.mock.calls.map(([value]) => String(value)).join('\n')
+    expect(captions).toContain('Provider choice')
+    expect(captions).not.toContain('Configured details')
+    expect(pdf.toString('latin1')).not.toContain('/Subtype /Link')
+  })
+
   it('prints vehicle registration, model and color in display order', async () => {
     const text = jest.spyOn(PDFDocument.prototype, 'text')
     const font = jest.spyOn(PDFDocument.prototype, 'font')
