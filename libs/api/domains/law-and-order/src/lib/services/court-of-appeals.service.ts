@@ -122,7 +122,7 @@ export class CourtOfAppealsService {
     locale: Locale,
   ): Verdict {
     return {
-      cacheId: `${caseId}-court-of-appeals-${locale}`,
+      id: `${caseId}-court-of-appeals-${locale}`,
       caseId,
       title,
       subtitle: subtitle ?? '',
@@ -150,7 +150,7 @@ export class CourtOfAppealsService {
     const choice = mapAppealSummonsCounselChoice(counselInfo?.defenderChoice)
 
     return {
-      cacheId: `${caseId}${locale}`,
+      id: `${caseId}${locale}`,
       caseId,
       role,
       hasBeenServed: data.hasBeenServed,

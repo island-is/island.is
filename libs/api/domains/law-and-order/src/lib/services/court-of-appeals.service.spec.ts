@@ -218,7 +218,7 @@ describe('CourtOfAppealsService', () => {
 
       expect(api.getAppealSummons).toHaveBeenCalledWith('case-1', user, 'is')
       expect(result).toEqual({
-        cacheId: 'case-1is',
+        id: 'case-1is',
         caseId: 'case-1',
         role: AppealSummonsRole.DEFENDANT,
         hasBeenServed: true,
@@ -377,7 +377,7 @@ describe('CourtOfAppealsService', () => {
 
       expect(api.getAppealVerdict).toHaveBeenCalledWith('case-1', user, 'is')
       expect(result).toEqual({
-        cacheId: 'case-1-court-of-appeals-is',
+        id: 'case-1-court-of-appeals-is',
         caseId: 'case-1',
         title: 'Dómur Landsréttar',
         subtitle: '',
@@ -451,7 +451,7 @@ describe('CourtOfAppealsService', () => {
         'en',
         UpdateVerdictAppealDecisionDtoVerdictAppealDecisionEnum.POSTPONE,
       )
-      expect(result?.cacheId).toBe('case-1-court-of-appeals-en')
+      expect(result?.id).toBe('case-1-court-of-appeals-en')
       expect(result?.appealDecision).toBe(AppealDecision.POSTPONE)
       expect(result?.canAppeal).toBe(true)
     })

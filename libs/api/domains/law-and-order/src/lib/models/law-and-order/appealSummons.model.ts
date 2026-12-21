@@ -22,7 +22,7 @@ registerEnumType(AppealSummonsRole, {
 @ObjectType('LawAndOrderAppealSummons')
 export class AppealSummons {
   @Field(() => ID)
-  cacheId!: string
+  id!: string
 
   @Field()
   caseId!: string

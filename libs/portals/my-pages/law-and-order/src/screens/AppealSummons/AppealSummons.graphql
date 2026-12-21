@@ -3,7 +3,7 @@ query GetAppealSummons(
   $locale: String!
 ) {
   lawAndOrderAppealSummons(input: $input, locale: $locale) {
-    cacheId
+    id
     caseId
     role
     hasBeenServed
@@ -43,7 +43,7 @@ mutation PostAppealSummonsChoice(
   $locale: String!
 ) {
   lawAndOrderAppealSummonsChoicePost(input: $input, locale: $locale) {
-    cacheId
+    id
     caseId
     hasChosen
     choice

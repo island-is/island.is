@@ -3,7 +3,7 @@ query GetCourtOfAppealsVerdict(
   $locale: String!
 ) {
   lawAndOrderCourtOfAppealsVerdict(input: $input, locale: $locale) {
-    cacheId
+    id
     caseId
     title
     subtitle
@@ -20,7 +20,7 @@ mutation SubmitCourtOfAppealsVerdictAppealDecision(
   $locale: String!
 ) {
   lawAndOrderCourtOfAppealsVerdictPost(input: $input, locale: $locale) {
-    cacheId
+    id
     caseId
     canAppeal
     appealDecision

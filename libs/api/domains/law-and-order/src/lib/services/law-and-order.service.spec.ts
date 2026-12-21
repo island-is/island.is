@@ -272,7 +272,7 @@ describe('LawAndOrderService', () => {
 
       expect(api.getVerdict).toHaveBeenCalledWith('case-1', user, 'is')
       expect(result).toEqual({
-        cacheId: 'case-1-is',
+        id: 'case-1-is',
         caseId: 'case-1',
         title: 'Dómur',
         subtitle: 'S-1/2026',
@@ -343,7 +343,7 @@ describe('LawAndOrderService', () => {
         UpdateVerdictAppealDecisionDtoVerdictAppealDecisionEnum.ACCEPT,
       )
       expect(result).toEqual({
-        cacheId: 'case-1-is',
+        id: 'case-1-is',
         caseId: 'case-1',
         title: 'Dómur',
         canAppeal: false,

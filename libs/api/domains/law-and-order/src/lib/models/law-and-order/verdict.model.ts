@@ -14,7 +14,7 @@ registerEnumType(AppealDecision, {
 @ObjectType('LawAndOrderVerdict')
 export class Verdict {
   @Field(() => ID)
-  cacheId!: string
+  id!: string
 
   @Field()
   caseId!: string
