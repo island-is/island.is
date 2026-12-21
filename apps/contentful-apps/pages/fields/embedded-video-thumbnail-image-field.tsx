@@ -5,7 +5,6 @@ import { CycleIcon } from '@contentful/f36-icons'
 import { SingleMediaEditor } from '@contentful/field-editor-reference'
 import { useCMA, useSDK } from '@contentful/react-apps-toolkit'
 
-import { CONTENTFUL_ENVIRONMENT, CONTENTFUL_SPACE } from '../../constants'
 import type { ResponseData } from '../api/get-embedded-video-thumbnail-url'
 
 const fetchVideoThumbnailUrl = async (videoUrl: string) => {
@@ -57,9 +56,10 @@ const EmbeddedVideoThumbnailImageField = () => {
 
     const locales = Object.keys(sdk.locales.names)
 
+    // Create the asset in the environment the entry is being edited in
     const config = {
-      environmentId: CONTENTFUL_ENVIRONMENT,
-      spaceId: CONTENTFUL_SPACE,
+      environmentId: sdk.ids.environment,
+      spaceId: sdk.ids.space,
     }
 
     const asset = await cma.asset.create(config, {
