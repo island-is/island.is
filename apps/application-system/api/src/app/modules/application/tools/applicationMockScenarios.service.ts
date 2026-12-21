@@ -17,16 +17,26 @@ import { isRunningOnEnvironment } from '@island.is/shared/utils'
  * - Both files are re-read when their mtime changes, so no restart is needed.
  */
 
+// Entries are strict so a typo such as "respons" is reported when the file is
+// read instead of silently returning `response: undefined`.
 const ActionMockSchema = z.union([
-  z.object({ success: z.literal(true), response: z.unknown() }),
-  z.object({
-    success: z.literal(false),
-    error: z.object({
-      title: z.string(),
-      summary: z.string(),
-      statusCode: z.number().int().default(500),
+  z
+    .object({ success: z.literal(true), response: z.unknown() })
+    .strict()
+    .refine((v) => 'response' in v, {
+      message: '"response" is required (use null for an empty response)',
+      path: ['response'],
     }),
-  }),
+  z
+    .object({
+      success: z.literal(false),
+      error: z.object({
+        title: z.string(),
+        summary: z.string(),
+        statusCode: z.number().int().default(500),
+      }),
+    })
+    .strict(),
 ])
 
 export const ScenarioSchema = z.object({
@@ -220,6 +230,7 @@ export class ApplicationMockScenariosService {
     if (signature === this.scenariosSignature) return
     this.scenariosSignature = signature
     this.scenarios.clear()
+    const sources = new Map<string, string>()
 
     for (const file of files) {
       try {
@@ -227,7 +238,15 @@ export class ApplicationMockScenariosService {
           JSON.parse(fs.readFileSync(file, 'utf8')),
         )
         const id = parsed.id ?? path.basename(file, SCENARIO_SUFFIX)
-        this.scenarios.set(`${parsed.applicationType}:${id}`, { ...parsed, id })
+        const key = `${parsed.applicationType}:${id}`
+        const earlier = sources.get(key)
+        if (earlier) {
+          console.warn(
+            `[application-mocks] Duplicate scenario ${key}: ${file} replaces ${earlier}. Give one of them a different id.`,
+          )
+        }
+        sources.set(key, file)
+        this.scenarios.set(key, { ...parsed, id })
       } catch (e) {
         console.warn(`[application-mocks] Invalid scenario ${file}:`, e)
       }

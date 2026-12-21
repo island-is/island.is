@@ -33,14 +33,30 @@ const selectionFile =
   process.env.APPLICATION_MOCKS_FILE ??
   path.resolve(import.meta.dirname, '..', 'tmp', 'application-mocks.json')
 
+// Same rule as the API (record of string -> string). Anything else is reported
+// instead of being used or silently overwritten by a later `mock set`.
+const isSelection = (value) =>
+  value !== null &&
+  typeof value === 'object' &&
+  !Array.isArray(value) &&
+  Object.values(value).every((v) => typeof v === 'string')
+
 const readSelection = () => {
+  let parsed
   try {
-    return JSON.parse(fs.readFileSync(selectionFile, 'utf8'))
+    parsed = JSON.parse(fs.readFileSync(selectionFile, 'utf8'))
   } catch (e) {
     if (e.code === 'ENOENT') return {}
     console.error(`Could not read ${selectionFile}: ${e.message}`)
     process.exit(1)
   }
+  if (!isSelection(parsed)) {
+    console.error(
+      `Could not use ${selectionFile}: expected an object mapping application type to scenario id, e.g. { "ExampleCommonActions": "reference-data" }. Fix or delete the file.`,
+    )
+    process.exit(1)
+  }
+  return parsed
 }
 
 // Write the complete file next to the target and rename it over the target, so
@@ -164,13 +180,17 @@ const call = async (path, init) => {
     body = text
   }
   if (!res.ok) {
-    if (
+    // Nest answers "Cannot GET/POST <path>" when the controller is not
+    // registered and a bare "Not Found" when it is registered but disabled.
+    // A real missing application says "No application with id ...".
+    const message = typeof body === 'object' ? body?.message : undefined
+    const devToolsOff =
       res.status === 404 &&
-      typeof body === 'object' &&
-      !body?.message?.includes('application')
-    ) {
+      typeof message === 'string' &&
+      /^(Cannot (GET|POST) |Not Found$)/.test(message)
+    if (devToolsOff) {
       console.error(
-        '404: dev tools not enabled (start the API with APPLICATION_DEV_TOOLS=true) or wrong URL.',
+        '404: dev tools are not enabled (start the API with APPLICATION_DEV_TOOLS=true), or the URL is wrong (check APPLICATION_API_URL).',
       )
     } else {
       console.error(`${res.status}:`, JSON.stringify(body, null, 2))

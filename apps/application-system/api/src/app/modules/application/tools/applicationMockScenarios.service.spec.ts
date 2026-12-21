@@ -92,6 +92,81 @@ describe('ApplicationMockScenariosService', () => {
     expect(service.getOverride('T', 'A.a')).toBeDefined()
   })
 
+  describe('scenario entry validation', () => {
+    let warn: jest.SpyInstance
+    beforeEach(() => {
+      warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    })
+    afterEach(() => warn.mockRestore())
+
+    const writeScenario = (id: string, actions: unknown) =>
+      fs.writeFileSync(
+        path.join(
+          root,
+          `libs/application/templates/x/mocks/${id}.scenario.json`,
+        ),
+        JSON.stringify({ applicationType: 'T', name: id, actions }),
+      )
+
+    it('ignores a scenario with a typo in "response"', () => {
+      writeScenario('typo', { 'A.a': { success: true, respons: { x: 1 } } })
+      select({ T: 'typo' })
+      expect(service.getOverride('T', 'A.a')).toBeUndefined()
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('Invalid scenario'),
+        expect.anything(),
+      )
+    })
+
+    it('ignores a scenario where "response" is missing', () => {
+      writeScenario('missing', { 'A.a': { success: true } })
+      select({ T: 'missing' })
+      expect(service.getOverride('T', 'A.a')).toBeUndefined()
+      expect(warn).toHaveBeenCalled()
+    })
+
+    it('ignores a failure entry with an unknown key', () => {
+      writeScenario('bad-error', {
+        'A.a': { success: false, eror: { title: 't', summary: 's' } },
+      })
+      select({ T: 'bad-error' })
+      expect(service.getOverride('T', 'A.a')).toBeUndefined()
+      expect(warn).toHaveBeenCalled()
+    })
+
+    it('accepts "response": null as an intentionally empty response', () => {
+      writeScenario('empty', { 'A.a': { success: true, response: null } })
+      select({ T: 'empty' })
+      expect(service.getOverride('T', 'A.a')).toEqual({
+        success: true,
+        response: null,
+      })
+      expect(warn).not.toHaveBeenCalled()
+    })
+  })
+
+  it('warns when two scenario files have the same type and id', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const otherDir = path.join(root, 'libs/application/templates/y/mocks')
+    fs.mkdirSync(otherDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(otherDir, 'under-18.scenario.json'),
+      JSON.stringify({
+        applicationType: 'T',
+        name: 'Copy',
+        actions: { 'A.a': { success: true, response: { age: 99 } } },
+      }),
+    )
+    select({ T: 'under-18' })
+    expect(service.getOverride('T', 'A.a')).toBeDefined()
+    expect(warn).toHaveBeenCalledTimes(1)
+    const message = String(warn.mock.calls[0][0])
+    expect(message).toContain('Duplicate scenario T:under-18')
+    expect(message).toContain('templates/x/mocks/under-18.scenario.json')
+    expect(message).toContain('templates/y/mocks/under-18.scenario.json')
+    warn.mockRestore()
+  })
+
   describe('selection file problems', () => {
     let error: jest.SpyInstance
     beforeEach(() => {
