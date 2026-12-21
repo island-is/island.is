@@ -38,16 +38,16 @@ export class StraetoConsentResolver {
     return this.service.getStraetoConsent(user)
   }
 
-  @Mutation(() => StraetoConsent, {
+  @Mutation(() => Boolean, {
     name: 'updateSocialInsuranceStraetoConsent',
   })
-  @Audit<StraetoConsent>({
-    meta: (consent) => ({ isSharing: consent.isSharing }),
+  @Audit<boolean>({
+    meta: (isSharing) => ({ isSharing }),
   })
   updateStraetoConsent(
     @Args('input') input: StraetoConsentInput,
     @CurrentUser() user: User,
-  ): Promise<StraetoConsent> {
+  ): Promise<boolean> {
     return this.service.setStraetoConsent(user, input.isSharing)
   }
 }

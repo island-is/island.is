@@ -425,24 +425,12 @@ export class SocialInsuranceService {
     return { canShare, isSharing }
   }
 
-  async setStraetoConsent(
-    user: User,
-    isSharing: boolean,
-  ): Promise<StraetoConsent> {
+  async setStraetoConsent(user: User, isSharing: boolean): Promise<boolean> {
     this.refuseStraetoConsentForActor(user)
 
-    const [canShare, current] = await Promise.all([
-      this.straetoConsentClient.canShareInformation(user),
-      this.straetoConsentClient.isSharingInformation(user),
-    ])
-    if (!canShare) {
-      this.logger.warn('Straeto consent update refused, user not eligible', {
-        category: LOG_CATEGORY,
-      })
-      throw new ForbiddenException('Not eligible to share with Straeto')
-    }
+    const current = await this.straetoConsentClient.isSharingInformation(user)
     if (current === isSharing) {
-      return { canShare, isSharing: current }
+      return current
     }
 
     await this.straetoConsentClient.toggleSharingInformation(user)
@@ -452,6 +440,6 @@ export class SocialInsuranceService {
         category: LOG_CATEGORY,
       })
     }
-    return { canShare, isSharing: confirmed }
+    return confirmed
   }
 }

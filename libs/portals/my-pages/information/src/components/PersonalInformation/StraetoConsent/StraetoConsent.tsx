@@ -23,8 +23,10 @@ export const StraetoConsent = () => {
         if (!result) return
         cache.modify({
           fields: {
-            socialInsuranceStraetoConsent: () =>
-              result.updateSocialInsuranceStraetoConsent,
+            socialInsuranceStraetoConsent: (existing) => ({
+              ...existing,
+              isSharing: result.updateSocialInsuranceStraetoConsent,
+            }),
           },
         })
       },
@@ -43,7 +45,7 @@ export const StraetoConsent = () => {
       updateConsent({
         variables: { input: { isSharing } },
         optimisticResponse: {
-          updateSocialInsuranceStraetoConsent: { ...consent, isSharing },
+          updateSocialInsuranceStraetoConsent: isSharing,
         },
       }),
     )

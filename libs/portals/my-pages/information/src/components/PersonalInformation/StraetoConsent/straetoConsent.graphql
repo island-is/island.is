@@ -8,8 +8,5 @@ query SocialInsuranceStraetoConsent {
 mutation UpdateSocialInsuranceStraetoConsent(
   $input: SocialInsuranceStraetoConsentInput!
 ) {
-  updateSocialInsuranceStraetoConsent(input: $input) {
-    canShare
-    isSharing
-  }
+  updateSocialInsuranceStraetoConsent(input: $input)
 }
