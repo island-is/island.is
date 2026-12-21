@@ -63,6 +63,6 @@ const toSemVer = (version: string): string | undefined => {
   }
   return version
     .split('.')
-    .map((part) => String(Number(part)))
+    .map((part) => part.replace(/^0+(?=\d)/, ''))
     .join('.')
 }

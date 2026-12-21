@@ -23,6 +23,13 @@ describe('FeatureFlagsService', () => {
     expect(attributes.appSemVer).toBe('26.12.4')
   })
 
+  it('keeps a zero part and the digits of a long number', async () => {
+    expect((await sentAttributes('1.00.0')).appSemVer).toBe('1.0.0')
+    expect((await sentAttributes('1.0.1000000000000000000000')).appSemVer).toBe(
+      '1.0.1000000000000000000000',
+    )
+  })
+
   it('leaves out the SemVer for a version that is not three numbers', async () => {
     expect((await sentAttributes('26.12.04.1')).appSemVer).toBeUndefined()
     expect((await sentAttributes('1.0.0-beta')).appSemVer).toBeUndefined()
