@@ -91,9 +91,8 @@ jest.mock('@island.is/form-system/ui', () => ({
   ).FieldInformation,
 }))
 jest.mock('@island.is/island-ui/core', () => {
-  const { Children, isValidElement } = jest.requireActual<
-    typeof import('react')
-  >('react')
+  const { Children, isValidElement } =
+    jest.requireActual<typeof import('react')>('react')
   const Container = ({ children }: { children: ReactNode }) => (
     <div>
       {Children.map(children, (child) =>
