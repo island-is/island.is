@@ -348,21 +348,10 @@ export class PaymentService {
     payerNationalId?: string,
   ): Promise<CreateChargeResult> {
     // Retrieve charge items from FJS
-    const { performingOrganizationID: organisationId, items } =
-      await this.findInCatalogs(
-        performingOrganizationID,
-        (performingOrgID) =>
-          this.findCatalogChargeItems(performingOrgID, chargeItems),
-        chargeItems.length,
-      )
-    const catalogChargeItems = items.map((catalogChargeItem, i) => {
-      // If the price is dynamic, we need to update the price of the
-      // catalogChargeItems with the price from the chargeItems
-      return {
-        ...catalogChargeItem,
-        priceAmount: chargeItems[i].amount ?? catalogChargeItem.priceAmount,
-      }
-    })
+    const {
+      performingOrganizationID: organisationId,
+      items: catalogChargeItems,
+    } = await this.findChargeItems(performingOrganizationID, chargeItems)
 
     //2. Fetch existing payment if any
     let paymentModel = await this.findPaymentByApplicationId(applicationId)
@@ -689,57 +678,145 @@ export class PaymentService {
 
   /**
    * Fetches the FJS catalog of an institution. If the institution has moved to
-   * a new national id, that catalog is preferred over the old one.
+   * a new national id, the catalogs are merged so that every charge item has a
+   * price, even if FJS has only moved some of them. The new price wins where
+   * both catalogs have the item.
    */
   async getCatalog(performingOrganizationID: string): Promise<CatalogItem[]> {
-    const { items } = await this.findInCatalogs(
+    const candidates = getPerformingOrganizationCandidates(
       performingOrganizationID,
-      async (performingOrgID) => {
-        const { item } =
-          await this.chargeFjsV2ClientService.getCatalogByPerformingOrg({
-            performingOrgID,
-          })
-        return item
-      },
-      1,
     )
-    return items
+    const fetchCatalog = async (performingOrgID: string) => {
+      const { item } =
+        await this.chargeFjsV2ClientService.getCatalogByPerformingOrg({
+          performingOrgID,
+        })
+      return item
+    }
+
+    if (candidates.length === 1) {
+      return fetchCatalog(candidates[0])
+    }
+
+    const lastCandidate = candidates[candidates.length - 1]
+    const results = await Promise.allSettled(candidates.map(fetchCatalog))
+    const catalog: CatalogItem[] = []
+
+    results.forEach((result, i) => {
+      const items = result.status === 'fulfilled' ? result.value : []
+      if (items.length === 0 && candidates[i] !== lastCandidate) {
+        this.logger.warn(
+          `Could not use the FJS catalog of ${candidates[i]}, falling back to ${lastCandidate}`,
+          {
+            reason:
+              result.status === 'rejected'
+                ? result.reason?.message
+                : 'catalog is empty',
+          },
+        )
+      }
+      for (const item of items) {
+        if (!catalog.some((c) => c.chargeItemCode === item.chargeItemCode)) {
+          catalog.push(item)
+        }
+      }
+    })
+
+    const lastResult = results[results.length - 1]
+    if (catalog.length === 0 && lastResult.status === 'rejected') {
+      throw lastResult.reason
+    }
+
+    return catalog
   }
 
   /**
-   * Tries each national id of an institution in order of preference, and
-   * returns the items along with the national id they are registered on in FJS.
-   * All but the last one are skipped if they fail or return too few items.
+   * Finds the charge items in FJS, along with the national id they are
+   * registered on. If the institution has moved to a new national id, that is
+   * preferred, but only if it has all the charge items and the payments service
+   * will accept them. Otherwise the old national id is used.
    */
-  private async findInCatalogs(
+  private async findChargeItems(
     performingOrganizationID: string,
-    findItems: (performingOrgID: string) => Promise<CatalogItem[]>,
-    minItems: number,
+    chargeItems: BasicChargeItem[],
   ): Promise<{ performingOrganizationID: string; items: CatalogItem[] }> {
     const candidates = getPerformingOrganizationCandidates(
       performingOrganizationID,
     )
     const lastCandidate = candidates[candidates.length - 1]
 
+    const findItems = async (performingOrgID: string) => {
+      const items = await this.findCatalogChargeItems(
+        performingOrgID,
+        chargeItems,
+      )
+      return items.map((catalogChargeItem, i) => ({
+        // If the price is dynamic, we need to update the price of the
+        // catalogChargeItems with the price from the chargeItems
+        ...catalogChargeItem,
+        priceAmount: chargeItems[i].amount ?? catalogChargeItem.priceAmount,
+      }))
+    }
+
     for (const candidate of candidates.slice(0, -1)) {
-      let reason = 'charge items are missing'
       try {
         const items = await findItems(candidate)
-        if (items.length >= minItems) {
-          return { performingOrganizationID: candidate, items }
+        if (items.length < chargeItems.length) {
+          throw new Error('charge items are missing')
         }
+        await this.assertPaymentsServiceFindsItems(candidate, items)
+        return { performingOrganizationID: candidate, items }
       } catch (error) {
-        reason = error.message
+        this.logger.warn(
+          `Could not use the FJS catalog of ${candidate}, falling back to ${lastCandidate}`,
+          { reason: error.message },
+        )
       }
-      this.logger.warn(
-        `Could not use the FJS catalog of ${candidate}, falling back to ${lastCandidate}`,
-        { reason },
+    }
+
+    const items = await findItems(lastCandidate)
+    // When falling back, a half-moved catalog must not lead to a partial charge
+    if (candidates.length > 1 && items.length < chargeItems.length) {
+      throw new Error(
+        `Charge items are missing from the FJS catalog of ${lastCandidate}`,
       )
     }
 
-    return {
-      performingOrganizationID: lastCandidate,
-      items: await findItems(lastCandidate),
+    return { performingOrganizationID: lastCandidate, items }
+  }
+
+  /**
+   * Asks FJS the same question as the payments service does when it creates
+   * the payment flow (getPaymentFlowChargeDetails in apps/services/payments),
+   * so a catalog isn't chosen here only to be rejected there.
+   */
+  private async assertPaymentsServiceFindsItems(
+    performingOrgID: string,
+    items: CatalogItem[],
+  ): Promise<void> {
+    // Same grouping as processCharges in apps/services/payments
+    const codes = [
+      ...new Map(
+        items.map((item) => [
+          `${item.chargeItemCode}-${item.priceAmount}`,
+          item.chargeItemCode,
+        ]),
+      ).values(),
+    ]
+    const { item: found } =
+      await this.chargeFjsV2ClientService.getCatalogByPerformingOrg({
+        performingOrgID,
+        chargeType: items[0].chargeType,
+        chargeItemCode: codes,
+        paymentOptions: true,
+      })
+    const missing = codes.filter(
+      (code) => !found.some((item) => item.chargeItemCode === code),
+    )
+    if (missing.length > 0) {
+      throw new Error(
+        `the payments service would not find ${missing.join(', ')}`,
+      )
     }
   }
 
