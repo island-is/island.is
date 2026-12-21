@@ -20,6 +20,7 @@ import {
   Pagination,
   SortingState,
 } from '@island.is/island-ui/core'
+import { helperStyles } from '@island.is/island-ui/theme'
 import { CustomPageUniqueIdentifier, Locale } from '@island.is/shared/types'
 import {
   formatCurrency,
@@ -294,15 +295,38 @@ const OpenInvoicesOverviewPage: CustomScreen<OpenInvoicesOverviewProps> = ({
     [sortBy, sortDirection],
   )
 
+  const [settled, setSettled] = useState<{ id: number; page?: number }>({
+    id: 0,
+  })
+
+  const latestRequest = useRef(0)
+
+  const fetchInvoiceGroups = useCallback(
+    (filters: AppliedFilters, page: number, announcePage = false) => {
+      const request = ++latestRequest.current
+      const settle = () => {
+        if (request !== latestRequest.current) {
+          return
+        }
+        setSettled(({ id }) => ({
+          id: id + 1,
+          page: announcePage ? page : undefined,
+        }))
+      }
+      getInvoiceGroups({
+        variables: { input: buildInput(filters, page) },
+      }).then(settle, settle)
+    },
+    [buildInput, getInvoiceGroups],
+  )
+
   const runInvoiceGroupsQuery = useCallback(
-    (page: number) => {
+    (page: number, announcePage?: boolean) => {
       setDraftFilters(appliedFilters)
       setCurrentPage(page)
-      getInvoiceGroups({
-        variables: { input: buildInput(appliedFilters, page) },
-      })
+      fetchInvoiceGroups(appliedFilters, page, announcePage)
     },
-    [appliedFilters, buildInput, getInvoiceGroups, setCurrentPage],
+    [appliedFilters, fetchInvoiceGroups, setCurrentPage],
   )
 
   const applyFilters = useCallback(
@@ -325,9 +349,9 @@ const OpenInvoicesOverviewPage: CustomScreen<OpenInvoicesOverviewProps> = ({
           : null,
       })
       setCurrentPage(1)
-      getInvoiceGroups({ variables: { input: buildInput(nextFilters, 1) } })
+      fetchInvoiceGroups(nextFilters, 1)
     },
-    [buildInput, getInvoiceGroups, initialDates, setCurrentPage, setUrlFilters],
+    [fetchInvoiceGroups, initialDates, setCurrentPage, setUrlFilters],
   )
 
   const isInitialMount = useRef(true)
@@ -340,8 +364,16 @@ const OpenInvoicesOverviewPage: CustomScreen<OpenInvoicesOverviewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locale, sortBy, sortDirection])
 
+  const currentPageRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (settled.page && document.activeElement === document.body) {
+      currentPageRef.current?.focus()
+    }
+  }, [settled])
+
   const handlePageChange = (page: number) => {
-    runInvoiceGroupsQuery(page)
+    runInvoiceGroupsQuery(page, true)
   }
 
   const onResetFilter = () => {
@@ -514,20 +546,39 @@ const OpenInvoicesOverviewPage: CustomScreen<OpenInvoicesOverviewProps> = ({
       </Box>
 
       {totalHits > PAGE_SIZE && (
-        <Box marginTop={2}>
+        <Box
+          component="nav"
+          aria-label={formatMessage(m.search.pagination)}
+          marginTop={2}
+        >
           <Pagination
             variant="blue"
             page={currentPage}
             totalItems={totalHits}
             itemsPerPage={PAGE_SIZE}
-            renderLink={(page, className, children) => (
-              <button
-                onClick={() => handlePageChange(page)}
-                disabled={invoiceGroupsLoading}
-              >
-                <span className={className}>{children}</span>
-              </button>
-            )}
+            renderLink={(page, className, children) => {
+              const isPageNumber = typeof children === 'number'
+              const isCurrentPage = isPageNumber && page === currentPage
+              return (
+                <button
+                  ref={isCurrentPage ? currentPageRef : undefined}
+                  type="button"
+                  aria-label={
+                    isPageNumber
+                      ? formatMessage(m.search.goToPage, { page })
+                      : formatMessage(
+                          page < currentPage
+                            ? m.search.previousPage
+                            : m.search.nextPage,
+                        )
+                  }
+                  aria-current={isCurrentPage ? 'page' : undefined}
+                  onClick={() => handlePageChange(page)}
+                >
+                  <span className={className}>{children}</span>
+                </button>
+              )
+            }}
           />
         </Box>
       )}
@@ -569,7 +620,6 @@ const OpenInvoicesOverviewPage: CustomScreen<OpenInvoicesOverviewProps> = ({
               onSearchUpdate={onSearchFilterUpdate}
               onReset={onResetFilter}
               onApply={() => applyFilters(draftFilters)}
-              applyDisabled={invoiceGroupsLoading}
               url={baseUrl}
               hits={totalPayments}
               locale={locale}
@@ -579,6 +629,24 @@ const OpenInvoicesOverviewPage: CustomScreen<OpenInvoicesOverviewProps> = ({
           }
         >
           <Box marginLeft={[0, 0, 0, 2]}>
+            <Box role="status" className={helperStyles.srOnly}>
+              {settled.id > 0 && !invoiceGroupsLoading && (
+                <span key={settled.id}>
+                  {settled.page && (
+                    <span>
+                      {formatMessage(m.search.goToPage, {
+                        page: settled.page,
+                      })}
+                    </span>
+                  )}
+                  <MarkdownText>
+                    {hasInvoiceGroupsError
+                      ? formatMessage(m.overview.errorLoading)
+                      : hitsMessage}
+                  </MarkdownText>
+                </span>
+              )}
+            </Box>
             <Box
               display="flex"
               justifyContent="spaceBetween"
@@ -627,7 +695,6 @@ const OpenInvoicesOverviewPage: CustomScreen<OpenInvoicesOverviewProps> = ({
                   onSearchUpdate={onSearchFilterUpdate}
                   onReset={onResetFilter}
                   onApply={() => applyFilters(draftFilters)}
-                  applyDisabled={invoiceGroupsLoading}
                   url={baseUrl}
                   hits={totalPayments}
                   locale={locale}

@@ -43,7 +43,7 @@ import {
 import { ActorProfile } from './models/actor-profile.model'
 import { Emails } from './models/emails.model'
 import kennitala from 'kennitala'
-
+// TODO: Remove this - this is a hack to get the feature deployment to deploy user-profile service
 export const NUDGE_INTERVAL = 6
 export const SKIP_INTERVAL = 1
 
@@ -1439,6 +1439,23 @@ export class UserProfileService {
 
     // Return the updated actor profile details
     return this.getSingleActorProfile({ toNationalId, fromNationalId })
+  }
+
+  /**
+   * Throws BadRequestException unless the user has an incoming delegation
+   * from fromNationalId.
+   */
+  async verifyIncomingDelegation(
+    toNationalId: string,
+    fromNationalId: string,
+  ): Promise<void> {
+    const incomingDelegations = await this.getIncomingDelegations(toNationalId)
+
+    if (
+      !incomingDelegations.data.some((d) => d.fromNationalId === fromNationalId)
+    ) {
+      throw new BadRequestException('Delegation does not exist')
+    }
   }
 
   /* Private methods */

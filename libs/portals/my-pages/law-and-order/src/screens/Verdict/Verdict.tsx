@@ -1,8 +1,11 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useParams } from 'react-router-dom'
+
 import {
   LawAndOrderAppealDecision,
   LawAndOrderItemType,
 } from '@island.is/api/schema'
-import { Divider, toast } from '@island.is/island-ui/core'
+import { Box, Divider, toast } from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   DOMSMALARADUNEYTID_SLUG,
@@ -12,8 +15,7 @@ import {
   Modal,
 } from '@island.is/portals/my-pages/core'
 import { Problem } from '@island.is/react-spa/shared'
-import { useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+
 import { AppealForm } from '../../components/VerdictInfoLines/AppealForm'
 import VerdictInfoLines from '../../components/VerdictInfoLines/VerdictInfoLines'
 import { messages } from '../../lib/messages'
@@ -31,6 +33,7 @@ const CourtCaseDetail = () => {
   const { formatMessage, lang } = useLocale()
   const { id } = useParams() as UseParams
   const [verdictPopUp, setVerdictPopUp] = useState(false)
+  const changeButtonRef = useRef<HTMLButtonElement>(null)
 
   const { data, loading, error } = useGetCourtCaseVerdictQuery({
     variables: {
@@ -64,6 +67,15 @@ const CourtCaseDetail = () => {
   const currentCanAppeal = useMemo(() => {
     return postData?.lawAndOrderVerdictPost?.canAppeal ?? verdict?.canAppeal
   }, [postData?.lawAndOrderVerdictPost?.canAppeal, verdict?.canAppeal])
+
+  const submittedDecision = postData?.lawAndOrderVerdictPost?.appealDecision
+
+  useEffect(() => {
+    if (!submittedDecision) return
+    // The text Button is a span that only gets its tabindex in a second render
+    const timeout = setTimeout(() => changeButtonRef.current?.focus(), 0)
+    return () => clearTimeout(timeout)
+  }, [submittedDecision])
 
   const handleSubmit = async (
     data: Record<string, unknown>,
@@ -122,7 +134,7 @@ const CourtCaseDetail = () => {
           extraInfoLine={
             currentCanAppeal &&
             currentAppealDecision !== LawAndOrderAppealDecision.NO_ANSWER ? (
-              <>
+              <Box>
                 <InfoLine
                   loading={loading}
                   label={messages.verdictAppealDecision}
@@ -131,8 +143,12 @@ const CourtCaseDetail = () => {
                       ? formatMessage(messages.postpone)
                       : formatMessage(messages.appeal)
                   }
+                  labelColumnSpan={['1/1', '5/12']}
+                  valueColumnSpan={['1/1', '4/12']}
+                  buttonColumnSpan={['1/1', '3/12']}
                   button={{
                     type: 'action',
+                    ref: changeButtonRef,
                     variant: 'text',
                     label: messages.change,
                     icon: 'pencil',
@@ -144,21 +160,32 @@ const CourtCaseDetail = () => {
                   }}
                 />
                 <Divider />
-              </>
+              </Box>
             ) : null
           }
         />
       )}
 
-      {verdictPopUp && radioButtonGroup && (
-        <Modal id="verdict-pop-up" onCloseModal={() => setVerdictPopUp(false)}>
-          <AppealForm
-            popUp
-            group={radioButtonGroup}
-            appealDecision={currentAppealDecision}
-            loading={postLoading}
-            onFormSubmit={handleSubmit}
-          />
+      {radioButtonGroup && (
+        <Modal
+          id="verdict-pop-up"
+          label={
+            radioButtonGroup.label ??
+            formatMessage(messages.verdictAppealDecision)
+          }
+          initialVisibility={false}
+          isVisible={verdictPopUp}
+          onCloseModal={() => setVerdictPopUp(false)}
+        >
+          {verdictPopUp && (
+            <AppealForm
+              popUp
+              group={radioButtonGroup}
+              appealDecision={currentAppealDecision}
+              loading={postLoading}
+              onFormSubmit={handleSubmit}
+            />
+          )}
         </Modal>
       )}
       {!loading && !error && verdict && verdict?.groups?.length === 0 && (

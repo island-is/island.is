@@ -45,10 +45,14 @@ it('accepts new field content and rejects removed legacy GraphQL fields', async 
             field: {
               informationText: { is: "Information" }
               tooltip: { en: "Help" }
-              fieldSettings: { subLabel: { is: "Label" } }
+              fieldSettings: { subLabel: { is: "Label" }, isReadonly: true }
             }
-            update: { informationText: { en: "Information" }, tooltip: { is: "Help" } }
-            settings: { subLabel: { en: "Label" } }
+            update: {
+              informationText: { en: "Information" }
+              tooltip: { is: "Help" }
+              fieldSettings: { isReadonly: false }
+            }
+            settings: { subLabel: { en: "Label" }, isReadonly: true }
           )
         }`),
       ),
@@ -60,7 +64,7 @@ it('accepts new field content and rejects removed legacy GraphQL fields', async 
           field {
             informationText { is en }
             tooltip { is en }
-            fieldSettings { subLabel { is en } }
+            fieldSettings { subLabel { is en } isReadonly }
           }
         }`),
       ),

@@ -129,6 +129,7 @@ const template: ApplicationTemplate<
       { key: 'buyer.approved', isListed: false },
       { key: 'buyerCoOwnerAndOperator.$.nationalId', isListed: false },
       { key: 'buyerCoOwnerAndOperator.$.approved', isListed: false },
+      { key: 'buyerCoOwnerAndOperator.$.wasRemoved', isListed: false },
       { key: 'sellerCoOwner.$.nationalId', isListed: false },
       { key: 'sellerCoOwner.$.approved', isListed: false },
     ],

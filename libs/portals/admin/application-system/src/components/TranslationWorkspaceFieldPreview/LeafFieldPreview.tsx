@@ -37,10 +37,13 @@ import { FileUploadFieldPreview } from './FileUploadFieldPreview'
 import { ImageFieldPreview } from './ImageFieldPreview'
 import { InputFieldPreview } from './InputFieldPreview'
 import { NationalIdWithNameFieldPreview } from './NationalIdWithNameFieldPreview'
+import { InteractiveTableFieldPreview } from './InteractiveTableFieldPreview'
+import { PaymentChargeOverviewFieldPreview } from './PaymentChargeOverviewFieldPreview'
 import { PlaceholderFieldPreview } from './PlaceholderFieldPreview'
 import { RadioFieldLeafPreview } from './RadioFieldLeafPreview'
 import { SelectFieldPreview } from './SelectFieldPreview'
 import { StaticTableFieldPreview } from './StaticTableFieldPreview'
+import { StickyFooterFieldPreview } from './StickyFooterFieldPreview'
 import { TableRepeaterFieldPreview } from './TableRepeaterFieldPreview'
 import { TextDisplayFieldPreview } from './TextDisplayFieldPreview'
 
@@ -105,6 +108,7 @@ export const LeafFieldPreview = ({
         previewFields={previewFields}
         errorMessage={fieldErrorMessage}
         isMultiFieldChild={isMultiFieldChild}
+        formatMessage={formatMessage}
       />
     )
   }
@@ -133,6 +137,33 @@ export const LeafFieldPreview = ({
   if (screen.type === 'STATIC_TABLE') {
     return (
       <StaticTableFieldPreview
+        screen={screen}
+        resolvePreviewString={resolvePreviewString}
+      />
+    )
+  }
+
+  if (screen.type === FieldTypes.INTERACTIVE_TABLE) {
+    return (
+      <InteractiveTableFieldPreview
+        screen={screen}
+        resolvePreviewString={resolvePreviewString}
+      />
+    )
+  }
+
+  if (screen.type === FieldTypes.PAYMENT_CHARGE_OVERVIEW) {
+    return (
+      <PaymentChargeOverviewFieldPreview
+        screen={screen}
+        resolvePreviewString={resolvePreviewString}
+      />
+    )
+  }
+
+  if (screen.type === FieldTypes.STICKY_FOOTER) {
+    return (
+      <StickyFooterFieldPreview
         screen={screen}
         resolvePreviewString={resolvePreviewString}
       />

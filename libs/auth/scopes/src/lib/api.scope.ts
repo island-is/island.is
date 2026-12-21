@@ -48,4 +48,6 @@ export enum ApiScope {
   directorateOfEqualitySalary = '@island.is/applications/directorate-of-equality-salary',
   directorateOfEqualityCompany = '@island.is/directorate-of-equality',
   fjsDebts = '@island.is/applications/fjs:debts',
+  fjarskiptastofaSelfAssessment = '@island.is/applications/fjarskiptastofa-self-assessment',
+  uosLicenses = '@island.is/uos-licenses',
 }

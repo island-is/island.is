@@ -32,6 +32,8 @@ export const mapPrescriptionRenewalBlockedReason = (
     case PrescriptionRenewalBlockedReason.DRUG_NOT_ON_MED_CARD:
     case PrescriptionRenewalBlockedReason.NO_MED_CARD:
       return PrescribedItemRenewalBlockedReasonEnum.NoMedCard
+    case PrescriptionRenewalBlockedReason.NO_HEALTH_CLINIC:
+      return PrescribedItemRenewalBlockedReasonEnum.NoHealthClinic
     case PrescriptionRenewalBlockedReason.MORE_RECENT_PRESCRIPTION_EXISTS:
       return PrescribedItemRenewalBlockedReasonEnum.MoreRecentPrescriptionExists
     case PrescriptionRenewalBlockedReason.NO_RENEWAL_TARGETS:
@@ -42,6 +44,21 @@ export const mapPrescriptionRenewalBlockedReason = (
       return PrescribedItemRenewalBlockedReasonEnum.RecipientExcludesAtc
     default:
       return PrescribedItemRenewalBlockedReasonEnum.Unknown
+  }
+}
+
+export const mapRenewalRecipientBlockedReason = (
+  reason: string | null | undefined,
+): PrescribedItemRenewalBlockedReasonEnum | null => {
+  switch (reason) {
+    case PrescriptionRenewalBlockedReason.NO_HEALTH_CLINIC:
+      return PrescribedItemRenewalBlockedReasonEnum.NoHealthClinic
+    case PrescriptionRenewalBlockedReason.RECIPIENT_EXCLUDES_ATC:
+      return PrescribedItemRenewalBlockedReasonEnum.RecipientExcludesAtc
+    case PrescriptionRenewalBlockedReason.NO_RENEWAL_TARGETS:
+      return PrescribedItemRenewalBlockedReasonEnum.NoRenewalTargets
+    default:
+      return null
   }
 }
 

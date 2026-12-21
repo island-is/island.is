@@ -2,9 +2,9 @@ import { Module } from '@nestjs/common'
 
 import { AuthModule } from '@island.is/auth-nest-tools'
 import {
-  DistrictCommissionersLicensesClientConfig,
+  DistrictCommissionersClientConfig,
   DistrictCommissionersLicensesClientModule,
-} from '@island.is/clients/district-commissioners-licenses'
+} from '@island.is/clients/district-commissioners'
 import {
   DirectorateOfEqualityClientConfig,
   DirectorateOfEqualityClientModule,
@@ -156,7 +156,7 @@ import { WorkMachinesController } from './modules/work-machines-documents/work-m
         RegulationsClientConfig,
         WorkMachinesClientConfig,
         MMSClientConfig,
-        DistrictCommissionersLicensesClientConfig,
+        DistrictCommissionersClientConfig,
         RightsPortalClientConfig,
         HealthDirectorateHealthClientConfig,
         DocumentClientConfig,

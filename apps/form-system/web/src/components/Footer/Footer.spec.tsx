@@ -238,10 +238,12 @@ const renderFooter = (
     allowProceedOnValidationFail = true,
     sectionType = SectionTypes.INPUT,
     loadingFieldIds,
+    hasPopulationError,
   }: {
     allowProceedOnValidationFail?: boolean
     sectionType?: string
     loadingFieldIds?: string[]
+    hasPopulationError?: boolean
   } = {},
 ) => {
   const inputScreen: FormSystemScreen = {
@@ -314,7 +316,11 @@ const renderFooter = (
           }}
           render={({ field }) => <input aria-label="Number" {...field} />}
         />
-        <Footer externalDataAgreement isValidateEligibilityError={false} />
+        <Footer
+          externalDataAgreement
+          isValidateEligibilityError={false}
+          hasPopulationError={hasPopulationError}
+        />
       </FormProvider>
     )
   }
@@ -387,6 +393,18 @@ it.each(['Continue', 'Submit'])(
     )
   },
 )
+
+it('blocks Continue after a population failure even when validation bypass is enabled', () => {
+  renderFooter('TEXTBOX', false, 0, '123', { hasPopulationError: true })
+  const next = screen.getByRole('button', { name: 'Continue' })
+  expect(next.hasAttribute('disabled')).toBe(true)
+  expect(
+    screen.getByRole('button', { name: 'Back' }).hasAttribute('disabled'),
+  ).toBe(false)
+  fireEvent.click(next)
+  expect(mutate).not.toHaveBeenCalled()
+  expect(dispatch).not.toHaveBeenCalled()
+})
 
 it('re-enables both navigation directions only after the last upload finishes', async () => {
   const { setPendingUploads } = renderFooter('TEXTBOX', false, 2)

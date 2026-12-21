@@ -16,6 +16,7 @@ export enum Features {
   childrenResidenceChangeV2 = 'isChildrenResidenceChangeV2Enabled',
   complaintsToAlthingiOmbudsman = 'isComplaintToAlthingiOmbudsmanEnabled',
   homeSupport = 'isHomeSupportEnabled',
+  machineLicenseCardReissue = 'isMachineLicenseCardReissueEnabled',
   officialJournalOfIceland = 'isOfficialJournalOfIcelandEnabled',
   officialJournalOfIcelandRegulations = 'isOjoiRegulationApplicationPathEnabled',
   legalGazette = 'isLegalGazetteEnabled',
@@ -42,7 +43,11 @@ export enum Features {
   isDirectorateOfEqualityApplicationsEnabled = 'isDirectorateOfEqualityApplicationsEnabled',
   isFjarskiptastofaSelfAssessmentEnabled = 'isFjarskiptastofaSelfAssessmentEnabled',
   isConfirmJobOrIncomeEnabled = 'isConfirmJobOrIncomeEnabled',
+  isSpeechTherapyWaitingListRegistrationEnabled = 'isSpeechTherapyWaitingListRegistrationEnabled',
   parentalLeaveV2 = 'isParentalLeaveV2Enabled',
+  overnightStaysRegistration = 'isOvernightStaysRegistrationEnabled',
+  documentProviderOnboarding = 'isDocumentProviderOnboardingEnabled',
+  machineLicenseRenewal = 'isMachineLicenseRenewalEnabled',
 
   // Application System Delegations active
   applicationSystemDelegations = 'applicationSystemDelegations',
@@ -52,6 +57,7 @@ export enum Features {
   servicePortalConsentModule = 'isServicePortalConsentModuleEnabled',
   servicePortalSocialInsurancePageEnabled = 'isServicePortalSocialInsurancePageEnabled',
   servicePortalSocialInsuranceIncomePlanPageEnabled = 'isServicePortalSocialInsuranceIncomePlanPageEnabled',
+  servicePortalSocialInsurancePaymentPlanInProgress = 'isServicePortalSocialInsurancePaymentPlanInProgress',
   servicePortalHealthReferralsPageEnabled = 'isServicePortalReferralsPageEnabled',
   servicePortalHealthWaitlistsPageEnabled = 'isServicePortalHealthWaitlistsPageEnabled',
   servicePortalHealthMedicineLandlaeknirPageEnabled = 'isServicePortalHealthMedicineLandlaeknirPageEnabled',
@@ -153,6 +159,9 @@ export enum Features {
   // Disable new login restrictions
   disableNewDeviceLogins = 'disableNewDeviceLogins',
 
+  // App logins on My Pages
+  isMyPagesAppLoginsEnabled = 'isMyPagesAppLoginsEnabled',
+
   // Notifications
   isNotificationEmailWorkerEnabled = 'isnotificationemailworkerenabled',
   isServicePortalOnlyActionablePriorityNotificationsEnabled = 'isServicePortalOnlyActionablePriorityNotificationsEnabled',
@@ -162,6 +171,9 @@ export enum Features {
   isDelegationNotificationEnabled = 'isDelegationNotificationEnabled',
 
   isDelegationConfirmationEnabled = 'isDelegationConfirmationEnabled',
+
+  // Granting a pharmacy delegation needs an electronic ID step-up
+  isHealthMedicineDelegationStepUpEnabled = 'isHealthMedicineDelegationStepUpEnabled',
 
   shouldSendEmailNotificationsToDelegations = 'shouldSendEmailNotificationsToDelegations',
 
@@ -236,6 +248,8 @@ export enum Features {
   // Primary school key information (lykilupplýsingar). Its own switch, so key
   // info can be held back while the rest of the primary-school page is live.
   isServicePortalPrimarySchoolKeyInfoEnabled = 'isServicePortalPrimarySchoolKeyInfoEnabled',
+  // Education overview (Mín menntun) at /menntun/yfirlit
+  isServicePortalEducationOverviewPageEnabled = 'isServicePortalEducationOverviewPageEnabled',
   // Primary school PDF viewer modal
   isServicePortalPrimarySchoolPdfViewerEnabled = 'isServicePortalPrimarySchoolPdfViewerEnabled',
   // Switches between current and new primary-school PDF implementations in download-service

@@ -485,6 +485,7 @@ export const slices = gql`
       text
       url
     }
+    displayVariant
   }
 
   fragment OneColumnTextFields on OneColumnText {
@@ -502,6 +503,7 @@ export const slices = gql`
     }
     dividerOnTop
     showTitle
+    textLanguage
   }
 
   fragment AccordionSliceFields on AccordionSlice {
@@ -515,6 +517,7 @@ export const slices = gql`
     accordionItems {
       id
       title
+      textLanguage
       content {
         ...HtmlFields
         ...AssetFields

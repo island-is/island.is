@@ -20,7 +20,6 @@ import starIcon from '@/assets/icons/star.png'
 import { useApolloClient } from '@apollo/client'
 import filterIcon from '@/assets/icons/filter-icon.png'
 import inboxReadIcon from '@/assets/icons/inbox-read.png'
-import illustrationSrc from '@/assets/illustrations/le-company-s3.png'
 import { useFeatureFlag } from '@/components/providers/feature-flag-provider'
 import {
   DocumentCategory,
@@ -40,9 +39,11 @@ import {
   fontByWeight,
   ListItemSkeleton,
   SearchBar,
+  StatusMessage,
   FilterChip,
   TopLine,
   Typography,
+  LeCompanyS3,
 } from '@/ui'
 import { isAndroid } from '@/utils/devices'
 import { testIDs } from '@/utils/test-ids'
@@ -57,7 +58,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { uiStore } from '../../../../stores/ui-store'
 
 type ListItem =
-  | { id: string; type: 'skeleton' | 'empty' }
+  | { id: string; type: 'skeleton' | 'empty' | 'error' }
   | (DocumentV2 & { type: undefined })
 
 const DEFAULT_PAGE_SIZE = 50
@@ -319,8 +320,8 @@ export default function InboxScreen() {
     }
     setLoadingMore(true)
 
-    pageRef.current = pageRef.current + 1
-    const page = pageRef.current
+    const page = pageRef.current + 1
+    pageRef.current = page
 
     try {
       await res.fetchMore({
@@ -348,7 +349,11 @@ export default function InboxScreen() {
         },
       })
     } catch (e) {
-      // TODO handle error
+      // The page is asked for again next time, unless a refresh has started
+      // over meanwhile.
+      if (pageRef.current === page) {
+        pageRef.current = page - 1
+      }
     }
     setLoadingMore(false)
   }
@@ -369,6 +374,13 @@ export default function InboxScreen() {
       if (item.type === 'skeleton') {
         return <ListItemSkeleton />
       }
+      if (item.type === 'error') {
+        return (
+          <View style={{ marginTop: 80 }}>
+            <StatusMessage error={res.error} withContainer />
+          </View>
+        )
+      }
       if (item.type === 'empty') {
         return (
           <View style={{ marginTop: 80 }}>
@@ -377,13 +389,7 @@ export default function InboxScreen() {
               description={intl.formatMessage({
                 id: 'inbox.emptyListDescription',
               })}
-              image={
-                <Image
-                  source={illustrationSrc}
-                  style={{ width: 134, height: 176 }}
-                  resizeMode="contain"
-                />
-              }
+              image={<LeCompanyS3 width={134} height={176} />}
             />
           </View>
         )
@@ -416,6 +422,7 @@ export default function InboxScreen() {
       handleItemSelectionChange,
       availableCategories,
       isFeature2WayMailboxEnabled,
+      res.error,
     ],
   )
 
@@ -427,10 +434,11 @@ export default function InboxScreen() {
       }))
     }
     if (items.length === 0) {
-      return [{ id: '0', type: 'empty' }]
+      // Nothing loaded isn't an empty inbox, e.g. without a connection.
+      return [{ id: '0', type: res.error ? 'error' : 'empty' }]
     }
     return items
-  }, [res.loading, res.data, items]) as ListItem[]
+  }, [res.loading, res.data, res.error, items]) as ListItem[]
 
   const onMarkAllAsReadPress = useCallback(() => {
     Alert.alert(
@@ -564,7 +572,7 @@ export default function InboxScreen() {
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       {/* The custom `headerRight` opts out of the native header items, so the
           loading/offline indicator is rendered here instead. */}
-      <OfflineIcon networkStatus={res.networkStatus} />
+      <OfflineIcon networkStatus={res.networkStatus} plain />
       {children}
     </View>
   )

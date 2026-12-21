@@ -1,5 +1,5 @@
-import { ApiScope } from '@island.is/auth/scopes'
 import { DirectorateOfEqualitySubmissionType } from '@island.is/api/schema'
+import { ApiScope } from '@island.is/auth/scopes'
 import { Box } from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
@@ -9,6 +9,7 @@ import {
 } from '@island.is/portals/my-pages/core'
 import { useUserInfo } from '@island.is/react-spa/bff'
 
+import { OverdueAlert } from '../../components/OverdueAlert/OverdueAlert'
 import { PageIntro } from '../../components/PageIntro/PageIntro'
 import { SubmissionsList } from '../../components/SubmissionsList/SubmissionsList'
 import { NAMESPACE } from '../../lib/constants'
@@ -18,6 +19,7 @@ const EqualityPlans = () => {
   useNamespaces(NAMESPACE)
   const { formatMessage } = useLocale()
   const { scopes } = useUserInfo()
+  const hasAccess = scopes.includes(ApiScope.directorateOfEquality)
 
   return (
     <IntroWrapper
@@ -26,10 +28,12 @@ const EqualityPlans = () => {
       introComponent={
         <PageIntro
           intro={formatMessage(messages.plansIntro)}
-          link={{
-            href: formatMessage(messages.plansLinkUrl),
-            text: formatMessage(messages.plansLinkText),
-          }}
+          links={[
+            {
+              href: formatMessage(messages.plansLinkUrl),
+              text: formatMessage(messages.plansLinkText),
+            },
+          ]}
         />
       }
       serviceProvider={{
@@ -38,9 +42,14 @@ const EqualityPlans = () => {
       }}
     >
       <Box marginTop={2}>
+        {hasAccess && (
+          <OverdueAlert
+            type={DirectorateOfEqualitySubmissionType.EQUALITY_PLAN}
+          />
+        )}
         <SubmissionsList
           type={DirectorateOfEqualitySubmissionType.EQUALITY_PLAN}
-          hasAccess={scopes.includes(ApiScope.directorateOfEquality)}
+          hasAccess={hasAccess}
         />
       </Box>
     </IntroWrapper>

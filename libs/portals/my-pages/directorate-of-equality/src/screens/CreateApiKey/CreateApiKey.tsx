@@ -65,6 +65,10 @@ const CreateApiKey = () => {
     error: companyError,
   } = useDirectorateOfEqualityCompanyQuery()
   const companyFailed = !!companyError && !companyData
+  const isNotRegistered =
+    !companyLoading &&
+    !companyError &&
+    !companyData?.directorateOfEqualityCompany
   const isServiceProvider =
     !!companyData?.directorateOfEqualityCompany?.serviceProviderApprovedAt
 
@@ -136,6 +140,18 @@ const CreateApiKey = () => {
       {companyFailed && !issuedKey ? (
         <Box marginTop={2}>
           <Problem error={companyError} noBorder={false} />
+        </Box>
+      ) : isNotRegistered && !issuedKey ? (
+        <Box marginTop={2}>
+          <Problem
+            type="no_data"
+            noBorder={false}
+            title={formatMessage(messages.noDataTitle)}
+            message={formatMessage(messages.companyNotRegisteredMessage)}
+            imgSrc="./assets/images/nodata.svg"
+            imgAlt=""
+            titleSize="h2"
+          />
         </Box>
       ) : (
         <Box marginTop={2}>

@@ -7,10 +7,39 @@ import {
 } from '@apollo/client'
 import {
   FormSystemField,
+  FormSystemForm,
   FormSystemScreen,
   FormSystemSection,
 } from '@island.is/api/schema'
 import { ActiveItem } from './interfaces'
+import { UpdateFormResponse } from '@island.is/form-system/shared'
+import omit from 'lodash/omit'
+
+export interface ItemSaveQueue {
+  pending: Map<string, Promise<void>>
+  formSave?: Promise<UpdateFormResponse>
+  submissionServiceUrl: FormSystemForm['submissionServiceUrl']
+}
+
+export const queueItemSaveFn = async (
+  id: string,
+  save: () => Promise<void>,
+  saveQueue: ItemSaveQueue,
+) => {
+  const previousSave = saveQueue.pending.get(id)
+  const queuedSave =
+    previousSave || saveQueue.formSave
+      ? Promise.allSettled([previousSave, saveQueue.formSave]).then(save)
+      : save()
+  saveQueue.pending.set(id, queuedSave)
+  try {
+    await queuedSave
+  } finally {
+    if (saveQueue.pending.get(id) === queuedSave) {
+      saveQueue.pending.delete(id)
+    }
+  }
+}
 
 export const updateActiveItemFn = async (
   activeItem: ActiveItem,
@@ -32,7 +61,7 @@ export const updateActiveItemFn = async (
     DefaultContext,
     ApolloCache<any>
   >,
-  fieldSaveQueue: Map<string, Promise<void>>,
+  saveQueue: ItemSaveQueue,
   currentActiveItem?: ActiveItem,
 ) => {
   const { type } = currentActiveItem ? currentActiveItem : activeItem
@@ -56,24 +85,43 @@ export const updateActiveItemFn = async (
         },
       })
     } else if (type === 'Screen') {
-      const { id, identifier, name, multiMax, isMulti, shouldValidate } =
-        currentActiveItem
-          ? (currentActiveItem.data as FormSystemScreen)
-          : (activeItem.data as FormSystemScreen)
-      updateScreen({
-        variables: {
-          input: {
-            id,
-            updateScreenDto: {
-              identifier,
-              name,
-              multiMax: multiMax ? multiMax : 0,
-              isMulti: isMulti ? isMulti : false,
-              shouldValidate: shouldValidate ? shouldValidate : false,
+      const {
+        id,
+        identifier,
+        name,
+        multiMax,
+        isMulti,
+        shouldValidate,
+        inputFieldIds,
+      } = currentActiveItem
+        ? (currentActiveItem.data as FormSystemScreen)
+        : (activeItem.data as FormSystemScreen)
+      await queueItemSaveFn(
+        id,
+        async () => {
+          await updateScreen({
+            variables: {
+              input: {
+                id,
+                updateScreenDto: {
+                  identifier,
+                  name,
+                  multiMax: multiMax ? multiMax : 0,
+                  isMulti: isMulti ? isMulti : false,
+                  shouldValidate:
+                    saveQueue.submissionServiceUrl !== 'zendesk' &&
+                    !!shouldValidate,
+                  inputFieldIds:
+                    saveQueue.submissionServiceUrl === 'zendesk'
+                      ? []
+                      : inputFieldIds,
+                },
+              },
             },
-          },
+          })
         },
-      })
+        saveQueue,
+      )
     } else if (type === 'Field') {
       const {
         id,
@@ -100,7 +148,19 @@ export const updateActiveItemFn = async (
                 informationText,
                 tooltip,
                 isPartOfMultiset,
-                fieldSettings,
+                fieldSettings:
+                  saveQueue.submissionServiceUrl === 'zendesk' && fieldSettings
+                    ? omit(fieldSettings, [
+                        'shouldPopulate',
+                        'inputFieldIds',
+                        'isReadonly',
+                      ])
+                    : saveQueue.submissionServiceUrl?.trim() && fieldSettings
+                    ? omit(fieldSettings, [
+                        'zendeskIsCustomField',
+                        'zendeskCustomFieldId',
+                      ])
+                    : fieldSettings,
                 fieldType,
                 isRequired: isRequired ? isRequired : false,
                 isHidden: isHidden ? isHidden : false,
@@ -109,16 +169,7 @@ export const updateActiveItemFn = async (
           },
         })
       }
-      const previousSave = fieldSaveQueue.get(id)
-      const queuedSave = previousSave ? previousSave.then(save, save) : save()
-      fieldSaveQueue.set(id, queuedSave)
-      try {
-        await queuedSave
-      } finally {
-        if (fieldSaveQueue.get(id) === queuedSave) {
-          fieldSaveQueue.delete(id)
-        }
-      }
+      await queueItemSaveFn(id, save, saveQueue)
     }
   } catch (e) {
     if (e.GraphQLError) {

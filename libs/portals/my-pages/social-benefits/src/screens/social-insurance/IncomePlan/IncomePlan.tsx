@@ -13,7 +13,7 @@ import {
   useGetIncomePlanApplicationQuery,
   useGetIncomePlanQuery,
 } from './IncomePlan.generated'
-import { mapStatus } from './mapper'
+import { getLatestApplicationState, mapStatus } from './mapper'
 import { ApplicationStatus, Status } from './types'
 import { IncomePlanCard } from './IncomePlanCard'
 import { useMemo } from 'react'
@@ -61,11 +61,9 @@ const IncomePlan = () => {
     if (error || applicationsError) {
       return 'error'
     }
-    const applicationState = applications?.applicationApplications?.length
-      ? applications?.applicationApplications?.[
-          applications?.applicationApplications?.length - 1
-        ].state
-      : undefined
+    const applicationState = getLatestApplicationState(
+      applications?.applicationApplications,
+    )
     return mapStatus(
       data?.socialInsuranceIncomePlan?.status,
       applicationState ? (applicationState as ApplicationStatus) : undefined,

@@ -1,10 +1,11 @@
 import { Stack } from 'expo-router'
+import { coverWhenLocked } from '@/components/device-bound-auth/lock-splash'
 import {
   modalScreenOptions,
   tabScreenOptions,
 } from '../../../../constants/screen-options'
+import { neutralHeaderBackgroundColor } from '@/utils/header-tint'
 import { useIntl } from 'react-intl'
-import { theme } from '@/ui'
 
 export const unstable_settings = {
   initialRouteName: 'index',
@@ -24,6 +25,7 @@ export default function InboxLayout() {
   return (
     <Stack
       initialRouteName="index"
+      screenLayout={coverWhenLocked}
       screenOptions={{
         ...tabScreenOptions,
       }}
@@ -53,7 +55,7 @@ export default function InboxLayout() {
           headerShown: false,
           ...tabScreenOptions,
           headerTransparent: false,
-          headerStyle: { backgroundColor: theme.tokens.background.invert },
+          headerStyle: { backgroundColor: neutralHeaderBackgroundColor() },
           title: intl.formatMessage({
             id: 'documentDetail.buttonCommunications',
           }),

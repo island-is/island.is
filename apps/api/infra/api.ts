@@ -11,7 +11,7 @@ import {
   DirectorateOfImmigration,
   Disability,
   DistrictCommissionersLicenses,
-  DistrictCommissionersPCard,
+  DistrictCommissioners,
   DrivingLicense,
   DrivingLicenseBook,
   Education,
@@ -201,6 +201,11 @@ export const serviceSetup = (services: {
         prod: 'https://innskra.island.is',
       },
       AUTH_REQUIRE_DPOP: 'false',
+      STEP_UP_ALLOW_FAKE_LOGIN: {
+        dev: 'true',
+        staging: 'false',
+        prod: 'false',
+      },
       MUNICIPALITIES_FINANCIAL_AID_BACKEND_URL: {
         dev: 'http://financial-aid-backend',
         staging: 'http://financial-aid-backend',
@@ -581,7 +586,7 @@ export const serviceSetup = (services: {
       Payment,
       NVSPermits,
       UOSLicenses,
-      DistrictCommissionersPCard,
+      DistrictCommissioners,
       DistrictCommissionersLicenses,
       Estates,
       Farmers,
@@ -706,5 +711,6 @@ export const serviceSetup = (services: {
       'services-payments',
       'payments',
       'contentful-apps',
+      'cms-importer',
     )
 }

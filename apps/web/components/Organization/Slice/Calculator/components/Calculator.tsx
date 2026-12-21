@@ -58,6 +58,11 @@ import { LOCALE_TAG } from '../utils/optionSources'
 import { type OutputValues, toOutputValues } from '../utils/outputValues'
 import { toInputFieldValues } from '../utils/serialize'
 import { CALCULATOR_MESSAGES, localized } from '../utils/text'
+import {
+  type CalculatorTokenValues,
+  collectInputTokenValues,
+  collectOutputTokenValues,
+} from '../utils/tokens'
 import { CalculatorResults, collectVisibleSections } from './CalculatorResults'
 import { CalculatorSection } from './CalculatorSection'
 
@@ -207,6 +212,9 @@ const CalculatorForm = ({ calculatorType, config }: FormProps) => {
   )
 
   const [submitted, setSubmitted] = useState<string>()
+  const [submittedInputTokens, setSubmittedInputTokens] = useState<
+    Map<string, string>
+  >(() => new Map())
   const [response, setResponse] = useState<CalculationResponse>()
   const [calculationRequestFailed, setCalculationRequestFailed] =
     useState(false)
@@ -245,6 +253,11 @@ const CalculatorForm = ({ calculatorType, config }: FormProps) => {
   const payload = useMemo(
     () => toInputFieldValues(applicable, values),
     [applicable, values],
+  )
+
+  const inputTokens = useMemo(
+    () => collectInputTokenValues(applicable, values, activeLocale),
+    [applicable, values, activeLocale],
   )
 
   const hasUnplacedRequiredFields = useMemo(
@@ -293,6 +306,7 @@ const CalculatorForm = ({ calculatorType, config }: FormProps) => {
 
   const onSubmit = async () => {
     setSubmitted(snapshot)
+    setSubmittedInputTokens(inputTokens)
     setCalculationRequestFailed(false)
 
     try {
@@ -348,17 +362,32 @@ const CalculatorForm = ({ calculatorType, config }: FormProps) => {
   const calculation =
     response && response.errors.length === 0 ? response.calculation : undefined
   const outputValues = calculation ? toOutputValues(calculation) : undefined
+  const resultTokens: CalculatorTokenValues | undefined = outputValues && {
+    input: submittedInputTokens,
+    output: collectOutputTokenValues(
+      config,
+      outputContract,
+      outputValues,
+      activeLocale,
+    ),
+  }
 
   const hasResults =
     outputValues !== undefined &&
+    resultTokens !== undefined &&
     (resolvePrimaryResult(
       config,
       outputContract,
       outputValues,
       activeLocale,
     ) !== undefined ||
-      collectVisibleSections(config, outputContract, outputValues, activeLocale)
-        .length > 0)
+      collectVisibleSections(
+        config,
+        outputContract,
+        outputValues,
+        resultTokens,
+        activeLocale,
+      ).length > 0)
 
   const announcement = calculating
     ? localized(CALCULATOR_MESSAGES.calculating, activeLocale)
@@ -371,6 +400,8 @@ const CalculatorForm = ({ calculatorType, config }: FormProps) => {
           : !isCurrent
           ? localized(CALCULATOR_MESSAGES.staleResult, activeLocale)
           : undefined
+        : shown && shown.errors.length === 0
+        ? localized(CALCULATOR_MESSAGES.emptyResult, activeLocale)
         : undefined)
 
   return (
@@ -384,6 +415,7 @@ const CalculatorForm = ({ calculatorType, config }: FormProps) => {
                 section={section}
                 applicable={applicable}
                 locale={activeLocale}
+                inputTokens={inputTokens}
                 toggles={toggles}
                 errors={fieldErrors}
                 onToggle={(key, checked) =>
@@ -442,7 +474,7 @@ const CalculatorForm = ({ calculatorType, config }: FormProps) => {
                 aria-busy={calculating}
                 opacity={!calculating && !isCurrent ? 0.5 : undefined}
               >
-                {calculating || !outputValues ? (
+                {calculating || !outputValues || !resultTokens ? (
                   resultHeight > 0 ? (
                     <SkeletonLoader height={resultHeight} />
                   ) : (
@@ -469,6 +501,7 @@ const CalculatorForm = ({ calculatorType, config }: FormProps) => {
                         config={config}
                         contract={outputContract}
                         values={outputValues}
+                        tokens={resultTokens}
                         locale={activeLocale}
                       />
                     </Stack>

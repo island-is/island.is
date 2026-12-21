@@ -5,7 +5,7 @@ import {
   SectionTypes,
 } from '@island.is/form-system/enums'
 import { expect, it, jest } from '@jest/globals'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { ReactNode } from 'react'
 import { PreviewSummary } from './PreviewSections'
 
@@ -13,49 +13,56 @@ jest.mock('@island.is/form-system/ui', () => ({
   ...jest.requireActual<typeof import('@island.is/form-system/enums')>(
     '@island.is/form-system/enums',
   ),
-  hasFieldValueError: jest.requireActual<
+  ...jest.requireActual<
     typeof import('../../../../../../../../form-system/ui-components/src/lib/hasFieldValueError')
   >(
     '../../../../../../../../form-system/ui-components/src/lib/hasFieldValueError',
-  ).hasFieldValueError,
-  ApplicantDisplay: jest.requireActual<
-    typeof import('../../../../../../../../form-system/ui-components/src/components/DisplayComponents/ApplicantDisplay/ApplicantDisplay')
-  >(
-    '../../../../../../../../form-system/ui-components/src/components/DisplayComponents/ApplicantDisplay/ApplicantDisplay',
-  ).ApplicantDisplay,
-  m: { reviewApplication2: 'Review', edit: 'Edit' },
-  DefaultDisplay: ({
-    item,
-    valueIndex,
-    requiredMissing,
-  }: {
-    item: FormSystemField
-    valueIndex: number
-    requiredMissing?: boolean
-  }) => (
-    <output>
-      {`${item.id}:${valueIndex}`}
-      {requiredMissing && <span>Vantar gildi</span>}
-    </output>
   ),
+  ...jest.requireActual<
+    typeof import('../../../../../../../../form-system/ui-components/src/components/Summary/SummaryLayout')
+  >(
+    '../../../../../../../../form-system/ui-components/src/components/Summary/SummaryLayout',
+  ),
+  m: {},
 }))
+jest.mock(
+  '../../../../../../../../form-system/ui-components/src/components/DisplayComponents/DefaultDisplay/DefaultDisplay',
+  () => ({
+    DefaultDisplay: ({
+      item,
+      valueIndex,
+      requiredMissing,
+    }: {
+      item: FormSystemField
+      valueIndex: number
+      requiredMissing?: boolean
+    }) => (
+      <output data-label={item.name?.is}>
+        {`${item.id}:${valueIndex}`}
+        {requiredMissing && <span>Vantar gildi</span>}
+      </output>
+    ),
+  }),
+)
 jest.mock('@island.is/localization', () => ({
   useLocale: () => ({
     lang: 'is',
-    formatMessage: (message: string) => message,
+    formatMessage: (message: string | { defaultMessage: string }) =>
+      typeof message === 'string' ? message : message?.defaultMessage,
   }),
 }))
 jest.mock('@island.is/shared/components', () => ({ Markdown: () => null }))
 jest.mock('@island.is/island-ui/core', () => ({
   Box: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  GridRow: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  GridColumn: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Button: ({ children }: { children: ReactNode }) => (
-    <button>{children}</button>
-  ),
-  Divider: () => null,
+  Button: ({
+    children,
+    onClick,
+  }: {
+    children: ReactNode
+    onClick?: () => void
+  }) => <button onClick={onClick}>{children}</button>,
 }))
 
 const field = (
@@ -71,6 +78,42 @@ const field = (
   isPartOfMultiset,
   values: Array.from({ length: count }, () => ({ json: { text: 'value' } })),
 })
+
+it.each([false, true])(
+  'renders each populated summary value once, retaining item labels (multiset: %s)',
+  (isMulti) => {
+    const populated: FormSystemField = {
+      ...field('populated', isMulti, 2),
+      values: [
+        { json: { text: 'First' }, displayMetadata: {} },
+        {
+          json: { text: 'Second' },
+          displayMetadata: { label: { is: 'Second item label' } },
+        },
+      ],
+    }
+    render(
+      <PreviewSummary
+        sections={[
+          {
+            id: 'section',
+            sectionType: SectionTypes.INPUT,
+            screens: [{ id: 'screen', isMulti, fields: [populated] }],
+          },
+        ]}
+        onNavigate={jest.fn()}
+      />,
+    )
+    expect(screen.getAllByText('populated:0')).toHaveLength(1)
+    expect(screen.getAllByText('populated:1')).toHaveLength(1)
+    expect(screen.getByText('populated:0').getAttribute('data-label')).toBe(
+      'populated',
+    )
+    expect(screen.getByText('populated:1').getAttribute('data-label')).toBe(
+      'Second item label',
+    )
+  },
+)
 
 it('omits hidden dependent multiset rows and their required errors from the preview summary', () => {
   const sections: FormSystemSection[] = [
@@ -111,6 +154,40 @@ it('omits hidden dependent multiset rows and their required errors from the prev
   expect(screen.getByText('child:0')).toBeTruthy()
   expect(screen.queryByText('child:1')).toBeNull()
   expect(screen.queryByText('Vantar gildi')).toBeNull()
+})
+
+it('validates populated summary values by their own index', () => {
+  const populated: FormSystemField = {
+    ...field('populated', false, 2),
+    isRequired: true,
+    values: [
+      { json: { text: '' }, displayMetadata: {} },
+      { json: { text: 'Valid later answer' }, displayMetadata: {} },
+    ],
+  }
+  const hasValidationError = jest.fn(
+    (_field: FormSystemField, valueIndex: number) => valueIndex === 0,
+  )
+  render(
+    <PreviewSummary
+      sections={[
+        {
+          id: 'section',
+          sectionType: SectionTypes.INPUT,
+          screens: [
+            { id: 'screen', sectionId: 'section', fields: [populated] },
+          ],
+        },
+      ]}
+      hasValidationError={hasValidationError}
+      onNavigate={jest.fn()}
+    />,
+  )
+  expect(screen.getByText(/populated:0/).textContent).toContain('Vantar gildi')
+  expect(screen.getByText('populated:1').textContent).not.toContain(
+    'Vantar gildi',
+  )
+  expect(hasValidationError).toHaveBeenCalledWith(populated, 1)
 })
 
 it.each([
@@ -159,6 +236,12 @@ it.each([
     )
     expect(screen.queryByText('Símanúmer') !== null).toBe(
       applicantType === ApplicantTypesEnum.INDIVIDUAL && isPhoneRequired,
+    )
+    expect(screen.queryByText('Rafræn skilríki einstaklings') !== null).toBe(
+      applicantType === ApplicantTypesEnum.INDIVIDUAL,
+    )
+    expect(screen.queryByText('Í umboði fyrir') !== null).toBe(
+      applicantType === ApplicantTypesEnum.LEGAL_ENTITY,
     )
   },
 )
@@ -263,10 +346,45 @@ it('uses application missing-value validation for required fields even without c
   render(<PreviewSummary sections={sections} onNavigate={jest.fn()} />)
   expect(
     screen.getAllByRole('status').map((output) => output.textContent),
-  ).toEqual([
-    'required:0Vantar gildi',
-    'email:0Vantar gildi',
-    'optional:0',
-    'valid:0',
-  ])
+  ).toEqual(['required:0Vantar gildi', 'email:0Vantar gildi', 'valid:0'])
+  expect(screen.getByText('Ekkert svar skráð')).toBeTruthy()
+})
+
+it('groups screens under section headings with edit buttons and the external data agreement like the application summary', () => {
+  const onNavigate = jest.fn()
+  render(
+    <PreviewSummary
+      form={{
+        id: 'form',
+        sectionInfo: {
+          additionalPremises: [
+            { title: { is: 'Extra source' }, description: { is: '' } },
+          ],
+        },
+      }}
+      externalDataAgreement
+      sections={[
+        { id: 'premises', sectionType: SectionTypes.PREMISES },
+        {
+          id: 'section',
+          sectionType: SectionTypes.INPUT,
+          name: { is: 'Section name' },
+          screens: [
+            {
+              id: 'screen',
+              name: { is: 'Screen name' },
+              fields: [field('answer', false)],
+            },
+          ],
+        },
+      ]}
+      onNavigate={onNavigate}
+    />,
+  )
+  expect(screen.getByText('Extra source')).toBeTruthy()
+  expect(screen.getByText('Hakað við')).toBeTruthy()
+  expect(screen.getByText('Section name')).toBeTruthy()
+  expect(screen.getByText('Screen name')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Breyta' }))
+  expect(onNavigate).toHaveBeenCalledWith('section', 'screen')
 })

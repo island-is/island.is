@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import { ReactComponent as Svg } from '../../assets/icons/sidebar/person.svg'
 
+export const PERSON_ICON_ID = 'egckEbLIq2T1'
+
 export default function Person() {
   useEffect(() => {
     // ... javascript goes here
@@ -24,7 +26,7 @@ export default function Person() {
     })(
       '91c80d77',
       {
-        root: 'egckEbLIq2T1',
+        root: PERSON_ICON_ID,
         version: '2022-05-04',
         animations: [
           {

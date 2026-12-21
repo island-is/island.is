@@ -94,7 +94,9 @@ export const mapFeaturedGenericListItems = ({
       fields.seeMoreLinkText ||
       (sys.locale === 'is-IS' ? 'Sjá meira' : 'See more'),
     items: {
-      items: (fields.items ?? []).map(mapGenericListItem),
+      items: (fields.items ?? [])
+        .filter((item) => Boolean(item?.fields?.title))
+        .map(mapGenericListItem),
       input:
         fields.automaticallyFetchItems && fields.genericList?.sys.id
           ? {

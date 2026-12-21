@@ -16,6 +16,7 @@ export const ScreenFragment = gql`
     multiMax
     isMulti
     shouldValidate
+    inputFieldIds
     screenError {
       hasError
       title {

@@ -11,10 +11,12 @@ import {
   SupportQNA,
   Link,
   ProjectPage,
+  ProjectSubpage,
   Manual,
   ManualChapterItem,
   OrganizationParentSubpage,
   Course,
+  GenericListItem,
 } from '@island.is/cms'
 
 import { TagCount } from './tagCount'
@@ -33,10 +35,12 @@ const Items = createUnionType({
     SupportQNA,
     Link,
     ProjectPage,
+    ProjectSubpage,
     Manual,
     ManualChapterItem,
     OrganizationParentSubpage,
     Course,
+    GenericListItem,
   ], // add new return types here
   resolveType: (document) => document.typename, // typename is appended to request on mapping
 })

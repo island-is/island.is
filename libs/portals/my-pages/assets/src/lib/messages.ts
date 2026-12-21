@@ -179,6 +179,11 @@ export const farmerLandsMessages = defineMessages({
     id: 'sp.farmer-lands:farm-number',
     defaultMessage: 'Búsnúmer: {arg}',
   },
+  overviewIntro: {
+    id: 'sp.farmer-lands:overview-intro#markdown',
+    defaultMessage:
+      'Hér getur þú skoðað yfirlit yfir bújarðir þínar og tengdar upplýsingar.\n\nÍ Jarðabók geta bændur skoðað yfirlit yfir bújarðir sínar og upplýsingar tengdar búvörusamningum, þar á meðal yfirlit yfir stuðningsgreiðslur og greiðslumark. Upplýsingarnar koma úr Afurð, greiðslukerfi landbúnaðarins.',
+  },
   // Tab labels
   selectTab: {
     id: 'sp.farmer-lands:select-tab',
@@ -259,6 +264,14 @@ export const farmerLandsMessages = defineMessages({
   subsidyNextPage: {
     id: 'sp.farmer-lands:subsidy-next-page',
     defaultMessage: 'Næsta síða',
+  },
+  unnamedOwner: {
+    id: 'sp.farmer-lands:unnamed-owner',
+    defaultMessage: 'Óskráður eigandi {number}',
+  },
+  resultCount: {
+    id: 'sp.farmer-lands:result-count',
+    defaultMessage: '{count, plural, one {# niðurstaða} other {# niðurstöður}}',
   },
   // Subsidies columns
   subsidyOffset: {

@@ -1,20 +1,18 @@
 import React, { useCallback, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import {
-  Image,
-  RefreshControl,
-  SafeAreaView,
-  ScrollView,
-  View,
-} from 'react-native'
+import { RefreshControl, SafeAreaView, ScrollView, View } from 'react-native'
 import styled from 'styled-components/native'
 
-import illustrationSrc from '@/assets/illustrations/le-company-s3.png'
 import { StackScreen } from '@/components/stack-screen'
 
 import { BaseAppointmentStatuses } from '@/constants/base-appointment-statuses'
 import { useGetAppointmentsQuery } from '@/graphql/types/schema'
-import { EmptyList, GeneralCardSkeleton, StatusMessage } from '@/ui'
+import {
+  EmptyList,
+  GeneralCardSkeleton,
+  StatusMessage,
+  LeCompanyS3,
+} from '@/ui'
 import { pushOnce } from '@/utils/push-once'
 import { AppointmentCard } from '../../../../../components/appointment-card'
 
@@ -119,13 +117,7 @@ export default function AppointmentsScreen() {
                 description={
                   <FormattedMessage id="health.appointments.noAppointmentsText" />
                 }
-                image={
-                  <Image
-                    source={illustrationSrc}
-                    style={{ width: 134, height: 204 }}
-                    resizeMode="contain"
-                  />
-                }
+                image={<LeCompanyS3 width={134} height={204} />}
               />
             )}
 

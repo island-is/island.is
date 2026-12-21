@@ -18,7 +18,7 @@ import {
 import { Features, useFeatureFlag } from '@island.is/react/feature-flags'
 import { Problem } from '@island.is/react-spa/shared'
 
-import { PageIntro } from '../../components/PageIntro/PageIntro'
+import { PageActions, PageIntro } from '../../components/PageIntro/PageIntro'
 import { getApiKeyState } from '../../lib/apiKeys'
 import { getApiKeyCardText } from '../../lib/cardText'
 import { NAMESPACE } from '../../lib/constants'
@@ -38,6 +38,8 @@ const ApiKeys = () => {
   const { data, loading, error } = useDirectorateOfEqualityApiKeysQuery({
     fetchPolicy: 'network-only',
   })
+  const isNotRegistered =
+    !loading && !error && !data?.directorateOfEqualityApiKeys
   const items = data?.directorateOfEqualityApiKeys?.items ?? []
   const now = new Date()
   const active = items.filter(
@@ -108,24 +110,48 @@ const ApiKeys = () => {
               )}
             </>
           }
-          action={
+        />
+      }
+      marginBottom={0}
+      serviceProvider={{
+        slug: JAFNRETTISSTOFA_SLUG,
+        tooltip: formatMessage(coreMessages.equalityTooltip),
+      }}
+    >
+      <PageActions
+        marginTop={1}
+        marginBottom={[2, 2, 2, 6]}
+        links={[
+          {
+            href: formatMessage(messages.apiKeysLinkUrl),
+            text: formatMessage(messages.apiKeysLinkText),
+          },
+        ]}
+        action={
+          !isNotRegistered && (
             <LinkButton
               to={DirectorateOfEqualityPaths.CreateApiKey}
               text={formatMessage(messages.newApiKey)}
               icon="add"
               size="small"
             />
-          }
-        />
-      }
-      serviceProvider={{
-        slug: JAFNRETTISSTOFA_SLUG,
-        tooltip: formatMessage(coreMessages.equalityTooltip),
-      }}
-    >
+          )
+        }
+      />
       {loading && <ActionCardLoader repeat={2} />}
       {!loading && error && <Problem error={error} noBorder={false} />}
-      {!loading && !error && active.length === 0 && (
+      {isNotRegistered && (
+        <Problem
+          type="no_data"
+          noBorder={false}
+          title={formatMessage(messages.noDataTitle)}
+          message={formatMessage(messages.companyNotRegisteredMessage)}
+          imgSrc="./assets/images/nodata.svg"
+          imgAlt=""
+          titleSize="h2"
+        />
+      )}
+      {!loading && !error && !isNotRegistered && active.length === 0 && (
         <Problem
           type="no_data"
           noBorder={false}

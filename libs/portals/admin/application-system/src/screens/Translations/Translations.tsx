@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
+  AlertMessage,
   Box,
   Text,
   Table as T,
@@ -9,7 +10,6 @@ import {
   SkeletonLoader,
   Input,
   Pagination,
-  Divider,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { m } from '../../lib/messages'
@@ -25,11 +25,7 @@ import {
 
 const PAGE_SIZE = 20
 
-interface TranslationsProps {
-  isSuperAdmin: boolean
-}
-
-const Translations = ({ isSuperAdmin }: TranslationsProps) => {
+const Translations = () => {
   const { formatMessage } = useLocale()
   const navigate = useNavigate()
   const [searchValue, setSearchValue] = useState('')
@@ -45,7 +41,6 @@ const Translations = ({ isSuperAdmin }: TranslationsProps) => {
     error: sharedError,
   } = useGetApplicationSharedNamespaceListQuery({
     ssr: false,
-    skip: !isSuperAdmin,
   })
 
   const templates = data?.applicationTemplateList ?? []
@@ -63,24 +58,23 @@ const Translations = ({ isSuperAdmin }: TranslationsProps) => {
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE)
   const pageItems = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
-  if (loading || (isSuperAdmin && sharedLoading)) {
+  if (loading || sharedLoading) {
     return (
-      <Box>
+      <Box marginTop={3}>
         <SkeletonLoader height={48} repeat={6} space={2} />
       </Box>
     )
   }
 
-  const listError = error ?? (isSuperAdmin ? sharedError : undefined)
-  if (listError) {
-    const detail = getTranslationSaveErrorDetail(listError)
-    const isForbidden = isTranslationAccessForbiddenError(listError)
+  if (error) {
+    const detail = getTranslationSaveErrorDetail(error)
+    const isForbidden = isTranslationAccessForbiddenError(error)
     return (
       <Box marginTop={3}>
         <Text color="red600">
           {isForbidden
             ? formatMessage(m.translationsAccessForbidden)
-            : detail || listError.message}
+            : detail || error.message}
         </Text>
       </Box>
     )
@@ -100,10 +94,22 @@ const Translations = ({ isSuperAdmin }: TranslationsProps) => {
         </Text>
       </Box>
 
-      {isSuperAdmin && (
+      {sharedError && (
         <Box marginBottom={5}>
-          <Text variant="h4" marginBottom={3}>
+          <AlertMessage
+            type="warning"
+            message={formatMessage(m.sharedTranslationSpacesLoadFailed)}
+          />
+        </Box>
+      )}
+
+      {sharedNamespaces.length > 0 && (
+        <Box marginBottom={5}>
+          <Text variant="h4" as="h2" marginBottom={1}>
             {formatMessage(m.sharedTranslationSpaces)}
+          </Text>
+          <Text marginBottom={3}>
+            {formatMessage(m.sharedTranslationSpacesDescription)}
           </Text>
 
           <T.Table>
@@ -155,17 +161,13 @@ const Translations = ({ isSuperAdmin }: TranslationsProps) => {
               ))}
             </T.Body>
           </T.Table>
-
-          {sharedNamespaces.length === 0 && (
-            <Box marginTop={3}>
-              <Text>{formatMessage(m.notFound)}</Text>
-            </Box>
-          )}
-
-          <Box marginTop={5}>
-            <Divider />
-          </Box>
         </Box>
+      )}
+
+      {sharedNamespaces.length > 0 && (
+        <Text variant="h4" as="h2" marginBottom={3}>
+          {formatMessage(m.applicationSystemApplications)}
+        </Text>
       )}
 
       <Box marginBottom={3}>

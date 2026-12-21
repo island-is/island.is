@@ -103,6 +103,7 @@ const template: ApplicationTemplate<
       { key: 'ownerCoOwner.$.approved', isListed: false },
       { key: 'operators.$.nationalId', isListed: false },
       { key: 'operators.$.approved', isListed: false },
+      { key: 'operators.$.wasRemoved', isListed: false },
     ],
   },
   stateMachineConfig: {

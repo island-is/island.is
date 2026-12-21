@@ -11,6 +11,7 @@ import {
   IsUUID,
   IsBoolean,
   IsIn,
+  ArrayMaxSize,
 } from 'class-validator'
 import { Type } from 'class-transformer'
 import type { Locale } from '@island.is/shared/types'
@@ -302,6 +303,41 @@ export class NotificationCategoriesDto {
   @ValidateNested({ each: true })
   @Type(() => NotificationCategoryDto)
   categories!: NotificationCategoryDto[]
+}
+
+export const MAX_ACTOR_CATEGORIES_PRINCIPALS = 100
+
+export class FindActorCategoriesBulkDto {
+  @ApiProperty({
+    type: [String],
+    example: ['1234567890'],
+    description: 'National ids of the users that granted the delegations',
+  })
+  @IsArray()
+  @ArrayMaxSize(MAX_ACTOR_CATEGORIES_PRINCIPALS)
+  @IsString({ each: true })
+  fromNationalIds!: string[]
+}
+
+export class ActorCategoriesDto extends NotificationCategoriesDto {
+  @ApiProperty({
+    example: '1234567890',
+    description: 'National id of the user that granted the delegation',
+  })
+  @IsString()
+  fromNationalId!: string
+}
+
+export class ActorCategoriesBulkDto {
+  @ApiProperty({
+    type: [ActorCategoriesDto],
+    description:
+      'Categories received as a delegate, one entry per requested principal',
+  })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ActorCategoriesDto)
+  principals!: ActorCategoriesDto[]
 }
 
 export class ActorNotificationDto {

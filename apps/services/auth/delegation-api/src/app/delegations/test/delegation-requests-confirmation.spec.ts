@@ -13,6 +13,7 @@ import {
   DelegationRequestStatus,
   DelegationScope,
   DelegationsIndexService,
+  DelegationsOutgoingService,
   NamesService,
   NotificationsApi,
   UserIdentitiesService,
@@ -44,10 +45,17 @@ const grantor = createCurrentUser({
 const ciba = { start: jest.fn(), poll: jest.fn() }
 let startedContextHash: string | undefined
 
+const waitFor = async (condition: () => boolean) => {
+  for (let i = 0; i < 50 && !condition(); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+}
+
 describe('Delegation requests with sensitive scopes', () => {
   let app: TestApp
   let server: request.SuperTest<request.Test>
   let svc: DelegationRequestService
+  let notifySpy: jest.SpyInstance
 
   beforeAll(async () => {
     app = await setupWithAuth({
@@ -79,7 +87,7 @@ describe('Delegation requests with sensitive scopes', () => {
     const index = app.get(DelegationsIndexService)
     jest.spyOn(index, 'indexDelegations').mockImplementation()
     jest.spyOn(index, 'indexCustomDelegations').mockImplementation()
-    jest
+    notifySpy = jest
       .spyOn(
         NotificationsApi.prototype,
         'notificationsControllerCreateHnippNotification',
@@ -240,6 +248,56 @@ describe('Delegation requests with sensitive scopes', () => {
     expect(await scopeNamesFor(result.resolvedDelegationId as string)).toEqual(
       [SENSITIVE_SCOPE, ORDINARY_SCOPE].sort(),
     )
+  })
+
+  it('tells the requester with the approval notification once the grantor confirms', async () => {
+    const id = await createRequest()
+    const approved = await approveBoth(id)
+    notifySpy.mockClear()
+    const notifyConfirmedSpy = jest.spyOn(
+      DelegationsOutgoingService.prototype,
+      'notifyConfirmed',
+    )
+
+    const res = await confirmedOnPhone(
+      approved.pendingConfirmations?.[0].id as string,
+    )
+    const stored = await app.get(getModelToken(DelegationRequest)).findByPk(id)
+
+    expect(res.status).toEqual(200)
+    expect(stored.status).toEqual(DelegationRequestStatus.Approved)
+    expect(notifyConfirmedSpy).toHaveBeenCalledWith(expect.anything(), [])
+    await waitFor(() => notifySpy.mock.calls.length > 0)
+    expect(
+      notifySpy.mock.calls.map(([arg]) => arg.createHnippNotificationDto),
+    ).toEqual([
+      expect.objectContaining({
+        recipient: stored.toNationalId,
+        templateId: 'HNIPP.UMBOD.BEIDNI_UM_UMBOD_SAMTHYKKT',
+      }),
+    ])
+    notifyConfirmedSpy.mockRestore()
+  })
+
+  it('falls back to the delegation notification when the request is no longer pending', async () => {
+    const id = await createRequest()
+    const approved = await approveBoth(id)
+    await app
+      .get(getModelToken(DelegationRequest))
+      .update({ status: DelegationRequestStatus.Expired }, { where: { id } })
+    notifySpy.mockClear()
+
+    const res = await confirmedOnPhone(
+      approved.pendingConfirmations?.[0].id as string,
+    )
+
+    expect(res.status).toEqual(200)
+    await waitFor(() => notifySpy.mock.calls.length > 0)
+    expect(
+      notifySpy.mock.calls.map(
+        ([arg]) => arg.createHnippNotificationDto.templateId,
+      ),
+    ).toEqual(['HNIPP.UMBOD.NYTT'])
   })
 
   it('supersedes the confirmation when the request is rejected meanwhile', async () => {

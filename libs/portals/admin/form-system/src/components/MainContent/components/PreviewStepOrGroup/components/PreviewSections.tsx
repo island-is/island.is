@@ -2,43 +2,40 @@ import {
   FormSystemDependency,
   FormSystemField,
   FormSystemForm,
+  FormSystemScreen,
   FormSystemSection,
 } from '@island.is/api/schema'
-import { getHiddenMultisetFieldIds } from '@island.is/form-system/shared'
+import { partyScreenName } from '@island.is/form-system/shared'
 import {
   Action,
-  ApplicantDisplay,
   ApplicantTypesEnum,
-  AssetDisplay,
-  CheckBoxDisplay,
-  DateDisplay,
-  DefaultDisplay,
   ExternalDataAgreement,
   FieldTypesEnum,
-  FileUploadDisplay,
   hasFieldValueError,
+  isFieldRequired,
   IndividualApplicant,
   LegalEntity,
   m,
-  NationalIdDisplay,
-  PhoneNumberDisplay,
   SectionTypes,
+  SummaryExternalData,
+  SummaryScreenAnswers,
+  SummaryScreenHeading,
+  SummarySectionHeading,
 } from '@island.is/form-system/ui'
-import {
-  Box,
-  Button,
-  Divider,
-  GridColumn,
-  GridRow,
-  Icon,
-  Stack,
-  Text,
-} from '@island.is/island-ui/core'
+import { Box, Icon, Stack, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { Markdown } from '@island.is/shared/components'
-import { Dispatch, ElementType } from 'react'
+import { Dispatch } from 'react'
 
-export const PreviewPremises = ({ form }: { form: FormSystemForm }) => {
+export const PreviewPremises = ({
+  form,
+  externalDataAgreement = false,
+  onExternalDataAgreementChange,
+}: {
+  form: FormSystemForm
+  externalDataAgreement?: boolean
+  onExternalDataAgreementChange?: (checked: boolean) => void
+}) => {
   const { lang, formatMessage } = useLocale()
   return (
     <Box>
@@ -90,7 +87,11 @@ export const PreviewPremises = ({ form }: { form: FormSystemForm }) => {
           ))}
         </Stack>
       </Box>
-      <ExternalDataAgreement name="previewExternalDataAgreement" />
+      <ExternalDataAgreement
+        name="previewExternalDataAgreement"
+        defaultChecked={externalDataAgreement}
+        onChange={onExternalDataAgreementChange}
+      />
     </Box>
   )
 }
@@ -116,185 +117,125 @@ export const PreviewApplicant = ({
   )
 }
 
-const displays: Partial<Record<string, ElementType>> = {
-  [FieldTypesEnum.APPLICANT]: ApplicantDisplay,
-  [FieldTypesEnum.ASSETS]: AssetDisplay,
-  [FieldTypesEnum.CHECKBOX]: CheckBoxDisplay,
-  [FieldTypesEnum.DATE_PICKER]: DateDisplay,
-  [FieldTypesEnum.FILE]: FileUploadDisplay,
-  [FieldTypesEnum.NATIONAL_ID]: NationalIdDisplay,
-  [FieldTypesEnum.FAMILY]: NationalIdDisplay,
-  [FieldTypesEnum.PHONE_NUMBER]: PhoneNumberDisplay,
-}
+// Mirrors the backend, which flags these applicants as the signed-in user
+// when an application is created; preview values never carry that flag.
+const loggedInApplicantTypes = new Set<string>([
+  ApplicantTypesEnum.INDIVIDUAL,
+  ApplicantTypesEnum.INDIVIDUAL_WITH_DELEGATION_FROM_INDIVIDUAL,
+  ApplicantTypesEnum.INDIVIDUAL_WITH_DELEGATION_FROM_LEGAL_ENTITY,
+  ApplicantTypesEnum.INDIVIDUAL_WITH_PROCURATION,
+  ApplicantTypesEnum.LEGAL_GUARDIAN,
+])
 
-const SummaryField = ({
-  field,
-  valueIndex,
-  requiredMissing = false,
-}: {
-  field: FormSystemField
-  valueIndex: number
-  requiredMissing?: boolean
-}) => {
-  const Display = displays[field.fieldType ?? ''] ?? DefaultDisplay
-  return (
-    <Box paddingLeft={2} marginTop={1}>
-      <Display
-        item={field}
-        valueIndex={valueIndex}
-        labelsOnly={field.fieldType === FieldTypesEnum.APPLICANT}
-        requiredMissing={
-          requiredMissing ||
-          (Boolean(field.isRequired) && hasFieldValueError(field, valueIndex))
+const withLoggedInApplicants = (
+  screen: FormSystemScreen,
+): FormSystemScreen => ({
+  ...screen,
+  fields: screen.fields?.map((field) =>
+    field?.fieldType === FieldTypesEnum.APPLICANT &&
+    loggedInApplicantTypes.has(field.fieldSettings?.applicantType ?? '')
+      ? {
+          ...field,
+          values: (field.values?.length ? field.values : [{}]).map((value) => ({
+            ...value,
+            json: { ...value?.json, isLoggedInUser: true },
+          })),
         }
-      />
-    </Box>
-  )
-}
+      : field,
+  ),
+})
 
 export const PreviewSummary = ({
+  form,
   sections,
   onNavigate,
   hasValidationError,
   dependencies,
+  externalDataAgreement = false,
 }: {
+  form?: FormSystemForm
   sections: FormSystemSection[]
   onNavigate: (sectionId: string, screenId?: string) => void
   hasValidationError?: (field: FormSystemField, valueIndex: number) => boolean
   dependencies?: FormSystemDependency[]
+  externalDataAgreement?: boolean
 }) => {
   const { lang, formatMessage } = useLocale()
+  const premises = sections.find(
+    (section) => section.sectionType === SectionTypes.PREMISES,
+  )
+  const sources = [
+    {
+      title: formatMessage(m.icelandicRegistryTitle),
+      description: formatMessage(m.icelandicRegistryDescription),
+    },
+    {
+      title: formatMessage(m.myPagesTitle),
+      description: formatMessage(m.myPagesDescription),
+    },
+    ...(form?.sectionInfo?.additionalPremises ?? []).map((source) => ({
+      title: source.title?.[lang],
+      description: source.description?.[lang],
+    })),
+  ]
+  const isMissing = (field: FormSystemField, valueIndex: number) =>
+    hasValidationError?.(field, valueIndex) ||
+    (isFieldRequired(field) && hasFieldValueError(field, valueIndex))
+
   return (
-    <Box marginTop={2}>
-      <Text fontWeight="light" as="p">
-        {formatMessage(m.reviewApplication2)}
-      </Text>
-      {sections
-        .filter(
-          (section) =>
-            !section.isHidden &&
-            section.sectionType !== SectionTypes.PAYMENT &&
-            section.sectionType !== SectionTypes.COMPLETED &&
-            section.sectionType !== SectionTypes.SUMMARY,
+    <Box marginTop={2} style={{ overflowWrap: 'anywhere' }}>
+      <Text fontWeight="light">{formatMessage(m.reviewApplication2)}</Text>
+      {form?.sectionInfo && premises && !premises.isHidden && (
+        <SummaryExternalData
+          name={premises.name?.[lang]}
+          sources={sources}
+          agreed={externalDataAgreement}
+        />
+      )}
+      {sections.map((section) => {
+        if (
+          section.isHidden ||
+          section.sectionType === SectionTypes.PREMISES ||
+          section.sectionType === SectionTypes.PAYMENT ||
+          section.sectionType === SectionTypes.COMPLETED ||
+          section.sectionType === SectionTypes.SUMMARY ||
+          !section.screens?.some((screen) => screen && !screen.isHidden)
         )
-        .flatMap((section) =>
-          (section.screens ?? [])
-            .filter((screen) => !!screen && !screen.isHidden)
-            .map((screen) => {
-              const fields = (screen?.fields ?? []).filter(
-                (field): field is FormSystemField =>
-                  !!field &&
-                  !field.isHidden &&
-                  field.fieldType !== FieldTypesEnum.MESSAGE,
-              )
-              const firstMultisetFieldIndex = screen?.isMulti
-                ? fields.findIndex((field) => field.isPartOfMultiset !== false)
-                : -1
-              const leadingFields =
-                firstMultisetFieldIndex === -1
-                  ? fields
-                  : fields.slice(0, firstMultisetFieldIndex)
-              const repeating =
-                firstMultisetFieldIndex === -1
-                  ? []
-                  : fields.filter((field) => field.isPartOfMultiset !== false)
-              const trailingFields =
-                firstMultisetFieldIndex === -1
-                  ? []
-                  : fields
-                      .slice(firstMultisetFieldIndex)
-                      .filter((field) => field.isPartOfMultiset === false)
-              const itemCount = Math.max(
-                1,
-                ...repeating.map((field) => field.values?.length ?? 0),
-              )
+          return null
+        const title = section.name?.[lang] || section.name?.is
+        const isParties = section.sectionType === SectionTypes.PARTIES
+        return (
+          <Box key={section.id} marginTop={3}>
+            {title && <SummarySectionHeading name={title} />}
+            {section.screens.map((screen) => {
+              if (!screen || screen.isHidden) return null
+              const name =
+                (isParties && partyScreenName(screen.fields, lang)) ||
+                screen.name?.[lang] ||
+                screen.name?.is
               return (
-                <Box key={screen?.id} marginTop={2}>
-                  <Divider />
-                  <GridRow>
-                    <GridColumn span={['12/12', '10/12']}>
-                      <Box marginTop={2}>
-                        <Text as="h3" variant="h3" fontWeight="semiBold">
-                          {section.sectionType === SectionTypes.PARTIES
-                            ? screen?.fields?.[0]?.name?.[lang] ??
-                              screen?.name?.[lang]
-                            : screen?.name?.[lang]}
-                        </Text>
-                      </Box>
-                      {leadingFields.map((field) => (
-                        <SummaryField
-                          key={field.id}
-                          field={field}
-                          valueIndex={0}
-                          requiredMissing={hasValidationError?.(field, 0)}
-                        />
-                      ))}
-                      {Array.from({ length: itemCount }).map(
-                        (_, valueIndex) => (
-                          <Box key={valueIndex}>
-                            {itemCount > 1 && (
-                              <Text
-                                as="p"
-                                fontWeight="semiBold"
-                                lineHeight="xs"
-                              >
-                                {valueIndex + 1}.
-                              </Text>
-                            )}
-                            {repeating
-                              .filter(
-                                (field) =>
-                                  !getHiddenMultisetFieldIds(
-                                    screen ?? {},
-                                    dependencies,
-                                    valueIndex,
-                                  ).has(field.id),
-                              )
-                              .map((field) => (
-                                <SummaryField
-                                  key={field.id}
-                                  field={field}
-                                  valueIndex={valueIndex}
-                                  requiredMissing={hasValidationError?.(
-                                    field,
-                                    valueIndex,
-                                  )}
-                                />
-                              ))}
-                          </Box>
-                        ),
-                      )}
-                      {trailingFields.map((field) => (
-                        <SummaryField
-                          key={field.id}
-                          field={field}
-                          valueIndex={0}
-                          requiredMissing={hasValidationError?.(field, 0)}
-                        />
-                      ))}
-                    </GridColumn>
-                    <GridColumn span={['12/12', '2/12']}>
-                      <Box
-                        display="flex"
-                        marginTop={4}
-                        justifyContent="flexEnd"
-                      >
-                        <Button
-                          icon="pencil"
-                          iconType="filled"
-                          variant="utility"
-                          inline
-                          onClick={() => onNavigate(section.id, screen?.id)}
-                        >
-                          {formatMessage(m.edit)}
-                        </Button>
-                      </Box>
-                    </GridColumn>
-                  </GridRow>
+                <Box key={screen.id}>
+                  <SummaryScreenHeading
+                    name={name ?? ''}
+                    edit={() => onNavigate(section.id, screen.id)}
+                  />
+                  <Box marginLeft={[0, 2]}>
+                    <SummaryScreenAnswers
+                      screen={
+                        isParties ? withLoggedInApplicants(screen) : screen
+                      }
+                      isParties={isParties}
+                      dependencies={dependencies}
+                      isMissing={isMissing}
+                      applicantLabelsOnly
+                    />
+                  </Box>
                 </Box>
               )
-            }),
-        )}
+            })}
+          </Box>
+        )
+      })}
     </Box>
   )
 }

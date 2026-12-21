@@ -14,12 +14,17 @@ import { formatOutputValue } from '../utils/format'
 import { outputSemantic } from '../utils/numberType'
 import type { OutputValue, OutputValues } from '../utils/outputValues'
 import { localized } from '../utils/text'
+import {
+  type CalculatorTokenValues,
+  resolveCalculatorText,
+} from '../utils/tokens'
 import { CalculatorOutputField } from './CalculatorOutputField'
 
 interface Props {
   config: CalculatorConfig
   contract: OutputFieldContract
   values: OutputValues
+  tokens: CalculatorTokenValues
   locale: Locale
 }
 
@@ -37,11 +42,14 @@ const visibleRows = (
   section: CalculatorOutputSection,
   contract: OutputFieldContract,
   values: OutputValues,
+  tokens: CalculatorTokenValues,
   locale: Locale,
 ): VisibleRow[] =>
   section.fields.flatMap((field): VisibleRow[] => {
     if (field.kind === 'content') {
-      const markdown = localized(field.content, locale)
+      const content = localized(field.content, locale)
+      const markdown =
+        content && resolveCalculatorText(content, tokens, { markdown: true })
       if (!markdown) return []
       return [{ kind: 'content', field, markdown }]
     }
@@ -49,7 +57,8 @@ const visibleRows = (
     const contractField = contract.get(field.key)
     if (!contractField) return []
 
-    const label = localized(field.label, locale)
+    const authoredLabel = localized(field.label, locale)
+    const label = authoredLabel && resolveCalculatorText(authoredLabel, tokens)
     if (!label) return []
 
     const value = values.get(field.key)
@@ -74,10 +83,11 @@ export const collectVisibleSections = (
   config: CalculatorConfig,
   contract: OutputFieldContract,
   values: OutputValues,
+  tokens: CalculatorTokenValues,
   locale: Locale,
 ) =>
   config.outputSections.flatMap((section) => {
-    const rows = visibleRows(section, contract, values, locale)
+    const rows = visibleRows(section, contract, values, tokens, locale)
 
     if (rows.length === 0) return []
 
@@ -88,9 +98,16 @@ export const CalculatorResults = ({
   config,
   contract,
   values,
+  tokens,
   locale,
 }: Props) => {
-  const sections = collectVisibleSections(config, contract, values, locale)
+  const sections = collectVisibleSections(
+    config,
+    contract,
+    values,
+    tokens,
+    locale,
+  )
 
   if (sections.length === 0) return null
 
