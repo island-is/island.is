@@ -379,8 +379,7 @@ describe('ZendeskService', () => {
                 json: { checkboxValue: true },
                 displayMetadata: {
                   label: {
-                    is:
-                      'Accept the [<conditions> & notices](https://example.is/terms?a=1&b=2)',
+                    is: 'Accept the [<conditions> & notices](https://example.is/terms?a=1&b=2)',
                     en: '',
                   },
                   subLabel: { is: '[Details](https://example.is/details)' },
