@@ -16,6 +16,7 @@ import {
   UOS_LICENSES_NAMESPACE,
   UOS_ORGANIZATION_SLUG,
 } from '../../lib/constants'
+import { toCalendarDate } from '../../lib/date'
 import { messages } from '../../lib/messages'
 import { useGetUosLicenseQuery } from './UosLicenseDetail.generated'
 
@@ -37,7 +38,7 @@ const UosLicenseDetail = () => {
 
   const license = data?.uosLicense
   const formatDate = (date?: string | null) =>
-    date ? formatDateFns(date, DATE_FORMAT) : undefined
+    date ? formatDateFns(toCalendarDate(date), DATE_FORMAT) : undefined
 
   return (
     <IntroWrapper

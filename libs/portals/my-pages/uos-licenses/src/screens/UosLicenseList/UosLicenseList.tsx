@@ -13,6 +13,7 @@ import {
   UOS_LICENSES_NAMESPACE,
   UOS_ORGANIZATION_SLUG,
 } from '../../lib/constants'
+import { toCalendarDate } from '../../lib/date'
 import { messages } from '../../lib/messages'
 import { UosLicensesPaths } from '../../lib/paths'
 import { getStatusTag } from '../../lib/status'
@@ -80,7 +81,7 @@ const UosLicenseList = ({ kind }: Props) => {
                   text={
                     license.issuedDate
                       ? `${formatMessage(messages.issuedDate)}: ${formatDateFns(
-                          license.issuedDate,
+                          toCalendarDate(license.issuedDate),
                           'd. MMMM yyyy',
                         )}`
                       : undefined
