@@ -1,6 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { S3Service } from '@island.is/nest/aws'
-import { getValueViaPath, NO, YES } from '@island.is/application/core'
+import { IntlService } from '@island.is/cms-translations'
+import type { Locale } from '@island.is/shared/types'
+import {
+  coreErrorMessages,
+  getValueViaPath,
+  NO,
+  YES,
+} from '@island.is/application/core'
 import {
   ADOPTION,
   ChildInformation,
@@ -34,6 +41,7 @@ import {
   clamp,
   getMultipleBirthsDaysInMonths,
   Files,
+  errorMessages,
 } from '@island.is/application/templates/parental-leave'
 import {
   Application,
@@ -49,6 +57,7 @@ import type {
 import {
   ApplicationInformationApi,
   ParentalLeaveApi,
+  readVmstError,
 } from '@island.is/clients/vmst'
 import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
@@ -90,14 +99,12 @@ import {
 } from './smsGenerators'
 import parseISO from 'date-fns/parseISO'
 import { NationalRegistryV3Service } from '../../shared/api/national-registry-v3/national-registry-v3.service'
-
-interface VMSTError {
-  type: string
-  title: string
-  status: number
-  traceId: string
-  errors: Record<string, string[]>
-}
+import { TemplateApiError } from '@island.is/nest/problem'
+import {
+  mapParentalLeaveFieldErrors,
+  mapParentalLeaveRejection,
+  formatParentalLeaveFieldErrors,
+} from './parental-leave.errors'
 
 @Injectable()
 export class ParentalLeaveService extends BaseTemplateApiService {
@@ -112,20 +119,82 @@ export class ParentalLeaveService extends BaseTemplateApiService {
     private readonly childrenService: ChildrenService,
     private readonly nationalRegistryV3Service: NationalRegistryV3Service,
     private readonly s3Service: S3Service,
+    private readonly intlService: IntlService,
   ) {
     super(ApplicationTypes.PARENTAL_LEAVE)
   }
 
-  private parseErrors(e: Error | VMSTError) {
-    if (e instanceof Error) {
-      return e.message
+  private async parseErrors(
+    error: unknown,
+    locale: Locale,
+  ): Promise<TemplateApiError> {
+    if (error instanceof TemplateApiError) {
+      return error
     }
 
-    return {
-      message: e.errors
-        ? Object.entries(e.errors).map(([, values]) => values.join(', '))
-        : e.status,
+    const details = await readVmstError(error)
+    const rejection =
+      details.kind === 'rejection'
+        ? mapParentalLeaveRejection(details.message)
+        : undefined
+    const fieldValidation =
+      details.kind === 'field-validation'
+        ? mapParentalLeaveFieldErrors(details.errors)
+        : undefined
+    const isValidation =
+      details.kind === 'field-validation' || rejection !== undefined
+    const metadata = {
+      kind: details.kind,
+      code:
+        rejection?.code ??
+        (details.kind === 'field-validation'
+          ? 'FIELD_VALIDATION'
+          : 'UNKNOWN_UPSTREAM_ERROR'),
+      httpStatus: details.httpStatus,
+      traceId: details.traceId,
+      ...(fieldValidation
+        ? {
+            fieldCodes: fieldValidation.codes,
+            hasUnknownFields: fieldValidation.hasUnknownFields,
+          }
+        : {}),
+      ...(details.kind === 'unknown' ? { reason: details.reason } : {}),
     }
+
+    if (isValidation) {
+      this.logger.warn('VMST rejected the parental leave application', metadata)
+    } else {
+      this.logger.error(
+        'Failed to process the parental leave application',
+        metadata,
+      )
+    }
+
+    if (fieldValidation?.codes.length) {
+      try {
+        const { formatMessage } = await this.intlService.useIntl(
+          ['pl.application'],
+          locale,
+        )
+        return new TemplateApiError(
+          formatParentalLeaveFieldErrors(fieldValidation, formatMessage),
+          400,
+        )
+      } catch {
+        this.logger.error(
+          'Failed to translate parental leave validation fields',
+        )
+        return new TemplateApiError(errorMessages.vmstValidation, 400)
+      }
+    }
+
+    return new TemplateApiError(
+      rejection?.message ??
+        (fieldValidation
+          ? errorMessages.vmstValidation
+          : coreErrorMessages.defaultTemplateApiError),
+      isValidation ? 400 : 500,
+    )
   }
 
   private assertExistingApplicationHasFundId(application: Application) {
@@ -925,6 +994,7 @@ export class ParentalLeaveService extends BaseTemplateApiService {
   async sendApplication({
     application,
     params = undefined,
+    currentUserLocale = 'is',
   }: TemplateApiModuleActionProps) {
     const {
       isSelfEmployed,
@@ -1027,12 +1097,14 @@ export class ParentalLeaveService extends BaseTemplateApiService {
 
       return response
     } catch (e) {
-      this.logger.error('Failed to send the parental leave application', e)
-      throw this.parseErrors(e)
+      throw await this.parseErrors(e, currentUserLocale)
     }
   }
 
-  async validateApplication({ application }: TemplateApiModuleActionProps) {
+  async validateApplication({
+    application,
+    currentUserLocale = 'is',
+  }: TemplateApiModuleActionProps) {
     const nationalRegistryId = application.applicant
     const { previousState, periods, firstPeriodStart } = getApplicationAnswers(
       application.answers,
@@ -1070,8 +1142,7 @@ export class ParentalLeaveService extends BaseTemplateApiService {
 
       return
     } catch (e) {
-      this.logger.warn('Failed to validate the parental leave application', e)
-      throw this.parseErrors(e as VMSTError)
+      throw await this.parseErrors(e, currentUserLocale)
     }
   }
 

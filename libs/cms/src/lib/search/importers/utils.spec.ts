@@ -1,5 +1,10 @@
 import isCircular from 'is-circular'
-import { pruneEntryHyperlink } from './utils'
+import {
+  createShowsGenericListTag,
+  extractClickableGenericListIds,
+  extractProjectSubpageClickableGenericListIds,
+  pruneEntryHyperlink,
+} from './utils'
 
 describe('pruning entry hyperlink nodes', () => {
   it('should handle article content types correctly', () => {
@@ -313,5 +318,262 @@ describe('pruning entry hyperlink nodes', () => {
         .fields.slug,
     ).toBe(organizationPageSlug)
     expect(node.data.target.fields.slug).toBe(organizationSubpageSlug)
+  })
+})
+
+describe('extractClickableGenericListIds', () => {
+  const list = (id: string, itemType: string) => ({
+    sys: { id, contentType: { sys: { id: 'genericList' } } },
+    fields: { itemType },
+  })
+
+  it('finds clickable lists in slices and embedded in the description', () => {
+    expect(
+      extractClickableGenericListIds({
+        slices: [
+          list('slice-list', 'Clickable'),
+          list('non-clickable-list', 'Non-clickable'),
+          { sys: { id: 'other', contentType: { sys: { id: 'html' } } } },
+        ],
+        bottomSlices: [list('bottom-list', 'Clickable')],
+        description: {
+          nodeType: 'document',
+          content: [
+            {
+              nodeType: 'embedded-entry-block',
+              data: { target: list('embedded-list', 'Clickable') },
+            },
+            {
+              nodeType: 'paragraph',
+              content: [
+                {
+                  // Lists on pages that are only linked to are not shown on this page
+                  nodeType: 'entry-hyperlink',
+                  data: { target: list('linked-list', 'Clickable') },
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    ).toEqual(['bottom-list', 'slice-list', 'embedded-list'])
+  })
+
+  const textSlice = (listId: string) => ({
+    sys: { id: 'text', contentType: { sys: { id: 'oneColumnText' } } },
+    fields: {
+      content: {
+        nodeType: 'document',
+        content: [
+          {
+            nodeType: 'embedded-entry-block',
+            data: { target: list(listId, 'Clickable') },
+          },
+        ],
+      },
+    },
+  })
+
+  const description = {
+    nodeType: 'document',
+    content: [
+      {
+        nodeType: 'embedded-entry-block',
+        data: { target: list('description-list', 'Clickable') },
+      },
+    ],
+  }
+
+  it('finds lists embedded in text slices', () => {
+    expect(
+      extractClickableGenericListIds({ slices: [textSlice('text-list')] }),
+    ).toEqual(['text-list'])
+  })
+
+  it('does not find lists embedded in bottom slices, whose content the page does not fetch', () => {
+    expect(
+      extractClickableGenericListIds({
+        bottomSlices: [textSlice('bottom-text-list')],
+      }),
+    ).toEqual([])
+  })
+
+  it('finds lists embedded in accordion items that show their content', () => {
+    const accordion = (type: string, listId: string) => ({
+      sys: { contentType: { sys: { id: 'accordionSlice' } } },
+      fields: { type, accordionItems: [textSlice(listId)] },
+    })
+    expect(
+      extractClickableGenericListIds({
+        slices: [
+          accordion('accordion', 'accordion-list'),
+          accordion('accordion_minimal', 'minimal-list'),
+          // The other variants only show a line of text from each item
+          accordion('category_card', 'category-card-list'),
+          accordion('CTA', 'cta-list'),
+        ],
+      }),
+    ).toEqual(['accordion-list', 'minimal-list'])
+  })
+
+  it('finds lists in accordions embedded in the description and text slices', () => {
+    const embeddedAccordion = (type: string, listId: string) => ({
+      nodeType: 'embedded-entry-block',
+      data: {
+        target: {
+          sys: { contentType: { sys: { id: 'accordionSlice' } } },
+          fields: { type, accordionItems: [textSlice(listId)] },
+        },
+      },
+    })
+    expect(
+      extractClickableGenericListIds({
+        slices: [
+          {
+            sys: { contentType: { sys: { id: 'oneColumnText' } } },
+            fields: {
+              content: {
+                nodeType: 'document',
+                content: [embeddedAccordion('accordion', 'text-list')],
+              },
+            },
+          },
+        ],
+        description: {
+          nodeType: 'document',
+          content: [
+            embeddedAccordion('accordion_minimal', 'description-list'),
+            // Only shows a line of text from each item
+            embeddedAccordion('CTA', 'cta-list'),
+          ],
+        },
+      }),
+    ).toEqual(['text-list', 'description-list'])
+  })
+
+  it('handles entries that reference each other in a cycle', () => {
+    const text: {
+      sys: unknown
+      fields: { content: unknown }
+    } = {
+      sys: { contentType: { sys: { id: 'oneColumnText' } } },
+      fields: { content: null },
+    }
+    text.fields.content = {
+      nodeType: 'document',
+      content: [
+        { nodeType: 'embedded-entry-block', data: { target: text } },
+        {
+          nodeType: 'embedded-entry-block',
+          data: { target: list('cycle-list', 'Clickable') },
+        },
+      ],
+    }
+    expect(extractClickableGenericListIds({ slices: [text] })).toEqual([
+      'cycle-list',
+    ])
+  })
+
+  it('does not find lists in two column text, which only renders html', () => {
+    expect(
+      extractClickableGenericListIds({
+        slices: [
+          {
+            sys: { contentType: { sys: { id: 'twoColumnText' } } },
+            fields: { leftContent: textSlice('left-list').fields.content },
+          },
+        ],
+      }),
+    ).toEqual([])
+  })
+
+  it('only finds lists in text slices and the description with the dropdown renderer', () => {
+    expect(
+      extractClickableGenericListIds({
+        sliceCustomRenderer: 'SliceDropdown',
+        slices: [list('hidden-list', 'Clickable'), textSlice('text-list')],
+        description,
+      }),
+    ).toEqual(['text-list', 'description-list'])
+  })
+
+  it('only finds lists in text slices with the table of contents renderer', () => {
+    expect(
+      extractClickableGenericListIds({
+        sliceCustomRenderer: 'SliceTableOfContents',
+        slices: [list('hidden-list', 'Clickable'), textSlice('text-list')],
+        description,
+      }),
+    ).toEqual(['text-list'])
+  })
+
+  it('returns each list once', () => {
+    expect(
+      extractClickableGenericListIds({
+        slices: [list('a', 'Clickable'), list('a', 'Clickable')],
+      }),
+    ).toEqual(['a'])
+  })
+})
+
+describe('extractProjectSubpageClickableGenericListIds', () => {
+  const list = (id: string) => ({
+    sys: { id, contentType: { sys: { id: 'genericList' } } },
+    fields: { itemType: 'Clickable' },
+  })
+
+  const richText = (listId: string) => ({
+    nodeType: 'document',
+    content: [
+      {
+        nodeType: 'embedded-entry-block',
+        data: { target: list(listId) },
+      },
+    ],
+  })
+
+  const textSlice = (listId: string) => ({
+    sys: { id: 'text', contentType: { sys: { id: 'oneColumnText' } } },
+    fields: { content: richText(listId) },
+  })
+
+  it('finds lists in the content, slices and bottom slices', () => {
+    expect(
+      extractProjectSubpageClickableGenericListIds({
+        content: richText('content-list'),
+        slices: [list('slice-list'), textSlice('text-list')],
+        bottomSlices: [list('bottom-list'), textSlice('bottom-text-list')],
+      }),
+    ).toEqual([
+      'bottom-list',
+      'bottom-text-list',
+      'slice-list',
+      'text-list',
+      'content-list',
+    ])
+  })
+
+  it('only finds lists in text slices when slices are shown as tabs', () => {
+    expect(
+      extractProjectSubpageClickableGenericListIds({
+        renderSlicesAsTabs: true,
+        content: richText('content-list'),
+        slices: [list('hidden-list'), textSlice('tab-list')],
+      }),
+    ).toEqual(['tab-list', 'content-list'])
+  })
+})
+
+describe('createShowsGenericListTag', () => {
+  it('stores the link and title of the page the list is shown on', () => {
+    const tag = createShowsGenericListTag('list', {
+      href: '/s/landspitali/fraedsluefni',
+      title: 'Fræðsluefni',
+    })
+    expect(tag).toMatchObject({ key: 'list', type: 'showsGenericList' })
+    expect(JSON.parse(tag.value)).toEqual({
+      href: '/s/landspitali/fraedsluefni',
+      title: 'Fræðsluefni',
+    })
   })
 })

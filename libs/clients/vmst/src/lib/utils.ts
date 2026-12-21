@@ -196,6 +196,14 @@ export const createWrappedFetchWithLogging = (
               ])
             : undefined
           vmstMetadata.response.body = responseBody
+            ? {
+                ...responseBody,
+                status:
+                  typeof responseBody.status === 'number'
+                    ? responseBody.status
+                    : undefined,
+              }
+            : undefined
           logger.error(`Failed fetching from VMST`, {
             vmst: {
               ...vmstMetadata,
@@ -207,18 +215,21 @@ export const createWrappedFetchWithLogging = (
           // response fields are what surfaces upstream.
           const reason = describeVmstErrorBody(rawBody)
           return reject(
-            Object.assign(
-              new Error(
-                reason
-                  ? `${response.status} ${response.statusText}: ${reason}`
-                  : `${response.status} ${response.statusText}`,
+            Object.defineProperty(
+              Object.assign(
+                new Error(
+                  reason
+                    ? `${response.status} ${response.statusText}: ${reason}`
+                    : `${response.status} ${response.statusText}`,
+                ),
+                {
+                  name: 'VmstError',
+                  status: response.status,
+                  statusText: response.statusText,
+                },
               ),
-              {
-                name: 'VmstError',
-                status: response.status,
-                statusText: response.statusText,
-                body: responseBody,
-              },
+              'body',
+              { value: parsedBody, enumerable: false },
             ),
           )
         }

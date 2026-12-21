@@ -4,7 +4,7 @@ import { Animated, RefreshControl, View } from 'react-native'
 import styled, { useTheme } from 'styled-components/native'
 
 import {
-  Application,
+  ApplicationCard,
   ApplicationResponseDtoStatusEnum,
   useListApplicationsQuery,
 } from '@/graphql/types/schema'
@@ -29,12 +29,12 @@ export default function ApplicationsScreen() {
   })
 
   const applications = useMemo(
-    () => applicationsRes.data?.applicationApplications ?? [],
+    () => applicationsRes.data?.ApplicationCard ?? [],
     [applicationsRes],
   )
 
   const sortedApplications = useMemo(
-    () => sortApplicationsStatus(applications as Application[]),
+    () => sortApplicationsStatus(applications as ApplicationCard[]),
     [applications],
   )
 

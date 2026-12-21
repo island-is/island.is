@@ -1,29 +1,16 @@
-// import { ApplicationConfigurations } from '@island.is/application/types'
 import { getConfig } from '../config'
 import {
-  Application,
+  ApplicationCard,
   SearchArticleFragmentFragment,
 } from '../graphql/types/schema'
 
-export const getSlugFromType = async (type: string) => {
-  const ApplicationConfigurations = await import(
-    '@island.is/application/types'
-  ).then((module) => module.ApplicationConfigurations)
-  for (const [key, value] of Object.entries(ApplicationConfigurations)) {
-    if (type === key) {
-      return value.slug
-    }
-  }
-
-  return undefined
-}
-
-export const getApplicationUrl = async (
-  application: Pick<Application, 'typeId' | 'id'>,
+// applicationPath is relative to the web root, e.g. `umsoknir/<slug>/<id>`
+// for application-system and `form/<slug>/<id>` for form-system
+export const getApplicationUrl = (
+  application: Pick<ApplicationCard, 'applicationPath'>,
 ) => {
-  const slug = await getSlugFromType(application.typeId)
-  const uri = `${getConfig().apiUrl.replace(/api$/, 'umsoknir')}/${slug}/${
-    application.id
+  const uri = `${getConfig().apiUrl.replace(/api$/, '')}${
+    application.applicationPath ?? ''
   }`
   return uri
 }

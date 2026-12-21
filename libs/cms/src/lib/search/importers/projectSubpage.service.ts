@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import isCircular from 'is-circular'
 import { MappedData } from '@island.is/content-search-indexer/types'
+import { getProjectPageUrlPrefix } from '@island.is/shared/utils'
 import { logger } from '@island.is/logging'
 import { mapProjectSubpage } from '../../models/projectSubpage.model'
 import type { SliceUnion } from '../../unions/slice.union'
@@ -10,6 +11,8 @@ import {
   extractStringsFromObject,
   pruneNonSearchableSliceUnionFields,
   extractChildEntryIds,
+  extractProjectSubpageClickableGenericListIds,
+  createShowsGenericListTag,
 } from './utils'
 
 @Injectable()
@@ -107,6 +110,17 @@ export class ProjectSubpageSyncService
                 key: id,
                 type: 'hasChildEntryWithId',
               })),
+              // Lets the site search find the items of lists shown on this page.
+              // A chapter of a parent subpage redirects to its url under the parent subpage
+              ...extractProjectSubpageClickableGenericListIds(entry.fields).map(
+                (id) =>
+                  createShowsGenericListTag(id, {
+                    href: `/${getProjectPageUrlPrefix(
+                      entry.sys.locale,
+                    )}/${projectSlug}/${mapped.slug}`,
+                    title: mapped.title,
+                  }),
+              ),
             ],
             dateCreated: entry.sys.createdAt,
             dateUpdated: new Date().getTime().toString(),
