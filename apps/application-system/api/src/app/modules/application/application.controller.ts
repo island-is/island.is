@@ -604,14 +604,8 @@ export class ApplicationController {
     )
 
     if (hasError) {
-      this.logger.error(
-        `Application (ID: ${existingApplication.id}) assignment finished with an error: ${error}`,
-      )
       throw new BadRequestException(error)
     }
-    this.logger.info(
-      `Application (ID: ${existingApplication.id}) assignment finished with no errors.`,
-    )
 
     if (hasChanged) {
       return updatedApplication
@@ -872,11 +866,8 @@ export class ApplicationController {
       })
 
       if (hasError && error) {
-        this.logger.error(`Application submission ended with an error`)
         throw new TemplateApiError(error, 500)
       }
-
-      this.logger.info(`Application submission ended successfully`)
 
       if (hasChanged) {
         return updatedApplication
