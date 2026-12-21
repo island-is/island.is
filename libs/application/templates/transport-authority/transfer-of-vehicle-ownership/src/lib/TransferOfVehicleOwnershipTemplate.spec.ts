@@ -591,6 +591,36 @@ describe('TransferOfVehicleOwnershipTemplate buyer validation', () => {
     ).toBeUndefined()
   })
 
+  it('should not throw on a national ID that is not a string', async () => {
+    const application = buildApplication(States.DRAFT, buildAnswers())
+
+    expect(
+      await validate(application, { buyer: { nationalId: 1111111111 } }),
+    ).toBeUndefined()
+  })
+
+  it('should not leave draft when the saved seller and buyer are the same', () => {
+    const sameBuyer = buildApplication(
+      States.DRAFT,
+      buildAnswers({ buyer: { nationalId: SELLER } }),
+    )
+    const sameSeller = buildApplication(
+      States.DRAFT,
+      buildAnswers({ seller: { nationalId: BUYER } }),
+    )
+
+    expect(send(sameBuyer, DefaultEvents.SUBMIT, SELLER)[1]).toBe(States.DRAFT)
+    expect(send(sameSeller, DefaultEvents.SUBMIT, SELLER)[1]).toBe(States.DRAFT)
+  })
+
+  it('should leave draft for payment with a different buyer', () => {
+    const application = buildApplication(States.DRAFT, buildAnswers())
+
+    expect(send(application, DefaultEvents.SUBMIT, SELLER)[1]).toBe(
+      States.PAYMENT,
+    )
+  })
+
   it('should not block applications that are already past draft', async () => {
     const application = buildApplication(
       States.REVIEW,

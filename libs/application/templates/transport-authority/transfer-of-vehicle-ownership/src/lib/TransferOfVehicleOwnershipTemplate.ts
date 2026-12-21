@@ -106,7 +106,7 @@ const template: ApplicationTemplate<
       application.state === States.DRAFT &&
       isBuyerSameAsSeller(
         application,
-        (newAnswer as { nationalId?: string } | undefined)?.nationalId,
+        (newAnswer as { nationalId?: unknown } | undefined)?.nationalId,
       )
         ? { path: 'buyer.nationalId', message: error.buyerSameAsSeller }
         : undefined,
@@ -196,7 +196,17 @@ const template: ApplicationTemplate<
           ],
         },
         on: {
-          [DefaultEvents.SUBMIT]: { target: States.PAYMENT },
+          [DefaultEvents.SUBMIT]: {
+            target: States.PAYMENT,
+            cond: (context) =>
+              !isBuyerSameAsSeller(
+                context.application,
+                getValueViaPath(
+                  context.application.answers,
+                  'buyer.nationalId',
+                ),
+              ),
+          },
         },
       },
       [States.PAYMENT]: buildPaymentState({
