@@ -1502,6 +1502,29 @@ describe('FormsService Zendesk transitions', () => {
     )
   })
 
+  it.each(['', 'zendesk'])(
+    'removes only Zendesk field mappings when moving from %p to an external service',
+    async (url) => {
+      const { service, user, form, transaction, screenModel, fieldModel } =
+        setup(url)
+      await service.update(user, form.id, { submissionServiceUrl: 'external' })
+      expect(form.save).toHaveBeenCalledWith({ transaction })
+      expect(form.validateEligibility).toBe(true)
+      expect(screenModel.update).not.toHaveBeenCalled()
+      expect(fieldModel.update).toHaveBeenCalledWith(
+        {
+          fieldSettings: literal(
+            `"field_settings"::jsonb - 'zendeskIsCustomField' - 'zendeskCustomFieldId'`,
+          ),
+        },
+        {
+          where: { screenId: { [Op.in]: ['screen-id'] } },
+          transaction,
+        },
+      )
+    },
+  )
+
   it('updates non-Zendesk eligibility without changing screen settings', async () => {
     const { service, user, form, screenModel } = setup()
     form.validateEligibility = false

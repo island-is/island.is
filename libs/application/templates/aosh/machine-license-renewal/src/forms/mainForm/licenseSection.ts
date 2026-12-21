@@ -68,7 +68,10 @@ export const licenseSection = buildSection({
                         address: getLegalDomicile(application.externalData),
                       },
                     }
-                  : license.labels.legalDomicileNotFound,
+                  : license.labels.legalDomicileUnavailable,
+                subLabel: isDeliverable
+                  ? undefined
+                  : license.labels.legalDomicileUnavailableSubLabel,
                 disabled: !isDeliverable,
               },
               {

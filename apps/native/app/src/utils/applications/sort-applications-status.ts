@@ -1,20 +1,20 @@
 import {
-  Application,
+  ApplicationCard,
   ApplicationResponseDtoStatusEnum,
 } from '@/graphql/types/schema'
 
 interface SortedApplication {
-  incomplete: Application[]
-  inProgress: Application[]
-  completed: Application[]
+  incomplete: ApplicationCard[]
+  inProgress: ApplicationCard[]
+  completed: ApplicationCard[]
 }
 
 export const sortApplicationsStatus = (
-  applications: Application[],
+  applications: ApplicationCard[],
 ): SortedApplication => {
-  const incomplete: Application[] = []
-  const inProgress: Application[] = []
-  const completed: Application[] = []
+  const incomplete: ApplicationCard[] = []
+  const inProgress: ApplicationCard[] = []
+  const completed: ApplicationCard[] = []
 
   applications.forEach((application) => {
     if (

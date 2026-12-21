@@ -40,7 +40,7 @@ const scalarValue = z
     iskNumber: z
       .string()
       .max(255)
-      .regex(/^\d{1,3}(\.\d{3})*$/)
+      .regex(/^-?\d{1,3}(\.\d{3})*$/)
       .optional(),
     propertyNumber: z
       .string()

@@ -134,7 +134,7 @@ const AppointmentDetail = () => {
                   <Box display="flex" alignItems="center" columnGap={2}>
                     <Text
                       variant="h4"
-                      as="h4"
+                      as="h2"
                       color={isPast ? undefined : 'blue400'}
                       className={isPast ? styles.pastTitle : undefined}
                     >

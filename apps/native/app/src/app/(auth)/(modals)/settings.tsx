@@ -1,11 +1,10 @@
 import { useApolloClient } from '@apollo/client'
 import * as Application from 'expo-application'
 import { useFocusEffect, useRouter } from 'expo-router'
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import { useIntl } from 'react-intl'
 import {
   Image,
-  Linking,
   Platform,
   Alert as RNAlert,
   ScrollView,
@@ -41,9 +40,6 @@ import {
   TableViewGroup,
 } from '@/ui'
 import { useBiometricType } from '../../../hooks/use-biometric-type'
-import { NotificationsPermissionAlert } from '@/components/notifications-permission-alert'
-import { useNotificationsPermission } from '@/hooks/use-notifications-permission'
-import { ensureNotificationsPermission } from '@/utils/permissions'
 import { testIDs } from '@/utils/test-ids'
 
 import chevronForward from '@/ui/assets/icons/chevron-forward.png'
@@ -65,14 +61,14 @@ type MenuCellProps = {
 
 // A row that opens a native pull-down menu anchored to it (UIMenu on iOS,
 // PopupMenu on Android). The selected option gets a checkmark.
-function MenuCell({
+const MenuCell = ({
   title,
   subtitle,
   value,
   options,
   selected,
   onSelect,
-}: MenuCellProps) {
+}: MenuCellProps) => {
   const theme = useTheme()
 
   return (
@@ -110,8 +106,15 @@ export default function SettingsScreen() {
   const intl = useIntl()
   const theme = useTheme()
 
-  const { dismiss, dismissed, locale, setLocale, hasCreatedPasskey } =
-    usePreferencesStore()
+  const {
+    dismiss,
+    dismissed,
+    locale,
+    setLocale,
+    hasCreatedPasskey,
+    appearanceMode,
+    setAppearanceMode,
+  } = usePreferencesStore()
 
   const isInfoDismissed = dismissed.includes('userSettingsInformational')
   const {
@@ -130,6 +133,10 @@ export default function SettingsScreen() {
   // Biometrics that can unlock the app: on Android not weak ones only.
   const supportsBiometrics = hasStrongBiometricHardware || isBiometricsTurnedOff
   const isPasskeyEnabled = useFeatureFlag('isPasskeyEnabled', false)
+  const isNotificationCategoriesEnabled = useFeatureFlag(
+    'isAppNotificationBlockedCategoriesEnabled',
+    false,
+  )
 
   // Biometrics are a key registered with IAS.
   const { isEnabling, enableBiometrics } = useEnableBiometrics()
@@ -156,33 +163,6 @@ export default function SettingsScreen() {
 
   const userProfile = useGetProfileQuery()
   const [deletePasskey] = useDeletePasskeyMutation()
-
-  const [documentNotifications, setDocumentNotifications] = useState(
-    userProfile.data?.getUserProfile?.documentNotifications,
-  )
-  const [emailNotifications, setEmailNotifications] = useState(
-    !!userProfile.data?.getUserProfile?.canNudge,
-  )
-  const {
-    status: osNotificationsStatus,
-    refresh: refreshNotificationsPermission,
-  } = useNotificationsPermission()
-
-  // The toggle is only a preference, so warn when the OS disagrees: `denied` can
-  // only be undone in system settings, `undetermined` can still be prompted for.
-  const notificationsBlockedByOs =
-    !!documentNotifications && osNotificationsStatus === 'denied'
-  const notificationsNotEnabledYet =
-    !!documentNotifications && osNotificationsStatus === 'undetermined'
-
-  useEffect(() => {
-    if (userProfile) {
-      setDocumentNotifications(
-        userProfile.data?.getUserProfile?.documentNotifications,
-      )
-      setEmailNotifications(!!userProfile.data?.getUserProfile?.canNudge)
-    }
-  }, [userProfile])
 
   const onLogoutPress = async () => {
     await authStore.getState().logout()
@@ -220,136 +200,11 @@ export default function SettingsScreen() {
     )
   }
 
-  const updateDocumentNotifications = (value: boolean) => {
-    client
-      .mutate<UpdateProfileMutation, UpdateProfileMutationVariables>({
-        mutation: UpdateProfileDocument,
-        update(cache, { data }) {
-          cache.modify({
-            fields: {
-              getUserProfile: (existing) => ({
-                ...existing,
-                ...data?.updateProfile,
-              }),
-            },
-          })
-        },
-        variables: { input: { documentNotifications: value } },
-      })
-      .catch(() => {
-        RNAlert.alert(
-          intl.formatMessage({
-            id: 'settings.communication.newNotificationsErrorTitle',
-          }),
-          intl.formatMessage({
-            id: 'settings.communication.newNotificationsErrorDescription',
-          }),
-        )
-      })
-  }
-
-  const onNotificationsBlockedPress = () => {
-    Linking.openSettings()
-  }
-
-  const onAllowNotificationsPress = async () => {
-    try {
-      await ensureNotificationsPermission()
-    } catch {
-      // Nothing to tell the user: the refresh below leaves the banner showing
-      // whatever the OS actually reports.
-    } finally {
-      refreshNotificationsPermission()
-    }
-  }
-
-  const onDocumentNotificationsChange = async (value: boolean) => {
-    updateDocumentNotifications(value)
-    setDocumentNotifications(value)
-
-    // Turning it off cannot revoke the OS permission, so there is nothing to do.
-    if (!value) {
-      return
-    }
-
-    try {
-      const outcome = await ensureNotificationsPermission()
-
-      // No prompt is possible, so offer system settings instead.
-      if (outcome === 'blocked') {
-        RNAlert.alert(
-          intl.formatMessage({
-            id: 'settings.communication.notificationsBlockedAlertTitle',
-          }),
-          intl.formatMessage({
-            id: 'settings.communication.notificationsBlockedAlertDescription',
-          }),
-          [
-            {
-              text: intl.formatMessage({
-                id: 'settings.communication.notificationsBlockedAlertCancelButton',
-              }),
-              style: 'cancel',
-            },
-            {
-              text: intl.formatMessage({
-                id: 'settings.communication.notificationsBlockedAlertOpenSettingsButton',
-              }),
-              onPress: onNotificationsBlockedPress,
-            },
-          ],
-        )
-      }
-    } catch {
-      // Reading or requesting the permission failed; the banner stays in sync
-      // with the OS through the refresh below.
-    } finally {
-      refreshNotificationsPermission()
-    }
-  }
-
-  const updateEmailNotifications = (value: boolean) => {
-    client
-      .mutate<UpdateProfileMutation, UpdateProfileMutationVariables>({
-        mutation: UpdateProfileDocument,
-        update(cache, { data }) {
-          cache.modify({
-            fields: {
-              getUserProfile: (existing) => ({
-                ...existing,
-                ...data?.updateProfile,
-              }),
-            },
-          })
-        },
-        variables: { input: { canNudge: value } },
-      })
-      .catch(() => {
-        RNAlert.alert(
-          intl.formatMessage({
-            id: 'settings.communication.newNotificationsErrorTitle',
-          }),
-          intl.formatMessage({
-            id: 'settings.communication.newNotificationsErrorDescription',
-          }),
-        )
-      })
-  }
-
   const updateLocale = (value: string) => {
     client
       .mutate<UpdateProfileMutation, UpdateProfileMutationVariables>({
         mutation: UpdateProfileDocument,
-        update(cache, { data }) {
-          cache.modify({
-            fields: {
-              getUserProfile: (existing) => ({
-                ...existing,
-                ...data?.updateProfile,
-              }),
-            },
-          })
-        },
+        // UserProfile is normalized by nationalId, so the result merges in.
         variables: { input: { locale: value } },
       })
       .catch(() => {
@@ -405,7 +260,11 @@ export default function SettingsScreen() {
               >
                 <Image
                   source={editIcon as any}
-                  style={{ width: 19, height: 19 }}
+                  style={{
+                    tintColor: theme.tokens.foreground.brand,
+                    width: 19,
+                    height: 19,
+                  }}
                 />
               </TouchableOpacity>
             }
@@ -426,7 +285,11 @@ export default function SettingsScreen() {
               >
                 <Image
                   source={editIcon as any}
-                  style={{ width: 19, height: 19 }}
+                  style={{
+                    tintColor: theme.tokens.foreground.brand,
+                    width: 19,
+                    height: 19,
+                  }}
                 />
               </TouchableOpacity>
             }
@@ -449,7 +312,11 @@ export default function SettingsScreen() {
               >
                 <Image
                   source={editIcon as any}
-                  style={{ width: 19, height: 19 }}
+                  style={{
+                    tintColor: theme.tokens.foreground.brand,
+                    width: 19,
+                    height: 19,
+                  }}
                 />
               </TouchableOpacity>
             }
@@ -462,73 +329,46 @@ export default function SettingsScreen() {
             id: 'settings.communication.groupTitle',
           })}
         >
-          {notificationsNotEnabledYet && (
-            <NotificationsPermissionAlert
-              titleId="settings.communication.notificationsNotEnabledTitle"
-              messageId="settings.communication.notificationsNotEnabledDescription"
-              linkTextId="settings.communication.notificationsNotEnabledLinkText"
-              onPress={onAllowNotificationsPress}
-            />
-          )}
-          {notificationsBlockedByOs && (
-            <NotificationsPermissionAlert
-              titleId="settings.communication.notificationsBlockedTitle"
-              messageId="settings.communication.notificationsBlockedDescription"
-              linkTextId="settings.communication.notificationsBlockedLinkText"
-              onPress={onNotificationsBlockedPress}
-            />
-          )}
-          <TableViewCell
-            title={intl.formatMessage({
-              id: 'settings.communication.newNotificationsEmailLabel',
-            })}
-            subtitle={intl.formatMessage({
-              id: 'settings.communication.newNotificationsEmailDescription',
-            })}
-            accessory={
-              <View>
-                <Switch
-                  onValueChange={(value) => {
-                    updateEmailNotifications(value)
-                    setEmailNotifications(value)
-                  }}
-                  disabled={userProfile.loading && !userProfile.data}
-                  value={emailNotifications}
-                  thumbColor={Platform.select({
-                    android: theme.tokens.app.background.neutral,
-                  })}
-                  trackColor={{
-                    false: theme.tokens.app.border.neutral,
-                    true: theme.tokens.interactive.background.primary,
-                  }}
+          <PressableHighlight
+            onPress={() => router.navigate('/notifications-channels-settings')}
+          >
+            <TableViewCell
+              title={intl.formatMessage({
+                id: 'settings.communication.channelLinkLabel',
+              })}
+              subtitle={intl.formatMessage({
+                id: 'settings.communication.channelLinkDescription',
+              })}
+              accessory={
+                <Image
+                  source={chevronForward}
+                  style={{ width: 24, height: 24 }}
                 />
-              </View>
-            }
-          />
-          <TableViewCell
-            title={intl.formatMessage({
-              id: 'settings.communication.newNotificationsInAppLabel',
-            })}
-            subtitle={intl.formatMessage({
-              id: 'settings.communication.newNotificationsInAppDescription',
-            })}
-            accessory={
-              <View>
-                <Switch
-                  onValueChange={onDocumentNotificationsChange}
-                  disabled={userProfile.loading && !userProfile.data}
-                  value={documentNotifications}
-                  thumbColor={Platform.select({
-                    android: theme.tokens.app.background.neutral,
-                  })}
-                  trackColor={{
-                    false: theme.tokens.app.border.neutral,
-                    true: theme.tokens.interactive.background.primary,
-                  }}
-                />
-              </View>
-            }
-          />
+              }
+            />
+          </PressableHighlight>
+          {isNotificationCategoriesEnabled && (
+            <PressableHighlight
+              onPress={() =>
+                router.navigate('/notifications-categories-settings')
+              }
+            >
+              <TableViewCell
+                title={intl.formatMessage({
+                  id: 'settings.communication.categoriesLinkLabel',
+                })}
+                subtitle={intl.formatMessage({
+                  id: 'settings.communication.categoriesLinkDescription',
+                })}
+                accessory={
+                  <Image
+                    source={chevronForward}
+                    style={{ width: 24, height: 24 }}
+                  />
+                }
+              />
+            </PressableHighlight>
+          )}
         </TableViewGroup>
 
         {/* Security */}
@@ -600,7 +440,13 @@ export default function SettingsScreen() {
                 accessory={
                   <Image
                     source={chevronForward}
-                    style={{ width: 24, height: 24 }}
+                    style={{
+                      tintColor: theme.isDark
+                        ? theme.tokens.foreground.primaryMinimal
+                        : undefined,
+                      width: 24,
+                      height: 24,
+                    }}
                   />
                 }
               />
@@ -623,11 +469,73 @@ export default function SettingsScreen() {
               accessory={
                 <Image
                   source={chevronForward}
-                  style={{ width: 24, height: 24 }}
+                  style={{
+                    tintColor: theme.isDark
+                      ? theme.tokens.foreground.primaryMinimal
+                      : undefined,
+                    width: 24,
+                    height: 24,
+                  }}
                 />
               }
             />
           </PressableHighlight>
+        </TableViewGroup>
+
+        {/* Appearance */}
+        <TableViewGroup
+          header={intl.formatMessage({
+            id: 'settings.accessibilityLayout.groupTitle',
+          })}
+        >
+          <TableViewCell
+            title={intl.formatMessage({
+              id: 'settings.accessibilityLayout.sytemDarkMode',
+            })}
+            accessory={
+              <View>
+                <Switch
+                  onValueChange={(value) =>
+                    setAppearanceMode(
+                      value ? 'automatic' : theme.isDark ? 'dark' : 'light',
+                    )
+                  }
+                  value={appearanceMode === 'automatic'}
+                  thumbColor={Platform.select({
+                    android: theme.tokens.app.background.neutral,
+                  })}
+                  trackColor={{
+                    false: theme.tokens.app.border.neutral,
+                    true: theme.tokens.interactive.background.primary,
+                  }}
+                />
+              </View>
+            }
+          />
+          <TableViewCell
+            title={intl.formatMessage({
+              id: 'settings.accessibilityLayout.darkMode',
+            })}
+            disabled={appearanceMode === 'automatic'}
+            accessory={
+              <View>
+                <Switch
+                  onValueChange={(value) =>
+                    setAppearanceMode(value ? 'dark' : 'light')
+                  }
+                  disabled={appearanceMode === 'automatic'}
+                  value={theme.isDark}
+                  thumbColor={Platform.select({
+                    android: theme.tokens.app.background.neutral,
+                  })}
+                  trackColor={{
+                    false: theme.tokens.app.border.neutral,
+                    true: theme.tokens.interactive.background.primary,
+                  }}
+                />
+              </View>
+            }
+          />
         </TableViewGroup>
 
         {/* About */}

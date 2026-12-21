@@ -143,7 +143,7 @@ export const CurrencySumField = ({
               message: formatMessage(m.required),
             },
             pattern: {
-              value: /^\d{1,3}(\.\d{3})*$/,
+              value: /^-?\d{1,3}(\.\d{3})*$/,
               message: formatMessage(m.onlyNumbers),
             },
           }}
@@ -157,7 +157,7 @@ export const CurrencySumField = ({
               thousandSeparator="."
               decimalSeparator=","
               decimalScale={0}
-              allowNegative={false}
+              allowNegative
               type="text"
               inputMode="numeric"
               readOnly

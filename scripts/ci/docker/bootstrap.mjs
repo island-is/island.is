@@ -14,6 +14,16 @@ const bootstrap = {
     prod: 'prod',
     staging: 'staging',
   },
+  'charts/identity-server-cronjobs': {
+    dev: 'ids-dev',
+    prod: 'ids-prod',
+    staging: 'staging',
+  },
+  'charts/islandis-cronjobs': {
+    dev: 'dev',
+    prod: 'prod',
+    staging: 'staging',
+  },
   'charts/features': {
     dev: 'dev',
   },

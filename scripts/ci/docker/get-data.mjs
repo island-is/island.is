@@ -61,6 +61,8 @@ export async function main(testContext = null) {
     const _MANIFEST_PATHS = [
       'charts/islandis-services',
       'charts/identity-server-services',
+      'charts/islandis-cronjobs',
+      'charts/identity-server-cronjobs',
     ]
     const manifestPath = `{${_MANIFEST_PATHS.join(',')}}`
     const files = await glob(

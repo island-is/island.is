@@ -217,7 +217,10 @@ export const VehicleMileageFee = ({ permno }: Props) => {
         ),
         cell: ({ getValue }) => amountFormat(getValue()) || '-',
         footer: () => amountFormat(fee?.confirmedFeeTotal),
-        meta: { align: 'right' },
+        meta: {
+          align: 'right',
+          headerLabel: formatMessage(messages.mileageFeeConfirmed),
+        },
         enableSorting: false,
       }),
       columnHelper.accessor('difference', {
@@ -230,21 +233,27 @@ export const VehicleMileageFee = ({ permno }: Props) => {
           </>
         ),
         cell: ({ row }) => <DifferenceValue period={row.original} />,
-        meta: { align: 'right' },
+        meta: {
+          align: 'right',
+          headerLabel: formatMessage(messages.mileageFeeDifference),
+        },
         enableSorting: false,
       }),
     ],
     [formatMessage, fee],
   )
 
-  const announcement =
-    year === undefined || loading
-      ? ''
-      : error
-      ? formatMessage(m.errorTitle)
-      : !fee
-      ? formatMessage(messages.mileageFeeNotFound)
-      : formatMessage(messages.mileageFeeYearLoaded, { year })
+  const announcement = loading
+    ? formatMessage(m.loadingData)
+    : year === undefined
+    ? ''
+    : error
+    ? formatMessage(m.errorTitle)
+    : !fee
+    ? formatMessage(messages.mileageFeeNotFound)
+    : periods.length === 0
+    ? formatMessage(messages.mileageFeeNoPeriods)
+    : formatMessage(messages.mileageFeeYearLoaded, { year })
 
   const isInitialLoad = year === undefined
 
@@ -271,10 +280,10 @@ export const VehicleMileageFee = ({ permno }: Props) => {
   return (
     <Box marginTop={6}>
       <VisuallyHidden>
-        <span aria-live="polite">{announcement}</span>
+        <span role="status">{announcement}</span>
       </VisuallyHidden>
       <Stack space={3}>
-        <Text as="h3" variant="h5">
+        <Text as="h2" variant="h5">
           {formatMessage(messages.mileageFeeTitle)}
         </Text>
         <Box

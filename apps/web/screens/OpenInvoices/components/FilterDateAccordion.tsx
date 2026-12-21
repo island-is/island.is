@@ -41,6 +41,7 @@ export const FilterDateAccordion = ({
   maxSelectableDate,
 }: Props) => {
   const { formatMessage } = useIntl()
+  const hintId = `${id}-max-range-hint`
 
   /* The two pickers may land on the same day — an empty span is allowed. */
   const latestAllowedTo = (from: Date) => {
@@ -89,40 +90,46 @@ export const FilterDateAccordion = ({
           key={id}
           id={id}
           label={title}
-          labelUse="h5"
+          labelUse="h3"
           labelVariant="h5"
           labelColor={isActive ? 'blue400' : 'currentColor'}
           iconVariant="small"
           startExpanded={initiallyExpanded}
         >
-          <Inline space={2}>
-            <DatePicker
-              name={`${id}-from`}
-              backgroundColor="blue"
-              label={formatMessage(m.search.dateFrom)}
-              placeholderText=""
-              size="xs"
-              locale={locale}
-              selected={valueFrom}
-              maxDate={maxSelectableDate}
-              handleChange={handleFromChange}
-            />
-            <DatePicker
-              name={`${id}-to`}
-              backgroundColor="blue"
-              placeholderText=""
-              label={formatMessage(m.search.dateTo)}
-              size="xs"
-              locale={locale}
-              selected={valueTo}
-              minDate={valueFrom}
-              maxDate={toMaxDate}
-              handleChange={(date) => onChange(valueFrom, date)}
-            />
-          </Inline>
+          <Box
+            role="group"
+            aria-label={title}
+            aria-describedby={maxRangeDays != null ? hintId : undefined}
+          >
+            <Inline space={2}>
+              <DatePicker
+                name={`${id}-from`}
+                backgroundColor="blue"
+                label={formatMessage(m.search.dateFrom)}
+                placeholderText=""
+                size="xs"
+                locale={locale}
+                selected={valueFrom}
+                maxDate={maxSelectableDate}
+                handleChange={handleFromChange}
+              />
+              <DatePicker
+                name={`${id}-to`}
+                backgroundColor="blue"
+                placeholderText=""
+                label={formatMessage(m.search.dateTo)}
+                size="xs"
+                locale={locale}
+                selected={valueTo}
+                minDate={valueFrom}
+                maxDate={toMaxDate}
+                handleChange={(date) => onChange(valueFrom, date)}
+              />
+            </Inline>
+          </Box>
           {maxRangeDays != null && (
             <Box paddingTop={1}>
-              <Text variant="small">
+              <Text variant="small" id={hintId}>
                 {formatMessage(m.search.maxDateSpan, { days: maxRangeDays })}
               </Text>
             </Box>

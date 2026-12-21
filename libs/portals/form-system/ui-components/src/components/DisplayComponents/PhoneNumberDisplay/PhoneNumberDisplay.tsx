@@ -8,12 +8,14 @@ interface Props {
   item: FormSystemField
   valueIndex: number
   requiredMissing?: boolean
+  labelSuffix?: React.ReactNode
 }
 
 export const PhoneNumberDisplay = ({
   item,
   valueIndex,
   requiredMissing = false,
+  labelSuffix,
 }: Props) => {
   const { lang, formatMessage } = useLocale()
 
@@ -40,6 +42,7 @@ export const PhoneNumberDisplay = ({
     >
       <Text as="p" fontWeight="semiBold">
         {item.name?.[lang]}
+        {labelSuffix}
         {requiredMissing && (
           <>
             {' '}

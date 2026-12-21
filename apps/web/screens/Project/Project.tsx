@@ -397,11 +397,13 @@ const ProjectPage: Screen<PageProps> = ({
         isSubpage={(subpage && p('smallerSubpageHeader', false)) ?? false}
         isFrontpage={!subpage}
         activeNavigationPath={
-          // Chapters (and their list items) live below the parent subpage, so highlight the parent subpage in the sidebar
-          parentSubpage && projectPage?.slug
+          // Chapters live below the parent subpage, so the parent subpage is
+          // highlighted in the sidebar. List items live below their subpage,
+          // so the subpage is highlighted on their pages.
+          (parentSubpage ?? subpage) && projectPage?.slug
             ? linkResolver(
                 'projectsubpage',
-                [projectPage.slug, parentSubpage.slug],
+                [projectPage.slug, (parentSubpage ?? subpage)?.slug ?? ''],
                 activeLocale,
               ).href
             : undefined

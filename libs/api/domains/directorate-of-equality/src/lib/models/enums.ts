@@ -21,6 +21,16 @@ export enum DirectorateOfEqualitySubmissionChannel {
   UNKNOWN = 'UNKNOWN',
 }
 
+export enum DirectorateOfEqualityServiceProviderApplicationStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+}
+
+registerEnumType(DirectorateOfEqualityServiceProviderApplicationStatus, {
+  name: 'DirectorateOfEqualityServiceProviderApplicationStatus',
+})
+
 registerEnumType(DirectorateOfEqualitySubmissionType, {
   name: 'DirectorateOfEqualitySubmissionType',
 })

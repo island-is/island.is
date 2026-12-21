@@ -1,29 +1,31 @@
+import { useState } from 'react'
+import { Navigate, useParams } from 'react-router-dom'
+
 import {
   AlertMessage,
   Box,
-  Button,
   Divider,
-  SkeletonLoader,
+  Stack,
   Text,
 } from '@island.is/island-ui/core'
+import { useLocale, useNamespaces } from '@island.is/localization'
 import {
+  CardLoader,
   DOMSMALARADUNEYTID_SLUG,
   InfoLine,
   IntroWrapper,
-  LinkResolver,
+  LinkButton,
   m,
   Modal,
 } from '@island.is/portals/my-pages/core'
-import { useLocale, useNamespaces } from '@island.is/localization'
-import { isDefined } from '@island.is/shared/utils'
 import { Problem } from '@island.is/react-spa/shared'
-import { Navigate, useParams } from 'react-router-dom'
-import { useState } from 'react'
-import InfoLines from '../../components/VerdictInfoLines/VerdictInfoLines'
+import { isDefined } from '@island.is/shared/utils'
+
 import DefenderChoices from '../../components/DefenderChoices/DefenderChoices'
-import { useGetSubpoenaQuery } from './Subpoena.generated'
-import { LawAndOrderPaths } from '../../lib/paths'
+import InfoLines from '../../components/VerdictInfoLines/VerdictInfoLines'
 import { messages } from '../../lib/messages'
+import { LawAndOrderPaths } from '../../lib/paths'
+import { useGetSubpoenaQuery } from './Subpoena.generated'
 
 type UseParams = {
   id: string
@@ -59,44 +61,48 @@ const Subpoena = () => {
     <IntroWrapper
       loading={loading}
       title={formatMessage(messages.subpoena)}
-      intro={subpoena?.texts?.description ?? ''}
+      introComponent={
+        subpoena?.texts?.description || subpoena?.texts?.confirmation ? (
+          <Stack space={5}>
+            {subpoena?.texts?.description ? (
+              <Text>{subpoena.texts.description}</Text>
+            ) : null}
+            {subpoena?.texts?.confirmation ? (
+              <AlertMessage
+                type="success"
+                message={subpoena.texts.confirmation}
+              />
+            ) : null}
+          </Stack>
+        ) : undefined
+      }
       serviceProvider={{
         slug: DOMSMALARADUNEYTID_SLUG,
         tooltip: formatMessage(m.domsmalaraduneytidTooltip),
       }}
+      buttonGroup={
+        subpoena?.data
+          ? {
+              actions: [
+                <LinkButton
+                  key="back"
+                  to={LawAndOrderPaths.CourtCaseDetail.replace(':id', id)}
+                  text={formatMessage(messages.goBackToCourtCase)}
+                  preTextIcon="arrowBack"
+                  preTextIconType="outline"
+                  variant="utility"
+                />,
+              ],
+            }
+          : undefined
+      }
       desktopContentSpan="10/12"
     >
-      {!loading && subpoena?.texts?.confirmation && (
-        <Box marginTop={4}>
-          <AlertMessage type="success" message={subpoena.texts.confirmation} />
+      {loading && !error && (
+        <Box width="full">
+          <CardLoader />
         </Box>
       )}
-
-      {loading && <SkeletonLoader space={2} repeat={4} height={24} />}
-      <Box marginTop={3} display="flex" flexWrap="wrap">
-        {!loading && subpoena?.data && (
-          <Box paddingRight={2} marginBottom={[1]}>
-            <LinkResolver
-              href={LawAndOrderPaths.CourtCaseDetail.replace(
-                ':id',
-                id?.toString(),
-              )}
-            >
-              <Button
-                as="span"
-                unfocusable
-                colorScheme="default"
-                preTextIcon="arrowBack"
-                preTextIconType="outline"
-                size="default"
-                variant="utility"
-              >
-                {formatMessage(messages.goBackToCourtCase)}
-              </Button>
-            </LinkResolver>
-          </Box>
-        )}
-      </Box>
 
       {error && !loading && <Problem error={error} noBorder={false} />}
 
@@ -105,11 +111,15 @@ const Subpoena = () => {
           <InfoLines groups={subpoena.data.groups} loading={loading} />
           {subpoena.data.hasChosen && isDefined(subpoena?.data.defenderChoice) && (
             <>
-              <Box paddingTop={1} />
               <InfoLine
                 loading={loading}
                 label={messages.chooseDefenderTitle}
                 content={subpoena.data.chosenDefender ?? ''}
+                paddingY={3}
+                paddingBottom={2}
+                labelColumnSpan={['1/1', '5/12']}
+                valueColumnSpan={['1/1', '4/12']}
+                buttonColumnSpan={['1/1', '3/12']}
                 button={{
                   type: 'action',
                   variant: 'text',
@@ -126,11 +136,10 @@ const Subpoena = () => {
                     : subpoena.data.courtContactInfo ?? '',
                 }}
               />
-              <Box paddingBottom={1} />
               <Divider />
             </>
           )}
-          <Box paddingRight={[0, 0, 24]} marginTop={5}>
+          <Box paddingRight={[0, 0, 24]} marginTop={6}>
             <Text marginBottom={2}>
               {subpoena.texts?.information ??
                 formatMessage(messages.subpoenaInfoText)}
@@ -149,19 +158,22 @@ const Subpoena = () => {
             />
           )}
 
-          {defenderPopUp && (
-            <Modal
-              id="defender-pop-up"
-              onCloseModal={() => setDefenderPopUp(false)}
-            >
+          <Modal
+            id="defender-pop-up"
+            label={formatMessage(messages.chooseDefenderTitle)}
+            initialVisibility={false}
+            isVisible={defenderPopUp}
+            onCloseModal={() => setDefenderPopUp(false)}
+          >
+            {defenderPopUp && (
               <DefenderChoices
                 popUp={{ setPopUp: setDefenderPopUp }}
                 id={id}
                 refetch={refetch}
                 choice={subpoena.data.defenderChoice}
               />
-            </Modal>
-          )}
+            )}
+          </Modal>
         </>
       )}
       {!loading && !error && subpoena === null && (

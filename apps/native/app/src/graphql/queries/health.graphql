@@ -144,11 +144,17 @@ query GetPrescriptionDocuments($input: MedicinePrescriptionDocumentsInput!) {
 }
 
 query GetPrescriptionRenewalTargets($prescriptionId: String!) {
-  healthDirectoratePrescriptionRenewalTargets(prescriptionId: $prescriptionId) {
-    groupId
-    nodeId
-    name
-    description
+  healthDirectoratePrescriptionRenewalTargetsResult(
+    prescriptionId: $prescriptionId
+  ) {
+    targets {
+      groupId
+      nodeId
+      name
+      description
+      treatmentId
+    }
+    blockedReason
   }
 }
 
@@ -254,6 +260,22 @@ mutation PostMedicineDelegation(
     __typename
     success
     message
+    stepUp {
+      authReqId
+      method
+      verificationCode
+      interval
+      expiresIn
+    }
+  }
+}
+
+mutation CheckMedicineDelegationStepUp(
+  $input: HealthDirectorateMedicineDelegationCheckStepUpInput!
+) {
+  healthDirectorateMedicineDelegationCheckStepUp(input: $input) {
+    status
+    success
   }
 }
 

@@ -34,6 +34,8 @@ import {
 import { FeatureFlagService, Features } from '@island.is/nest/feature-flags'
 import { getApplicationNameTranslationString } from '../utils/application'
 
+type Intl = Awaited<ReturnType<IntlService['useIntl']>>
+
 @Injectable()
 export class ApplicationSerializer
   implements NestInterceptor<Application, Promise<unknown>>
@@ -71,14 +73,27 @@ export class ApplicationSerializer
             )
           }
 
+          // Translations depend only on the application type and locale, so
+          // resolve them once per typeId instead of once per application.
+          const intlByTypeId = new Map<string, Promise<Intl>>()
+          const getIntl = (application: Application) => {
+            let intl = intlByTypeId.get(application.typeId)
+            if (!intl) {
+              intl = this.resolveIntl(application.toJSON(), locale)
+              intlByTypeId.set(application.typeId, intl)
+            }
+            return intl
+          }
+
           return Promise.all(
-            applications.map((item) =>
+            applications.map(async (item) =>
               this.serialize(
                 item,
                 user.nationalId,
                 locale,
                 histories.filter((x) => x.application_id === item.id),
                 showHistory,
+                await getIntl(item),
               ),
             ),
           )
@@ -89,12 +104,21 @@ export class ApplicationSerializer
     )
   }
 
+  private async resolveIntl(
+    application: BaseApplication,
+    locale: Locale,
+  ): Promise<Intl> {
+    const namespaces = await getApplicationTranslationNamespaces(application)
+    return this.intlService.useIntl(namespaces, locale)
+  }
+
   async serialize(
     model: Application,
     nationalId: string,
     locale: Locale,
     historyModel: History[] = [],
     showHistory = true,
+    resolvedIntl?: Intl,
   ) {
     const application = model.toJSON() as BaseApplication
     const template = await getApplicationTemplateByTypeId(
@@ -102,8 +126,7 @@ export class ApplicationSerializer
     )
     const helper = new ApplicationTemplateHelper(application, template)
     const actionCardMeta = helper.getApplicationActionCardMeta()
-    const namespaces = await getApplicationTranslationNamespaces(application)
-    const intl = await this.intlService.useIntl(namespaces, locale)
+    const intl = resolvedIntl ?? (await this.resolveIntl(application, locale))
 
     const userRole = template.mapUserToRole(nationalId, application) ?? ''
 
