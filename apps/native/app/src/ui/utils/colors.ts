@@ -76,7 +76,7 @@ export const darkYellowHover = '#514927'
 export const darkRoseLighter = '#4f2a50'
 
 export const darkScrim = 'rgba(0, 0, 0, 0.65)'
-export const darkShadowCard = 'rgba(0, 0, 0, 0.45)'
+export const darkShadowCard = 'rgba(0, 0, 0, 0.4)'
 
 // Backdrop layers for the iOS glass effect
 export const darkGlassBase = '#1d2a40'
