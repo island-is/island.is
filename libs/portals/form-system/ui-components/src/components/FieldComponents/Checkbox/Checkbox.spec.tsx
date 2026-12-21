@@ -24,12 +24,10 @@ it.each([false, true])(
   async (group) => {
     const user = userEvent.setup()
     const label = {
-      is:
-        '<strong class="caption">I accept</strong> [<em>the terms</em> &amp; conditions](https://example.is/terms)',
+      is: '<strong class="caption">I accept</strong> [<em>the terms</em> &amp; conditions](https://example.is/terms)',
     }
     const subLabel = {
-      is:
-        'Read <script>hidden</script>[the policy](https://example.is/policy) &lt;now&gt;',
+      is: 'Read <script>hidden</script>[the policy](https://example.is/policy) &lt;now&gt;',
     }
     const item: FormSystemField = {
       id: 'consent',

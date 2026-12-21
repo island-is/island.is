@@ -924,12 +924,10 @@ describe('buildApplicationPdf layout', () => {
             {
               id: 'terms',
               label: {
-                is:
-                  '<strong class="caption">I accept</strong> [the terms &amp; notices](https://example.is/terms)',
+                is: '<strong class="caption">I accept</strong> [the terms &amp; notices](https://example.is/terms)',
               },
               subLabel: {
-                is:
-                  '[Details](https://example.is/details)\r\n\r\n[More](https://example.is/more)',
+                is: '[Details](https://example.is/details)\r\n\r\n[More](https://example.is/more)',
               },
             },
           ],
