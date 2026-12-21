@@ -1,5 +1,6 @@
 import { InstitutionNationalIds } from '@island.is/application/types'
 import { createCurrentUser } from '@island.is/testing/fixtures'
+import { FetchError } from '@island.is/clients/middlewares'
 import { PaymentService } from './payment.service'
 import { SYSLUMADUR_NATIONAL_ID } from './performingOrganization'
 
@@ -7,6 +8,13 @@ const OLD = InstitutionNationalIds.SYSLUMENN
 const NEW = SYSLUMADUR_NATIONAL_ID
 const BEFORE = new Date('2026-12-31T23:59:59Z')
 const AFTER = new Date('2027-01-01T00:00:00Z')
+
+// FJS answered with an HTTP error
+const fjsError = (status: number) =>
+  Object.assign(Object.create(FetchError.prototype), {
+    message: `Request failed with status code ${status}`,
+    status,
+  }) as FetchError
 
 const item = (performingOrgID: string, chargeItemCode: string) => ({
   performingOrgID,
@@ -36,36 +44,14 @@ describe('PaymentService', () => {
     { paymentFlowControllerCreatePaymentUrl: createPaymentUrl } as never,
   )
 
-  type Catalogs = Record<string, string[] | Error>
-
-  /**
-   * `catalogs` is what FJS returns for a whole catalog. `paymentsView`
-   * overrides what FJS returns for the filtered lookup that the payments
-   * service makes when it creates the payment flow.
-   */
-  const mockCatalogs = (catalogs: Catalogs, paymentsView: Catalogs = {}) =>
+  const mockCatalogs = (catalogs: Record<string, string[] | Error>) =>
     getCatalogByPerformingOrg.mockImplementation(
-      async ({
-        performingOrgID,
-        chargeItemCode,
-        paymentOptions,
-      }: {
-        performingOrgID: string
-        chargeItemCode?: string[]
-        paymentOptions?: boolean
-      }) => {
-        const catalog =
-          (paymentOptions && paymentsView[performingOrgID]) ||
-          catalogs[performingOrgID] ||
-          []
+      async ({ performingOrgID }: { performingOrgID: string }) => {
+        const catalog = catalogs[performingOrgID] ?? []
         if (catalog instanceof Error) {
           throw catalog
         }
-        return {
-          item: catalog
-            .filter((code) => !chargeItemCode || chargeItemCode.includes(code))
-            .map((code) => item(performingOrgID, code)),
-        }
+        return { item: catalog.map((code) => item(performingOrgID, code)) }
       },
     )
 
@@ -137,7 +123,7 @@ describe('PaymentService', () => {
 
     it.each([
       ['has an empty catalog', []],
-      ['is not found in FJS', new Error('Not found')],
+      ['is not found in FJS', fjsError(404)],
     ])('falls back to the old one if the new one %s', async (_, catalog) => {
       mockCatalogs({ [OLD]: ['AY101'], [NEW]: catalog })
 
@@ -165,35 +151,6 @@ describe('PaymentService', () => {
       expect(createPaymentUrl).not.toHaveBeenCalled()
     })
 
-    it('checks the new one the same way as the payments service', async () => {
-      mockCatalogs({ [NEW]: ['AY101', 'AY102'] })
-
-      await createCharge(OLD, ['AY101', 'AY102', 'AY101'])
-
-      expect(getCatalogByPerformingOrg).toHaveBeenCalledWith({
-        performingOrgID: NEW,
-        chargeType: 'AY1',
-        chargeItemCode: ['AY101', 'AY102'],
-        paymentOptions: true,
-      })
-    })
-
-    it.each([
-      ['does not find the charge items', []],
-      ['fails', new Error('Bad request')],
-    ])(
-      'falls back if the payments service lookup on the new one %s',
-      async (_, paymentsView) => {
-        mockCatalogs(
-          { [OLD]: ['AY101'], [NEW]: ['AY101'] },
-          { [NEW]: paymentsView },
-        )
-
-        expect(await createCharge(OLD)).toEqual({ flow: OLD, payment: OLD })
-        expect(logger.warn).toHaveBeenCalledTimes(1)
-      },
-    )
-
     it('shows a price for charge items that have not moved yet', async () => {
       mockCatalogs({ [OLD]: ['AY101', 'AY102'], [NEW]: ['AY101'] })
 
@@ -204,19 +161,50 @@ describe('PaymentService', () => {
     })
 
     it('shows the new catalog if the old one is gone', async () => {
-      mockCatalogs({ [OLD]: new Error('Not found'), [NEW]: ['AY101'] })
+      mockCatalogs({ [OLD]: fjsError(400), [NEW]: ['AY101'] })
 
       expect(await service.getCatalog(OLD)).toEqual([item(NEW, 'AY101')])
       expect(logger.warn).not.toHaveBeenCalled()
     })
 
     it('fails to show the catalog if neither can be fetched', async () => {
-      mockCatalogs({
-        [OLD]: new Error('Old not found'),
-        [NEW]: new Error('New not found'),
-      })
+      const newError = fjsError(404)
+      mockCatalogs({ [OLD]: fjsError(400), [NEW]: newError })
 
-      await expect(service.getCatalog(OLD)).rejects.toThrow('Old not found')
+      await expect(service.getCatalog(OLD)).rejects.toBe(newError)
+    })
+
+    it('fails to show the catalog if the old one is empty and the new one fails', async () => {
+      const newError = fjsError(500)
+      mockCatalogs({ [OLD]: [], [NEW]: newError })
+
+      await expect(service.getCatalog(OLD)).rejects.toBe(newError)
+    })
+
+    it.each([
+      ['a timeout', new Error('network timeout')],
+      ['a gateway error', fjsError(504)],
+      ['a rate limit', fjsError(429)],
+    ])('does not fall back on %s', async (_, error) => {
+      mockCatalogs({ [OLD]: ['AY101'], [NEW]: error })
+
+      await expect(service.getCatalog(OLD)).rejects.toBe(error)
+      await expect(createCharge(OLD)).rejects.toBe(error)
+      expect(createPayment).not.toHaveBeenCalled()
+      expect(logger.warn).not.toHaveBeenCalled()
+    })
+
+    it('shows the new catalog if the old one times out', async () => {
+      mockCatalogs({ [OLD]: new Error('network timeout'), [NEW]: ['AY101'] })
+
+      expect(await service.getCatalog(OLD)).toEqual([item(NEW, 'AY101')])
+    })
+
+    it('fails to show the catalog if the new one is empty and the old one times out', async () => {
+      const timeout = new Error('network timeout')
+      mockCatalogs({ [OLD]: timeout, [NEW]: [] })
+
+      await expect(service.getCatalog(OLD)).rejects.toBe(timeout)
     })
 
     it('fails if neither has the charge item', async () => {

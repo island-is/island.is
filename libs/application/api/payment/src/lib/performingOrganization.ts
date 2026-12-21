@@ -13,10 +13,14 @@ interface Successor {
  * Institutions whose FJS catalog moves to a new national id.
  *
  * The nine district commissioners merge into one institution on 1 January 2027.
- * Once FJS has closed the old national id and old payment links have expired,
- * remove the entry and use the new national id where payments are set up.
  * Don't change InstitutionNationalIds.SYSLUMENN itself: it is also used for
  * application assignment and the institution mapper.
+ *
+ * TODO: Remove once FJS has closed the old national id and old payment links
+ * have expired, around April 2027 (#24839). Remove this file, use the new
+ * national id where payments are set up, and let getCatalog and createCharge in
+ * payment.service.ts go back to a single FJS lookup without fallback, and
+ * remove CatalogChargeItemsError and isCatalogAnswer.
  */
 const SUCCESSORS: Partial<Record<string, Successor>> = {
   [InstitutionNationalIds.SYSLUMENN]: {

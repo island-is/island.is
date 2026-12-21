@@ -47,6 +47,19 @@ export enum PaymentMethod {
 
 const DEBT_PAYMENT_TYPE = 'debt'
 
+/** FJS answered, but its catalog doesn't have the charge items */
+class CatalogChargeItemsError extends Error {}
+
+/**
+ * Whether FJS answered that a catalog can't be used. Timeouts, network errors,
+ * rate limits and gateway errors say nothing about the catalog. An HTTP 500
+ * counts as an answer, since FJS may answer an id without a catalog that way.
+ */
+const isCatalogAnswer = (error: unknown) =>
+  error instanceof CatalogChargeItemsError ||
+  (error instanceof FetchError &&
+    ![408, 429, 502, 503, 504].includes(error.status))
+
 // TEXT in the database but JSONB in the model, so tests read an object
 const parseDefinition = (payment: Payment): Record<string, unknown> => {
   const { definition } = payment.dataValues
@@ -701,8 +714,20 @@ export class PaymentService {
     const lastCandidate = candidates[candidates.length - 1]
     const results = await Promise.allSettled(candidates.map(fetchCatalog))
     const catalog: CatalogItem[] = []
+    let firstError: unknown
 
     results.forEach((result, i) => {
+      if (result.status === 'rejected') {
+        // If the preferred catalog couldn't be fetched because of a timeout or
+        // network error, fail like on main instead of showing other prices
+        if (
+          !isCatalogAnswer(result.reason) &&
+          candidates[i] !== lastCandidate
+        ) {
+          throw result.reason
+        }
+        firstError = firstError ?? result.reason
+      }
       const items = result.status === 'fulfilled' ? result.value : []
       if (items.length === 0 && candidates[i] !== lastCandidate) {
         this.logger.warn(
@@ -710,7 +735,7 @@ export class PaymentService {
           {
             reason:
               result.status === 'rejected'
-                ? result.reason?.message
+                ? result.reason.message
                 : 'catalog is empty',
           },
         )
@@ -722,9 +747,8 @@ export class PaymentService {
       }
     })
 
-    const lastResult = results[results.length - 1]
-    if (catalog.length === 0 && lastResult.status === 'rejected') {
-      throw lastResult.reason
+    if (catalog.length === 0 && firstError) {
+      throw firstError
     }
 
     return catalog
@@ -733,8 +757,9 @@ export class PaymentService {
   /**
    * Finds the charge items in FJS, along with the national id they are
    * registered on. If the institution has moved to a new national id, that is
-   * preferred, but only if it has all the charge items and the payments service
-   * will accept them. Otherwise the old national id is used.
+   * preferred if FJS has all the charge items on it. If FJS answers that it
+   * doesn't, the old national id is used. Timeouts, network, rate limit and
+   * gateway errors are thrown like on main instead of falling back.
    */
   private async findChargeItems(
     performingOrganizationID: string,
@@ -761,12 +786,17 @@ export class PaymentService {
     for (const candidate of candidates.slice(0, -1)) {
       try {
         const items = await findItems(candidate)
-        if (items.length < chargeItems.length) {
-          throw new Error('charge items are missing')
+        if (items.length === chargeItems.length) {
+          return { performingOrganizationID: candidate, items }
         }
-        await this.assertPaymentsServiceFindsItems(candidate, items)
-        return { performingOrganizationID: candidate, items }
+        this.logger.warn(
+          `Could not use the FJS catalog of ${candidate}, falling back to ${lastCandidate}`,
+          { reason: 'charge items are missing' },
+        )
       } catch (error) {
+        if (!isCatalogAnswer(error)) {
+          throw error
+        }
         this.logger.warn(
           `Could not use the FJS catalog of ${candidate}, falling back to ${lastCandidate}`,
           { reason: error.message },
@@ -775,49 +805,16 @@ export class PaymentService {
     }
 
     const items = await findItems(lastCandidate)
-    // When falling back, a half-moved catalog must not lead to a partial charge
+    // When falling back, a half-moved catalog must not lead to a partial charge.
+    // Without a fallback, missing charge items are left as on main on purpose,
+    // since this change must not affect payments for other institutions.
     if (candidates.length > 1 && items.length < chargeItems.length) {
-      throw new Error(
+      throw new CatalogChargeItemsError(
         `Charge items are missing from the FJS catalog of ${lastCandidate}`,
       )
     }
 
     return { performingOrganizationID: lastCandidate, items }
-  }
-
-  /**
-   * Asks FJS the same question as the payments service does when it creates
-   * the payment flow (getPaymentFlowChargeDetails in apps/services/payments),
-   * so a catalog isn't chosen here only to be rejected there.
-   */
-  private async assertPaymentsServiceFindsItems(
-    performingOrgID: string,
-    items: CatalogItem[],
-  ): Promise<void> {
-    // Same grouping as processCharges in apps/services/payments
-    const codes = [
-      ...new Map(
-        items.map((item) => [
-          `${item.chargeItemCode}-${item.priceAmount}`,
-          item.chargeItemCode,
-        ]),
-      ).values(),
-    ]
-    const { item: found } =
-      await this.chargeFjsV2ClientService.getCatalogByPerformingOrg({
-        performingOrgID,
-        chargeType: items[0].chargeType,
-        chargeItemCode: codes,
-        paymentOptions: true,
-      })
-    const missing = codes.filter(
-      (code) => !found.some((item) => item.chargeItemCode === code),
-    )
-    if (missing.length > 0) {
-      throw new Error(
-        `the payments service would not find ${missing.join(', ')}`,
-      )
-    }
   }
 
   async findCatalogChargeItems(
@@ -842,7 +839,7 @@ export class PaymentService {
     }
 
     if (!result || result.length === 0) {
-      throw new Error('Bad chargeItems or empty catalog')
+      throw new CatalogChargeItemsError('Bad chargeItems or empty catalog')
     }
 
     const firstItem = result[0]
@@ -850,7 +847,9 @@ export class PaymentService {
       (item) => item.chargeType !== firstItem.chargeType,
     )
     if (notSame) {
-      throw new Error('Not all chargeItems have the same chargeType')
+      throw new CatalogChargeItemsError(
+        'Not all chargeItems have the same chargeType',
+      )
     }
 
     return result
