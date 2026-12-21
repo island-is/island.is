@@ -47,6 +47,10 @@ export const m = {
       id: 'web.openinvoices:overview.emptyTable',
       defaultMessage: 'Engar upplýsingar til að birta',
     },
+    paymentsLoaded: {
+      id: 'web.openinvoices:overview.paymentsLoaded',
+      defaultMessage: 'Greiðslur hlaðnar',
+    },
     noResultsTitle: {
       id: 'web.openinvoices:overview.noResultsTitle',
       defaultMessage: 'Engar greiðslur fundust',

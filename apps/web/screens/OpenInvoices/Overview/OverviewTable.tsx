@@ -95,6 +95,7 @@ export const OverviewTable = ({
         expanderLabel={formatMessage(m.overview.expandRow)}
         renderExpandedRow={(row) => (
           <NestedLines
+            expanded={row.getIsExpanded()}
             supplierLegalId={row.original.supplier.id}
             debtorId={row.original.debtor.id}
             total={row.original.totalPaymentsSum}

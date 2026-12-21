@@ -25,6 +25,7 @@ const rowHeaderBox = {
 } as const
 
 interface Props {
+  expanded: boolean
   supplierLegalId: string
   debtorId: string
   total: number
@@ -35,6 +36,7 @@ interface Props {
 }
 
 export const NestedLines = ({
+  expanded,
   supplierLegalId,
   debtorId,
   dateFrom,
@@ -72,6 +74,15 @@ export const NestedLines = ({
 
   const payments =
     data?.icelandicGovernmentInstitutionsInvoicePaymentsGroup?.payments ?? []
+
+  const liveMessage =
+    !liveRegionReady || !expanded || error
+      ? null
+      : loading
+      ? formatMessage(m.search.loading)
+      : payments.length
+      ? formatMessage(m.overview.paymentsLoaded)
+      : formatMessage(m.overview.emptyTable)
 
   const renderItemizations = () => {
     if (error) {
@@ -220,13 +231,7 @@ export const NestedLines = ({
     <Box background="blue100" paddingTop={3}>
       <div className={styles.line} />
       <Box aria-live="polite" className={helperStyles.srOnly}>
-        {!liveRegionReady
-          ? null
-          : loading
-          ? formatMessage(m.search.loading)
-          : !error && !payments.length
-          ? formatMessage(m.overview.emptyTable)
-          : null}
+        {liveMessage}
       </Box>
       {renderItemizations()}
       <Box paddingY={3} paddingLeft={2} background="blue100">
