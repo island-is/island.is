@@ -157,6 +157,7 @@ export const SummaryDisplay = ({
             index,
             label: option.label,
             subLabel: option.subLabel,
+            providerMetadata: undefined,
             required: option.isRequired,
           }))
         : populated
@@ -164,6 +165,7 @@ export const SummaryDisplay = ({
             index,
             label: value.displayMetadata?.label ?? field.name,
             subLabel: value.displayMetadata?.subLabel,
+            providerMetadata: value.displayMetadata,
             required: value.displayMetadata?.isRequired,
           }))
         : [
@@ -171,6 +173,7 @@ export const SummaryDisplay = ({
               index: valueIndex ?? 0,
               label: field.name,
               subLabel: field.fieldSettings?.subLabel,
+              providerMetadata: undefined,
               required: field.isRequired,
             },
           ]
@@ -189,16 +192,18 @@ export const SummaryDisplay = ({
             </Text>
           </Box>
         )}
-        {rows.map(({ index, label, subLabel, required }) => {
+        {rows.map((row) => {
+          const { index, label, subLabel, required, providerMetadata } = row
           const checked = field.values?.[index]?.json?.checkboxValue === true
           const missing =
             requiredMissing && !checked && (!specificRequired || !!required)
+          const caption = label?.[lang] || label?.is || label?.en || ''
           return (
             <AnswerBox key={index}>
               <Text fontWeight="semiBold">
-                {renderInformationText(
-                  label?.[lang] || label?.is || label?.en || '',
-                )}
+                {providerMetadata?.label
+                  ? caption
+                  : renderInformationText(caption)}
                 {required && !missing && requiredStar}
                 {!list && required && missing && (
                   <Text as="span" color="red600">
@@ -208,7 +213,9 @@ export const SummaryDisplay = ({
               </Text>
               {subLabel?.[lang] && (
                 <Text variant="small">
-                  {renderInformationText(subLabel[lang])}
+                  {providerMetadata?.subLabel
+                    ? subLabel[lang]
+                    : renderInformationText(subLabel[lang])}
                 </Text>
               )}
               <CheckboxAnswer checked={checked} missing={missing} />

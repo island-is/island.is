@@ -23,8 +23,14 @@ it.each([false, true])(
   'opens links independently of checkbox selection (group: %s)',
   async (group) => {
     const user = userEvent.setup()
-    const label = { is: 'I accept [the terms](https://example.is/terms)' }
-    const subLabel = { is: 'Read [the policy](https://example.is/policy)' }
+    const label = {
+      is:
+        '<strong class="caption">I accept</strong> [<em>the terms</em> &amp; conditions](https://example.is/terms)',
+    }
+    const subLabel = {
+      is:
+        'Read <script>hidden</script>[the policy](https://example.is/policy) &lt;now&gt;',
+    }
     const item: FormSystemField = {
       id: 'consent',
       fieldType: 'CHECKBOX',
@@ -46,9 +52,11 @@ it.each([false, true])(
     }
     render(<Form />)
     const checkbox = screen.getByRole('checkbox', {
-      name: 'I accept the terms Read the policy',
+      name: 'I accept the terms & conditions Read the policy <now>',
     })
-    const terms = screen.getByRole('link', { name: 'the terms' })
+    const terms = screen.getByRole('link', {
+      name: 'the terms & conditions',
+    })
     expect(terms.getAttribute('href')).toBe('https://example.is/terms')
     expect(terms.getAttribute('target')).toBe('_blank')
     expect(
@@ -66,6 +74,39 @@ it.each([false, true])(
     expect(checkbox).toHaveProperty('checked', true)
   },
 )
+
+it('displays provider checkbox captions as literal text', () => {
+  const label = '<em>Read</em> [terms](https://example.is/terms)'
+  const subLabel = '[details](https://example.is/details) &amp; notices'
+  const item: FormSystemField = {
+    id: 'consent',
+    fieldType: 'CHECKBOX',
+    name: { is: 'Consent' },
+    values: [
+      {
+        json: { checkboxValue: false },
+        displayMetadata: { label: { is: label }, subLabel: { is: subLabel } },
+      },
+    ],
+  }
+  const Form = () => {
+    const methods = useForm()
+    return (
+      <IntlProvider locale="is">
+        <FormProvider {...methods}>
+          <Checkbox item={populatedItemField(item, 0)} />
+        </FormProvider>
+      </IntlProvider>
+    )
+  }
+  render(<Form />)
+  expect(screen.queryByRole('link')).toBeNull()
+  expect(screen.getByText(label)).toBeTruthy()
+  expect(screen.getByText(subLabel)).toBeTruthy()
+  expect(
+    screen.getByRole('checkbox', { name: `${label} ${subLabel}` }),
+  ).toBeTruthy()
+})
 
 it.each([
   [false, false],

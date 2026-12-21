@@ -148,19 +148,24 @@ it('keeps checkbox information outside the answer borders and flags the missing 
   expect(sms?.contains(screen.getByText('Vantar gildi'))).toBe(true)
 })
 
-it('renders a checkbox group once instead of splitting its value rows', () => {
+it('renders the configured checkbox heading once and provider captions literally', () => {
+  const label = '<em>Email</em> [terms](https://example.is/terms)'
+  const subLabel = '[Details](https://example.is/details)'
   render(
     <Display
       field={{
         ...mixedField,
         fieldType: FieldTypesEnum.CHECKBOX,
-        name: { is: 'Notifications' },
+        name: { is: '[Notifications](https://example.is/preferences)' },
         fieldSettings: { isCheckboxGroup: true },
         values: [
           {
             id: 'email-answer',
             json: { checkboxValue: true },
-            displayMetadata: { label: { is: 'Email' } },
+            displayMetadata: {
+              label: { is: label },
+              subLabel: { is: subLabel },
+            },
           },
           {
             id: 'sms-answer',
@@ -172,6 +177,11 @@ it('renders a checkbox group once instead of splitting its value rows', () => {
     />,
   )
   expect(screen.getAllByText('Notifications')).toHaveLength(1)
+  expect(screen.getAllByRole('link')).toEqual([
+    screen.getByRole('link', { name: 'Notifications' }),
+  ])
+  expect(screen.getByText(label)).toBeTruthy()
+  expect(screen.getByText(subLabel)).toBeTruthy()
 })
 
 it('renders a message link as text instead of a button on the summary', () => {

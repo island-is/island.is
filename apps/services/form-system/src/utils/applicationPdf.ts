@@ -1,6 +1,7 @@
 import {
   FieldTypesEnum,
   parseInformationLinks,
+  parseInformationText,
   partyRole,
   partyScreenName,
   SectionTypes,
@@ -158,10 +159,21 @@ const drawInlineText = (
   width: number,
 ) => {
   document.fillColor(colors.ink)
-  parts.forEach(({ text, href }, index) => {
+  if (!parts.some(({ href }) => href)) {
+    document.text(inlineTextForMeasurement(parts), left, top, { width })
+    return
+  }
+
+  const fragments = parts.flatMap(({ text, href }) =>
+    (text.match(/[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+/g) ?? []).map((text) => ({
+      text,
+      href,
+    })),
+  )
+  fragments.forEach(({ text, href }, index) => {
     document.text(text, left, index === 0 ? top : document.y, {
       width,
-      continued: index < parts.length - 1,
+      continued: index < fragments.length - 1 && !/[\r\n]$/.test(text),
       // @ts-expect-error PDFKit requires null to clear a continued link; undefined inherits it.
       link: href ?? null,
       underline: !!href,
@@ -171,26 +183,24 @@ const drawInlineText = (
 
 const drawValue = (
   document: PDFKit.PDFDocument,
-  label: string,
+  label: string | InlineText,
   value: string,
   showLabel: boolean,
   hasValue: boolean,
   valueLines?: ValueLine[],
   group?: FieldBlock[],
-  linkLabel = false,
 ) => {
   const { left, width } = fieldBounds(group)
   const indent = 12
   const valueLeft = left + 16 + indent
   const valueWidth = width - 32 - indent
-  const labelParts: InlineText = linkLabel
-    ? parseInformationLinks(label)
-    : [{ text: label }]
+  const labelParts = typeof label === 'string' ? [{ text: label }] : label
+  const labelText = inlineTextForMeasurement(labelParts)
   const labelHeight = showLabel
     ? document
         .font('Helvetica-Bold')
         .fontSize(10)
-        .heightOfString(inlineTextForMeasurement(labelParts), {
+        .heightOfString(labelText, {
           width: width - 32,
         }) + 6
     : 0
@@ -219,12 +229,8 @@ const drawValue = (
 
     let textTop = top + 14
     if (showLabel) {
-      document.fillColor(colors.ink).font('Helvetica-Bold').fontSize(10)
-      if (labelParts.some(({ href }) => href)) {
-        drawInlineText(document, labelParts, left + 16, textTop, width - 32)
-      } else {
-        document.text(label, left + 16, textTop, { width: width - 32 })
-      }
+      document.font('Helvetica-Bold').fontSize(10)
+      drawInlineText(document, labelParts, left + 16, textTop, width - 32)
       textTop += labelHeight
     }
 
@@ -286,13 +292,14 @@ const drawMessage = (
   const left = bounds.left + 6
   const textOptions = { width: bounds.width - 6 }
   const headerParts: InlineText = linkHeader
-    ? parseInformationLinks(header)
+    ? parseInformationText(header)
     : [{ text: header }]
+  const headerText = inlineTextForMeasurement(headerParts)
   const headerHeight = header
     ? document
         .font('Helvetica-Bold')
         .fontSize(12)
-        .heightOfString(inlineTextForMeasurement(headerParts), textOptions) + 6
+        .heightOfString(headerText, textOptions) + 6
     : 0
   const parts = parseInformationLinks(description)
   const descriptionHeight = description
@@ -315,17 +322,7 @@ const drawMessage = (
     document.fillColor(colors.ink)
     if (header) {
       document.font('Helvetica-Bold').fontSize(12)
-      if (headerParts.some(({ href }) => href)) {
-        drawInlineText(
-          document,
-          headerParts,
-          left,
-          document.y,
-          textOptions.width,
-        )
-      } else {
-        document.text(header, left, document.y, textOptions)
-      }
+      drawInlineText(document, headerParts, left, document.y, textOptions.width)
       document.y += 6
     }
     if (description) {
@@ -355,6 +352,7 @@ const drawField = (
   informationText: string,
   checkboxListTitle = '',
   group?: FieldBlock[],
+  populatedCheckbox = false,
 ) => {
   if (field.fieldType === FieldTypesEnum.MESSAGE) {
     drawMessage(document, textFor(field.name, locale), informationText, {
@@ -376,7 +374,7 @@ const drawField = (
   }
   const lines = fieldLines(field, locale)
   const label = showLabel
-    ? fieldLabel(field, locale)
+    ? fieldLabel(field, locale, populatedCheckbox)
     : field.fieldType === FieldTypesEnum.APPLICANT
     ? partyRole(
         field.values?.[0]?.json,
@@ -393,7 +391,6 @@ const drawField = (
     lines.length > 0,
     lines.some((line) => line.prefix) ? lines : undefined,
     group,
-    field.fieldType === FieldTypesEnum.CHECKBOX,
   )
 }
 
@@ -556,7 +553,12 @@ export const buildApplicationPdf = (
           locale,
         )) {
           const blocks: FieldBlock[] = []
-          for (const { item, listTitle, informationText } of fields) {
+          for (const {
+            item,
+            listTitle,
+            informationText,
+            populatedCheckbox,
+          } of fields) {
             drawField(
               document,
               item,
@@ -565,6 +567,7 @@ export const buildApplicationPdf = (
               informationText,
               showLabel ? listTitle : '',
               number === undefined ? undefined : blocks,
+              populatedCheckbox,
             )
           }
           if (number !== undefined) drawRepeatedGroup(document, blocks, number)

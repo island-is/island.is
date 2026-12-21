@@ -1,4 +1,5 @@
 import { FormSystemField } from '@island.is/api/schema'
+import { getApplicationValueDisplayMetadata } from '@island.is/form-system/shared'
 import { Box, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { hasRequiredCheckboxes } from '../../../lib/hasFieldValueError'
@@ -68,6 +69,13 @@ export const CheckBoxDisplay = ({
         const requiredMissing =
           fieldMissing &&
           (!hasRequiredOptions || (isRequired && value === 'false'))
+        const caption = name?.[lang] ?? ''
+        const providerLabel =
+          options.length === 0 &&
+          getApplicationValueDisplayMetadata(
+            item.fieldType,
+            item.values?.[index]?.displayMetadata,
+          )
         return (
           <Box
             key={id}
@@ -77,7 +85,7 @@ export const CheckBoxDisplay = ({
             height="full"
           >
             <Text as="p" fontWeight="semiBold">
-              {renderInformationText(name?.[lang] ?? '')}
+              {providerLabel ? caption : renderInformationText(caption)}
               {requiredMissing && (
                 <>
                   {' '}
