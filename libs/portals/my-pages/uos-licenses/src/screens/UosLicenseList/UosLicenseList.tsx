@@ -13,7 +13,7 @@ import {
   UOS_LICENSES_NAMESPACE,
   UOS_ORGANIZATION_SLUG,
 } from '../../lib/constants'
-import { toCalendarDate } from '../../lib/date'
+import { formatCalendarDate } from '../../lib/date'
 import { messages } from '../../lib/messages'
 import { UosLicensesPaths } from '../../lib/paths'
 import { getStatusTag } from '../../lib/status'
@@ -25,7 +25,7 @@ type Props = {
 
 const UosLicenseList = ({ kind }: Props) => {
   useNamespaces(UOS_LICENSES_NAMESPACE)
-  const { formatMessage, formatDateFns, lang } = useLocale()
+  const { formatMessage, lang } = useLocale()
   const locale = lang === 'en' ? LocaleEnum.En : LocaleEnum.Is
 
   const { data, loading, error } = useGetUosLicensesQuery({
@@ -80,9 +80,12 @@ const UosLicenseList = ({ kind }: Props) => {
                   heading={license.title ?? license.id}
                   text={
                     license.issuedDate
-                      ? `${formatMessage(messages.issuedDate)}: ${formatDateFns(
-                          toCalendarDate(license.issuedDate),
-                          'd. MMMM yyyy',
+                      ? `${formatMessage(
+                          messages.issuedDate,
+                        )}: ${formatCalendarDate(
+                          license.issuedDate,
+                          lang,
+                          'long',
                         )}`
                       : undefined
                   }

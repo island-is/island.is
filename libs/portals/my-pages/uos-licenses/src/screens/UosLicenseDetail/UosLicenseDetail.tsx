@@ -16,7 +16,7 @@ import {
   UOS_LICENSES_NAMESPACE,
   UOS_ORGANIZATION_SLUG,
 } from '../../lib/constants'
-import { toCalendarDate } from '../../lib/date'
+import { formatCalendarDate } from '../../lib/date'
 import { messages } from '../../lib/messages'
 import { useGetUosLicenseQuery } from './UosLicenseDetail.generated'
 
@@ -24,12 +24,10 @@ type UseParams = {
   id: string
 }
 
-const DATE_FORMAT = 'dd.MM.yyyy'
-
 const UosLicenseDetail = () => {
   useNamespaces(UOS_LICENSES_NAMESPACE)
   const { id } = useParams() as UseParams
-  const { formatMessage, formatDateFns, lang } = useLocale()
+  const { formatMessage, lang } = useLocale()
   const locale = lang === 'en' ? LocaleEnum.En : LocaleEnum.Is
 
   const { data, loading, error } = useGetUosLicenseQuery({
@@ -38,7 +36,7 @@ const UosLicenseDetail = () => {
 
   const license = data?.uosLicense
   const formatDate = (date?: string | null) =>
-    date ? formatDateFns(toCalendarDate(date), DATE_FORMAT) : undefined
+    date ? formatCalendarDate(date, lang) : undefined
 
   return (
     <IntroWrapper
