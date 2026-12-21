@@ -121,8 +121,10 @@ export class CourtOfAppealsService {
     { caseId, title, subtitle, appealDecision, groups }: AppealVerdictResponse,
     locale: Locale,
   ): Verdict {
+    const verdictId = `${caseId}-court-of-appeals-${locale}`
     return {
-      id: `${caseId}-court-of-appeals-${locale}`,
+      id: verdictId,
+      cacheId: verdictId,
       caseId,
       title,
       subtitle: subtitle ?? '',

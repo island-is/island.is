@@ -273,6 +273,7 @@ describe('LawAndOrderService', () => {
       expect(api.getVerdict).toHaveBeenCalledWith('case-1', user, 'is')
       expect(result).toEqual({
         id: 'case-1-is',
+        cacheId: 'case-1-is',
         caseId: 'case-1',
         title: 'Dómur',
         subtitle: 'S-1/2026',
@@ -344,6 +345,7 @@ describe('LawAndOrderService', () => {
       )
       expect(result).toEqual({
         id: 'case-1-is',
+        cacheId: 'case-1-is',
         caseId: 'case-1',
         title: 'Dómur',
         canAppeal: false,

@@ -233,8 +233,10 @@ export class LawAndOrderService {
       ),
     )
 
+    const verdictId = [verdictsResponse.caseId, locale].join('-')
     const data: Verdict = {
-      id: [verdictsResponse.caseId, locale].join('-'),
+      id: verdictId,
+      cacheId: verdictId,
       caseId: verdictsResponse.caseId,
       title: formatMessage(verdicts.title),
       subtitle: formatMessage(verdicts.subtitle),
@@ -276,8 +278,10 @@ export class LawAndOrderService {
         g.items.some((item) => item.type === ItemsTypeEnum.RadioButton),
       ),
     )
+    const verdictId = [data.caseId, locale].join('-')
     return {
-      id: [data.caseId, locale].join('-'),
+      id: verdictId,
+      cacheId: verdictId,
       caseId: data.caseId,
       title: data.title,
       canAppeal: hasForm,
