@@ -532,3 +532,73 @@ describe('TransferOfVehicleOwnershipTemplate review approvals', () => {
     })
   })
 })
+
+describe('TransferOfVehicleOwnershipTemplate buyer validation', () => {
+  const validate = (application: Application, answers: FormValue) =>
+    new ApplicationTemplateHelper(
+      application,
+      TransferOfVehicleOwnershipTemplate,
+    ).applyAnswerValidators(
+      answers,
+      ((message: { id: string }) => message.id) as never,
+    )
+
+  const SAME_AS_SELLER = {
+    'buyer.nationalId': 'ta.tvo.application:error.buyerSameAsSeller',
+  }
+
+  it('should reject the seller as buyer in draft', async () => {
+    const application = buildApplication(States.DRAFT, buildAnswers())
+
+    expect(
+      await validate(application, { buyer: { nationalId: SELLER } }),
+    ).toEqual(SAME_AS_SELLER)
+  })
+
+  it('should compare national IDs regardless of formatting', async () => {
+    const application = buildApplication(
+      States.DRAFT,
+      buildAnswers({ seller: { nationalId: '111111-1111' } }),
+    )
+
+    expect(
+      await validate(application, { buyer: { nationalId: SELLER } }),
+    ).toEqual(SAME_AS_SELLER)
+  })
+
+  it('should fall back to the identity when the seller is not saved yet', async () => {
+    const application = {
+      ...buildApplication(States.DRAFT, {}),
+      externalData: {
+        identity: {
+          data: { nationalId: SELLER },
+          date: new Date(),
+          status: 'success',
+        },
+      },
+    } as unknown as Application
+
+    expect(
+      await validate(application, { buyer: { nationalId: SELLER } }),
+    ).toEqual(SAME_AS_SELLER)
+  })
+
+  it('should accept a different buyer in draft', async () => {
+    const application = buildApplication(States.DRAFT, buildAnswers())
+
+    expect(
+      await validate(application, { buyer: { nationalId: BUYER } }),
+    ).toBeUndefined()
+  })
+
+  it('should not block applications that are already past draft', async () => {
+    const application = buildApplication(
+      States.REVIEW,
+      buildAnswers({ buyer: { nationalId: SELLER } }),
+    )
+
+    expect(
+      await validate(application, { buyer: { nationalId: SELLER } }),
+    ).toBeUndefined()
+  })
+})

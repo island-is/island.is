@@ -26,6 +26,7 @@ export { isLastReviewer } from './isLastReviewer'
 export { getRejecter } from './getRejecter'
 export * from './getReviewers'
 export * from './approvals'
+export * from './isBuyerSameAsSeller'
 
 export const getChargeItems = (): Array<BasicChargeItem> => {
   return [
