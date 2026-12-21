@@ -10,7 +10,9 @@ import type { ResponseData } from '../api/get-embedded-video-thumbnail-url'
 
 const fetchVideoThumbnailUrl = async (videoUrl: string) => {
   const response = await fetch(
-    `/api/get-embedded-video-thumbnail-url?videoUrl=${videoUrl}`,
+    `/api/get-embedded-video-thumbnail-url?videoUrl=${encodeURIComponent(
+      videoUrl,
+    )}`,
     {
       headers: {
         'Content-Type': 'application/json',
@@ -33,10 +35,25 @@ const EmbeddedVideoThumbnailImageField = () => {
     sdk.window.startAutoResizer()
   }, [sdk.window])
 
+  // The value can also be set from another locale's editor (see below)
+  useEffect(() => {
+    return sdk.field.onValueChanged((value) => {
+      setAssetId(value?.sys?.id ?? '')
+    })
+  }, [sdk.field])
+
+  const getVideoUrl = (locale: string): string =>
+    sdk.entry.fields.url.getValue(locale) ||
+    sdk.entry.fields.url.getValue(sdk.locales.default) ||
+    ''
+
   const fetchThumbnail = async () => {
-    const thumbnailUrl = await fetchVideoThumbnailUrl(
-      sdk.entry.fields.url.getValue(),
-    )
+    const videoUrl = getVideoUrl(sdk.field.locale)
+    const thumbnailUrl = await fetchVideoThumbnailUrl(videoUrl)
+
+    if (!thumbnailUrl) {
+      throw new Error(`No thumbnail found for video url: ${videoUrl}`)
+    }
 
     const locales = Object.keys(sdk.locales.names)
 
@@ -79,14 +96,31 @@ const EmbeddedVideoThumbnailImageField = () => {
       processedAsset,
     )
 
-    sdk.field.setValue({
+    const link = {
       sys: {
         type: 'Link',
         linkType: 'Asset',
         id: processedAsset.sys.id,
       },
-    })
+    }
+
+    await sdk.field.setValue(link)
     setAssetId(processedAsset.sys.id)
+
+    // When fetching for the default locale, also fill in other locales that
+    // have no thumbnail yet and show the same video
+    if (sdk.field.locale === sdk.locales.default) {
+      const thumbnailField = sdk.entry.fields[sdk.field.id]
+      for (const locale of locales) {
+        if (
+          locale !== sdk.field.locale &&
+          !thumbnailField.getValue(locale) &&
+          getVideoUrl(locale) === videoUrl
+        ) {
+          await thumbnailField.setValue(link, locale)
+        }
+      }
+    }
   }
 
   return (
