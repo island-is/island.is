@@ -89,7 +89,6 @@ import {
   hasEmployer,
   hasEmployerRelevantChange,
   isChangeApplication,
-  isMockApplication,
   isResidenceGrantApplication,
   needsOtherParentApproval,
   needsOtherParentApprovalForEdits,
@@ -744,11 +743,6 @@ const ParentalLeaveTemplate: ApplicationTemplate<
               ],
             },
           ],
-        },
-        always: {
-          target: States.APPROVED,
-          cond: (context) =>
-            isMockApplication(context) && !isChangeApplication(context),
         },
         on: {
           [DefaultEvents.APPROVE]: { target: States.APPROVED },
@@ -1707,11 +1701,6 @@ const ParentalLeaveTemplate: ApplicationTemplate<
               ],
             },
           ],
-        },
-        always: {
-          target: States.APPROVED,
-          cond: (context) =>
-            isMockApplication(context) && !isChangeApplication(context),
         },
         on: {
           [DefaultEvents.APPROVE]: { target: States.APPROVED },

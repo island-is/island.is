@@ -18,6 +18,7 @@ import { Review } from '../Review/Review'
 import { parentalLeaveFormMessages } from '../../lib/messages'
 import {
   getApplicationAnswers,
+  getApplicationExternalData,
   getExpectedDateOfBirthOrAdoptionDateOrBirthDate,
   getVmstApplicationId,
   isFosterCareAndAdoption,
@@ -26,24 +27,26 @@ import {
 import { getReapprovalAfterEdit } from '../../lib/parentalLeaveTemplateUtils'
 import {
   ApplicationAction,
+  MOCK_APPLICATION_FUND_ID,
   States as ApplicationStates,
   StartDateOptions,
   States,
 } from '../../constants'
 import { usageMaxMonths } from '../../config'
 import { useStartFollowUpApplication } from '../../hooks/useStartFollowUpApplication'
-import { getValueViaPath, YES } from '@island.is/application/core'
+import { YES } from '@island.is/application/core'
 
 const InReviewSteps: FC<React.PropsWithChildren<FieldBaseProps>> = (props) => {
   const { application, field, refetch, errors } = props
   const { hasAppliedForReidenceGrant, periods } = getApplicationAnswers(
     application.answers,
   )
-  // A mock application never reached VMST, so there is no leave a residence
-  // grant could continue.
+  const { applicationFundId } = getApplicationExternalData(
+    application.externalData,
+  )
   const showResidenceGrantCard =
     showResidenceGrant(application) &&
-    getValueViaPath(application.answers, 'mock.useMockData') !== YES
+    applicationFundId !== MOCK_APPLICATION_FUND_ID
   const { start: startResidenceGrant } = useStartFollowUpApplication(
     ApplicationAction.RESIDENCE_GRANT,
   )

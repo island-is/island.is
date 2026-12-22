@@ -1635,7 +1635,6 @@ describe('prerequisites screens hidden for a follow-up application', () => {
       expect(section.condition?.({}, externalData)).toBe(true)
     },
   )
-
 })
 
 describe('multiple births questions on the select-child screen', () => {
@@ -2688,8 +2687,6 @@ describe('requiresOtherParentApproval', () => {
     ).toBe(true)
   })
 
-  // A mock application gets the mock fund id as it leaves prerequisites; that
-  // must not make it skip the other parent.
   it('should still require approval when the fund id is the mock one', () => {
     const application = buildApplication({
       answers: {

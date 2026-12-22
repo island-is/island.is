@@ -157,6 +157,7 @@ describe('ParentalLeaveV2Service', () => {
   let sendNotification: jest.Mock
   let findOneById: jest.Mock
   let updateApplication: jest.Mock
+  let parentalLeaveApi: ParentalLeaveApi
 
   beforeEach(async () => {
     sendNotification = jest.fn(() => Promise.resolve({ id: 'notification' }))
@@ -306,6 +307,7 @@ describe('ParentalLeaveV2Service', () => {
     }).compile()
 
     parentalLeaveService = module.get(ParentalLeaveV2Service)
+    parentalLeaveApi = module.get(ParentalLeaveApi)
     sharedService = module.get(SharedTemplateApiService)
   })
 
@@ -490,24 +492,44 @@ describe('ParentalLeaveV2Service', () => {
   })
 
   describe('setVMSTPeriods in mock mode', () => {
-    it("should use the application's own periods", async () => {
+    it('should not fabricate approved periods for a new mock application', async () => {
       const application = createApplication()
       set(application, 'answers.mock', { useMockData: YES })
       set(application, 'answers.periods', [
         { startDate: '2028-01-01', endDate: '2028-03-01', ratio: '100' },
       ])
 
-      const res = (await parentalLeaveService.setVMSTPeriods({
+      const res = await parentalLeaveService.setVMSTPeriods({
         application,
-      } as TemplateApiModuleActionProps)) as { from: string }[]
+      } as TemplateApiModuleActionProps)
 
-      expect(res[0].from).toBe('2028-01-01')
+      expect(res).toBeNull()
+      expect(applicationGetApplication).not.toHaveBeenCalled()
+    })
+
+    it('should read actual VMST periods for a mock-data follow-up', async () => {
+      const application = asVmstFollowUp(createApplication())
+      set(application, 'answers.mock.useMockData', YES)
+      const periods = [{ from: '2028-01-01', approved: false }]
+      applicationGetApplication.mockResolvedValue({
+        application: { periods },
+      })
+
+      await expect(
+        parentalLeaveService.setVMSTPeriods({
+          application,
+        } as TemplateApiModuleActionProps),
+      ).resolves.toEqual(periods)
+      expect(applicationGetApplication).toHaveBeenCalled()
     })
   })
 
   describe('validateApplication in mock mode', () => {
-    it('should skip VMST for a mock application that holds the mock fund id', async () => {
-      // The fund id is the authority, not the mock answer, which can change.
+    it('should reject a legacy mock fund id without calling VMST', async () => {
+      const submit = jest.spyOn(
+        parentalLeaveApi,
+        'parentalLeaveSetParentalLeave',
+      )
       const application = createApplication()
       application.state = 'editOrAddEmployersAndPeriods'
       set(application, 'answers.mock', { useMockData: NO })
@@ -521,7 +543,28 @@ describe('ParentalLeaveV2Service', () => {
         parentalLeaveService.validateApplication({
           application,
         } as TemplateApiModuleActionProps),
-      ).resolves.toBeUndefined()
+      ).rejects.toThrow()
+      expect(submit).not.toHaveBeenCalled()
+    })
+
+    it('should validate mock data against VMST', async () => {
+      const application = createApplication()
+      set(application, 'answers.mock.useMockData', YES)
+      const submit = jest.spyOn(
+        parentalLeaveApi,
+        'parentalLeaveSetParentalLeave',
+      )
+
+      await parentalLeaveService.validateApplication({
+        application,
+      } as TemplateApiModuleActionProps)
+
+      expect(submit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          nationalRegistryId: application.applicant,
+          parentalLeave: expect.objectContaining({ testData: 'true' }),
+        }),
+      )
     })
 
     it('should still reach VMST for a real fund id', async () => {
@@ -1159,6 +1202,70 @@ describe('ParentalLeaveV2Service', () => {
   })
 
   describe('sendApplication', () => {
+    it('should submit mock data to VMST and return its real id without emailing', async () => {
+      const application = createApplication()
+      set(application, 'answers.mock.useMockData', YES)
+      const submit = jest.spyOn(
+        parentalLeaveApi,
+        'parentalLeaveSetParentalLeave',
+      )
+      const email = jest.spyOn(sharedService, 'sendEmail')
+
+      await expect(
+        parentalLeaveService.setApplicationFundId({
+          application,
+        } as TemplateApiModuleActionProps),
+      ).resolves.toBeNull()
+
+      await expect(
+        parentalLeaveService.sendApplication({
+          application,
+        } as TemplateApiModuleActionProps),
+      ).resolves.toEqual({ id: '1337' })
+
+      expect(submit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          nationalRegistryId: application.applicant,
+          parentalLeave: expect.objectContaining({ testData: 'false' }),
+        }),
+      )
+      expect(email).not.toHaveBeenCalled()
+    })
+
+    it('should reject a legacy mock fund id before submission', async () => {
+      const application = createApplication()
+      set(application, 'externalData.navId.data', 'mock-application-fund-id')
+      const submit = jest.spyOn(
+        parentalLeaveApi,
+        'parentalLeaveSetParentalLeave',
+      )
+
+      await expect(
+        parentalLeaveService.sendApplication({
+          application,
+        } as TemplateApiModuleActionProps),
+      ).rejects.toThrow()
+      expect(submit).not.toHaveBeenCalled()
+    })
+
+    it.each(['validateApplication', 'sendApplication'] as const)(
+      'should propagate VMST failures for mock %s',
+      async (action) => {
+        const application = createApplication()
+        set(application, 'answers.mock.useMockData', YES)
+        const submit = jest
+          .spyOn(parentalLeaveApi, 'parentalLeaveSetParentalLeave')
+          .mockRejectedValue(new Error('VMST rejected mock data'))
+
+        await expect(
+          parentalLeaveService[action]({
+            application,
+          } as TemplateApiModuleActionProps),
+        ).rejects.toThrow()
+        expect(submit).toHaveBeenCalledTimes(1)
+      },
+    )
+
     it('should send an email if applicant is employed by an employer and is not reciving benefits', async () => {
       const application = createApplication()
       set(application.answers, 'employment.isSelfEmployed', NO)

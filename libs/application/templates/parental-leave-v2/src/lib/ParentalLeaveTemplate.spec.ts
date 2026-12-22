@@ -86,7 +86,7 @@ describe('Parental Leave Application Template', () => {
   describe('state transitions', () => {
     const otherParentId = createNationalId('person')
 
-    it('should auto-approve mock applications at VMST approval', () => {
+    it('should wait for VMST approval even with a legacy mock fund id', () => {
       const helper = new ApplicationTemplateHelper(
         buildApplication({
           answers: {
@@ -96,7 +96,6 @@ describe('Parental Leave Application Template', () => {
           },
           externalData: {
             ...buildApplication({}).externalData,
-            // Written by the server for mock applications, never in production
             navId: {
               data: MOCK_APPLICATION_FUND_ID,
               date: new Date(),
@@ -113,7 +112,7 @@ describe('Parental Leave Application Template', () => {
       })
 
       expect(hasChanged).toBe(true)
-      expect(newState).toBe(ApplicationStates.APPROVED)
+      expect(newState).toBe(ApplicationStates.VINNUMALASTOFNUN_APPROVAL)
     })
 
     it('should not auto-approve on the mock answer alone', () => {

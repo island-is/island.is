@@ -128,8 +128,6 @@ describe('applicationsToExistingChildApplication', () => {
     ])
   })
 
-  // A mock application never reached VMST, so there is no leave a change could
-  // continue: its child is offered as a first-time application instead.
   it('should not link a child to a mock application', () => {
     expect(
       applicationsToExistingChildApplication([

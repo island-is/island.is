@@ -183,7 +183,6 @@ export const hasBeenSubmittedToVMST = (application: Application) => {
     application.externalData,
     'sentToVMST.data.id',
   )
-  // The mock fund id is handed out without ever contacting VMST.
   const isRealId = (id: unknown): id is string =>
     typeof id === 'string' && !!id && id !== MOCK_APPLICATION_FUND_ID
 
@@ -236,22 +235,6 @@ export const isResidenceGrantApplication = (context: ApplicationContext) => {
     context.application.answers,
   )
   return applicationAction === ApplicationAction.RESIDENCE_GRANT
-}
-
-/**
- * True when the application uses mock data and should bypass VMST approval.
- * Read from the fund id the server writes, which it never does in production,
- * not from the `mock.useMockData` answer, which the applicant can write.
- */
-export const isMockApplication = (context: ApplicationContext) => {
-  const { applicationFundId } = getApplicationExternalData(
-    context.application.externalData,
-  )
-
-  return (
-    applicationFundId === MOCK_APPLICATION_FUND_ID &&
-    !isChangeApplication(context)
-  )
 }
 
 export const restructureVMSTPeriods = (

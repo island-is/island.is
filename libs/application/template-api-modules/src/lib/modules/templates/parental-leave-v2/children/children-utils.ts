@@ -94,8 +94,6 @@ const isUnfinished = (stage: ApplicationStage) =>
   stage === ApplicationStage.IN_PROGRESS ||
   stage === ApplicationStage.CHANGE_IN_PROGRESS
 
-// A mock application never reaches VMST, so it cannot clash with a real leave
-// and there is no leave a change could continue.
 const isMockApplication = (application: Application) =>
   getApplicationExternalData(application.externalData).applicationFundId ===
   MOCK_APPLICATION_FUND_ID
@@ -155,9 +153,6 @@ export const sortApplicationsByRelevance = (
 export const isPrimaryParentApplicationForOtherParent = (
   application: Application,
 ): boolean => {
-  // A mock application was never sent to VMST — `sendApplication` hands back
-  // the mock fund id without calling out at all — so it cannot support a real
-  // secondary parent no matter what state it reached.
   if (isMockApplication(application)) {
     return false
   }

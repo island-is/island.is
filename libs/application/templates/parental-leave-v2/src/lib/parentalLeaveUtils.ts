@@ -2030,8 +2030,6 @@ export const requiresOtherParentApproval = (
   const needsApprovalForRequestingRights =
     selectedChild?.parentalRelation === ParentalRelations.primary
 
-  // Mock applications get a mock fund id as they leave prerequisites; it does
-  // not mean VMST already has the application, so it must not skip approval.
   if (applicationFundId && applicationFundId !== MOCK_APPLICATION_FUND_ID) {
     return false
   }

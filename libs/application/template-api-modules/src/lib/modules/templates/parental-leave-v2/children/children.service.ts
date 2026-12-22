@@ -210,9 +210,8 @@ export class ChildrenService {
     childApplicationLinks: ChildApplicationLink[]
   }> {
     // Children from earlier applications are listed so a mocked child does not
-    // have to be retyped. A mock application never reached VMST, so its child is
-    // never offered as a change: `applicationsToExistingChildApplication` leaves
-    // mock applications out. Unfinished applications come first, same as in
+    // have to be retyped.
+    // Unfinished applications come first, same as in
     // `getChildren`, so a child whose application has not reached VMST yet is
     // held as in progress instead of being offered as a change VMST would refuse.
     const applicationsWhereApplicant = sortApplicationsByRelevance(

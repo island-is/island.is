@@ -119,7 +119,29 @@ If the applicant has given birth and it has been less than 6 months they can app
   - A period may not start or end inside another period (`dateIsWithinOtherPeriods`), or start before and end after one.
   - A period shorter than 14 calendar days, counting the first and last day, must start the day after another period ends. This is checked for the whole plan on Continue from the periods screen and again in `validateApplication` before anything is sent to VMST.
   - A period that has started can only be deleted if VMST has not approved it, it started this month and it is before the 24th (`formatPeriods`).
-- **Mock data:** outside production the applicant can choose mock data, which never calls VMST (`shouldUseMockData` in the template API module). A sent mock application holds `MOCK_APPLICATION_FUND_ID`. Mock data is never used in production.
+- **Mock data:** outside production the applicant can choose mock child and rights data. Validation and submission still call the configured VMST endpoint with that data and the signed-in applicant's identity. Submission uses `testData: "false"`, can create a real record in the VMST test environment, and waits for VMST approval rather than auto-approving. Never use real applicant data for these tests. Mock emails, SMS and notifications from island.is remain suppressed. Existing applications holding the legacy `MOCK_APPLICATION_FUND_ID` cannot be submitted or validated; create a new application instead. Mock data is never used in production.
+
+#### Testing mock data against VMST
+
+1. Use a disposable test identity outside production and verify the backend is
+   configured for the VMST test environment. Mock mode does not select or override
+   the configured VMST endpoint.
+2. Start a new V2 application and choose mock data in prerequisites. An existing
+   application with the legacy fake fund id must be recreated; changing the mock
+   answer does not turn it into a real VMST record.
+3. Complete the application normally. Validation calls VMST with
+   `testData: "true"`; submission calls it with `testData: "false"` and stores the
+   fund id returned by VMST. Mock data can still fail VMST's validation or
+   business rules. Do not assume a validation request is entirely side-effect-free.
+4. Required other-parent and employer approvals still apply. The application
+   then waits for VMST approval or rejection; mock mode no longer auto-approves
+   applications or marks their periods approved.
+
+Mock mode suppresses island.is assignment emails, SMS, rejection notifications
+and submission confirmation emails. It does not suppress side effects or
+notifications initiated by VMST. Use test identities for every participant.
+Applications submitted successfully with mock data have real VMST fund ids and
+can be continued through the normal follow-up flow.
 
 ### Calculations
 

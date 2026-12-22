@@ -164,9 +164,6 @@ export class ParentalLeaveV2Service extends BaseTemplateApiService {
       return true
     }
 
-    // A mock application that has been "sent" holds the mock fund id. It was
-    // never really sent to VMST, so there is no record there to send to or
-    // validate against, whatever its mock answer says now.
     const { applicationFundId } = getApplicationExternalData(
       application.externalData,
     )
@@ -206,6 +203,18 @@ export class ParentalLeaveV2Service extends BaseTemplateApiService {
   }
 
   private assertExistingApplicationHasFundId(application: Application) {
+    const { applicationFundId } = getApplicationExternalData(
+      application.externalData,
+    )
+
+    if (applicationFundId === MOCK_APPLICATION_FUND_ID) {
+      throw this.internalError(
+        'Legacy mock application cannot be sent to VMST',
+        `application ${application.id} holds a fake fund id; create a new application`,
+        errorMessages.vmstApplicationNotFound,
+      )
+    }
+
     const statesThatUpdateExistingApplication: string[] = [
       States.EDIT_OR_ADD_EMPLOYERS_AND_PERIODS,
       States.EMPLOYER_WAITING_TO_ASSIGN_FOR_EDITS,
@@ -218,10 +227,6 @@ export class ParentalLeaveV2Service extends BaseTemplateApiService {
     if (!statesThatUpdateExistingApplication.includes(application.state)) {
       return
     }
-
-    const { applicationFundId } = getApplicationExternalData(
-      application.externalData,
-    )
 
     if (!applicationFundId) {
       throw this.internalError(
@@ -1191,10 +1196,6 @@ export class ParentalLeaveV2Service extends BaseTemplateApiService {
   }
 
   async sendApplication({ application }: TemplateApiModuleActionProps) {
-    if (this.shouldUseMockData(application)) {
-      return { id: MOCK_APPLICATION_FUND_ID }
-    }
-
     const {
       isSelfEmployed,
       isReceivingUnemploymentBenefits,
@@ -1242,6 +1243,10 @@ export class ParentalLeaveV2Service extends BaseTemplateApiService {
       // If applicant is sending additional documents then don't need to send email
       if (type === FileType.DOCUMENT) {
         return
+      }
+
+      if (this.shouldUseMockData(application)) {
+        return response
       }
 
       // There has been case when island.is got Access Denied from AWS when sending out emails
@@ -1427,10 +1432,6 @@ export class ParentalLeaveV2Service extends BaseTemplateApiService {
       )
     }
 
-    if (this.shouldUseMockData(application)) {
-      return
-    }
-
     const nationalRegistryId = application.applicant
     // The `previousState === RESIDENCE_GRANT_APPLICATION_NO_BIRTH_DATE` guard that
     // used to sit here is gone along with the `previousState` history stack. It was
@@ -1474,20 +1475,6 @@ export class ParentalLeaveV2Service extends BaseTemplateApiService {
   }
 
   async setVMSTPeriods({ application }: TemplateApiModuleActionProps) {
-    if (this.shouldUseMockData(application)) {
-      const periods = getApplicationAnswers(application.answers).periods
-
-      return periods.map((period) => ({
-        from: period.startDate,
-        to: period.endDate,
-        ratio: period.ratio ?? '100',
-        approved: true,
-        paid: period.paid ?? false,
-        rightsCodePeriod: period.rightCodePeriod ?? 'M-L-GR',
-        days: period.daysToUse ?? '0',
-      }))
-    }
-
     // First-time application: no VMST record yet, so the lookup would only
     // waste a round-trip.
     if (!hasPreviousApplication(application)) {
@@ -1502,10 +1489,7 @@ export class ParentalLeaveV2Service extends BaseTemplateApiService {
   async setApplicationInformation({
     application,
   }: TemplateApiModuleActionProps) {
-    if (
-      this.shouldUseMockData(application) ||
-      !hasPreviousApplication(application)
-    ) {
+    if (!hasPreviousApplication(application)) {
       return null
     }
 
@@ -1518,10 +1502,6 @@ export class ParentalLeaveV2Service extends BaseTemplateApiService {
   }
 
   async setApplicationFundId({ application }: TemplateApiModuleActionProps) {
-    if (this.shouldUseMockData(application)) {
-      return MOCK_APPLICATION_FUND_ID
-    }
-
     const { applicationFundId } = getApplicationExternalData(
       application.externalData,
     )
@@ -1540,10 +1520,6 @@ export class ParentalLeaveV2Service extends BaseTemplateApiService {
   }
 
   async setApplicationRights({ application }: TemplateApiModuleActionProps) {
-    if (this.shouldUseMockData(application)) {
-      return null
-    }
-
     if (!hasPreviousApplication(application)) {
       return null
     }
@@ -1554,16 +1530,6 @@ export class ParentalLeaveV2Service extends BaseTemplateApiService {
   }
 
   async setOtherParent({ application }: TemplateApiModuleActionProps) {
-    if (this.shouldUseMockData(application)) {
-      const { otherParentId, otherParentName } = getApplicationAnswers(
-        application.answers,
-      )
-      return {
-        otherParentId: otherParentId ?? '',
-        otherParentName: otherParentName ?? '',
-      }
-    }
-
     if (!hasPreviousApplication(application)) {
       return null
     }
