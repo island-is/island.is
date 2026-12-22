@@ -133,9 +133,10 @@ lists framework behaviour that a single template does not reveal.
   `externalDataId`.
 - **Creating an application runs the initial state's onEntry with event
   `'SUBMIT'` and ignores failures,** so limit that onEntry to lookups.
-- **The form's Apollo client retries failed requests, mutations included,
-  up to 4 times (5 attempts in total) with backoff.** Make external side
-  effects idempotent where possible.
+- **The form's Apollo client resends a request after a network error only
+  for queries and for the mutations listed in
+  `libs/application/graphql/src/lib/retry.ts`.** Other mutations fail at
+  once; list a mutation there only if repeating it is harmless.
 - **The application controller audits application operations.** Templates
   and template-api actions do not call `AuditService` or add `@Audit`.
 - **Log context comes from `withApplicationInfo()` in the application
