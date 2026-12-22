@@ -12,13 +12,19 @@ export class RegistrationSlot {
   instanceId?: string
 
   @Field(() => Date, { nullable: true })
-  time?: Date | null
+  startDate?: Date | null
+
+  @Field(() => Date, { nullable: true })
+  endDate?: Date | null
 
   @Field(() => String, { nullable: true })
   location?: string
 
   @Field(() => Int, { nullable: true })
   maxParticipants?: number | null
+
+  @Field(() => Int)
+  maxParticipantsPerRegistration!: number
 
   @Field(() => Boolean, { nullable: true })
   allowWaitingList?: boolean

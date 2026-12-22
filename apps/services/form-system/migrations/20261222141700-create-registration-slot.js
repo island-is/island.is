@@ -27,7 +27,11 @@ module.exports = {
             allowNull: false,
             defaultValue: '',
           },
-          time: {
+          start_date: {
+            type: 'TIMESTAMP WITH TIME ZONE',
+            allowNull: true,
+          },
+          end_date: {
             type: 'TIMESTAMP WITH TIME ZONE',
             allowNull: true,
           },
@@ -39,6 +43,11 @@ module.exports = {
           max_participants: {
             type: Sequelize.INTEGER,
             allowNull: true,
+          },
+          max_participants_per_registration: {
+            type: Sequelize.INTEGER,
+            allowNull: false,
+            defaultValue: 1,
           },
           allow_waiting_list: {
             type: Sequelize.BOOLEAN,

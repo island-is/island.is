@@ -65,6 +65,26 @@ export class RegistrationSlotsService {
 
     Object.assign(registrationSlot, updateRegistrationSlotDto)
 
+    const {
+      startDate,
+      endDate,
+      maxParticipants,
+      maxParticipantsPerRegistration,
+    } = registrationSlot
+    if (startDate && endDate && new Date(endDate) < new Date(startDate)) {
+      throw new BadRequestException(
+        'Registration slot cannot end before it starts',
+      )
+    }
+    if (
+      maxParticipants != null &&
+      maxParticipantsPerRegistration > maxParticipants
+    ) {
+      throw new BadRequestException(
+        'Maximum participants per registration cannot exceed maximum participants',
+      )
+    }
+
     await registrationSlot.save()
   }
 
@@ -81,9 +101,12 @@ export class RegistrationSlotsService {
       id: registrationSlot.id,
       fieldId: registrationSlot.fieldId,
       instanceId: registrationSlot.instanceId,
-      time: registrationSlot.time ?? null,
+      startDate: registrationSlot.startDate ?? null,
+      endDate: registrationSlot.endDate ?? null,
       location: registrationSlot.location,
       maxParticipants: registrationSlot.maxParticipants ?? null,
+      maxParticipantsPerRegistration:
+        registrationSlot.maxParticipantsPerRegistration,
       allowWaitingList: registrationSlot.allowWaitingList,
     }
   }

@@ -11,13 +11,19 @@ export class RegistrationSlotDto {
   instanceId!: string
 
   @ApiPropertyOptional({ type: Date, nullable: true })
-  time?: Date | null
+  startDate?: Date | null
+
+  @ApiPropertyOptional({ type: Date, nullable: true })
+  endDate?: Date | null
 
   @ApiProperty()
   location!: string
 
   @ApiPropertyOptional({ type: Number, nullable: true })
   maxParticipants?: number | null
+
+  @ApiProperty()
+  maxParticipantsPerRegistration!: number
 
   @ApiProperty()
   allowWaitingList!: boolean

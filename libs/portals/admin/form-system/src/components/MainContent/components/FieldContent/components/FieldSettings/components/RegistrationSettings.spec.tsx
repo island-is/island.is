@@ -5,7 +5,7 @@ import {
 import { FieldTypesEnum } from '@island.is/form-system/enums'
 import { beforeEach, expect, it, jest } from '@jest/globals'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { ReactNode, useContext, useReducer } from 'react'
+import { ReactNode, useContext, useReducer, useState } from 'react'
 import { ControlContext } from '../../../../../../../context/ControlContext'
 import { controlReducer } from '../../../../../../../hooks/controlReducer'
 import { RegistrationSettings } from './RegistrationSettings'
@@ -86,15 +86,21 @@ jest.mock('@island.is/island-ui/core', () => {
       label,
       value,
       onChange,
+      onFocus,
+      onBlur,
     }: {
       label: string
       value: string | number
       onChange: (e: { target: { value: string } }) => void
+      onFocus?: (e: { target: { value: string } }) => void
+      onBlur?: (e: { target: { value: string } }) => void
     }) => (
       <input
         aria-label={label}
         value={value}
         onChange={(e) => onChange({ target: { value: e.target.value } })}
+        onFocus={(e) => onFocus?.({ target: { value: e.target.value } })}
+        onBlur={(e) => onBlur?.({ target: { value: e.target.value } })}
       />
     ),
     DatePicker: ({ label }: { label: string }) => <span>{label}</span>,
@@ -104,9 +110,11 @@ jest.mock('@island.is/island-ui/core', () => {
 const existingRegistrationSlot: FormSystemRegistrationSlot = {
   id: 'slot-1',
   instanceId: 'course-1',
-  time: '2027-01-15T13:00:00.000Z',
+  startDate: '2027-01-15T13:00:00.000Z',
+  endDate: '2027-01-15T16:00:00.000Z',
   location: 'Reykjavík',
   maxParticipants: 20,
+  maxParticipantsPerRegistration: 1,
   allowWaitingList: true,
 }
 
@@ -123,6 +131,7 @@ const renderSettings = (registrationSlots: FormSystemRegistrationSlot[]) => {
   let latestRegistrationSlots: FormSystemRegistrationSlot[] = registrationSlots
   const Settings = () => {
     const defaults = useContext(ControlContext)
+    const [focus, setFocus] = useState('')
     const [control, dispatch] = useReducer(controlReducer, {
       ...defaults.control,
       activeItem: { type: 'Field', data: field },
@@ -138,6 +147,8 @@ const renderSettings = (registrationSlots: FormSystemRegistrationSlot[]) => {
           control,
           controlDispatch: dispatch,
           updateActiveItem: jest.fn(),
+          focus,
+          setFocus,
           queueItemSave: (_id, save) => save(),
         }}
       >
@@ -155,15 +166,17 @@ beforeEach(() => {
   mockDeleteRegistrationSlot.mockReset().mockResolvedValue({} as never)
 })
 
-it('adds a new date that copies location, limit and waiting list from the previous one', async () => {
+it('adds a new date that copies location, limits and waiting list from the previous one', async () => {
   mockCreateRegistrationSlot.mockResolvedValue({
     data: {
       createFormSystemRegistrationSlot: {
         id: 'slot-2',
         instanceId: '',
-        time: null,
+        startDate: null,
+        endDate: null,
         location: '',
         maxParticipants: null,
+        maxParticipantsPerRegistration: 1,
         allowWaitingList: false,
       },
     },
@@ -174,9 +187,11 @@ it('adds a new date that copies location, limit and waiting list from the previo
 
   const copied = {
     instanceId: '',
-    time: null,
+    startDate: null,
+    endDate: null,
     location: 'Reykjavík',
     maxParticipants: 20,
+    maxParticipantsPerRegistration: 1,
     allowWaitingList: true,
   }
   await waitFor(() =>
@@ -230,4 +245,39 @@ it('saves each registration slot separately and removes deleted ones', async () 
   expect(mockDeleteRegistrationSlot).toHaveBeenCalledWith({
     variables: { input: { id: 'slot-1' } },
   })
+})
+
+it('saves the per registration limit on blur and falls back to 1 when emptied', async () => {
+  const { getRegistrationSlots } = renderSettings([existingRegistrationSlot])
+  const input = screen.getByLabelText(
+    'Hámarksfjöldi á hverja skráningu',
+  ) as HTMLInputElement
+  const savedLimit = (value: number) => ({
+    variables: {
+      input: {
+        id: existingRegistrationSlot.id,
+        updateRegistrationSlotDto: expect.objectContaining({
+          maxParticipantsPerRegistration: value,
+        }),
+      },
+    },
+  })
+
+  fireEvent.focus(input)
+  fireEvent.change(input, { target: { value: '3' } })
+  fireEvent.blur(input)
+  await waitFor(() =>
+    expect(mockUpdateRegistrationSlot).toHaveBeenLastCalledWith(savedLimit(3)),
+  )
+  expect(getRegistrationSlots()[0].maxParticipantsPerRegistration).toBe(3)
+
+  fireEvent.focus(input)
+  fireEvent.change(input, { target: { value: '' } })
+  expect(input.value).toBe('')
+  fireEvent.blur(input)
+  await waitFor(() =>
+    expect(mockUpdateRegistrationSlot).toHaveBeenLastCalledWith(savedLimit(1)),
+  )
+  expect(getRegistrationSlots()[0].maxParticipantsPerRegistration).toBe(1)
+  expect(input.value).toBe('1')
 })

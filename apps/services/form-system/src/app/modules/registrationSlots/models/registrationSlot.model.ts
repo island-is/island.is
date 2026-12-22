@@ -37,8 +37,16 @@ export class RegistrationSlot extends Model<RegistrationSlot> {
   @Column({
     type: DataType.DATE,
     allowNull: true,
+    field: 'start_date',
   })
-  time?: Date | null
+  startDate?: Date | null
+
+  @Column({
+    type: DataType.DATE,
+    allowNull: true,
+    field: 'end_date',
+  })
+  endDate?: Date | null
 
   @Column({
     type: DataType.STRING,
@@ -53,6 +61,14 @@ export class RegistrationSlot extends Model<RegistrationSlot> {
     field: 'max_participants',
   })
   maxParticipants?: number | null
+
+  @Column({
+    type: DataType.INTEGER,
+    allowNull: false,
+    defaultValue: 1,
+    field: 'max_participants_per_registration',
+  })
+  maxParticipantsPerRegistration!: number
 
   @Column({
     type: DataType.BOOLEAN,

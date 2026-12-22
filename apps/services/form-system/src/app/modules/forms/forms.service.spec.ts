@@ -1964,9 +1964,11 @@ describe('FormsService import', () => {
       id: randomUUID(),
       fieldId: sourceField.id,
       instanceId: 'course-2027-01',
-      time: '2027-01-15T13:00:00.000Z',
+      startDate: '2027-01-15T13:00:00.000Z',
+      endDate: '2027-01-15T16:00:00.000Z',
       location: 'Reykjavík',
       maxParticipants: 20,
+      maxParticipantsPerRegistration: 1,
       allowWaitingList: true,
     }
     Object.assign(sourceField, {

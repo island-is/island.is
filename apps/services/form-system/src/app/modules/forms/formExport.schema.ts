@@ -20,9 +20,11 @@ const listItem = node.extend({
 const registrationSlot = z
   .object({
     instanceId: z.string(),
-    time: z.string().datetime({ offset: true }).nullish(),
+    startDate: z.string().datetime({ offset: true }).nullish(),
+    endDate: z.string().datetime({ offset: true }).nullish(),
     location: z.string(),
     maxParticipants: z.number().int().positive().nullish(),
+    maxParticipantsPerRegistration: z.number().int().positive(),
     allowWaitingList: z.boolean(),
   })
   .passthrough()

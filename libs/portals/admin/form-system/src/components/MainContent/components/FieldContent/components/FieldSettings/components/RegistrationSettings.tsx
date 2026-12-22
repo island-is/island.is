@@ -21,22 +21,31 @@ import {
   Text,
   toast,
 } from '@island.is/island-ui/core'
-import { FocusEvent, useContext } from 'react'
+import { FocusEvent, useContext, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { ControlContext } from '../../../../../../../context/ControlContext'
 
 type RegistrationSlotValues = Pick<
   FormSystemRegistrationSlot,
-  'instanceId' | 'time' | 'location' | 'maxParticipants' | 'allowWaitingList'
+  | 'instanceId'
+  | 'startDate'
+  | 'endDate'
+  | 'location'
+  | 'maxParticipants'
+  | 'maxParticipantsPerRegistration'
+  | 'allowWaitingList'
 >
 
 const toUpdateRegistrationSlotDto = (
   registrationSlot: RegistrationSlotValues,
 ) => ({
   instanceId: registrationSlot.instanceId ?? '',
-  time: registrationSlot.time ?? null,
+  startDate: registrationSlot.startDate ?? null,
+  endDate: registrationSlot.endDate ?? null,
   location: registrationSlot.location ?? '',
   maxParticipants: registrationSlot.maxParticipants ?? null,
+  maxParticipantsPerRegistration:
+    registrationSlot.maxParticipantsPerRegistration ?? 1,
   allowWaitingList: registrationSlot.allowWaitingList ?? false,
 })
 
@@ -86,6 +95,8 @@ export const RegistrationSettings = () => {
             ...created,
             location: previous.location,
             maxParticipants: previous.maxParticipants,
+            maxParticipantsPerRegistration:
+              previous.maxParticipantsPerRegistration,
             allowWaitingList: previous.allowWaitingList,
           }
         : created
@@ -237,6 +248,8 @@ const RegistrationSlotItem = ({
     return save(updated)
   }
 
+  const [perRegistrationDraft, setPerRegistrationDraft] = useState<string>()
+
   const textInputProps = {
     backgroundColor: 'blue' as const,
     disabled: isReadOnly,
@@ -280,25 +293,6 @@ const RegistrationSlotItem = ({
             />
           </Column>
           <Column span="5/10">
-            <DatePicker
-              name={`time-${registrationSlot.id}`}
-              label="Dagsetning og tími"
-              placeholderText={chooseDateText}
-              locale="is"
-              backgroundColor="blue"
-              showTimeInput
-              disabled={isReadOnly}
-              selected={
-                registrationSlot.time ? new Date(registrationSlot.time) : null
-              }
-              handleChange={(date) =>
-                changeAndSave({ time: date ? date.toISOString() : null })
-              }
-            />
-          </Column>
-        </Row>
-        <Row>
-          <Column span="5/10">
             <Input
               name={`location-${registrationSlot.id}`}
               label="Staðsetning"
@@ -309,6 +303,53 @@ const RegistrationSlotItem = ({
               {...textInputProps}
             />
           </Column>
+        </Row>
+        <Row>
+          <Column span="5/10">
+            <DatePicker
+              name={`startDate-${registrationSlot.id}`}
+              label="Upphaf"
+              placeholderText={chooseDateText}
+              locale="is"
+              backgroundColor="blue"
+              showTimeInput
+              disabled={isReadOnly}
+              selected={
+                registrationSlot.startDate
+                  ? new Date(registrationSlot.startDate)
+                  : null
+              }
+              handleChange={(date) =>
+                changeAndSave({ startDate: date ? date.toISOString() : null })
+              }
+            />
+          </Column>
+          <Column span="5/10">
+            <DatePicker
+              name={`endDate-${registrationSlot.id}`}
+              label="Lok"
+              placeholderText={chooseDateText}
+              locale="is"
+              backgroundColor="blue"
+              showTimeInput
+              disabled={isReadOnly}
+              minDate={
+                registrationSlot.startDate
+                  ? new Date(registrationSlot.startDate)
+                  : undefined
+              }
+              selected={
+                registrationSlot.endDate
+                  ? new Date(registrationSlot.endDate)
+                  : null
+              }
+              handleChange={(date) =>
+                changeAndSave({ endDate: date ? date.toISOString() : null })
+              }
+            />
+          </Column>
+        </Row>
+        <Row>
           <Column span="5/10">
             <Input
               name={`maxParticipants-${registrationSlot.id}`}
@@ -326,6 +367,40 @@ const RegistrationSlotItem = ({
                 })
               }
               {...textInputProps}
+            />
+          </Column>
+          <Column span="5/10">
+            <Input
+              name={`maxParticipantsPerRegistration-${registrationSlot.id}`}
+              label="Hámarksfjöldi á hverja skráningu"
+              type="number"
+              min={1}
+              value={
+                perRegistrationDraft ??
+                registrationSlot.maxParticipantsPerRegistration
+              }
+              onChange={(e) => {
+                setPerRegistrationDraft(e.target.value)
+                if (e.target.value !== '') {
+                  onChange({
+                    ...registrationSlot,
+                    maxParticipantsPerRegistration: Math.max(
+                      1,
+                      Math.floor(Number(e.target.value)),
+                    ),
+                  })
+                }
+              }}
+              {...textInputProps}
+              onBlur={(e) => {
+                setPerRegistrationDraft(undefined)
+                // The column is required, so an emptied input falls back to 1.
+                if (e.target.value === '') {
+                  changeAndSave({ maxParticipantsPerRegistration: 1 })
+                } else if (e.target.value !== focus) {
+                  save(registrationSlot)
+                }
+              }}
             />
           </Column>
         </Row>

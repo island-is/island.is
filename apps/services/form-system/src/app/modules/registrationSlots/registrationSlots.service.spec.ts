@@ -13,9 +13,11 @@ describe('RegistrationSlotsService', () => {
       id: 'slot-id',
       fieldId: 'field-id',
       instanceId: '',
-      time: null,
+      startDate: null,
+      endDate: null,
       location: '',
       maxParticipants: null,
+      maxParticipantsPerRegistration: 1,
       allowWaitingList: false,
       save: jest.fn().mockResolvedValue(undefined),
       destroy: jest.fn().mockResolvedValue(undefined),
@@ -71,9 +73,11 @@ describe('RegistrationSlotsService', () => {
     const { service, registrationSlot } = setup(FieldTypesEnum.REGISTRATION)
     const update = {
       instanceId: 'course-2027-01',
-      time: '2027-01-15T13:00:00.000Z',
+      startDate: '2027-01-15T13:00:00.000Z',
+      endDate: '2027-01-15T16:00:00.000Z',
       location: 'Reykjavík',
       maxParticipants: 20,
+      maxParticipantsPerRegistration: 1,
       allowWaitingList: true,
     }
 
@@ -93,9 +97,61 @@ describe('RegistrationSlotsService', () => {
   })
 
   it.each([
+    [{ endDate: '2027-01-15T12:00:00.000Z' }, true],
+    [{ endDate: '2027-01-15T13:00:00.000Z' }, false],
+    [{ startDate: null, endDate: '2027-01-15T12:00:00.000Z' }, false],
+  ])(
+    'validates that %j does not end before it starts',
+    async (update, rejects) => {
+      const { service, registrationSlot } = setup(FieldTypesEnum.REGISTRATION)
+      Object.assign(registrationSlot, { startDate: '2027-01-15T13:00:00.000Z' })
+
+      const result = service.update(user, registrationSlot.id, update)
+
+      if (rejects) {
+        await expect(result).rejects.toThrow('cannot end before it starts')
+        expect(registrationSlot.save).not.toHaveBeenCalled()
+      } else {
+        await expect(result).resolves.toBeUndefined()
+        expect(registrationSlot.save).toHaveBeenCalled()
+      }
+    },
+  )
+
+  it.each([
+    [{ maxParticipantsPerRegistration: 21 }, true],
+    [{ maxParticipantsPerRegistration: 20 }, false],
+    [{ maxParticipants: null, maxParticipantsPerRegistration: 21 }, false],
+  ])(
+    'validates that %j does not allow more per registration than in total',
+    async (update, rejects) => {
+      const { service, registrationSlot } = setup(FieldTypesEnum.REGISTRATION)
+      Object.assign(registrationSlot, { maxParticipants: 20 })
+
+      const result = service.update(user, registrationSlot.id, update)
+
+      if (rejects) {
+        await expect(result).rejects.toThrow(
+          'cannot exceed maximum participants',
+        )
+        expect(registrationSlot.save).not.toHaveBeenCalled()
+      } else {
+        await expect(result).resolves.toBeUndefined()
+        expect(registrationSlot.save).toHaveBeenCalled()
+      }
+    },
+  )
+
+  it.each([
     [{ maxParticipants: 0 }, 'maxParticipants'],
+    [{ maxParticipantsPerRegistration: 0 }, 'maxParticipantsPerRegistration'],
+    [
+      { maxParticipantsPerRegistration: null },
+      'maxParticipantsPerRegistration',
+    ],
     [{ maxParticipants: 1.5 }, 'maxParticipants'],
-    [{ time: 'not-a-date' }, 'time'],
+    [{ startDate: 'not-a-date' }, 'startDate'],
+    [{ endDate: 'not-a-date' }, 'endDate'],
     [{ allowWaitingList: 'yes' }, 'allowWaitingList'],
   ])('rejects invalid updates %j', (value, property) => {
     const errors = validateSync(
@@ -104,11 +160,12 @@ describe('RegistrationSlotsService', () => {
     expect(errors.map((error) => error.property)).toContain(property)
   })
 
-  it('accepts clearing the time and participant limit', () => {
+  it('accepts clearing the dates and the total participant limit', () => {
     expect(
       validateSync(
         plainToInstance(UpdateRegistrationSlotDto, {
-          time: null,
+          startDate: null,
+          endDate: null,
           maxParticipants: null,
         }),
       ),
