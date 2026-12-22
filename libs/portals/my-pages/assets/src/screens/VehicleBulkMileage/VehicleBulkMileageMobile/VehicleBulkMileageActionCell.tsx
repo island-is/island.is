@@ -79,10 +79,9 @@ export const VehicleBulkMileageActionCell = ({
   useEffect(() => {
     if (!isSuccess) return
     if (ownsFocus()) successRef.current?.focus()
-    else
-      setAnnouncement(
-        `${vehicleId} – ${formatMessage(vehicleMessage.mileagePostSuccess)}`,
-      )
+    setAnnouncement(
+      `${vehicleId} – ${formatMessage(vehicleMessage.mileagePostSuccess)}`,
+    )
   }, [isSuccess])
 
   useEffect(() => {

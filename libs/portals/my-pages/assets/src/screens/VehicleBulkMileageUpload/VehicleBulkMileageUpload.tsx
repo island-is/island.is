@@ -78,6 +78,7 @@ const VehicleBulkMileageUpload = () => {
   const handleOnInputFileUploadRemove = () => setActiveFile(undefined)
 
   const handleOnInputFileUploadChange = async (files: File[]) => {
+    setUploadErrorMessage(null)
     if (requestGuid) {
       setRequestGuid(null)
     }
@@ -180,6 +181,7 @@ const VehicleBulkMileageUpload = () => {
     >
       <Box aria-live="polite">
         {((error ?? errorURL) ||
+          uploadErrorMessage ||
           showUploadError ||
           templateError ||
           showUploadSuccess) && (
@@ -187,6 +189,9 @@ const VehicleBulkMileageUpload = () => {
             <Stack space={2}>
               {(error ?? errorURL) && (
                 <Problem error={error ?? errorURL} noBorder={false} />
+              )}
+              {uploadErrorMessage && (
+                <AlertMessage type="error" title={uploadErrorMessage} />
               )}
               {showUploadError && (
                 <AlertMessage

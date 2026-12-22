@@ -65,13 +65,11 @@ const VehicleMileage = () => {
   const { formatMessage } = useLocale()
   const { id } = useParams() as UseParams
   const inputRef = useRef<HTMLInputElement>(null)
-  const statusRef = useRef<HTMLElement>(null)
   const {
     control,
     handleSubmit,
     formState: { errors },
     reset,
-    setError,
   } = useForm<FormData>()
 
   const { data: co2 } = useGetCo2Query({
@@ -88,7 +86,6 @@ const VehicleMileage = () => {
 
   const [showChart, setShowChart] = useState<boolean>(false)
   const [showMileageFee, setShowMileageFee] = useState<boolean>(false)
-  const [focusStatus, setFocusStatus] = useState(false)
   const featureFlagClient = useFeatureFlagClient()
   useEffect(() => {
     const isFlagEnabled = async () => {
@@ -111,18 +108,11 @@ const VehicleMileage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  useEffect(() => {
-    if (!focusStatus) return
-    statusRef.current?.focus()
-    setFocusStatus(false)
-  }, [focusStatus])
-
-  const clearAll = async () => {
+  const clearAll = () => {
     // Clear form, state and errors on success.
     reset()
+    refetch()
     toast.success(formatMessage(messages.postSuccess))
-    const refetched = await refetch().catch(() => undefined)
-    if (refetched) setFocusStatus(true)
   }
 
   // InputController doesn't attach RHF's field.ref, so RHF can't focus the field itself.
@@ -132,10 +122,6 @@ const VehicleMileage = () => {
 
   const handleServerError = () => {
     toast.error(formatMessage(m.errorTitle))
-    setError('odometerStatus', {
-      type: 'server',
-      message: formatMessage(m.somethingWrong),
-    })
     setTimeout(() => inputRef.current?.focus())
   }
 
@@ -363,38 +349,36 @@ const VehicleMileage = () => {
                   </GridColumn>
                 ) : (
                   <GridColumn span={['8/8', '8/8', '8/8', '5/8']}>
-                    <Box ref={statusRef} tabIndex={-1}>
-                      {hasUserPostAccess ? (
-                        isFormEditable ? (
-                          <>
-                            <Text as="h2" variant="h5">
-                              {formatMessage(messages.mileageSuccessFormTitle)}
-                            </Text>
-                            <Text variant="default" paddingTop={1}>
-                              {formatMessage(messages.mileageSuccessFormText, {
-                                date: icelandLocalTime(
-                                  updateData?.vehicleMileagePost?.readDate ??
-                                    details?.[0].readDate ??
-                                    undefined,
-                                ),
-                              })}
-                            </Text>
-                          </>
-                        ) : canRegisterMileage === true ? (
+                    {hasUserPostAccess ? (
+                      isFormEditable ? (
+                        <>
                           <Text as="h2" variant="h5">
-                            {formatMessage(messages.vehicleMileageInputTitle)}
+                            {formatMessage(messages.mileageSuccessFormTitle)}
                           </Text>
-                        ) : (
-                          <Text as="h2" variant="h5">
-                            {formatMessage(messages.mileageAlreadyRegistered)}
+                          <Text variant="default" paddingTop={1}>
+                            {formatMessage(messages.mileageSuccessFormText, {
+                              date: icelandLocalTime(
+                                updateData?.vehicleMileagePost?.readDate ??
+                                  details?.[0].readDate ??
+                                  undefined,
+                              ),
+                            })}
                           </Text>
-                        )
+                        </>
+                      ) : canRegisterMileage === true ? (
+                        <Text as="h2" variant="h5">
+                          {formatMessage(messages.vehicleMileageInputTitle)}
+                        </Text>
                       ) : (
                         <Text as="h2" variant="h5">
-                          {formatMessage(messages.mileageYouAreNotAllowed)}
+                          {formatMessage(messages.mileageAlreadyRegistered)}
                         </Text>
-                      )}
-                    </Box>
+                      )
+                    ) : (
+                      <Text as="h2" variant="h5">
+                        {formatMessage(messages.mileageYouAreNotAllowed)}
+                      </Text>
+                    )}
                   </GridColumn>
                 )}
               </GridRow>

@@ -1375,9 +1375,10 @@ export const vehicleMessage = defineMessages({
     id: 'sp.vehicles:refresh-job',
     defaultMessage: 'Uppfæra stöðu',
   },
-  jobStatusUpdated: {
-    id: 'sp.vehicles:job-status-updated',
-    defaultMessage: 'Staða verks uppfærð',
+  jobStatusUpdatedSummary: {
+    id: 'sp.vehicles:job-status-updated-summary',
+    defaultMessage:
+      'Staða uppfærð: {finished} af {submitted} lokið, {errored} með villum',
   },
   mileagePostSuccess: {
     id: 'sp.vehicles:mileage-post-success',

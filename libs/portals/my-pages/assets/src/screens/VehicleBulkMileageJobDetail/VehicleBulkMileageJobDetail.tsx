@@ -58,14 +58,30 @@ const VehicleBulkMileageJobDetail = () => {
     },
   })
 
-  const [refreshDone, setRefreshDone] = useState(false)
+  const [refreshAnnouncement, setRefreshAnnouncement] = useState('')
 
   const handleRefresh = async () => {
-    setRefreshDone(false)
-    const ok = await Promise.all([refetch(), registrationRefresh()])
-      .then(() => true)
-      .catch(() => false)
-    if (ok) setRefreshDone(true)
+    setRefreshAnnouncement('')
+    try {
+      const [statusResult, registrationResult] = await Promise.all([
+        refetch(),
+        registrationRefresh(),
+      ])
+      if (statusResult.error || registrationResult.error) {
+        throw statusResult.error ?? registrationResult.error
+      }
+      const status =
+        statusResult.data?.vehicleBulkMileageRegistrationRequestStatus
+      setRefreshAnnouncement(
+        formatMessage(vehicleMessage.jobStatusUpdatedSummary, {
+          finished: status?.jobsFinished ?? 0,
+          submitted: status?.jobsSubmitted ?? 0,
+          errored: status?.jobsErrored ?? 0,
+        }),
+      )
+    } catch {
+      setRefreshAnnouncement(formatMessage(m.somethingWrong))
+    }
   }
 
   const jobsStatus: VehiclesBulkMileageRegistrationRequestStatus | undefined =
@@ -137,7 +153,7 @@ const VehicleBulkMileageJobDetail = () => {
       }}
     >
       <Box aria-live="polite" className={helperStyles.srOnly}>
-        {refreshDone ? formatMessage(vehicleMessage.jobStatusUpdated) : ''}
+        {refreshAnnouncement}
       </Box>
       {!error && !loading && !jobsStatus && (
         <Problem
