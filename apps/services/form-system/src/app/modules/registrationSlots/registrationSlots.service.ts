@@ -93,10 +93,8 @@ export class RegistrationSlotsService {
 
       Object.assign(registrationSlot, updateRegistrationSlotDto)
 
-      const {
-        maxParticipants,
-        maxParticipantsPerRegistration,
-      } = registrationSlot
+      const { maxParticipants, maxParticipantsPerRegistration } =
+        registrationSlot
       if (
         maxParticipants != null &&
         maxParticipantsPerRegistration > maxParticipants

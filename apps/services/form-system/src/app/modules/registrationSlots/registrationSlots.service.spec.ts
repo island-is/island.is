@@ -115,12 +115,8 @@ describe('RegistrationSlotsService', () => {
   })
 
   it('updates registration slots of forms owned by the user and rejects others', async () => {
-    const {
-      service,
-      registrationSlot,
-      registrationSlotModel,
-      transaction,
-    } = setup(FieldTypesEnum.REGISTRATION)
+    const { service, registrationSlot, registrationSlotModel, transaction } =
+      setup(FieldTypesEnum.REGISTRATION)
     const update = {
       instanceId: 'course-2027-01',
       startDate: '2027-01-15T13:00:00.000Z',
@@ -133,9 +129,10 @@ describe('RegistrationSlotsService', () => {
 
     await service.update(user, registrationSlot.id, update)
 
-    expect(
-      registrationSlotModel.findByPk,
-    ).toHaveBeenCalledWith(registrationSlot.id, { transaction, lock: 'UPDATE' })
+    expect(registrationSlotModel.findByPk).toHaveBeenCalledWith(
+      registrationSlot.id,
+      { transaction, lock: 'UPDATE' },
+    )
     expect(registrationSlot).toMatchObject(update)
     expect(registrationSlot.save).toHaveBeenCalledWith({ transaction })
 
