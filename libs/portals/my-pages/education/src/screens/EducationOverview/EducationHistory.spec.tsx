@@ -32,17 +32,24 @@ jest.mock('@island.is/island-ui/core', () => {
     Box: ({
       children,
       component: Component = 'div',
+      id,
       role,
       'aria-labelledby': labelledBy,
       'aria-busy': busy,
     }: {
       children?: ReactNode
       component?: ElementType
+      id?: string
       role?: string
       'aria-labelledby'?: string
       'aria-busy'?: boolean
     }) => (
-      <Component role={role} aria-labelledby={labelledBy} aria-busy={busy}>
+      <Component
+        id={id}
+        role={role}
+        aria-labelledby={labelledBy}
+        aria-busy={busy}
+      >
         {children}
       </Component>
     ),

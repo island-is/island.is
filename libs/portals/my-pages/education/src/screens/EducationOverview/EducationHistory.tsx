@@ -130,15 +130,9 @@ export const EducationHistory = ({
       aria-busy={loading}
       marginTop={5}
     >
-      <Text
-        variant="eyebrow"
-        as="h2"
-        id={HEADING_ID}
-        color="foregroundBrandSecondary"
-        marginBottom={2}
-      >
-        {formatMessage(om.historyTitle)}
-      </Text>
+      <Box component="h2" id={HEADING_ID}>
+        <VisuallyHidden>{formatMessage(om.historyTitle)}</VisuallyHidden>
+      </Box>
       <Box role="status">
         <VisuallyHidden>
           {loading ? formatMessage(om.historyLoading) : ''}
@@ -147,6 +141,7 @@ export const EducationHistory = ({
       {isHistoryEmpty(history) ? (
         <InfoCardGrid
           cards={[]}
+          size="large"
           empty={{ title: formatMessage(om.historyEmpty) }}
         />
       ) : (
