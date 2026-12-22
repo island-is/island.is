@@ -26,42 +26,62 @@ describe('RegistrationSlotsService', () => {
       create: jest.fn(async (data) => ({ ...registrationSlot, ...data })),
       findByPk: jest.fn().mockResolvedValue(registrationSlot),
     }
+    const fieldModel = {
+      findByPk: jest.fn().mockResolvedValue({
+        id: 'field-id',
+        screenId: 'screen-id',
+        fieldType,
+      }),
+    }
+    const formModel = {
+      findByPk: jest
+        .fn()
+        .mockResolvedValue({ id: 'form-id', organizationNationalId }),
+    }
+    const transaction = { LOCK: { UPDATE: 'UPDATE' } }
     const service = Object.assign(
       Object.create(RegistrationSlotsService.prototype),
       {
         registrationSlotModel,
-        fieldModel: {
-          findByPk: jest.fn().mockResolvedValue({
-            id: 'field-id',
-            screenId: 'screen-id',
-            fieldType,
-          }),
-        },
+        fieldModel,
         screenModel: {
           findByPk: jest.fn().mockResolvedValue({ sectionId: 'section-id' }),
         },
         sectionModel: {
           findByPk: jest.fn().mockResolvedValue({ formId: 'form-id' }),
         },
-        formModel: {
-          findByPk: jest.fn().mockResolvedValue({ organizationNationalId }),
+        formModel,
+        sequelize: {
+          transaction: jest.fn((callback) => callback(transaction)),
         },
       },
     ) as RegistrationSlotsService
-    return { service, registrationSlot, registrationSlotModel }
+    return {
+      service,
+      registrationSlot,
+      registrationSlotModel,
+      fieldModel,
+      formModel,
+      transaction,
+    }
   }
 
   it('creates registration slots only for registration fields', async () => {
-    const { service, registrationSlotModel } = setup(
+    const { service, registrationSlotModel, formModel, transaction } = setup(
       FieldTypesEnum.REGISTRATION,
     )
 
     await expect(
       service.create(user, { fieldId: 'field-id' }),
     ).resolves.toMatchObject({ id: 'slot-id', fieldId: 'field-id' })
-    expect(registrationSlotModel.create).toHaveBeenCalledWith({
-      fieldId: 'field-id',
+    expect(formModel.findByPk).toHaveBeenCalledWith('form-id', {
+      transaction,
+      lock: 'UPDATE',
     })
+    expect(registrationSlotModel.create).toHaveBeenCalledWith(
+      { fieldId: 'field-id' },
+      { transaction },
+    )
 
     const { service: textboxService } = setup(FieldTypesEnum.TEXTBOX)
     await expect(
@@ -69,8 +89,38 @@ describe('RegistrationSlotsService', () => {
     ).rejects.toThrow('does not support registration slots')
   })
 
+  it('rechecks the field type after locking the form before creating a slot', async () => {
+    const { service, registrationSlotModel, fieldModel, transaction } = setup(
+      FieldTypesEnum.REGISTRATION,
+    )
+    fieldModel.findByPk
+      .mockResolvedValueOnce({
+        id: 'field-id',
+        screenId: 'screen-id',
+        fieldType: FieldTypesEnum.REGISTRATION,
+      })
+      .mockResolvedValueOnce({
+        id: 'field-id',
+        screenId: 'screen-id',
+        fieldType: FieldTypesEnum.TEXTBOX,
+      })
+
+    await expect(service.create(user, { fieldId: 'field-id' })).rejects.toThrow(
+      'does not support registration slots',
+    )
+    expect(fieldModel.findByPk).toHaveBeenLastCalledWith('field-id', {
+      transaction,
+    })
+    expect(registrationSlotModel.create).not.toHaveBeenCalled()
+  })
+
   it('updates registration slots of forms owned by the user and rejects others', async () => {
-    const { service, registrationSlot } = setup(FieldTypesEnum.REGISTRATION)
+    const {
+      service,
+      registrationSlot,
+      registrationSlotModel,
+      transaction,
+    } = setup(FieldTypesEnum.REGISTRATION)
     const update = {
       instanceId: 'course-2027-01',
       startDate: '2027-01-15T13:00:00.000Z',
@@ -83,8 +133,11 @@ describe('RegistrationSlotsService', () => {
 
     await service.update(user, registrationSlot.id, update)
 
+    expect(
+      registrationSlotModel.findByPk,
+    ).toHaveBeenCalledWith(registrationSlot.id, { transaction, lock: 'UPDATE' })
     expect(registrationSlot).toMatchObject(update)
-    expect(registrationSlot.save).toHaveBeenCalled()
+    expect(registrationSlot.save).toHaveBeenCalledWith({ transaction })
 
     const {
       service: otherService,
@@ -131,6 +184,9 @@ describe('RegistrationSlotsService', () => {
     [{ startDate: 'not-a-date' }, 'startDate'],
     [{ endDate: 'not-a-date' }, 'endDate'],
     [{ allowWaitingList: 'yes' }, 'allowWaitingList'],
+    [{ instanceId: null }, 'instanceId'],
+    [{ location: null }, 'location'],
+    [{ allowWaitingList: null }, 'allowWaitingList'],
   ])('rejects invalid updates %j', (value, property) => {
     const errors = validateSync(
       plainToInstance(UpdateRegistrationSlotDto, value),

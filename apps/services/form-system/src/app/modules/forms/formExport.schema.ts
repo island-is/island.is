@@ -28,6 +28,12 @@ const registrationSlot = z
     allowWaitingList: z.boolean(),
   })
   .passthrough()
+  // Mirrors RegistrationSlotsService.update so imports cannot bypass it.
+  .refine(
+    ({ maxParticipants, maxParticipantsPerRegistration }) =>
+      maxParticipants == null ||
+      maxParticipantsPerRegistration <= maxParticipants,
+  )
 const field = node.extend({
   name: language,
   displayOrder: z.number().int(),

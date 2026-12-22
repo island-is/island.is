@@ -10,7 +10,7 @@ import {
 } from 'class-validator'
 
 export class UpdateRegistrationSlotDto {
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsString()
   @ApiPropertyOptional()
   instanceId?: string
@@ -25,7 +25,7 @@ export class UpdateRegistrationSlotDto {
   @ApiPropertyOptional({ type: Date, nullable: true })
   endDate?: string | null
 
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsString()
   @ApiPropertyOptional()
   location?: string
@@ -42,7 +42,7 @@ export class UpdateRegistrationSlotDto {
   @ApiPropertyOptional()
   maxParticipantsPerRegistration?: number
 
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsBoolean()
   @ApiPropertyOptional()
   allowWaitingList?: boolean

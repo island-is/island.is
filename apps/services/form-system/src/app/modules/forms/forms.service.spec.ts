@@ -1999,28 +1999,42 @@ describe('FormsService import', () => {
     expect(field.id).not.toBe(sourceField.id)
   })
 
-  it('rejects imported registration slots with invalid participant limits', async () => {
-    const { service, input, form } = setup()
-    Object.assign(form.sections[0].screens[0].fields[0], {
-      registrationSlots: [
-        {
-          instanceId: 'course',
-          location: '',
-          maxParticipants: 0,
-          allowWaitingList: false,
-        },
-      ],
-    })
-    input.formJson = JSON.stringify({
-      format: 'island.is/form-system',
-      version: 2,
-      form,
-    })
+  it.each([
+    [{ maxParticipants: 0, maxParticipantsPerRegistration: 1 }, false],
+    [{ maxParticipants: 5, maxParticipantsPerRegistration: 6 }, false],
+    [{ maxParticipants: 5, maxParticipantsPerRegistration: 5 }, true],
+    [{ maxParticipants: null, maxParticipantsPerRegistration: 50 }, true],
+  ])(
+    'validates imported registration slot participant limits %j (valid=%s)',
+    async (limits, valid) => {
+      const { service, input, form } = setup()
+      Object.assign(form.sections[0].screens[0].fields[0], {
+        registrationSlots: [
+          {
+            instanceId: 'course',
+            location: '',
+            allowWaitingList: false,
+            ...limits,
+          },
+        ],
+      })
+      input.formJson = JSON.stringify({
+        format: 'island.is/form-system',
+        version: 2,
+        form,
+      })
 
-    await expect(service.importForm(user, input)).rejects.toThrow(
-      'Invalid or unsupported form export',
-    )
-  })
+      const result = service.importForm(user, input)
+
+      if (valid) {
+        await expect(result).resolves.toBeDefined()
+      } else {
+        await expect(result).rejects.toThrow(
+          'Invalid or unsupported form export',
+        )
+      }
+    },
+  )
 
   it('imports the complete tree as a new draft, remapping every relationship', async () => {
     const {

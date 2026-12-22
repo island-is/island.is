@@ -1272,6 +1272,11 @@ export class FormsService {
                     {
                       model: RegistrationSlot,
                       as: 'registrationSlots',
+                      // Loaded separately because nested column aliases such as
+                      // 'sections->screens->fields->registrationSlots.maxParticipantsPerRegistration'
+                      // exceed Postgres' 63 character identifier limit and get truncated.
+                      separate: true,
+                      order: [['created', 'ASC']],
                     },
                   ],
                 },
@@ -1305,14 +1310,6 @@ export class FormsService {
           { model: Field, as: 'fields' },
           { model: ListItem, as: 'list' },
           'displayOrder',
-          'ASC',
-        ],
-        [
-          { model: Section, as: 'sections' },
-          { model: Screen, as: 'screens' },
-          { model: Field, as: 'fields' },
-          { model: RegistrationSlot, as: 'registrationSlots' },
-          'created',
           'ASC',
         ],
       ],
