@@ -43,6 +43,7 @@ import { useIntl } from 'react-intl'
 import { ControlContext } from '../../../../../../context/ControlContext'
 import { NavbarSelectStatus } from '../../../../../../lib/utils/interfaces'
 import { removeTypename } from '../../../../../../lib/utils/removeTypename'
+import { CheckboxNameLinkHelp } from '../CheckboxNameLinkHelp'
 import { ListItem } from './components/ListItem'
 
 export const ListBuilder = () => {
@@ -315,6 +316,11 @@ export const ListBuilder = () => {
           )}
         </Box>
         <Divider />
+        {currentItem.fieldType === FieldTypesEnum.CHECKBOX && (
+          <Box marginTop={2}>
+            <CheckboxNameLinkHelp />
+          </Box>
+        )}
         <ModalBase
           baseId="applyTemplateListConfirm"
           isVisible={pendingTemplateList !== null}

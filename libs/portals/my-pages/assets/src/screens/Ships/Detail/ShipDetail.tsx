@@ -61,7 +61,11 @@ export const ShipDetail = () => {
                 label={formatMessage(shipsMessages.seaworthinessTitle)}
                 labelColumnSpan={'5/12'}
                 content={
-                  <Tag outlined variant={ship?.isSeaworthy ? 'mint' : 'red'}>
+                  <Tag
+                    outlined
+                    disabled
+                    variant={ship?.isSeaworthy ? 'mint' : 'red'}
+                  >
                     {!ship?.isSeaworthy
                       ? formatMessage(shipsMessages.invalidTag)
                       : ship?.seaworthinessCertificateValidTo?.value
