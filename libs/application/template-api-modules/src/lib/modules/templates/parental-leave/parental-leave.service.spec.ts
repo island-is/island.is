@@ -499,7 +499,7 @@ describe('ParentalLeaveService', () => {
         })
       })
 
-      it('delivers safe field guidance and logs only allowlisted field codes', async () => {
+      it('delivers safe field guidance to the user and logs the raw body', async () => {
         const warn = jest.spyOn(logger, 'warn').mockImplementation()
         jest
           .spyOn(parentalLeaveApi, 'parentalLeaveSetParentalLeave')
@@ -530,14 +530,21 @@ describe('ParentalLeaveService', () => {
           {
             kind: 'field-validation',
             code: 'FIELD_VALIDATION',
+            status: 400,
             httpStatus: 400,
             traceId: 'local-reproduction',
+            raw: expect.objectContaining({
+              errors: {
+                'PaymentInfo.Union': ['invalid sensitive-value'],
+                'Employers[0].Email': ['invalid sensitive-value'],
+                'Unknown.sensitive-path': ['invalid sensitive-value'],
+              },
+            }),
             fieldCodes: ['UNION', 'EMPLOYER_EMAIL'],
             hasUnknownFields: true,
           },
         )
         expect(JSON.stringify(result)).not.toContain('sensitive')
-        expect(JSON.stringify(warn.mock.calls)).not.toContain('sensitive')
         warn.mockRestore()
       })
 
@@ -638,10 +645,9 @@ describe('ParentalLeaveService', () => {
           { status: 500 },
         ),
         new Response('<html>Bad gateway</html>', { status: 502 }),
-        { status: 'Unrecognized rejection with sensitive data', id: null },
         new Error('Network failed with sensitive data'),
       ])(
-        'keeps unknown failures generic without exposing the original error: %p',
+        'keeps real failures generic for the user and logs the raw error: %p',
         async (error) => {
           const logError = jest.spyOn(logger, 'error').mockImplementation()
           jest
@@ -661,18 +667,95 @@ describe('ParentalLeaveService', () => {
             },
           })
           expect(JSON.stringify(result)).not.toContain('sensitive data')
-          expect(JSON.stringify(logError.mock.calls)).not.toContain(
-            'sensitive data',
-          )
           expect(logError).toHaveBeenCalledWith(
             'Failed to process the parental leave application',
-            expect.objectContaining({ code: 'UNKNOWN_UPSTREAM_ERROR' }),
+            expect.objectContaining({
+              code: 'UNKNOWN_UPSTREAM_ERROR',
+              status: 500,
+              raw: expect.anything(),
+            }),
           )
           logError.mockRestore()
         },
       )
 
-      it('logs only a safe code and metadata for a known rejection', async () => {
+      it('logs the stack and message of a non-HTTP failure', async () => {
+        const logError = jest.spyOn(logger, 'error').mockImplementation()
+        jest
+          .spyOn(parentalLeaveApi, 'parentalLeaveSetParentalLeave')
+          .mockRejectedValue(new Error('connect ETIMEDOUT'))
+        const { templateApiService, action } = performAction()
+
+        await templateApiService.performAction(action)
+
+        expect(logError).toHaveBeenCalledWith(
+          'Failed to process the parental leave application',
+          expect.objectContaining({
+            raw: expect.objectContaining({
+              name: 'Error',
+              message: 'connect ETIMEDOUT',
+              stack: expect.any(String),
+            }),
+          }),
+        )
+        logError.mockRestore()
+      })
+
+      it('shows an unmapped VMST rejection as received and logs it raw', async () => {
+        const warn = jest.spyOn(logger, 'warn').mockImplementation()
+        jest
+          .spyOn(parentalLeaveApi, 'parentalLeaveSetParentalLeave')
+          .mockRejectedValue({
+            status: 'Óþekkt villa <b>með</b> [tengli](http://x) (123)',
+            id: null,
+          })
+        const { templateApiService, action } = performAction()
+
+        const result = await templateApiService.performAction(action)
+
+        expect(result).toMatchObject({
+          success: false,
+          error: {
+            problem: {
+              status: 400,
+              errorReason:
+                'Vinnumálastofnun hafnaði innsendingu: Óþekkt villa <b>með</b> [tengli](http://x) (123)',
+            },
+          },
+        })
+        expect(warn).toHaveBeenCalledWith(
+          'VMST rejected the parental leave application',
+          expect.objectContaining({
+            kind: 'rejection',
+            code: 'UNMAPPED_REJECTION',
+            status: 400,
+            raw: {
+              status: 'Óþekkt villa <b>með</b> [tengli](http://x) (123)',
+              id: null,
+            },
+          }),
+        )
+        warn.mockRestore()
+      })
+
+      it('shows the raw text of an unmapped rejection when translation fails', async () => {
+        const logError = jest.spyOn(logger, 'error').mockImplementation()
+        useIntl.mockRejectedValueOnce(new Error('translation unavailable'))
+        jest
+          .spyOn(parentalLeaveApi, 'parentalLeaveSetParentalLeave')
+          .mockRejectedValue({ status: 'Óþekkt villa', id: null })
+        const { templateApiService, action } = performAction()
+
+        const result = await templateApiService.performAction(action)
+
+        expect(result).toMatchObject({
+          success: false,
+          error: { problem: { status: 400, errorReason: 'Óþekkt villa' } },
+        })
+        logError.mockRestore()
+      })
+
+      it('logs the raw rejection together with how it was mapped', async () => {
         const warn = jest.spyOn(logger, 'warn').mockImplementation()
         jest
           .spyOn(parentalLeaveApi, 'parentalLeaveSetParentalLeave')
@@ -691,10 +774,11 @@ describe('ParentalLeaveService', () => {
           'VMST rejected the parental leave application',
           expect.objectContaining({
             code: 'INVALID_DATE',
+            status: 400,
             httpStatus: 500,
+            raw: { status: 'Óþekkt dagsetning (sensitive-value)', id: null },
           }),
         )
-        expect(JSON.stringify(warn.mock.calls)).not.toContain('sensitive-value')
         expect(JSON.stringify(result)).not.toContain('sensitive-value')
         warn.mockRestore()
       })

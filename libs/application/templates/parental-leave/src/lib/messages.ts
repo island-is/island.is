@@ -2581,6 +2581,12 @@ export const errorMessages = defineMessages({
       'Einnig þarf að yfirfara aðrar upplýsingar í umsókninni. Ef ekki er ljóst hvað þarf að leiðrétta skaltu hafa samband við Vinnumálastofnun.',
     description: 'Additional guidance when some VMST fields are unrecognized.',
   },
+  vmstUnmappedRejection: {
+    id: 'pl.application:submit.unmappedRejection',
+    defaultMessage: 'Vinnumálastofnun hafnaði innsendingu: {message}',
+    description:
+      'VMST rejection that matches no known pattern, shown with the upstream text as received.',
+  },
   vmstValidation: {
     id: 'pl.application:submit.validation',
     defaultMessage:
