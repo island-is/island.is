@@ -9,6 +9,14 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { ReactNode } from 'react'
 import { PreviewSummary } from './PreviewSections'
 
+jest.mock(
+  '../../../../../../../../form-system/ui-components/src/components/PremiseDescription/PremiseDescription.css',
+  () => ({}),
+)
+jest.mock(
+  '../../../../../../../../form-system/ui-components/src/lib/renderInformationText.css',
+  () => ({}),
+)
 jest.mock('@island.is/form-system/ui', () => ({
   ...jest.requireActual<typeof import('@island.is/form-system/enums')>(
     '@island.is/form-system/enums',

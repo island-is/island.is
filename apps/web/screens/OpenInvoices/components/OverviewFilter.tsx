@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { FormEvent, useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import cn from 'classnames'
 
@@ -69,7 +69,6 @@ interface BaseProps {
   ) => void
   onReset: () => void
   onApply: () => void
-  applyDisabled?: boolean
   searchState?: SearchState
   url: string
   locale: Locale
@@ -90,7 +89,6 @@ export const OverviewFilter = ({
   onSearchUpdate,
   onReset,
   onApply,
-  applyDisabled,
   searchState,
   categories,
   locale,
@@ -100,6 +98,11 @@ export const OverviewFilter = ({
   title,
 }: Props) => {
   const { formatMessage } = useIntl()
+
+  const onSubmit = (e: FormEvent<HTMLElement>) => {
+    e.preventDefault()
+    onApply()
+  }
 
   const clear = () => {
     for (const category of categories) {
@@ -235,10 +238,7 @@ export const OverviewFilter = ({
           component="form"
           className={styles.form}
           action={url}
-          onSubmit={(e) => {
-            e.preventDefault()
-            onApply()
-          }}
+          onSubmit={onSubmit}
         >
           <Box ref={scrollRef} className={styles.scrollArea}>
             <Box className={styles.cardTop}>{categoryList}</Box>
@@ -255,14 +255,7 @@ export const OverviewFilter = ({
                 </Box>
               )}
               <Box paddingX={3} paddingY={3}>
-                <Button
-                  type="submit"
-                  variant="ghost"
-                  size="small"
-                  fluid
-                  disabled={applyDisabled}
-                  loading={applyDisabled}
-                >
+                <Button type="submit" variant="ghost" size="small" fluid>
                   {formatMessage(m.search.viewResults)}
                 </Button>
               </Box>
@@ -274,15 +267,7 @@ export const OverviewFilter = ({
   }
 
   return (
-    <Box
-      component="form"
-      borderRadius="large"
-      action={url}
-      onSubmit={(e) => {
-        e.preventDefault()
-        onApply()
-      }}
-    >
+    <Box component="form" borderRadius="large" action={url} onSubmit={onSubmit}>
       {isMounted && (
         <Filter
           labelClearAll={formatMessage(m.search.clearFilters)}

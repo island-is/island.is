@@ -19,6 +19,93 @@ jest.mock('@island.is/localization', () => ({
   useLocale: () => ({ lang: 'is' }),
 }))
 
+it.each([false, true])(
+  'opens links independently of checkbox selection (group: %s)',
+  async (group) => {
+    const user = userEvent.setup()
+    const label = {
+      is: '<strong class="caption">I accept</strong> [<em>the terms</em> &amp; conditions](https://example.is/terms)',
+    }
+    const subLabel = {
+      is: 'Read <script>hidden</script>[the policy](https://example.is/policy) &lt;now&gt;',
+    }
+    const item: FormSystemField = {
+      id: 'consent',
+      fieldType: 'CHECKBOX',
+      name: group
+        ? { is: 'Consents and [guidance](https://example.is/guidance)' }
+        : label,
+      fieldSettings: { isCheckboxGroup: group, subLabel },
+      list: group ? [{ id: 'terms', label, subLabel }] : undefined,
+    }
+    const Form = () => {
+      const methods = useForm()
+      return (
+        <IntlProvider locale="is" defaultLocale="is">
+          <FormProvider {...methods}>
+            <Checkbox item={item} />
+          </FormProvider>
+        </IntlProvider>
+      )
+    }
+    render(<Form />)
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'I accept the terms & conditions Read the policy <now>',
+    })
+    const terms = screen.getByRole('link', {
+      name: 'the terms & conditions',
+    })
+    expect(terms.getAttribute('href')).toBe('https://example.is/terms')
+    expect(terms.getAttribute('target')).toBe('_blank')
+    expect(
+      screen.getByRole('link', { name: 'the policy' }).getAttribute('href'),
+    ).toBe('https://example.is/policy')
+    if (group) {
+      expect(
+        screen.getByRole('link', { name: 'guidance' }).getAttribute('href'),
+      ).toBe('https://example.is/guidance')
+    }
+
+    await user.click(terms)
+    expect(checkbox).toHaveProperty('checked', false)
+    await user.click(checkbox)
+    expect(checkbox).toHaveProperty('checked', true)
+  },
+)
+
+it('displays provider checkbox captions as literal text', () => {
+  const label = '<em>Read</em> [terms](https://example.is/terms)'
+  const subLabel = '[details](https://example.is/details) &amp; notices'
+  const item: FormSystemField = {
+    id: 'consent',
+    fieldType: 'CHECKBOX',
+    name: { is: 'Consent' },
+    values: [
+      {
+        json: { checkboxValue: false },
+        displayMetadata: { label: { is: label }, subLabel: { is: subLabel } },
+      },
+    ],
+  }
+  const Form = () => {
+    const methods = useForm()
+    return (
+      <IntlProvider locale="is">
+        <FormProvider {...methods}>
+          <Checkbox item={populatedItemField(item, 0)} />
+        </FormProvider>
+      </IntlProvider>
+    )
+  }
+  render(<Form />)
+  expect(screen.queryByRole('link')).toBeNull()
+  expect(screen.getByText(label)).toBeTruthy()
+  expect(screen.getByText(subLabel)).toBeTruthy()
+  expect(
+    screen.getByRole('checkbox', { name: `${label} ${subLabel}` }),
+  ).toBeTruthy()
+})
+
 it.each([
   [false, false],
   [false, true],

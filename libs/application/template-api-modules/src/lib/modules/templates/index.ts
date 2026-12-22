@@ -68,8 +68,6 @@ import { CriminalRecordSubmissionModule } from './criminal-record-submission/cri
 import { CriminalRecordSubmissionService } from './criminal-record-submission/criminal-record-submission.service'
 import { DataProtectionComplaintModule } from './data-protection-complaint/data-protection-complaint.module'
 import { DataProtectionComplaintService } from './data-protection-complaint/data-protection-complaint.service'
-import { DocumentProviderOnboardingModule } from './document-provider-onboarding/document-provider-onboarding.module'
-import { DocumentProviderOnboardingService } from './document-provider-onboarding/document-provider-onboarding.service'
 import { DrivingLicenseSubmissionModule } from './transport-authority/driving-license-submission/driving-license-submission.module'
 import { DrivingLicenseSubmissionService } from './transport-authority/driving-license-submission/driving-license-submission.service'
 import { DrivingSchoolConfirmationModule } from './transport-authority/driving-school-confirmation/driving-school-confirmation.module'
@@ -226,7 +224,6 @@ export const modules = [
   GeneralFishingLicenseModule,
   DataProtectionComplaintModule,
   PublicDebtPaymentPlanTemplateModule,
-  DocumentProviderOnboardingModule,
   InstitutionCollaborationModule,
   HealthInsuranceModule,
   ChildrenResidenceChangeModuleV2,
@@ -337,7 +334,6 @@ export const services = [
   PublicDebtPaymentPlanTemplateService,
   ParentalLeaveService,
   ParentalLeaveV2Service,
-  DocumentProviderOnboardingService,
   InstitutionCollaborationService,
   HealthInsuranceService,
   ChildrenResidenceChangeServiceV2,

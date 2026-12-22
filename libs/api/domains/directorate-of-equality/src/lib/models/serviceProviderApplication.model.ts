@@ -13,6 +13,12 @@ export class ServiceProviderApplication {
   @Field(() => String)
   payrollSystemName!: string
 
+  @Field(() => String, {
+    nullable: true,
+    description: 'Where the decision is emailed, as given in the application',
+  })
+  contactEmail?: string | null
+
   @Field(() => DirectorateOfEqualityServiceProviderApplicationStatus)
   status!: DirectorateOfEqualityServiceProviderApplicationStatus
 
