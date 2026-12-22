@@ -62,10 +62,14 @@ Numeric `httpStatus` is separate from the body message. A format-checked
 The non-production fetch wrapper keeps the decoded body in a non-enumerable
 `body` property for normalization, not for logging.
 
-Do not log the normalized object wholesale or display raw upstream messages:
-field errors and rejection messages may contain submitted personal data.
-Consumers must explicitly map recognized messages to local codes and safe
-localized text, and retain a generic fallback for everything else. See the
+The result also carries `raw`: the decoded upstream body, the response text
+when it is not JSON, or the name, message and stack of an error that has no
+response. It is meant for logging by the caller. Field errors and rejection
+messages may contain submitted personal data, so log `raw` only to a
+destination approved for it. Whether to display an upstream message is the
+consumer's decision: map recognized messages to local codes and localized
+text first, and keep a generic fallback for failures that are not replies to
+the submitted data. See the
 [parental leave v1 reference](../../application/templates/parental-leave/README.md#observed-upstream-error-objects)
 for observed responses and application-specific handling.
 
