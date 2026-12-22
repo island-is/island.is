@@ -553,77 +553,86 @@ export class ApplicationController {
       return existingApplication
     }
 
-    return this.applicationActionService.withTransitionClaim(
-      existingApplication,
-      async () => {
-        if (decodedToken.nonce) {
-          if (!existingApplication.assignNonces.includes(decodedToken.nonce)) {
-            throw new NotFoundException('Token no longer usable.')
+    const templateId = existingApplication.typeId as ApplicationTypes
+    const template = await getApplicationTemplateByTypeId(templateId)
+
+    // TODO
+    if (template === null) {
+      throw new BadRequestException(
+        `No application template exists for type: ${existingApplication.typeId}`,
+      )
+    }
+
+    return this.withApplicationInfo(template, existingApplication, () =>
+      this.applicationActionService.withTransitionClaim(
+        existingApplication,
+        async () => {
+          if (decodedToken.nonce) {
+            if (
+              !existingApplication.assignNonces.includes(decodedToken.nonce)
+            ) {
+              throw new NotFoundException('Token no longer usable.')
+            }
+
+            await this.applicationService.removeNonce(
+              existingApplication,
+              decodedToken.nonce,
+            )
+          } else if (
+            new Date((decodedToken.iat + 3628800) * 1000) < new Date()
+          ) {
+            //supporting legacy tokens but reducing the validity to 6 weeks from issue date
+            throw new BadRequestException('Token has expired.')
           }
 
-          await this.applicationService.removeNonce(
-            existingApplication,
-            decodedToken.nonce,
+          if (existingApplication.state !== decodedToken.state) {
+            throw new NotFoundException(
+              'Application no longer in assignable state',
+            )
+          }
+
+          await this.validationService.validateThatTemplateIsReady(
+            template,
+            user,
           )
-        } else if (new Date((decodedToken.iat + 3628800) * 1000) < new Date()) {
-          //supporting legacy tokens but reducing the validity to 6 weeks from issue date
-          throw new BadRequestException('Token has expired.')
-        }
 
-        if (existingApplication.state !== decodedToken.state) {
-          throw new NotFoundException(
-            'Application no longer in assignable state',
+          const assignees = [user.nationalId]
+
+          const mergedApplication: BaseApplication = {
+            ...(existingApplication.toJSON() as BaseApplication),
+            assignees,
+          }
+
+          const {
+            hasChanged,
+            hasError,
+            error,
+            application: updatedApplication,
+          } = await this.applicationActionService.changeState(
+            mergedApplication,
+            template,
+            DefaultEvents.ASSIGN,
+            user,
+            locale,
           )
-        }
 
-        const templateId = existingApplication.typeId as ApplicationTypes
-        const template = await getApplicationTemplateByTypeId(templateId)
-
-        // TODO
-        if (template === null) {
-          throw new BadRequestException(
-            `No application template exists for type: ${existingApplication.typeId}`,
+          if (hasError) {
+            this.logger.error(
+              `Application (ID: ${existingApplication.id}) assignment finished with an error: ${error}`,
+            )
+            throw new BadRequestException(error)
+          }
+          this.logger.info(
+            `Application (ID: ${existingApplication.id}) assignment finished with no errors.`,
           )
-        }
 
-        await this.validationService.validateThatTemplateIsReady(template, user)
+          if (hasChanged) {
+            return updatedApplication
+          }
 
-        const assignees = [user.nationalId]
-
-        const mergedApplication: BaseApplication = {
-          ...(existingApplication.toJSON() as BaseApplication),
-          assignees,
-        }
-
-        const {
-          hasChanged,
-          hasError,
-          error,
-          application: updatedApplication,
-        } = await this.applicationActionService.changeState(
-          mergedApplication,
-          template,
-          DefaultEvents.ASSIGN,
-          user,
-          locale,
-        )
-
-        if (hasError) {
-          this.logger.error(
-            `Application (ID: ${existingApplication.id}) assignment finished with an error: ${error}`,
-          )
-          throw new BadRequestException(error)
-        }
-        this.logger.info(
-          `Application (ID: ${existingApplication.id}) assignment finished with no errors.`,
-        )
-
-        if (hasChanged) {
-          return updatedApplication
-        }
-
-        return existingApplication
-      },
+          return existingApplication
+        },
+      ),
     )
   }
 

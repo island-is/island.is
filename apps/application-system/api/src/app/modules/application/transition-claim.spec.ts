@@ -14,7 +14,10 @@ import { ProblemType } from '@island.is/shared/problem'
 
 import { setup } from '../../../../test/setup'
 import { AppModule } from '../../app.module'
-import { ApplicationActionService } from './application-action.service'
+import {
+  ApplicationActionService,
+  TRANSITION_CLAIM_TTL_MS,
+} from './application-action.service'
 import { MockFeatureFlagService } from './e2e/mockFeatureFlagService'
 
 let app: INestApplication
@@ -136,19 +139,25 @@ describe('Transition claim', () => {
 
   it('refuses a second submit while a transition is running', async () => {
     const id = await createApplication()
+    let markStarted!: () => void
+    const started = new Promise<void>((resolve) => (markStarted = resolve))
+    let finish!: () => void
+    const finished = new Promise<void>((resolve) => (finish = resolve))
     changeStateSpy.mockImplementation(async (application: Application) => {
-      await new Promise((resolve) => setTimeout(resolve, 500))
+      markStarted()
+      await finished
       return completedTransition(application)
     })
 
-    const responses = await Promise.all([submit(id), submit(id)])
+    const first = submit(id).then((response) => response)
+    await started
 
-    expect(responses.map((response) => response.status).sort()).toEqual([
-      200, 409,
-    ])
+    const refused = await submit(id).expect(409)
+    expect(refused.body.type).toBe(ProblemType.TRANSITION_IN_PROGRESS)
+
+    finish()
+    expect((await first).status).toBe(200)
     expect(changeStateSpy).toHaveBeenCalledTimes(1)
-    const refused = responses.find((response) => response.status === 409)
-    expect(refused?.body.type).toBe(ProblemType.TRANSITION_IN_PROGRESS)
   })
 
   it('takes over a claim older than the ttl and releases its own', async () => {
@@ -160,12 +169,12 @@ describe('Transition claim', () => {
         { where: { id }, silent: true },
       )
 
-    await claimStartedAgo(60 * 1000)
+    await claimStartedAgo(TRANSITION_CLAIM_TTL_MS / 2)
     const refused = await submit(id).expect(409)
     expect(refused.body.type).toBe(ProblemType.TRANSITION_IN_PROGRESS)
     expect(changeStateSpy).not.toHaveBeenCalled()
 
-    await claimStartedAgo(10 * 60 * 1000)
+    await claimStartedAgo(TRANSITION_CLAIM_TTL_MS * 2)
     await submit(id).expect(200)
     expect(changeStateSpy).toHaveBeenCalledTimes(1)
 

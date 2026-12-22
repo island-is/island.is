@@ -70,6 +70,10 @@ export const PaymentPending: FC<
     isTransitionInProgress(submitError) && !gaveUpWaiting
   const [pollAttempt, setPollAttempt] = useState(0)
   const waitStartedAt = useRef<number | null>(null)
+  const submitApplicationRef = useRef(submitApplication)
+  submitApplicationRef.current = submitApplication
+  const refetchRef = useRef(refetch)
+  refetchRef.current = refetch
 
   const [submitCancelApplication, { error: submitCancelError }] =
     useSubmitApplication({
@@ -132,9 +136,9 @@ export const PaymentPending: FC<
         })
         if (cancelled) return
         if (data?.applicationApplication?.state === application.state) {
-          submitApplication()
+          submitApplicationRef.current()
         } else {
-          refetch?.()
+          refetchRef.current?.()
         }
       } catch {
         if (!cancelled) setPollAttempt((attempt) => attempt + 1)
@@ -153,9 +157,13 @@ export const PaymentPending: FC<
     application.id,
     application.state,
     locale,
-    submitApplication,
-    refetch,
   ])
+
+  useEffect(() => {
+    if (submitting || isTransitionInProgress(submitError)) return
+    waitStartedAt.current = null
+    setGaveUpWaiting(false)
+  }, [submitting, submitError])
 
   // A post-payment submission failure keeps the generic error screen below. When
   // the consumer opts in (showSubmitErrorReason) and the TemplateApiError carries

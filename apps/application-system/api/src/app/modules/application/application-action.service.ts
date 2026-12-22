@@ -26,7 +26,7 @@ import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import { TransitionInProgress } from '@island.is/nest/problem'
 
-const TRANSITION_CLAIM_TTL_MS = 5 * 60 * 1000
+export const TRANSITION_CLAIM_TTL_MS = 5 * 60 * 1000
 
 @Injectable()
 export class ApplicationActionService {
