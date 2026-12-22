@@ -40,7 +40,6 @@ import {
   RegisteredDevice,
   useShowRegisteredDevice,
 } from '../../RegisteredDevice/RegisteredDevice'
-import { StraetoConsent } from '../../StraetoConsent/StraetoConsent'
 import { InputPhone } from './components/Inputs/Phone'
 import { WithLinkWrapper } from './components/Inputs/WithLinkWrapper'
 import { OnboardingIntro } from './components/Intro'
@@ -68,7 +67,6 @@ interface ProfileFormProps {
   isOnboardingModal?: boolean
   /** Shows the device that opens the app, on the settings page only. */
   showRegisteredDevice?: boolean
-  showStraetoConsent?: boolean
 }
 
 export const ProfileForm = ({
@@ -81,7 +79,6 @@ export const ProfileForm = ({
   showIntroText = true,
   isOnboardingModal = false,
   showRegisteredDevice: showRegisteredDeviceProp = false,
-  showStraetoConsent = false,
 }: ProfileFormProps) => {
   useNamespaces('sp.settings')
   const { formatMessage } = useLocale()
@@ -416,7 +413,6 @@ export const ProfileForm = ({
                 )}
               </InputSection>
               {showRegisteredDevice && <RegisteredDevice />}
-              {showStraetoConsent && <StraetoConsent />}
               {isDelegationTypeEnabled && isCompanyUser && (
                 <Box paddingTop={4}>
                   {paperMailLoading ? (

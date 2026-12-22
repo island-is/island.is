@@ -3,6 +3,8 @@ import { ApiScope } from '@island.is/auth/scopes'
 import { lazy } from 'react'
 import { Navigate } from 'react-router-dom'
 import { BffUser } from '@island.is/shared/types'
+import { Features } from '@island.is/feature-flags'
+import { m as coreMessages } from '@island.is/portals/my-pages/core'
 import { m } from '../messages'
 import { SocialInsuranceMaintenancePaths } from '../paths'
 
@@ -26,7 +28,11 @@ const PaymentTypes = lazy(() =>
   import('../../screens/social-insurance/PaymentTypes/PaymentTypes'),
 )
 
-export const socialInsuranceRoutes = (userInfo: BffUser): PortalRoute[] => [
+const StraetoConsent = lazy(() =>
+  import('../../screens/social-insurance/StraetoConsent/StraetoConsent'),
+)
+
+export const socialInsuranceRoutes =(userInfo: BffUser): PortalRoute[] => [
   // Section redirect: /framfaersla/almannatryggingar → /framfaersla/almannatryggingar/greidsluaetlun
   {
     name: m.maintenance,
@@ -74,5 +80,16 @@ export const socialInsuranceRoutes = (userInfo: BffUser): PortalRoute[] => [
     enabled: userInfo.scopes.includes(ApiScope.socialInsuranceAdministration),
     key: 'TRPaymentTypesOverview',
     element: <PaymentTypes />,
+  },
+  {
+    name: coreMessages.straetoConsent,
+    path: SocialInsuranceMaintenancePaths.SocialInsuranceStraetoConsent,
+    enabled:
+      userInfo.scopes.includes(ApiScope.socialInsuranceAdministration) &&
+      !userInfo.profile.actor,
+    navHide: !!userInfo.profile.actor,
+    dynamic: true,
+    key: Features.isServicePortalTRStraetoConsentEnabled,
+    element: <StraetoConsent />,
   },
 ]

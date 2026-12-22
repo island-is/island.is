@@ -4,6 +4,7 @@ import { gql } from '@apollo/client'
 import { useQuery } from '@apollo/client'
 import { Query, QueryGetNamespaceArgs } from '@island.is/api/schema'
 import { Features, useFeatureFlag } from '@island.is/react/feature-flags'
+import { useUserInfo } from '@island.is/react-spa/bff'
 import uniq from 'lodash/uniq'
 import { PortalNavigationItem, useNavigation } from '@island.is/portals/core'
 import { DynamicPaths } from './paths'
@@ -15,6 +16,7 @@ export { parseMenuConfig } from '../../utils/orderRoutes'
 const HEALTH_ROUTE = '/heilsa'
 const HEALTH_CONVERSATIONS_ROUTE = '/heilsa/skilabod'
 const HEALTH_TREATMENT_BASE_ROUTE = '/heilsa/medferd'
+const SOCIAL_BENEFITS_ROUTE = '/framfaersla'
 
 export const GET_TAPS_QUERY = gql`
   query GetTapsQuery {
@@ -62,6 +64,15 @@ export const GET_HEALTH_TREATMENTS_NAV_QUERY = gql`
 export const GET_HEALTH_PREGNANCY_NAV_QUERY = gql`
   query GetHealthPregnancyNavigation {
     healthDirectorateHasActivePregnancy
+  }
+`
+
+export const GET_STRAETO_CONSENT_NAV_QUERY = gql`
+  query GetStraetoConsentNavigation {
+    socialInsuranceStraetoConsent {
+      canShare
+      isSharing
+    }
   }
 `
 
@@ -121,6 +132,23 @@ export const useDynamicRoutes = () => {
     {
       skip: !pregnancyEnabled,
       fetchPolicy: pathname.startsWith(HEALTH_ROUTE)
+        ? 'cache-first'
+        : 'cache-only',
+    },
+  )
+
+  const { value: straetoConsentEnabled } = useFeatureFlag(
+    Features.isServicePortalTRStraetoConsentEnabled,
+    false,
+  )
+
+  const { profile } = useUserInfo()
+
+  const { data: straetoConsentData } = useQuery<Query>(
+    GET_STRAETO_CONSENT_NAV_QUERY,
+    {
+      skip: !straetoConsentEnabled || !!profile?.actor,
+      fetchPolicy: pathname.startsWith(SOCIAL_BENEFITS_ROUTE)
         ? 'cache-first'
         : 'cache-only',
     },
@@ -191,10 +219,18 @@ export const useDynamicRoutes = () => {
       dynamicPathArray.push(DynamicPaths.HealthPregnancyOverview)
     }
 
+    /**
+     * portals-my-pages/social-benefits
+     * Show the Strætó consent page only if TR says the user can share.
+     */
+    if (straetoConsentData?.socialInsuranceStraetoConsent?.canShare) {
+      dynamicPathArray.push(DynamicPaths.SocialInsuranceStraetoConsent)
+    }
+
     // Combine routes, no duplicates.
     setActiveDynamicRoutes(uniq([...activeDynamicRoutes, ...dynamicPathArray]))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, licenseBook, vmstOverview, pregnancyData])
+  }, [data, licenseBook, vmstOverview, pregnancyData, straetoConsentData])
 
   return {
     activeDynamicRoutes,

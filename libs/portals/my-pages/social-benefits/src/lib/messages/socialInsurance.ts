@@ -342,4 +342,22 @@ export const m = defineMessages({
     defaultMessage:
       'Til þess að nýta persónuafslátt látins maka þá má andlátsdagsetningin ekki vera eldri en 8 mánuðir frá deginum í dag',
   },
+  straetoConsentIntro: {
+    id: 'sp.social-insurance-maintenance:straeto-consent-intro',
+    defaultMessage:
+      'Þau sem eru skráð með örorku hjá Tryggingastofnun geta fengið afslátt hjá Strætó.',
+  },
+  straetoConsentDescription: {
+    id: 'sp.social-insurance-maintenance:straeto-consent-description',
+    defaultMessage:
+      'Ég veiti Tryggingastofnun leyfi til að staðfesta við Strætó að ég eigi rétt á afslætti. Aðeins er veitt staðfesting á afsláttarrétti, engar aðrar upplýsingar.',
+  },
+  straetoConsentToggleLabel: {
+    id: 'sp.social-insurance-maintenance:straeto-consent-toggle-label',
+    defaultMessage: 'Heimila staðfestingu til Strætó',
+  },
+  straetoConsentUpdateError: {
+    id: 'sp.social-insurance-maintenance:straeto-consent-update-error',
+    defaultMessage: 'Ekki tókst að vista stillingu',
+  },
 })

@@ -924,19 +924,3 @@ export const mRegisteredDevice = defineMessages({
     defaultMessage: 'Ekki tókst að fjarlægja tækið',
   },
 })
-
-export const mStraetoConsent = defineMessages({
-  title: {
-    id: 'sp.settings:straeto-consent-title',
-    defaultMessage: 'Afsláttur hjá Strætó',
-  },
-  description: {
-    id: 'sp.settings:straeto-consent-description',
-    defaultMessage:
-      'Ég veiti Tryggingastofnun leyfi til að staðfesta við Strætó að ég eigi rétt á afslætti. Aðeins er veitt staðfesting á afsláttarrétti, engar aðrar upplýsingar.',
-  },
-  updateError: {
-    id: 'sp.settings:straeto-consent-update-error',
-    defaultMessage: 'Ekki tókst að vista stillingu',
-  },
-})

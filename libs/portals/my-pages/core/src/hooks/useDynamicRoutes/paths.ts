@@ -9,10 +9,11 @@ export enum DynamicPaths {
 
   EducationDrivingLessons = '/menntun/okunam',
 
-  HealthPregnancy = '/heilsa/medganga',
+  HealthPregnancy ='/heilsa/medganga',
   HealthPregnancyOverview = '/heilsa/medganga/min-medganga',
 
-  SocialBenefitsUnemploymentStatus = '/framfaersla/atvinnuleysisbaetur/minstada',
+  SocialInsuranceStraetoConsent = '/framfaersla/almannatryggingar/straetoheimild',
+  SocialBenefitsUnemploymentStatus ='/framfaersla/atvinnuleysisbaetur/minstada',
   SocialBenefitsUnemploymentIncome = '/framfaersla/atvinnuleysisbaetur/tekjur',
   SocialBenefitsUnemploymentMyData = '/framfaersla/atvinnuleysisbaetur/mingogn',
   SocialBenefitsActivationAllowanceStatus = '/framfaersla/virknistyrkur/minstada',

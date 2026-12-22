@@ -1,20 +1,18 @@
 import {
   Box,
-  Divider,
   Text,
   ToggleSwitchButton,
   toast,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { safeAwait } from '@island.is/shared/utils'
-
-import { mStraetoConsent } from '../../../lib/messages'
+import { m } from '../../../lib/messages'
 import {
   useSocialInsuranceStraetoConsentQuery,
   useUpdateSocialInsuranceStraetoConsentMutation,
-} from './straetoConsent.generated'
+} from './StraetoConsent.generated'
 
-export const StraetoConsent = () => {
+export const StraetoConsentToggle = () => {
   const { formatMessage } = useLocale()
   const { data } = useSocialInsuranceStraetoConsentQuery()
   const [updateConsent, { loading: updating }] =
@@ -50,35 +48,26 @@ export const StraetoConsent = () => {
       }),
     )
     if (error) {
-      toast.error(formatMessage(mStraetoConsent.updateError))
+      toast.error(formatMessage(m.straetoConsentUpdateError))
     }
   }
 
   return (
-    <>
-      <Divider />
-      <Box
-        paddingTop={4}
-        display="flex"
-        alignItems="center"
-        justifyContent="spaceBetween"
-        columnGap={3}
-      >
-        <Box>
-          <Text variant="h5" as="h2" marginBottom={1}>
-            {formatMessage(mStraetoConsent.title)}
-          </Text>
-          <Text variant="medium">
-            {formatMessage(mStraetoConsent.description)}
-          </Text>
-        </Box>
-        <ToggleSwitchButton
-          label={formatMessage(mStraetoConsent.title)}
-          checked={consent.isSharing}
-          onChange={onChange}
-          hiddenLabel
-        />
-      </Box>
-    </>
+    <Box
+      display="flex"
+      alignItems="center"
+      justifyContent="spaceBetween"
+      columnGap={3}
+    >
+      <Text variant="medium">
+        {formatMessage(m.straetoConsentDescription)}
+      </Text>
+      <ToggleSwitchButton
+        label={formatMessage(m.straetoConsentToggleLabel)}
+        checked={consent.isSharing}
+        onChange={onChange}
+        hiddenLabel
+      />
+    </Box>
   )
 }

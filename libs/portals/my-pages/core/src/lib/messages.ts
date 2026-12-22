@@ -1997,6 +1997,10 @@ export const m = defineMessages({
     id: 'service.portal:personal-tax-credit-description',
     defaultMessage: 'Persónuafsláttur er 72.492. á mánuði á árinu 2026.',
   },
+  straetoConsent: {
+    id: 'service.portal:straeto-consent',
+    defaultMessage: 'Strætóheimild',
+  },
   paymentTypesOverview: {
     id: 'service.portal:payment-types-overview',
     defaultMessage: 'Greiðslutegundir',
