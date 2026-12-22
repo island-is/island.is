@@ -25,7 +25,12 @@ import { StateChangeResult, TemplateAPIModuleActionResult } from './types'
 import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 
-type StateChangeStep = 'onExit' | 'transition' | 'onEntry' | 'persist'
+type StateChangeStep =
+  | 'clearNonces'
+  | 'onExit'
+  | 'transition'
+  | 'onEntry'
+  | 'persist'
 
 interface StateChangeTrace {
   toState?: string
@@ -34,8 +39,19 @@ interface StateChangeTrace {
   onEntryActions?: string[]
 }
 
-const actionNames = (apis: TemplateApi | TemplateApi[]): string[] =>
-  (Array.isArray(apis) ? apis : [apis]).map((api) => api.action)
+// An action without a triggerEvent runs on every event, otherwise only on a
+// matching one. Shared by the runner and the log trace so they cannot diverge.
+const shouldTriggerOnEvent = (api: TemplateApi, event: string): boolean =>
+  api.triggerEvent === undefined || api.triggerEvent === event
+
+// Names of the actions that will actually run for the event
+const actionNames = (
+  apis: TemplateApi | TemplateApi[],
+  event: string,
+): string[] =>
+  (Array.isArray(apis) ? apis : [apis])
+    .filter((api) => shouldTriggerOnEvent(api, event))
+    .map((api) => api.action)
 
 const serializeError = (error: unknown): string | undefined => {
   if (error === undefined || error === null) return undefined
@@ -73,9 +89,7 @@ export class ApplicationActionService {
 
     //Filter out events that should be triggered through triggerEvent or are not defined
     //if triggerEvent is not defined then it should be triggered
-    apis = apis.filter(
-      (api) => api.triggerEvent === undefined || api.triggerEvent === event,
-    )
+    apis = apis.filter((api) => shouldTriggerOnEvent(api, event))
 
     //return early if no apis are left
     if (apis.length === 0) {
@@ -214,9 +228,11 @@ export class ApplicationActionService {
     const helper = new ApplicationTemplateHelper(application, template)
     const onExitStateAction = helper.getOnExitStateAPIAction(application.state)
     let updatedApplication: BaseApplication = application
+    trace.failedStep = 'clearNonces'
     await this.applicationService.clearNonces(updatedApplication.id)
+    trace.failedStep = undefined
     if (onExitStateAction) {
-      trace.onExitActions = actionNames(onExitStateAction)
+      trace.onExitActions = actionNames(onExitStateAction, event)
       trace.failedStep = 'onExit'
       const {
         hasError,
@@ -272,7 +288,7 @@ export class ApplicationActionService {
     ).getOnEntryStateAPIAction(newState)
 
     if (onEnterStateAction) {
-      trace.onEntryActions = actionNames(onEnterStateAction)
+      trace.onEntryActions = actionNames(onEnterStateAction, event)
       trace.failedStep = 'onEntry'
       const {
         hasError,
