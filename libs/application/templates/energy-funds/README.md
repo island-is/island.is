@@ -5,6 +5,7 @@ Application for the clean-energy vehicle grant (Loftslags- og orkusjóður), run
 ## Business rules
 
 - **Who may apply:** the registered main owner of an electric vehicle (fuel code 3). Co-owners and operators are not listed. Submit re-checks ownership with Samgöngustofa.
+- **Finding the applicant's electric vehicles:** with 20 vehicles or fewer, the list is every owned vehicle with fuel code 3. With more than 20, the applicant searches by plate, and the application first checks that they own at least one vehicle flagged as mileage-required. Electric N2 trucks may not carry that flag, so it is not used for owners of 20 vehicles or fewer.
 - **Grant and amount:** Fjársýslan's catalog decides whether a vehicle gets a grant and how much, from its category (`vehicleGroup`), registration dates and plate. A vehicle with no catalog item is not eligible. The amount is not hard-coded in island.is.
 - **One grant per vehicle:** Fjársýslan's `gotElectricCarSubsidy` check by VIN. Vehicles that already got a grant are shown but cannot be selected.
 - **Category on submission:** `vehicleGroup` is sent to Fjársýslan as Samgöngustofa's `euGroup`, which is how the fund tells M1, N1 and N2 apart.

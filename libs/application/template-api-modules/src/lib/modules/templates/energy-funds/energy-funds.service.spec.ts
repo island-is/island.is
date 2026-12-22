@@ -18,10 +18,14 @@ const mockLogger = {
 const mockVehiclesApi = {
   withMiddleware: jest.fn(),
   basicVehicleInformationGet: jest.fn(),
+  currentvehicleswithmileageandinspGet: jest.fn(),
+  currentVehiclesGet: jest.fn(),
 }
 
 const mockEnergyFundsClientService = {
   submitEnergyFundsApplication: jest.fn(),
+  getCatalogValueForVehicle: jest.fn(),
+  checkVehicleSubsidyAvilability: jest.fn(),
 }
 
 const createActionProps = (
@@ -79,6 +83,96 @@ describe('EnergyFundsService', () => {
 
   afterEach(() => {
     jest.useRealTimers()
+  })
+
+  describe('getCurrentVehiclesWithDetails', () => {
+    const props = () => createActionProps('0', '')
+
+    const mockCounts = (total: number, mileageRequired: number) =>
+      mockVehiclesApi.currentvehicleswithmileageandinspGet.mockImplementation(
+        async ({ onlyMileageRequiredVehicles }) => ({
+          totalRecords: onlyMileageRequiredVehicles ? mileageRequired : total,
+        }),
+      )
+
+    const expectNoElectricVehicles = (result: Promise<unknown>) =>
+      expect(result).rejects.toMatchObject({
+        problem: {
+          errorReason: {
+            summary: {
+              id: 'application.system:core.fetch.data.electricVehicleListEmptyOwner',
+            },
+          },
+        },
+      })
+
+    it('lists an electric truck even when it is not flagged as mileage-required', async () => {
+      mockCounts(2, 0)
+      mockVehiclesApi.currentVehiclesGet.mockResolvedValue([
+        {
+          permno: 'AB123',
+          vin: 'VIN1',
+          fuelCode: '3',
+          vehicleRegistrationCode: 'N2',
+        },
+        {
+          permno: 'CD456',
+          vin: 'VIN2',
+          fuelCode: '1',
+          vehicleRegistrationCode: 'M1',
+        },
+      ])
+      mockVehiclesApi.basicVehicleInformationGet.mockResolvedValue({
+        euGroup: 'N2',
+        newregdate: new Date('2027-01-15T00:00:00Z'),
+        technical: { mass: { massladen: 5000 } },
+      })
+      mockEnergyFundsClientService.getCatalogValueForVehicle.mockResolvedValue([
+        { priceAmount: 500000, itemCode: 'N2ITEM' },
+      ])
+      mockEnergyFundsClientService.checkVehicleSubsidyAvilability.mockResolvedValue(
+        false,
+      )
+
+      const result = await service.getCurrentVehiclesWithDetails(props())
+
+      expect(result.vehicles).toEqual([
+        expect.objectContaining({ permno: 'AB123', vehicleGrant: 500000 }),
+      ])
+    })
+
+    it('rejects an owner of 20 vehicles or fewer with no electric vehicle', async () => {
+      mockCounts(1, 0)
+      mockVehiclesApi.currentVehiclesGet.mockResolvedValue([
+        {
+          permno: 'CD456',
+          vin: 'VIN2',
+          fuelCode: '1',
+          vehicleRegistrationCode: 'M1',
+        },
+      ])
+
+      await expectNoElectricVehicles(
+        service.getCurrentVehiclesWithDetails(props()),
+      )
+    })
+
+    it('rejects an owner of more than 20 vehicles with none flagged as mileage-required', async () => {
+      mockCounts(25, 0)
+
+      await expectNoElectricVehicles(
+        service.getCurrentVehiclesWithDetails(props()),
+      )
+      expect(mockVehiclesApi.currentVehiclesGet).not.toHaveBeenCalled()
+    })
+
+    it('sends an owner of more than 20 vehicles to the plate search', async () => {
+      mockCounts(25, 3)
+
+      await expect(
+        service.getCurrentVehiclesWithDetails(props()),
+      ).resolves.toEqual({ totalRecords: 25, vehicles: [] })
+    })
   })
 
   describe('submitApplication price cap', () => {

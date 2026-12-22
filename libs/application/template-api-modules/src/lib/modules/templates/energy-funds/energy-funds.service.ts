@@ -79,30 +79,31 @@ export class EnergyFundsService extends BaseTemplateApiService {
           onlyMileageRequiredVehicles: false,
         })
       ).totalRecords || 0
-    const electricCount =
-      (
-        await this.vehiclesApiWithAuth(
-          auth,
-        ).currentvehicleswithmileageandinspGet({
-          showOwned: true,
-          showCoowned: false,
-          showOperated: false,
-          page: 1,
-          pageSize: 1,
-          onlyMileageRequiredVehicles: true,
-        })
-      ).totalRecords || 0
 
-    if (electricCount === 0) {
-      throw new TemplateApiError(
-        {
-          title: coreErrorMessages.electricVehicleListEmptyOwner,
-          summary: coreErrorMessages.electricVehicleListEmptyOwner,
-        },
-        400,
-      )
-    }
     if (totalCount && totalCount > 20) {
+      const electricCount =
+        (
+          await this.vehiclesApiWithAuth(
+            auth,
+          ).currentvehicleswithmileageandinspGet({
+            showOwned: true,
+            showCoowned: false,
+            showOperated: false,
+            page: 1,
+            pageSize: 1,
+            onlyMileageRequiredVehicles: true,
+          })
+        ).totalRecords || 0
+
+      if (electricCount === 0) {
+        throw new TemplateApiError(
+          {
+            title: coreErrorMessages.electricVehicleListEmptyOwner,
+            summary: coreErrorMessages.electricVehicleListEmptyOwner,
+          },
+          400,
+        )
+      }
       return {
         totalRecords: totalCount,
         vehicles: [],
