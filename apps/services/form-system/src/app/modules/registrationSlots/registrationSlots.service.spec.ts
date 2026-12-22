@@ -6,7 +6,7 @@ import { RegistrationSlotsService } from './registrationSlots.service'
 import { UpdateRegistrationSlotDto } from './models/dto/updateRegistrationSlot.dto'
 
 describe('RegistrationSlotsService', () => {
-  const user = ({ nationalId: 'owner', scope: [] } as unknown) as User
+  const user = { nationalId: 'owner', scope: [] } as unknown as User
 
   const setup = (fieldType: string, organizationNationalId = 'owner') => {
     const registrationSlot = {
@@ -86,10 +86,8 @@ describe('RegistrationSlotsService', () => {
     expect(registrationSlot).toMatchObject(update)
     expect(registrationSlot.save).toHaveBeenCalled()
 
-    const {
-      service: otherService,
-      registrationSlot: otherRegistrationSlot,
-    } = setup(FieldTypesEnum.REGISTRATION, 'someone-else')
+    const { service: otherService, registrationSlot: otherRegistrationSlot } =
+      setup(FieldTypesEnum.REGISTRATION, 'someone-else')
     await expect(
       otherService.delete(user, otherRegistrationSlot.id),
     ).rejects.toThrow('does not have permission')
