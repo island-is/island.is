@@ -75,6 +75,14 @@ jest.mock('@island.is/form-system/ui', () => ({
     },
     largeTextArea: { id: 'largeTextArea', defaultMessage: 'Large text area' },
     largeCheckbox: { id: 'largeCheckbox', defaultMessage: 'Large checkbox' },
+    checkboxNameLinkHelp: {
+      id: 'checkboxNameLinkHelp',
+      defaultMessage: 'Add a link to the checkbox name.',
+    },
+    checkboxNameLinkExample: {
+      id: 'checkboxNameLinkExample',
+      defaultMessage: 'Example: [Read the terms](https://island.is)',
+    },
     singleCheckbox: { id: 'singleCheckbox', defaultMessage: 'Single checkbox' },
     checkboxGroup: { id: 'checkboxGroup', defaultMessage: 'Checkbox group' },
     clearCheckboxGroupConfirm: {
@@ -799,6 +807,25 @@ it.each(['TEXTBOX', 'NUMBERBOX', 'CHECKBOX', 'NATIONAL_ID', 'EMAIL'])(
     ).toBeTruthy()
   },
 )
+
+it('shows link instructions above both checkbox name inputs', () => {
+  renderSettings('CHECKBOX')
+  const help = screen.getByText(/^Add a link to the checkbox name\./)
+  expect(help.querySelector('br')?.nextSibling?.textContent).toBe(
+    'Example: [Read the terms](https://island.is)',
+  )
+  for (const name of ['Name', 'English name']) {
+    const input = screen.getByRole('textbox', { name })
+    expect(help.compareDocumentPosition(input)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+  }
+})
+
+it('does not show checkbox link instructions on text fields', () => {
+  renderSettings('TEXTBOX')
+  expect(screen.queryByText(/^Add a link to the checkbox name\./)).toBeNull()
+})
 
 it.each(['TEXTBOX', 'CHECKBOX'])(
   'hides tooltip and sublabel editors while Populate is enabled for %s',

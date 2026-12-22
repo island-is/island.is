@@ -14,6 +14,9 @@ registerEnumType(AppealDecision, {
 @ObjectType('LawAndOrderVerdict')
 export class Verdict {
   @Field(() => ID)
+  id!: string
+
+  @Field(() => ID, { deprecationReason: 'Use id instead' })
   cacheId!: string
 
   @Field()

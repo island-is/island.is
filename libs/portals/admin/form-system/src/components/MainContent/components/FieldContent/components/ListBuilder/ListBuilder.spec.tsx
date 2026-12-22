@@ -49,6 +49,8 @@ jest.mock('@island.is/form-system/ui', () => ({
   m: Object.fromEntries(
     [
       'listBuilder',
+      'checkboxNameLinkHelp',
+      'checkboxNameLinkExample',
       'predeterminedLists',
       'chooseListType',
       'areYouSure',
@@ -79,7 +81,7 @@ it.each([
   [FieldTypesEnum.DROPDOWN_LIST, false, true],
   [FieldTypesEnum.DROPDOWN_LIST, true, false],
 ])(
-  'shows template lists only for editable non-checkbox fields (%s, read-only: %s)',
+  'shows field-specific list builder controls and help (%s, read-only: %s)',
   (fieldType, isReadOnly, visible) => {
     const Editor = () => {
       const context = useContext(ControlContext)
@@ -120,6 +122,14 @@ it.each([
       </IntlProvider>,
     )
     expect(screen.queryByRole('combobox') !== null).toBe(visible)
+    const help = screen.queryByText(/^checkboxNameLinkHelp/)
+    if (fieldType === FieldTypesEnum.CHECKBOX) {
+      expect(help?.querySelector('br')?.nextSibling?.textContent).toBe(
+        'checkboxNameLinkExample',
+      )
+    } else {
+      expect(help).toBeNull()
+    }
   },
 )
 
