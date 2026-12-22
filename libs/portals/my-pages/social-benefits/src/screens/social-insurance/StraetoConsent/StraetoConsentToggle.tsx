@@ -1,9 +1,4 @@
-import {
-  Box,
-  Text,
-  ToggleSwitchButton,
-  toast,
-} from '@island.is/island-ui/core'
+import { Box, Text, ToggleSwitchButton, toast } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { safeAwait } from '@island.is/shared/utils'
 import { m } from '../../../lib/messages'
@@ -59,9 +54,7 @@ export const StraetoConsentToggle = () => {
       justifyContent="spaceBetween"
       columnGap={3}
     >
-      <Text variant="medium">
-        {formatMessage(m.straetoConsentDescription)}
-      </Text>
+      <Text variant="medium">{formatMessage(m.straetoConsentDescription)}</Text>
       <ToggleSwitchButton
         label={formatMessage(m.straetoConsentToggleLabel)}
         checked={consent.isSharing}

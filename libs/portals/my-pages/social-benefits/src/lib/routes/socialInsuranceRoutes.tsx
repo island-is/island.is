@@ -32,7 +32,7 @@ const StraetoConsent = lazy(() =>
   import('../../screens/social-insurance/StraetoConsent/StraetoConsent'),
 )
 
-export const socialInsuranceRoutes =(userInfo: BffUser): PortalRoute[] => [
+export const socialInsuranceRoutes = (userInfo: BffUser): PortalRoute[] => [
   // Section redirect: /framfaersla/almannatryggingar → /framfaersla/almannatryggingar/greidsluaetlun
   {
     name: m.maintenance,
