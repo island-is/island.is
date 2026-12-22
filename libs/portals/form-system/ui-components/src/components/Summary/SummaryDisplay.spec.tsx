@@ -12,6 +12,7 @@ jest.mock('@island.is/localization', () => ({
   }),
 }))
 jest.mock('@island.is/island-ui/core', () => ({
+  Icon: () => null,
   LinkV2: ({ children, href }: { children: ReactNode; href: string }) => (
     <a href={href}>{children}</a>
   ),
@@ -107,11 +108,15 @@ it('keeps checkbox information outside the answer borders and flags the missing 
         isRequired: false,
         isPartOfMultiset: false,
         fieldType: FieldTypesEnum.CHECKBOX,
-        name: { is: 'Notifications' },
+        name: { is: '[Notifications](https://example.is/preferences)' },
         informationText: { is: 'Choose notifications' },
         fieldSettings: { isCheckboxGroup: true },
         list: [
-          { id: 'email', label: { is: 'Email' }, subLabel: { is: 'Inbox' } },
+          {
+            id: 'email',
+            label: { is: '[Email](https://example.is/email)' },
+            subLabel: { is: '[Inbox](https://example.is/inbox)' },
+          },
           { id: 'sms', label: { is: 'SMS' }, isRequired: true },
         ],
         values: [{ json: { checkboxValue: true } }],
@@ -121,7 +126,20 @@ it('keeps checkbox information outside the answer borders and flags the missing 
   expect(
     screen.getByText('Choose notifications').closest('[data-border]'),
   ).toBeNull()
-  expect(screen.getByText('Notifications').closest('[data-border]')).toBeNull()
+  for (const [name, path] of [
+    ['Notifications', 'preferences'],
+    ['Email', 'email'],
+    ['Inbox', 'inbox'],
+  ]) {
+    expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(
+      `https://example.is/${path}`,
+    )
+  }
+  expect(
+    screen
+      .getByRole('link', { name: 'Notifications' })
+      .closest('[data-border]'),
+  ).toBeNull()
   const email = screen.getByText('Email').closest('[data-border]')
   const sms = screen.getByText('SMS').closest('[data-border]')
   expect(email?.textContent).toContain('Inbox')
@@ -130,19 +148,24 @@ it('keeps checkbox information outside the answer borders and flags the missing 
   expect(sms?.contains(screen.getByText('Vantar gildi'))).toBe(true)
 })
 
-it('renders a checkbox group once instead of splitting its value rows', () => {
+it('renders the configured checkbox heading once and provider captions literally', () => {
+  const label = '<em>Email</em> [terms](https://example.is/terms)'
+  const subLabel = '[Details](https://example.is/details)'
   render(
     <Display
       field={{
         ...mixedField,
         fieldType: FieldTypesEnum.CHECKBOX,
-        name: { is: 'Notifications' },
+        name: { is: '[Notifications](https://example.is/preferences)' },
         fieldSettings: { isCheckboxGroup: true },
         values: [
           {
             id: 'email-answer',
             json: { checkboxValue: true },
-            displayMetadata: { label: { is: 'Email' } },
+            displayMetadata: {
+              label: { is: label },
+              subLabel: { is: subLabel },
+            },
           },
           {
             id: 'sms-answer',
@@ -154,6 +177,11 @@ it('renders a checkbox group once instead of splitting its value rows', () => {
     />,
   )
   expect(screen.getAllByText('Notifications')).toHaveLength(1)
+  expect(screen.getAllByRole('link')).toEqual([
+    screen.getByRole('link', { name: 'Notifications' }),
+  ])
+  expect(screen.getByText(label)).toBeTruthy()
+  expect(screen.getByText(subLabel)).toBeTruthy()
 })
 
 it('renders a message link as text instead of a button on the summary', () => {

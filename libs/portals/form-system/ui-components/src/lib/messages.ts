@@ -154,6 +154,17 @@ export const m = defineMessages({
     defaultMessage: 'Heiti á ensku',
     description: 'Name in English',
   },
+  checkboxNameLinkHelp: {
+    id: 'form.system:checkbox-name-link-help',
+    defaultMessage:
+      'Þú getur sett hlekk í heiti hakboxsins. Skrifaðu texta hlekksins í hornklofa og vefslóðina í sviga strax á eftir.',
+    description: 'Explains how to add a link to a checkbox name',
+  },
+  checkboxNameLinkExample: {
+    id: 'form.system:checkbox-name-link-example',
+    defaultMessage: 'Dæmi: [Lesa skilmála](https://island.is)',
+    description: 'Example of link syntax in a checkbox name',
+  },
   englishTranslation: {
     id: 'form.system:english-translation',
     defaultMessage: 'Ensk þýðing',
