@@ -9,11 +9,13 @@ import { Notification } from '../notification.model'
 import { ActorNotification } from '../actor-notification.model'
 import { NotificationDelivery } from '../notification-delivery.model'
 import { UserNotificationSender } from '../user-notification-sender.model'
-import { DocumentsScope } from '@island.is/auth/scopes'
+import { ApiScope, DocumentsScope } from '@island.is/auth/scopes'
+import { Op } from 'sequelize'
 import type { User } from '@island.is/auth-nest-tools'
 
 import {
   ExtendedPaginationDto,
+  NotificationListFilter,
   UpdateNotificationDto,
   RenderedNotificationDto,
   PaginatedNotificationDto,
@@ -335,6 +337,92 @@ describe('NotificationsService', () => {
       expect(await service.findMany(user.nationalId, query, [])).toBe(
         mockedResponse,
       )
+    })
+  })
+
+  describe('findManyWithTemplate where clause', () => {
+    let notificationModel: {
+      findAll: jest.Mock
+      count: jest.Mock
+    }
+
+    beforeEach(() => {
+      notificationModel = service['notificationModel'] as unknown as {
+        findAll: jest.Mock
+        count: jest.Mock
+      }
+      notificationModel.findAll = jest.fn().mockResolvedValue([])
+      notificationModel.count = jest.fn().mockResolvedValue(0)
+      jest
+        .spyOn(cmsService, 'fetchData')
+        .mockResolvedValue({ hnippTemplateCollection: { items: [] } })
+    })
+
+    // paginate() calls count() with the plain where clause for totalCount
+    const getWhere = () => notificationModel.count.mock.calls[0][0].where
+
+    it('is unchanged when no filter is given', async () => {
+      await service.findManyWithTemplate(user.nationalId, { locale: 'is' }, [
+        DocumentsScope.main,
+      ])
+
+      expect(getWhere()).toStrictEqual({
+        recipient: user.nationalId,
+        scope: { [Op.in]: [DocumentsScope.main] },
+      })
+      expect(notificationModel.findAll.mock.calls[0][0].order).toEqual([
+        ['id', 'DESC'],
+      ])
+    })
+
+    it('adds read = false and priorityType = Actionable for ACTIONABLE_UNREAD', async () => {
+      await service.findManyWithTemplate(
+        user.nationalId,
+        { locale: 'is', filter: NotificationListFilter.ACTIONABLE_UNREAD },
+        [DocumentsScope.main],
+      )
+
+      expect(getWhere()).toStrictEqual({
+        recipient: user.nationalId,
+        scope: { [Op.in]: [DocumentsScope.main] },
+        read: false,
+        priorityType: 'Actionable',
+      })
+    })
+
+    it('includes NULL priorityType rows for EXCLUDE_ACTIONABLE_UNREAD', async () => {
+      await service.findManyWithTemplate(
+        user.nationalId,
+        {
+          locale: 'is',
+          filter: NotificationListFilter.EXCLUDE_ACTIONABLE_UNREAD,
+        },
+        [DocumentsScope.main],
+      )
+
+      expect(getWhere()).toStrictEqual({
+        recipient: user.nationalId,
+        scope: { [Op.in]: [DocumentsScope.main] },
+        [Op.or]: [
+          { read: true },
+          { priorityType: { [Op.ne]: 'Actionable' } },
+          { priorityType: null },
+        ],
+      })
+    })
+
+    it('keeps skipping the scope restriction for internal callers', async () => {
+      await service.findManyWithTemplate(
+        user.nationalId,
+        { locale: 'is', filter: NotificationListFilter.ACTIONABLE_UNREAD },
+        [ApiScope.internal],
+      )
+
+      expect(getWhere()).toStrictEqual({
+        recipient: user.nationalId,
+        read: false,
+        priorityType: 'Actionable',
+      })
     })
   })
 

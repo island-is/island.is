@@ -26,6 +26,7 @@ import {
   NotificationSender,
   NotificationsInput,
   NotificationsResponse,
+  UserNotificationsFilter,
 } from './notifications.model'
 import type { Locale } from '@island.is/shared/types'
 import { LOGGER_PROVIDER, type Logger } from '@island.is/logging'
@@ -56,11 +57,23 @@ export class NotificationsListResolver {
     input: NotificationsInput,
     @Args('locale', { type: () => String, nullable: true })
     locale: Locale = 'is',
+    @Args('filter', {
+      type: () => UserNotificationsFilter,
+      nullable: true,
+      description:
+        'Omit to list all notifications. unreadCount and unseenCount are not affected by the filter.',
+    })
+    filter?: UserNotificationsFilter,
   ): Promise<NotificationsResponse | null> {
     let notifications: NotificationsResponse | null
 
     try {
-      notifications = await this.service.getNotifications(locale, user, input)
+      notifications = await this.service.getNotifications(
+        locale,
+        user,
+        input,
+        filter,
+      )
     } catch (e) {
       this.logger.info('failed to get notifications', {
         locale,

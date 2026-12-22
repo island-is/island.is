@@ -1,4 +1,5 @@
 import { getModelToken } from '@nestjs/sequelize'
+import type { TestingModuleBuilder } from '@nestjs/testing'
 import request from 'supertest'
 
 import {
@@ -15,7 +16,7 @@ import {
 
 import { AppModule } from '../../../app.module'
 import { SequelizeConfigService } from '../../../sequelizeConfig.service'
-import { DocumentsScope } from '@island.is/auth/scopes'
+import { ApiScope, DocumentsScope } from '@island.is/auth/scopes'
 import { AuthDelegationType } from '@island.is/shared/types'
 import { CmsService } from '@island.is/clients/cms'
 import { randomUUID } from 'crypto'
@@ -670,5 +671,272 @@ describe('MeNotificationsController - actor categories in a delegated session', 
 
     expect(single.status).toBe(403)
     expect(bulk.status).toBe(403)
+  })
+})
+
+describe('MeNotificationsController - GET /v1/me/notifications with filter', () => {
+  const templateId = 'HNIPP.FILTER.TEST'
+  const cmsOverride = (builder: TestingModuleBuilder) =>
+    builder.overrideProvider(CmsService).useValue({
+      fetchData: jest.fn().mockResolvedValue({
+        hnippTemplateCollection: {
+          items: [
+            {
+              templateId,
+              title: 'Title',
+              externalBody: 'Body',
+              args: [],
+              scope: DocumentsScope.main,
+            },
+          ],
+        },
+      }),
+    })
+
+  /**
+   * Seeds one row of each kind for the recipient, in id order, and returns
+   * their ids keyed by name.
+   */
+  const seed = async (
+    notificationModel: typeof Notification,
+    recipient: string,
+  ) => {
+    const rows: Record<
+      string,
+      {
+        read: boolean
+        priorityType: 'Actionable' | 'Informative' | 'Important' | null
+        scope?: string
+        recipient?: string
+      }
+    > = {
+      actionableUnread1: { read: false, priorityType: 'Actionable' },
+      actionableRead: { read: true, priorityType: 'Actionable' },
+      informativeUnread: { read: false, priorityType: 'Informative' },
+      importantUnread: { read: false, priorityType: 'Important' },
+      nullPriorityUnread: { read: false, priorityType: null },
+      actionableUnread2: { read: false, priorityType: 'Actionable' },
+      actionableUnreadOtherScope: {
+        read: false,
+        priorityType: 'Actionable',
+        scope: ApiScope.health,
+      },
+      actionableUnreadOtherRecipient: {
+        read: false,
+        priorityType: 'Actionable',
+        recipient: createNationalId('person'),
+      },
+    }
+
+    const ids: Record<string, number> = {}
+    // Created one at a time so ids follow the order above
+    for (const [name, row] of Object.entries(rows)) {
+      const created = await notificationModel.create({
+        messageId: randomUUID(),
+        recipient: row.recipient ?? recipient,
+        templateId,
+        scope: row.scope ?? DocumentsScope.main,
+        args: [],
+        read: row.read,
+        wasSent: true,
+        priorityType: row.priorityType ?? undefined,
+      })
+      ids[name] = created.id
+    }
+    return ids
+  }
+
+  const getIds = (res: request.Response): number[] =>
+    res.body.data.map((n: { id: number }) => n.id)
+
+  describe('with a scoped user', () => {
+    const user = createCurrentUser({
+      nationalId: createNationalId('person'),
+      scope: [DocumentsScope.main],
+    })
+
+    let app: TestApp
+    let server: request.SuperTest<request.Test>
+    let ids: Record<string, number>
+
+    beforeAll(async () => {
+      app = await setupApp({
+        AppModule,
+        SequelizeConfigService,
+        user,
+        override: cmsOverride,
+      })
+      server = request(app.getHttpServer())
+      ids = await seed(app.get(getModelToken(Notification)), user.nationalId)
+    })
+
+    afterAll(async () => {
+      await app.cleanUp()
+    })
+
+    it('returns every in-scope notification in id DESC order without a filter', async () => {
+      const res = await server.get('/v1/me/notifications?limit=50')
+
+      expect(res.status).toBe(200)
+      expect(getIds(res)).toEqual([
+        ids.actionableUnread2,
+        ids.nullPriorityUnread,
+        ids.importantUnread,
+        ids.informativeUnread,
+        ids.actionableRead,
+        ids.actionableUnread1,
+      ])
+      expect(res.body.totalCount).toBe(6)
+    })
+
+    it('returns only unread Actionable notifications for ACTIONABLE_UNREAD', async () => {
+      const res = await server.get(
+        '/v1/me/notifications?limit=50&filter=ACTIONABLE_UNREAD',
+      )
+
+      expect(res.status).toBe(200)
+      expect(getIds(res)).toEqual([
+        ids.actionableUnread2,
+        ids.actionableUnread1,
+      ])
+      expect(res.body.totalCount).toBe(2)
+    })
+
+    it('returns everything else, including NULL priority, for EXCLUDE_ACTIONABLE_UNREAD', async () => {
+      const res = await server.get(
+        '/v1/me/notifications?limit=50&filter=EXCLUDE_ACTIONABLE_UNREAD',
+      )
+
+      expect(res.status).toBe(200)
+      expect(getIds(res)).toEqual([
+        ids.nullPriorityUnread,
+        ids.importantUnread,
+        ids.informativeUnread,
+        ids.actionableRead,
+      ])
+      expect(res.body.totalCount).toBe(4)
+    })
+
+    it('splits the unfiltered list into two lists that do not overlap', async () => {
+      const [all, actionable, rest] = await Promise.all([
+        server.get('/v1/me/notifications?limit=50'),
+        server.get('/v1/me/notifications?limit=50&filter=ACTIONABLE_UNREAD'),
+        server.get(
+          '/v1/me/notifications?limit=50&filter=EXCLUDE_ACTIONABLE_UNREAD',
+        ),
+      ])
+
+      const actionableIds = getIds(actionable)
+      const restIds = getIds(rest)
+      expect(actionableIds.filter((id) => restIds.includes(id))).toEqual([])
+      expect([...actionableIds, ...restIds].sort()).toEqual(getIds(all).sort())
+    })
+
+    it('paginates within a filter', async () => {
+      const first = await server.get(
+        '/v1/me/notifications?limit=1&filter=ACTIONABLE_UNREAD',
+      )
+      expect(getIds(first)).toEqual([ids.actionableUnread2])
+      expect(first.body.pageInfo.hasNextPage).toBe(true)
+      expect(first.body.pageInfo.hasPreviousPage).toBe(false)
+
+      // Rows between the two Actionable ones are skipped
+      const second = await server.get(
+        `/v1/me/notifications?limit=1&filter=ACTIONABLE_UNREAD&after=${encodeURIComponent(
+          first.body.pageInfo.endCursor,
+        )}`,
+      )
+      expect(getIds(second)).toEqual([ids.actionableUnread1])
+      expect(second.body.pageInfo.hasNextPage).toBe(false)
+      expect(second.body.pageInfo.hasPreviousPage).toBe(true)
+
+      const back = await server.get(
+        `/v1/me/notifications?limit=1&filter=ACTIONABLE_UNREAD&before=${encodeURIComponent(
+          second.body.pageInfo.startCursor,
+        )}`,
+      )
+      expect(getIds(back)).toEqual([ids.actionableUnread2])
+    })
+
+    it('rejects an unknown filter value', async () => {
+      const res = await server.get('/v1/me/notifications?filter=UNKNOWN')
+
+      expect(res.status).toBe(400)
+    })
+
+    it('does not change unread-count when filtering', async () => {
+      const res = await server.get('/v1/me/notifications/unread-count')
+
+      // unread-count is global and not scope restricted
+      expect(res.body.unreadCount).toBe(6)
+    })
+
+    // Runs last since it changes a row
+    it('moves a notification to the other list when it is marked read', async () => {
+      await app
+        .get<typeof Notification>(getModelToken(Notification))
+        .update({ read: true }, { where: { id: ids.actionableUnread1 } })
+
+      const [actionable, rest] = await Promise.all([
+        server.get('/v1/me/notifications?limit=50&filter=ACTIONABLE_UNREAD'),
+        server.get(
+          '/v1/me/notifications?limit=50&filter=EXCLUDE_ACTIONABLE_UNREAD',
+        ),
+      ])
+      expect(getIds(actionable)).toEqual([ids.actionableUnread2])
+      expect(getIds(rest)).toContain(ids.actionableUnread1)
+    })
+  })
+
+  describe('with an internal user', () => {
+    const user = createCurrentUser({
+      nationalId: createNationalId('person'),
+      scope: [DocumentsScope.main, ApiScope.internal],
+    })
+
+    let app: TestApp
+    let server: request.SuperTest<request.Test>
+    let ids: Record<string, number>
+
+    beforeAll(async () => {
+      app = await setupApp({
+        AppModule,
+        SequelizeConfigService,
+        user,
+        override: cmsOverride,
+      })
+      server = request(app.getHttpServer())
+      ids = await seed(app.get(getModelToken(Notification)), user.nationalId)
+    })
+
+    afterAll(async () => {
+      await app.cleanUp()
+    })
+
+    it('includes out-of-scope rows but only for the recipient', async () => {
+      const res = await server.get(
+        '/v1/me/notifications?limit=50&filter=ACTIONABLE_UNREAD',
+      )
+
+      expect(res.status).toBe(200)
+      expect(getIds(res)).toEqual([
+        ids.actionableUnreadOtherScope,
+        ids.actionableUnread2,
+        ids.actionableUnread1,
+      ])
+    })
+
+    it('applies the exclude filter without the scope restriction', async () => {
+      const res = await server.get(
+        '/v1/me/notifications?limit=50&filter=EXCLUDE_ACTIONABLE_UNREAD',
+      )
+
+      expect(getIds(res)).toEqual([
+        ids.nullPriorityUnread,
+        ids.importantUnread,
+        ids.informativeUnread,
+        ids.actionableRead,
+      ])
+    })
   })
 })
