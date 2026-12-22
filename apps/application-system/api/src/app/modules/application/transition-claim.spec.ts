@@ -4,7 +4,10 @@ import { getModelToken } from '@nestjs/sequelize'
 
 import { Application } from '@island.is/application/api/core'
 import { sharedModuleConfig } from '@island.is/application/template-api-modules'
-import { ApplicationTypes } from '@island.is/application/types'
+import {
+  ApplicationTypes,
+  ApplicationWithAttachments,
+} from '@island.is/application/types'
 import { IdsUserGuard, MockAuthGuard } from '@island.is/auth-nest-tools'
 import { ApplicationScope } from '@island.is/auth/scopes'
 import { ContentfulRepository } from '@island.is/cms'
@@ -89,7 +92,9 @@ const mockAuthGuard = new MockAuthGuard({
   scope: [ApplicationScope.read, ApplicationScope.write],
 })
 
-const completedTransition = async (application: Application) => ({
+const completedTransition = async (
+  application: ApplicationWithAttachments,
+) => ({
   hasChanged: false,
   hasError: false,
   application,
@@ -151,11 +156,13 @@ describe('Transition claim', () => {
     const started = new Promise<void>((resolve) => (markStarted = resolve))
     let finish!: () => void
     const finished = new Promise<void>((resolve) => (finish = resolve))
-    changeStateSpy.mockImplementation(async (application: Application) => {
-      markStarted()
-      await finished
-      return completedTransition(application)
-    })
+    changeStateSpy.mockImplementation(
+      async (application: ApplicationWithAttachments) => {
+        markStarted()
+        await finished
+        return completedTransition(application)
+      },
+    )
 
     const first = submit(id).then((response) => response)
     await started
