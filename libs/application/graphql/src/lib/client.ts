@@ -7,8 +7,9 @@ import {
 import { onError } from '@apollo/client/link/error'
 import { RetryLink } from '@apollo/client/link/retry'
 import fetch from 'cross-fetch'
+import { shouldRetry } from './retry'
 
-const retryLink = new RetryLink()
+const retryLink = new RetryLink({ attempts: { retryIf: shouldRetry } })
 
 const errorLink = onError(({ graphQLErrors, networkError }) => {
   if (graphQLErrors)
