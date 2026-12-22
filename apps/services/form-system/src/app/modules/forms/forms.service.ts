@@ -788,7 +788,9 @@ export class FormsService {
       this.throwSlugConflict(newSlug)
     }
 
-    const formResponse = await this.buildFormResponse(copyForm)
+    const formResponse = await this.buildFormResponse(
+      await this.findById(copyForm.id),
+    )
 
     if (!formResponse) {
       throw new Error('Error generating form response')
@@ -1018,7 +1020,9 @@ export class FormsService {
       throw new Error('Error copying form')
     }
 
-    const formResponse = await this.buildFormResponse(copyForm)
+    const formResponse = await this.buildFormResponse(
+      await this.findById(copyForm.id),
+    )
 
     if (!formResponse) {
       throw new Error('Error generating form response')
@@ -1137,7 +1141,9 @@ export class FormsService {
         transaction,
       )
     })
-    const formResponse = await this.buildFormResponse(copyForm)
+    const formResponse = await this.buildFormResponse(
+      await this.findById(copyForm.id),
+    )
 
     if (!formResponse) {
       throw new Error('Error generating form response')
@@ -1251,6 +1257,15 @@ export class FormsService {
   }
 
   private async findById(id: string, transaction?: Transaction): Promise<Form> {
+    if (!transaction) {
+      // Registration slots are loaded by a separate query, so both queries
+      // must read from the same snapshot to return a consistent form tree.
+      return this.sequelize.transaction(
+        { isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ },
+        (snapshot) => this.findById(id, snapshot),
+      )
+    }
+
     const form = await this.formModel.findByPk(id, {
       include: [
         {

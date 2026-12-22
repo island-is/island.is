@@ -8,6 +8,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
+import { Transaction } from 'sequelize'
 import { Sequelize } from 'sequelize-typescript'
 import { Field } from '../fields/models/field.model'
 import { Form } from '../forms/models/form.model'
@@ -89,14 +90,12 @@ export class RegistrationSlotsService {
         )
       }
 
-      await this.checkPermissions(user, registrationSlot.fieldId)
+      await this.checkPermissions(user, registrationSlot.fieldId, transaction)
 
       Object.assign(registrationSlot, updateRegistrationSlotDto)
 
-      const {
-        maxParticipants,
-        maxParticipantsPerRegistration,
-      } = registrationSlot
+      const { maxParticipants, maxParticipantsPerRegistration } =
+        registrationSlot
       if (
         maxParticipants != null &&
         maxParticipantsPerRegistration > maxParticipants
@@ -146,26 +145,33 @@ export class RegistrationSlotsService {
   private async checkPermissions(
     user: User,
     fieldId: string,
+    transaction?: Transaction,
   ): Promise<{ field: Field; formId: string }> {
     const isAdmin = user.scope.includes(AdminPortalScope.formSystemAdmin)
 
-    const field = await this.fieldModel.findByPk(fieldId)
+    const field = await this.fieldModel.findByPk(fieldId, { transaction })
     if (!field) {
       throw new NotFoundException(`Field with id '${fieldId}' not found`)
     }
-    const screen = await this.screenModel.findByPk(field.screenId)
+    const screen = await this.screenModel.findByPk(field.screenId, {
+      transaction,
+    })
     if (!screen) {
       throw new NotFoundException(
         `Screen with id '${field.screenId}' not found`,
       )
     }
-    const section = await this.sectionModel.findByPk(screen.sectionId)
+    const section = await this.sectionModel.findByPk(screen.sectionId, {
+      transaction,
+    })
     if (!section) {
       throw new NotFoundException(
         `Section with id '${screen.sectionId}' not found`,
       )
     }
-    const form = await this.formModel.findByPk(section.formId)
+    const form = await this.formModel.findByPk(section.formId, {
+      transaction,
+    })
     if (!form) {
       throw new NotFoundException(`Form with id '${section.formId}' not found`)
     }

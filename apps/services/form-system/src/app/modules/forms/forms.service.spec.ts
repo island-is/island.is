@@ -338,9 +338,10 @@ describe.each(['archive', 'publish replacement'])(
         fileService,
         logger: { debug: jest.fn() },
         sequelize: {
-          transaction: jest.fn(async (callback) => {
-            const result = await callback(transaction)
-            await commit()
+          transaction: jest.fn(async (...args) => {
+            const result = await args[args.length - 1](transaction)
+            // Only write transactions are opened without options; reads use a snapshot.
+            if (args.length === 1) await commit()
             return result
           }),
         },
@@ -826,9 +827,10 @@ describe.each(['publishing development', 'deleting test applications'])(
         fileService,
         logger: { debug: jest.fn() },
         sequelize: {
-          transaction: jest.fn(async (callback) => {
-            const result = await callback(transaction)
-            await commit()
+          transaction: jest.fn(async (...args) => {
+            const result = await args[args.length - 1](transaction)
+            // Only write transactions are opened without options; reads use a snapshot.
+            if (args.length === 1) await commit()
             return result
           }),
         },
@@ -1043,20 +1045,23 @@ describe('FormsService changing a published form', () => {
       reload: jest.fn().mockResolvedValue(undefined),
     }
     const revision = { id: 'revision' }
-    const response = { form: revision }
+    const storedRevision = { id: 'revision', sections: [] }
+    const response = { form: storedRevision }
     const copyForm = jest.fn().mockResolvedValue(revision)
+    const findById = jest.fn().mockResolvedValue(storedRevision)
     const buildFormResponse = jest.fn().mockResolvedValue(response)
     const commit = jest.fn()
     const service = Object.assign(Object.create(FormsService.prototype), {
       formModel: { findByPk: jest.fn().mockResolvedValue(form) },
       sequelize: {
-        transaction: jest.fn(async (callback) => {
-          const result = await callback(transaction)
-          commit()
+        transaction: jest.fn(async (...args) => {
+          const result = await args[args.length - 1](transaction)
+          if (args.length === 1) commit()
           return result
         }),
       },
       copyForm,
+      findById,
       buildFormResponse,
     }) as FormsService
     return {
@@ -1067,6 +1072,8 @@ describe('FormsService changing a published form', () => {
       form,
       transaction,
       copyForm,
+      findById,
+      storedRevision,
       buildFormResponse,
       commit,
       response,
@@ -1113,6 +1120,19 @@ describe('FormsService changing a published form', () => {
     )
   })
 
+  it('responds with the stored revision rather than the source tree', async () => {
+    const { changeForm, findById, storedRevision, buildFormResponse, commit } =
+      setup()
+
+    await changeForm()
+
+    expect(findById).toHaveBeenCalledWith('revision')
+    expect(commit.mock.invocationCallOrder[0]).toBeLessThan(
+      findById.mock.invocationCallOrder[0],
+    )
+    expect(buildFormResponse).toHaveBeenCalledWith(storedRevision)
+  })
+
   it('rejects a revision if the original was archived before acquiring its lock', async () => {
     const { changeForm, form, copyForm, commit, buildFormResponse } = setup()
     form.reload.mockImplementationOnce(async () => {
@@ -1156,7 +1176,7 @@ describe('FormsService publishing a form in development', () => {
         },
         applicationEventModel,
         sequelize: {
-          transaction: jest.fn((callback) => callback(transaction)),
+          transaction: jest.fn((...args) => args[args.length - 1](transaction)),
         },
         validateZendeskSettingsForPublish: jest
           .fn()
@@ -1333,7 +1353,7 @@ describe('FormsService publishing accessibility', () => {
         },
         applicationModel: { findAll: jest.fn().mockResolvedValue([]) },
         sequelize: {
-          transaction: jest.fn((callback) => callback(transaction)),
+          transaction: jest.fn((...args) => args[args.length - 1](transaction)),
         },
         validateZendeskSettingsForPublish: jest
           .fn()
@@ -1383,7 +1403,7 @@ describe('FormsService update draft steps', () => {
         formModel: { findByPk: jest.fn().mockResolvedValue(form) },
         sectionModel,
         sequelize: {
-          transaction: jest.fn((callback) => callback(transaction)),
+          transaction: jest.fn((...args) => args[args.length - 1](transaction)),
         },
       }) as FormsService
 
@@ -1439,7 +1459,7 @@ describe('FormsService Zendesk transitions', () => {
       screenModel,
       fieldModel,
       sequelize: {
-        transaction: jest.fn((callback) => callback(transaction)),
+        transaction: jest.fn((...args) => args[args.length - 1](transaction)),
         literal,
       },
     }) as FormsService
@@ -1602,7 +1622,9 @@ describe('FormsService dependency updates', () => {
     const service = Object.assign(Object.create(FormsService.prototype), {
       formModel: { findByPk: jest.fn().mockResolvedValue(form) },
       sectionModel: { count: jest.fn().mockResolvedValue(1) },
-      sequelize: { transaction: jest.fn((callback) => callback(transaction)) },
+      sequelize: {
+        transaction: jest.fn((...args) => args[args.length - 1](transaction)),
+      },
     }) as FormsService
     return { service, form, user, transaction }
   }
@@ -1716,7 +1738,7 @@ describe('FormsService dependency cleanup on opening a form', () => {
         .mockResolvedValue(currentForm),
     }
     const sequelize = {
-      transaction: jest.fn((callback) => callback(transaction)),
+      transaction: jest.fn((...args) => args[args.length - 1](transaction)),
     }
     const buildFormResponse = jest.fn(async (definition) => ({
       form: definition,
@@ -1768,7 +1790,9 @@ describe('FormsService dependency cleanup on opening a form', () => {
       const { service, form, currentForm, sequelize } = setup(dependencies)
       const response = await service.findOne(user, form.id)
       expect(response.form).toBe(form)
-      expect(sequelize.transaction).not.toHaveBeenCalled()
+      expect(sequelize.transaction).not.toHaveBeenCalledWith(
+        expect.any(Function),
+      )
       expect(form.save).not.toHaveBeenCalled()
       expect(currentForm.save).not.toHaveBeenCalled()
     },
@@ -1792,7 +1816,7 @@ describe('FormsService dependency cleanup on opening a form', () => {
         form.id,
       ),
     ).rejects.toThrow('permission')
-    expect(sequelize.transaction).not.toHaveBeenCalled()
+    expect(sequelize.transaction).not.toHaveBeenCalledWith(expect.any(Function))
     expect(currentForm.save).not.toHaveBeenCalled()
   })
 
@@ -1918,7 +1942,9 @@ describe('FormsService import', () => {
           nationalId: 'destination',
         }),
       },
-      sequelize: { transaction: jest.fn((callback) => callback(transaction)) },
+      sequelize: {
+        transaction: jest.fn((...args) => args[args.length - 1](transaction)),
+      },
       logger: { error: jest.fn() },
       getCertificationTypes: jest
         .fn()
@@ -2166,6 +2192,30 @@ describe('FormsService import', () => {
       )
     },
   )
+
+  it('responds to a copy with the stored copy rather than the source tree', async () => {
+    const { service, form, formModel } = setup()
+    const source = formModel.build(form)
+    const storedCopy = { id: 'stored-copy' }
+    const findById = jest.fn(async (id: string) =>
+      id === form.id ? source : storedCopy,
+    )
+    Object.assign(service, { findById })
+
+    const response = await service.copy(
+      {
+        nationalId: 'admin',
+        scope: [AdminPortalScope.formSystemAdmin],
+      } as unknown as User,
+      form.id,
+      { organizationNationalId: 'source' },
+    )
+
+    const copyId = formModel.create.mock.calls[0][0].id
+    expect(copyId).not.toBe(form.id)
+    expect(findById).toHaveBeenLastCalledWith(copyId)
+    expect(response).toEqual({ form: storedCopy })
+  })
 
   it.each([
     'invalid json',
@@ -2475,7 +2525,10 @@ describe('FormsService export', () => {
 
   it('exports the complete definition in a versioned envelope', async () => {
     const result = await service.exportForm(
-      { nationalId: form.organizationNationalId, scope: [] } as unknown as User,
+      {
+        nationalId: form.organizationNationalId,
+        scope: [],
+      } as unknown as User,
       'form-id',
     )
     expect(JSON.parse(result)).toEqual({
@@ -2492,6 +2545,37 @@ describe('FormsService export', () => {
         'form-id',
       ),
     ).rejects.toThrow('permission')
+  })
+
+  it('reads the form tree and its separately loaded slots from one snapshot', async () => {
+    const snapshot = { id: 'snapshot' }
+    const findByPk = jest
+      .fn()
+      .mockResolvedValue({ ...form, toJSON: () => form })
+    const transaction = jest.fn((...args) =>
+      (args[args.length - 1] as (t: unknown) => unknown)(snapshot),
+    )
+    const snapshotService = Object.assign(
+      Object.create(FormsService.prototype),
+      { formModel: { findByPk }, sequelize: { transaction } },
+    ) as FormsService
+
+    await snapshotService.exportForm(
+      {
+        nationalId: form.organizationNationalId,
+        scope: [],
+      } as unknown as User,
+      'form-id',
+    )
+
+    expect(transaction).toHaveBeenCalledWith(
+      { isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ },
+      expect.any(Function),
+    )
+    expect(findByPk).toHaveBeenCalledWith(
+      'form-id',
+      expect.objectContaining({ transaction: snapshot }),
+    )
   })
 })
 

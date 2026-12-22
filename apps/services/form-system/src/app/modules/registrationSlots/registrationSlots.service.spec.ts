@@ -119,6 +119,8 @@ describe('RegistrationSlotsService', () => {
       service,
       registrationSlot,
       registrationSlotModel,
+      fieldModel,
+      formModel,
       transaction,
     } = setup(FieldTypesEnum.REGISTRATION)
     const update = {
@@ -133,9 +135,14 @@ describe('RegistrationSlotsService', () => {
 
     await service.update(user, registrationSlot.id, update)
 
-    expect(
-      registrationSlotModel.findByPk,
-    ).toHaveBeenCalledWith(registrationSlot.id, { transaction, lock: 'UPDATE' })
+    expect(registrationSlotModel.findByPk).toHaveBeenCalledWith(
+      registrationSlot.id,
+      { transaction, lock: 'UPDATE' },
+    )
+    expect(fieldModel.findByPk).toHaveBeenCalledWith(registrationSlot.fieldId, {
+      transaction,
+    })
+    expect(formModel.findByPk).toHaveBeenCalledWith('form-id', { transaction })
     expect(registrationSlot).toMatchObject(update)
     expect(registrationSlot.save).toHaveBeenCalledWith({ transaction })
 
