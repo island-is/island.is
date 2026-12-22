@@ -19,7 +19,9 @@ import { RegistrationSlotsService } from './registrationSlots.service'
 @UseGuards(IdsUserGuard)
 @CodeOwner(CodeOwners.Advania)
 export class RegistrationSlotsResolver {
-  constructor(private readonly registrationSlotsService: RegistrationSlotsService) {}
+  constructor(
+    private readonly registrationSlotsService: RegistrationSlotsService,
+  ) {}
 
   @Mutation(() => RegistrationSlot, {
     name: 'createFormSystemRegistrationSlot',

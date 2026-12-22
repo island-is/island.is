@@ -50,19 +50,13 @@ const toUpdateRegistrationSlotDto = (
 })
 
 export const RegistrationSettings = () => {
-  const {
-    control,
-    controlDispatch,
-    setFocus,
-    focus,
-    updateActiveItem,
-  } = useContext(ControlContext)
+  const { control, controlDispatch, setFocus, focus, updateActiveItem } =
+    useContext(ControlContext)
   const { isReadOnly } = control
   const currentItem = control.activeItem.data as FormSystemField
-  const registrationSlots = (
-    currentItem.registrationSlots ?? []
-  ).filter((registrationSlot): registrationSlot is FormSystemRegistrationSlot =>
-    Boolean(registrationSlot),
+  const registrationSlots = (currentItem.registrationSlots ?? []).filter(
+    (registrationSlot): registrationSlot is FormSystemRegistrationSlot =>
+      Boolean(registrationSlot),
   )
   const { formatMessage } = useIntl()
   const [createRegistrationSlot, { loading: creating }] = useMutation(
