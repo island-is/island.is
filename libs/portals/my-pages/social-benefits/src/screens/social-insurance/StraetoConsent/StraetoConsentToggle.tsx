@@ -1,9 +1,4 @@
-import {
-  Box,
-  Text,
-  ToggleSwitchButton,
-  toast,
-} from '@island.is/island-ui/core'
+import { Box, Text, ToggleSwitchButton, toast } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { CardLoader } from '@island.is/portals/my-pages/core'
 import { Problem } from '@island.is/react-spa/shared'
@@ -80,9 +75,7 @@ export const StraetoConsentToggle = () => {
         <Text variant="h4" as="h2">
           {formatMessage(m.straetoConsentToggleLabel)}
         </Text>
-        <Text paddingTop={1}>
-          {formatMessage(m.straetoConsentDescription)}
-        </Text>
+        <Text paddingTop={1}>{formatMessage(m.straetoConsentDescription)}</Text>
       </Box>
       <ToggleSwitchButton
         label={formatMessage(m.straetoConsentToggleLabel)}
