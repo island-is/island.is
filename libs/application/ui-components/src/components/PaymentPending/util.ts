@@ -12,6 +12,15 @@ export const isTransitionInProgress = (error: ApolloError | undefined) =>
   findProblemInApolloError(error, [ProblemType.TRANSITION_IN_PROGRESS]) !==
   undefined
 
+export const getTransitionRetryWithinMs = (error: ApolloError | undefined) => {
+  const problem = findProblemInApolloError(error, [
+    ProblemType.TRANSITION_IN_PROGRESS,
+  ])
+  return problem?.type === ProblemType.TRANSITION_IN_PROGRESS
+    ? problem.retryWithinMs
+    : undefined
+}
+
 // When a post-payment submit fails, return the structured provider error reason
 // (title + summary) to surface to the applicant, or null when there is nothing
 // user-facing to show or the feature is disabled. Pure, so it can be unit-tested

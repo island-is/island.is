@@ -23,6 +23,7 @@ import {
   getRedirectStatus,
   isComingFromRedirect,
   isTransitionInProgress,
+  getTransitionRetryWithinMs,
   getSubmitErrorReasonToToast,
 } from './util'
 import { useSearchParams } from 'react-router-dom'
@@ -31,7 +32,6 @@ import cn from 'classnames'
 const divWithSmallText = cn(getTextStyles({ variant: 'small' }))
 
 const WAIT_FOR_OTHER_RUN_MS = 5000
-const MAX_WAIT_FOR_OTHER_RUN_MS = 2 * 60 * 1000
 
 export interface PaymentPendingProps {
   application: Application
@@ -65,11 +65,14 @@ export const PaymentPending: FC<
       refetch,
       event: targetEvent,
     })
-  const [gaveUpWaiting, setGaveUpWaiting] = useState(false)
+  const [gaveUpOn, setGaveUpOn] = useState<typeof submitError>()
   const waitingForOtherRun =
-    isTransitionInProgress(submitError) && !gaveUpWaiting
+    isTransitionInProgress(submitError) && gaveUpOn !== submitError
   const [pollAttempt, setPollAttempt] = useState(0)
-  const waitStartedAt = useRef<number | null>(null)
+  const retryDeadline = useRef<{
+    error: typeof submitError
+    at: number
+  } | null>(null)
   const submitApplicationRef = useRef(submitApplication)
   submitApplicationRef.current = submitApplication
   const refetchRef = useRef(refetch)
@@ -121,13 +124,18 @@ export const PaymentPending: FC<
   useEffect(() => {
     if (!waitingForOtherRun) return
 
-    const startedAt = (waitStartedAt.current ??= Date.now())
+    const previous = retryDeadline.current
+    const current =
+      previous && previous.error === submitError
+        ? previous
+        : {
+            error: submitError,
+            at: Date.now() + (getTransitionRetryWithinMs(submitError) ?? 0),
+          }
+    retryDeadline.current = current
+    const deadline = current.at
     let cancelled = false
     const timer = setTimeout(async () => {
-      if (Date.now() - startedAt >= MAX_WAIT_FOR_OTHER_RUN_MS) {
-        setGaveUpWaiting(true)
-        return
-      }
       try {
         const { data } = await client.query({
           query: APPLICATION_APPLICATION,
@@ -135,13 +143,20 @@ export const PaymentPending: FC<
           fetchPolicy: 'network-only',
         })
         if (cancelled) return
-        if (data?.applicationApplication?.state === application.state) {
+        if (data?.applicationApplication?.state !== application.state) {
+          refetchRef.current?.()
+        } else if (Date.now() < deadline) {
           submitApplicationRef.current()
         } else {
-          refetchRef.current?.()
+          setGaveUpOn(submitError)
         }
       } catch {
-        if (!cancelled) setPollAttempt((attempt) => attempt + 1)
+        if (cancelled) return
+        if (Date.now() < deadline) {
+          setPollAttempt((attempt) => attempt + 1)
+        } else {
+          setGaveUpOn(submitError)
+        }
       }
     }, WAIT_FOR_OTHER_RUN_MS)
 
@@ -158,12 +173,6 @@ export const PaymentPending: FC<
     application.state,
     locale,
   ])
-
-  useEffect(() => {
-    if (submitting || isTransitionInProgress(submitError)) return
-    waitStartedAt.current = null
-    setGaveUpWaiting(false)
-  }, [submitting, submitError])
 
   // A post-payment submission failure keeps the generic error screen below. When
   // the consumer opts in (showSubmitErrorReason) and the TemplateApiError carries

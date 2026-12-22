@@ -100,6 +100,7 @@ import { LOGGER_PROVIDER, withLoggingContext } from '@island.is/logging'
 import { TemplateApiError } from '@island.is/nest/problem'
 import { BypassDelegation } from './guards/bypass-delegation.decorator'
 import { ApplicationActionService } from './application-action.service'
+import { TransitionClaimService } from './transition-claim.service'
 import { CodeOwner } from '@island.is/nest/core'
 import { CodeOwners } from '@island.is/shared/constants'
 import { withCodeOwner } from '@island.is/infra-tracing'
@@ -129,6 +130,7 @@ export class ApplicationController {
     private readonly historyService: HistoryService,
     private readonly templateApiActionRunner: TemplateApiActionRunner,
     private readonly applicationActionService: ApplicationActionService,
+    private readonly transitionClaimService: TransitionClaimService,
     private readonly featureFlagService: FeatureFlagService,
   ) {}
 
@@ -564,7 +566,7 @@ export class ApplicationController {
     }
 
     return this.withApplicationInfo(template, existingApplication, () =>
-      this.applicationActionService.withTransitionClaim(
+      this.transitionClaimService.withTransitionClaim(
         existingApplication,
         async () => {
           if (decodedToken.nonce) {
@@ -867,7 +869,7 @@ export class ApplicationController {
         hasError,
         error,
         application: updatedApplication,
-      } = await this.applicationActionService.withTransitionClaim(
+      } = await this.transitionClaimService.withTransitionClaim(
         existingApplication,
         () =>
           this.applicationActionService.changeState(

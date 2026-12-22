@@ -9,15 +9,17 @@ import { IdsUserGuard, MockAuthGuard } from '@island.is/auth-nest-tools'
 import { ApplicationScope } from '@island.is/auth/scopes'
 import { ContentfulRepository } from '@island.is/cms'
 import { EmailService } from '@island.is/email-service'
+import { LOGGER_PROVIDER } from '@island.is/logging'
 import { FeatureFlagService } from '@island.is/nest/feature-flags'
 import { ProblemType } from '@island.is/shared/problem'
 
 import { setup } from '../../../../test/setup'
 import { AppModule } from '../../app.module'
+import { ApplicationActionService } from './application-action.service'
 import {
-  ApplicationActionService,
-  TRANSITION_CLAIM_TTL_MS,
-} from './application-action.service'
+  RETRY_MARGIN_MS,
+  TRANSITION_CLAIM_TTL_MS as ttlMs,
+} from './transition-claim.service'
 import { MockFeatureFlagService } from './e2e/mockFeatureFlagService'
 
 let app: INestApplication
@@ -124,6 +126,12 @@ beforeAll(async () => {
   server = request(app.getHttpServer())
 })
 
+const expectRetryWithin = (retryWithinMs: unknown, claimAgeMs: number) => {
+  const expected = ttlMs - claimAgeMs - RETRY_MARGIN_MS
+  expect(retryWithinMs).toBeLessThanOrEqual(expected)
+  expect(retryWithinMs).toBeGreaterThan(expected - 5000)
+}
+
 describe('Transition claim', () => {
   let changeStateSpy: jest.SpyInstance
 
@@ -154,6 +162,7 @@ describe('Transition claim', () => {
 
     const refused = await submit(id).expect(409)
     expect(refused.body.type).toBe(ProblemType.TRANSITION_IN_PROGRESS)
+    expectRetryWithin(refused.body.retryWithinMs, 0)
 
     finish()
     expect((await first).status).toBe(200)
@@ -169,14 +178,21 @@ describe('Transition claim', () => {
         { where: { id }, silent: true },
       )
 
-    await claimStartedAgo(TRANSITION_CLAIM_TTL_MS / 2)
+    await claimStartedAgo(ttlMs / 2)
     const refused = await submit(id).expect(409)
     expect(refused.body.type).toBe(ProblemType.TRANSITION_IN_PROGRESS)
+    expectRetryWithin(refused.body.retryWithinMs, ttlMs / 2)
     expect(changeStateSpy).not.toHaveBeenCalled()
 
-    await claimStartedAgo(TRANSITION_CLAIM_TTL_MS * 2)
+    const warn = jest.spyOn(app.get(LOGGER_PROVIDER), 'warn')
+    await claimStartedAgo(ttlMs * 2)
     await submit(id).expect(200)
     expect(changeStateSpy).toHaveBeenCalledTimes(1)
+    const takeover = warn.mock.calls.find(
+      ([message]) => message === 'Transition claim taken over',
+    ) as [string, { claimAgeMs: number }] | undefined
+    expect(takeover?.[1].claimAgeMs).toBeGreaterThanOrEqual(ttlMs * 2)
+    warn.mockRestore()
 
     const stored = await model.findByPk(id)
     expect(stored?.transitionStartedAt).toBeNull()

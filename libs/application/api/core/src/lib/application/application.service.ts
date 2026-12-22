@@ -51,6 +51,10 @@ const applicationByNationalId = (id: string, nationalId?: string) => ({
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (m) => '\\' + m)
 
+export type TransitionClaim =
+  | { claimed: true; claimedAt: Date; previousClaimAt: Date | null }
+  | { claimed: false; heldSince: Date | null }
+
 @Injectable()
 export class ApplicationService {
   constructor(
@@ -639,28 +643,41 @@ export class ApplicationService {
     return { numberOfAffectedRows, updatedApplication }
   }
 
-  async claimTransition(id: string, state: string, ttlMs: number) {
+  async claimTransition(
+    id: string,
+    state: string,
+    ttlMs: number,
+  ): Promise<TransitionClaim> {
     const claimedAt = new Date()
-    const [numberOfAffectedRows] = await this.applicationModel.update(
-      { transitionStartedAt: claimedAt },
-      {
-        where: {
-          id,
-          state,
-          [Op.or]: [
-            { transitionStartedAt: null },
-            {
-              transitionStartedAt: {
-                [Op.lt]: new Date(claimedAt.getTime() - ttlMs),
-              },
-            },
-          ],
-        },
-        silent: true,
-      },
-    )
+    const claim = (transitionStartedAt: Date | null) =>
+      this.applicationModel.update(
+        { transitionStartedAt: claimedAt },
+        { where: { id, state, transitionStartedAt }, silent: true },
+      )
 
-    return numberOfAffectedRows === 1 ? claimedAt : null
+    const [claimedFree] = await claim(null)
+    if (claimedFree === 1) {
+      return { claimed: true, claimedAt, previousClaimAt: null }
+    }
+
+    const current = await this.applicationModel.findOne({
+      attributes: ['state', 'transitionStartedAt'],
+      where: { id },
+    })
+    const heldSince = current?.transitionStartedAt ?? null
+
+    if (
+      current?.state === state &&
+      heldSince &&
+      heldSince.getTime() < claimedAt.getTime() - ttlMs
+    ) {
+      const [tookOver] = await claim(heldSince)
+      if (tookOver === 1) {
+        return { claimed: true, claimedAt, previousClaimAt: heldSince }
+      }
+    }
+
+    return { claimed: false, heldSince }
   }
 
   async releaseTransition(id: string, claimedAt: Date) {

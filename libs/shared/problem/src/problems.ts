@@ -48,6 +48,7 @@ export interface GatewayTimeoutProblem extends BaseProblem {
 
 export interface TransitionInProgressProblem extends BaseProblem {
   type: ProblemType.TRANSITION_IN_PROGRESS
+  retryWithinMs?: number
 }
 
 export interface ProviderErrorReason {
