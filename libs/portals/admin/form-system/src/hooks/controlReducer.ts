@@ -3,6 +3,7 @@ import { arrayMove } from '@dnd-kit/sortable'
 import omit from 'lodash/omit'
 import {
   FormSystemDependency,
+  FormSystemRegistrationSlot,
   FormSystemField,
   FormSystemFieldSettings,
   FormSystemForm,
@@ -366,6 +367,13 @@ type InputSettingsActions =
   | {
       type: 'SET_LIST_ITEMS'
       payload: { listItems: FormSystemListItem[] }
+    }
+  | {
+      type: 'SET_FIELD_REGISTRATION_SLOTS'
+      payload: {
+        fieldId: string
+        registrationSlots: FormSystemRegistrationSlot[]
+      }
     }
   | {
       type: 'CLEAR_FIELD_POPULATION'
@@ -1866,6 +1874,26 @@ export const controlReducer = (
         form: {
           ...form,
           fields: fields?.map((i) => (i?.id === field.id ? newField : i)),
+        },
+      }
+    }
+    case 'SET_FIELD_REGISTRATION_SLOTS': {
+      const { fieldId, registrationSlots } = action.payload
+      const isActive =
+        activeItem.type === 'Field' && activeItem.data?.id === fieldId
+      const field = isActive
+        ? (activeItem.data as FormSystemField)
+        : fields?.find((item) => item?.id === fieldId)
+      if (!field) return state
+      const newField = { ...field, registrationSlots }
+      return {
+        ...state,
+        ...(isActive && {
+          activeItem: { type: 'Field', data: newField },
+        }),
+        form: {
+          ...form,
+          fields: fields?.map((i) => (i?.id === fieldId ? newField : i)),
         },
       }
     }

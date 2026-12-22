@@ -1884,6 +1884,7 @@ describe('FormsService import', () => {
             'screens',
             'fields',
             'list',
+            'registrationSlots',
             'formCertificationTypes',
           ].includes(key)
         ) {
@@ -1900,6 +1901,7 @@ describe('FormsService import', () => {
     const screenModel = { bulkCreate: jest.fn() }
     const fieldModel = { bulkCreate: jest.fn() }
     const listItemModel = { bulkCreate: jest.fn() }
+    const registrationSlotModel = { bulkCreate: jest.fn() }
     const formCertificationTypeModel = { bulkCreate: jest.fn() }
     const transaction = { id: 'transaction' }
     const service = Object.assign(Object.create(FormsService.prototype), {
@@ -1908,6 +1910,7 @@ describe('FormsService import', () => {
       screenModel,
       fieldModel,
       listItemModel,
+      registrationSlotModel,
       formCertificationTypeModel,
       organizationModel: {
         findOne: jest.fn().mockResolvedValue({
@@ -1941,10 +1944,81 @@ describe('FormsService import', () => {
       screenModel,
       fieldModel,
       listItemModel,
+      registrationSlotModel,
       formCertificationTypeModel,
       transaction,
     }
   }
+
+  it('copies registration slots to the new field with new ids', async () => {
+    const {
+      service,
+      input,
+      form,
+      fieldModel,
+      registrationSlotModel,
+      transaction,
+    } = setup()
+    const sourceField = form.sections[0].screens[0].fields[0]
+    const sourceRegistrationSlot = {
+      id: randomUUID(),
+      fieldId: sourceField.id,
+      instanceId: 'course-2027-01',
+      time: '2027-01-15T13:00:00.000Z',
+      location: 'Reykjavík',
+      maxParticipants: 20,
+      allowWaitingList: true,
+    }
+    Object.assign(sourceField, {
+      fieldType: FieldTypesEnum.REGISTRATION,
+      fieldSettings: { typeId: 'course' },
+      list: [],
+      registrationSlots: [sourceRegistrationSlot],
+    })
+    form.dependencies = []
+    input.formJson = JSON.stringify({
+      format: 'island.is/form-system',
+      version: 2,
+      form,
+    })
+
+    await service.importForm(user, input)
+
+    const field = fieldModel.bulkCreate.mock.calls[0][0][0]
+    const [registrationSlots, options] =
+      registrationSlotModel.bulkCreate.mock.calls[0]
+    expect(options).toEqual({ transaction })
+    expect(registrationSlots).toHaveLength(1)
+    expect(registrationSlots[0]).toMatchObject({
+      ...sourceRegistrationSlot,
+      id: expect.not.stringMatching(sourceRegistrationSlot.id),
+      fieldId: field.id,
+    })
+    expect(field.id).not.toBe(sourceField.id)
+  })
+
+  it('rejects imported registration slots with invalid participant limits', async () => {
+    const { service, input, form } = setup()
+    Object.assign(form.sections[0].screens[0].fields[0], {
+      registrationSlots: [
+        {
+          instanceId: 'course',
+          location: '',
+          maxParticipants: 0,
+          allowWaitingList: false,
+        },
+      ],
+    })
+    input.formJson = JSON.stringify({
+      format: 'island.is/form-system',
+      version: 2,
+      form,
+    })
+
+    await expect(service.importForm(user, input)).rejects.toThrow(
+      'Invalid or unsupported form export',
+    )
+  })
 
   it('imports the complete tree as a new draft, remapping every relationship', async () => {
     const {

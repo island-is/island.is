@@ -17,6 +17,15 @@ const listItem = node.extend({
   subLabel: language.nullish(),
   isRequired: z.boolean().optional(),
 })
+const registrationSlot = z
+  .object({
+    instanceId: z.string(),
+    time: z.string().datetime({ offset: true }).nullish(),
+    location: z.string(),
+    maxParticipants: z.number().int().positive().nullish(),
+    allowWaitingList: z.boolean(),
+  })
+  .passthrough()
 const field = node.extend({
   name: language,
   displayOrder: z.number().int(),
@@ -35,6 +44,7 @@ const field = node.extend({
     .passthrough()
     .nullish(),
   list: z.array(listItem).nullish(),
+  registrationSlots: z.array(registrationSlot).nullish(),
 })
 const screen = node.extend({
   name: language,

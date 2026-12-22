@@ -308,3 +308,19 @@ it.each(['minDateDaysFromToday', 'maxDateDaysFromToday'] as const)(
     ])
   },
 )
+
+it('keeps only the type id for registration fields', () => {
+  const settings = Object.assign(new FieldSettings(), {
+    typeId: 'course-101',
+    maxLength: 10,
+  })
+  const result = FieldSettingsFactory.getClass(
+    FieldTypesEnum.REGISTRATION,
+    settings,
+  )
+  expect(result).toHaveProperty('typeId', 'course-101')
+  expect(result).not.toHaveProperty('maxLength')
+  expect(
+    FieldSettingsFactory.getClass(FieldTypesEnum.TEXTBOX, settings),
+  ).not.toHaveProperty('typeId')
+})

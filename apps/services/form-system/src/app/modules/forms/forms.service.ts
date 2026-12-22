@@ -63,6 +63,7 @@ import { FileService } from '../file/file.service'
 import { FormCertificationTypeDto } from '../formCertificationTypes/models/dto/formCertificationType.dto'
 import { FormCertificationType } from '../formCertificationTypes/models/formCertificationType.model'
 import { ListItem } from '../listItems/models/listItem.model'
+import { RegistrationSlot } from '../registrationSlots/models/registrationSlot.model'
 import { OrganizationPermission } from '../organizationPermissions/models/organizationPermission.model'
 import { Organization } from '../organizations/models/organization.model'
 import { ScreenDto } from '../screens/models/dto/screen.dto'
@@ -105,6 +106,8 @@ export class FormsService {
     private readonly fieldModel: typeof Field,
     @InjectModel(ListItem)
     private readonly listItemModel: typeof ListItem,
+    @InjectModel(RegistrationSlot)
+    private readonly registrationSlotModel: typeof RegistrationSlot,
     @InjectModel(Organization)
     private readonly organizationModel: typeof Organization,
     @InjectModel(FormCertificationType)
@@ -631,7 +634,9 @@ export class FormsService {
             include: [
               {
                 model: Screen,
-                include: [{ model: Field, include: [ListItem] }],
+                include: [
+                  { model: Field, include: [ListItem, RegistrationSlot] },
+                ],
               },
             ],
           },
@@ -1264,6 +1269,10 @@ export class FormsService {
                       model: ListItem,
                       as: 'list',
                     },
+                    {
+                      model: RegistrationSlot,
+                      as: 'registrationSlots',
+                    },
                   ],
                 },
               ],
@@ -1296,6 +1305,14 @@ export class FormsService {
           { model: Field, as: 'fields' },
           { model: ListItem, as: 'list' },
           'displayOrder',
+          'ASC',
+        ],
+        [
+          { model: Section, as: 'sections' },
+          { model: Screen, as: 'screens' },
+          { model: Field, as: 'fields' },
+          { model: RegistrationSlot, as: 'registrationSlots' },
+          'created',
           'ASC',
         ],
       ],
@@ -1541,6 +1558,7 @@ export class FormsService {
       'isPartOfMultiset',
       'fieldType',
       'list',
+      'registrationSlots',
       'isRequired',
       'fieldSettings',
     ]
@@ -1811,6 +1829,7 @@ export class FormsService {
     const currencyFieldIds = new Map<string, string>()
     const copiedFieldIds = new Map<string, string>()
     const listItems: ListItem[] = []
+    const registrationSlots: RegistrationSlot[] = []
     const formCertificationTypes: FormCertificationType[] = []
 
     for (const section of existingForm.sections) {
@@ -1859,6 +1878,14 @@ export class FormsService {
               )
               listItems.push(newListItem)
             }
+          }
+          for (const registrationSlot of field.registrationSlots ?? []) {
+            const newRegistrationSlot = registrationSlot.toJSON()
+            newRegistrationSlot.id = uuidV4()
+            newRegistrationSlot.fieldId = newField.id
+            newRegistrationSlot.created = new Date()
+            newRegistrationSlot.modified = new Date()
+            registrationSlots.push(newRegistrationSlot)
           }
         }
       }
@@ -1932,6 +1959,9 @@ export class FormsService {
       await this.screenModel.bulkCreate(screens, { transaction })
       await this.fieldModel.bulkCreate(fields, { transaction })
       await this.listItemModel.bulkCreate(listItems, { transaction })
+      await this.registrationSlotModel.bulkCreate(registrationSlots, {
+        transaction,
+      })
       await this.formCertificationTypeModel.bulkCreate(formCertificationTypes, {
         transaction,
       })

@@ -276,4 +276,9 @@ export class FieldSettings {
   @IsString()
   @ApiPropertyOptional({ type: String })
   dataSourceUrl?: string
+
+  @IsOptional()
+  @IsString()
+  @ApiPropertyOptional({ type: String })
+  typeId?: string
 }
