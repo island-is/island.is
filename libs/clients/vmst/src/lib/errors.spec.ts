@@ -19,6 +19,7 @@ describe('readVmstError', () => {
       httpStatus: 400,
       traceId: fieldBody.traceId,
       errors: fieldBody.errors,
+      raw: fieldBody,
     })
     expect(response.bodyUsed).toBe(false)
   })
@@ -106,22 +107,34 @@ describe('readVmstError', () => {
         kind: 'unknown',
         httpStatus: 502,
         reason: 'unreadable-response',
+        raw: body,
       })
     },
   )
 
   it('keeps generic ProblemDetails as an unknown upstream failure', async () => {
-    expect(
-      await readVmstError({
-        status: 500,
-        title: 'An error occured while processing your request.',
-        traceId: '|test-trace.',
-      }),
-    ).toEqual({
+    const body = {
+      status: 500,
+      title: 'An error occured while processing your request.',
+      traceId: '|test-trace.',
+    }
+
+    expect(await readVmstError(body)).toEqual({
       kind: 'unknown',
       httpStatus: 500,
       traceId: '|test-trace.',
       reason: 'unrecognized-response',
+      raw: body,
+    })
+  })
+
+  it('keeps the name, message and stack of a non-HTTP error as raw', async () => {
+    const error = new Error('connect ETIMEDOUT')
+
+    expect(await readVmstError(error)).toEqual({
+      kind: 'unknown',
+      reason: 'unrecognized-response',
+      raw: { name: 'Error', message: error.message, stack: error.stack },
     })
   })
 

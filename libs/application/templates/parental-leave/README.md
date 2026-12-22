@@ -240,11 +240,29 @@ shared application handler preserves:
 - The 13 observed rejection-message families map to stable local codes and
   localized `pl.application:submit.*` descriptors. Known upstream 500
   rejections become application validation errors with status 400.
-- Unknown rejection messages, generic ProblemDetails, network errors and
-  non-JSON responses retain the generic application error with status 500.
-- Logs contain category, local code, upstream HTTP status and a format-checked
-  trace identifier where available. Field validation adds allowlisted field codes
-  and whether any fields were unrecognized, not raw paths, messages or bodies.
+- A rejection that matches none of the known patterns is shown to the
+  applicant as received, inside the `pl.application:submit.unmappedRejection`
+  wrapper. The text is not sanitized or truncated, and the UI renders it as
+  Markdown. The action returns status 400. If translation fails, the bare
+  upstream text is shown.
+- Generic ProblemDetails, timeouts and other network errors, gateway errors
+  and non-JSON responses are real failures rather than replies to the
+  submitted data. They retain the generic application error with status 500.
+- On the submit path the application controller rethrows a failed `onExit` or
+  `onEntry` action as a `TemplateApiError` with status 500 whatever status the
+  action returned, so the 400/500 above is the action's status. The error
+  reason (the text the applicant sees) is unchanged.
+- Logs reuse the existing warn (field validation and rejections) and error
+  (everything else) statements. They contain category, local code
+  (`UNMAPPED_REJECTION` when no pattern matched), the returned status, upstream
+  HTTP status, a format-checked trace identifier where available, and the raw
+  upstream body unedited. For failures with no HTTP response the raw value is
+  the error's name, message and stack. Field validation also adds allowlisted
+  field codes and whether any fields were unrecognized.
+  {% hint style="warning" %}
+  Raw upstream bodies can contain the applicant's submitted data. The log
+  destination must be approved for personal data.
+  {% endhint %}
 
 The new translation descriptors must be translated/published through the
 normal Contentful workflow. Icelandic default messages are provided in code.

@@ -141,17 +141,23 @@ export class ParentalLeaveService extends BaseTemplateApiService {
       details.kind === 'field-validation'
         ? mapParentalLeaveFieldErrors(details.errors)
         : undefined
-    const isValidation =
-      details.kind === 'field-validation' || rejection !== undefined
+    // Field validation and rejections are VMST replies to the submitted data.
+    // Anything else (timeouts, gateway errors, generic 500s) is a real failure.
+    const isValidation = details.kind !== 'unknown'
+    const status = isValidation ? 400 : 500
     const metadata = {
       kind: details.kind,
       code:
         rejection?.code ??
         (details.kind === 'field-validation'
           ? 'FIELD_VALIDATION'
+          : details.kind === 'rejection'
+          ? 'UNMAPPED_REJECTION'
           : 'UNKNOWN_UPSTREAM_ERROR'),
+      status,
       httpStatus: details.httpStatus,
       traceId: details.traceId,
+      raw: details.raw,
       ...(fieldValidation
         ? {
             fieldCodes: fieldValidation.codes,
@@ -170,21 +176,32 @@ export class ParentalLeaveService extends BaseTemplateApiService {
       )
     }
 
-    if (fieldValidation?.codes.length) {
+    const unmappedRejection =
+      details.kind === 'rejection' && !rejection ? details.message : undefined
+
+    if (fieldValidation?.codes.length || unmappedRejection !== undefined) {
       try {
         const { formatMessage } = await this.intlService.useIntl(
           ['pl.application'],
           locale,
         )
         return new TemplateApiError(
-          formatParentalLeaveFieldErrors(fieldValidation, formatMessage),
-          400,
+          unmappedRejection !== undefined
+            ? formatMessage(errorMessages.vmstUnmappedRejection, {
+                message: unmappedRejection,
+              })
+            : formatParentalLeaveFieldErrors(fieldValidation!, formatMessage),
+          status,
         )
       } catch {
         this.logger.error(
           'Failed to translate parental leave validation fields',
         )
-        return new TemplateApiError(errorMessages.vmstValidation, 400)
+        // The upstream text is the only specific information for an unmapped rejection
+        return new TemplateApiError(
+          unmappedRejection ?? errorMessages.vmstValidation,
+          status,
+        )
       }
     }
 
@@ -193,7 +210,7 @@ export class ParentalLeaveService extends BaseTemplateApiService {
         (fieldValidation
           ? errorMessages.vmstValidation
           : coreErrorMessages.defaultTemplateApiError),
-      isValidation ? 400 : 500,
+      status,
     )
   }
 

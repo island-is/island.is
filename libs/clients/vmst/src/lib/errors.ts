@@ -1,6 +1,8 @@
 type ErrorMetadata = {
   httpStatus?: number
   traceId?: string
+  /** The decoded upstream body (or the error itself), for logging only. */
+  raw?: unknown
 }
 
 export type VmstErrorDetails = ErrorMetadata &
@@ -34,6 +36,11 @@ const isFieldErrors = (value: unknown): value is Record<string, string[]> =>
       ),
   )
 
+const toRaw = (value: unknown) =>
+  value instanceof Error
+    ? { name: value.name, message: value.message, stack: value.stack }
+    : value
+
 const isResponse = (
   value: unknown,
 ): value is { status: number; clone: () => { text: () => Promise<string> } } =>
@@ -51,10 +58,17 @@ export const readVmstError = async (
 
   if (isResponse(error)) {
     httpStatus = error.status
+    let text: string | undefined
     try {
-      body = JSON.parse(await error.clone().text())
+      text = await error.clone().text()
+      body = JSON.parse(text)
     } catch {
-      return { kind: 'unknown', httpStatus, reason: 'unreadable-response' }
+      return {
+        kind: 'unknown',
+        httpStatus,
+        reason: 'unreadable-response',
+        raw: text,
+      }
     }
   } else if (isRecord(error) && 'body' in error) {
     httpStatus = isHttpStatus(error.status) ? error.status : undefined
@@ -63,7 +77,7 @@ export const readVmstError = async (
     httpStatus = error.status
   }
 
-  const metadata: ErrorMetadata = { httpStatus }
+  const metadata: ErrorMetadata = { httpStatus, raw: toRaw(body) }
   if (!isRecord(body)) {
     return { ...metadata, kind: 'unknown', reason: 'unrecognized-response' }
   }
