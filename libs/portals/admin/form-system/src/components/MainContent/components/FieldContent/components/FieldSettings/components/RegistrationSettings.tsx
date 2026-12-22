@@ -333,11 +333,6 @@ const RegistrationSlotItem = ({
               backgroundColor="blue"
               showTimeInput
               disabled={isReadOnly}
-              minDate={
-                registrationSlot.startDate
-                  ? new Date(registrationSlot.startDate)
-                  : undefined
-              }
               selected={
                 registrationSlot.endDate
                   ? new Date(registrationSlot.endDate)

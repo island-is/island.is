@@ -97,28 +97,6 @@ describe('RegistrationSlotsService', () => {
   })
 
   it.each([
-    [{ endDate: '2027-01-15T12:00:00.000Z' }, true],
-    [{ endDate: '2027-01-15T13:00:00.000Z' }, false],
-    [{ startDate: null, endDate: '2027-01-15T12:00:00.000Z' }, false],
-  ])(
-    'validates that %j does not end before it starts',
-    async (update, rejects) => {
-      const { service, registrationSlot } = setup(FieldTypesEnum.REGISTRATION)
-      Object.assign(registrationSlot, { startDate: '2027-01-15T13:00:00.000Z' })
-
-      const result = service.update(user, registrationSlot.id, update)
-
-      if (rejects) {
-        await expect(result).rejects.toThrow('cannot end before it starts')
-        expect(registrationSlot.save).not.toHaveBeenCalled()
-      } else {
-        await expect(result).resolves.toBeUndefined()
-        expect(registrationSlot.save).toHaveBeenCalled()
-      }
-    },
-  )
-
-  it.each([
     [{ maxParticipantsPerRegistration: 21 }, true],
     [{ maxParticipantsPerRegistration: 20 }, false],
     [{ maxParticipants: null, maxParticipantsPerRegistration: 21 }, false],

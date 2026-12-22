@@ -65,17 +65,7 @@ export class RegistrationSlotsService {
 
     Object.assign(registrationSlot, updateRegistrationSlotDto)
 
-    const {
-      startDate,
-      endDate,
-      maxParticipants,
-      maxParticipantsPerRegistration,
-    } = registrationSlot
-    if (startDate && endDate && new Date(endDate) < new Date(startDate)) {
-      throw new BadRequestException(
-        'Registration slot cannot end before it starts',
-      )
-    }
+    const { maxParticipants, maxParticipantsPerRegistration } = registrationSlot
     if (
       maxParticipants != null &&
       maxParticipantsPerRegistration > maxParticipants
