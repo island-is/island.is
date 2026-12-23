@@ -19,7 +19,7 @@ import { environments } from '../constants/environments'
 import { setInitializer } from './client-instance'
 import { getAuthStoreRef } from '../stores/auth-store-ref'
 import { environmentStore } from '../stores/environment-store'
-import { createMMKVStorage } from '../stores/mmkv'
+import { createEncryptedMMKVStorage } from '../stores/mmkv'
 import { offlineStore } from '../stores/offline-store'
 import { NetworkError } from '../utils/errors'
 import { getCustomUserAgent } from '../utils/user-agent'
@@ -44,7 +44,9 @@ const NetworkStatusNotifier = createNetworkStatusNotifier()
 export const useApolloNetworkStatus =
   NetworkStatusNotifier.useApolloNetworkStatus
 
-const apolloMMKVStorage = createMMKVStorage({ withEncryption: true })
+// Opened on import, so a logout clears it also before the client exists.
+const apolloMMKVStorage = createEncryptedMMKVStorage()
+let didReportSaveFailure = false
 
 const httpLink = new HttpLink({
   uri() {
@@ -386,8 +388,13 @@ const initializeApolloClient = async () => {
         return value ?? null
       },
       setItem: async (key, value) => {
-        await apolloMMKVStorage.setItem(key, value)
-        return true
+        const isSaved = (await apolloMMKVStorage.setItem(key, value)) === true
+        // Once: it's saved again a second after each change.
+        if (!isSaved && !didReportSaveFailure) {
+          didReportSaveFailure = true
+          console.error('Failed to save the cache')
+        }
+        return isSaved
       },
       removeItem: async (key) => {
         await apolloMMKVStorage.removeItem(key)
