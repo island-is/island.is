@@ -231,6 +231,11 @@ export const statesMessages = defineMessages({
     defaultMessage: 'Stofna tekjuáætlun',
     description: 'Create an income plan',
   },
+  submittedTag: {
+    id: 'ip.application:submitted.tag',
+    defaultMessage: 'Send',
+    description: 'Sent',
+  },
   tryggingastofnunSubmittedTitle: {
     id: 'ip.application:tryggingastofnunSubmittedTitle',
     defaultMessage: 'Tekjuáætlun hefur verið send til Tryggingastofnunnar',
