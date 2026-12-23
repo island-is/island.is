@@ -87,6 +87,9 @@ export const client = new ApolloClient({
       EducationPrimarySchoolAllergy: { keyFields: false },
       EducationPrimarySchoolLanguageEnvironment: { keyFields: false },
       EducationPrimarySchoolAgentRelationType: { keyFields: false },
+      // UOS licenses carry locale-resolved title/type under the same id, so they
+      // must not be normalized or switching language would overwrite them.
+      UosLicense: { keyFields: false },
       // Same for law and order lawyer choices: the id is the choice value
       // (WAIVE, CHOOSE), shared across roles and locales with different labels.
       LawAndOrderLawyerChoices: { keyFields: false },

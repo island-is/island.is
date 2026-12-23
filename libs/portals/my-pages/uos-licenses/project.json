@@ -1,0 +1,32 @@
+{
+  "name": "portals-my-pages-uos-licenses",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/portals/my-pages/uos-licenses/src",
+  "projectType": "library",
+  "tags": ["lib:portals-mypages", "scope:portals-mypages"],
+  "targets": {
+    "lint": {
+      "executor": "@nx/eslint:lint"
+    },
+    "test": {
+      "executor": "@nx/jest:jest",
+      "options": {
+        "jestConfig": "libs/portals/my-pages/uos-licenses/jest.config.js"
+      },
+      "outputs": ["{workspaceRoot}/coverage/libs/portals/my-pages/uos-licenses"]
+    },
+    "codegen/frontend-client": {
+      "executor": "nx:run-commands",
+      "options": {
+        "output": "libs/portals/my-pages/uos-licenses/src/**/*.generated.ts",
+        "command": "graphql-codegen --config libs/portals/my-pages/uos-licenses/codegen.yml"
+      }
+    },
+    "extract-strings": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "yarn ts-node -P libs/localization/tsconfig.lib.json libs/localization/scripts/extract 'libs/portals/my-pages/uos-licenses/src/{lib,components,screens}/**/*.{js,ts,tsx}'"
+      }
+    }
+  }
+}

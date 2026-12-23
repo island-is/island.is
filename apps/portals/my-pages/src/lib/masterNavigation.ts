@@ -30,6 +30,7 @@ import {
 } from '@island.is/portals/my-pages/sessions'
 import { companySignatureCollectionNavigation } from '@island.is/portals/my-pages/signature-collection'
 import { socialBenefitsNavigation } from '@island.is/portals/my-pages/social-benefits'
+import { uosLicensesNavigation } from '@island.is/portals/my-pages/uos-licenses'
 import {
   delegationsNavigation,
   delegationsNavigationChildren,
@@ -74,6 +75,7 @@ export const MAIN_NAVIGATION: PortalNavigationItem = {
     informationNavigation,
     companyInformationNavigation,
     directorateOfEqualityNavigation,
+    uosLicensesNavigation,
     socialBenefitsNavigation,
     assetsNavigation,
     financeNavigation,

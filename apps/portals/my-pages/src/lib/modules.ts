@@ -23,6 +23,7 @@ import { restrictionsModule } from '@island.is/portals/my-pages/restrictions'
 import { sessionsModule } from '@island.is/portals/my-pages/sessions'
 import { signatureCollectionModule } from '@island.is/portals/my-pages/signature-collection'
 import { socialBenefitsModule } from '@island.is/portals/my-pages/social-benefits'
+import { uosLicensesModule } from '@island.is/portals/my-pages/uos-licenses'
 import { createDelegationsModule } from '@island.is/portals/shared-modules/delegations'
 
 import { indexModule } from '../module'
@@ -49,6 +50,7 @@ export const modules: PortalModule[] = [
   informationModule,
   companyInformationModule,
   directorateOfEqualityModule,
+  uosLicensesModule,
   licensesModule,
   occupationalLicensesModule,
   restrictionsModule,
