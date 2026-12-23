@@ -223,6 +223,17 @@ export class ResourceAccessService {
       await this.validateScopeTenant(scopeName, tenantId)
     }
 
+    if (addedNationalIds.length > 0) {
+      const existing = await this.apiScopeUser.count({
+        where: { nationalId: { [Op.in]: addedNationalIds } },
+      })
+      if (existing < new Set(addedNationalIds).size) {
+        throw new BadRequestException(
+          'Each added user must be an API scope user in this environment first',
+        )
+      }
+    }
+
     if (removedNationalIds.length > 0) {
       await this.apiScopeUserAccess.destroy({
         where: {

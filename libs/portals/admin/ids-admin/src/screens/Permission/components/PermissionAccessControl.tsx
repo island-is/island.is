@@ -104,15 +104,20 @@ export const PermissionAccessControl = () => {
     skip: !showUserSelection,
   })
 
+  // Only users in this environment, since access to a scope needs the API scope user there.
   const allUserOptions: UserOption[] = useMemo(
     () =>
-      (allUsersData?.authAdminApiScopeUsers?.rows ?? []).map((user) => ({
-        label: user.name
-          ? `${user.name} - ${user.nationalId}`
-          : user.nationalId,
-        value: user.nationalId,
-      })),
-    [allUsersData],
+      (allUsersData?.authAdminApiScopeUsers?.rows ?? [])
+        .filter((user) =>
+          user.availableEnvironments?.includes(selectedPermission.environment),
+        )
+        .map((user) => ({
+          label: user.name
+            ? `${user.name} - ${user.nationalId}`
+            : user.nationalId,
+          value: user.nationalId,
+        })),
+    [allUsersData, selectedPermission.environment],
   )
 
   // Initialize selected users when scope users data loads (not when allUserOptions changes)
