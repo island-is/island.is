@@ -262,8 +262,6 @@ export enum Features {
   passportScheduledNotifications = 'isPassportScheduledNotificationsEnabled',
   idCardScheduledNotifications = 'isIdCardScheduledNotificationsEnabled',
 
-  // Financial aid: route new applications from municipalities in
-  // SI_PUBLIC_FINANCIAL_AID_VEITA_TENANTS to Veita. Targeted by kennitala.
   financialAidVeitaEnabled = 'isFinancialAidVeitaEnabled',
 }
 

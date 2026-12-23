@@ -205,6 +205,21 @@ describe('additional documents (Veita)', () => {
       expect(role?.write).toEqual({ answers: ['additionalDocuments'] })
     })
 
+    it('shows the spouse an info card and the applicant a warning', () => {
+      const pendingAction = stateConfig.meta?.actionCard?.pendingAction
+      expect(typeof pendingAction).toBe('function')
+      const get = (role: Roles) =>
+        (
+          pendingAction as (
+            a: Application,
+            r: string,
+          ) => { displayStatus: string }
+        )(createApplication(ApplicationStates.ADDITIONALDOCUMENTS), role)
+
+      expect(get(Roles.APPLICANT).displayStatus).toBe('warning')
+      expect(get(Roles.SPOUSE).displayStatus).toBe('info')
+    })
+
     it('keeps a read-only spouse role', () => {
       const role = stateConfig.meta?.roles?.find((r) => r.id === Roles.SPOUSE)
       expect(role?.formLoader).toBeDefined()

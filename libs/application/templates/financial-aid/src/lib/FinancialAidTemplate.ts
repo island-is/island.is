@@ -397,11 +397,20 @@ const FinancialAidTemplate: ApplicationTemplate<
               label: stateTags.additionalDocuments,
               variant: 'red',
             },
-            pendingAction: {
-              title: pendingActions.additionalDocumentsTitle,
-              content: pendingActions.additionalDocumentsContent,
-              displayStatus: 'warning',
-            },
+            // Only the applicant has something to do. The spouse is told
+            // nothing is needed from them.
+            pendingAction: (_, role) =>
+              role === Roles.SPOUSE
+                ? {
+                    title: pendingActions.additionalDocumentsSpouseTitle,
+                    content: additionalDocuments.spouse.message,
+                    displayStatus: 'info',
+                  }
+                : {
+                    title: pendingActions.additionalDocumentsTitle,
+                    content: pendingActions.additionalDocumentsContent,
+                    displayStatus: 'warning',
+                  },
           },
           // onExit, not SUBMITTED's onEntry: SUBMIT has no cond, and SUBMITTED's
           // onEntry is CreateApplicationApi. A failure keeps the applicant here.

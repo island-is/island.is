@@ -192,6 +192,12 @@ export const pendingActions = defineMessages({
     defaultMessage: 'Viðbótargögn vantar',
     description: 'Pending action title for the additional documents state',
   },
+  additionalDocumentsSpouseTitle: {
+    id: 'fa.application:pendingActions.additionalDocumentsSpouseTitle',
+    defaultMessage: 'Beðið eftir viðbótargögnum',
+    description:
+      'Pending action title for the spouse in the additional documents state',
+  },
   additionalDocumentsContent: {
     id: 'fa.application:pendingActions.additionalDocumentsContent',
     defaultMessage:
