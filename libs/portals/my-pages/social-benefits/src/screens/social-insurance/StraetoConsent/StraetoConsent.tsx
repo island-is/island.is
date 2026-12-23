@@ -1,5 +1,6 @@
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
+  DynamicWrapper,
   IntroWrapper,
   m as coreMessages,
   TRYGGINGASTOFNUN_SLUG,
@@ -12,17 +13,19 @@ const StraetoConsent = () => {
   const { formatMessage } = useLocale()
 
   return (
-    <IntroWrapper
-      title={formatMessage(coreMessages.straetoConsent)}
-      intro={formatMessage(m.straetoConsentIntro)}
-      desktopContentSpan="10/12"
-      serviceProvider={{
-        slug: TRYGGINGASTOFNUN_SLUG,
-        tooltip: formatMessage(coreMessages.socialInsuranceTooltip),
-      }}
-    >
-      <StraetoConsentToggle />
-    </IntroWrapper>
+    <DynamicWrapper>
+      <IntroWrapper
+        title={formatMessage(coreMessages.straetoConsent)}
+        intro={formatMessage(m.straetoConsentIntro)}
+        desktopContentSpan="10/12"
+        serviceProvider={{
+          slug: TRYGGINGASTOFNUN_SLUG,
+          tooltip: formatMessage(coreMessages.socialInsuranceTooltip),
+        }}
+      >
+        <StraetoConsentToggle />
+      </IntroWrapper>
+    </DynamicWrapper>
   )
 }
 

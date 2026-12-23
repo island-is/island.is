@@ -17,10 +17,9 @@ import {
 } from '@island.is/nest/feature-flags'
 import { CodeOwners } from '@island.is/shared/constants'
 import { StraetoConsentInput } from '../dtos/straetoConsent.input'
-import { StraetoConsent } from '../models/straeto/straetoConsent.model'
 import { SocialInsuranceService } from '../socialInsurance.service'
 
-@Resolver(() => StraetoConsent)
+@Resolver()
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Scopes(ApiScope.internal, ApiScope.socialInsuranceAdministration)
 @FeatureFlag(Features.isServicePortalTRStraetoConsentEnabled)
@@ -29,13 +28,22 @@ import { SocialInsuranceService } from '../socialInsurance.service'
 export class StraetoConsentResolver {
   constructor(private readonly service: SocialInsuranceService) {}
 
-  @Query(() => StraetoConsent, {
-    name: 'socialInsuranceStraetoConsent',
+  @Query(() => Boolean, {
+    name: 'socialInsuranceCanShareWithStraeto',
     nullable: true,
   })
   @Audit()
-  getStraetoConsent(@CurrentUser() user: User): Promise<StraetoConsent | null> {
-    return this.service.getStraetoConsent(user)
+  canShareWithStraeto(@CurrentUser() user: User): Promise<boolean> {
+    return this.service.canShareWithStraeto(user)
+  }
+
+  @Query(() => Boolean, {
+    name: 'socialInsuranceIsSharingWithStraeto',
+    nullable: true,
+  })
+  @Audit()
+  isSharingWithStraeto(@CurrentUser() user: User): Promise<boolean> {
+    return this.service.isSharingWithStraeto(user)
   }
 
   @Mutation(() => Boolean, {

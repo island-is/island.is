@@ -1,8 +1,5 @@
-query SocialInsuranceStraetoConsent {
-  socialInsuranceStraetoConsent {
-    canShare
-    isSharing
-  }
+query SocialInsuranceIsSharingWithStraeto {
+  socialInsuranceIsSharingWithStraeto
 }
 
 mutation UpdateSocialInsuranceStraetoConsent(

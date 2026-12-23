@@ -69,10 +69,7 @@ export const GET_HEALTH_PREGNANCY_NAV_QUERY = gql`
 
 export const GET_STRAETO_CONSENT_NAV_QUERY = gql`
   query GetStraetoConsentNavigation {
-    socialInsuranceStraetoConsent {
-      canShare
-      isSharing
-    }
+    socialInsuranceCanShareWithStraeto
   }
 `
 
@@ -137,22 +134,18 @@ export const useDynamicRoutes = () => {
     },
   )
 
-  const { value: straetoConsentEnabled } = useFeatureFlag(
-    Features.isServicePortalTRStraetoConsentEnabled,
-    false,
-  )
+  const { value: straetoConsentEnabled, loading: straetoConsentFlagLoading } =
+    useFeatureFlag(Features.isServicePortalTRStraetoConsentEnabled, false)
 
   const { profile } = useUserInfo()
 
-  const { data: straetoConsentData } = useQuery<Query>(
-    GET_STRAETO_CONSENT_NAV_QUERY,
-    {
+  const { data: straetoConsentData, loading: straetoConsentLoading } =
+    useQuery<Query>(GET_STRAETO_CONSENT_NAV_QUERY, {
       skip: !straetoConsentEnabled || !!profile?.actor,
       fetchPolicy: pathname.startsWith(SOCIAL_BENEFITS_ROUTE)
         ? 'cache-first'
         : 'cache-only',
-    },
-  )
+    })
 
   useEffect(() => {
     const dynamicPathArray = []
@@ -223,7 +216,7 @@ export const useDynamicRoutes = () => {
      * portals-my-pages/social-benefits
      * Show the Strætó consent page only if TR says the user can share.
      */
-    if (straetoConsentData?.socialInsuranceStraetoConsent?.canShare) {
+    if (straetoConsentData?.socialInsuranceCanShareWithStraeto) {
       dynamicPathArray.push(DynamicPaths.SocialInsuranceStraetoConsent)
     }
 
@@ -239,7 +232,9 @@ export const useDynamicRoutes = () => {
       licenseBookLoading ||
       vmstFlagLoading ||
       activationAllowanceFlagLoading ||
-      vmstLoading,
+      vmstLoading ||
+      straetoConsentFlagLoading ||
+      straetoConsentLoading,
   }
 }
 

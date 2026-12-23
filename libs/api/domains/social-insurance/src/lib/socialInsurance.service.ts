@@ -56,7 +56,6 @@ import { PaymentTypeOverview } from './models/paymentTypes/paymentTypeOverview.m
 import { ChildBenefitInformation } from './models/paymentTypes/childBenefitInformation.model'
 import { TaxBracketAction } from './enums/taxBracketAction'
 import { PersonalTaxCreditSpouseInfo } from './models/personalTaxCredit/spouseInfo.model'
-import { StraetoConsent } from './models/straeto/straetoConsent.model'
 
 @Injectable()
 export class SocialInsuranceService {
@@ -413,16 +412,14 @@ export class SocialInsuranceService {
     }
   }
 
-  async getStraetoConsent(user: User): Promise<StraetoConsent> {
+  canShareWithStraeto(user: User): Promise<boolean> {
     this.refuseStraetoConsentForActor(user)
+    return this.straetoConsentClient.canShareInformation(user)
+  }
 
-    const canShare = await this.straetoConsentClient.canShareInformation(user)
-    if (!canShare) {
-      return { canShare, isSharing: false }
-    }
-
-    const isSharing = await this.straetoConsentClient.isSharingInformation(user)
-    return { canShare, isSharing }
+  isSharingWithStraeto(user: User): Promise<boolean> {
+    this.refuseStraetoConsentForActor(user)
+    return this.straetoConsentClient.isSharingInformation(user)
   }
 
   async setStraetoConsent(user: User, isSharing: boolean): Promise<boolean> {

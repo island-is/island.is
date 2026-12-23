@@ -5,51 +5,47 @@ import { Problem } from '@island.is/react-spa/shared'
 import { safeAwait } from '@island.is/shared/utils'
 import { m } from '../../../lib/messages'
 import {
-  useSocialInsuranceStraetoConsentQuery,
+  SocialInsuranceIsSharingWithStraetoDocument,
+  useSocialInsuranceIsSharingWithStraetoQuery,
   useUpdateSocialInsuranceStraetoConsentMutation,
 } from './StraetoConsent.generated'
 
 export const StraetoConsentToggle = () => {
   const { formatMessage } = useLocale()
   const { data, loading, error, refetch } =
-    useSocialInsuranceStraetoConsentQuery()
+    useSocialInsuranceIsSharingWithStraetoQuery()
   const [updateConsent, { loading: updating }] =
     useUpdateSocialInsuranceStraetoConsentMutation({
       update: (cache, { data: result }) => {
         if (!result) return
-        cache.modify({
-          fields: {
-            socialInsuranceStraetoConsent: (existing) => ({
-              ...existing,
-              isSharing: result.updateSocialInsuranceStraetoConsent,
-            }),
+        cache.writeQuery({
+          query: SocialInsuranceIsSharingWithStraetoDocument,
+          data: {
+            socialInsuranceIsSharingWithStraeto:
+              result.updateSocialInsuranceStraetoConsent,
           },
         })
       },
     })
 
-  const consent = data?.socialInsuranceStraetoConsent
+  const isSharing = data?.socialInsuranceIsSharingWithStraeto
 
-  if (loading && !consent) {
+  if (loading && !data) {
     return <CardLoader />
   }
 
-  if (error && !consent) {
+  if (typeof isSharing !== 'boolean') {
     return <Problem error={error} noBorder={false} />
   }
 
-  if (!consent?.canShare) {
-    return null
-  }
-
-  const onChange = async (isSharing: boolean) => {
+  const onChange = async (checked: boolean) => {
     if (updating) return
 
     const { error: updateError } = await safeAwait(
       updateConsent({
-        variables: { input: { isSharing } },
+        variables: { input: { isSharing: checked } },
         optimisticResponse: {
-          updateSocialInsuranceStraetoConsent: isSharing,
+          updateSocialInsuranceStraetoConsent: checked,
         },
       }),
     )
@@ -79,7 +75,7 @@ export const StraetoConsentToggle = () => {
       </Box>
       <ToggleSwitchButton
         label={formatMessage(m.straetoConsentToggleLabel)}
-        checked={consent.isSharing}
+        checked={isSharing}
         onChange={onChange}
         hiddenLabel
       />
