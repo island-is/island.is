@@ -13,8 +13,8 @@ import {
 } from '@island.is/portals/core'
 import cn from 'classnames'
 import { Link } from 'react-router-dom'
-import { iconIdMapper, iconTypeToSVG } from '../../../utils/Icons/idMapper'
-import * as styles from '../Dashboard.css'
+import { iconIdMapper, iconTypeToSVG } from '../../utils/Icons/idMapper'
+import * as styles from './Dashboard.css'
 
 interface Props {
   items: PortalNavigationItem[]
