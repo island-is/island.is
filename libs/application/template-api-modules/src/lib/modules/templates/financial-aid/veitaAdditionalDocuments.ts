@@ -38,7 +38,6 @@ export const buildVeitaAdditionalDocumentsRequest = async (
       }
       return {
         presignedUrl,
-        // TODO: Confirm with Veita that it accepts 'other' as a document type.
         type: ADDITIONAL_DOCUMENTS_FILE_TYPE,
         fileName: file.name,
       }

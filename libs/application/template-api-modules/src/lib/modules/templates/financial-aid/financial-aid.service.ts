@@ -445,10 +445,6 @@ export class FinancialAidService extends BaseTemplateApiService {
     application,
     auth,
   }: Props): Promise<CurrentApplication | null> {
-    // Veita applications are never stored in the municipalities backend, so
-    // Veita is asked instead. There is no application to show the applicant,
-    // so an existing one blocks them here rather than moving them to
-    // submitted like the municipalities flow does.
     const routing = getFinancialAidRouting(application.externalData)
     if (routing.backend === 'veita') {
       await this.assertNoVeitaApplicationInCurrentPeriod(
@@ -563,10 +559,6 @@ export class FinancialAidService extends BaseTemplateApiService {
     return municipality ? { ...municipality, ...routing } : null
   }
 
-  // The env var says which municipalities are on Veita; the feature flag says
-  // who gets the Veita flow. Only called before the route is pinned, so the
-  // flag never moves an application that already has a route. Defaults to the
-  // municipalities backend if the flag cannot be read.
   private async getEnabledVeitaTenant(
     municipalityCode: string,
     auth: User,

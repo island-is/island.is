@@ -37,7 +37,6 @@ export const serviceErrors = {
       description: 'Summary of the submitAdditionalDocuments error',
     },
   }),
-  // TODO: Have the wording reviewed (and added to Contentful) before release.
   existingApplication: defineMessages({
     title: {
       id: 'fa.application:section.serviceErrors.existingApplication.title',

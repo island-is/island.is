@@ -49,8 +49,6 @@ export const AdditionalDocuments: Form = buildForm({
             getAdditionalDocumentsMessage(answers, 'is').length > 0,
           marginBottom: 3,
         }),
-        // TODO: File restrictions (types, size, count) are still to be decided.
-        // Uses the same limits as the other Veita uploads for now.
         buildFileUploadField({
           id: Routes.ADDITIONALDOCUMENTSFILES,
           title: '',

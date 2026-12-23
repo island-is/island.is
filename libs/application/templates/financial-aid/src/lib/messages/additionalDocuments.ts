@@ -1,6 +1,5 @@
 import { defineMessages } from 'react-intl'
 
-// TODO: Have the texts reviewed (and added to Contentful) before release.
 export const additionalDocuments = {
   general: defineMessages({
     sectionTitle: {

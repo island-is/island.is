@@ -1,9 +1,5 @@
 import { defineMessages } from 'react-intl'
 
-// Veita only: texts for the approved and rejected states. Titles, the appeal
-// text and the links reuse the old flow's status messages. The rejection
-// reason itself comes from Veita (answers.rejection).
-// TODO: Have the texts reviewed (and added to Contentful) before release.
 export const decision = {
   approved: defineMessages({
     message: {

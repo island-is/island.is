@@ -37,8 +37,6 @@ export const SendSpouseEmailApi = defineTemplateApi({
   action: ApiActions.SENDSPOUSEEMAIL,
 })
 
-// Runs when the applicant leaves the additional documents state. Throws so a
-// failed delivery keeps the applicant in the state to try again.
 export const SubmitAdditionalDocumentsApi = defineTemplateApi({
   action: ApiActions.SUBMITADDITIONALDOCUMENTS,
   throwOnError: true,
