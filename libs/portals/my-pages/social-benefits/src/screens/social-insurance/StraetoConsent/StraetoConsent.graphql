@@ -1,0 +1,9 @@
+query SocialInsuranceIsSharingWithStraeto {
+  socialInsuranceIsSharingWithStraeto
+}
+
+mutation UpdateSocialInsuranceStraetoConsent(
+  $input: SocialInsuranceStraetoConsentInput!
+) {
+  updateSocialInsuranceStraetoConsent(input: $input)
+}

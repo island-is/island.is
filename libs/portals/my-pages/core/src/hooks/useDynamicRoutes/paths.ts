@@ -12,6 +12,7 @@ export enum DynamicPaths {
   HealthPregnancy = '/heilsa/medganga',
   HealthPregnancyOverview = '/heilsa/medganga/min-medganga',
 
+  SocialInsuranceStraetoConsent = '/framfaersla/almannatryggingar/straetoheimild',
   SocialBenefitsUnemploymentStatus = '/framfaersla/atvinnuleysisbaetur/minstada',
   SocialBenefitsUnemploymentIncome = '/framfaersla/atvinnuleysisbaetur/tekjur',
   SocialBenefitsUnemploymentMyData = '/framfaersla/atvinnuleysisbaetur/mingogn',

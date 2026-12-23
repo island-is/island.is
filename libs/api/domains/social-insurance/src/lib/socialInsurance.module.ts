@@ -11,6 +11,7 @@ import {
   PaymentTypesOverviewResolver,
   PensionResolver,
   PersonalTaxCreditResolver,
+  StraetoConsentResolver,
 } from './resolvers'
 import { SocialInsuranceService } from './socialInsurance.service'
 
@@ -29,6 +30,7 @@ import { SocialInsuranceService } from './socialInsurance.service'
     PaymentTypesOverviewResolver,
     PensionResolver,
     PersonalTaxCreditResolver,
+    StraetoConsentResolver,
     SocialInsuranceService,
   ],
 })

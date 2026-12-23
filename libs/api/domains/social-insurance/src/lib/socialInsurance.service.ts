@@ -8,6 +8,7 @@ import {
   SocialInsuranceAdministrationPaymentTypesOverviewService,
   SocialInsuranceAdministrationPensionCalculatorService,
   SocialInsuranceAdministrationPersonalTaxCreditService,
+  SocialInsuranceAdministrationStraetoConsentService,
   TrWebContractsExternalDigitalIcelandPersonalTaxAllowanceSetPersonalTaxAllowanceInput,
   TrWebContractsExternalDigitalIcelandPersonalTaxAllowanceEditPersonalTaxAllowanceInput,
   TrWebContractsExternalDigitalIcelandPersonalTaxAllowanceDiscontinuePersonalTaxUsageInput,
@@ -23,8 +24,9 @@ import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import { isDefined } from '@island.is/shared/utils'
 import { Locale } from '@island.is/shared/types'
-import { Inject, Injectable } from '@nestjs/common'
+import { ForbiddenException, Inject, Injectable } from '@nestjs/common'
 import { PensionCalculationInput } from './dtos/pensionCalculation.input'
+import { StraetoConsentInput } from './dtos/straetoConsent.input'
 import { TemporaryCalculationInput } from './dtos/temporaryCalculation.input'
 import { IncomePlan } from './models/income/incomePlan.model'
 import { IncomePlanEligbility } from './models/income/incomePlanEligibility.model'
@@ -68,6 +70,7 @@ export class SocialInsuranceService {
     private readonly paymentService: SocialInsuranceAdministrationPaymentPlanService,
     private readonly personalTaxCreditClient: SocialInsuranceAdministrationPersonalTaxCreditService,
     private readonly paymentTypesOverviewClient: SocialInsuranceAdministrationPaymentTypesOverviewService,
+    private readonly straetoConsentClient: SocialInsuranceAdministrationStraetoConsentService,
   ) {}
 
   async getPayments(user: User): Promise<Payments | undefined> {
@@ -399,5 +402,53 @@ export class SocialInsuranceService {
     input: TrWebContractsExternalDigitalIcelandPersonalTaxAllowanceSpouseTaxCardUsageDueToDeathInput,
   ): Promise<void> {
     return this.personalTaxCreditClient.setSpouseTaxCardDueToDeath(user, input)
+  }
+
+  private refuseStraetoConsentForActor(user: User): void {
+    if (user.actor) {
+      throw new ForbiddenException('Straeto consent is not open to delegates')
+    }
+  }
+
+  canShareWithStraeto(user: User): Promise<boolean> {
+    this.refuseStraetoConsentForActor(user)
+    return this.straetoConsentClient.canShareInformation(user)
+  }
+
+  isSharingWithStraeto(user: User): Promise<boolean> {
+    this.refuseStraetoConsentForActor(user)
+    return this.straetoConsentClient.isSharingInformation(user)
+  }
+
+  async setStraetoConsent(
+    user: User,
+    input: StraetoConsentInput,
+  ): Promise<boolean> {
+    this.refuseStraetoConsentForActor(user)
+
+    const current = await this.straetoConsentClient.isSharingInformation(user)
+    if (current === input.isSharing) {
+      return current
+    }
+
+    await this.straetoConsentClient.toggleSharingInformation(user)
+
+    const confirmed = await this.straetoConsentClient
+      .isSharingInformation(user)
+      .catch((error) => {
+        this.logger.error('Straeto consent toggled but read-back failed', {
+          category: LOG_CATEGORY,
+          requested: input.isSharing,
+        })
+        throw error
+      })
+
+    if (confirmed !== input.isSharing) {
+      this.logger.warn('Straeto consent differs from request after toggle', {
+        category: LOG_CATEGORY,
+        requested: input.isSharing,
+      })
+    }
+    return confirmed
   }
 }

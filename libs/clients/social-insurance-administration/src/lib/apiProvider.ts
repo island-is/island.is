@@ -12,6 +12,7 @@ import {
   PersonalTaxCreditWriteApi,
   MedicalDocumentApiForDisabilityPension,
   QuestionnairesApiForDisabilityPension,
+  StraetoDisabilityPensionWriteApi,
   Scope,
 } from './socialInsuranceAdministrationClient.type'
 import {
@@ -28,6 +29,7 @@ import {
   MedicalDocumentsApi,
   QuestionnairesApi,
   PersonalTaxCreditApi,
+  StraetoDisabilityPensionApi,
   Configuration,
 } from '../../gen/fetch/v1'
 import {
@@ -133,6 +135,16 @@ const apiCollection: Array<{
   {
     api: PaymentTypesOverviewApi,
     scopes: ['@tr.is/yfirlitgreidslutegunda:read'],
+    autoAuth: true,
+  },
+  {
+    api: StraetoDisabilityPensionApi,
+    scopes: ['@tr.is/midlaupplysingumtilstraeto:read'],
+    autoAuth: true,
+  },
+  {
+    api: StraetoDisabilityPensionWriteApi,
+    scopes: ['@tr.is/midlaupplysingumtilstraeto:write'],
     autoAuth: true,
   },
 ]
