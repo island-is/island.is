@@ -131,6 +131,10 @@ export enum Features {
   //Enable intellectual properties fetch
   isIntellectualPropertyModuleEnabled = 'isIntellectualPropertyModuleEnabled',
 
+  // When on, the fishing license lookups and application submission use the
+  // v2 client (STAV-Protected/veidileyfi-v1) instead of the original one
+  isFishingLicenseV2Enabled = 'isFishingLicenseV2Enabled',
+
   // Application delegation flags
   isFishingLicenceCustomDelegationEnabled = 'isFishingLicenceCustomDelegationEnabled',
 
