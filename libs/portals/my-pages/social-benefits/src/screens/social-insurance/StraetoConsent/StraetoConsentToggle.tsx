@@ -34,14 +34,14 @@ export const StraetoConsentToggle = () => {
     return <CardLoader />
   }
 
-  if (typeof isSharing !== 'boolean') {
+  if (error || typeof isSharing !== 'boolean') {
     return <Problem error={error} noBorder={false} />
   }
 
   const onChange = async (checked: boolean) => {
     if (updating) return
 
-    const { error: updateError } = await safeAwait(
+    const { data: result, error: updateError } = await safeAwait(
       updateConsent({
         variables: { input: { isSharing: checked } },
         optimisticResponse: {
@@ -52,6 +52,10 @@ export const StraetoConsentToggle = () => {
     if (updateError) {
       toast.error(formatMessage(m.straetoConsentUpdateError))
       await safeAwait(refetch())
+      return
+    }
+    if (result?.data?.updateSocialInsuranceStraetoConsent !== checked) {
+      toast.error(formatMessage(m.straetoConsentUpdateError))
     }
   }
 

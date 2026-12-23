@@ -26,6 +26,7 @@ import { isDefined } from '@island.is/shared/utils'
 import { Locale } from '@island.is/shared/types'
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common'
 import { PensionCalculationInput } from './dtos/pensionCalculation.input'
+import { StraetoConsentInput } from './dtos/straetoConsent.input'
 import { TemporaryCalculationInput } from './dtos/temporaryCalculation.input'
 import { IncomePlan } from './models/income/incomePlan.model'
 import { IncomePlanEligbility } from './models/income/incomePlanEligibility.model'
@@ -422,19 +423,33 @@ export class SocialInsuranceService {
     return this.straetoConsentClient.isSharingInformation(user)
   }
 
-  async setStraetoConsent(user: User, isSharing: boolean): Promise<boolean> {
+  async setStraetoConsent(
+    user: User,
+    input: StraetoConsentInput,
+  ): Promise<boolean> {
     this.refuseStraetoConsentForActor(user)
 
     const current = await this.straetoConsentClient.isSharingInformation(user)
-    if (current === isSharing) {
+    if (current === input.isSharing) {
       return current
     }
 
     await this.straetoConsentClient.toggleSharingInformation(user)
-    const confirmed = await this.straetoConsentClient.isSharingInformation(user)
-    if (confirmed !== isSharing) {
+
+    const confirmed = await this.straetoConsentClient
+      .isSharingInformation(user)
+      .catch((error) => {
+        this.logger.error('Straeto consent toggled but read-back failed', {
+          category: LOG_CATEGORY,
+          requested: input.isSharing,
+        })
+        throw error
+      })
+
+    if (confirmed !== input.isSharing) {
       this.logger.warn('Straeto consent differs from request after toggle', {
         category: LOG_CATEGORY,
+        requested: input.isSharing,
       })
     }
     return confirmed

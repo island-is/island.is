@@ -56,6 +56,6 @@ export class StraetoConsentResolver {
     @Args('input') input: StraetoConsentInput,
     @CurrentUser() user: User,
   ): Promise<boolean> {
-    return this.service.setStraetoConsent(user, input.isSharing)
+    return this.service.setStraetoConsent(user, input)
   }
 }
