@@ -7,7 +7,8 @@ import {
 } from '@island.is/application/types'
 import { TemplateAPIService } from '@island.is/application/template-api-modules'
 import { User } from '@island.is/auth-nest-tools'
-import { Injectable } from '@nestjs/common'
+import { Injectable, Optional } from '@nestjs/common'
+import { ApplicationMockScenariosService } from './applicationMockScenarios.service'
 import { TemplateApiErrorProblem } from '@island.is/shared/problem'
 import type { FormatMessage } from '@island.is/cms-translations'
 import {
@@ -21,6 +22,8 @@ export class TemplateApiActionRunner {
   constructor(
     private readonly applicationService: ApplicationService,
     private readonly templateAPIService: TemplateAPIService,
+    @Optional()
+    private readonly mockScenarios?: ApplicationMockScenariosService,
   ) {}
 
   /**
@@ -145,17 +148,22 @@ export class TemplateApiActionRunner {
       auth.nationalId,
     )
 
-    const actionResult = await this.templateAPIService.performAction({
-      templateId: application.typeId,
-      actionId,
-      action,
-      props: {
-        application: application,
-        auth: auth,
-        currentUserLocale: currentUserLocale,
-        params,
-      },
-    })
+    // Local-only dev mocks (no-op anywhere but local), see mock-system docs.
+    const actionResult =
+      this.mockScenarios?.getOverride(application.typeId, actionId, {
+        nationalId: auth.nationalId,
+      }) ??
+      (await this.templateAPIService.performAction({
+        templateId: application.typeId,
+        actionId,
+        action,
+        props: {
+          application: application,
+          auth: auth,
+          currentUserLocale: currentUserLocale,
+          params,
+        },
+      }))
 
     if (!actionResult) throw new Error(`No Action is defined for ${actionId}`)
 
