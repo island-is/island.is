@@ -390,8 +390,6 @@ const FinancialAidTemplate: ApplicationTemplate<
         meta: {
           name: application.name.defaultMessage,
           status: 'inprogress',
-          // TODO: Confirm pruning after submission with Veita. Same as SUBMITTED
-          // for now; note that pruneAt restarts on entering this state.
           lifecycle: oneMonthLifeCycle,
           actionCard: {
             description: stateDescriptions.additionalDocuments,
@@ -424,6 +422,16 @@ const FinancialAidTemplate: ApplicationTemplate<
               ],
               read: 'all',
               write: { answers: ['additionalDocuments'] },
+            },
+            {
+              // The spouse keeps their role here and must be able to open the
+              // application. Read-only: no actions, no writes.
+              id: Roles.SPOUSE,
+              formLoader: () =>
+                import('../forms/SpouseAdditionalDocuments').then((module) =>
+                  Promise.resolve(module.SpouseAdditionalDocuments),
+                ),
+              read: 'all',
             },
           ],
         },

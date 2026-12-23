@@ -205,6 +205,13 @@ describe('additional documents (Veita)', () => {
       expect(role?.write).toEqual({ answers: ['additionalDocuments'] })
     })
 
+    it('keeps a read-only spouse role', () => {
+      const role = stateConfig.meta?.roles?.find((r) => r.id === Roles.SPOUSE)
+      expect(role?.formLoader).toBeDefined()
+      expect(role?.actions).toBeUndefined()
+      expect(role?.write).toBeUndefined()
+    })
+
     it('starts a new round when Veita asks again', () => {
       const answers = startAdditionalDocumentsRound(
         {

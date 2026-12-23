@@ -45,6 +45,9 @@ Keep the selected backend and Veita tenant available for existing applications.
   and returns to `submitted`. Veita downloads the files before it responds and
   sets its application back to in progress. A failed delivery keeps the
   applicant in the state. Veita notifies the applicant.
+- The spouse keeps a read-only role in the state, with a short notice that
+  the applicant is asked for documents. The request message is not shown to
+  the spouse.
 - The missing files `EDIT` in `submitted` is closed for the Veita route; this
   state replaces it.
 

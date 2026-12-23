@@ -24,6 +24,21 @@ export const additionalDocuments = {
       description: 'Additional documents submit button',
     },
   }),
+  spouse: defineMessages({
+    title: {
+      id: 'fa.application:section.additionalDocuments.spouse.title',
+      defaultMessage: 'Viðbótargögn óskast',
+      description:
+        'Alert title for the spouse while the applicant is asked for additional documents',
+    },
+    message: {
+      id: 'fa.application:section.additionalDocuments.spouse.message',
+      defaultMessage:
+        'Sveitarfélagið hefur óskað eftir frekari gögnum frá maka þínum vegna umsóknarinnar. Ekki er þörf á aðgerðum af þinni hálfu.',
+      description:
+        'Alert message for the spouse while the applicant is asked for additional documents',
+    },
+  }),
   request: defineMessages({
     messageTitle: {
       id: 'fa.application:section.additionalDocuments.request.messageTitle',

@@ -37,6 +37,13 @@ export const decision = {
         'Umsókn maka þíns um fjárhagsaðstoð hefur verið synjað. Maki þinn fær frekari upplýsingar frá sveitarfélaginu.',
       description: 'Message to the spouse when Veita rejects the application',
     },
+    appealDescriptionWithoutEmail: {
+      id: 'fa.application:section.decision.rejected.appealDescriptionWithoutEmail#markdown',
+      defaultMessage:
+        'Bent skal á að unnt er að skjóta ákvörðun þessari til áfrýjunarnefndar þíns sveitarfélags. Skal það gert skriflega og innan fjögurra vikna. \n\n Ákvörðun ráðsins má síðan skjóta til úrskurðarnefndar velferðarmála, Katrínartúni 2, 105 Reykjavík innan þriggja mánaða.',
+      description:
+        'The old appeal text without the email sentence, used when the municipality has no email',
+    },
     rulesInfo: {
       id: 'fa.application:section.decision.rejected.rulesInfo',
       defaultMessage:

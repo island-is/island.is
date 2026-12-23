@@ -7,6 +7,7 @@ import {
 } from '@island.is/application/types'
 
 import FinancialAidTemplate from '../src/lib/FinancialAidTemplate'
+import { getAppealDescription } from '../src/forms/Decision'
 import { dataSchema } from '../src/lib/dataSchema'
 import { getAppliedMonthIndex, getRejectionMessage } from '../src/lib/utils'
 import {
@@ -192,5 +193,32 @@ describe('rejection reason (Veita)', () => {
     ['2026-01-31T23:59:59Z', 0],
   ])('an application created %s is for month %i', (created, month) => {
     expect(getAppliedMonthIndex({ created: new Date(created) })).toBe(month)
+  })
+})
+
+describe('rejected screen appeal text (Veita)', () => {
+  const withEmail = {
+    municipality: { data: { email: 'hafnarfjordur@hafnarfjordur.is' } },
+  }
+
+  it('points to the municipality email when there is one', () => {
+    const text = getAppealDescription(withEmail as never)
+    expect(text).toMatchObject({
+      id: 'fa.application:section.rejectionMessage.appealDescription#markdown',
+      values: { email: 'hafnarfjordur@hafnarfjordur.is' },
+    })
+  })
+
+  it.each([
+    ['empty', { municipality: { data: { email: '' } } }],
+    ['missing', { municipality: { data: {} } }],
+    ['no municipality data', {}],
+  ])('drops the email sentence when the email is %s', (_, externalData) => {
+    const text = getAppealDescription(externalData as never)
+    expect(text.defaultMessage).not.toContain('{email}')
+    expect(text.defaultMessage).not.toContain('tölvupósti')
+    // The deadlines stay.
+    expect(text.defaultMessage).toContain('fjögurra vikna')
+    expect(text.defaultMessage).toContain('þriggja mánaða')
   })
 })

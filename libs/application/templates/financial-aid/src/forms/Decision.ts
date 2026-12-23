@@ -81,6 +81,15 @@ const moreActionsFields = (id: string): Field[] => [
   }),
 ]
 
+// The old appeal text points to the municipality's email. Without one, use
+// the same text minus that sentence.
+export const getAppealDescription = (externalData: ExternalData) => {
+  const email = getMunicipalityLink(externalData, 'email')
+  return email
+    ? { ...m.rejectionMessage.appealDescription, values: { email } }
+    : m.decision.rejected.appealDescriptionWithoutEmail
+}
+
 // An empty submit field hides all buttons in the footer.
 const noButtons = () => buildSubmitField({ id: '', actions: [] })
 
@@ -171,12 +180,8 @@ export const ApplicantRejected: Form = buildDecisionForm(
       title: m.rejectionMessage.appealTitle,
       titleVariant: 'h3',
       marginTop: 3,
-      description: withValues(
-        m.rejectionMessage.appealDescription,
-        (externalData) => ({
-          email: getMunicipalityLink(externalData, 'email') ?? '',
-        }),
-      ),
+      description: (application: Application) =>
+        getAppealDescription(application.externalData),
     }),
     ...moreActionsFields(Routes.RVKREJECTED),
   ],
