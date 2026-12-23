@@ -99,7 +99,7 @@ const UosLicenseList = ({ kind }: Props) => {
                   tag={{ label, variant, outlined: true }}
                   cta={{
                     label: formatMessage(messages.view),
-                    ariaLabel: `${formatMessage(messages.view)}: {
+                    ariaLabel: `${formatMessage(messages.view)}: ${
                       license.title ?? license.id
                     }`,
                     variant: 'text',
