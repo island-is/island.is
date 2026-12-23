@@ -10,6 +10,7 @@ export enum SocialInsuranceMaintenancePaths {
   SocialInsuranceIncomePlanDetail = '/framfaersla/almannatryggingar/tekjuaaetlun/nuverandi',
   SocialInsurancePersonalTaxCredit = '/framfaersla/almannatryggingar/personuafslattur',
   SocialInsurancePaymentTypesOverview = '/framfaersla/almannatryggingar/greidslutegundir',
+  SocialInsuranceStraetoConsent = '/framfaersla/almannatryggingar/straetoheimild',
 }
 
 /** @deprecated Use SocialInsuranceMaintenancePaths instead — these legacy paths are kept for redirects */
