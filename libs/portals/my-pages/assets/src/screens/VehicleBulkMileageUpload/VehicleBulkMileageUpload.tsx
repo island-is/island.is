@@ -78,6 +78,7 @@ const VehicleBulkMileageUpload = () => {
   const handleOnInputFileUploadRemove = () => setActiveFile(undefined)
 
   const handleOnInputFileUploadChange = async (files: File[]) => {
+    setUploadErrorMessage(null)
     if (requestGuid) {
       setRequestGuid(null)
     }
@@ -123,6 +124,20 @@ const VehicleBulkMileageUpload = () => {
     }
   }
 
+  const showUploadError =
+    !!data?.vehicleBulkMileagePostFile?.errorMessage &&
+    !loading &&
+    !loadingURL &&
+    !error &&
+    !errorURL
+  const showUploadSuccess =
+    !!requestGuid &&
+    !data?.vehicleBulkMileagePostFile?.errorMessage &&
+    !loading &&
+    !loadingURL &&
+    !error &&
+    !errorURL
+
   return (
     <IntroWrapper
       title={m.vehiclesBulkMileageUpload}
@@ -164,75 +179,81 @@ const VehicleBulkMileageUpload = () => {
           : [],
       }}
     >
+      <Box aria-live="polite">
+        {((error ?? errorURL) ||
+          uploadErrorMessage ||
+          showUploadError ||
+          templateError ||
+          showUploadSuccess) && (
+          <Box marginBottom={2}>
+            <Stack space={2}>
+              {(error ?? errorURL) && (
+                <Problem error={error ?? errorURL} noBorder={false} />
+              )}
+              {uploadErrorMessage && (
+                <AlertMessage type="error" title={uploadErrorMessage} />
+              )}
+              {showUploadError && (
+                <AlertMessage
+                  type="warning"
+                  title={formatMessage(vehicleMessage.uploadFailed)}
+                  message={
+                    data?.vehicleBulkMileagePostFile?.errorCode === 429
+                      ? formatMessage(
+                          vehicleMessage.mileageUploadTooManyRequests,
+                        )
+                      : data?.vehicleBulkMileagePostFile?.errorMessage
+                  }
+                />
+              )}
+              {templateError && (
+                <AlertMessage
+                  type="warning"
+                  title={formatMessage(vehicleMessage.downloadFailed)}
+                />
+              )}
+              {showUploadSuccess && (
+                <AlertMessage
+                  type="success"
+                  title={formatMessage(vehicleMessage.uploadSuccess)}
+                  message={
+                    <Box>
+                      <Text variant="small">
+                        {formatMessage(vehicleMessage.bulkMileageUploadStatus)}
+                      </Text>
+                      <Box marginTop="smallGutter">
+                        <LinkButton
+                          to={AssetsPaths.AssetsVehiclesBulkMileageJobDetail.replace(
+                            ':id',
+                            data?.vehicleBulkMileagePostFile?.requestId ?? '',
+                          )}
+                          text={formatMessage(vehicleMessage.openJob)}
+                          variant="text"
+                          icon="arrowForward"
+                        />
+                      </Box>
+                    </Box>
+                  }
+                />
+              )}
+            </Stack>
+          </Box>
+        )}
+      </Box>
       <Stack space={2}>
-        {(error ?? errorURL) && (
-          <Problem error={error ?? errorURL} noBorder={false} />
-        )}
-        {data?.vehicleBulkMileagePostFile?.errorMessage &&
-          !loading &&
-          !loadingURL &&
-          !error &&
-          !errorURL && (
-            <AlertMessage
-              type="warning"
-              title={formatMessage(vehicleMessage.uploadFailed)}
-              message={
-                data?.vehicleBulkMileagePostFile?.errorCode === 429
-                  ? formatMessage(vehicleMessage.mileageUploadTooManyRequests)
-                  : data.vehicleBulkMileagePostFile.errorMessage
-              }
-            />
-          )}
-        {templateError && (
-          <AlertMessage
-            type="warning"
-            title={formatMessage(vehicleMessage.downloadFailed)}
-          />
-        )}
-        {requestGuid &&
-          !data?.vehicleBulkMileagePostFile?.errorMessage &&
-          !loading &&
-          !loadingURL &&
-          !error &&
-          !errorURL && (
-            <AlertMessage
-              type="success"
-              title={formatMessage(vehicleMessage.uploadSuccess)}
-              message={
-                <Box>
-                  <Text variant="small">
-                    {formatMessage(vehicleMessage.bulkMileageUploadStatus)}
-                  </Text>
-                  <Box marginTop="smallGutter">
-                    <LinkButton
-                      to={AssetsPaths.AssetsVehiclesBulkMileageJobDetail.replace(
-                        ':id',
-                        data?.vehicleBulkMileagePostFile?.requestId ?? '',
-                      )}
-                      text={formatMessage(vehicleMessage.openJob)}
-                      variant="text"
-                      icon="arrowForward"
-                    />
-                  </Box>
-                </Box>
-              }
-            />
-          )}
-        {
-          <InputFileUpload
-            name={'vehicle-file-upload'}
-            title={formatMessage(vehicleMessage.dragFileToUpload)}
-            description={formatMessage(vehicleMessage.fileUploadAcceptedTypes)}
-            buttonLabel={formatMessage(vehicleMessage.selectFileToUpload)}
-            disabled={loadingURL || loading}
-            files={activeFile ? [activeFile] : []}
-            accept={['.csv', '.xlsx']}
-            multiple={false}
-            onRemove={handleOnInputFileUploadRemove}
-            onChange={handleOnInputFileUploadChange}
-            onUploadRejection={handleOnInputFileUploadError}
-          />
-        }
+        <InputFileUpload
+          name={'vehicle-file-upload'}
+          title={formatMessage(vehicleMessage.dragFileToUpload)}
+          description={formatMessage(vehicleMessage.fileUploadAcceptedTypes)}
+          buttonLabel={formatMessage(vehicleMessage.selectFileToUpload)}
+          disabled={loadingURL || loading}
+          files={activeFile ? [activeFile] : []}
+          accept={['.csv', '.xlsx']}
+          multiple={false}
+          onRemove={handleOnInputFileUploadRemove}
+          onChange={handleOnInputFileUploadChange}
+          onUploadRejection={handleOnInputFileUploadError}
+        />
       </Stack>
     </IntroWrapper>
   )
