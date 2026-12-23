@@ -3,6 +3,7 @@ import { useLocale } from '@island.is/localization'
 import { CardLoader } from '@island.is/portals/my-pages/core'
 import { Problem } from '@island.is/react-spa/shared'
 import { safeAwait } from '@island.is/shared/utils'
+import { useRef } from 'react'
 import { m } from '../../../lib/messages'
 import {
   SocialInsuranceIsSharingWithStraetoDocument,
@@ -14,19 +15,19 @@ export const StraetoConsentToggle = () => {
   const { formatMessage } = useLocale()
   const { data, loading, error, refetch } =
     useSocialInsuranceIsSharingWithStraetoQuery()
-  const [updateConsent, { loading: updating }] =
-    useUpdateSocialInsuranceStraetoConsentMutation({
-      update: (cache, { data: result }) => {
-        if (!result) return
-        cache.writeQuery({
-          query: SocialInsuranceIsSharingWithStraetoDocument,
-          data: {
-            socialInsuranceIsSharingWithStraeto:
-              result.updateSocialInsuranceStraetoConsent,
-          },
-        })
-      },
-    })
+  const saving = useRef(false)
+  const [updateConsent] = useUpdateSocialInsuranceStraetoConsentMutation({
+    update: (cache, { data: result }) => {
+      if (!result) return
+      cache.writeQuery({
+        query: SocialInsuranceIsSharingWithStraetoDocument,
+        data: {
+          socialInsuranceIsSharingWithStraeto:
+            result.updateSocialInsuranceStraetoConsent,
+        },
+      })
+    },
+  })
 
   const isSharing = data?.socialInsuranceIsSharingWithStraeto
 
@@ -39,23 +40,28 @@ export const StraetoConsentToggle = () => {
   }
 
   const onChange = async (checked: boolean) => {
-    if (updating) return
+    if (saving.current) return
+    saving.current = true
 
-    const { data: result, error: updateError } = await safeAwait(
-      updateConsent({
-        variables: { input: { isSharing: checked } },
-        optimisticResponse: {
-          updateSocialInsuranceStraetoConsent: checked,
-        },
-      }),
-    )
-    if (updateError) {
-      toast.error(formatMessage(m.straetoConsentUpdateError))
-      await safeAwait(refetch())
-      return
-    }
-    if (result?.data?.updateSocialInsuranceStraetoConsent !== checked) {
-      toast.error(formatMessage(m.straetoConsentUpdateError))
+    try {
+      const { data: result, error: updateError } = await safeAwait(
+        updateConsent({
+          variables: { input: { isSharing: checked } },
+          optimisticResponse: {
+            updateSocialInsuranceStraetoConsent: checked,
+          },
+        }),
+      )
+      if (updateError) {
+        toast.error(formatMessage(m.straetoConsentUpdateError))
+        await safeAwait(refetch())
+        return
+      }
+      if (result?.data?.updateSocialInsuranceStraetoConsent !== checked) {
+        toast.error(formatMessage(m.straetoConsentUpdateError))
+      }
+    } finally {
+      saving.current = false
     }
   }
 
