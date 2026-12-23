@@ -406,9 +406,6 @@ export class SocialInsuranceService {
 
   private refuseStraetoConsentForActor(user: User): void {
     if (user.actor) {
-      this.logger.warn('Straeto consent refused, user is acting on behalf', {
-        category: LOG_CATEGORY,
-      })
       throw new ForbiddenException('Straeto consent is not open to delegates')
     }
   }
