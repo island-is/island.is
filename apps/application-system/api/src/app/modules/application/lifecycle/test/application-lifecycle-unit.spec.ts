@@ -19,6 +19,7 @@ import { Test } from '@nestjs/testing'
 import { FileService } from '@island.is/application/api/files'
 import { NotificationsApi } from '@island.is/clients/user-notification'
 import { HistoryService } from '@island.is/application/api/history'
+import { FeatureFlagService } from '@island.is/nest/feature-flags'
 
 let lifeCycleService: ApplicationLifeCycleService
 let s3Service: S3Service
@@ -365,6 +366,7 @@ describe('ApplicationLifecycleService Unit tests', () => {
       const module = await Test.createTestingModule({
         providers: [
           ApplicationLifeCycleService,
+          { provide: FeatureFlagService, useValue: {} },
           { provide: LOGGER_PROVIDER, useValue: mockLogger },
           { provide: ApplicationService, useValue: applicationService },
           { provide: FileService, useValue: {} },

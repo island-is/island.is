@@ -4,6 +4,7 @@ import {
   DefaultStateLifeCycle,
   getApplicationLink,
   getValueViaPath,
+  resolveDeadlineNotifications,
 } from '@island.is/application/core'
 import {
   Application,
@@ -14,6 +15,7 @@ import {
   ApplicationTemplate,
   ApplicationTypes,
   ApplicationWithAttachments,
+  ScheduledNotificationConfig,
 } from '@island.is/application/types'
 import { Unwrap } from '@island.is/shared/types'
 import {
@@ -383,29 +385,112 @@ export const handleScheduledNotifications = async (
   featureFlagService?: FeatureFlagService,
   user?: User,
 ) => {
-  // 1. Clean up any existing scheduled notifications
-  await applicationService.cancelScheduledNotifications(application.id)
+  await applicationService.cancelScheduledNotifications(application.id, {
+    onlyLegacy: true,
+  })
+  const results = await Promise.allSettled([
+    handleDeadlineNotifications(
+      applicationService,
+      application,
+      template,
+      intlService,
+      featureFlagService,
+      user,
+      { reconcileUnconfiguredState: true },
+    ),
+    (async () => {
+      const configs = new ApplicationTemplateHelper(
+        application,
+        template,
+      ).getApplicationStateInformation(newState)?.scheduledNotifications
+      if (!configs) return
 
-  // 2. Fetch the metadata for the incoming state
-  const newStateMeta = new ApplicationTemplateHelper(
+      const resolved =
+        typeof configs === 'function' ? configs(application) : configs
+      const configArray = Array.isArray(resolved) ? resolved : [resolved]
+      const notifications = await prepareScheduledNotifications(
+        application,
+        template,
+        configArray,
+        intlService,
+        featureFlagService,
+        user,
+      )
+      if (notifications.length > 0) {
+        await applicationService.createScheduledNotifications(
+          application.id,
+          newState,
+          notifications,
+        )
+      }
+    })(),
+  ])
+  for (const result of results) {
+    if (result.status === 'rejected') throw result.reason
+  }
+}
+
+export const handleDeadlineNotifications = async (
+  applicationService: ApplicationService,
+  application: ApplicationWithAttachments,
+  template: Unwrap<typeof getApplicationTemplateByTypeId>,
+  intlService: IntlService,
+  featureFlagService?: FeatureFlagService,
+  user?: User,
+  options: { reconcileUnconfiguredState?: boolean } = {},
+) => {
+  const config = new ApplicationTemplateHelper(
     application,
     template,
-  ).getApplicationStateInformation(newState)
+  ).getApplicationStateInformation(application.state)?.deadlineNotifications
+  if (!config && !options.reconcileUnconfiguredState) return
 
-  const configs = newStateMeta?.scheduledNotifications
-
-  if (!configs) {
-    return
+  try {
+    await applicationService.reconcileDeadlineNotifications(
+      application,
+      async (current) => {
+        const currentConfig = new ApplicationTemplateHelper(
+          current,
+          template,
+        ).getApplicationStateInformation(current.state)?.deadlineNotifications
+        if (!currentConfig) return []
+        const notifications = await prepareScheduledNotifications(
+          current,
+          template,
+          resolveDeadlineNotifications(current, currentConfig, true),
+          intlService,
+          featureFlagService,
+          user,
+          true,
+        )
+        return notifications.map((notification) => {
+          if (!notification.deadline_key) {
+            throw new Error('Deadline schedule is missing its identity')
+          }
+          return { ...notification, deadline_key: notification.deadline_key }
+        })
+      },
+    )
+  } catch (error) {
+    logger.error(
+      `Failed to reconcile deadline notifications for application ${application.id}`,
+      error,
+    )
+    throw error
   }
+}
 
-  // 3. Resolve configs
-  const resolved =
-    typeof configs === 'function' ? configs(application) : configs
-  const configArray = Array.isArray(resolved) ? resolved : [resolved]
-
-  // 4. Resolve feature flags once per config, isolated so one flag check
-  // failing doesn't affect the others. Configs gated behind a feature flag
-  // are only scheduled while the flag is enabled.
+const prepareScheduledNotifications = async (
+  application: ApplicationWithAttachments,
+  template: Unwrap<typeof getApplicationTemplateByTypeId>,
+  configArray: (ScheduledNotificationConfig & { deadlineKey?: string })[],
+  intlService: IntlService,
+  featureFlagService?: FeatureFlagService,
+  user?: User,
+  strict = false,
+) => {
+  const newState = application.state
+  // Legacy schedules isolate flag failures; deadline reconciliation fails atomically.
   const configsWithEnabled = await Promise.all(
     configArray.map(async (config) => {
       if (!config.featureFlag) {
@@ -423,15 +508,13 @@ export const handleScheduledNotifications = async (
           `Failed to evaluate feature flag ${config.featureFlag} for template ${config.template} in state ${newState} for application ${application.id}`,
           error,
         )
+        if (strict) throw error
         return { config, enabled: false }
       }
     }),
   )
 
-  // 5. Resolve is/en translations once, only if some enabled config actually
-  // needs them. A failure here degrades gracefully — translation-dependent
-  // args are simply omitted below — rather than aborting scheduling for
-  // every config in this state.
+  // Deadline messages require complete translations; legacy schedules retain their fallback.
   const needsTranslation = configsWithEnabled.some(
     ({ config, enabled }) =>
       enabled &&
@@ -459,10 +542,10 @@ export const handleScheduledNotifications = async (
         `Failed to resolve CMS translations for state ${newState} for application ${application.id}`,
         error,
       )
+      if (strict) throw error
     }
   }
 
-  // 6. Prepare the new schedules with robustness
   const notificationsToSchedule = []
 
   for (const { config, enabled } of configsWithEnabled) {
@@ -546,21 +629,16 @@ export const handleScheduledNotifications = async (
         template: config.template,
         schedule_time: time,
         args,
+        ...(config.deadlineKey ? { deadline_key: config.deadlineKey } : {}),
       })
     } catch (error) {
       logger.error(
         `Failed to evaluate schedule configuration for template ${config.template} in state ${newState} for application ${application.id}`,
         error,
       )
+      if (strict) throw error
     }
   }
 
-  // 7. Save to the database
-  if (notificationsToSchedule.length > 0) {
-    await applicationService.createScheduledNotifications(
-      application.id,
-      newState,
-      notificationsToSchedule,
-    )
-  }
+  return notificationsToSchedule
 }

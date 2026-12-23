@@ -22,7 +22,10 @@ import {
   UserNotificationEagerClientModule,
 } from '@island.is/clients/user-notification'
 import { PaymentsApiClientConfig } from '@island.is/clients/payments'
-import { FeatureFlagConfig } from '@island.is/nest/feature-flags'
+import {
+  FeatureFlagConfig,
+  FeatureFlagModule,
+} from '@island.is/nest/feature-flags'
 import { NationalRegistryV3ClientConfig } from '@island.is/clients/national-registry-v3'
 import { CompanyRegistryConfig } from '@island.is/clients/rsk/company-registry'
 
@@ -33,6 +36,7 @@ import { CompanyRegistryConfig } from '@island.is/clients/rsk/company-registry'
     }),
     ApplicationApiCoreModule,
     LoggingModule,
+    FeatureFlagModule,
     ApplicationChargeModule,
     ApplicationFilesModule,
     UserNotificationEagerClientModule,
