@@ -79,7 +79,8 @@ export class PaymentService {
    * Stores a new payment url along with what it charges, since the prices or the
    * organization may have changed since an earlier attempt that failed.
    *
-   * @returns false if another request has stored a payment url in the meantime
+   * @returns false if another request has stored a payment url in the meantime, or
+   * if the payment has been paid
    */
   private async storePaymentFlow(
     payment: Payment,
@@ -102,6 +103,7 @@ export class PaymentService {
         where: {
           id: payment.id,
           applicationId: payment.applicationId,
+          fulfilled: false,
           // Empty until a payment url has been stored
           requestId: payment.requestId ?? '',
         },

@@ -73,6 +73,8 @@ const setup = (existingPayment?: Row) => {
   return {
     createPaymentUrl,
     getRow: paymentModel.getRow,
+    fulfillPayment: (paymentFlowId: string) =>
+      service.fulfillPayment('payment', 'application', paymentFlowId),
     createCharge: (chargeItems: CatalogItem[]) =>
       service.createCharge(
         { nationalId: 'user' } as User,
@@ -195,6 +197,33 @@ describe('PaymentService createCharge', () => {
       expect(second.paymentUrl).toBe('https://is/second')
       await expect(first).resolves.toEqual(second)
       expect(getRow()).toEqual(stored)
+    })
+  })
+
+  it('does not change a payment that is paid while a new url is being created', async () => {
+    const { createCharge, createPaymentUrl, getRow, fulfillPayment } = setup({
+      id: 'payment',
+      applicationId: 'application',
+      amount: 200,
+      fulfilled: false,
+      requestId: 'first',
+      // The url has been cleared so that the user can get a new one
+      definition: { performingOrganizationID: OWNER },
+    })
+    createPaymentUrl.mockImplementationOnce(async () => {
+      await fulfillPayment('first')
+      return paymentFlow('second')
+    })
+
+    await expect(createCharge([chargeItem(SUCCESSOR, 150)])).rejects.toThrow(
+      'The payment was changed by another request',
+    )
+    expect(getRow()).toMatchObject({
+      amount: 200,
+      fulfilled: true,
+      requestId: 'first',
+      referenceId: 'first',
+      definition: { performingOrganizationID: OWNER },
     })
   })
 
