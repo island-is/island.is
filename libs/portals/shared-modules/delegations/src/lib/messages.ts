@@ -521,10 +521,6 @@ export const m = defineMessages({
     id: 'sp.access-control-delegations:access-period-different',
     defaultMessage: 'Ég vil hafa mismunandi gildistíma fyrir mismunandi umboð',
   },
-  scopeValidityPeriodUpdated: {
-    id: 'sp.access-control-delegations:scope-validity-period-updated',
-    defaultMessage: 'Gildistími umboðs uppfærður',
-  },
 
   nationalId: {
     id: 'sp.access-control-delegations:national-id',
@@ -1260,6 +1256,123 @@ export const m = defineMessages({
   requestStatusExpired: {
     id: 'sp.access-control-delegations:request-status-expired',
     defaultMessage: 'Útrunnin',
+  },
+
+  // Expiring delegations and extensions
+  expiringAlertTitle: {
+    id: 'sp.access-control-delegations:expiring-alert-title',
+    defaultMessage:
+      '{count, plural, one {# umboð rennur út} other {# umboð renna út}} á næstu 14 dögum',
+  },
+  expiringAlertMessage: {
+    id: 'sp.access-control-delegations:expiring-alert-message',
+    defaultMessage:
+      'Opnaðu umboðin til að framlengja þau eða biðja um framlengingu.',
+  },
+  requestRenewal: {
+    id: 'sp.access-control-delegations:request-renewal',
+    defaultMessage: 'Biðja um endurnýjun',
+  },
+  renewDelegation: {
+    id: 'sp.access-control-delegations:renew-delegation',
+    defaultMessage: 'Endurnýja',
+  },
+  scopeExpiringTooltip: {
+    id: 'sp.access-control-delegations:scope-expiring-tooltip',
+    defaultMessage: 'Umboðið er að renna út',
+  },
+  delegationExpiringTag: {
+    id: 'sp.access-control-delegations:delegation-expiring-tag',
+    defaultMessage: 'Umboð að renna út',
+  },
+  delegationPartlyExpiringTag: {
+    id: 'sp.access-control-delegations:delegation-partly-expiring-tag',
+    defaultMessage: 'Hluti réttinda að renna út',
+  },
+  delegationPartlyExpiredTag: {
+    id: 'sp.access-control-delegations:delegation-partly-expired-tag',
+    defaultMessage: 'Hluti réttinda runninn út',
+  },
+  extendDelegation: {
+    id: 'sp.access-control-delegations:extend-delegation',
+    defaultMessage: 'Framlengja',
+  },
+  requestExtension: {
+    id: 'sp.access-control-delegations:request-extension',
+    defaultMessage: 'Biðja um framlengingu',
+  },
+  extendDelegationTitle: {
+    id: 'sp.access-control-delegations:extend-delegation-title',
+    defaultMessage: 'Framlengja umboð',
+  },
+  extendDelegationButton: {
+    id: 'sp.access-control-delegations:extend-delegation-button',
+    defaultMessage: 'Framlengja umboð',
+  },
+  extendDelegationSuccess: {
+    id: 'sp.access-control-delegations:extend-delegation-success',
+    defaultMessage: 'Umboð framlengt',
+  },
+  requestExtensionIntro: {
+    id: 'sp.access-control-delegations:request-extension-intro',
+    defaultMessage:
+      '{name} fær tilkynningu og getur samþykkt beiðnina, breytt henni eða hafnað.',
+  },
+  requestExtensionSent: {
+    id: 'sp.access-control-delegations:request-extension-sent',
+    defaultMessage: 'Beiðni send. {name} fær tilkynningu á Mínum síðum.',
+  },
+  requestExtensionReviewTitle: {
+    id: 'sp.access-control-delegations:request-extension-review-title',
+    defaultMessage: 'Beiðni um framlengingu',
+  },
+  requestExtensionReviewIntro: {
+    id: 'sp.access-control-delegations:request-extension-review-intro',
+    defaultMessage: '{name} biður þig að framlengja umboð.',
+  },
+  requestExtensionApproveSuccess: {
+    id: 'sp.access-control-delegations:request-extension-approve-success',
+    defaultMessage: 'Umboð framlengt',
+  },
+  expiringScopesTitle: {
+    id: 'sp.access-control-delegations:expiring-scopes-title',
+    defaultMessage: 'Réttindi sem renna út',
+  },
+  delegationHolder: {
+    id: 'sp.access-control-delegations:delegation-holder',
+    defaultMessage: 'Umboðshafi',
+  },
+  delegationGrantor: {
+    id: 'sp.access-control-delegations:delegation-grantor',
+    defaultMessage: 'Umboðsveitandi',
+  },
+  headerValidUntil: {
+    id: 'sp.access-control-delegations:header-valid-until',
+    defaultMessage: 'Gildir til',
+  },
+  headerNewValidTo: {
+    id: 'sp.access-control-delegations:header-new-valid-to',
+    defaultMessage: 'Nýr gildistími',
+  },
+  extensionReasonLabel: {
+    id: 'sp.access-control-delegations:extension-reason-label',
+    defaultMessage: 'Tilgangur umboðsins',
+  },
+  extensionReasonPlaceholder: {
+    id: 'sp.access-control-delegations:extension-reason-placeholder',
+    defaultMessage: 'Lýstu því af hverju þú þarft umboðið áfram',
+  },
+  requestKindHeader: {
+    id: 'sp.access-control-delegations:request-kind-header',
+    defaultMessage: 'Tegund',
+  },
+  requestKindNew: {
+    id: 'sp.access-control-delegations:request-kind-new',
+    defaultMessage: 'Nýtt umboð',
+  },
+  requestKindExtension: {
+    id: 'sp.access-control-delegations:request-kind-extension',
+    defaultMessage: 'Framlenging',
   },
   buttonCancel: {
     id: 'sp.access-control-delegations:button-cancel',

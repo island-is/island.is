@@ -7,8 +7,13 @@ fragment AuthApiScopeOutgoing on AuthApiScope {
   thirdPartyLoginUrl
 }
 
-query AuthDelegationsGroupedByIdentityOutgoing($lang: String) {
-  authDelegationsGroupedByIdentityOutgoing {
+query AuthDelegationsGroupedByIdentityOutgoing(
+  $lang: String
+  $includeRecentlyExpired: Boolean
+) {
+  authDelegationsGroupedByIdentityOutgoing(
+    includeRecentlyExpired: $includeRecentlyExpired
+  ) {
     nationalId
     name
     type
