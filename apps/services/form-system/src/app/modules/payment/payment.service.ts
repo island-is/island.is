@@ -7,6 +7,7 @@ import { AuditService } from '@island.is/nest/audit'
 import type { Locale } from '@island.is/shared/types'
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
@@ -74,31 +75,40 @@ export class PaymentService {
     }
   }
 
-  async addPaymentUrlAndRequestId(
-    applicationId: string,
-    paymentId: string,
+  /**
+   * Stores a new payment url along with what it charges, since the prices or the
+   * organization may have changed since an earlier attempt that failed.
+   *
+   * @returns false if another request has stored a payment url in the meantime
+   */
+  private async storePaymentFlow(
+    payment: Payment,
+    paymentDetails: ReturnType<PaymentService['getPaymentDetails']>,
     paymentUrl: string,
     requestId: string,
     locale: Locale,
-  ): Promise<void> {
-    const payment = await this.findPaymentByApplicationId(applicationId)
-    const definition = (payment?.definition as Record<string, unknown>) ?? {}
-    await this.paymentModel.update(
+  ): Promise<boolean> {
+    const [updatedCount] = await this.paymentModel.update(
       {
+        amount: paymentDetails.amount,
         definition: {
-          ...definition,
-          paymentUrl: paymentUrl,
+          ...paymentDetails.definition,
+          paymentUrl,
           locale,
         } as object,
-        requestId: requestId,
+        requestId,
       },
       {
         where: {
-          id: paymentId,
-          applicationId: applicationId,
+          id: payment.id,
+          applicationId: payment.applicationId,
+          // Empty until a payment url has been stored
+          requestId: payment.requestId ?? '',
         },
       },
     )
+
+    return updatedCount > 0
   }
 
   async getStatus(applicationId: string): Promise<PaymentStatus> {
@@ -271,11 +281,6 @@ export class PaymentService {
           }
         }
       }
-      // An earlier attempt failed before getting a payment url. The prices or the
-      // organization may have changed since then, so store what is being charged now
-      await paymentModel.update(
-        this.getPaymentDetails(catalogChargeItems, organisationId),
-      )
     }
     // no model existed orpayment url was not set, meaning no flow was created so we need to create a new one
     const onUpdateUrl = new URL(this.config.paymentApiCallbackUrl)
@@ -317,14 +322,27 @@ export class PaymentService {
     const paymentLocale = locale === 'en' ? 'en' : 'is'
     paymentUrl = paymentFlowUrls.urls[paymentLocale]
 
-    await this.addPaymentUrlAndRequestId(
-      applicationId,
-      paymentModel.id,
+    const isStored = await this.storePaymentFlow(
+      paymentModel,
+      this.getPaymentDetails(catalogChargeItems, organisationId),
       paymentUrl,
       paymentFlowUrls.id,
       paymentLocale,
     )
     await paymentModel.reload()
+
+    if (!isStored) {
+      // Send the user to the payment url that is stored, so that there is only one
+      const { paymentUrl: storedPaymentUrl } = paymentModel.definition as {
+        paymentUrl?: string
+      }
+      if (!storedPaymentUrl) {
+        throw new ConflictException(
+          'The payment was changed by another request',
+        )
+      }
+      return { id: paymentModel.id, paymentUrl: storedPaymentUrl }
+    }
 
     // Update payment with a fixed user4 since services-payments does not need it
     await this.setUser4(applicationId, paymentModel.id, 'user4')

@@ -12,10 +12,12 @@ import { getSuccessor } from './performingOrganization'
  * Whether FJS answered that a catalog can't be used. Timeouts, network errors,
  * rate limits and gateway errors say nothing about the catalog. An HTTP 500
  * counts as an answer, since FJS may answer an id without a catalog that way.
+ * So does a TypeError, which the client throws if the answer has no item list.
  */
 const isCatalogAnswer = (error: unknown) =>
-  error instanceof FetchError &&
-  ![408, 429, 502, 503, 504].includes(error.status)
+  error instanceof TypeError ||
+  (error instanceof FetchError &&
+    ![408, 429, 502, 503, 504].includes(error.status))
 
 @Injectable()
 export class PaymentCatalogService {

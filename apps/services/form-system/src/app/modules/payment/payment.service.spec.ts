@@ -18,34 +18,48 @@ const chargeItem = (
   quantity: 2,
 })
 
-type Row = Record<string, unknown> & { definition?: Record<string, unknown> }
+type Row = Record<string, unknown>
+
+/** One row, updated only if it still matches the where clause, like the database */
+const createPaymentModel = (initialRow?: Row) => {
+  let row = initialRow
+  const toInstance = () => {
+    const instance: Row = {
+      ...row,
+      dataValues: { ...row },
+      reload: async () => Object.assign(instance, row, { dataValues: row }),
+    }
+    return instance
+  }
+  return {
+    getRow: () => row,
+    findOne: async () => row && toInstance(),
+    create: async (values: Row) => {
+      row = { id: 'payment', ...values }
+      return toInstance()
+    },
+    update: async (values: Row, { where }: { where: Row }) => {
+      const matches = Object.entries(where).every(
+        ([key, value]) => row?.[key] === value,
+      )
+      if (matches) {
+        row = { ...row, ...values }
+      }
+      return [matches ? 1 : 0]
+    },
+  }
+}
+
+const paymentFlow = (id: string) => ({
+  id,
+  urls: { is: `https://is/${id}`, en: `https://en/${id}` },
+})
 
 const setup = (existingPayment?: Row) => {
-  let row = existingPayment
-  const toModel = () =>
-    row && {
-      ...row,
-      dataValues: row,
-      reload: jest.fn(),
-      update: async (values: Row) => {
-        row = { ...row, ...values }
-      },
-    }
-  const createPaymentUrl = jest.fn().mockResolvedValue({
-    id: 'flow',
-    urls: { is: 'https://is', en: 'https://en' },
-  })
+  const paymentModel = createPaymentModel(existingPayment)
+  const createPaymentUrl = jest.fn().mockResolvedValue(paymentFlow('flow'))
   const service = new PaymentService(
-    {
-      findOne: async () => toModel(),
-      create: async (values: Row) => {
-        row = { id: 'payment', ...values }
-        return toModel()
-      },
-      update: async (values: Row) => {
-        row = { ...row, ...values }
-      },
-    } as never,
+    paymentModel as never,
     {
       paymentApiCallbackUrl: 'http://localhost',
       clientLocationOrigin: 'http://localhost',
@@ -58,7 +72,7 @@ const setup = (existingPayment?: Row) => {
 
   return {
     createPaymentUrl,
-    getRow: () => row,
+    getRow: paymentModel.getRow,
     createCharge: (chargeItems: CatalogItem[]) =>
       service.createCharge(
         { nationalId: 'user' } as User,
@@ -70,8 +84,8 @@ const setup = (existingPayment?: Row) => {
   }
 }
 
-const chargedOrganization = (createPaymentUrl: jest.Mock) =>
-  createPaymentUrl.mock.calls[0][0].createPaymentFlowInput.organisationId
+const lastCharge = (createPaymentUrl: jest.Mock) =>
+  createPaymentUrl.mock.lastCall[0].createPaymentFlowInput
 
 describe('PaymentService createCharge', () => {
   it.each([OWNER, SUCCESSOR])(
@@ -84,12 +98,12 @@ describe('PaymentService createCharge', () => {
         chargeItem(organization, 50, 'B'),
       ])
 
-      expect(chargedOrganization(createPaymentUrl)).toBe(organization)
+      expect(lastCharge(createPaymentUrl).organisationId).toBe(organization)
       expect(getRow()).toMatchObject({
         amount: 300,
         definition: {
           performingOrganizationID: organization,
-          paymentUrl: 'https://is',
+          paymentUrl: 'https://is/flow',
         },
       })
     },
@@ -112,7 +126,12 @@ describe('PaymentService createCharge', () => {
     await expect(createCharge([chargeItem(OWNER, 100)])).rejects.toThrow(
       'failed',
     )
-    await createCharge([chargeItem(SUCCESSOR, 150)])
+    await createCharge([chargeItem(SUCCESSOR, 150, 'B')])
+
+    expect(lastCharge(createPaymentUrl)).toMatchObject({
+      organisationId: SUCCESSOR,
+      charges: [{ chargeItemCode: 'B', price: 150, quantity: 2 }],
+    })
 
     expect(getRow()).toMatchObject({
       id: 'payment',
@@ -120,9 +139,62 @@ describe('PaymentService createCharge', () => {
       requestId: 'flow',
       definition: {
         performingOrganizationID: SUCCESSOR,
-        charges: [{ chargeItemCode: 'A', amount: 150, quantity: 2 }],
-        paymentUrl: 'https://is',
+        charges: [{ chargeItemCode: 'B', amount: 150, quantity: 2 }],
+        paymentUrl: 'https://is/flow',
       },
+    })
+  })
+
+  describe('when two attempts overlap', () => {
+    const setupOverlap = async () => {
+      const context = setup()
+      const { createCharge, createPaymentUrl } = context
+      let finishFirst!: (flow: ReturnType<typeof paymentFlow>) => void
+      createPaymentUrl.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishFirst = resolve
+        }),
+      )
+      const first = createCharge([chargeItem(OWNER, 100)])
+      // Let the first attempt store its payment and start waiting
+      await new Promise((resolve) => setImmediate(resolve))
+      expect(createPaymentUrl).toHaveBeenCalledTimes(1)
+      return { ...context, first, finishFirst }
+    }
+
+    it('keeps the details of the one that succeeds when the other fails', async () => {
+      const { createCharge, createPaymentUrl, getRow, first, finishFirst } =
+        await setupOverlap()
+      createPaymentUrl.mockRejectedValueOnce(new Error('failed'))
+
+      await expect(createCharge([chargeItem(SUCCESSOR, 150)])).rejects.toThrow(
+        'failed',
+      )
+      finishFirst(paymentFlow('first'))
+      await first
+
+      expect(getRow()).toMatchObject({
+        amount: 200,
+        requestId: 'first',
+        definition: {
+          performingOrganizationID: OWNER,
+          paymentUrl: 'https://is/first',
+        },
+      })
+    })
+
+    it('sends both to the payment that was stored first', async () => {
+      const { createCharge, createPaymentUrl, getRow, first, finishFirst } =
+        await setupOverlap()
+      createPaymentUrl.mockResolvedValueOnce(paymentFlow('second'))
+
+      const second = await createCharge([chargeItem(SUCCESSOR, 150)])
+      const stored = getRow()
+      finishFirst(paymentFlow('first'))
+
+      expect(second.paymentUrl).toBe('https://is/second')
+      await expect(first).resolves.toEqual(second)
+      expect(getRow()).toEqual(stored)
     })
   })
 

@@ -1,3 +1,4 @@
+import { FetchError as NodeFetchError } from 'node-fetch'
 import { ChargeFjsV2ClientService } from '@island.is/clients/charge-fjs-v2'
 import { FetchError } from '@island.is/clients/middlewares'
 import type { Logger } from '@island.is/logging'
@@ -18,6 +19,11 @@ const catalog = (codes: string[], priceAmount = 100) => ({
     priceAmount,
   })),
 })
+
+const timeout = () => new NodeFetchError('network timeout', 'request-timeout')
+
+// What the client throws when FJS answers without an item list
+const noItemList = () => new TypeError("reading 'map' of undefined")
 
 const httpError = (status: number) =>
   Object.assign(Object.create(FetchError.prototype), {
@@ -98,6 +104,7 @@ describe('PaymentCatalogService', () => {
     ['is missing an item', catalog(['A'])],
     ['is not found', httpError(404)],
     ['answers with an error', httpError(500)],
+    ['has no item list', noItemList()],
   ])('falls back to the old catalog when the new one %s', async (_, answer) => {
     const { service, warn } = setup({
       [OLD]: catalog(['A', 'B']),
@@ -114,14 +121,15 @@ describe('PaymentCatalogService', () => {
   it.each<[string, Answer]>([
     ['is empty', catalog([])],
     ['answers with an error', httpError(500)],
-    ['times out', new Error('network timeout')],
+    ['times out', timeout()],
+    ['has no item list', noItemList()],
   ])('uses the new catalog when the old one %s', async (_, answer) => {
     const { service } = setup({ [OLD]: answer, [NEW]: catalog(['A']) })
 
     expect(usedOrganizations(await service.getCatalog(OLD))).toEqual([NEW])
   })
 
-  it.each([new Error('network timeout'), httpError(503)])(
+  it.each([timeout(), ...[408, 429, 502, 503, 504].map(httpError)])(
     'does not fall back when the new catalog fails with "$message"',
     async (error) => {
       const { service } = setup({ [OLD]: catalog(['A']), [NEW]: error })

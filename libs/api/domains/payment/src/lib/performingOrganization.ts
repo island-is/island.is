@@ -13,7 +13,8 @@ export const SYSLUMADUR_NATIONAL_ID = '5709261010'
  *
  * TODO: Remove along with the mapping in the application system, once the forms
  * have been moved to the new national id and FJS has closed the old one, around
- * April 2027.
+ * April 2027. The fallback in PaymentCatalogService can be removed too, and
+ * getChargeOrganizationID in the form system's payment.service.ts.
  */
 const SUCCESSORS: Partial<
   Record<string, { nationalId: string; validFrom: Date }>
