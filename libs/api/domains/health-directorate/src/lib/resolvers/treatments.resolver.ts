@@ -22,8 +22,10 @@ import { HealthDirectorateService } from '../health-directorate.service'
 import { HealthDirectorateTreatment } from '../models/treatment.model'
 import { HealthDirectorateTreatmentDetail } from '../models/treatmentDetail.model'
 import { HealthDirectorateTreatmentDocument } from '../models/treatmentDocument.model'
+import { PasskeyRestricted } from '@island.is/auth/step-up'
 
 @CodeOwner(CodeOwners.Hugsmidjan)
+@PasskeyRestricted(Features.isHealthPasskeyRestricted)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace: '@island.is/api/health-directorate' })
 @Resolver(() => HealthDirectorateTreatment)
