@@ -2,12 +2,14 @@ import { useParams } from 'react-router-dom'
 
 import { LocaleEnum } from '@island.is/api/schema'
 
+import { AlertMessage } from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   InfoLine,
   InfoLineStack,
   IntroWrapper,
   LinkButton,
+  m,
 } from '@island.is/portals/my-pages/core'
 import { Problem } from '@island.is/react-spa/shared'
 
@@ -50,7 +52,7 @@ const UosLicenseDetail = () => {
                   key="license-document"
                   variant="utility"
                   to={license.documentUrl}
-                  text={formatMessage(messages.downloadLicense)}
+                  text={formatMessage(messages.viewLicense)}
                   icon="document"
                 />,
               ],
@@ -63,7 +65,13 @@ const UosLicenseDetail = () => {
       }}
       desktopContentSpan="10/12"
     >
-      {error && !loading && <Problem error={error} noBorder={false} />}
+      {error && !loading && (
+        <AlertMessage
+          type="warning"
+          title={formatMessage(m.couldNotFetchAllItems)}
+          message={formatMessage(messages.fetchError)}
+        />
+      )}
       {!error && !loading && !license && (
         <Problem type="not_found" noBorder={false} />
       )}

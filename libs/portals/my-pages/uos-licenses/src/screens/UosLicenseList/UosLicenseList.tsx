@@ -1,12 +1,9 @@
 import { LocaleEnum, UosLicenseKind } from '@island.is/api/schema'
-import { Box, Stack } from '@island.is/island-ui/core'
+import { useNavigate } from 'react-router-dom'
+
+import { ActionCard, AlertMessage, Box, Stack } from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
-import {
-  ActionCard,
-  CardLoader,
-  IntroWrapper,
-  m,
-} from '@island.is/portals/my-pages/core'
+import { CardLoader, IntroWrapper, m } from '@island.is/portals/my-pages/core'
 import { Problem } from '@island.is/react-spa/shared'
 
 import {
@@ -26,6 +23,7 @@ type Props = {
 const UosLicenseList = ({ kind }: Props) => {
   useNamespaces(UOS_LICENSES_NAMESPACE)
   const { formatMessage, lang } = useLocale()
+  const navigate = useNavigate()
   const locale = lang === 'en' ? LocaleEnum.En : LocaleEnum.Is
 
   const { data, loading, error } = useGetUosLicensesQuery({
@@ -50,7 +48,15 @@ const UosLicenseList = ({ kind }: Props) => {
       }}
       desktopContentSpan="10/12"
     >
-      {error && !loading && <Problem error={error} noBorder={false} />}
+      {error && !loading && (
+        <Box marginTop={6}>
+          <AlertMessage
+            type="warning"
+            title={formatMessage(m.couldNotFetchAllItems)}
+            message={formatMessage(messages.fetchError)}
+          />
+        </Box>
+      )}
       {!error && loading && (
         <Box marginTop={6}>
           <CardLoader />
@@ -78,6 +84,7 @@ const UosLicenseList = ({ kind }: Props) => {
                 <ActionCard
                   key={license.id}
                   heading={license.title ?? license.id}
+                  headingVariant="h4"
                   text={
                     license.issuedDate
                       ? `${formatMessage(
@@ -91,12 +98,19 @@ const UosLicenseList = ({ kind }: Props) => {
                   }
                   tag={{ label, variant, outlined: true }}
                   cta={{
-                    label: formatMessage(m.view),
+                    label: formatMessage(messages.view),
+                    ariaLabel: `${formatMessage(messages.view)}: {
+                      license.title ?? license.id
+                    }`,
                     variant: 'text',
-                    url: detailPath.replace(
-                      ':id',
-                      encodeURIComponent(license.id),
-                    ),
+                    icon: 'arrowForward',
+                    onClick: () =>
+                      navigate(
+                        detailPath.replace(
+                          ':id',
+                          encodeURIComponent(license.id),
+                        ),
+                      ),
                   }}
                 />
               )

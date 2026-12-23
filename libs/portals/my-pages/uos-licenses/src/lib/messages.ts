@@ -16,6 +16,15 @@ export const messages = defineMessages({
     defaultMessage:
       'Umhverfis- og orkustofnun hefur umsjón með gögnum um skráningar og leyfi.',
   },
+  fetchError: {
+    id: 'sp.uos-licenses:fetch-error',
+    defaultMessage:
+      'Ekki tókst að sækja gögn frá Umhverfis- og orkustofnun. Unnið er að lagfæringu.',
+  },
+  view: {
+    id: 'sp.uos-licenses:view',
+    defaultMessage: 'Skoða nánar',
+  },
   issuedDate: {
     id: 'sp.uos-licenses:issued-date',
     defaultMessage: 'Útgáfudagur',
@@ -44,9 +53,9 @@ export const messages = defineMessages({
     id: 'sp.uos-licenses:valid-to',
     defaultMessage: 'Rennur út',
   },
-  downloadLicense: {
-    id: 'sp.uos-licenses:download-license',
-    defaultMessage: 'Sækja leyfisbréf',
+  viewLicense: {
+    id: 'sp.uos-licenses:view-license',
+    defaultMessage: 'Skoða leyfisbréf',
   },
   status: {
     id: 'sp.uos-licenses:status',
