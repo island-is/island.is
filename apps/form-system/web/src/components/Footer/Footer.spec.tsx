@@ -13,7 +13,7 @@ import {
 import { Controller, FormProvider, useForm } from 'react-hook-form'
 import { useApplicationContext } from '../../context/ApplicationProvider'
 import { Footer } from './Footer'
-import { getPaymentFlow } from '../../utils/payment'
+import { getPaymentFlow, getVisiblePaymentFields } from '../../utils/payment'
 import {
   applicationReducer,
   uploadNavigationReducer,
@@ -52,6 +52,7 @@ jest.mock('@island.is/localization', () => ({
 }))
 jest.mock('../../utils/payment', () => ({
   getPaymentFlow: jest.fn(),
+  getVisiblePaymentFields: jest.fn(),
 }))
 jest.mock('@island.is/island-ui/core', () => ({
   Box: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -559,4 +560,68 @@ it('still opens My pages after submission has completed', () => {
   )
   expect(dispatch).not.toHaveBeenCalled()
   open.mockRestore()
+})
+
+it('creates the payment on the national id the catalog came from', async () => {
+  jest.mocked(getPaymentFlow).mockReturnValue({
+    shouldShowPay: true,
+    onSubmit: false,
+  })
+  jest
+    .mocked(getVisiblePaymentFields)
+    .mockReturnValue([
+      { id: 'payment', fieldSettings: { chargeItemCode: 'A' } },
+    ] as never)
+  const item = {
+    performingOrgID: 'new national id',
+    chargeType: 'AY1',
+    chargeItemCode: 'A',
+    chargeItemName: 'A',
+    priceAmount: 100,
+  }
+  jest
+    .mocked(useLazyQuery)
+    .mockReturnValue([
+      jest
+        .fn()
+        .mockResolvedValue({ data: { paymentCatalog: { items: [item] } } }),
+      { loading: false },
+    ] as never)
+  const section = { id: 'summary', sectionType: SectionTypes.SUMMARY }
+  jest.mocked(useApplicationContext).mockReturnValue({
+    state: {
+      currentScreen: { data: { id: 'screen', fields: [] } },
+      currentSection: { index: 0, data: section },
+      sections: [section],
+      application: {
+        id: 'application',
+        organizationNationalId: 'old national id',
+      },
+    },
+    dispatch,
+  } as unknown as ReturnType<typeof useApplicationContext>)
+  const Wrapper = () => {
+    const methods = useForm()
+    return (
+      <FormProvider {...methods}>
+        <Footer externalDataAgreement isValidateEligibilityError={false} />
+      </FormProvider>
+    )
+  }
+  render(<Wrapper />)
+  fireEvent.click(screen.getAllByRole('button')[0])
+
+  await waitFor(() =>
+    expect(otherMutation).toHaveBeenCalledWith({
+      variables: {
+        input: {
+          applicationId: 'application',
+          createChargeRequestDto: expect.objectContaining({
+            performingOrganizationID: 'new national id',
+            chargeItems: [expect.objectContaining(item)],
+          }),
+        },
+      },
+    }),
+  )
 })

@@ -331,7 +331,9 @@ export const Footer = ({
           input: {
             applicationId: state.application.id,
             createChargeRequestDto: {
-              performingOrganizationID,
+              // The catalog may come from the institution's new national id
+              performingOrganizationID:
+                chargeItems[0]?.performingOrgID ?? performingOrganizationID,
               chargeItems,
               locale: lang,
             },
