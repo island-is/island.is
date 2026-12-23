@@ -32,7 +32,9 @@ export const fieldReducer = (
     }
     case 'APPLY_POPULATED_VALUES': {
       const { id, screenId, values, options } = action.payload
-      const updated = setFieldValues(state, id, values, screenId)
+      const updated = values
+        ? setFieldValues(state, id, values, screenId)
+        : state
       return options
         ? {
             ...updated,

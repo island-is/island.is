@@ -8,6 +8,7 @@ import { ScreensService } from './screens.service'
 describe('UpdateScreenDto inputFieldIds', () => {
   it.each([
     { inputFieldIds: undefined, valid: true },
+    { inputFieldIds: null, valid: true },
     { inputFieldIds: [], valid: true },
     {
       inputFieldIds: ['92b84bd5-f7f9-4dff-a297-5a23594fceb2'],
@@ -36,6 +37,7 @@ describe('ScreensService.update', () => {
       identifier: 'existing-identifier',
       sectionId: 'section-id',
       name: { is: '', en: '' },
+      inputFieldIds: ['previous-field'],
       save: jest.fn().mockResolvedValue(undefined),
     }
     const transaction = { LOCK: { UPDATE: 'UPDATE' } }
@@ -65,13 +67,13 @@ describe('ScreensService.update', () => {
       await service.update(user, screen.id, {
         name: { is: 'Edited name', en: '' },
         shouldValidate: true,
-        inputFieldIds: ['previous-field'],
+        inputFieldIds: ['updated-field'],
       })
       expect(screen).toMatchObject({
         name: { is: 'Edited name', en: '' },
         shouldValidate: submissionServiceUrl !== 'zendesk',
         inputFieldIds:
-          submissionServiceUrl === 'zendesk' ? [] : ['previous-field'],
+          submissionServiceUrl === 'zendesk' ? [] : ['updated-field'],
       })
       expect(formModel.findByPk).toHaveBeenCalledWith('form-id', {
         transaction,
@@ -80,6 +82,29 @@ describe('ScreensService.update', () => {
       expect(screen.save).toHaveBeenCalledWith({ transaction })
     },
   )
+
+  it.each([
+    { name: { is: 'Edited name', en: '' } },
+    { name: { is: 'Edited name', en: '' }, inputFieldIds: undefined },
+    { name: { is: 'Edited name', en: '' }, inputFieldIds: null },
+  ])('preserves saved connections for update %j', async (update) => {
+    const { service, screen } = setup()
+
+    await service.update(user, screen.id, update)
+
+    expect(screen.inputFieldIds).toEqual(['previous-field'])
+    expect(screen.name).toEqual(update.name)
+    expect(screen.save).toHaveBeenCalledTimes(1)
+  })
+
+  it('clears saved connections when given an empty array', async () => {
+    const { service, screen } = setup()
+
+    await service.update(user, screen.id, { inputFieldIds: [] })
+
+    expect(screen.inputFieldIds).toEqual([])
+    expect(screen.save).toHaveBeenCalledTimes(1)
+  })
 
   it.each([null, undefined])(
     'preserves the name when the update contains %s',

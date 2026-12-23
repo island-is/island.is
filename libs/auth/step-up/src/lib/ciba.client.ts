@@ -1,10 +1,19 @@
 import {
   BadRequestException,
   ForbiddenException,
+  Inject,
+  Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common'
 import { decode, verify, type JwtPayload } from 'jsonwebtoken'
 import { JwksClient } from 'jwks-rsa'
+
+import {
+  createEnhancedFetch,
+  type EnhancedFetchAPI,
+  type EnhancedFetchOptions,
+  FetchError,
+} from '@island.is/clients/middlewares'
 
 import type {
   CibaPollResult,
@@ -20,7 +29,11 @@ export interface CibaClientOptions {
   scope: string
   requiredAcr: string
   timeoutMs?: number
+  /** Overrides the underlying fetch, e.g. in tests. */
+  fetch?: EnhancedFetchOptions['fetch']
 }
+
+export const CIBA_CLIENT_OPTIONS = 'CIBA_CLIENT_OPTIONS'
 
 const DEFAULT_TIMEOUT_MS = 10_000
 
@@ -52,14 +65,25 @@ const JWKS_PATH = '/.well-known/openid-configuration/jwks'
 const CIBA_GRANT_TYPE = 'urn:openid:params:grant-type:ciba'
 
 /** The person is named only by their own token, so a client can only reach people it is serving. */
+@Injectable()
 export class CibaClient {
   private readonly jwksClient: JwksClient
+  private readonly fetch: EnhancedFetchAPI
+  private readonly timeoutMs: number
 
-  constructor(private readonly options: CibaClientOptions) {
+  constructor(
+    @Inject(CIBA_CLIENT_OPTIONS) private readonly options: CibaClientOptions,
+  ) {
     this.jwksClient = new JwksClient({
       jwksUri: `${options.issuer}${JWKS_PATH}`,
       cache: true,
       rateLimit: true,
+    })
+    this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
+    this.fetch = createEnhancedFetch({
+      name: 'auth-step-up-ciba',
+      timeout: this.timeoutMs,
+      fetch: options.fetch,
     })
   }
 
@@ -231,41 +255,40 @@ export class CibaClient {
     path: string,
     body: URLSearchParams,
   ): Promise<{ status: number; json: Record<string, unknown> }> {
-    let response: Response
-    let text: string
+    const signal = AbortSignal.timeout(this.timeoutMs)
+    let response: Awaited<ReturnType<EnhancedFetchAPI>>
     try {
-      response = await fetch(`${this.options.issuer}${path}`, {
+      response = await this.fetch(`${this.options.issuer}${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body,
-        signal: AbortSignal.timeout(
-          this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-        ),
+        body: body.toString(),
+        // The fetch timeout leaves a stalled body's socket open; the signal closes it.
+        signal,
       })
-      text = await response.text()
-    } catch {
+    } catch (error) {
+      // OAuth errors, e.g. a pending authentication, are 400s.
+      if (error instanceof FetchError) {
+        return { status: error.status, json: toObject(error.body) }
+      }
       throw new ServiceUnavailableException(
         'The identity server could not be reached.',
+        { cause: error },
       )
     }
 
-    let json: Record<string, unknown> = {}
     try {
-      const parsed: unknown = text ? JSON.parse(text) : {}
-      if (parsed && typeof parsed === 'object') {
-        json = parsed as Record<string, unknown>
-      }
-    } catch {
-      if (response.ok) {
-        throw new ServiceUnavailableException(
-          'The identity server sent an answer that could not be read.',
-        )
-      }
+      return { status: response.status, json: toObject(await response.json()) }
+    } catch (error) {
+      throw new ServiceUnavailableException(
+        'The identity server sent an answer that could not be read.',
+        { cause: error },
+      )
     }
-
-    return { status: response.status, json }
   }
 }
+
+const toObject = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
 
 const stripBearer = (authorization: string) =>
   authorization.replace(/^Bearer\s+/i, '')

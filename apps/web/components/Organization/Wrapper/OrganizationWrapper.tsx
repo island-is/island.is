@@ -220,6 +220,7 @@ export const OrganizationHeader: React.FC<
         ? 'right'
         : 'right',
     logoAltText: logoAltText,
+    hasLargerLogo: namespace['largerHeaderLogo'] ?? false,
     titleSectionPaddingLeft: organizationPage.themeProperties
       .titleSectionPaddingLeft as ResponsiveSpace,
     isSubpage,

@@ -108,13 +108,16 @@ export class ScreensService {
         )
       }
 
-      const { identifier, name, ...updates } = updateScreenDto
+      const { identifier, name, inputFieldIds, ...updates } = updateScreenDto
       Object.assign(screen, updates)
       if (identifier != null) {
         screen.identifier = identifier
       }
       if (name != null) {
         screen.name = name
+      }
+      if (inputFieldIds != null) {
+        screen.inputFieldIds = inputFieldIds
       }
 
       if (form.submissionServiceUrl === 'zendesk') {

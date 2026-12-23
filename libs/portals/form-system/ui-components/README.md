@@ -45,18 +45,27 @@ viewport width. Missing or false values retain two columns on larger screens;
 smaller screens always display one option per row.
 Live screen population errors show two recovery bullets: reload the page or try
 again later. They do not show the email-contact bullet used by page-load errors.
-Large checkboxes store their localized
-sublabel in `fieldSettings.subLabel`. Content is displayed only when the active
-language contains non-whitespace text; no `hasDescription` flag is required.
+Checkboxes store their localized sublabel in `fieldSettings.subLabel`. Standard
+and large checkboxes both display it when the active language contains
+non-whitespace text; no `hasDescription` flag is required.
 
 Information text above inputs and message bodies support `<strong>` and `<em>`,
 including nested formatting, while preserving line breaks. Other HTML tags and
 all attributes are removed before rendering.
+Author-configured checkbox labels, sublabels, and group headings
+support the same `[link text](https://example.is)` syntax as information text.
+Links open in a new tab without changing the checkbox selection.
+The summary, application PDF, and Zendesk ticket body also render these links.
+Provider-supplied checkbox labels and sublabels are displayed as plain text,
+not interpreted as HTML or link markup. If the provider supplies a checkbox label
+without a sublabel, the PDF and Zendesk ticket omit the configured sublabel
+beside that choice. If the provider supplies neither a label nor a sublabel,
+both outputs keep the configured sublabel and its links.
+PDF links use dark, underlined text without an icon.
 
-The editor preserves the `isLarge` checkbox and prevents disabling it while a
-sublabel exists in either language. Information and tooltip editors are available
-for their supported field types. Preview and live applications use the same
-content rendering.
+The editor uses a separate toggle for the checkbox sublabel, like the information
+and tooltip editors. The `isLarge` setting controls the bordered style
+independently. Preview and live applications use the same content rendering.
 Checkbox and radio-option tooltip icons are separate buttons: opening help does
 not change the selection or submit the form, including for large checkboxes.
 The icon turns blue on hover and stays blue while its tooltip is visible.

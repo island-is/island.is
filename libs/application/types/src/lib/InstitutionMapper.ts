@@ -81,11 +81,6 @@ export const institutionMapper = {
     slug: InstitutionTypes.VINNUMALASTOFNUN,
     contentfulId: InstitutionContentfulIds.VINNUMALASTOFNUN,
   },
-  [ApplicationTypes.DOCUMENT_PROVIDER_ONBOARDING]: {
-    nationalId: InstitutionNationalIds.STAFRAENT_ISLAND,
-    slug: InstitutionTypes.STAFRAENT_ISLAND,
-    contentfulId: InstitutionContentfulIds.STAFRAENT_ISLAND,
-  },
   [ApplicationTypes.HEALTH_INSURANCE]: {
     nationalId: InstitutionNationalIds.SJUKRATRYGGINGAR_ISLANDS,
     slug: InstitutionTypes.SJUKRATRYGGINGAR_ISLANDS,
@@ -461,6 +456,11 @@ export const institutionMapper = {
     slug: InstitutionTypes.VINNUEFTIRLITID,
     contentfulId: InstitutionContentfulIds.VINNUEFTIRLITID,
   },
+  [ApplicationTypes.MACHINE_LICENSE_CARD_REISSUE]: {
+    nationalId: InstitutionNationalIds.VINNUEFTIRLITID,
+    slug: InstitutionTypes.VINNUEFTIRLITID,
+    contentfulId: InstitutionContentfulIds.VINNUEFTIRLITID,
+  },
   [ApplicationTypes.SECONDARY_SCHOOL]: {
     nationalId: InstitutionNationalIds.MIDSTOD_MENNTUNAR_SKOLATHJONUSTU,
     slug: InstitutionTypes.MIDSTOD_MENNTUNAR_SKOLATHJONUSTU,
@@ -575,5 +575,20 @@ export const institutionMapper = {
     nationalId: InstitutionNationalIds.FJARSKIPTASTOFA,
     slug: InstitutionTypes.FJARSKIPTASTOFA,
     contentfulId: InstitutionContentfulIds.FJARSKIPTASTOFA,
+  },
+  [ApplicationTypes.OVERNIGHT_STAYS_REGISTRATION]: {
+    nationalId: InstitutionNationalIds.SYSLUMENN,
+    slug: InstitutionTypes.SYSLUMENN,
+    contentfulId: InstitutionContentfulIds.SYSLUMENN,
+  },
+  [ApplicationTypes.MACHINE_LICENSE_RENEWAL]: {
+    nationalId: InstitutionNationalIds.VINNUEFTIRLITID,
+    slug: InstitutionTypes.VINNUEFTIRLITID,
+    contentfulId: InstitutionContentfulIds.VINNUEFTIRLITID,
+  },
+  [ApplicationTypes.SPEECH_THERAPY_WAITING_LIST_REGISTRATION]: {
+    nationalId: InstitutionNationalIds.SJUKRATRYGGINGAR_ISLANDS,
+    slug: InstitutionTypes.SJUKRATRYGGINGAR_ISLANDS,
+    contentfulId: InstitutionContentfulIds.SJUKRATRYGGINGAR_ISLANDS,
   },
 }

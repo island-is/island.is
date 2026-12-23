@@ -1,12 +1,16 @@
 import { FormSystemField } from '@island.is/api/schema'
 import { FieldTypesEnum } from '@island.is/form-system/enums'
-import { usesTransientPopulationOptions } from '@island.is/form-system/shared'
+import {
+  supportsMultisetPopulation,
+  usesTransientPopulationOptions,
+} from '@island.is/form-system/shared'
 import {
   Action,
   ApplicationState,
   Asset,
   Banknumber,
   Checkbox,
+  CheckboxListError,
   CurrencyField,
   CurrencySumField,
   DatePicker,
@@ -76,11 +80,17 @@ const fieldComponents = {
   [FieldTypesEnum.FAMILY]: Family,
 }
 
-const populationConfigurationChanged = (
+const previewConfigurationChanged = (
   previous: FormSystemField,
   next: FormSystemField,
 ) =>
   previous.id !== next.id ||
+  Boolean(previous.fieldSettings?.isCheckboxGroup) !==
+    Boolean(next.fieldSettings?.isCheckboxGroup) ||
+  (next.fieldType === FieldTypesEnum.CHECKBOX &&
+    next.fieldSettings?.isCheckboxGroup &&
+    JSON.stringify(previous.list?.map((option) => option?.id) ?? []) !==
+      JSON.stringify(next.list?.map((option) => option?.id) ?? [])) ||
   getPreviewPopulationOptions(previous) !== getPreviewPopulationOptions(next) ||
   usesTransientPopulationOptions(previous) !==
     usesTransientPopulationOptions(next)
@@ -94,7 +104,7 @@ const updateSingleFieldPreview = (
   }
   const next = action.payload.data
   return [
-    populationConfigurationChanged(fields[0], next)
+    previewConfigurationChanged(fields[0], next)
       ? getPreviewPopulatedField(next)
       : { ...next, values: fields[0].values },
   ]
@@ -114,7 +124,7 @@ export const Preview = ({
   const { lang } = useLocale()
   const configuration = useMemo(
     () =>
-      populationEnabled && !isMultisetItem
+      populationEnabled && (!isMultisetItem || supportsMultisetPopulation(data))
         ? data
         : {
             ...data,
@@ -131,7 +141,7 @@ export const Preview = ({
   useEffect(() => {
     if (!dispatch) {
       if (
-        populationConfigurationChanged(
+        previewConfigurationChanged(
           previousConfiguration.current,
           configuration,
         )
@@ -146,9 +156,7 @@ export const Preview = ({
     previousConfiguration.current = configuration
   }, [configuration, dispatch, methods])
   const previewItem = dispatch ? configuration : previewFields[0]
-  const populationOptions = isMultisetItem
-    ? undefined
-    : getPreviewPopulationOptions(previewItem)
+  const populationOptions = getPreviewPopulationOptions(previewItem)
   const isPopulated =
     Boolean(populationOptions) &&
     !usesTransientPopulationOptions(previewItem) &&
@@ -169,7 +177,11 @@ export const Preview = ({
         </Box>
       )}
       {!(isPopulated && data.fieldType === FieldTypesEnum.MESSAGE) && (
-        <FieldInformation item={previewItem} informationOnly={isPopulated} />
+        <FieldInformation
+          item={previewItem}
+          informationOnly={isPopulated}
+          showName={isPopulated && data.fieldType === FieldTypesEnum.CHECKBOX}
+        />
       )}
       {isPopulated ? (
         (previewItem.values ?? []).flatMap((value, index) => {
@@ -218,6 +230,10 @@ export const Preview = ({
           isPreview
         />
       )}
+      {data.fieldType === FieldTypesEnum.CHECKBOX &&
+        !previewItem.fieldSettings?.isCheckboxGroup && (
+          <CheckboxListError item={previewItem} />
+        )}
     </>
   ) : null
 

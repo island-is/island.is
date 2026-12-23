@@ -125,6 +125,68 @@ const visit = (index: number) => {
   }
 }
 
+it('populates once with the unsaved Tengja answer when a field becomes visible', async () => {
+  const toggle: FormSystemField = {
+    id: 'toggle',
+    screenId: 'target',
+    name: { is: 'Toggle' },
+    isRequired: false,
+    isPartOfMultiset: false,
+    fieldType: FieldTypesEnum.CHECKBOX,
+    values: [{ json: { checkboxValue: false } }],
+  }
+  mockState.application.dependencies = [
+    { parentProp: toggle.id, childProps: [dropdown.id], isSelected: false },
+  ]
+  const { rerender } = renderHook(
+    (fields: FormSystemField[]) => usePopulateFields(fields),
+    { initialProps: [toggle] },
+  )
+  expect(mockNotify).not.toHaveBeenCalled()
+  const selected = { ...toggle, values: [{ json: { checkboxValue: true } }] }
+  rerender([selected, dropdown])
+  await waitFor(() =>
+    expect(mockState.populatedOptions?.dropdown).toEqual(initialOptions),
+  )
+  rerender([selected, dropdown])
+  expect(mockNotify).toHaveBeenCalledTimes(1)
+  expect(mockNotify.mock.calls[0][0].variables.input).toMatchObject({
+    fieldId: dropdown.id,
+    screenDto: { id: 'target', fields: [selected] },
+  })
+})
+
+it.each([FieldTypesEnum.DROPDOWN_LIST, FieldTypesEnum.RADIO_BUTTONS])(
+  'loads options once for repeated %s without replacing its row answers',
+  async (fieldType) => {
+    const field = {
+      ...dropdown,
+      fieldType,
+      isPartOfMultiset: true,
+      values: [
+        { id: 'answer', json: { value: 'first-row' } },
+        { id: 'second-answer', json: { value: 'second-row' } },
+      ],
+    }
+    const target = {
+      ...mockState.screens[1],
+      isMulti: true,
+      fields: [field],
+    }
+    mockState.sections[1].screens = [target]
+    visit(1)
+
+    const { result } = renderHook(() => usePopulateFields([field]))
+
+    await waitFor(() => expect(result.current.statusFor(field)).toBe('done'))
+    expect(mockNotify).toHaveBeenCalledTimes(1)
+    expect(mockState.populatedOptions?.[field.id]).toEqual(initialOptions)
+    expect(mockState.currentScreen?.data?.fields?.[0]?.values).toEqual(
+      field.values,
+    )
+  },
+)
+
 it.each(
   [
     {

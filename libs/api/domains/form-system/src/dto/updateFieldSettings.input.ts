@@ -4,6 +4,9 @@ import { ListItemInput } from './listItem.input'
 
 @InputType('FormSystemUpdateFieldSettingsInput')
 export class UpdateFieldSettingsInput {
+  @Field(() => Boolean, { nullable: true })
+  isReadonly?: boolean
+
   @Field(() => [String], { nullable: true })
   inputFieldIds?: string[] | null
 
@@ -83,6 +86,9 @@ export class UpdateFieldSettingsInput {
   isSingleColumn?: boolean
 
   @Field(() => Boolean, { nullable: true })
+  isCheckboxGroup?: boolean
+
+  @Field(() => Boolean, { nullable: true })
   zendeskIsCustomField?: boolean
 
   @Field(() => String, { nullable: true })
@@ -144,4 +150,7 @@ export class UpdateFieldSettingsInput {
 
   @Field(() => String, { nullable: true })
   dataSourceUrl?: string
+
+  @Field(() => String, { nullable: true })
+  typeId?: string
 }

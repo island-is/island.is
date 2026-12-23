@@ -21,6 +21,16 @@ export enum DirectorateOfEqualitySubmissionChannel {
   UNKNOWN = 'UNKNOWN',
 }
 
+export enum DirectorateOfEqualityServiceProviderApplicationStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+}
+
+registerEnumType(DirectorateOfEqualityServiceProviderApplicationStatus, {
+  name: 'DirectorateOfEqualityServiceProviderApplicationStatus',
+})
+
 registerEnumType(DirectorateOfEqualitySubmissionType, {
   name: 'DirectorateOfEqualitySubmissionType',
 })
@@ -35,6 +45,22 @@ export enum DirectorateOfEqualityGapDirection {
   FEMALE = 'FEMALE',
   MALE = 'MALE',
   NONE = 'NONE',
+}
+
+export enum DirectorateOfEqualityNeutralGapDirection {
+  NEUTRAL = 'NEUTRAL',
+  MALE = 'MALE',
+  NONE = 'NONE',
+}
+
+export enum DirectorateOfEqualityNeutralComparisonBlocker {
+  EMPTY_MALE_COHORT = 'EMPTY_MALE_COHORT',
+  EMPTY_NEUTRAL_COHORT = 'EMPTY_NEUTRAL_COHORT',
+}
+
+export enum DirectorateOfEqualityNeutralComparisonWarning {
+  NO_SCORE_OVERLAP = 'NO_SCORE_OVERLAP',
+  NO_SCORE_VARIATION = 'NO_SCORE_VARIATION',
 }
 
 export enum DirectorateOfEqualityGender {
@@ -57,6 +83,20 @@ export enum DirectorateOfEqualitySalaryDataBasis {
 registerEnumType(DirectorateOfEqualityGapDirection, {
   name: 'DirectorateOfEqualityGapDirection',
   description: 'Which gender the gap is unfavourable to',
+})
+registerEnumType(DirectorateOfEqualityNeutralGapDirection, {
+  name: 'DirectorateOfEqualityNeutralGapDirection',
+  description:
+    'Which group the men vs kynsegin gap is unfavourable to: NEUTRAL (kynsegin), MALE, or NONE',
+})
+registerEnumType(DirectorateOfEqualityNeutralComparisonBlocker, {
+  name: 'DirectorateOfEqualityNeutralComparisonBlocker',
+  description: 'Why the men vs kynsegin comparison cannot be computed',
+})
+registerEnumType(DirectorateOfEqualityNeutralComparisonWarning, {
+  name: 'DirectorateOfEqualityNeutralComparisonWarning',
+  description:
+    'Caveats on a computed men vs kynsegin comparison: NO_SCORE_OVERLAP (the two groups do not share job evaluation scores), NO_SCORE_VARIATION (every score is the same)',
 })
 registerEnumType(DirectorateOfEqualityGender, {
   name: 'DirectorateOfEqualityGender',

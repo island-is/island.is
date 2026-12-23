@@ -47,7 +47,10 @@ import { MedicinePrescriptionDocumentsInput } from '.././models/prescriptionDocu
 import { PrescriptionDocuments } from '.././models/prescriptionDocuments.model'
 import { Prescriptions } from '.././models/prescriptions.model'
 import { HealthDirectorateRenewalInput } from '.././models/renewal.input'
-import { PrescriptionRenewalTarget } from '.././models/renewalTarget.model'
+import {
+  PrescriptionRenewalTarget,
+  PrescriptionRenewalTargetsResult,
+} from '.././models/renewalTarget.model'
 
 const namespace = '@island.is/api/health-directorate'
 
@@ -103,6 +106,20 @@ export class MedicineResolver {
     @CurrentUser() user: User,
   ): Promise<PrescriptionRenewalTarget[] | null> {
     return this.api.getPrescriptionRenewalTargets(user, prescriptionId)
+  }
+
+  @Query(() => PrescriptionRenewalTargetsResult, {
+    nullable: true,
+    name: 'healthDirectoratePrescriptionRenewalTargetsResult',
+  })
+  @Audit()
+  @Scopes(ApiScope.internal, ApiScope.healthPrescription)
+  @FeatureFlag(Features.servicePortalHealthMedicineLandlaeknirPageEnabled)
+  getPrescriptionRenewalTargetsResult(
+    @Args('prescriptionId', { type: () => String }) prescriptionId: string,
+    @CurrentUser() user: User,
+  ): Promise<PrescriptionRenewalTargetsResult | null> {
+    return this.api.getPrescriptionRenewalTargetsResult(user, prescriptionId)
   }
 
   /* Prescription Renewal */

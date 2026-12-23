@@ -8,6 +8,7 @@ import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 import { environment } from '../environments'
 import { ApplicationsModule } from './modules/applications/applications.module'
+import { RegistrationSlotsModule } from './modules/registrationSlots/registrationSlots.module'
 import { FieldsModule } from './modules/fields/fields.module'
 import { FileModule } from './modules/file/file.module'
 import { FormApplicantTypesModule } from './modules/formApplicantTypes/formApplicantTypes.module'
@@ -37,6 +38,7 @@ import { SequelizeConfigService } from './sequelizeConfig.service'
     ScreensModule,
     FieldsModule,
     ListItemsModule,
+    RegistrationSlotsModule,
     ApplicationsModule,
     FormApplicantTypesModule,
     FormCertificationTypesModule,

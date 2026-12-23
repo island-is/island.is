@@ -3,6 +3,52 @@ import { validateSync } from 'class-validator'
 import { FieldSettingsFactory } from './fieldSettings.factory'
 import { FieldSettings } from './fieldSettings.model'
 
+it.each([true, false])(
+  'preserves isReadonly=%s only for supported field types',
+  (isReadonly) => {
+    const settings = Object.assign(new FieldSettings(), {
+      shouldPopulate: true,
+      isReadonly,
+    })
+
+    for (const fieldType of [
+      FieldTypesEnum.NATIONAL_ID,
+      FieldTypesEnum.EMAIL,
+      FieldTypesEnum.PHONE_NUMBER,
+      FieldTypesEnum.ISK_NUMBERBOX,
+    ]) {
+      expect(FieldSettingsFactory.getClass(fieldType, settings)).toHaveProperty(
+        'isReadonly',
+        isReadonly,
+      )
+    }
+    expect(
+      FieldSettingsFactory.getClass(FieldTypesEnum.TEXTBOX, settings),
+    ).not.toHaveProperty('isReadonly')
+  },
+)
+
+it('drops read-only settings for fields without population', () => {
+  const settings = Object.assign(new FieldSettings(), {
+    shouldPopulate: false,
+    isReadonly: true,
+  })
+  expect(
+    FieldSettingsFactory.getClass(FieldTypesEnum.EMAIL, settings),
+  ).not.toHaveProperty('isReadonly')
+})
+
+it('defaults checkboxes to single mode and preserves group mode when normalizing settings', () => {
+  expect(
+    FieldSettingsFactory.getDefaultSettings(FieldTypesEnum.CHECKBOX),
+  ).toHaveProperty('isCheckboxGroup', false)
+  expect(
+    FieldSettingsFactory.getClass(FieldTypesEnum.CHECKBOX, {
+      isCheckboxGroup: true,
+    }),
+  ).toHaveProperty('isCheckboxGroup', true)
+})
+
 it.each([undefined, null, false, true])(
   'preserves radio layout preferences and defaults omitted isSingleColumn=%s to false',
   (isSingleColumn) => {
@@ -262,3 +308,19 @@ it.each(['minDateDaysFromToday', 'maxDateDaysFromToday'] as const)(
     ])
   },
 )
+
+it('keeps only the type id for registration fields', () => {
+  const settings = Object.assign(new FieldSettings(), {
+    typeId: 'course-101',
+    maxLength: 10,
+  })
+  const result = FieldSettingsFactory.getClass(
+    FieldTypesEnum.REGISTRATION,
+    settings,
+  )
+  expect(result).toHaveProperty('typeId', 'course-101')
+  expect(result).not.toHaveProperty('maxLength')
+  expect(
+    FieldSettingsFactory.getClass(FieldTypesEnum.TEXTBOX, settings),
+  ).not.toHaveProperty('typeId')
+})

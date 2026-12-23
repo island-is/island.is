@@ -116,7 +116,7 @@ describe('parsePopulation', () => {
     )
   })
 
-  it.each(['0', '500', '125.000'])(
+  it.each(['0', '500', '125.000', '-100', '-125.000'])(
     'accepts formatted ISK amount %s',
     (iskNumber) => {
       expect(
@@ -134,7 +134,8 @@ describe('parsePopulation', () => {
     {},
     { iskNumber: '' },
     { iskNumber: '12.34' },
-    { iskNumber: '-100' },
+    { iskNumber: '-' },
+    { iskNumber: '--100' },
     { iskNumber: '1,5' },
     { iskNumber: 100 },
     { text: '100' },
@@ -273,6 +274,11 @@ describe('parsePopulation', () => {
         const mock = getLocalPopulationMock(fieldType, true)
         const items = parsePopulation(mock, fieldType).items
         expect(items.length).toBeGreaterThan(0)
+        if (fieldType === FieldTypesEnum.CHECKBOX) {
+          expect(
+            items.filter((item) => item.displayMetadata.isRequired),
+          ).toEqual([items[0]])
+        }
         for (const item of items) {
           expect(item.value).not.toHaveProperty('label')
           expect(item.displayMetadata.label).toEqual({
@@ -285,6 +291,30 @@ describe('parsePopulation', () => {
       }
     },
   )
+
+  it('accepts only boolean requirements on checkbox metadata', () => {
+    expect(() =>
+      parsePopulation(
+        {
+          items: [
+            {
+              value: { checkboxValue: false },
+              displayMetadata: { isRequired: 'true' },
+            },
+          ],
+        },
+        FieldTypesEnum.CHECKBOX,
+      ),
+    ).toThrow(BadGatewayException)
+    expect(() =>
+      parsePopulation(
+        {
+          items: [{ displayMetadata: { isRequired: true } }],
+        },
+        FieldTypesEnum.FILE,
+      ),
+    ).toThrow(BadGatewayException)
+  })
 
   it.each([FieldTypesEnum.FILE, FieldTypesEnum.CHECKBOX])(
     'rejects misplaced %s value labels',

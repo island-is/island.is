@@ -14,9 +14,11 @@ import {
   hasNationalIdValue,
   hasRealEstateValue,
   hasVehicleValue,
+  isDependencyController,
   isRealEstateField,
   isVehicleField,
   NotificationCommands,
+  supportsMultisetPopulation,
   supportsPopulation,
   usesTransientPopulationOptions,
 } from '@island.is/form-system/shared'
@@ -26,6 +28,7 @@ import {
 } from '@island.is/form-system/graphql'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useApplicationContext } from '../../context/ApplicationProvider'
+import { toScreenInput } from '../../utils/toScreenInput'
 
 type Status = 'loading' | 'done' | 'failed'
 
@@ -69,7 +72,8 @@ export function usePopulateFields(fields: FormSystemField[]) {
           application.status === ApplicationStatus.DRAFT &&
           application.submissionServiceUrl?.trim() &&
           application.submissionServiceUrl !== 'zendesk' &&
-          !(isMulti && field.isPartOfMultiset) &&
+          (!(isMulti && field.isPartOfMultiset) ||
+            supportsMultisetPopulation(field)) &&
           field.fieldSettings?.shouldPopulate &&
           supportsPopulation(field) &&
           (usesTransientPopulationOptions(field)
@@ -91,8 +95,16 @@ export function usePopulateFields(fields: FormSystemField[]) {
 
   const { id, organizationNationalId, slug, isTest } = application
   const populate = useCallback(
-    async (fieldId: string, transientOptions: boolean) => {
-      if (!screenId || attempts.current.get(fieldId) === 'loading') return
+    async (field: FormSystemField) => {
+      const fieldId = field.id
+      if (
+        !screenId ||
+        !currentScreen?.data ||
+        attempts.current.get(fieldId) === 'loading'
+      )
+        return
+      const transientOptions = usesTransientPopulationOptions(field)
+      const optionsOnly = isMulti && field.isPartOfMultiset
       const requestGeneration = requestGenerations.current.get(fieldId) ?? 0
       const isCurrentRequest = () =>
         (requestGenerations.current.get(fieldId) ?? 0) === requestGeneration
@@ -108,10 +120,26 @@ export function usePopulateFields(fields: FormSystemField[]) {
         payload: { id: fieldId, loading: true },
       })
       try {
+        const controllers = fields.filter((candidate) =>
+          application.dependencies?.some(
+            (dependency) =>
+              dependency?.childProps?.includes(fieldId) &&
+              isDependencyController(candidate, dependency.parentProp),
+          ),
+        )
         const { data } = await notify({
           variables: {
             input: {
               command: NotificationCommands.POPULATE,
+              ...(controllers.length && {
+                screenDto: toScreenInput(
+                  removeTypename({
+                    ...currentScreen.data,
+                    fields: controllers,
+                  }),
+                  true,
+                ),
+              }),
               fieldId,
               applicationId: id,
               nationalId: '',
@@ -142,7 +170,9 @@ export function usePopulateFields(fields: FormSystemField[]) {
           payload: {
             id: fieldId,
             screenId,
-            values: removeTypename(updatedField.values ?? []),
+            ...(!optionsOnly && {
+              values: removeTypename(updatedField.values ?? []),
+            }),
             ...(transientOptions && {
               options: removeTypename(response.populationOptions),
             }),
@@ -160,7 +190,19 @@ export function usePopulateFields(fields: FormSystemField[]) {
         }
       }
     },
-    [screenId, dispatch, notify, id, organizationNationalId, slug, isTest],
+    [
+      screenId,
+      currentScreen,
+      fields,
+      application.dependencies,
+      isMulti,
+      dispatch,
+      notify,
+      id,
+      organizationNationalId,
+      slug,
+      isTest,
+    ],
   )
 
   useEffect(() => {
@@ -269,7 +311,7 @@ export function usePopulateFields(fields: FormSystemField[]) {
         }
       }
       if (shouldPopulate(field) && !attempts.current.has(field.id)) {
-        void populate(field.id, usesTransientPopulationOptions(field))
+        void populate(field)
       }
     }
   }, [fields, populate, screenId, shouldPopulate])

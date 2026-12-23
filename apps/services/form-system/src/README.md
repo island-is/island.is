@@ -87,13 +87,19 @@ Application JSON fetched via X-Road and the sample JSON downloaded from the
 admin portal both include `formName`, containing the form's Icelandic (`is`)
 and English (`en`) names.
 The downloadable sample uses fictional population data for fields configured
-with POPULATE. Checkbox and file answers include `displayMetadata: { label }` beside
+with POPULATE. Populated checkbox and file answers include `displayMetadata: { label }` beside
 `json` only when their stored `displayMetadata.label` contains nonblank text in
 at least one language. This export metadata contains only the localized label,
 not sublabels or tooltips. Radio buttons, dropdowns, and asset dropdowns show only
 one selected answer, not the transient option list. Radio and dropdown answer
 labels remain in `json.label`. Zendesk forms and repeated multiset fields do
 not receive population examples.
+X-Road application exports, notification JSON, and the downloadable JSON sample
+keep configured checkbox groups as one field with multiple values.
+Each value includes `displayMetadata: { label }`
+from its corresponding list item when the label contains nonblank text in at
+least one language. This metadata is constructed during export, not stored with
+the answer, and contains no sublabels or tooltips.
 
 ## Population and validation inputs
 
@@ -115,10 +121,16 @@ field/value structure. Copies and imports remap stored connections.
 Notification value objects omit properties whose values are null or undefined.
 Values such as zero, false, empty strings, and empty arrays are preserved.
 Stored answers and submission JSON are unchanged.
-Screen input IDs must be UUIDs. Family values without a configured subtype
+Screen input IDs must be UUIDs. When updating a screen, omit `inputFieldIds`
+or pass `null` to preserve connections, or pass `[]` to clear them.
+Family values without a configured subtype
 retain spouse fields, including marital status. Repopulating cleared national-ID
 values removes surplus cleared rows in the same transaction; meaningful saved
 answers are preserved.
+For national ID, email, phone number, and ISK amount fields, enabling Populate
+exposes a read-only checkbox in the admin portal. Both Populate and Read-only
+must be enabled for the input to be read-only in the live form and preview.
+Turning off Populate clears the Read-only setting.
 ASSETS population supports both REAL_ESTATE and VEHICLE. Vehicle items require
 a nonblank `registrationNumber` and may include `model` and localized `color`;
 real-estate items still require `propertyNumber`. Vehicle dropdown options are
@@ -127,8 +139,9 @@ vehicle population preserves meaningful saved registration/model/color values,
 while cleared values can be repopulated. Local development mocks use the
 configured asset type.
 ISK_NUMBERBOX population requires an `iskNumber` string using the existing ISK
-format, for example `{ "iskNumber": "125.000" }`. Amounts are nonnegative whole
-kronur with dot-separated thousands; `"0"` is valid. Saved amounts, including
+format, for example `{ "iskNumber": "-125.000" }`. Amounts are whole kronur
+with dot-separated thousands and an optional leading minus sign for negative
+amounts. `"0"` is valid. Saved amounts, including
 zero, are preserved. Cleared amounts can be repopulated despite old metadata.
 EMAIL and PHONE_NUMBER population require `email` and `phoneNumber` strings
 matching the existing input formats, for example `{ "email": "demo@example.com" }`
@@ -137,6 +150,17 @@ and `{ "phoneNumber": "+3545812345" }`. NUMBERBOX requires a finite JSON
 numbers are accepted. Numeric strings are rejected. Saved answers, including
 numeric zero, are preserved; cleared answers can be repopulated despite old
 metadata. Normal field validation still applies to populated answers.
+
+**Breaking change for POPULATE providers:** Only `CHECKBOX` items may include
+`displayMetadata.isRequired`. Other field types previously ignored this key.
+Providers must now omit it entirely for non-checkbox items. Sending it even
+as `false` on a `FILE` item, for example, rejects the entire response with HTTP 502.
+
+CHECKBOX population accepts an optional boolean `items[].displayMetadata.isRequired`.
+For example, `{ "value": { "checkboxValue": false }, "displayMetadata": { "label": { "is": "Samþykki" }, "isRequired": true } }`
+requires that checkbox even if the field itself is optional. The flag is stored
+in the value row's display metadata, not in the answer JSON. If no item is
+marked, the field-level requirement applies.
 RADIO_BUTTONS population returns transient options with unique, nonblank
 `value.value` identifiers and optional localized `value.label` or
 `displayMetadata.label`. At most one item may have `isSelected: true`.
@@ -207,6 +231,16 @@ Checkbox sublabels appear on a new line directly beneath the field name, using
 the same font and size inside the field's value box.
 Information-text markup is converted to decoded plain text before measurement
 and drawing; line breaks are preserved. Tooltips are not included in PDFs.
+
+## List item content migration
+
+The list-item migration renames `list_item.description` to `tooltip`, preserving
+existing localized help text, and adds nullable `list_item.sub_label` for
+localized text below an option's label. Apply the migration before starting the
+updated service. REST and GraphQL list items use `tooltip` and `subLabel`.
+The form editor and applicant view support both on radio options. Generate new
+form exports after applying this change; older exports are not converted.
+Rolling back removes stored sublabels.
 
 ## Publishing and archiving forms
 

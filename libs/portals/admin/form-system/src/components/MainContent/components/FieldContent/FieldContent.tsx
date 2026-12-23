@@ -1,20 +1,30 @@
+import {
+  canShowServiceSettings,
+  showZendeskSettings,
+} from '../../../../lib/utils/submissionService'
 import { FormSystemField } from '@island.is/api/schema'
+import { FieldTypesEnum, ListTypesEnum } from '@island.is/form-system/enums'
+import { m } from '@island.is/form-system/ui'
+import { useLocale } from '@island.is/localization'
 import {
   isRealEstateField,
   isVehicleField,
+  supportsMultisetPopulation,
   supportsPopulation,
+  supportsReadonlyPopulation,
 } from '@island.is/form-system/shared'
-import { FieldTypesEnum } from '@island.is/form-system/ui'
 import {
   AccordionItem,
   Box,
+  Button,
   Checkbox,
   Input,
+  ModalBase,
   Stack,
   Text,
   ToggleSwitchCheckbox,
 } from '@island.is/island-ui/core'
-import { useContext } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { ControlContext } from '../../../../context/ControlContext'
 import { NavbarSelectStatus } from '../../../../lib/utils/interfaces'
 import * as styles from '../../MainContent.css'
@@ -55,20 +65,54 @@ export const FieldContent = ({
     setFocus,
     focus,
     updateActiveItem,
+    setSelectStatus,
   } = useContext(ControlContext)
+  const { formatMessage } = useLocale()
   const currentItem = control.activeItem.data as FormSystemField
   const { fieldType } = currentItem
-  const hasZendeskSettings = control.form.submissionServiceUrl === 'zendesk'
-  const showIdentifier = control.form.submissionServiceUrl !== 'zendesk'
+  const [pendingPredeterminedListId, setPendingPredeterminedListId] =
+    useState<string>()
+  const [pendingPopulateFieldId, setPendingPopulateFieldId] = useState<string>()
+  useEffect(() => {
+    setPendingPredeterminedListId(undefined)
+    setPendingPopulateFieldId(undefined)
+  }, [currentItem.id])
+
+  const listType = currentItem.fieldSettings?.listType
+  const isPredeterminedDropdown =
+    fieldType === FieldTypesEnum.DROPDOWN_LIST &&
+    (pendingPredeterminedListId === currentItem.id ||
+      Boolean(listType && listType !== ListTypesEnum.CUSTOM))
+  const hasZendeskSettings = showZendeskSettings(
+    control.form.submissionServiceUrl,
+  )
+  const showServiceSettings = canShowServiceSettings(
+    control.form.submissionServiceUrl,
+  )
   const screen = control.form.screens?.find(
     (screen) => screen?.id === currentItem.screenId,
   )
-  const hasService = Boolean(control.form.submissionServiceUrl?.trim())
-  const showPopulate = !hasZendeskSettings && supportsPopulation(currentItem)
+  const showPopulate =
+    showServiceSettings &&
+    !isPredeterminedDropdown &&
+    supportsPopulation(currentItem)
   const populationBlockedByMultiset = Boolean(
-    screen?.isMulti && currentItem.isPartOfMultiset,
+    screen?.isMulti &&
+      currentItem.isPartOfMultiset &&
+      !supportsMultisetPopulation(currentItem),
   )
   const populationEnabled = showPopulate && !populationBlockedByMultiset
+  const setShouldPopulate = (value: boolean) => {
+    if (value) setSelectStatus(NavbarSelectStatus.OFF)
+    controlDispatch({
+      type: 'SET_ANY_FIELD_SETTING',
+      payload: {
+        property: 'shouldPopulate',
+        value,
+        update: updateActiveItem,
+      },
+    })
+  }
 
   if (inListBuilder) {
     return <ListBuilder />
@@ -78,7 +122,14 @@ export const FieldContent = ({
     return (
       <Stack space={2}>
         <BaseInput />
-        <FieldSettings />
+        <FieldSettings
+          isPredeterminedDropdown={isPredeterminedDropdown}
+          onDropdownModeChange={(isPredetermined) =>
+            setPendingPredeterminedListId(
+              isPredetermined ? currentItem.id : undefined,
+            )
+          }
+        />
         <Stack key={currentItem.id} space={0}>
           {showPopulate && (
             <SettingsAccordion>
@@ -113,24 +164,49 @@ export const FieldContent = ({
                         : undefined
                     }
                     checked={currentItem.fieldSettings?.shouldPopulate ?? false}
-                    disabled={
-                      control.isReadOnly ||
-                      populationBlockedByMultiset ||
-                      (!hasService &&
-                        !currentItem.fieldSettings?.shouldPopulate)
-                    }
+                    disabled={control.isReadOnly || populationBlockedByMultiset}
                     onChange={(event) => {
-                      if (populationBlockedByMultiset) return
-                      controlDispatch({
-                        type: 'SET_ANY_FIELD_SETTING',
-                        payload: {
-                          property: 'shouldPopulate',
-                          value: event.target.checked,
-                          update: updateActiveItem,
-                        },
-                      })
+                      if (control.isReadOnly || populationBlockedByMultiset)
+                        return
+                      if (
+                        event.target.checked &&
+                        ((fieldType === FieldTypesEnum.CHECKBOX &&
+                          currentItem.fieldSettings?.isCheckboxGroup &&
+                          currentItem.list?.some((item) => item != null)) ||
+                          control.form.dependencies?.some(
+                            (dependency) =>
+                              dependency?.parentProp === currentItem.id,
+                          ))
+                      ) {
+                        setPendingPopulateFieldId(currentItem.id)
+                        return
+                      }
+                      setShouldPopulate(event.target.checked)
                     }}
                   />
+                  {supportsReadonlyPopulation(fieldType) &&
+                    currentItem.fieldSettings?.shouldPopulate && (
+                      <Box display="flex" paddingLeft={3}>
+                        <Checkbox
+                          name="isReadonly"
+                          label="Ekki hægt að breyta gildi reits (readonly)"
+                          checked={
+                            currentItem.fieldSettings.isReadonly ?? false
+                          }
+                          disabled={control.isReadOnly}
+                          onChange={(event) =>
+                            controlDispatch({
+                              type: 'SET_FIELD_SETTINGS',
+                              payload: {
+                                property: 'isReadonly',
+                                value: event.target.checked,
+                                update: updateActiveItem,
+                              },
+                            })
+                          }
+                        />
+                      </Box>
+                    )}
                   {populationEnabled &&
                     currentItem.fieldSettings?.shouldPopulate && (
                       <ToggleConnection
@@ -158,7 +234,7 @@ export const FieldContent = ({
               )}
             </AccordionItem>
           </SettingsAccordion>
-          {showIdentifier && (
+          {showServiceSettings && (
             <SettingsAccordion>
               <AccordionItem
                 id={`field-identifier-${currentItem.id}`}
@@ -194,20 +270,81 @@ export const FieldContent = ({
               </AccordionItem>
             </SettingsAccordion>
           )}
-          {hasZendeskSettings && currentItem.fieldSettings && (
+          {hasZendeskSettings && (
             <SettingsAccordion>
               <InitiallyExpandedAccordionItem
                 id={`field-zendesk-${currentItem.id}`}
                 label="Zendesk"
                 startExpanded={
-                  currentItem.fieldSettings.zendeskIsCustomField ?? false
+                  currentItem.fieldSettings?.zendeskIsCustomField ?? false
                 }
               >
-                <ZendeskSettings fieldSettings={currentItem.fieldSettings} />
+                <ZendeskSettings
+                  fieldSettings={currentItem.fieldSettings ?? {}}
+                />
               </InitiallyExpandedAccordionItem>
             </SettingsAccordion>
           )}
         </Stack>
+        <ModalBase
+          baseId={`clear-populate-dependencies-${currentItem.id}`}
+          isVisible={
+            pendingPopulateFieldId === currentItem.id &&
+            !currentItem.fieldSettings?.shouldPopulate
+          }
+          onVisibilityChange={(visible) => {
+            if (!visible) setPendingPopulateFieldId(undefined)
+          }}
+          modalLabel={formatMessage(m.areYouSure)}
+          removeOnClose
+        >
+          {({ closeModal }: { closeModal: () => void }) => (
+            <Box
+              background="white"
+              borderRadius="large"
+              padding={[3, 6]}
+              style={{
+                maxWidth: 480,
+                margin: '80px auto',
+                boxShadow: '0px 4px 70px rgba(0, 97, 255, 0.1)',
+              }}
+            >
+              <Text variant="h3" marginBottom={2}>
+                {formatMessage(m.areYouSure)}
+              </Text>
+              <Text marginBottom={4}>
+                {formatMessage(
+                  fieldType === FieldTypesEnum.CHECKBOX &&
+                    currentItem.fieldSettings?.isCheckboxGroup &&
+                    currentItem.list?.some((item) => item != null)
+                    ? m.clearCheckboxListPopulationConfirm
+                    : m.clearPopulationDependenciesConfirm,
+                )}
+              </Text>
+              <Box display="flex" justifyContent="spaceBetween">
+                <Button variant="ghost" onClick={closeModal}>
+                  {formatMessage(m.cancel)}
+                </Button>
+                <Button
+                  disabled={control.isReadOnly || !populationEnabled}
+                  onClick={() => {
+                    if (
+                      !control.isReadOnly &&
+                      populationEnabled &&
+                      pendingPopulateFieldId === currentItem.id &&
+                      !currentItem.fieldSettings?.shouldPopulate
+                    ) {
+                      setShouldPopulate(true)
+                    }
+                    closeModal()
+                  }}
+                >
+                  {formatMessage(m.confirm)}
+                </Button>
+              </Box>
+            </Box>
+          )}
+        </ModalBase>
       </Stack>
     )
   }

@@ -191,6 +191,15 @@ export class DelegationRequestDTO {
   @ApiPropertyOptional({ nullable: true, type: Date })
   createdAt?: Date | null
 
+  @IsOptional()
+  @IsDateString()
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Date,
+    description: 'When the request stopped being pending.',
+  })
+  resolvedAt?: Date | null
+
   @ApiPropertyOptional({ type: [DelegationRequestScopeDTO] })
   @IsArray()
   scopes?: DelegationRequestScopeDTO[]

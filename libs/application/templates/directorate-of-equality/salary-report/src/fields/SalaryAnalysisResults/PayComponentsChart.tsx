@@ -23,6 +23,7 @@ import * as styles from './PayComponentsChart.css'
 
 const MALE_COLOR = theme.color.blue400
 const FEMALE_COLOR = theme.color.purple400
+const NEUTRAL_COLOR = theme.color.mint600
 const CHART_HEIGHT = 260
 // Headroom above the tallest bar so its value label is not clipped.
 const LABEL_HEADROOM = 1.2
@@ -36,6 +37,9 @@ type BarDatum = { label: string; value: number; fill: string }
 
 type Props = {
   data?: PayComponentsBreakdown | null
+  // From DMR's v5 benefitsBreakdown, where `female` is women only. The v4
+  // fallback counts kynsegin with women and labels the group accordingly.
+  womenOnly?: boolean
 }
 
 const formatAmount = (value: unknown) =>
@@ -118,7 +122,7 @@ const ComponentChart = ({
   )
 }
 
-export const PayComponentsChart = ({ data }: Props) => {
+export const PayComponentsChart = ({ data, womenOnly = false }: Props) => {
   const { formatMessage } = useLocale()
   const t = messages.salaryAnalysis.components
 
@@ -130,9 +134,18 @@ export const PayComponentsChart = ({ data }: Props) => {
     { breakdown: data.male, label: formatMessage(t.male), fill: MALE_COLOR },
     {
       breakdown: data.female,
-      label: formatMessage(t.female),
+      label: formatMessage(womenOnly ? t.womenOnly : t.female),
       fill: FEMALE_COLOR,
     },
+    ...(data.neutral
+      ? [
+          {
+            breakdown: data.neutral,
+            label: formatMessage(t.neutral),
+            fill: NEUTRAL_COLOR,
+          },
+        ]
+      : []),
   ].filter((group) => group.breakdown.count > 0)
 
   const charts: {
@@ -188,7 +201,8 @@ export const PayComponentsChart = ({ data }: Props) => {
           <Box
             display="flex"
             // Side by side only from lg: at md the form column leaves each
-            // chart too narrow for "Kona/kynsegin" beside "Karl".
+            // chart too narrow for "Kona/kynsegin" beside "Karl", or for three
+            // groups.
             flexDirection={['column', 'column', 'column', 'row']}
             columnGap={3}
             rowGap={4}

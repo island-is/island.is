@@ -21,8 +21,6 @@ import { FeatureFlagService, Features } from '@island.is/nest/feature-flags'
 import { MedicineDelegationCreateOrDeleteInput } from './dto/medicineDelegation.input'
 import { MedicineDelegationStepUpConfig } from './medicineDelegationStepUp.config'
 
-export const MEDICINE_DELEGATION_CIBA_CLIENT = 'MedicineDelegationCibaClient'
-
 const FAKE_LOGIN_ACR = '0'
 
 // A colon, so the name can stay in the nominative the registry gives it.
@@ -58,7 +56,6 @@ export class MedicineDelegationStepUpService {
   constructor(
     @Inject(MedicineDelegationStepUpConfig.KEY)
     private readonly config: ConfigType<typeof MedicineDelegationStepUpConfig>,
-    @Inject(MEDICINE_DELEGATION_CIBA_CLIENT)
     private readonly cibaClient: CibaClient,
     private readonly featureFlagService: FeatureFlagService,
     private readonly identityService: IdentityClientService,

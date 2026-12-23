@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
 import { LanguageType } from '../../../../dataTypes/languageType.model'
 import { FieldSettings } from '../../../../dataTypes/fieldSettings/fieldSettings.model'
 import { ListItemDto } from '../../../listItems/models/dto/listItem.dto'
+import { RegistrationSlotDto } from '../../../registrationSlots/models/dto/registrationSlot.dto'
 import { ValueDto } from '../../../applications/models/dto/value.dto'
 import {
   IsBoolean,
@@ -73,6 +74,11 @@ export class FieldDto {
   @ValidateNested({ each: true })
   @Type(() => ListItemDto)
   list?: ListItemDto[]
+
+  @IsOptional()
+  @IsArray()
+  @ApiPropertyOptional({ type: [RegistrationSlotDto] })
+  registrationSlots?: RegistrationSlotDto[]
 
   @IsOptional()
   @IsArray()

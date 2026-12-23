@@ -2,6 +2,7 @@ import { gql } from '@apollo/client'
 import { LanguageFields } from './languageFields'
 import { FieldSettingsFragment } from './fieldSettings'
 import { ListItemFragment } from './listItem'
+import { RegistrationSlotFragment } from './registrationSlot'
 import { ValueDtoFragment } from './value'
 
 export const FieldFragment = gql`
@@ -26,6 +27,9 @@ export const FieldFragment = gql`
     list {
       ...ListItem
     }
+    registrationSlots {
+      ...RegistrationSlot
+    }
     values {
       ...ValueDto
     }
@@ -35,6 +39,7 @@ export const FieldFragment = gql`
   }
   ${ValueDtoFragment}
   ${ListItemFragment}
+  ${RegistrationSlotFragment}
   ${LanguageFields}
   ${FieldSettingsFragment}
 `

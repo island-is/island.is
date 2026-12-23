@@ -16,6 +16,7 @@ export enum Features {
   childrenResidenceChangeV2 = 'isChildrenResidenceChangeV2Enabled',
   complaintsToAlthingiOmbudsman = 'isComplaintToAlthingiOmbudsmanEnabled',
   homeSupport = 'isHomeSupportEnabled',
+  machineLicenseCardReissue = 'isMachineLicenseCardReissueEnabled',
   officialJournalOfIceland = 'isOfficialJournalOfIcelandEnabled',
   officialJournalOfIcelandRegulations = 'isOjoiRegulationApplicationPathEnabled',
   legalGazette = 'isLegalGazetteEnabled',
@@ -42,8 +43,10 @@ export enum Features {
   isDirectorateOfEqualityApplicationsEnabled = 'isDirectorateOfEqualityApplicationsEnabled',
   isFjarskiptastofaSelfAssessmentEnabled = 'isFjarskiptastofaSelfAssessmentEnabled',
   isConfirmJobOrIncomeEnabled = 'isConfirmJobOrIncomeEnabled',
+  isSpeechTherapyWaitingListRegistrationEnabled = 'isSpeechTherapyWaitingListRegistrationEnabled',
   parentalLeaveV2 = 'isParentalLeaveV2Enabled',
-  documentProviderOnboarding = 'isDocumentProviderOnboardingEnabled',
+  overnightStaysRegistration = 'isOvernightStaysRegistrationEnabled',
+  machineLicenseRenewal = 'isMachineLicenseRenewalEnabled',
 
   // Application System Delegations active
   applicationSystemDelegations = 'applicationSystemDelegations',
@@ -53,6 +56,7 @@ export enum Features {
   servicePortalConsentModule = 'isServicePortalConsentModuleEnabled',
   servicePortalSocialInsurancePageEnabled = 'isServicePortalSocialInsurancePageEnabled',
   servicePortalSocialInsuranceIncomePlanPageEnabled = 'isServicePortalSocialInsuranceIncomePlanPageEnabled',
+  servicePortalSocialInsurancePaymentPlanInProgress = 'isServicePortalSocialInsurancePaymentPlanInProgress',
   servicePortalHealthReferralsPageEnabled = 'isServicePortalReferralsPageEnabled',
   servicePortalHealthWaitlistsPageEnabled = 'isServicePortalHealthWaitlistsPageEnabled',
   servicePortalHealthMedicineLandlaeknirPageEnabled = 'isServicePortalHealthMedicineLandlaeknirPageEnabled',
@@ -110,9 +114,6 @@ export enum Features {
   //Enable sailors page
   isServicePortalSailorsPageEnabled = 'isServicePortalSailorsPageEnabled',
 
-  //Enable user ships page
-  isServicePortalUserShipsPageEnabled = 'isServicePortalUserShipsPageEnabled',
-
   //Possible universities
   isUniversityOfAkureyriEnabled = 'isUniversityOfAkureyriEnabled',
   isAgriculturalUniversityOfIcelandEnabled = 'isAgriculturalUniversityOfIcelandEnabled',
@@ -150,6 +151,9 @@ export enum Features {
 
   // Disable new login restrictions
   disableNewDeviceLogins = 'disableNewDeviceLogins',
+
+  // App logins on My Pages
+  isMyPagesAppLoginsEnabled = 'isMyPagesAppLoginsEnabled',
 
   // Notifications
   isNotificationEmailWorkerEnabled = 'isnotificationemailworkerenabled',
@@ -237,6 +241,8 @@ export enum Features {
   // Primary school key information (lykilupplýsingar). Its own switch, so key
   // info can be held back while the rest of the primary-school page is live.
   isServicePortalPrimarySchoolKeyInfoEnabled = 'isServicePortalPrimarySchoolKeyInfoEnabled',
+  // Education overview (Mín menntun) at /menntun/yfirlit
+  isServicePortalEducationOverviewPageEnabled = 'isServicePortalEducationOverviewPageEnabled',
   // Primary school PDF viewer modal
   isServicePortalPrimarySchoolPdfViewerEnabled = 'isServicePortalPrimarySchoolPdfViewerEnabled',
   // Switches between current and new primary-school PDF implementations in download-service
@@ -249,6 +255,8 @@ export enum Features {
   isNewCarRecyclingBackendEnabled = 'isNewCarRecyclingBackendEnabled',
   // Housing Benefits
   isHousingBenefitsEnabled = 'isHousingBenefitsApplicationEnabled',
+  // Law and order: Court of Appeals appeal summons and verdict
+  isLawAndOrderCourtOfAppealsEnabled = 'isLawAndOrderCourtOfAppealsEnabled',
 
   organizationFooterComesFromOrganizationPage = 'organizationFooterComesFromOrganizationPage',
 

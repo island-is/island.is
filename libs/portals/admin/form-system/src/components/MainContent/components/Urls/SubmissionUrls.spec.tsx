@@ -3,12 +3,18 @@ import { UpdateFormResponse } from '@island.is/form-system/shared'
 import { beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { toast } from '@island.is/island-ui/core'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
+import {
+  ButtonHTMLAttributes,
+  InputHTMLAttributes,
+  ReactNode,
+  useState,
+} from 'react'
 import { IntlProvider } from 'react-intl'
 import {
   ControlContext,
   IControlContext,
 } from '../../../../context/ControlContext'
+import { Premises } from '../Premises/Premises'
 import { SubmissionUrls } from './SubmissionUrls'
 
 const mockMutation = jest
@@ -29,11 +35,7 @@ jest.mock('@island.is/form-system/ui', () => ({
     addFormUrl: { id: 'add', defaultMessage: 'Add URL' },
     newFormUrlButton: { id: 'new', defaultMessage: 'New URL' },
     urlReuseEncouragement: { id: 'reuse', defaultMessage: 'Reuse URL' },
-    useValidate: { id: 'validate', defaultMessage: 'Use Validate' },
-    disableUseValidateTitle: {
-      id: 'disable',
-      defaultMessage: 'Disable Validate?',
-    },
+    zendeskPrivate: { id: 'private', defaultMessage: 'Private Zendesk' },
     switchToZendeskTitle: {
       id: 'switch',
       defaultMessage: 'Switch to Zendesk?',
@@ -43,6 +45,16 @@ jest.mock('@island.is/form-system/ui', () => ({
       defaultMessage: 'All Populate and Validate connections will be lost.',
     },
     switchToZendeskError: { id: 'error', defaultMessage: 'Switch failed' },
+    switchToExternalServiceTitle: {
+      id: 'external',
+      defaultMessage: 'Choose external service?',
+    },
+    switchToExternalServiceMessage: {
+      id: 'remove-mappings',
+      defaultMessage: 'Zendesk custom field mappings will be deleted.',
+    },
+    preview: { id: 'preview', defaultMessage: 'Preview' },
+    screenValidate: { id: 'validate', defaultMessage: 'Validate eligibility' },
     cancel: { id: 'cancel', defaultMessage: 'Cancel' },
     confirm: { id: 'confirm', defaultMessage: 'Confirm' },
   },
@@ -131,57 +143,75 @@ const renderSubmissionUrls = (
   options: {
     submissionUrlInput?: string
     submissionUrls?: string[]
+    withPremises?: boolean
   } = {},
 ) => {
   const controlDispatch = jest.fn<IControlContext['controlDispatch']>()
   const formUpdate = jest
     .fn<IControlContext['formUpdate']>()
     .mockResolvedValue({})
-  render(
-    <IntlProvider locale="en">
-      <ControlContext.Consumer>
-        {(context) => (
-          <ControlContext.Provider
-            value={{
-              ...context,
-              control: {
-                activeItem: { type: 'Section', data: undefined },
-                activeListItem: null,
-                organizationNationalId: null,
-                isReadOnly: false,
-                form: {
-                  id: 'form',
-                  name: { is: '' },
-                  status: 'IN_DEVELOPMENT',
-                  created: '2026-01-01T00:00:00Z',
-                  modified: '2026-01-01T00:00:00Z',
-                  allowProceedOnValidationFail: false,
-                  draftDaysToLive: 0,
-                  enableApplicationPdfDownload: false,
-                  hasSummaryScreen: false,
-                  isInaccessible: false,
-                  isTranslated: false,
-                  submissionDaysToLive: 0,
-                  submissionServiceUrl: 'external',
-                  useValidate: true,
-                  validateEligibility: false,
-                  fields: [],
-                  screens: [],
-                  ...form,
+  const Settings = () => {
+    const [isSwitchingSubmissionService, setIsSwitchingSubmissionService] =
+      useState(false)
+    const [showPremises, setShowPremises] = useState(false)
+    return (
+      <IntlProvider locale="en">
+        <ControlContext.Consumer>
+          {(context) => (
+            <ControlContext.Provider
+              value={{
+                ...context,
+                control: {
+                  activeItem: { type: 'Section', data: undefined },
+                  activeListItem: null,
+                  organizationNationalId: null,
+                  isReadOnly: false,
+                  form: {
+                    id: 'form',
+                    name: { is: '' },
+                    status: 'IN_DEVELOPMENT',
+                    created: '2026-01-01T00:00:00Z',
+                    modified: '2026-01-01T00:00:00Z',
+                    allowProceedOnValidationFail: false,
+                    draftDaysToLive: 0,
+                    enableApplicationPdfDownload: false,
+                    hasSummaryScreen: false,
+                    isInaccessible: false,
+                    isTranslated: false,
+                    submissionDaysToLive: 0,
+                    submissionServiceUrl: 'external',
+                    validateEligibility: false,
+                    fields: [],
+                    screens: [],
+                    ...form,
+                  },
                 },
-              },
-              controlDispatch,
-              formUpdate,
-              submissionUrls: options.submissionUrls ?? ['external'],
-              submissionUrlInput: options.submissionUrlInput ?? '',
-            }}
-          >
-            <SubmissionUrls />
-          </ControlContext.Provider>
-        )}
-      </ControlContext.Consumer>
-    </IntlProvider>,
-  )
+                controlDispatch,
+                formUpdate,
+                submissionUrls: options.submissionUrls ?? ['external'],
+                setSubmissionUrls: jest.fn(),
+                submissionUrlInput: options.submissionUrlInput ?? '',
+                isSwitchingSubmissionService,
+                setIsSwitchingSubmissionService,
+              }}
+            >
+              {options.withPremises && (
+                <button onClick={() => setShowPremises(!showPremises)}>
+                  {showPremises ? 'URLs tab' : 'Premises tab'}
+                </button>
+              )}
+              {showPremises ? (
+                <Premises onPreview={jest.fn()} />
+              ) : (
+                <SubmissionUrls />
+              )}
+            </ControlContext.Provider>
+          )}
+        </ControlContext.Consumer>
+      </IntlProvider>
+    )
+  }
+  render(<Settings />)
   return { controlDispatch, formUpdate }
 }
 
@@ -189,8 +219,89 @@ beforeEach(() => {
   jest.clearAllMocks()
 })
 
+it('does not offer a form-wide Validate checkbox for an external service', () => {
+  renderSubmissionUrls()
+  expect(screen.queryByRole('checkbox')).toBeNull()
+})
+
+it('shows eligibility and Zendesk settings before a service is selected', () => {
+  renderSubmissionUrls(
+    { submissionServiceUrl: '', validateEligibility: true },
+    { withPremises: true },
+  )
+  expect(screen.getByRole('checkbox', { name: 'Private Zendesk' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Premises tab' }))
+  expect(
+    screen.getByRole('checkbox', { name: 'Validate eligibility' }),
+  ).toHaveProperty('checked', true)
+})
+
+it.each([
+  { submissionServiceUrl: '', url: 'external' },
+  { submissionServiceUrl: null, url: 'custom' },
+  { submissionServiceUrl: 'zendesk', url: 'external' },
+])(
+  'confirms removal of Zendesk mappings for %j',
+  async ({ submissionServiceUrl, url }) => {
+    const { controlDispatch, formUpdate } = renderSubmissionUrls(
+      {
+        submissionServiceUrl,
+        fields: [{ ...field, fieldSettings: { zendeskCustomFieldId: '123' } }],
+      },
+      { submissionUrlInput: 'custom' },
+    )
+    const choice = screen.getByRole('radio', { name: url })
+    fireEvent.click(choice)
+    expect(
+      screen.getByText('Zendesk custom field mappings will be deleted.'),
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(formUpdate).not.toHaveBeenCalled()
+    expect(controlDispatch).not.toHaveBeenCalled()
+    fireEvent.click(choice)
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    await waitFor(() =>
+      expect(controlDispatch).toHaveBeenCalledWith({
+        type: 'CHANGE_SUBMISSION_URL',
+        payload: { value: url },
+      }),
+    )
+    expect(formUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ submissionServiceUrl: url }),
+    )
+  },
+)
+
+it('blocks Zendesk edits while switching to an external service', async () => {
+  const { formUpdate, controlDispatch } = renderSubmissionUrls({
+    submissionServiceUrl: 'zendesk',
+    organizationZendeskInstance: { zendeskBrandId: '123;456' },
+  })
+  const brand = screen.getByRole('radio', { name: 'Brand Id: 456' })
+  const internal = screen.getByRole('checkbox', { name: 'Private Zendesk' })
+  expect(brand).toHaveProperty('disabled', false)
+  expect(internal).toHaveProperty('disabled', false)
+
+  fireEvent.click(screen.getByRole('radio', { name: 'external' }))
+  expect(brand).toHaveProperty('disabled', true)
+  expect(internal).toHaveProperty('disabled', true)
+
+  await waitFor(() =>
+    expect(controlDispatch).toHaveBeenCalledWith({
+      type: 'CHANGE_SUBMISSION_URL',
+      payload: { value: 'external' },
+    }),
+  )
+  expect(formUpdate).toHaveBeenCalledTimes(1)
+})
+
 describe('switching to Zendesk', () => {
   it.each<Partial<FormSystemForm>>([
+    { submissionServiceUrl: '', validateEligibility: true },
+    {
+      submissionServiceUrl: null,
+      fields: [{ ...field, fieldSettings: { shouldPopulate: true } }],
+    },
     { fields: [{ ...field, fieldSettings: { shouldPopulate: true } }] },
     {
       fields: [
@@ -232,7 +343,7 @@ describe('switching to Zendesk', () => {
     expect(mockMutation).not.toHaveBeenCalled()
     expect(screen.getByRole('radio', { name: 'external' })).toHaveProperty(
       'checked',
-      true,
+      form.submissionServiceUrl === undefined,
     )
   })
 
@@ -259,12 +370,11 @@ describe('switching to Zendesk', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(controlDispatch).toHaveBeenCalledWith({
       type: 'CHANGE_SUBMISSION_URL',
-      payload: { value: 'zendesk', useValidate: false },
+      payload: { value: 'zendesk' },
     })
     expect(formUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
         submissionServiceUrl: 'zendesk',
-        useValidate: false,
         validateEligibility: false,
       }),
     )
@@ -314,12 +424,13 @@ describe('switching to Zendesk', () => {
     )
   })
 
-  it('blocks competing URL and validation changes until the Zendesk transition completes', async () => {
+  it('blocks competing URL and eligibility changes until the Zendesk transition completes', async () => {
     const { controlDispatch, formUpdate } = renderSubmissionUrls(
       { validateEligibility: true },
       {
         submissionUrls: ['external', 'other-service'],
         submissionUrlInput: 'custom-service',
+        withPremises: true,
       },
     )
     let finish!: (response: UpdateFormResponse) => void
@@ -327,6 +438,11 @@ describe('switching to Zendesk', () => {
       finish = resolve
     })
     formUpdate.mockReturnValueOnce(pending)
+    fireEvent.click(screen.getByRole('button', { name: 'Premises tab' }))
+    expect(
+      screen.getByRole('checkbox', { name: 'Validate eligibility' }),
+    ).toHaveProperty('disabled', false)
+    fireEvent.click(screen.getByRole('button', { name: 'URLs tab' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Zendesk' }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
 
@@ -334,35 +450,42 @@ describe('switching to Zendesk', () => {
     const customUrl = screen.getByRole('radio', { name: 'custom-service' })
     expect(otherUrl).toHaveProperty('disabled', true)
     expect(customUrl).toHaveProperty('disabled', true)
-    expect(
-      screen.getByRole('checkbox', { name: 'Use Validate' }),
-    ).toHaveProperty('disabled', true)
     expect(screen.getByRole('radio', { name: 'Zendesk' })).toHaveProperty(
       'disabled',
       true,
     )
     otherUrl.click()
     customUrl.click()
+    fireEvent.click(screen.getByRole('button', { name: 'Premises tab' }))
+    const eligibility = screen.getByRole('checkbox', {
+      name: 'Validate eligibility',
+    })
+    expect(eligibility).toHaveProperty('disabled', true)
+    eligibility.click()
     expect(formUpdate).toHaveBeenCalledTimes(1)
     expect(controlDispatch).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'URLs tab' }))
 
     await act(async () => {
       finish({})
       await pending
     })
-    await waitFor(() => expect(otherUrl).toHaveProperty('disabled', false))
+    const remountedUrl = screen.getByRole('radio', { name: 'other-service' })
+    await waitFor(() => expect(remountedUrl).toHaveProperty('disabled', false))
     expect(controlDispatch).toHaveBeenCalledTimes(1)
     expect(controlDispatch).toHaveBeenCalledWith({
       type: 'CHANGE_SUBMISSION_URL',
-      payload: { value: 'zendesk', useValidate: false },
+      payload: { value: 'zendesk' },
     })
     expect(formUpdate).toHaveBeenCalledTimes(1)
 
-    fireEvent.click(otherUrl)
-    expect(controlDispatch).toHaveBeenLastCalledWith({
-      type: 'CHANGE_SUBMISSION_URL',
-      payload: { value: 'other-service' },
-    })
+    fireEvent.click(remountedUrl)
+    await waitFor(() =>
+      expect(controlDispatch).toHaveBeenLastCalledWith({
+        type: 'CHANGE_SUBMISSION_URL',
+        payload: { value: 'other-service' },
+      }),
+    )
     expect(formUpdate).toHaveBeenCalledTimes(2)
   })
 

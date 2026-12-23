@@ -38,6 +38,7 @@ import {
 } from '@island.is/clients/payments'
 import { PaymentServiceCode } from '@island.is/shared/constants'
 import { FetchError } from '@island.is/clients/middlewares'
+import { getPerformingOrganizationCandidates } from './performingOrganization'
 
 export enum PaymentMethod {
   CARD = 'card',
@@ -45,6 +46,19 @@ export enum PaymentMethod {
 }
 
 const DEBT_PAYMENT_TYPE = 'debt'
+
+/** FJS answered, but its catalog doesn't have the charge items */
+class CatalogChargeItemsError extends Error {}
+
+/**
+ * Whether FJS answered that a catalog can't be used. Timeouts, network errors,
+ * rate limits and gateway errors say nothing about the catalog. An HTTP 500
+ * counts as an answer, since FJS may answer an id without a catalog that way.
+ */
+const isCatalogAnswer = (error: unknown) =>
+  error instanceof CatalogChargeItemsError ||
+  (error instanceof FetchError &&
+    ![408, 429, 502, 503, 504].includes(error.status))
 
 // TEXT in the database but JSONB in the model, so tests read an object
 const parseDefinition = (payment: Payment): Record<string, unknown> => {
@@ -347,19 +361,10 @@ export class PaymentService {
     payerNationalId?: string,
   ): Promise<CreateChargeResult> {
     // Retrieve charge items from FJS
-    const catalogChargeItems = await this.findCatalogChargeItems(
-      performingOrganizationID,
-      chargeItems,
-    ).then((catalogChargeItems) => {
-      return catalogChargeItems.map((catalogChargeItem, i) => {
-        // If the price is dynamic, we need to update the price of the
-        // catalogChargeItems with the price from the chargeItems
-        return {
-          ...catalogChargeItem,
-          priceAmount: chargeItems[i].amount ?? catalogChargeItem.priceAmount,
-        }
-      })
-    })
+    const {
+      performingOrganizationID: organisationId,
+      items: catalogChargeItems,
+    } = await this.findChargeItems(performingOrganizationID, chargeItems)
 
     //2. Fetch existing payment if any
     let paymentModel = await this.findPaymentByApplicationId(applicationId)
@@ -370,7 +375,7 @@ export class PaymentService {
       paymentModel = await this.createPaymentModel(
         catalogChargeItems,
         applicationId,
-        performingOrganizationID,
+        organisationId,
       )
     } else {
       // payment model already exists so we need to check if a flow was created
@@ -411,7 +416,7 @@ export class PaymentService {
             price: chargeItem.priceAmount,
           })),
           payerNationalId: resolvedPayerNationalId,
-          organisationId: performingOrganizationID,
+          organisationId,
           onUpdateUrl: onUpdateUrl.toString(),
           metadata: {
             applicationId,
@@ -684,6 +689,134 @@ export class PaymentService {
     })
   }
 
+  /**
+   * Fetches the FJS catalog of an institution. If the institution has moved to
+   * a new national id, the catalogs are merged so that every charge item has a
+   * price, even if FJS has only moved some of them. The new price wins where
+   * both catalogs have the item.
+   */
+  async getCatalog(performingOrganizationID: string): Promise<CatalogItem[]> {
+    const candidates = getPerformingOrganizationCandidates(
+      performingOrganizationID,
+    )
+    const fetchCatalog = async (performingOrgID: string) => {
+      const { item } =
+        await this.chargeFjsV2ClientService.getCatalogByPerformingOrg({
+          performingOrgID,
+        })
+      return item
+    }
+
+    if (candidates.length === 1) {
+      return fetchCatalog(candidates[0])
+    }
+
+    const lastCandidate = candidates[candidates.length - 1]
+    const results = await Promise.allSettled(candidates.map(fetchCatalog))
+    const catalog: CatalogItem[] = []
+    let firstError: unknown
+
+    results.forEach((result, i) => {
+      if (result.status === 'rejected') {
+        // If the preferred catalog couldn't be fetched because of a timeout or
+        // network error, fail like on main instead of showing other prices
+        if (
+          !isCatalogAnswer(result.reason) &&
+          candidates[i] !== lastCandidate
+        ) {
+          throw result.reason
+        }
+        firstError = firstError ?? result.reason
+      }
+      const items = result.status === 'fulfilled' ? result.value : []
+      if (items.length === 0 && candidates[i] !== lastCandidate) {
+        this.logger.warn(
+          `Could not use the FJS catalog of ${candidates[i]}, falling back to ${lastCandidate}`,
+          {
+            reason:
+              result.status === 'rejected'
+                ? result.reason.message
+                : 'catalog is empty',
+          },
+        )
+      }
+      for (const item of items) {
+        if (!catalog.some((c) => c.chargeItemCode === item.chargeItemCode)) {
+          catalog.push(item)
+        }
+      }
+    })
+
+    if (catalog.length === 0 && firstError) {
+      throw firstError
+    }
+
+    return catalog
+  }
+
+  /**
+   * Finds the charge items in FJS, along with the national id they are
+   * registered on. If the institution has moved to a new national id, that is
+   * preferred if FJS has all the charge items on it. If FJS answers that it
+   * doesn't, the old national id is used. Timeouts, network, rate limit and
+   * gateway errors are thrown like on main instead of falling back.
+   */
+  private async findChargeItems(
+    performingOrganizationID: string,
+    chargeItems: BasicChargeItem[],
+  ): Promise<{ performingOrganizationID: string; items: CatalogItem[] }> {
+    const candidates = getPerformingOrganizationCandidates(
+      performingOrganizationID,
+    )
+    const lastCandidate = candidates[candidates.length - 1]
+
+    const findItems = async (performingOrgID: string) => {
+      const items = await this.findCatalogChargeItems(
+        performingOrgID,
+        chargeItems,
+      )
+      return items.map((catalogChargeItem, i) => ({
+        // If the price is dynamic, we need to update the price of the
+        // catalogChargeItems with the price from the chargeItems
+        ...catalogChargeItem,
+        priceAmount: chargeItems[i].amount ?? catalogChargeItem.priceAmount,
+      }))
+    }
+
+    for (const candidate of candidates.slice(0, -1)) {
+      try {
+        const items = await findItems(candidate)
+        if (items.length === chargeItems.length) {
+          return { performingOrganizationID: candidate, items }
+        }
+        this.logger.warn(
+          `Could not use the FJS catalog of ${candidate}, falling back to ${lastCandidate}`,
+          { reason: 'charge items are missing' },
+        )
+      } catch (error) {
+        if (!isCatalogAnswer(error)) {
+          throw error
+        }
+        this.logger.warn(
+          `Could not use the FJS catalog of ${candidate}, falling back to ${lastCandidate}`,
+          { reason: error.message },
+        )
+      }
+    }
+
+    const items = await findItems(lastCandidate)
+    // When falling back, a half-moved catalog must not lead to a partial charge.
+    // Without a fallback, missing charge items are left as on main on purpose,
+    // since this change must not affect payments for other institutions.
+    if (candidates.length > 1 && items.length < chargeItems.length) {
+      throw new CatalogChargeItemsError(
+        `Charge items are missing from the FJS catalog of ${lastCandidate}`,
+      )
+    }
+
+    return { performingOrganizationID: lastCandidate, items }
+  }
+
   async findCatalogChargeItems(
     performingOrganizationID: string,
     targetChargeItems: BasicChargeItem[],
@@ -706,7 +839,7 @@ export class PaymentService {
     }
 
     if (!result || result.length === 0) {
-      throw new Error('Bad chargeItems or empty catalog')
+      throw new CatalogChargeItemsError('Bad chargeItems or empty catalog')
     }
 
     const firstItem = result[0]
@@ -714,7 +847,9 @@ export class PaymentService {
       (item) => item.chargeType !== firstItem.chargeType,
     )
     if (notSame) {
-      throw new Error('Not all chargeItems have the same chargeType')
+      throw new CatalogChargeItemsError(
+        'Not all chargeItems have the same chargeType',
+      )
     }
 
     return result

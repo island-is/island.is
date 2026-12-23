@@ -43,12 +43,7 @@ export default function ApplicationsByStatusScreen() {
   }, [params.status, intl])
 
   const applicationsRes = useListApplicationsQuery({
-    variables: {
-      input: {
-        status: status,
-      },
-      locale: useLocale(),
-    },
+    variables: { locale: useLocale() },
   })
   return (
     <>
@@ -60,6 +55,7 @@ export default function ApplicationsByStatusScreen() {
       />
       <ApplicationsList
         applicationsRes={applicationsRes}
+        status={status}
         displayProgress
         displayDescription={false}
         onRefetch={setRefetching}

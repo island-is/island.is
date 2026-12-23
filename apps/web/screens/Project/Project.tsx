@@ -46,7 +46,10 @@ import {
   GET_PROJECT_PAGE_QUERY,
   GET_PROJECT_PARENT_SUBPAGE_QUERY,
 } from '@island.is/web/screens/queries/Project'
-import { CustomNextError } from '@island.is/web/units/errors'
+import {
+  CustomNextError,
+  CustomNextRedirect,
+} from '@island.is/web/units/errors'
 import { webRichText } from '@island.is/web/utils/richText'
 
 import { Screen } from '../../types'
@@ -394,11 +397,13 @@ const ProjectPage: Screen<PageProps> = ({
         isSubpage={(subpage && p('smallerSubpageHeader', false)) ?? false}
         isFrontpage={!subpage}
         activeNavigationPath={
-          // Chapters (and their list items) live below the parent subpage, so highlight the parent subpage in the sidebar
-          parentSubpage && projectPage?.slug
+          // Chapters live below the parent subpage, so the parent subpage is
+          // highlighted in the sidebar. List items live below their subpage,
+          // so the subpage is highlighted on their pages.
+          (parentSubpage ?? subpage) && projectPage?.slug
             ? linkResolver(
                 'projectsubpage',
-                [projectPage.slug, parentSubpage.slug],
+                [projectPage.slug, (parentSubpage ?? subpage)?.slug ?? ''],
                 activeLocale,
               ).href
             : undefined
@@ -528,8 +533,34 @@ ProjectPage.getProps = async ({ apolloClient, locale, query }) => {
   let chapterSlug: string | undefined = undefined
 
   const subpage = getProjectPage.projectSubpages.find(
-    (x) => x.slug === query.subSlug,
+    (x) =>
+      x.slug === query.subSlug &&
+      // A chapter with the same slug as its parent subpage would otherwise
+      // hide the parent subpage, so the url is resolved as the parent subpage
+      x.parentSubpageSlug !== x.slug,
   )
+
+  // A chapter of a parent subpage is only served under the parent subpage
+  if (subpage?.parentSubpageSlug) {
+    const variables = [
+      query.slug as string,
+      subpage.parentSubpageSlug,
+      subpage.slug,
+    ]
+    // A generic list item on the chapter
+    if (query.childSlug) {
+      variables.push(query.childSlug as string)
+    }
+    throw new CustomNextRedirect(
+      linkResolver(
+        query.childSlug
+          ? 'projectparentsubpagechildlistitem'
+          : 'projectparentsubpagechild',
+        variables,
+        locale as Locale,
+      ).href,
+    )
+  }
 
   if (query.subSlug && !subpage) {
     // The slug might belong to a parent subpage that groups several subpages (chapters) together

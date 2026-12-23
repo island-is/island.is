@@ -1,3 +1,4 @@
+import { cloneElement, isValidElement } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import { ActionCard, Stack } from '@island.is/island-ui/core'
@@ -50,6 +51,11 @@ export const ShipsOverview = () => {
               key={ship.registrationNumber}
               heading={ship.name}
               headingVariant="h4"
+              renderHeading={(headingEl) =>
+                isValidElement<{ as?: string }>(headingEl)
+                  ? cloneElement(headingEl, { as: 'h2' })
+                  : headingEl
+              }
               text={
                 ship.regionAcronym
                   ? `${ship.registrationNumber}, ${ship.regionAcronym}`
@@ -68,6 +74,9 @@ export const ShipsOverview = () => {
               }
               cta={{
                 label: formatMessage(shipsMessages.view),
+                ariaLabel: `${formatMessage(shipsMessages.view)}: ${
+                  ship.name
+                } ${ship.registrationNumber}`,
                 variant: 'text',
                 icon: 'arrowForward',
                 onClick: () =>

@@ -31,7 +31,7 @@ import {
   UpdateNotificationDto,
   PaginatedNotificationDto,
   RenderedNotificationDto,
-  ExtendedPaginationDto,
+  MeNotificationsQueryDto,
   UnreadNotificationsCountDto,
   UnseenNotificationsCountDto,
   NotificationCategoriesDto,
@@ -71,7 +71,7 @@ export class MeNotificationsController {
   })
   findMany(
     @CurrentUser() user: User,
-    @Query() query: ExtendedPaginationDto,
+    @Query() query: MeNotificationsQueryDto,
   ): Promise<PaginatedNotificationDto> {
     return this.notificationService.findManyWithTemplate(
       user.nationalId,

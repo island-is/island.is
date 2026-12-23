@@ -29,9 +29,7 @@ export const Radio = ({
   const { formatMessage, lang } = useLocale()
   const { control, trigger, setValue } = useFormContext()
   const populatedOptions = state?.populatedOptions?.[item.id]
-  const populationActive =
-    item.fieldSettings?.shouldPopulate &&
-    !(state?.currentScreen?.data?.isMulti && item.isPartOfMultiset)
+  const populationActive = item.fieldSettings?.shouldPopulate
   const initializedPopulationOptions =
     useRef<typeof populatedOptions>(undefined)
 
@@ -148,6 +146,7 @@ export const Radio = ({
               const rbLabel =
                 rb.label?.[lang] || (populatedOptions ? rb.value ?? '' : '')
               const rbValue = populatedOptions ? rb.value ?? '' : rbLabel
+              const subLabel = rb.subLabel?.[lang]?.trim()
 
               return (
                 <Box
@@ -175,7 +174,10 @@ export const Radio = ({
                         id={`${field.name}-${rb.id ?? index}`}
                         value={rbValue}
                         label={
-                          <span className={helperStyles.srOnly}>{rbLabel}</span>
+                          <span className={helperStyles.srOnly}>
+                            {rbLabel}
+                            {subLabel && ` ${subLabel}`}
+                          </span>
                         }
                         checked={field.value === rbValue}
                         onChange={() => {
@@ -202,14 +204,9 @@ export const Radio = ({
                       >
                         {rbLabel}
                       </Text>
+                      {subLabel && <Text variant="small">{subLabel}</Text>}
                     </Box>
-                    <FieldTooltip
-                      text={
-                        rb.description?.is && rb.description?.[lang] !== ''
-                          ? rb.description?.[lang]
-                          : undefined
-                      }
-                    />
+                    <FieldTooltip text={rb.tooltip?.[lang]} />
                   </Box>
                 </Box>
               )

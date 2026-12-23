@@ -138,6 +138,13 @@ export interface IasStorage {
    */
   isBiometricKeyPending(): boolean
   setBiometricKeyPending(pending: boolean): void
+  /**
+   * A random ID for the attestation requests, so IAS can count the phones
+   * that fail rather than the attempts. It outlasts logouts and whoever logs
+   * in, but not the app being deleted.
+   */
+  getInstallationId(): Promise<string | null>
+  setInstallationId(id: string): Promise<void>
 }
 
 export interface StoredAttestation {

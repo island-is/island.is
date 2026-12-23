@@ -9,6 +9,7 @@ import {
   isApplicantDependencyParent,
   isDependencyTargetVisible,
   SectionTypes,
+  supportsMultisetPopulation,
 } from '@island.is/form-system/shared'
 import type { Locale } from '@island.is/shared/types'
 import { Injectable } from '@nestjs/common'
@@ -32,6 +33,7 @@ import { MyPagesApplicationResponseDto } from './dto/myPagesApplication.response
 import { ValueDto } from './dto/value.dto'
 import { SectionInfo } from '../../../../app/dataTypes/sectionInfo.model'
 import { LanguageType } from '../../../../app/dataTypes/languageType.model'
+import { getApplicationFieldItems } from '../../../../utils/applicationFieldGroups'
 
 @Injectable()
 export class ApplicationMapper {
@@ -68,6 +70,7 @@ export class ApplicationMapper {
       additionalPremises: form.sectionInfo?.additionalPremises ?? [],
     }
 
+    const supportsValidation = form.submissionServiceUrl !== 'zendesk'
     const applicationDto: ApplicationDto = {
       id: application.id,
       nationalId: application.nationalId,
@@ -83,7 +86,6 @@ export class ApplicationMapper {
       draftFinishedSteps: application.draftFinishedSteps,
       draftTotalSteps: application.draftTotalSteps,
       zendeskInternal: form.zendeskInternal,
-      useValidate: form.useValidate,
       submissionServiceUrl: form.submissionServiceUrl,
       allowProceedOnValidationFail: form.allowProceedOnValidationFail,
       hasPayment: form.hasPayment,
@@ -141,7 +143,7 @@ export class ApplicationMapper {
               displayOrder: screen.displayOrder,
               multiMax: screen.multiMax,
               isMulti: screen.isMulti,
-              shouldValidate: form.useValidate && screen.shouldValidate,
+              shouldValidate: supportsValidation && screen.shouldValidate,
               inputFieldIds: screen.inputFieldIds,
               screenError: {
                 hasError: false,
@@ -159,13 +161,19 @@ export class ApplicationMapper {
                   displayOrder: field.displayOrder,
                   informationText: field.informationText,
                   tooltip: field.tooltip,
-                  isPartOfMultiset: field.isPartOfMultiset,
+                  isPartOfMultiset:
+                    field.fieldType === FieldTypesEnum.CHECKBOX &&
+                    field.fieldSettings?.isCheckboxGroup
+                      ? false
+                      : field.isPartOfMultiset,
                   fieldType: field.fieldType,
                   isRequired: field.isRequired,
                   fieldSettings:
                     field.fieldSettings?.shouldPopulate &&
                     (form.submissionServiceUrl === 'zendesk' ||
-                      (screen.isMulti && field.isPartOfMultiset))
+                      (screen.isMulti &&
+                        field.isPartOfMultiset &&
+                        !supportsMultisetPopulation(field)))
                       ? { ...field.fieldSettings, shouldPopulate: false }
                       : field.fieldSettings,
                   isHidden:
@@ -174,10 +182,12 @@ export class ApplicationMapper {
                     return {
                       id: list.id,
                       label: list.label,
-                      description: list.description,
+                      tooltip: list.tooltip,
+                      subLabel: list.subLabel,
                       displayOrder: list.displayOrder,
                       value: list.value,
                       isSelected: list.isSelected,
+                      isRequired: list.isRequired,
                     } as ListItemDto
                   }),
                   values: field.values?.map((value) => {
@@ -380,7 +390,18 @@ export class ApplicationMapper {
       jsonField.fieldSettings = settings
     }
 
-    jsonField.values = (field.values ?? []).map((value) => {
+    const values =
+      field.fieldType === FieldTypesEnum.CHECKBOX &&
+      field.fieldSettings?.isCheckboxGroup &&
+      field.list?.length
+        ? getApplicationFieldItems(field).flatMap((item) =>
+            (item.values ?? []).map((value) => ({
+              ...value,
+              displayMetadata: { label: item.name },
+            })),
+          )
+        : field.values ?? []
+    jsonField.values = values.map((value) => {
       const jsonValue = new ApplicationJsonValueDto()
       jsonValue.order = value.order
       jsonValue.json = value.json ?? {}

@@ -7,15 +7,18 @@ import {
 import { FieldTypesEnum, ListTypesEnum } from '@island.is/form-system/enums'
 import { m } from '@island.is/form-system/ui'
 import {
+  AlertMessage,
   Box,
   Button,
   Checkbox,
   GridColumn as Column,
   GridRow as Row,
   Input,
+  ModalBase,
   RadioButton,
   Select,
   Stack,
+  Text,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { useContext, useEffect, useState } from 'react'
@@ -39,7 +42,14 @@ const formatZendeskInstance = (zendeskInstance?: string | null) =>
 const unsupportedZendeskInstanceMessage =
   'Zendesk instance er ekki gilt. Athugaðu skráningu þína í Contentful.'
 
-export const ListSettings = () => {
+interface Props {
+  dropdownMode?: {
+    isPredetermined: boolean
+    onChange: (isPredetermined: boolean) => void
+  }
+}
+
+export const ListSettings = ({ dropdownMode }: Props) => {
   const {
     control,
     setInListBuilder,
@@ -50,10 +60,14 @@ export const ListSettings = () => {
   } = useContext(ControlContext)
   const { activeItem, isReadOnly, form } = control
   const currentItem = activeItem.data as FormSystemField
-  const [isCustom, setIsCustom] = useState(
-    !currentItem.fieldSettings?.listType ||
-      currentItem.fieldSettings?.listType === ListTypesEnum.CUSTOM,
-  )
+  const { fieldSettings } = currentItem
+  const listType = fieldSettings?.listType
+  const isCustom = dropdownMode
+    ? !dropdownMode.isPredetermined
+    : !listType || listType === ListTypesEnum.CUSTOM
+  const hasCustomListItems = Boolean(currentItem.list?.length)
+  const [pendingPopulationClearId, setPendingPopulationClearId] =
+    useState<string>()
   const [isUnsupportedZendeskInstance, setIsUnsupportedZendeskInstance] =
     useState(false)
   const [contentfulZendeskInstance, setContentfulZendeskInstance] = useState<
@@ -92,7 +106,7 @@ export const ListSettings = () => {
 
   const selectCustomRadio = () => {
     if (isReadOnly) return
-    setIsCustom(true)
+    dropdownMode?.onChange(false)
     controlDispatch({
       type: 'SET_LIST_TYPE',
       payload: { listType: ListTypesEnum.CUSTOM, update: updateActiveItem },
@@ -100,9 +114,30 @@ export const ListSettings = () => {
   }
 
   const selectPredeterminedRadio = () => {
-    if (isReadOnly) return
-    setIsCustom(false)
+    if (isReadOnly || hasCustomListItems) return
+    if (
+      fieldSettings?.shouldPopulate ||
+      fieldSettings?.inputFieldIds?.length ||
+      fieldSettings?.isReadonly != null
+    ) {
+      setPendingPopulationClearId(currentItem.id)
+      return
+    }
+    dropdownMode?.onChange(true)
   }
+
+  const confirmPredeterminedRadio = () => {
+    if (isReadOnly || hasCustomListItems) return
+    controlDispatch({
+      type: 'CLEAR_FIELD_POPULATION',
+      payload: { update: updateActiveItem },
+    })
+    dropdownMode?.onChange(true)
+  }
+
+  useEffect(() => {
+    setPendingPopulationClearId(undefined)
+  }, [currentItem.id])
 
   const updateZendeskInstance = async () => {
     const data = await getZendeskInstance({
@@ -172,11 +207,6 @@ export const ListSettings = () => {
 
   useEffect(() => {
     const listType = currentItem.fieldSettings?.listType
-    setIsCustom(!listType || listType === ListTypesEnum.CUSTOM)
-  }, [currentItem.id])
-
-  useEffect(() => {
-    const listType = currentItem.fieldSettings?.listType
 
     if (
       listType === ListTypesEnum.ZENDESK_FIELD_OPTIONS ||
@@ -236,12 +266,9 @@ export const ListSettings = () => {
               id={`${radioName}-predetermined`}
               name={radioName}
               label={formatMessage(m.predeterminedLists)}
-              disabled={
-                isReadOnly ||
-                !!(currentItem.list && currentItem.list.length > 0)
-              }
+              disabled={isReadOnly || hasCustomListItems}
               tooltip={
-                !isReadOnly && currentItem.list && currentItem.list.length > 0
+                !isReadOnly && hasCustomListItems
                   ? 'Óvirkt þar sem reiturinn er nú þegar með sérsniðinn lista. Tæmdu listann (Listasmiður) til að virkja tilbúna fellilista.'
                   : undefined
               }
@@ -249,6 +276,49 @@ export const ListSettings = () => {
               onChange={selectPredeterminedRadio}
             />
           </Column>
+          <ModalBase
+            baseId={`clear-field-population-${currentItem.id}`}
+            isVisible={pendingPopulationClearId === currentItem.id}
+            onVisibilityChange={(visible) => {
+              if (!visible) setPendingPopulationClearId(undefined)
+            }}
+            modalLabel={formatMessage(m.areYouSure)}
+            removeOnClose
+          >
+            {({ closeModal }: { closeModal: () => void }) => (
+              <Box
+                background="white"
+                borderRadius="large"
+                padding={[3, 6]}
+                style={{
+                  maxWidth: 480,
+                  margin: '80px auto',
+                  boxShadow: '0px 4px 70px rgba(0, 97, 255, 0.1)',
+                }}
+              >
+                <Text variant="h3" marginBottom={2}>
+                  {formatMessage(m.areYouSure)}
+                </Text>
+                <Text marginBottom={4}>
+                  {formatMessage(m.clearDropdownPopulationConfirm)}
+                </Text>
+                <Box display="flex" justifyContent="spaceBetween">
+                  <Button variant="ghost" onClick={closeModal}>
+                    {formatMessage(m.cancel)}
+                  </Button>
+                  <Button
+                    disabled={isReadOnly || hasCustomListItems}
+                    onClick={() => {
+                      confirmPredeterminedRadio()
+                      closeModal()
+                    }}
+                  >
+                    {formatMessage(m.confirm)}
+                  </Button>
+                </Box>
+              </Box>
+            )}
+          </ModalBase>
         </>
       )}
       {isCustom && (
@@ -336,6 +406,15 @@ export const ListSettings = () => {
               </Column>
             )}
           </Row>
+
+          {currentItem.fieldType === FieldTypesEnum.DROPDOWN_LIST &&
+            currentItem.fieldSettings?.listType ===
+              ListTypesEnum.LIST_FROM_URL && (
+              <AlertMessage
+                type="warning"
+                message={formatMessage(m.listFromUrlDeprecationWarning)}
+              />
+            )}
 
           {(currentItem.fieldSettings?.listType ===
             ListTypesEnum.ZENDESK_FIELD_OPTIONS ||

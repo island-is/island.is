@@ -41,10 +41,16 @@ export function usesTransientPopulationOptions(
   field: PopulationField,
 ): boolean {
   return (
-    field.fieldType === FieldTypesEnum.DROPDOWN_LIST ||
-    field.fieldType === FieldTypesEnum.RADIO_BUTTONS ||
+    supportsMultisetPopulation(field) ||
     ((isRealEstateField(field) || isVehicleField(field)) &&
       field.fieldSettings?.isDropdown === true)
+  )
+}
+
+export function supportsMultisetPopulation(field: PopulationField): boolean {
+  return (
+    field.fieldType === FieldTypesEnum.DROPDOWN_LIST ||
+    field.fieldType === FieldTypesEnum.RADIO_BUTTONS
   )
 }
 
@@ -111,12 +117,15 @@ export function hasNumberValue(
 
 export function supportsPopulation(field: {
   fieldType?: string | null
-  fieldSettings?: { assetType?: string | null } | null
+  fieldSettings?: {
+    assetType?: string | null
+    isCheckboxGroup?: boolean | null
+  } | null
 }): boolean {
   switch (field.fieldType) {
+    case FieldTypesEnum.CHECKBOX:
     case FieldTypesEnum.FILE:
     case FieldTypesEnum.NATIONAL_ID:
-    case FieldTypesEnum.CHECKBOX:
     case FieldTypesEnum.MESSAGE:
     case FieldTypesEnum.TEXTBOX:
     case FieldTypesEnum.ISK_NUMBERBOX:
@@ -132,3 +141,11 @@ export function supportsPopulation(field: {
       return false
   }
 }
+
+export const supportsReadonlyPopulation = (
+  fieldType?: string | null,
+): boolean =>
+  fieldType === FieldTypesEnum.NATIONAL_ID ||
+  fieldType === FieldTypesEnum.EMAIL ||
+  fieldType === FieldTypesEnum.PHONE_NUMBER ||
+  fieldType === FieldTypesEnum.ISK_NUMBERBOX

@@ -25,6 +25,10 @@ jest.mock('../PreviewStepOrGroup/components/PreviewSections', () => ({
   PreviewApplicant: () => null,
 }))
 jest.mock(
+  '../../../../../../../form-system/ui-components/src/lib/renderInformationText.css',
+  () => ({}),
+)
+jest.mock(
   '../../../../../../../form-system/ui-components/src/components/FieldComponents/Checkbox/Checkbox.css',
   () => ({}),
 )
@@ -61,6 +65,9 @@ jest.mock('@island.is/form-system/ui', () => ({
   Checkbox: jest.requireActual(
     '../../../../../../../form-system/ui-components/src/components/FieldComponents/Checkbox/Checkbox',
   ).Checkbox,
+  CheckboxListError: jest.requireActual(
+    '../../../../../../../form-system/ui-components/src/components/FieldComponents/Checkbox/Checkbox',
+  ).CheckboxListError,
   List: jest.requireActual(
     '../../../../../../../form-system/ui-components/src/components/FieldComponents/List/List',
   ).List,
@@ -84,16 +91,58 @@ jest.mock('@island.is/form-system/ui', () => ({
   ).FieldInformation,
 }))
 jest.mock('@island.is/island-ui/core', () => {
+  const { Children, isValidElement } =
+    jest.requireActual<typeof import('react')>('react')
   const Container = ({ children }: { children: ReactNode }) => (
-    <div>{children}</div>
+    <div>
+      {Children.map(children, (child) =>
+        isValidElement<{ href?: string; children: ReactNode }>(child) &&
+        child.props.href ? (
+          <a href={child.props.href}>{child.props.children}</a>
+        ) : (
+          child
+        ),
+      )}
+    </div>
   )
   return {
     Box: Container,
-    Text: Container,
+    Text: ({
+      children,
+      variant,
+      as,
+    }: {
+      children: ReactNode
+      variant?: string
+      as?: string
+    }) =>
+      variant === 'h4' ? (
+        <h4>{children}</h4>
+      ) : as === 'span' ? (
+        <span>{children}</span>
+      ) : (
+        <div>{children}</div>
+      ),
     GridColumn: Container,
     GridRow: Container,
     Stack: Container,
-    Icon: () => null,
+    Icon: ({ icon }: { icon: string }) =>
+      icon === 'open' ? (
+        <svg aria-hidden="true" data-testid="icon-open" />
+      ) : null,
+    LinkV2: ({
+      children,
+      href,
+      newTab,
+    }: {
+      children: ReactNode
+      href: string
+      newTab?: boolean
+    }) => (
+      <a href={href} target={newTab ? '_blank' : undefined}>
+        {children}
+      </a>
+    ),
     LoadingDots: () => null,
     SkeletonLoader: () => null,
     InputError: ({ errorMessage }: { errorMessage: string }) => (
@@ -133,17 +182,20 @@ jest.mock('@island.is/island-ui/core', () => {
     PhoneInput: ({
       label,
       value,
+      readOnly,
       onFormatValueChange,
       onBlur,
     }: {
       label: string
       value?: string
+      readOnly?: boolean
       onFormatValueChange: (value: string) => void
       onBlur: () => void
     }) => (
       <input
         aria-label={label}
         value={value ?? ''}
+        readOnly={readOnly}
         onChange={(event) => onFormatValueChange(event.target.value)}
         onBlur={onBlur}
       />
@@ -260,6 +312,86 @@ const renderPreview = async (
   }
 }
 
+it('shows an open icon at the end of an information text link in preview', async () => {
+  await renderPreview(
+    {
+      ...field(FieldTypesEnum.TEXTBOX),
+      informationText: { is: 'See [the instructions](https://example.is).' },
+    },
+    { populationEnabled: false },
+  )
+  const link = screen.getByRole('link', { name: 'the instructions' })
+  expect(link.getAttribute('href')).toBe('https://example.is')
+  expect(link.getAttribute('target')).toBe('_blank')
+  const underlined = link.querySelector('span')
+  expect(underlined?.style.borderBottom).toBe('1px solid currentcolor')
+  expect(underlined?.lastElementChild).toBe(screen.getByTestId('icon-open'))
+})
+
+it.each(['replace', 'reorder', 'add', 'remove'])(
+  'resets checkbox preview answers and form values when option IDs change (%s)',
+  async (change) => {
+    const data = {
+      ...field(FieldTypesEnum.CHECKBOX),
+      fieldSettings: { isCheckboxGroup: true },
+      values: [],
+      list: [
+        { id: 'first', label: { is: 'First' } },
+        { id: 'second', label: { is: 'Second' } },
+      ],
+    }
+    const { rerender } = await renderPreview(data)
+    await act(async () =>
+      fireEvent.click(screen.getByRole('checkbox', { name: 'First' })),
+    )
+    expect(screen.getByRole('checkbox', { name: 'First' })).toHaveProperty(
+      'checked',
+      true,
+    )
+    const list =
+      change === 'replace'
+        ? [{ ...data.list[0], id: 'replacement' }, data.list[1]]
+        : change === 'reorder'
+        ? [...data.list].reverse()
+        : change === 'add'
+        ? [...data.list, { id: 'third', label: { is: 'Third' } }]
+        : [data.list[0]]
+    await rerender({ ...data, list })
+    expect(screen.getByRole('checkbox', { name: 'First' })).toHaveProperty(
+      'checked',
+      false,
+    )
+    await act(async () =>
+      fireEvent.click(screen.getByRole('checkbox', { name: 'First' })),
+    )
+    expect(screen.getByRole('checkbox', { name: 'First' })).toHaveProperty(
+      'checked',
+      true,
+    )
+  },
+)
+
+it('preserves checkbox preview answers when only option labels change', async () => {
+  const data = {
+    ...field(FieldTypesEnum.CHECKBOX),
+    fieldSettings: { isCheckboxGroup: true },
+    values: [],
+    list: [{ id: 'first', label: { is: 'First' } }],
+  }
+  const { rerender } = await renderPreview(data)
+  await act(async () =>
+    fireEvent.click(screen.getByRole('checkbox', { name: 'First' })),
+  )
+  await rerender({
+    ...data,
+    list: [{ id: 'first', label: { is: 'Renamed' } }],
+  })
+  expect(screen.getByRole('checkbox', { name: 'Renamed' })).toHaveProperty(
+    'checked',
+    true,
+  )
+})
+
 it.each([FieldTypesEnum.TEXTBOX, FieldTypesEnum.NATIONAL_ID])(
   'prefills %s using mock data without changing editor data or requesting a service',
   async (fieldType) => {
@@ -285,23 +417,52 @@ it.each([FieldTypesEnum.TEXTBOX, FieldTypesEnum.NATIONAL_ID])(
 it('renders every populated checkbox with item labels and preserves edits on rerender', async () => {
   const data = field(FieldTypesEnum.CHECKBOX)
   const { requests, rerender } = await renderPreview(data)
+  const heading = screen.getByRole('heading', {
+    name: 'Configured label',
+    level: 4,
+  })
+  expect(screen.getAllByText('Configured label')).toHaveLength(1)
   expect(screen.getAllByRole('checkbox')).toHaveLength(6)
   expect(screen.getByText('Lýsing á valkosti 6')).toBeTruthy()
   const checkbox = screen.getByRole('checkbox', {
     name: 'Valkostur 2 Lýsing á valkosti 2',
   })
+  expect(heading.compareDocumentPosition(checkbox) & 4).toBe(4)
   await act(async () => fireEvent.click(checkbox))
   await rerender({ ...data, name: { is: 'Renamed field' } })
+  expect(
+    screen.getByRole('heading', { name: 'Renamed field', level: 4 }),
+  ).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'Configured label' })).toBeNull()
   expect(checkbox).toHaveProperty('checked', true)
   expect(requests).not.toHaveBeenCalled()
   expect(data.values).toEqual([{ json: {} }])
 })
 
-it.each([FieldTypesEnum.DROPDOWN_LIST, FieldTypesEnum.ASSETS])(
-  'provides selectable mock options for %s without ordinary list requests',
-  async (fieldType) => {
+it('marks only the first populated checkbox as required in preview', async () => {
+  const data = field(FieldTypesEnum.CHECKBOX)
+  data.isRequired = true
+  await renderPreview(data)
+  const heading = screen.getByRole('heading', { name: /^Configured label/ })
+  expect(heading.textContent?.includes('*')).toBe(false)
+  expect(screen.getAllByText('*')).toHaveLength(1)
+  const required = screen.getByRole('checkbox', {
+    name: /^Valkostur 1 .*Krafist$/,
+  })
+  await act(async () => fireEvent.click(required))
+  await act(async () => fireEvent.click(required))
+  expect(screen.queryAllByRole('alert')).toHaveLength(0)
+})
+
+it.each([
+  [FieldTypesEnum.DROPDOWN_LIST, false],
+  [FieldTypesEnum.DROPDOWN_LIST, true],
+  [FieldTypesEnum.ASSETS, false],
+] as const)(
+  'provides selectable mock options for %s without ordinary list requests, repeated=%s',
+  async (fieldType, isMultisetItem) => {
     const data = field(fieldType)
-    const { requests, rerender } = await renderPreview(data)
+    const { requests, rerender } = await renderPreview(data, { isMultisetItem })
     expect(screen.getAllByRole('combobox')).toHaveLength(1)
     const label =
       fieldType === FieldTypesEnum.ASSETS
@@ -460,35 +621,40 @@ it('clears mock answers when population becomes hidden and restores them when el
   expect(data.values).toEqual([{ json: {} }])
 })
 
-it('previews populated radio options and keeps selection edits local', async () => {
-  const data = field(FieldTypesEnum.RADIO_BUTTONS)
-  data.list = [
-    {
-      id: 'configured',
-      value: 'configured',
-      label: { is: 'Configured option' },
-    },
-  ]
-  const { requests, rerender } = await renderPreview(data)
-  expect(screen.queryByRole('radio', { name: 'Configured option' })).toBeNull()
-  expect(screen.getAllByText('Nánari upplýsingar um valkost 1.')).toHaveLength(
-    1,
-  )
-  expect(screen.getByRole('radio', { name: 'Valkostur 1' })).toHaveProperty(
-    'checked',
-    true,
-  )
-  await act(async () =>
-    fireEvent.click(screen.getByRole('radio', { name: 'Valkostur 2' })),
-  )
-  await rerender({ ...data, name: { is: 'Updated label' } })
-  expect(screen.getByRole('radio', { name: 'Valkostur 2' })).toHaveProperty(
-    'checked',
-    true,
-  )
-  expect(requests).not.toHaveBeenCalled()
-  expect(data.values).toEqual([{ json: {} }])
-})
+it.each([false, true])(
+  'previews populated radio options and keeps selection edits local, repeated=%s',
+  async (isMultisetItem) => {
+    const data = field(FieldTypesEnum.RADIO_BUTTONS)
+    data.list = [
+      {
+        id: 'configured',
+        value: 'configured',
+        label: { is: 'Configured option' },
+      },
+    ]
+    const { requests, rerender } = await renderPreview(data, { isMultisetItem })
+    expect(
+      screen.queryByRole('radio', { name: 'Configured option' }),
+    ).toBeNull()
+    expect(
+      screen.getAllByText('Nánari upplýsingar um valkost 1.'),
+    ).toHaveLength(1)
+    expect(screen.getByRole('radio', { name: 'Valkostur 1' })).toHaveProperty(
+      'checked',
+      true,
+    )
+    await act(async () =>
+      fireEvent.click(screen.getByRole('radio', { name: 'Valkostur 2' })),
+    )
+    await rerender({ ...data, name: { is: 'Updated label' } })
+    expect(screen.getByRole('radio', { name: 'Valkostur 2' })).toHaveProperty(
+      'checked',
+      true,
+    )
+    expect(requests).not.toHaveBeenCalled()
+    expect(data.values).toEqual([{ json: {} }])
+  },
+)
 
 it('preserves saved radio selections instead of the population preview default', async () => {
   const data = field(FieldTypesEnum.RADIO_BUTTONS)
@@ -546,6 +712,31 @@ it.each([
     }
     expect(requests).not.toHaveBeenCalled()
     expect(data.values).toEqual([{ json }])
+  },
+)
+
+it.each([
+  [FieldTypesEnum.EMAIL, 'demo@example.com'],
+  [FieldTypesEnum.PHONE_NUMBER, '+3545812345'],
+  [FieldTypesEnum.ISK_NUMBERBOX, '125.000 kr.'],
+])(
+  'toggles the populated %s preview between editable and read-only without clearing its value',
+  async (fieldType, value) => {
+    const data = field(fieldType)
+    const { rerender } = await renderPreview(data)
+    expect(screen.getByDisplayValue(value)).toHaveProperty('readOnly', false)
+
+    await rerender({
+      ...data,
+      fieldSettings: { ...data.fieldSettings, isReadonly: true },
+    })
+    expect(screen.getByDisplayValue(value)).toHaveProperty('readOnly', true)
+
+    await rerender({
+      ...data,
+      fieldSettings: { ...data.fieldSettings, isReadonly: false },
+    })
+    expect(screen.getByDisplayValue(value)).toHaveProperty('readOnly', false)
   },
 )
 

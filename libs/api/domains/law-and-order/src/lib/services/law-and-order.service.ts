@@ -101,6 +101,10 @@ export class LawAndOrderService {
         hasSubpoenaBeenServed: hasSubpoenaBeenServed,
         hasVerdict: hasVerdict,
         hasVerdictBeenServed: hasVerdictBeenServed,
+        hasAppealSummons: singleCase?.data.hasAppealSummons,
+        hasAppealSummonsBeenServed: singleCase?.data.hasAppealSummonsBeenServed,
+        hasAppealVerdict: singleCase?.data.hasAppealVerdict,
+        hasAppealVerdictBeenServed: singleCase?.data.hasAppealVerdictBeenServed,
         caseNumberTitle: singleCase?.data.caseNumber,
         groups: (singleCase?.data.groups ?? []).map((group, groupIndex) => {
           return {
@@ -229,8 +233,10 @@ export class LawAndOrderService {
       ),
     )
 
+    const verdictId = [verdictsResponse.caseId, locale].join('-')
     const data: Verdict = {
-      cacheId: [verdictsResponse.caseId, locale].join('-'),
+      id: verdictId,
+      cacheId: verdictId,
       caseId: verdictsResponse.caseId,
       title: formatMessage(verdicts.title),
       subtitle: formatMessage(verdicts.subtitle),
@@ -272,8 +278,10 @@ export class LawAndOrderService {
         g.items.some((item) => item.type === ItemsTypeEnum.RadioButton),
       ),
     )
+    const verdictId = [data.caseId, locale].join('-')
     return {
-      cacheId: [data.caseId, locale].join('-'),
+      id: verdictId,
+      cacheId: verdictId,
       caseId: data.caseId,
       title: data.title,
       canAppeal: hasForm,

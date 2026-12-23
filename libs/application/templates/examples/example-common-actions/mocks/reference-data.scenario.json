@@ -1,0 +1,17 @@
+{
+  "applicationType": "ExampleCommonActions",
+  "name": "Reference data available",
+  "description": "Example (data): the getReferenceData provider returns fixed data instead of waiting 2 seconds and reading the national registry name. The other providers (national registry, user profile, mock provider, ephemeral) run for real.",
+  "actions": {
+    "getReferenceData": {
+      "success": true,
+      "response": {
+        "referenceData": {
+          "applicantName": "Mock Person",
+          "some": "data",
+          "numbers": 123
+        }
+      }
+    }
+  }
+}

@@ -436,11 +436,6 @@ export const m = defineMessages({
     description: 'Welcome the user during the day',
     id: 'service.portal:good-day',
   },
-  greetingIntro: {
-    defaultMessage:
-      'Á Mínum síðum Ísland.is er markmiðið að auka þægindi og gegnsæi upplýsinga fyrir einstaklinga og fyrirtæki. Hér má finna sundurliðun skulda hjá ríkissjóði, upplýsingar úr fasteignaskrá, upplýsingar úr ökutækjaskrá og fleira sem nálgast má í valmyndinni hér til hliðar.',
-    id: 'service.portal:greeting-intro',
-  },
   menu: {
     defaultMessage: 'Valmynd',
     id: 'service.portal:menu',
@@ -732,6 +727,10 @@ export const m = defineMessages({
   myEducation: {
     id: 'service.portal:my-education',
     defaultMessage: 'Mín menntun',
+  },
+  educationContactEdit: {
+    id: 'service.portal:education-contact-edit',
+    defaultMessage: 'Breyta tengiliðaupplýsingum',
   },
   educationDescription: {
     id: 'service.portal:education-description',
@@ -2188,6 +2187,10 @@ export const m = defineMessages({
   subpoena: {
     id: 'service.portal:subpoena',
     defaultMessage: 'Fyrirkall',
+  },
+  appealSummons: {
+    id: 'service.portal:appeal-summons',
+    defaultMessage: 'Áfrýjunarstefna',
   },
   driversPoints: {
     id: 'service.portal:drivers-points',

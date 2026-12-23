@@ -1,5 +1,13 @@
-import { FormSystemField, FormSystemFieldSettings } from '@island.is/api/schema'
-import { AssetTypes, FieldTypesEnum } from '@island.is/form-system/enums'
+import {
+  FormSystemDependency,
+  FormSystemField,
+  FormSystemFieldSettings,
+} from '@island.is/api/schema'
+import {
+  AssetTypes,
+  FieldTypesEnum,
+  ListTypesEnum,
+} from '@island.is/form-system/enums'
 import {
   Accordion,
   AccordionItem,
@@ -20,10 +28,25 @@ jest.mock('@island.is/form-system/ui', () => ({
   ...jest.requireActual<typeof import('@island.is/form-system/enums')>(
     '@island.is/form-system/enums',
   ),
-  m: {},
+  m: {
+    areYouSure: { defaultMessage: 'Are you sure?' },
+    cancel: { defaultMessage: 'Cancel' },
+    confirm: { defaultMessage: 'Confirm' },
+    clearPopulationDependenciesConfirm: {
+      defaultMessage:
+        'Enabling Populate removes all field-parent dependencies.',
+    },
+    clearCheckboxListPopulationConfirm: {
+      defaultMessage:
+        'Enabling Populate removes all checkbox list items and their connections.',
+    },
+  },
 }))
 jest.mock('react-intl', () => ({
-  useIntl: () => ({ formatMessage: () => 'Name' }),
+  useIntl: () => ({
+    formatMessage: (message?: { defaultMessage?: string }) =>
+      message?.defaultMessage ?? 'Name',
+  }),
 }))
 jest.mock('../ApplicantLoginTabs/ApplicantLoginTabs', () => ({
   ApplicantLoginTabs: () => null,
@@ -111,6 +134,35 @@ jest.mock('@island.is/island-ui/core', () => {
       <div>{children}</div>
     ),
     Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+    Button: ({
+      children,
+      disabled,
+      onClick,
+    }: {
+      children: ReactNode
+      disabled?: boolean
+      onClick: () => void
+    }) => (
+      <button disabled={disabled} onClick={onClick}>
+        {children}
+      </button>
+    ),
+    ModalBase: ({
+      isVisible,
+      modalLabel,
+      onVisibilityChange,
+      children,
+    }: {
+      isVisible: boolean
+      modalLabel: string
+      onVisibilityChange: (visible: boolean) => void
+      children: (props: { closeModal: () => void }) => ReactNode
+    }) =>
+      isVisible ? (
+        <div role="dialog" aria-label={modalLabel}>
+          {children({ closeModal: () => onVisibilityChange(false) })}
+        </div>
+      ) : null,
     Checkbox: ({
       label,
       large,
@@ -190,7 +242,20 @@ jest.mock('./components/PopulationExamples', () => ({
   PopulationExamples: () => <span>Population examples</span>,
 }))
 jest.mock('./components/FieldSettings/FieldSettings', () => ({
-  FieldSettings: () => null,
+  FieldSettings: ({
+    onDropdownModeChange,
+  }: {
+    onDropdownModeChange: (isPredetermined: boolean) => void
+  }) => (
+    <>
+      <button onClick={() => onDropdownModeChange(true)}>
+        Use predetermined list
+      </button>
+      <button onClick={() => onDropdownModeChange(false)}>
+        Use custom list
+      </button>
+    </>
+  ),
 }))
 jest.mock('./components/FieldSettings/components/ToggleConnection', () => ({
   ToggleConnection: () => (
@@ -211,14 +276,14 @@ const renderFieldContent = (
     'zendeskIsCustomField' | 'zendeskCustomFieldId'
   >,
   initialExpanded: { preview?: boolean; identifier?: boolean } = {},
-  field?: Pick<
-    FormSystemField,
-    'fieldType' | 'fieldSettings' | 'isPartOfMultiset'
-  >,
+  field?: Pick<FormSystemField, 'fieldType' | 'fieldSettings'> &
+    Partial<Pick<FormSystemField, 'isPartOfMultiset' | 'list'>>,
   isMulti = false,
+  dependencies: FormSystemDependency[] = [],
 ) => {
   const controlDispatch = jest.fn()
   const updateActiveItem = jest.fn()
+  const setSelectStatus = jest.fn()
   const TestFieldContent = ({
     fieldId = 'field',
     populateEnabled = shouldPopulate,
@@ -241,16 +306,19 @@ const renderFieldContent = (
           ...context,
           controlDispatch,
           updateActiveItem,
+          setSelectStatus,
           control: {
             ...context.control,
             isReadOnly,
             form: {
               ...context.control.form,
               submissionServiceUrl: zendeskSettings ? 'zendesk' : 'service',
-              screens: [{ id: 'screen', isMulti }],
+              screens: [{ id: 'screen', sectionId: 'section', isMulti }],
+              dependencies,
             },
             activeItem: {
               ...context.control.activeItem,
+              type: 'Field',
               data: {
                 id: fieldId,
                 identifier: 'saved-identifier',
@@ -259,6 +327,7 @@ const renderFieldContent = (
                 fieldType: field?.fieldType ?? FieldTypesEnum.TEXTBOX,
                 isRequired: false,
                 isPartOfMultiset: field?.isPartOfMultiset ?? false,
+                list: field?.list,
                 fieldSettings: {
                   ...field?.fieldSettings,
                   shouldPopulate: populateEnabled,
@@ -285,6 +354,7 @@ const renderFieldContent = (
   return {
     controlDispatch,
     updateActiveItem,
+    setSelectStatus,
     initialMarkup: () => renderToStaticMarkup(<TestFieldContent />),
     selectField: (fieldId: string, populateEnabled = shouldPopulate) =>
       rerender(
@@ -296,10 +366,210 @@ const renderFieldContent = (
   }
 }
 
+it.each(['Cancel', 'Confirm'])(
+  'requires confirmation before enabling Populate on a dependency parent (%s)',
+  (action) => {
+    const { controlDispatch, updateActiveItem, setSelectStatus } =
+      renderFieldContent(
+        false,
+        false,
+        undefined,
+        {},
+        { fieldType: FieldTypesEnum.CHECKBOX },
+        false,
+        [{ parentProp: 'field', childProps: ['child'] }],
+      )
+    const populate = screen.getByRole('checkbox', {
+      name: 'Sækja gögn þegar skjár opnast (POPULATE)',
+    })
+    fireEvent.click(populate)
+    const dialog = screen.getByRole('dialog', { name: 'Are you sure?' })
+    expect(
+      within(dialog).getByText(
+        'Enabling Populate removes all field-parent dependencies.',
+      ),
+    ).toBeTruthy()
+    expect(populate).toHaveProperty('checked', false)
+    expect(controlDispatch).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: action }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    if (action === 'Confirm') {
+      expect(controlDispatch).toHaveBeenCalledTimes(1)
+      expect(controlDispatch).toHaveBeenCalledWith({
+        type: 'SET_ANY_FIELD_SETTING',
+        payload: {
+          property: 'shouldPopulate',
+          value: true,
+          update: updateActiveItem,
+        },
+      })
+      expect(setSelectStatus).toHaveBeenCalledTimes(1)
+    } else {
+      expect(controlDispatch).not.toHaveBeenCalled()
+      expect(setSelectStatus).not.toHaveBeenCalled()
+    }
+  },
+)
+
+it.each(['Cancel', 'Confirm'])(
+  'keeps Populate available for checkbox lists and confirms their removal (%s)',
+  (action) => {
+    const { controlDispatch, updateActiveItem } = renderFieldContent(
+      false,
+      false,
+      undefined,
+      {},
+      {
+        fieldType: FieldTypesEnum.CHECKBOX,
+        fieldSettings: { isCheckboxGroup: true },
+        list: [{ id: 'option', label: { is: 'Option' } }],
+      },
+      false,
+      [{ parentProp: 'option', childProps: ['child'] }],
+    )
+    expect(screen.getByRole('button', { name: 'Populate' })).toBeTruthy()
+    const populate = screen.getByRole('checkbox', {
+      name: 'Sækja gögn þegar skjár opnast (POPULATE)',
+    })
+    expect(populate).toHaveProperty('disabled', false)
+    fireEvent.click(populate)
+    const dialog = screen.getByRole('dialog')
+    expect(
+      within(dialog).getByText(
+        'Enabling Populate removes all checkbox list items and their connections.',
+      ),
+    ).toBeTruthy()
+    expect(populate).toHaveProperty('checked', false)
+    expect(controlDispatch).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: action }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    if (action === 'Confirm') {
+      expect(controlDispatch).toHaveBeenCalledWith({
+        type: 'SET_ANY_FIELD_SETTING',
+        payload: {
+          property: 'shouldPopulate',
+          value: true,
+          update: updateActiveItem,
+        },
+      })
+    } else expect(controlDispatch).not.toHaveBeenCalled()
+  },
+)
+
+it('confirms removal of checkbox list items even without dependencies', () => {
+  renderFieldContent(
+    false,
+    false,
+    undefined,
+    {},
+    {
+      fieldType: FieldTypesEnum.CHECKBOX,
+      fieldSettings: { isCheckboxGroup: true },
+      list: [{ id: 'option' }],
+    },
+  )
+  fireEvent.click(
+    screen.getByRole('checkbox', {
+      name: 'Sækja gögn þegar skjár opnast (POPULATE)',
+    }),
+  )
+  expect(screen.getByRole('dialog')).toBeTruthy()
+})
+
+it('clears the pending Populate confirmation when selecting another field', () => {
+  const { selectField, controlDispatch } = renderFieldContent(
+    false,
+    false,
+    undefined,
+    {},
+    undefined,
+    false,
+    [{ parentProp: 'field', childProps: ['child'] }],
+  )
+  fireEvent.click(
+    screen.getByRole('checkbox', {
+      name: 'Sækja gögn þegar skjár opnast (POPULATE)',
+    }),
+  )
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  selectField('other-field')
+  selectField('field')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(controlDispatch).not.toHaveBeenCalled()
+})
+
+it('does not prompt when the field is only a dependency target', () => {
+  const { controlDispatch } = renderFieldContent(
+    false,
+    false,
+    undefined,
+    {},
+    undefined,
+    false,
+    [{ parentProp: 'other-parent', childProps: ['field'] }],
+  )
+  fireEvent.click(
+    screen.getByRole('checkbox', {
+      name: 'Sækja gögn þegar skjár opnast (POPULATE)',
+    }),
+  )
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(controlDispatch).toHaveBeenCalledWith(
+    expect.objectContaining({
+      payload: expect.objectContaining({
+        property: 'shouldPopulate',
+        value: true,
+      }),
+    }),
+  )
+})
+
+it('hides Populate while choosing a predetermined dropdown list', () => {
+  const { selectField } = renderFieldContent(
+    false,
+    false,
+    undefined,
+    { preview: true },
+    { fieldType: FieldTypesEnum.DROPDOWN_LIST },
+  )
+  expect(screen.getByRole('button', { name: 'Populate' })).toBeTruthy()
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Use predetermined list' }),
+  )
+  expect(screen.queryByRole('button', { name: 'Populate' })).toBeNull()
+  expect(screen.getByTestId('inline-preview').dataset.populationEnabled).toBe(
+    'false',
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: 'Use custom list' }))
+  expect(screen.getByRole('button', { name: 'Populate' })).toBeTruthy()
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Use predetermined list' }),
+  )
+  selectField('other-field')
+  selectField('field')
+  expect(screen.getByRole('button', { name: 'Populate' })).toBeTruthy()
+})
+
+it('hides Populate on a saved predetermined dropdown even with stale settings', () => {
+  renderFieldContent(
+    true,
+    false,
+    undefined,
+    {},
+    {
+      fieldType: FieldTypesEnum.DROPDOWN_LIST,
+      fieldSettings: { listType: ListTypesEnum.COUNTRIES },
+    },
+  )
+  expect(screen.queryByRole('button', { name: 'Populate' })).toBeNull()
+})
+
 const renderMainContent = (
   isReadOnly = false,
-  submissionServiceUrl = 'service',
-  useValidate = false,
+  submissionServiceUrl: string | null = 'service',
   shouldValidate = false,
 ) => {
   const controlDispatch = jest.fn()
@@ -316,22 +586,33 @@ const renderMainContent = (
           control: {
             ...context.control,
             isReadOnly,
-            form: { submissionServiceUrl, useValidate },
+            form: { ...context.control.form, submissionServiceUrl },
             activeItem,
           },
         }}
       >
         <MainContent
           onPreviewScreen={jest.fn()}
+          applicantNames={{
+            getName: () => ({ is: '', en: '' }),
+            setName: jest.fn(),
+            saveName: jest.fn(),
+            waitForSaves: () => undefined,
+          }}
           openPreview={false}
           setOpenPreview={jest.fn()}
         />
       </ControlContext.Provider>
     )
   }
-  const screenItem: ActiveItem = {
-    type: 'Screen',
-    data: { id: 'screen', identifier: 'screen-identifier', shouldValidate },
+  const screenItem = {
+    type: 'Screen' as const,
+    data: {
+      id: 'screen',
+      sectionId: 'section',
+      identifier: 'screen-identifier',
+      shouldValidate,
+    },
   }
   const { rerender } = render(<TestMainContent activeItem={screenItem} />)
   return {
@@ -414,7 +695,7 @@ it.each([false, true])(
   'keeps validation settings and connections inside Validate with shouldValidate=%s',
   (shouldValidate) => {
     const { controlDispatch, updateActiveItem, selectItem, screenItem } =
-      renderMainContent(false, 'service', true, shouldValidate)
+      renderMainContent(false, 'service', shouldValidate)
     const toggle = screen.getByRole('button', { name: 'Validate' })
     expect(toggle.getAttribute('aria-expanded')).toBe(String(shouldValidate))
     fireEvent.click(toggle)
@@ -467,7 +748,7 @@ it.each([false, true])(
 )
 
 it('preserves read-only validation settings inside the accordion', () => {
-  renderMainContent(true, 'service', true, true)
+  renderMainContent(true, 'service', true)
   expect(
     screen
       .getByRole('button', { name: 'Validate' })
@@ -480,12 +761,7 @@ it('preserves read-only validation settings inside the accordion', () => {
 })
 
 it('keeps screen validation examples when validation is unchecked', () => {
-  const { selectItem, screenItem } = renderMainContent(
-    false,
-    'service',
-    true,
-    true,
-  )
+  const { selectItem, screenItem } = renderMainContent(false, 'service', true)
   expect(screen.getByText('Validation examples')).toBeTruthy()
   selectItem({
     ...screenItem,
@@ -494,16 +770,32 @@ it('keeps screen validation examples when validation is unchecked', () => {
   expect(screen.getByText('Validation examples')).toBeTruthy()
 })
 
-it.each([
-  ['zendesk', true],
-  ['service', false],
-])(
-  'hides Validate for submission service %s and useValidate=%s',
-  (service, useValidate) => {
-    renderMainContent(false, service, useValidate)
-    expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull()
+it.each([null, '', '   '])(
+  'shows both service types for submission URL %p',
+  (url) => {
+    const { selectItem } = renderMainContent(false, url, true)
+    expect(screen.getByRole('button', { name: 'Validate' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Identifier' })).toBeTruthy()
+
+    selectItem({
+      type: 'Field',
+      data: {
+        id: 'field',
+        screenId: 'screen',
+        fieldType: FieldTypesEnum.TEXTBOX,
+        fieldSettings: { shouldPopulate: true },
+      },
+    })
+    expect(screen.getByRole('button', { name: 'Populate' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Identifier' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Zendesk' })).toBeTruthy()
   },
 )
+
+it('hides Validate for Zendesk even if screen validation was enabled', () => {
+  renderMainContent(false, 'zendesk', true)
+  expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull()
+})
 
 it.each([false, true])(
   'initializes the population accordion and its request connections from shouldPopulate=%s',
@@ -549,6 +841,61 @@ it('toggles POPULATE when clicking its visible label', () => {
     },
   })
 })
+
+it.each([
+  [FieldTypesEnum.NATIONAL_ID, false, false],
+  [FieldTypesEnum.TEXTBOX, true, false],
+  [FieldTypesEnum.NATIONAL_ID, true, true],
+  [FieldTypesEnum.EMAIL, true, true],
+  [FieldTypesEnum.PHONE_NUMBER, true, true],
+  [FieldTypesEnum.ISK_NUMBERBOX, true, true],
+  [FieldTypesEnum.EMAIL, false, false],
+  [FieldTypesEnum.PHONE_NUMBER, false, false],
+  [FieldTypesEnum.ISK_NUMBERBOX, false, false],
+])(
+  'shows the read-only checkbox for %s with Populate=%s: %s',
+  (fieldType, shouldPopulate, visible) => {
+    renderFieldContent(shouldPopulate, false, undefined, {}, { fieldType })
+    if (!shouldPopulate) {
+      fireEvent.click(screen.getByRole('button', { name: 'Populate' }))
+    }
+
+    expect(
+      Boolean(
+        screen.queryByRole('checkbox', {
+          name: 'Ekki hægt að breyta gildi reits (readonly)',
+        }),
+      ),
+    ).toBe(visible)
+  },
+)
+
+it.each([false, true])(
+  'saves the national ID read-only setting (was %s)',
+  (isReadonly) => {
+    const { controlDispatch, updateActiveItem } = renderFieldContent(
+      true,
+      false,
+      undefined,
+      {},
+      { fieldType: FieldTypesEnum.NATIONAL_ID, fieldSettings: { isReadonly } },
+    )
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'Ekki hægt að breyta gildi reits (readonly)',
+    })
+
+    expect(checkbox).toHaveProperty('checked', isReadonly)
+    fireEvent.click(checkbox)
+    expect(controlDispatch).toHaveBeenCalledWith({
+      type: 'SET_FIELD_SETTINGS',
+      payload: {
+        property: 'isReadonly',
+        value: !isReadonly,
+        update: updateActiveItem,
+      },
+    })
+  },
+)
 
 it('opens and closes the inline preview in an accordion without a preview checkbox', () => {
   const { controlDispatch } = renderFieldContent()
@@ -696,6 +1043,34 @@ it.each([false, true])(
     expect(controlDispatch).not.toHaveBeenCalled()
   },
 )
+
+it('allows Zendesk mapping on a pregenerated field without settings', () => {
+  const { selectItem, controlDispatch, updateActiveItem } = renderMainContent(
+    false,
+    'zendesk',
+  )
+  selectItem({
+    type: 'Field',
+    data: {
+      id: 'field',
+      screenId: 'screen',
+      fieldType: FieldTypesEnum.TEXTBOX,
+      fieldSettings: null,
+    },
+  })
+  const toggle = screen.getByRole('button', { name: 'Zendesk' })
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(toggle)
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Zendesk reitur' }))
+  expect(controlDispatch).toHaveBeenCalledWith({
+    type: 'SET_ZENDESK_FIELD_SETTINGS',
+    payload: {
+      property: 'zendeskIsCustomField',
+      value: true,
+      update: updateActiveItem,
+    },
+  })
+})
 
 it('keeps the Zendesk checkbox behavior of disabling the mapping and clearing its field ID', () => {
   const { controlDispatch, updateActiveItem } = renderFieldContent(
@@ -942,6 +1317,29 @@ it.each([false, true])(
         .getByTestId('inline-preview')
         .getAttribute('data-population-enabled'),
     ).toBe(String(!isMulti))
+  },
+)
+
+it.each([FieldTypesEnum.DROPDOWN_LIST, FieldTypesEnum.RADIO_BUTTONS])(
+  'allows population for a repeated %s',
+  (fieldType) => {
+    renderFieldContent(
+      true,
+      false,
+      undefined,
+      {},
+      { fieldType, isPartOfMultiset: true },
+      true,
+    )
+    expect(
+      screen.getByRole('checkbox', { name: /^Sækja gögn þegar skjár opnast/ }),
+    ).toHaveProperty('disabled', false)
+    fireEvent.click(screen.getByRole('button', { name: 'Sýnishorn' }))
+    expect(
+      screen
+        .getByTestId('inline-preview')
+        .getAttribute('data-population-enabled'),
+    ).toBe('true')
   },
 )
 

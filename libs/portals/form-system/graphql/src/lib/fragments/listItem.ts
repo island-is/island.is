@@ -7,12 +7,16 @@ export const ListItemFragment = gql`
     label {
       ...LanguageFields
     }
-    description {
+    tooltip {
+      ...LanguageFields
+    }
+    subLabel {
       ...LanguageFields
     }
     value
     displayOrder
     isSelected
+    isRequired
   }
   ${LanguageFields}
 `

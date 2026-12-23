@@ -78,6 +78,8 @@ const renderField = (
   isPreview = false,
   tooltip?: FormSystemField['tooltip'],
   values = item.values,
+  isReadonly?: boolean,
+  shouldPopulate = false,
 ) => {
   const dispatch = jest.fn()
   const onSubmit = jest.fn()
@@ -87,7 +89,12 @@ const renderField = (
       <FormProvider {...methods}>
         <form onSubmit={methods.handleSubmit(onSubmit)}>
           <NationalId
-            item={{ ...item, fieldSettings: { showAddress }, tooltip, values }}
+            item={{
+              ...item,
+              fieldSettings: { showAddress, isReadonly, shouldPopulate },
+              tooltip,
+              values,
+            }}
             dispatch={dispatch}
             isPreview={isPreview}
           />
@@ -109,26 +116,42 @@ const renderField = (
   return { dispatch, onSubmit }
 }
 
-it('displays a populated national ID and name without another lookup', async () => {
-  const { onSubmit } = renderField(
-    undefined,
-    false,
-    'onBlur',
-    false,
-    undefined,
-    [
-      {
-        displayMetadata: {},
-        json: { nationalId: '0101302399', name: 'Test Person' },
-      },
-    ],
-  )
-  expect(screen.getByDisplayValue('010130-2399')).toBeTruthy()
-  expect(screen.getByDisplayValue('Test Person')).toBeTruthy()
-  expect(screen.queryByTestId('loading-dots')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
-  await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
-})
+it.each([
+  [false, undefined, true],
+  [false, false, true],
+  [false, true, true],
+  [true, true, true],
+  [false, true, false],
+])(
+  'displays and submits the saved ID without a lookup (preview=%s, read-only=%s, populate=%s)',
+  async (isPreview, isReadonly, shouldPopulate) => {
+    const { onSubmit } = renderField(
+      undefined,
+      false,
+      'onBlur',
+      isPreview,
+      undefined,
+      [
+        {
+          displayMetadata: {},
+          json: { nationalId: '0101302399', name: 'Test Person' },
+        },
+      ],
+      isReadonly,
+      shouldPopulate,
+    )
+    expect(screen.getByDisplayValue('010130-2399')).toHaveProperty(
+      'readOnly',
+      shouldPopulate && (isReadonly ?? false),
+    )
+    expect(screen.getByDisplayValue('Test Person')).toBeTruthy()
+    expect(screen.queryByTestId('loading-dots')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    await waitFor(() =>
+      expect(onSubmit.mock.calls[0]?.[0]?.nationalId?.[0]).toBe('010130-2399'),
+    )
+  },
+)
 
 it.each([
   { is: '  National ID help  ', en: 'English help' },

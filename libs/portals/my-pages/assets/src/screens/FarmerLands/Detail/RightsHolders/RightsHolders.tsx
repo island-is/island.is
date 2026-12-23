@@ -92,13 +92,23 @@ export const RightsHolders = ({ beneficiaries, loading, error }: Props) => {
       }),
     ]
     return (
-      <PortalTable
-        columns={paymentColumns}
-        data={payments}
-        emptyMessage={m.noData}
-        mobileTitleKey="category"
-        cellBox={{ body: { background: 'white' } }}
-      />
+      <Box marginRight={[0, 0, 3]}>
+        <PortalTable
+          columns={paymentColumns}
+          data={payments}
+          emptyMessage={m.noData}
+          srCaption={row.original.name ?? undefined}
+          mobileTitleKey="category"
+          cellBox={{
+            header: { borderBottomWidth: undefined },
+            body: {
+              background: 'white',
+              paddingTop: 'p2',
+              paddingBottom: 'p2',
+            },
+          }}
+        />
+      </Box>
     )
   }
 
@@ -110,6 +120,7 @@ export const RightsHolders = ({ beneficiaries, loading, error }: Props) => {
         loading={loading}
         error={error}
         emptyMessage={formatMessage(m.noData)}
+        srCaption={formatMessage(fm.tabRightsHolders)}
         mobileTitleKey="name"
         renderExpandedRow={renderExpandedRow}
       />

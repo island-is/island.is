@@ -214,8 +214,7 @@ import { RskKilometerFeeClientConfig } from '@island.is/clients/rsk/kilometer-fe
 import { FinanceClientV2Config } from '@island.is/clients/finance-v2'
 import { FinanceClientV3Config } from '@island.is/clients/finance-v3'
 import { MMSClientConfig } from '@island.is/clients/mms'
-import { PCardClientConfig } from '@island.is/clients/p-card'
-import { DistrictCommissionersLicensesClientConfig } from '@island.is/clients/district-commissioners-licenses'
+import { DistrictCommissionersClientConfig } from '@island.is/clients/district-commissioners'
 import { EstatesClientConfig } from '@island.is/clients/estates'
 import { StatisticsClientConfig } from '@island.is/clients/statistics'
 import {
@@ -452,10 +451,9 @@ const environment = getConfig
         GovernmentInvoicesClientConfig,
         ConsultationPortalClientConfig,
         AssetsClientConfig,
-        PCardClientConfig,
+        DistrictCommissionersClientConfig,
         DirectorateOfEqualityClientConfig,
         DirectorateOfEqualityStatisticsClientConfig,
-        DistrictCommissionersLicensesClientConfig,
         EstatesClientConfig,
         AdrAndMachineLicenseClientConfig,
         ShipRegistryClientV2Config,

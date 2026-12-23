@@ -5,6 +5,7 @@ import { ListItemFragment } from './listItem'
 export const FieldSettingsFragment = gql`
   fragment FieldSettings on FormSystemFieldSettings {
     shouldPopulate
+    isReadonly
     inputFieldIds
     minValue
     maxValue
@@ -36,6 +37,7 @@ export const FieldSettingsFragment = gql`
     timeInterval
     isLarge
     isSingleColumn
+    isCheckboxGroup
     zendeskIsCustomField
     zendeskCustomFieldId
     applicantType
@@ -60,6 +62,7 @@ export const FieldSettingsFragment = gql`
     zendeskTicketFieldId
     zendeskCustomObjectKey
     dataSourceUrl
+    typeId
   }
   ${ListItemFragment}
   ${LanguageFields}

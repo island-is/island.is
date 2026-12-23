@@ -1,4 +1,7 @@
-import { FieldTypesEnum } from '@island.is/form-system/shared'
+import {
+  FieldTypesEnum,
+  supportsReadonlyPopulation,
+} from '@island.is/form-system/shared'
 import defaults from 'lodash/defaults'
 import pick from 'lodash/pick'
 import zipObject from 'lodash/zipObject'
@@ -22,6 +25,13 @@ export class FieldSettingsFactory {
     let keys: string[] = ['zendeskIsCustomField', 'zendeskCustomFieldId']
     if (typeof fieldSettings.shouldPopulate === 'boolean') {
       keys.push('shouldPopulate')
+    }
+    if (
+      fieldSettings.shouldPopulate &&
+      supportsReadonlyPopulation(type) &&
+      typeof fieldSettings.isReadonly === 'boolean'
+    ) {
+      keys.push('isReadonly')
     }
     if (fieldSettings.inputFieldIds) {
       keys.push('inputFieldIds')
@@ -109,8 +119,13 @@ export class FieldSettingsFactory {
         ]
         return this.pickSettings(fieldSettings, keys)
       case FieldTypesEnum.CHECKBOX:
-        keys = ['isLarge', 'subLabel', ...keys]
-        return this.pickSettings(fieldSettings, keys)
+        return this.pickSettings(
+          {
+            ...fieldSettings,
+            isCheckboxGroup: fieldSettings.isCheckboxGroup ?? false,
+          },
+          ['isLarge', 'subLabel', 'isCheckboxGroup', ...keys],
+        )
       case FieldTypesEnum.NATIONAL_ID: {
         keys = ['showAddress', ...keys]
         return this.pickSettings(fieldSettings, keys)
@@ -134,6 +149,9 @@ export class FieldSettingsFactory {
       case FieldTypesEnum.FAMILY:
       case FieldTypesEnum.CHILD:
         keys = ['familyType', ...keys]
+        return this.pickSettings(fieldSettings, keys)
+      case FieldTypesEnum.REGISTRATION:
+        keys = ['typeId', ...keys]
         return this.pickSettings(fieldSettings, keys)
       default:
         return this.pickSettings(fieldSettings, keys)

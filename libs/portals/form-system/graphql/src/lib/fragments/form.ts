@@ -25,7 +25,6 @@ export const FormFragment = gql`
     created
     modified
     zendeskInternal
-    useValidate
     submissionServiceUrl
     isTranslated
     hasPayment

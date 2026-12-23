@@ -31,9 +31,15 @@ export const LandRegistry = ({ landRegistry, loading, error }: Props) => {
 
   const columns = useMemo(
     () => [
-      columnHelper.accessor('ownerName', {
-        header: formatMessage(fm.landRegistryEntry),
-      }),
+      columnHelper.accessor(
+        (entry, index) =>
+          entry.ownerName?.trim() ||
+          formatMessage(fm.unnamedOwner, { number: index + 1 }),
+        {
+          id: 'ownerName',
+          header: formatMessage(fm.landRegistryEntry),
+        },
+      ),
       columnHelper.accessor('ownerNationalId', {
         header: formatMessage(m.natreg),
         cell: ({ getValue }) => formatNationalId(getValue() ?? ''),
@@ -62,13 +68,23 @@ export const LandRegistry = ({ landRegistry, loading, error }: Props) => {
       }),
     ]
     return (
-      <PortalTable
-        columns={propertyColumns}
-        data={properties}
-        emptyMessage={m.noData}
-        mobileTitleKey="ownershipType"
-        cellBox={{ body: { background: 'white' } }}
-      />
+      <Box marginRight={[0, 0, 3]}>
+        <PortalTable
+          columns={propertyColumns}
+          data={properties}
+          emptyMessage={m.noData}
+          srCaption={row.getValue<string>('ownerName')}
+          mobileTitleKey="ownershipType"
+          cellBox={{
+            header: { borderBottomWidth: undefined },
+            body: {
+              background: 'white',
+              paddingTop: 'p2',
+              paddingBottom: 'p2',
+            },
+          }}
+        />
+      </Box>
     )
   }
 
@@ -80,6 +96,7 @@ export const LandRegistry = ({ landRegistry, loading, error }: Props) => {
         loading={loading}
         error={error}
         emptyMessage={formatMessage(m.noData)}
+        srCaption={formatMessage(fm.tabLandRegistry)}
         mobileTitleKey="ownerName"
         renderExpandedRow={renderExpandedRow}
       />
