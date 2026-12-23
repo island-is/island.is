@@ -7,6 +7,12 @@ import {
   mapFishingLicenseToCode,
   UmsoknirApi,
 } from '@island.is/clients/fishing-license'
+import {
+  FishingLicenseV2Service,
+  UmsoknirApi as UmsoknirApiV2,
+} from '@island.is/clients/fishing-license-v2'
+import { Features } from '@island.is/feature-flags'
+import { FeatureFlagService } from '@island.is/nest/feature-flags'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import type { Logger } from '@island.is/logging'
 import { Auth, AuthMiddleware } from '@island.is/auth-nest-tools'
@@ -23,9 +29,20 @@ export class GeneralFishingLicenseService extends BaseTemplateApiService {
     private readonly sharedTemplateAPIService: SharedTemplateApiService,
     private readonly fishingLicenceApi: FishingLicenseService,
     private readonly umsoknirApi: UmsoknirApi,
+    private readonly fishingLicenceApiV2: FishingLicenseV2Service,
+    private readonly umsoknirApiV2: UmsoknirApiV2,
+    private readonly featureFlagService: FeatureFlagService,
     private readonly s3Service: S3Service,
   ) {
     super(ApplicationTypes.GENERAL_FISHING_LICENSE)
+  }
+
+  private async isV2Enabled(auth: TemplateApiModuleActionProps['auth']) {
+    return this.featureFlagService.getValue(
+      Features.isFishingLicenseV2Enabled,
+      false,
+      auth,
+    )
   }
 
   async submitApplication({ application, auth }: TemplateApiModuleActionProps) {
@@ -107,24 +124,33 @@ export class GeneralFishingLicenseService extends BaseTemplateApiService {
         }) || [],
       )
 
-      await this.umsoknirApi
-        .withMiddleware(new AuthMiddleware(auth as Auth))
-        .v1UmsoknirPost({
-          umsokn: {
-            umsaekjandiKennitala: applicantNationalId,
-            simanumer: applicantPhoneNumber,
-            email: applicantEmail,
-            utgerdKennitala: applicantNationalId,
-            skipaskrarnumer: parseInt(registrationNumber, 10),
-            umbedinGildistaka: new Date(date),
-            veidileyfiKodi: mapFishingLicenseToCode(fishingLicense),
-            veidisvaediLykill: area,
-            fjoldiNeta: railNet,
-            teinalengd: roeNet,
-            skraarVidhengi: attachments,
-            fjarsyslaFaersluNumer: paymentStatus.paymentId,
-          },
-        })
+      const request = {
+        umsokn: {
+          umsaekjandiKennitala: applicantNationalId,
+          simanumer: applicantPhoneNumber,
+          email: applicantEmail,
+          utgerdKennitala: applicantNationalId,
+          skipaskrarnumer: parseInt(registrationNumber, 10),
+          umbedinGildistaka: new Date(date),
+          veidileyfiKodi: mapFishingLicenseToCode(fishingLicense),
+          veidisvaediLykill: area,
+          fjoldiNeta: railNet,
+          teinalengd: roeNet,
+          skraarVidhengi: attachments,
+          fjarsyslaFaersluNumer: paymentStatus.paymentId,
+        },
+      }
+      const middleware = new AuthMiddleware(auth as Auth)
+
+      if (await this.isV2Enabled(auth)) {
+        await this.umsoknirApiV2
+          .withMiddleware(middleware)
+          .v1UmsoknirPost(request)
+      } else {
+        await this.umsoknirApi
+          .withMiddleware(middleware)
+          .v1UmsoknirPost(request)
+      }
       return { success: true }
     } catch (e) {
       this.logger.error(
@@ -136,7 +162,10 @@ export class GeneralFishingLicenseService extends BaseTemplateApiService {
   }
 
   async getShips({ auth }: TemplateApiModuleActionProps) {
-    const ships = await this.fishingLicenceApi.getShips(auth.nationalId, auth)
+    const fishingLicenceApi = (await this.isV2Enabled(auth))
+      ? this.fishingLicenceApiV2
+      : this.fishingLicenceApi
+    const ships = await fishingLicenceApi.getShips(auth.nationalId, auth)
 
     if (!ships || ships.length < 1) {
       throw new TemplateApiError(
