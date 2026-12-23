@@ -8,6 +8,8 @@ export enum LawAndOrderPaths {
   PoliceCases = '/log-og-reglur/logreglumal',
   PoliceCasesDetail = '/log-og-reglur/logreglumal/:id',
   VerdictDetail = '/log-og-reglur/domsmal/:id/nidurstada',
+  AppealSummonsDetail = '/log-og-reglur/domsmal/:id/afryjunarstefna',
+  CourtOfAppealsVerdictDetail = '/log-og-reglur/domsmal/:id/nidurstada-landsrettar',
   DriversPoints = '/log-og-reglur/punktastada',
   DriversDeprivations = '/log-og-reglur/sviptingar',
 }

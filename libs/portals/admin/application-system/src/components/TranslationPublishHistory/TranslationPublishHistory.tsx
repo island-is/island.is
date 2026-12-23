@@ -17,6 +17,7 @@ import {
   useRollbackApplicationTranslationsMutation,
 } from '../../queries/translations.generated'
 import { useTranslationPublishActor } from '../../hooks/useTranslationPublishActor'
+import { getTranslationWriteErrorDetail } from '../../utils/translationWorkspaceErrors'
 import * as styles from './TranslationPublishHistory.css'
 
 const PUBLISH_HISTORY_PAGE_SIZE = 25
@@ -72,7 +73,7 @@ export const TranslationPublishHistory = ({
         setConfirmingId(null)
         onRollbackComplete()
       } catch (err) {
-        const detail = err instanceof Error ? err.message : 'Unknown error'
+        const detail = getTranslationWriteErrorDetail(err, formatMessage)
         toast.error(formatMessage(m.translationRollbackFailed, { detail }))
       }
     },

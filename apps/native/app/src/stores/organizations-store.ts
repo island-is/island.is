@@ -51,6 +51,7 @@ interface OrganizationsStore {
     size?: number,
   ): ImageSourcePropType
   getOrganizationNameBySlug(slug: string): string
+  getOrganizationNameById(id?: string | null): string
   actions: {
     updateOriganizations(): Promise<void>
   }
@@ -129,6 +130,10 @@ export const organizationsStore = create<OrganizationsStore>()(
       },
       getOrganizationNameBySlug(slug: string) {
         const org = get().organizations.find((o) => o.slug === slug)
+        return org?.title ?? ''
+      },
+      getOrganizationNameById(id?: string | null) {
+        const org = get().organizations.find((o) => o.id === id)
         return org?.title ?? ''
       },
       actions: {

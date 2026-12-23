@@ -9,6 +9,7 @@ import { Alert, Button, Select, Typography } from '@/ui'
 import { SettingsLink } from '@/components/settings-link'
 import { toast, ToastHost } from '@/components/toast'
 import {
+  HealthDirectoratePrescriptionRenewalBlockedReason,
   useGetPrescriptionRenewalTargetsQuery,
   usePostPrescriptionRenewalMutation,
 } from '@/graphql/types/schema'
@@ -23,9 +24,31 @@ type RenewPrescriptionParams = {
   renewResponseMessage?: string
 }
 
-// Encodes a target's composite key into a single Select option value.
-const toOptionValue = (groupId: number, nodeId: string) =>
-  `${groupId}:${nodeId}`
+type RenewalTarget = {
+  groupId: number
+  nodeId: string
+  treatmentId?: string | null
+}
+
+// Encodes a target's composite key into a single Select option value. Two
+// targets can share a group and node and differ only by treatment.
+const toOptionValue = ({ groupId, nodeId, treatmentId }: RenewalTarget) =>
+  `${groupId}:${nodeId}:${treatmentId ?? ''}`
+
+// Why the recipient list came back empty, when the health service says.
+// Any other reason, or none, gets the generic sentence.
+const noTargetsMessageId = (
+  reason: HealthDirectoratePrescriptionRenewalBlockedReason | null | undefined,
+) => {
+  switch (reason) {
+    case HealthDirectoratePrescriptionRenewalBlockedReason.NoHealthClinic:
+      return 'health.prescriptions.renewalModal.noHealthClinic'
+    case HealthDirectoratePrescriptionRenewalBlockedReason.RecipientExcludesAtc:
+      return 'health.prescriptions.renewalModal.recipientExcludesAtc'
+    default:
+      return 'health.prescriptions.renewalModal.noTargets'
+  }
+}
 
 export default function RenewPrescriptionScreen() {
   const intl = useIntl()
@@ -42,16 +65,14 @@ export default function RenewPrescriptionScreen() {
       skip: !params.id,
     })
 
-  const targets = useMemo(
-    () => data?.healthDirectoratePrescriptionRenewalTargets ?? [],
-    [data],
-  )
+  const result = data?.healthDirectoratePrescriptionRenewalTargetsResult
+  const targets = useMemo(() => result?.targets ?? [], [result])
 
   const options = useMemo(
     () =>
       targets.map((target) => ({
         label: target.name,
-        value: toOptionValue(target.groupId, target.nodeId),
+        value: toOptionValue(target),
       })),
     [targets],
   )
@@ -109,7 +130,9 @@ export default function RenewPrescriptionScreen() {
   ].filter((field) => field.value)
 
   const onSubmit = async () => {
-    const selected = selectedValue ?? options[0]?.value
+    const selected =
+      targets.find((target) => toOptionValue(target) === selectedValue) ??
+      targets[0]
     if (!params.id || !selected) {
       toast.error(
         intl.formatMessage({ id: 'health.prescriptions.renewalModal.error' }),
@@ -117,14 +140,18 @@ export default function RenewPrescriptionScreen() {
       )
       return
     }
-    const [groupId, nodeId] = selected.split(':')
     try {
       // The mutation resolves to `null` on success (the backend fires the
       // request and returns nothing), so success is "it didn't throw / no
       // GraphQL errors" rather than a non-null payload.
       const res = await postRenewal({
         variables: {
-          input: { id: params.id, nodeId, groupId: Number(groupId) },
+          input: {
+            id: params.id,
+            nodeId: selected.nodeId,
+            groupId: selected.groupId,
+            treatmentId: selected.treatmentId,
+          },
         },
       })
       if (res.errors?.length) {
@@ -191,7 +218,7 @@ export default function RenewPrescriptionScreen() {
                   type="warning"
                   hasBorder
                   message={intl.formatMessage({
-                    id: 'health.prescriptions.renewalModal.noTargets',
+                    id: noTargetsMessageId(result?.blockedReason),
                   })}
                 />
               ) : (

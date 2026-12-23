@@ -11,6 +11,8 @@ import {
   IsUUID,
   IsBoolean,
   IsIn,
+  IsEnum,
+  ArrayMaxSize,
 } from 'class-validator'
 import { Type } from 'class-transformer'
 import type { Locale } from '@island.is/shared/types'
@@ -31,6 +33,27 @@ export class ExtendedPaginationDto extends PaginationDto {
   })
   @IsString()
   locale!: Locale
+}
+
+export enum NotificationListFilter {
+  /** Unread notifications with priority type Actionable */
+  ACTIONABLE_UNREAD = 'ACTIONABLE_UNREAD',
+  /** Everything else, including notifications without a stored priority type */
+  EXCLUDE_ACTIONABLE_UNREAD = 'EXCLUDE_ACTIONABLE_UNREAD',
+}
+
+export class MeNotificationsQueryDto extends ExtendedPaginationDto {
+  @IsOptional()
+  @IsEnum(NotificationListFilter)
+  @ApiPropertyOptional({
+    enum: NotificationListFilter,
+    enumName: 'NotificationListFilter',
+    description:
+      'Restricts the list to unread Actionable notifications, or to everything else. ' +
+      'Notifications without a stored priority type count as not Actionable. ' +
+      'Omit to list all notifications.',
+  })
+  filter?: NotificationListFilter
 }
 
 class ArgItem {
@@ -302,6 +325,41 @@ export class NotificationCategoriesDto {
   @ValidateNested({ each: true })
   @Type(() => NotificationCategoryDto)
   categories!: NotificationCategoryDto[]
+}
+
+export const MAX_ACTOR_CATEGORIES_PRINCIPALS = 100
+
+export class FindActorCategoriesBulkDto {
+  @ApiProperty({
+    type: [String],
+    example: ['1234567890'],
+    description: 'National ids of the users that granted the delegations',
+  })
+  @IsArray()
+  @ArrayMaxSize(MAX_ACTOR_CATEGORIES_PRINCIPALS)
+  @IsString({ each: true })
+  fromNationalIds!: string[]
+}
+
+export class ActorCategoriesDto extends NotificationCategoriesDto {
+  @ApiProperty({
+    example: '1234567890',
+    description: 'National id of the user that granted the delegation',
+  })
+  @IsString()
+  fromNationalId!: string
+}
+
+export class ActorCategoriesBulkDto {
+  @ApiProperty({
+    type: [ActorCategoriesDto],
+    description:
+      'Categories received as a delegate, one entry per requested principal',
+  })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ActorCategoriesDto)
+  principals!: ActorCategoriesDto[]
 }
 
 export class ActorNotificationDto {

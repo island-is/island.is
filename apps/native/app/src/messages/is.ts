@@ -58,6 +58,8 @@ export const is = {
   'applock.biometricsLockedOutTitle': 'Slökkt er á {biometricType}',
   'applock.biometricsLockedOutMessage':
     'Of margar tilraunir mistókust. Opnaðu appið með rafrænum skilríkjum.',
+  'applock.offlineMessage':
+    'Þú getur opnað appið með {biometricType} og séð upplýsingar sem eru vistaðar í símanum.',
   'applock.electronicIdFailedTitle': 'Ekki tókst að opna appið',
   'biometrics.enableFailedTitle': 'Ekki tókst að virkja {biometricType}',
   'electronicId.error.tryAgain': 'Reyndu aftur.',
@@ -76,7 +78,7 @@ export const is = {
   'biometrics.openSettings': 'Opna stillingar',
 
   // log in again after the update
-  'relogin.title': 'Skráðu þig inn',
+  'relogin.title': 'Aukið öryggi',
   'relogin.body':
     'Ekki er lengur hægt að nota PIN-númer til að skrá sig inn í <b>Ísland.is appið.</b>',
   'relogin.description':
@@ -92,8 +94,27 @@ export const is = {
   'electronicId.codeLabel': 'Öryggistala',
   'electronicId.instructions':
     'Staðfestu ef sama tala birtist í símanum þínum. Öryggistalan er ekki PIN-númer skilríkjanna.',
+  'electronicId.instructions.app':
+    'Staðfestu ef sama tala birtist í Auðkennisappinu. Öryggistalan er ekki PIN-númer skilríkjanna.',
   'electronicId.useAuthenticatorApp': 'Staðfesta með Auðkennisappinu',
   'electronicId.cancel': 'Hætta við',
+  'electronicId.retry': 'Reyna aftur',
+  'electronicId.back': 'Til baka',
+
+  // an action that needs a fresh electronic ID first (step-up)
+  'stepUp.deniedTitle': 'Hætt við auðkenningu',
+  'stepUp.denied': 'Hætt var við auðkenninguna og aðgerðin var ekki framkvæmd.',
+  'stepUp.expiredTitle': 'Tíminn rann út',
+  'stepUp.expired':
+    'Auðkenningin var ekki staðfest í tæka tíð og aðgerðin var ekki framkvæmd.',
+  'stepUp.refusedTitle': 'Auðkenning tókst ekki',
+  'stepUp.refused':
+    'Ekki tókst að staðfesta auðkenninguna og aðgerðin var ekki framkvæmd. Þú getur reynt aftur.',
+  'stepUp.failedTitle': 'Villa kom upp',
+  'stepUp.failed':
+    'Auðkenningin tókst en ekki tókst að ljúka aðgerðinni. Þú getur reynt aftur.',
+  'stepUp.unavailable':
+    'Ekki er hægt að staðfesta með rafrænum skilríkjum eins og er. Aðgerðin var ekki framkvæmd.',
 
   // onboarding
   'onboarding.notifications.title': 'Leyfa tilkynningar',
@@ -156,17 +177,15 @@ export const is = {
   'settings.usersettings.email': 'Netfang',
   'settings.usersettings.bankinfo': 'Reikningsnúmer',
   'settings.communication.groupTitle': 'Tilkynningar og samskipti',
-  'settings.communication.newNotificationsEmailLabel':
-    'Tilkynningar í tölvupósti',
-  'settings.communication.newNotificationsEmailDescription':
-    'Stofnanir geta sent þér tilkynningu með tölvupósti.',
+  'settings.communication.channelLinkLabel': 'Samskiptaleiðir',
+  'settings.communication.channelLinkDescription':
+    'Veldu hvernig þú vilt fá tilkynningar frá stofnunum',
+  'settings.communication.categoriesLinkLabel': 'Stofnanir',
+  'settings.communication.categoriesLinkDescription':
+    'Veldu frá hvaða stofnun eða flokki þú vilt fá tilkynningar',
   'settings.communication.newNotificationsErrorTitle': 'Villa',
   'settings.communication.newNotificationsErrorDescription':
     'Ekki tókst að uppfæra stillingar',
-  'settings.communication.newNotificationsInAppLabel':
-    'Tilkynningar í Ísland.is appinu',
-  'settings.communication.newNotificationsInAppDescription':
-    'Stofnanir geta sent þér tilkynningu í Ísland.is appið.',
   'settings.communication.notificationsNotEnabledTitle':
     'Tilkynningar eru ekki virkar í tækinu',
   'settings.communication.notificationsNotEnabledDescription':
@@ -186,6 +205,46 @@ export const is = {
   'settings.communication.notificationsBlockedAlertCancelButton': 'Ekki núna',
   'settings.communication.notificationsBlockedAlertOpenSettingsButton':
     'Opna stillingar',
+  // Notification channels screen (opened from settings)
+  'notificationsChannels.title': 'Samskiptaleiðir',
+  'notificationsChannels.description':
+    'Veldu hvernig þú vilt fá tilkynningar frá stofnunum.',
+  'notificationsChannels.emailLabel': 'Tilkynningar í tölvupósti',
+  'notificationsChannels.emailDescription':
+    'Stofnanir geta sent þér tilkynningu með tölvupósti.',
+  'notificationsChannels.inAppLabel': 'Tilkynningar í Ísland.is appinu',
+  'notificationsChannels.inAppDescription':
+    'Stofnanir geta sent þér tilkynningu í Ísland.is appið.',
+  'notificationsChannels.smsLabel': 'Tilkynningar í smáskilaboðum (SMS)',
+  'notificationsChannels.smsDescription':
+    'Þú getur fengið ákveðnar tilkynningar frá stofnunum sendar sem smáskilaboð.',
+
+  // Notification categories screen (opened from settings)
+  'notificationsCategories.title': 'Stofnanir',
+  'notificationsCategories.description':
+    'Veldu frá hvaða stofnun eða flokki þú vilt fá tilkynningar.',
+  'notificationsCategories.disclaimer':
+    'Hér birtast aðeins stofnanir og flokkar sem þú hefur þegar fengið skilaboð frá.',
+  'notificationsCategories.actionableOnlyTitle': 'Aðeins viðbragðstilkynningar',
+  'notificationsCategories.actionableOnlyDescription':
+    'Aðeins tilkynningar sem krefjast viðbragðs frá þér, svo þú missir ekki af mikilvægum atriðum þótt þú viljir ekki fá allar tilkynningar.',
+  'notificationsCategories.senderBlocked': 'Stofnun afþökkuð',
+  'notificationsCategories.blockedCountOne': '{count} flokkur afþakkaður',
+  'notificationsCategories.blockedCountOther': '{count} flokkar afþakkaðir',
+  'notificationsCategories.emptyTitle': 'Engir flokkar',
+  'notificationsCategories.emptyDescription':
+    'Þú hefur ekki fengið tilkynningar með flokkum enn. Þangað til verður þessi listi ekki fylltur.',
+  'notificationsCategories.unavailableTitle': 'Ekki í boði',
+  'notificationsCategories.unavailableDescription':
+    'Þessi stilling er ekki í boði eins og er.',
+  'notificationsCategories.searchPlaceholder': 'Leita að stofnun eða flokki',
+  'notificationsCategories.noResultsTitle': 'Engar niðurstöður',
+  'notificationsCategories.noResultsDescription':
+    'Engin stofnun eða flokkur passar við leitina.',
+  'notificationsCategories.actionableOnlyActiveTitle': 'Flokkar eiga ekki við',
+  'notificationsCategories.actionableOnlyActiveDescription':
+    'Þegar aðeins viðbragðstilkynningar eru virkar eiga flokkar ekki við. Slökktu á stillingunni til að velja flokka.',
+
   'settings.security.privacyTitle': 'Persónuverndarstefna',
   'settings.security.privacySubTitle': 'Stafrænt Íslands',
   'settings.security.groupTitle': 'Öryggi og persónuvernd',
@@ -789,6 +848,12 @@ export const is = {
   'offline.openAppMessage': 'Tengdu tækið við net til að opna appið.',
   'offline.loginMessage': 'Tengdu tækið við net til að skrá þig inn.',
   'offline.message': 'Upplýsingar hafa ekki verið uppfærðar.',
+  'offline.sessionTitle': 'Án nettengingar',
+  'offline.reconnectedTitle': 'Netsamband komið aftur',
+  'offline.reconnectedMessage':
+    'Staðfestu með {biometricType} til að sækja nýjustu upplýsingar.',
+  'offline.update': 'Uppfæra upplýsingar',
+  'offline.connectMessage': 'Tengdu tækið við net og reyndu aftur.',
 
   // problems
   'problem.error.tag': 'Villa',
@@ -988,7 +1053,7 @@ export const is = {
     'Ekki tókst að staðfesta afbókun, reyndu aftur.',
 
   // health - messages
-  'health.messages.screenTitle': 'Skilaboð',
+  'health.messages.screenTitle': 'Skilaboð í heilsu',
   'health.messages.errorMessage':
     'Ekki tókst að sækja skilaboð. Vinsamlegast reyndu aftur síðar.',
   'health.messages.notFoundMessage':
@@ -1128,14 +1193,14 @@ export const is = {
   'health.medicineDelegation.noActiveTitle': 'Engar virkar heimildir',
   'health.medicineDelegation.noActiveDescription':
     'Þú ert ekki með neinar virkar heimildir. Hægt er að ýta á takkann "Sýna óvirkar" hér að ofan ef þú vilt skoða óvirkar heimildir.',
-  'health.medicineDelegation.labelExpired': 'Útrunnið',
+  'health.medicineDelegation.labelInactive': 'Óvirk',
   'health.medicineDelegation.detail.delete': 'Eyða heimild',
   'health.medicineDelegation.detail.issuerLabel': 'Útgefandi',
   'health.medicineDelegation.detail.issuerValue': 'Sjúkratryggingar Íslands',
   'health.medicineDelegation.detail.issuedDate': 'Útgáfudagur',
   'health.medicineDelegation.detail.status': 'Staða',
   'health.medicineDelegation.detail.statusActive': 'Í gildi',
-  'health.medicineDelegation.detail.statusExpired': 'Útrunnið',
+  'health.medicineDelegation.detail.statusInactive': 'Óvirk',
   'health.medicineDelegation.detail.statusAwaitingApproval': 'Bíður gildistöku',
   'health.medicineDelegation.detail.validity': 'Gildistími',
   'health.medicineDelegation.detail.validFor': 'Gildir fyrir',
@@ -1169,6 +1234,7 @@ export const is = {
   'health.medicineDelegation.form.nameError':
     'Villa kom upp við að sækja nafn.',
   'health.medicineDelegation.form.invalidNationalId': 'Ógild kennitala.',
+  'health.medicineDelegation.form.stepUpContext': 'Lyfjaheimild: {name}',
   'health.medicineDelegation.form.lookupLabel':
     'Ofangreindur aðili má einnig fletta upp mínum lyfjaávísunum í apóteki.',
   'health.medicineDelegation.form.xYears': '{years} ár',
@@ -1241,7 +1307,7 @@ export const is = {
   'health.prescriptions.renewalBlockedInvalidRenewalTarget':
     'Endurnýjun ekki í boði',
   'health.prescriptions.renewalBlockedRecipientExcludesAtc':
-    'Endurnýjun ekki í boði',
+    'Engin stofnun leyfir endurnýjun á þessu lyfi',
   'health.prescriptions.renewalBlockedOther': 'Óþekkt ástæða',
   'health.prescriptions.renewalModal.title': 'Beiðni um endurnýjun á lyfi',
   'health.prescriptions.renewalModal.description':
@@ -1252,6 +1318,10 @@ export const is = {
   'health.prescriptions.renewalModal.cancel': 'Hætta við',
   'health.prescriptions.renewalModal.noTargets':
     'Ekki tókst að finna stofnun til að senda endurnýjunarbeiðni til. Vinsamlegast hafið samband við heilsugæslu.',
+  'health.prescriptions.renewalModal.noHealthClinic':
+    'Endurnýjun ekki í boði vegna þess að engin heilsugæslustöð er skráð',
+  'health.prescriptions.renewalModal.recipientExcludesAtc':
+    'Engin stofnun leyfir endurnýjun á þessu lyfi',
   'health.prescriptions.renewalModal.success':
     'Endurnýjunarbeiðni hefur verið send. Vinsamlegast hafið samband við heilsugæslu ef þörf er á frekari upplýsingum.',
   'health.prescriptions.renewalModal.error':

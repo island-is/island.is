@@ -4,6 +4,15 @@ import { ListItemInput } from './listItem.input'
 
 @InputType('FormSystemFieldSettingsInput')
 export class FieldSettingsInput {
+  @Field(() => Boolean, { nullable: true })
+  shouldPopulate?: boolean
+
+  @Field(() => Boolean, { nullable: true })
+  isReadonly?: boolean
+
+  @Field(() => [String], { nullable: true })
+  inputFieldIds?: string[] | null
+
   @Field(() => Int, { nullable: true })
   minValue?: number
 
@@ -80,6 +89,12 @@ export class FieldSettingsInput {
   isLarge?: boolean
 
   @Field(() => Boolean, { nullable: true })
+  isSingleColumn?: boolean
+
+  @Field(() => Boolean, { nullable: true })
+  isCheckboxGroup?: boolean
+
+  @Field(() => Boolean, { nullable: true })
   zendeskIsCustomField?: boolean
 
   @Field(() => String, { nullable: true })
@@ -143,4 +158,7 @@ export class FieldSettingsInput {
 
   @Field(() => String, { nullable: true })
   dataSourceUrl?: string
+
+  @Field(() => String, { nullable: true })
+  typeId?: string
 }

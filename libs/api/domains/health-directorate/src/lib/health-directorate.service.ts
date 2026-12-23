@@ -1,4 +1,4 @@
-import { Auth } from '@island.is/auth-nest-tools'
+import { Auth, User } from '@island.is/auth-nest-tools'
 import {
   AppointmentBaseDto,
   ConversationAttachmentDto,
@@ -19,6 +19,7 @@ import {
 import { type Logger, LOGGER_PROVIDER } from '@island.is/logging'
 import type { ConfigType } from '@island.is/nest/config'
 import { DownloadServiceConfig } from '@island.is/nest/config'
+import { FeatureFlagService, Features } from '@island.is/nest/feature-flags'
 import type { Locale } from '@island.is/shared/types'
 import { isDefined } from '@island.is/shared/utils'
 import {
@@ -80,6 +81,7 @@ import {
   mapPrescriptionCategory,
   mapPrescriptionRenewalBlockedReason,
   mapPrescriptionRenewalStatus,
+  mapRenewalRecipientBlockedReason,
 } from './mappers/medicineMapper'
 import { mapPermit, mapPermitHistoryEntry } from './mappers/patientDataMapper'
 import { Appointment, Appointments } from './models/appointments.model'
@@ -109,7 +111,10 @@ import { Permits } from './models/permits/permits.model'
 import { MedicinePrescriptionDocumentsInput } from './models/prescriptionDocuments.dto'
 import { PrescriptionDocuments } from './models/prescriptionDocuments.model'
 import { Prescription, Prescriptions } from './models/prescriptions.model'
-import { PrescriptionRenewalTarget } from './models/renewalTarget.model'
+import {
+  PrescriptionRenewalTarget,
+  PrescriptionRenewalTargetsResult,
+} from './models/renewalTarget.model'
 import { ReferralDetail } from './models/referral.model'
 import { Referral, Referrals } from './models/referrals.model'
 import { HealthDirectorateRenewalInput } from './models/renewal.input'
@@ -148,6 +153,9 @@ import {
   mapPregnancyDocument,
 } from './mappers/pregnancyMapper'
 
+const VIDEO_APPOINTMENTS_FEATURE_FLAG =
+  'isServicePortalHealthVideoAppointmentsEnabled' as Features
+
 @Injectable()
 export class HealthDirectorateService {
   constructor(
@@ -159,7 +167,16 @@ export class HealthDirectorateService {
       typeof DownloadServiceConfig
     >,
     private readonly intlService: IntlService,
+    private readonly featureFlagService: FeatureFlagService,
   ) {}
+
+  private showVideoAppointments(user: User): Promise<boolean> {
+    return this.featureFlagService.getValue(
+      VIDEO_APPOINTMENTS_FEATURE_FLAG,
+      false,
+      user,
+    )
+  }
 
   /* Organ Donation */
   async getDonorStatus(auth: Auth, locale: Locale): Promise<Donor | null> {
@@ -510,6 +527,7 @@ export class HealthDirectorateService {
     await this.healthApi.postRenewalPrescription(auth, input.id, {
       nodeId: input.nodeId,
       groupId: input.groupId,
+      ...(input.treatmentId ? { treatmentId: input.treatmentId } : {}),
     })
 
     return null
@@ -526,12 +544,39 @@ export class HealthDirectorateService {
       return null
     }
 
-    return data.map((item) => ({
+    return data.map((item) => this.toRenewalTarget(item))
+  }
+
+  async getPrescriptionRenewalTargetsResult(
+    auth: Auth,
+    id: string,
+  ): Promise<PrescriptionRenewalTargetsResult | null> {
+    const options = await this.healthApi.getRenewalTargetsV2(auth, id)
+
+    if (!options) {
+      return null
+    }
+
+    return {
+      targets: options.targets.map((item) => this.toRenewalTarget(item)),
+      blockedReason: mapRenewalRecipientBlockedReason(options.blockedReason),
+    }
+  }
+
+  private toRenewalTarget(item: {
+    groupId: number
+    nodeId: string
+    name: string
+    description?: string | null
+    treatmentId?: string | null
+  }): PrescriptionRenewalTarget {
+    return {
       groupId: item.groupId,
       nodeId: item.nodeId,
       name: item.name,
-      description: item.description,
-    }))
+      description: item.description ?? undefined,
+      treatmentId: item.treatmentId ?? undefined,
+    }
   }
 
   /* Prescription Documents */
@@ -748,22 +793,29 @@ export class HealthDirectorateService {
 
   /* Appointments */
   public async getAppointments(
-    auth: Auth,
+    user: User,
     input: HealthDirectorateAppointmentsInput,
   ): Promise<Appointments | null> {
-    const data = await this.healthApi.getAppointments(
-      auth,
-      input.from,
-      input.status
-        ?.map((status) => mapAppointmentStatus(status))
-        .filter(isDefined),
-    )
+    const [data, showVideo] = await Promise.all([
+      this.healthApi.getAppointments(
+        user,
+        input.from,
+        input.status
+          ?.map((status) => mapAppointmentStatus(status))
+          .filter(isDefined),
+      ),
+      this.showVideoAppointments(user),
+    ])
     if (!data) {
       return null
     }
 
+    const visibleData = showVideo
+      ? data
+      : data.filter((item) => item.modality !== 'VIDEO')
+
     // Sort data by startTime before mapping
-    const sortedData = [...data].sort((a, b) => {
+    const sortedData = [...visibleData].sort((a, b) => {
       if (!a.startTime || !b.startTime) return 0
       return new Date(a.startTime).getTime() - new Date(b.startTime).getTime()
     })
@@ -772,25 +824,32 @@ export class HealthDirectorateService {
   }
 
   public async getPaginatedAppointments(
-    auth: Auth,
+    user: User,
     input: HealthDirectoratePaginatedAppointmentsInput,
   ): Promise<HealthDirectoratePaginatedAppointments | null> {
     const status = input.status
       ?.map((status) => mapAppointmentStatus(status))
       .filter(isDefined)
-    const page = await this.healthApi.getPaginatedAppointments(auth, {
-      fromStartTime: input.from,
-      toStartTime: input.to,
-      status: status?.length ? status : undefined,
-      order: mapAppointmentsOrder(input.order ?? AppointmentsOrderEnum.ASC),
-      limit: input.limit,
-      after: input.after,
-      before: input.before,
-    })
+    const [page, showVideo] = await Promise.all([
+      this.healthApi.getPaginatedAppointments(user, {
+        fromStartTime: input.from,
+        toStartTime: input.to,
+        status: status?.length ? status : undefined,
+        order: mapAppointmentsOrder(input.order ?? AppointmentsOrderEnum.ASC),
+        limit: input.limit,
+        after: input.after,
+        before: input.before,
+      }),
+      this.showVideoAppointments(user),
+    ])
     if (!page) return null
 
+    const visibleData = showVideo
+      ? page.data
+      : page.data.filter((item) => item.modality !== 'VIDEO')
+
     return {
-      data: page.data.map((item) => this.mapAppointment(item)),
+      data: visibleData.map((item) => this.mapAppointment(item)),
       totalCount: page.totalCount,
       pageInfo: page.pageInfo,
     }
@@ -827,12 +886,18 @@ export class HealthDirectorateService {
   }
 
   public async getAppointmentById(
-    auth: Auth,
+    user: User,
     input: HealthDirectorateAppointmentInput,
   ): Promise<AppointmentDetail | null> {
     const { id } = input
-    const item = await this.healthApi.getAppointmentById(auth, id)
+    const [item, showVideo] = await Promise.all([
+      this.healthApi.getAppointmentById(user, id),
+      this.showVideoAppointments(user),
+    ])
     if (!item) {
+      return null
+    }
+    if (!showVideo && item.modality === 'VIDEO') {
       return null
     }
 

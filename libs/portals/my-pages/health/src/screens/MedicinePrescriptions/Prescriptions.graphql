@@ -49,10 +49,16 @@ query getPrescriptionDocuments($input: MedicinePrescriptionDocumentsInput!) {
 }
 
 query getPrescriptionRenewalTargets($prescriptionId: String!) {
-  healthDirectoratePrescriptionRenewalTargets(prescriptionId: $prescriptionId) {
-    groupId
-    nodeId
-    name
+  healthDirectoratePrescriptionRenewalTargetsResult(
+    prescriptionId: $prescriptionId
+  ) {
+    targets {
+      groupId
+      nodeId
+      name
+      treatmentId
+    }
+    blockedReason
   }
 }
 

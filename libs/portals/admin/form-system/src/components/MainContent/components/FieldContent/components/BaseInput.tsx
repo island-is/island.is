@@ -1,8 +1,11 @@
 import { FormSystemField } from '@island.is/api/schema'
 import { FamilyTypes, FieldTypesEnum } from '@island.is/form-system/enums'
+import {
+  supportsMultisetPopulation,
+  supportsPopulation,
+} from '@island.is/form-system/shared'
 import { m } from '@island.is/form-system/ui'
 import {
-  Accordion,
   AccordionItem,
   Bullet,
   BulletList,
@@ -24,6 +27,9 @@ import { SingleValue } from 'react-select'
 import { ControlContext } from '../../../../../context/ControlContext'
 import { NavbarSelectStatus } from '../../../../../lib/utils/interfaces'
 import { FieldTextInput } from './FieldTextInput'
+import { SettingsAccordion } from '../../SettingsAccordion'
+import { CheckboxNameLinkHelp } from './CheckboxNameLinkHelp'
+import { CheckboxModeSettings } from './FieldSettings/components/CheckboxSettings'
 
 export const BaseInput = () => {
   const {
@@ -38,6 +44,13 @@ export const BaseInput = () => {
   } = useContext(ControlContext)
   const { activeItem, form, isReadOnly } = control
   const currentItem = activeItem.data as FormSystemField
+  const isCheckboxList =
+    currentItem.fieldType === FieldTypesEnum.CHECKBOX &&
+    (currentItem.fieldSettings?.isCheckboxGroup ||
+      currentItem.fieldSettings?.shouldPopulate)
+  const isChildFamilyField =
+    currentItem.fieldType === FieldTypesEnum.FAMILY &&
+    currentItem.fieldSettings?.familyType === FamilyTypes.CHILD
   const defaultValue = fieldTypes?.find(
     (fieldType) => fieldType?.id === currentItem.fieldType,
   )
@@ -47,6 +60,13 @@ export const BaseInput = () => {
   const { formatMessage } = useIntl()
   const screen = control.form.screens?.find(
     (s) => s && s.id === currentItem.screenId,
+  )
+  const populationBlocksMultiset = Boolean(
+    form.submissionServiceUrl !== 'zendesk' &&
+      supportsPopulation(currentItem) &&
+      !supportsMultisetPopulation(currentItem) &&
+      currentItem.fieldSettings?.shouldPopulate &&
+      !currentItem.isPartOfMultiset,
   )
 
   const hasAssetLookupPermission = fieldTypes?.some(
@@ -103,6 +123,7 @@ export const BaseInput = () => {
             isDisabled={
               selectStatus === NavbarSelectStatus.NORMAL ||
               selectStatus === NavbarSelectStatus.SUM_FIELDS ||
+              selectStatus === NavbarSelectStatus.REQUEST_FIELDS ||
               isReadOnly
             }
             onChange={(e: SingleValue<Option<string>>) => {
@@ -120,6 +141,9 @@ export const BaseInput = () => {
           />
         </Column>
       </Row>
+      {currentItem.fieldType === FieldTypesEnum.CHECKBOX && (
+        <CheckboxNameLinkHelp />
+      )}
       <Row>
         <Column span="10/10">
           <Input
@@ -187,13 +211,29 @@ export const BaseInput = () => {
           withToggle={currentItem.fieldType !== FieldTypesEnum.MESSAGE}
         />
       )}
-      <FieldTextInput
-        key={`${currentItem.id}-tooltip`}
-        property="tooltip"
-        label={formatMessage(m.tooltip)}
-        englishLabel={formatMessage(m.tooltipEnglish)}
-        withToggle
-      />
+      {currentItem.fieldType === FieldTypesEnum.CHECKBOX &&
+        !currentItem.fieldSettings?.shouldPopulate && <CheckboxModeSettings />}
+      {!currentItem.fieldSettings?.isCheckboxGroup &&
+        !currentItem.fieldSettings?.shouldPopulate && (
+          <FieldTextInput
+            key={`${currentItem.id}-tooltip`}
+            property="tooltip"
+            label={formatMessage(m.tooltip)}
+            englishLabel={formatMessage(m.tooltipEnglish)}
+            withToggle
+          />
+        )}
+      {currentItem.fieldType === FieldTypesEnum.CHECKBOX &&
+        !currentItem.fieldSettings?.isCheckboxGroup &&
+        !currentItem.fieldSettings?.shouldPopulate && (
+          <FieldTextInput
+            key={`${currentItem.id}-subLabel`}
+            property="subLabel"
+            label={formatMessage(m.subLabel)}
+            englishLabel={formatMessage(m.subLabelEnglish)}
+            withToggle
+          />
+        )}
       {/* Required checkbox */}
       {screen?.isMulti &&
         currentItem.fieldType !== FieldTypesEnum.FILE &&
@@ -207,7 +247,11 @@ export const BaseInput = () => {
               <Checkbox
                 label={formatMessage(m.isPartOfMulti)}
                 checked={currentItem.isPartOfMultiset ?? false}
-                disabled={isReadOnly}
+                disabled={
+                  isReadOnly ||
+                  populationBlocksMultiset ||
+                  Boolean(currentItem.fieldSettings?.isCheckboxGroup)
+                }
                 onChange={() =>
                   controlDispatch({
                     type: 'CHANGE_IS_PART_OF_MULTI',
@@ -217,6 +261,17 @@ export const BaseInput = () => {
                   })
                 }
               />
+              {populationBlocksMultiset && (
+                <Text variant="small" marginTop={1}>
+                  Ekki er hægt að nota Populate fyrir reiti í fjölmengi. Slökktu
+                  á Populate til að virkja þennan valkost.
+                </Text>
+              )}
+              {currentItem.fieldSettings?.isCheckboxGroup && (
+                <Text variant="small" marginTop={1}>
+                  Listi af hakboxum er ekki hluti af fjölmengi.
+                </Text>
+              )}
             </Column>
           </Row>
         )}
@@ -246,17 +301,53 @@ export const BaseInput = () => {
           </Column>
         </Row>
       )}
-      {currentItem.fieldType !== FieldTypesEnum.ISK_SUMBOX && (
+      {currentItem.fieldType !== FieldTypesEnum.ISK_SUMBOX &&
+        !(
+          currentItem.fieldType === FieldTypesEnum.FAMILY &&
+          !currentItem.isRequired &&
+          (currentItem.fieldSettings?.familyType ===
+            FamilyTypes.APPLICANT_INFO ||
+            currentItem.fieldSettings?.familyType === FamilyTypes.SPOUSE)
+        ) && (
+          <Row>
+            <Column
+              span={isChildFamilyField || isCheckboxList ? '10/10' : '5/10'}
+            >
+              <Checkbox
+                label={
+                  isChildFamilyField
+                    ? 'Krafist (Merkir að a.m.k. eitt barn þarf að vera valið)'
+                    : isCheckboxList
+                    ? formatMessage(m.checkboxListRequired)
+                    : formatMessage(m.required)
+                }
+                checked={currentItem.isRequired ?? false}
+                disabled={isReadOnly}
+                onChange={() =>
+                  controlDispatch({
+                    type: 'CHANGE_IS_REQUIRED',
+                    payload: {
+                      update: updateActiveItem,
+                    },
+                  })
+                }
+              />
+            </Column>
+          </Row>
+        )}
+      {currentItem.fieldType === FieldTypesEnum.CHECKBOX && (
         <Row>
           <Column span="5/10">
             <Checkbox
-              label={formatMessage(m.required)}
-              checked={currentItem.isRequired ?? false}
+              checked={currentItem.fieldSettings?.isLarge ?? false}
+              label={formatMessage(m.largeCheckbox)}
               disabled={isReadOnly}
-              onChange={() =>
+              onChange={(event) =>
                 controlDispatch({
-                  type: 'CHANGE_IS_REQUIRED',
+                  type: 'SET_FIELD_SETTINGS',
                   payload: {
+                    property: 'isLarge',
+                    value: event.target.checked,
                     update: updateActiveItem,
                   },
                 })
@@ -267,7 +358,7 @@ export const BaseInput = () => {
       )}
       {currentItem.fieldType === FieldTypesEnum.DATE_PICKER && (
         <Stack space={2}>
-          <Accordion dividerOnBottom={false}>
+          <SettingsAccordion singleExpand>
             <AccordionItem
               key={currentItem.id}
               id={`date-settings-${currentItem.id}`}
@@ -321,7 +412,7 @@ export const BaseInput = () => {
                 </Column>
               </Row>
             </AccordionItem>
-          </Accordion>
+          </SettingsAccordion>
           <Row>
             {(['minDate', 'maxDate'] as const).map((property) => (
               <Column key={property} span={['10/10', '5/10']}>

@@ -1,3 +1,4 @@
+import { canShowServiceSettings } from '../../lib/utils/submissionService'
 import {
   FormSystemField,
   FormSystemScreen,
@@ -6,6 +7,7 @@ import {
 import { SectionTypes } from '@island.is/form-system/enums'
 import { m } from '@island.is/form-system/ui'
 import {
+  AccordionItem,
   Box,
   Checkbox,
   GridColumn as Column,
@@ -19,21 +21,28 @@ import { Dispatch, SetStateAction, useContext, useMemo, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { ControlContext } from '../../context/ControlContext'
 import { partiesStep } from '../../lib/utils/customSections'
+import { NavbarSelectStatus } from '../../lib/utils/interfaces'
 import { ApplicantLoginTabs } from './components/ApplicantLoginTabs/ApplicantLoginTabs'
 import { BaseSettings } from './components/BaseSettings/BaseSettings'
 import { Completed } from './components/Completed/Completed'
 import { FieldContent } from './components/FieldContent/FieldContent'
+import { InitiallyExpandedAccordionItem } from './components/InitiallyExpandedAccordionItem'
+import { ValidationExamples } from './components/ValidationExamples'
+import { SettingsAccordion } from './components/SettingsAccordion'
+import { ToggleConnection } from './components/FieldContent/components/FieldSettings/components/ToggleConnection'
 import { Lifetime } from './components/Lifetime/Lifetime'
 import { Payment } from './components/Payment/Payment'
 import { Premises } from './components/Premises/Premises'
 import { PreviewStepOrGroup } from './components/PreviewStepOrGroup/PreviewStepOrGroup'
 import { RelevantParties } from './components/RelevantParties/RelevantParties'
+import type { ApplicantNames } from './components/RelevantParties/useApplicantNames'
 import { Urls } from './components/Urls/Urls'
 import { Deadline } from './components/Deadline/Deadline'
 import * as styles from './MainContent.css'
 
 interface Props {
   onPreviewScreen: () => void
+  applicantNames: ApplicantNames
   openPreview: boolean
   setOpenPreview: Dispatch<SetStateAction<boolean>>
   enforcePreviewRestrictions?: boolean
@@ -41,6 +50,7 @@ interface Props {
 
 export const MainContent = ({
   onPreviewScreen,
+  applicantNames,
   openPreview,
   setOpenPreview,
   enforcePreviewRestrictions,
@@ -58,9 +68,10 @@ export const MainContent = ({
   const [identifierEditingEnabled, setIdentifierEditingEnabled] =
     useState(false)
   const [fieldPreviewEnabled, setFieldPreviewEnabled] = useState(false)
+  const [identifierExpanded, setIdentifierExpanded] = useState(false)
 
-  const showIdentifier =
-    form.submissionServiceUrl !== 'zendesk' && activeItem.type === 'Screen'
+  const showServiceSettings = canShowServiceSettings(form.submissionServiceUrl)
+  const showIdentifier = showServiceSettings && activeItem.type === 'Screen'
 
   const activeScreen =
     activeItem.type === 'Screen'
@@ -95,6 +106,8 @@ export const MainContent = ({
           setIdentifierEditingEnabled={setIdentifierEditingEnabled}
           fieldPreviewEnabled={fieldPreviewEnabled}
           setFieldPreviewEnabled={setFieldPreviewEnabled}
+          identifierExpanded={identifierExpanded}
+          setIdentifierExpanded={setIdentifierExpanded}
         />
       ) : activeItem.type === 'Section' &&
         (activeItem.data as FormSystemSection).id === 'BaseSettings' ? (
@@ -109,7 +122,10 @@ export const MainContent = ({
       ) : activeItem.type === 'Section' &&
         (activeItem.data as FormSystemSection).sectionType ===
           SectionTypes.PARTIES ? (
-        <RelevantParties onPreview={onPreviewScreen} />
+        <RelevantParties
+          onPreview={onPreviewScreen}
+          applicantNames={applicantNames}
+        />
       ) : (activeItem.data as FormSystemSection).sectionType ===
         SectionTypes.COMPLETED ? (
         <Completed onPreview={onPreviewScreen} />
@@ -263,64 +279,94 @@ export const MainContent = ({
               </Row>
               <Row>
                 <Column span="12/12">
-                  {form.submissionServiceUrl !== 'zendesk' && (
-                    <>
-                      {form.useValidate && (
-                        <Box marginTop={2}>
-                          <Checkbox
-                            name="validate"
-                            label={formatMessage(m.screenValidate)}
-                            checked={
-                              (activeItem.data as FormSystemScreen)
-                                .shouldValidate ?? false
+                  {showServiceSettings && (
+                    <Box marginTop={2}>
+                      <Stack space={0}>
+                        <SettingsAccordion key={activeItem.data.id}>
+                          <InitiallyExpandedAccordionItem
+                            id={`screen-validate-${activeItem.data.id}`}
+                            label="Validate"
+                            startExpanded={
+                              activeScreen?.shouldValidate ?? false
                             }
-                            onChange={(e) =>
-                              controlDispatch({
-                                type: 'TOGGLE_SHOULD_VALIDATE',
-                                payload: {
-                                  checked: e.target.checked,
-                                  update: updateActiveItem,
-                                },
-                              })
-                            }
-                          />
-                        </Box>
-                      )}
-                      {showIdentifier && (
-                        <Box marginTop={4}>
-                          <Box marginBottom={2}>
-                            <ToggleSwitchCheckbox
-                              className={styles.identifierToggle}
-                              name="enableIdentifierEditing"
-                              label="Gera breytingu á identifier (má vera textastrengur)"
-                              checked={identifierEditingEnabled}
+                          >
+                            <Checkbox
+                              name="validate"
                               disabled={isReadOnly}
-                              onChange={setIdentifierEditingEnabled}
+                              label={formatMessage(m.screenValidate)}
+                              checked={activeScreen?.shouldValidate ?? false}
+                              onChange={(e) =>
+                                controlDispatch({
+                                  type: 'TOGGLE_SHOULD_VALIDATE',
+                                  payload: {
+                                    checked: e.target.checked,
+                                    update: updateActiveItem,
+                                  },
+                                })
+                              }
                             />
-                          </Box>
-                          <Input
-                            label="identifier"
-                            name="identifier"
-                            value={
-                              (activeItem.data as FormSystemScreen)
-                                .identifier ?? ''
-                            }
-                            backgroundColor="blue"
-                            onChange={(e) =>
-                              controlDispatch({
-                                type: 'CHANGE_IDENTIFIER',
-                                payload: { newValue: e.target.value },
-                              })
-                            }
-                            onFocus={(e) => setFocus(e.target.value)}
-                            onBlur={(e) =>
-                              e.target.value !== focus && updateActiveItem()
-                            }
-                            readOnly={isReadOnly || !identifierEditingEnabled}
-                          />
-                        </Box>
-                      )}
-                    </>
+                            {activeScreen && (
+                              <Box marginTop={2}>
+                                <Stack space={2}>
+                                  {activeScreen.shouldValidate && (
+                                    <ToggleConnection
+                                      status={NavbarSelectStatus.REQUEST_FIELDS}
+                                    />
+                                  )}
+                                  <ValidationExamples
+                                    screen={activeScreen}
+                                    form={form}
+                                  />
+                                </Stack>
+                              </Box>
+                            )}
+                          </InitiallyExpandedAccordionItem>
+                        </SettingsAccordion>
+                        {showIdentifier && (
+                          <SettingsAccordion>
+                            <AccordionItem
+                              id={`screen-identifier-${activeItem.data.id}`}
+                              label="Identifier"
+                              expanded={identifierExpanded}
+                              onToggle={setIdentifierExpanded}
+                            >
+                              <Box marginBottom={2}>
+                                <ToggleSwitchCheckbox
+                                  className={styles.identifierToggle}
+                                  name="enableIdentifierEditing"
+                                  label="Gera breytingu á identifier (má vera textastrengur)"
+                                  checked={identifierEditingEnabled}
+                                  disabled={isReadOnly}
+                                  onChange={setIdentifierEditingEnabled}
+                                />
+                              </Box>
+                              <Input
+                                label="identifier"
+                                name="identifier"
+                                value={
+                                  (activeItem.data as FormSystemScreen)
+                                    .identifier ?? ''
+                                }
+                                backgroundColor="blue"
+                                onChange={(e) =>
+                                  controlDispatch({
+                                    type: 'CHANGE_IDENTIFIER',
+                                    payload: { newValue: e.target.value },
+                                  })
+                                }
+                                onFocus={(e) => setFocus(e.target.value)}
+                                onBlur={(e) =>
+                                  e.target.value !== focus && updateActiveItem()
+                                }
+                                readOnly={
+                                  isReadOnly || !identifierEditingEnabled
+                                }
+                              />
+                            </AccordionItem>
+                          </SettingsAccordion>
+                        )}
+                      </Stack>
+                    </Box>
                   )}
                 </Column>
               </Row>

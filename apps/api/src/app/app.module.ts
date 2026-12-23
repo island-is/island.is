@@ -214,8 +214,7 @@ import { RskKilometerFeeClientConfig } from '@island.is/clients/rsk/kilometer-fe
 import { FinanceClientV2Config } from '@island.is/clients/finance-v2'
 import { FinanceClientV3Config } from '@island.is/clients/finance-v3'
 import { MMSClientConfig } from '@island.is/clients/mms'
-import { PCardClientConfig } from '@island.is/clients/p-card'
-import { DistrictCommissionersLicensesClientConfig } from '@island.is/clients/district-commissioners-licenses'
+import { DistrictCommissionersClientConfig } from '@island.is/clients/district-commissioners'
 import { EstatesClientConfig } from '@island.is/clients/estates'
 import { StatisticsClientConfig } from '@island.is/clients/statistics'
 import {
@@ -225,7 +224,10 @@ import {
 import { UniversityGatewayApiClientConfig } from '@island.is/clients/university-gateway-api'
 import { FormSystemClientConfig } from '@island.is/clients/form-system'
 import { FormSystemModule } from '@island.is/api/domains/form-system'
-import { HealthDirectorateModule } from '@island.is/api/domains/health-directorate'
+import {
+  HealthDirectorateModule,
+  MedicineDelegationStepUpConfig,
+} from '@island.is/api/domains/health-directorate'
 
 import { VehiclesMileageClientConfig } from '@island.is/clients/vehicles-mileage'
 
@@ -449,10 +451,9 @@ const environment = getConfig
         GovernmentInvoicesClientConfig,
         ConsultationPortalClientConfig,
         AssetsClientConfig,
-        PCardClientConfig,
+        DistrictCommissionersClientConfig,
         DirectorateOfEqualityClientConfig,
         DirectorateOfEqualityStatisticsClientConfig,
-        DistrictCommissionersLicensesClientConfig,
         EstatesClientConfig,
         AdrAndMachineLicenseClientConfig,
         ShipRegistryClientV2Config,
@@ -519,6 +520,7 @@ const environment = getConfig
         HealthDirectorateClientConfig,
         HealthDirectorateVaccinationsClientConfig,
         HealthDirectorateHealthClientConfig,
+        MedicineDelegationStepUpConfig,
         OfficialJournalOfIcelandClientConfig,
         OfficialJournalOfIcelandApplicationClientConfig,
         LegalGazetteClientConfig,

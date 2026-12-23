@@ -1,10 +1,12 @@
 import { ApiPropertyOptional } from '@nestjs/swagger'
 import { LanguageType } from '../../../../dataTypes/languageType.model'
 import {
+  IsArray,
   IsBoolean,
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   ValidateNested,
 } from 'class-validator'
 import { Type } from 'class-transformer'
@@ -39,4 +41,15 @@ export class UpdateScreenDto {
   @IsBoolean()
   @ApiPropertyOptional()
   shouldValidate?: boolean
+
+  @IsOptional()
+  @IsArray()
+  @IsUUID('all', { each: true })
+  @ApiPropertyOptional({
+    type: [String],
+    nullable: true,
+    description:
+      'Omitted or null values preserve existing connections. Use an empty array to clear them.',
+  })
+  inputFieldIds?: string[] | null
 }

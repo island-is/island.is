@@ -22,6 +22,10 @@ import {
   FieldTypesEnum,
   FormStatus,
   isApplicantDependencyParent,
+  getApplicationValueDisplayMetadata,
+  supportsMultisetPopulation,
+  supportsPopulation,
+  usesTransientPopulationOptions,
   SectionTypes,
   UpdateFormError,
   UpdateFormResponse,
@@ -59,6 +63,7 @@ import { FileService } from '../file/file.service'
 import { FormCertificationTypeDto } from '../formCertificationTypes/models/dto/formCertificationType.dto'
 import { FormCertificationType } from '../formCertificationTypes/models/formCertificationType.model'
 import { ListItem } from '../listItems/models/listItem.model'
+import { RegistrationSlot } from '../registrationSlots/models/registrationSlot.model'
 import { OrganizationPermission } from '../organizationPermissions/models/organizationPermission.model'
 import { Organization } from '../organizations/models/organization.model'
 import { ScreenDto } from '../screens/models/dto/screen.dto'
@@ -67,6 +72,7 @@ import { SectionDto } from '../sections/models/dto/section.dto'
 import { Section } from '../sections/models/section.model'
 import { FormDto, FormListItemDto } from './models/dto/form.dto'
 import { FormResponseDto } from './models/dto/form.response.dto'
+import { FormStatusTotalsDto } from './models/dto/form.status.totals.dto'
 import { UpdateFormDto } from './models/dto/updateForm.dto'
 import { CopyFormDto } from './models/dto/copyForm.dto'
 import { Form } from './models/form.model'
@@ -75,13 +81,13 @@ import {
   ApplicationJsonDto,
   ApplicationJsonFieldDto,
   ApplicationJsonFieldSettingsDto,
-  ApplicationJsonValueDto,
 } from '../applications/models/dto/application.json.dto'
 import { FormDelegationDto } from './models/dto/formDelegation.dto'
 import { normalizeZendeskInstance } from '../../../utils/zendeskPartiesCustomFieldIds'
 import { ImportFormDto } from './models/dto/importForm.dto'
 import { formExportSchema } from './formExport.schema'
 import { getApplicationFiles } from '../../../utils/applicationFiles'
+import { getPopulationMock, parsePopulation } from '../applications/population'
 
 const MAX_COPY_SLUG_RETRIES = 5
 
@@ -100,6 +106,8 @@ export class FormsService {
     private readonly fieldModel: typeof Field,
     @InjectModel(ListItem)
     private readonly listItemModel: typeof ListItem,
+    @InjectModel(RegistrationSlot)
+    private readonly registrationSlotModel: typeof RegistrationSlot,
     @InjectModel(Organization)
     private readonly organizationModel: typeof Organization,
     @InjectModel(FormCertificationType)
@@ -111,6 +119,31 @@ export class FormsService {
     @InjectModel(ApplicationEvent)
     private readonly applicationEventModel: typeof ApplicationEvent,
   ) {}
+
+  async getStatusTotals(user: User): Promise<FormStatusTotalsDto> {
+    if (!user.scope.includes(AdminPortalScope.formSystemAdmin)) {
+      throw new ForbiddenException('Only admins can get global form totals')
+    }
+
+    const counts = await this.formModel.count({
+      group: ['status'],
+      where: {
+        status: [
+          FormStatus.PUBLISHED,
+          FormStatus.IN_DEVELOPMENT,
+          FormStatus.PUBLISHED_BEING_CHANGED,
+        ],
+      },
+    })
+    const countFor = (status: Form['status']) =>
+      counts.find((row) => row.status === status)?.count ?? 0
+
+    return {
+      published: countFor(FormStatus.PUBLISHED),
+      inDevelopment: countFor(FormStatus.IN_DEVELOPMENT),
+      publishedBeingChanged: countFor(FormStatus.PUBLISHED_BEING_CHANGED),
+    }
+  }
 
   async findAll(user: User, nationalId: string): Promise<FormResponseDto> {
     const isAdmin = user.scope.includes(AdminPortalScope.formSystemAdmin)
@@ -258,13 +291,28 @@ export class FormsService {
       )
     }
 
-    const sectionInfo = {
-      title: { is: '', en: '' },
-      confirmationHeader: { is: '', en: '' },
-      confirmationText: { is: '', en: '' },
-      additionalInfo: [],
+    const sectionInfo: SectionInfo = {
+      title: { is: 'Staðfesting á umsókn', en: 'Application confirmation' },
+      confirmationHeader: {
+        is: 'Umsókn móttekin',
+        en: 'Application received',
+      },
+      confirmationText: {
+        is: 'Umsókn þín hefur verið móttekin og verður skoðuð.',
+        en: 'Your application has been received and will be reviewed.',
+      },
+      additionalInfo: [
+        {
+          is: 'Við munum fara yfir umsókn þína.',
+          en: 'We will review your application.',
+        },
+        {
+          is: 'Við verðum í sambandi ef okkur vantar frekari upplýsingar.',
+          en: 'We will get in touch if we need further information.',
+        },
+      ],
       additionalPremises: [],
-    } as SectionInfo
+    }
 
     const newForm = await this.formModel.create({
       organizationId: organization.id,
@@ -313,11 +361,18 @@ export class FormsService {
       )
     }
 
-    const originalUseValidate = form.useValidate
+    const switchingToZendesk =
+      form.submissionServiceUrl !== 'zendesk' &&
+      updateFormDto.submissionServiceUrl === 'zendesk'
+    const switchingToExternal =
+      (!form.submissionServiceUrl?.trim() ||
+        form.submissionServiceUrl === 'zendesk') &&
+      updateFormDto.submissionServiceUrl?.trim() &&
+      updateFormDto.submissionServiceUrl !== 'zendesk'
 
     Object.assign(form, updateFormDto)
 
-    if (form.useValidate === false) {
+    if (form.submissionServiceUrl === 'zendesk') {
       form.validateEligibility = false
     }
 
@@ -349,29 +404,39 @@ export class FormsService {
         )
         await form.save({ transaction })
 
-        if (
-          originalUseValidate === true &&
-          updateFormDto.useValidate === false
-        ) {
+        if (switchingToZendesk || switchingToExternal) {
           const sections = await this.sectionModel.findAll({
             attributes: ['id'],
             where: { formId: id },
             transaction,
           })
 
-          await this.screenModel.update(
-            { shouldValidate: false },
+          const where = {
+            sectionId: { [Op.in]: sections.map((section) => section.id) },
+          }
+          if (switchingToZendesk) {
+            await this.screenModel.update(
+              { shouldValidate: false, inputFieldIds: [] },
+              { where, transaction },
+            )
+          }
+          const screens = await this.screenModel.findAll({
+            attributes: ['id'],
+            where,
+            transaction,
+          })
+          await this.fieldModel.update(
+            {
+              fieldSettings: this.sequelize.literal(
+                switchingToZendesk
+                  ? `"field_settings"::jsonb - 'shouldPopulate' - 'inputFieldIds' - 'isReadonly'`
+                  : `"field_settings"::jsonb - 'zendeskIsCustomField' - 'zendeskCustomFieldId'`,
+              ),
+            },
             {
               where: {
-                sectionId: { [Op.in]: sections.map((section) => section.id) },
+                screenId: { [Op.in]: screens.map((screen) => screen.id) },
               },
-              transaction,
-            },
-          )
-          await this.formModel.update(
-            { validateEligibility: false },
-            {
-              where: { id },
               transaction,
             },
           )
@@ -569,7 +634,9 @@ export class FormsService {
             include: [
               {
                 model: Screen,
-                include: [{ model: Field, include: [ListItem] }],
+                include: [
+                  { model: Field, include: [ListItem, RegistrationSlot] },
+                ],
               },
             ],
           },
@@ -721,7 +788,9 @@ export class FormsService {
       this.throwSlugConflict(newSlug)
     }
 
-    const formResponse = await this.buildFormResponse(copyForm)
+    const formResponse = await this.buildFormResponse(
+      await this.findById(copyForm.id),
+    )
 
     if (!formResponse) {
       throw new Error('Error generating form response')
@@ -754,6 +823,17 @@ export class FormsService {
     const { newStatus } = updateFormStatusDto
     const currentStatus = form.status
 
+    if (
+      newStatus === currentStatus &&
+      (currentStatus === FormStatus.IN_DEVELOPMENT ||
+        currentStatus === FormStatus.PUBLISHED_BEING_CHANGED)
+    ) {
+      const response = await this.deleteApplications(id)
+      form.changed('modified', true)
+      await form.save({ fields: ['modified'] })
+      return response
+    }
+
     if (newStatus === FormStatus.PUBLISHED) {
       await this.validateZendeskSettingsForPublish(form)
     }
@@ -764,8 +844,6 @@ export class FormsService {
           return await this.publishFormInDevelopment(id, form)
         } else if (newStatus === FormStatus.ARCHIVED) {
           return await this.deleteForm(id, form)
-        } else if (newStatus === FormStatus.IN_DEVELOPMENT) {
-          return await this.deleteApplications(id)
         }
         break
       case FormStatus.PUBLISHED:
@@ -780,8 +858,6 @@ export class FormsService {
           return await this.publishFormBeingChanged(id, form)
         } else if (newStatus === FormStatus.ARCHIVED) {
           return await this.deleteForm(id, form)
-        } else if (newStatus === FormStatus.PUBLISHED_BEING_CHANGED) {
-          return await this.deleteApplications(id)
         }
         break
     }
@@ -944,7 +1020,9 @@ export class FormsService {
       throw new Error('Error copying form')
     }
 
-    const formResponse = await this.buildFormResponse(copyForm)
+    const formResponse = await this.buildFormResponse(
+      await this.findById(copyForm.id),
+    )
 
     if (!formResponse) {
       throw new Error('Error generating form response')
@@ -1063,7 +1141,9 @@ export class FormsService {
         transaction,
       )
     })
-    const formResponse = await this.buildFormResponse(copyForm)
+    const formResponse = await this.buildFormResponse(
+      await this.findById(copyForm.id),
+    )
 
     if (!formResponse) {
       throw new Error('Error generating form response')
@@ -1177,6 +1257,15 @@ export class FormsService {
   }
 
   private async findById(id: string, transaction?: Transaction): Promise<Form> {
+    if (!transaction) {
+      // Registration slots are loaded by a separate query, so both queries
+      // must read from the same snapshot to return a consistent form tree.
+      return this.sequelize.transaction(
+        { isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ },
+        (snapshot) => this.findById(id, snapshot),
+      )
+    }
+
     const form = await this.formModel.findByPk(id, {
       include: [
         {
@@ -1194,6 +1283,15 @@ export class FormsService {
                     {
                       model: ListItem,
                       as: 'list',
+                    },
+                    {
+                      model: RegistrationSlot,
+                      as: 'registrationSlots',
+                      // Loaded separately because nested column aliases such as
+                      // 'sections->screens->fields->registrationSlots.maxParticipantsPerRegistration'
+                      // exceed Postgres' 63 character identifier limit and get truncated.
+                      separate: true,
+                      order: [['created', 'ASC']],
                     },
                   ],
                 },
@@ -1395,7 +1493,6 @@ export class FormsService {
       'validateEligibility',
       'enableApplicationPdfDownload',
       'zendeskInternal',
-      'useValidate',
       'submissionServiceUrl',
       'zendeskBrandId',
       'hasSummaryScreen',
@@ -1457,6 +1554,7 @@ export class FormsService {
       'multiMax',
       'isMulti',
       'shouldValidate',
+      'inputFieldIds',
     ]
     const fieldKeys = [
       'id',
@@ -1472,6 +1570,7 @@ export class FormsService {
       'isPartOfMultiset',
       'fieldType',
       'list',
+      'registrationSlots',
       'isRequired',
       'fieldSettings',
     ]
@@ -1729,9 +1828,6 @@ export class FormsService {
     newForm.zendeskInternal = copyToDifferentOrganization
       ? false
       : existingForm.zendeskInternal
-    newForm.useValidate = copyToDifferentOrganization
-      ? false
-      : existingForm.useValidate
     newForm.lastModifiedBy = copyToDifferentOrganization
       ? undefined
       : existingForm.lastModifiedBy
@@ -1743,7 +1839,9 @@ export class FormsService {
     const screens: Screen[] = []
     const fields: Field[] = []
     const currencyFieldIds = new Map<string, string>()
+    const copiedFieldIds = new Map<string, string>()
     const listItems: ListItem[] = []
+    const registrationSlots: RegistrationSlot[] = []
     const formCertificationTypes: FormCertificationType[] = []
 
     for (const section of existingForm.sections) {
@@ -1767,6 +1865,7 @@ export class FormsService {
         for (const field of screen.fields) {
           const newField = field.toJSON()
           newField.id = uuidV4()
+          copiedFieldIds.set(field.id, newField.id)
           if (field.fieldType === FieldTypesEnum.ISK_NUMBERBOX) {
             currencyFieldIds.set(field.id, newField.id)
           }
@@ -1792,10 +1891,29 @@ export class FormsService {
               listItems.push(newListItem)
             }
           }
+          for (const registrationSlot of field.registrationSlots ?? []) {
+            const newRegistrationSlot = registrationSlot.toJSON()
+            newRegistrationSlot.id = uuidV4()
+            newRegistrationSlot.fieldId = newField.id
+            newRegistrationSlot.created = new Date()
+            newRegistrationSlot.modified = new Date()
+            registrationSlots.push(newRegistrationSlot)
+          }
         }
       }
     }
     for (const field of fields) {
+      if (field.fieldSettings?.inputFieldIds) {
+        field.fieldSettings = {
+          ...field.fieldSettings,
+          inputFieldIds: field.fieldSettings.inputFieldIds.flatMap(
+            (fieldId) => {
+              const copiedFieldId = copiedFieldIds.get(fieldId)
+              return copiedFieldId ? [copiedFieldId] : []
+            },
+          ),
+        }
+      }
       if (
         field.fieldType !== FieldTypesEnum.ISK_SUMBOX ||
         !field.fieldSettings?.fieldsToSum
@@ -1810,6 +1928,12 @@ export class FormsService {
           return copiedFieldId ? [copiedFieldId] : []
         }),
       }
+    }
+    for (const screen of screens) {
+      screen.inputFieldIds = (screen.inputFieldIds ?? []).flatMap((fieldId) => {
+        const copiedFieldId = copiedFieldIds.get(fieldId)
+        return copiedFieldId ? [copiedFieldId] : []
+      })
     }
     newForm.dependencies = deps
 
@@ -1847,6 +1971,9 @@ export class FormsService {
       await this.screenModel.bulkCreate(screens, { transaction })
       await this.fieldModel.bulkCreate(fields, { transaction })
       await this.listItemModel.bulkCreate(listItems, { transaction })
+      await this.registrationSlotModel.bulkCreate(registrationSlots, {
+        transaction,
+      })
       await this.formCertificationTypeModel.bulkCreate(formCertificationTypes, {
         transaction,
       })
@@ -1880,10 +2007,11 @@ export class FormsService {
           field,
           screenIdentifier: screen.identifier,
           screenTitle: screen.name,
+          isMulti: screen.isMulti,
         })),
       )
       .filter(({ field }) => field.fieldType !== FieldTypesEnum.MESSAGE)
-      .map(({ field, screenIdentifier, screenTitle }) => {
+      .map(({ field, screenIdentifier, screenTitle, isMulti }) => {
         const jsonField = new ApplicationJsonFieldDto()
         jsonField.identifier = field.identifier
         jsonField.screenIdentifier = screenIdentifier
@@ -1913,25 +2041,87 @@ export class FormsService {
           jsonField.fieldSettings = settings
         }
 
+        const isCheckboxGroup =
+          field.fieldType === FieldTypesEnum.CHECKBOX &&
+          field.fieldSettings?.isCheckboxGroup
         const shaped =
-          ValueTypeFactory.getClass(field.fieldType, new ValueType()) ?? {}
-        jsonField.values = [
-          {
-            order: 0,
-            json: this.fillValueTypeExamples(
-              shaped,
-              field.fieldType === FieldTypesEnum.ASSETS
-                ? field.fieldSettings?.assetType
-                : undefined,
-              field.fieldType === FieldTypesEnum.NUMBERBOX
-                ? field.fieldSettings?.isDecimal
-                : undefined,
-              field.fieldType === FieldTypesEnum.FAMILY
-                ? field.fieldSettings?.familyType
-                : undefined,
-            ),
-          } as ApplicationJsonValueDto,
-        ]
+          ValueTypeFactory.getClass(
+            field.fieldType,
+            new ValueType(),
+            isCheckboxGroup ? field.fieldSettings : undefined,
+          ) ?? {}
+        const exampleJson = this.fillValueTypeExamples(
+          shaped,
+          field.fieldType === FieldTypesEnum.ASSETS
+            ? field.fieldSettings?.assetType
+            : undefined,
+          field.fieldType === FieldTypesEnum.NUMBERBOX
+            ? field.fieldSettings?.isDecimal
+            : undefined,
+          field.fieldType === FieldTypesEnum.FAMILY
+            ? field.fieldSettings?.familyType
+            : undefined,
+        )
+        const shouldPopulate =
+          field.fieldSettings?.shouldPopulate &&
+          supportsPopulation(field) &&
+          form.submissionServiceUrl !== 'zendesk' &&
+          (!(isMulti && field.isPartOfMultiset) ||
+            supportsMultisetPopulation(field))
+        const mock = shouldPopulate
+          ? getPopulationMock(field.fieldType, field.fieldSettings?.assetType)
+          : undefined
+        if (isCheckboxGroup) {
+          jsonField.values = (field.list ?? []).map((item, order) => {
+            const labelMetadata = getApplicationValueDisplayMetadata(
+              field.fieldType,
+              { label: item.label },
+            )
+            return {
+              order,
+              json: {
+                checkboxValue: item.isSelected ?? false,
+                value: item.value,
+              },
+              ...(labelMetadata && { displayMetadata: labelMetadata }),
+            }
+          })
+        } else if (mock) {
+          const population = parsePopulation(
+            mock,
+            field.fieldType,
+            field.fieldSettings?.assetType,
+          )
+          const transient = usesTransientPopulationOptions(field)
+          const items = transient
+            ? population.items.slice(0, 1)
+            : population.items
+          jsonField.values = items.map(({ value, displayMetadata }, order) => {
+            const labelMetadata = getApplicationValueDisplayMetadata(
+              field.fieldType,
+              displayMetadata,
+            )
+            return {
+              order,
+              json: {
+                ...value,
+                ...(field.fieldType === FieldTypesEnum.FILE && {
+                  s3Key: exampleJson.s3Key,
+                }),
+                ...(field.fieldType === FieldTypesEnum.CHECKBOX && {
+                  checkboxValue: order === 0,
+                }),
+              },
+              ...(labelMetadata && { displayMetadata: labelMetadata }),
+              ...(field.fieldType !== FieldTypesEnum.CHECKBOX &&
+                field.fieldType !== FieldTypesEnum.FILE &&
+                !transient &&
+                Object.keys(displayMetadata).length > 0 && { displayMetadata }),
+            }
+          })
+        } else {
+          jsonField.values = [{ order: 0, json: exampleJson }]
+        }
         return jsonField
       })
 

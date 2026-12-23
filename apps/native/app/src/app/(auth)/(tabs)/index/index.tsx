@@ -46,7 +46,6 @@ import {
 import {
   AppointmentsModule,
   useGetAppointmentsQuery,
-  validateAppointmentsInitialData,
 } from '@/components/home/appointments-module'
 import {
   NotificationsModule,
@@ -242,11 +241,6 @@ export default function HomeScreen() {
             ? false
             : shouldShowInboxWidget,
         }),
-        ...(isAppointmentsEnabled !== null && {
-          appointmentsWidgetEnabled: isAppointmentsEnabled
-            ? validateAppointmentsInitialData({ ...appointmentsRes })
-            : false,
-        }),
         ...(isNotificationsWidgetEnabled !== null && {
           notificationsWidgetEnabled: isNotificationsWidgetEnabled
             ? validateNotificationsInitialData({ ...notificationsRes })
@@ -255,16 +249,14 @@ export default function HomeScreen() {
       })
 
       // Don't set initialized state if any of the queries are still loading
-      // or the appointments feature flag has not resolved yet
+      // or the widget feature flags have not resolved yet
       if (
         licensesRes.loading ||
         applicationsRes.loading ||
         inboxRes.loading ||
         airDiscountRes.loading ||
         vehiclesRes.loading ||
-        appointmentsRes.loading ||
         notificationsRes.loading ||
-        isAppointmentsEnabled === null ||
         isNotificationsWidgetEnabled === null ||
         isInboxWidgetDisabled === null
       ) {
@@ -279,7 +271,6 @@ export default function HomeScreen() {
     inboxRes.loading,
     airDiscountRes.loading,
     vehiclesRes.loading,
-    appointmentsRes.loading,
     notificationsRes.loading,
     widgetsInitialised,
     inboxRes,
@@ -287,9 +278,7 @@ export default function HomeScreen() {
     applicationsRes,
     vehiclesRes,
     airDiscountRes,
-    appointmentsRes,
     notificationsRes,
-    isAppointmentsEnabled,
     isNotificationsWidgetEnabled,
     isInboxWidgetDisabled,
   ])
@@ -448,7 +437,13 @@ export default function HomeScreen() {
             {
               type: 'custom',
               element: (
-                <Image source={require('@/assets/logo/home-logo.png')} />
+                <Image
+                  source={
+                    theme.isDark
+                      ? require('@/assets/logo/home-logo-dark.png')
+                      : require('@/assets/logo/home-logo.png')
+                  }
+                />
               ),
               hidesSharedBackground: true,
             },
@@ -471,7 +466,11 @@ export default function HomeScreen() {
                     >
                       <Image
                         source={require('@/assets/icons/notifications.png')}
-                        style={{ width: 24, height: 24 }}
+                        style={{
+                          tintColor: theme.tokens.foreground.brand,
+                          width: 24,
+                          height: 24,
+                        }}
                       />
                     </LiquidGlass>
                   ) : (
@@ -485,7 +484,11 @@ export default function HomeScreen() {
                     >
                       <Image
                         source={require('@/assets/icons/notifications.png')}
-                        style={{ width: 24, height: 24 }}
+                        style={{
+                          tintColor: theme.tokens.foreground.brand,
+                          width: 24,
+                          height: 24,
+                        }}
                       />
                     </View>
                   )}

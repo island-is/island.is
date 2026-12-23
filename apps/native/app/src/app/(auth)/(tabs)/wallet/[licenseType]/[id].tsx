@@ -150,7 +150,10 @@ export default function WalletPassScreen() {
   const setWalletPassInfoAlertDismissed = usePreferencesStore(
     (state) => state.setWalletPassInfoAlertDismissed,
   )
-  const isConnected = useOfflineStore(({ isConnected }) => isConnected)
+  // Opened without a connection, the license is the saved one.
+  const isConnected = useOfflineStore(
+    ({ isConnected, isOfflineSession }) => !!isConnected && !isOfflineSession,
+  )
 
   const res = useGetLicenseQuery({
     fetchPolicy: 'network-only',
@@ -407,7 +410,7 @@ export default function WalletPassScreen() {
           <LoadingOverlay>
             <ActivityIndicator
               size="large"
-              color={theme.tokens.foreground.invert}
+              color={theme.tokens.app.overlay.foreground}
               style={{ marginTop: theme.spacing[4] }}
             />
           </LoadingOverlay>

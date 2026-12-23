@@ -13,8 +13,17 @@ import { PaymentFieldSettings } from './components/PaymentFieldSettings'
 import { TextFieldSettings } from './components/TextFieldSettings'
 import { FileUploadSettings } from './components/UploadSettings'
 import { AssetsSettings } from './components/AssetsSettings'
+import { RegistrationSettings } from './components/RegistrationSettings'
 
-export const FieldSettings = () => {
+interface Props {
+  isPredeterminedDropdown: boolean
+  onDropdownModeChange: (isPredetermined: boolean) => void
+}
+
+export const FieldSettings = ({
+  isPredeterminedDropdown,
+  onDropdownModeChange,
+}: Props) => {
   const { control } = useContext(ControlContext)
   const currentItem = control.activeItem.data as FormSystemField
 
@@ -30,7 +39,12 @@ export const FieldSettings = () => {
       {currentItem.fieldType === FieldTypesEnum.NUMBERBOX && <NumberSettings />}
       {currentItem.fieldType === FieldTypesEnum.ISK_SUMBOX && <IskSettings />}
       {currentItem.fieldType === FieldTypesEnum.DROPDOWN_LIST && (
-        <ListSettings />
+        <ListSettings
+          dropdownMode={{
+            isPredetermined: isPredeterminedDropdown,
+            onChange: onDropdownModeChange,
+          }}
+        />
       )}
       {currentItem.fieldType === FieldTypesEnum.RADIO_BUTTONS && (
         <ListSettings />
@@ -45,6 +59,9 @@ export const FieldSettings = () => {
       {currentItem.fieldType === FieldTypesEnum.FAMILY && <FamilySettings />}
       {currentItem.fieldType === FieldTypesEnum.NATIONAL_ID && (
         <NationalIdSettings />
+      )}
+      {currentItem.fieldType === FieldTypesEnum.REGISTRATION && (
+        <RegistrationSettings />
       )}
     </>
   )

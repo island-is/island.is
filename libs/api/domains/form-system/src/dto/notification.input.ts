@@ -3,6 +3,9 @@ import { ScreenInput } from './screen.input'
 
 @InputType('FormSystemNotificationInput')
 export class NotificationInput {
+  @Field(() => String, { nullable: true })
+  fieldId?: string
+
   @Field(() => String, { nullable: false })
   applicationId!: string
 

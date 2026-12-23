@@ -1,5 +1,6 @@
-import { Redirect, Stack, useRouter } from 'expo-router'
-import { useCallback, useEffect, useRef } from 'react'
+import { Redirect, Stack } from 'expo-router'
+import { coverWhenLocked } from '@/components/device-bound-auth/lock-splash'
+import { useEffect, useRef } from 'react'
 import { AppState, Keyboard, Platform } from 'react-native'
 
 import {
@@ -7,6 +8,7 @@ import {
   isAppLockEnabled,
   isLockScreenSuppressed,
   isInactiveHeld,
+  pushLockScreen,
   useAuthStore,
 } from '@/stores/auth-store'
 import { useIntl } from 'react-intl'
@@ -21,25 +23,9 @@ export const unstable_settings = {
 
 export default function AuthLayout() {
   const intl = useIntl()
-  const router = useRouter()
   const authorizeResult = useAuthStore((s) => s.authorizeResult)
   const nativeUser = useAuthStore((s) => s.nativeUser)
   const appStateRef = useRef(AppState.currentState)
-
-  const pushLockScreen = useCallback(() => {
-    const state = authStore.getState()
-    if (state.lockScreenComponentId || state.lockScreenPushPending) return
-    authStore.setState({ lockScreenPushPending: true })
-    router.push('/app-lock')
-    // Safety net: clear the pending flag if the mount never commits (push
-    // dropped, layout error, etc.) so future locks can still push.
-    setTimeout(() => {
-      const next = authStore.getState()
-      if (next.lockScreenPushPending && !next.lockScreenComponentId) {
-        authStore.setState({ lockScreenPushPending: false })
-      }
-    }, 2000)
-  }, [router])
 
   // Cold-start: init() in the root layout stamps lockScreenActivatedAt before
   // the auth layout mounts. Trust that stamp — pushing only when it's set
@@ -67,7 +53,7 @@ export default function AuthLayout() {
         pushLockScreen()
       }
     })
-  }, [pushLockScreen])
+  }, [])
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextAppState) => {
@@ -127,7 +113,7 @@ export default function AuthLayout() {
     })
 
     return () => subscription.remove()
-  }, [pushLockScreen])
+  }, [])
 
   // A locked native login has no tokens but stays in, behind the lock.
   if (!authorizeResult && !nativeUser) {
@@ -135,7 +121,7 @@ export default function AuthLayout() {
   }
 
   return (
-    <Stack>
+    <Stack screenLayout={coverWhenLocked}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="onboarding" options={{ headerShown: false }} />
       <Stack.Screen
@@ -150,6 +136,23 @@ export default function AuthLayout() {
         options={{
           ...modalScreenOptions,
           headerTitle: intl.formatMessage({ id: 'setting.screenTitle' }),
+        }}
+      />
+      <Stack.Screen
+        name="(modals)/notifications-channels-settings"
+        options={{
+          ...modalScreenOptions,
+          headerTitle: intl.formatMessage({
+            id: 'notificationsChannels.title',
+          }),
+        }}
+      />
+      <Stack.Screen
+        name="(modals)/notifications-categories-settings"
+        options={{
+          ...modalScreenOptions,
+          // Has its own stack (list + per-sender page) with its own headers.
+          headerShown: false,
         }}
       />
       <Stack.Screen

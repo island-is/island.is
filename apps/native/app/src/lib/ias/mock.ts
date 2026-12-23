@@ -121,6 +121,13 @@ export function createMockIasClient({
       return tokens()
     },
 
+    async checkBiometricsOffline() {
+      await sleep(300)
+      if (!biometrics) {
+        throw new Error('Biometrics are off')
+      }
+    },
+
     async refresh() {
       await sleep(300)
       return tokens()

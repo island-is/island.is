@@ -46,6 +46,38 @@ describe('filterConfigForPersistence', () => {
     expect(payload.inputSections[0].fields.map((f) => f.uid)).toEqual(['u2'])
   })
 
+  it('drops a section description that is blank and trims trailing breaks from it', () => {
+    const { payload } = filterConfigForPersistence({
+      outputTotal: outputTotal(),
+      inputSections: [
+        inputSection('s1', [inputField('u1', 'a')], {
+          description: { is: '<br>' },
+        }),
+        inputSection('s2', [inputField('u2', 'b')], {
+          description: { is: 'Texti<br>\n<br>' },
+        }),
+      ],
+      outputSections: [],
+    } as never)
+
+    expect(payload.inputSections[0].description).toBeUndefined()
+    expect(payload.inputSections[1].description).toEqual({ is: 'Texti' })
+  })
+
+  it('drops a section description whose Icelandic half is empty even when English is set', () => {
+    const { payload } = filterConfigForPersistence({
+      outputTotal: outputTotal(),
+      inputSections: [
+        inputSection('s1', [inputField('u1', 'a')], {
+          description: { is: '', en: 'Text' },
+        }),
+      ],
+      outputSections: [],
+    } as never)
+
+    expect(payload.inputSections[0].description).toBeUndefined()
+  })
+
   it('omits a localized value whose Icelandic half is empty', () => {
     const { payload } = filterConfigForPersistence({
       outputTotal: outputTotal(),

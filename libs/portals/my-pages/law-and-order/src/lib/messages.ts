@@ -75,6 +75,22 @@ export const messages = defineMessages({
     id: 'sp.law-and-order:see-subpoena',
     defaultMessage: 'Sjá fyrirkall',
   },
+  seeAppealSummons: {
+    id: 'sp.law-and-order:see-appeal-summons',
+    defaultMessage: 'Sjá áfrýjunarstefnu',
+  },
+  openAppealSummonsInMailbox: {
+    id: 'sp.law-and-order:open-appeal-summons-in-mailbox',
+    defaultMessage: 'Sjá áfrýjunarstefnu í pósthólfi',
+  },
+  courtOfAppealsVerdict: {
+    id: 'sp.law-and-order:court-of-appeals-verdict',
+    defaultMessage: 'Niðurstaða Landsréttar',
+  },
+  openCourtOfAppealsVerdictInMailbox: {
+    id: 'sp.law-and-order:open-court-of-appeals-verdict-in-mailbox',
+    defaultMessage: 'Sjá dóm Landsréttar í pósthólfi',
+  },
   subpoenaNotFound: {
     id: 'sp.law-and-order:subpoena-not-found',
     defaultMessage: 'Fyrirkall fannst ekki',
@@ -326,6 +342,10 @@ export const messages = defineMessages({
     id: 'sp.law-and-order:drivers-points-column-expires-date',
     defaultMessage: 'Fyrnist dags.',
   },
+  driversPointsMissingValue: {
+    id: 'sp.law-and-order:drivers-points-missing-value',
+    defaultMessage: 'Ekki skráð',
+  },
   driversPointsTotalPoints: {
     id: 'sp.law-and-order:drivers-points-total-points',
     defaultMessage: 'Samtals punktar:',
@@ -385,5 +405,21 @@ export const messages = defineMessages({
   driversDeprivationsColumnDateTo: {
     id: 'sp.law-and-order:drivers-deprivations-column-date-to',
     defaultMessage: 'Gildir til',
+  },
+  chooseLegalRepresentativeTitle: {
+    id: 'sp.law-and-order:choose-legal-representative-title',
+    defaultMessage: 'Val á réttargæslumanni',
+  },
+  legalRepresentativeList: {
+    id: 'sp.law-and-order:legal-representative-list',
+    defaultMessage: 'Listi af réttargæslumönnum',
+  },
+  chooseLegalRepresentative: {
+    id: 'sp.law-and-order:choose-legal-representative',
+    defaultMessage: 'Veldu réttargæslumann',
+  },
+  pleaseChooseALegalRepresentative: {
+    id: 'sp.law-and-order:please-choose-a-legal-representative',
+    defaultMessage: 'Vinsamlegast veljið réttargæslumann',
   },
 })

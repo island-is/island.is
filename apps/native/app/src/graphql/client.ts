@@ -4,6 +4,7 @@ import {
   defaultDataIdFromObject,
   HttpLink,
   InMemoryCache,
+  Observable,
   ServerError,
   ServerParseError,
 } from '@apollo/client'
@@ -18,7 +19,9 @@ import { environments } from '../constants/environments'
 import { setInitializer } from './client-instance'
 import { getAuthStoreRef } from '../stores/auth-store-ref'
 import { environmentStore } from '../stores/environment-store'
-import { createMMKVStorage } from '../stores/mmkv'
+import { createEncryptedMMKVStorage } from '../stores/mmkv'
+import { offlineStore } from '../stores/offline-store'
+import { NetworkError } from '../utils/errors'
 import { getCustomUserAgent } from '../utils/user-agent'
 import { GenericUserLicense } from './types/schema'
 import { createNetworkStatusNotifier } from 'react-apollo-network-status'
@@ -41,7 +44,9 @@ const NetworkStatusNotifier = createNetworkStatusNotifier()
 export const useApolloNetworkStatus =
   NetworkStatusNotifier.useApolloNetworkStatus
 
-const apolloMMKVStorage = createMMKVStorage({ withEncryption: true })
+// Opened on import, so a logout clears it also before the client exists.
+const apolloMMKVStorage = createEncryptedMMKVStorage()
+let didReportSaveFailure = false
 
 const httpLink = new HttpLink({
   uri() {
@@ -158,31 +163,59 @@ const errorLink = onError(({ graphQLErrors, networkError, operation }) => {
   }
 })
 
+/** What a request fails with while the app is open without a connection. */
+const offlineSessionError = () =>
+  new NetworkError('The app is open without a connection')
+
+/**
+ * Open without a connection, the app shows what it has saved and sends
+ * nothing until it connects: each request fails at once, as without one.
+ */
+const offlineSessionLink = new ApolloLink((operation, forward) => {
+  if (!offlineStore.getState().isOfflineSession) {
+    return forward(operation)
+  }
+  return new Observable((observer) => {
+    observer.error(offlineSessionError())
+  })
+})
+
 /**
  * A locked native login has no tokens until the lock screen unlocks it, so
- * requests wait instead of failing. Logging out ends the wait too.
+ * requests wait instead of failing. Logging out ends the wait too, and so
+ * does opening the app without a connection, which fails them.
  */
 const waitForNativeUnlock = () => {
   const store = getAuthStoreRef()
-  const isLocked = (state: {
-    authorizeResult?: unknown
-    nativeUser?: unknown
-  }) => !state.authorizeResult && !!state.nativeUser
-  if (!isLocked(store.getState())) {
+  const isLocked = () => {
+    const { authorizeResult, nativeUser } = store.getState()
+    return (
+      !authorizeResult &&
+      !!nativeUser &&
+      !offlineStore.getState().isOfflineSession
+    )
+  }
+  if (!isLocked()) {
     return Promise.resolve()
   }
   return new Promise<void>((resolve) => {
-    const unsubscribe = store.subscribe((state) => {
-      if (!isLocked(state)) {
-        unsubscribe()
+    const check = () => {
+      if (!isLocked()) {
+        unsubscribeAuth()
+        unsubscribeOffline()
         resolve()
       }
-    })
+    }
+    const unsubscribeAuth = store.subscribe(check)
+    const unsubscribeOffline = offlineStore.subscribe(check)
   })
 }
 
 export const getAndRefreshToken = async () => {
   await waitForNativeUnlock()
+  if (offlineStore.getState().isOfflineSession) {
+    throw offlineSessionError()
+  }
   const { refresh } = getAuthStoreRef().getState()
   let { authorizeResult } = getAuthStoreRef().getState()
 
@@ -194,6 +227,10 @@ export const getAndRefreshToken = async () => {
   if (isTokenPerhapsExpired) {
     // get a new token to be safe
     await refresh()
+    // The app can lock and open without a connection meanwhile.
+    if (offlineStore.getState().isOfflineSession) {
+      throw offlineSessionError()
+    }
     authorizeResult = getAuthStoreRef().getState().authorizeResult
   } else if (isTokenCloseToExpiring) {
     // expires in less than 60 seconds, so refresh in the background
@@ -277,6 +314,17 @@ const cache = new InMemoryCache({
         },
       },
     },
+    // UserProfile has no `id`, so without this it is stored inline under
+    // getUserProfile and mutation results (and optimistic responses) never
+    // reach it. Keyed by nationalId, updateProfile merges in automatically.
+    UserProfile: {
+      keyFields: ['nationalId'],
+    },
+    // Category rows are keyed by their `key` so optimistic updates and mutation
+    // results merge into the notification settings query.
+    NotificationCategorySetting: {
+      keyFields: ['key'],
+    },
     DocumentV2: {
       fields: {
         archived: {
@@ -331,14 +379,22 @@ export { getApolloClientAsync, getApolloClient } from './client-instance'
 const initializeApolloClient = async () => {
   await persistCache({
     cache,
+    // No size limit: past one (1 MB by default) the library deletes the saved
+    // cache and stops saving, so the app opens with nothing, offline too.
+    maxSize: false,
     storage: new MMKVStorageWrapper({
       getItem: async (key) => {
         const value = await apolloMMKVStorage.getStringAsync(key)
         return value ?? null
       },
       setItem: async (key, value) => {
-        await apolloMMKVStorage.setItem(key, value)
-        return true
+        const isSaved = (await apolloMMKVStorage.setItem(key, value)) === true
+        // Once: it's saved again a second after each change.
+        if (!isSaved && !didReportSaveFailure) {
+          didReportSaveFailure = true
+          console.error('Failed to save the cache')
+        }
+        return isSaved
       },
       removeItem: async (key) => {
         await apolloMMKVStorage.removeItem(key)
@@ -349,6 +405,7 @@ const initializeApolloClient = async () => {
 
   return new ApolloClient({
     link: ApolloLink.from([
+      offlineSessionLink,
       retryLink,
       errorLink,
       authLink,

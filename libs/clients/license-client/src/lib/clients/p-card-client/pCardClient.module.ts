@@ -1,4 +1,4 @@
-import { PCardClientModule } from '@island.is/clients/p-card'
+import { PCardClientModule } from '@island.is/clients/district-commissioners'
 import { PCardClient } from './pCardClient.service'
 import { Module } from '@nestjs/common'
 

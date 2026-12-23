@@ -87,7 +87,7 @@ describe('Old Age Pension Template', () => {
   })
 
   describe('state transitions', () => {
-    it('should transition from tryggingastofnunSubmitted to draft on edit', () => {
+    it('should not allow edit from tryggingastofnunSubmitted', () => {
       const helper = new ApplicationTemplateHelper(
         buildApplication({
           state: 'tryggingastofnunSubmitted',
@@ -95,11 +95,51 @@ describe('Old Age Pension Template', () => {
         OldAgePensionTemplate,
       )
 
-      const [hasChanged, newState] = helper.changeState({
-        type: DefaultEvents.EDIT,
+      expect(() => helper.changeState({ type: DefaultEvents.EDIT })).toThrow(
+        /invalid for state/,
+      )
+    })
+  })
+
+  describe('draft holding tempAnswers from an edit', () => {
+    it('should restore the original answers on abort', () => {
+      const application = buildApplication({
+        answers: {
+          comment: 'edited',
+          tempAnswers: { comment: 'original' },
+        },
       })
+      const helper = new ApplicationTemplateHelper(
+        application,
+        OldAgePensionTemplate,
+      )
+
+      const [hasChanged, newState] = helper.changeState({
+        type: DefaultEvents.ABORT,
+      })
+
       expect(hasChanged).toBe(true)
-      expect(newState).toBe('draft')
+      expect(newState).toBe('tryggingastofnunSubmitted')
+      expect(application.answers.comment).toBe('original')
+      expect(application.answers.tempAnswers).toBeUndefined()
+    })
+
+    it('should keep the edited answers and clear tempAnswers on submit', () => {
+      const application = buildApplication({
+        answers: {
+          comment: 'edited',
+          tempAnswers: { comment: 'original' },
+        },
+      })
+      const helper = new ApplicationTemplateHelper(
+        application,
+        OldAgePensionTemplate,
+      )
+
+      helper.changeState({ type: DefaultEvents.SUBMIT })
+
+      expect(application.answers.comment).toBe('edited')
+      expect(application.answers.tempAnswers).toBeUndefined()
     })
   })
 

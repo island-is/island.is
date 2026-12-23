@@ -1,4 +1,5 @@
 import * as Crypto from 'expo-crypto'
+import * as Device from 'expo-device'
 import { Platform } from 'react-native'
 import {
   attestWithAppAttest,
@@ -20,8 +21,9 @@ export const deviceKeysIasDevice: IasDevice = {
   generateInstallKey: (attestationChallenge) =>
     generateDeviceKey('install', { attestationChallenge }),
   async attestInstallKey(key, challenge) {
-    // Simulators and emulators have no secure hardware to attest.
-    if (key.securityLevel === 'software') {
+    // Simulators and emulators have no secure hardware to attest. The iOS
+    // simulator can have a Secure Enclave, but never App Attest.
+    if (key.securityLevel === 'software' || !Device.isDevice) {
       return { platform: 'dev' }
     }
     if (Platform.OS === 'android') {

@@ -728,6 +728,10 @@ export const m = defineMessages({
     id: 'service.portal:my-education',
     defaultMessage: 'Mín menntun',
   },
+  educationContactEdit: {
+    id: 'service.portal:education-contact-edit',
+    defaultMessage: 'Breyta tengiliðaupplýsingum',
+  },
   educationDescription: {
     id: 'service.portal:education-description',
     defaultMessage: 'Hér mun birtast námsferill þinn og barnanna þinna',
@@ -1486,6 +1490,11 @@ export const m = defineMessages({
     defaultMessage: 'Efnisyfirlit',
     description: 'Table of contents',
   },
+  seeAll: {
+    id: 'service.portal:see-all',
+    defaultMessage: 'Sjá allt',
+    description: 'Mobile menu button label',
+  },
   myCategories: {
     id: 'service.portal:my-categories',
     defaultMessage: 'Mínir flokkar',
@@ -2178,6 +2187,10 @@ export const m = defineMessages({
   subpoena: {
     id: 'service.portal:subpoena',
     defaultMessage: 'Fyrirkall',
+  },
+  appealSummons: {
+    id: 'service.portal:appeal-summons',
+    defaultMessage: 'Áfrýjunarstefna',
   },
   driversPoints: {
     id: 'service.portal:drivers-points',

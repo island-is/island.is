@@ -63,7 +63,7 @@ const sectionToggleSchema = z.object({
 const inputSectionSchema = z.object({
   key: z.string().min(1),
   title: localizedTextSchema.optional(),
-  description: localizedTextSchema.optional(),
+  description: localizedMarkdownSchema.optional(),
   toggle: sectionToggleSchema.optional(),
   gate: sectionGateSchema.optional(),
   fields: z.array(inputSectionFieldSchema),
@@ -84,6 +84,7 @@ const outputValueFieldSchema = z.object({
   variant: z.enum(['default', 'emphasis']).optional(),
   itemFields: z.array(outputItemFieldSchema).optional(),
   numberType: numberTypeSchema.optional(),
+  reduction: z.boolean().optional(),
 })
 
 const outputContentFieldSchema = z.object({

@@ -50,6 +50,7 @@ import {
   getReviewers,
   isApprovedByAllReviewers,
   isAllowedReviewerRowsChange,
+  isBuyerSameAsSeller,
   recordApproval,
   resetApprovals,
 } from '../utils'
@@ -100,6 +101,15 @@ const template: ApplicationTemplate<
   ],
   requiredScopes: [ApiScope.samgongustofaVehicles],
   answerValidators: {
+    // Draft only, so applications already past it are not blocked
+    buyer: (newAnswer, application) =>
+      application.state === States.DRAFT &&
+      isBuyerSameAsSeller(
+        application,
+        (newAnswer as { nationalId?: unknown } | undefined)?.nationalId,
+      )
+        ? { path: 'buyer.nationalId', message: error.buyerSameAsSeller }
+        : undefined,
     buyerCoOwnerAndOperator: (newAnswer, application) =>
       application.state === States.REVIEW &&
       !isAllowedReviewerRowsChange(
@@ -129,6 +139,7 @@ const template: ApplicationTemplate<
       { key: 'buyer.approved', isListed: false },
       { key: 'buyerCoOwnerAndOperator.$.nationalId', isListed: false },
       { key: 'buyerCoOwnerAndOperator.$.approved', isListed: false },
+      { key: 'buyerCoOwnerAndOperator.$.wasRemoved', isListed: false },
       { key: 'sellerCoOwner.$.nationalId', isListed: false },
       { key: 'sellerCoOwner.$.approved', isListed: false },
     ],
@@ -185,7 +196,17 @@ const template: ApplicationTemplate<
           ],
         },
         on: {
-          [DefaultEvents.SUBMIT]: { target: States.PAYMENT },
+          [DefaultEvents.SUBMIT]: {
+            target: States.PAYMENT,
+            cond: (context) =>
+              !isBuyerSameAsSeller(
+                context.application,
+                getValueViaPath(
+                  context.application.answers,
+                  'buyer.nationalId',
+                ),
+              ),
+          },
         },
       },
       [States.PAYMENT]: buildPaymentState({

@@ -54,6 +54,12 @@ export interface IasClient {
    * without one (isBiometricKeyInvalidated), and biometrics are off.
    */
   unlockWithBiometrics(prompt: BiometricPromptOptions): Promise<IasTokens>
+  /**
+   * Biometrics on the phone only, without IAS, to open the app without a
+   * connection: the biometric key signs, which the phone allows only after
+   * the person's biometrics, and never after they change. No tokens.
+   */
+  checkBiometricsOffline(prompt: BiometricPromptOptions): Promise<void>
 
   refresh(refreshToken: string): Promise<IasTokens>
   /** On lock, before the tokens are deleted. */
@@ -132,6 +138,13 @@ export interface IasStorage {
    */
   isBiometricKeyPending(): boolean
   setBiometricKeyPending(pending: boolean): void
+  /**
+   * A random ID for the attestation requests, so IAS can count the phones
+   * that fail rather than the attempts. It outlasts logouts and whoever logs
+   * in, but not the app being deleted.
+   */
+  getInstallationId(): Promise<string | null>
+  setInstallationId(id: string): Promise<void>
 }
 
 export interface StoredAttestation {

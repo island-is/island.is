@@ -65,8 +65,8 @@ export const Insurance: FC<
           },
           locale,
         },
-      })
-      if (!res.data) {
+      }).catch(() => undefined)
+      if (!res?.data) {
         setErrorMessage(formatMessage(error.couldNotUpdateApplication))
       } else {
         setInsurance(selectedValue.value as string)

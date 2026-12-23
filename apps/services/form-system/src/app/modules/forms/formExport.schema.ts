@@ -11,7 +11,29 @@ const language = z
 const node = z
   .object({ id: z.string().uuid(), identifier: z.string() })
   .passthrough()
-const listItem = node.extend({ displayOrder: z.number().int() })
+const listItem = node.extend({
+  displayOrder: z.number().int(),
+  tooltip: language.nullish(),
+  subLabel: language.nullish(),
+  isRequired: z.boolean().optional(),
+})
+const registrationSlot = z
+  .object({
+    instanceId: z.string(),
+    startDate: z.string().datetime({ offset: true }).nullish(),
+    endDate: z.string().datetime({ offset: true }).nullish(),
+    location: z.string(),
+    maxParticipants: z.number().int().positive().nullish(),
+    maxParticipantsPerRegistration: z.number().int().positive(),
+    allowWaitingList: z.boolean(),
+  })
+  .passthrough()
+  // Mirrors RegistrationSlotsService.update so imports cannot bypass it.
+  .refine(
+    ({ maxParticipants, maxParticipantsPerRegistration }) =>
+      maxParticipants == null ||
+      maxParticipantsPerRegistration <= maxParticipants,
+  )
 const field = node.extend({
   name: language,
   displayOrder: z.number().int(),
@@ -23,15 +45,20 @@ const field = node.extend({
   fieldSettings: z
     .object({
       subLabel: language.nullish(),
+      shouldPopulate: z.boolean().nullish(),
+      isReadonly: z.boolean().nullish(),
+      inputFieldIds: z.array(z.string().uuid()).nullish(),
     })
     .passthrough()
     .nullish(),
   list: z.array(listItem).nullish(),
+  registrationSlots: z.array(registrationSlot).nullish(),
 })
 const screen = node.extend({
   name: language,
   displayOrder: z.number().int(),
   fields: z.array(field),
+  inputFieldIds: z.array(z.string().uuid()).optional(),
 })
 const section = node.extend({
   name: language,

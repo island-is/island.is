@@ -23,7 +23,7 @@ import { DeprivationsService } from '../services/deprivations.service'
 export class DeprivationsResolver {
   constructor(private readonly deprivationsService: DeprivationsService) {}
 
-  @Scopes(ApiScope.internal)
+  @Scopes(ApiScope.lawAndOrder)
   @Audit()
   @Query(() => DrivingLicenseDeprivation, { nullable: true })
   drivingLicenseDeprivation(
@@ -32,7 +32,7 @@ export class DeprivationsResolver {
     return this.deprivationsService.getDeprivation(user)
   }
 
-  @Scopes(ApiScope.internal)
+  @Scopes(ApiScope.lawAndOrder)
   @Audit()
   @Query(() => DrivingLicenseDeprivations, { nullable: true })
   drivingLicenseDeprivations(

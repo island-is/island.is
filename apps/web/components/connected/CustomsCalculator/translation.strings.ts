@@ -203,6 +203,31 @@ export const translation = defineMessages({
     defaultMessage: 'Vegið CO2-gildi (WLTP)',
     description: 'Label for wltp weighted emission input',
   },
+  curbWeightLabel: {
+    id: 'web.customsCalculator:curbWeightLabel',
+    defaultMessage: 'Eigin þyngd (kg)',
+    description: 'Label for the vehicle curb weight input',
+  },
+  curbWeightDescription: {
+    id: 'web.customsCalculator:curbWeightDescription',
+    defaultMessage:
+      'Ef CO2-gildi ökutækis liggur ekki fyrir er vörugjaldið reiknað út frá eigin þyngd þess.',
+    description:
+      'Description for the vehicle curb weight input, shown with the vehicle product information',
+  },
+  appliedRate: {
+    id: 'web.customsCalculator:appliedRate',
+    defaultMessage: 'Hlutfall: {rate}%',
+    description:
+      'Rate applied to a percentage charge in the breakdown, e.g. "Hlutfall: 45,9%"',
+  },
+  missingProductNotice: {
+    id: 'web.customsCalculator:missingProductNotice',
+    defaultMessage:
+      'Ekki eru allar vörur í reiknivélinni. Ef þú finnur ekki vöruna sem þú leitar að, sendu okkur tölvupóst á skatturinn@skatturinn.is.',
+    description:
+      'Notice below the product search saying that not all products are in the calculator and where to send a request for a missing one',
+  },
   closeModal: {
     id: 'web.customsCalculator:closeModal',
     defaultMessage: 'Loka glugga',

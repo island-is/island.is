@@ -1,4 +1,4 @@
-import { FamilyTypes } from '@island.is/form-system/enums'
+import { AssetTypes, FamilyTypes } from '@island.is/form-system/enums'
 import {
   ApplicantTypesEnum,
   ApplicationStatus,
@@ -9,9 +9,20 @@ import {
 } from '@island.is/form-system/shared'
 import { AdminPortalScope } from '@island.is/auth/scopes'
 import { randomUUID } from 'crypto'
-import { Transaction, UniqueConstraintError } from 'sequelize'
+import {
+  DataTypes,
+  literal,
+  Model,
+  Op,
+  Transaction,
+  UniqueConstraintError,
+} from 'sequelize'
 import { Sequelize } from 'sequelize-typescript'
-import { ConflictException, InternalServerErrorException } from '@nestjs/common'
+import {
+  ConflictException,
+  ForbiddenException,
+  InternalServerErrorException,
+} from '@nestjs/common'
 
 import { FormsService } from './forms.service'
 import { Form } from './models/form.model'
@@ -77,6 +88,56 @@ it('provides default FILE settings in the field-type options', async () => {
   })
 })
 
+describe('FormsService form creation', () => {
+  it('saves bilingual confirmation page copy for a new form', async () => {
+    const user: User = {
+      nationalId: 'owner',
+      scope: [],
+      authorization: '',
+      client: '',
+    }
+    const create = jest.fn().mockResolvedValue({ id: 'new-form' })
+    const service = Object.assign(Object.create(FormsService.prototype), {
+      organizationModel: {
+        findOne: jest.fn().mockResolvedValue({ id: 'organization' }),
+      },
+      formModel: { create },
+      createFormTemplate: jest.fn(),
+      findById: jest.fn().mockResolvedValue({ id: 'new-form' }),
+      buildFormResponse: jest.fn().mockResolvedValue({}),
+    }) as FormsService
+
+    await service.create(user, user.nationalId)
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sectionInfo: {
+          title: { is: 'Staðfesting á umsókn', en: 'Application confirmation' },
+          confirmationHeader: {
+            is: 'Umsókn móttekin',
+            en: 'Application received',
+          },
+          confirmationText: {
+            is: 'Umsókn þín hefur verið móttekin og verður skoðuð.',
+            en: 'Your application has been received and will be reviewed.',
+          },
+          additionalInfo: [
+            {
+              is: 'Við munum fara yfir umsókn þína.',
+              en: 'We will review your application.',
+            },
+            {
+              is: 'Við verðum í sambandi ef okkur vantar frekari upplýsingar.',
+              en: 'We will get in touch if we need further information.',
+            },
+          ],
+          additionalPremises: [],
+        },
+      }),
+    )
+  })
+})
+
 describe('FormsService form list', () => {
   it('selects and returns only list metadata, including the original form ID for revisions', async () => {
     const user = { nationalId: 'owner', scope: [] } as unknown as User
@@ -119,6 +180,58 @@ describe('FormsService form list', () => {
         order: [['modified', 'DESC']],
       }),
     )
+  })
+})
+
+describe('FormsService global form totals', () => {
+  const user: User = {
+    nationalId: 'owner',
+    scope: [AdminPortalScope.formSystem],
+    authorization: '',
+    client: '',
+  }
+
+  it('counts active forms across organizations and returns zero for a missing status', async () => {
+    const count = jest.fn().mockResolvedValue([
+      { status: FormStatus.PUBLISHED, count: 12 },
+      { status: FormStatus.PUBLISHED_BEING_CHANGED, count: 3 },
+    ])
+    const service = Object.assign(Object.create(FormsService.prototype), {
+      formModel: { count },
+    }) as FormsService
+
+    await expect(
+      service.getStatusTotals({
+        ...user,
+        scope: [...user.scope, AdminPortalScope.formSystemAdmin],
+      }),
+    ).resolves.toEqual({
+      published: 12,
+      inDevelopment: 0,
+      publishedBeingChanged: 3,
+    })
+    expect(count).toHaveBeenCalledWith({
+      group: ['status'],
+      where: {
+        status: [
+          FormStatus.PUBLISHED,
+          FormStatus.IN_DEVELOPMENT,
+          FormStatus.PUBLISHED_BEING_CHANGED,
+        ],
+      },
+    })
+  })
+
+  it('rejects organization users before querying any totals', async () => {
+    const count = jest.fn()
+    const service = Object.assign(Object.create(FormsService.prototype), {
+      formModel: { count },
+    }) as FormsService
+
+    await expect(service.getStatusTotals(user)).rejects.toThrow(
+      ForbiddenException,
+    )
+    expect(count).not.toHaveBeenCalled()
   })
 })
 
@@ -225,9 +338,10 @@ describe.each(['archive', 'publish replacement'])(
         fileService,
         logger: { debug: jest.fn() },
         sequelize: {
-          transaction: jest.fn(async (callback) => {
-            const result = await callback(transaction)
-            await commit()
+          transaction: jest.fn(async (...args) => {
+            const result = await args[args.length - 1](transaction)
+            // Only write transactions are opened without options; reads use a snapshot.
+            if (args.length === 1) await commit()
             return result
           }),
         },
@@ -713,9 +827,10 @@ describe.each(['publishing development', 'deleting test applications'])(
         fileService,
         logger: { debug: jest.fn() },
         sequelize: {
-          transaction: jest.fn(async (callback) => {
-            const result = await callback(transaction)
-            await commit()
+          transaction: jest.fn(async (...args) => {
+            const result = await args[args.length - 1](transaction)
+            // Only write transactions are opened without options; reads use a snapshot.
+            if (args.length === 1) await commit()
             return result
           }),
         },
@@ -930,20 +1045,23 @@ describe('FormsService changing a published form', () => {
       reload: jest.fn().mockResolvedValue(undefined),
     }
     const revision = { id: 'revision' }
-    const response = { form: revision }
+    const storedRevision = { id: 'revision', sections: [] }
+    const response = { form: storedRevision }
     const copyForm = jest.fn().mockResolvedValue(revision)
+    const findById = jest.fn().mockResolvedValue(storedRevision)
     const buildFormResponse = jest.fn().mockResolvedValue(response)
     const commit = jest.fn()
     const service = Object.assign(Object.create(FormsService.prototype), {
       formModel: { findByPk: jest.fn().mockResolvedValue(form) },
       sequelize: {
-        transaction: jest.fn(async (callback) => {
-          const result = await callback(transaction)
-          commit()
+        transaction: jest.fn(async (...args) => {
+          const result = await args[args.length - 1](transaction)
+          if (args.length === 1) commit()
           return result
         }),
       },
       copyForm,
+      findById,
       buildFormResponse,
     }) as FormsService
     return {
@@ -954,6 +1072,8 @@ describe('FormsService changing a published form', () => {
       form,
       transaction,
       copyForm,
+      findById,
+      storedRevision,
       buildFormResponse,
       commit,
       response,
@@ -1000,6 +1120,19 @@ describe('FormsService changing a published form', () => {
     )
   })
 
+  it('responds with the stored revision rather than the source tree', async () => {
+    const { changeForm, findById, storedRevision, buildFormResponse, commit } =
+      setup()
+
+    await changeForm()
+
+    expect(findById).toHaveBeenCalledWith('revision')
+    expect(commit.mock.invocationCallOrder[0]).toBeLessThan(
+      findById.mock.invocationCallOrder[0],
+    )
+    expect(buildFormResponse).toHaveBeenCalledWith(storedRevision)
+  })
+
   it('rejects a revision if the original was archived before acquiring its lock', async () => {
     const { changeForm, form, copyForm, commit, buildFormResponse } = setup()
     form.reload.mockImplementationOnce(async () => {
@@ -1043,7 +1176,7 @@ describe('FormsService publishing a form in development', () => {
         },
         applicationEventModel,
         sequelize: {
-          transaction: jest.fn((callback) => callback(transaction)),
+          transaction: jest.fn((...args) => args[args.length - 1](transaction)),
         },
         validateZendeskSettingsForPublish: jest
           .fn()
@@ -1075,6 +1208,115 @@ describe('FormsService publishing a form in development', () => {
       })
     },
   )
+})
+
+describe('FormsService opening a form for editing', () => {
+  const user: User = {
+    nationalId: 'owner',
+    scope: [],
+    authorization: '',
+    client: '',
+  }
+  const setup = (status = FormStatus.IN_DEVELOPMENT) => {
+    const form = {
+      id: 'form-id',
+      organizationNationalId: user.nationalId,
+      status,
+      modified: new Date('2026-01-01T00:00:00Z'),
+      save: jest.fn().mockResolvedValue(undefined),
+    }
+    const deleteApplications = jest.fn().mockResolvedValue({})
+    const service = Object.assign(Object.create(FormsService.prototype), {
+      formModel: { findByPk: jest.fn().mockResolvedValue(form) },
+      deleteApplications,
+    }) as FormsService
+    return { service, form, deleteApplications }
+  }
+
+  it.each([FormStatus.IN_DEVELOPMENT, FormStatus.PUBLISHED_BEING_CHANGED])(
+    'persists a new modified date when opening %s for editing',
+    async (status) => {
+      const sequelize = new Sequelize({
+        dialect: 'sqlite',
+        storage: ':memory:',
+        logging: false,
+      })
+      const formModel = sequelize.define<
+        Model<{
+          id: string
+          organizationNationalId: string
+          status: string
+          modified: Date
+        }>
+      >(
+        'form',
+        {
+          id: { type: DataTypes.STRING, primaryKey: true },
+          organizationNationalId: DataTypes.STRING,
+          status: DataTypes.STRING,
+          modified: DataTypes.DATE,
+        },
+        { createdAt: false, updatedAt: 'modified' },
+      )
+      try {
+        await formModel.sync()
+        await formModel.create(
+          {
+            id: 'form-id',
+            organizationNationalId: user.nationalId,
+            status,
+            modified: new Date('2026-01-01T00:00:00Z'),
+          },
+          { silent: true },
+        )
+        const deleteApplications = jest.fn().mockResolvedValue({})
+        const service = Object.assign(Object.create(FormsService.prototype), {
+          formModel,
+          deleteApplications,
+        }) as FormsService
+        const before = Date.now()
+
+        await service.updateStatus(user, 'form-id', { newStatus: status })
+
+        const saved = await formModel.findByPk('form-id', {
+          rejectOnEmpty: true,
+        })
+        expect(deleteApplications).toHaveBeenCalledWith('form-id')
+        expect(saved.getDataValue('modified').getTime()).toBeGreaterThanOrEqual(
+          before,
+        )
+        expect(saved.getDataValue('status')).toBe(status)
+      } finally {
+        await sequelize.close()
+      }
+    },
+  )
+
+  it('does not update the date when test-application cleanup fails', async () => {
+    const { service, form, deleteApplications } = setup()
+    deleteApplications.mockRejectedValueOnce(new Error('Cleanup failed'))
+    const modified = form.modified
+
+    await expect(
+      service.updateStatus(user, form.id, { newStatus: form.status }),
+    ).rejects.toThrow('Cleanup failed')
+
+    expect(form.modified).toBe(modified)
+    expect(form.save).not.toHaveBeenCalled()
+  })
+
+  it('rejects unauthorized users before updating the date', async () => {
+    const { service, form, deleteApplications } = setup()
+
+    await expect(
+      service.updateStatus({ ...user, nationalId: 'other' }, form.id, {
+        newStatus: form.status,
+      }),
+    ).rejects.toThrow(ForbiddenException)
+
+    expect(deleteApplications).not.toHaveBeenCalled()
+    expect(form.save).not.toHaveBeenCalled()
+  })
 })
 
 describe('FormsService publishing accessibility', () => {
@@ -1111,7 +1353,7 @@ describe('FormsService publishing accessibility', () => {
         },
         applicationModel: { findAll: jest.fn().mockResolvedValue([]) },
         sequelize: {
-          transaction: jest.fn((callback) => callback(transaction)),
+          transaction: jest.fn((...args) => args[args.length - 1](transaction)),
         },
         validateZendeskSettingsForPublish: jest
           .fn()
@@ -1161,7 +1403,7 @@ describe('FormsService update draft steps', () => {
         formModel: { findByPk: jest.fn().mockResolvedValue(form) },
         sectionModel,
         sequelize: {
-          transaction: jest.fn((callback) => callback(transaction)),
+          transaction: jest.fn((...args) => args[args.length - 1](transaction)),
         },
       }) as FormsService
 
@@ -1182,6 +1424,159 @@ describe('FormsService update draft steps', () => {
       expect(form.save).toHaveBeenCalledWith({ transaction })
     },
   )
+})
+
+describe('FormsService Zendesk transitions', () => {
+  const setup = (submissionServiceUrl = 'external') => {
+    const user: User = {
+      nationalId: 'owner',
+      scope: [],
+      authorization: '',
+      client: 'test',
+    }
+    const form = {
+      id: 'form-id',
+      organizationNationalId: user.nationalId,
+      submissionServiceUrl,
+      validateEligibility: true,
+      save: jest.fn().mockResolvedValue(undefined),
+    }
+    const transaction = { id: 'transaction' }
+    const sectionModel = {
+      count: jest.fn().mockResolvedValue(1),
+      findAll: jest.fn().mockResolvedValue([{ id: 'section-id' }]),
+    }
+    const screenModel = {
+      findAll: jest.fn().mockResolvedValue([{ id: 'screen-id' }]),
+      update: jest.fn().mockResolvedValue([1]),
+    }
+    const fieldModel = { update: jest.fn().mockResolvedValue([2]) }
+    const service = Object.assign(Object.create(FormsService.prototype), {
+      formModel: {
+        findByPk: jest.fn().mockResolvedValue(form),
+      },
+      sectionModel,
+      screenModel,
+      fieldModel,
+      sequelize: {
+        transaction: jest.fn((...args) => args[args.length - 1](transaction)),
+        literal,
+      },
+    }) as FormsService
+    return {
+      service,
+      user,
+      form,
+      transaction,
+      sectionModel,
+      screenModel,
+      fieldModel,
+    }
+  }
+
+  it('clears validation settings and connections in the same transaction', async () => {
+    const {
+      service,
+      user,
+      form,
+      transaction,
+      sectionModel,
+      screenModel,
+      fieldModel,
+    } = setup()
+
+    await service.update(user, form.id, { submissionServiceUrl: 'zendesk' })
+
+    expect(form.validateEligibility).toBe(false)
+    expect(form.save).toHaveBeenCalledWith({ transaction })
+    expect(sectionModel.findAll).toHaveBeenCalledWith({
+      attributes: ['id'],
+      where: { formId: form.id },
+      transaction,
+    })
+    expect(screenModel.update).toHaveBeenCalledWith(
+      {
+        inputFieldIds: [],
+        shouldValidate: false,
+      },
+      {
+        where: { sectionId: { [Op.in]: ['section-id'] } },
+        transaction,
+      },
+    )
+    expect(screenModel.findAll).toHaveBeenCalledWith({
+      attributes: ['id'],
+      where: { sectionId: { [Op.in]: ['section-id'] } },
+      transaction,
+    })
+    expect(fieldModel.update).toHaveBeenCalledWith(
+      {
+        fieldSettings: literal(
+          `"field_settings"::jsonb - 'shouldPopulate' - 'inputFieldIds' - 'isReadonly'`,
+        ),
+      },
+      {
+        where: { screenId: { [Op.in]: ['screen-id'] } },
+        transaction,
+      },
+    )
+  })
+
+  it.each(['', 'zendesk'])(
+    'removes only Zendesk field mappings when moving from %p to an external service',
+    async (url) => {
+      const { service, user, form, transaction, screenModel, fieldModel } =
+        setup(url)
+      await service.update(user, form.id, { submissionServiceUrl: 'external' })
+      expect(form.save).toHaveBeenCalledWith({ transaction })
+      expect(form.validateEligibility).toBe(true)
+      expect(screenModel.update).not.toHaveBeenCalled()
+      expect(fieldModel.update).toHaveBeenCalledWith(
+        {
+          fieldSettings: literal(
+            `"field_settings"::jsonb - 'zendeskIsCustomField' - 'zendeskCustomFieldId'`,
+          ),
+        },
+        {
+          where: { screenId: { [Op.in]: ['screen-id'] } },
+          transaction,
+        },
+      )
+    },
+  )
+
+  it('updates non-Zendesk eligibility without changing screen settings', async () => {
+    const { service, user, form, screenModel } = setup()
+    form.validateEligibility = false
+    await service.update(user, form.id, { validateEligibility: true })
+    expect(form.validateEligibility).toBe(true)
+    expect(screenModel.update).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['external', 'other-service'],
+    ['zendesk', 'zendesk'],
+    ['zendesk', undefined],
+  ])(
+    'does not clear connections for %s to %s',
+    async (previousUrl, nextUrl) => {
+      const { service, user, form, sectionModel, screenModel, fieldModel } =
+        setup(previousUrl)
+      await service.update(user, form.id, { submissionServiceUrl: nextUrl })
+      expect(sectionModel.findAll).not.toHaveBeenCalled()
+      expect(screenModel.update).not.toHaveBeenCalled()
+      expect(fieldModel.update).not.toHaveBeenCalled()
+    },
+  )
+
+  it('propagates cleanup failures to roll back the form transaction', async () => {
+    const { service, user, form, fieldModel } = setup()
+    const error = new Error('Field cleanup failed')
+    fieldModel.update.mockRejectedValueOnce(error)
+    await expect(
+      service.update(user, form.id, { submissionServiceUrl: 'zendesk' }),
+    ).rejects.toThrow(error)
+  })
 })
 
 describe('FormsService dependency updates', () => {
@@ -1227,7 +1622,9 @@ describe('FormsService dependency updates', () => {
     const service = Object.assign(Object.create(FormsService.prototype), {
       formModel: { findByPk: jest.fn().mockResolvedValue(form) },
       sectionModel: { count: jest.fn().mockResolvedValue(1) },
-      sequelize: { transaction: jest.fn((callback) => callback(transaction)) },
+      sequelize: {
+        transaction: jest.fn((...args) => args[args.length - 1](transaction)),
+      },
     }) as FormsService
     return { service, form, user, transaction }
   }
@@ -1341,7 +1738,7 @@ describe('FormsService dependency cleanup on opening a form', () => {
         .mockResolvedValue(currentForm),
     }
     const sequelize = {
-      transaction: jest.fn((callback) => callback(transaction)),
+      transaction: jest.fn((...args) => args[args.length - 1](transaction)),
     }
     const buildFormResponse = jest.fn(async (definition) => ({
       form: definition,
@@ -1393,7 +1790,9 @@ describe('FormsService dependency cleanup on opening a form', () => {
       const { service, form, currentForm, sequelize } = setup(dependencies)
       const response = await service.findOne(user, form.id)
       expect(response.form).toBe(form)
-      expect(sequelize.transaction).not.toHaveBeenCalled()
+      expect(sequelize.transaction).not.toHaveBeenCalledWith(
+        expect.any(Function),
+      )
       expect(form.save).not.toHaveBeenCalled()
       expect(currentForm.save).not.toHaveBeenCalled()
     },
@@ -1417,7 +1816,7 @@ describe('FormsService dependency cleanup on opening a form', () => {
         form.id,
       ),
     ).rejects.toThrow('permission')
-    expect(sequelize.transaction).not.toHaveBeenCalled()
+    expect(sequelize.transaction).not.toHaveBeenCalledWith(expect.any(Function))
     expect(currentForm.save).not.toHaveBeenCalled()
   })
 
@@ -1509,6 +1908,7 @@ describe('FormsService import', () => {
             'screens',
             'fields',
             'list',
+            'registrationSlots',
             'formCertificationTypes',
           ].includes(key)
         ) {
@@ -1525,6 +1925,7 @@ describe('FormsService import', () => {
     const screenModel = { bulkCreate: jest.fn() }
     const fieldModel = { bulkCreate: jest.fn() }
     const listItemModel = { bulkCreate: jest.fn() }
+    const registrationSlotModel = { bulkCreate: jest.fn() }
     const formCertificationTypeModel = { bulkCreate: jest.fn() }
     const transaction = { id: 'transaction' }
     const service = Object.assign(Object.create(FormsService.prototype), {
@@ -1533,6 +1934,7 @@ describe('FormsService import', () => {
       screenModel,
       fieldModel,
       listItemModel,
+      registrationSlotModel,
       formCertificationTypeModel,
       organizationModel: {
         findOne: jest.fn().mockResolvedValue({
@@ -1540,7 +1942,9 @@ describe('FormsService import', () => {
           nationalId: 'destination',
         }),
       },
-      sequelize: { transaction: jest.fn((callback) => callback(transaction)) },
+      sequelize: {
+        transaction: jest.fn((...args) => args[args.length - 1](transaction)),
+      },
       logger: { error: jest.fn() },
       getCertificationTypes: jest
         .fn()
@@ -1566,10 +1970,97 @@ describe('FormsService import', () => {
       screenModel,
       fieldModel,
       listItemModel,
+      registrationSlotModel,
       formCertificationTypeModel,
       transaction,
     }
   }
+
+  it('copies registration slots to the new field with new ids', async () => {
+    const {
+      service,
+      input,
+      form,
+      fieldModel,
+      registrationSlotModel,
+      transaction,
+    } = setup()
+    const sourceField = form.sections[0].screens[0].fields[0]
+    const sourceRegistrationSlot = {
+      id: randomUUID(),
+      fieldId: sourceField.id,
+      instanceId: 'course-2027-01',
+      startDate: '2027-01-15T13:00:00.000Z',
+      endDate: '2027-01-15T16:00:00.000Z',
+      location: 'Reykjavík',
+      maxParticipants: 20,
+      maxParticipantsPerRegistration: 1,
+      allowWaitingList: true,
+    }
+    Object.assign(sourceField, {
+      fieldType: FieldTypesEnum.REGISTRATION,
+      fieldSettings: { typeId: 'course' },
+      list: [],
+      registrationSlots: [sourceRegistrationSlot],
+    })
+    form.dependencies = []
+    input.formJson = JSON.stringify({
+      format: 'island.is/form-system',
+      version: 2,
+      form,
+    })
+
+    await service.importForm(user, input)
+
+    const field = fieldModel.bulkCreate.mock.calls[0][0][0]
+    const [registrationSlots, options] =
+      registrationSlotModel.bulkCreate.mock.calls[0]
+    expect(options).toEqual({ transaction })
+    expect(registrationSlots).toHaveLength(1)
+    expect(registrationSlots[0]).toMatchObject({
+      ...sourceRegistrationSlot,
+      id: expect.not.stringMatching(sourceRegistrationSlot.id),
+      fieldId: field.id,
+    })
+    expect(field.id).not.toBe(sourceField.id)
+  })
+
+  it.each([
+    [{ maxParticipants: 0, maxParticipantsPerRegistration: 1 }, false],
+    [{ maxParticipants: 5, maxParticipantsPerRegistration: 6 }, false],
+    [{ maxParticipants: 5, maxParticipantsPerRegistration: 5 }, true],
+    [{ maxParticipants: null, maxParticipantsPerRegistration: 50 }, true],
+  ])(
+    'validates imported registration slot participant limits %j (valid=%s)',
+    async (limits, valid) => {
+      const { service, input, form } = setup()
+      Object.assign(form.sections[0].screens[0].fields[0], {
+        registrationSlots: [
+          {
+            instanceId: 'course',
+            location: '',
+            allowWaitingList: false,
+            ...limits,
+          },
+        ],
+      })
+      input.formJson = JSON.stringify({
+        format: 'island.is/form-system',
+        version: 2,
+        form,
+      })
+
+      const result = service.importForm(user, input)
+
+      if (valid) {
+        await expect(result).resolves.toBeDefined()
+      } else {
+        await expect(result).rejects.toThrow(
+          'Invalid or unsupported form export',
+        )
+      }
+    },
+  )
 
   it('imports the complete tree as a new draft, remapping every relationship', async () => {
     const {
@@ -1701,6 +2192,30 @@ describe('FormsService import', () => {
       )
     },
   )
+
+  it('responds to a copy with the stored copy rather than the source tree', async () => {
+    const { service, form, formModel } = setup()
+    const source = formModel.build(form)
+    const storedCopy = { id: 'stored-copy' }
+    const findById = jest.fn(async (id: string) =>
+      id === form.id ? source : storedCopy,
+    )
+    Object.assign(service, { findById })
+
+    const response = await service.copy(
+      {
+        nationalId: 'admin',
+        scope: [AdminPortalScope.formSystemAdmin],
+      } as unknown as User,
+      form.id,
+      { organizationNationalId: 'source' },
+    )
+
+    const copyId = formModel.create.mock.calls[0][0].id
+    expect(copyId).not.toBe(form.id)
+    expect(findById).toHaveBeenLastCalledWith(copyId)
+    expect(response).toEqual({ form: storedCopy })
+  })
 
   it.each([
     'invalid json',
@@ -1851,6 +2366,52 @@ describe('FormsService import', () => {
     }
   })
 
+  it('remaps population and validation field connections on copy without changing the source', async () => {
+    const { service, form, formModel, fieldModel, screenModel } = setup()
+    const sourceScreen = form.sections[0].screens[0]
+    const sourceField = sourceScreen.fields[0]
+    const previousId = randomUUID()
+    Object.assign(sourceScreen, {
+      inputFieldIds: [previousId, randomUUID()],
+      fields: [
+        { ...sourceField, id: previousId, identifier: 'previous', list: [] },
+        {
+          ...sourceField,
+          identifier: 'populated',
+          fieldSettings: {
+            shouldPopulate: true,
+            inputFieldIds: [previousId, randomUUID()],
+          },
+          list: [],
+        },
+      ],
+    })
+    const source = formModel.build(form) as Form
+    const sourceJson = source.toJSON()
+    const copyService = service as unknown as {
+      copyForm: (...args: unknown[]) => Promise<Form>
+    }
+    await copyService.copyForm(
+      form.id,
+      false,
+      false,
+      'copy',
+      undefined,
+      undefined,
+      source,
+    )
+    const [previous, populated] = fieldModel.bulkCreate.mock.lastCall[0]
+    expect(populated.fieldSettings).toMatchObject({
+      shouldPopulate: true,
+      inputFieldIds: [previous.id],
+    })
+    expect(screenModel.bulkCreate.mock.lastCall[0][0].inputFieldIds).toEqual([
+      previous.id,
+    ])
+    expect(previous.id).not.toBe(previousId)
+    expect(source.toJSON()).toEqual(sourceJson)
+  })
+
   it.each([{ fieldsToSum: [] }, { fieldsToSum: null }, {}])(
     'preserves default sum settings when copying: %j',
     async (fieldSettings) => {
@@ -1964,7 +2525,10 @@ describe('FormsService export', () => {
 
   it('exports the complete definition in a versioned envelope', async () => {
     const result = await service.exportForm(
-      { nationalId: form.organizationNationalId, scope: [] } as unknown as User,
+      {
+        nationalId: form.organizationNationalId,
+        scope: [],
+      } as unknown as User,
       'form-id',
     )
     expect(JSON.parse(result)).toEqual({
@@ -1982,12 +2546,251 @@ describe('FormsService export', () => {
       ),
     ).rejects.toThrow('permission')
   })
+
+  it('reads the form tree and its separately loaded slots from one snapshot', async () => {
+    const snapshot = { id: 'snapshot' }
+    const findByPk = jest
+      .fn()
+      .mockResolvedValue({ ...form, toJSON: () => form })
+    const transaction = jest.fn((...args) =>
+      (args[args.length - 1] as (t: unknown) => unknown)(snapshot),
+    )
+    const snapshotService = Object.assign(
+      Object.create(FormsService.prototype),
+      { formModel: { findByPk }, sequelize: { transaction } },
+    ) as FormsService
+
+    await snapshotService.exportForm(
+      {
+        nationalId: form.organizationNationalId,
+        scope: [],
+      } as unknown as User,
+      'form-id',
+    )
+
+    expect(transaction).toHaveBeenCalledWith(
+      { isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ },
+      expect.any(Function),
+    )
+    expect(findByPk).toHaveBeenCalledWith(
+      'form-id',
+      expect.objectContaining({ transaction: snapshot }),
+    )
+  })
 })
 
 describe('FormsService JSON sample', () => {
   const service = Object.create(FormsService.prototype) as {
     mapFormToJsonSample: (form: Partial<Form>) => ApplicationJsonDto
   }
+
+  it.each(['', 'shared-value'])(
+    'includes configured checkbox labels when option values are %j',
+    (optionValue) => {
+      const form = {
+        sections: [
+          {
+            screens: [
+              {
+                fields: [
+                  {
+                    identifier: 'notifications',
+                    name: { is: 'Notifications', en: 'Notifications' },
+                    fieldType: FieldTypesEnum.CHECKBOX,
+                    fieldSettings: { isCheckboxGroup: true },
+                    list: [
+                      {
+                        label: { is: '', en: 'Email' },
+                        value: optionValue,
+                        isSelected: true,
+                        subLabel: { is: 'Description', en: 'Description' },
+                        tooltip: { is: 'Help', en: 'Help' },
+                      },
+                      {
+                        label: { is: 'SMS', en: '' },
+                        value: optionValue,
+                        isSelected: false,
+                      },
+                      {
+                        label: { is: ' \n', en: '\t' },
+                        value: optionValue,
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      } as Form
+      const original = JSON.stringify(form)
+      const sample = service.mapFormToJsonSample(form)
+      expect(sample.fields).toHaveLength(1)
+      expect(sample.fields[0]).toMatchObject({
+        identifier: 'notifications',
+        fieldTitle: { is: 'Notifications', en: 'Notifications' },
+      })
+      expect(sample.fields[0].values).toEqual([
+        {
+          order: 0,
+          json: { value: optionValue, checkboxValue: true },
+          displayMetadata: { label: { is: '', en: 'Email' } },
+        },
+        {
+          order: 1,
+          json: { value: optionValue, checkboxValue: false },
+          displayMetadata: { label: { is: 'SMS', en: '' } },
+        },
+        {
+          order: 2,
+          json: { value: optionValue, checkboxValue: false },
+        },
+      ])
+      expect(JSON.stringify(form)).toBe(original)
+    },
+  )
+
+  it.each([
+    [FieldTypesEnum.CHECKBOX, undefined, 6],
+    [FieldTypesEnum.FILE, undefined, 2],
+    [FieldTypesEnum.ASSETS, AssetTypes.REAL_ESTATE, 2],
+    [FieldTypesEnum.ASSETS, AssetTypes.VEHICLE, 2],
+  ] as const)(
+    'shows multiple populated %s / %s answers with the correct metadata contract',
+    (fieldType, assetType, expectedCount) => {
+      const form = {
+        submissionServiceUrl: 'service',
+        sections: [
+          {
+            screens: [
+              {
+                identifier: 'screen',
+                fields: [
+                  {
+                    identifier: 'field',
+                    fieldType,
+                    fieldSettings: {
+                      shouldPopulate: true,
+                      assetType,
+                      isDropdown: false,
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      } as Form
+      const original = JSON.stringify(form)
+      const values = service.mapFormToJsonSample(form).fields[0].values
+      expect(values).toHaveLength(expectedCount)
+      expect(values.map(({ order }) => order)).toEqual(
+        Array.from({ length: expectedCount }, (_, order) => order),
+      )
+      for (const value of values) {
+        expect(value.json).not.toHaveProperty('label')
+        if (fieldType === FieldTypesEnum.ASSETS) {
+          expect(value).not.toHaveProperty('displayMetadata')
+          expect(value).not.toHaveProperty('metadata')
+          expect(value.json).toHaveProperty(
+            assetType === AssetTypes.VEHICLE
+              ? 'registrationNumber'
+              : 'propertyNumber',
+          )
+        } else {
+          expect(value).not.toHaveProperty('metadata')
+          expect(value.displayMetadata).toEqual({
+            label: { is: expect.any(String), en: expect.any(String) },
+          })
+          if (fieldType === FieldTypesEnum.FILE) {
+            expect(value.json.s3Key).toHaveLength(1)
+          }
+        }
+      }
+      if (fieldType === FieldTypesEnum.CHECKBOX) {
+        expect(values[0].json.checkboxValue).toBe(true)
+        expect(values[1].json.checkboxValue).toBe(false)
+      }
+      expect(JSON.stringify(form)).toBe(original)
+    },
+  )
+
+  it.each([
+    [FieldTypesEnum.DROPDOWN_LIST, undefined, true],
+    [FieldTypesEnum.RADIO_BUTTONS, undefined, true],
+    [FieldTypesEnum.ASSETS, AssetTypes.REAL_ESTATE, false],
+    [FieldTypesEnum.ASSETS, AssetTypes.VEHICLE, false],
+  ] as const)(
+    'exports one selected %s / %s answer rather than population options, repeated=%s',
+    (fieldType, assetType, isMulti) => {
+      const form = {
+        submissionServiceUrl: 'service',
+        sections: [
+          {
+            screens: [
+              {
+                isMulti,
+                fields: [
+                  {
+                    fieldType,
+                    isPartOfMultiset: isMulti,
+                    fieldSettings: {
+                      shouldPopulate: true,
+                      assetType,
+                      isDropdown: true,
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      } as Form
+      const values = service.mapFormToJsonSample(form).fields[0].values
+      expect(values).toHaveLength(1)
+      expect(values[0]).not.toHaveProperty('isSelected')
+      expect(values[0]).not.toHaveProperty('displayMetadata')
+      expect(values[0]).not.toHaveProperty('metadata')
+      if (fieldType !== FieldTypesEnum.ASSETS) {
+        expect(values[0].json).toMatchObject({
+          value: 'option-1',
+          label: { is: 'Valkostur 1', en: 'Option 1' },
+        })
+      }
+    },
+  )
+
+  it.each([
+    { shouldPopulate: false, submissionServiceUrl: 'service', isMulti: false },
+    { shouldPopulate: true, submissionServiceUrl: 'zendesk', isMulti: false },
+    { shouldPopulate: true, submissionServiceUrl: 'service', isMulti: true },
+  ])(
+    'keeps ordinary examples for disabled or ineligible population: %j',
+    ({ shouldPopulate, submissionServiceUrl, isMulti }) => {
+      const form = {
+        submissionServiceUrl,
+        sections: [
+          {
+            screens: [
+              {
+                isMulti,
+                fields: [
+                  {
+                    fieldType: FieldTypesEnum.CHECKBOX,
+                    isPartOfMultiset: true,
+                    fieldSettings: { shouldPopulate },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      } as Form
+      const values = service.mapFormToJsonSample(form).fields[0].values
+      expect(values).toHaveLength(1)
+      expect(values[0]).not.toHaveProperty('displayMetadata')
+    },
+  )
 
   it('includes the localized form name in the sample JSON', () => {
     const form = {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Alert, AppState } from 'react-native'
+import NetInfo from '@react-native-community/netinfo'
 
 import {
   getDeviceKeyErrorCode,
@@ -15,6 +16,7 @@ import {
 } from '@/lib/ias'
 import { getSystemIntl } from '@/components/providers/locale-provider'
 import { authStore } from '@/stores/auth-store'
+import { offlineStore } from '@/stores/offline-store'
 import { isCancelled, isNetworkError } from '@/utils/errors'
 import { useElectronicIdUnlock } from './use-electronic-id-unlock'
 
@@ -29,8 +31,14 @@ export type NativeUnlockStatus =
 // How long Android's temporary lockout lasts.
 const TEMPORARY_LOCKOUT_MS = 30_000
 
+/** The system's biometric prompt: its own text is in the phone's language. */
+export const biometricPrompt = () => ({
+  title: 'Ísland.is',
+  cancel: getSystemIntl().formatMessage({ id: 'biometrics.close' }),
+})
+
 /** IAS no longer has the app login: logged out elsewhere, or idle too long. */
-const isAppLoginGone = (error: unknown) =>
+export const isAppLoginGone = (error: unknown) =>
   isAppLoginRemoved(error) || getIasErrorCode(error) === 'unknown_user_id'
 
 /**
@@ -130,6 +138,50 @@ export function useNativeUnlock({
     }
   }, [])
 
+  // A request that didn't get through says nothing once the connection is
+  // back: then the lock offers IAS again.
+  useEffect(
+    () =>
+      NetInfo.addEventListener((network) => {
+        if (network.isConnected && network.isInternetReachable) {
+          setIsUnreachable(false)
+        }
+      }),
+    [],
+  )
+
+  // What a biometric prompt that didn't open the app leaves on the lock.
+  const onBiometricsFailed = (error: unknown) => {
+    if (getDeviceKeyErrorCode(error) === 'ERR_DEVICE_KEY_CANCELLED') {
+      setStatus('idle')
+      return
+    }
+    if (isBiometricKeyInvalidated(error)) {
+      // The client turned biometrics off.
+      Alert.alert(
+        intl.formatMessage({ id: 'biometrics.enrollmentChanged.title' }),
+        intl.formatMessage({ id: 'biometrics.enrollmentChanged.message' }),
+      )
+      setStatus('idle')
+      return
+    }
+    const code = getDeviceKeyErrorCode(error)
+    if (
+      code === 'ERR_DEVICE_KEY_LOCKOUT' ||
+      code === 'ERR_DEVICE_KEY_LOCKOUT_TEMPORARY'
+    ) {
+      isLockedOut.current = true
+      setStatus('lockedOut')
+      if (code === 'ERR_DEVICE_KEY_LOCKOUT_TEMPORARY') {
+        lockoutTimer.current = setTimeout(endLockout, TEMPORARY_LOCKOUT_MS)
+      }
+      return
+    }
+    // IAS refused the key, or anything else: electronic ID still works.
+    console.warn('Biometric unlock failed', error)
+    setStatus('failed')
+  }
+
   const unlockWithBiometrics = async () => {
     if (
       isUnlockingWithBiometrics.current ||
@@ -144,11 +196,7 @@ export function useNativeUnlock({
     setIsUnreachable(false)
     setStatus('prompting')
     try {
-      const tokens = await ias.unlockWithBiometrics({
-        title: 'Ísland.is',
-        // The system's dialog: its own text is in the phone's language.
-        cancel: getSystemIntl().formatMessage({ id: 'biometrics.close' }),
-      })
+      const tokens = await ias.unlockWithBiometrics(biometricPrompt())
       if (!isCurrent()) {
         return
       }
@@ -163,44 +211,63 @@ export function useNativeUnlock({
         onAppLoginGone()
         return
       }
-      if (getDeviceKeyErrorCode(error) === 'ERR_DEVICE_KEY_CANCELLED') {
-        setStatus('idle')
-        return
-      }
-      if (isBiometricKeyInvalidated(error)) {
-        // The client turned biometrics off.
-        Alert.alert(
-          intl.formatMessage({ id: 'biometrics.enrollmentChanged.title' }),
-          intl.formatMessage({ id: 'biometrics.enrollmentChanged.message' }),
-        )
-        setStatus('idle')
-        return
-      }
-      const code = getDeviceKeyErrorCode(error)
-      if (
-        code === 'ERR_DEVICE_KEY_LOCKOUT' ||
-        code === 'ERR_DEVICE_KEY_LOCKOUT_TEMPORARY'
-      ) {
-        isLockedOut.current = true
-        setStatus('lockedOut')
-        if (code === 'ERR_DEVICE_KEY_LOCKOUT_TEMPORARY') {
-          lockoutTimer.current = setTimeout(endLockout, TEMPORARY_LOCKOUT_MS)
-        }
-        return
-      }
       if (isNetworkError(error)) {
         setIsUnreachable(true)
         setStatus('idle')
         return
       }
-      // IAS refused the key, or anything else: electronic ID still works.
-      console.warn('Biometric unlock failed', error)
-      setStatus('failed')
+      onBiometricsFailed(error)
     } finally {
       isUnlockingWithBiometrics.current = false
       // An invalidated key is gone now, and the person was told.
       setOffersBiometrics(ias.isBiometricsEnabled())
     }
+  }
+
+  // Biometrics on the phone only: the app opens with what it has saved, and
+  // asks IAS once the person connects.
+  const unlockOffline = async () => {
+    if (
+      isUnlockingWithBiometrics.current ||
+      electronicId.isPending() ||
+      !checkBiometrics()
+    ) {
+      return
+    }
+    isUnlockingWithBiometrics.current = true
+    const isCurrent = watchSession()
+    setStatus('prompting')
+    try {
+      await ias.checkBiometricsOffline(biometricPrompt())
+      if (!isCurrent()) {
+        return
+      }
+      offlineStore.setState({ isOfflineSession: true, bannerVisible: true })
+      setIsUnreachable(false)
+      setStatus('idle')
+      onUnlocked('biometrics')
+    } catch (error) {
+      if (!isCurrent()) {
+        return
+      }
+      onBiometricsFailed(error)
+    } finally {
+      isUnlockingWithBiometrics.current = false
+      setOffersBiometrics(ias.isBiometricsEnabled())
+    }
+  }
+
+  // The lock's own prompt, as it comes up. Without a connection, asking IAS
+  // first would only keep the person waiting for it to give up.
+  const unlockAutomatically = async () => {
+    const network = await NetInfo.fetch().catch(() => undefined)
+    if (
+      network?.isConnected === false ||
+      network?.isInternetReachable === false
+    ) {
+      return unlockOffline()
+    }
+    return unlockWithBiometrics()
   }
 
   const unlockWithElectronicId = async () => {
@@ -256,6 +323,8 @@ export function useNativeUnlock({
     /** Shown while electronic ID waits; undefined until IAS sends it. */
     verificationCode: electronicId.verificationCode,
     unlockWithBiometrics,
+    unlockOffline,
+    unlockAutomatically,
     unlockWithElectronicId,
     cancelElectronicId: electronicId.cancel,
   }

@@ -77,7 +77,7 @@ const defaultPreferences = {
   licensesWidgetEnabled: true,
   vehiclesWidgetEnabled: true,
   airDiscountWidgetEnabled: true,
-  appointmentsWidgetEnabled: true,
+  appointmentsWidgetEnabled: false,
   notificationsWidgetEnabled: true,
   widgetsInitialised: false,
   skippedSoftUpdate: false,

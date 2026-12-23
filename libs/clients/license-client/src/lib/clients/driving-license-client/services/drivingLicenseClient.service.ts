@@ -1,8 +1,10 @@
+import { BadRequestException, Inject, Injectable } from '@nestjs/common'
+
 import { User } from '@island.is/auth-nest-tools'
 import {
-  DtoV5DeprivationDto,
-  DtoV5DriverLicenseDto as DriversLicense,
   DrivingLicenseApi,
+  DtoV5DriverLicenseDto as DriversLicense,
+  DtoV6DeprivationDto,
   PenaltyPointsClientService,
   RemarkCode,
 } from '@island.is/clients/driving-license'
@@ -14,22 +16,21 @@ import {
 } from '@island.is/clients/smartsolutions'
 import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
-import { BadRequestException, Inject, Injectable } from '@nestjs/common'
+import { FeatureFlagService, Features } from '@island.is/nest/feature-flags'
 
 import {
   LicenseClient,
   LicensePkPassAvailability,
   LicenseType,
   PkPassVerificationInputData,
-  VerifyPkPassResult,
   Result,
+  VerifyPkPassResult,
 } from '../../../licenseClient.type'
 import {
-  DrivingLicenseVerifyExtraData,
   DriversLicenseWithExtras,
+  DrivingLicenseVerifyExtraData,
 } from '../drivingLicenseClient.type'
 import { createPkPassDataInput } from '../drivingLicenseMapper'
-import { FeatureFlagService, Features } from '@island.is/nest/feature-flags'
 
 /** Category to attach each log message to */
 const LOG_CATEGORY = 'drivinglicense-service'
@@ -155,25 +156,30 @@ export class DrivingLicenseClient
     return payload
   }
 
-  private computeHasActiveDeprivation(
-    deprivations: Array<DtoV5DeprivationDto>,
+  private isDeprivationActive(
+    deprivation: DtoV6DeprivationDto | null,
   ): boolean {
-    const now = Date.now()
+    if (deprivation?.dateFrom == null) {
+      return false
+    }
 
-    return deprivations.some(({ dateFrom, dateTo }) => {
-      const startsAt = dateFrom ? new Date(dateFrom).getTime() : -Infinity
-      const endsAt = dateTo ? new Date(dateTo).getTime() : Infinity
-      return startsAt <= now && now <= endsAt
-    })
+    const now = new Date()
+    return (
+      deprivation.dateFrom <= now &&
+      (deprivation.dateTo == null || deprivation.dateTo >= now)
+    )
   }
 
-  private async fetchPenaltyPointsAndDeprivations(user: User): Promise<{
+  private async fetchPenaltyPointsAndDeprivation(user: User): Promise<{
     totalPenaltyPoints?: number
     hasActiveDeprivation?: boolean
   }> {
-    const [penaltyPointsResult, deprivationsResult] = await Promise.allSettled([
+    const [penaltyPointsResult, deprivationResult] = await Promise.allSettled([
       this.penaltyPointsClient.penaltyPointDetails(user),
-      this.penaltyPointsClient.deprivations(user),
+      this.drivingApi.getDeprivation({
+        nationalId: user.nationalId,
+        auth: user,
+      }),
     ])
 
     let totalPenaltyPoints: number | undefined
@@ -193,13 +199,11 @@ export class DrivingLicenseClient
     }
 
     let hasActiveDeprivation: boolean | undefined
-    if (deprivationsResult.status === 'fulfilled') {
-      hasActiveDeprivation = this.computeHasActiveDeprivation(
-        deprivationsResult.value,
-      )
+    if (deprivationResult.status === 'fulfilled') {
+      hasActiveDeprivation = this.isDeprivationActive(deprivationResult.value)
     } else {
-      this.logger.warn('Failed to fetch deprivations for driving license', {
-        error: deprivationsResult.reason,
+      this.logger.warn('Failed to fetch deprivation for driving license', {
+        error: deprivationResult.reason,
         category: LOG_CATEGORY,
       })
     }
@@ -213,7 +217,7 @@ export class DrivingLicenseClient
     const [licenseResponse, { totalPenaltyPoints, hasActiveDeprivation }] =
       await Promise.all([
         this.fetchLicense(user),
-        this.fetchPenaltyPointsAndDeprivations(user),
+        this.fetchPenaltyPointsAndDeprivation(user),
       ])
 
     if (!licenseResponse.ok) {

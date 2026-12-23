@@ -14,6 +14,19 @@ import {
   type User,
 } from '@island.is/auth-nest-tools'
 import { IdentityClientService } from '@island.is/clients/identity'
+import {
+  ActorCategoriesLoader,
+  type ActorCategoriesDataLoader,
+  type ActorProfileWithBlockedCategories,
+  NOTIFICATIONS_AUDIT_NAMESPACE,
+  NotificationSettings,
+  NotificationSettingsService,
+} from '@island.is/api/domains/notifications'
+import { AuditService } from '@island.is/nest/audit'
+import { OrganizationTitleByNationalIdLoader } from '@island.is/cms'
+import type { OrganizationTitleByNationalIdDataLoader } from '@island.is/cms'
+import { Loader } from '@island.is/nest/dataloader'
+import type { Locale } from '@island.is/shared/types'
 
 import { ActorProfile, ActorProfileResponse } from './dto/actorProfile'
 import { ActorProfileDetails } from './dto/actorProfileDetails'
@@ -30,6 +43,8 @@ export class ActorProfileResolver {
   constructor(
     private readonly userProfileService: UserProfileService,
     private identityService: IdentityClientService,
+    private readonly notificationSettingsService: NotificationSettingsService,
+    private readonly auditService: AuditService,
   ) {}
 
   @Query(() => ActorProfileResponse, { name: 'userProfileActorProfiles' })
@@ -95,5 +110,44 @@ export class ActorProfileResolver {
     return this.identityService
       .getIdentity(actorProfile.fromNationalId)
       .then((identity) => identity?.name ?? null)
+  }
+
+  /**
+   * Only available in the delegate's personal session. In a delegated session
+   * the actor-categories endpoints reject the request, so return null rather
+   * than failing the whole actor profile.
+   */
+  @ResolveField('notificationSettings', () => NotificationSettings, {
+    nullable: true,
+  })
+  async notificationSettings(
+    @Parent() actorProfile: ActorProfileWithBlockedCategories,
+    @CurrentUser() user: User,
+    @Loader(OrganizationTitleByNationalIdLoader)
+    titleLoader: OrganizationTitleByNationalIdDataLoader,
+    @Loader(ActorCategoriesLoader)
+    actorCategoriesLoader: ActorCategoriesDataLoader,
+    @Args('locale', { type: () => String, nullable: true })
+    locale: Locale = 'is',
+  ): Promise<NotificationSettings | null> {
+    if (user.actor) {
+      return null
+    }
+
+    return this.auditService.auditPromise(
+      {
+        auth: user,
+        namespace: NOTIFICATIONS_AUDIT_NAMESPACE,
+        action: 'getActorProfileNotificationSettings',
+        meta: { fromNationalId: actorProfile.fromNationalId },
+      },
+      this.notificationSettingsService.getActorProfileNotificationSettings(
+        user,
+        actorProfile,
+        locale,
+        titleLoader,
+        actorCategoriesLoader,
+      ),
+    )
   }
 }
