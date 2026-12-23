@@ -27,7 +27,9 @@ export class PaymentCatalogService {
   /**
    * Fetches the FJS catalog of an institution. If the institution has moved to
    * a new national id, that catalog is used once it has every charge item the
-   * old one has. The catalogs are never mixed, since a payment can only be
+   * old one has. If the old one can't be fetched there is nothing to compare
+   * with, and the new one is used as it is, so that payments don't depend on the
+   * old national id. The catalogs are never mixed, since a payment can only be
    * created on one national id. The items' performingOrgID says which one.
    */
   async getCatalog(performingOrgID: string): Promise<CatalogItem[]> {
@@ -47,12 +49,11 @@ export class PaymentCatalogService {
 
     const nextItems = next.status === 'fulfilled' ? next.value : []
     const currentItems = current.status === 'fulfilled' ? current.value : []
-    const missingItems = currentItems.filter(
-      ({ chargeItemCode }) =>
-        !nextItems.some((item) => item.chargeItemCode === chargeItemCode),
-    )
+    const missingCodes = currentItems
+      .map((item) => item.chargeItemCode)
+      .filter((code) => !nextItems.some((item) => item.chargeItemCode === code))
 
-    if (nextItems.length > 0 && missingItems.length === 0) {
+    if (nextItems.length > 0 && missingCodes.length === 0) {
       return nextItems
     }
 
@@ -62,7 +63,9 @@ export class PaymentCatalogService {
         reason:
           next.status === 'rejected'
             ? next.reason.message
-            : `${nextItems.length} items, ${missingItems.length} missing`,
+            : nextItems.length === 0
+            ? 'catalog is empty'
+            : `missing charge items: ${missingCodes.join(', ')}`,
       },
     )
 

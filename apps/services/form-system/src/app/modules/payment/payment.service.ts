@@ -5,7 +5,12 @@ import { CreatePaymentFlowInputAvailablePaymentMethodsEnum } from '@island.is/fo
 import { Logger, LOGGER_PROVIDER } from '@island.is/logging'
 import { AuditService } from '@island.is/nest/audit'
 import type { Locale } from '@island.is/shared/types'
-import { Inject, Injectable, NotFoundException } from '@nestjs/common'
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
 import { ConfigType } from '@nestjs/config'
 import { InjectModel } from '@nestjs/sequelize'
 import { ApplicationsService } from '../applications/applications.service'
@@ -153,6 +158,19 @@ export class PaymentService {
     const paymentModel = {
       applicationId: applicationId,
       fulfilled: false,
+      ...this.getPaymentDetails(catalogChargeItems, performingOrganizationID),
+      expiresAt: new Date(),
+      requestId: '',
+    }
+
+    return await this.paymentModel.create(paymentModel)
+  }
+
+  private getPaymentDetails(
+    catalogChargeItems: CatalogItem[],
+    performingOrganizationID: string,
+  ) {
+    return {
       amount: catalogChargeItems.reduce(
         (sum, item) => sum + (item?.priceAmount || 0) * (item?.quantity || 1),
         0,
@@ -167,11 +185,28 @@ export class PaymentService {
           quantity: chargeItem.quantity,
         })),
       },
-      expiresAt: new Date(),
-      requestId: '',
+    }
+  }
+
+  /**
+   * The catalog may come from the institution's new national id instead of the
+   * form owner's, see PaymentCatalogService in libs/api/domains/payment. The
+   * payment has to be created on the national id the charge items came from.
+   */
+  private getChargeOrganizationID(
+    performingOrganizationID: string,
+    catalogChargeItems: CatalogItem[],
+  ): string {
+    const [organizationID = performingOrganizationID, ...others] = new Set(
+      catalogChargeItems.map((chargeItem) => chargeItem.performingOrgID),
+    )
+    if (others.length > 0) {
+      throw new BadRequestException(
+        'All charge items must belong to the same organization',
+      )
     }
 
-    return await this.paymentModel.create(paymentModel)
+    return organizationID
   }
 
   /**
@@ -206,6 +241,11 @@ export class PaymentService {
     locale?: string | undefined,
     payerNationalId?: string,
   ): Promise<CreateChargeResult> {
+    const organisationId = this.getChargeOrganizationID(
+      performingOrganizationID,
+      catalogChargeItems,
+    )
+
     //1. Fetch existing payment if any
     let paymentModel = await this.findPaymentByApplicationId(applicationId)
     let paymentUrl = ''
@@ -215,7 +255,7 @@ export class PaymentService {
       paymentModel = await this.createPaymentModel(
         catalogChargeItems,
         applicationId,
-        performingOrganizationID,
+        organisationId,
       )
     } else {
       // payment model already exists so we need to check if a flow was created
@@ -231,6 +271,11 @@ export class PaymentService {
           }
         }
       }
+      // An earlier attempt failed before getting a payment url. The prices or the
+      // organization may have changed since then, so store what is being charged now
+      await paymentModel.update(
+        this.getPaymentDetails(catalogChargeItems, organisationId),
+      )
     }
     // no model existed orpayment url was not set, meaning no flow was created so we need to create a new one
     const onUpdateUrl = new URL(this.config.paymentApiCallbackUrl)
@@ -256,7 +301,7 @@ export class PaymentService {
             price: chargeItem.priceAmount,
           })),
           payerNationalId: resolvedPayerNationalId,
-          organisationId: performingOrganizationID,
+          organisationId,
           onUpdateUrl: onUpdateUrl.toString(),
           metadata: {
             applicationId,
