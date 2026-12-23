@@ -112,7 +112,16 @@ export const ApplicantApproved: Form = buildDecisionForm(
     buildAlertMessageField({
       id: `${Routes.RVKAPPROVED}.alert`,
       title: m.header.approved,
-      message: m.decision.approved.message,
+      message: (application, locale) => {
+        const email = getMunicipalityLink(application.externalData, 'email')
+        const month = getMonth(getAppliedMonthIndex(application), locale)
+        return email
+          ? { ...m.decision.approved.message, values: { month, email } }
+          : {
+              ...m.decision.approved.messageWithoutEmail,
+              values: { month },
+            }
+      },
       alertType: 'success',
     }),
     ...moreActionsFields(Routes.RVKAPPROVED),

@@ -9,9 +9,16 @@ export const decision = {
     message: {
       id: 'fa.application:section.decision.approved.message',
       defaultMessage:
-        'Umsókn þín um fjárhagsaðstoð hefur verið samþykkt. Sveitarfélagið sendir þér nánari upplýsingar um veitta aðstoð og útgreiðslu.',
+        'Umsókn þín um fjárhagsaðstoð í {month} hefur verið samþykkt. Ef þú hefur einhverjar athugasemdir hafðu samband með tölvupósti á netfangið {email}.',
       description:
-        'Message to the applicant when Veita approves the application',
+        'Message to the applicant when Veita approves the application. The email is the municipality email.',
+    },
+    messageWithoutEmail: {
+      id: 'fa.application:section.decision.approved.messageWithoutEmail',
+      defaultMessage:
+        'Umsókn þín um fjárhagsaðstoð í {month} hefur verið samþykkt.',
+      description:
+        'Same as the approved message, used when the municipality has no email',
     },
     spouseMessage: {
       id: 'fa.application:section.decision.approved.spouseMessage',
