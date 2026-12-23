@@ -112,6 +112,11 @@ export interface TaxData {
   }
 }
 
+export interface SubmitAdditionalDocumentsResult {
+  requestId?: string
+  fileCount: number
+}
+
 export interface CurrentApplication {
   currentApplicationId: string
 }

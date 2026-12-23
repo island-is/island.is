@@ -15,6 +15,7 @@ export {
   getVeitaTenants,
   getVeitaTenant,
   isVeitaMunicipalityCode,
+  ADDITIONAL_DOCUMENTS_FILE_TYPE,
 } from './lib/constants'
 
 export * as messages from './lib/messages'

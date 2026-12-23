@@ -269,6 +269,8 @@ export enum Features {
   secondarySchoolScheduledNotifications = 'isSecondarySchoolScheduledNotificationsEnabled',
   passportScheduledNotifications = 'isPassportScheduledNotificationsEnabled',
   idCardScheduledNotifications = 'isIdCardScheduledNotificationsEnabled',
+
+  financialAidVeitaEnabled = 'isFinancialAidVeitaEnabled',
 }
 
 export enum ServerSideFeature {
