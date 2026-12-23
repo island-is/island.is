@@ -1,5 +1,7 @@
-import React, { FC, useEffect, useRef } from 'react'
+import React, { FC, useEffect, useRef, useState } from 'react'
+import { useApolloClient } from '@apollo/client'
 import { coreErrorMessages, coreMessages } from '@island.is/application/core'
+import { APPLICATION_APPLICATION } from '@island.is/application/graphql'
 import {
   Application,
   DefaultEvents,
@@ -20,12 +22,16 @@ import { useSubmitApplication, usePaymentStatus, useMsg } from './hooks'
 import {
   getRedirectStatus,
   isComingFromRedirect,
+  isTransitionInProgress,
+  getTransitionRetryWithinMs,
   getSubmitErrorReasonToToast,
 } from './util'
 import { useSearchParams } from 'react-router-dom'
 import cn from 'classnames'
 
 const divWithSmallText = cn(getTextStyles({ variant: 'small' }))
+
+const WAIT_FOR_OTHER_RUN_MS = 5000
 
 export interface PaymentPendingProps {
   application: Application
@@ -40,7 +46,8 @@ export const PaymentPending: FC<
   React.PropsWithChildren<PaymentPendingProps>
 > = ({ application, refetch, targetEvent, showSubmitErrorReason }) => {
   const msg = useMsg(application)
-  const { formatMessage } = useLocale()
+  const { formatMessage, lang: locale } = useLocale()
+  const client = useApolloClient()
   const { paymentStatus, stopPolling, pollingError } = usePaymentStatus(
     application.id,
   )
@@ -52,11 +59,24 @@ export const PaymentPending: FC<
 
   const shouldRedirect = !isComingFromRedirect() && paymentStatus.paymentUrl
 
-  const [submitApplication, { error: submitError }] = useSubmitApplication({
-    application,
-    refetch,
-    event: targetEvent,
-  })
+  const [submitApplication, { error: submitError, loading: submitting }] =
+    useSubmitApplication({
+      application,
+      refetch,
+      event: targetEvent,
+    })
+  const [gaveUpOn, setGaveUpOn] = useState<typeof submitError>()
+  const waitingForOtherRun =
+    isTransitionInProgress(submitError) && gaveUpOn !== submitError
+  const [pollAttempt, setPollAttempt] = useState(0)
+  const retryDeadline = useRef<{
+    error: typeof submitError
+    at: number
+  } | null>(null)
+  const submitApplicationRef = useRef(submitApplication)
+  submitApplicationRef.current = submitApplication
+  const refetchRef = useRef(refetch)
+  refetchRef.current = refetch
 
   const [submitCancelApplication, { error: submitCancelError }] =
     useSubmitApplication({
@@ -101,6 +121,59 @@ export const PaymentPending: FC<
     setSearchParams,
   ])
 
+  useEffect(() => {
+    if (!waitingForOtherRun) return
+
+    const previous = retryDeadline.current
+    const current =
+      previous && previous.error === submitError
+        ? previous
+        : {
+            error: submitError,
+            at: Date.now() + (getTransitionRetryWithinMs(submitError) ?? 0),
+          }
+    retryDeadline.current = current
+    const deadline = current.at
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      try {
+        const { data } = await client.query({
+          query: APPLICATION_APPLICATION,
+          variables: { input: { id: application.id }, locale },
+          fetchPolicy: 'network-only',
+        })
+        if (cancelled) return
+        if (data?.applicationApplication?.state !== application.state) {
+          refetchRef.current?.()
+        } else if (Date.now() < deadline) {
+          submitApplicationRef.current()
+        } else {
+          setGaveUpOn(submitError)
+        }
+      } catch {
+        if (cancelled) return
+        if (Date.now() < deadline) {
+          setPollAttempt((attempt) => attempt + 1)
+        } else {
+          setGaveUpOn(submitError)
+        }
+      }
+    }, WAIT_FOR_OTHER_RUN_MS)
+
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [
+    waitingForOtherRun,
+    submitError,
+    pollAttempt,
+    client,
+    application.id,
+    application.state,
+    locale,
+  ])
+
   // A post-payment submission failure keeps the generic error screen below. When
   // the consumer opts in (showSubmitErrorReason) and the TemplateApiError carries
   // a specific, user-facing reason, also surface that reason as a toast so the
@@ -126,7 +199,7 @@ export const PaymentPending: FC<
     return <Text>{msg(coreErrorMessages.paymentStatusError)}</Text>
   }
 
-  if (submitError) {
+  if (submitError && !waitingForOtherRun) {
     return (
       <Box>
         <Box
@@ -186,7 +259,13 @@ export const PaymentPending: FC<
           </Markdown>
         </Box>
       ) : (
-        <Text variant="h3">{msg(coreMessages.paymentPollingIndicator)}</Text>
+        <Text variant="h3">
+          {msg(
+            submitting || waitingForOtherRun
+              ? coreMessages.paymentSubmittingIndicator
+              : coreMessages.paymentPollingIndicator,
+          )}
+        </Text>
       )}
       <Box
         marginTop={4}

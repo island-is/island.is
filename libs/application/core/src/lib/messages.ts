@@ -262,6 +262,12 @@ export const coreMessages = defineMessages({
     description:
       'Text indicating we are waiting for confirmation from 3rd party payment gateway',
   },
+  paymentSubmittingIndicator: {
+    id: 'application.system:core.payment.submittingIndicator',
+    defaultMessage: 'Umsóknin þín er í vinnslu',
+    description:
+      'Text indicating the payment is confirmed and the application is being processed',
+  },
   deleteFieldText: {
     id: 'application.system:core.delete.field.text',
     defaultMessage: 'Eyða færslu',
@@ -558,6 +564,12 @@ export const coreErrorMessages = defineMessages({
     id: 'application.system:core.application.SubmitFailed',
     defaultMessage: 'Sending umsóknar mistókst',
     description: 'Message indicating submission of application failed',
+  },
+  transitionInProgress: {
+    id: 'application.system:core.application.transitionInProgress',
+    defaultMessage: 'Umsóknin er þegar í vinnslu',
+    description:
+      'Error shown when another request is already moving the application to its next state',
   },
   paymentSubmitRetryButtonCaption: {
     id: 'application.system:core.payment.retryCaption',

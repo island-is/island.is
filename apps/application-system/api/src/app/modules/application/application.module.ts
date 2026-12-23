@@ -31,6 +31,7 @@ import { PaymentModule } from '@island.is/application/api/payment'
 import { HistoryModule } from '@island.is/application/api/history'
 import { AuthPublicApiClientModule } from '@island.is/clients/auth/public-api'
 import { ApplicationActionService } from './application-action.service'
+import { TransitionClaimService } from './transition-claim.service'
 import { IdentityClientModule } from '@island.is/clients/identity'
 
 @Module({
@@ -65,6 +66,7 @@ import { IdentityClientModule } from '@island.is/clients/identity'
     TemplateApiActionRunner,
     ApplicationMockScenariosService,
     ApplicationActionService,
+    TransitionClaimService,
   ],
 })
 export class ApplicationModule {}
