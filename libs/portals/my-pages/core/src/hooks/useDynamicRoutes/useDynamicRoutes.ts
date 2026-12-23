@@ -134,18 +134,22 @@ export const useDynamicRoutes = () => {
     },
   )
 
-  const { value: straetoConsentEnabled, loading: straetoConsentFlagLoading } =
-    useFeatureFlag(Features.isServicePortalTRStraetoConsentEnabled, false)
+  const { value: straetoConsentEnabled } = useFeatureFlag(
+    Features.isServicePortalTRStraetoConsentEnabled,
+    false,
+  )
 
   const { profile } = useUserInfo()
 
-  const { data: straetoConsentData, loading: straetoConsentLoading } =
-    useQuery<Query>(GET_STRAETO_CONSENT_NAV_QUERY, {
+  const { data: straetoConsentData } = useQuery<Query>(
+    GET_STRAETO_CONSENT_NAV_QUERY,
+    {
       skip: !straetoConsentEnabled || !!profile?.actor,
       fetchPolicy: pathname.startsWith(SOCIAL_BENEFITS_ROUTE)
         ? 'cache-first'
         : 'cache-only',
-    })
+    },
+  )
 
   useEffect(() => {
     const dynamicPathArray = []
@@ -232,9 +236,7 @@ export const useDynamicRoutes = () => {
       licenseBookLoading ||
       vmstFlagLoading ||
       activationAllowanceFlagLoading ||
-      vmstLoading ||
-      straetoConsentFlagLoading ||
-      straetoConsentLoading,
+      vmstLoading,
   }
 }
 
