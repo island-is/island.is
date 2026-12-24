@@ -15,7 +15,7 @@ export const useKeyDown = (key: Key, cb: () => void) => {
         }
       }
     }
-    window.addEventListener('keydown', (e) => handler(e))
-    return () => window.removeEventListener('keydown', (e) => handler(e))
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
   }, [])
 }
