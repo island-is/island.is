@@ -47,7 +47,7 @@ import {
   EducationHistoryInAnswers,
   ReasonsForJobSearchInAnswers,
   States,
-  getSameMonthApplicantId,
+  isSameMonthApplicant,
 } from '@island.is/application/templates/unemployment-benefits'
 import type { Logger } from '@island.is/logging'
 import { TemplateApiError } from '@island.is/nest/problem'
@@ -57,7 +57,6 @@ interface ExtendedUnemploymentApplicationDto
   extends GaldurDomainModelsApplicationsUnemploymentApplicationsUnemploymentApplicationDto {
   rskEmploymentInformation?: Array<GaldurApplicationRSKQueriesGetRSKEmployerListRskEmployer>
   hasApplicationInLast4Weeks: boolean
-  sameMonthApplicantId: string | null
 }
 
 @Injectable()
@@ -99,13 +98,13 @@ export class UnemploymentBenefitsService extends BaseTemplateApiService {
       ...results.unemploymentApplication,
       rskEmploymentInformation: results.rskEmploymentHistory || [],
       hasApplicationInLast4Weeks: results.hasApplicationInLast4Weeks ?? false,
-      sameMonthApplicantId: results.applicantId ?? null,
     }
     return extendedObject
   }
 
   async sendSameMonthNotification({
     application,
+    auth,
   }: TemplateApiModuleActionProps): Promise<void> {
     const sameMonthNotificationError = () =>
       new TemplateApiError(
@@ -124,12 +123,24 @@ export class UnemploymentBenefitsService extends BaseTemplateApiService {
       throw sameMonthNotificationError()
     }
 
-    const applicantId = getSameMonthApplicantId(application.externalData)
-
-    if (!applicantId) {
+    if (!isSameMonthApplicant(application.externalData)) {
       this.logger.error(
-        '[VMST-Unemployment]: Same-month notification refused, applicant not flagged or applicantId missing',
+        '[VMST-Unemployment]: Same-month notification refused, applicant not flagged',
         { applicationId: application.id },
+      )
+      throw sameMonthNotificationError()
+    }
+
+    let applicantId: string
+    try {
+      const resolved =
+        await this.vmstUnemploymentClientService.resolveApplicant(auth)
+      applicantId = resolved.applicantId
+    } catch (error) {
+      const { message, status } = error as { message?: string; status?: number }
+      this.logger.error(
+        '[VMST-Unemployment]: Same-month notification failed to resolve applicant',
+        { applicationId: application.id, message, status },
       )
       throw sameMonthNotificationError()
     }
