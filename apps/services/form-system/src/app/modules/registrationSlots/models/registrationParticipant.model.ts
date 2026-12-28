@@ -11,11 +11,10 @@ import {
 } from 'sequelize-typescript'
 import { RegistrationParticipantStatus } from '@island.is/form-system/shared'
 import { Application } from '../../applications/models/application.model'
-import { RegistrationSlot } from './registrationSlot.model'
 
 export interface RegistrationParticipantContactInfo {
-  email?: string
-  phone?: string
+  email?: string | null
+  phone?: string | null
   [key: string]: unknown
 }
 
@@ -37,10 +36,10 @@ export class RegistrationParticipant extends Model<RegistrationParticipant> {
 
   @Column({
     type: DataType.STRING,
-    allowNull: false,
+    allowNull: true,
     field: 'national_id',
   })
-  nationalId!: string
+  nationalId?: string | null
 
   @Column({
     type: DataType.STRING,
@@ -65,21 +64,25 @@ export class RegistrationParticipant extends Model<RegistrationParticipant> {
   status!: RegistrationParticipantStatus
 
   @Column({
+    type: DataType.DATE,
+    allowNull: false,
+    defaultValue: DataType.NOW,
+    field: 'reserved_at',
+  })
+  reservedAt!: CreationOptional<Date>
+
+  @Column({
     type: DataType.INTEGER,
     allowNull: true,
   })
   position?: number | null
 
-  @ForeignKey(() => RegistrationSlot)
   @Column({
-    type: DataType.UUID,
+    type: DataType.STRING,
     allowNull: false,
-    field: 'registration_slot_id',
+    field: 'instance_id',
   })
-  registrationSlotId!: string
-
-  @BelongsTo(() => RegistrationSlot, 'registrationSlotId')
-  registrationSlot?: RegistrationSlot
+  instanceId!: string
 
   @ForeignKey(() => Application)
   @Column({

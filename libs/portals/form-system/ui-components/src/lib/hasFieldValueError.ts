@@ -44,6 +44,9 @@ export const hasFieldValueError = (
   valueIndex = 0,
 ): boolean => {
   const { fieldType } = field
+  // Registrations are stored as participants, not values. The field validates
+  // itself and the service checks the participants when submitting.
+  if (fieldType === FieldTypesEnum.REGISTRATION) return false
   if (
     fieldType === FieldTypesEnum.FAMILY &&
     field.fieldSettings?.familyType === FamilyTypes.CHILD

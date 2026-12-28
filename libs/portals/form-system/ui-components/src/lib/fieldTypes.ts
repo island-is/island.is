@@ -88,6 +88,8 @@ export type FieldTypeMapping = {
     nationalId?: FormSystemValue['nationalId']
     maritalStatus?: FormSystemValue['maritalStatus']
   }
+  // Registrations are stored as participants, so the value stays empty.
+  [FieldTypesEnum.REGISTRATION]: Record<string, never>
 }
 
 export const getInitialJsonForField = <T extends keyof FieldTypeMapping>(
@@ -161,6 +163,8 @@ export const getInitialJsonForField = <T extends keyof FieldTypeMapping>(
         nationalId: undefined,
         maritalStatus: undefined,
       } as FieldTypeMapping[T]
+    case FieldTypesEnum.REGISTRATION:
+      return {} as FieldTypeMapping[T]
     default:
       throw new Error(`Field type ${fieldType} not supported`)
   }

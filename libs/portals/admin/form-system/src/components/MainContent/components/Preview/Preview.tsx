@@ -26,6 +26,7 @@ import {
   PhoneNumber,
   PropertyNumber,
   Radio,
+  Registration,
   TextInput,
   TimeInput,
   getPreviewPopulatedField,
@@ -78,6 +79,7 @@ const fieldComponents = {
   [FieldTypesEnum.ISK_SUMBOX]: CurrencySumField,
   [FieldTypesEnum.ASSETS]: Asset,
   [FieldTypesEnum.FAMILY]: Family,
+  [FieldTypesEnum.REGISTRATION]: Registration,
 }
 
 const previewConfigurationChanged = (

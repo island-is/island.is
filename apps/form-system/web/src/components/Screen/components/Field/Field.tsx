@@ -18,6 +18,7 @@ import {
   PhoneNumber,
   PropertyNumber,
   Radio,
+  Registration,
   TextInput,
   TimeInput,
   Asset,
@@ -56,6 +57,7 @@ const FIELD_COMPONENT_MAP = {
   [FieldTypesEnum.PAYMENT_QUANTITY]: PaymentQuantity,
   [FieldTypesEnum.ASSETS]: Asset,
   [FieldTypesEnum.FAMILY]: Family,
+  [FieldTypesEnum.REGISTRATION]: Registration,
 } as const
 
 export const Field = ({
@@ -78,6 +80,7 @@ export const Field = ({
     ...(field.fieldType === FieldTypesEnum.ASSETS && { state, field }),
     ...(field.fieldType === FieldTypesEnum.FAMILY && { state, field }),
     ...(field.fieldType === FieldTypesEnum.FILE && { state }),
+    ...(field.fieldType === FieldTypesEnum.REGISTRATION && { state }),
     ...(field.fieldType === FieldTypesEnum.RADIO_BUTTONS && { state }),
     ...(field.fieldType === FieldTypesEnum.DROPDOWN_LIST && {
       slug: state.application.slug,

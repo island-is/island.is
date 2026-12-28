@@ -2477,6 +2477,7 @@ describe('ApplicationsService.submit payment visibility', () => {
       save: jest.fn().mockResolvedValue(undefined),
     }
     const transaction = { id: 'transaction' }
+    const registrationFinalize = jest.fn().mockResolvedValue(undefined)
     const service = {
       applicationModel: {
         findByPk: jest.fn().mockResolvedValue(application),
@@ -2526,6 +2527,11 @@ describe('ApplicationsService.submit payment visibility', () => {
       sequelize: {
         transaction: jest.fn((callback) => callback(transaction)),
       },
+      registrationParticipantsService: {
+        prepareSubmit: jest.fn().mockResolvedValue({
+          finalize: registrationFinalize,
+        }),
+      },
     }
     const instance = Object.assign(
       Object.create(ApplicationsService.prototype),
@@ -2536,6 +2542,7 @@ describe('ApplicationsService.submit payment visibility', () => {
       service,
       application,
       transaction,
+      registrationFinalize,
       submit: (submittingUser?: User, locale?: Locale) =>
         ApplicationsService.prototype.submit.call(
           instance,
@@ -2697,9 +2704,10 @@ describe('ApplicationsService.submit payment visibility', () => {
   )
 
   it('keeps the draft eligible for retry when sending fails', async () => {
-    const { service, application, transaction, submit } = setupSubmission({
-      fieldHidden: true,
-    })
+    const { service, application, transaction, registrationFinalize, submit } =
+      setupSubmission({
+        fieldHidden: true,
+      })
     const destroy = jest.fn().mockResolvedValue(undefined)
     service.applicationEventModel.create.mockResolvedValue({ destroy })
     service.serviceManager.send.mockResolvedValue(false)
@@ -2711,5 +2719,43 @@ describe('ApplicationsService.submit payment visibility', () => {
     expect(application.status).toBe(ApplicationStatus.DRAFT)
     expect(application.save).not.toHaveBeenCalled()
     expect(destroy).toHaveBeenCalledWith({ transaction })
+    expect(registrationFinalize).not.toHaveBeenCalled()
+  })
+
+  it('confirms registrations only after the application has been sent', async () => {
+    const { service, registrationFinalize, submit } = setupSubmission({
+      fieldHidden: true,
+    })
+    service.serviceManager.send.mockImplementation(async () => {
+      expect(registrationFinalize).not.toHaveBeenCalled()
+      return true
+    })
+
+    await expect(submit(user)).resolves.toMatchObject({
+      submissionFailed: false,
+    })
+    expect(registrationFinalize).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not send the application when its registrations are invalid', async () => {
+    const { service, application, registrationFinalize, submit } =
+      setupSubmission({
+        fieldHidden: true,
+      })
+    const validationError = {
+      hasError: true,
+      title: { is: 'Sæti ekki lengur laus', en: 'Seats no longer available' },
+    }
+    service.registrationParticipantsService.prepareSubmit.mockResolvedValue({
+      validationError,
+      finalize: registrationFinalize,
+    })
+
+    await expect(submit(user)).resolves.toEqual({
+      submissionFailed: true,
+      validationError,
+    })
+    expect(service.serviceManager.send).not.toHaveBeenCalled()
+    expect(application.save).not.toHaveBeenCalled()
   })
 })

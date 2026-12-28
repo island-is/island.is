@@ -24,7 +24,7 @@ module.exports = {
           },
           national_id: {
             type: Sequelize.STRING,
-            allowNull: false,
+            allowNull: true,
           },
           name: {
             type: Sequelize.STRING,
@@ -40,18 +40,18 @@ module.exports = {
             allowNull: false,
             defaultValue: 'RESERVED',
           },
+          reserved_at: {
+            type: 'TIMESTAMP WITH TIME ZONE',
+            defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
+            allowNull: false,
+          },
           position: {
             type: Sequelize.INTEGER,
             allowNull: true,
           },
-          registration_slot_id: {
-            type: Sequelize.UUID,
-            onDelete: 'RESTRICT',
+          instance_id: {
+            type: Sequelize.STRING,
             allowNull: false,
-            references: {
-              model: 'registration_slot',
-              key: 'id',
-            },
           },
           application_id: {
             type: Sequelize.UUID,
@@ -68,7 +68,7 @@ module.exports = {
 
       await queryInterface.addIndex(
         'registration_participant',
-        ['registration_slot_id'],
+        ['instance_id'],
         { transaction: t },
       )
 
@@ -80,9 +80,9 @@ module.exports = {
 
       await queryInterface.addIndex(
         'registration_participant',
-        ['registration_slot_id', 'national_id'],
+        ['instance_id', 'national_id'],
         {
-          name: 'registration_participant_slot_national_id_active_unique',
+          name: 'registration_participant_instance_national_id_active_unique',
           unique: true,
           where: { status: { [Sequelize.Op.ne]: 'CANCELLED' } },
           transaction: t,

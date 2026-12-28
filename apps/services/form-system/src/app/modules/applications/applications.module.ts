@@ -34,6 +34,7 @@ import { DataFromUrlService } from '../services/dataFromUrl/dataFromUrl.service'
 import { AuthService } from '../services/auth.service'
 import { Payment } from '../payment/payment.model'
 import { RegistrationParticipant } from '../registrationSlots/models/registrationParticipant.model'
+import { RegistrationSlotsModule } from '../registrationSlots/registrationSlots.module'
 
 @Module({
   imports: [
@@ -54,6 +55,7 @@ import { RegistrationParticipant } from '../registrationSlots/models/registratio
     ]),
     IdentityClientModule,
     FileModule,
+    RegistrationSlotsModule,
   ],
   controllers: [
     ApplicationsController,

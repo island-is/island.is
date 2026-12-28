@@ -6,4 +6,4 @@ export const RegistrationParticipantStatus = {
 } as const
 
 export type RegistrationParticipantStatus =
-  (typeof RegistrationParticipantStatus)[keyof typeof RegistrationParticipantStatus]
+  typeof RegistrationParticipantStatus[keyof typeof RegistrationParticipantStatus]
