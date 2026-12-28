@@ -1,14 +1,14 @@
 import { Args, Query, Resolver } from '@nestjs/graphql'
 import { UseGuards } from '@nestjs/common'
 import { IdsUserGuard, ScopesGuard } from '@island.is/auth-nest-tools'
-import { ChargeFjsV2ClientService } from '@island.is/clients/charge-fjs-v2'
 import { PaymentCatalogResponse } from './models/index'
 import { PaymentCatalogInput } from './dto/paymentCatalogInput.input'
+import { PaymentCatalogService } from './api-domains-payment.service'
 
 @UseGuards(IdsUserGuard, ScopesGuard)
 @Resolver()
 export class PaymentResolver {
-  constructor(private chargeFjsV2ClientService: ChargeFjsV2ClientService) {}
+  constructor(private readonly paymentCatalogService: PaymentCatalogService) {}
 
   @Query(() => PaymentCatalogResponse)
   async paymentCatalog(
@@ -19,12 +19,10 @@ export class PaymentResolver {
       throw Error('Missing performing organization ID')
     }
 
-    const data = await this.chargeFjsV2ClientService.getCatalogByPerformingOrg({
-      performingOrgID: input.performingOrganizationID,
-    })
-
     return {
-      items: data.item,
+      items: await this.paymentCatalogService.getCatalog(
+        input.performingOrganizationID,
+      ),
     }
   }
 }
