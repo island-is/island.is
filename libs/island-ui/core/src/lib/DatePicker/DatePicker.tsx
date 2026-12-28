@@ -245,7 +245,8 @@ export const DatePicker: React.FC<React.PropsWithChildren<DatePickerProps>> = ({
               end === null &&
               startDate !== null &&
               endDate === null &&
-              start < startDate
+              start < startDate &&
+              !isTimeInputChange(event)
             ) {
               setStartDate(start)
               setEndDate(startDate)
@@ -308,7 +309,7 @@ export const DatePicker: React.FC<React.PropsWithChildren<DatePickerProps>> = ({
             endDate,
             setDate: (startDay, endDay) => {
               setStartDate(startDay)
-              endDay && setEndDate(endDay)
+              setEndDate(endDay ?? null)
 
               if (startDay && endDay) {
                 handleChange && handleChange(startDay, endDay)

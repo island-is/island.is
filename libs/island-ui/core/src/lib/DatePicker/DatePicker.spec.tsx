@@ -546,6 +546,34 @@ describe('DatePicker', () => {
       expect(getTimeInputs(container)).toHaveLength(0)
     })
 
+    it('should not complete a range when the start time is lowered', async () => {
+      const handleChange = jest.fn()
+      const { container, getByLabelText } = render(
+        <DatePicker
+          label="Select range"
+          range
+          selectedRange={{
+            startDate: new Date(2020, 9, 2, 12, 0),
+            endDate: null,
+          }}
+          handleChange={handleChange}
+          showTimeInput
+        />,
+      )
+      await act(async () => {
+        fireEvent.click(getByLabelText('Open calendar'))
+      })
+
+      const startTimeInput = getTimeInputs(container)[0]
+      await act(async () => {
+        fireEvent.change(startTimeInput, { target: { value: '08:00' } })
+      })
+
+      expect(getTimeInputs(container)[0]).toBe(startTimeInput)
+      expect(startTimeInput.value).toBe('08:00')
+      expect(handleChange).not.toHaveBeenCalled()
+    })
+
     it('should stay open while the end time of a range is edited', async () => {
       const handleChange = jest.fn()
       const { container, getByLabelText } = render(
@@ -578,6 +606,35 @@ describe('DatePicker', () => {
   })
 
   describe('Predefined ranges', () => {
+    it('should clear the end date when a predefined range is deselected', async () => {
+      const handleChange = jest.fn()
+      const startDate = new Date(2020, 9, 10)
+      const endDate = new Date(2020, 9, 20)
+      const { container, getByLabelText, getByText } = render(
+        <DatePicker
+          label="Select range"
+          range
+          selectedRange={{ startDate, endDate }}
+          ranges={[{ label: 'Preset', startDate, endDate }]}
+          handleChange={handleChange}
+        />,
+      )
+      await act(async () => {
+        fireEvent.click(getByLabelText('Open calendar'))
+      })
+      await act(async () => {
+        fireEvent.click(getByText('Preset'))
+      })
+      const day = container.querySelector(
+        '.react-datepicker__day--015:not(.react-datepicker__day--outside-month)',
+      ) as HTMLElement
+      await act(async () => {
+        fireEvent.click(day)
+      })
+
+      expect(handleChange).not.toHaveBeenCalled()
+    })
+
     const ranges = [
       {
         label: '7 days',
