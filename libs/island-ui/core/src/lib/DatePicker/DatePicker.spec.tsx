@@ -490,6 +490,93 @@ describe('DatePicker', () => {
     })
   })
 
+  describe('Time input', () => {
+    const getTimeInputs = (container: HTMLElement) =>
+      Array.from(
+        container.querySelectorAll<HTMLInputElement>('input[type="time"]'),
+      )
+
+    it('should stay open and keep the same time input while the time is edited', async () => {
+      const handleChange = jest.fn()
+      const { container } = render(
+        <DatePicker
+          label="Select date"
+          selected={new Date(2020, 9, 2, 12, 30)}
+          handleChange={handleChange}
+          showTimeInput
+        />,
+      )
+      await act(async () => {
+        fireEvent.click(container.querySelector('input') as HTMLInputElement)
+      })
+
+      const [timeInput] = getTimeInputs(container)
+      timeInput.focus()
+
+      for (const value of ['01:30', '14:30', '14:45']) {
+        await act(async () => {
+          fireEvent.change(timeInput, { target: { value } })
+        })
+        expect(getTimeInputs(container)[0]).toBe(timeInput)
+        expect(timeInput).toHaveFocus()
+        expect(timeInput.value).toBe(value)
+      }
+
+      expect(handleChange).toHaveBeenLastCalledWith(
+        new Date(2020, 9, 2, 14, 45),
+      )
+    })
+
+    it('should close when a day is picked', async () => {
+      const { container, getByText } = render(
+        <DatePicker
+          label="Select date"
+          selected={new Date(2020, 9, 2, 12, 30)}
+          handleChange={jest.fn()}
+          showTimeInput
+        />,
+      )
+      await act(async () => {
+        fireEvent.click(container.querySelector('input') as HTMLInputElement)
+      })
+      await act(async () => {
+        fireEvent.click(getByText('15'))
+      })
+
+      expect(getTimeInputs(container)).toHaveLength(0)
+    })
+
+    it('should stay open while the end time of a range is edited', async () => {
+      const handleChange = jest.fn()
+      const { container, getByLabelText } = render(
+        <DatePicker
+          label="Select range"
+          range
+          selectedRange={{
+            startDate: new Date(2020, 9, 2, 8, 0),
+            endDate: new Date(2020, 9, 5, 16, 0),
+          }}
+          handleChange={handleChange}
+          showTimeInput
+        />,
+      )
+      await act(async () => {
+        fireEvent.click(getByLabelText('Open calendar'))
+      })
+
+      const endTimeInput = getTimeInputs(container)[1]
+      await act(async () => {
+        fireEvent.change(endTimeInput, { target: { value: '17:15' } })
+      })
+
+      expect(getTimeInputs(container)[1]).toBe(endTimeInput)
+      expect(handleChange).toHaveBeenLastCalledWith(
+        new Date(2020, 9, 2, 8, 0),
+        new Date(2020, 9, 5, 17, 15),
+      )
+    })
+  })
+
   describe('Predefined ranges', () => {
     const ranges = [
       {
