@@ -4,6 +4,8 @@ import {
   FieldTypesEnum,
   formatFormNumber,
   formatMessageLinkUrl,
+  getApplicationValueDisplayMetadata,
+  parseInformationText,
   SectionTypes,
 } from '@island.is/form-system/shared'
 import { logger } from '@island.is/logging'
@@ -328,10 +330,11 @@ export const displayGroups = (
     number: multiple ? number : undefined,
     fields: fields.flatMap((field) => {
       const checkbox = field.fieldType === FieldTypesEnum.CHECKBOX
-      const list =
-        checkbox &&
-        ((field.fieldSettings?.isCheckboxGroup && field.list?.length) ||
-          field.values?.some((value) => value.displayMetadata != null))
+      const configuredOptions =
+        field.fieldSettings?.isCheckboxGroup && !!field.list?.length
+      const populatedOptions =
+        field.values?.some((value) => value.displayMetadata != null) ?? false
+      const list = checkbox && (configuredOptions || populatedOptions)
       const items = getApplicationFieldItems(field)
       const title = list ? textFor(field.name, locale).trim() : ''
       const required =
@@ -341,6 +344,7 @@ export const displayGroups = (
         required && !title && info.trim() ? `${info.trimEnd()} *` : info
       return items.map((item, index) => ({
         item,
+        populatedCheckbox: checkbox && !configuredOptions && populatedOptions,
         informationText: checkbox && index > 0 ? '' : informationText,
         listTitle:
           index === 0 && title ? `${title}${required ? ' *' : ''}` : '',
@@ -349,14 +353,38 @@ export const displayGroups = (
   }))
 }
 
-export const fieldLabel = (field: FieldDto, locale: Locale) => {
+export const fieldLabel = (
+  field: FieldDto,
+  locale: Locale,
+  populatedCheckbox: boolean,
+) => {
   const label = `${textFor(field.name, locale)}${field.isRequired ? ' *' : ''}`
-  const subLabel =
-    field.fieldType === FieldTypesEnum.CHECKBOX &&
-    !field.fieldSettings?.isCheckboxGroup
-      ? field.fieldSettings?.subLabel?.[locale] ?? ''
-      : ''
-  return subLabel.trim() ? `${label}\n${subLabel}` : label
+  if (field.fieldType !== FieldTypesEnum.CHECKBOX) return label
+
+  const metadata = populatedCheckbox
+    ? field.values?.[0]?.displayMetadata
+    : undefined
+  const providerLabel = getApplicationValueDisplayMetadata(
+    field.fieldType,
+    metadata,
+  )
+  const providerSubLabel = metadata?.subLabel?.[locale]
+  const parts: {
+    text: string
+    href?: string
+  }[] = providerLabel ? [{ text: label }] : parseInformationText(label)
+  if (providerSubLabel?.trim()) {
+    parts.push({ text: '\n' }, { text: providerSubLabel })
+  } else if (
+    !providerLabel &&
+    (populatedCheckbox || !field.fieldSettings?.isCheckboxGroup)
+  ) {
+    const subLabel = field.fieldSettings?.subLabel?.[locale]
+    if (subLabel?.trim()) {
+      parts.push({ text: '\n' }, ...parseInformationText(subLabel))
+    }
+  }
+  return parts
 }
 
 export const messageLink = (field: FieldDto, locale: Locale) => {

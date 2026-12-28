@@ -110,6 +110,30 @@ describe('FieldsService.update', () => {
     }
   }
 
+  it.each([
+    [FieldTypesEnum.TEXTBOX, true],
+    [FieldTypesEnum.REGISTRATION, false],
+    [undefined, false],
+  ])(
+    'deletes registration slots only when the type changes (new type=%s)',
+    async (fieldType, shouldDelete) => {
+      const { service, field, transaction } = setup(FieldTypesEnum.REGISTRATION)
+      const registrationSlotModel = { destroy: jest.fn().mockResolvedValue(1) }
+      Object.assign(service, { registrationSlotModel })
+
+      await service.update(user, field.id, { fieldType })
+
+      if (shouldDelete) {
+        expect(registrationSlotModel.destroy).toHaveBeenCalledWith({
+          where: { fieldId: field.id },
+          transaction,
+        })
+      } else {
+        expect(registrationSlotModel.destroy).not.toHaveBeenCalled()
+      }
+    },
+  )
+
   it.each([false, true])(
     'removes only field-parent dependencies when saving group mode (previous group=%s)',
     async (isCheckboxGroup) => {

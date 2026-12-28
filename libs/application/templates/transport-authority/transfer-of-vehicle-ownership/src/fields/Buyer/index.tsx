@@ -7,6 +7,7 @@ import { UserInformation } from '../../shared'
 import { useMutation } from '@apollo/client'
 import { UPDATE_APPLICATION } from '@island.is/application/graphql'
 import { BuyerItem } from './BuyerItem'
+import { isBuyerSameAsSeller } from '../../utils'
 
 export const Buyer: FC<React.PropsWithChildren<FieldBaseProps>> = (props) => {
   const { locale } = useLocale()
@@ -46,11 +47,12 @@ export const Buyer: FC<React.PropsWithChildren<FieldBaseProps>> = (props) => {
       buyer.name.length > 0 &&
       buyer.nationalId.length === 10 &&
       buyer.phone.length >= 7 &&
-      EMAIL_REGEX.test(buyer.email)
+      EMAIL_REGEX.test(buyer.email) &&
+      !isBuyerSameAsSeller(application, buyer.nationalId)
     ) {
       updateBuyer(buyer)
     }
-  }, [buyer, updateBuyer])
+  }, [application, buyer, updateBuyer])
 
   return (
     <Box>

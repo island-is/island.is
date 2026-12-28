@@ -2,6 +2,7 @@ import { Field as FieldType, Int, ObjectType } from '@nestjs/graphql'
 import { FieldSettings } from './fieldSettings.model'
 import { LanguageType } from './languageType.model'
 import { ListItem } from './listItem.model'
+import { RegistrationSlot } from './registrationSlot.model'
 import { ValueDto } from './value.model'
 
 @ObjectType('FormSystemField')
@@ -38,6 +39,9 @@ export class Field {
 
   @FieldType(() => [ListItem], { nullable: 'itemsAndList' })
   list?: ListItem[]
+
+  @FieldType(() => [RegistrationSlot], { nullable: 'itemsAndList' })
+  registrationSlots?: RegistrationSlot[]
 
   @FieldType(() => [ValueDto], { nullable: 'itemsAndList' })
   values?: ValueDto[]

@@ -17,6 +17,7 @@ import {
 import { FieldSettingsFactory } from '../../dataTypes/fieldSettings/fieldSettings.factory'
 import { Form } from '../forms/models/form.model'
 import { ListItem } from '../listItems/models/listItem.model'
+import { RegistrationSlot } from '../registrationSlots/models/registrationSlot.model'
 import { Screen } from '../screens/models/screen.model'
 import { Section } from '../sections/models/section.model'
 import { CreateFieldDto } from './models/dto/createField.dto'
@@ -40,6 +41,8 @@ export class FieldsService {
     private readonly formModel: typeof Form,
     @InjectModel(ListItem)
     private readonly listItemModel: typeof ListItem,
+    @InjectModel(RegistrationSlot)
+    private readonly registrationSlotModel: typeof RegistrationSlot,
     private readonly sequelize: Sequelize,
   ) {}
 
@@ -155,6 +158,17 @@ export class FieldsService {
         throw new NotFoundException(`Field with id '${id}' not found`)
       }
       const currentFieldType = field.fieldType
+
+      if (
+        currentFieldType === FieldTypesEnum.REGISTRATION &&
+        newFieldType != null &&
+        newFieldType !== currentFieldType
+      ) {
+        await this.registrationSlotModel.destroy({
+          where: { fieldId: field.id },
+          transaction,
+        })
+      }
 
       if (
         newFieldType != null &&

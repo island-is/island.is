@@ -164,4 +164,7 @@ export class FieldSettings {
 
   @Field(() => String, { nullable: true })
   dataSourceUrl?: string
+
+  @Field(() => String, { nullable: true })
+  typeId?: string
 }

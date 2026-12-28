@@ -258,6 +258,10 @@ export const StandardForm = ({
     institutionSlug === 'utlendingastofnun' ||
     institutionSlug === 'directorate-of-immigration'
 
+  const showDistrictCommissionerField =
+    institutionSlug === 'syslumenn' &&
+    n('hideDistrictCommissionerField', false) !== true
+
   useDebounce(
     () => {
       if (!isChangingSubject) {
@@ -739,7 +743,12 @@ export const StandardForm = ({
     }
 
     message = Object.keys(labels)
-      .filter((k) => !skippedLabelsInMessage.includes(k))
+      .filter(
+        (k) =>
+          !skippedLabelsInMessage.includes(k) &&
+          // a hidden field can still hold an office picked before it was hidden
+          (showDistrictCommissionerField || k !== 'syslumadur'),
+      )
       .reduce((message, k) => {
         const label = labels[k]
         const value = values[k]
@@ -764,7 +773,7 @@ export const StandardForm = ({
       email: values.email,
       name: values.nafn,
       subject: values.vidfangsefni,
-      syslumadur: syslumadurId || '',
+      syslumadur: showDistrictCommissionerField ? syslumadurId : '',
       category: categoryId,
       institutionSlug,
       message,
@@ -1100,7 +1109,7 @@ export const StandardForm = ({
                     span={['12/12', '12/12', '6/12', '6/12']}
                     paddingBottom={3}
                   >
-                    {institutionSlug === 'syslumenn' && (
+                    {showDistrictCommissionerField && (
                       <Controller
                         control={control}
                         name="syslumadur"

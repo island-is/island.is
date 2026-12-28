@@ -41,8 +41,6 @@ const templates: Record<ApplicationTypes, () => Promise<unknown>> = {
     import('@island.is/application/templates/passport'),
   [ApplicationTypes.PASSPORT_ANNULMENT]: () =>
     import('@island.is/application/templates/passport-annulment'),
-  [ApplicationTypes.DOCUMENT_PROVIDER_ONBOARDING]: () =>
-    import('@island.is/application/templates/document-provider-onboarding'),
   [ApplicationTypes.HEALTH_INSURANCE]: () =>
     import('@island.is/application/templates/iceland-health/health-insurance'),
   [ApplicationTypes.CHILDREN_RESIDENCE_CHANGE_V2]: () =>

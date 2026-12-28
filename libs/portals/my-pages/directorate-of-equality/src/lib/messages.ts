@@ -873,6 +873,18 @@ export const messages = defineMessages({
     id: 'sp.directorate-of-equality:apply-service-provider-payroll-error',
     defaultMessage: 'Skráðu nafn launakerfis',
   },
+  applyServiceProviderEmailLabel: {
+    id: 'sp.directorate-of-equality:apply-service-provider-email-label',
+    defaultMessage: 'Netfang',
+  },
+  applyServiceProviderEmailPlaceholder: {
+    id: 'sp.directorate-of-equality:apply-service-provider-email-placeholder',
+    defaultMessage: 'Jafnréttisstofa sendir niðurstöðuna á þetta netfang',
+  },
+  applyServiceProviderEmailError: {
+    id: 'sp.directorate-of-equality:apply-service-provider-email-error',
+    defaultMessage: 'Skráðu eitt gilt netfang',
+  },
   applyServiceProviderSubmit: {
     id: 'sp.directorate-of-equality:apply-service-provider-submit',
     defaultMessage: 'Senda umsókn',
@@ -890,12 +902,16 @@ export const messages = defineMessages({
     defaultMessage:
       'Umsókn með launakerfinu {payrollSystem} var send {date} og bíður afgreiðslu hjá Jafnréttisstofu.',
   },
-  applyServiceProviderApprovedTitle: {
-    id: 'sp.directorate-of-equality:apply-service-provider-approved-title',
-    defaultMessage: 'Umsókn samþykkt',
+  applyServiceProviderPendingEmail: {
+    id: 'sp.directorate-of-equality:apply-service-provider-pending-email',
+    defaultMessage: 'Niðurstaðan verður send á {email}.',
   },
-  applyServiceProviderApprovedMessage: {
-    id: 'sp.directorate-of-equality:apply-service-provider-approved-message',
+  applyServiceProviderRegisteredTitle: {
+    id: 'sp.directorate-of-equality:apply-service-provider-registered-title',
+    defaultMessage: 'Skráður þjónustuaðili',
+  },
+  applyServiceProviderRegisteredMessage: {
+    id: 'sp.directorate-of-equality:apply-service-provider-registered-message',
     defaultMessage: 'Fyrirtækið er skráður þjónustuaðili hjá Jafnréttisstofu.',
   },
   applyServiceProviderRejectedTitle: {
@@ -914,7 +930,7 @@ export const messages = defineMessages({
   },
   applyServiceProviderFormTitle: {
     id: 'sp.directorate-of-equality:apply-service-provider-form-title',
-    defaultMessage: 'Upplýsingar um launakerfi',
+    defaultMessage: 'Upplýsingar um umsókn',
   },
   applyServiceProviderQuestionOnBehalf: {
     id: 'sp.directorate-of-equality:apply-service-provider-question-on-behalf',

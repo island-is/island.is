@@ -267,7 +267,6 @@ codemagic.yaml                                                                  
 
 /libs/application/templates/complaints-to-althingi-ombudsman/                                                                @island-is/origo
 /libs/application/templates/data-protection-complaint/                                                                       @island-is/origo
-/libs/application/templates/document-provider-onboarding/                                                                    @island-is/origo
 /libs/application/templates/family-matters/children-residence-change-v2                                                      @island-is/origo
 /libs/application/templates/financial-aid/                                                                                   @island-is/origo
 /libs/application/templates/funding-government-projects/                                                                     @island-is/origo
@@ -292,7 +291,6 @@ codemagic.yaml                                                                  
 /libs/application/template-api-modules/src/lib/modules/templates/children-residence-change-v2/                               @island-is/origo
 /libs/application/template-api-modules/src/lib/modules/templates/complaints-to-althingi-ombudsman/                           @island-is/origo
 /libs/application/template-api-modules/src/lib/modules/templates/data-protection-complaint/                                  @island-is/origo
-/libs/application/template-api-modules/src/lib/modules/templates/document-provider-onboarding/                               @island-is/origo
 /libs/application/template-api-modules/src/lib/modules/templates/financial-aid/                                              @island-is/origo
 /libs/application/template-api-modules/src/lib/modules/templates/funding-government-projects/                                @island-is/origo
 /libs/application/template-api-modules/src/lib/modules/templates/general-fishing-license/                                    @island-is/origo

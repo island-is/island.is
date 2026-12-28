@@ -28,6 +28,7 @@ import { ControlContext } from '../../../../../context/ControlContext'
 import { NavbarSelectStatus } from '../../../../../lib/utils/interfaces'
 import { FieldTextInput } from './FieldTextInput'
 import { SettingsAccordion } from '../../SettingsAccordion'
+import { CheckboxNameLinkHelp } from './CheckboxNameLinkHelp'
 import { CheckboxModeSettings } from './FieldSettings/components/CheckboxSettings'
 
 export const BaseInput = () => {
@@ -140,6 +141,9 @@ export const BaseInput = () => {
           />
         </Column>
       </Row>
+      {currentItem.fieldType === FieldTypesEnum.CHECKBOX && (
+        <CheckboxNameLinkHelp />
+      )}
       <Row>
         <Column span="10/10">
           <Input

@@ -63,6 +63,7 @@ import { FileService } from '../file/file.service'
 import { FormCertificationTypeDto } from '../formCertificationTypes/models/dto/formCertificationType.dto'
 import { FormCertificationType } from '../formCertificationTypes/models/formCertificationType.model'
 import { ListItem } from '../listItems/models/listItem.model'
+import { RegistrationSlot } from '../registrationSlots/models/registrationSlot.model'
 import { OrganizationPermission } from '../organizationPermissions/models/organizationPermission.model'
 import { Organization } from '../organizations/models/organization.model'
 import { ScreenDto } from '../screens/models/dto/screen.dto'
@@ -105,6 +106,8 @@ export class FormsService {
     private readonly fieldModel: typeof Field,
     @InjectModel(ListItem)
     private readonly listItemModel: typeof ListItem,
+    @InjectModel(RegistrationSlot)
+    private readonly registrationSlotModel: typeof RegistrationSlot,
     @InjectModel(Organization)
     private readonly organizationModel: typeof Organization,
     @InjectModel(FormCertificationType)
@@ -631,7 +634,9 @@ export class FormsService {
             include: [
               {
                 model: Screen,
-                include: [{ model: Field, include: [ListItem] }],
+                include: [
+                  { model: Field, include: [ListItem, RegistrationSlot] },
+                ],
               },
             ],
           },
@@ -783,7 +788,9 @@ export class FormsService {
       this.throwSlugConflict(newSlug)
     }
 
-    const formResponse = await this.buildFormResponse(copyForm)
+    const formResponse = await this.buildFormResponse(
+      await this.findById(copyForm.id),
+    )
 
     if (!formResponse) {
       throw new Error('Error generating form response')
@@ -1013,7 +1020,9 @@ export class FormsService {
       throw new Error('Error copying form')
     }
 
-    const formResponse = await this.buildFormResponse(copyForm)
+    const formResponse = await this.buildFormResponse(
+      await this.findById(copyForm.id),
+    )
 
     if (!formResponse) {
       throw new Error('Error generating form response')
@@ -1132,7 +1141,9 @@ export class FormsService {
         transaction,
       )
     })
-    const formResponse = await this.buildFormResponse(copyForm)
+    const formResponse = await this.buildFormResponse(
+      await this.findById(copyForm.id),
+    )
 
     if (!formResponse) {
       throw new Error('Error generating form response')
@@ -1246,6 +1257,15 @@ export class FormsService {
   }
 
   private async findById(id: string, transaction?: Transaction): Promise<Form> {
+    if (!transaction) {
+      // Registration slots are loaded by a separate query, so both queries
+      // must read from the same snapshot to return a consistent form tree.
+      return this.sequelize.transaction(
+        { isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ },
+        (snapshot) => this.findById(id, snapshot),
+      )
+    }
+
     const form = await this.formModel.findByPk(id, {
       include: [
         {
@@ -1263,6 +1283,15 @@ export class FormsService {
                     {
                       model: ListItem,
                       as: 'list',
+                    },
+                    {
+                      model: RegistrationSlot,
+                      as: 'registrationSlots',
+                      // Loaded separately because nested column aliases such as
+                      // 'sections->screens->fields->registrationSlots.maxParticipantsPerRegistration'
+                      // exceed Postgres' 63 character identifier limit and get truncated.
+                      separate: true,
+                      order: [['created', 'ASC']],
                     },
                   ],
                 },
@@ -1541,6 +1570,7 @@ export class FormsService {
       'isPartOfMultiset',
       'fieldType',
       'list',
+      'registrationSlots',
       'isRequired',
       'fieldSettings',
     ]
@@ -1811,6 +1841,7 @@ export class FormsService {
     const currencyFieldIds = new Map<string, string>()
     const copiedFieldIds = new Map<string, string>()
     const listItems: ListItem[] = []
+    const registrationSlots: RegistrationSlot[] = []
     const formCertificationTypes: FormCertificationType[] = []
 
     for (const section of existingForm.sections) {
@@ -1859,6 +1890,14 @@ export class FormsService {
               )
               listItems.push(newListItem)
             }
+          }
+          for (const registrationSlot of field.registrationSlots ?? []) {
+            const newRegistrationSlot = registrationSlot.toJSON()
+            newRegistrationSlot.id = uuidV4()
+            newRegistrationSlot.fieldId = newField.id
+            newRegistrationSlot.created = new Date()
+            newRegistrationSlot.modified = new Date()
+            registrationSlots.push(newRegistrationSlot)
           }
         }
       }
@@ -1932,6 +1971,9 @@ export class FormsService {
       await this.screenModel.bulkCreate(screens, { transaction })
       await this.fieldModel.bulkCreate(fields, { transaction })
       await this.listItemModel.bulkCreate(listItems, { transaction })
+      await this.registrationSlotModel.bulkCreate(registrationSlots, {
+        transaction,
+      })
       await this.formCertificationTypeModel.bulkCreate(formCertificationTypes, {
         transaction,
       })

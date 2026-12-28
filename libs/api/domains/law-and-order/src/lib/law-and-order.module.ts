@@ -8,6 +8,8 @@ import { LawAndOrderResolver } from './resolvers/law-and-order.resolver'
 import { LawAndOrderService } from './services/law-and-order.service'
 import { PoliceCasesService } from './services/police-cases.service'
 import { PoliceCasesResolver } from './resolvers/police-cases.resolver'
+import { CourtOfAppealsResolver } from './resolvers/court-of-appeals.resolver'
+import { CourtOfAppealsService } from './services/court-of-appeals.service'
 
 @Module({
   imports: [
@@ -22,6 +24,8 @@ import { PoliceCasesResolver } from './resolvers/police-cases.resolver'
     PoliceCasesService,
     PoliceCasesResolver,
     LawAndOrderService,
+    CourtOfAppealsResolver,
+    CourtOfAppealsService,
   ],
 })
 export class LawAndOrderModule {}

@@ -470,8 +470,6 @@ export const serviceSetup = (services: {
       EMAIL_REPLY_TO_NAME: '/k8s/application-system/api/EMAIL_REPLY_TO_NAME',
       IDENTITY_SERVER_CLIENT_SECRET:
         '/k8s/application-system/api/IDENTITY_SERVER_CLIENT_SECRET',
-      DOCUMENT_PROVIDER_ONBOARDING_REVIEWER:
-        '/k8s/application-system/api/DOCUMENT_PROVIDER_ONBOARDING_REVIEWER',
       SYSLUMENN_USERNAME: '/k8s/application-system/api/SYSLUMENN_USERNAME',
       SYSLUMENN_PASSWORD: '/k8s/application-system/api/SYSLUMENN_PASSWORD',
       DRIVING_LICENSE_BOOK_XROAD_PATH:

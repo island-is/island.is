@@ -17,6 +17,23 @@ const listItem = node.extend({
   subLabel: language.nullish(),
   isRequired: z.boolean().optional(),
 })
+const registrationSlot = z
+  .object({
+    instanceId: z.string(),
+    startDate: z.string().datetime({ offset: true }).nullish(),
+    endDate: z.string().datetime({ offset: true }).nullish(),
+    location: z.string(),
+    maxParticipants: z.number().int().positive().nullish(),
+    maxParticipantsPerRegistration: z.number().int().positive(),
+    allowWaitingList: z.boolean(),
+  })
+  .passthrough()
+  // Mirrors RegistrationSlotsService.update so imports cannot bypass it.
+  .refine(
+    ({ maxParticipants, maxParticipantsPerRegistration }) =>
+      maxParticipants == null ||
+      maxParticipantsPerRegistration <= maxParticipants,
+  )
 const field = node.extend({
   name: language,
   displayOrder: z.number().int(),
@@ -35,6 +52,7 @@ const field = node.extend({
     .passthrough()
     .nullish(),
   list: z.array(listItem).nullish(),
+  registrationSlots: z.array(registrationSlot).nullish(),
 })
 const screen = node.extend({
   name: language,

@@ -71,7 +71,9 @@ export const FieldInformation = ({
       )}
       {name && (
         <Text as="h4" variant="h4" marginBottom={1}>
-          {name}
+          {item.fieldType === FieldTypesEnum.CHECKBOX
+            ? renderInformationText(name)
+            : name}
           {showRequiredStar && (
             <Text as="span" color={requiredColor}>
               {'\u00a0*'}

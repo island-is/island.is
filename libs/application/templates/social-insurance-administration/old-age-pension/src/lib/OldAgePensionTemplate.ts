@@ -182,7 +182,7 @@ const OldAgePensionTemplate: ApplicationTemplate<
       },
       [States.TRYGGINGASTOFNUN_SUBMITTED]: {
         entry: ['assignOrganization'],
-        exit: ['clearAssignees', 'createTempAnswers'],
+        exit: ['clearAssignees'],
         meta: {
           name: States.TRYGGINGASTOFNUN_SUBMITTED,
           status: 'inprogress',
@@ -210,15 +210,7 @@ const OldAgePensionTemplate: ApplicationTemplate<
                 import('../forms/InReview').then((val) =>
                   Promise.resolve(val.InReview),
                 ),
-              actions: [
-                {
-                  event: DefaultEvents.EDIT,
-                  name: 'Breyta umsókn',
-                  type: 'primary',
-                },
-              ],
               read: 'all',
-              write: 'all',
             },
             {
               id: Roles.ORGANIZATION_REVIEWER,
@@ -248,7 +240,6 @@ const OldAgePensionTemplate: ApplicationTemplate<
           ],
         },
         on: {
-          [DefaultEvents.EDIT]: { target: States.DRAFT },
           INREVIEW: {
             target: States.TRYGGINGASTOFNUN_IN_REVIEW,
           },
@@ -485,22 +476,6 @@ const OldAgePensionTemplate: ApplicationTemplate<
   },
   stateMachineOptions: {
     actions: {
-      /**
-       * Copy the current answers to temp. If the user cancels the edits,
-       * we will restore the answers to their original state from temp.
-       */
-      createTempAnswers: assign((context, event) => {
-        if (event.type !== DefaultEvents.EDIT) {
-          return context
-        }
-
-        const { application } = context
-        const { answers } = application
-
-        set(answers, 'tempAnswers', cloneDeep(answers))
-
-        return context
-      }),
       /**
        * The user canceled the edits.
        * Restore the answers to their original state from temp.

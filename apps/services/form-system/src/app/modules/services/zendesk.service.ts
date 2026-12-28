@@ -10,6 +10,7 @@ import {
   formatFormNumber,
   getHiddenMultisetFieldIds,
   parseInformationLinks,
+  parseInformationText,
   partyRole,
   partyScreenName,
   SectionTypes,
@@ -453,6 +454,14 @@ export class ZendeskService {
     const attachmentKeys = new Set<string>()
     const escape = (text: string) =>
       this.escapeHtml(text).replace(/\r\n|\n|\r/g, '<br />')
+    const inlineLinks = (parts: { text: string; href?: string }[]) =>
+      parts
+        .map(({ text, href }) =>
+          href
+            ? `<a href="${this.escapeHtml(href)}">${escape(text)}</a>`
+            : escape(text),
+        )
+        .join('')
     const border = `border:1px solid ${colors.border};border-radius:5px`
     const sectionHeading = (name: string) => {
       if (name)
@@ -481,25 +490,26 @@ export class ZendeskService {
       parts.push('<div style="margin:10px 0 8px 6px">')
       if (heading)
         parts.push(`<h5 style="margin:0 0 6px">${escape(heading)}</h5>`)
-      if (description) {
-        const html = parseInformationLinks(description)
-          .map(({ text, href }) =>
-            href
-              ? `<a href="${this.escapeHtml(href)}">${escape(text)}</a>`
-              : escape(text),
-          )
-          .join('')
-        parts.push(`<p style="margin:0">${html}</p>`)
-      }
+      if (description)
+        parts.push(
+          `<p style="margin:0">${inlineLinks(
+            parseInformationLinks(description),
+          )}</p>`,
+        )
       if (link)
         parts.push(
           `<a href="${this.escapeHtml(link.url)}">${escape(link.label)}</a>`,
         )
       parts.push('</div>')
     }
-    const answer = (label: string, html: string) => {
+    const answer = (label: ReturnType<typeof fieldLabel>, html: string) => {
       parts.push(`<div style="${border};padding:14px 16px;margin:0 0 8px">`)
-      if (label) parts.push(`<h5 style="margin:0 0 6px">${escape(label)}</h5>`)
+      if (label)
+        parts.push(
+          `<h5 style="margin:0 0 6px">${
+            typeof label === 'string' ? escape(label) : inlineLinks(label)
+          }</h5>`,
+        )
       parts.push(
         `<p style="margin:0;padding-left:16px">${
           html || escape(textFor(translations.noAnswer, locale))
@@ -572,7 +582,12 @@ export class ZendeskService {
               `<h5 style="margin:0 0 4px">${number}.</h5>`,
             )
           }
-          for (const { item, listTitle, informationText: info } of fields) {
+          for (const {
+            item,
+            listTitle,
+            informationText: info,
+            populatedCheckbox,
+          } of fields) {
             if (item.fieldType === FieldTypesEnum.MESSAGE) {
               message(
                 textFor(item.name, locale),
@@ -586,7 +601,9 @@ export class ZendeskService {
             }
             if (showLabel && listTitle)
               parts.push(
-                `<h5 style="margin:0 0 6px 6px">${escape(listTitle)}</h5>`,
+                `<h5 style="margin:0 0 6px 6px">${inlineLinks(
+                  parseInformationText(listTitle),
+                )}</h5>`,
               )
 
             if (item.fieldType === FieldTypesEnum.FILE) {
@@ -612,7 +629,7 @@ export class ZendeskService {
               )
               .join('<br />')
             const label = showLabel
-              ? fieldLabel(item, locale)
+              ? fieldLabel(item, locale, populatedCheckbox)
               : item.fieldType === FieldTypesEnum.APPLICANT
               ? partyRole(
                   item.values?.[0]?.json,

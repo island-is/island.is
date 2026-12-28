@@ -33,6 +33,7 @@ export interface DefaultHeaderProps {
   titleClassName?: string
   logoImageClassName?: string
   logoAltText?: string
+  hasLargerLogo?: boolean
   isSubpage?: boolean
 }
 
@@ -56,6 +57,7 @@ export const DefaultHeader: React.FC<
   titleClassName,
   logoImageClassName,
   logoAltText,
+  hasLargerLogo = false,
   titleSectionPaddingLeft,
   isSubpage,
 }) => {
@@ -65,6 +67,12 @@ export const DefaultHeader: React.FC<
   const LinkWrapper = logoHref ? Link : Box
 
   const isMobile = width < theme.breakpoints.lg
+
+  const logoClassName =
+    logoImageClassName || (hasLargerLogo ? styles.largerLogo : styles.logo)
+  const logoSubpageClassName = hasLargerLogo
+    ? styles.largerLogoSubpage
+    : styles.logoSubpage
 
   return (
     <>
@@ -84,13 +92,7 @@ export const DefaultHeader: React.FC<
                   borderRadius="full"
                   background="white"
                 >
-                  <img
-                    className={
-                      logoImageClassName ? logoImageClassName : styles.logo
-                    }
-                    src={logo}
-                    alt={logoAltText}
-                  />
+                  <img className={logoClassName} src={logo} alt={logoAltText} />
                 </Box>
               </LinkWrapper>
             </div>
@@ -143,11 +145,7 @@ export const DefaultHeader: React.FC<
                     >
                       <img
                         className={
-                          isSubpage
-                            ? styles.logoSubpage
-                            : logoImageClassName
-                            ? logoImageClassName
-                            : styles.logo
+                          isSubpage ? logoSubpageClassName : logoClassName
                         }
                         src={logo}
                         alt={logoAltText}

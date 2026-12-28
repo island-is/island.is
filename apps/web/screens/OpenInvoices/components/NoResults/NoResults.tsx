@@ -29,7 +29,7 @@ export const NoResults = () => {
       </Box>
       <img
         src="/assets/openinvoices/le-moving-s1.svg"
-        alt={formatMessage(m.overview.noResultsIllustrationAlt)}
+        alt=""
         className={styles.illustration}
       />
     </Box>

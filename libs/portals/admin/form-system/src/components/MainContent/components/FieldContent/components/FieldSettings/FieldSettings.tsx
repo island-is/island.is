@@ -13,6 +13,7 @@ import { PaymentFieldSettings } from './components/PaymentFieldSettings'
 import { TextFieldSettings } from './components/TextFieldSettings'
 import { FileUploadSettings } from './components/UploadSettings'
 import { AssetsSettings } from './components/AssetsSettings'
+import { RegistrationSettings } from './components/RegistrationSettings'
 
 interface Props {
   isPredeterminedDropdown: boolean
@@ -58,6 +59,9 @@ export const FieldSettings = ({
       {currentItem.fieldType === FieldTypesEnum.FAMILY && <FamilySettings />}
       {currentItem.fieldType === FieldTypesEnum.NATIONAL_ID && (
         <NationalIdSettings />
+      )}
+      {currentItem.fieldType === FieldTypesEnum.REGISTRATION && (
+        <RegistrationSettings />
       )}
     </>
   )

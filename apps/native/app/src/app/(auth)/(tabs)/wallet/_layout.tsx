@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router'
+import { coverWhenLocked } from '@/components/device-bound-auth/lock-splash'
 
 import {
   sheetHeaderTitleOptions,
@@ -13,6 +14,7 @@ export default function WalletLayout() {
   return (
     <Stack
       initialRouteName="index"
+      screenLayout={coverWhenLocked}
       screenOptions={{
         ...tabScreenOptions,
       }}

@@ -1,12 +1,12 @@
 import {
-  Application,
+  ApplicationCard,
   ApplicationResponseDtoStatusEnum,
 } from '@/graphql/types/schema'
 
 type ApplicationType = 'incomplete' | 'completed' | 'inProgress'
 
 export const getApplicationType = (
-  application: Application,
+  application: ApplicationCard,
 ): ApplicationType => {
   switch (application.status) {
     case ApplicationResponseDtoStatusEnum.Draft:

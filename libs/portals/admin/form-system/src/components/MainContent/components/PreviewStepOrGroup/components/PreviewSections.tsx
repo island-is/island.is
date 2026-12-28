@@ -16,6 +16,7 @@ import {
   IndividualApplicant,
   LegalEntity,
   m,
+  PremiseDescription,
   SectionTypes,
   SummaryExternalData,
   SummaryScreenAnswers,
@@ -82,7 +83,9 @@ export const PreviewPremises = ({
               <Text variant="h4" color="blue400">
                 {premise.title?.[lang]}
               </Text>
-              <Markdown>{premise.description?.[lang] ?? ''}</Markdown>
+              <PremiseDescription>
+                {premise.description?.[lang] ?? ''}
+              </PremiseDescription>
             </div>
           ))}
         </Stack>

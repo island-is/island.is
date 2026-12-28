@@ -31,6 +31,7 @@ export const FieldTypesEnum = {
   FAMILY: 'FAMILY',
   CHILD: 'CHILD',
   SPOUSE: 'SPOUSE',
+  REGISTRATION: 'REGISTRATION',
 } as const
 
 export const CertificationTypesEnum = {

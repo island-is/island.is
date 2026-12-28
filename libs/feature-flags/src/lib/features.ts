@@ -46,7 +46,6 @@ export enum Features {
   isSpeechTherapyWaitingListRegistrationEnabled = 'isSpeechTherapyWaitingListRegistrationEnabled',
   parentalLeaveV2 = 'isParentalLeaveV2Enabled',
   overnightStaysRegistration = 'isOvernightStaysRegistrationEnabled',
-  documentProviderOnboarding = 'isDocumentProviderOnboardingEnabled',
   machineLicenseRenewal = 'isMachineLicenseRenewalEnabled',
 
   // Application System Delegations active
@@ -114,9 +113,6 @@ export enum Features {
 
   //Enable sailors page
   isServicePortalSailorsPageEnabled = 'isServicePortalSailorsPageEnabled',
-
-  //Enable user ships page
-  isServicePortalUserShipsPageEnabled = 'isServicePortalUserShipsPageEnabled',
 
   //Possible universities
   isUniversityOfAkureyriEnabled = 'isUniversityOfAkureyriEnabled',
@@ -259,6 +255,8 @@ export enum Features {
   isNewCarRecyclingBackendEnabled = 'isNewCarRecyclingBackendEnabled',
   // Housing Benefits
   isHousingBenefitsEnabled = 'isHousingBenefitsApplicationEnabled',
+  // Law and order: Court of Appeals appeal summons and verdict
+  isLawAndOrderCourtOfAppealsEnabled = 'isLawAndOrderCourtOfAppealsEnabled',
 
   organizationFooterComesFromOrganizationPage = 'organizationFooterComesFromOrganizationPage',
 
@@ -271,6 +269,8 @@ export enum Features {
   secondarySchoolScheduledNotifications = 'isSecondarySchoolScheduledNotificationsEnabled',
   passportScheduledNotifications = 'isPassportScheduledNotificationsEnabled',
   idCardScheduledNotifications = 'isIdCardScheduledNotificationsEnabled',
+
+  financialAidVeitaEnabled = 'isFinancialAidVeitaEnabled',
 }
 
 export enum ServerSideFeature {

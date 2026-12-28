@@ -165,7 +165,7 @@ export const RegistrationTab = ({ ship, loading }: Props) => {
       {renderableEngines.length > 0 && (
         <Box marginTop={6}>
           {renderableEngines.length > 1 && (
-            <Text variant="h5">
+            <Text variant="h5" as="h2">
               {formatMessage(shipsMessages.enginesTitle)}
             </Text>
           )}

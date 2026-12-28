@@ -562,7 +562,7 @@ export class DirectorateOfEqualityClientService {
 
   // The signed-in organisation applies to become a partner client
   // (þjónustuaðili). DMR takes the organisation and submitter from the token;
-  // the body carries only the payroll system name.
+  // the body carries the payroll system name and an optional contact email.
   async submitPartnerClientApplication(
     user: User,
     body: CreatePartnerClientApplicationDto,

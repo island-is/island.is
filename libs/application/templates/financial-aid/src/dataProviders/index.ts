@@ -36,3 +36,8 @@ export const TaxDataSpouseApi = defineTemplateApi({
 export const SendSpouseEmailApi = defineTemplateApi({
   action: ApiActions.SENDSPOUSEEMAIL,
 })
+
+export const SubmitAdditionalDocumentsApi = defineTemplateApi({
+  action: ApiActions.SUBMITADDITIONALDOCUMENTS,
+  throwOnError: true,
+})

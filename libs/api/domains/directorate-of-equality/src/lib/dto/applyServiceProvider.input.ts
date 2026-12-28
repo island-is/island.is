@@ -1,5 +1,5 @@
 import { Field, InputType } from '@nestjs/graphql'
-import { IsString, MaxLength, MinLength } from 'class-validator'
+import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator'
 
 @InputType('DirectorateOfEqualityApplyServiceProviderInput')
 export class ApplyServiceProviderInput {
@@ -10,4 +10,15 @@ export class ApplyServiceProviderInput {
   @MinLength(1)
   @MaxLength(256)
   payrollSystemName!: string
+
+  // DMR validates the address itself and answers 400 with a reason.
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'Where Jafnréttisstofa emails its decision. Without it no email is sent',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(320)
+  contactEmail?: string | null
 }

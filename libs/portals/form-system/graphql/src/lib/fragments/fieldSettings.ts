@@ -62,6 +62,7 @@ export const FieldSettingsFragment = gql`
     zendeskTicketFieldId
     zendeskCustomObjectKey
     dataSourceUrl
+    typeId
   }
   ${ListItemFragment}
   ${LanguageFields}

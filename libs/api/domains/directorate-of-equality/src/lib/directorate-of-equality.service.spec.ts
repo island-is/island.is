@@ -166,6 +166,7 @@ describe('DirectorateOfEqualityService', () => {
       id,
       name: 'Prófunarfélag ehf.',
       payrollSystemName: 'Kjarni',
+      contactEmail: 'umsokn@example.com',
       status,
       createdAt: new Date('2026-12-14T10:00:00.000Z'),
       submittedByName: null,
@@ -189,6 +190,7 @@ describe('DirectorateOfEqualityService', () => {
           id: 'newest',
           name: 'Prófunarfélag ehf.',
           payrollSystemName: 'Kjarni',
+          contactEmail: 'umsokn@example.com',
           status: 'REJECTED',
           createdAt: new Date('2026-12-14T10:00:00.000Z'),
           submittedByName: null,
@@ -253,6 +255,30 @@ describe('DirectorateOfEqualityService', () => {
         payrollSystemName: 'Kjarni',
       })
     })
+
+    it('sends the trimmed contact email', async () => {
+      await service.applyServiceProvider(user, {
+        payrollSystemName: 'Kjarni',
+        contactEmail: ' umsokn@example.com ',
+      })
+      expect(submitPartnerClientApplication).toHaveBeenCalledWith(user, {
+        payrollSystemName: 'Kjarni',
+        contactEmail: 'umsokn@example.com',
+      })
+    })
+
+    it.each([null, '', '   '])(
+      'leaves out a contact email of %p',
+      async (contactEmail) => {
+        await service.applyServiceProvider(user, {
+          payrollSystemName: 'Kjarni',
+          contactEmail,
+        })
+        expect(submitPartnerClientApplication).toHaveBeenCalledWith(user, {
+          payrollSystemName: 'Kjarni',
+        })
+      },
+    )
 
     it('refuses a name that is blank after trimming', async () => {
       await expect(

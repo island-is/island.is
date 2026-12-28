@@ -12,6 +12,10 @@ import { Summary } from './Summary'
 import { hasError } from '../../../../utils/validation'
 
 jest.mock('@apollo/client', () => ({ useMutation: () => [] }))
+jest.mock(
+  '../../../../../../../../libs/portals/form-system/ui-components/src/lib/renderInformationText.css',
+  () => ({}),
+)
 jest.mock('@island.is/form-system/graphql', () => ({
   UPDATE_APPLICATION_SETTINGS: {},
 }))
@@ -46,6 +50,10 @@ jest.mock('@island.is/localization', () => ({
       typeof message === 'string' ? message : message.defaultMessage,
   }),
 }))
+jest.mock(
+  '../../../../../../../../libs/portals/form-system/ui-components/src/components/PremiseDescription/PremiseDescription.css',
+  () => ({ description: 'premise-description' }),
+)
 jest.mock(
   '../../../../../../../../libs/shared/components/src/Markdown/Markdown.css',
   () => ({ container: 'markdown' }),
@@ -168,9 +176,9 @@ it('renders premise links and formatting alongside the current agreement', () =>
     currentSection: { index: 0, data: { id: 'premises' } },
   }
   const { rerender } = render(<Summary state={state} externalDataAgreement />)
-  expect(
-    screen.getByRole('link', { name: 'policy' }).getAttribute('href'),
-  ).toBe('https://example.is/privacy')
+  const policy = screen.getByRole('link', { name: 'policy' })
+  expect(policy.getAttribute('href')).toBe('https://example.is/privacy')
+  expect(policy.closest('.premise-description')).not.toBeNull()
   expect(screen.getByText('terms').tagName).toBe('STRONG')
   expect(screen.getByText('Plain description')).toBeTruthy()
   expect(screen.getByText('Hakað við')).toBeTruthy()

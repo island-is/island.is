@@ -7,6 +7,7 @@ import {
   LinkButton,
   m,
 } from '@island.is/portals/my-pages/core'
+import { Features, useFeatureFlag } from '@island.is/react/feature-flags'
 import { Problem } from '@island.is/react-spa/shared'
 
 import InfoLines from '../../components/VerdictInfoLines/VerdictInfoLines'
@@ -23,6 +24,10 @@ const CourtCaseDetail = () => {
   const { formatMessage, lang } = useLocale()
 
   const { id } = useParams() as UseParams
+  const { value: isCourtOfAppealsEnabled } = useFeatureFlag(
+    Features.isLawAndOrderCourtOfAppealsEnabled,
+    false,
+  )
   const { data, error, loading } = useGetCourtCaseQuery({
     variables: {
       input: {
@@ -37,6 +42,12 @@ const CourtCaseDetail = () => {
   const hasVerdict = courtCase?.data?.hasVerdict
   const hasVerdictBeenServed = courtCase?.data?.hasVerdictBeenServed
   const hasSubpoenaBeenServed = courtCase?.data?.hasSubpoenaBeenServed
+  const hasAppealSummons =
+    isCourtOfAppealsEnabled && courtCase?.data?.hasAppealSummons
+  const hasAppealSummonsBeenServed = courtCase?.data?.hasAppealSummonsBeenServed
+  const hasAppealVerdict =
+    isCourtOfAppealsEnabled && courtCase?.data?.hasAppealVerdict
+  const hasAppealVerdictBeenServed = courtCase?.data?.hasAppealVerdictBeenServed
 
   return (
     <IntroWrapper
@@ -51,7 +62,10 @@ const CourtCaseDetail = () => {
         tooltip: formatMessage(m.domsmalaraduneytidTooltip),
       }}
       buttonGroup={
-        hasSubpoenaBeenServed || hasVerdict
+        hasSubpoenaBeenServed ||
+        hasVerdict ||
+        hasAppealSummons ||
+        hasAppealVerdict
           ? {
               actions: [
                 hasSubpoenaBeenServed && (
@@ -82,6 +96,50 @@ const CourtCaseDetail = () => {
                       hasVerdictBeenServed
                         ? formatMessage(messages.verdict)
                         : formatMessage(messages.openVerdictInMailbox)
+                    }
+                    icon="receipt"
+                    variant="utility"
+                    size="default"
+                  />
+                ),
+                hasAppealSummons && (
+                  <LinkButton
+                    key="appeal-summons"
+                    to={
+                      hasAppealSummonsBeenServed
+                        ? LawAndOrderPaths.AppealSummonsDetail.replace(
+                            ':id',
+                            id,
+                          )
+                        : formatMessage(messages.mailboxLink)
+                    }
+                    text={
+                      hasAppealSummonsBeenServed
+                        ? formatMessage(messages.seeAppealSummons)
+                        : formatMessage(messages.openAppealSummonsInMailbox)
+                    }
+                    icon="receipt"
+                    variant="utility"
+                    size="default"
+                  />
+                ),
+                hasAppealVerdict && (
+                  <LinkButton
+                    key="appeal-verdict"
+                    to={
+                      hasAppealVerdictBeenServed
+                        ? LawAndOrderPaths.CourtOfAppealsVerdictDetail.replace(
+                            ':id',
+                            id,
+                          )
+                        : formatMessage(messages.mailboxLink)
+                    }
+                    text={
+                      hasAppealVerdictBeenServed
+                        ? formatMessage(messages.courtOfAppealsVerdict)
+                        : formatMessage(
+                            messages.openCourtOfAppealsVerdictInMailbox,
+                          )
                     }
                     icon="receipt"
                     variant="utility"

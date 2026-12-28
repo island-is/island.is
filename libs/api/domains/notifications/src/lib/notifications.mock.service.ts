@@ -5,9 +5,12 @@ import { Inject, Injectable } from '@nestjs/common'
 import type { Locale } from '@island.is/shared/types'
 import {
   MarkNotificationReadResponse,
+  Notification,
   NotificationResponse,
   NotificationsInput,
   NotificationsResponse,
+  NotificationPriorityType,
+  UserNotificationsFilter,
 } from './notifications.model'
 import {
   generateMockNotifications,
@@ -28,6 +31,7 @@ export class NotificationsMockService {
     locale: Locale,
     user: User | null,
     input?: NotificationsInput,
+    filter?: UserNotificationsFilter,
   ): Promise<NotificationsResponse | null> {
     this.logger.debug('getting potential mocked notifications')
     let mockNotifications = getMockNotifications(locale, user)
@@ -38,6 +42,17 @@ export class NotificationsMockService {
     }
 
     this.logger.debug('creating paged mock notifications response')
+    if (filter) {
+      const isActionableUnread = (n: Notification) =>
+        !n.metadata.read &&
+        n.metadata.priorityType === NotificationPriorityType.Actionable
+      mockNotifications = mockNotifications.filter((n) =>
+        filter === UserNotificationsFilter.ACTIONABLE_UNREAD
+          ? isActionableUnread(n)
+          : !isActionableUnread(n),
+      )
+    }
+
     const mockResponse: NotificationsResponse = mockNotificationsResponse(
       mockNotifications,
       input,

@@ -4,13 +4,10 @@ import React, { useEffect, useRef, useState } from 'react'
 import {
   AppState,
   BackHandler,
-  Image,
   InteractionManager,
   Platform,
   View,
 } from 'react-native'
-
-import splashImage from '../../../assets/images/island_is/splashscreen.png'
 
 import {
   consumePendingDeepLink,
@@ -27,6 +24,7 @@ import { useUiStore } from '@/stores/ui-store'
 import { offlineStore } from '@/stores/offline-store'
 import { DeviceLock } from '@/components/device-bound-auth/device-lock'
 import { ElectronicIdConfirmation } from '@/components/device-bound-auth/electronic-id-confirmation'
+import { LockSplash } from '@/components/device-bound-auth/lock-splash'
 import { useBiometricType } from '@/hooks/use-biometric-type'
 import { useNetInfo } from '@react-native-community/netinfo'
 import { useNativeUnlock } from '@/hooks/use-native-unlock'
@@ -35,15 +33,11 @@ import {
   isDeviceUnlocked,
 } from '@/utils/device-unlock-canary'
 import { testIDs } from '@/utils/test-ids'
-import { useTheme } from 'styled-components'
 import { useBrowser } from '@/hooks/use-browser'
 import { endExpiredAppLogin, logoutToLogin } from '@/utils/logout-to-login'
 
-const SPLASH_IMAGE_SIZE = 200
-
 export default function AppLockScreen() {
   const router = useRouter()
-  const theme = useTheme()
   // Looks like the splash screen until the check on return finds the app
   // locked. Back within the time limit, the lock closes without showing.
   const [isLocked, setIsLocked] = useState(false)
@@ -300,20 +294,7 @@ export default function AppLockScreen() {
           onLogoutPress={handleLogout}
         />
       ) : (
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: theme.tokens.background.invert,
-          }}
-        >
-          <Image
-            source={splashImage}
-            style={{ width: SPLASH_IMAGE_SIZE, height: SPLASH_IMAGE_SIZE }}
-            resizeMode="contain"
-          />
-        </View>
+        <LockSplash />
       )}
     </View>
   )

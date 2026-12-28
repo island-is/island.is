@@ -150,6 +150,9 @@ export class FieldSettingsFactory {
       case FieldTypesEnum.CHILD:
         keys = ['familyType', ...keys]
         return this.pickSettings(fieldSettings, keys)
+      case FieldTypesEnum.REGISTRATION:
+        keys = ['typeId', ...keys]
+        return this.pickSettings(fieldSettings, keys)
       default:
         return this.pickSettings(fieldSettings, keys)
     }

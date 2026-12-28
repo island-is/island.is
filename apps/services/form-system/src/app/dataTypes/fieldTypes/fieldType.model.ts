@@ -247,6 +247,15 @@ export const FieldTypes: FieldType[] = [
     },
     isCommon: true,
   },
+  {
+    id: FieldTypesEnum.REGISTRATION,
+    name: { is: 'Námskeið/Viðburður', en: 'Seminar/RegistrationSlot' },
+    description: {
+      is: 'Notandi skráir sig á námskeið eða viðburð',
+      en: 'User registers for a seminar or an event',
+    },
+    isCommon: true,
+  },
   // {
   //   id: FieldTypesEnum.NATIONAL_ID_ALL,
   //   name: { is: 'Kennitala allt', en: 'National Id all' },

@@ -32,4 +32,5 @@ export const FieldTypesEnum = {
   APPLICANT_INFO: 'APPLICANT_INFO',
   CHILD: 'CHILD',
   SPOUSE: 'SPOUSE',
+  REGISTRATION: 'REGISTRATION',
 }

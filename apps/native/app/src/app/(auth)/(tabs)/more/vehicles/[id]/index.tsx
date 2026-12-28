@@ -85,18 +85,6 @@ export default function VehicleDetailScreen() {
     },
   ]
 
-  if (noInfo && !loading) {
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <Text>{intl.formatMessage({ id: 'vehicleDetail.noInfo' })}</Text>
-      </View>
-    )
-  }
-
-  if (error) {
-    return <StatusMessage withContainer error={error} />
-  }
-
   const inputLoading = loading && !data
   const allowMileageRegistration =
     mainInfo?.requiresMileageRegistration ||
@@ -129,6 +117,18 @@ export default function VehicleDetailScreen() {
   const lastMileageValue = lastMileageNumber
     ? `${intl.formatNumber(parseInt(lastMileageNumber, 10))} ${mileageUnit}`
     : '-'
+
+  if (noInfo && !loading) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <Text>{intl.formatMessage({ id: 'vehicleDetail.noInfo' })}</Text>
+      </View>
+    )
+  }
+
+  if (error) {
+    return <StatusMessage withContainer error={error} />
+  }
 
   const navigateToMileage = () => {
     router.navigate({
