@@ -71,18 +71,6 @@ export const mapUosLicense = (
     status: getUosLicenseStatus(license.in_effect, license.expiration_date),
     title: localize(locale, license.title_is, license.title_en) ?? undefined,
     type: localize(locale, join(license.type_is), join(license.type_en)),
-    category: localize(
-      locale,
-      join(license.category_is),
-      join(license.category_en),
-    ),
-    field:
-      localize(
-        locale,
-        license.simplified_category_is,
-        license.simplified_category_en,
-      ) ?? undefined,
-    area: license.area_text_is ?? undefined,
     offshore: license.offshore ?? false,
     licensees: license.licensee ?? [],
     issuer: license.issuer ?? undefined,
@@ -90,6 +78,5 @@ export const mapUosLicense = (
     validFrom: license.effective_date ?? undefined,
     validTo: license.expiration_date ?? undefined,
     documentUrl: toSafeUrl(license.license_url),
-    lastModified: license.modified_on ?? undefined,
   }
 }

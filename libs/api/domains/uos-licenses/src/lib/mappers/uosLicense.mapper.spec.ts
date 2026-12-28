@@ -47,7 +47,6 @@ describe('mapUosLicense', () => {
       title: 'Skráning: Niðurrif mannvirkja',
       type: 'Skráning',
       licensees: ['HEF veitur ehf.'],
-      area: undefined,
       issuer: 'Umhverfis- og orkustofnun',
       validFrom: new Date('2026-11-01'),
       validTo: undefined,

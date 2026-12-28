@@ -18,15 +18,6 @@ export class UosLicense {
   @Field({ nullable: true, description: 'License type, e.g. Starfsleyfi' })
   type?: string
 
-  @Field({ nullable: true })
-  category?: string
-
-  @Field({ nullable: true, description: 'Field, e.g. Jarðhiti' })
-  field?: string
-
-  @Field({ nullable: true })
-  area?: string
-
   @Field()
   offshore!: boolean
 
@@ -47,7 +38,4 @@ export class UosLicense {
 
   @Field({ nullable: true, description: 'Public URL to the license PDF' })
   documentUrl?: string
-
-  @Field(() => Date, { nullable: true })
-  lastModified?: Date
 }
