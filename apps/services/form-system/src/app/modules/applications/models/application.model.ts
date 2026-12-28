@@ -15,6 +15,7 @@ import { Dependency } from '../../../dataTypes/dependency.model'
 import { ApplicationEvent } from './applicationEvent.model'
 import { Organization } from '../../organizations/models/organization.model'
 import { Value } from './value.model'
+import { RegistrationParticipant } from '../../registrationSlots/models/registrationParticipant.model'
 import { ApplicationStatus } from '@island.is/form-system/shared'
 
 @Table({ tableName: 'application' })
@@ -131,6 +132,9 @@ export class Application extends Model<Application> {
 
   @HasMany(() => Value)
   values?: Value[]
+
+  @HasMany(() => RegistrationParticipant)
+  registrationParticipants?: RegistrationParticipant[]
 
   @ForeignKey(() => Form)
   @Column({

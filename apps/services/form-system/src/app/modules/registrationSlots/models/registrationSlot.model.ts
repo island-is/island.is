@@ -4,11 +4,13 @@ import {
   CreatedAt,
   DataType,
   ForeignKey,
+  HasMany,
   Model,
   Table,
   UpdatedAt,
 } from 'sequelize-typescript'
 import { Field } from '../../fields/models/field.model'
+import { RegistrationParticipant } from './registrationParticipant.model'
 
 @Table({ tableName: 'registration_slot' })
 export class RegistrationSlot extends Model<RegistrationSlot> {
@@ -85,4 +87,7 @@ export class RegistrationSlot extends Model<RegistrationSlot> {
     field: 'field_id',
   })
   fieldId!: string
+
+  @HasMany(() => RegistrationParticipant)
+  participants?: RegistrationParticipant[]
 }
