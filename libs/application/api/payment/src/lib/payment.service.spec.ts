@@ -124,6 +124,7 @@ describe('PaymentService', () => {
     it.each([
       ['has an empty catalog', []],
       ['is not found in FJS', fjsError(404)],
+      ['has no item list', new TypeError("reading 'map' of undefined")],
     ])('falls back to the old one if the new one %s', async (_, catalog) => {
       mockCatalogs({ [OLD]: ['AY101'], [NEW]: catalog })
 
