@@ -1,5 +1,6 @@
 export enum InstitutionContentfulIds {
   FISKISTOFA = '6rXUdfbMD515Z7guowj08E',
+  STOFNUN_ATVINNUVEGANNA = '7wGPmXtjStDCSiu5aaihbX',
   FJARMALA_EFNAHAGSRADUNEYTID = '6xhVYBCkt30UXNIbPhnuxj',
   FJARSYSLA_RIKISINS = '6AoSHJJRDHQFfLiwBZvZi2',
   INNHEIMTUMADUR = '1apt3Oaqom8FtfZVWZCWo3',
@@ -35,6 +36,7 @@ export enum InstitutionNationalIds {
   SYSLUMENN = '6509142520',
   TRYGGINGASTOFNUN = '5012130120',
   FISKISTOFA = '6608922069',
+  STOFNUN_ATVINNUVEGANNA = '6909263180',
   FJARMALA_EFNAHAGSRADUNEYTID = '5501692829',
   FJARSYSLA_RIKISINS = '5402697509',
   INNHEIMTUMADUR = '5402696029',
@@ -65,6 +67,7 @@ export enum InstitutionNationalIds {
 // This slug is the institution slug from the graphql endpoint getOrganizations
 export enum InstitutionTypes {
   FISKISTOFA = 'fiskistofa',
+  STOFNUN_ATVINNUVEGANNA = 'stofnun-atvinnuveganna',
   FJARMALA_EFNAHAGSRADUNEYTID = 'fjarmala-og-efnahagsraduneytid',
   FJARSYSLA_RIKISINS = 'fjarsysla-rikisins',
   INNHEIMTUMADUR = 'innheimtumadur',

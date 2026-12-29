@@ -9,13 +9,13 @@ import {
   BasicChargeItem,
   DefaultEvents,
   defineTemplateApi,
-  InstitutionNationalIds,
   NationalRegistryV3UserApi,
 } from '@island.is/application/types'
 import { Events, States, Roles } from '../constants'
 import { GeneralFishingLicenseSchema } from './dataSchema'
 import { application } from './messages'
 import { ApiActions } from '../shared'
+import { getPerformingOrganizationId } from '../utils/performingOrganization'
 import { AuthDelegationType } from '@island.is/shared/types'
 import {
   DepartmentOfFisheriesPaymentCatalogApi,
@@ -200,7 +200,7 @@ const GeneralFishingLicenseTemplate: ApplicationTemplate<
         },
       },
       [States.PAYMENT]: buildPaymentState({
-        organizationId: InstitutionNationalIds.FISKISTOFA,
+        organizationId: getPerformingOrganizationId,
         chargeItems: getCodes,
         extraData: getExtraData,
         submitTarget: States.SUBMITTED,

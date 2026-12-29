@@ -9,7 +9,7 @@ export const application = {
     },
     institutionName: {
       id: 'gfl.application:general.institutionName',
-      defaultMessage: 'Fiskistofa',
+      defaultMessage: 'Stofnun atvinnuveganna',
       description: 'Institution name',
     },
   }),

@@ -99,8 +99,11 @@ export class PaymentService extends BaseTemplateApiService {
     params,
     currentUserLocale,
   }: TemplateApiModuleActionProps<CreateChargeParameters>) {
-    const { organizationId, chargeItems, extraData, payerNationalId } =
-      params ?? {}
+    const { chargeItems, extraData, payerNationalId } = params ?? {}
+    const organizationId =
+      typeof params?.organizationId === 'function'
+        ? params.organizationId(application)
+        : params?.organizationId
     const { shouldUseMockPayment } = application.answers
 
     if (shouldUseMockPayment && isRunningOnEnvironment('production')) {

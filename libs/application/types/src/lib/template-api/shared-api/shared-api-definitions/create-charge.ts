@@ -13,7 +13,7 @@ export interface BasicChargeItem {
 }
 
 export interface CreateChargeParameters {
-  organizationId: string
+  organizationId: string | ((application: Application) => string)
   chargeItems:
     | BasicChargeItem[]
     | ((application: Application) => BasicChargeItem[])

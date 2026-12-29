@@ -12,6 +12,8 @@ import {
   UmsoknirApi as UmsoknirApiV2,
 } from '@island.is/clients/fishing-license-v2'
 import { Features } from '@island.is/feature-flags'
+import { PaymentService as PaymentModelService } from '@island.is/application/api/payment'
+import { InstitutionNationalIds } from '@island.is/application/types'
 import { FeatureFlagService } from '@island.is/nest/feature-flags'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import type { Logger } from '@island.is/logging'
@@ -32,6 +34,7 @@ export class GeneralFishingLicenseService extends BaseTemplateApiService {
     private readonly fishingLicenceApiV2: FishingLicenseV2Service,
     private readonly umsoknirApiV2: UmsoknirApiV2,
     private readonly featureFlagService: FeatureFlagService,
+    private readonly paymentModelService: PaymentModelService,
     private readonly s3Service: S3Service,
   ) {
     super(ApplicationTypes.GENERAL_FISHING_LICENSE)
@@ -159,6 +162,22 @@ export class GeneralFishingLicenseService extends BaseTemplateApiService {
       )
       throw new Error('Villa kom upp við skil á umsókn.')
     }
+  }
+
+  // Fetches the payment catalog of the organisation that charges for new
+  // applications, picked by the isFishingLicenseStavOrganizationEnabled flag
+  async getPaymentCatalog({ auth }: TemplateApiModuleActionProps) {
+    const isStavEnabled = await this.featureFlagService.getValue(
+      Features.isFishingLicenseStavOrganizationEnabled,
+      false,
+      auth,
+    )
+
+    return this.paymentModelService.getCatalog(
+      isStavEnabled
+        ? InstitutionNationalIds.STOFNUN_ATVINNUVEGANNA
+        : InstitutionNationalIds.FISKISTOFA,
+    )
   }
 
   async getShips({ auth }: TemplateApiModuleActionProps) {

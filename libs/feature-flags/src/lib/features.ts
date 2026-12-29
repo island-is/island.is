@@ -135,6 +135,12 @@ export enum Features {
   // v2 client (STAV-Protected/veidileyfi-v1) instead of the original one
   isFishingLicenseV2Enabled = 'isFishingLicenseV2Enabled',
 
+  // When on, new general fishing license applications fetch their payment
+  // catalog from, and are charged by, Stofnun atvinnuveganna instead of
+  // Fiskistofa. Applications that already fetched a catalog keep their
+  // organisation.
+  isFishingLicenseStavOrganizationEnabled = 'isFishingLicenseStavOrganizationEnabled',
+
   // Application delegation flags
   isFishingLicenceCustomDelegationEnabled = 'isFishingLicenceCustomDelegationEnabled',
 
