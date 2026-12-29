@@ -34,6 +34,7 @@ import { UpdateRegistrationParticipantDto } from './models/dto/updateRegistratio
 import { RegistrationParticipant } from './models/registrationParticipant.model'
 import { RegistrationSlot } from './models/registrationSlot.model'
 import { RegistrationSlotsService } from './registrationSlots.service'
+import { mockParticipant, shouldMockParticipants } from './participantMock'
 
 export const RESERVATION_TIMEOUT_MINUTES = 15
 
@@ -174,6 +175,8 @@ export class RegistrationParticipantsService {
                 instanceId: slot.instanceId,
                 status: RegistrationParticipantStatus.RESERVED,
                 reservedAt,
+                ...(shouldMockParticipants(application.isTest) &&
+                  mockParticipant()),
               } as RegistrationParticipant),
           ),
           { transaction },

@@ -100,7 +100,11 @@ describe('RegistrationParticipantsService', () => {
   const user = { nationalId: 'applicant', scope: [] } as unknown as User
   const transaction = { LOCK: { UPDATE: 'UPDATE' } } as unknown as Transaction
 
-  const setup = (slots: ReturnType<typeof slot>[], rows: Row[]) => {
+  const setup = (
+    slots: ReturnType<typeof slot>[],
+    rows: Row[],
+    application: Record<string, unknown> = {},
+  ) => {
     const participantModel = createParticipantModel(rows)
     const service = Object.assign(
       Object.create(RegistrationParticipantsService.prototype),
@@ -114,6 +118,7 @@ describe('RegistrationParticipantsService', () => {
             actorNationalId: 'applicant',
             formId: 'form-id',
             status: ApplicationStatus.DRAFT,
+            ...application,
           }),
         },
         formModel: {
@@ -244,6 +249,40 @@ describe('RegistrationParticipantsService', () => {
       { participantId: 'other' },
     ])
   })
+
+  it.each([
+    { envName: 'dev', isTest: true, mocked: true },
+    { envName: 'prod', isTest: true, mocked: false },
+    { envName: 'dev', isTest: false, mocked: false },
+  ])(
+    'fills new participants with mock data: $mocked (env=$envName, isTest=$isTest)',
+    async ({ envName, isTest, mocked }) => {
+      const previous = process.env.name
+      process.env.name = envName
+      try {
+        const { service } = setup([slot()], [], { isTest })
+
+        const status = await service.setParticipants(
+          user,
+          'app-id',
+          'field-id',
+          { registrationSlotId: 'slot-id', participantCount: 2 },
+        )
+
+        for (const { nationalId, name } of status.participants) {
+          if (mocked) {
+            expect(nationalId).toMatch(/^\d{10}$/)
+            expect(name).toMatch(/\(mock\)$/)
+          } else {
+            expect(nationalId).toBeNull()
+          }
+        }
+        expect(status.participants).toHaveLength(2)
+      } finally {
+        process.env.name = previous
+      }
+    },
+  )
 
   it('does not offer slots without an instance id', async () => {
     const { service } = setup(
