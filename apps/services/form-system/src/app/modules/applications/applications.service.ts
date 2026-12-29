@@ -1514,7 +1514,13 @@ export class ApplicationsService {
 
         await Promise.all(
           (filteredScreenDto.fields ?? [])
-            .filter((field) => field.fieldType !== FieldTypesEnum.FILE)
+            // File values are saved on upload and registrations are stored as
+            // registration participants, so neither is saved with the screen.
+            .filter(
+              (field) =>
+                field.fieldType !== FieldTypesEnum.FILE &&
+                field.fieldType !== FieldTypesEnum.REGISTRATION,
+            )
             .map(async (field) => {
               const keys = ValueTypeFactory.getKeys(
                 field.fieldType,

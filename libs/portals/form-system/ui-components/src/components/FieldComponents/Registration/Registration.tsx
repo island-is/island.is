@@ -25,7 +25,8 @@ import { useLocale } from '@island.is/localization'
 import { ReactNode, useEffect, useRef, useState } from 'react'
 import { useController, useFormContext } from 'react-hook-form'
 import { RegistrationParticipantStatus } from '@island.is/form-system/shared'
-import { ApplicationState, m } from '../../../lib'
+import { ApplicationState, FieldTypesEnum, m } from '../../../lib'
+import { previewMockData } from '../../../lib/previewMockData'
 
 // Matches RESERVATION_TIMEOUT_MINUTES in the form-system service.
 const RESERVATION_MINUTES = 15
@@ -35,6 +36,12 @@ interface Props {
   state?: Partial<Pick<ApplicationState, 'application'>>
   isPreview?: boolean
 }
+
+const mockParticipants =
+  previewMockData[FieldTypesEnum.REGISTRATION].participants
+
+const mockParticipant = (index: number) =>
+  mockParticipants[index % mockParticipants.length]
 
 interface SlotOption {
   id: string
@@ -191,7 +198,7 @@ const RegistrationPreview = ({ item }: { item: FormSystemField }) => {
   const count = selection?.count ?? (selectedSlotId ? 1 : 0)
   const participants: ParticipantRow[] = Array.from(
     { length: count },
-    (_, index) => ({ id: `preview-${index}`, name: '' }),
+    (_, index) => ({ id: `preview-${index}`, ...mockParticipant(index) }),
   )
 
   return (
@@ -208,8 +215,8 @@ const RegistrationPreview = ({ item }: { item: FormSystemField }) => {
         <ParticipantFields
           key={participant.id}
           index={index}
-          nationalId=""
-          name=""
+          nationalId={formatNationalId(participant.nationalId ?? '')}
+          name={participant.name}
           readOnly
         />
       )}
@@ -404,7 +411,7 @@ const LiveParticipantInput = ({
       setError(
         isConflict(e)
           ? formatMessage(m.registrationNationalIdTaken)
-          : formatMessage(m.registrationUpdateFailed),
+          : formatMessage(m.registrationParticipantSaveFailed),
       )
     }
   }

@@ -23,6 +23,18 @@ export const previewMockData = {
   [FieldTypesEnum.BANK_ACCOUNT]: {
     bankAccount: '0000-00-000000',
   },
+  [FieldTypesEnum.REGISTRATION]: {
+    participants: [
+      { nationalId: '0101300180', name: 'Þátttakandi 1 (mock)' },
+      { nationalId: '0101300188', name: 'Þátttakandi 2 (mock)' },
+      { nationalId: '0101300189', name: 'Þátttakandi 3 (mock)' },
+      { nationalId: '0101300260', name: 'Þátttakandi 4 (mock)' },
+      { nationalId: '0101300268', name: 'Þátttakandi 5 (mock)' },
+      { nationalId: '0101300269', name: 'Þátttakandi 6 (mock)' },
+      { nationalId: '0101300340', name: 'Þátttakandi 7 (mock)' },
+      { nationalId: '0101300348', name: 'Þátttakandi 8 (mock)' },
+    ],
+  },
   [FieldTypesEnum.FAMILY]: {
     [FamilyTypes.CHILD]: {
       formSystemCustodyChildren: [

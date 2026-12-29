@@ -1732,6 +1732,11 @@ export const m = defineMessages({
     defaultMessage: 'Ekki tókst að sækja lausar tímasetningar',
     description: 'Shown when the registration status could not be fetched',
   },
+  registrationParticipantSaveFailed: {
+    id: 'form.system:registration-participant-save-failed',
+    defaultMessage: 'Ekki tókst að vista þátttakanda, reyndu aftur.',
+    description: 'Shown when saving a participant fails',
+  },
   registrationNationalIdTaken: {
     id: 'form.system:registration-national-id-taken',
     defaultMessage: 'Þessi kennitala er nú þegar skráð á þessa tímasetningu',

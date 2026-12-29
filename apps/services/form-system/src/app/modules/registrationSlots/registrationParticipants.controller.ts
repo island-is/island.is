@@ -40,7 +40,7 @@ export class RegistrationParticipantsController {
   @ApiOkResponse({ type: RegistrationStatusDto })
   @ApiParam({ name: 'applicationId', type: String })
   @ApiParam({ name: 'fieldId', type: String })
-  @Get(':applicationId/:fieldId')
+  @Get('application/:applicationId/field/:fieldId')
   getStatus(
     @CurrentUser() user: User,
     @Param('applicationId') applicationId: string,
@@ -61,7 +61,7 @@ export class RegistrationParticipantsController {
   @ApiParam({ name: 'applicationId', type: String })
   @ApiParam({ name: 'fieldId', type: String })
   @ApiBody({ type: SetRegistrationParticipantsDto })
-  @Put(':applicationId/:fieldId')
+  @Put('application/:applicationId/field/:fieldId')
   setParticipants(
     @CurrentUser() user: User,
     @Param('applicationId') applicationId: string,

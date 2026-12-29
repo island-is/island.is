@@ -4,7 +4,7 @@ import {
   GET_REGISTRATION_STATUS,
   SET_REGISTRATION_PARTICIPANTS,
 } from '@island.is/form-system/graphql'
-import { Select } from '@island.is/island-ui/core'
+import { Input, Select } from '@island.is/island-ui/core'
 import { render, waitFor } from '@testing-library/react'
 import { ReactNode } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
@@ -23,7 +23,7 @@ jest.mock('@island.is/island-ui/core', () => {
   const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>
   return {
     Select: jest.fn(() => null),
-    Input: () => null,
+    Input: jest.fn(() => null),
     LoadingDots: () => null,
     AlertMessage: ({ message }: { message: string }) => <p>{message}</p>,
     Text: Pass,
@@ -91,6 +91,17 @@ describe('Registration', () => {
     expect(countOptions()).toHaveLength(2)
   })
 
+  it('fills preview participants with mock national ids and names', () => {
+    renderRegistration(field(), true)
+
+    const values = (Input as unknown as jest.Mock).mock.calls.map(
+      ([props]) => props.value,
+    )
+    expect(values).toEqual(
+      expect.arrayContaining(['010130-0180', 'Þátttakandi 1 (mock)']),
+    )
+  })
+
   it('allows the full count per registration when the slot has a waiting list', () => {
     renderRegistration(field([{ ...slot, allowWaitingList: true }]), true)
 
@@ -98,64 +109,66 @@ describe('Registration', () => {
   })
 
   it('reserves a seat automatically when there is only one slot', async () => {
-    const status = (participants: object[]) => ({
-      __typename: 'FormSystemRegistrationStatus',
-      fieldId: 'field-1',
-      selectedSlotId: participants.length ? 'slot-1' : null,
-      reservationExpired: false,
-      slots: [
-        {
-          __typename: 'FormSystemRegistrationSlotAvailability',
-          ...slot,
-          availableSeats: 2 - participants.length,
-          maxSelectable: 2,
-        },
-      ],
-      participants,
-    })
     const reserve = jest.fn(() => ({
-      data: {
-        setFormSystemRegistrationParticipants: status([
-          {
-            __typename: 'FormSystemRegistrationParticipant',
-            id: 'participant-1',
-            instanceId: 'instance-1',
-            nationalId: null,
-            name: '',
-            contactInfo: null,
-            status: 'RESERVED',
-            position: null,
-            reservedAt: new Date().toISOString(),
-          },
-        ]),
-      },
+      data: { setFormSystemRegistrationParticipants: status([participant()]) },
     }))
 
-    renderRegistration(field(), false, [
-      {
-        request: {
-          query: GET_REGISTRATION_STATUS,
-          variables: { input: { applicationId: 'app-1', fieldId: 'field-1' } },
-        },
-        result: { data: { formSystemRegistrationStatus: status([]) } },
-      },
-      {
-        request: {
-          query: SET_REGISTRATION_PARTICIPANTS,
-          variables: {
-            input: {
-              applicationId: 'app-1',
-              fieldId: 'field-1',
-              registrationSlotId: 'slot-1',
-              participantCount: 1,
-            },
-          },
-        },
-        result: reserve,
-      },
-    ])
+    renderRegistration(field(), false, liveMocks(reserve))
 
     await waitFor(() => expect(reserve).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(countOptions()).toHaveLength(2))
   })
 })
+
+const status = (participants: object[]) => ({
+  __typename: 'FormSystemRegistrationStatus',
+  fieldId: 'field-1',
+  selectedSlotId: participants.length ? 'slot-1' : null,
+  reservationExpired: false,
+  slots: [
+    {
+      __typename: 'FormSystemRegistrationSlotAvailability',
+      ...slot,
+      availableSeats: 2 - participants.length,
+      maxSelectable: 2,
+    },
+  ],
+  participants,
+})
+
+const participant = (values: object = {}) => ({
+  __typename: 'FormSystemRegistrationParticipant',
+  id: 'participant-1',
+  instanceId: 'instance-1',
+  nationalId: null,
+  name: '',
+  contactInfo: null,
+  status: 'RESERVED',
+  position: null,
+  reservedAt: '2026-12-28T12:00:00.000Z',
+  ...values,
+})
+
+const liveMocks = (reserve: MockedResponse['result']): MockedResponse[] => [
+  {
+    request: {
+      query: GET_REGISTRATION_STATUS,
+      variables: { input: { applicationId: 'app-1', fieldId: 'field-1' } },
+    },
+    result: { data: { formSystemRegistrationStatus: status([]) } },
+  },
+  {
+    request: {
+      query: SET_REGISTRATION_PARTICIPANTS,
+      variables: {
+        input: {
+          applicationId: 'app-1',
+          fieldId: 'field-1',
+          registrationSlotId: 'slot-1',
+          participantCount: 1,
+        },
+      },
+    },
+    result: reserve,
+  },
+]

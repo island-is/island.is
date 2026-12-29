@@ -144,6 +144,9 @@ export const Summary = ({ state, externalDataAgreement }: Props) => {
         )
           return null
         const title = section.name?.[lang] || section.name?.is
+        const firstScreenIndex = section.screens.findIndex(
+          (screen) => screen && !screen.isHidden,
+        )
         return (
           <Box key={section.id} marginTop={3}>
             {title && <SummarySectionHeading name={title} />}
@@ -159,6 +162,9 @@ export const Summary = ({ state, externalDataAgreement }: Props) => {
                   <SummaryScreenHeading
                     name={name ?? ''}
                     edit={() => handleButtonClick(sectionIndex, screenIndex)}
+                    marginTop={
+                      title && screenIndex === firstScreenIndex ? 1 : 2
+                    }
                   />
                   <Box marginLeft={[0, 2]}>
                     <SummaryScreenAnswers

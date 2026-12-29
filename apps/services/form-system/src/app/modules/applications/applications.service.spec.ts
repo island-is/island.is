@@ -2119,6 +2119,82 @@ it.each([
   },
 )
 
+it('saves a screen with a registration field without storing a value for it', async () => {
+  const update = jest.fn()
+  const service = Object.assign(Object.create(ApplicationsService.prototype), {
+    applicationModel: {
+      findByPk: jest.fn().mockResolvedValue({
+        id: 'application',
+        formId: 'form',
+        values: [],
+        save: jest.fn(),
+      }),
+    },
+    formModel: { findByPk: jest.fn().mockResolvedValue({}) },
+    getLoginTypes: jest.fn().mockResolvedValue([]),
+    hasDelegation: jest.fn().mockReturnValue(true),
+    doesUserMatchApplication: jest.fn().mockReturnValue(true),
+    valueModel: { update },
+    sequelize: {
+      transaction: jest.fn(async (callback) => callback({})),
+      literal: (sql: string) => sql,
+      escape: (json: string) => `'${json}'`,
+    },
+  }) as ApplicationsService
+
+  await expect(
+    service.saveScreen(
+      {
+        applicationId: 'application',
+        sectionId: 'section',
+        screenId: 'screen',
+        sections: [
+          {
+            id: 'section',
+            name: { is: '', en: '' },
+            sectionType: SectionTypes.INPUT,
+            displayOrder: 0,
+            isHidden: false,
+            isCompleted: false,
+            screens: [
+              {
+                id: 'screen',
+                identifier: 'screen',
+                sectionId: 'section',
+                name: { is: '', en: '' },
+                displayOrder: 0,
+                isHidden: false,
+                isCompleted: false,
+                multiMax: 1,
+                isMulti: false,
+                shouldValidate: false,
+                fields: [
+                  {
+                    id: 'registration',
+                    identifier: 'registration',
+                    screenId: 'screen',
+                    name: { is: '', en: '' },
+                    displayOrder: 0,
+                    fieldType: FieldTypesEnum.REGISTRATION,
+                    informationText: { is: '', en: '' },
+                    tooltip: { is: '', en: '' },
+                    isPartOfMultiset: false,
+                    isHidden: false,
+                    isRequired: false,
+                    values: [{ id: 'answer', order: 0, json: {} }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      { nationalId: '0101307789' } as User,
+    ),
+  ).resolves.not.toThrow()
+  expect(update).not.toHaveBeenCalled()
+})
+
 it.each([
   {
     children: [
