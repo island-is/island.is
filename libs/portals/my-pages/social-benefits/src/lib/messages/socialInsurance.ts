@@ -18,14 +18,13 @@ export const m = defineMessages({
     id: 'sp.social-insurance-maintenance:maintenance-footer-link',
     defaultMessage: ' <link>Fara á mínar síður TR</link>',
   },
-  maintenanceFooterTemporaryWarning: {
-    id: 'sp.social-insurance-maintenance:maintenance-footer-temporary-warning',
-    defaultMessage:
-      '* Vinsamlega athugið að nýtt örorku- og endurhæfingargreiðslukerfi tekur gildi 1. september 2025. Fjárhæðir vegna tímabilsins september til desember munu breytast. TR vinnur að breytingum á kerfum stofnunarinnar og mun uppfæra greiðsluáætlunina að þeim loknum, á vormánuðum 2025.',
-  },
   paymentPlan: {
     id: 'sp.social-insurance-maintenance:payment-plan',
     defaultMessage: 'Greiðsluáætlun',
+  },
+  paymentPlanPeriod: {
+    id: 'sp.social-insurance-maintenance:payment-plan-period',
+    defaultMessage: 'Tímabil 2027',
   },
   paymentPlanInProgress: {
     id: 'sp.social-insurance-maintenance:payment-plan-in-progress',
