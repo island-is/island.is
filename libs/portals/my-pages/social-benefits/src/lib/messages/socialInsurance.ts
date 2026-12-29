@@ -27,6 +27,10 @@ export const m = defineMessages({
     id: 'sp.social-insurance-maintenance:payment-plan',
     defaultMessage: 'Greiðsluáætlun',
   },
+  paymentPlanPeriod: {
+    id: 'sp.social-insurance-maintenance:payment-plan-period',
+    defaultMessage: 'Tímabil 2027',
+  },
   paymentPlanInProgress: {
     id: 'sp.social-insurance-maintenance:payment-plan-in-progress',
     defaultMessage:

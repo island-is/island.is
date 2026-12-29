@@ -36,13 +36,17 @@ const PaymentPlan = () => {
     skip: flagLoading || isPaymentPlanInProgress,
   })
 
+  const showIntro = !flagLoading && !loading && !data?.socialInsurancePayments
+
   return (
     <Box>
       <IntroWrapper
         title={formatMessage(coreMessages.paymentPlan)}
-        intro={formatMessage(
-          coreMessages.socialInsuranceMaintenanceDescription,
-        )}
+        intro={
+          showIntro
+            ? formatMessage(coreMessages.socialInsuranceMaintenanceDescription)
+            : undefined
+        }
         serviceProvider={{
           slug: 'tryggingastofnun',
           tooltip: formatMessage(coreMessages.socialInsuranceTooltip),
@@ -95,7 +99,7 @@ const PaymentPlan = () => {
               </Stack>
 
               <Text marginTop={[2, 2, 6]} marginBottom={2} variant="h5">
-                {formatMessage(coreMessages.period)}
+                {formatMessage(m.paymentPlanPeriod)}
               </Text>
 
               <PaymentGroupTable />
