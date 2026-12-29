@@ -150,7 +150,7 @@ it('initializes an application that contains a registration field', () => {
   })
 
   expect(result.sections[0].screens?.[0]?.fields?.[0]?.values).toEqual([
-    { json: {} },
+    { json: { participantId: undefined } },
   ])
 })
 

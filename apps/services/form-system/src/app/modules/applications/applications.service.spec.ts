@@ -2119,8 +2119,10 @@ it.each([
   },
 )
 
-it('saves a screen with a registration field without storing a value for it', async () => {
-  const update = jest.fn()
+it('stores only the participant id for each registration value on save', async () => {
+  const destroy = jest.fn()
+  const create = jest.fn()
+  const transaction = {}
   const service = Object.assign(Object.create(ApplicationsService.prototype), {
     applicationModel: {
       findByPk: jest.fn().mockResolvedValue({
@@ -2134,65 +2136,83 @@ it('saves a screen with a registration field without storing a value for it', as
     getLoginTypes: jest.fn().mockResolvedValue([]),
     hasDelegation: jest.fn().mockReturnValue(true),
     doesUserMatchApplication: jest.fn().mockReturnValue(true),
-    valueModel: { update },
+    valueModel: { destroy, create },
     sequelize: {
-      transaction: jest.fn(async (callback) => callback({})),
-      literal: (sql: string) => sql,
-      escape: (json: string) => `'${json}'`,
+      transaction: jest.fn(async (callback) => callback(transaction)),
     },
   }) as ApplicationsService
 
-  await expect(
-    service.saveScreen(
-      {
-        applicationId: 'application',
-        sectionId: 'section',
-        screenId: 'screen',
-        sections: [
-          {
-            id: 'section',
-            name: { is: '', en: '' },
-            sectionType: SectionTypes.INPUT,
-            displayOrder: 0,
-            isHidden: false,
-            isCompleted: false,
-            screens: [
-              {
-                id: 'screen',
-                identifier: 'screen',
-                sectionId: 'section',
-                name: { is: '', en: '' },
-                displayOrder: 0,
-                isHidden: false,
-                isCompleted: false,
-                multiMax: 1,
-                isMulti: false,
-                shouldValidate: false,
-                fields: [
-                  {
-                    id: 'registration',
-                    identifier: 'registration',
-                    screenId: 'screen',
-                    name: { is: '', en: '' },
-                    displayOrder: 0,
-                    fieldType: FieldTypesEnum.REGISTRATION,
-                    informationText: { is: '', en: '' },
-                    tooltip: { is: '', en: '' },
-                    isPartOfMultiset: false,
-                    isHidden: false,
-                    isRequired: false,
-                    values: [{ id: 'answer', order: 0, json: {} }],
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      { nationalId: '0101307789' } as User,
-    ),
-  ).resolves.not.toThrow()
-  expect(update).not.toHaveBeenCalled()
+  await service.saveScreen(
+    {
+      applicationId: 'application',
+      sectionId: 'section',
+      screenId: 'screen',
+      sections: [
+        {
+          id: 'section',
+          name: { is: '', en: '' },
+          sectionType: SectionTypes.INPUT,
+          displayOrder: 0,
+          isHidden: false,
+          isCompleted: false,
+          screens: [
+            {
+              id: 'screen',
+              identifier: 'screen',
+              sectionId: 'section',
+              name: { is: '', en: '' },
+              displayOrder: 0,
+              isHidden: false,
+              isCompleted: false,
+              multiMax: 1,
+              isMulti: false,
+              shouldValidate: false,
+              fields: [
+                {
+                  id: 'registration',
+                  identifier: 'registration',
+                  screenId: 'screen',
+                  name: { is: '', en: '' },
+                  displayOrder: 0,
+                  fieldType: FieldTypesEnum.REGISTRATION,
+                  informationText: { is: '', en: '' },
+                  tooltip: { is: '', en: '' },
+                  isPartOfMultiset: false,
+                  isHidden: false,
+                  isRequired: false,
+                  values: [1, 2].map((index) => ({
+                    id: `value-${index}`,
+                    order: index - 1,
+                    json: {
+                      participantId: `participant-${index}`,
+                      name: `Þátttakandi ${index}`,
+                      nationalId: `010130000${index}`,
+                      status: 'RESERVED',
+                    },
+                  })),
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    { nationalId: '0101307789' } as User,
+  )
+
+  expect(destroy).toHaveBeenCalledWith({
+    where: { fieldId: 'registration', applicationId: 'application' },
+    transaction,
+  })
+  expect(create.mock.calls.map(([value]) => value)).toEqual(
+    [1, 2].map((index) => ({
+      fieldId: 'registration',
+      fieldType: FieldTypesEnum.REGISTRATION,
+      applicationId: 'application',
+      order: index - 1,
+      json: { participantId: `participant-${index}` },
+    })),
+  )
 })
 
 it.each([
@@ -2330,6 +2350,7 @@ it.each([
         sequelize: {
           transaction: jest.fn(async (callback) => callback(transaction)),
         },
+        registrationParticipantsService: { applyParticipants: jest.fn() },
       },
     ) as ApplicationsService
     const user: User = {
@@ -2505,6 +2526,7 @@ describe('ApplicationsService.getApplication transaction', () => {
             }),
           },
           logger: { warn: jest.fn(), error: jest.fn() },
+          registrationParticipantsService: { applyParticipants: jest.fn() },
         },
       ) as ApplicationsService
 
@@ -2605,8 +2627,10 @@ describe('ApplicationsService.submit payment visibility', () => {
       },
       registrationParticipantsService: {
         prepareSubmit: jest.fn().mockResolvedValue({
+          statuses: new Map(),
           finalize: registrationFinalize,
         }),
+        applyParticipants: jest.fn(),
       },
     }
     const instance = Object.assign(
@@ -2811,6 +2835,27 @@ describe('ApplicationsService.submit payment visibility', () => {
       submissionFailed: false,
     })
     expect(registrationFinalize).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends the registration statuses the participants get on submit', async () => {
+    const { service, transaction, submit } = setupSubmission({
+      fieldHidden: true,
+    })
+    const statuses = new Map([['participant', 'REGISTERED']])
+    service.registrationParticipantsService.prepareSubmit.mockResolvedValue({
+      statuses,
+      finalize: jest.fn(),
+    })
+    service.serviceManager.send.mockImplementation(async () => {
+      expect(
+        service.registrationParticipantsService.applyParticipants,
+      ).toHaveBeenCalledWith(expect.anything(), transaction, statuses)
+      return true
+    })
+
+    await submit(user)
+
+    expect(service.serviceManager.send).toHaveBeenCalledTimes(1)
   })
 
   it('does not send the application when its registrations are invalid', async () => {

@@ -8,6 +8,7 @@ const valueTypeAttributeToLanguageType: Record<string, LanguageType> = {
   nationalId: { is: 'Kennitala', en: 'National ID' },
   name: { is: 'Nafn', en: 'Name' },
   maritalStatus: { is: 'Hjúskaparstaða', en: 'Marital status' },
+  status: { is: 'Staða', en: 'Status' },
   address: { is: 'Heimilisfang', en: 'Address' },
   postalCode: { is: 'Póstnúmer', en: 'Postal code' },
   municipality: { is: 'Sveitarfélag', en: 'Municipality' },

@@ -18,6 +18,7 @@ import * as kennitala from 'kennitala'
 import { Op, Transaction, UniqueConstraintError } from 'sequelize'
 import { Sequelize } from 'sequelize-typescript'
 import { Application } from '../applications/models/application.model'
+import type { ApplicationDto } from '../applications/models/dto/application.dto'
 import { Field } from '../fields/models/field.model'
 import { Form } from '../forms/models/form.model'
 import { Screen } from '../screens/models/screen.model'
@@ -50,6 +51,8 @@ export interface RegistrationFieldSubmitInfo {
 
 export interface RegistrationSubmitPlan {
   validationError?: ValidationErrorDto
+  // Statuses the participants get when the submission succeeds
+  statuses: Map<string, RegistrationParticipantStatus>
   finalize: () => Promise<void>
 }
 
@@ -247,7 +250,10 @@ export class RegistrationParticipantsService {
     fields: RegistrationFieldSubmitInfo[],
     transaction: Transaction,
   ): Promise<RegistrationSubmitPlan> {
-    const noop: RegistrationSubmitPlan = { finalize: async () => undefined }
+    const noop: RegistrationSubmitPlan = {
+      statuses: new Map(),
+      finalize: async () => undefined,
+    }
     if (fields.length === 0) {
       return noop
     }
@@ -371,6 +377,11 @@ export class RegistrationParticipantsService {
     }
 
     return {
+      statuses: new Map(
+        updates.flatMap(({ ids, status }) =>
+          ids.map((id) => [id, status] as const),
+        ),
+      ),
       finalize: async () => {
         for (const { ids, status, instanceId } of updates) {
           if (ids.length === 0) continue
@@ -397,6 +408,50 @@ export class RegistrationParticipantsService {
           }
         }
       },
+    }
+  }
+
+  /**
+   * Registration values only store the id of a registration participant. This
+   * fills in the participant details from the registration participants of
+   * the application, which are the source of truth. Ids that do not belong to
+   * the application are left unresolved.
+   */
+  async applyParticipants(
+    application: ApplicationDto,
+    transaction?: Transaction,
+    statusOverrides?: Map<string, RegistrationParticipantStatus>,
+  ): Promise<void> {
+    const values = (application.sections ?? []).flatMap((section) =>
+      (section.screens ?? []).flatMap((screen) =>
+        (screen.fields ?? [])
+          .filter(({ fieldType }) => fieldType === FieldTypesEnum.REGISTRATION)
+          .flatMap(({ values }) => values ?? []),
+      ),
+    )
+    const participantIds = values.flatMap((value) =>
+      value?.json?.participantId ? [value.json.participantId] : [],
+    )
+    if (!application.id || participantIds.length === 0) return
+
+    const participants = await this.participantModel.findAll({
+      where: { id: { [Op.in]: participantIds }, applicationId: application.id },
+      transaction,
+    })
+
+    for (const value of values) {
+      const participant = participants.find(
+        ({ id }) => id === value?.json?.participantId,
+      )
+      if (!value || !participant) continue
+      value.json = {
+        participantId: participant.id,
+        name: participant.name,
+        nationalId: participant.nationalId ?? undefined,
+        status: statusOverrides?.get(participant.id) ?? participant.status,
+        email: participant.contactInfo?.email ?? undefined,
+        phoneNumber: participant.contactInfo?.phone ?? undefined,
+      }
     }
   }
 

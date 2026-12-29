@@ -87,6 +87,16 @@ export class ValueType {
   @IsOptional()
   @IsString()
   @ApiPropertyOptional({ type: String })
+  status?: string
+
+  @IsOptional()
+  @IsString()
+  @ApiPropertyOptional({ type: String })
+  participantId?: string
+
+  @IsOptional()
+  @IsString()
+  @ApiPropertyOptional({ type: String })
   address?: string
 
   @IsOptional()

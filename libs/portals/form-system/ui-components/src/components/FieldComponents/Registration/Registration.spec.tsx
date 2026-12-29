@@ -56,6 +56,7 @@ const renderRegistration = (
   item: FormSystemField,
   isPreview: boolean,
   mocks: MockedResponse[] = [],
+  dispatch = jest.fn(),
 ) => {
   const Form = () => {
     const methods = useForm()
@@ -65,6 +66,7 @@ const renderRegistration = (
           item={item}
           isPreview={isPreview}
           state={{ application: { id: 'app-1' } }}
+          dispatch={dispatch}
         />
       </FormProvider>
     )
@@ -113,10 +115,34 @@ describe('Registration', () => {
       data: { setFormSystemRegistrationParticipants: status([participant()]) },
     }))
 
-    renderRegistration(field(), false, liveMocks(reserve))
+    const dispatch = jest.fn()
+
+    renderRegistration(field(), false, liveMocks(reserve), dispatch)
 
     await waitFor(() => expect(reserve).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(countOptions()).toHaveLength(2))
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenLastCalledWith({
+        type: 'SET_FIELD_VALUES',
+        payload: {
+          id: 'field-1',
+          values: [
+            {
+              id: expect.any(String),
+              order: 0,
+              json: {
+                participantId: 'participant-1',
+                name: null,
+                nationalId: null,
+                status: 'RESERVED',
+                email: null,
+                phoneNumber: null,
+              },
+            },
+          ],
+        },
+      }),
+    )
   })
 })
 

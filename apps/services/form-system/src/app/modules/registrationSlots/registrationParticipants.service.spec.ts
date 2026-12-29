@@ -6,6 +6,7 @@ import {
 } from '@island.is/form-system/shared'
 import { ConflictException } from '@nestjs/common'
 import { Op, Transaction } from 'sequelize'
+import { ApplicationDto } from '../applications/models/dto/application.dto'
 import { RegistrationParticipantsService } from './registrationParticipants.service'
 
 type Row = {
@@ -182,6 +183,66 @@ describe('RegistrationParticipantsService', () => {
     })
     expect(status.selectedSlotId).toBe('slot-id')
     expect(status.participants.map(({ id }) => id)).toEqual(['own'])
+  })
+
+  it('fills registration values from the participants of the application', async () => {
+    const { service } = setup(
+      [slot()],
+      [
+        participant({
+          id: 'first',
+          applicationId: 'app-id',
+          nationalId: 'kt-1',
+          name: 'Anna',
+          status: RegistrationParticipantStatus.REGISTERED,
+        }),
+        participant({ id: 'second', applicationId: 'app-id', name: 'Bjarni' }),
+        participant({ id: 'other', name: 'Other application' }),
+      ],
+    )
+    const values = [
+      { id: 'v1', json: { participantId: 'first' } },
+      { id: 'v2', json: { participantId: 'second' } },
+      { id: 'v3', json: { participantId: 'other' } },
+    ]
+    const application = {
+      id: 'app-id',
+      sections: [
+        {
+          screens: [
+            {
+              fields: [{ fieldType: FieldTypesEnum.REGISTRATION, values }],
+            },
+          ],
+        },
+      ],
+    } as unknown as ApplicationDto
+
+    await service.applyParticipants(
+      application,
+      undefined,
+      new Map([['second', RegistrationParticipantStatus.WAITING_LIST]]),
+    )
+
+    expect(values.map(({ json }) => json)).toEqual([
+      {
+        participantId: 'first',
+        name: 'Anna',
+        nationalId: 'kt-1',
+        status: RegistrationParticipantStatus.REGISTERED,
+        email: undefined,
+        phoneNumber: undefined,
+      },
+      {
+        participantId: 'second',
+        name: 'Bjarni',
+        nationalId: undefined,
+        status: RegistrationParticipantStatus.WAITING_LIST,
+        email: undefined,
+        phoneNumber: undefined,
+      },
+      { participantId: 'other' },
+    ])
   })
 
   it('does not offer slots without an instance id', async () => {

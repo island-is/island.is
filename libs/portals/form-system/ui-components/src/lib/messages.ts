@@ -1732,6 +1732,36 @@ export const m = defineMessages({
     defaultMessage: 'Ekki tókst að sækja lausar tímasetningar',
     description: 'Shown when the registration status could not be fetched',
   },
+  registrationStatus: {
+    id: 'form.system:registration-status',
+    defaultMessage: 'Staða',
+    description: 'Label for the status of a registration participant',
+  },
+  registrationStatusReserved: {
+    id: 'form.system:registration-status-reserved',
+    defaultMessage: 'Frátekið',
+    description: 'Participant has a reserved seat',
+  },
+  registrationStatusRegistered: {
+    id: 'form.system:registration-status-registered',
+    defaultMessage: 'Skráð',
+    description: 'Participant is registered',
+  },
+  registrationStatusWaitingList: {
+    id: 'form.system:registration-status-waiting-list',
+    defaultMessage: 'Á biðlista',
+    description: 'Participant is on the waiting list',
+  },
+  registrationStatusCancelled: {
+    id: 'form.system:registration-status-cancelled',
+    defaultMessage: 'Afskráð',
+    description: 'Participant registration is cancelled',
+  },
+  registrationNoParticipants: {
+    id: 'form.system:registration-no-participants',
+    defaultMessage: 'Engir þátttakendur skráðir.',
+    description: 'Summary text when no participants are registered',
+  },
   registrationParticipantSaveFailed: {
     id: 'form.system:registration-participant-save-failed',
     defaultMessage: 'Ekki tókst að vista þátttakanda, reyndu aftur.',

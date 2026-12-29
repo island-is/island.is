@@ -22,10 +22,11 @@ import {
   Text,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
-import { ReactNode, useEffect, useRef, useState } from 'react'
+import { Dispatch, ReactNode, useEffect, useRef, useState } from 'react'
 import { useController, useFormContext } from 'react-hook-form'
+import { v4 as uuid } from 'uuid'
 import { RegistrationParticipantStatus } from '@island.is/form-system/shared'
-import { ApplicationState, FieldTypesEnum, m } from '../../../lib'
+import { Action, ApplicationState, FieldTypesEnum, m } from '../../../lib'
 import { previewMockData } from '../../../lib/previewMockData'
 
 // Matches RESERVATION_TIMEOUT_MINUTES in the form-system service.
@@ -35,6 +36,7 @@ interface Props {
   item: FormSystemField
   state?: Partial<Pick<ApplicationState, 'application'>>
   isPreview?: boolean
+  dispatch?: Dispatch<Action>
 }
 
 const mockParticipants =
@@ -61,19 +63,73 @@ interface ParticipantRow {
   status?: string
 }
 
-export const Registration = ({ item, state, isPreview = false }: Props) =>
+export const Registration = ({
+  item,
+  state,
+  isPreview = false,
+  dispatch,
+}: Props) =>
   isPreview ? (
     <RegistrationPreview item={item} />
   ) : (
-    <RegistrationLive item={item} applicationId={state?.application?.id} />
+    <RegistrationLive
+      item={item}
+      applicationId={state?.application?.id}
+      dispatch={dispatch}
+    />
   )
+
+const participantJson = (participant: FormSystemRegistrationParticipant) => ({
+  participantId: participant.id,
+  name: participant.name || null,
+  nationalId: participant.nationalId ?? null,
+  status: participant.status,
+  email: participant.contactInfo?.email ?? null,
+  phoneNumber: participant.contactInfo?.phone ?? null,
+})
+
+const valueKeys = [
+  'participantId',
+  'name',
+  'nationalId',
+  'status',
+  'email',
+  'phoneNumber',
+] as const
+
+// Each participant becomes one value, like multiset values, saved with the
+// rest of the screen. Only the participant id is stored, the other details
+// keep the summary up to date without reloading the application.
+const toFieldValues = (
+  participants: FormSystemRegistrationParticipant[],
+  current: FormSystemField['values'],
+) =>
+  participants.map((participant, order) => ({
+    id: current?.[order]?.id ?? uuid(),
+    order,
+    json: participantJson(participant),
+  }))
+
+const valuesMatch = (
+  participants: FormSystemRegistrationParticipant[],
+  current: FormSystemField['values'],
+) =>
+  participants.length === (current?.length ?? 0) &&
+  participants.every((participant, index) => {
+    const json = participantJson(participant)
+    return valueKeys.every(
+      (key) => (current?.[index]?.json?.[key] ?? null) === json[key],
+    )
+  })
 
 const RegistrationLive = ({
   item,
   applicationId,
+  dispatch,
 }: {
   item: FormSystemField
   applicationId?: string
+  dispatch?: Dispatch<Action>
 }) => {
   const { formatMessage } = useLocale()
   const [status, setStatus] = useState<FormSystemRegistrationStatus>()
@@ -131,6 +187,19 @@ const RegistrationLive = ({
       void choose(onlySlot.id, 1)
     }
   }, [status])
+
+  useEffect(() => {
+    if (!status || !dispatch || valuesMatch(status.participants, item.values)) {
+      return
+    }
+    dispatch({
+      type: 'SET_FIELD_VALUES',
+      payload: {
+        id: item.id,
+        values: toFieldValues(status.participants, item.values),
+      },
+    })
+  }, [dispatch, item.id, item.values, status])
 
   const updateParticipant = (updated: FormSystemRegistrationParticipant) =>
     setStatus(

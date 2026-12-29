@@ -556,6 +556,11 @@ export class ApplicationsService {
       responseDto.validationError = registrationPlan.validationError
       return responseDto
     }
+    await this.registrationParticipantsService.applyParticipants(
+      applicationDto,
+      transaction,
+      registrationPlan.statuses,
+    )
 
     applicationDto.submittedAt = new Date()
     applicationDto.status = ApplicationStatus.COMPLETED
@@ -788,6 +793,10 @@ export class ApplicationsService {
         form,
         application,
         loginTypes,
+      )
+      await this.registrationParticipantsService.applyParticipants(
+        applicationDto,
+        transaction,
       )
 
       applicationDto.organizationName = form.organizationDisplayName
@@ -1514,13 +1523,7 @@ export class ApplicationsService {
 
         await Promise.all(
           (filteredScreenDto.fields ?? [])
-            // File values are saved on upload and registrations are stored as
-            // registration participants, so neither is saved with the screen.
-            .filter(
-              (field) =>
-                field.fieldType !== FieldTypesEnum.FILE &&
-                field.fieldType !== FieldTypesEnum.REGISTRATION,
-            )
+            .filter((field) => field.fieldType !== FieldTypesEnum.FILE)
             .map(async (field) => {
               const keys = ValueTypeFactory.getKeys(
                 field.fieldType,
@@ -1534,7 +1537,9 @@ export class ApplicationsService {
               if (
                 (field.isPartOfMultiset && !populatedFieldIds.has(field.id)) ||
                 (field.fieldType === FieldTypesEnum.FAMILY &&
-                  field.fieldSettings?.familyType === FamilyTypes.CHILD)
+                  field.fieldSettings?.familyType === FamilyTypes.CHILD) ||
+                // One value per registration participant, replaced on save
+                field.fieldType === FieldTypesEnum.REGISTRATION
               ) {
                 await this.valueModel.destroy({
                   where: {
