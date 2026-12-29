@@ -19,13 +19,13 @@ import {
   GridRow as Row,
   Select,
   Stack,
+  Tag,
   Text,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { Dispatch, ReactNode, useEffect, useRef, useState } from 'react'
 import { useController, useFormContext } from 'react-hook-form'
 import { v4 as uuid } from 'uuid'
-import { RegistrationParticipantStatus } from '@island.is/form-system/shared'
 import { Action, ApplicationState, FieldTypesEnum, m } from '../../../lib'
 import { previewMockData } from '../../../lib/previewMockData'
 
@@ -61,6 +61,7 @@ interface ParticipantRow {
   nationalId?: string | null
   name: string
   status?: string
+  onWaitingList?: boolean | null
 }
 
 export const Registration = ({
@@ -207,7 +208,10 @@ const RegistrationLive = ({
         current && {
           ...current,
           participants: current.participants.map((participant) =>
-            participant.id === updated.id ? updated : participant,
+            participant.id === updated.id
+              ? // Saving details does not change the seat order
+                { ...updated, onWaitingList: participant.onWaitingList }
+              : participant,
           ),
         },
     )
@@ -265,9 +269,17 @@ const RegistrationPreview = ({ item }: { item: FormSystemField }) => {
   const selectedSlotId =
     selection?.slotId ?? (slots.length === 1 ? slots[0].id : undefined)
   const count = selection?.count ?? (selectedSlotId ? 1 : 0)
+  const selectedSlot = slots.find(({ id }) => id === selectedSlotId)
   const participants: ParticipantRow[] = Array.from(
     { length: count },
-    (_, index) => ({ id: `preview-${index}`, ...mockParticipant(index) }),
+    (_, index) => ({
+      id: `preview-${index}`,
+      ...mockParticipant(index),
+      onWaitingList:
+        !!selectedSlot?.allowWaitingList &&
+        selectedSlot.availableSeats != null &&
+        index >= selectedSlot.availableSeats,
+    }),
   )
 
   return (
@@ -286,6 +298,7 @@ const RegistrationPreview = ({ item }: { item: FormSystemField }) => {
           index={index}
           nationalId={formatNationalId(participant.nationalId ?? '')}
           name={participant.name}
+          onWaitingList={!!participant.onWaitingList}
           readOnly
         />
       )}
@@ -372,13 +385,9 @@ const RegistrationView = ({
     value: index + 1,
     label: String(index + 1),
   }))
-  const ownSeats = participants.filter(
-    ({ status }) => status === RegistrationParticipantStatus.RESERVED,
+  const waitingListCount = participants.filter(
+    ({ onWaitingList }) => onWaitingList,
   ).length
-  const exceedsSeats =
-    selectedSlot?.availableSeats != null &&
-    Boolean(selectedSlot.allowWaitingList) &&
-    count > selectedSlot.availableSeats + ownSeats
 
   return (
     <Stack space={2}>
@@ -418,10 +427,12 @@ const RegistrationView = ({
       )}
       {busy && <LoadingDots />}
       {participants.map(renderParticipant)}
-      {exceedsSeats && (
+      {waitingListCount > 0 && (
         <AlertMessage
-          type="info"
-          message={formatMessage(m.registrationWaitingListNotice)}
+          type="warning"
+          message={formatMessage(m.registrationWaitingListNotice, {
+            count: waitingListCount,
+          })}
         />
       )}
       {reservationExpired ? (
@@ -505,6 +516,7 @@ const LiveParticipantInput = ({
       index={index}
       nationalId={nationalId}
       name={shouldLookup ? '' : participant.name}
+      onWaitingList={!!participant.onWaitingList}
       loading={lookingUp || saving}
       errorMessage={error}
       onNationalIdChange={(value) => {
@@ -525,6 +537,7 @@ const ParticipantFields = ({
   loading = false,
   errorMessage,
   readOnly = false,
+  onWaitingList = false,
   onNationalIdChange,
 }: {
   index: number
@@ -533,15 +546,21 @@ const ParticipantFields = ({
   loading?: boolean
   errorMessage?: string
   readOnly?: boolean
+  onWaitingList?: boolean
   onNationalIdChange?: (value: string) => void
 }) => {
   const { formatMessage } = useLocale()
   return (
     <Box>
-      <Box marginBottom={1}>
+      <Box marginBottom={1} display="flex" alignItems="center" columnGap={2}>
         <Text variant="h5">
           {formatMessage(m.registrationParticipant, { number: index + 1 })}
         </Text>
+        {onWaitingList && (
+          <Tag variant="yellow" outlined disabled>
+            {formatMessage(m.registrationStatusWaitingList)}
+          </Tag>
+        )}
       </Box>
       <Row>
         <Column span={['1/1', '1/1', '5/10']}>

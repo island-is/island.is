@@ -339,33 +339,12 @@ export class RegistrationParticipantsService {
       }
 
       const ids = rows.map(({ id }) => id)
-      let seatsForApplication = rows.length
-      if (slot.allowWaitingList && slot.maxParticipants != null) {
-        const registered = await this.participantModel.count({
-          where: {
-            instanceId: slot.instanceId,
-            status: RegistrationParticipantStatus.REGISTERED,
-          },
-          transaction,
-        })
-        // Reservations made before ours keep their seats ahead of us.
-        const earliestReservation = new Date(
-          Math.min(...rows.map(({ reservedAt }) => reservedAt.getTime())),
-        )
-        const reservedEarlier = await this.participantModel.count({
-          where: {
-            instanceId: slot.instanceId,
-            applicationId: { [Op.ne]: applicationId },
-            status: RegistrationParticipantStatus.RESERVED,
-            reservedAt: { [Op.lt]: earliestReservation },
-          },
-          transaction,
-        })
-        seatsForApplication = Math.max(
-          0,
-          slot.maxParticipants - registered - reservedEarlier,
-        )
-      }
+      const seatsForApplication = await this.seatsForApplication(
+        slot,
+        applicationId,
+        rows,
+        transaction,
+      )
 
       updates.push({
         ids: ids.slice(0, seatsForApplication),
@@ -529,20 +508,81 @@ export class RegistrationParticipantsService {
         }
       })
 
+    const selectedSlot = slots.find(
+      ({ instanceId }) => instanceId === participants[0]?.instanceId,
+    )
+    const isDraft = application.status === ApplicationStatus.DRAFT
+    const seats =
+      selectedSlot && isDraft
+        ? await this.seatsForApplication(
+            selectedSlot,
+            application.id,
+            participants,
+            transaction,
+          )
+        : participants.length
+
     return {
       fieldId,
       slots: slotDtos,
-      selectedSlotId:
-        slots.find(
-          ({ instanceId }) => instanceId === participants[0]?.instanceId,
-        )?.id ?? null,
+      selectedSlotId: selectedSlot?.id ?? null,
       reservationExpired:
         application.status === ApplicationStatus.DRAFT &&
         participants.some(
           ({ status }) => status === RegistrationParticipantStatus.CANCELLED,
         ),
-      participants: participants.map(RegistrationParticipantsService.toDto),
+      participants: participants.map((participant, index) => ({
+        ...RegistrationParticipantsService.toDto(participant),
+        onWaitingList: isDraft
+          ? index >= seats
+          : participant.status === RegistrationParticipantStatus.WAITING_LIST,
+      })),
     }
+  }
+
+  /**
+   * Number of the application's participants that get a seat in the slot when
+   * it is submitted, in the order they were added. The rest go on the waiting
+   * list. Registered participants and reservations made before the
+   * application's own keep their seats ahead of it.
+   */
+  private async seatsForApplication(
+    slot: RegistrationSlot,
+    applicationId: string,
+    rows: RegistrationParticipant[],
+    transaction?: Transaction,
+  ): Promise<number> {
+    if (!slot.allowWaitingList || slot.maxParticipants == null) {
+      return rows.length
+    }
+    const registered = await this.participantModel.count({
+      where: {
+        instanceId: slot.instanceId,
+        applicationId: { [Op.ne]: applicationId },
+        status: RegistrationParticipantStatus.REGISTERED,
+      },
+      transaction,
+    })
+    // Expired reservations are renewed when submitting, so they count as now.
+    const earliestReservation = new Date(
+      Math.min(
+        ...rows.map(({ status, reservedAt }) =>
+          status === RegistrationParticipantStatus.CANCELLED
+            ? Date.now()
+            : reservedAt.getTime(),
+        ),
+      ),
+    )
+    const reservedEarlier = await this.participantModel.count({
+      where: {
+        instanceId: slot.instanceId,
+        applicationId: { [Op.ne]: applicationId },
+        status: RegistrationParticipantStatus.RESERVED,
+        reservedAt: { [Op.lt]: earliestReservation },
+      },
+      transaction,
+    })
+    return Math.max(0, slot.maxParticipants - registered - reservedEarlier)
   }
 
   private async expireReservations(

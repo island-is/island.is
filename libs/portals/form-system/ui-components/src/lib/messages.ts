@@ -1705,7 +1705,7 @@ export const m = defineMessages({
   registrationWaitingListNotice: {
     id: 'form.system:registration-waiting-list-notice',
     defaultMessage:
-      'Ekki eru nógu mörg sæti laus. Þátttakendur sem komast ekki að fara á biðlista þegar umsókn er send inn.',
+      '{count, plural, one {Ekki er laust sæti fyrir einn þátttakanda. Þátttakandinn er merktur „Á biðlista“ og verður skráður á biðlista} other {Ekki eru laus sæti fyrir # þátttakendur. Þeir eru merktir „Á biðlista“ og verða skráðir á biðlista}} þegar umsókn er send inn.',
     description:
       'Shown when the chosen participants exceed the available seats',
   },

@@ -5,7 +5,7 @@ import {
   SET_REGISTRATION_PARTICIPANTS,
 } from '@island.is/form-system/graphql'
 import { Input, Select } from '@island.is/island-ui/core'
-import { render, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { ReactNode } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { Registration } from './Registration'
@@ -25,6 +25,7 @@ jest.mock('@island.is/island-ui/core', () => {
     Select: jest.fn(() => null),
     Input: jest.fn(() => null),
     LoadingDots: () => null,
+    Tag: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
     AlertMessage: ({ message }: { message: string }) => <p>{message}</p>,
     Text: Pass,
     Box: Pass,
@@ -102,6 +103,24 @@ describe('Registration', () => {
     expect(values).toEqual(
       expect.arrayContaining(['010130-0180', 'Þátttakandi 1 (mock)']),
     )
+  })
+
+  it('marks the participants beyond the free seats as on the waiting list', () => {
+    renderRegistration(
+      field([{ ...slot, maxParticipants: 2, allowWaitingList: true }]),
+      true,
+    )
+    const countSelect = (Select as unknown as jest.Mock).mock.calls
+      .map(([props]) => props)
+      .filter(({ name }) => name.endsWith('-registration-count'))
+      .pop()
+
+    act(() => countSelect.onChange({ value: 3, label: '3' }))
+
+    expect(screen.getAllByText('Á biðlista')).toHaveLength(1)
+    expect(
+      screen.getByText(/merktur „Á biðlista“ og verður skráður á biðlista/),
+    ).toBeTruthy()
   })
 
   it('allows the full count per registration when the slot has a waiting list', () => {

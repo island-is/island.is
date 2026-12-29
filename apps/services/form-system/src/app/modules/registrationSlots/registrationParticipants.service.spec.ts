@@ -284,6 +284,33 @@ describe('RegistrationParticipantsService', () => {
     },
   )
 
+  it('marks the participants that will be put on the waiting list', async () => {
+    const { service } = setup(
+      [slot({ maxParticipants: 3, allowWaitingList: true })],
+      [
+        participant({ id: 'earlier', reservedAt: minutesAgo(5) }),
+        ...[1, 2, 3].map((index) =>
+          participant({
+            id: `own-${index}`,
+            applicationId: 'app-id',
+            reservedAt: minutesAgo(1),
+            created: new Date(index),
+          }),
+        ),
+      ],
+    )
+
+    const status = await service.getStatus(user, 'app-id', 'field-id')
+
+    expect(
+      status.participants.map(({ id, onWaitingList }) => [id, onWaitingList]),
+    ).toEqual([
+      ['own-1', false],
+      ['own-2', false],
+      ['own-3', true],
+    ])
+  })
+
   it('does not offer slots without an instance id', async () => {
     const { service } = setup(
       [slot(), slot({ id: 'no-instance', instanceId: ' ' })],
