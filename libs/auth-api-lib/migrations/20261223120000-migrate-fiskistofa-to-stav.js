@@ -164,9 +164,7 @@ module.exports = {
       }
 
       for (const [oldScope, newScope] of Object.entries(SCOPE_MAP)) {
-        const [
-          oldRow,
-        ] = await query(
+        const [oldRow] = await query(
           `SELECT * FROM api_scope WHERE name = $oldScope::text AND archived IS NULL`,
           { oldScope },
         )
@@ -175,9 +173,7 @@ module.exports = {
           continue
         }
 
-        const [
-          newRow,
-        ] = await query(
+        const [newRow] = await query(
           `SELECT * FROM api_scope WHERE name = $newScope::text`,
           { newScope },
         )
