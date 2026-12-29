@@ -61,11 +61,14 @@ const SCOPE_LINKS = [
   ['api_scope_delegation_types', 'api_scope_name'],
   ['api_scope_user_claim', 'api_scope_name'],
   ['api_scope_user_access', 'scope'],
-  ['api_resource_scope', 'scope_name'],
   ['api_scope_category', 'scope_name'],
   ['api_scope_tag', 'scope_name'],
   ['personal_representative_scope_permission', 'api_scope_name'],
 ]
+
+// Only for scopes this creates: a scope STAV made already has its own API resource, and
+// Fiskistofa's would add Fiskistofa's API to its tokens' audience.
+const CREATED_SCOPE_LINKS = [['api_resource_scope', 'scope_name']]
 
 const VALID_NOW = `(ds.valid_to IS NULL OR ds.valid_to > NOW())`
 
@@ -183,6 +186,11 @@ module.exports = {
             `Scope ${newScope} exists on domain ${newRow.domain_name}, expected ${NEW_DOMAIN}`,
           )
         }
+        if (newRow?.archived) {
+          throw new Error(
+            `Scope ${newScope} is archived, restore it in the admin portal before migrating ${oldScope}`,
+          )
+        }
 
         if (!newRow) {
           const values = scopeColumns.map((column) => {
@@ -277,7 +285,9 @@ module.exports = {
           }
         }
 
-        for (const [table, scopeColumn] of SCOPE_LINKS) {
+        for (const [table, scopeColumn] of newRow
+          ? SCOPE_LINKS
+          : [...SCOPE_LINKS, ...CREATED_SCOPE_LINKS]) {
           const columns = await columnsOf(table)
           const values = columns.map((column) => {
             if (column === scopeColumn) return '$newScope::text'
@@ -333,62 +343,103 @@ module.exports = {
       }
       const scopeMap = `UNNEST($oldScopes::text[], $newScopes::text[]) AS m(old_scope, new_scope)`
 
+      // The tables are large and the rows this inserts aren't in the planner's statistics,
+      // so it would pick nested loops that scan delegation_scope once per delegation.
+      await query(`SET LOCAL enable_nestloop = off`)
+
+      // One STAV delegation per (from, to), from the earliest one with a valid Fiskistofa
+      // scope: a delegation without a domain can share (from, to) with a Fiskistofa one.
       const delegations = await query(
         `INSERT INTO delegation (id, from_national_id, from_display_name, to_national_id, to_name, created_by_national_id, domain_name, created, modified)
-         SELECT uuid_generate_v4(), d.from_national_id, d.from_display_name, d.to_national_id, d.to_name,
-                d.created_by_national_id, $newDomain::text, d.created, d.modified
-         FROM delegation d
-         WHERE EXISTS (
-           SELECT 1 FROM delegation_scope ds
-           WHERE ds.delegation_id = d.id AND ds.scope_name = ANY($oldScopes::text[]) AND ${VALID_NOW}
-         )
-         AND NOT EXISTS (
+         SELECT uuid_generate_v4(), s.from_national_id, s.from_display_name, s.to_national_id, s.to_name,
+                s.created_by_national_id, $newDomain::text, s.created, s.modified
+         FROM (
+           SELECT DISTINCT ON (d.from_national_id, d.to_national_id) d.*
+           FROM delegation d
+           JOIN delegation_scope ds ON ds.delegation_id = d.id
+           WHERE ds.scope_name = ANY($oldScopes::text[]) AND ${VALID_NOW}
+           ORDER BY d.from_national_id, d.to_national_id, d.created, d.id
+         ) s
+         WHERE NOT EXISTS (
            SELECT 1 FROM delegation n
            WHERE n.domain_name = $newDomain::text
-             AND n.from_national_id = d.from_national_id
-             AND n.to_national_id = d.to_national_id
+             AND n.from_national_id = s.from_national_id
+             AND n.to_national_id = s.to_national_id
          )
-         -- Delegations without a domain can share (from, to) with a Fiskistofa delegation.
-         AND d.id = (
-           SELECT d2.id FROM delegation d2
-           JOIN delegation_scope ds ON ds.delegation_id = d2.id
-           WHERE d2.from_national_id = d.from_national_id AND d2.to_national_id = d.to_national_id
-             AND ds.scope_name = ANY($oldScopes::text[]) AND ${VALID_NOW}
-           ORDER BY d2.created, d2.id
-           LIMIT 1
-         )
+         ON CONFLICT DO NOTHING
          RETURNING id`,
         bind,
       )
       console.log(`Created ${delegations.length} delegations on ${NEW_DOMAIN}`)
 
+      // Per STAV delegation and scope, the Fiskistofa grant that is valid the longest, where
+      // the STAV delegation has no grant of that scope lasting as long. has_grant: it has
+      // one that expired or ends sooner.
+      const missingGrants = `
+        WITH existing AS MATERIALIZED (
+          SELECT delegation_id, scope_name, bool_or(valid_to IS NULL) AS open_ended, max(valid_to) AS valid_to
+          FROM delegation_scope
+          WHERE scope_name = ANY($newScopes::text[])
+          GROUP BY delegation_id, scope_name
+        ), granted AS MATERIALIZED (
+          SELECT DISTINCT ON (n.id, m.new_scope)
+                 n.id AS delegation_id, m.new_scope, ds.valid_from, ds.valid_to, ds.created, ds.modified
+          FROM delegation d
+          JOIN delegation_scope ds ON ds.delegation_id = d.id
+          JOIN ${scopeMap} ON m.old_scope = ds.scope_name
+          JOIN delegation n ON n.domain_name = $newDomain::text
+            AND n.from_national_id = d.from_national_id
+            AND n.to_national_id = d.to_national_id
+          WHERE ${VALID_NOW}
+          ORDER BY n.id, m.new_scope, ds.valid_to DESC NULLS FIRST
+        )
+        SELECT g.*, e.delegation_id IS NOT NULL AS has_grant
+        FROM granted g
+        LEFT JOIN existing e ON e.delegation_id = g.delegation_id AND e.scope_name = g.new_scope
+        WHERE e.delegation_id IS NULL
+           OR NOT (e.open_ended OR (g.valid_to IS NOT NULL AND e.valid_to >= g.valid_to))`
+
+      // A STAV grant that expired or ends sooner is extended rather than doubled.
+      const extended = await query(
+        `UPDATE delegation_scope x
+         SET valid_to = s.valid_to, modified = NOW()
+         FROM (${missingGrants}) s
+         WHERE s.has_grant AND x.delegation_id = s.delegation_id AND x.scope_name = s.new_scope
+         RETURNING x.id`,
+        bind,
+      )
+      console.log(
+        `Extended ${extended.length} delegation scopes on ${NEW_DOMAIN}`,
+      )
+
+      // delegation_scope has no unique (delegation_id, scope_name) constraint.
       const delegationScopes = await query(
         `INSERT INTO delegation_scope (id, delegation_id, scope_name, valid_from, valid_to, created, modified)
          SELECT uuid_generate_v4(), s.delegation_id, s.new_scope, s.valid_from, s.valid_to, s.created, s.modified
-         FROM (
-           -- delegation_scope has no unique (delegation_id, scope_name) constraint, so copy at
-           -- most one row per STAV delegation and scope, the one that is valid the longest.
-           SELECT DISTINCT ON (n.id, m.new_scope)
-                  n.id AS delegation_id, m.new_scope, ds.valid_from, ds.valid_to, ds.created, ds.modified
-           FROM delegation d
-           JOIN delegation_scope ds ON ds.delegation_id = d.id
-           JOIN ${scopeMap} ON m.old_scope = ds.scope_name
-           JOIN delegation n ON n.domain_name = $newDomain::text
-             AND n.from_national_id = d.from_national_id
-             AND n.to_national_id = d.to_national_id
-           WHERE ${VALID_NOW}
-             AND NOT EXISTS (
-               SELECT 1 FROM delegation_scope x
-               WHERE x.delegation_id = n.id AND x.scope_name = m.new_scope
-             )
-           ORDER BY n.id, m.new_scope, ds.valid_to DESC NULLS FIRST
-         ) s
+         FROM (${missingGrants}) s
+         WHERE NOT s.has_grant
          RETURNING id`,
         bind,
       )
       console.log(
         `Created ${delegationScopes.length} delegation scopes on ${NEW_DOMAIN}`,
       )
+
+      // The delegation index is rebuilt for a person only when it's due: make it due now
+      // for everyone who got a STAV grant, so their next login indexes it.
+      const reindexed = await query(
+        `UPDATE delegation_index_meta SET next_reindex = NOW()
+         WHERE national_id IN (
+           SELECT DISTINCT n.to_national_id FROM delegation n
+           JOIN delegation_scope ds ON ds.delegation_id = n.id
+           WHERE n.domain_name = $newDomain::text AND ds.scope_name = ANY($newScopes::text[])
+         )
+         AND next_reindex > NOW()
+         RETURNING 1`,
+        bind,
+      )
+      console.log(`Marked ${reindexed.length} people for delegation reindexing`)
+      await query(`SET LOCAL enable_nestloop = on`)
 
       const counts = await query(
         `SELECT m.old_scope, m.new_scope,
