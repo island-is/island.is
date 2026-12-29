@@ -43,7 +43,11 @@ const PaymentPlan = () => {
     skip: flagLoading || isPaymentPlanInProgress,
   })
 
-  const showIntro = !flagLoading && !loading && !data?.socialInsurancePayments
+  const showIntro =
+    !flagLoading &&
+    !summaryFlagLoading &&
+    !loading &&
+    !data?.socialInsurancePayments
 
   return (
     <Box>
@@ -132,9 +136,6 @@ const PaymentPlan = () => {
                     />
                   ),
                 })}
-              </Text>
-              <Text variant="small" marginBottom={2}>
-                {formatMessage(m.maintenanceFooterTemporaryWarning)}
               </Text>
             </Box>
           </>
