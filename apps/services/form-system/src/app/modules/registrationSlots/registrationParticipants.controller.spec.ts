@@ -55,6 +55,20 @@ describe('RegistrationParticipantsController routes', () => {
     expect(service.setParticipants).not.toHaveBeenCalled()
   })
 
+  it('rejects a null participant name but allows clearing the national id', async () => {
+    await request(app.getHttpServer())
+      .put('/registrationParticipants/participant/participant-id')
+      .send({ name: null })
+      .expect(400)
+
+    await request(app.getHttpServer())
+      .put('/registrationParticipants/participant/participant-id')
+      .send({ nationalId: null, contactInfo: null })
+      .expect(200)
+
+    expect(service.updateParticipant).toHaveBeenCalledTimes(1)
+  })
+
   it('routes slot selection to setParticipants', async () => {
     const dto = {
       registrationSlotId: '7f1d6c62-2a7a-4f55-9b1a-2b1c5a0e9d11',

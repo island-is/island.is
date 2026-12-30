@@ -221,23 +221,30 @@ const RegistrationLive = ({
     return <LoadingDots />
   }
 
+  // Without a status there is nothing to choose from, so a failed request is
+  // shown instead of an empty list of slots.
+  if (!status) {
+    return error ? <AlertMessage type="error" message={error} /> : null
+  }
+
   return (
     <RegistrationView
       item={item}
-      slots={status?.slots ?? []}
-      selectedSlotId={status?.selectedSlotId ?? undefined}
-      participants={status?.participants ?? []}
-      reservationExpired={status?.reservationExpired ?? false}
+      slots={status.slots}
+      selectedSlotId={status.selectedSlotId ?? undefined}
+      participants={status.participants}
+      reservationExpired={status.reservationExpired}
       busy={saving}
       errorMessage={error}
       onChange={choose}
       onRenew={() =>
-        status?.selectedSlotId &&
+        status.selectedSlotId &&
         choose(status.selectedSlotId, status.participants.length)
       }
       renderParticipant={(participant, index) => (
         <LiveParticipantInput
           key={participant.id}
+          fieldId={item.id}
           participant={participant}
           index={index}
           onUpdated={updateParticipant}
@@ -302,6 +309,7 @@ const RegistrationPreview = ({ item }: { item: FormSystemField }) => {
       renderParticipant={(participant, index) => (
         <ParticipantFields
           key={participant.id}
+          fieldId={item.id}
           index={index}
           nationalId={formatNationalId(participant.nationalId ?? '')}
           name={participant.name}
@@ -494,10 +502,12 @@ const RegistrationView = ({
 }
 
 const LiveParticipantInput = ({
+  fieldId,
   participant,
   index,
   onUpdated,
 }: {
+  fieldId: string
   participant: ParticipantRow
   index: number
   onUpdated: (participant: FormSystemRegistrationParticipant) => void
@@ -547,6 +557,7 @@ const LiveParticipantInput = ({
 
   return (
     <ParticipantFields
+      fieldId={fieldId}
       index={index}
       nationalId={nationalId}
       name={shouldLookup ? '' : participant.name}
@@ -565,6 +576,7 @@ const LiveParticipantInput = ({
 }
 
 const ParticipantFields = ({
+  fieldId,
   index,
   nationalId,
   name,
@@ -574,6 +586,7 @@ const ParticipantFields = ({
   onWaitingList = false,
   onNationalIdChange,
 }: {
+  fieldId: string
   index: number
   nationalId: string
   name: string
@@ -599,7 +612,7 @@ const ParticipantFields = ({
       <Row>
         <Column span={['1/1', '1/1', '5/10']}>
           <Input
-            name={`registration-participant-${index}-national-id`}
+            name={`${fieldId}-registration-participant-${index}-national-id`}
             label={formatMessage(m.nationalId)}
             backgroundColor="blue"
             value={nationalId}
@@ -618,7 +631,7 @@ const ParticipantFields = ({
         </Column>
         <Column span={['1/1', '1/1', '5/10']}>
           <Input
-            name={`registration-participant-${index}-name`}
+            name={`${fieldId}-registration-participant-${index}-name`}
             label={formatMessage(m.namePerson)}
             backgroundColor="blue"
             value={name}

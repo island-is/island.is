@@ -28,6 +28,7 @@ export class RegistrationParticipantsResolver {
 
   @Query(() => RegistrationStatus, {
     name: 'formSystemRegistrationStatus',
+    nullable: true,
   })
   async getRegistrationStatus(
     @Args('input', { type: () => GetRegistrationStatusInput })

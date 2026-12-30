@@ -1729,7 +1729,8 @@ export const m = defineMessages({
   },
   registrationFetchFailed: {
     id: 'form.system:registration-fetch-failed',
-    defaultMessage: 'Ekki tókst að sækja lausar tímasetningar',
+    defaultMessage:
+      'Ekki tókst að sækja lausar tímasetningar. Endurhladdu síðuna og reyndu aftur.',
     description: 'Shown when the registration status could not be fetched',
   },
   registrationStatus: {

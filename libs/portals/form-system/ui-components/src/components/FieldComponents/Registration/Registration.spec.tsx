@@ -142,6 +142,21 @@ describe('Registration', () => {
     ).toBeTruthy()
   })
 
+  it('asks the user to reload when the status request fails', async () => {
+    const [getStatus] = liveMocks(jest.fn())
+
+    renderRegistration(field(), false, [
+      { request: getStatus.request, error: new Error('Network error') },
+    ])
+
+    expect(
+      await screen.findByText(
+        'Ekki tókst að sækja lausar tímasetningar. Endurhladdu síðuna og reyndu aftur.',
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByText('Engar tímasetningar eru í boði')).toBeNull()
+  })
+
   it('reserves expired seats again when the user asks for it', async () => {
     const expired = participant({ status: 'CANCELLED' })
     const renew = jest.fn(() => ({
