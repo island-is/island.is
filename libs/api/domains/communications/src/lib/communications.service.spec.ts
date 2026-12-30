@@ -3,7 +3,8 @@ import {
   EmailService,
   emailModuleConfig,
 } from '@island.is/email-service'
-import { LoggingModule } from '@island.is/logging'
+import type { Logger } from '@island.is/logging'
+import { LOGGER_PROVIDER, LoggingModule } from '@island.is/logging'
 import { Test } from '@nestjs/testing'
 import {
   ZendeskModule,
@@ -17,10 +18,11 @@ import {
   ServiceWebFormsInput,
   ServiceWebFormsInputWithInstitutionEmailAndConfig,
 } from './dto/serviceWebForms.input'
-import { CmsModule } from '@island.is/cms'
+import { CmsContentfulService, CmsModule, Form } from '@island.is/cms'
 import { FileStorageConfig, FileStorageModule } from '@island.is/file-storage'
 import { ConfigModule } from '@nestjs/config'
 import { CommunicationsConfig } from './communications.config'
+import { GenericFormInput } from './dto/genericForm.input'
 
 describe('communicationsService', () => {
   const fakeServiceWebInput: ServiceWebFormsInput = {
@@ -54,6 +56,8 @@ describe('communicationsService', () => {
   let communicationsService: CommunicationsService
   let emailService: EmailService
   let zendeskService: ZendeskService
+  let cmsContentfulService: CmsContentfulService
+  let logger: Logger
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -78,6 +82,9 @@ describe('communicationsService', () => {
 
     emailService = moduleRef.get<EmailService>(EmailService)
     zendeskService = moduleRef.get<ZendeskService>(ZendeskService)
+    cmsContentfulService =
+      moduleRef.get<CmsContentfulService>(CmsContentfulService)
+    logger = moduleRef.get<Logger>(LOGGER_PROVIDER)
     communicationsService = moduleRef.get<CommunicationsService>(
       CommunicationsService,
     )
@@ -162,6 +169,116 @@ describe('communicationsService', () => {
       expect(async () => {
         await communicationsService.sendEmail(fakeContactUsInput)
       }).rejects.not.toThrow('Some unexpected error')
+    })
+  })
+
+  describe('sendFormResponse', () => {
+    const fakeGenericFormInput: GenericFormInput = {
+      id: 'test-form-id',
+      name: 'Tester',
+      email: 'test@example.com',
+      message: 'Test message',
+      lang: 'is',
+    }
+
+    const courtField: NonNullable<Form['recipientFormFieldDecider']> = {
+      id: 'court-field-id',
+      title: 'Choose a court',
+      placeholder: '',
+      type: 'dropdown',
+      required: true,
+      options: ['Court A', ' Court B'],
+      emailConfig: {
+        'Court A': 'court.a@example.com',
+        'Court B': 'court.b@example.com',
+      },
+    }
+
+    const fakeForm = (overrides: Partial<Form> = {}): Form => ({
+      id: 'test-form-id',
+      title: 'Test form',
+      intro: '',
+      successText: '',
+      fields: [courtField],
+      recipientList: [],
+      ...overrides,
+    })
+
+    const mockForm = (form: Form) =>
+      jest
+        .spyOn(cmsContentfulService, 'getForm')
+        .mockImplementation(() => Promise.resolve(form))
+
+    const mockSendEmail = () =>
+      jest
+        .spyOn(emailService, 'sendEmail')
+        .mockImplementation(() => Promise.resolve('successId'))
+
+    it('should send to the recipient list when no form field decides the recipient', async () => {
+      mockForm(fakeForm({ recipientList: ['office@example.com'] }))
+      const sendEmail = mockSendEmail()
+
+      expect(
+        await communicationsService.sendFormResponse(fakeGenericFormInput),
+      ).toBe(true)
+      expect(sendEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ to: ['office@example.com'] }),
+      )
+    })
+
+    it('should send to the email the deciding form field maps the chosen option to', async () => {
+      mockForm(fakeForm({ recipientFormFieldDecider: courtField }))
+      const sendEmail = mockSendEmail()
+
+      expect(
+        await communicationsService.sendFormResponse({
+          ...fakeGenericFormInput,
+          recipientFormFieldDeciderValue: 'Court A',
+        }),
+      ).toBe(true)
+      expect(sendEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ to: 'court.a@example.com' }),
+      )
+    })
+
+    it('should ignore stray whitespace in the chosen option and in the email config keys', async () => {
+      mockForm(
+        fakeForm({
+          recipientFormFieldDecider: {
+            ...courtField,
+            emailConfig: { ' Court A ': 'court.a@example.com' },
+          },
+        }),
+      )
+      const sendEmail = mockSendEmail()
+
+      expect(
+        await communicationsService.sendFormResponse({
+          ...fakeGenericFormInput,
+          recipientFormFieldDeciderValue: ' Court A',
+        }),
+      ).toBe(true)
+      expect(sendEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ to: 'court.a@example.com' }),
+      )
+    })
+
+    it('should not try to send and should log the form id when no recipient is configured', async () => {
+      mockForm(fakeForm())
+      const sendEmail = mockSendEmail()
+      const logError = jest.spyOn(logger, 'error')
+
+      expect(
+        await communicationsService.sendFormResponse({
+          ...fakeGenericFormInput,
+          recipientFormFieldDeciderValue: 'Court A',
+        }),
+      ).toBe(false)
+      expect(sendEmail).not.toHaveBeenCalled()
+      expect(logError).toHaveBeenCalledWith(
+        'Form has no recipient configured in the CMS',
+        expect.objectContaining({ formId: 'test-form-id' }),
+      )
     })
   })
 })
