@@ -136,14 +136,22 @@ export const ExpandableCard = ({
   return (
     <Host
       style={{
-        shadowOffset: {
-          width: 0,
-          height: 4,
-        },
-        shadowOpacity: open ? 0.08 : 0,
-        shadowRadius: 16,
-        elevation: 1,
-        shadowColor: theme.tokens.app.shadow.card,
+        ...(theme.isDark
+          ? {
+              boxShadow: open
+                ? `0px 4px 16px ${theme.tokens.app.shadow.card}`
+                : undefined,
+            }
+          : {
+              shadowOffset: {
+                width: 0,
+                height: 4,
+              },
+              shadowOpacity: open ? 0.08 : 0,
+              shadowRadius: 16,
+              elevation: 1,
+              shadowColor: theme.tokens.app.shadow.card,
+            }),
         backgroundColor: theme.tokens.background.invert,
       }}
       testID={testID}
