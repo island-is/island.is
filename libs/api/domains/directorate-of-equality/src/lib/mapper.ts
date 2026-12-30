@@ -82,9 +82,10 @@ export const mapSubmissionStatus = (
   switch (status) {
     case ReportStatusEnum.DRAFT:
     case ReportStatusEnum.SUBMITTED:
-    case ReportStatusEnum.POSTPONED:
     case ReportStatusEnum.IN_REVIEW:
       return DirectorateOfEqualitySubmissionStatus.IN_REVIEW
+    case ReportStatusEnum.POSTPONED:
+      return DirectorateOfEqualitySubmissionStatus.POSTPONED
     case ReportStatusEnum.APPROVED:
       return DirectorateOfEqualitySubmissionStatus.APPROVED
     case ReportStatusEnum.DENIED:

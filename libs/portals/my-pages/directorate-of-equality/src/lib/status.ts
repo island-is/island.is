@@ -2,7 +2,10 @@ import { TagVariant } from '@island.is/island-ui/core'
 import { FormatMessage } from '@island.is/localization'
 import { m as coreMessages } from '@island.is/portals/my-pages/core'
 
-import { DirectorateOfEqualitySubmissionStatus } from '@island.is/api/schema'
+import {
+  DirectorateOfEqualitySubmissionChannel,
+  DirectorateOfEqualitySubmissionStatus,
+} from '@island.is/api/schema'
 import { ApiKeyState } from './apiKeys'
 import { messages } from './messages'
 
@@ -27,6 +30,11 @@ export const getStatusTag = (
   switch (status) {
     case DirectorateOfEqualitySubmissionStatus.IN_REVIEW:
       return { label: formatMessage(messages.statusInReview), variant: 'blue' }
+    case DirectorateOfEqualitySubmissionStatus.POSTPONED:
+      return {
+        label: formatMessage(messages.statusPostponed),
+        variant: 'yellow',
+      }
     case DirectorateOfEqualitySubmissionStatus.APPROVED:
       return { label: formatMessage(coreMessages.approved), variant: 'mint' }
     case DirectorateOfEqualitySubmissionStatus.REJECTED:
@@ -42,3 +50,15 @@ export const getStatusTag = (
       return undefined
   }
 }
+
+// Only reports filed on island.is have an application to open.
+export const canOpenApplication = ({
+  status,
+  submittedVia,
+}: {
+  status: DirectorateOfEqualitySubmissionStatus
+  submittedVia: DirectorateOfEqualitySubmissionChannel
+}): boolean =>
+  submittedVia === DirectorateOfEqualitySubmissionChannel.ISLAND_IS &&
+  (status === DirectorateOfEqualitySubmissionStatus.IN_REVIEW ||
+    status === DirectorateOfEqualitySubmissionStatus.POSTPONED)

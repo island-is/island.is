@@ -7,6 +7,7 @@ export enum DirectorateOfEqualitySubmissionType {
 
 export enum DirectorateOfEqualitySubmissionStatus {
   IN_REVIEW = 'IN_REVIEW',
+  POSTPONED = 'POSTPONED',
   APPROVED = 'APPROVED',
   REJECTED = 'REJECTED',
   SUPERSEDED = 'SUPERSEDED',
@@ -36,6 +37,8 @@ registerEnumType(DirectorateOfEqualitySubmissionType, {
 })
 registerEnumType(DirectorateOfEqualitySubmissionStatus, {
   name: 'DirectorateOfEqualitySubmissionStatus',
+  description:
+    'POSTPONED: a salary report filed without the improvement plan it requires',
 })
 registerEnumType(DirectorateOfEqualitySubmissionChannel, {
   name: 'DirectorateOfEqualitySubmissionChannel',

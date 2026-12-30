@@ -193,6 +193,15 @@ export const messages = defineMessages({
     id: 'sp.directorate-of-equality:status-in-review',
     defaultMessage: 'Til yfirferðar',
   },
+  statusPostponed: {
+    id: 'sp.directorate-of-equality:status-postponed',
+    defaultMessage: 'Úrbótaáætlun vantar',
+  },
+  improvementPlanMissingMessage: {
+    id: 'sp.directorate-of-equality:improvement-plan-missing-message',
+    defaultMessage:
+      'Úrbótaáætlun vantar með skýrslunni. Henni þarf að skila á sama stað og skýrslan var send inn.',
+  },
   statusSuperseded: {
     id: 'sp.directorate-of-equality:status-superseded',
     defaultMessage: 'Úrelt',
