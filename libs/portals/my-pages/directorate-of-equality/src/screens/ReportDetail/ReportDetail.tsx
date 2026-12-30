@@ -1,8 +1,17 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 
-import { DirectorateOfEqualitySalaryDataBasis } from '@island.is/api/schema'
-import { Box, Button, RadioButton, Text } from '@island.is/island-ui/core'
+import {
+  DirectorateOfEqualitySalaryDataBasis,
+  DirectorateOfEqualitySubmissionStatus,
+} from '@island.is/api/schema'
+import {
+  AlertMessage,
+  Box,
+  Button,
+  RadioButton,
+  Text,
+} from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   formatDate,
@@ -100,6 +109,15 @@ const ReportDetail = () => {
         <Problem type="not_found" noBorder={false} />
       ) : (
         <>
+          {report?.status ===
+            DirectorateOfEqualitySubmissionStatus.POSTPONED && (
+            <Box marginBottom={3}>
+              <AlertMessage
+                type="warning"
+                message={formatMessage(messages.improvementPlanMissingMessage)}
+              />
+            </Box>
+          )}
           <InfoLineStack label={messages.reportInfo}>
             <InfoLine
               label={messages.identifier}

@@ -1,8 +1,4 @@
-import {
-  DirectorateOfEqualitySubmissionChannel,
-  DirectorateOfEqualitySubmissionStatus,
-  DirectorateOfEqualitySubmissionType,
-} from '@island.is/api/schema'
+import { DirectorateOfEqualitySubmissionType } from '@island.is/api/schema'
 import { Stack, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import {
@@ -20,7 +16,7 @@ import {
 import { getPeriodYear } from '../../lib/format'
 import { messages } from '../../lib/messages'
 import { DirectorateOfEqualityPaths } from '../../lib/paths'
-import { getStatusTag } from '../../lib/status'
+import { canOpenApplication, getStatusTag } from '../../lib/status'
 import { useDirectorateOfEqualitySubmissionsQuery } from './SubmissionsList.generated'
 
 const getYear = (date?: string | null) =>
@@ -115,10 +111,6 @@ export const SubmissionsList = ({
         {items.map((item) => {
           const heading = getHeading(item)
           const statusTag = getStatusTag(item.status, formatMessage)
-          const canOpenApplication =
-            item.status === DirectorateOfEqualitySubmissionStatus.IN_REVIEW &&
-            item.submittedVia ===
-              DirectorateOfEqualitySubmissionChannel.ISLAND_IS
 
           return (
             <ActionCard
@@ -133,7 +125,7 @@ export const SubmissionsList = ({
               }
               tag={statusTag ? { ...statusTag, outlined: true } : undefined}
               cta={
-                canOpenApplication
+                canOpenApplication(item)
                   ? {
                       label: formatMessage(messages.openApplication),
                       variant: 'text',

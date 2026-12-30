@@ -167,7 +167,7 @@ describe('mapSubmissionStatus', () => {
   it.each<[ReportStatusEnum, DirectorateOfEqualitySubmissionStatus]>([
     ['DRAFT', DirectorateOfEqualitySubmissionStatus.IN_REVIEW],
     ['SUBMITTED', DirectorateOfEqualitySubmissionStatus.IN_REVIEW],
-    ['POSTPONED', DirectorateOfEqualitySubmissionStatus.IN_REVIEW],
+    ['POSTPONED', DirectorateOfEqualitySubmissionStatus.POSTPONED],
     ['IN_REVIEW', DirectorateOfEqualitySubmissionStatus.IN_REVIEW],
     ['APPROVED', DirectorateOfEqualitySubmissionStatus.APPROVED],
     ['DENIED', DirectorateOfEqualitySubmissionStatus.REJECTED],
@@ -202,6 +202,21 @@ describe('mapSubmission', () => {
       approvedAt: undefined,
       validUntil: undefined,
       salaryDataPeriod: new Date('2026-01-01T00:00:00Z'),
+    })
+  })
+
+  it('keeps a partner-filed report without its improvement plan as postponed', () => {
+    expect(
+      mapSubmission({
+        providerId: 'partner:abc',
+        submittedVia: 'SERVICE_PROVIDER',
+        importedFromExcel: false,
+        type: 'SALARY',
+        status: 'POSTPONED',
+      }),
+    ).toMatchObject({
+      status: DirectorateOfEqualitySubmissionStatus.POSTPONED,
+      submittedVia: DirectorateOfEqualitySubmissionChannel.SERVICE_PROVIDER,
     })
   })
 })
