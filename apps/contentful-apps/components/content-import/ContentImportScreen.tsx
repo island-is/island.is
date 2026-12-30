@@ -285,6 +285,7 @@ export const ContentImportScreen = () => {
 
   const canImport =
     !isImporting &&
+    Boolean(contentTypeData) &&
     Boolean(bodyRows?.length) &&
     primitiveFieldMappingState.every(
       (field) =>

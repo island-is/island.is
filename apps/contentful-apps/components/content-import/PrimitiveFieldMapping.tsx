@@ -35,7 +35,7 @@ export const PrimitiveFieldMapping = ({
   useEffect(() => {
     const updatedprimitiveFieldMapping = []
 
-    for (const field of contentTypeData.fields) {
+    for (const field of contentTypeData?.fields ?? []) {
       if (!isPrimitiveField(field)) continue
 
       updatedprimitiveFieldMapping.push({
