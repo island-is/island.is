@@ -13,7 +13,15 @@ import is from 'date-fns/locale/is'
 import parse from 'date-fns/parse'
 import range from 'lodash/range'
 import * as React from 'react'
-import { forwardRef, useEffect, useRef, useState } from 'react'
+import {
+  ComponentProps,
+  createContext,
+  forwardRef,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import {
   default as ReactDatePicker,
   DatePickerProps as ReactDatePickerProps,
@@ -60,6 +68,23 @@ const tryParseDate = (
     if (isValid(d)) return d
   }
   return null
+}
+
+type CalendarContainerProps = ComponentProps<typeof CustomCalendarContainer>
+
+const CalendarContainerContext = createContext<Omit<
+  CalendarContainerProps,
+  'children' | 'className'
+> | null>(null)
+
+// Must keep the same identity between renders. An inline component would
+// remount the calendar on every change, and the time input would lose focus
+// in the middle of typing.
+const CalendarContainer = (
+  props: Pick<CalendarContainerProps, 'children' | 'className'>,
+) => {
+  const context = useContext(CalendarContainerContext)
+  return context && <CustomCalendarContainer {...props} {...context} />
 }
 
 export const DatePicker: React.FC<React.PropsWithChildren<DatePickerProps>> = ({
@@ -183,13 +208,19 @@ export const DatePicker: React.FC<React.PropsWithChildren<DatePickerProps>> = ({
     return [start, end]
   }
 
+  // react-datepicker passes an event when a day is picked or a date is typed,
+  // but not when the time input changes. The calendar has to stay open for
+  // time changes, since they fire on every keystroke.
+  const isTimeInputChange = (event?: React.SyntheticEvent<any>) =>
+    showTimeInput && !event
+
   // react-datepicker 9 types its props as a discriminated union on
   // selectsRange, so the mode-dependent props are built with literal values.
   const selectionModeProps = range
     ? {
         selectsRange: true as const,
         endDate,
-        onChange: (date: any) => {
+        onChange: (date: any, event?: React.SyntheticEvent<any>) => {
           if (isTypingInInputRef.current) {
             // Typed ranges are committed by the Enter handler below.
             // (react-datepicker 9 parses a fully typed range in a
@@ -214,7 +245,8 @@ export const DatePicker: React.FC<React.PropsWithChildren<DatePickerProps>> = ({
               end === null &&
               startDate !== null &&
               endDate === null &&
-              start < startDate
+              start < startDate &&
+              !isTimeInputChange(event)
             ) {
               setStartDate(start)
               setEndDate(startDate)
@@ -232,7 +264,7 @@ export const DatePicker: React.FC<React.PropsWithChildren<DatePickerProps>> = ({
 
             if (end !== null) {
               hoverDateRef.current = null
-              setIsOpen(false)
+              if (!isTimeInputChange(event)) setIsOpen(false)
               if (handleChange) {
                 handleChange(start, end)
               }
@@ -243,7 +275,7 @@ export const DatePicker: React.FC<React.PropsWithChildren<DatePickerProps>> = ({
         },
       }
     : {
-        onChange: (date: any) => {
+        onChange: (date: any, event?: React.SyntheticEvent<any>) => {
           if (date === null) {
             setStartDate(null)
             setIsOpen(false)
@@ -252,7 +284,7 @@ export const DatePicker: React.FC<React.PropsWithChildren<DatePickerProps>> = ({
           if (date instanceof Date && !isNaN(date.getTime())) {
             setStartDate(date)
             handleChange && handleChange(date)
-            setIsOpen(false)
+            if (!isTimeInputChange(event)) setIsOpen(false)
           }
         },
       }
@@ -271,194 +303,196 @@ export const DatePicker: React.FC<React.PropsWithChildren<DatePickerProps>> = ({
           [styles.detached]: detachedCalendar,
         })}
       >
-        <ReactDatePicker
-          ref={datePickerRef}
-          popperClassName={cn(styles.popper, {
-            [styles.popperInline]: appearInline,
-            [styles.popperXsmall]: size === 'xs',
-            [styles.popperSmall]: size === 'sm',
-            [styles.popperSmallWithoutLabel]: size === 'sm' && !label,
-            [styles.popperWithoutLabel]: size === 'md' && !label,
-            [styles.popperAlignEnd]: shouldAlignEnd,
-          })}
-          id={id}
-          name={name}
-          disabled={disabled}
-          preventOpenOnFocus={range}
-          selected={
-            range ? undefined : normalizeDate(startDate ?? selected) ?? null
-          }
-          locale={currentLanguage.locale ?? 'is'}
-          minDate={minDate}
-          maxDate={maxDate}
-          excludeDates={excludeDates}
-          formatWeekDay={(nameOfDay) => nameOfDay.toString().substr(0, 3)}
-          dateFormat={
-            showTimeInput
-              ? currentLanguage.formatWithTime
-              : currentLanguage.format
-          }
-          fixedHeight={fixedHeight}
-          showPopperArrow={false}
-          popperPlacement="bottom-start"
-          open={isOpen}
-          onInputClick={() => {
-            if (!range) setIsOpen(true)
-            onInputClick && onInputClick()
-          }}
-          onCalendarOpen={() => {
-            if (containerRef.current) {
-              const rect = containerRef.current.getBoundingClientRect()
-              const calendarWidth = 310
-              setShouldAlignEnd(rect.left + calendarWidth > window.innerWidth)
-            }
-            setDatePickerState('open')
-            setIsOpen(true)
-            handleOpenCalendar && handleOpenCalendar()
-          }}
-          onCalendarClose={() => {
-            setDatePickerState('closed')
-            setIsOpen(false)
-            hoverDateRef.current = null
-            // A typed range must also commit when the calendar closes without
-            // Enter (click outside, tab away) — otherwise the input is
-            // silently discarded.
-            const committed = range
-              ? commitTypedRange(
-                  containerRef.current?.querySelector('input')?.value,
-                )
-              : null
-            handleCloseCalendar &&
-              handleCloseCalendar(committed?.[0] ?? startDate)
-          }}
-          // We handle closing manually in range mode
-          shouldCloseOnSelect={!range}
-          onClickOutside={() => setIsOpen(false)}
-          closeOnScroll={false}
-          {...selectionModeProps}
-          onChangeRaw={(e) => {
-            if (!range) return
-            // handleSelect also calls onChangeRaw before onChange — skip for calendar clicks.
-            if (!(e?.target instanceof HTMLInputElement)) return
-            isTypingInInputRef.current = true
-            setTimeout(() => {
-              isTypingInInputRef.current = false
-            }, 0)
-            const v = e.target.value
-            if (!v || v.trim() === '') {
-              setStartDate(null)
-              setEndDate(null)
-            }
-          }}
-          onKeyDown={(e) => {
-            if (!range) {
-              if (e.key === 'Enter' || e.key === 'ArrowDown') setIsOpen(true)
-              if (e.key === 'Escape') setIsOpen(false)
-              return
-            }
+        <CalendarContainerContext.Provider
+          value={{
+            startDate,
+            endDate,
+            setDate: (startDay, endDay) => {
+              setStartDate(startDay)
+              setEndDate(endDay ?? null)
 
-            if (e.key === 'Escape') {
-              setIsOpen(false)
-              return
-            }
-            if (e.key === 'ArrowDown') {
-              setIsOpen(true)
-              return
-            }
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              if (commitTypedRange((e.target as HTMLInputElement).value)) {
+              if (startDay && endDay) {
+                handleChange && handleChange(startDay, endDay)
                 setIsOpen(false)
               }
-            }
+            },
+            ranges,
+            highlightWeekends,
+            displaySelectInput,
           }}
-          onDayMouseEnter={
-            range
-              ? (date: Date) => {
-                  hoverDateRef.current = startDate && !endDate ? date : null
-                }
-              : undefined
-          }
-          dayClassName={
-            range
-              ? (date: Date) => {
-                  const hover = hoverDateRef.current
-                  if (!startDate || endDate !== null || !hover) return ''
-                  if (hover >= startDate) return ''
-                  return date >= hover && date <= startDate
-                    ? 'react-datepicker__day--in-selecting-range'
-                    : ''
-                }
-              : undefined
-          }
-          startDate={startDate}
-          required={required}
-          ariaLabelledBy={ariaLabelledBy}
-          autoComplete="off"
-          calendarClassName={cn({
-            [styles.backgroundBlue]: backgroundColor === 'blue',
-          })}
-          customInput={
-            <CustomInput
-              name={inputName}
-              label={label}
-              fixedFocusState={
-                detachedCalendar ? false : datePickerState === 'open'
+        >
+          <ReactDatePicker
+            ref={datePickerRef}
+            popperClassName={cn(styles.popper, {
+              [styles.popperInline]: appearInline,
+              [styles.popperXsmall]: size === 'xs',
+              [styles.popperSmall]: size === 'sm',
+              [styles.popperSmallWithoutLabel]: size === 'sm' && !label,
+              [styles.popperWithoutLabel]: size === 'md' && !label,
+              [styles.popperAlignEnd]: shouldAlignEnd,
+            })}
+            id={id}
+            name={name}
+            disabled={disabled}
+            preventOpenOnFocus={range}
+            selected={
+              range ? undefined : normalizeDate(startDate ?? selected) ?? null
+            }
+            locale={currentLanguage.locale ?? 'is'}
+            minDate={minDate}
+            maxDate={maxDate}
+            excludeDates={excludeDates}
+            formatWeekDay={(nameOfDay) => nameOfDay.toString().substr(0, 3)}
+            dateFormat={
+              showTimeInput
+                ? currentLanguage.formatWithTime
+                : currentLanguage.format
+            }
+            fixedHeight={fixedHeight}
+            showPopperArrow={false}
+            popperPlacement="bottom-start"
+            open={isOpen}
+            onInputClick={() => {
+              if (!range) setIsOpen(true)
+              onInputClick && onInputClick()
+            }}
+            onCalendarOpen={() => {
+              if (containerRef.current) {
+                const rect = containerRef.current.getBoundingClientRect()
+                const calendarWidth = 310
+                setShouldAlignEnd(rect.left + calendarWidth > window.innerWidth)
               }
-              hasError={hasError}
-              placeholderText={placeholderText}
-              onInputClick={onInputClick}
-              backgroundColor={backgroundColor}
-              icon={icon}
-              isClearable={isClearable}
-              clearLabel={clearLabel}
-              size={size}
-              onClick={onInputClick}
-              onIconClick={range ? () => setIsOpen((prev) => !prev) : undefined}
-              onClear={() => {
+              setDatePickerState('open')
+              setIsOpen(true)
+              handleOpenCalendar && handleOpenCalendar()
+            }}
+            onCalendarClose={() => {
+              setDatePickerState('closed')
+              setIsOpen(false)
+              hoverDateRef.current = null
+              // A typed range must also commit when the calendar closes without
+              // Enter (click outside, tab away) — otherwise the input is
+              // silently discarded.
+              const committed = range
+                ? commitTypedRange(
+                    containerRef.current?.querySelector('input')?.value,
+                  )
+                : null
+              handleCloseCalendar &&
+                handleCloseCalendar(committed?.[0] ?? startDate)
+            }}
+            // We handle closing manually in range mode
+            shouldCloseOnSelect={!range}
+            onClickOutside={() => setIsOpen(false)}
+            closeOnScroll={false}
+            {...selectionModeProps}
+            onChangeRaw={(e) => {
+              if (!range) return
+              // handleSelect also calls onChangeRaw before onChange — skip for calendar clicks.
+              if (!(e?.target instanceof HTMLInputElement)) return
+              isTypingInInputRef.current = true
+              setTimeout(() => {
+                isTypingInInputRef.current = false
+              }, 0)
+              const v = e.target.value
+              if (!v || v.trim() === '') {
                 setStartDate(null)
                 setEndDate(null)
-                handleClear && handleClear()
-                setIsOpen(false)
-              }}
-            />
-          }
-          calendarStartDay={highlightWeekends ? 1 : calendarStartDay}
-          timeFormat={currentLanguage.timeFormat}
-          timeInputLabel={timeInputLabel}
-          showTimeInput={showTimeInput}
-          readOnly={readOnly}
-          renderCustomHeader={(props) => (
-            <CustomHeader
-              locale={currentLanguage.locale}
-              minYear={minYear}
-              maxYear={maxYear}
-              displaySelectInput={displaySelectInput}
-              {...props}
-            />
-          )}
-          calendarContainer={(props) => (
-            <CustomCalendarContainer
-              {...props}
-              startDate={startDate}
-              endDate={endDate}
-              setDate={(startDay, endDay) => {
-                setStartDate(startDay)
-                endDay && setEndDate(endDay)
+              }
+            }}
+            onKeyDown={(e) => {
+              if (!range) {
+                if (e.key === 'Enter' || e.key === 'ArrowDown') setIsOpen(true)
+                if (e.key === 'Escape') setIsOpen(false)
+                return
+              }
 
-                if (startDay && endDay) {
-                  handleChange && handleChange(startDay, endDay)
+              if (e.key === 'Escape') {
+                setIsOpen(false)
+                return
+              }
+              if (e.key === 'ArrowDown') {
+                setIsOpen(true)
+                return
+              }
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                if (commitTypedRange((e.target as HTMLInputElement).value)) {
                   setIsOpen(false)
                 }
-              }}
-              ranges={ranges}
-              highlightWeekends={highlightWeekends}
-              displaySelectInput={displaySelectInput}
-              children={props.children}
-            />
-          )}
-          {...ariaError}
-        />
+              }
+            }}
+            onDayMouseEnter={
+              range
+                ? (date: Date) => {
+                    hoverDateRef.current = startDate && !endDate ? date : null
+                  }
+                : undefined
+            }
+            dayClassName={
+              range
+                ? (date: Date) => {
+                    const hover = hoverDateRef.current
+                    if (!startDate || endDate !== null || !hover) return ''
+                    if (hover >= startDate) return ''
+                    return date >= hover && date <= startDate
+                      ? 'react-datepicker__day--in-selecting-range'
+                      : ''
+                  }
+                : undefined
+            }
+            startDate={startDate}
+            required={required}
+            ariaLabelledBy={ariaLabelledBy}
+            autoComplete="off"
+            calendarClassName={cn({
+              [styles.backgroundBlue]: backgroundColor === 'blue',
+            })}
+            customInput={
+              <CustomInput
+                name={inputName}
+                label={label}
+                fixedFocusState={
+                  detachedCalendar ? false : datePickerState === 'open'
+                }
+                hasError={hasError}
+                placeholderText={placeholderText}
+                onInputClick={onInputClick}
+                backgroundColor={backgroundColor}
+                icon={icon}
+                isClearable={isClearable}
+                clearLabel={clearLabel}
+                size={size}
+                onClick={onInputClick}
+                onIconClick={
+                  range ? () => setIsOpen((prev) => !prev) : undefined
+                }
+                onClear={() => {
+                  setStartDate(null)
+                  setEndDate(null)
+                  handleClear && handleClear()
+                  setIsOpen(false)
+                }}
+              />
+            }
+            calendarStartDay={highlightWeekends ? 1 : calendarStartDay}
+            timeFormat={currentLanguage.timeFormat}
+            timeInputLabel={timeInputLabel}
+            showTimeInput={showTimeInput}
+            readOnly={readOnly}
+            renderCustomHeader={(props) => (
+              <CustomHeader
+                locale={currentLanguage.locale}
+                minYear={minYear}
+                maxYear={maxYear}
+                displaySelectInput={displaySelectInput}
+                {...props}
+              />
+            )}
+            calendarContainer={CalendarContainer}
+            {...ariaError}
+          />
+        </CalendarContainerContext.Provider>
         {hasError && errorMessage && (
           <ErrorMessage id={errorId}>{errorMessage}</ErrorMessage>
         )}
