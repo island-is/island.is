@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import { ReactComponent as Svg } from '../../assets/icons/sidebar/business.svg'
 
+export const BUSINESS_ICON_ID = 'eeXs6xtr1n01'
+
 export default function Business() {
   useEffect(() => {
     // ... javascript goes here
@@ -24,7 +26,7 @@ export default function Business() {
     })(
       '91c80d77',
       {
-        root: 'eeXs6xtr1n01',
+        root: BUSINESS_ICON_ID,
         version: '2022-05-04',
         animations: [
           {

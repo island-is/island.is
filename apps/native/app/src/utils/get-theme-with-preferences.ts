@@ -13,28 +13,34 @@ export const themes = {
   },
 }
 
-const defaultTheme = 'light'
+type ReportedScheme = ColorSchemeName | null | undefined
+
+const isThemeMode = (scheme: unknown): scheme is ThemeMode =>
+  scheme === 'light' || scheme === 'dark'
+
+let lastRealScheme: ThemeMode =
+  Appearance.getColorScheme() === 'dark' ? 'dark' : 'light'
+
+export function resolveSystemScheme(scheme: ReportedScheme): ThemeMode {
+  if (isThemeMode(scheme)) {
+    lastRealScheme = scheme
+  }
+  return lastRealScheme
+}
 
 export function getThemeWithPreferences(
   { appearanceMode }: { appearanceMode: AppearanceMode },
-  systemScheme: ColorSchemeName = Appearance.getColorScheme() ?? defaultTheme,
+  systemScheme: ReportedScheme = Appearance.getColorScheme(),
 ): DefaultTheme {
-  // get color scheme from system if "automatic"
-  // otherwise from appearanceMode
-  const colorScheme = (
-    appearanceMode === 'automatic' ? systemScheme : appearanceMode
-  ) as ThemeMode
-
-  // find correct theme key
-  const themeKey =
-    typeof colorScheme === 'string' && themes[colorScheme]
-      ? colorScheme
-      : defaultTheme
+  const themeKey = isThemeMode(appearanceMode)
+    ? appearanceMode
+    : resolveSystemScheme(systemScheme)
 
   return {
     colorScheme: themeKey,
     ...theme,
     ...themes[themeKey],
+    mode: themeKey,
     tokens: theme.tokenModes[themeKey],
   }
 }

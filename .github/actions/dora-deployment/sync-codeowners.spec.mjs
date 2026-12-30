@@ -65,7 +65,6 @@ describe('sync-codeowners', () => {
     const rules = parseCodeownersRules(
       [
         '*  @island-is/core',
-        '/apps/judicial-system/  @island-is/kolibri-justice-league',
         '/apps/services/endorsements/  @island-is/juni',
         '/apps/download-service/  @island-is/hugsmidjan',
       ].join('\n'),
@@ -74,12 +73,6 @@ describe('sync-codeowners', () => {
     it('matches exact app path', () => {
       expect(resolveOwner('apps/download-service', rules)).toEqual([
         'hugsmidjan',
-      ])
-    })
-
-    it('matches nested app under parent', () => {
-      expect(resolveOwner('apps/judicial-system/api', rules)).toEqual([
-        'kolibri-justice-league',
       ])
     })
 

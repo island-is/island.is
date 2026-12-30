@@ -1,3 +1,4 @@
+import type { BenefitsBreakdownDto } from '@island.is/clients/directorate-of-equality'
 import type { ReportEmployeeDto } from './types'
 
 export type PayComponentGenderBreakdown = {
@@ -10,6 +11,9 @@ export type PayComponentGenderBreakdown = {
 export type PayComponentsBreakdown = {
   male: PayComponentGenderBreakdown
   female: PayComponentGenderBreakdown
+  // Kynsegin, calculation v5 "Með kynsegin" view only. Absent otherwise: v4
+  // folds them into `female`, and "Karlar og konur" leaves them out.
+  neutral?: PayComponentGenderBreakdown | null
   overall: PayComponentGenderBreakdown
   bonusWageGapPercent: number | null
   additionalWageGapPercent: number | null
@@ -74,6 +78,31 @@ const wageGapPercent = (
     ? null
     : round(((maleAverage - femaleAverage) / maleAverage) * 100, 1)
 
+/**
+ * Calculation v5: DMR's own split, averaged over every row (these are amounts,
+ * so a non-positive tímakaup does not exclude anyone). The gaps are men vs
+ * women in both views; only the kynsegin group and the Samtals row switch.
+ */
+export const fromBenefitsBreakdown = (
+  breakdown: BenefitsBreakdownDto,
+  withNeutral: boolean,
+): PayComponentsBreakdown => ({
+  male: breakdown.male,
+  female: breakdown.female,
+  neutral: withNeutral ? breakdown.neutral ?? null : null,
+  overall: withNeutral
+    ? breakdown.overall
+    : breakdown.overallWithoutNeutral ?? breakdown.overall,
+  bonusWageGapPercent: breakdown.bonusWageGapPercent ?? null,
+  additionalWageGapPercent: breakdown.additionalWageGapPercent ?? null,
+  totalWageGapPercent: breakdown.totalWageGapPercent ?? null,
+})
+
+/**
+ * Previews stored before calculation v5 carry no benefitsBreakdown, so the
+ * review states still derive one from the stored employee list. Kynsegin are
+ * counted with women here, as v4 counted them everywhere.
+ */
 export const buildPayComponentsBreakdown = (
   employees: ReportEmployeeDto[],
 ): PayComponentsBreakdown => {

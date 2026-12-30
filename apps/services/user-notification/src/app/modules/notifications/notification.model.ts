@@ -29,7 +29,17 @@ interface ArgItem {
 
 @Table({
   tableName: 'user_notification', // Explicitly setting the table name
-  indexes: [{ fields: ['message_id'] }, { fields: ['recipient'] }],
+  indexes: [
+    { fields: ['message_id'] },
+    { fields: ['recipient'] },
+    // Partial index for the unread Actionable list, see migration
+    // 20261217120000-add-actionable-unread-index.js
+    {
+      name: 'user_notification_recipient_id_actionable_unread_idx',
+      fields: ['recipient', 'id'],
+      where: { read: false, priority_type: 'Actionable' },
+    },
+  ],
 })
 export class Notification extends Model<
   InferAttributes<Notification>,

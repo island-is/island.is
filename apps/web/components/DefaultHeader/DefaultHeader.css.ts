@@ -136,6 +136,16 @@ export const logoSubpage = style({
   height: '30px',
 })
 
+export const largerLogo = style({
+  width: '96px',
+  height: '96px',
+})
+
+export const largerLogoSubpage = style({
+  width: '42px',
+  height: '42px',
+})
+
 export const contentContainer = style({
   maxWidth: '1440px',
   width: '100%',

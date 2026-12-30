@@ -6,9 +6,14 @@ import { m } from '../../../lib/messages'
 interface Props {
   item: FormSystemField
   requiredMissing?: boolean
+  labelSuffix?: React.ReactNode
 }
 
-export const FileUploadDisplay = ({ item, requiredMissing = false }: Props) => {
+export const FileUploadDisplay = ({
+  item,
+  requiredMissing = false,
+  labelSuffix,
+}: Props) => {
   const { lang, formatMessage } = useLocale()
 
   const s3Keys = (item.values?.[0]?.json?.s3Key ?? []).filter(
@@ -24,6 +29,7 @@ export const FileUploadDisplay = ({ item, requiredMissing = false }: Props) => {
     >
       <Text as="p" fontWeight="semiBold">
         {item.name?.[lang]}
+        {labelSuffix}
         {requiredMissing && (
           <>
             {' '}

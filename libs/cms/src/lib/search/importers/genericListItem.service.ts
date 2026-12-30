@@ -42,10 +42,8 @@ export class GenericListItemSyncService
 
           const contentSections: string[] = []
 
-          if (entry.fields.cardIntro) {
-            contentSections.push(
-              documentToPlainTextString(entry.fields.cardIntro),
-            )
+          if (mapped.cardIntroText) {
+            contentSections.push(mapped.cardIntroText)
           }
           if (entry.fields.content) {
             contentSections.push(

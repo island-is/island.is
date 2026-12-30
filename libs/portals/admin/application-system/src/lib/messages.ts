@@ -213,6 +213,11 @@ export const m = defineMessages({
     id: 'admin-portal.application-system:sharedTranslationSpaces',
     defaultMessage: 'Sameiginleg þýðingasvæði',
   },
+  sharedTranslationSpacesDescription: {
+    id: 'admin-portal.application-system:sharedTranslationSpacesDescription',
+    defaultMessage:
+      'Textar sem fleiri en ein umsókn notar, t.d. hnappar og algeng villuboð. Breyting hér birtist í öllum umsóknum sem nota svæðið.',
+  },
   sharedTranslationNamespace: {
     id: 'admin-portal.application-system:sharedTranslationNamespace',
     defaultMessage: 'Nafnarammi',

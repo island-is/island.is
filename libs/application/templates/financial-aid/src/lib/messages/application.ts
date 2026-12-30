@@ -146,6 +146,21 @@ export const stateDescriptions = defineMessages({
     defaultMessage: 'Umsókn móttekin hjá sveitarfélagi',
     description: 'Description for the submitted state',
   },
+  additionalDocuments: {
+    id: 'fa.application:stateDescriptions.additionalDocuments',
+    defaultMessage: 'Sveitarfélagið óskar eftir viðbótargögnum',
+    description: 'Description for the additional documents state',
+  },
+  approved: {
+    id: 'fa.application:stateDescriptions.approved',
+    defaultMessage: 'Umsókn samþykkt hjá sveitarfélagi',
+    description: 'Description for the approved state',
+  },
+  rejected: {
+    id: 'fa.application:stateDescriptions.rejected',
+    defaultMessage: 'Umsókn synjað hjá sveitarfélagi',
+    description: 'Description for the rejected state',
+  },
 })
 
 export const stateTags = defineMessages({
@@ -153,5 +168,40 @@ export const stateTags = defineMessages({
     id: 'fa.application:stateTags.submitted',
     defaultMessage: 'Móttekin',
     description: 'Action card tag for the submitted state',
+  },
+  additionalDocuments: {
+    id: 'fa.application:stateTags.additionalDocuments',
+    defaultMessage: 'Vantar gögn',
+    description: 'Action card tag for the additional documents state',
+  },
+  approved: {
+    id: 'fa.application:stateTags.approved',
+    defaultMessage: 'Samþykkt',
+    description: 'Action card tag for the approved state',
+  },
+  rejected: {
+    id: 'fa.application:stateTags.rejected',
+    defaultMessage: 'Synjað',
+    description: 'Action card tag for the rejected state',
+  },
+})
+
+export const pendingActions = defineMessages({
+  additionalDocumentsTitle: {
+    id: 'fa.application:pendingActions.additionalDocumentsTitle',
+    defaultMessage: 'Viðbótargögn vantar',
+    description: 'Pending action title for the additional documents state',
+  },
+  additionalDocumentsSpouseTitle: {
+    id: 'fa.application:pendingActions.additionalDocumentsSpouseTitle',
+    defaultMessage: 'Beðið eftir viðbótargögnum',
+    description:
+      'Pending action title for the spouse in the additional documents state',
+  },
+  additionalDocumentsContent: {
+    id: 'fa.application:pendingActions.additionalDocumentsContent',
+    defaultMessage:
+      'Sveitarfélagið þarf frekari gögn til að geta unnið umsóknina þína.',
+    description: 'Pending action content for the additional documents state',
   },
 })

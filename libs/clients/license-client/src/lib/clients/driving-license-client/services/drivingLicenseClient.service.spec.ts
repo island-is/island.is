@@ -8,6 +8,31 @@ import { FeatureFlagService } from '@island.is/nest/feature-flags'
 
 import { DrivingLicenseClient } from './drivingLicenseClient.service'
 
+const noDeprivationResponse = {
+  dateFrom: null,
+  dateTo: null,
+  licenseLost: false,
+  deprivationName: null,
+  deprivationType: null,
+  licenseExpired: false,
+  retakeLicense: false,
+}
+
+const activeDeprivationResponse = () => {
+  const dateTo = new Date()
+  dateTo.setFullYear(dateTo.getFullYear() + 1)
+
+  return {
+    dateFrom: new Date('2025-08-06T09:58:00'),
+    dateTo,
+    licenseLost: false,
+    deprivationName: 'Svipting ökuréttar með sátt',
+    deprivationType: 8,
+    licenseExpired: true,
+    retakeLicense: true,
+  }
+}
+
 const createLogger = () => ({
   debug: jest.fn(),
   info: jest.fn(),
@@ -22,12 +47,15 @@ const createUser = () =>
   } as User)
 
 describe('DrivingLicenseClient.getLicenses', () => {
-  let drivingApi: Pick<DrivingLicenseApi, 'getCurrentLicenseV5'>
+  let drivingApi: Pick<
+    DrivingLicenseApi,
+    'getCurrentLicenseV5' | 'getDeprivation'
+  >
   let smartApi: SmartSolutionsApi
   let featureFlagService: FeatureFlagService
   let penaltyPointsClient: Pick<
     PenaltyPointsClientService,
-    'penaltyPointDetails' | 'deprivations'
+    'penaltyPointDetails'
   >
   let logger: ReturnType<typeof createLogger>
 
@@ -46,10 +74,10 @@ describe('DrivingLicenseClient.getLicenses', () => {
     featureFlagService = {} as FeatureFlagService
     drivingApi = {
       getCurrentLicenseV5: jest.fn().mockResolvedValue({ name: 'Jon Jonsson' }),
+      getDeprivation: jest.fn().mockResolvedValue(noDeprivationResponse),
     }
     penaltyPointsClient = {
       penaltyPointDetails: jest.fn().mockResolvedValue([]),
-      deprivations: jest.fn().mockResolvedValue([]),
     }
   })
 
@@ -58,19 +86,9 @@ describe('DrivingLicenseClient.getLicenses', () => {
       .fn()
       .mockResolvedValue([{ points: 2 }, { points: 3 }, { points: null }])
 
-    const futureDate = new Date()
-    futureDate.setFullYear(futureDate.getFullYear() + 1)
-
-    penaltyPointsClient.deprivations = jest.fn().mockResolvedValue([
-      {
-        dateFrom: new Date('2020-01-01'),
-        dateTo: new Date('2020-06-01'),
-      },
-      {
-        dateFrom: new Date('2023-01-01'),
-        dateTo: futureDate,
-      },
-    ])
+    drivingApi.getDeprivation = jest
+      .fn()
+      .mockResolvedValue(activeDeprivationResponse())
 
     const client = buildClient()
     const result = await client.getLicenses(createUser())
@@ -81,10 +99,16 @@ describe('DrivingLicenseClient.getLicenses', () => {
     expect(result.data).toHaveLength(1)
     expect(result.data[0].totalPenaltyPoints).toBe(5)
     expect(result.data[0].hasActiveDeprivation).toBe(true)
+    expect(drivingApi.getDeprivation).toHaveBeenCalledWith({
+      nationalId: '1234567890',
+      auth: expect.objectContaining({ nationalId: '1234567890' }),
+    })
   })
 
-  it('returns hasActiveDeprivation: false when there are no deprivations', async () => {
-    penaltyPointsClient.deprivations = jest.fn().mockResolvedValue([])
+  it('returns hasActiveDeprivation: false for the no-deprivation response', async () => {
+    drivingApi.getDeprivation = jest
+      .fn()
+      .mockResolvedValue(noDeprivationResponse)
 
     const client = buildClient()
     const result = await client.getLicenses(createUser())
@@ -95,16 +119,26 @@ describe('DrivingLicenseClient.getLicenses', () => {
     expect(result.data[0].hasActiveDeprivation).toBe(false)
   })
 
-  it('treats a past dateTo on the most recent deprivation as inactive', async () => {
+  it('returns hasActiveDeprivation: false when the deprivation response is null', async () => {
+    drivingApi.getDeprivation = jest.fn().mockResolvedValue(null)
+
+    const client = buildClient()
+    const result = await client.getLicenses(createUser())
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+
+    expect(result.data[0].hasActiveDeprivation).toBe(false)
+  })
+
+  it('treats a past dateTo as inactive', async () => {
     const pastDate = new Date()
     pastDate.setFullYear(pastDate.getFullYear() - 1)
 
-    penaltyPointsClient.deprivations = jest.fn().mockResolvedValue([
-      {
-        dateFrom: new Date('2023-01-01'),
-        dateTo: pastDate,
-      },
-    ])
+    drivingApi.getDeprivation = jest.fn().mockResolvedValue({
+      dateFrom: new Date('2023-01-01'),
+      dateTo: pastDate,
+    })
 
     const client = buildClient()
     const result = await client.getLicenses(createUser())
@@ -115,16 +149,29 @@ describe('DrivingLicenseClient.getLicenses', () => {
     expect(result.data[0].hasActiveDeprivation).toBe(false)
   })
 
-  it('treats a future dateTo on the most recent deprivation as active', async () => {
+  it('treats a future dateTo as active', async () => {
     const futureDate = new Date()
     futureDate.setFullYear(futureDate.getFullYear() + 1)
 
-    penaltyPointsClient.deprivations = jest.fn().mockResolvedValue([
-      {
-        dateFrom: new Date('2023-01-01'),
-        dateTo: futureDate,
-      },
-    ])
+    drivingApi.getDeprivation = jest.fn().mockResolvedValue({
+      dateFrom: new Date('2023-01-01'),
+      dateTo: futureDate,
+    })
+
+    const client = buildClient()
+    const result = await client.getLicenses(createUser())
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+
+    expect(result.data[0].hasActiveDeprivation).toBe(true)
+  })
+
+  it('treats a started deprivation with no dateTo as active', async () => {
+    drivingApi.getDeprivation = jest.fn().mockResolvedValue({
+      dateFrom: new Date('2023-01-01'),
+      dateTo: null,
+    })
 
     const client = buildClient()
     const result = await client.getLicenses(createUser())
@@ -139,12 +186,10 @@ describe('DrivingLicenseClient.getLicenses', () => {
     const startsAt = new Date()
     startsAt.setFullYear(startsAt.getFullYear() + 1)
 
-    penaltyPointsClient.deprivations = jest.fn().mockResolvedValue([
-      {
-        dateFrom: startsAt,
-        dateTo: undefined,
-      },
-    ])
+    drivingApi.getDeprivation = jest.fn().mockResolvedValue({
+      dateFrom: startsAt,
+      dateTo: undefined,
+    })
 
     const client = buildClient()
     const result = await client.getLicenses(createUser())
@@ -155,22 +200,14 @@ describe('DrivingLicenseClient.getLicenses', () => {
     expect(result.data[0].hasActiveDeprivation).toBe(false)
   })
 
-  it('stays active when an older deprivation is still running behind a newer expired one', async () => {
-    const stillRunning = new Date()
-    stillRunning.setFullYear(stillRunning.getFullYear() + 1)
-    const alreadyEnded = new Date()
-    alreadyEnded.setFullYear(alreadyEnded.getFullYear() - 1)
+  it('treats a deprivation with no dateFrom as inactive', async () => {
+    const futureDate = new Date()
+    futureDate.setFullYear(futureDate.getFullYear() + 1)
 
-    penaltyPointsClient.deprivations = jest.fn().mockResolvedValue([
-      {
-        dateFrom: new Date('2019-01-01'),
-        dateTo: stillRunning,
-      },
-      {
-        dateFrom: new Date('2023-01-01'),
-        dateTo: alreadyEnded,
-      },
-    ])
+    drivingApi.getDeprivation = jest.fn().mockResolvedValue({
+      dateFrom: null,
+      dateTo: futureDate,
+    })
 
     const client = buildClient()
     const result = await client.getLicenses(createUser())
@@ -178,14 +215,16 @@ describe('DrivingLicenseClient.getLicenses', () => {
     expect(result.ok).toBe(true)
     if (!result.ok) return
 
-    expect(result.data[0].hasActiveDeprivation).toBe(true)
+    expect(result.data[0].hasActiveDeprivation).toBe(false)
   })
 
-  it('degrades only the penalty points field when penaltyPointDetails throws, keeping the successful deprivations field', async () => {
+  it('degrades only the penalty points field when penaltyPointDetails throws, keeping the successful deprivation field', async () => {
     penaltyPointsClient.penaltyPointDetails = jest
       .fn()
       .mockRejectedValue(new Error('boom'))
-    penaltyPointsClient.deprivations = jest.fn().mockResolvedValue([])
+    drivingApi.getDeprivation = jest
+      .fn()
+      .mockResolvedValue(noDeprivationResponse)
 
     const client = buildClient()
     const result = await client.getLicenses(createUser())
@@ -199,13 +238,11 @@ describe('DrivingLicenseClient.getLicenses', () => {
     expect(logger.warn).toHaveBeenCalled()
   })
 
-  it('degrades only the deprivations field when deprivations throws, keeping the successful penalty points field', async () => {
+  it('degrades only the deprivation field when getDeprivation throws, keeping the successful penalty points field', async () => {
     penaltyPointsClient.penaltyPointDetails = jest
       .fn()
       .mockResolvedValue([{ points: 2 }, { points: 3 }])
-    penaltyPointsClient.deprivations = jest
-      .fn()
-      .mockRejectedValue(new Error('boom'))
+    drivingApi.getDeprivation = jest.fn().mockRejectedValue(new Error('boom'))
 
     const client = buildClient()
     const result = await client.getLicenses(createUser())
@@ -219,13 +256,11 @@ describe('DrivingLicenseClient.getLicenses', () => {
     expect(logger.warn).toHaveBeenCalled()
   })
 
-  it('degrades both fields when both penaltyPointDetails and deprivations throw', async () => {
+  it('degrades both fields when both penaltyPointDetails and getDeprivation throw', async () => {
     penaltyPointsClient.penaltyPointDetails = jest
       .fn()
       .mockRejectedValue(new Error('boom'))
-    penaltyPointsClient.deprivations = jest
-      .fn()
-      .mockRejectedValue(new Error('boom'))
+    drivingApi.getDeprivation = jest.fn().mockRejectedValue(new Error('boom'))
 
     const client = buildClient()
     const result = await client.getLicenses(createUser())
@@ -251,7 +286,7 @@ describe('DrivingLicenseClient.getLicenses', () => {
     expect(result.data).toHaveLength(0)
   })
 
-  it('kicks off the license fetch and the penalty-points/deprivations fetch concurrently rather than sequentially', async () => {
+  it('kicks off the license fetch and the penalty-points/deprivation fetch concurrently rather than sequentially', async () => {
     let resolveLicense: (value: { name: string }) => void = () => undefined
     drivingApi.getCurrentLicenseV5 = jest.fn().mockImplementation(
       () =>
@@ -264,12 +299,12 @@ describe('DrivingLicenseClient.getLicenses', () => {
     const resultPromise = client.getLicenses(createUser())
 
     // Flush pending microtasks without ever resolving the license fetch, to
-    // verify the penalty-points/deprivations calls don't wait on it.
+    // verify the penalty-points/deprivation calls don't wait on it.
     await Promise.resolve()
     await Promise.resolve()
 
     expect(penaltyPointsClient.penaltyPointDetails).toHaveBeenCalled()
-    expect(penaltyPointsClient.deprivations).toHaveBeenCalled()
+    expect(drivingApi.getDeprivation).toHaveBeenCalled()
 
     resolveLicense({ name: 'Jon Jonsson' })
     const result = await resultPromise

@@ -13,4 +13,12 @@ export interface SearchInput {
   countTypes?: boolean
   countProcessEntry?: boolean
   useQuery?: string
+  /**
+   * Documents of these types are not filtered by `tags`. They have to match at
+   * least one of the override's tags instead.
+   */
+  typeTagOverrides?: {
+    types: string[]
+    tags: Omit<elasticTagField, 'value'>[]
+  }[]
 }

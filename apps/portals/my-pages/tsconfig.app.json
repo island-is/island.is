@@ -18,7 +18,8 @@
     "**/*.spec.jsx",
     "**/*.test.jsx",
     "jest.config.ts",
-    "vite.config.ts"
+    "vite.config.ts",
+    "navigationJsonPlugin.ts"
   ],
   "include": ["**/*.js", "**/*.jsx", "**/*.ts", "**/*.tsx"]
 }

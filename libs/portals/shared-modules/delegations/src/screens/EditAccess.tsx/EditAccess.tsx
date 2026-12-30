@@ -20,7 +20,6 @@ import { ScopeSelection, useDelegationForm } from '../../context'
 import { m } from '../../lib/messages'
 import { DelegationPaths } from '../../lib/paths'
 
-import { m as coreMessages } from '@island.is/portals/core'
 import { ConfirmAccessModal } from '../../components/modals/ConfirmAccessModal'
 import { DeleteAccessModal } from '../../components/modals/DeleteAccessModal'
 import { FaqList, FaqListProps } from '@island.is/island-ui/contentful'
@@ -253,7 +252,7 @@ const EditAccess = () => {
       <div>
         <FlowStepper
           steps={steps}
-          cancelButtonLabel={formatMessage(coreMessages.buttonCancel)}
+          cancelButtonLabel={formatMessage(m.buttonCancel)}
           onCancel={() => {
             clearForm()
             navigate(DelegationPaths.DelegationsNew)

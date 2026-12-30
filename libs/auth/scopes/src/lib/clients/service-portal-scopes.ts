@@ -52,4 +52,5 @@ export const servicePortalScopes = [
   ApiScope.healthLists,
   ApiScope.signatureCollection,
   ApiScope.directorateOfEqualityCompany,
+  ApiScope.uosLicenses,
 ]

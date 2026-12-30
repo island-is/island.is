@@ -1,5 +1,5 @@
 import { expect, Page } from '@playwright/test'
-import { urls, shouldSkipNavigation } from './urls'
+import { urls } from './urls'
 import { debug } from './utils'
 
 export type CognitoCreds = {
@@ -39,9 +39,6 @@ export const cognitoLogin = async (
   await passwordInput.type(password)
   await cognito.locator('input[name="signInSubmitButton"]:visible').click()
 
-  if (shouldSkipNavigation(home)) {
-    return
-  }
   await page.waitForURL(new RegExp(`${home}|${authUrl}`))
 }
 

@@ -25,6 +25,7 @@ enum FieldTypes {
   RADIO_BUTTONS = 'Valhnappar',
   // APPLICANT = 'Umsækjandi',
   PAYMENT_QUANTITY = 'Magngreiðslur',
+  REGISTRATION = 'Námskeið/Viðburður',
 }
 
 export const getFieldTypeValue = (type: string) => {

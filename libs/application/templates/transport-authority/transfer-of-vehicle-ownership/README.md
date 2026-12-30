@@ -30,6 +30,15 @@ This library was generated with [Nx](https://nx.dev).
 
 ## Decisions
 
+- **The seller cannot be the buyer (21.12.2026).** Samgöngustofa registers a
+  change of co-owner or operator as an owner change to oneself, so a seller
+  entering themselves as buyer is always such a change, companies included.
+  Those have their own applications. In `draft` an answer validator rejects
+  a buyer with the seller's national ID, and the buyer screen links to
+  "Breyting á meðeiganda". Samgöngustofa's product owner approved the rule
+  and the error text. Before this, such applications got stuck in `review`:
+  the seller has the applicant role there and cannot write `insurance`.
+
 - **The seller keeps `SUBMIT` in `review` (24.11.2026).** It was opened so an
   application stuck in review, where every reviewer has approved but the
   submit to Samgöngustofa failed, can be pushed through with "Reyna aftur".

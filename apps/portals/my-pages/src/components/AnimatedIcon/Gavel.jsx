@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import { ReactComponent as Svg } from '../../assets/icons/sidebar/gavel.svg'
 
+export const GAVEL_ICON_ID = 'eDi3AOmSGXe1'
+
 export default function Gavel() {
   useEffect(() => {
     // prettier-ignore
@@ -25,7 +27,7 @@ export default function Gavel() {
     })(
       '91c80d77',
       {
-        root: 'eDi3AOmSGXe1',
+        root: GAVEL_ICON_ID,
         version: '2024-09-05',
         animations: [
           {

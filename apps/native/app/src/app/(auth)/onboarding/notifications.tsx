@@ -1,9 +1,8 @@
 import React from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 
-import { Button, Onboarding } from '@/ui'
+import { Button, Onboarding, OnboardingNotifications } from '@/ui'
 import allow from '@/assets/icons/allow.png'
-import onboardingNotifications from '@/assets/illustrations/onboarding-notifications.png'
 import { preferencesStore } from '@/stores/preferences-store'
 import { nextOnboardingStep } from '@/utils/onboarding'
 import { requestNotificationsPermission } from '@/utils/permissions'
@@ -32,7 +31,7 @@ export default function NotificationsScreen() {
 
   return (
     <Onboarding
-      illustration={onboardingNotifications}
+      illustration={<OnboardingNotifications />}
       title={<FormattedMessage id="onboarding.notifications.title" />}
       body={<FormattedMessage id="onboarding.notifications.body" />}
       buttonSubmit={

@@ -1,5 +1,11 @@
-import { useCallback, useMemo, useState } from 'react'
-import { Box, Button, Text, getTextStyles } from '@island.is/island-ui/core'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Box,
+  Button,
+  Text,
+  VisuallyHidden,
+  getTextStyles,
+} from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import {
   PortalTable,
@@ -50,7 +56,7 @@ const DetailCell = ({
   span?: number
 }) => (
   <Box
-    component="span"
+    component={label ? 'dt' : 'dd'}
     style={{ gridColumn: `span ${span}`, marginLeft: gap ? 16 : undefined }}
     background={white ? 'white' : undefined}
     paddingX={3}
@@ -65,7 +71,7 @@ const DetailCell = ({
 )
 
 const DetailRow = ({ children }: { children: React.ReactNode }) => (
-  <Box style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr' }}>
+  <Box component="dl" className={styles.detailRow}>
     {children}
   </Box>
 )
@@ -74,7 +80,6 @@ const columnHelper = createColumnHelper<FarmerLandSubsidy>()
 
 const fieldMap: Partial<Record<string, FarmerLandSubsidyOrderField>> = {
   paymentDate: FarmerLandSubsidyOrderField.PaymentDate,
-  contract: FarmerLandSubsidyOrderField.Contract,
 }
 
 export const Subsidies = ({ farmId }: Props) => {
@@ -83,6 +88,12 @@ export const Subsidies = ({ farmId }: Props) => {
 
   const [filters, setFilters] = useState<SubsidiesState>({})
   const [sorting, setSorting] = useState<SortingState>([])
+  const [announcement, setAnnouncement] = useState('')
+  const announcedFilters = useRef(filters)
+  const tableAction = useRef<'prev' | 'next' | 'sort' | null>(null)
+  const tableRef = useRef<HTMLDivElement>(null)
+  const prevPageRef = useRef<HTMLButtonElement>(null)
+  const nextPageRef = useRef<HTMLButtonElement>(null)
 
   const { data, previousData, loading, error } = useFarmerLandSubsidiesQuery({
     variables: {
@@ -93,11 +104,70 @@ export const Subsidies = ({ farmId }: Props) => {
     },
   })
 
-  const pageInfo = data?.farmerLandSubsidies?.pageInfo
-  const subsidies = useMemo(() => data?.farmerLandSubsidies?.data ?? [], [data])
+  const result = error ? undefined : data?.farmerLandSubsidies
+  const { pageInfo, summary } =
+    result ??
+    (loading && !error ? previousData?.farmerLandSubsidies : undefined) ??
+    {}
+  const subsidies = useMemo(() => result?.data ?? [], [result])
+
+  useEffect(() => {
+    if (loading || !result) {
+      setAnnouncement('')
+      return
+    }
+    if (announcedFilters.current === filters) return
+    announcedFilters.current = filters
+    const count = formatMessage(fm.resultCount, { count: result.totalCount })
+    const direction = tableAction.current
+    setAnnouncement(
+      direction && direction !== 'sort'
+        ? formatMessage(
+            direction === 'next' ? fm.subsidyNextPage : fm.subsidyPrevPage,
+          ) +
+            '. ' +
+            count
+        : count,
+    )
+  }, [filters, loading, result, formatMessage])
+
+  useEffect(() => {
+    if (loading || !tableAction.current) return
+    const action = tableAction.current
+    tableAction.current = null
+    const active = document.activeElement
+    if (error && active === document.body) {
+      tableRef.current?.focus()
+    }
+    if (
+      action === 'next' &&
+      !pageInfo?.hasNextPage &&
+      (active === nextPageRef.current || active === document.body)
+    ) {
+      prevPageRef.current?.focus()
+    }
+    if (
+      action === 'prev' &&
+      !pageInfo?.hasPreviousPage &&
+      (active === prevPageRef.current || active === document.body)
+    ) {
+      nextPageRef.current?.focus()
+    }
+  }, [filters, loading, pageInfo, error])
+
+  const goToPage = (direction: 'prev' | 'next') => {
+    if (loading) return
+    tableAction.current = direction
+    setAnnouncement('')
+    setFilters({
+      ...filters,
+      cursor:
+        (direction === 'next' ? pageInfo?.endCursor : pageInfo?.startCursor) ??
+        undefined,
+    })
+  }
   const filterOptions = (data ?? previousData)?.farmerLandSubsidies
     ?.filterOptions
-  const summary = (data ?? previousData)?.farmerLandSubsidies?.summary
 
   const statsItems = useMemo(
     () =>
@@ -140,6 +210,8 @@ export const Subsidies = ({ farmId }: Props) => {
 
   const handleSortingChange: OnChangeFn<SortingState> = useCallback(
     (updater) => {
+      tableAction.current = 'sort'
+      setAnnouncement('')
       setSorting((prev) => {
         const next = typeof updater === 'function' ? updater(prev) : updater
         if (next.length === 0) {
@@ -168,6 +240,12 @@ export const Subsidies = ({ farmId }: Props) => {
     [],
   )
 
+  const applyFilters = (next: SubsidiesState) => {
+    tableAction.current = null
+    setAnnouncement('')
+    setFilters(next)
+  }
+
   const filterCount = [
     filters.contractId,
     filters.paymentCategoryId,
@@ -178,14 +256,20 @@ export const Subsidies = ({ farmId }: Props) => {
     () => [
       columnHelper.accessor('paymentDate', {
         header: formatMessage(m.date),
-        cell: ({ getValue }) => {
+        cell: ({ getValue, row }) => {
           const value = getValue()
-          return value ? new Date(value).toLocaleDateString('is-IS') : ''
+          return (
+            <>
+              {value ? new Date(value).toLocaleDateString('is-IS') : ''}
+              <VisuallyHidden>, {row.original.paymentCategory}</VisuallyHidden>
+            </>
+          )
         },
-        footer: () => `${formatMessage(m.total)}:`,
+        footer: () => formatMessage(m.total),
       }),
       columnHelper.accessor('paymentCategory', {
         header: formatMessage(m.type),
+        enableSorting: false,
       }),
       columnHelper.accessor('grossAmount', {
         header: formatMessage(m.amount),
@@ -290,21 +374,21 @@ export const Subsidies = ({ farmId }: Props) => {
           contractItems={contractItems}
           categoryItems={categoryItems}
           onContractChange={(value) => {
-            setFilters({
+            applyFilters({
               ...filters,
               contractId: value,
               cursor: undefined,
             })
           }}
           onCategoryChange={(value) => {
-            setFilters({
+            applyFilters({
               ...filters,
               paymentCategoryId: value,
               cursor: undefined,
             })
           }}
           onDateChange={(start, end) => {
-            setFilters({
+            applyFilters({
               ...filters,
               dateFrom: start,
               dateTo: end,
@@ -312,52 +396,50 @@ export const Subsidies = ({ farmId }: Props) => {
             })
           }}
           onClear={() => {
-            setFilters({})
+            applyFilters({})
             setSorting([])
           }}
         />
       </Box>
-      <PortalTable
-        columns={columns}
-        data={subsidies}
-        loading={loading}
-        error={error}
-        emptyMessage={formatMessage(m.noData)}
-        srCaption={formatMessage(fm.tabSubsidies)}
-        mobileTitleKey="paymentDate"
-        renderExpandedRow={renderExpandedRow}
-        getRowId={(row) => row.id}
-        manualSorting
-        sorting={sorting}
-        onSortingChange={handleSortingChange}
-      />
+      <VisuallyHidden>
+        <span role="status">{announcement}</span>
+      </VisuallyHidden>
+      <div ref={tableRef} tabIndex={error ? -1 : undefined}>
+        <PortalTable
+          columns={columns}
+          data={subsidies}
+          loading={loading}
+          keepHeaderOnLoading
+          error={error}
+          emptyMessage={formatMessage(m.noData)}
+          srCaption={formatMessage(fm.tabSubsidies)}
+          mobileTitleKey="paymentDate"
+          renderExpandedRow={renderExpandedRow}
+          getRowId={(row) => row.id}
+          manualSorting
+          sorting={sorting}
+          onSortingChange={handleSortingChange}
+        />
+      </div>
       {(pageInfo?.hasPreviousPage || pageInfo?.hasNextPage) && (
         <Box display="flex" justifyContent="spaceBetween" marginTop={3}>
           <Button
+            ref={prevPageRef}
             variant="utility"
             icon="arrowBack"
             iconType="outline"
             disabled={!pageInfo?.hasPreviousPage}
-            onClick={() =>
-              setFilters({
-                ...filters,
-                cursor: pageInfo?.startCursor ?? undefined,
-              })
-            }
+            onClick={() => goToPage('prev')}
           >
             {formatMessage(fm.subsidyPrevPage)}
           </Button>
           <Button
+            ref={nextPageRef}
             variant="utility"
             icon="arrowForward"
             iconType="outline"
             disabled={!pageInfo?.hasNextPage}
-            onClick={() =>
-              setFilters({
-                ...filters,
-                cursor: pageInfo?.endCursor ?? undefined,
-              })
-            }
+            onClick={() => goToPage('next')}
           >
             {formatMessage(fm.subsidyNextPage)}
           </Button>

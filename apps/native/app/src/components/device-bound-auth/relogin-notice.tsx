@@ -3,10 +3,9 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import styled from 'styled-components/native'
 
-import illustration from '@/assets/illustrations/onboarding-privacy.png'
 import { DebugInfo } from '@/components/testing/debug-info'
 import { isTestingApp } from '@/config'
-import { Button, token, Typography } from '@/ui'
+import { Button, OnboardingPrivacy, token, Typography } from '@/ui'
 import { LoginHeader } from './login-header'
 
 const Root = styled.View`
@@ -41,7 +40,7 @@ const IllustrationWrapper = styled.View`
 `
 
 // The design's size at most, smaller when the screen is short.
-const Illustration = styled.Image`
+const Illustration = styled.View`
   width: 100%;
   height: 100%;
   max-width: 280px;
@@ -106,7 +105,9 @@ export function ReloginNotice({
             <Spacer />
           ) : (
             <IllustrationWrapper>
-              <Illustration source={illustration} resizeMode="contain" />
+              <Illustration>
+                <OnboardingPrivacy />
+              </Illustration>
             </IllustrationWrapper>
           )}
           <Footer>

@@ -393,6 +393,7 @@ export const useCalculatorConfig = (
           ) {
             delete next.itemFields
             delete next.numberType
+            delete next.reduction
           }
           return next
         }),

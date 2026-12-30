@@ -292,10 +292,7 @@ describe('DrivingLicenseDuplicateService', () => {
       // dropped header would read back as null here.
       expect(headers?.secret).not.toBeNull()
       expect(headers?.['x-road-client']).not.toBeNull()
-      // Both headers go out: `authSource: 'context'` also sets Authorization.
-      // Documented here because the fallback, if RLS ever rejects the pair, is
-      // to drop `authSource` and send jwttoken alone.
-      expect(headers?.authorization).toBe('Bearer v6-user-token')
+      expect(headers?.authorization).toBeNull()
     })
 
     it('sends no jwttoken when there is no auth context to forward', async () => {

@@ -3,7 +3,7 @@ import {
   TaxCalculatorOutputFieldType,
 } from '@island.is/web/graphql/schema'
 
-import { formatOutputValue } from './format'
+import { formatOutputValue, withReductionSign } from './format'
 
 const number = (numberValue: number) => ({
   type: TaxCalculatorOutputFieldType.Number,
@@ -106,5 +106,34 @@ describe('formatOutputValue', () => {
         'is',
       ),
     ).toBeUndefined()
+  })
+})
+
+describe('withReductionSign', () => {
+  const field = (reduction?: boolean) => ({
+    uid: 'o1',
+    kind: 'value' as const,
+    key: 'reduction',
+    reduction,
+  })
+
+  it('prefixes a positive reduction with a minus sign', () => {
+    expect(withReductionSign('500 kr.', field(true), number(500))).toBe(
+      '−500 kr.',
+    )
+  })
+
+  it('leaves a zero reduction unsigned', () => {
+    expect(withReductionSign('0 kr.', field(true), number(0))).toBe('0 kr.')
+  })
+
+  it('leaves a negative reduction as RSK sent it', () => {
+    expect(withReductionSign('-500 kr.', field(true), number(-500))).toBe(
+      '-500 kr.',
+    )
+  })
+
+  it('leaves a value that is not a reduction unsigned', () => {
+    expect(withReductionSign('500 kr.', field(), number(500))).toBe('500 kr.')
   })
 })

@@ -7,6 +7,7 @@ import {
 } from './enums'
 import { AdjustedGap } from './adjustedGap.model'
 import { Gap } from './gap.model'
+import { NeutralComparison } from './neutralComparison.model'
 import { MeanHourlyWage } from './meanHourlyWage.model'
 import { ReportCompany } from './reportCompany.model'
 
@@ -55,6 +56,13 @@ export class Report {
 
   @Field(() => MeanHourlyWage, { nullable: true })
   meanHourlyWage?: MeanHourlyWage
+
+  @Field(() => NeutralComparison, {
+    nullable: true,
+    description:
+      'Men vs kynsegin, for information only. Null when the report has no kynsegin or predates the separate kynsegin group; the single switch for every kynsegin element',
+  })
+  neutralComparison?: NeutralComparison
 
   @Field(() => Distribution, { nullable: true })
   distribution?: Distribution

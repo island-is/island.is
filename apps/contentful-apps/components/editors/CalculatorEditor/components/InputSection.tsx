@@ -14,9 +14,11 @@ import type {
 } from '@island.is/tax-calculators'
 
 import type { InputFieldContract } from '../contract'
+import type { CalculatorTokenOption } from '../tokens'
 import type { InputSectionActions } from '../types'
 import { ContentRow } from './ContentRow'
 import { InputFieldRow } from './InputFieldRow'
+import { LocalizedMarkdownFields } from './LocalizedMarkdownFields'
 import { LocalizedTextFields } from './LocalizedTextFields'
 import { SectionToggleControl } from './SectionToggleControl'
 import { EmptyDropZone, SortableRow } from './SortableRow'
@@ -33,6 +35,7 @@ interface Props {
   duplicateUids: Set<string>
   otherToggles: CalculatorSectionToggle[]
   dialogs: DialogsAPI
+  tokenOptions: CalculatorTokenOption[] | undefined
   actions: InputSectionActions
 }
 
@@ -47,6 +50,7 @@ export const InputSection = ({
   duplicateUids,
   otherToggles,
   dialogs,
+  tokenOptions,
   actions,
 }: Props) => (
   <Stack
@@ -74,12 +78,13 @@ export const InputSection = ({
       onChange={(next) => actions.update({ title: next })}
       clearWhenEmpty
     />
-    <LocalizedTextFields
+    <LocalizedMarkdownFields
+      rowKey={`${section.key}-description`}
       label="Section description"
       value={section.description}
       isDisabled={isDisabled}
+      dialogs={dialogs}
       onChange={(next) => actions.update({ description: next })}
-      clearWhenEmpty
     />
 
     <SectionToggleControl
@@ -103,6 +108,7 @@ export const InputSection = ({
           <SortableRow
             key={field.uid}
             id={field.uid}
+            data={{ label: `Field ${fieldIndex + 1} in section ${position}` }}
             label={`Reorder field ${fieldIndex + 1} in section ${position}`}
             isDisabled={isDisabled}
           >
@@ -112,6 +118,7 @@ export const InputSection = ({
                 isDisabled={isDisabled}
                 issues={rowIssues.get(field.uid)}
                 dialogs={dialogs}
+                tokenOptions={tokenOptions}
                 onChange={(content) =>
                   actions.updateField(fieldIndex, { content })
                 }

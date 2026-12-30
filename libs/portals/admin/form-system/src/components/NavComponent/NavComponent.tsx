@@ -64,9 +64,7 @@ export const NavComponent = ({
       : activeItem?.data?.id ?? '')
   const field = data as FormSystemField
   const name =
-    type === 'Field' &&
-    field.fieldType === FieldTypesEnum.MESSAGE &&
-    !data.name?.is?.trim()
+    type === 'Field' && !data.name?.is?.trim()
       ? HtmlParser(
           sanitizeHtml(field.informationText?.is ?? '', {
             allowedTags: [],
@@ -117,11 +115,14 @@ export const NavComponent = ({
     isPaymentField && stylePaymentFieldAsSection
 
   const isSectionOrScreen = type === 'Section' || type === 'Screen'
+  const isPartiesSection =
+    type === 'Section' &&
+    (data as FormSystemSection).sectionType === SectionTypes.PARTIES
 
   const isSectionWithoutChevron =
-    !selectingRequestFields &&
-    type === 'Section' &&
-    ((data as FormSystemSection).sectionType === SectionTypes.PARTIES ||
+    isPartiesSection ||
+    (!selectingRequestFields &&
+      type === 'Section' &&
       (data as FormSystemSection).sectionType === SectionTypes.PAYMENT)
 
   const hasChildren =
@@ -215,7 +216,9 @@ export const NavComponent = ({
       const currentItem = activeItem.data as FormSystemField
       if (
         currentItem.fieldType === FieldTypesEnum.DROPDOWN_LIST ||
-        currentItem.fieldType === FieldTypesEnum.RADIO_BUTTONS
+        currentItem.fieldType === FieldTypesEnum.RADIO_BUTTONS ||
+        (currentItem.fieldType === FieldTypesEnum.CHECKBOX &&
+          currentItem.fieldSettings?.isCheckboxGroup)
       ) {
         const listItemIds =
           currentItem.list
@@ -235,6 +238,7 @@ export const NavComponent = ({
   }
 
   const showCheckbox = (): boolean =>
+    !isPartiesSection &&
     !selectingRequestFields &&
     !selectingSumFields &&
     (connected() ||
@@ -444,7 +448,7 @@ export const NavComponent = ({
             ) &&
               selectingIsOff && <NavButtons id={data.id} type={type} />}
           </Box>
-          {selectable && (
+          {selectable && !isPartiesSection && (
             <Box
               className={cn(styles.selectableComponent)}
               marginLeft="auto"

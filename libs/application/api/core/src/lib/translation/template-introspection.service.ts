@@ -3,7 +3,7 @@ import {
   ApplicationTypes,
   ApplicationConfigurations,
 } from '@island.is/application/types'
-import type { Form } from '@island.is/application/types'
+import type { Application, Form } from '@island.is/application/types'
 import type {
   FormIntrospection,
   MessageDescriptorInfo,
@@ -17,6 +17,7 @@ import {
   getApplicationCustomFieldMessageDescriptors,
   getApplicationMessageRoots,
   flattenTranslationNamespaces,
+  getApplicationTranslationWorkspacePreview,
 } from '@island.is/application/template-loader'
 import {
   getOwnedTranslationNamespaces,
@@ -33,6 +34,7 @@ import {
   serializeLoadedFormForApi,
   walkForm,
 } from './utils/form-walker.util'
+import { stubApplicationForOptionPreview } from './utils/preview-stub.util'
 
 export type {
   FormIntrospection,
@@ -157,6 +159,22 @@ export class TemplateIntrospectionService {
       customFieldManifest = {}
     }
 
+    let previewApplication: Application = stubApplicationForOptionPreview()
+    try {
+      const preview = await getApplicationTranslationWorkspacePreview(typeId)
+      previewApplication = {
+        ...previewApplication,
+        answers: preview.answers ?? {},
+        externalData: preview.externalData ?? {},
+      }
+    } catch (e) {
+      this.logger.warn(
+        `Failed to load preview application for "${typeId}": ${
+          e instanceof Error ? e.message : String(e)
+        }`,
+      )
+    }
+
     const states: StateIntrospection[] = []
     const allDescriptors: MessageDescriptorInfo[] = []
     const seenDescriptorIds = new Set<string>()
@@ -187,7 +205,9 @@ export class TemplateIntrospectionService {
             )({ featureFlagClient: mockFeatureFlagClient })
 
             formIntrospection = JSON.parse(
-              JSON.stringify(walkForm(form, customFieldManifest)),
+              JSON.stringify(
+                walkForm(form, customFieldManifest, previewApplication),
+              ),
             ) as FormIntrospection
 
             this.logger.log(

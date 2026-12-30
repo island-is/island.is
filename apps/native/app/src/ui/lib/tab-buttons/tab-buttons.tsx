@@ -43,8 +43,17 @@ export const TabButtons = ({
     (ANDROID_FONT_SIZE * Math.min(fontScale, ANDROID_MAX_FONT_SCALE)) /
     fontScale
 
+  const androidDarkColors =
+    Platform.OS === 'android' && theme.isDark
+      ? {
+          tintColor: theme.tokens.app.background.pressed,
+          backgroundColor: theme.tokens.app.background.neutral,
+        }
+      : undefined
+
   const control = (
     <SegmentedControlWithTestIds
+      {...androidDarkColors}
       values={titles}
       // Android reads these out as the segments' names.
       testIDS={titles}
@@ -56,7 +65,14 @@ export const TabButtons = ({
       }}
       enabled={Platform.OS === 'android' || !disabled}
       fontStyle={
-        Platform.OS === 'android' ? { fontSize: androidFontSize } : undefined
+        Platform.OS === 'android'
+          ? {
+              fontSize: androidFontSize,
+              ...(theme.isDark && {
+                color: theme.tokens.foreground.primary,
+              }),
+            }
+          : undefined
       }
       activeFontStyle={{
         color: theme.tokens.interactive.foreground.primary,

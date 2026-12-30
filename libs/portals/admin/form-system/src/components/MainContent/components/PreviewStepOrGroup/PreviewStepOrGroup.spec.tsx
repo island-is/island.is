@@ -59,6 +59,15 @@ jest.mock('react-intl', () => ({
   IntlProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
 }))
 jest.mock('@island.is/form-system/ui', () => ({
+  getPreviewPopulatedField: jest.requireActual(
+    '../../../../../../../form-system/ui-components/src/lib/previewMockData',
+  ).getPreviewPopulatedField,
+  getPreviewPopulationOptions: jest.requireActual(
+    '../../../../../../../form-system/ui-components/src/lib/previewMockData',
+  ).getPreviewPopulationOptions,
+  populatedItemField: jest.requireActual(
+    '../../../../../../../form-system/ui-components/src/lib/populatedItemField',
+  ).populatedItemField,
   FieldInformation: () => null,
   NumberInput: jest.requireActual(
     '../../../../../../../form-system/ui-components/src/components/FieldComponents/NumberInput/NumberInput',
@@ -341,6 +350,37 @@ const renderPreview = (
       />
     </ControlContext.Provider>,
   )
+
+it('preserves mock population edits across screen navigation without editing the form', async () => {
+  const previewForm: FormSystemForm = {
+    ...form,
+    fields: [
+      {
+        id: 'populated',
+        screenId: 'first',
+        fieldType: FieldTypesEnum.TEXTBOX,
+        fieldSettings: { shouldPopulate: true },
+        values: [{ json: {} }],
+      },
+    ],
+  }
+  renderPreview(true, undefined, previewForm)
+  expect(screen.getByRole('textbox', { name: 'populated' })).toHaveProperty(
+    'value',
+    'Sýnigögn úr þjónustu (mock)',
+  )
+  fireEvent.change(screen.getByRole('textbox', { name: 'populated' }), {
+    target: { value: 'Edited mock answer' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  await waitFor(() => expect(screen.getByText('Last screen')).toBeTruthy())
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+  expect(screen.getByRole('textbox', { name: 'populated' })).toHaveProperty(
+    'value',
+    'Edited mock answer',
+  )
+  expect(previewForm.fields?.[0]?.values).toEqual([{ json: {} }])
+})
 
 it('keeps settings navigation unchanged when opening and closing an applicant preview', () => {
   const setSelectStatus = jest.fn()

@@ -1,18 +1,20 @@
-import { Box, ActionCard } from '@island.is/island-ui/core'
+import { useNavigate } from 'react-router-dom'
+
+import { ActionCard, Box, Stack, Text } from '@island.is/island-ui/core'
+import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   CardLoader,
-  m as coreMessages,
   formatDate,
   IntroWrapper,
   LinkButton,
+  m as coreMessages,
   RIKISLOGREGLUSTJORI_SLUG,
 } from '@island.is/portals/my-pages/core'
-import { messages } from '../../lib/messages'
-import { useLocale, useNamespaces } from '@island.is/localization'
-import { LawAndOrderPaths } from '../../lib/paths'
 import { Problem } from '@island.is/react-spa/shared'
+
+import { messages } from '../../lib/messages'
+import { LawAndOrderPaths } from '../../lib/paths'
 import { useGetPoliceCasesQuery } from './PoliceCases.generated'
-import { useNavigate } from 'react-router-dom'
 
 const PoliceCases = () => {
   useNamespaces('sp.law-and-order')
@@ -59,15 +61,22 @@ const PoliceCases = () => {
 
       {error && !loading && <Problem error={error} noBorder={false} />}
 
-      {!loading &&
-        cases.length > 0 &&
-        cases.map((c) => (
-          <Box key={c.number} marginTop={2}>
+      {!loading && cases.length > 0 && (
+        <Stack space={2}>
+          {cases.map((c) => (
             <ActionCard
+              key={c.number}
               heading={formatMessage(messages.policeCaseCardTitle, {
                 arg: c.number,
               })}
               headingVariant="h4"
+              renderHeading={() => (
+                <Text as="h2" variant="h4" color="currentColor">
+                  {formatMessage(messages.policeCaseCardTitle, {
+                    arg: c.number,
+                  })}
+                </Text>
+              )}
               text={
                 c.modified
                   ? formatMessage(messages.policeCaseCardText, {
@@ -96,8 +105,9 @@ const PoliceCases = () => {
                   ),
               }}
             />
-          </Box>
-        ))}
+          ))}
+        </Stack>
+      )}
       {!loading && !error && cases?.length === 0 && (
         <Problem
           type="no_data"

@@ -7,6 +7,7 @@ import { m } from '@island.is/portals/my-pages/core'
 import { Features } from '@island.is/react/feature-flags'
 
 import { RedirectWithId } from './components/RedirectWithId/RedirectWithId'
+import { messages } from './lib/messages'
 import {
   DirectorateOfEqualityPaths,
   LegacyDirectorateOfEqualityPaths,
@@ -29,6 +30,9 @@ const ServiceProviderDetail = lazy(() =>
 )
 const GrantServiceProvider = lazy(() =>
   import('./screens/GrantServiceProvider/GrantServiceProvider'),
+)
+const ApplyServiceProvider = lazy(() =>
+  import('./screens/ApplyServiceProvider/ApplyServiceProvider'),
 )
 const ApiKeys = lazy(() => import('./screens/ApiKeys/ApiKeys'))
 const ApiKeyDetail = lazy(() => import('./screens/ApiKeyDetail/ApiKeyDetail'))
@@ -99,6 +103,13 @@ export const directorateOfEqualityModule: PortalModule = {
         key: Features.isServicePortalEqualityServiceProviderEnabled,
         ...access(),
         element: <GrantServiceProvider />,
+      },
+      {
+        name: messages.applyServiceProviderTitle,
+        path: DirectorateOfEqualityPaths.ApplyServiceProvider,
+        key: Features.isServicePortalEqualityServiceProviderEnabled,
+        ...access(),
+        element: <ApplyServiceProvider />,
       },
       {
         name: m.equalityServiceProvider,

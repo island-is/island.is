@@ -3,13 +3,14 @@ import {
   MockedResponse,
   MockLink,
 } from '@apollo/client/testing'
-import { FormSystemField } from '@island.is/api/schema'
+import { FormSystemField, FormSystemListItem } from '@island.is/api/schema'
 import { ListTypesEnum } from '@island.is/form-system/enums'
 import { DATA_FROM_URL } from '@island.is/form-system/graphql'
 import { Select, SkeletonLoader } from '@island.is/island-ui/core'
 import { act, render, waitFor } from '@testing-library/react'
 import { ComponentProps } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
+import { m } from '../../../lib/messages'
 import { List } from './List'
 
 jest.mock('@island.is/localization', () => ({
@@ -66,6 +67,92 @@ const renderList = (
 }
 
 beforeEach(() => jest.clearAllMocks())
+
+const renderRequiredCustomList = async (
+  option: Omit<FormSystemListItem, 'id'>,
+  saved = false,
+) => {
+  const dispatch = jest.fn()
+  const item: FormSystemField = {
+    id: 'list',
+    screenId: 'screen',
+    name: { is: 'Custom list' },
+    isPartOfMultiset: false,
+    isRequired: true,
+    list: [{ id: 'custom-choice', ...option }],
+    values: saved
+      ? [{ json: { label: option.label, value: option.value } }]
+      : [],
+  }
+  const Form = () => {
+    const methods = useForm()
+    return (
+      <FormProvider {...methods}>
+        <List item={item} dispatch={dispatch} />
+        <button type="button" onClick={() => methods.trigger('list.0')}>
+          Validate
+        </button>
+      </FormProvider>
+    )
+  }
+  const { getByRole } = await act(async () =>
+    render(
+      <MockedProvider>
+        <Form />
+      </MockedProvider>,
+    ),
+  )
+  return {
+    dispatch,
+    props: () => jest.mocked(Select).mock.calls.at(-1)?.[0],
+    validate: () =>
+      act(async () => {
+        getByRole('button', { name: 'Validate' }).click()
+      }),
+  }
+}
+
+it.each([null, ''])(
+  'accepts a required custom choice with optional backend value %p',
+  async (value) => {
+    const label = { is: 'Custom choice' }
+    const { dispatch, props, validate } = await renderRequiredCustomList({
+      label,
+      value,
+    })
+    await validate()
+    expect(props()?.errorMessage).toBe(m.required.defaultMessage)
+
+    await act(async () => {
+      const select = props()
+      const option = { label: 'Custom choice', value: { label, value } }
+      select?.onChange?.(option, { action: 'select-option', option })
+    })
+
+    expect(props()?.hasError).toBe(false)
+    expect(dispatch).toHaveBeenCalledWith({
+      type: 'SET_LIST_VALUE',
+      payload: { id: 'list', value: { label, value }, valueIndex: 0 },
+    })
+  },
+)
+
+it.each(['default', 'saved'])(
+  'validates a %s label-only custom choice without another selection',
+  async (source) => {
+    const { props, validate } = await renderRequiredCustomList(
+      { label: { is: 'Custom choice' }, isSelected: source === 'default' },
+      source === 'saved',
+    )
+
+    await validate()
+
+    expect(props()?.hasError).toBe(false)
+    expect(
+      source === 'default' ? props()?.defaultValue : props()?.value,
+    ).toMatchObject({ label: 'Custom choice' })
+  },
+)
 
 it('uses the fetched population options instead of the configured URL list', () => {
   const request = jest.spyOn(MockLink.prototype, 'request')
@@ -125,6 +212,52 @@ it.each([false, true])(
         payload: { id: 'list', value: initial, valueIndex: 0 },
       })
     }
+  },
+)
+
+it.each([
+  ['new', 'Same', true],
+  ['new', 'Different', true],
+  ['old', 'Different', false],
+])(
+  'validates the saved option after refresh to %s (%s)',
+  async (value, label, hasError) => {
+    const saved = { value: 'old', label: { is: 'Same' } }
+    const item: FormSystemField = {
+      id: 'list',
+      values: [{ json: saved }],
+    }
+    const Form = ({ state }: Pick<ComponentProps<typeof List>, 'state'>) => {
+      const methods = useForm()
+      return (
+        <FormProvider {...methods}>
+          <List item={item} state={state} />
+          <button type="button" onClick={() => methods.trigger('list.0')}>
+            Validate
+          </button>
+        </FormProvider>
+      )
+    }
+    const form = (option: typeof saved) => (
+      <MockedProvider>
+        <Form state={{ populatedOptions: { list: [{ json: option }] } }} />
+      </MockedProvider>
+    )
+    const { getByRole, rerender } = render(form(saved))
+    const validate = () =>
+      act(async () => {
+        getByRole('button', { name: 'Validate' }).click()
+      })
+
+    await validate()
+    expect(jest.mocked(Select).mock.calls.at(-1)?.[0].hasError).toBe(false)
+
+    rerender(form({ value, label: { is: label } }))
+    await validate()
+    expect(jest.mocked(Select).mock.calls.at(-1)?.[0]).toMatchObject({
+      hasError,
+      errorMessage: hasError ? m.basicErrorMessage.defaultMessage : undefined,
+    })
   },
 )
 

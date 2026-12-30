@@ -3289,6 +3289,9 @@ export interface IMultipleStatisticsFields {
 
   /** Has Border Above */
   hasBorderAbove?: boolean | undefined
+
+  /** Variant */
+  variant?: 'Default' | 'Box' | undefined
 }
 
 export interface IMultipleStatistics extends Entry<IMultipleStatisticsFields> {
@@ -3486,6 +3489,9 @@ export interface IOneColumnTextFields {
 
   /** Show Title */
   showTitle?: boolean | undefined
+
+  /** Text language */
+  textLanguage?: 'is' | 'en' | 'es' | 'uk' | 'ar' | 'pl' | undefined
 }
 
 export interface IOneColumnText extends Entry<IOneColumnTextFields> {

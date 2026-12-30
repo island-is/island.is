@@ -1,6 +1,12 @@
 import { getErrorViaPath, getValueViaPath } from '@island.is/application/core'
-import { FieldBaseProps } from '@island.is/application/types'
+import {
+  ApplicationConfigurations,
+  FieldBaseProps,
+  FieldComponents,
+  FieldTypes,
+} from '@island.is/application/types'
 import { Box, Text, GridRow, GridColumn } from '@island.is/island-ui/core'
+import { AlertMessageFormField } from '@island.is/application/ui-fields'
 import { useLocale } from '@island.is/localization'
 import {
   InputController,
@@ -8,8 +14,9 @@ import {
 } from '@island.is/shared/form-fields'
 import { Dispatch, FC, SetStateAction } from 'react'
 import { NationalIdWithName } from '../NationalIdWithName'
-import { information } from '../../lib/messages'
+import { error, information } from '../../lib/messages'
 import { UserInformation } from '../../shared'
+import { isBuyerSameAsSeller } from '../../utils'
 
 interface Props {
   id: string
@@ -98,6 +105,27 @@ export const BuyerItem: FC<React.PropsWithChildren<Props & FieldBaseProps>> = ({
           />
         </GridColumn>
       </GridRow>
+      {isBuyerSameAsSeller(application, buyer.nationalId) && (
+        <AlertMessageFormField
+          {...props}
+          field={{
+            ...props.field,
+            id: `${id}.sameAsSeller`,
+            type: FieldTypes.ALERT_MESSAGE,
+            component: FieldComponents.ALERT_MESSAGE,
+            alertType: 'error',
+            title: error.buyerSameAsSeller,
+            marginTop: 4,
+            links: [
+              {
+                title: error.buyerSameAsSellerLink,
+                url: `/umsoknir/${ApplicationConfigurations.ChangeCoOwnerOfVehicle.slug}`,
+                isExternal: false,
+              },
+            ],
+          }}
+        />
+      )}
     </Box>
   )
 }

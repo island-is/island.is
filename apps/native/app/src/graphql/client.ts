@@ -19,7 +19,7 @@ import { environments } from '../constants/environments'
 import { setInitializer } from './client-instance'
 import { getAuthStoreRef } from '../stores/auth-store-ref'
 import { environmentStore } from '../stores/environment-store'
-import { createMMKVStorage } from '../stores/mmkv'
+import { createEncryptedMMKVStorage } from '../stores/mmkv'
 import { offlineStore } from '../stores/offline-store'
 import { NetworkError } from '../utils/errors'
 import { getCustomUserAgent } from '../utils/user-agent'
@@ -44,7 +44,9 @@ const NetworkStatusNotifier = createNetworkStatusNotifier()
 export const useApolloNetworkStatus =
   NetworkStatusNotifier.useApolloNetworkStatus
 
-const apolloMMKVStorage = createMMKVStorage({ withEncryption: true })
+// Opened on import, so a logout clears it also before the client exists.
+const apolloMMKVStorage = createEncryptedMMKVStorage()
+let didReportSaveFailure = false
 
 const httpLink = new HttpLink({
   uri() {
@@ -312,6 +314,17 @@ const cache = new InMemoryCache({
         },
       },
     },
+    // UserProfile has no `id`, so without this it is stored inline under
+    // getUserProfile and mutation results (and optimistic responses) never
+    // reach it. Keyed by nationalId, updateProfile merges in automatically.
+    UserProfile: {
+      keyFields: ['nationalId'],
+    },
+    // Category rows are keyed by their `key` so optimistic updates and mutation
+    // results merge into the notification settings query.
+    NotificationCategorySetting: {
+      keyFields: ['key'],
+    },
     DocumentV2: {
       fields: {
         archived: {
@@ -366,14 +379,22 @@ export { getApolloClientAsync, getApolloClient } from './client-instance'
 const initializeApolloClient = async () => {
   await persistCache({
     cache,
+    // No size limit: past one (1 MB by default) the library deletes the saved
+    // cache and stops saving, so the app opens with nothing, offline too.
+    maxSize: false,
     storage: new MMKVStorageWrapper({
       getItem: async (key) => {
         const value = await apolloMMKVStorage.getStringAsync(key)
         return value ?? null
       },
       setItem: async (key, value) => {
-        await apolloMMKVStorage.setItem(key, value)
-        return true
+        const isSaved = (await apolloMMKVStorage.setItem(key, value)) === true
+        // Once: it's saved again a second after each change.
+        if (!isSaved && !didReportSaveFailure) {
+          didReportSaveFailure = true
+          console.error('Failed to save the cache')
+        }
+        return isSaved
       },
       removeItem: async (key) => {
         await apolloMMKVStorage.removeItem(key)

@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import { ReactComponent as Svg } from '../../assets/icons/sidebar/receipt.svg'
 
+export const RECEIPT_ICON_ID = 'ewgOroGbfLV1'
+
 export default function Receipt() {
   useEffect(() => {
     // prettier-ignore
@@ -22,7 +24,7 @@ export default function Receipt() {
     })(
       '91c80d77',
       {
-        root: 'ewgOroGbfLV1',
+        root: RECEIPT_ICON_ID,
         version: '2022-05-04',
         animations: [
           {

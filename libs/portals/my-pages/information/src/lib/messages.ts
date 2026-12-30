@@ -484,6 +484,11 @@ export const mNotifications = defineMessages({
     id: 'sp.notifications:update-error',
     defaultMessage: 'Ekki tókst að vista stillingar',
   },
+  refreshError: {
+    id: 'sp.notifications:refresh-error',
+    defaultMessage:
+      'Stillingarnar voru vistaðar en ekki tókst að endurhlaða þær.',
+  },
   noDelegationsTitle: {
     id: 'sp.notifications:no-delegations-title',
     defaultMessage: 'Engin umboð skráð',
@@ -525,7 +530,7 @@ export const mNotifications = defineMessages({
   actionablePriorityOnlyAlertMessage: {
     id: 'sp.notifications:actionable-priority-only-alert-message',
     defaultMessage:
-      'Á meðan kveikt er á að fá aðeins viðbragðstilkynningar er ekki hægt að breyta stillingum fyrir einstakar stofnanir.',
+      'Á meðan kveikt er á viðbragðstilkynningum er ekki hægt að breyta stillingum fyrir ákveðnar stofnanir',
   },
   howIntro: {
     id: 'sp.notifications:notifications-how-intro',
@@ -561,6 +566,10 @@ export const mNotifications = defineMessages({
     id: 'sp.notifications:actor-notification-settings-intro',
     defaultMessage:
       'Hér stillir þú tilkynningar sem þú færð í umboði fyrir aðra, ekki þínar eigin. Þú velur hvernig og hvaða tilkynningar þú færð fyrir hvern aðila sem hefur veitt þér umboð. Tilkynningar sem krefjast viðbragða berast þér alltaf á meðan umboðið er í gildi.',
+  },
+  actorNoCategories: {
+    id: 'sp.notifications:no-categories',
+    defaultMessage: 'Engar tilkynningar hafa borist fyrir þetta umboð.',
   },
 })
 
@@ -864,5 +873,54 @@ export const contractsMessages = defineMessages({
     defaultMessage:
       'Leigusamningur vegna atvinnuhúsnæðis sem er nýtt til íbúðar',
     description: 'The type of property being rented out',
+  },
+})
+
+export const mRegisteredDevice = defineMessages({
+  title: {
+    id: 'sp.settings:registered-device-title',
+    defaultMessage: 'Skráð tæki',
+  },
+  intro: {
+    id: 'sp.settings:registered-device-intro',
+    defaultMessage:
+      'Þetta er tækið þar sem þú ert skráð(ur) inn í Ísland.is appið. Aðeins eitt tæki getur verið skráð í einu.',
+  },
+  unknownDevice: {
+    id: 'sp.settings:registered-device-unknown',
+    defaultMessage: 'Óþekkt tæki',
+  },
+  registered: {
+    id: 'sp.settings:registered-device-registered',
+    defaultMessage: 'Skráð {date}',
+  },
+  emptyTitle: {
+    id: 'sp.settings:registered-device-empty-title',
+    defaultMessage: 'Ekkert skráð tæki',
+  },
+  emptyText: {
+    id: 'sp.settings:registered-device-empty-text',
+    defaultMessage: 'Tæki skráist þegar þú skráir þig inn í Ísland.is appið.',
+  },
+  remove: {
+    id: 'sp.settings:registered-device-remove',
+    defaultMessage: 'Fjarlægja tæki',
+  },
+  removeText: {
+    id: 'sp.settings:registered-device-remove-text',
+    defaultMessage:
+      'Þú ert að skrá þig út úr Ísland.is appinu á tækinu {device}. Til að nota appið þar aftur skráir þú þig inn með rafrænum skilríkjum.',
+  },
+  cancel: {
+    id: 'sp.settings:registered-device-cancel',
+    defaultMessage: 'Hætta við',
+  },
+  removed: {
+    id: 'sp.settings:registered-device-removed',
+    defaultMessage: 'Tækið var fjarlægt',
+  },
+  removeError: {
+    id: 'sp.settings:registered-device-remove-error',
+    defaultMessage: 'Ekki tókst að fjarlægja tækið',
   },
 })

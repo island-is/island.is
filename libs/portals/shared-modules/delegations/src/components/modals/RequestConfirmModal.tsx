@@ -3,10 +3,11 @@ import { useState } from 'react'
 import { Modal } from '@island.is/react/components'
 import { useLocale } from '@island.is/localization'
 import { AlertMessage, Box, Text } from '@island.is/island-ui/core'
-import { m as coreMessages } from '@island.is/portals/core'
+import { m as coreMessages, formatNationalId } from '@island.is/portals/core'
 
 import { m } from '../../lib/messages'
 import { getCreateRequestErrorMessage } from '../../lib/delegationRequestErrors'
+import { formatRelationship } from '../../lib/relationships'
 import { useDelegationForm } from '../../context'
 import { ScopesTable } from '../ScopesTable/ScopesTable'
 import { DelegationsFormFooter } from '../delegations/DelegationsFormFooter'
@@ -78,13 +79,17 @@ export const RequestConfirmModal = ({
             <Text variant="eyebrow">{formatMessage(m.requestTo)}</Text>
             <Box>
               <Text variant="h5">{granter.name}</Text>
-              <Text variant="default">{`kt. ${granter.nationalId}`}</Text>
+              <Text variant="default">
+                {formatNationalId(granter.nationalId)}
+              </Text>
             </Box>
           </div>
         )}
         <Box display="flex" flexDirection="column" rowGap={1}>
           <Text variant="h5">{formatMessage(m.requestRelationshipHeader)}</Text>
-          <Text variant="default">{relationship}</Text>
+          <Text variant="default">
+            {formatRelationship(formatMessage, relationship)}
+          </Text>
         </Box>
         <Box display="flex" flexDirection="column" rowGap={1}>
           <Text variant="h5">{formatMessage(m.requestReasonHeader)}</Text>

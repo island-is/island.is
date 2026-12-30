@@ -6,16 +6,18 @@ import { m } from '../../lib/messages'
 interface Props {
   name?: string
   disabled?: boolean
+  defaultChecked?: boolean
   onChange?: (checked: boolean) => void
 }
 
 export const ExternalDataAgreement = ({
   name = 'externalDataAgreement',
   disabled = false,
+  defaultChecked = false,
   onChange,
 }: Props) => {
   const { formatMessage } = useLocale()
-  const [checked, setChecked] = useState(false)
+  const [checked, setChecked] = useState(defaultChecked)
   const label = formatMessage(m.externalDataAgreement)
 
   return (

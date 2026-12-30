@@ -1,7 +1,13 @@
+import { MachineLicenseRenewalModule } from './aosh/machine-license-renewal/machine-license-renewal.module'
+import { MachineLicenseRenewalService } from './aosh/machine-license-renewal/machine-license-renewal.service'
 import { FjarskiptastofaSelfAssessmentModule } from './fjarskiptastofa/self-assessment/self-assessment.module'
 import { FjarskiptastofaSelfAssessmentService } from './fjarskiptastofa/self-assessment/self-assessment.service'
+import { OvernightStaysRegistrationModule } from './district-commissioner/overnight-stays-registration/overnight-stays-registration.module'
+import { OvernightStaysRegistrationService } from './district-commissioner/overnight-stays-registration/overnight-stays-registration.service'
 import { PayDebtsModule } from './pay-debts/pay-debts.module'
 import { PayDebtsService } from './pay-debts/pay-debts.service'
+import { SpeechTherapyWaitingListRegistrationModule } from './iceland-health/speech-therapy-waiting-list-registration/speech-therapy-waiting-list-registration.module'
+import { SpeechTherapyWaitingListRegistrationService } from './iceland-health/speech-therapy-waiting-list-registration/speech-therapy-waiting-list-registration.service'
 import { ConfirmJobOrIncomeModule } from './vmst/confirm-job-or-income/confirm-job-or-income.module'
 import { ConfirmJobOrIncomeService } from './vmst/confirm-job-or-income/confirm-job-or-income.service'
 import { U2CertificateModule } from './vmst/u2-certificate/u2-certificate.module'
@@ -62,8 +68,6 @@ import { CriminalRecordSubmissionModule } from './criminal-record-submission/cri
 import { CriminalRecordSubmissionService } from './criminal-record-submission/criminal-record-submission.service'
 import { DataProtectionComplaintModule } from './data-protection-complaint/data-protection-complaint.module'
 import { DataProtectionComplaintService } from './data-protection-complaint/data-protection-complaint.service'
-import { DocumentProviderOnboardingModule } from './document-provider-onboarding/document-provider-onboarding.module'
-import { DocumentProviderOnboardingService } from './document-provider-onboarding/document-provider-onboarding.service'
 import { DrivingLicenseSubmissionModule } from './transport-authority/driving-license-submission/driving-license-submission.module'
 import { DrivingLicenseSubmissionService } from './transport-authority/driving-license-submission/driving-license-submission.service'
 import { DrivingSchoolConfirmationModule } from './transport-authority/driving-school-confirmation/driving-school-confirmation.module'
@@ -194,6 +198,8 @@ import { SecondarySchoolModule } from './secondary-school/secondary-school.modul
 import { SecondarySchoolService } from './secondary-school/secondary-school.service'
 import { TrainingLicenseOnAWorkMachineTemplateModule } from './aosh/training-license-on-a-work-machine/training-license-on-a-work-machine.module'
 import { TrainingLicenseOnAWorkMachineTemplateService } from './aosh/training-license-on-a-work-machine/training-license-on-a-work-machine.service'
+import { MachineLicenseCardReissueTemplateModule } from './aosh/machine-license-card-reissue/machine-license-card-reissue.module'
+import { MachineLicenseCardReissueTemplateService } from './aosh/machine-license-card-reissue/machine-license-card-reissue.service'
 import { PracticalExamTemplateModule } from './aosh/practical-exam/practical-exam.module'
 import { PracticalExamTemplateService } from './aosh/practical-exam/practical-exam.service'
 import { LegalGazetteTemplateModule } from './legal-gazette/legal-gazette.module'
@@ -218,7 +224,6 @@ export const modules = [
   GeneralFishingLicenseModule,
   DataProtectionComplaintModule,
   PublicDebtPaymentPlanTemplateModule,
-  DocumentProviderOnboardingModule,
   InstitutionCollaborationModule,
   HealthInsuranceModule,
   ChildrenResidenceChangeModuleV2,
@@ -285,6 +290,7 @@ export const modules = [
   SeminarsTemplateModule,
   SecondarySchoolModule,
   TrainingLicenseOnAWorkMachineTemplateModule,
+  MachineLicenseCardReissueTemplateModule,
   UnemploymentBenefitsModule,
   CarRentalFeeCategoryModule,
   CarRentalDayrateReturnsModule,
@@ -311,7 +317,10 @@ export const modules = [
   DirectorateOfEqualityModule,
   PayDebtsModule,
   U2CertificateModule,
+  MachineLicenseRenewalModule,
   FjarskiptastofaSelfAssessmentModule,
+  OvernightStaysRegistrationModule,
+  SpeechTherapyWaitingListRegistrationModule,
 ]
 
 export const services = [
@@ -325,7 +334,6 @@ export const services = [
   PublicDebtPaymentPlanTemplateService,
   ParentalLeaveService,
   ParentalLeaveV2Service,
-  DocumentProviderOnboardingService,
   InstitutionCollaborationService,
   HealthInsuranceService,
   ChildrenResidenceChangeServiceV2,
@@ -391,6 +399,7 @@ export const services = [
   MunicipalListSigningService,
   SecondarySchoolService,
   TrainingLicenseOnAWorkMachineTemplateService,
+  MachineLicenseCardReissueTemplateService,
   UnemploymentBenefitsService,
   CarRentalFeeCategoryService,
   CarRentalDayrateReturnsService,
@@ -417,5 +426,8 @@ export const services = [
   DirectorateOfEqualityService,
   PayDebtsService,
   U2CertificateService,
+  MachineLicenseRenewalService,
   FjarskiptastofaSelfAssessmentService,
+  OvernightStaysRegistrationService,
+  SpeechTherapyWaitingListRegistrationService,
 ]

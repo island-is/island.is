@@ -94,8 +94,27 @@ export const en: TranslatedMessages = {
   'electronicId.codeLabel': 'Security code',
   'electronicId.instructions':
     'Confirm if the same number appears on your phone. The security code is not your electronic ID PIN.',
+  'electronicId.instructions.app':
+    'Confirm if the same number appears in the Auðkenni app. The security code is not your electronic ID PIN.',
   'electronicId.useAuthenticatorApp': 'Confirm with the Auðkenni app',
   'electronicId.cancel': 'Cancel',
+  'electronicId.retry': 'Try again',
+  'electronicId.back': 'Back',
+
+  // an action that needs a fresh electronic ID first (step-up)
+  'stepUp.deniedTitle': 'Authentication cancelled',
+  'stepUp.denied': 'The authentication was cancelled and nothing was done.',
+  'stepUp.expiredTitle': 'Time ran out',
+  'stepUp.expired':
+    'The authentication was not confirmed in time and nothing was done.',
+  'stepUp.refusedTitle': 'Authentication failed',
+  'stepUp.refused':
+    'The authentication could not be confirmed and nothing was done. You can try again.',
+  'stepUp.failedTitle': 'Something went wrong',
+  'stepUp.failed':
+    'The authentication succeeded but the action could not be completed. You can try again.',
+  'stepUp.unavailable':
+    'Confirming with electronic ID is not available right now. Nothing was done.',
 
   // onboarding
   'onboarding.notifications.title': 'Allow notifications',
@@ -159,16 +178,15 @@ export const en: TranslatedMessages = {
   'settings.usersettings.email': 'Email',
   'settings.usersettings.bankinfo': 'Bank info',
   'settings.communication.groupTitle': 'Notifications and communication',
-  'settings.communication.newNotificationsEmailLabel': 'Notifications in email',
-  'settings.communication.newNotificationsEmailDescription':
-    'Government agencies can send you notifications in email.',
+  'settings.communication.channelLinkLabel': 'Communication channels',
+  'settings.communication.channelLinkDescription':
+    'Choose how you want to receive notifications from institutions',
+  'settings.communication.categoriesLinkLabel': 'Institutions',
+  'settings.communication.categoriesLinkDescription':
+    'Choose which institution or category you want to receive notifications from',
   'settings.communication.newNotificationsErrorTitle': 'Error',
   'settings.communication.newNotificationsErrorDescription':
     'Failed to update settings',
-  'settings.communication.newNotificationsInAppLabel':
-    'Notifications in the Island.is app',
-  'settings.communication.newNotificationsInAppDescription':
-    'Government agencies can send you notifications in the Island.is app.',
   'settings.communication.notificationsNotEnabledTitle':
     'Notifications are not enabled on this device',
   'settings.communication.notificationsNotEnabledDescription':
@@ -187,6 +205,49 @@ export const en: TranslatedMessages = {
   'settings.communication.notificationsBlockedAlertCancelButton': 'Not now',
   'settings.communication.notificationsBlockedAlertOpenSettingsButton':
     'Open settings',
+  // Notification channels screen (opened from settings)
+  'notificationsChannels.title': 'Communication channels',
+  'notificationsChannels.description':
+    'Choose how you want to receive notifications from institutions.',
+  'notificationsChannels.emailLabel': 'Notifications in email',
+  'notificationsChannels.emailDescription':
+    'Government agencies can send you notifications in email.',
+  'notificationsChannels.inAppLabel': 'Notifications in the Island.is app',
+  'notificationsChannels.inAppDescription':
+    'Government agencies can send you notifications in the Island.is app.',
+  'notificationsChannels.smsLabel': 'Notifications by SMS',
+  'notificationsChannels.smsDescription':
+    'You can receive certain notifications from government agencies by text message.',
+
+  // Notification categories screen (opened from settings)
+  'notificationsCategories.title': 'Institutions',
+  'notificationsCategories.description':
+    'Choose which institution or category you want to receive notifications from.',
+  'notificationsCategories.disclaimer':
+    'Only institutions and categories you have already received messages from are shown here.',
+  'notificationsCategories.actionableOnlyTitle':
+    'Actionable notifications only',
+  'notificationsCategories.actionableOnlyDescription':
+    'Only notifications that require action from you, so you do not miss important items even if you do not want all notifications.',
+  'notificationsCategories.senderBlocked': 'Institution declined',
+  'notificationsCategories.blockedCountOne': '{count} category declined',
+  'notificationsCategories.blockedCountOther': '{count} categories declined',
+  'notificationsCategories.emptyTitle': 'No categories',
+  'notificationsCategories.emptyDescription':
+    'You have not received any notifications with categories yet, so this list stays empty until you do.',
+  'notificationsCategories.unavailableTitle': 'Not available',
+  'notificationsCategories.unavailableDescription':
+    'This setting is not available at the moment.',
+  'notificationsCategories.searchPlaceholder':
+    'Search institutions or categories',
+  'notificationsCategories.noResultsTitle': 'No results',
+  'notificationsCategories.noResultsDescription':
+    'No institution or category matches your search.',
+  'notificationsCategories.actionableOnlyActiveTitle':
+    'Categories do not apply',
+  'notificationsCategories.actionableOnlyActiveDescription':
+    'When only actionable notifications are on, categories do not apply. Turn this off to choose categories.',
+
   'settings.security.privacyTitle': 'Privacy Policy',
   'settings.security.privacySubTitle': 'Digital Iceland',
   'settings.security.groupTitle': 'Security and privacy',
@@ -1141,14 +1202,14 @@ export const en: TranslatedMessages = {
   'health.medicineDelegation.noActiveTitle': 'No active authorizations',
   'health.medicineDelegation.noActiveDescription':
     'You have no active authorizations. You can tap "Show inactive" above to view inactive authorizations.',
-  'health.medicineDelegation.labelExpired': 'Expired',
+  'health.medicineDelegation.labelInactive': 'Inactive',
   'health.medicineDelegation.detail.delete': 'Delete authorization',
   'health.medicineDelegation.detail.issuerLabel': 'Issuer',
   'health.medicineDelegation.detail.issuerValue': 'Icelandic Health Insurance',
   'health.medicineDelegation.detail.issuedDate': 'Issue date',
   'health.medicineDelegation.detail.status': 'Status',
   'health.medicineDelegation.detail.statusActive': 'Active',
-  'health.medicineDelegation.detail.statusExpired': 'Expired',
+  'health.medicineDelegation.detail.statusInactive': 'Inactive',
   'health.medicineDelegation.detail.statusAwaitingApproval':
     'Awaiting activation',
   'health.medicineDelegation.detail.validity': 'Validity period',
@@ -1185,6 +1246,8 @@ export const en: TranslatedMessages = {
   'health.medicineDelegation.form.nameError':
     'An error occurred while fetching the name.',
   'health.medicineDelegation.form.invalidNationalId': 'Invalid national ID.',
+  'health.medicineDelegation.form.stepUpContext':
+    'Prescription commission: {name}',
   'health.medicineDelegation.form.lookupLabel':
     'The above person may also look up my prescriptions at the pharmacy.',
   'health.medicineDelegation.form.xYears': '{years} years',
@@ -1261,7 +1324,7 @@ export const en: TranslatedMessages = {
   'health.prescriptions.renewalBlockedInvalidRenewalTarget':
     'Renewal not available',
   'health.prescriptions.renewalBlockedRecipientExcludesAtc':
-    'Renewal not available',
+    'No institution allows renewal of this medicine',
   'health.prescriptions.renewalBlockedOther': 'Unknown reason',
   'health.prescriptions.renewalModal.title': 'Prescription renewal request',
   'health.prescriptions.renewalModal.description':
@@ -1272,6 +1335,10 @@ export const en: TranslatedMessages = {
   'health.prescriptions.renewalModal.cancel': 'Cancel',
   'health.prescriptions.renewalModal.noTargets':
     'Could not find an institution to send the renewal request to. Please contact your health clinic.',
+  'health.prescriptions.renewalModal.noHealthClinic':
+    'Renewal is not available because no health clinic is registered',
+  'health.prescriptions.renewalModal.recipientExcludesAtc':
+    'No institution allows renewal of this medicine',
   'health.prescriptions.renewalModal.success':
     'The renewal request has been sent. Please contact your health clinic if further information is needed.',
   'health.prescriptions.renewalModal.error':

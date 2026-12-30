@@ -1,6 +1,6 @@
 import React from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Image, SafeAreaView, TouchableOpacity } from 'react-native'
+import { SafeAreaView, TouchableOpacity } from 'react-native'
 import styled, { useTheme } from 'styled-components/native'
 import { ApolloError } from '@apollo/client'
 
@@ -11,6 +11,7 @@ import {
   ViewPager,
   EmptyCard,
   GeneralCardSkeleton,
+  LeRetirementS3,
 } from '@/ui'
 import { router } from 'expo-router'
 import {
@@ -19,7 +20,6 @@ import {
   ListLicensesQuery,
   useListLicensesQuery,
 } from '@/graphql/types/schema'
-import illustrationSrc from '@/assets/illustrations/le-retirement-s3.png'
 import { WalletItem } from '../wallet-item'
 import { screenWidth } from '@/utils/dimensions'
 
@@ -157,13 +157,7 @@ const LicensesModule = React.memo(
                   text={intl.formatMessage({
                     id: 'wallet.emptyListDescription',
                   })}
-                  image={
-                    <Image
-                      source={illustrationSrc}
-                      resizeMode="contain"
-                      style={{ height: 80, width: 55 }}
-                    />
-                  }
+                  image={<LeRetirementS3 width={55} height={80} />}
                   link={null}
                 />
               )}

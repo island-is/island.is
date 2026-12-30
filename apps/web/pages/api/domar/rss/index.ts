@@ -61,7 +61,9 @@ export default async function handler(
     .map((item) =>
       generateItemString({
         date: item.verdictDate ? new Date(item.verdictDate).toUTCString() : '',
-        description: item.title,
+        description: [item.title, item.presentings?.trim()]
+          .filter(Boolean)
+          .join('\n\n'),
         fullUrl: `${baseUrl}/${item.id}`,
         title: item.caseNumber,
         id: item.id,
@@ -74,6 +76,7 @@ export default async function handler(
   <channel>
   <title>Dómar og úrskurðir á Ísland.is</title>
   <link>${escape(baseUrl)}</link>
+  <description>Nýjustu dómar og úrskurðir dómstóla</description>
   ${itemString}
   </channel>
   </rss>`

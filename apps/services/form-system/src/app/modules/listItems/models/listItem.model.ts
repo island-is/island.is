@@ -46,7 +46,15 @@ export class ListItem extends Model<ListItem> {
     allowNull: true,
     defaultValue: () => new LanguageType(),
   })
-  description?: LanguageType
+  tooltip?: LanguageType
+
+  @Column({
+    type: DataType.JSON,
+    allowNull: true,
+    field: 'sub_label',
+    defaultValue: () => new LanguageType(),
+  })
+  subLabel?: LanguageType
 
   @Column({
     type: DataType.STRING,
@@ -68,6 +76,14 @@ export class ListItem extends Model<ListItem> {
     defaultValue: false,
   })
   isSelected!: boolean
+
+  @Column({
+    type: DataType.BOOLEAN,
+    field: 'is_required',
+    allowNull: false,
+    defaultValue: false,
+  })
+  isRequired!: boolean
 
   @ForeignKey(() => Field)
   @Column({

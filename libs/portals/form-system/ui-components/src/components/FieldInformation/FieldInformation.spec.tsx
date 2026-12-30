@@ -22,11 +22,29 @@ jest.mock('@island.is/localization', () => ({
 }))
 
 jest.mock('@island.is/island-ui/core', () => ({
+  LinkV2: ({ children, href }: { children: ReactNode; href: string }) => (
+    <a href={href}>{children}</a>
+  ),
   Box: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   GridColumn: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   GridRow: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Text: ({ children }: { children: ReactNode }) => <p>{children}</p>,
+  Text: ({
+    children,
+    variant,
+    as,
+  }: {
+    children: ReactNode
+    variant?: string
+    as?: string
+  }) =>
+    variant === 'h4' ? (
+      <h4>{children}</h4>
+    ) : as === 'span' ? (
+      <span>{children}</span>
+    ) : (
+      <p>{children}</p>
+    ),
   Icon: () => null,
   Tooltip: ({ text }: { text: string }) => <span title={text}>Help</span>,
   PhoneInput: ({
@@ -141,6 +159,53 @@ beforeEach(() => {
   mockLang = 'is'
 })
 
+it.each(['is', 'en'])(
+  'renders a localized required heading without information text (%s)',
+  (lang) => {
+    mockLang = lang
+    render(
+      <FieldInformation
+        item={{
+          id: 'field',
+          fieldType: 'CHECKBOX',
+          name: { is: 'Tilkynningar', en: 'Notifications' },
+          isRequired: true,
+          isPartOfMultiset: false,
+          screenId: 'screen',
+        }}
+        informationOnly
+        showName
+      />,
+    )
+    const name = lang === 'is' ? 'Tilkynningar' : 'Notifications'
+    expect(screen.getByRole('heading', { level: 4 }).textContent).toBe(
+      `${name}\u00a0*`,
+    )
+  },
+)
+
+it('places the required marker on populated information when the name is empty', () => {
+  render(
+    <FieldInformation
+      item={{
+        id: 'unnamed',
+        fieldType: 'CHECKBOX',
+        name: { is: ' ' },
+        screenId: 'screen',
+        isPartOfMultiset: false,
+        isRequired: true,
+        informationText: { is: '<strong>Choose</strong> an option' },
+        fieldSettings: { shouldPopulate: true },
+      }}
+      informationOnly
+      showName
+    />,
+  )
+  const information = screen.getByText('Choose').closest('p')
+  expect(information?.textContent).toBe('Choose an option\u00a0*')
+  expect(screen.queryByRole('heading')).toBeNull()
+})
+
 it.each([
   'TEXTBOX',
   'NUMBERBOX',
@@ -206,6 +271,51 @@ it.each(['\n', '\n\n', '\r\n'])(
     )
   },
 )
+
+it.each(['TEXTBOX', 'MESSAGE'])(
+  'renders inline links alongside formatted %s information',
+  (type) => {
+    renderField(type, {
+      informationText: {
+        is: 'Sjá <strong>[Lesa meira á Ísland.is](https://island.is)</strong>\nog [meira](https://example.is/?a=1&b=2).',
+      },
+    })
+    const [first, second] = screen.getAllByRole('link')
+    expect(first.getAttribute('href')).toBe('https://island.is')
+    expect(first.closest('strong')?.textContent).toBe('Lesa meira á Ísland.is')
+    expect(second.getAttribute('href')).toBe('https://example.is/?a=1&b=2')
+    expect(second.closest('p')?.textContent).toBe(
+      'Sjá Lesa meira á Ísland.is\nog meira.',
+    )
+  },
+)
+
+it.each(['http', 'HTTP', 'HTTPS'])(
+  'links labels containing formatting and upgrades %s links',
+  (scheme) => {
+    renderField('TEXTBOX', {
+      informationText: {
+        is: `Sjá [Lesa <strong>meira</strong> á <em>Ísland.is</em>](${scheme}://island.is) og <strong>[brotið</strong>](https://example.is)`,
+      },
+    })
+    const [link] = screen.getAllByRole('link')
+    expect(screen.getAllByRole('link')).toHaveLength(1)
+    expect(link.getAttribute('href')).toBe('https://island.is')
+    expect(link.textContent).toBe('Lesa meira á Ísland.is')
+    expect(link.querySelector('strong')?.textContent).toBe('meira')
+    expect(link.querySelector('em')?.textContent).toBe('Ísland.is')
+    expect(link.closest('p')?.textContent).toBe(
+      'Sjá Lesa meira á Ísland.is og [brotið](https://example.is)',
+    )
+  },
+)
+
+it('leaves unsupported link schemes and incomplete links as plain text', () => {
+  const text = '[Other](javascript:void(0)) [Incomplete](https://island.is'
+  renderField('TEXTBOX', { informationText: { is: text } })
+  expect(screen.queryByRole('link')).toBeNull()
+  expect(screen.getByText(text)).toBeTruthy()
+})
 
 it('removes unsupported HTML and attributes from information text', () => {
   const { container } = renderField('TEXTBOX', {

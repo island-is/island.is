@@ -16,6 +16,19 @@ export const educationNavigation: PortalNavigationItem = {
   },
   children: [
     {
+      name: m.myEducation,
+      searchHide: true,
+      path: EducationPaths.EducationOverview,
+      children: [
+        {
+          name: m.educationContactEdit,
+          navHide: true,
+          searchHide: true,
+          path: EducationPaths.EducationOverviewContactEdit,
+        },
+      ],
+    },
+    {
       name: m.educationGrunnskoli,
       description: m.educationPrimarySchoolIntro,
       searchTags: [m.educationAssessment],

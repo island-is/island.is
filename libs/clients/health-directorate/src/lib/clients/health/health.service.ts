@@ -52,6 +52,7 @@ import {
   mePrescriptionControllerGetPrescribedItemDocumentsV1,
   mePrescriptionControllerGetPrescriptionsV1,
   mePrescriptionControllerGetRenewalTargetsV1,
+  mePrescriptionControllerGetRenewalTargetOptionsV2,
   mePrescriptionControllerRenewPrescriptionV1,
   mePrescriptionDispensationControllerGetDispensationsForAtcCodeV1,
   mePrescriptionDispensationControllerGetGroupedDispensationsV1,
@@ -103,6 +104,7 @@ import {
   QuestionnaireSubmissionDetailDto,
   RenewPrescriptionRequestDto,
   RenewalTargetDto,
+  RenewalTargetsResponseDto,
   SubmitQuestionnaireDto,
   SubmitQuestionnaireResponseDto,
   TreatmentBaseDto,
@@ -231,6 +233,31 @@ export class HealthDirectorateHealthService {
     )
 
     return targets ?? null
+  }
+
+  /* v2 skilar ástæðu þegar listinn er tómur. Annað svar en 200 skilar null. */
+  public async getRenewalTargetsV2(
+    auth: Auth,
+    id: string,
+  ): Promise<RenewalTargetsResponseDto | null> {
+    try {
+      const result = await withAuthContext(auth, () =>
+        mePrescriptionControllerGetRenewalTargetOptionsV2({
+          path: { id },
+        }),
+      )
+      const body = result.data
+      if (
+        result.response.status !== 200 ||
+        !body ||
+        !Array.isArray(body.targets)
+      ) {
+        return null
+      }
+      return body
+    } catch {
+      return null
+    }
   }
 
   /* Fylgiseðill */

@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import { ReactComponent as Svg } from '../../assets/icons/sidebar/lockClosed.svg'
 
+export const LOCK_CLOSED_ICON_ID = 'eA2KDqNP3G51'
+
 export default function LockClosed() {
   useEffect(() => {
     // ... javascript goes here
@@ -24,7 +26,7 @@ export default function LockClosed() {
     })(
       '91c80d77',
       {
-        root: 'eA2KDqNP3G51',
+        root: LOCK_CLOSED_ICON_ID,
         version: '2022-05-04',
         animations: [
           {

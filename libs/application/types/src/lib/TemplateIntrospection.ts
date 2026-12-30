@@ -23,6 +23,18 @@ export interface SubmitActionIntrospection {
   buttonType: string
 }
 
+export interface PaymentChargeOverviewIntrospection {
+  forPaymentLabel: MessageDescriptorInfo | null
+  forPaymentLabelVariant: string | null
+  totalLabel: MessageDescriptorInfo | null
+  additionalSummaryLabel: MessageDescriptorInfo | null
+  unitPriceLabel: MessageDescriptorInfo | null
+  quantityLabel: MessageDescriptorInfo | null
+  quantityUnitLabel: MessageDescriptorInfo | null
+  totalPerUnitLabel: MessageDescriptorInfo | null
+  simplifiedList: boolean
+}
+
 export interface ScreenIntrospection {
   id: string
   type: string
@@ -109,6 +121,19 @@ export interface ScreenIntrospection {
     label: MessageDescriptorInfo
     value: MessageDescriptorInfo
   }>
+  interactiveTableHeaders?: Array<MessageDescriptorInfo | null>
+  interactiveTableExpandedHeaders?: Array<MessageDescriptorInfo | null>
+  interactiveTableFooter?: Array<MessageDescriptorInfo | null>
+  interactiveTableSelectable?: boolean | null
+  interactiveTableExpandableColumn?: number | null
+  interactiveTableColumnWidths?: Array<number | null>
+  stickyFooterLabels?: Array<MessageDescriptorInfo | null>
+  stickyFooterValues?: Array<MessageDescriptorInfo | null>
+  stickyFooterValueTexts?: Array<string | null>
+  stickyFooterLabelOffset?: number | null
+  stickyFooterLabelMinWidth?: number | null
+  paymentChargeOverview?: PaymentChargeOverviewIntrospection | null
+  interactiveTableExpandedColumnWidths?: Array<number | null>
   /** `ALERT_MESSAGE`: visual type of the alert box (error, warning, info, success, default). */
   alertType?: string | null
   /** `ALERT_MESSAGE`: raw static text of the `message` body (resolve via descriptors). */

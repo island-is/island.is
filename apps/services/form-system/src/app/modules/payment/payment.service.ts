@@ -5,7 +5,13 @@ import { CreatePaymentFlowInputAvailablePaymentMethodsEnum } from '@island.is/fo
 import { Logger, LOGGER_PROVIDER } from '@island.is/logging'
 import { AuditService } from '@island.is/nest/audit'
 import type { Locale } from '@island.is/shared/types'
-import { Inject, Injectable, NotFoundException } from '@nestjs/common'
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
 import { ConfigType } from '@nestjs/config'
 import { InjectModel } from '@nestjs/sequelize'
 import { ApplicationsService } from '../applications/applications.service'
@@ -69,31 +75,42 @@ export class PaymentService {
     }
   }
 
-  async addPaymentUrlAndRequestId(
-    applicationId: string,
-    paymentId: string,
+  /**
+   * Stores a new payment url along with what it charges, since the prices or the
+   * organization may have changed since an earlier attempt that failed.
+   *
+   * @returns false if another request has stored a payment url in the meantime, or
+   * if the payment has been paid
+   */
+  private async storePaymentFlow(
+    payment: Payment,
+    paymentDetails: ReturnType<PaymentService['getPaymentDetails']>,
     paymentUrl: string,
     requestId: string,
     locale: Locale,
-  ): Promise<void> {
-    const payment = await this.findPaymentByApplicationId(applicationId)
-    const definition = (payment?.definition as Record<string, unknown>) ?? {}
-    await this.paymentModel.update(
+  ): Promise<boolean> {
+    const [updatedCount] = await this.paymentModel.update(
       {
+        amount: paymentDetails.amount,
         definition: {
-          ...definition,
-          paymentUrl: paymentUrl,
+          ...paymentDetails.definition,
+          paymentUrl,
           locale,
         } as object,
-        requestId: requestId,
+        requestId,
       },
       {
         where: {
-          id: paymentId,
-          applicationId: applicationId,
+          id: payment.id,
+          applicationId: payment.applicationId,
+          fulfilled: false,
+          // Empty until a payment url has been stored
+          requestId: payment.requestId ?? '',
         },
       },
     )
+
+    return updatedCount > 0
   }
 
   async getStatus(applicationId: string): Promise<PaymentStatus> {
@@ -153,6 +170,19 @@ export class PaymentService {
     const paymentModel = {
       applicationId: applicationId,
       fulfilled: false,
+      ...this.getPaymentDetails(catalogChargeItems, performingOrganizationID),
+      expiresAt: new Date(),
+      requestId: '',
+    }
+
+    return await this.paymentModel.create(paymentModel)
+  }
+
+  private getPaymentDetails(
+    catalogChargeItems: CatalogItem[],
+    performingOrganizationID: string,
+  ) {
+    return {
       amount: catalogChargeItems.reduce(
         (sum, item) => sum + (item?.priceAmount || 0) * (item?.quantity || 1),
         0,
@@ -167,11 +197,28 @@ export class PaymentService {
           quantity: chargeItem.quantity,
         })),
       },
-      expiresAt: new Date(),
-      requestId: '',
+    }
+  }
+
+  /**
+   * The catalog may come from the institution's new national id instead of the
+   * form owner's, see PaymentCatalogService in libs/api/domains/payment. The
+   * payment has to be created on the national id the charge items came from.
+   */
+  private getChargeOrganizationID(
+    performingOrganizationID: string,
+    catalogChargeItems: CatalogItem[],
+  ): string {
+    const [organizationID = performingOrganizationID, ...others] = new Set(
+      catalogChargeItems.map((chargeItem) => chargeItem.performingOrgID),
+    )
+    if (others.length > 0) {
+      throw new BadRequestException(
+        'All charge items must belong to the same organization',
+      )
     }
 
-    return await this.paymentModel.create(paymentModel)
+    return organizationID
   }
 
   /**
@@ -206,6 +253,11 @@ export class PaymentService {
     locale?: string | undefined,
     payerNationalId?: string,
   ): Promise<CreateChargeResult> {
+    const organisationId = this.getChargeOrganizationID(
+      performingOrganizationID,
+      catalogChargeItems,
+    )
+
     //1. Fetch existing payment if any
     let paymentModel = await this.findPaymentByApplicationId(applicationId)
     let paymentUrl = ''
@@ -215,7 +267,7 @@ export class PaymentService {
       paymentModel = await this.createPaymentModel(
         catalogChargeItems,
         applicationId,
-        performingOrganizationID,
+        organisationId,
       )
     } else {
       // payment model already exists so we need to check if a flow was created
@@ -256,7 +308,7 @@ export class PaymentService {
             price: chargeItem.priceAmount,
           })),
           payerNationalId: resolvedPayerNationalId,
-          organisationId: performingOrganizationID,
+          organisationId,
           onUpdateUrl: onUpdateUrl.toString(),
           metadata: {
             applicationId,
@@ -272,14 +324,27 @@ export class PaymentService {
     const paymentLocale = locale === 'en' ? 'en' : 'is'
     paymentUrl = paymentFlowUrls.urls[paymentLocale]
 
-    await this.addPaymentUrlAndRequestId(
-      applicationId,
-      paymentModel.id,
+    const isStored = await this.storePaymentFlow(
+      paymentModel,
+      this.getPaymentDetails(catalogChargeItems, organisationId),
       paymentUrl,
       paymentFlowUrls.id,
       paymentLocale,
     )
     await paymentModel.reload()
+
+    if (!isStored) {
+      // Send the user to the payment url that is stored, so that there is only one
+      const { paymentUrl: storedPaymentUrl } = paymentModel.definition as {
+        paymentUrl?: string
+      }
+      if (!storedPaymentUrl) {
+        throw new ConflictException(
+          'The payment was changed by another request',
+        )
+      }
+      return { id: paymentModel.id, paymentUrl: storedPaymentUrl }
+    }
 
     // Update payment with a fixed user4 since services-payments does not need it
     await this.setUser4(applicationId, paymentModel.id, 'user4')

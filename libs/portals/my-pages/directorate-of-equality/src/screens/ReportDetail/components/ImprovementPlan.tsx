@@ -42,6 +42,7 @@ export const ImprovementPlan = ({
           <InfoLineStack
             key={action.id}
             label={formatMessage(messages.actionGroup, { number: index + 1 })}
+            labelProps={{ as: 'h4' }}
           >
             {action.reason && (
               <InfoLine

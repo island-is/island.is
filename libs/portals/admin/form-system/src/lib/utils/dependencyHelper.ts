@@ -70,7 +70,8 @@ export const removeParentDependency = (
   const { fieldType } = field
 
   if (fieldType === FieldTypesEnum.CHECKBOX) {
-    return dependencies.filter((dep) => dep.parentProp !== field.id)
+    const ids = [field.id, ...getListItemIds(field)]
+    return dependencies.filter((dep) => !ids.includes(dep.parentProp ?? ''))
   }
 
   if (
@@ -102,14 +103,10 @@ export const removeAllDependencies = (
   const { fieldType } = field
 
   if (fieldType === FieldTypesEnum.CHECKBOX) {
-    return filterEmptyDependencies(
-      dependencies
-        .filter((dep) => dep.parentProp !== field.id)
-        .map((dep) => ({
-          ...dep,
-          childProps: dep.childProps?.filter((child) => child !== field.id),
-        })),
-    )
+    return removeIdsFromDependencies(dependencies, [
+      ...getIdsToRemove(field),
+      ...getListItemIds(field),
+    ])
   }
 
   if (

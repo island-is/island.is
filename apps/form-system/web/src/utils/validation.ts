@@ -1,6 +1,7 @@
 import {
   ApplicationState,
   hasFieldValueError as hasError,
+  isFieldRequired,
 } from '@island.is/form-system/ui'
 import { FormSystemField } from '@island.is/api/schema'
 
@@ -10,7 +11,9 @@ export const validateScreen = (state: ApplicationState): string[] => {
   const { currentScreen } = state
   if (!currentScreen) return []
   const { data } = currentScreen
-  const requiredFields = data?.fields?.filter((field) => field?.isRequired)
+  const requiredFields = data?.fields?.filter(
+    (field) => field && isFieldRequired(field),
+  )
   const errors =
     requiredFields
       ?.filter(

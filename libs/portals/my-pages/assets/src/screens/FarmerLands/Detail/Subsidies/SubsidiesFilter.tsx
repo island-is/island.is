@@ -8,7 +8,6 @@ import {
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { m } from '@island.is/portals/my-pages/core'
-import { farmerLandsMessages as fm } from '../../../../lib/messages'
 import * as styles from './Subsidies.css'
 
 type FilterCategoryId = 'contract' | 'category'
@@ -124,6 +123,7 @@ export const SubsidiesFilter = ({
               >
                 <DatePicker
                   name="subsidy-date-range"
+                  label={formatMessage(m.datesLabel)}
                   backgroundColor="blue"
                   placeholderText={formatMessage(m.datepickPeriodLabel)}
                   size="xs"

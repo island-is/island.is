@@ -27,6 +27,9 @@ export class OneColumnText {
 
   @Field(() => Boolean, { nullable: true })
   showTitle?: boolean
+
+  @Field(() => String, { nullable: true })
+  textLanguage?: string | null
 }
 
 export const mapOneColumnText = ({
@@ -42,4 +45,5 @@ export const mapOneColumnText = ({
     : [],
   dividerOnTop: fields.dividerOnTop ?? true,
   showTitle: fields.showTitle ?? true,
+  textLanguage: fields.textLanguage ?? null,
 })

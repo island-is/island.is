@@ -25,6 +25,8 @@ import {
   UpdateNotificationDto,
   RenderedNotificationDto,
   ExtendedPaginationDto,
+  MeNotificationsQueryDto,
+  NotificationListFilter,
   UnseenNotificationsCountDto,
   UnreadNotificationsCountDto,
   NotificationCategoriesDto,
@@ -52,7 +54,7 @@ import {
   GetOrganizationByNationalId,
 } from '@island.is/clients/cms'
 import { ApiScope, DocumentsScope } from '@island.is/auth/scopes'
-import { Op } from 'sequelize'
+import { Op, WhereOptions } from 'sequelize'
 
 /**
  * These are the properties that can be replaced in the template
@@ -386,9 +388,36 @@ export class NotificationsService {
     })
   }
 
+  /**
+   * Extra where conditions for the list filter. Returns an empty object when
+   * no filter is given, so the unfiltered query stays unchanged.
+   *
+   * priority_type is nullable (rows created before it was stored), and those
+   * rows count as not Actionable. The exclude filter checks IS NULL explicitly,
+   * since `NOT (... priority_type = 'Actionable')` is NULL for those rows and
+   * would drop them. COALESCE(priority_type, '') can't be used, as '' is not a
+   * valid value of the enum type.
+   */
+  private getListFilterWhere(filter?: NotificationListFilter): WhereOptions {
+    switch (filter) {
+      case NotificationListFilter.ACTIONABLE_UNREAD:
+        return { read: false, priorityType: 'Actionable' }
+      case NotificationListFilter.EXCLUDE_ACTIONABLE_UNREAD:
+        return {
+          [Op.or]: [
+            { read: true },
+            { priorityType: { [Op.ne]: 'Actionable' } },
+            { priorityType: null },
+          ],
+        }
+      default:
+        return {}
+    }
+  }
+
   async findManyWithTemplate(
     nationalId: string,
-    query: ExtendedPaginationDto,
+    query: MeNotificationsQueryDto,
     scopes: string[],
   ): Promise<PaginatedNotificationDto> {
     const locale = mapToLocale(query.locale as Locale)
@@ -412,6 +441,7 @@ export class NotificationsService {
                 [Op.in]: scopes || [DocumentsScope.main],
               },
             }),
+        ...this.getListFilterWhere(query.filter),
       },
     })
 
@@ -488,7 +518,7 @@ export class NotificationsService {
 
   async findCategories(nationalId: string): Promise<NotificationCategoriesDto> {
     const templateRows = await this.userNotificationSenderModel.findAll({
-      attributes: ['senderId', 'templateId', 'category'],
+      attributes: ['senderId', 'templateId', 'category', 'priorityType'],
       where: { recipient: nationalId },
       order: [
         ['senderId', 'ASC'],
@@ -568,10 +598,16 @@ export class NotificationsService {
         } => !!triple.recipient && !!triple.senderId && !!triple.templateId,
       )
 
-    const templateRows =
+    const allTemplateRows =
       received.length > 0
         ? await this.userNotificationSenderModel.findAll({
-            attributes: ['recipient', 'senderId', 'templateId', 'category'],
+            attributes: [
+              'recipient',
+              'senderId',
+              'templateId',
+              'category',
+              'priorityType',
+            ],
             where: { [Op.or]: received },
             order: [
               ['senderId', 'ASC'],
@@ -579,6 +615,7 @@ export class NotificationsService {
             ],
           })
         : []
+    const templateRows = this.withoutActionableOnlyCategories(allTemplateRows)
 
     const labels = await this.findCategoryLabels(templateRows)
     return {
@@ -593,10 +630,70 @@ export class NotificationsService {
   }
 
   private async buildCategories(
-    templateRows: UserNotificationSender[],
+    allTemplateRows: UserNotificationSender[],
   ): Promise<NotificationCategoriesDto> {
+    const templateRows = this.withoutActionableOnlyCategories(allTemplateRows)
     const labels = await this.findCategoryLabels(templateRows)
     return { categories: this.toCategories(templateRows, labels) }
+  }
+
+  /**
+   * Actionable notifications are never blocked by category, so categories
+   * whose templates are all actionable are not offered for blocking. A
+   * category should only be used by templates of one priority type, but that
+   * is not enforced in the CMS, so a mixed category is kept (it still
+   * filters its non-actionable templates) and logged for monitoring.
+   * Rows without a priority type predate it being stored and are treated as
+   * non-actionable.
+   */
+  private withoutActionableOnlyCategories(
+    templateRows: UserNotificationSender[],
+  ): UserNotificationSender[] {
+    // JSON tuples keep a null category distinct from a 'null' slug
+    const groupKey = (row: UserNotificationSender) =>
+      JSON.stringify([row.recipient, row.senderId, row.category])
+
+    const groups = new Map<string, UserNotificationSender[]>()
+    for (const row of templateRows) {
+      const key = groupKey(row)
+      groups.set(key, [...(groups.get(key) ?? []), row])
+    }
+
+    const keptKeys = new Set<string>()
+    const loggedMixed = new Set<string>()
+    for (const [key, rows] of groups) {
+      const actionable = rows.filter(
+        ({ priorityType }) => priorityType === 'Actionable',
+      )
+      if (actionable.length < rows.length) {
+        keptKeys.add(key)
+      }
+
+      const { senderId, category } = rows[0]
+      const mixedKey = JSON.stringify([senderId, category])
+      if (
+        actionable.length > 0 &&
+        actionable.length < rows.length &&
+        !loggedMixed.has(mixedKey)
+      ) {
+        loggedMixed.add(mixedKey)
+        this.logger.warn(
+          'Notification category is used by both actionable and non-actionable templates',
+          {
+            senderId,
+            category: category ?? DEFAULT_CATEGORY,
+            actionableTemplateIds: actionable.map(
+              ({ templateId }) => templateId,
+            ),
+            nonActionableTemplateIds: rows
+              .filter(({ priorityType }) => priorityType !== 'Actionable')
+              .map(({ templateId }) => templateId),
+          },
+        )
+      }
+    }
+
+    return templateRows.filter((row) => keptKeys.has(groupKey(row)))
   }
 
   /**
@@ -622,10 +719,14 @@ export class NotificationsService {
     templateRows: UserNotificationSender[],
     labels: Map<string, NotificationCategoryLabelDto>,
   ): NotificationCategoryDto[] {
-    // Rows are per template, so several templates can share a category
+    // Rows are per template, so several templates can share a category.
+    // JSON tuples keep a null category distinct from a 'null' slug.
     const rows = [
       ...new Map(
-        templateRows.map((row) => [`${row.senderId}-${row.category}`, row]),
+        templateRows.map((row) => [
+          JSON.stringify([row.senderId, row.category]),
+          row,
+        ]),
       ).values(),
     ]
 

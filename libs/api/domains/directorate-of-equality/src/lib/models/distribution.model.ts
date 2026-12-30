@@ -15,6 +15,13 @@ export class Distribution {
   })
   markedKind?: DirectorateOfEqualityMarkedKind
 
+  @Field(() => DirectorateOfEqualityMarkedKind, {
+    nullable: true,
+    description:
+      'Like markedKind, for the view that includes kynsegin (see DistributionPoint.markedWithNeutral). Null when no point is marked',
+  })
+  markedKindWithNeutral?: DirectorateOfEqualityMarkedKind
+
   @Field(() => [ExpectedWage], {
     description:
       'Samples of the fitted expected-wage curve, lowest to highest score; empty when no fit is identifiable',

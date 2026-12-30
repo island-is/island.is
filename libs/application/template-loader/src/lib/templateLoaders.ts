@@ -43,8 +43,6 @@ const templates: Record<ApplicationTypes, () => Promise<unknown>> = {
     import('@island.is/application/templates/passport'),
   [ApplicationTypes.PASSPORT_ANNULMENT]: () =>
     import('@island.is/application/templates/passport-annulment'),
-  [ApplicationTypes.DOCUMENT_PROVIDER_ONBOARDING]: () =>
-    import('@island.is/application/templates/document-provider-onboarding'),
   [ApplicationTypes.HEALTH_INSURANCE]: () =>
     import('@island.is/application/templates/iceland-health/health-insurance'),
   [ApplicationTypes.CHILDREN_RESIDENCE_CHANGE_V2]: () =>
@@ -259,6 +257,10 @@ const templates: Record<ApplicationTypes, () => Promise<unknown>> = {
     import(
       '@island.is/application/templates/aosh/training-license-on-a-work-machine'
     ),
+  [ApplicationTypes.MACHINE_LICENSE_CARD_REISSUE]: () =>
+    import(
+      '@island.is/application/templates/aosh/machine-license-card-reissue'
+    ),
   [ApplicationTypes.SECONDARY_SCHOOL]: () =>
     import('@island.is/application/templates/secondary-school'),
   [ApplicationTypes.UNEMPLOYMENT_BENEFITS]: () =>
@@ -325,6 +327,16 @@ const templates: Record<ApplicationTypes, () => Promise<unknown>> = {
     import('@island.is/application/templates/vmst/u2-certificate'),
   [ApplicationTypes.FJARSKIPTASTOFA_SELF_ASSESSMENT]: () =>
     import('@island.is/application/templates/fjarskiptastofa/self-assessment'),
+  [ApplicationTypes.OVERNIGHT_STAYS_REGISTRATION]: () =>
+    import(
+      '@island.is/application/templates/district-commissioners/overnight-stays-registration'
+    ),
+  [ApplicationTypes.MACHINE_LICENSE_RENEWAL]: () =>
+    import('@island.is/application/templates/aosh/machine-license-renewal'),
+  [ApplicationTypes.SPEECH_THERAPY_WAITING_LIST_REGISTRATION]: () =>
+    import(
+      '@island.is/application/templates/iceland-health/speech-therapy-waiting-list-registration'
+    ),
 }
 
 export default templates

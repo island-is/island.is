@@ -15,7 +15,6 @@ export enum ApplicationTypes {
   DRIVING_ASSESSMENT_APPROVAL = 'DrivingAssessmentApproval',
   PARENTAL_LEAVE = 'ParentalLeave',
   PARENTAL_LEAVE_V2 = 'ParentalLeaveV2',
-  DOCUMENT_PROVIDER_ONBOARDING = 'DocumentProviderOnboarding',
   HEALTH_INSURANCE = 'HealthInsurance',
   CHILDREN_RESIDENCE_CHANGE_V2 = 'ChildrenResidenceChangeV2',
   DATA_PROTECTION_AUTHORITY_COMPLAINT = 'DataProtectionAuthorityComplaint',
@@ -90,6 +89,7 @@ export enum ApplicationTypes {
   TERMINATE_RENTAL_AGREEMENT = 'TerminateRentalAgreement',
   SEMINAR_REGISTRATION = 'SeminarRegistration',
   TRAINING_LICENSE_ON_A_WORK_MACHINE = 'TrainingLicenseOnAWorkMachine',
+  MACHINE_LICENSE_CARD_REISSUE = 'MachineLicenseCardReissue',
   SECONDARY_SCHOOL = 'SecondarySchool',
   UNEMPLOYMENT_BENEFITS = 'UnemploymentBenefits',
   ACTIVATION_ALLOWANCE = 'ActivationAllowance',
@@ -115,6 +115,9 @@ export enum ApplicationTypes {
   PAY_DEBTS = 'PayDebts',
   U2_CERTIFICATE = 'U2Certificate',
   FJARSKIPTASTOFA_SELF_ASSESSMENT = 'FjarskiptastofaSelfAssessment',
+  OVERNIGHT_STAYS_REGISTRATION = 'OvernightStaysRegistration',
+  MACHINE_LICENSE_RENEWAL = 'MachineLicenseRenewal',
+  SPEECH_THERAPY_WAITING_LIST_REGISTRATION = 'SpeechTherapyWaitingListRegistration',
 }
 
 export interface ApplicationConfiguration {
@@ -192,10 +195,6 @@ export const ApplicationConfigurations: Record<
   [ApplicationTypes.PARENTAL_LEAVE_V2]: {
     slug: 'faedingarorlof-v2',
     translation: ['plv2.application', 'uiForms.application'],
-  },
-  [ApplicationTypes.DOCUMENT_PROVIDER_ONBOARDING]: {
-    slug: 'skjalaveita',
-    translation: 'dpo.application',
   },
   [ApplicationTypes.HEALTH_INSURANCE]: {
     slug: 'sjukratryggingar',
@@ -497,6 +496,10 @@ export const ApplicationConfigurations: Record<
     slug: 'kennslurettindi-a-vinnuvel',
     translation: ['aosh.tlwm.application', 'uiForms.application'],
   },
+  [ApplicationTypes.MACHINE_LICENSE_CARD_REISSUE]: {
+    slug: 'endurutgafa-plastkorts',
+    translation: ['aosh.mlcr.application', 'uiForms.application'],
+  },
   [ApplicationTypes.SECONDARY_SCHOOL]: {
     slug: 'framhaldsskoli',
     translation: ['ss.application', 'uiForms.application'],
@@ -597,5 +600,17 @@ export const ApplicationConfigurations: Record<
   [ApplicationTypes.FJARSKIPTASTOFA_SELF_ASSESSMENT]: {
     slug: 'sjalfsmat-fjarskiptastofu',
     translation: ['fjs.sa.application', 'uiForms.application'],
+  },
+  [ApplicationTypes.OVERNIGHT_STAYS_REGISTRATION]: {
+    slug: 'skraning-a-nytingu-gistinatta',
+    translation: ['osr.application', 'uiForms.application'],
+  },
+  [ApplicationTypes.MACHINE_LICENSE_RENEWAL]: {
+    slug: 'endurnyjun-vinnuvelaskirteinis',
+    translation: ['aosh.mlr.application', 'uiForms.application'],
+  },
+  [ApplicationTypes.SPEECH_THERAPY_WAITING_LIST_REGISTRATION]: {
+    slug: 'skraning-a-bidlista-talmeinathjalfunar',
+    translation: ['stwlr.application', 'uiForms.application'],
   },
 }

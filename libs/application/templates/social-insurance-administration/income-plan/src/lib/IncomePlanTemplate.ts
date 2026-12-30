@@ -193,7 +193,7 @@ const IncomePlanTemplate: ApplicationTemplate<
           lifecycle: pruneAfterDays(365),
           actionCard: {
             tag: {
-              label: coreSIAStatesMessages.pendingTag,
+              label: statesMessages.submittedTag,
             },
             pendingAction: {
               title: statesMessages.tryggingastofnunSubmittedTitle,

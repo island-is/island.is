@@ -61,4 +61,16 @@ export const error = defineMessages({
     description:
       'Error when the buyer restores a removed co-owner or operator, or changes one who has approved, in review',
   },
+  buyerSameAsSeller: {
+    id: 'ta.tvo.application:error.buyerSameAsSeller',
+    defaultMessage:
+      'Seljandi og kaupandi geta ekki verið sami aðili. Til að breyta meðeiganda skal nota umsóknina Breyting á meðeiganda.',
+    description: 'Error when the buyer has the same national ID as the seller',
+  },
+  buyerSameAsSellerLink: {
+    id: 'ta.tvo.application:error.buyerSameAsSellerLink',
+    defaultMessage: 'Breyting á meðeiganda',
+    description:
+      'Link to the change co-owner application, shown when the buyer is the seller',
+  },
 })

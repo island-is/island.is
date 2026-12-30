@@ -1,5 +1,8 @@
 import type { Locale } from '@island.is/shared/types'
-import type { CalculatorLocalizedText } from '@island.is/tax-calculators'
+import type {
+  CalculatorInputValueField,
+  CalculatorLocalizedText,
+} from '@island.is/tax-calculators'
 
 export const CALCULATOR_MESSAGES: Record<string, CalculatorLocalizedText> = {
   submit: { is: 'Reikna', en: 'Calculate' },
@@ -71,3 +74,12 @@ export const localized = (
   if (!value) return undefined
   return locale === 'en' ? value.en || value.is : value.is
 }
+
+export const optionLabel = (
+  field: CalculatorInputValueField,
+  option: string,
+  locale: Locale,
+): string =>
+  (field.optionLabelsEnabled
+    ? localized(field.optionLabels?.[option], locale)
+    : undefined) ?? option

@@ -1,0 +1,17 @@
+mutation UpdateActorNotificationCategorySettings(
+  $input: UpdateActorNotificationCategoriesInput!
+) {
+  updateActorNotificationCategorySettings(input: $input) {
+    onlyActionablePriorityNotifications
+    senders {
+      sender {
+        id
+        title
+      }
+      categories {
+        key
+        blocked
+      }
+    }
+  }
+}

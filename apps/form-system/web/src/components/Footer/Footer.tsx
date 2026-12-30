@@ -1,7 +1,6 @@
 import { useLazyQuery, useMutation } from '@apollo/client'
 import {
   FormSystemField,
-  FormSystemScreen,
   FormSystemSection,
   PaymentCatalogItem,
 } from '@island.is/api/schema'
@@ -26,6 +25,7 @@ import { useLocale } from '@island.is/localization'
 import { useFormContext } from 'react-hook-form'
 import { useApplicationContext } from '../../context/ApplicationProvider'
 import { getPaymentFlow, getVisiblePaymentFields } from '../../utils/payment'
+import { toScreenInput } from '../../utils/toScreenInput'
 import * as styles from './Footer.css'
 
 const emptyScreenError = {
@@ -63,25 +63,6 @@ const paymentCatalogError = {
     en: 'An error occurred while fetching payment information. Please try again.',
   },
 }
-
-const toScreenInput = (
-  screen: FormSystemScreen,
-  stripLists = false,
-): FormSystemScreen => ({
-  ...screen,
-  fields: screen.fields?.map(
-    (field) =>
-      field && {
-        ...field,
-        ...(stripLists && { list: undefined }),
-        values: field.values?.map((value) => {
-          if (!value) return null
-          const { displayMetadata, ...input } = value
-          return input
-        }),
-      },
-  ),
-})
 
 const toSectionInputs = (sections: FormSystemSection[]): FormSystemSection[] =>
   sections.map((section) => ({

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { ButtonHTMLAttributes, ReactNode } from 'react'
 import { RelevantParties } from './RelevantParties'
+import { useApplicantNames } from './useApplicantNames'
 
 jest.mock('@apollo/client', () => ({
   useMutation: () => [jest.fn()],
@@ -8,6 +9,7 @@ jest.mock('@apollo/client', () => ({
 jest.mock('@island.is/form-system/graphql', () => ({
   CREATE_APPLICANT: 'CREATE_APPLICANT',
   DELETE_APPLICANT: 'DELETE_APPLICANT',
+  UPDATE_FIELD: 'UPDATE_FIELD',
 }))
 jest.mock('../../../../context/ControlContext', () => ({
   ControlContext: jest.requireActual('react').createContext({
@@ -48,7 +50,13 @@ jest.mock('@island.is/island-ui/core', () => {
 
 it('offers a screen preview before the applicants heading in read-only settings', () => {
   const onPreview = jest.fn()
-  render(<RelevantParties onPreview={onPreview} />)
+  const Harness = () => (
+    <RelevantParties
+      onPreview={onPreview}
+      applicantNames={useApplicantNames()}
+    />
+  )
+  render(<Harness />)
 
   const headingRow = screen.getByText(
     'Veldu þá einstaklinga sem mega opna þessa umsókn',

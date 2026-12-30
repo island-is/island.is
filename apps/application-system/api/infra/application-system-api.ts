@@ -21,6 +21,7 @@ import {
   Finance,
   FishingLicense,
   HealthInsurance,
+  HealthInsuranceSpeechTherapy,
   Labor,
   MunicipalitiesFinancialAid,
   NationalRegistry,
@@ -59,6 +60,7 @@ import {
   RecyclingFund,
   DirectorateOfEquality,
   FjarskiptastofaSelfAssessment,
+  DistrictCommissioners,
 } from '../../../../infra/src/dsl/xroad'
 
 export const GRAPHQL_API_URL_ENV_VAR_NAME = 'GRAPHQL_API_URL' // This property is a part of a circular dependency that is treated specially in certain deployment types
@@ -402,6 +404,7 @@ export const serviceSetup = (services: {
       Client,
       Labor,
       HealthInsurance,
+      HealthInsuranceSpeechTherapy,
       NationalRegistry,
       NationalRegistryB2C,
       Payment,
@@ -448,6 +451,7 @@ export const serviceSetup = (services: {
       DirectorateOfEquality,
       FjarskiptastofaSelfAssessment,
       RVKFinancialAid,
+      DistrictCommissioners,
     )
     .secrets({
       NOVA_URL: '/k8s/NOVA_URL_V1',
@@ -468,8 +472,6 @@ export const serviceSetup = (services: {
       EMAIL_REPLY_TO_NAME: '/k8s/application-system/api/EMAIL_REPLY_TO_NAME',
       IDENTITY_SERVER_CLIENT_SECRET:
         '/k8s/application-system/api/IDENTITY_SERVER_CLIENT_SECRET',
-      DOCUMENT_PROVIDER_ONBOARDING_REVIEWER:
-        '/k8s/application-system/api/DOCUMENT_PROVIDER_ONBOARDING_REVIEWER',
       SYSLUMENN_USERNAME: '/k8s/application-system/api/SYSLUMENN_USERNAME',
       SYSLUMENN_PASSWORD: '/k8s/application-system/api/SYSLUMENN_PASSWORD',
       DRIVING_LICENSE_BOOK_XROAD_PATH:

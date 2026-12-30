@@ -32,11 +32,14 @@ describe('CmsContentfulService.getProjectPage', () => {
   })
 
   it('only fetches the requested subpage of the project page', async () => {
-    getLocalizedEntries.mockResolvedValueOnce({ items: [subpage] })
+    getLocalizedEntries
+      .mockResolvedValueOnce({ items: [subpage] })
+      .mockResolvedValueOnce({ items: [] })
 
     await service.getProjectPage('project', 'is', 'subpage')
 
-    expect(getLocalizedEntries).toHaveBeenLastCalledWith(
+    expect(getLocalizedEntries).toHaveBeenNthCalledWith(
+      2,
       'is',
       {
         content_type: 'projectSubpage',
@@ -46,7 +49,32 @@ describe('CmsContentfulService.getProjectPage', () => {
       },
       6,
     )
-    expect(mapProjectPage).toHaveBeenCalledWith(projectPage, [subpage])
+    expect(mapProjectPage).toHaveBeenCalledWith(projectPage, [subpage], null)
+  })
+
+  it('looks up the parent subpage of the same project page that has the subpage as a chapter', async () => {
+    getLocalizedEntries
+      .mockResolvedValueOnce({ items: [subpage] })
+      .mockResolvedValueOnce({ items: [{ fields: { slug: ' parent ' } }] })
+
+    await service.getProjectPage('project', 'is', 'subpage')
+
+    expect(getLocalizedEntries).toHaveBeenLastCalledWith(
+      'is',
+      {
+        content_type: 'projectParentSubpage',
+        links_to_entry: 'subpage-id',
+        'fields.projectPage.sys.id': 'project-page-id',
+        select: 'fields.slug',
+        limit: 1,
+      },
+      0,
+    )
+    expect(mapProjectPage).toHaveBeenCalledWith(
+      projectPage,
+      [subpage],
+      'parent',
+    )
   })
 
   it('returns no subpages if the subpage is not found', async () => {
@@ -54,7 +82,8 @@ describe('CmsContentfulService.getProjectPage', () => {
 
     await service.getProjectPage('project', 'is', 'unknown')
 
-    expect(mapProjectPage).toHaveBeenCalledWith(projectPage, [])
+    expect(getLocalizedEntries).toHaveBeenCalledTimes(2)
+    expect(mapProjectPage).toHaveBeenCalledWith(projectPage, [], null)
   })
 
   it('returns null without fetching subpages if the project page is not found', async () => {

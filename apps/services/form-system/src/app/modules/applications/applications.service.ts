@@ -9,13 +9,22 @@ import {
   FieldTypesEnum,
   FormStatus,
   isApplicantDependencyParent,
+  isDependencyController,
+  isDependencySelected,
   isDependencyTargetVisible,
   ListTypesEnum,
   NotificationCommands,
   SectionTypes,
   hasNationalIdValue,
+  hasCurrencyValue,
+  hasEmailValue,
+  hasPhoneNumberValue,
+  hasNumberValue,
   hasRealEstateValue,
+  hasVehicleValue,
   isRealEstateField,
+  isVehicleField,
+  supportsMultisetPopulation,
   supportsPopulation,
   usesTransientPopulationOptions,
 } from '@island.is/form-system/shared'
@@ -233,6 +242,28 @@ export class ApplicationsService {
                         new ValueType(),
                         field.fieldSettings ?? {},
                       ) ?? {}
+                    if (
+                      field.fieldType === FieldTypesEnum.CHECKBOX &&
+                      field.fieldSettings?.isCheckboxGroup
+                    ) {
+                      return Promise.all(
+                        (field.list ?? []).map((item, order) =>
+                          this.valueModel.create(
+                            {
+                              fieldId: field.id,
+                              fieldType: field.fieldType,
+                              applicationId: newApplication.id,
+                              order,
+                              json: {
+                                checkboxValue: item.isSelected ?? false,
+                                value: item.value,
+                              },
+                            } as Value,
+                            { transaction },
+                          ),
+                        ),
+                      )
+                    }
                     if (field.fieldType === FieldTypesEnum.APPLICANT) {
                       const type = field.fieldSettings?.applicantType
                       if (type === ApplicantTypesEnum.INDIVIDUAL) {
@@ -729,7 +760,8 @@ export class ApplicationsService {
       responseDto.application = applicationDto
       responseDto.isLoginTypeAllowed = true
       responseDto.isInaccessible = form.isInaccessible
-      responseDto.validateEligibility = form.validateEligibility
+      responseDto.validateEligibility =
+        form.submissionServiceUrl !== 'zendesk' && form.validateEligibility
       responseDto.enableApplicationPdfDownload =
         form.enableApplicationPdfDownload
 
@@ -1207,6 +1239,14 @@ export class ApplicationsService {
           'displayOrder',
           'ASC',
         ],
+        [
+          { model: Section, as: 'sections' },
+          { model: Screen, as: 'screens' },
+          { model: Field, as: 'fields' },
+          { model: ListItem, as: 'list' },
+          'displayOrder',
+          'ASC',
+        ],
       ],
     })
 
@@ -1398,7 +1438,10 @@ export class ApplicationsService {
                 this.valueModel.update(
                   {
                     json: this.mergeFieldValue(
-                      ValueTypeFactory.getKeys(field.fieldType) ?? [],
+                      ValueTypeFactory.getKeys(
+                        field.fieldType,
+                        field.fieldSettings,
+                      ) ?? [],
                       field.fieldType === FieldTypesEnum.CHECKBOX
                         ? { checkboxValue: false }
                         : { label: null, value: null },
@@ -1743,6 +1786,7 @@ export class ApplicationsService {
         notificationDto.fieldId,
         user,
         loginTypes,
+        notificationDto.screenDto,
       )
     }
 
@@ -1863,6 +1907,7 @@ export class ApplicationsService {
     fieldId: string | undefined,
     user: User,
     loginTypes: string[],
+    currentScreen?: ScreenDto,
   ): Promise<NotificationResponseDto> {
     if (
       application.pruned ||
@@ -1903,13 +1948,47 @@ export class ApplicationsService {
           screen.fields?.some((field) => field.id === fieldId),
       )
     const field = screen?.fields?.find((field) => field.id === fieldId)
+    // Same-screen selections are not persisted until navigation. Only use
+    // submitted answers, never client-provided visibility or field definitions.
+    if (field?.isHidden && screen && currentScreen?.id === screen.id) {
+      const parents = dto.dependencies?.filter((dependency) =>
+        dependency.childProps?.includes(field.id),
+      )
+      if (parents?.length) {
+        field.isHidden = !isDependencyTargetVisible(parents, (dependency) => {
+          const { parentProp } = dependency
+          if (isApplicantDependencyParent(parentProp)) {
+            return dependency.isSelected === true
+          }
+          const controller = screen.fields?.find((candidate) =>
+            isDependencyController(candidate, parentProp),
+          )
+          if (!controller) return dependency.isSelected !== false
+          const answer = currentScreen.fields?.find(
+            (candidate) => candidate.id === controller.id,
+          )
+          return (
+            !controller.isHidden &&
+            isDependencySelected(
+              { ...controller, values: answer?.values },
+              parentProp,
+              screen.isMulti && controller.isPartOfMultiset !== false
+                ? undefined
+                : 0,
+            )
+          )
+        })
+      }
+    }
     if (
       !screen ||
       !field ||
       field.isHidden ||
       !field.fieldSettings?.shouldPopulate ||
       !supportsPopulation(field) ||
-      (screen.isMulti && field.isPartOfMultiset)
+      (screen.isMulti &&
+        field.isPartOfMultiset &&
+        !supportsMultisetPopulation(field))
     ) {
       throw new BadRequestException('Field is not available for POPULATE')
     }
@@ -1918,8 +1997,18 @@ export class ApplicationsService {
       values.some(({ json, displayMetadata }) =>
         field.fieldType === FieldTypesEnum.NATIONAL_ID
           ? hasNationalIdValue(json)
+          : field.fieldType === FieldTypesEnum.ISK_NUMBERBOX
+          ? hasCurrencyValue(json)
+          : field.fieldType === FieldTypesEnum.EMAIL
+          ? hasEmailValue(json)
+          : field.fieldType === FieldTypesEnum.PHONE_NUMBER
+          ? hasPhoneNumberValue(json)
+          : field.fieldType === FieldTypesEnum.NUMBERBOX
+          ? hasNumberValue(json)
           : isRealEstateField(field)
           ? hasRealEstateValue(json)
+          : isVehicleField(field)
+          ? hasVehicleValue(json)
           : Boolean(displayMetadata) ||
             Object.values(json ?? {}).some((value) =>
               Array.isArray(value)
@@ -1948,7 +2037,11 @@ export class ApplicationsService {
             }
           : {}),
       }
-      let payload: unknown = getLocalPopulationMock(field.fieldType)
+      let payload: unknown = getLocalPopulationMock(
+        field.fieldType,
+        application.isTest,
+        field.fieldSettings?.assetType,
+      )
       if (payload === undefined) {
         const response = await this.notifyService.sendNotification(
           notification,
@@ -1974,43 +2067,53 @@ export class ApplicationsService {
         )
         await new Promise((resolve) => setTimeout(resolve, 500))
       }
-      return parsePopulation(payload, field.fieldType)
+      return parsePopulation(
+        payload,
+        field.fieldType,
+        field.fieldSettings?.assetType,
+      )
     }
 
     if (usesTransientPopulationOptions(field)) {
       const population = await fetchPopulation()
       if (!('items' in population)) return population
       const answer = field.values?.[0]
-      const values = answer
-        ? [answer]
-        : await this.sequelize.transaction(async (transaction) => {
-            const draft = await this.applicationModel.findByPk(application.id, {
-              transaction,
-              lock: transaction.LOCK.UPDATE,
-            })
-            if (
-              !draft ||
-              draft.pruned ||
-              draft.status !== ApplicationStatus.DRAFT
-            ) {
-              throw new ConflictException('Application is no longer a draft')
-            }
-            const where = { applicationId: application.id, fieldId: field.id }
-            const rows = await this.valueModel.findAll({ where, transaction })
-            const existing = rows[0]
-            const row =
-              existing ??
-              (await this.valueModel.create(
-                {
-                  ...where,
-                  fieldType: field.fieldType,
-                  order: 0,
-                  json: {},
-                } as Value,
-                { transaction },
-              ))
-            return [{ id: row.id, order: row.order, json: row.json }]
+      const existingValues =
+        screen.isMulti && field.isPartOfMultiset
+          ? field.values ?? []
+          : answer
+          ? [answer]
+          : undefined
+      const values =
+        existingValues ??
+        (await this.sequelize.transaction(async (transaction) => {
+          const draft = await this.applicationModel.findByPk(application.id, {
+            transaction,
+            lock: transaction.LOCK.UPDATE,
           })
+          if (
+            !draft ||
+            draft.pruned ||
+            draft.status !== ApplicationStatus.DRAFT
+          ) {
+            throw new ConflictException('Application is no longer a draft')
+          }
+          const where = { applicationId: application.id, fieldId: field.id }
+          const rows = await this.valueModel.findAll({ where, transaction })
+          const existing = rows[0]
+          const row =
+            existing ??
+            (await this.valueModel.create(
+              {
+                ...where,
+                fieldType: field.fieldType,
+                order: 0,
+                json: {},
+              } as Value,
+              { transaction },
+            ))
+          return [{ id: row.id, order: row.order, json: row.json }]
+        }))
       return {
         operationSuccessful: true,
         screen: { ...screen, fields: [{ ...field, values }] },
@@ -2054,6 +2157,9 @@ export class ApplicationsService {
             : value,
         displayMetadata,
       }))
+      if (!entries.length && isVehicleField(field)) {
+        entries.push({ json: {}, displayMetadata: {} })
+      }
 
       const draft = await this.applicationModel.findByPk(application.id, {
         transaction,
@@ -2091,7 +2197,10 @@ export class ApplicationsService {
           )
         }),
       )
-      if (field.fieldType === FieldTypesEnum.NATIONAL_ID) {
+      if (
+        field.fieldType === FieldTypesEnum.NATIONAL_ID ||
+        isVehicleField(field)
+      ) {
         await Promise.all(
           rows.slice(entries.length).map((row) => row.destroy({ transaction })),
         )

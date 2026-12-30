@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import { ReactComponent as Svg } from '../../assets/icons/sidebar/heart.svg'
 
+export const HEART_ICON_ID = 'ehtpZ79segF1'
+
 export default function Heart() {
   useEffect(() => {
     // prettier-ignore
@@ -25,7 +27,7 @@ export default function Heart() {
     })(
       '91c80d77',
       {
-        root: 'ehtpZ79segF1',
+        root: HEART_ICON_ID,
         version: '2022-05-04',
         animations: [
           {

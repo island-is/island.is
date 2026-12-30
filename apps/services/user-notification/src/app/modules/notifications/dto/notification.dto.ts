@@ -11,6 +11,7 @@ import {
   IsUUID,
   IsBoolean,
   IsIn,
+  IsEnum,
   ArrayMaxSize,
 } from 'class-validator'
 import { Type } from 'class-transformer'
@@ -32,6 +33,27 @@ export class ExtendedPaginationDto extends PaginationDto {
   })
   @IsString()
   locale!: Locale
+}
+
+export enum NotificationListFilter {
+  /** Unread notifications with priority type Actionable */
+  ACTIONABLE_UNREAD = 'ACTIONABLE_UNREAD',
+  /** Everything else, including notifications without a stored priority type */
+  EXCLUDE_ACTIONABLE_UNREAD = 'EXCLUDE_ACTIONABLE_UNREAD',
+}
+
+export class MeNotificationsQueryDto extends ExtendedPaginationDto {
+  @IsOptional()
+  @IsEnum(NotificationListFilter)
+  @ApiPropertyOptional({
+    enum: NotificationListFilter,
+    enumName: 'NotificationListFilter',
+    description:
+      'Restricts the list to unread Actionable notifications, or to everything else. ' +
+      'Notifications without a stored priority type count as not Actionable. ' +
+      'Omit to list all notifications.',
+  })
+  filter?: NotificationListFilter
 }
 
 class ArgItem {

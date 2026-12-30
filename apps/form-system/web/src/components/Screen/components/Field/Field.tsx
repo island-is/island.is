@@ -2,6 +2,7 @@ import { FormSystemField } from '@island.is/api/schema'
 import {
   Banknumber,
   Checkbox,
+  CheckboxListError,
   CurrencyField,
   CurrencySumField,
   DatePicker,
@@ -21,12 +22,12 @@ import {
   TimeInput,
   Asset,
   Family,
+  populatedItemField,
 } from '@island.is/form-system/ui'
 import { Box, Text, Tooltip } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { useFormContext } from 'react-hook-form'
 import { useApplicationContext } from '../../../../context/ApplicationProvider'
-import { populatedItemField } from './populatedItemField'
 
 interface Props {
   field: FormSystemField
@@ -77,6 +78,7 @@ export const Field = ({
     ...(field.fieldType === FieldTypesEnum.ASSETS && { state, field }),
     ...(field.fieldType === FieldTypesEnum.FAMILY && { state, field }),
     ...(field.fieldType === FieldTypesEnum.FILE && { state }),
+    ...(field.fieldType === FieldTypesEnum.RADIO_BUTTONS && { state }),
     ...(field.fieldType === FieldTypesEnum.DROPDOWN_LIST && {
       slug: state.application.slug,
       isTest: state.application.isTest,
@@ -101,12 +103,19 @@ export const Field = ({
     </Box>
   )
 
-  if (populatedItems.some(({ value }) => value.displayMetadata != null)) {
+  if (
+    !field.fieldSettings?.isCheckboxGroup &&
+    populatedItems.some(({ value }) => value.displayMetadata != null)
+  ) {
     return (
       <Box marginTop={4}>
         {groupHeading}
         {field.fieldType !== FieldTypesEnum.MESSAGE && (
-          <FieldInformation item={field} informationOnly />
+          <FieldInformation
+            item={field}
+            informationOnly
+            showName={field.fieldType === FieldTypesEnum.CHECKBOX}
+          />
         )}
         {populatedItems
           .filter(({ index }) => !isMultisetItem || index === valueIndex)
@@ -142,6 +151,9 @@ export const Field = ({
               </Box>
             )
           })}
+        {field.fieldType === FieldTypesEnum.CHECKBOX && (
+          <CheckboxListError item={field} />
+        )}
       </Box>
     )
   }
@@ -151,6 +163,10 @@ export const Field = ({
       {groupHeading}
       <FieldInformation item={field} />
       {FieldComponent ? <FieldComponent {...fieldItems} /> : null}
+      {field.fieldType === FieldTypesEnum.CHECKBOX &&
+        !field.fieldSettings?.isCheckboxGroup && (
+          <CheckboxListError item={field} />
+        )}
     </Box>
   )
 }

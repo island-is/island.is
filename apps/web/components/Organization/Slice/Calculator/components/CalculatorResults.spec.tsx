@@ -8,6 +8,7 @@ import {
 
 import type { OutputFieldContract } from '../contract'
 import type { OutputValue } from '../utils/outputValues'
+import type { CalculatorTokenValues } from '../utils/tokens'
 import { CalculatorResults } from './CalculatorResults'
 
 const contract: OutputFieldContract = new Map([
@@ -70,9 +71,12 @@ const contract: OutputFieldContract = new Map([
 const values = (...entries: OutputValue[]) =>
   new Map(entries.map((entry) => [entry.key, entry]))
 
+const noTokens = { input: new Map(), output: new Map() }
+
 const renderResults = (
   outputSections: CalculatorConfig['outputSections'],
   lookup: Map<string, OutputValue>,
+  tokens: CalculatorTokenValues = noTokens,
 ) =>
   render(
     <CalculatorResults
@@ -87,6 +91,7 @@ const renderResults = (
       }}
       contract={contract}
       values={lookup}
+      tokens={tokens}
       locale="is"
     />,
   )
@@ -453,5 +458,138 @@ describe('CalculatorResults', () => {
     )
 
     expect(container.firstChild).toBeNull()
+  })
+
+  it('fills value tokens into a label and a content row', () => {
+    renderResults(
+      [
+        {
+          key: 'result',
+          fields: [
+            {
+              uid: 'o1',
+              kind: 'value',
+              key: 'total',
+              label: { is: 'Skerðing ({{input.childCount}} börn)' },
+            },
+            {
+              uid: 'oc1',
+              kind: 'content',
+              content: { is: 'Hlutfall er **{{output.rate}}**' },
+            },
+          ],
+        },
+      ],
+      values({
+        key: 'total',
+        type: TaxCalculatorOutputFieldType.Number,
+        numberValue: 120000,
+      }),
+      {
+        input: new Map([['childCount', '2']]),
+        output: new Map([['rate', '31,45%']]),
+      },
+    )
+
+    expect(screen.getByText('Skerðing (2 börn)')).toBeTruthy()
+    expect(screen.getByText('31,45%', { selector: 'strong' })).toBeTruthy()
+  })
+
+  it('hides a row whose token has no value', () => {
+    renderResults(
+      [
+        {
+          key: 'result',
+          fields: [
+            {
+              uid: 'o1',
+              kind: 'value',
+              key: 'total',
+              label: { is: 'Samtals fyrir {{input.childCount}} börn' },
+            },
+            {
+              uid: 'oc1',
+              kind: 'content',
+              content: { is: 'Hlutfall er {{output.rate}}' },
+            },
+            {
+              uid: 'o2',
+              kind: 'value',
+              key: 'rate',
+              label: { is: 'Hlutfall' },
+            },
+          ],
+        },
+      ],
+      values(
+        {
+          key: 'total',
+          type: TaxCalculatorOutputFieldType.Number,
+          numberValue: 120000,
+        },
+        {
+          key: 'rate',
+          type: TaxCalculatorOutputFieldType.Number,
+          numberValue: 31.45,
+        },
+      ),
+    )
+
+    expect(screen.queryByText('120.000 kr.')).toBeNull()
+    expect(screen.queryByText(/Hlutfall er/)).toBeNull()
+    expect(screen.getByText('Hlutfall')).toBeTruthy()
+  })
+
+  it('shows a reduction with a minus sign', () => {
+    renderResults(
+      [
+        {
+          key: 'result',
+          fields: [
+            {
+              uid: 'o1',
+              kind: 'value',
+              key: 'total',
+              label: { is: 'Skerðing' },
+              reduction: true,
+            },
+          ],
+        },
+      ],
+      values({
+        key: 'total',
+        type: TaxCalculatorOutputFieldType.Number,
+        numberValue: 45000,
+      }),
+    )
+
+    expect(screen.getByText('−45.000 kr.')).toBeTruthy()
+  })
+
+  it('renders a typed token value as plain text, not markup', () => {
+    const { container } = renderResults(
+      [
+        {
+          key: 'note',
+          fields: [
+            {
+              uid: 'oc1',
+              kind: 'content',
+              content: { is: 'Athugasemd: {{input.note}}' },
+            },
+          ],
+        },
+      ],
+      values(),
+      {
+        input: new Map([['note', 'http://x.is <b>feitt</b> *ekki*']]),
+        output: new Map(),
+      },
+    )
+
+    expect(container.querySelector('a, b, em')).toBeNull()
+    expect(
+      screen.getByText('Athugasemd: http://x.is <b>feitt</b> *ekki*'),
+    ).toBeTruthy()
   })
 })

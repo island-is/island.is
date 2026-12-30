@@ -53,9 +53,6 @@ export class Form {
   @Field(() => Boolean, { nullable: true })
   zendeskInternal?: boolean
 
-  @Field(() => Boolean, { nullable: true })
-  useValidate?: boolean
-
   @Field(() => String, { nullable: true })
   submissionServiceUrl?: string
 

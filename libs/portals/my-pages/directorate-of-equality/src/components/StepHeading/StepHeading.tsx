@@ -14,7 +14,7 @@ export const StepHeading = ({
   id: string
   step: number
   total: number
-  title: string
+  title?: string
 }) => {
   const { formatMessage } = useLocale()
   const headingRef = useRef<HTMLElement>(null)
@@ -35,11 +35,13 @@ export const StepHeading = ({
           {formatMessage(messages.stepCounter, { current: step, total })}
         </Text>
       </Box>
-      <Box component="span" display="block" id={id} marginTop={1}>
-        <Text variant="h5" as="span">
-          {title}
-        </Text>
-      </Box>
+      {title && (
+        <Box component="span" display="block" id={id} marginTop={1}>
+          <Text variant="h5" as="span">
+            {title}
+          </Text>
+        </Box>
+      )}
     </Box>
   )
 }

@@ -5,15 +5,12 @@ import {
   DtoV5DeprivationDto,
   DtoV5PenaltyPointDetailDto,
 } from '../../v5'
-import { Auth, AuthMiddleware, User } from '@island.is/auth-nest-tools'
+import { User } from '@island.is/auth-nest-tools'
 import { handle204 } from '@island.is/clients/middlewares'
 
 @Injectable()
 export class PenaltyPointsClientService {
   constructor(private readonly api: ApiV5) {}
-
-  private serviceWithAuth = (user: User) =>
-    this.api.withMiddleware(new AuthMiddleware(user as Auth))
 
   parseJwtToken = (user: User) => user.authorization.slice(7)
 
@@ -21,7 +18,7 @@ export class PenaltyPointsClientService {
     user: User,
   ): Promise<boolean | undefined> {
     const result = await handle204(
-      this.serviceWithAuth(user).apiDrivinglicenseV5PenaltypointsGetRaw({
+      this.api.apiDrivinglicenseV5PenaltypointsGetRaw({
         apiVersion: DRIVING_LICENSE_API_VERSION_V5,
         apiVersion2: DRIVING_LICENSE_API_VERSION_V5,
         jwttoken: this.parseJwtToken(user),
@@ -32,7 +29,7 @@ export class PenaltyPointsClientService {
   }
 
   public async deprivations(user: User): Promise<Array<DtoV5DeprivationDto>> {
-    return this.serviceWithAuth(user).apiDrivinglicenseV5DeprivationsGet({
+    return this.api.apiDrivinglicenseV5DeprivationsGet({
       apiVersion: DRIVING_LICENSE_API_VERSION_V5,
       apiVersion2: DRIVING_LICENSE_API_VERSION_V5,
       jwttoken: this.parseJwtToken(user),
@@ -42,9 +39,7 @@ export class PenaltyPointsClientService {
   public async penaltyPointDetails(
     user: User,
   ): Promise<Array<DtoV5PenaltyPointDetailDto>> {
-    return this.serviceWithAuth(
-      user,
-    ).apiDrivinglicenseV5PenaltypointsDetailsGet({
+    return this.api.apiDrivinglicenseV5PenaltypointsDetailsGet({
       apiVersion: DRIVING_LICENSE_API_VERSION_V5,
       apiVersion2: DRIVING_LICENSE_API_VERSION_V5,
       jwttoken: this.parseJwtToken(user),

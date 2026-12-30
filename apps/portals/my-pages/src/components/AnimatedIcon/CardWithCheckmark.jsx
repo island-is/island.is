@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import { ReactComponent as Svg } from '../../assets/icons/sidebar/cardWithCheckmark.svg'
 
+export const CARD_WITH_CHECKMARK_ICON_ID = 'eyzGY9baL4Z1'
+
 export default function CardWithCheckmark() {
   useEffect(() => {
     // prettier-ignore
@@ -26,7 +28,7 @@ export default function CardWithCheckmark() {
     })(
       '91c80d77',
       {
-        root: 'eyzGY9baL4Z1',
+        root: CARD_WITH_CHECKMARK_ICON_ID,
         version: '2024-09-05',
         animations: [
           {

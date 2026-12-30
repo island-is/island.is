@@ -10,8 +10,13 @@ jest.mock('@island.is/localization', () => ({
 
 jest.mock('@island.is/island-ui/core', () => ({
   Box: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  Text: ({
+    children,
+    as: Tag = 'p',
+  }: {
+    children: ReactNode
+    as?: 'p' | 'span'
+  }) => <Tag>{children}</Tag>,
 }))
 
 it.each([false, true, undefined])(
@@ -30,13 +35,16 @@ it.each([false, true, undefined])(
 
     render(<ApplicantDisplay item={item} />)
 
-    expect(screen.getByText('Applicant Name')).toBeTruthy()
+    expect(screen.getByText('Applicant Name').closest('p')?.textContent).toBe(
+      'Nafn: Applicant Name',
+    )
     if (isPhoneRequired === false) {
-      expect(screen.queryByText('Símanúmer')).toBeNull()
+      expect(screen.queryByText('Símanúmer:')).toBeNull()
       expect(screen.queryByText('+354 611 1111')).toBeNull()
     } else {
-      expect(screen.getByText('Símanúmer')).toBeTruthy()
-      expect(screen.getByText('+354 611 1111')).toBeTruthy()
+      expect(screen.getByText('Símanúmer:').textContent).toBe(
+        'Símanúmer: +354 611 1111',
+      )
     }
   },
 )
@@ -124,14 +132,14 @@ it.each(Object.values(ApplicantTypesEnum))(
     ).toBeTruthy()
     expect(screen.getByText('Applicant Address')).toBeTruthy()
     if (hideContactDetails) {
-      expect(screen.queryByText('Netfang')).toBeNull()
+      expect(screen.queryByText('Netfang:')).toBeNull()
       expect(screen.queryByText('applicant@example.com')).toBeNull()
-      expect(screen.queryByText('Símanúmer')).toBeNull()
+      expect(screen.queryByText('Símanúmer:')).toBeNull()
       expect(screen.queryByText('+354 611 1111')).toBeNull()
     } else {
-      expect(screen.getByText('Netfang')).toBeTruthy()
+      expect(screen.getByText('Netfang:')).toBeTruthy()
       expect(screen.getByText('applicant@example.com')).toBeTruthy()
-      expect(screen.getByText('Símanúmer')).toBeTruthy()
+      expect(screen.getByText('Símanúmer:')).toBeTruthy()
       expect(screen.getByText('+354 611 1111')).toBeTruthy()
     }
   },

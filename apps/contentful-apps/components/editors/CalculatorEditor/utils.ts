@@ -150,7 +150,13 @@ const filterInputSections = (
         }
       })
 
-    return { ...section, toggle, gate, fields }
+    return {
+      ...section,
+      description: filterMarkdown(section.description),
+      toggle,
+      gate,
+      fields,
+    }
   })
 }
 

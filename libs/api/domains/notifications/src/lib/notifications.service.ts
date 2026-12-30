@@ -2,7 +2,10 @@ import { Auth, AuthMiddleware, User } from '@island.is/auth-nest-tools'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import type { Logger } from '@island.is/logging'
 import { Inject, Injectable } from '@nestjs/common'
-import { UserNotificationApi } from '@island.is/clients/user-notification'
+import {
+  NotificationListFilter,
+  UserNotificationApi,
+} from '@island.is/clients/user-notification'
 import type { Locale } from '@island.is/shared/types'
 import {
   NotificationsMarkAllAsSeenResponse,
@@ -13,8 +16,22 @@ import {
   NotificationsUnreadCount,
   NotificationsUnseenCount,
   NotificationsMarkAllAsReadResponse,
+  UserNotificationsFilter,
 } from './notifications.model'
 import { notificationMapper } from '../utils/helpers'
+
+const mapListFilter = (
+  filter?: UserNotificationsFilter,
+): NotificationListFilter | undefined => {
+  switch (filter) {
+    case UserNotificationsFilter.ACTIONABLE_UNREAD:
+      return NotificationListFilter.ACTIONABLEUNREAD
+    case UserNotificationsFilter.EXCLUDE_ACTIONABLE_UNREAD:
+      return NotificationListFilter.EXCLUDEACTIONABLEUNREAD
+    default:
+      return undefined
+  }
+}
 
 @Injectable()
 export class NotificationsService {
@@ -32,6 +49,7 @@ export class NotificationsService {
     locale: Locale,
     user: User,
     input?: NotificationsInput,
+    filter?: UserNotificationsFilter,
   ): Promise<NotificationsResponse | null> {
     this.logger.debug('getting potential notifications')
     const notifications = await this.userNotificationsWAuth(
@@ -41,6 +59,7 @@ export class NotificationsService {
       limit: input?.limit,
       before: input?.before,
       after: input?.after,
+      filter: mapListFilter(filter),
     })
 
     if (!notifications.data) {

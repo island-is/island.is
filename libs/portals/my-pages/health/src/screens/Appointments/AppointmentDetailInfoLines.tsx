@@ -134,7 +134,7 @@ export const AppointmentDetailInfoLines = ({
     <InfoLineStack
       label={formatMessage(messages.appointmentMoreInfo)}
       space={[0, 0, 1]}
-      labelPadding={[1, 1, 2]}
+      labelProps={{ paddingBottom: [1, 1, 2] }}
     >
       {infoLines.map((line, index) => (
         <InfoLine key={index} {...line} />

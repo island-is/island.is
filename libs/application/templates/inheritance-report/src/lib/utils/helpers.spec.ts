@@ -47,6 +47,21 @@ describe('valueToNumber', () => {
     )
     expect(valueToNumber('-1.123.123 kr', ',')).toBe(-1123123)
   })
+
+  it('keeps only the first delimiter', () => {
+    expect(valueToNumber('.5')).toBe(0.5)
+    expect(valueToNumber('12.')).toBe(12)
+    expect(valueToNumber('1..2')).toBe(1.2)
+    expect(valueToNumber('1,,2,3', ',')).toBe(1.23)
+    expect(valueToNumber('.')).toBeNaN()
+    expect(valueToNumber('kr')).toBeNaN()
+  })
+
+  it('keeps only a leading minus', () => {
+    expect(valueToNumber('-1-2-3')).toBe(-123)
+    expect(valueToNumber('1-2')).toBe(12)
+    expect(valueToNumber('--5')).toBe(-5)
+  })
 })
 
 describe('nationalIdsMatch', () => {

@@ -17,6 +17,19 @@ export const resolvers: Resolvers = {
     applicationApplication: (parent, args) => {
       return store.applications.find((a) => a.id === args.input.id) || null
     },
+    ApplicationCard: () => {
+      return store.applications.map((application) => ({
+        id: application.id,
+        created: application.created,
+        modified: application.modified,
+        typeId: application.typeId,
+        status: application.status,
+        name: application.name,
+        progress: application.progress,
+        actionCard: application.actionCard,
+        applicationPath: `umsoknir/${application.typeId}/${application.id}`,
+      }))
+    },
   },
   Mutation: {
     createApplication: (parent, args) => {

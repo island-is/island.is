@@ -5,7 +5,7 @@ import {
   AuthScopeTagBySlugDocument,
   AuthScopeTagBySlugQuery,
 } from '../ServiceCategories/ServiceCategories.generated'
-import { useLocale } from '@island.is/localization'
+import { useLocale, useNamespaces } from '@island.is/localization'
 import { useParams } from 'react-router-dom'
 import { IntroHeader } from '@island.is/portals/core'
 import { ScopesTable } from '../../components/ScopesTable/ScopesTable'
@@ -29,10 +29,10 @@ import { AccessRecipients } from '../../components/GrantAccessSteps/AccessRecipi
 import { FlowStep, FlowStepper } from '@island.is/island-ui/core'
 import { useForm } from 'react-hook-form'
 import { AccessPeriod } from '../../components/GrantAccessSteps/AccessPeriod'
-import { m as coreMessages } from '@island.is/portals/core'
 import { ConfirmAccessModal } from '../../components/modals/ConfirmAccessModal'
 
 export const CategoryDetails = () => {
+  useNamespaces(['sp.access-control-delegations'])
   const { lang } = useLocale()
   const { slug } = useParams()
   const { formatMessage } = useLocale()
@@ -178,7 +178,7 @@ export const CategoryDetails = () => {
         {showFlow && (
           <FlowStepper
             steps={steps}
-            cancelButtonLabel={formatMessage(coreMessages.buttonCancel)}
+            cancelButtonLabel={formatMessage(m.buttonCancel)}
             onCancel={() => setShowFlow(false)}
             backButtonLabel={formatMessage(m.backButton)}
           />

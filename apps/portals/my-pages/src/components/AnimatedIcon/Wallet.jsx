@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import { ReactComponent as Svg } from '../../assets/icons/sidebar/wallet.svg'
 
+export const WALLET_ICON_ID = 'eEhIQFj01l21'
+
 export default function Wallet() {
   useEffect(() => {
     // ... javascript goes here
@@ -24,7 +26,7 @@ export default function Wallet() {
     })(
       '91c80d77',
       {
-        root: 'eEhIQFj01l21',
+        root: WALLET_ICON_ID,
         version: '2022-05-04',
         animations: [
           {

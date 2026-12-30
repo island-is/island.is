@@ -36,7 +36,7 @@ export class UpdateSectionDtoInput {
   shouldValidate?: boolean
 
   @Field(() => [String], { nullable: true })
-  inputFieldIds?: string[]
+  inputFieldIds?: string[] | null
 }
 
 @InputType('FormSystemUpdateScreenInput')

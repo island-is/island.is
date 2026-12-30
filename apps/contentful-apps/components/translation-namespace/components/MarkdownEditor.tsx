@@ -25,6 +25,8 @@ interface MarkdownEditorProps {
    * current behaviour untouched. */
   readOnly?: boolean
   ariaLabel?: string
+  ariaInvalid?: boolean
+  ariaDescribedBy?: string
 }
 
 const HOTKEYS = {
@@ -37,7 +39,16 @@ const HOTKEYS = {
 
 export const MarkdownEditor: FC<
   React.PropsWithChildren<MarkdownEditorProps>
-> = ({ value, dialogs, onChange, readOnly = false, ariaLabel }) => {
+> = ({
+  value,
+  dialogs,
+  onChange,
+  readOnly = false,
+  ariaLabel,
+  ariaInvalid,
+  ariaDescribedBy,
+  children,
+}) => {
   const [internalValue, setInternalValue] = useState<Node[]>(value) // We keep track of the original Slate Nodes
   const renderElement = useCallback((props) => <Element {...props} />, [])
   const renderLeaf = useCallback((props) => <Leaf {...props} />, [])
@@ -83,12 +94,15 @@ export const MarkdownEditor: FC<
           <BlockButton format="heading_four" icon="looks_four" />
           <BlockButton format="ol_list" icon="format_list_numbered" />
           <BlockButton format="ul_list" icon="format_list_bulleted" />
+          {children}
         </Toolbar>
       )}
 
       <Editable
         readOnly={readOnly}
         aria-label={ariaLabel}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
         style={{
           padding: '12px 16px',
           border: '1px solid #d3dce0',

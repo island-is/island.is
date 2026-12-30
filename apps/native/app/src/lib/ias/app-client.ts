@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as Application from 'expo-application'
 import * as Device from 'expo-device'
 import { Platform } from 'react-native'
@@ -13,6 +14,9 @@ const KEYCHAIN_SERVICE = 'is.island.ias-attestation'
 // isBiometricsEnabled reads it, so it can't wait for the keychain.
 const BIOMETRIC_KEY_PENDING = 'biometricKeyPending'
 const flags = createMMKVStorage({ id: 'ias' })
+// Not in `flags`: a logout clears the MMKV storages, and this has to outlast
+// it.
+const INSTALLATION_ID_KEY = 'ias_installation_id'
 
 const iasStorage: IasStorage = {
   async getAttestation() {
@@ -39,6 +43,8 @@ const iasStorage: IasStorage = {
       flags.removeItem(BIOMETRIC_KEY_PENDING)
     }
   },
+  getInstallationId: () => AsyncStorage.getItem(INSTALLATION_ID_KEY),
+  setInstallationId: (id) => AsyncStorage.setItem(INSTALLATION_ID_KEY, id),
 }
 
 /** Revokes a refresh token from older versions' browser login. */

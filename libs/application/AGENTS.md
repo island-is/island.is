@@ -10,6 +10,9 @@ lists framework behaviour that a single template does not reveal.
   renamed.
 - Adding an application type: follow "Making a new application" in
   `templates/examples/README.md`.
+- A template's `src/index.ts` must `export * from './lib/messages'`. The
+  Translation Workspace lists only strings reachable from a form or from
+  those exports.
 - Server-driven (SDF) templates, and the API module that runs them
   (`apps/application-system/api/src/app/modules/sdf`), have their own rules in
   that module's `AGENTS.md`. Where they differ from this file, that file wins

@@ -23,12 +23,14 @@ export const searchQuery = (
     countTypes = false,
     countProcessEntry = false,
     useQuery,
+    typeTagOverrides = [],
   }: SearchInput,
   aggregate = true,
   highlightSection = false,
 ) => {
   const should = []
   const must: TagQuery[] = []
+  const filter: Record<string, unknown>[] = []
   const mustNot: TagQuery[] = []
   let minimumShouldMatch = 1
 
@@ -140,7 +142,32 @@ export const searchQuery = (
     })
   }
 
-  if (tags?.length) {
+  if (typeTagOverrides.length > 0) {
+    const overriddenTypes = typeTagOverrides.flatMap(({ types }) => types)
+    // In filter context, since the override tags are rarer than the usual
+    // tags and would otherwise score the overridden types higher
+    filter.push({
+      bool: {
+        should: [
+          // Other types are filtered by the tags as usual
+          {
+            bool: {
+              must: tags.map(tagQuery),
+              must_not: [{ terms: { type: overriddenTypes } }],
+            },
+          },
+          ...typeTagOverrides.map((override) => ({
+            bool: {
+              must: [{ terms: { type: override.types } }],
+              should: override.tags.map(tagQuery),
+              minimum_should_match: 1,
+            },
+          })),
+        ],
+        minimum_should_match: 1,
+      },
+    })
+  } else if (tags?.length) {
     tags.forEach((tag) => {
       must.push(tagQuery(tag))
     })
@@ -202,6 +229,7 @@ export const searchQuery = (
           bool: {
             should,
             must,
+            ...(filter.length > 0 && { filter }),
             must_not: mustNot,
             minimum_should_match: minimumShouldMatch,
           },

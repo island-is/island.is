@@ -8,6 +8,7 @@ import {
   Text,
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
+import { format as formatNationalId } from 'kennitala'
 import { useId } from 'react'
 import { m } from '../../../lib/messages'
 
@@ -85,7 +86,7 @@ export const ChildrenTable = ({
               members.map((member) => (
                 <T.Row key={member.nationalId}>
                   <T.Data>{member.name}</T.Data>
-                  <T.Data>{member.nationalId}</T.Data>
+                  <T.Data>{formatNationalId(member.nationalId)}</T.Data>
                   {onSelectionChange && (
                     <T.Data align="center">
                       <Box display="inlineBlock" style={{ width: 24 }}>

@@ -25,6 +25,7 @@ export const processJob = () =>
         'fsre-buildings-import',
         'web-sitemap',
         'cms-cleanup',
+        'my-pages-notion',
       ] as const,
       description: 'Indicate what import application should run',
     })

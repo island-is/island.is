@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import { ReactComponent as Svg } from '../../assets/icons/sidebar/school.svg'
 
+export const SCHOOL_ICON_ID = 'eVQnqf4I9CK1'
+
 export default function School() {
   useEffect(() => {
     // ... javascript goes here
@@ -24,7 +26,7 @@ export default function School() {
     })(
       '91c80d77',
       {
-        root: 'eVQnqf4I9CK1',
+        root: SCHOOL_ICON_ID,
         version: '2022-05-04',
         animations: [
           {

@@ -4,8 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import styled from 'styled-components/native'
 
 import logo from '@/assets/logo/logo-64w.png'
-import illustration from '@/assets/illustrations/onboarding-biometrics.png'
-import { Alert, Button, token } from '@/ui'
+import { Alert, Button, DigitalServicesM1, token } from '@/ui'
 import { LockUserCard } from './lock-user-card'
 
 // Scrolls only when it doesn't fit, e.g. with very large text on a small
@@ -37,7 +36,7 @@ const IllustrationWrapper = styled.View`
 // Smaller than this the illustration can't be made out, so it's left out.
 const MIN_ILLUSTRATION_HEIGHT = 100
 
-const Illustration = styled.Image`
+const Illustration = styled.View`
   width: 75%;
   height: 100%;
 `
@@ -142,7 +141,9 @@ export function DeviceLock({
           }
         >
           {showsIllustration && (
-            <Illustration source={illustration} resizeMode="contain" />
+            <Illustration>
+              <DigitalServicesM1 />
+            </Illustration>
           )}
         </IllustrationWrapper>
         <Footer>

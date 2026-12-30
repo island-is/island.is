@@ -9,7 +9,6 @@ import {
   SharedModuleConfig,
   TemplateApiModuleActionProps,
 } from '../../../../types'
-import { ChargeFjsV2ClientService } from '@island.is/clients/charge-fjs-v2'
 import { Inject, Injectable } from '@nestjs/common'
 import { BaseTemplateApiService } from '../../../base-template-api.service'
 import { PaymentService as PaymentModelService } from '@island.is/application/api/payment'
@@ -24,7 +23,6 @@ import { PaymentsApi } from '@island.is/clients/payments'
 @Injectable()
 export class PaymentService extends BaseTemplateApiService {
   constructor(
-    private chargeFjsV2ClientService: ChargeFjsV2ClientService,
     private paymentsApi: PaymentsApi,
     @Inject(LOGGER_PROVIDER) private logger: Logger,
     private readonly paymentModelService: PaymentModelService,
@@ -42,10 +40,7 @@ export class PaymentService extends BaseTemplateApiService {
     if (!params?.organizationId) {
       throw Error('Missing performing organization ID')
     }
-    const data = await this.chargeFjsV2ClientService.getCatalogByPerformingOrg({
-      performingOrgID: params.organizationId,
-    })
-    return data.item
+    return this.paymentModelService.getCatalog(params.organizationId)
   }
 
   async mockPaymentCatalog({

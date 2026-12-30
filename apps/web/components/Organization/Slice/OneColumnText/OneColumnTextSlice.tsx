@@ -7,6 +7,7 @@ import { BorderAbove } from '@island.is/web/components'
 import { OneColumnText } from '@island.is/web/graphql/schema'
 import { useI18n } from '@island.is/web/i18n'
 import { webRichText } from '@island.is/web/utils/richText'
+import { getTextLanguageAttributes } from '@island.is/web/utils/textLanguage'
 
 interface SliceProps {
   slice: OneColumnText
@@ -21,6 +22,7 @@ export const OneColumnTextSlice: React.FC<
     <section
       key={slice.id}
       id={slice.id}
+      {...getTextLanguageAttributes(slice.textLanguage)}
       aria-labelledby={
         slice.showTitle && slice.title ? 'sliceTitle-' + slice.id : undefined
       }

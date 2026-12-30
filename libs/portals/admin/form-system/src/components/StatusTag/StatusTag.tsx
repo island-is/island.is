@@ -6,12 +6,14 @@ interface Props {
   status: string
   onClick?: () => void
   active?: boolean
+  disabled?: boolean
 }
 
-export const StatusTag = ({ status, onClick, active }: Props) => {
+export const StatusTag = ({ status, onClick, active, disabled }: Props) => {
   const { formatMessage } = useIntl()
   const interactiveProps = {
     onClick,
+    disabled,
     'aria-pressed': onClick ? active : undefined,
   }
 

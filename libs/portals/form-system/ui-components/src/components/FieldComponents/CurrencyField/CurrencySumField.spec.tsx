@@ -1,9 +1,11 @@
 import { FormSystemField } from '@island.is/api/schema'
 import { FieldTypesEnum } from '@island.is/form-system/enums'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { InputHTMLAttributes, ReactNode } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { ApplicationState } from '../../../lib/reducerTypes'
+import { CurrencyField } from './CurrencyField'
 import { CurrencySumField } from './CurrencySumField'
 
 jest.mock('@island.is/localization', () => ({
@@ -16,10 +18,12 @@ jest.mock('@island.is/island-ui/core', () => ({
   Input: ({
     label,
     errorMessage,
+    backgroundColor,
     ...props
   }: InputHTMLAttributes<HTMLInputElement> & {
     label: string
     errorMessage?: string
+    backgroundColor?: string
   }) => (
     <label>
       {label}
@@ -43,6 +47,7 @@ const renderSum = (
   isPartOfMultiset: boolean,
   valueIndex = 0,
   fieldsToSum?: string[] | null,
+  secondValues = ['300', '400'],
 ) => {
   const dispatch = jest.fn()
   const item: FormSystemField = {
@@ -56,7 +61,7 @@ const renderSum = (
     currencyField('before-previous-sum', ['9.000', '8.000']),
     { id: 'previous-sum', fieldType: FieldTypesEnum.ISK_SUMBOX },
     currencyField('first', ['1.000', '2.000']),
-    currencyField('second', ['300', '400']),
+    currencyField('second', secondValues),
     currencyField('outside-multiset', ['500'], false),
     item,
     currencyField('after-sum', ['7.000', '6.000']),
@@ -78,6 +83,37 @@ const renderSum = (
   render(<Form />)
   return { dispatch }
 }
+
+it('preserves the minus sign when typing a currency amount', async () => {
+  const user = userEvent.setup()
+  const dispatch = jest.fn()
+  const Form = () => {
+    const methods = useForm()
+    return (
+      <FormProvider {...methods}>
+        <CurrencyField item={currencyField('amount', [])} dispatch={dispatch} />
+      </FormProvider>
+    )
+  }
+  render(<Form />)
+  const input = screen.getByRole('textbox')
+  await user.type(input, '-2500')
+  await user.tab()
+  expect(input).toHaveProperty('value', '-2.500 kr.')
+  expect(dispatch).toHaveBeenLastCalledWith({
+    type: 'SET_CURRENCY',
+    payload: { id: 'amount', value: '-2.500', valueIndex: 0 },
+  })
+})
+
+it('adds negative amounts and preserves a negative total', () => {
+  const { dispatch } = renderSum(true, 0, undefined, ['-2.500'])
+  expect(screen.getByRole('textbox')).toHaveProperty('value', '-1.500 kr.')
+  expect(dispatch).toHaveBeenCalledWith({
+    type: 'SET_CURRENCY',
+    payload: { id: 'sum', value: '-1.500', valueIndex: 0 },
+  })
+})
 
 it.each<[number, string]>([
   [0, '1.300'],

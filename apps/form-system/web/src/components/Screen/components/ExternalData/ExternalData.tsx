@@ -1,4 +1,8 @@
-import { ExternalDataAgreement, m } from '@island.is/form-system/ui'
+import {
+  ExternalDataAgreement,
+  m,
+  PremiseDescription,
+} from '@island.is/form-system/ui'
 import { AlertMessage, Box, Icon, Stack, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { Markdown } from '@island.is/shared/components'
@@ -89,7 +93,9 @@ export const ExternalData = ({
               <Text variant="h4" color="blue400">
                 {premise.title[lang]}
               </Text>
-              <Markdown>{premise.description[lang] ?? ''}</Markdown>
+              <PremiseDescription>
+                {premise.description[lang] ?? ''}
+              </PremiseDescription>
             </div>
           ))}
         </Stack>

@@ -53,6 +53,7 @@ export const ValueDtoFragment = gql`
     id
     order
     displayMetadata {
+      isRequired
       label {
         ...LanguageFields
       }

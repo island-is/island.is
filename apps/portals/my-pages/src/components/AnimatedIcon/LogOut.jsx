@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import { ReactComponent as Svg } from '../../assets/icons/sidebar/logOut.svg'
 
+export const LOG_OUT_ICON_ID = 'ewCybegck7n1'
+
 export default function LogOut() {
   useEffect(() => {
     // prettier-ignore
@@ -22,7 +24,7 @@ export default function LogOut() {
     })(
       '91c80d77',
       {
-        root: 'ewCybegck7n1',
+        root: LOG_OUT_ICON_ID,
         version: '2022-05-04',
         animations: [
           {

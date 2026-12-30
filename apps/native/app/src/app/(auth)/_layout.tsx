@@ -1,4 +1,5 @@
 import { Redirect, Stack } from 'expo-router'
+import { coverWhenLocked } from '@/components/device-bound-auth/lock-splash'
 import { useEffect, useRef } from 'react'
 import { AppState, Keyboard, Platform } from 'react-native'
 
@@ -120,7 +121,7 @@ export default function AuthLayout() {
   }
 
   return (
-    <Stack>
+    <Stack screenLayout={coverWhenLocked}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="onboarding" options={{ headerShown: false }} />
       <Stack.Screen
@@ -135,6 +136,23 @@ export default function AuthLayout() {
         options={{
           ...modalScreenOptions,
           headerTitle: intl.formatMessage({ id: 'setting.screenTitle' }),
+        }}
+      />
+      <Stack.Screen
+        name="(modals)/notifications-channels-settings"
+        options={{
+          ...modalScreenOptions,
+          headerTitle: intl.formatMessage({
+            id: 'notificationsChannels.title',
+          }),
+        }}
+      />
+      <Stack.Screen
+        name="(modals)/notifications-categories-settings"
+        options={{
+          ...modalScreenOptions,
+          // Has its own stack (list + per-sender page) with its own headers.
+          headerShown: false,
         }}
       />
       <Stack.Screen

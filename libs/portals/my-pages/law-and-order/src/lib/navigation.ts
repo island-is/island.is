@@ -51,6 +51,16 @@ export const lawAndOrderNavigation: PortalNavigationItem = {
               path: LawAndOrderPaths.VerdictDetail,
               navHide: true,
             },
+            {
+              name: m.appealSummons,
+              path: LawAndOrderPaths.AppealSummonsDetail,
+              navHide: true,
+            },
+            {
+              name: m.case,
+              path: LawAndOrderPaths.CourtOfAppealsVerdictDetail,
+              navHide: true,
+            },
           ],
         },
       ],

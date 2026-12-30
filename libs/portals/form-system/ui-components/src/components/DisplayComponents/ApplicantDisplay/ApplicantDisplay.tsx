@@ -1,7 +1,7 @@
 import { FormSystemField } from '@island.is/api/schema'
 import { ApplicantTypesEnum } from '@island.is/form-system/enums'
 import { getValues } from '../../../lib/getValue'
-import { Box, Stack, Text } from '@island.is/island-ui/core'
+import { Box, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { parsePhoneNumberFromString } from 'libphonenumber-js'
 
@@ -95,16 +95,17 @@ export const ApplicantDisplay = ({ item, labelsOnly = false }: Props) => {
               value as string,
             )?.formatInternational() ?? value
         return (
-          <Stack key={key} space={0}>
-            <Text as="p" fontWeight="semiBold">
-              {valueTranslations[key][lang]}
-            </Text>
+          <Text key={key} as="p" fontWeight="semiBold">
+            {valueTranslations[key][lang]}
             {!labelsOnly && (
-              <Box marginLeft={2}>
-                <Text fontWeight="light">{String(value)}</Text>
-              </Box>
+              <>
+                {': '}
+                <Text as="span" fontWeight="light">
+                  {String(value)}
+                </Text>
+              </>
             )}
-          </Stack>
+          </Text>
         )
       })}
     </Box>

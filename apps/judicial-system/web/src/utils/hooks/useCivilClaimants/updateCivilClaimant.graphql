@@ -1,7 +1,0 @@
-mutation UpdateCivilClaimant($input: UpdateCivilClaimantInput!) {
-  updateCivilClaimant(input: $input) {
-    id
-    policeCaseNumbers
-    defendantIds
-  }
-}

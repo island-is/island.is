@@ -2,8 +2,7 @@ import React from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { openBrowserAsync } from 'expo-web-browser'
 
-import { Button, Onboarding } from '@/ui'
-import onboardingPrivacy from '@/assets/illustrations/onboarding-privacy.png'
+import { Button, Onboarding, OnboardingPrivacy } from '@/ui'
 import { preferencesStore } from '@/stores/preferences-store'
 import { nextOnboardingStep } from '@/utils/onboarding'
 
@@ -19,7 +18,7 @@ export default function PrivacyScreen() {
 
   return (
     <Onboarding
-      illustration={onboardingPrivacy}
+      illustration={<OnboardingPrivacy />}
       title={<FormattedMessage id="onboarding.privacy.title" />}
       body={<FormattedMessage id="onboarding.privacy.body" />}
       link={{

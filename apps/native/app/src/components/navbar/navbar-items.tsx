@@ -2,11 +2,11 @@ import { OfflineIcon } from '../offline/offline-icon'
 import { router } from 'expo-router'
 import { NativeStackHeaderItem } from '@react-navigation/native-stack'
 import { NetworkStatus } from '@apollo/client'
-import { theme } from '../../ui'
+import { headerTintColor } from '../../utils/header-tint'
 
-export function navbarOfflineItem(
+export const navbarOfflineItem = (
   networkStatus?: NetworkStatus | NetworkStatus[],
-): NativeStackHeaderItem {
+): NativeStackHeaderItem => {
   return {
     type: 'custom',
     element: <OfflineIcon networkStatus={networkStatus} />,
@@ -14,16 +14,18 @@ export function navbarOfflineItem(
   }
 }
 
-export function navbarCloseItem(): NativeStackHeaderItem {
+export const navbarCloseItem = (
+  onPress: () => void = () => router.back(),
+): NativeStackHeaderItem => {
   return {
     type: 'button',
     label: 'Close',
     icon: { type: 'sfSymbol', name: 'xmark' },
-    tintColor: theme.tokens.interactive.foreground.primary,
+    tintColor: headerTintColor(),
     onPress: () => router.back(),
   }
 }
 
-export function navbarAndroidOfflineItem() {
+export const navbarAndroidOfflineItem = () => {
   return <OfflineIcon />
 }

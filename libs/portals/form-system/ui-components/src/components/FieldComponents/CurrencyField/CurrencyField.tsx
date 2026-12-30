@@ -19,7 +19,7 @@ interface Props {
 }
 
 const formatCurrencyValue = (value: string) =>
-  value.replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  value.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 
 export const CurrencyField = ({ item, dispatch, valueIndex = 0 }: Props) => {
   const { formatMessage, lang } = useLocale()
@@ -40,7 +40,7 @@ export const CurrencyField = ({ item, dispatch, valueIndex = 0 }: Props) => {
               message: formatMessage(m.required),
             },
             pattern: {
-              value: /^\d{1,3}(\.\d{3})*$/,
+              value: /^-?\d{1,3}(\.\d{3})*$/,
               message: formatMessage(m.onlyNumbers),
             },
           }}
@@ -50,13 +50,17 @@ export const CurrencyField = ({ item, dispatch, valueIndex = 0 }: Props) => {
               label={label ?? ''}
               name={field.name}
               value={field.value ?? ''}
+              readOnly={
+                !!item.fieldSettings?.shouldPopulate &&
+                !!item.fieldSettings.isReadonly
+              }
               suffix=" kr."
               thousandSeparator="."
               decimalSeparator=","
               decimalScale={0}
-              allowNegative={false}
+              allowNegative
               type="text"
-              inputMode="numeric"
+              inputMode="text"
               onValueChange={({ value }) => {
                 const formattedValue = formatCurrencyValue(value)
 

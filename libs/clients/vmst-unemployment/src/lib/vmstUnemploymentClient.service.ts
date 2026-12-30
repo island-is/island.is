@@ -265,6 +265,23 @@ export class VmstUnemploymentClientService {
     return await api.applicantWithdrawLatestApplication(requestParameter)
   }
 
+  async createSameMonthApplicationNotification(
+    applicantId: string,
+  ): Promise<GaldurDomainModelsBaseViewModel> {
+    const api = await this.createApiClient(
+      UnemploymentApplicationApi,
+      'clients-vmst-unemployment',
+    )
+
+    return await api.unemploymentApplicationCreateSameMonthApplicationNotification(
+      {
+        galdurExternalDomainRequestsSameMonthApplicationNotificationRequest: {
+          applicantId,
+        },
+      },
+    )
+  }
+
   async validateVacationInfoUnemploymentApplication(
     requestParameter: UnemploymentApplicationValidatePaymentPage2Request,
   ): Promise<GaldurDomainModelsApplicationsUnemploymentApplicationsUnemploymentApplicationValidationResponseDTO> {

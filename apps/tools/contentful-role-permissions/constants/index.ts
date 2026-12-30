@@ -78,6 +78,8 @@ export const DEFAULT_EDITABLE_ENTRY_TYPE_IDS = [
   'sectionHeading',
   'sectionWithVideo',
   'powerBiSlice',
+  'organizationParentSubpage',
+  'organizationParentSubpageList',
 ]
 
 export const DEFAULT_READ_ONLY_ENTRY_IDS = [

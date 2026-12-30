@@ -14,6 +14,7 @@ import { LanguageType } from '../../../dataTypes/languageType.model'
 import { Value } from '../../applications/models/value.model'
 import { FieldSettings } from '../../../dataTypes/fieldSettings/fieldSettings.model'
 import { ListItem } from '../../listItems/models/listItem.model'
+import { RegistrationSlot } from '../../registrationSlots/models/registrationSlot.model'
 import { FieldTypesEnum } from '@island.is/form-system/shared'
 
 @Table({ tableName: 'field' })
@@ -97,6 +98,9 @@ export class Field extends Model<Field> {
 
   @HasMany(() => ListItem)
   list?: ListItem[]
+
+  @HasMany(() => RegistrationSlot)
+  registrationSlots?: RegistrationSlot[]
 
   @HasMany(() => Value)
   values?: Value[]

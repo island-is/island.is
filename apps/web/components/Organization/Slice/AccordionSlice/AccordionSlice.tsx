@@ -19,6 +19,7 @@ import {
 } from '@island.is/web/graphql/schema'
 import { extractHeadingLevels } from '@island.is/web/utils/navigation'
 import { webRichText } from '@island.is/web/utils/richText'
+import { getTextLanguageAttributes } from '@island.is/web/utils/textLanguage'
 
 interface SliceProps {
   slice: AccordionSliceSchema
@@ -60,7 +61,9 @@ export const AccordionSlice: React.FC<React.PropsWithChildren<SliceProps>> = ({
                 label={item.title}
                 labelUse={childHeading}
               >
-                <Box>{webRichText(item.content ?? [])}</Box>
+                <div {...getTextLanguageAttributes(item.textLanguage)}>
+                  {webRichText(item.content ?? [])}
+                </div>
               </AccordionCard>
             </Box>
           ))}
@@ -74,7 +77,9 @@ export const AccordionSlice: React.FC<React.PropsWithChildren<SliceProps>> = ({
                   label={item.title}
                   labelUse={childHeading}
                 >
-                  <Text>{webRichText(item.content as SliceType[])}</Text>
+                  <div {...getTextLanguageAttributes(item.textLanguage)}>
+                    <Text>{webRichText(item.content as SliceType[])}</Text>
+                  </div>
                 </AccordionItem>
               ))}
             </Accordion>

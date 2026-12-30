@@ -153,7 +153,7 @@ it.each([false, true])(
     renderSettings({ familyType: FamilyTypes.CHILD }, isReadOnly)
 
     const explanation = screen.getByText(
-      'Í listanum birtast börn sem umsækjandi fer með forsjá yfir samkvæmt Þjóðskrá. Börn sem umsækjandi fer ekki með forsjá yfir birtast ekki í listanum.',
+      'Í listanum birtast börn sem umsækjandi fer með forsjá yfir óháð skyldleika.',
     )
     expect(
       explanation.compareDocumentPosition(screen.getByRole('combobox')) &

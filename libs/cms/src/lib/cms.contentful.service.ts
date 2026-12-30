@@ -617,10 +617,43 @@ export class CmsContentfulService {
       )
       .catch(errorHandler('getProjectPage'))
 
-    return mapProjectPage(
-      projectPage,
-      subpageResult.items as types.IProjectSubpage[],
-    )
+    const subpages = subpageResult.items as types.IProjectSubpage[]
+    const parentSubpageSlug = subpages[0]
+      ? await this.getProjectParentSubpageSlug(
+          projectPage.sys.id,
+          subpages[0].sys.id,
+          lang,
+        )
+      : null
+
+    return mapProjectPage(projectPage, subpages, parentSubpageSlug)
+  }
+
+  // Returns the slug of the published parent subpage that has the subpage as a chapter
+  private async getProjectParentSubpageSlug(
+    projectPageId: string,
+    subpageId: string,
+    lang: string,
+  ): Promise<string | null> {
+    const result = await this.contentfulRepository
+      .getLocalizedEntries<types.IProjectParentSubpageFields>(
+        lang,
+        {
+          content_type: 'projectParentSubpage',
+          links_to_entry: subpageId,
+          'fields.projectPage.sys.id': projectPageId,
+          select: 'fields.slug',
+          limit: 1,
+        },
+        0,
+      )
+      .catch(errorHandler('getProjectParentSubpageSlug'))
+
+    const parentSubpage = result.items[0] as
+      | types.IProjectParentSubpage
+      | undefined
+
+    return parentSubpage?.fields.slug?.trim() || null
   }
 
   async getArticle(slug: string, lang: string): Promise<Article | null> {

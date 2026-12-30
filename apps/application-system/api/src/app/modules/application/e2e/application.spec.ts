@@ -121,6 +121,31 @@ describe('Application system API', () => {
     expect(response.body.id).toBeTruthy()
   })
 
+  it('POST /application should fail for a template that is not ready for production, on production environment', async () => {
+    const productionBefore = environment.production
+    const nameBefore = environment.name
+    environment.production = true
+    environment.name = 'production'
+
+    try {
+      // Act
+      const response = await server
+        .post('/applications')
+        .send({
+          typeId: ApplicationTypes.EXAMPLE_PAYMENT,
+        })
+        .expect(400)
+
+      // Assert
+      expect(response.body.message).toBe(
+        'Template ExamplePayment is not ready for production',
+      )
+    } finally {
+      environment.production = productionBefore
+      environment.name = nameBefore
+    }
+  })
+
   it('should set and return a pending action for an application', async () => {
     const creationResponse = await server
       .post('/applications')

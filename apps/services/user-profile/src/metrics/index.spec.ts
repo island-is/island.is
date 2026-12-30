@@ -32,7 +32,10 @@ describe('enabled profile metrics', () => {
   })
 
   it('collects when the feature flag is enabled', async () => {
-    const metrics = [{ name: 'all_channels_disabled_users', value: 3 }]
+    const metrics = [
+      { name: 'all_channels_disabled_users', value: 3 },
+      { name: 'only_actionable_priority_users', value: 5 },
+    ]
     featureFlagService.getValue = jest.fn().mockResolvedValue(true)
     ;(collectProfileMetrics as jest.Mock).mockResolvedValue(metrics)
 

@@ -11,7 +11,6 @@ import {
 import { PlusIcon } from '@contentful/f36-icons'
 import { useSDK } from '@contentful/react-apps-toolkit'
 import {
-  closestCenter,
   DndContext,
   DragEndEvent,
   KeyboardSensor,
@@ -19,7 +18,7 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core'
-import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 
 import type { CalculatorConfig } from '@island.is/tax-calculators'
 import { isInputValueField } from '@island.is/tax-calculators'
@@ -31,6 +30,13 @@ import type {
 import { InputSection } from './components/InputSection'
 import { OutputSection } from './components/OutputSection'
 import { OutputTotalEditor } from './components/OutputTotalEditor'
+import {
+  calculatorAnnouncements,
+  sectionAwareCollision,
+  sectionAwareKeyboardCoordinates,
+  sectionDragData,
+  SortableRow,
+} from './components/SortableRow'
 import { useCalculatorConfig } from './hooks/useCalculatorConfig'
 import { toApiCalculatorType } from './calculatorType'
 import {
@@ -41,6 +47,7 @@ import {
 } from './contract'
 import { hasMetadataValidationError } from './metadataValidation'
 import { GET_TAX_CALCULATOR_FIELDS } from './queries'
+import { inputTokenOptions, outputTokenOptions } from './tokens'
 import { hidden } from './components/CalculatorEditor.css'
 
 export const CalculatorConfigEditor = () => {
@@ -124,11 +131,27 @@ export const CalculatorConfigEditor = () => {
     isDisabled,
   })
 
+  const inputTokens = useMemo(
+    () =>
+      metadataChecked
+        ? inputTokenOptions(state.inputSections, inputContract)
+        : undefined,
+    [metadataChecked, state.inputSections, inputContract],
+  )
+  const allTokens = useMemo(
+    () =>
+      inputTokens && [
+        ...inputTokens,
+        ...outputTokenOptions(state.outputSections, outputContract),
+      ],
+    [inputTokens, state.outputSections, outputContract],
+  )
+
   const sensors = useSensors(
     useSensor(PointerSensor),
     /* Enables keyboard reordering. */
     useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
+      coordinateGetter: sectionAwareKeyboardCoordinates,
     }),
   )
 
@@ -167,6 +190,12 @@ export const CalculatorConfigEditor = () => {
 
   const onInputDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return
+    if (active.data.current?.type === 'section') {
+      const from = state.inputSections.findIndex((s) => s.key === active.id)
+      const to = state.inputSections.findIndex((s) => s.key === over.id)
+      if (from !== -1 && to !== -1) state.reorder.inputSection(from, to)
+      return
+    }
     const from = findInput(String(active.id))
     if (!from) return
 
@@ -188,6 +217,12 @@ export const CalculatorConfigEditor = () => {
 
   const onOutputDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return
+    if (active.data.current?.type === 'section') {
+      const from = state.outputSections.findIndex((s) => s.key === active.id)
+      const to = state.outputSections.findIndex((s) => s.key === over.id)
+      if (from !== -1 && to !== -1) state.reorder.outputSection(from, to)
+      return
+    }
 
     /* Item fields reorder only within their parent array. */
     for (let s = 0; s < state.outputSections.length; s += 1) {
@@ -325,7 +360,8 @@ export const CalculatorConfigEditor = () => {
         >
           <DndContext
             sensors={sensors}
-            collisionDetection={closestCenter}
+            collisionDetection={sectionAwareCollision}
+            accessibility={{ announcements: calculatorAnnouncements }}
             onDragEnd={onInputDragEnd}
           >
             <Stack
@@ -334,22 +370,38 @@ export const CalculatorConfigEditor = () => {
               spacing="spacingM"
               marginTop="spacingM"
             >
-              {state.inputSections.map((section, sectionIndex) => (
-                <InputSection
-                  key={section.key}
-                  section={section}
-                  position={sectionIndex + 1}
-                  contract={inputContract}
-                  usedKeys={usedInputKeys}
-                  isLoading={metadataPending}
-                  isDisabled={isDisabled}
-                  rowIssues={state.rowIssues}
-                  duplicateUids={state.duplicateUids}
-                  otherToggles={state.otherToggles(sectionIndex)}
-                  dialogs={sdk.dialogs}
-                  actions={state.inputSectionActions(sectionIndex)}
-                />
-              ))}
+              <SortableContext
+                items={state.inputSections.map((section) => section.key)}
+                strategy={verticalListSortingStrategy}
+              >
+                {state.inputSections.map((section, sectionIndex) => (
+                  <SortableRow
+                    key={section.key}
+                    id={section.key}
+                    data={{
+                      ...sectionDragData,
+                      label: `Section ${sectionIndex + 1}`,
+                    }}
+                    label={`Reorder section ${sectionIndex + 1}`}
+                    isDisabled={isDisabled}
+                  >
+                    <InputSection
+                      section={section}
+                      position={sectionIndex + 1}
+                      contract={inputContract}
+                      usedKeys={usedInputKeys}
+                      isLoading={metadataPending}
+                      isDisabled={isDisabled}
+                      rowIssues={state.rowIssues}
+                      duplicateUids={state.duplicateUids}
+                      otherToggles={state.otherToggles(sectionIndex)}
+                      dialogs={sdk.dialogs}
+                      tokenOptions={inputTokens}
+                      actions={state.inputSectionActions(sectionIndex)}
+                    />
+                  </SortableRow>
+                ))}
+              </SortableContext>
               <Button
                 startIcon={<PlusIcon />}
                 isDisabled={isDisabled}
@@ -368,7 +420,8 @@ export const CalculatorConfigEditor = () => {
         >
           <DndContext
             sensors={sensors}
-            collisionDetection={closestCenter}
+            collisionDetection={sectionAwareCollision}
+            accessibility={{ announcements: calculatorAnnouncements }}
             onDragEnd={onOutputDragEnd}
           >
             <Stack
@@ -386,19 +439,35 @@ export const CalculatorConfigEditor = () => {
                 onChange={state.outputTotalActions.update}
               />
 
-              {state.outputSections.map((section, sectionIndex) => (
-                <OutputSection
-                  key={section.key}
-                  section={section}
-                  position={sectionIndex + 1}
-                  contract={outputContract}
-                  isLoading={metadataPending}
-                  isDisabled={isDisabled}
-                  rowIssues={state.rowIssues}
-                  dialogs={sdk.dialogs}
-                  actions={state.outputSectionActions(sectionIndex)}
-                />
-              ))}
+              <SortableContext
+                items={state.outputSections.map((section) => section.key)}
+                strategy={verticalListSortingStrategy}
+              >
+                {state.outputSections.map((section, sectionIndex) => (
+                  <SortableRow
+                    key={section.key}
+                    id={section.key}
+                    data={{
+                      ...sectionDragData,
+                      label: `Output section ${sectionIndex + 1}`,
+                    }}
+                    label={`Reorder output section ${sectionIndex + 1}`}
+                    isDisabled={isDisabled}
+                  >
+                    <OutputSection
+                      section={section}
+                      position={sectionIndex + 1}
+                      contract={outputContract}
+                      isLoading={metadataPending}
+                      isDisabled={isDisabled}
+                      rowIssues={state.rowIssues}
+                      dialogs={sdk.dialogs}
+                      tokenOptions={allTokens}
+                      actions={state.outputSectionActions(sectionIndex)}
+                    />
+                  </SortableRow>
+                ))}
+              </SortableContext>
               <Button
                 startIcon={<PlusIcon />}
                 isDisabled={isDisabled}

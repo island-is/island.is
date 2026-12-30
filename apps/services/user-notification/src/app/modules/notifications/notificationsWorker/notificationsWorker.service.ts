@@ -13,7 +13,6 @@ import {
   NationalRegistryV3ClientService,
 } from '@island.is/clients/national-registry-v3'
 import {
-  ActorProfileDto,
   UserProfileDto,
   UserProfileControllerFindUserProfileIncludeEnum as UserProfileInclude,
   UserProfileControllerGetActorProfileIncludeEnum as ActorProfileInclude,
@@ -217,17 +216,24 @@ export class NotificationsWorkerService {
   }
 
   // Whether the recipient has blocked the notification's sender and category.
+  // Actionable notifications are never blocked by category.
   private isCategoryBlocked({
     userProfile,
     senderId,
     category,
+    priorityType,
     messageId,
   }: {
     userProfile?: Pick<UserProfileDto, 'blockedCategories'>
     senderId?: string
     category: string | null
+    priorityType: HnippTemplatePriorityType
     messageId: string
   }): boolean {
+    if (priorityType === 'Actionable') {
+      return false
+    }
+
     // Only present when blocked categories were requested with the profile
     if (!userProfile?.blockedCategories || !senderId) {
       return false
@@ -351,7 +357,8 @@ export class NotificationsWorkerService {
       ])
 
     // Email only: the actor profile's preferences never affect SMS, which uses
-    // the delegate's own profile. Urgent notifications bypass both filters.
+    // the delegate's own profile. Urgent notifications bypass both filters,
+    // actionable notifications bypass category blocking.
     const shouldSendNotification =
       this.shouldDeliverByPriority({
         profile: actorProfile,
@@ -363,6 +370,7 @@ export class NotificationsWorkerService {
         userProfile: actorProfile,
         senderId: args.senderId,
         category: toTemplateCategory(template.hnippCategoryIs),
+        priorityType: template.priorityType,
         messageId,
       })
 
@@ -564,7 +572,8 @@ export class NotificationsWorkerService {
     // This allows users to quickly ignore notifications that are not urgent or actionable.
     // Templates with smsDelivery ALWAYS bypass this filter for SMS only (see
     // buildSmsPayload), so wasSent describes push/email delivery.
-    // Users can also block a sender's category; urgent notifications bypass both.
+    // Users can also block a sender's category; urgent notifications bypass both,
+    // actionable notifications bypass category blocking.
     const shouldSendNotification =
       this.shouldDeliverByPriority({
         profile: userProfile,
@@ -576,6 +585,7 @@ export class NotificationsWorkerService {
         userProfile,
         senderId: args.senderId,
         category: toTemplateCategory(template.hnippCategoryIs),
+        priorityType: template.priorityType,
         messageId,
       })
 

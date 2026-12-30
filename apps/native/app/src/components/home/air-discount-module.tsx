@@ -1,6 +1,6 @@
 import React from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Image, SafeAreaView, TouchableOpacity } from 'react-native'
+import { SafeAreaView, TouchableOpacity } from 'react-native'
 import styled, { useTheme } from 'styled-components/native'
 import { ApolloError } from '@apollo/client'
 
@@ -12,8 +12,8 @@ import {
   EmptyCard,
   GeneralCardSkeleton,
   AirDiscountCard,
+  LeJobsS2,
 } from '@/ui'
-import illustrationSrc from '@/assets/illustrations/le-jobs-s2.png'
 import {
   GetAirDiscountQuery,
   useGetAirDiscountQuery,
@@ -147,9 +147,7 @@ const AirDiscountModule = React.memo(
                   text={intl.formatMessage({
                     id: 'airDiscount.emptyListDescription',
                   })}
-                  image={
-                    <Image source={illustrationSrc} resizeMode="contain" />
-                  }
+                  image={<LeJobsS2 width={67} height={102} />}
                   link={null}
                 />
               )}

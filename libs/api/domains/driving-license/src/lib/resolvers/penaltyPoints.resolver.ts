@@ -22,7 +22,7 @@ import { PenaltyPointsService } from '../services/penaltyPoints.service'
 export class PenaltyPointsResolver {
   constructor(private readonly penaltyPointsService: PenaltyPointsService) {}
 
-  @Scopes(ApiScope.internal)
+  @Scopes(ApiScope.lawAndOrder)
   @Audit()
   @Query(() => DrivingLicensePenaltyPoints, { nullable: true })
   drivingLicensePenaltyPoints(

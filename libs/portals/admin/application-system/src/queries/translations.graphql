@@ -95,6 +95,77 @@ fragment ScreenIntrospectionNodeFields on ScreenIntrospectionGql {
       description
     }
   }
+  interactiveTableHeaders {
+    id
+    defaultMessage
+    description
+  }
+  interactiveTableExpandedHeaders {
+    id
+    defaultMessage
+    description
+  }
+  interactiveTableFooter {
+    id
+    defaultMessage
+    description
+  }
+  interactiveTableSelectable
+  interactiveTableExpandableColumn
+  interactiveTableColumnWidths
+  interactiveTableExpandedColumnWidths
+  stickyFooterLabels {
+    id
+    defaultMessage
+    description
+  }
+  stickyFooterValues {
+    id
+    defaultMessage
+    description
+  }
+  stickyFooterValueTexts
+  stickyFooterLabelOffset
+  stickyFooterLabelMinWidth
+  paymentChargeOverview {
+    forPaymentLabel {
+      id
+      defaultMessage
+      description
+    }
+    forPaymentLabelVariant
+    totalLabel {
+      id
+      defaultMessage
+      description
+    }
+    additionalSummaryLabel {
+      id
+      defaultMessage
+      description
+    }
+    unitPriceLabel {
+      id
+      defaultMessage
+      description
+    }
+    quantityLabel {
+      id
+      defaultMessage
+      description
+    }
+    quantityUnitLabel {
+      id
+      defaultMessage
+      description
+    }
+    totalPerUnitLabel {
+      id
+      defaultMessage
+      description
+    }
+    simplifiedList
+  }
   alertType
   alertMessage
   fileUploadHeader

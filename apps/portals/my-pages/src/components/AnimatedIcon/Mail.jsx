@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import { ReactComponent as Svg } from '../../assets/icons/sidebar/mail.svg'
 
+export const MAIL_ICON_ID = 'postholf-ms-svg'
+
 export default function Mail() {
   useEffect(() => {
     // prettier-ignore
@@ -25,7 +27,7 @@ export default function Mail() {
     })(
       '91c80d77',
       {
-        root: 'postholf-ms-svg',
+        root: MAIL_ICON_ID,
         version: '2022-05-04',
         animations: [
           {

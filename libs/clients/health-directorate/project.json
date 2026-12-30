@@ -19,7 +19,9 @@
       "options": {
         "commands": [
           "curl -H \"X-Road-Client: $XROAD_CLIENT_ID\" http://localhost:8081/r1/IS-DEV/GOV/10015/EmbaettiLandlaeknis-Protected/getOpenAPI?serviceCode=landlaeknir > clientConfig.json",
-          "prettier --write clientConfig.json"
+          "prettier --write clientConfig.json",
+          "curl -H \"X-Road-Client: $XROAD_CLIENT_ID\" http://localhost:8081/r1/IS-DEV/GOV/10015/EmbaettiLandlaeknis-Protected/health-service-v1/api-json > ../health/clientConfig.json",
+          "prettier --write ../health/clientConfig.json"
         ],
         "parallel": false,
         "cwd": "libs/clients/health-directorate/src/lib/clients/occupational-license"

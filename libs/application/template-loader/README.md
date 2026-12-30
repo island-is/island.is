@@ -10,6 +10,7 @@ If you are building a new application template from scratch, add its type and im
 
 The admin **Translation Workspace** builds its string list from **form introspection** only: it walks each role’s `form` definition (sections, `CUSTOM` fields, etc.) and collects `MessageDescriptor` values it finds there. It does **not** parse React components.
 
+- Message modules count only when the template library exports them, typically `export * from './lib/messages'` in `src/index.ts`. A message that no form references and no export exposes is missing from the workspace.
 - **Strings declared only inside JSX** (or only inside a subcomponent without going through the form) **will not appear** in the workspace until they are represented as discoverable data.
 - Prefer putting user-facing copy on the **`CUSTOM` field itself** (`title`, `description`) and in **`props`**: any `MessageDescriptor` nested under `props` is picked up automatically by introspection (recursive walk with a depth limit).
 - For copy that cannot live in `props`, export **`getCustomFieldMessageDescriptors`** from the same template library module as `getFields`. It must return a map from **`CustomField.component`** string to an array of `{ id, defaultMessage?, description? }`. Those entries are merged into introspection for matching custom screens.

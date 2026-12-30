@@ -15,7 +15,7 @@ import { NavComponent as SelectNavComponent } from '../NavComponent/NavComponent
 
 const filterSections = (
   sections: Maybe<Maybe<FormSystemSection>[]> | undefined,
-  requestFields: boolean,
+  showParties: boolean,
 ): FormSystemSection[] => {
   if (!sections) return []
 
@@ -24,7 +24,8 @@ const filterSections = (
       (section): section is FormSystemSection =>
         section !== null &&
         section !== undefined &&
-        (requestFields || section.sectionType === SectionTypes.INPUT),
+        (section.sectionType === SectionTypes.INPUT ||
+          (showParties && section.sectionType === SectionTypes.PARTIES)),
     )
     .sort((a, b) => {
       const ao = a.displayOrder ?? Number.MAX_SAFE_INTEGER
@@ -49,10 +50,13 @@ export const NavbarSelect = () => {
     selectStatus === NavbarSelectStatus.REQUEST_FIELDS
   const selectingFieldsOnly =
     selectingRequestFields || selectStatus === NavbarSelectStatus.SUM_FIELDS
+  const showPartiesSection =
+    !applicantDependencyParent &&
+    (selectingRequestFields || selectStatus === NavbarSelectStatus.NORMAL)
 
   const inputSections = useMemo(
-    () => filterSections(sections, selectingRequestFields),
-    [sections, selectingRequestFields],
+    () => filterSections(sections, showPartiesSection),
+    [sections, showPartiesSection],
   )
 
   const inputScreens = useMemo(
@@ -61,7 +65,11 @@ export const NavbarSelect = () => {
         (screen): screen is FormSystemScreen =>
           screen !== null &&
           screen !== undefined &&
-          inputSections.some((section) => section.id === screen.sectionId),
+          inputSections.some(
+            (section) =>
+              section.id === screen.sectionId &&
+              section.sectionType !== SectionTypes.PARTIES,
+          ),
       ) ?? [],
     [screens, inputSections],
   )
@@ -69,6 +77,7 @@ export const NavbarSelect = () => {
   const inputSectionIds = useMemo(
     () =>
       inputSections
+        .filter((section) => section.sectionType !== SectionTypes.PARTIES)
         .map((section) => section.id)
         .filter((id): id is string => Boolean(id)),
     [inputSections],
@@ -81,11 +90,15 @@ export const NavbarSelect = () => {
           activeItem.type === 'Screen'
             ? activeItem.data?.id ?? ''
             : (activeItem.data as FormSystemField)?.screenId ?? '',
-          inputScreens,
-          inputSections,
+          screens?.filter(
+            (screen): screen is FormSystemScreen => screen != null,
+          ) ?? [],
+          sections?.filter(
+            (section): section is FormSystemSection => section != null,
+          ) ?? [],
         ).map((screen) => screen.id),
       ),
-    [activeItem, inputScreens, inputSections],
+    [activeItem, screens, sections],
   )
 
   const inputScreenIds = useMemo(
@@ -161,8 +174,8 @@ export const NavbarSelect = () => {
   }
 
   const renderScreensForSection = (section: FormSystemSection) => {
+    if (section.sectionType === SectionTypes.PARTIES) return null
     if (!selectingRequestFields) {
-      if (section.sectionType === SectionTypes.PARTIES) return null
       if (section.sectionType === SectionTypes.PAYMENT) return null
     }
 
@@ -233,7 +246,11 @@ export const NavbarSelect = () => {
               data={section}
               index={applicantDependencyParent ? index + 2 : undefined}
               active={activeItem?.data?.id === section.id}
-              selectable={!selectingFieldsOnly && selectable}
+              selectable={
+                section.sectionType !== SectionTypes.PARTIES &&
+                !selectingFieldsOnly &&
+                selectable
+              }
             />
             {openComponents.sections.includes(section.id) &&
               renderScreensForSection(section)}
@@ -241,9 +258,7 @@ export const NavbarSelect = () => {
         ))}
       </Box>
 
-      {form.hasPayment &&
-      !applicantDependencyParent &&
-      !selectingRequestFields ? (
+      {form.hasPayment && !selectingRequestFields ? (
         <Box>{renderPaymentFields()}</Box>
       ) : null}
     </>

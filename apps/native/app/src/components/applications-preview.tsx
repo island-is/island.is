@@ -12,17 +12,18 @@ import {
   Typography,
   ViewPager,
 } from '@/ui'
-import { Application } from '@/graphql/types/schema'
+import { ApplicationCard } from '@/graphql/types/schema'
 import { getApplicationType } from '../utils/applications/get-application-type'
 import { getBadgeVariant } from '../utils/applications/get-badge-variant'
 import { useBrowser } from '@/hooks/use-browser'
+import { useOrganizationsStore } from '@/stores/organizations-store'
 import { getApplicationUrl } from '@/utils/applications-utils'
 import { Href, useRouter } from 'expo-router'
 import { screenWidth } from '@/utils/dimensions'
 import { testIDs } from '../utils/test-ids'
 
 interface ApplicationsPreviewProps {
-  applications: Application[]
+  applications: ApplicationCard[]
   headingTitleId: string
   headingTitleNavigationLink: Href
   numberOfItems?: number
@@ -40,11 +41,12 @@ export const ApplicationsPreview = ({
   const router = useRouter()
   const theme = useTheme()
   const intl = useIntl()
+  const { getOrganizationNameById } = useOrganizationsStore()
 
   const count = applications.length
 
   const getApplications = (
-    applications: Application[],
+    applications: ApplicationCard[],
     numberOfItems: number,
   ) => {
     return applications.slice(0, numberOfItems).map((application) => {
@@ -105,12 +107,12 @@ export const ApplicationsPreview = ({
               text: intl.formatMessage({
                 id: 'applicationStatusCard.openButtonLabel',
               }),
-              async onPress() {
-                openBrowser(await getApplicationUrl(application))
+              onPress() {
+                openBrowser(getApplicationUrl(application))
               },
             },
           ]}
-          institution={application.institution ?? ''}
+          institution={getOrganizationNameById(application.orgContentfulId)}
           style={
             slider && count > 1
               ? {

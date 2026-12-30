@@ -286,7 +286,8 @@ export class DelegationsOutgoingService {
 
   /**
    * If any scope needs confirmation the whole batch waits for it, across domains.
-   * Indexing and notifications run only once the caller's transaction commits.
+   * Indexing runs only once the caller's transaction commits. No delegation
+   * notification is sent: the caller tells the recipient instead.
    */
   async createBatchInTransaction(
     user: User,
@@ -326,27 +327,6 @@ export class DelegationsOutgoingService {
           user,
         )
       }
-      Promise.all(
-        written.map(async ({ id, hadExistingScopes }) => ({
-          delegation: await this.findOneInternal(
-            user,
-            DelegationDirection.OUTGOING,
-            { id },
-          ),
-          hadExistingScopes,
-        })),
-      )
-        .then((results) =>
-          this.notifyByRecipient(
-            user,
-            results.flatMap(({ delegation, hadExistingScopes }) =>
-              delegation ? [{ delegation, hadExistingScopes }] : [],
-            ),
-          ),
-        )
-        .catch(() =>
-          this.logger.error('Failed to notify delegations after commit'),
-        )
     })
 
     return {

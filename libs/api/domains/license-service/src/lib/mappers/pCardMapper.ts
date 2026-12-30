@@ -5,7 +5,7 @@ import {
   LICENSE_NAMESPACE,
 } from '../licenseService.constants'
 import { Injectable } from '@nestjs/common'
-import { Staediskortamal } from '@island.is/clients/p-card'
+import { Staediskortamal } from '@island.is/clients/district-commissioners'
 import { isDefined } from '@island.is/shared/utils'
 import { format } from 'kennitala'
 import { m } from '../messages'

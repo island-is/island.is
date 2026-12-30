@@ -1,14 +1,13 @@
-fragment ApplicationFragment on Application {
+fragment ApplicationFragment on ApplicationCard {
   id
   created
   modified
-  applicant
-  state
   typeId
   name
   progress
   status
-  institution
+  orgContentfulId
+  applicationPath
   actionCard {
     draftTotalSteps
     draftFinishedSteps

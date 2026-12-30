@@ -1,5 +1,6 @@
 import type {
   AlertMessageField,
+  Application,
   CheckboxField,
   DataProviderItem,
   Field,
@@ -8,21 +9,25 @@ import type {
   FormLeaf,
   FormText,
   FormTextWithLocale,
+  InteractiveTableField,
   LinkField,
   MessageWithLinkButtonField,
   MultiField,
   NationalIdWithNameField,
   OverviewField,
+  PaymentChargeOverviewField,
   RadioField,
   Repeater,
   Section,
   StaticTableField,
   StaticText,
+  StickyFooterField,
   SubSection,
   SubmitField,
   TableRepeaterField,
   FieldsRepeaterField,
 } from '@island.is/application/types'
+import { coreDefaultFieldMessages } from '@island.is/application/core'
 import { FieldTypes, FormItemTypes } from '@island.is/application/types'
 import type {
   FormIntrospection,
@@ -55,6 +60,7 @@ import {
   extractRadioPreviewOptions,
   extractStaticId,
   extractSubmitActionsForPreview,
+  stubApplicationForOptionPreview,
 } from './preview-stub.util'
 import {
   walkFieldsRepeaterScreen,
@@ -237,9 +243,204 @@ export const walkStaticTableScreen = (
   }
 }
 
+const evaluateWithApplication = <T>(
+  value: T | ((application: Application) => T) | undefined,
+  application: Application = stubApplicationForOptionPreview(),
+): T | undefined => {
+  if (typeof value !== 'function') return value
+  try {
+    return (value as (application: Application) => T)(application)
+  } catch {
+    return undefined
+  }
+}
+
+const headerCellText = (cell: unknown): FormText | undefined =>
+  (cell !== null && typeof cell === 'object' && 'label' in cell
+    ? (cell as { label: unknown }).label
+    : cell) as FormText | undefined
+
+const toPositionalDescriptors = (
+  cells: unknown[] | undefined,
+  sink: MessageDescriptorInfo[],
+): Array<MessageDescriptorInfo | null> | undefined => {
+  if (!cells || cells.length === 0) return undefined
+  return cells.map((cell) => {
+    const descriptor = extractMessageDescriptorsFromFormText(
+      headerCellText(cell),
+    )[0]
+    if (!descriptor) return null
+    addDescriptorIfNew(sink, descriptor)
+    return descriptor
+  })
+}
+
+const columnConfig = (cell: unknown): Record<string, unknown> =>
+  cell !== null && typeof cell === 'object' && 'label' in cell
+    ? (cell as Record<string, unknown>)
+    : {}
+
+const toColumnWidths = (
+  cells: unknown[] | undefined,
+): Array<number | null> | undefined => {
+  const widths = (cells ?? []).map((cell) => {
+    const width = columnConfig(cell).width
+    return typeof width === 'number' ? width : null
+  })
+  return widths.some((width) => width !== null) ? widths : undefined
+}
+
+export const walkInteractiveTableScreen = (
+  table: InteractiveTableField,
+  previewApplication?: Application,
+): ScreenIntrospection => {
+  const record = table as unknown as Record<string, unknown>
+  const descriptors: MessageDescriptorInfo[] = []
+  const header = evaluateWithApplication(table.header, previewApplication) ?? []
+  const expandedHeader =
+    evaluateWithApplication(table.expandedRows?.header, previewApplication) ??
+    []
+  for (const text of [
+    table.title,
+    record.description,
+    ...[...header, ...expandedHeader].map((cell) => columnConfig(cell).tooltip),
+    table.inputColumn?.placeholder,
+    ...(evaluateWithApplication(table.expandedRows?.info, previewApplication) ??
+      []),
+  ]) {
+    for (const d of extractMessageDescriptorsFromFormText(text as FormText)) {
+      addDescriptorIfNew(descriptors, d)
+    }
+  }
+  const expandableColumn = header.findIndex(
+    (cell) => columnConfig(cell).expandable === true,
+  )
+
+  return {
+    id: extractStaticId(table.id) || 'interactiveTable',
+    type: FieldTypes.INTERACTIVE_TABLE,
+    title: extractStaticText(table.title as StaticText | undefined),
+    description: extractStaticText(
+      record.description as StaticText | undefined,
+    ),
+    pageTitle: null,
+    subTitle: null,
+    subDescription: null,
+    checkboxLabel: null,
+    width: 'full',
+    space: null,
+    marginTop: table.marginTop ?? null,
+    marginBottom: table.marginBottom ?? null,
+    paddingTop: null,
+    messageDescriptors: descriptors,
+    interactiveTableHeaders: toPositionalDescriptors(header, descriptors),
+    interactiveTableExpandedHeaders: toPositionalDescriptors(
+      expandedHeader,
+      descriptors,
+    ),
+    interactiveTableFooter: toPositionalDescriptors(
+      evaluateWithApplication(table.footerRow, previewApplication),
+      descriptors,
+    ),
+    interactiveTableSelectable: table.selectable === true,
+    interactiveTableExpandableColumn:
+      expandableColumn >= 0 ? expandableColumn : null,
+    interactiveTableColumnWidths: toColumnWidths(header),
+    interactiveTableExpandedColumnWidths: toColumnWidths(expandedHeader),
+  }
+}
+
+const descriptorFor = (
+  text: unknown,
+  sink: MessageDescriptorInfo[],
+): MessageDescriptorInfo | null => {
+  const descriptor = extractMessageDescriptorsFromFormText(text as FormText)[0]
+  if (descriptor) addDescriptorIfNew(sink, descriptor)
+  return descriptor ?? null
+}
+
+export const walkPaymentChargeOverviewScreen = (
+  overview: PaymentChargeOverviewField,
+): ScreenIntrospection => {
+  const descriptors: MessageDescriptorInfo[] = []
+  const label = (text: unknown) => descriptorFor(text, descriptors)
+  const simplifiedList = Boolean(overview.simplifiedList)
+  const itemLabel = (text: unknown) => (simplifiedList ? null : label(text))
+
+  return {
+    id: extractStaticId(overview.id) || 'paymentChargeOverview',
+    type: FieldTypes.PAYMENT_CHARGE_OVERVIEW,
+    title: null,
+    description: null,
+    pageTitle: null,
+    subTitle: null,
+    subDescription: null,
+    checkboxLabel: null,
+    width: 'full',
+    space: null,
+    marginTop: overview.marginTop ?? null,
+    marginBottom: overview.marginBottom ?? null,
+    paddingTop: null,
+    messageDescriptors: descriptors,
+    paymentChargeOverview: {
+      forPaymentLabel: label(overview.forPaymentLabel),
+      forPaymentLabelVariant: overview.forPaymentLabelVariant ?? null,
+      totalLabel: label(overview.totalLabel),
+      additionalSummaryLabel: label(overview.additionalSummaryLabel),
+      unitPriceLabel: itemLabel(
+        overview.unitPriceLabel ??
+          coreDefaultFieldMessages.defaultUnitPriceTitle,
+      ),
+      quantityLabel: itemLabel(
+        overview.quantityLabel ?? coreDefaultFieldMessages.defaultQuantityTitle,
+      ),
+      quantityUnitLabel: itemLabel(overview.quantityUnitLabel),
+      totalPerUnitLabel: itemLabel(
+        overview.totalPerUnitLabel ??
+          coreDefaultFieldMessages.defaultTotalPerUnitTitle,
+      ),
+      simplifiedList,
+    },
+  }
+}
+
+export const walkStickyFooterScreen = (
+  footer: StickyFooterField,
+  previewApplication?: Application,
+): ScreenIntrospection => {
+  const descriptors: MessageDescriptorInfo[] = []
+  const rows = evaluateWithApplication(footer.rows, previewApplication) ?? []
+  const toDescriptor = (text: unknown) => descriptorFor(text, descriptors)
+
+  return {
+    id: extractStaticId(footer.id) || 'stickyFooter',
+    type: FieldTypes.STICKY_FOOTER,
+    title: null,
+    description: null,
+    pageTitle: null,
+    subTitle: null,
+    subDescription: null,
+    checkboxLabel: null,
+    width: 'full',
+    space: null,
+    marginTop: footer.marginTop ?? null,
+    marginBottom: footer.marginBottom ?? null,
+    paddingTop: null,
+    messageDescriptors: descriptors,
+    stickyFooterLabels: rows.map((row) => toDescriptor(row.label)),
+    stickyFooterValues: rows.map((row) => toDescriptor(row.value)),
+    stickyFooterValueTexts: rows.map((row) =>
+      typeof row.value === 'string' ? row.value : null,
+    ),
+    stickyFooterLabelOffset: footer.labelOffset ?? null,
+    stickyFooterLabelMinWidth: footer.labelMinWidth ?? null,
+  }
+}
+
 export const walkFormLeaf = (
   leaf: FormLeaf,
   customFieldManifest?: Record<string, MessageDescriptorInfo[]>,
+  previewApplication?: Application,
 ): ScreenIntrospection => {
   const descriptors: MessageDescriptorInfo[] = []
   const children: ScreenIntrospection[] = []
@@ -293,7 +494,11 @@ export const walkFormLeaf = (
     }
     if (multiField.children) {
       for (const child of multiField.children) {
-        const childScreen = walkFormLeaf(child, customFieldManifest)
+        const childScreen = walkFormLeaf(
+          child,
+          customFieldManifest,
+          previewApplication,
+        )
         children.push(childScreen)
         descriptors.push(...childScreen.messageDescriptors)
       }
@@ -304,7 +509,11 @@ export const walkFormLeaf = (
     const repeaterId = extractStaticId(repeater.id) || 'repeater'
     if (repeater.children) {
       for (const child of repeater.children) {
-        const childScreen = walkFormLeaf(child, customFieldManifest)
+        const childScreen = walkFormLeaf(
+          child,
+          customFieldManifest,
+          previewApplication,
+        )
         children.push({
           ...childScreen,
           id: `${repeaterId}::${childScreen.id || 'field'}`,
@@ -346,7 +555,11 @@ export const walkFormLeaf = (
 
     const submitField = edp.submitField as SubmitField | undefined
     if (submitField) {
-      const submitScreen = walkFormLeaf(submitField, customFieldManifest)
+      const submitScreen = walkFormLeaf(
+        submitField,
+        customFieldManifest,
+        previewApplication,
+      )
       children.push(submitScreen)
       descriptors.push(...submitScreen.messageDescriptors)
     }
@@ -379,6 +592,15 @@ export const walkFormLeaf = (
     }
   } else if (leaf.type === FieldTypes.STATIC_TABLE) {
     return walkStaticTableScreen(leaf as StaticTableField)
+  } else if (leaf.type === FieldTypes.INTERACTIVE_TABLE) {
+    return walkInteractiveTableScreen(
+      leaf as InteractiveTableField,
+      previewApplication,
+    )
+  } else if (leaf.type === FieldTypes.PAYMENT_CHARGE_OVERVIEW) {
+    return walkPaymentChargeOverviewScreen(leaf as PaymentChargeOverviewField)
+  } else if (leaf.type === FieldTypes.STICKY_FOOTER) {
+    return walkStickyFooterScreen(leaf as StickyFooterField, previewApplication)
   } else if (leaf.type === FieldTypes.TABLE_REPEATER) {
     return walkTableRepeaterScreen(leaf as TableRepeaterField)
   } else if (leaf.type === FieldTypes.FIELDS_REPEATER) {
@@ -664,6 +886,7 @@ export const walkFormLeaf = (
 export const walkSection = (
   section: Section,
   customFieldManifest?: Record<string, MessageDescriptorInfo[]>,
+  previewApplication?: Application,
 ): SectionIntrospection => {
   const subSections: SubSectionIntrospection[] = []
   const screens: ScreenIntrospection[] = []
@@ -671,13 +894,23 @@ export const walkSection = (
 
   for (const child of section.children) {
     if (child.type === FormItemTypes.SUB_SECTION) {
-      const sub = walkSubSection(child as SubSection, customFieldManifest)
+      const sub = walkSubSection(
+        child as SubSection,
+        customFieldManifest,
+        previewApplication,
+      )
       subSections.push({
         ...sub,
         id: uniquifyId(seenSubIds, sub.id || 'subsection'),
       })
     } else {
-      screens.push(walkFormLeaf(child as FormLeaf, customFieldManifest))
+      screens.push(
+        walkFormLeaf(
+          child as FormLeaf,
+          customFieldManifest,
+          previewApplication,
+        ),
+      )
     }
   }
 
@@ -702,11 +935,12 @@ export const walkSection = (
 export const walkSubSection = (
   subSection: SubSection,
   customFieldManifest?: Record<string, MessageDescriptorInfo[]>,
+  previewApplication?: Application,
 ): SubSectionIntrospection => {
   const screens: ScreenIntrospection[] = []
 
   for (const child of subSection.children) {
-    screens.push(walkFormLeaf(child, customFieldManifest))
+    screens.push(walkFormLeaf(child, customFieldManifest, previewApplication))
   }
 
   attachDescriptorsToFirstScreen(
@@ -728,8 +962,9 @@ const wrapRootLeafAsSection = (
   leaf: FormLeaf,
   index: number,
   customFieldManifest?: Record<string, MessageDescriptorInfo[]>,
+  previewApplication?: Application,
 ): SectionIntrospection => {
-  const screens = [walkFormLeaf(leaf, customFieldManifest)]
+  const screens = [walkFormLeaf(leaf, customFieldManifest, previewApplication)]
   const leafId = extractStaticId(leaf.id) || screens[0].id || `root-${index}`
   attachDescriptorsToFirstScreen(screens, extractFormItemExtraDescriptors(leaf))
   return {
@@ -766,6 +1001,7 @@ export const extractFormLogoKey = (
 export const walkForm = (
   form: Form,
   customFieldManifest?: Record<string, MessageDescriptorInfo[]>,
+  previewApplication?: Application,
 ): FormIntrospection => {
   const sections: SectionIntrospection[] = []
   const seenSectionIds = new Map<string, number>()
@@ -773,8 +1009,13 @@ export const walkForm = (
   form.children.forEach((child, index) => {
     const section =
       child.type === FormItemTypes.SECTION
-        ? walkSection(child as Section, customFieldManifest)
-        : wrapRootLeafAsSection(child as FormLeaf, index, customFieldManifest)
+        ? walkSection(child as Section, customFieldManifest, previewApplication)
+        : wrapRootLeafAsSection(
+            child as FormLeaf,
+            index,
+            customFieldManifest,
+            previewApplication,
+          )
 
     sections.push({
       ...section,

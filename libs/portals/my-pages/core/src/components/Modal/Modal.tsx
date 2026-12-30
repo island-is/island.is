@@ -85,7 +85,7 @@ export const Modal: FC<React.PropsWithChildren<Props>> = ({
   }, [startClosing])
 
   const handleOnVisibilityChange = (isVisible: boolean) => {
-    !isVisible && onCloseModal && setStartClosing(true)
+    onCloseModal && setStartClosing(!isVisible)
   }
 
   return (

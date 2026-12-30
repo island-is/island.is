@@ -4,13 +4,10 @@ import React, { useEffect, useRef, useState } from 'react'
 import {
   AppState,
   BackHandler,
-  Image,
   InteractionManager,
   Platform,
   View,
 } from 'react-native'
-
-import splashImage from '../../../assets/images/island_is/splashscreen.png'
 
 import {
   consumePendingDeepLink,
@@ -27,6 +24,7 @@ import { useUiStore } from '@/stores/ui-store'
 import { offlineStore } from '@/stores/offline-store'
 import { DeviceLock } from '@/components/device-bound-auth/device-lock'
 import { ElectronicIdConfirmation } from '@/components/device-bound-auth/electronic-id-confirmation'
+import { LockSplash } from '@/components/device-bound-auth/lock-splash'
 import { useBiometricType } from '@/hooks/use-biometric-type'
 import { useNetInfo } from '@react-native-community/netinfo'
 import { useNativeUnlock } from '@/hooks/use-native-unlock'
@@ -37,10 +35,6 @@ import {
 import { testIDs } from '@/utils/test-ids'
 import { useBrowser } from '@/hooks/use-browser'
 import { endExpiredAppLogin, logoutToLogin } from '@/utils/logout-to-login'
-
-// The native splash screen's, from app.config.js: it's white in dark mode too.
-const SPLASH_BACKGROUND = '#ffffff'
-const SPLASH_IMAGE_SIZE = 200
 
 export default function AppLockScreen() {
   const router = useRouter()
@@ -300,20 +294,7 @@ export default function AppLockScreen() {
           onLogoutPress={handleLogout}
         />
       ) : (
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: SPLASH_BACKGROUND,
-          }}
-        >
-          <Image
-            source={splashImage}
-            style={{ width: SPLASH_IMAGE_SIZE, height: SPLASH_IMAGE_SIZE }}
-            resizeMode="contain"
-          />
-        </View>
+        <LockSplash />
       )}
     </View>
   )

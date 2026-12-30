@@ -22,6 +22,10 @@ describe('eligibleText', () => {
       incomePlanFormMessage.pre.isNotEligibleClosedDescription,
     ],
     [
+      EligibleReasonCodes.INCOME_PLAN_SUBMITTED_RECENTLY,
+      incomePlanFormMessage.pre.isNotEligibleDescription,
+    ],
+    [
       EligibleReasonCodes.NOT_RECEIVING_PAYMENTS,
       incomePlanFormMessage.pre.isNotEligibleNotReceivingPaymentsDescription,
     ],

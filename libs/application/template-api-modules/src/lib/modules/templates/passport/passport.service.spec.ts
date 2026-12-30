@@ -26,7 +26,7 @@ const mockPassportsService = {
   preregisterChildIdentityDocument: jest.fn(),
 }
 
-describe('PassportService - ExpiresWithinNoticeTime Validation', () => {
+describe('PassportService - ExpiresWithinRenewalTime Validation', () => {
   let service: PassportService
   let module: TestingModule
 
@@ -119,11 +119,32 @@ describe('PassportService - ExpiresWithinNoticeTime Validation', () => {
   })
 
   describe('User Passport Expiration Validation', () => {
-    it('should allow submission when user passport expires within notice time', async () => {
+    it('should allow submission when user passport expires within renewal time', async () => {
       mockPassportsService.getCurrentPassport.mockResolvedValue({
         userPassport: {
           number: 'A1234567',
-          expiresWithinNoticeTime: true,
+          expiresWithinRenewalTime: true,
+        },
+      })
+
+      const result = await service.submitPassportApplication({
+        application: applicationForUser,
+        auth: mockAuth,
+        currentUserLocale: 'is' as Locale,
+      })
+
+      expect(result.success).toBe(true)
+      expect(
+        mockPassportsService.preregisterIdentityDocument,
+      ).toHaveBeenCalled()
+    })
+
+    it('should allow submission when user passport is renewable but the expiry notice is not yet shown', async () => {
+      mockPassportsService.getCurrentPassport.mockResolvedValue({
+        userPassport: {
+          number: 'A1234567',
+          expiresWithinNoticeTime: false,
+          expiresWithinRenewalTime: true,
         },
       })
 
@@ -156,11 +177,11 @@ describe('PassportService - ExpiresWithinNoticeTime Validation', () => {
       ).toHaveBeenCalled()
     })
 
-    it('should throw TemplateApiError when user passport exists but does not expire within notice time', async () => {
+    it('should throw TemplateApiError when user passport exists but does not expire within renewal time', async () => {
       mockPassportsService.getCurrentPassport.mockResolvedValue({
         userPassport: {
           number: 'A1234567',
-          expiresWithinNoticeTime: false,
+          expiresWithinRenewalTime: false,
         },
       })
 
@@ -196,7 +217,7 @@ describe('PassportService - ExpiresWithinNoticeTime Validation', () => {
   })
 
   describe('Child Passport Expiration Validation', () => {
-    it('should allow submission when child passport has at least one passport that expires within notice time', async () => {
+    it('should allow submission when child passport has at least one passport that expires within renewal time', async () => {
       mockPassportsService.getCurrentPassport.mockResolvedValue({
         childPassports: [
           {
@@ -204,11 +225,11 @@ describe('PassportService - ExpiresWithinNoticeTime Validation', () => {
             passports: [
               {
                 number: 'A1111111',
-                expiresWithinNoticeTime: false,
+                expiresWithinRenewalTime: false,
               },
               {
                 number: 'A2222222',
-                expiresWithinNoticeTime: true, // At least one expires within notice time
+                expiresWithinRenewalTime: true, // At least one expires within renewal time
               },
             ],
           },
@@ -235,7 +256,7 @@ describe('PassportService - ExpiresWithinNoticeTime Validation', () => {
             passports: [
               {
                 number: 'A1111111',
-                expiresWithinNoticeTime: false,
+                expiresWithinRenewalTime: false,
               },
             ],
           },
@@ -298,7 +319,7 @@ describe('PassportService - ExpiresWithinNoticeTime Validation', () => {
       ).toHaveBeenCalled()
     })
 
-    it('should throw TemplateApiError when child has passports but none expire within notice time', async () => {
+    it('should throw TemplateApiError when child has passports but none expire within renewal time', async () => {
       mockPassportsService.getCurrentPassport.mockResolvedValue({
         childPassports: [
           {
@@ -306,11 +327,11 @@ describe('PassportService - ExpiresWithinNoticeTime Validation', () => {
             passports: [
               {
                 number: 'A1111111',
-                expiresWithinNoticeTime: false,
+                expiresWithinRenewalTime: false,
               },
               {
                 number: 'A2222222',
-                expiresWithinNoticeTime: false, // None expire within notice time
+                expiresWithinRenewalTime: false, // None expire within renewal time
               },
             ],
           },
@@ -330,7 +351,7 @@ describe('PassportService - ExpiresWithinNoticeTime Validation', () => {
       ).not.toHaveBeenCalled()
     })
 
-    it('should throw TemplateApiError when child has single passport that does not expire within notice time', async () => {
+    it('should throw TemplateApiError when child has single passport that does not expire within renewal time', async () => {
       mockPassportsService.getCurrentPassport.mockResolvedValue({
         childPassports: [
           {
@@ -338,7 +359,7 @@ describe('PassportService - ExpiresWithinNoticeTime Validation', () => {
             passports: [
               {
                 number: 'A1111111',
-                expiresWithinNoticeTime: false,
+                expiresWithinRenewalTime: false,
               },
             ],
           },
@@ -358,7 +379,7 @@ describe('PassportService - ExpiresWithinNoticeTime Validation', () => {
       ).not.toHaveBeenCalled()
     })
 
-    it('should handle edge case when expiresWithinNoticeTime is undefined', async () => {
+    it('should handle edge case when expiresWithinRenewalTime is undefined', async () => {
       mockPassportsService.getCurrentPassport.mockResolvedValue({
         childPassports: [
           {
@@ -366,7 +387,7 @@ describe('PassportService - ExpiresWithinNoticeTime Validation', () => {
             passports: [
               {
                 number: 'A1111111',
-                expiresWithinNoticeTime: undefined,
+                expiresWithinRenewalTime: undefined,
               },
             ],
           },

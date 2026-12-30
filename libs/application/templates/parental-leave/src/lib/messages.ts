@@ -2455,7 +2455,208 @@ export const otherParentApprovalFormMessages = defineMessages({
   },
 })
 
+export const vmstFieldLabels = defineMessages({
+  EMAIL: {
+    id: 'pl.application:submit.field.email',
+    defaultMessage: 'Netfang umsækjanda.',
+    description: 'VMST validation field: applicant email.',
+  },
+  PHONE_NUMBER: {
+    id: 'pl.application:submit.field.phoneNumber',
+    defaultMessage: 'Símanúmer umsækjanda.',
+    description: 'VMST validation field: applicant phone.',
+  },
+  OTHER_PARENT: {
+    id: 'pl.application:submit.field.otherParent',
+    defaultMessage: 'Upplýsingar um hitt foreldrið.',
+    description: 'VMST validation field: other parent.',
+  },
+  EXPECTED_BIRTH_DATE: {
+    id: 'pl.application:submit.field.expectedBirthDate',
+    defaultMessage: 'Áætlaðan fæðingardag barns.',
+    description: 'VMST validation field: expected birth date.',
+  },
+  BIRTH_DATE: {
+    id: 'pl.application:submit.field.birthDate',
+    defaultMessage: 'Fæðingardag barns.',
+    description: 'VMST validation field: birth date.',
+  },
+  ADOPTION_DATE: {
+    id: 'pl.application:submit.field.adoptionDate',
+    defaultMessage: 'Ættleiðingardag barns.',
+    description: 'VMST validation field: adoption date.',
+  },
+  PAYMENT_INFO: {
+    id: 'pl.application:submit.field.paymentInfo',
+    defaultMessage: 'Greiðsluupplýsingar.',
+    description: 'VMST validation field: payment information.',
+  },
+  BANK_ACCOUNT: {
+    id: 'pl.application:submit.field.bankAccount',
+    defaultMessage: 'Bankareikning.',
+    description: 'VMST validation field: bank account.',
+  },
+  PERSONAL_ALLOWANCE: {
+    id: 'pl.application:submit.field.personalAllowance',
+    defaultMessage: 'Hlutfall persónuafsláttar.',
+    description: 'VMST validation field: personal allowance.',
+  },
+  SPOUSE_ALLOWANCE: {
+    id: 'pl.application:submit.field.spouseAllowance',
+    defaultMessage: 'Hlutfall persónuafsláttar frá maka.',
+    description: 'VMST validation field: spouse allowance.',
+  },
+  UNION: {
+    id: 'pl.application:submit.field.union',
+    defaultMessage: 'Stéttarfélag.',
+    description: 'VMST validation field: union.',
+  },
+  PENSION_FUND: {
+    id: 'pl.application:submit.field.pensionFund',
+    defaultMessage: 'Lífeyrissjóð.',
+    description: 'VMST validation field: pension fund.',
+  },
+  PRIVATE_PENSION_FUND: {
+    id: 'pl.application:submit.field.privatePensionFund',
+    defaultMessage: 'Séreignarsjóð.',
+    description: 'VMST validation field: private pension fund.',
+  },
+  PRIVATE_PENSION_RATIO: {
+    id: 'pl.application:submit.field.privatePensionRatio',
+    defaultMessage: 'Hlutfall í séreignarsjóð.',
+    description: 'VMST validation field: private pension ratio.',
+  },
+  PERIODS: {
+    id: 'pl.application:submit.field.periods',
+    defaultMessage: 'Orlofstímabil.',
+    description: 'VMST validation field: periods.',
+  },
+  PERIOD_START: {
+    id: 'pl.application:submit.field.periodStart',
+    defaultMessage: 'Upphafsdagsetningar orlofstímabila.',
+    description: 'VMST validation field: period start dates.',
+  },
+  PERIOD_END: {
+    id: 'pl.application:submit.field.periodEnd',
+    defaultMessage: 'Lokadagsetningar orlofstímabila.',
+    description: 'VMST validation field: period end dates.',
+  },
+  PERIOD_DAYS: {
+    id: 'pl.application:submit.field.periodDays',
+    defaultMessage: 'Dagafjölda orlofstímabila.',
+    description: 'VMST validation field: period day counts.',
+  },
+  EMPLOYERS: {
+    id: 'pl.application:submit.field.employers',
+    defaultMessage: 'Upplýsingar um vinnuveitendur.',
+    description: 'VMST validation field: employers.',
+  },
+  EMPLOYER_EMAIL: {
+    id: 'pl.application:submit.field.employerEmail',
+    defaultMessage: 'Netföng vinnuveitenda.',
+    description: 'VMST validation field: employer emails.',
+  },
+  EMPLOYER_ID: {
+    id: 'pl.application:submit.field.employerId',
+    defaultMessage: 'Kennitölur vinnuveitenda.',
+    description: 'VMST validation field: employer national IDs.',
+  },
+  EMPLOYER_APPROVER_ID: {
+    id: 'pl.application:submit.field.employerApproverId',
+    defaultMessage: 'Kennitölur samþykkjenda hjá vinnuveitendum.',
+    description: 'VMST validation field: employer approver national IDs.',
+  },
+})
+
 export const errorMessages = defineMessages({
+  vmstFieldValidation: {
+    id: 'pl.application:submit.fieldValidation',
+    defaultMessage: 'Vinsamlegast yfirfarðu eftirfarandi upplýsingar: {fields}',
+    description:
+      'VMST field-validation summary with separately translated safe field labels.',
+  },
+  vmstUnknownFields: {
+    id: 'pl.application:submit.unknownFields',
+    defaultMessage:
+      'Einnig þarf að yfirfara aðrar upplýsingar í umsókninni. Ef ekki er ljóst hvað þarf að leiðrétta skaltu hafa samband við Vinnumálastofnun.',
+    description: 'Additional guidance when some VMST fields are unrecognized.',
+  },
+  vmstUnmappedRejection: {
+    id: 'pl.application:submit.unmappedRejection',
+    defaultMessage: 'Vinnumálastofnun hafnaði innsendingu: {message}',
+    description:
+      'VMST rejection that matches no known pattern, shown with the upstream text as received.',
+  },
+  vmstValidation: {
+    id: 'pl.application:submit.validation',
+    defaultMessage:
+      'Vinnumálastofnun hafnaði innsendingu. Vinsamlegast yfirfarðu upplýsingar í umsókninni.',
+    description: 'VMST rejected required or invalid application fields.',
+  },
+  vmstPrimaryParentRequired: {
+    id: 'pl.application:submit.primaryParentRequired',
+    defaultMessage: 'Móðir þarf að stofna umsókn fyrst.',
+    description: 'VMST requires an application from the mother first.',
+  },
+  vmstPeriodDays: {
+    id: 'pl.application:submit.periodDays',
+    defaultMessage: 'Vinsamlegast yfirfarðu dagafjölda á orlofstímabilum.',
+    description: 'VMST rejected the day-count format or value.',
+  },
+  vmstPeriodCapacity: {
+    id: 'pl.application:submit.periodCapacity',
+    defaultMessage: 'Valinn dagafjöldi rúmast ekki innan orlofstímabils.',
+    description: 'Requested days do not fit within a leave period.',
+  },
+  vmstDate: {
+    id: 'pl.application:submit.date',
+    defaultMessage: 'Vinsamlegast yfirfarðu dagsetningar í umsókninni.',
+    description: 'VMST rejected an unrecognized date.',
+  },
+  vmstBirthDateRequired: {
+    id: 'pl.application:submit.birthDateRequired',
+    defaultMessage: 'Upplýsingar um fæðingardag vantar í umsóknina.',
+    description: 'VMST requires birth date information.',
+  },
+  vmstPeriodTooEarly: {
+    id: 'pl.application:submit.periodTooEarly',
+    defaultMessage: 'Orlof má ekki hefjast meira en mánuði fyrir fæðingardag.',
+    description: 'VMST rejected a leave period starting too early.',
+  },
+  vmstPeriodTooLate: {
+    id: 'pl.application:submit.periodTooLate',
+    defaultMessage:
+      'Orlofstímabili lýkur of seint. Vinsamlegast yfirfarðu lokadagsetningu.',
+    description: 'VMST rejected a leave period ending too late.',
+  },
+  vmstTaxPercentage: {
+    id: 'pl.application:submit.taxPercentage',
+    defaultMessage: 'Vinsamlegast yfirfarðu hlutfall persónuafsláttar.',
+    description: 'VMST rejected a tax allowance percentage.',
+  },
+  vmstUnion: {
+    id: 'pl.application:submit.union',
+    defaultMessage: 'Vinsamlegast yfirfarðu val á stéttarfélagi.',
+    description: 'VMST did not recognize the selected union.',
+  },
+  vmstRightsDays: {
+    id: 'pl.application:submit.rightsDays',
+    defaultMessage:
+      'Dagafjöldi réttinda er ógildur. Vinsamlegast hafðu samband við Vinnumálastofnun.',
+    description: 'VMST rejected the application rights day count.',
+  },
+  vmstPensionFund: {
+    id: 'pl.application:submit.pensionFund',
+    defaultMessage: 'Vinsamlegast yfirfarðu val á lífeyris- og séreignarsjóði.',
+    description: 'VMST did not recognize a pension or private pension fund.',
+  },
+  vmstPrivatePensionRatio: {
+    id: 'pl.application:submit.privatePensionRatio',
+    defaultMessage:
+      'Hlutfall í séreignasjóð þarf að vera núll ef ekki er greitt í séreignarsjóð.',
+    description:
+      'A private pension contribution requires a private pension fund.',
+  },
   phoneNumber: {
     id: 'pl.application:dataSchema.phoneNumber',
     defaultMessage: 'Símanúmerið þarf að vera gilt.',

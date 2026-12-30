@@ -4,6 +4,8 @@ export { VMSTModule } from './lib/vmst.module'
 export * from '../gen/fetch'
 export * from './lib/vmst.config'
 export { describeVmstError, describeVmstErrorBody } from './lib/utils'
+export { readVmstError } from './lib/errors'
+export type { VmstErrorDetails } from './lib/errors'
 export { ApplicationInformationApi } from './lib/applicationInformationApi'
 export {
   fetchParentalLeaves,

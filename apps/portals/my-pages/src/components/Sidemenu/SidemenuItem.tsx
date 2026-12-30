@@ -18,12 +18,10 @@ const SidemenuItem = ({
   const { formatMessage } = useLocale()
   const [isHovered, toggleIsHovered] = useToggle(false)
 
-  let itemText = formatMessage(item.name)
-  const itemTextLength = itemText.length
-  const itemTextHover = itemTextLength > 17
-  if (itemTextHover) {
-    itemText = itemText.slice(0, 16).padEnd(17, '.')
-  }
+  const itemText = formatMessage(item.name)
+  // Long names wrap to two lines, so use less vertical padding to keep the
+  // fixed tile height.
+  const isLongText = itemText.length > 17
 
   return (
     <Box position="relative" className={styles.itemContainer}>
@@ -32,10 +30,13 @@ const SidemenuItem = ({
         justifyContent="center"
         alignItems="center"
         border="standard"
-        borderColor={isHovered ? 'blue400' : 'blue200'}
+        // Active reuses the island-ui focus border
+        borderColor={
+          item.active ? 'mint400' : isHovered ? 'blue400' : 'blue200'
+        }
         borderRadius="standard"
         className={cn(styles.itemBlock, {
-          [`${styles.item}`]: item.active,
+          [styles.itemActive]: item.active,
         })}
         background="white"
         onMouseEnter={(value) => toggleIsHovered(value)}
@@ -55,14 +56,16 @@ const SidemenuItem = ({
             position={
               item.subscribesTo === 'documents' ? 'relative' : undefined
             }
-            paddingY={2}
+            paddingY={isLongText ? 1 : 2}
           >
             {item.icon && (
               <Box className={styles.icon}>
                 <Icon icon={item.icon.icon} type="outline" color="blue400" />
               </Box>
             )}
-            <p className={styles.itemText}>{itemText}</p>
+            <p className={styles.itemText} title={itemText}>
+              {itemText}
+            </p>
           </Box>
         </Link>
       </Box>

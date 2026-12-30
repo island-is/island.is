@@ -1,5 +1,6 @@
 import { FormSystemField } from '@island.is/api/schema'
-import { Box, Button, Text } from '@island.is/island-ui/core'
+import { formatMessageLinkUrl } from '@island.is/form-system/shared'
+import { Box, Button, LinkV2, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { Dispatch, ReactNode } from 'react'
 import { Action } from '../../../lib'
@@ -10,18 +11,17 @@ interface Props {
   dispatch?: Dispatch<Action>
   hasError?: boolean
   children?: ReactNode
+  linkVariant?: 'button' | 'text'
 }
 
-export const MessageWithLink = ({ item, children }: Props) => {
-  const formatUrl = (url: string): string => {
-    if (url.startsWith('http://')) {
-      url = url.replace('http://', 'https://')
-    } else if (!url.startsWith('https://')) {
-      url = 'https://' + url
-    }
-    return url
-  }
+export const MessageWithLink = ({
+  item,
+  children,
+  linkVariant = 'button',
+}: Props) => {
   const { lang } = useLocale()
+  const label = item.fieldSettings?.buttonText?.[lang]
+  const url = item.fieldSettings?.url?.trim()
   return (
     <Box
       flexDirection="column"
@@ -47,20 +47,36 @@ export const MessageWithLink = ({ item, children }: Props) => {
           </>
         )}
       </Box>
-      {item.fieldSettings?.hasLink && (
-        <Box display="flex" justifyContent="flexEnd" paddingTop={1}>
-          <Button
-            onClick={() => {
-              window.open(formatUrl(item.fieldSettings?.url ?? ''), '_blank')
-            }}
-            size="small"
-            icon="open"
-            variant="ghost"
-          >
-            {item?.fieldSettings?.buttonText?.[lang]}
-          </Button>
-        </Box>
-      )}
+      {item.fieldSettings?.hasLink &&
+        (linkVariant === 'text' ? (
+          url &&
+          label?.trim() && (
+            <Box display="flex" justifyContent="flexStart" paddingTop={1}>
+              <LinkV2
+                href={formatMessageLinkUrl(url)}
+                newTab
+                color="blue400"
+                underline="normal"
+                underlineVisibility="always"
+              >
+                {label}
+              </LinkV2>
+            </Box>
+          )
+        ) : (
+          <Box display="flex" justifyContent="flexEnd" paddingTop={1}>
+            <Button
+              onClick={() =>
+                window.open(formatMessageLinkUrl(url ?? ''), '_blank')
+              }
+              size="small"
+              icon="open"
+              variant="ghost"
+            >
+              {label}
+            </Button>
+          </Box>
+        ))}
     </Box>
   )
 }

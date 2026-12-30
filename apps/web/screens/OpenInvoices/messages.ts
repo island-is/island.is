@@ -47,6 +47,10 @@ export const m = {
       id: 'web.openinvoices:overview.emptyTable',
       defaultMessage: 'Engar upplýsingar til að birta',
     },
+    paymentsLoaded: {
+      id: 'web.openinvoices:overview.paymentsLoaded',
+      defaultMessage: 'Greiðslur hlaðnar',
+    },
     noResultsTitle: {
       id: 'web.openinvoices:overview.noResultsTitle',
       defaultMessage: 'Engar greiðslur fundust',
@@ -55,10 +59,6 @@ export const m = {
       id: 'web.openinvoices:overview.noResultsDescription',
       defaultMessage:
         'Þau skilyrði sem leitað er eftir skiluðu engum niðurstöðum.',
-    },
-    noResultsIllustrationAlt: {
-      id: 'web.openinvoices:overview.noResultsIllustrationAlt',
-      defaultMessage: '',
     },
     errorLoading: {
       id: 'web.openinvoices:overview.errorLoading',
@@ -211,6 +211,34 @@ export const m = {
     fetchingResults: {
       id: 'web.openinvoices:search.fetchingResults',
       defaultMessage: 'Sæki greiðslur...',
+    },
+    loading: {
+      id: 'web.openinvoices:search.loading',
+      defaultMessage: 'Sæki niðurstöður',
+    },
+    searchIn: {
+      id: 'web.openinvoices:search.searchIn',
+      defaultMessage: 'Leita í {category}',
+    },
+    optionInfo: {
+      id: 'web.openinvoices:search.optionInfo',
+      defaultMessage: '{name}: nánar',
+    },
+    pagination: {
+      id: 'web.openinvoices:search.pagination',
+      defaultMessage: 'Síður',
+    },
+    goToPage: {
+      id: 'web.openinvoices:search.goToPage',
+      defaultMessage: 'Síða {page}',
+    },
+    previousPage: {
+      id: 'web.openinvoices:search.previousPage',
+      defaultMessage: 'Fyrri síða',
+    },
+    nextPage: {
+      id: 'web.openinvoices:search.nextPage',
+      defaultMessage: 'Næsta síða',
     },
   }),
 }

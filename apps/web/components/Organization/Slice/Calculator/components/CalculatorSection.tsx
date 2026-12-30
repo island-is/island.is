@@ -13,6 +13,7 @@ import { isInputValueField } from '@island.is/tax-calculators'
 import { MarkdownText } from '../../../MarkdownText/MarkdownText'
 import type { ApplicableField, ApplicableFields } from '../utils/applicability'
 import { localized } from '../utils/text'
+import { resolveCalculatorText } from '../utils/tokens'
 import { CalculatorField } from './CalculatorField'
 
 type SectionRow =
@@ -23,6 +24,7 @@ interface Props {
   section: CalculatorInputSection
   applicable: ApplicableFields
   locale: Locale
+  inputTokens: Map<string, string>
   toggles: Record<string, boolean>
   errors: Map<string, string>
   onToggle: (key: string, checked: boolean) => void
@@ -32,6 +34,7 @@ export const CalculatorSection = ({
   section,
   applicable,
   locale,
+  inputTokens,
   toggles,
   errors,
   onToggle,
@@ -49,7 +52,14 @@ export const CalculatorSection = ({
       const entry = applicable.get(field.key)
       return entry ? [{ kind: 'field', ...entry }] : []
     }
-    const markdown = localized(field.content, locale)
+    const content = localized(field.content, locale)
+    const markdown =
+      content &&
+      resolveCalculatorText(
+        content,
+        { input: inputTokens, output: new Map() },
+        { markdown: true },
+      )
     return markdown ? [{ kind: 'content', uid: field.uid, markdown }] : []
   })
 
@@ -69,7 +79,7 @@ export const CalculatorSection = ({
               {title}
             </Text>
           )}
-          {description && <Text>{description}</Text>}
+          {description && <MarkdownText>{description}</MarkdownText>}
         </Stack>
       )}
       <GridRow rowGap={2}>

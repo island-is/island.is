@@ -8,6 +8,7 @@ export enum DirectorateOfEqualityPaths {
   ServiceProviders = '/jafnretti/heimildir',
   ServiceProviderDetail = '/jafnretti/heimildir/:id',
   GrantServiceProvider = '/jafnretti/heimildir/ny',
+  ApplyServiceProvider = '/jafnretti/heimildir/umsokn',
   ApiKeys = '/jafnretti/adgangslyklar',
   ApiKeyDetail = '/jafnretti/adgangslyklar/:id',
   CreateApiKey = '/jafnretti/adgangslyklar/nyr',

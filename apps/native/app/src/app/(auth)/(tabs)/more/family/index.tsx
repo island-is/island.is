@@ -3,7 +3,6 @@ import { useIntl } from 'react-intl'
 import {
   Animated,
   FlatList,
-  Image,
   RefreshControl,
   SafeAreaView,
   TouchableHighlight,
@@ -18,8 +17,8 @@ import {
   Skeleton,
   TopLine,
   StatusMessage,
+  HeroSpring,
 } from '@/ui'
-import illustrationSrc from '@/assets/illustrations/hero_spring.png'
 import {
   NationalRegistryChildCustody,
   NationalRegistrySpouse,
@@ -173,13 +172,7 @@ export default function FamilyScreen() {
             description={intl.formatMessage({
               id: 'family.emptyListDescription',
             })}
-            image={
-              <Image
-                source={illustrationSrc}
-                style={{ width: 270, height: 261 }}
-                resizeMode="contain"
-              />
-            }
+            image={<HeroSpring width={270} height={261} />}
           />
         </View>
       )

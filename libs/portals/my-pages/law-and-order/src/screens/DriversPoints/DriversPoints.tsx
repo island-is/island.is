@@ -1,7 +1,12 @@
 import { useMemo } from 'react'
 
 import { DrivingLicensePenaltyPointDetail } from '@island.is/api/schema'
-import { AlertMessage, Box, Text } from '@island.is/island-ui/core'
+import {
+  AlertMessage,
+  Box,
+  Text,
+  VisuallyHidden,
+} from '@island.is/island-ui/core'
 import { useLocale, useNamespaces } from '@island.is/localization'
 import {
   CardLoader,
@@ -42,7 +47,8 @@ const DriversPoints = () => {
 
   const totalPoints = details.reduce((sum, d) => sum + (d.points ?? 0), 0)
 
-  const isEmpty = !loading && !error && details.length === 0
+  const isEmpty = details.length === 0
+  const isReady = !loading && !deprivationsLoading && !error
 
   const currentDeprivation = deprivationsData?.drivingLicenseDeprivation
 
@@ -58,23 +64,25 @@ const DriversPoints = () => {
         }
       : undefined
 
+  const missingValue = formatMessage(messages.driversPointsMissingValue)
+
   const columns = useMemo(
     () => [
       columnHelper.accessor('offenseDate', {
         header: formatMessage(messages.driversPointsColumnOffenseDate),
         cell: ({ getValue }) => {
           const value = getValue()
-          return value ? formatDate(value) : undefined
+          return value ? formatDate(value) : missingValue
         },
         footer: () => formatMessage(messages.driversPointsTotalPoints),
       }),
       columnHelper.accessor('penalty', {
         header: formatMessage(messages.driversPointsColumnPenalty),
-        cell: ({ getValue }) => getValue() ?? undefined,
+        cell: ({ getValue }) => getValue() ?? missingValue,
       }),
       columnHelper.accessor('points', {
         header: formatMessage(messages.driversPointsColumnPoints),
-        cell: ({ getValue }) => getValue()?.toString() ?? undefined,
+        cell: ({ getValue }) => getValue()?.toString() ?? missingValue,
         footer: () => totalPoints.toString(),
       }),
       columnHelper.accessor('expiryDate', {
@@ -82,11 +90,11 @@ const DriversPoints = () => {
         header: formatMessage(messages.driversPointsColumnExpiresDate),
         cell: ({ getValue }) => {
           const value = getValue()
-          return value ? formatDate(value) : '-'
+          return value ? formatDate(value) : missingValue
         },
       }),
     ],
-    [formatMessage, totalPoints],
+    [formatMessage, missingValue, totalPoints],
   )
 
   return (
@@ -110,55 +118,65 @@ const DriversPoints = () => {
       }}
       desktopContentSpan="10/12"
     >
-      {(loading || deprivationsLoading) && !error && (
-        <Box width="full">
-          <CardLoader />
+      <Box role="status">
+        {(loading || deprivationsLoading) && !error && (
+          <Box width="full">
+            <VisuallyHidden>
+              {formatMessage(coreMessages.loadingData)}
+            </VisuallyHidden>
+            <CardLoader />
+          </Box>
+        )}
+
+        {error && !loading && <Problem error={error} noBorder={false} />}
+
+        {isReady && (
+          <>
+            {deprivationAlert && (
+              <Box marginBottom={3}>
+                <AlertMessage
+                  type="error"
+                  title={
+                    <Text
+                      as="h2"
+                      variant="h5"
+                      marginBottom={deprivationAlert.message ? 1 : 0}
+                    >
+                      {deprivationAlert.title}
+                    </Text>
+                  }
+                  message={deprivationAlert.message}
+                />
+              </Box>
+            )}
+
+            {isEmpty ? (
+              <Problem
+                type="no_data"
+                noBorder={false}
+                title={formatMessage(messages.driversPointsEmptyTitle)}
+                message={formatMessage(messages.driversPointsEmptyDescription)}
+                imgSrc="./assets/images/sofa.svg"
+                imgAlt=""
+              />
+            ) : (
+              <VisuallyHidden>
+                {formatMessage(messages.driversPointsTotalPoints)} {totalPoints}
+              </VisuallyHidden>
+            )}
+          </>
+        )}
+      </Box>
+      {isReady && !isEmpty && (
+        <Box>
+          <PortalTable
+            srCaption={formatMessage(messages.driversPointsTitle)}
+            columns={columns}
+            data={details}
+            emptyMessage={formatMessage(messages.driversPointsEmptyDescription)}
+            mobileTitleKey="offenseDate"
+          />
         </Box>
-      )}
-
-      {error && !loading && <Problem error={error} noBorder={false} />}
-
-      {!loading && !deprivationsLoading && !error && (
-        <>
-          {deprivationAlert && (
-            <Box marginBottom={3}>
-              <AlertMessage
-                type="error"
-                title={
-                  <Text
-                    as="h2"
-                    variant="h5"
-                    marginBottom={deprivationAlert.message ? 1 : 0}
-                  >
-                    {deprivationAlert.title}
-                  </Text>
-                }
-                message={deprivationAlert.message}
-              />
-            </Box>
-          )}
-
-          {isEmpty ? (
-            <Problem
-              type="no_data"
-              noBorder={false}
-              title={formatMessage(messages.driversPointsEmptyTitle)}
-              message={formatMessage(messages.driversPointsEmptyDescription)}
-              imgSrc="./assets/images/sofa.svg"
-            />
-          ) : (
-            <Box>
-              <PortalTable
-                columns={columns}
-                data={details}
-                emptyMessage={formatMessage(
-                  messages.driversPointsEmptyDescription,
-                )}
-                mobileTitleKey="offenseDate"
-              />
-            </Box>
-          )}
-        </>
       )}
     </IntroWrapper>
   )

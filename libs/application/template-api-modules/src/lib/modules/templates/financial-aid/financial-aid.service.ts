@@ -8,10 +8,13 @@ import {
   FinancialAidRouting,
   getFinancialAidRouting,
   getVeitaTenant,
+  SubmitAdditionalDocumentsResult,
   TaxData,
 } from '@island.is/application/templates/financial-aid'
-import type { Auth } from '@island.is/auth-nest-tools'
+import type { Auth, User } from '@island.is/auth-nest-tools'
 import { AuthMiddleware } from '@island.is/auth-nest-tools'
+import { FeatureFlagService } from '@island.is/nest/feature-flags'
+import { Features } from '@island.is/feature-flags'
 import {
   ApplicationState,
   Employment,
@@ -47,6 +50,10 @@ import {
   padPayerNationalIds,
 } from './veitaTaxData'
 import {
+  AdditionalDocumentsValidationError,
+  buildVeitaAdditionalDocumentsRequest,
+} from './veitaAdditionalDocuments'
+import {
   CreateApplicationDocument,
   CreateIslandisApplicationRequest,
   ForIslandisApi,
@@ -65,6 +72,7 @@ export class FinancialAidService extends BaseTemplateApiService {
     private personalTaxReturnApi: PersonalTaxReturnApi,
     private filesApi: FilesApi,
     private readonly attachmentService: AttachmentS3Service,
+    private readonly featureFlagService: FeatureFlagService,
     @Inject(LOGGER_PROVIDER)
     private readonly logger: Logger,
   ) {
@@ -113,6 +121,9 @@ export class FinancialAidService extends BaseTemplateApiService {
     const municipalityCode =
       externalData.nationalRegistry.data.address?.municipalityCode
 
+    // Keep this guard: SUBMITTED's onEntry re-runs this action every time the
+    // state is re-entered (the missing files EDIT loop, and returning from
+    // additionalDocuments). Without it each re-entry creates a new application.
     if (externalData.currentApplication.data?.currentApplicationId) {
       return {
         currentApplicationId:
@@ -170,9 +181,10 @@ export class FinancialAidService extends BaseTemplateApiService {
               (await this.attachmentService.getAttachmentUrl(
                 application,
                 f.key,
-                300_000,
+                300,
               )) ?? '',
             type: type,
+            fileName: f.name,
           }
         }),
       ).catch((error) => {
@@ -433,10 +445,13 @@ export class FinancialAidService extends BaseTemplateApiService {
     application,
     auth,
   }: Props): Promise<CurrentApplication | null> {
-    // Veita applications are never stored in the municipalities backend, so a
-    // lookup there cannot describe the applicant's current period and would
-    // wrongly block them from applying.
-    if (getFinancialAidRouting(application.externalData).backend === 'veita') {
+    const routing = getFinancialAidRouting(application.externalData)
+    if (routing.backend === 'veita') {
+      await this.assertNoVeitaApplicationInCurrentPeriod(
+        application,
+        auth,
+        routing.veitaTenant,
+      )
       return null
     }
 
@@ -448,6 +463,62 @@ export class FinancialAidService extends BaseTemplateApiService {
           currentApplicationId: currentApplicationId,
         }
       : null
+  }
+
+  // Fails closed: if Veita cannot answer, the applicant is stopped with a
+  // service error and can retry the provider.
+  private async assertNoVeitaApplicationInCurrentPeriod(
+    application: Props['application'],
+    auth: Auth,
+    veitaTenant: string,
+  ): Promise<void> {
+    const veitaError = new TemplateApiError(
+      {
+        title: messages.serviceErrors.veita.title,
+        summary: messages.serviceErrors.veita.summary,
+      },
+      500,
+    )
+
+    const municipalityCode =
+      application.externalData.nationalRegistry.data.address?.municipalityCode
+    if (!municipalityCode) {
+      this.logger.error(
+        'Cannot check for an existing Veita application without a municipality code',
+      )
+      throw veitaError
+    }
+
+    const response = await this.rvkApplicationsApiWithAuth(auth)
+      .hasExistingApplicationInCurrentPeriod({
+        nationalId: auth.nationalId,
+        municipalityCode,
+        xTenantIdentifier: veitaTenant,
+        xUserPermissions: 'financialaid:write',
+      })
+      .catch((error) => {
+        this.logger.error('Error checking for an existing Veita application', {
+          error,
+        })
+        throw veitaError
+      })
+
+    if (typeof response?.data !== 'boolean') {
+      this.logger.error(
+        'Veita returned no answer when checking for an existing application',
+      )
+      throw veitaError
+    }
+
+    if (response.data) {
+      throw new TemplateApiError(
+        {
+          title: messages.serviceErrors.existingApplication.title,
+          summary: messages.serviceErrors.existingApplication.summary,
+        },
+        400,
+      )
+    }
   }
 
   async municipality({ auth, application }: Props) {
@@ -464,10 +535,14 @@ export class FinancialAidService extends BaseTemplateApiService {
       return null
     }
 
-    const veitaTenant = getVeitaTenant(municipalityCode)
+    const veitaTenant = await this.getEnabledVeitaTenant(municipalityCode, auth)
     const routing: FinancialAidRouting = veitaTenant
       ? { backend: 'veita', veitaTenant }
       : { backend: 'municipalities' }
+    this.logger.info('Financial aid backend selected', {
+      backend: routing.backend,
+      municipalityCode,
+    })
 
     if (routing.backend === 'veita') {
       const municipality = await fetchVeitaMunicipalitySettings(
@@ -482,6 +557,24 @@ export class FinancialAidService extends BaseTemplateApiService {
       .municipalityControllerGetById({ id: municipalityCode })
       .catch(this.handle404)
     return municipality ? { ...municipality, ...routing } : null
+  }
+
+  private async getEnabledVeitaTenant(
+    municipalityCode: string,
+    auth: User,
+  ): Promise<string | undefined> {
+    const veitaTenant = getVeitaTenant(municipalityCode)
+    if (!veitaTenant) {
+      return undefined
+    }
+
+    const enabled = await this.featureFlagService
+      .getValue(Features.financialAidVeitaEnabled, false, auth)
+      .catch((error) => {
+        this.logger.warn('Could not read the Veita feature flag', { error })
+        return false
+      })
+    return enabled ? veitaTenant : undefined
   }
 
   async taxData({ auth, application }: Props): Promise<TaxData> {
@@ -561,6 +654,67 @@ export class FinancialAidService extends BaseTemplateApiService {
       return {
         success: false,
       }
+    }
+  }
+
+  async submitAdditionalDocuments({
+    application,
+    auth,
+  }: Props): Promise<SubmitAdditionalDocumentsResult> {
+    const routing = getFinancialAidRouting(application.externalData)
+
+    if (routing.backend !== 'veita') {
+      // The state is only reachable on the Veita route; this guards against a
+      // misrouted call rather than a user error.
+      this.logger.error(
+        'Additional documents submitted outside the Veita route',
+      )
+      throw new TemplateApiError(
+        {
+          title: messages.serviceErrors.submitAdditionalDocuments.title,
+          summary: messages.serviceErrors.submitAdditionalDocuments.summary,
+        },
+        400,
+      )
+    }
+
+    const request = await buildVeitaAdditionalDocumentsRequest(
+      application,
+      (key) => this.attachmentService.getAttachmentUrl(application, key, 300),
+    ).catch((error) => {
+      this.logger.error('Error preparing additional documents', { error })
+      throw new TemplateApiError(
+        {
+          title: messages.serviceErrors.submitAdditionalDocuments.title,
+          summary: messages.serviceErrors.submitAdditionalDocuments.summary,
+        },
+        error instanceof AdditionalDocumentsValidationError ? 400 : 500,
+      )
+    })
+
+    await this.rvkApplicationsApiWithAuth(auth)
+      .addRequestedDocuments({
+        addRequestedDocumentsRequest: request,
+        xTenantIdentifier: routing.veitaTenant,
+        xUserPermissions: 'financialaid:write',
+      })
+      .catch((error: FetchError) => {
+        this.logger.error('Error submitting additional documents to Veita', {
+          error,
+          fileCount: request.files?.length,
+        })
+        throw new TemplateApiError(
+          {
+            title: messages.serviceErrors.submitAdditionalDocuments.title,
+            summary: messages.serviceErrors.submitAdditionalDocuments.summary,
+          },
+          error?.status === 400 ? 400 : 500,
+        )
+      })
+
+    return {
+      requestId: application.answers.additionalDocumentsRequest?.requestId,
+      fileCount: request.files?.length ?? 0,
     }
   }
 }

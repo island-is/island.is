@@ -104,6 +104,9 @@ export class Value {
 
 @ObjectType('FormSystemDisplayMetadata')
 export class DisplayMetadata {
+  @Field(() => Boolean, { nullable: true })
+  isRequired?: boolean
+
   @Field(() => LanguageType, { nullable: true })
   label?: LanguageType
 

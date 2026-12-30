@@ -444,3 +444,83 @@ export const uniMessages = defineMessages({
       'Level of study label (used instead of degree for micro-credentials)',
   },
 })
+
+export const educationOverviewMessages = defineMessages({
+  intro: {
+    id: 'sp.education-overview:intro',
+    defaultMessage:
+      'Hér er yfirlit yfir skólagöngu þína. Einnig sjást hér upplýsingar um skólagöngu barna í þinni forsjá upp að 18 ára aldri. Skólagögn eru ekki öll aðgengileg á rafrænan hátt enn sem komið er en þau munu birtast hér eftir því sem fram vindur.',
+    description: 'Education overview (landing page) intro',
+  },
+  contactTitle: {
+    id: 'sp.education-overview:contact-title',
+    defaultMessage: 'Ég sem tengiliður',
+    description: 'Title of the own contact information section',
+  },
+  contactDescription: {
+    id: 'sp.education-overview:contact-description',
+    defaultMessage:
+      'Þessar upplýsingar sjá skólar barna sem eru í þinni forsjá eða þú hefur verið skráður sem aðstandandi hjá. Þær eru notaðar til að hafa samband við þig ef svo ber undir.',
+    description: 'Description of the own contact information section',
+  },
+  contactSource: {
+    id: 'sp.education-overview:contact-source',
+    defaultMessage:
+      'Upplýsingar eru geymdar í nemendagrunni MMS og sóttar þaðan.',
+    description: 'Notice on where the contact information is stored',
+  },
+  contactEditTitle: {
+    id: 'sp.education-overview:contact-edit-title',
+    defaultMessage: 'Breyta tengiliðaupplýsingum',
+    description: 'Title of the own contact information edit screen',
+  },
+  registeredTitle: {
+    id: 'sp.education-overview:registered-title',
+    defaultMessage: 'Þú ert skráð/ur sem forsjáraðili eða aðstandandi barns',
+    description: 'Title of the notice shown when no contact info is recorded',
+  },
+  registeredMessage: {
+    id: 'sp.education-overview:registered-message',
+    defaultMessage:
+      'Skráðu símanúmer og netfang svo skólinn geti haft samband við þig ef svo ber undir.',
+    description: 'Notice shown when no contact info is recorded',
+  },
+  saveSuccess: {
+    id: 'sp.education-overview:save-success',
+    defaultMessage: 'Breytingin hefur verið vistuð.',
+    description: 'Toast shown after the own contact info is saved',
+  },
+  phoneInvalid: {
+    id: 'sp.education-overview:phone-invalid',
+    defaultMessage: 'Símanúmerið er ekki á réttu sniði',
+    description: 'Shown when MMS rejects the phone number',
+  },
+  emailInvalid: {
+    id: 'sp.education-overview:email-invalid',
+    defaultMessage: 'Netfangið er ekki gilt',
+    description: 'Shown when MMS rejects the email',
+  },
+  clearTitle: {
+    id: 'sp.education-overview:clear-title',
+    defaultMessage: 'Eyða skráningu',
+    description: 'Title of the modal shown before saving a cleared field',
+  },
+  clearText: {
+    id: 'sp.education-overview:clear-text',
+    defaultMessage:
+      'Ertu viss um að þú viljir eyða {fields, select, phone {símanúmerinu} email {netfanginu} other {símanúmerinu og netfanginu}}? Skólinn sér þá ekki lengur þessar upplýsingar.',
+    description:
+      'Shown before saving when a stored phone and/or email was emptied; saving empty deletes the value (contract v0.4 §7.3)',
+  },
+  registerButton: {
+    id: 'sp.education-overview:register-button',
+    defaultMessage: 'Skrá upplýsingar',
+    description: 'Button that opens the contact information edit screen',
+  },
+  notRegistered: {
+    id: 'sp.education-overview:not-registered',
+    defaultMessage: 'Ekkert skráð',
+    description:
+      'Shown in place of a phone number or email that is not recorded',
+  },
+})

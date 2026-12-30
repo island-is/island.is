@@ -9,6 +9,10 @@ import {
   FieldTypesEnum,
   formatFormNumber,
   getHiddenMultisetFieldIds,
+  parseInformationLinks,
+  parseInformationText,
+  partyRole,
+  partyScreenName,
   SectionTypes,
 } from '@island.is/form-system/shared'
 import { AssetTypes } from '@island.is/form-system/enums'
@@ -17,7 +21,6 @@ import { getLanguageTypeForValueTypeAttribute } from '../../dataTypes/valueTypes
 import { CustomField } from './models/zendeskCustomField.dto'
 import { environment } from '../../../environments'
 import { ValueType } from '../../dataTypes/valueTypes/valueType.model'
-import { ScreenDto } from '../screens/models/dto/screen.dto'
 import { LOGGER_PROVIDER, Logger } from '@island.is/logging'
 import {
   Instance,
@@ -25,7 +28,19 @@ import {
   normalizeZendeskInstance,
 } from '../../../utils/zendeskPartiesCustomFieldIds'
 import { FileService } from '../file/file.service'
-import { getApplicationFieldGroups } from '../../../utils/applicationFieldGroups'
+import { getApplicationFieldItems } from '../../../utils/applicationFieldGroups'
+import {
+  applicationHeader,
+  applicationPremises,
+  applicationSections,
+  colors,
+  displayGroups,
+  fieldLabel,
+  fieldLines,
+  messageLink,
+  textFor,
+  translations,
+} from '../../../utils/applicationPresentation'
 
 @Injectable()
 export class ZendeskService {
@@ -429,278 +444,213 @@ export class ZendeskService {
   }
 
   private constructBody(
-    applicationDto: ApplicationDto,
+    application: ApplicationDto,
     locale: Locale,
   ): {
     body: string
     attachmentKeys: string[]
   } {
-    const sections =
-      applicationDto.sections?.filter(
-        (section) =>
-          section.sectionType !== SectionTypes.PREMISES &&
-          section.sectionType !== SectionTypes.SUMMARY &&
-          section.sectionType !== SectionTypes.COMPLETED,
-      ) ?? []
-
-    const indent = (px: number) => `padding-left:${px}px`
-
-    const p0 = (inner: string, style = '') =>
-      `<p style="margin:0;${style}">${inner}</p>`
-
-    const h = (level: 3 | 4 | 5 | 6, inner: string, style = '') =>
-      `<h${level} style="${style}">${inner}</h${level}>`
-
-    const getScreenName = (sectionType: string, screen: ScreenDto) => {
-      if (sectionType !== SectionTypes.PARTIES) return screen.name.is
-
-      const applicantField = screen.fields?.find(
-        (field) =>
-          field.fieldType === FieldTypesEnum.APPLICANT &&
-          field.isHidden !== true,
-      )
-
-      if (!applicantField) return screen.name.is
-
-      const isLoggedInApplicant = applicantField.values?.some((value) => {
-        const json = value?.json
-        return (
-          json &&
-          typeof json === 'object' &&
-          (json as Record<string, unknown>).isLoggedInUser === true
+    const parts: string[] = []
+    const attachmentKeys = new Set<string>()
+    const escape = (text: string) =>
+      this.escapeHtml(text).replace(/\r\n|\n|\r/g, '<br />')
+    const inlineLinks = (parts: { text: string; href?: string }[]) =>
+      parts
+        .map(({ text, href }) =>
+          href
+            ? `<a href="${this.escapeHtml(href)}">${escape(text)}</a>`
+            : escape(text),
         )
-      })
-
-      if (isLoggedInApplicant) return 'Rafræn skilríki einstaklings'
-
-      if (
-        applicantField.fieldSettings?.applicantType ===
-        ApplicantTypesEnum.LEGAL_ENTITY_OF_PROCURATION_HOLDER
-      ) {
-        return 'Með prókúru fyrir'
-      }
-
-      if (
-        applicantField.fieldSettings?.applicantType ===
-        ApplicantTypesEnum.WARD_OF_LEGAL_GUARDIAN
-      ) {
-        return 'Með forsjá yfir'
-      }
-
-      return 'Í umboði fyrir'
+        .join('')
+    const border = `border:1px solid ${colors.border};border-radius:5px`
+    const sectionHeading = (name: string) => {
+      if (name)
+        parts.push(
+          `<h3 style="background-color:${colors.sectionHeader};color:${
+            colors.ink
+          };padding:10px 14px;margin:18px 0 8px;border-radius:4px">${escape(
+            name,
+          )}</h3>`,
+        )
+    }
+    const screenHeading = (name: string) => {
+      if (name)
+        parts.push(
+          `<h4 style="${border};background-color:${
+            colors.accentMinimal
+          };padding:8px 12px;margin:8px 0 8px 10px">${escape(name)}</h4>`,
+        )
+    }
+    const message = (
+      heading: string,
+      description: string,
+      link?: { label: string; url: string },
+    ) => {
+      if (!heading && !description && !link) return
+      parts.push('<div style="margin:10px 0 8px 6px">')
+      if (heading)
+        parts.push(`<h5 style="margin:0 0 6px">${escape(heading)}</h5>`)
+      if (description)
+        parts.push(
+          `<p style="margin:0">${inlineLinks(
+            parseInformationLinks(description),
+          )}</p>`,
+        )
+      if (link)
+        parts.push(
+          `<a href="${this.escapeHtml(link.url)}">${escape(link.label)}</a>`,
+        )
+      parts.push('</div>')
+    }
+    const answer = (label: ReturnType<typeof fieldLabel>, html: string) => {
+      parts.push(`<div style="${border};padding:14px 16px;margin:0 0 8px">`)
+      if (label)
+        parts.push(
+          `<h5 style="margin:0 0 6px">${
+            typeof label === 'string' ? escape(label) : inlineLinks(label)
+          }</h5>`,
+        )
+      parts.push(
+        `<p style="margin:0;padding-left:16px">${
+          html || escape(textFor(translations.noAnswer, locale))
+        }</p></div>`,
+      )
     }
 
-    const formatDateIs = (d?: Date) => d?.toLocaleString('is-IS') ?? ''
-
-    const parts: string[] = []
-    const attachmentKeys: string[] = []
-    const seenKeys = new Set<string>()
-
-    // Header
-    parts.push(
-      p0(`<strong>${applicationDto.slug ?? ''}</strong>`),
-      p0(
-        `<strong>Móttekin:</strong> ${formatDateIs(
-          applicationDto.submittedAt,
-        )}`,
-      ),
-      p0(`<strong>Númer:</strong> ${applicationDto.id ?? ''}`),
-      '<br />',
+    const { organizationName, receivedAt } = applicationHeader(
+      application,
+      locale,
     )
+    parts.push(
+      `<div style="color:${colors.ink}">`,
+      '<div style="padding-left:4pt">',
+    )
+    for (const line of [application.slug, organizationName]) {
+      if (line) parts.push(`<p style="margin:0">${escape(line)}</p>`)
+    }
+    if (receivedAt)
+      parts.push(
+        `<p style="margin:0">${textFor(
+          translations.received,
+          locale,
+        )}: ${escape(receivedAt)}</p>`,
+      )
+    parts.push('</div>')
 
-    if (sections?.length) {
-      for (const section of sections) {
-        if (section.isHidden) continue
+    const premises = applicationPremises(application, locale)
+    if (premises) {
+      sectionHeading(premises.name)
+      screenHeading(textFor(translations.premisesIntroduction, locale))
+      parts.push('<div style="margin-left:20px">')
+      for (const premise of premises.values) {
+        message(
+          textFor(premise.title, locale),
+          textFor(premise.description, locale),
+        )
+      }
+      answer(
+        textFor(translations.premisesAgreement, locale),
+        premises.agreement,
+      )
+      parts.push('</div>')
+    }
 
-        if (section.sectionType !== SectionTypes.PARTIES) {
-          parts.push(h(3, section.name.is))
-        }
-
-        for (const screen of section.screens ?? []) {
-          if (screen.isHidden) continue
-
-          const screenName = getScreenName(section.sectionType, screen)
-          if (screenName) {
+    for (const section of applicationSections(application)) {
+      const isParties = section.sectionType === SectionTypes.PARTIES
+      sectionHeading(
+        isParties && locale === 'is'
+          ? 'Rafræn skilríki'
+          : textFor(section.name, locale),
+      )
+      const showLabel = !isParties
+      for (const screen of section.screens ?? []) {
+        if (screen.isHidden) continue
+        screenHeading(
+          (isParties && partyScreenName(screen.fields, locale)) ||
+            textFor(screen.name, locale),
+        )
+        for (const { number, fields } of displayGroups(
+          screen,
+          application,
+          locale,
+        )) {
+          if (number === undefined) {
+            parts.push('<div style="margin-left:20px">')
+          } else {
             parts.push(
-              h(
-                4,
-                screenName,
-                section.sectionType === SectionTypes.PARTIES ? '' : indent(10),
-              ),
+              `<div style="${border};margin:0 0 8px 20px;padding:7px 8px 0">`,
+              `<h5 style="margin:0 0 4px">${number}.</h5>`,
             )
           }
-
-          for (const group of getApplicationFieldGroups(
-            {
-              ...screen,
-              fields: screen.fields?.filter(
-                (field) => field.fieldType !== FieldTypesEnum.MESSAGE,
-              ),
-            },
-            applicationDto.dependencies,
-          )) {
-            if (group.number !== undefined) {
-              parts.push(
-                '<br />',
-                h(5, `${group.number}.`, `margin:0;${indent(20)}`),
+          for (const {
+            item,
+            listTitle,
+            informationText: info,
+            populatedCheckbox,
+          } of fields) {
+            if (item.fieldType === FieldTypesEnum.MESSAGE) {
+              message(
+                textFor(item.name, locale),
+                info,
+                messageLink(item, locale),
               )
+              continue
             }
-            for (const field of group.fields) {
-              if (section.sectionType !== SectionTypes.PARTIES) {
-                const requiredMark = field.isRequired ? '*' : ''
-                parts.push(
-                  h(
-                    5,
-                    `${field.name.is}${requiredMark}`,
-                    `margin:0;${indent(20)}`,
-                  ),
-                )
-              }
+            if (item.fieldType !== FieldTypesEnum.APPLICANT && info.trim()) {
+              message('', info)
+            }
+            if (showLabel && listTitle)
+              parts.push(
+                `<h5 style="margin:0 0 6px 6px">${inlineLinks(
+                  parseInformationText(listTitle),
+                )}</h5>`,
+              )
 
-              const values = field.values ?? []
-              const isMulti = values.length > 1
-
-              for (
-                let valueIndex = 0;
-                valueIndex < values.length;
-                valueIndex++
-              ) {
-                const value = values[valueIndex]
-                const itemNo = valueIndex + 1
-
-                const rawJson = value?.json
-                const json =
-                  rawJson && typeof rawJson === 'object'
-                    ? (rawJson as Record<string, unknown>)
-                    : {}
-
-                if (field.fieldType === FieldTypesEnum.FILE) {
-                  const keys = this.normalizeS3Keys(
-                    (json as Record<string, unknown>)['s3Key'],
-                  )
-
-                  for (const k of keys) {
-                    if (!seenKeys.has(k)) {
-                      seenKeys.add(k)
-                      attachmentKeys.push(k)
-                    }
-                  }
-
-                  const lines = keys.map(
-                    (k) => `• ${this.displayNameFromS3Key(k)}`,
-                  )
-
-                  const prefixHtml = isMulti
-                    ? `<strong>${itemNo}.</strong> `
-                    : ''
-                  const valHtml = lines.length
-                    ? this.escapeHtml(lines.join('\n')).replace(
-                        /\r\n|\n|\r/g,
-                        '<br />',
-                      )
-                    : ''
-
-                  parts.push(p0(`${prefixHtml}${valHtml}`, indent(30)))
-                  continue
-                }
-
-                const assetAttributeKeys =
-                  field.fieldType === FieldTypesEnum.ASSETS
-                    ? field.fieldSettings?.assetType === AssetTypes.VEHICLE
-                      ? ['color', 'model', 'registrationNumber']
-                      : field.fieldSettings?.assetType ===
-                        AssetTypes.REAL_ESTATE
-                      ? [
-                          'address',
-                          'postalCode',
-                          'municipality',
-                          'propertyNumber',
-                        ]
-                      : undefined
-                    : undefined
-                const entries = Object.entries(json).filter(
-                  ([key]) =>
-                    !assetAttributeKeys || assetAttributeKeys.includes(key),
-                )
-                const isMultiAttribute = entries.length > 1
-
-                // If multi and json is empty -> just write the itemNo (bold)
-                if (isMulti && entries.length === 0) {
-                  parts.push(p0(`<strong>${itemNo}.</strong>`, indent(30)))
-                  continue
-                }
-
-                // Multi + multi-attribute: number once above all attributes (bold)
-                if (isMulti && isMultiAttribute) {
-                  parts.push(p0(`<strong>${itemNo}.</strong>`, indent(30)))
-                }
-
-                for (const [key, raw] of entries) {
-                  if (
-                    field.fieldType === FieldTypesEnum.APPLICANT &&
-                    (key === 'delegationType' ||
-                      key === 'isLoggedInUser' ||
-                      key === 'applicantType' ||
-                      ((key === 'address' || key === 'postalCode') &&
-                        field.fieldSettings?.isAddressRequired !== true) ||
-                      key === 'municipality')
-                  ) {
-                    continue
-                  } else if (
-                    (field.fieldType === FieldTypesEnum.DROPDOWN_LIST ||
-                      field.fieldType === FieldTypesEnum.RADIO_BUTTONS) &&
-                    key === 'value'
-                  ) {
-                    continue
-                  }
-
-                  const val = this.formatValue(raw, field.fieldType, locale)
-                  if (
-                    (field.fieldType === FieldTypesEnum.APPLICANT ||
-                      isMultiAttribute) &&
-                    val.trim().length === 0
-                  ) {
-                    continue
-                  }
-
-                  const valHtml = this.escapeHtml(val).replace(
-                    /\r\n|\n|\r/g,
-                    '<br />',
-                  )
-
-                  if (isMultiAttribute) {
-                    const attribute = getLanguageTypeForValueTypeAttribute(key)
-                    const attrIndent = isMulti ? 40 : 30
-
-                    parts.push(
-                      h(
-                        6,
-                        `${this.escapeHtml(attribute.is)}:`,
-                        `display:inline-block;${indent(
-                          attrIndent,
-                        )};margin-right:4px`,
-                      ),
-                      `<p style="display:inline-block;margin:0">${valHtml}</p><br />`,
-                    )
-                  } else {
-                    const prefixHtml = isMulti
-                      ? `<strong>${itemNo}.</strong> `
-                      : ''
-                    parts.push(p0(`${prefixHtml}${valHtml}`, indent(30)))
-                  }
-                }
-
-                if (field.fieldType === FieldTypesEnum.APPLICANT) {
-                  parts.push('<br />')
+            if (item.fieldType === FieldTypesEnum.FILE) {
+              for (const value of item.values ?? []) {
+                for (const key of this.normalizeS3Keys(value.json?.s3Key)) {
+                  attachmentKeys.add(key)
                 }
               }
             }
+            const assetType =
+              item.fieldType === FieldTypesEnum.ASSETS
+                ? item.fieldSettings?.assetType
+                : undefined
+            const allowedKeys =
+              assetType === AssetTypes.REAL_ESTATE
+                ? ['address', 'postalCode', 'municipality', 'propertyNumber']
+                : undefined
+            const html = fieldLines(item, locale, allowedKeys)
+              .map(({ prefix, text }) =>
+                prefix
+                  ? `<strong>${escape(prefix.trim())}</strong> ${escape(text)}`
+                  : escape(text),
+              )
+              .join('<br />')
+            const label = showLabel
+              ? fieldLabel(item, locale, populatedCheckbox)
+              : item.fieldType === FieldTypesEnum.APPLICANT
+              ? partyRole(
+                  item.values?.[0]?.json,
+                  item.fieldSettings?.applicantType,
+                  locale,
+                )
+              : ''
+            answer(label, html)
           }
+          parts.push('</div>')
         }
       }
     }
-
-    return { body: parts.join(''), attachmentKeys }
+    parts.push(
+      `<p style="color:${colors.muted};font-size:11px">${textFor(
+        translations.applicationNumber,
+        locale,
+      )}: ${escape(application.id ?? '')}</p>`,
+      '</div>',
+    )
+    return { body: parts.join(''), attachmentKeys: [...attachmentKeys] }
   }
 
   private normalizeS3Keys(raw: unknown): string[] {
@@ -762,122 +712,146 @@ export class ZendeskService {
 
     sections?.forEach((section) => {
       section?.screens?.forEach((screen) => {
-        screen.fields?.forEach((field) => {
-          if (section.sectionType === SectionTypes.PARTIES) {
-            if (
-              field.fieldSettings?.applicantType ===
-              ApplicantTypesEnum.INDIVIDUAL
-            ) {
-              const json = field.values?.[0]?.json ?? {}
-              const mappedApplicant = mapToCustomFields(zendeskInstance, json)
-              customFields.push(...mappedApplicant)
-            }
-          }
-
-          if (field.fieldSettings?.zendeskIsCustomField === true) {
-            const rawId = field.fieldSettings?.zendeskCustomFieldId
-            let customFieldId = 0
-            if (typeof rawId === 'string' && /^\d+$/.test(rawId)) {
-              const n = Number(rawId)
-              customFieldId = Number.isSafeInteger(n) && n > 0 ? n : 0
-            }
-
-            if (customFieldId === 0) {
-              return
-            }
-
-            const values: string[] = []
-            const isMulti = (field.values?.length ?? 0) > 1
-
-            for (
-              let valueIndex = 0;
-              valueIndex < (field.values?.length ?? 0);
-              valueIndex++
-            ) {
+        screen.fields
+          ?.flatMap((field) =>
+            field.fieldType === FieldTypesEnum.CHECKBOX
+              ? getApplicationFieldItems(field)
+              : [field],
+          )
+          .forEach((field) => {
+            if (section.sectionType === SectionTypes.PARTIES) {
               if (
-                getHiddenMultisetFieldIds(
-                  screen,
-                  applicationDto.dependencies,
-                  valueIndex,
-                ).has(field.id)
-              )
-                continue
-              const fieldValue = field.values?.[valueIndex]
-              const rawJson = fieldValue?.json
-              const json =
-                rawJson && typeof rawJson === 'object'
-                  ? (rawJson as Record<string, unknown>)
-                  : {}
+                field.fieldSettings?.applicantType ===
+                ApplicantTypesEnum.INDIVIDUAL
+              ) {
+                const json = field.values?.[0]?.json ?? {}
+                const mappedApplicant = mapToCustomFields(zendeskInstance, json)
+                customFields.push(...mappedApplicant)
+              }
+            }
 
-              const formattedEntries = Object.entries(json)
-                .map(([key, rawVal]) => {
-                  if (rawVal === null || rawVal === undefined) {
-                    return undefined
-                  }
-
-                  let value = this.formatValue(rawVal, field.fieldType, locale)
-
-                  if (!value) {
-                    return undefined
-                  }
-
-                  // if field is a checkbox and value is false, do not include it in custom fields
-                  if (field.fieldType === FieldTypesEnum.CHECKBOX) {
-                    if (value === this.CHECKBOX_FALSE) {
-                      return undefined
-                    }
-                    value = field.name.is
-                  }
-
-                  return {
-                    key,
-                    value,
-                  }
-                })
-                .filter((entry): entry is { key: string; value: string } =>
-                  Boolean(entry),
-                )
-
-              if (formattedEntries.length === 0) {
-                continue
+            if (field.fieldSettings?.zendeskIsCustomField === true) {
+              const rawId = field.fieldSettings?.zendeskCustomFieldId
+              let customFieldId = 0
+              if (typeof rawId === 'string' && /^\d+$/.test(rawId)) {
+                const n = Number(rawId)
+                customFieldId = Number.isSafeInteger(n) && n > 0 ? n : 0
               }
 
-              const itemValue =
-                formattedEntries.length > 1
-                  ? formattedEntries
-                      .map(({ key, value }) => {
-                        const attribute =
-                          getLanguageTypeForValueTypeAttribute(key)
-                        return `${attribute.is}: ${value}`
-                      })
-                      .join(' | ')
-                  : formattedEntries[0].value
+              if (customFieldId === 0) {
+                return
+              }
 
-              values.push(
-                isMulti ? `${valueIndex + 1}. ${itemValue}` : itemValue,
+              const values: string[] = []
+              const isMulti = (field.values?.length ?? 0) > 1
+
+              for (
+                let valueIndex = 0;
+                valueIndex < (field.values?.length ?? 0);
+                valueIndex++
+              ) {
+                if (
+                  getHiddenMultisetFieldIds(
+                    screen,
+                    applicationDto.dependencies,
+                    valueIndex,
+                  ).has(field.id)
+                )
+                  continue
+                const fieldValue = field.values?.[valueIndex]
+                const rawJson = fieldValue?.json
+                const json =
+                  rawJson && typeof rawJson === 'object'
+                    ? (rawJson as Record<string, unknown>)
+                    : {}
+
+                const formattedEntries = Object.entries(json)
+                  .map(([key, rawVal]) => {
+                    if (rawVal === null || rawVal === undefined) {
+                      return undefined
+                    }
+
+                    if (
+                      field.fieldType === FieldTypesEnum.CHECKBOX &&
+                      key !== 'checkboxValue'
+                    ) {
+                      return undefined
+                    }
+
+                    let value = this.formatValue(
+                      rawVal,
+                      field.fieldType,
+                      locale,
+                    )
+
+                    if (!value) {
+                      return undefined
+                    }
+
+                    // if field is a checkbox and value is false, do not include it in custom fields
+                    if (field.fieldType === FieldTypesEnum.CHECKBOX) {
+                      if (value === this.CHECKBOX_FALSE) {
+                        return undefined
+                      }
+                      value = field.name.is
+                    }
+
+                    return {
+                      key,
+                      value,
+                    }
+                  })
+                  .filter((entry): entry is { key: string; value: string } =>
+                    Boolean(entry),
+                  )
+
+                if (formattedEntries.length === 0) {
+                  continue
+                }
+
+                const itemValue =
+                  formattedEntries.length > 1
+                    ? formattedEntries
+                        .map(({ key, value }) => {
+                          const attribute =
+                            getLanguageTypeForValueTypeAttribute(key)
+                          return `${attribute.is}: ${value}`
+                        })
+                        .join(' | ')
+                    : formattedEntries[0].value
+
+                values.push(
+                  isMulti ? `${valueIndex + 1}. ${itemValue}` : itemValue,
+                )
+              }
+
+              if (values.length === 0) {
+                return
+              }
+
+              if (
+                field.fieldType === FieldTypesEnum.CHECKBOX &&
+                values.length === 0
+              ) {
+                return
+              }
+
+              // iterate through customFields and check if id already exists.
+              // if it does, append the value to the existing field, separated by a comma
+              // if it doesn't, add a new field
+              const existingField = customFields.find(
+                (f) => f.id === customFieldId,
               )
+              if (existingField) {
+                existingField.value += `, ${values.join(', ')}`
+              } else {
+                customFields.push({
+                  id: customFieldId,
+                  value: values.join(', '),
+                })
+              }
             }
-
-            if (values.length === 0) {
-              return
-            }
-
-            // iterate through customFields and check if id already exists.
-            // if it does, append the value to the existing field, separated by a comma
-            // if it doesn't, add a new field
-            const existingField = customFields.find(
-              (f) => f.id === customFieldId,
-            )
-            if (existingField) {
-              existingField.value += `, ${values.join(', ')}`
-            } else {
-              customFields.push({
-                id: customFieldId,
-                value: values.join(', '),
-              })
-            }
-          }
-        })
+          })
       })
     })
 

@@ -74,6 +74,7 @@ export const MultiSet = ({ screen, dispatch, state, dependencies }: Props) => {
           state={state}
           valueIndex={itemIndex}
           groupNumber={showGroupNumber ? itemIndex + 1 : undefined}
+          isMultisetItem={Boolean(field.isPartOfMultiset)}
           screenOrSection
         />
       </Box>

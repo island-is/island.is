@@ -6,6 +6,7 @@ export const getDataProviders = () => import('./dataProviders/')
 export const getFields = () => import('./fields/')
 
 export * from './lib/messages'
+export { error as errorMessages } from './lib/error'
 
 export default PassportTemplate
 export type PassportSchema = z.TypeOf<typeof dataSchema>

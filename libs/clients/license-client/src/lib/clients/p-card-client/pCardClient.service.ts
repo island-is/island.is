@@ -2,7 +2,10 @@ import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import { Inject, Injectable } from '@nestjs/common'
 import { User } from '@island.is/auth-nest-tools'
-import { PCardService, Staediskortamal } from '@island.is/clients/p-card'
+import {
+  PCardService,
+  Staediskortamal,
+} from '@island.is/clients/district-commissioners'
 import { LicenseClient, LicenseType, Result } from '../../licenseClient.type'
 import { FetchError } from '@island.is/clients/middlewares'
 

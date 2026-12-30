@@ -4,8 +4,8 @@ query UserProfileActorProfiles {
       fromNationalId
       fromName
       email
-      emailNotifications
       emailsId
+      emailNotifications
     }
   }
 }

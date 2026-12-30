@@ -16,4 +16,9 @@ export class HealthDirectorateRenewalInput {
   @IsOptional()
   @IsInt()
   groupId?: number
+
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  treatmentId?: string
 }

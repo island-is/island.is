@@ -1,3 +1,6 @@
+import { useId } from 'react'
+import { Controller, useForm } from 'react-hook-form'
+
 import {
   LawAndOrderAppealDecision,
   LawAndOrderGroup,
@@ -5,7 +8,7 @@ import {
 } from '@island.is/api/schema'
 import { Box, Button, RadioButton, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
-import { Controller, useForm } from 'react-hook-form'
+
 import { messages } from '../../lib/messages'
 import { SubmitHandler } from '../../utils/types'
 import { RenderItem } from './RenderItem'
@@ -31,8 +34,12 @@ export const AppealForm = ({
   popUp = false,
 }: Props) => {
   const { formatMessage } = useLocale()
+  const titleId = useId()
   // Use group.label or group.id as the field name
   const radioFieldName = group.label ?? 'radio-button-group'
+  const firstOptionIndex = group.items?.findIndex(
+    (item) => item.type === LawAndOrderItemType.RadioButton,
+  )
 
   // Set default value: use POSTPONE if appealDecision is NO_ANSWER, otherwise use existing appealDecision
   const getDefaultValue = () => {
@@ -54,22 +61,31 @@ export const AppealForm = ({
 
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
-      {popUp ? (
-        <Text variant="h3" marginBottom={1}>
-          {group.label}
-        </Text>
-      ) : (
-        <Text variant="eyebrow" color="purple400" marginBottom={2}>
-          {group.label}
-        </Text>
-      )}
+      {group.label &&
+        (popUp ? (
+          <Text id={titleId} as="h2" variant="h3" marginBottom={1}>
+            {group.label}
+          </Text>
+        ) : (
+          <Text
+            id={titleId}
+            as="h2"
+            variant="eyebrow"
+            color="purple400"
+            marginBottom={4}
+          >
+            {group.label}
+          </Text>
+        ))}
 
       <Controller
         name={radioFieldName}
         control={control}
         render={({ field }) => (
-          // eslint-disable-next-line react/jsx-no-useless-fragment
-          <>
+          <Box
+            role="radiogroup"
+            aria-labelledby={group.label ? titleId : undefined}
+          >
             {group.items?.map((item, i) => {
               if (item.type !== LawAndOrderItemType.RadioButton) {
                 return <RenderItem key={i} item={item} />
@@ -79,9 +95,14 @@ export const AppealForm = ({
                 return <></>
               }
               return (
-                <Box marginBottom={1} key={i}>
+                <Box
+                  key={i}
+                  marginTop={i === firstOptionIndex ? (popUp ? 4 : 3) : 0}
+                  marginBottom={3}
+                >
                   <RadioButton
-                    name={`${radioFieldName}.${item.value}`}
+                    id={`${titleId}-${item.value}`}
+                    name={radioFieldName}
                     label={item.label ?? ''}
                     value={item.value}
                     checked={field.value === item.value}
@@ -91,10 +112,10 @@ export const AppealForm = ({
                 </Box>
               )
             })}
-          </>
+          </Box>
         )}
       />
-      <Box marginY={3}>
+      <Box marginTop={popUp ? 6 : 4} marginBottom={3}>
         <Button
           size="small"
           type="submit"

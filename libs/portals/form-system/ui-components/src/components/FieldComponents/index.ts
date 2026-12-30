@@ -1,5 +1,5 @@
 export { Banknumber } from './Banknumber/Banknumber'
-export { Checkbox } from './Checkbox/Checkbox'
+export { Checkbox, CheckboxListError } from './Checkbox/Checkbox'
 export { CurrencyField } from './CurrencyField/CurrencyField'
 export { CurrencySumField } from './CurrencyField/CurrencySumField'
 export { DatePickerField as DatePicker } from './DatePicker/DatePicker'

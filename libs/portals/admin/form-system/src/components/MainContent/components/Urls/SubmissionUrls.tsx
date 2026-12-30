@@ -6,6 +6,7 @@ import {
   UPDATE_ORGANIZATION_ZENDESK_INSTANCE,
 } from '@island.is/form-system/graphql'
 import { m } from '@island.is/form-system/ui'
+import { UpdateFormResponse } from '@island.is/form-system/shared'
 import {
   Box,
   Button,
@@ -19,10 +20,16 @@ import {
   Stack,
   Text,
   LinkV2,
+  toast,
 } from '@island.is/island-ui/core'
 import { useContext, useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
+import omit from 'lodash/omit'
 import { ControlContext } from '../../../../context/ControlContext'
+import {
+  hasZendeskMappings,
+  showZendeskSettings,
+} from '../../../../lib/utils/submissionService'
 
 type ZendeskInstanceConfig = {
   serviceSystemInstance: string
@@ -48,12 +55,18 @@ export const SubmissionUrls = () => {
     setSubmissionUrls,
     submissionUrlInput,
     setSubmissionUrlInput,
+    isSwitchingSubmissionService,
+    setIsSwitchingSubmissionService,
   } = useContext(ControlContext)
   const { form, isReadOnly } = control
   const [updateField] = useMutation(UPDATE_FIELD)
   const [showInput, setShowInput] = useState(false)
-  const [showDisableUseValidateModal, setShowDisableUseValidateModal] =
-    useState(false)
+  const [pendingUrl, setPendingUrl] = useState<string>()
+  const switchTitle =
+    pendingUrl === 'zendesk'
+      ? m.switchToZendeskTitle
+      : m.switchToExternalServiceTitle
+  const submissionServiceDisabled = isReadOnly || isSwitchingSubmissionService
   const [getZendeskInstance] = useLazyQuery(GET_ORGANIZATION_ZENDESK_INSTANCE, {
     fetchPolicy: 'no-cache',
   })
@@ -73,18 +86,6 @@ export const SubmissionUrls = () => {
 
   const sanitizeId = (url: string) => url.replace(/[^a-zA-Z0-9-_]/g, '-')
 
-  const setUseValidate = (value: boolean) => {
-    controlDispatch({
-      type: 'CHANGE_USE_VALIDATE',
-      payload: { value },
-    })
-    formUpdate({
-      ...form,
-      useValidate: value,
-      validateEligibility: value ? form.validateEligibility : false,
-    })
-  }
-
   const persistZendeskApplicantRequirements = async () => {
     const applicantFields = (control.form.fields ?? []).filter(
       (f): f is FormSystemField => !!f && f.fieldType === 'APPLICANT',
@@ -103,7 +104,11 @@ export const SubmissionUrls = () => {
               id: field.id,
               updateFieldDto: {
                 fieldSettings: {
-                  ...(field.fieldSettings ?? {}),
+                  ...omit(field.fieldSettings ?? {}, [
+                    'shouldPopulate',
+                    'inputFieldIds',
+                    'isReadonly',
+                  ]),
                   isEmailRequired: true,
                 },
               },
@@ -120,6 +125,71 @@ export const SubmissionUrls = () => {
         )}`,
       )
     }
+  }
+
+  const hasPopulateOrValidateConnections =
+    form.validateEligibility ||
+    form.screens?.some(
+      (screen) =>
+        screen?.shouldValidate || (screen?.inputFieldIds?.length ?? 0) > 0,
+    ) ||
+    form.fields?.some(
+      (field) =>
+        field?.fieldSettings?.shouldPopulate ||
+        (field?.fieldSettings?.inputFieldIds?.length ?? 0) > 0,
+    )
+
+  const switchService = async (url: string) => {
+    const zendesk = url === 'zendesk'
+    const errorMessage = zendesk
+      ? m.switchToZendeskError
+      : m.switchToExternalServiceError
+    setIsSwitchingSubmissionService(true)
+    try {
+      let response: UpdateFormResponse
+      try {
+        response = await formUpdate({
+          ...form,
+          submissionServiceUrl: url,
+          ...(zendesk && { validateEligibility: false }),
+        })
+      } catch (error) {
+        console.error('Error switching submission service:', error)
+        toast.error(formatMessage(errorMessage))
+        return
+      }
+      if (response.updateSuccess === false) {
+        toast.error(
+          response.errors?.[0]?.message ?? formatMessage(errorMessage),
+        )
+        return
+      }
+      controlDispatch({
+        type: 'CHANGE_SUBMISSION_URL',
+        payload: { value: url },
+      })
+      if (zendesk) {
+        await persistZendeskApplicantRequirements()
+      } else if (url === submissionUrlInput.trim()) {
+        setSubmissionUrls((urls) =>
+          urls.includes(url) ? urls : [url, ...urls],
+        )
+      }
+    } finally {
+      setIsSwitchingSubmissionService(false)
+    }
+  }
+
+  const requestSwitch = (url: string) => {
+    const losesSettings =
+      url === 'zendesk'
+        ? hasPopulateOrValidateConnections
+        : hasZendeskMappings(form)
+    if (losesSettings) {
+      setPendingUrl(url)
+      return
+    }
+    return switchService(url)
   }
 
   const updateZendeskInstance = async () => {
@@ -279,7 +349,7 @@ export const SubmissionUrls = () => {
         </Row>
       )}
 
-      {submissionUrlInput && (
+      {submissionUrlInput.trim() && (
         <Row>
           <Column span="10/10">
             <RadioButton
@@ -287,25 +357,9 @@ export const SubmissionUrls = () => {
               large
               name="submissionUrl"
               id="customSubmissionUrl"
-              disabled={isReadOnly}
-              checked={form.submissionServiceUrl === submissionUrlInput}
-              onChange={() => {
-                controlDispatch({
-                  type: 'CHANGE_SUBMISSION_URL',
-                  payload: { value: submissionUrlInput },
-                })
-                formUpdate({
-                  ...form,
-                  submissionServiceUrl: submissionUrlInput,
-                })
-                setSubmissionUrls((prevUrls) => {
-                  const next = submissionUrlInput.trim()
-                  if (!next) return prevUrls
-                  return prevUrls.includes(next)
-                    ? prevUrls
-                    : [next, ...prevUrls]
-                })
-              }}
+              disabled={submissionServiceDisabled}
+              checked={form.submissionServiceUrl === submissionUrlInput.trim()}
+              onChange={() => requestSwitch(submissionUrlInput.trim())}
             />
           </Column>
         </Row>
@@ -314,7 +368,8 @@ export const SubmissionUrls = () => {
       <Stack space={2}>
         {submissionUrls?.map(
           (url) =>
-            url !== submissionUrlInput && (
+            url?.trim() &&
+            url !== submissionUrlInput.trim() && (
               <Row key={url}>
                 <Column span="10/10">
                   <RadioButton
@@ -322,82 +377,13 @@ export const SubmissionUrls = () => {
                     large
                     name="submissionUrl"
                     id={`submission-url-${sanitizeId(url ?? '')}`}
-                    disabled={isReadOnly}
+                    disabled={submissionServiceDisabled}
                     checked={form.submissionServiceUrl === url}
-                    onChange={() => {
-                      controlDispatch({
-                        type: 'CHANGE_SUBMISSION_URL',
-                        payload: { value: url ?? '' },
-                      })
-                      formUpdate({ ...form, submissionServiceUrl: url ?? '' })
-                    }}
+                    onChange={() => requestSwitch(url.trim())}
                   />
                 </Column>
               </Row>
             ),
-        )}
-        {form.submissionServiceUrl && form.submissionServiceUrl !== 'zendesk' && (
-          <Row>
-            <Column span="10/10">
-              <Checkbox
-                label={formatMessage(m.useValidate)}
-                checked={!!form.useValidate}
-                disabled={isReadOnly}
-                onChange={(e) => {
-                  if (!e.target.checked) {
-                    setShowDisableUseValidateModal(true)
-                    return
-                  }
-
-                  setUseValidate(true)
-                }}
-              />
-              <ModalBase
-                baseId="disable-use-validate-confirm"
-                isVisible={showDisableUseValidateModal}
-                onVisibilityChange={setShowDisableUseValidateModal}
-                modalLabel={formatMessage(m.disableUseValidateTitle)}
-                removeOnClose
-              >
-                {({ closeModal }: { closeModal: () => void }) => (
-                  <Box
-                    background="white"
-                    borderRadius="large"
-                    padding={[3, 6]}
-                    style={{
-                      maxWidth: 480,
-                      margin: '80px auto',
-                      boxShadow: '0px 4px 70px rgba(0, 97, 255, 0.1)',
-                    }}
-                  >
-                    <Text variant="h3" marginBottom={2}>
-                      {formatMessage(m.disableUseValidateTitle)}
-                    </Text>
-                    <Text marginBottom={4}>
-                      {formatMessage(m.disableUseValidateMessage)}
-                    </Text>
-                    <Box
-                      display="flex"
-                      flexDirection="row"
-                      justifyContent="spaceBetween"
-                    >
-                      <Button variant="ghost" onClick={closeModal}>
-                        {formatMessage(m.cancel)}
-                      </Button>
-                      <Button
-                        onClick={() => {
-                          setUseValidate(false)
-                          closeModal()
-                        }}
-                      >
-                        {formatMessage(m.confirm)}
-                      </Button>
-                    </Box>
-                  </Box>
-                )}
-              </ModalBase>
-            </Column>
-          </Row>
         )}
         <Box marginTop={3} />
 
@@ -409,22 +395,60 @@ export const SubmissionUrls = () => {
               name="submissionUrl"
               id="zendesk"
               checked={form.submissionServiceUrl === 'zendesk'}
-              disabled={isReadOnly}
-              onChange={async (e) => {
-                controlDispatch({
-                  type: 'CHANGE_SUBMISSION_URL',
-                  payload: { value: e.target.id, useValidate: false },
-                })
-
-                formUpdate({
-                  ...form,
-                  submissionServiceUrl: e.target.id,
-                  useValidate: false,
-                  validateEligibility: false,
-                })
-                await persistZendeskApplicantRequirements()
-              }}
+              disabled={submissionServiceDisabled}
+              onChange={() => requestSwitch('zendesk')}
             />
+            <ModalBase
+              baseId="switch-to-zendesk-confirm"
+              isVisible={!!pendingUrl}
+              onVisibilityChange={(visible) => {
+                if (!visible) setPendingUrl(undefined)
+              }}
+              modalLabel={formatMessage(switchTitle)}
+              removeOnClose
+            >
+              {({ closeModal }: { closeModal: () => void }) => (
+                <Box
+                  background="white"
+                  borderRadius="large"
+                  padding={[3, 6]}
+                  style={{
+                    maxWidth: 480,
+                    margin: '80px auto',
+                    boxShadow: '0px 4px 70px rgba(0, 97, 255, 0.1)',
+                  }}
+                >
+                  <Text variant="h3" marginBottom={2}>
+                    {formatMessage(switchTitle)}
+                  </Text>
+                  <Text marginBottom={4}>
+                    {formatMessage(
+                      pendingUrl === 'zendesk'
+                        ? m.switchToZendeskMessage
+                        : m.switchToExternalServiceMessage,
+                    )}
+                  </Text>
+                  <Box
+                    display="flex"
+                    flexDirection="row"
+                    justifyContent="spaceBetween"
+                  >
+                    <Button variant="ghost" onClick={closeModal}>
+                      {formatMessage(m.cancel)}
+                    </Button>
+                    <Button
+                      disabled={submissionServiceDisabled}
+                      onClick={async () => {
+                        closeModal()
+                        if (pendingUrl) await switchService(pendingUrl)
+                      }}
+                    >
+                      {formatMessage(m.confirm)}
+                    </Button>
+                  </Box>
+                </Box>
+              )}
+            </ModalBase>
           </Column>
           {/* {form.submissionServiceUrl === 'zendesk' && (
             <Column span="5/10">
@@ -448,7 +472,7 @@ export const SubmissionUrls = () => {
             </Column>
           )} */}
         </Row>
-        {form.submissionServiceUrl === 'zendesk' && (
+        {showZendeskSettings(form.submissionServiceUrl) && (
           <>
             <Row>
               <Column span="8/10">
@@ -490,7 +514,9 @@ export const SubmissionUrls = () => {
                       id={zendeskBrandInputId}
                       checked={selectedZendeskBrandId === brandId}
                       disabled={
-                        isReadOnly || !brandId || isUnsupportedZendeskInstance
+                        submissionServiceDisabled ||
+                        !brandId ||
+                        isUnsupportedZendeskInstance
                       }
                       onChange={() => {
                         controlDispatch({
@@ -542,7 +568,7 @@ export const SubmissionUrls = () => {
                 <Checkbox
                   label={formatMessage(m.zendeskPrivate)}
                   checked={!!form.zendeskInternal}
-                  disabled={isReadOnly}
+                  disabled={submissionServiceDisabled}
                   onChange={(e) => {
                     controlDispatch({
                       type: 'CHANGE_ZENDESK_INTERNAL',

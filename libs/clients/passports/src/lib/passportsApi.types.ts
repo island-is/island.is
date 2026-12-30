@@ -14,7 +14,10 @@ export interface IdentityDocument {
   sex?: Gender | null
   numberWithType?: string
   expiryStatus?: ExpiryStatus
+  /** Expires within 6 months: show the "expires soon" notice. */
   expiresWithinNoticeTime?: boolean
+  /** Expires within 9 months: a new passport can be applied for. */
+  expiresWithinRenewalTime?: boolean
 }
 
 export interface IdentityDocumentChild {

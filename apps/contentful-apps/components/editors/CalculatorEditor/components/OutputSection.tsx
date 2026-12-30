@@ -12,6 +12,7 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import type { CalculatorOutputSection as OutputSectionModel } from '@island.is/tax-calculators'
 
 import type { OutputFieldContract } from '../contract'
+import type { CalculatorTokenOption } from '../tokens'
 import type { OutputSectionActions } from '../types'
 import { ContentRow } from './ContentRow'
 import { LocalizedTextFields } from './LocalizedTextFields'
@@ -27,6 +28,7 @@ interface Props {
   isDisabled?: boolean
   rowIssues: Map<string, string[]>
   dialogs: DialogsAPI
+  tokenOptions: CalculatorTokenOption[] | undefined
   actions: OutputSectionActions
 }
 
@@ -38,6 +40,7 @@ export const OutputSection = ({
   isDisabled,
   rowIssues,
   dialogs,
+  tokenOptions,
   actions,
 }: Props) => {
   /* Accordion output requires a title. */
@@ -96,6 +99,7 @@ export const OutputSection = ({
             <SortableRow
               key={field.uid}
               id={field.uid}
+              data={{ label: `Field ${fieldIndex + 1} in section ${position}` }}
               label={`Reorder output field ${
                 fieldIndex + 1
               } in section ${position}`}
@@ -107,6 +111,7 @@ export const OutputSection = ({
                   isDisabled={isDisabled}
                   issues={rowIssues.get(field.uid)}
                   dialogs={dialogs}
+                  tokenOptions={tokenOptions}
                   onChange={(content) =>
                     actions.updateField(fieldIndex, { content })
                   }
@@ -120,6 +125,7 @@ export const OutputSection = ({
                   isLoading={isLoading}
                   isDisabled={isDisabled}
                   rowIssues={rowIssues}
+                  tokenOptions={tokenOptions}
                   actions={actions}
                 />
               )}
