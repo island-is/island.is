@@ -736,6 +736,10 @@ export const is = {
   'notifications.emptyListTitle': 'Engar tilkynningar',
   'notifications.emptyListDescription':
     'Þegar þú færð sendar tilkynningar þá birtast þær hér.',
+  'notifications.priority.actionable': 'Krefst aðgerðar',
+  'notifications.priority.important': 'Mikilvægt',
+  'notifications.today': 'Í dag',
+  'notifications.yesterday': 'Í gær',
 
   // applications screen
   'applications.title': 'Umsóknir',

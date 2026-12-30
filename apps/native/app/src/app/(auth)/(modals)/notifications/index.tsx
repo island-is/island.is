@@ -73,6 +73,10 @@ export default function NotificationsScreen() {
     'isAppNotificationBlockedCategoriesEnabled',
     false,
   )
+  const isPriorityCardEnabled = useFeatureFlag(
+    'isAppNotificationPriorityCardEnabled',
+    false,
+  )
   const [loadingMore, setLoadingMore] = useState(false)
   const updateNavigationUnseenCount = useNotificationsStore(
     ({ updateNavigationUnseenCount }) => updateNavigationUnseenCount,
@@ -221,6 +225,10 @@ export default function NotificationsScreen() {
           }?w=64&h=64&fit=pad&fm=png`,
         }}
         unread={!item.metadata.read}
+        layout={isPriorityCardEnabled ? 'priority' : 'default'}
+        priority={item.metadata.priorityType}
+        senderName={item.sender.title ?? undefined}
+        category={item.category.label}
         onPress={() => onNotificationPress(item)}
         testID={testIDs.NOTIFICATION_CARD_BUTTON}
       />

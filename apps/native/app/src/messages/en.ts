@@ -570,6 +570,10 @@ export const en: TranslatedMessages = {
   'notifications.emptyListTitle': 'No notifications',
   'notifications.emptyListDescription':
     'When you receive notifications, they will appear here.',
+  'notifications.priority.actionable': 'Action required',
+  'notifications.priority.important': 'Important',
+  'notifications.today': 'Today',
+  'notifications.yesterday': 'Yesterday',
 
   // profile
   'profile.screenTitle': 'More',

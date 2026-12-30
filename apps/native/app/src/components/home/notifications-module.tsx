@@ -14,6 +14,7 @@ import {
   LeCompanyS3,
 } from '@/ui'
 import { router } from 'expo-router'
+import { useFeatureFlag } from '@/components/providers/feature-flag-provider'
 import {
   GetUserNotificationsQuery,
   Notification,
@@ -66,6 +67,10 @@ const NotificationsModule = React.memo(
     const intl = useIntl()
     const [markUserNotificationAsRead] = useMarkUserNotificationAsReadMutation()
     const { openBrowser } = useBrowser()
+    const isPriorityCardEnabled = useFeatureFlag(
+      'isAppNotificationPriorityCardEnabled',
+      false,
+    )
 
     if (error && !data) {
       return null
@@ -151,6 +156,10 @@ const NotificationsModule = React.memo(
                   }?w=64&h=64&fit=pad&fm=png`,
                 }}
                 unread={!item.metadata.read}
+                layout={isPriorityCardEnabled ? 'priority' : 'default'}
+                priority={item.metadata.priorityType}
+                senderName={item.sender.title ?? undefined}
+                category={item.category.label}
                 onPress={() => onNotificationPress(item)}
               />
             ))
