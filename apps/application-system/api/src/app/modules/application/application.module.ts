@@ -66,5 +66,10 @@ import { IdentityClientModule } from '@island.is/clients/identity'
     ApplicationMockScenariosService,
     ApplicationActionService,
   ],
+  exports: [
+    ApplicationActionService,
+    ApplicationAccessService,
+    ApplicationValidationService,
+  ],
 })
 export class ApplicationModule {}

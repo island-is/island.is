@@ -13,6 +13,10 @@ lists framework behaviour that a single template does not reveal.
 - A template's `src/index.ts` must `export * from './lib/messages'`. The
   Translation Workspace lists only strings reachable from a form or from
   those exports.
+- Server-driven (SDF) templates, and the API module that runs them
+  (`apps/application-system/api/src/app/modules/sdf`), have their own rules in
+  that module's `AGENTS.md`. Where they differ from this file, that file wins
+  for SDF.
 - Settled business rules belong in a template's README, under a heading such
   as `## Decisions` or `## Business rules`. Read them before you change what
   the template does, and update them when your change warrants it.
