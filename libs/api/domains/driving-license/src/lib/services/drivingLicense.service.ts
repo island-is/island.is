@@ -607,6 +607,7 @@ export class DrivingLicenseService {
       contentList: input.contentList,
       photoBiometricsId: input.photoBiometricsId,
       signatureBiometricsId: input.signatureBiometricsId,
+      healthDeclaration: input.healthDeclaration,
     })
 
     return {

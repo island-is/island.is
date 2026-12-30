@@ -17,6 +17,7 @@ export interface NewRenewal65DrivingLicenseInput {
   contentList?: NewBEDrivingLicenseContentItem[]
   photoBiometricsId?: string | null
   signatureBiometricsId?: string | null
+  healthDeclaration?: NewBEHealthDeclaration
 }
 
 export enum Pickup {
