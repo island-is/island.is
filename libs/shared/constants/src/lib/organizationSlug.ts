@@ -25,6 +25,7 @@ export type OrganizationSlugType =
   | 'sjukratryggingar'
   | 'thjodskra-islands'
   | 'fiskistofa'
+  | 'stofnun-atvinnuveganna'
   | 'domstolasyslan'
   | 'samband-islenskra-sveitafelaga'
   | 'reykjavikurborg'

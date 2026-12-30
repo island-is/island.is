@@ -318,6 +318,7 @@ codemagic.yaml                                                                  
 /libs/clients/ehic-client-v1                                                                                                 @island-is/origo
 /libs/clients/financial-statements-inao                                                                                      @island-is/origo
 /libs/clients/fishing-license/                                                                                               @island-is/origo
+/libs/clients/fishing-license-v2/                                                                                            @island-is/origo
 /libs/clients/hms-application-system/                                                                                        @island-is/origo
 /libs/clients/icelandic-health-insurance/health-insurance/                                                                   @island-is/origo
 /libs/clients/payment-schedule/                                                                                              @island-is/origo
