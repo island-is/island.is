@@ -59,6 +59,11 @@ export const socialBenefitsNavigation: PortalNavigationItem = {
           description: m.paymentTypesOverviewDescription,
           path: SocialInsuranceMaintenancePaths.SocialInsurancePaymentTypesOverview,
         },
+        {
+          name: m.straetoConsent,
+          searchHide: true,
+          path: SocialInsuranceMaintenancePaths.SocialInsuranceStraetoConsent,
+        },
       ],
     },
     {

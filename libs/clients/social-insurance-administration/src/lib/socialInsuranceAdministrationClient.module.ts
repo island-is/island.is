@@ -17,6 +17,7 @@ import { SocialInsuranceAdministrationDeathBenefitsService } from './services/de
 import { SocialInsuranceAdministrationMedicalDocumentsService } from './services/medicalDocuments.service'
 import { SocialInsuranceAdministrationPersonalTaxCreditService } from './services/personalTaxCredit.service'
 import { SocialInsuranceAdministrationPaymentTypesOverviewService } from './services/paymentTypesOverview.service'
+import { SocialInsuranceAdministrationStraetoConsentService } from './services/straetoConsent.service'
 import { SocialInsuranceAdministrationOldAgePensionService } from './services/applicationServices/oldAgePension.service'
 
 @Module({
@@ -41,6 +42,7 @@ import { SocialInsuranceAdministrationOldAgePensionService } from './services/ap
     SocialInsuranceAdministrationPersonalTaxCreditService,
     SocialInsuranceAdministrationPaymentTypesOverviewService,
     SocialInsuranceAdministrationOldAgePensionService,
+    SocialInsuranceAdministrationStraetoConsentService,
   ],
   exports: [
     SocialInsuranceAdministrationClientService,
@@ -60,6 +62,7 @@ import { SocialInsuranceAdministrationOldAgePensionService } from './services/ap
     SocialInsuranceAdministrationPersonalTaxCreditService,
     SocialInsuranceAdministrationPaymentTypesOverviewService,
     SocialInsuranceAdministrationOldAgePensionService,
+    SocialInsuranceAdministrationStraetoConsentService,
   ],
 })
 export class SocialInsuranceAdministrationClientModule {}

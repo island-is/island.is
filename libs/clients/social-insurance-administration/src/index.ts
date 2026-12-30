@@ -31,3 +31,4 @@ export { SocialInsuranceAdministrationMedicalAndRehabilitationService } from './
 export { SocialInsuranceAdministrationPersonalTaxCreditService } from './lib/services/personalTaxCredit.service'
 export { SocialInsuranceAdministrationOldAgePensionService } from './lib/services/applicationServices/oldAgePension.service'
 export { SocialInsuranceAdministrationPaymentTypesOverviewService } from './lib/services/paymentTypesOverview.service'
+export { SocialInsuranceAdministrationStraetoConsentService } from './lib/services/straetoConsent.service'

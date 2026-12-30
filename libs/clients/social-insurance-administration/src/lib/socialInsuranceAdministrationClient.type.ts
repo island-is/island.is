@@ -13,6 +13,7 @@ import {
   QuestionnairesApi,
   BankInformationApi,
   PersonalTaxCreditApi,
+  StraetoDisabilityPensionApi,
 } from '../../gen/fetch/v1'
 
 export type Scope =
@@ -32,6 +33,8 @@ export type Scope =
   | '@tr.is/personuafslattur:read'
   | '@tr.is/personuafslattur:write'
   | '@tr.is/yfirlitgreidslutegunda:read'
+  | '@tr.is/midlaupplysingumtilstraeto:read'
+  | '@tr.is/midlaupplysingumtilstraeto:write'
 
 export type Api =
   | typeof ApplicationApi
@@ -51,10 +54,13 @@ export type Api =
   | typeof PersonalTaxCreditApi
   | typeof PersonalTaxCreditWriteApi
   | typeof PaymentTypesOverviewApi
+  | typeof StraetoDisabilityPensionApi
+  | typeof StraetoDisabilityPensionWriteApi
 
 export class ApplicationWriteApi extends ApplicationApi {}
 export class BankInformationWriteApi extends BankInformationApi {}
 export class PersonalTaxCreditWriteApi extends PersonalTaxCreditApi {}
+export class StraetoDisabilityPensionWriteApi extends StraetoDisabilityPensionApi {}
 export class MedicalDocumentApiForDisabilityPension extends MedicalDocumentsApi {}
 export class QuestionnairesApiForDisabilityPension extends QuestionnairesApi {}
 
