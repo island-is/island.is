@@ -5,6 +5,7 @@ import {
   FieldTypesEnum,
   FormStatus,
   ListTypesEnum,
+  RegistrationParticipantStatus,
   SectionTypes,
 } from '@island.is/form-system/shared'
 import { AdminPortalScope } from '@island.is/auth/scopes'
@@ -2791,6 +2792,32 @@ describe('FormsService JSON sample', () => {
       expect(values[0]).not.toHaveProperty('displayMetadata')
     },
   )
+
+  it('includes a reserved and a waiting list registration', () => {
+    const form = {
+      sections: [
+        {
+          screens: [{ fields: [{ fieldType: FieldTypesEnum.REGISTRATION }] }],
+        },
+      ],
+    } as Form
+
+    const values = service.mapFormToJsonSample(form).fields[0].values
+
+    expect(values.map(({ json }) => json.status)).toEqual([
+      RegistrationParticipantStatus.RESERVED,
+      RegistrationParticipantStatus.WAITING_LIST,
+    ])
+    for (const { json } of values) {
+      expect(Object.keys(json)).toEqual([
+        'name',
+        'nationalId',
+        'status',
+        'email',
+        'phoneNumber',
+      ])
+    }
+  })
 
   it('includes the localized form name in the sample JSON', () => {
     const form = {

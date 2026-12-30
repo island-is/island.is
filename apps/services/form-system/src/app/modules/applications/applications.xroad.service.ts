@@ -77,6 +77,7 @@ export class ApplicationsXRoadService {
       form,
       application,
     )
+    await this.registrationParticipantsService.applyParticipants(applicationDto)
 
     const applicationJsonDto =
       this.applicationMapper.mapApplicationDtoToApplicationJsonDto(
