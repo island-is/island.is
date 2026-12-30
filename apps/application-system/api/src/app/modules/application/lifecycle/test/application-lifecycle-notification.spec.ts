@@ -12,6 +12,7 @@ import { ApplicationLifeCycleService } from '../application-lifecycle.service'
 import { ApplicationService } from '@island.is/application/api/core'
 import { HistoryService } from '@island.is/application/api/history'
 import { ApplicationChargeService } from '../../charge/application-charge.service'
+import { FeatureFlagService } from '@island.is/nest/feature-flags'
 
 jest.mock('@island.is/application/template-loader')
 
@@ -28,6 +29,7 @@ describe('ApplicationLifeCycleService', () => {
     const module = await Test.createTestingModule({
       providers: [
         ApplicationLifeCycleService,
+        { provide: FeatureFlagService, useValue: {} },
         {
           provide: LOGGER_PROVIDER,
           useValue: mockLogger,
@@ -318,6 +320,7 @@ describe('ApplicationLifeCycleService - Invoice handling', () => {
     const module = await Test.createTestingModule({
       providers: [
         ApplicationLifeCycleService,
+        { provide: FeatureFlagService, useValue: {} },
         {
           provide: LOGGER_PROVIDER,
           useValue: mockLogger,

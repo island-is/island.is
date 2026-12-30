@@ -25,6 +25,38 @@ The `ApplicationTemplate` interface is the heart of the whole system. Each self-
 Each application template has a unique `type`, a `dataSchema` for quick data validation, `answerValidators` for more customizable server side validation, and, most importantly,
 a `stateMachineConfig` to describe the overall flow for the application, and how users with different roles can interact with an application in its varying states.
 
+### Deadline reminders
+
+States can opt in to deadline reminders using `meta.deadlineNotifications`:
+
+```ts
+deadlineNotifications: {
+  resolveDeadline: (application) => {
+    const value = getValueViaPath<string>(application.answers, 'deadline')
+    return value ? new Date(value) : undefined
+  },
+  daysBefore: [1],
+}
+```
+
+Only states declaring this metadata are eligible. The resolver must return an absolute `Date` including the intended time and timezone, or `undefined` when the deadline is not yet known or the application is not eligible. Invalid dates and negative/fractional offsets are errors. `daysBefore` subtracts whole UTC days while preserving the deadline's time; use an explicit end-of-day deadline if the reminder should occur on the previous night. An optional `featureFlag` gates reconciliation.
+
+The API reconciles these reminders after state transitions, answer saves, external-data updates and attachment deletions that remove answers. Reconciliation is separate from ordinary `scheduledNotifications`: it does not cancel unrelated notifications on autosave. State transitions cancel and recreate only legacy schedules; deadline reminders are reconciled independently, preserving an already-due pending reminder when the destination state still requires the same deadline/offset. Entering a state without deadline configuration cancels pending deadline reminders. Pending reminders for removed/changed deadlines are canceled, and repeated saves do not duplicate an existing reminder. A stable application/deadline/offset key preserves sent and failed records across state reentry; failed deliveries are logged and are not automatically retried. Canceled future reminders can be restored if the same deadline becomes eligible again. Past send times are not newly scheduled, but existing pending reminders remain due until the deadline.
+
+The existing lifecycle worker delivers due reminders and rechecks the current state, resolved deadline and deletion/pruning status while holding database locks. It also evaluates any configured feature flag using the applicant's identity immediately before delivery: disabled flags cancel pending reminders, and evaluation errors are logged and mark them failed without sending. Delivery therefore follows the lifecycle worker's execution frequency, not an exact-time timer. Applicant actors receive the notification on behalf of the applicant when present; otherwise the applicant receives it.
+
+Deadline reminders reuse `HNIPP.AS.PERIOD.ENDING.REMINDER`, the same template used by `schedulePeriodEndingReminders`, with translated application names, `periodEndDateIs`/`periodEndDateEn` and `applicationLink`. No additional HNIPP template is needed. Deadlines are not inferred from `pruneAt`, and opting in does not extend draft retention or backfill untouched applications. Existing applications are reconciled on their next relevant save or state entry. Deploy the `deadline_key` database migration before enabling this feature.
+
+#### Contentful period-ending template
+
+Use the existing published `HNIPP.AS.PERIOD.ENDING.REMINDER` template. Its arguments are `applicationLink`, `applicationNameIs`, `applicationNameEn`, `periodEndDateIs`, `periodEndDateEn`. The click action URL is `{{applicationLink}}`; keep SMS delivery set to `NEVER`.
+
+The external body has a 152-character limit. Validate the rendered text with the target application's translated name and formatted date; placeholders can expand beyond the limit for long names.
+
+Review the shared wording in Contentful before rollout: text referring only to unfinished changes is not accurate for drafts. Any wording update affects legacy period-ending reminders too, so it must suit both unfinished applications and unfinished changes. Review the template's application notification scope/category for all target applications rather than assuming a vehicle-specific scope is appropriate.
+
+Pending deadline reminders created with a different template during testing are updated on the next reconciliation; delivery uses the stored template and arguments, so untouched pending rows retain their previous template. Sent and failed rows are not requeued. Contentful changes are separate from this repository; creating another template is not required.
+
 ### Translations
 
 In order to define "translatable" messages on the API side, you will need to define the `translationNamespaces` field on the template. It accepts an array of namespaces, in case you are using messages from multiple namespaces, coming from Contentful.

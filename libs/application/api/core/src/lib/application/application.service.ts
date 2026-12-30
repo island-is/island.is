@@ -7,6 +7,7 @@ import {
   ApplicationStatus,
   ExternalData,
   FormValue,
+  ApplicationWithAttachments,
 } from '@island.is/application/types'
 import {
   Application,
@@ -416,6 +417,7 @@ export class ApplicationService {
         'schedule_time',
         'schedule_status',
         'args',
+        'deadline_key',
       ],
       where: {
         [Op.and]: {
@@ -556,13 +558,17 @@ export class ApplicationService {
     return { numberOfAffectedRows, updatedApplication }
   }
 
-  async cancelScheduledNotifications(applicationId: string) {
+  async cancelScheduledNotifications(
+    applicationId: string,
+    options: { onlyLegacy?: boolean } = {},
+  ) {
     return this.scheduledNotificationModel.update(
       { schedule_status: NotificationStatus.CANCELED },
       {
         where: {
           application_id: applicationId,
           schedule_status: NotificationStatus.PENDING,
+          ...(options.onlyLegacy ? { deadline_key: null } : {}),
         },
       },
     )
@@ -617,6 +623,120 @@ export class ApplicationService {
       args: n.args,
     }))
     return this.scheduledNotificationModel.bulkCreate(records)
+  }
+
+  async reconcileDeadlineNotifications(
+    snapshot: { id: string },
+    resolve: (application: ApplicationWithAttachments) => Promise<
+      {
+        deadline_key: string
+        template: string
+        schedule_time: Date
+        args: { key: string; value: string }[]
+      }[]
+    >,
+  ) {
+    return this.sequelize.transaction(async (transaction) => {
+      const application = await this.applicationModel.findOne({
+        where: { id: snapshot.id },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      })
+      if (!application) throw new NotFoundException('Application not found')
+      const active =
+        !application.userDeleted &&
+        !application.pruned &&
+        (!application.pruneAt || application.pruneAt.getTime() > Date.now())
+      // Resolve under the lock so concurrent saves cannot install stale deadlines.
+      const desired = active
+        ? await resolve(application.toJSON<ApplicationWithAttachments>())
+        : []
+      const existing = await this.scheduledNotificationModel.findAll({
+        where: {
+          application_id: application.id,
+          deadline_key: { [Op.ne]: null },
+        },
+        transaction,
+      })
+      const keys = new Set(
+        desired.map((notification) => notification.deadline_key),
+      )
+      for (const notification of existing) {
+        if (
+          notification.schedule_status === NotificationStatus.PENDING &&
+          !keys.has(notification.deadline_key ?? '')
+        ) {
+          await notification.update(
+            { schedule_status: NotificationStatus.CANCELED },
+            { transaction },
+          )
+        }
+      }
+      for (const notification of desired) {
+        const previous = existing.find(
+          (record) => record.deadline_key === notification.deadline_key,
+        )
+        if (previous) {
+          if (
+            previous.schedule_status === NotificationStatus.PENDING ||
+            (previous.schedule_status === NotificationStatus.CANCELED &&
+              notification.schedule_time.getTime() > Date.now())
+          ) {
+            await previous.update(
+              {
+                ...notification,
+                application_state: application.state,
+                schedule_status: NotificationStatus.PENDING,
+              },
+              { transaction },
+            )
+          }
+        } else if (notification.schedule_time.getTime() > Date.now()) {
+          await this.scheduledNotificationModel.create(
+            {
+              ...notification,
+              application_id: application.id,
+              application_state: application.state,
+            },
+            { transaction },
+          )
+        }
+      }
+      return true
+    })
+  }
+
+  async processDeadlineNotification(
+    applicationId: string,
+    notificationId: string,
+    process: (
+      application: Application,
+      notification: ScheduledNotification,
+    ) => Promise<NotificationStatus>,
+  ) {
+    await this.sequelize.transaction(async (transaction) => {
+      const application = await this.applicationModel.findOne({
+        where: { id: applicationId },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      })
+      const notification = await this.scheduledNotificationModel.findOne({
+        where: { id: notificationId, application_id: applicationId },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      })
+      if (
+        !notification ||
+        notification.schedule_status !== NotificationStatus.PENDING ||
+        !notification.deadline_key ||
+        notification.schedule_time.getTime() >= Date.now()
+      )
+        return
+      const status = application
+        ? await process(application, notification)
+        : NotificationStatus.CANCELED
+      await notification.update({ schedule_status: status }, { transaction })
+    })
   }
 
   async updateApplicationState(

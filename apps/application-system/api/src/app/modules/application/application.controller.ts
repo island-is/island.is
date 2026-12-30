@@ -80,6 +80,7 @@ import { verifyToken } from './utils/tokenUtils'
 import {
   getApplicationLifecycle,
   handleScheduledNotifications,
+  handleDeadlineNotifications,
   isHiddenFromApplicationSystemOverview,
   removeObjectWithKeyFromAnswers,
 } from './utils/application'
@@ -678,6 +679,18 @@ export class ApplicationController {
       },
     )
 
+    const template = await getApplicationTemplateByTypeId(
+      updatedApplication.typeId as ApplicationTypes,
+    )
+    await handleDeadlineNotifications(
+      this.applicationService,
+      updatedApplication as BaseApplication,
+      template,
+      this.intlService,
+      this.featureFlagService,
+      user,
+    )
+
     this.auditService.audit({
       auth: user,
       action: 'update',
@@ -764,6 +777,15 @@ export class ApplicationController {
           `An application with the id ${id} does not exist`,
         )
       }
+
+      await handleDeadlineNotifications(
+        this.applicationService,
+        updatedApplication,
+        template,
+        this.intlService,
+        this.featureFlagService,
+        user,
+      )
 
       this.auditService.audit({
         auth: user,
@@ -959,6 +981,18 @@ export class ApplicationController {
           key,
         ),
       },
+    )
+
+    const template = await getApplicationTemplateByTypeId(
+      updatedApplication.typeId as ApplicationTypes,
+    )
+    await handleDeadlineNotifications(
+      this.applicationService,
+      updatedApplication as BaseApplication,
+      template,
+      this.intlService,
+      this.featureFlagService,
+      user,
     )
 
     this.auditService.audit({
