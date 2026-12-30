@@ -13,7 +13,6 @@ export const RegistrationParticipantFragment = gql`
     status
     position
     reservedAt
-    onWaitingList
   }
 `
 

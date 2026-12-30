@@ -183,8 +183,40 @@ export class RegistrationParticipantsService {
         )
       }
 
+      await this.assignWaitingList(slot, applicationId, transaction)
+
       return this.buildStatus(application, fieldId, slots, transaction)
     })
+  }
+
+  // Participants that do not get a seat are put on the waiting list straight
+  // away. They do not hold seats, so they do not block other applications.
+  private async assignWaitingList(
+    slot: RegistrationSlot,
+    applicationId: string,
+    transaction: Transaction,
+  ): Promise<void> {
+    const rows = await this.participantModel.findAll({
+      where: { applicationId, instanceId: slot.instanceId },
+      order: [['created', 'ASC']],
+      transaction,
+    })
+    const seats = await this.seatsForApplication(
+      slot,
+      applicationId,
+      rows,
+      transaction,
+    )
+    for (const [index, row] of rows.entries()) {
+      const status =
+        index < seats
+          ? RegistrationParticipantStatus.RESERVED
+          : RegistrationParticipantStatus.WAITING_LIST
+      if (row.status !== status) {
+        row.status = status
+        await row.save({ transaction })
+      }
+    }
   }
 
   async updateParticipant(
@@ -314,24 +346,14 @@ export class RegistrationParticipantsService {
         ({ instanceId }) => instanceId === rows[0].instanceId,
       ) as RegistrationSlot
 
+      // Expired reservations are not renewed here, the applicant has to
+      // reserve the seats again before submitting.
       if (
         rows.some(
           ({ status }) => status === RegistrationParticipantStatus.CANCELLED,
         )
       ) {
-        const othersHoldingSeats = await this.countSeatHolders(
-          slot.instanceId,
-          applicationId,
-          transaction,
-        )
-        if (
-          !slot.allowWaitingList &&
-          slot.maxParticipants != null &&
-          othersHoldingSeats + rows.length > slot.maxParticipants
-        ) {
-          return { ...noop, validationError: submitErrors.seatsUnavailable }
-        }
-        await this.renewReservations(rows, slot.instanceId, transaction)
+        return { ...noop, validationError: submitErrors.reservationExpired }
       }
 
       if (rows.some(({ nationalId }) => !nationalId)) {
@@ -430,7 +452,12 @@ export class RegistrationParticipantsService {
         participantId: participant.id,
         name: participant.name,
         nationalId: participant.nationalId ?? undefined,
-        status: statusOverrides?.get(participant.id) ?? participant.status,
+        status:
+          statusOverrides?.get(participant.id) ??
+          currentStatus(
+            participant,
+            application.status === ApplicationStatus.DRAFT,
+          ),
         email: participant.contactInfo?.email ?? undefined,
         phoneNumber: participant.contactInfo?.phone ?? undefined,
       }
@@ -511,16 +538,6 @@ export class RegistrationParticipantsService {
     const selectedSlot = slots.find(
       ({ instanceId }) => instanceId === participants[0]?.instanceId,
     )
-    const isDraft = application.status === ApplicationStatus.DRAFT
-    const seats =
-      selectedSlot && isDraft
-        ? await this.seatsForApplication(
-            selectedSlot,
-            application.id,
-            participants,
-            transaction,
-          )
-        : participants.length
 
     return {
       fieldId,
@@ -531,12 +548,7 @@ export class RegistrationParticipantsService {
         participants.some(
           ({ status }) => status === RegistrationParticipantStatus.CANCELLED,
         ),
-      participants: participants.map((participant, index) => ({
-        ...RegistrationParticipantsService.toDto(participant),
-        onWaitingList: isDraft
-          ? index >= seats
-          : participant.status === RegistrationParticipantStatus.WAITING_LIST,
-      })),
+      participants: participants.map(RegistrationParticipantsService.toDto),
     }
   }
 
@@ -595,12 +607,23 @@ export class RegistrationParticipantsService {
       {
         where: {
           instanceId: { [Op.in]: instanceIds },
-          status: RegistrationParticipantStatus.RESERVED,
           reservedAt: {
             [Op.lt]: new Date(
               Date.now() - RESERVATION_TIMEOUT_MINUTES * 60 * 1000,
             ),
           },
+          // Waiting list places of submitted applications are final
+          [Op.or]: [
+            { status: RegistrationParticipantStatus.RESERVED },
+            {
+              status: RegistrationParticipantStatus.WAITING_LIST,
+              applicationId: {
+                [Op.in]: this.sequelize.literal(
+                  `(SELECT "id" FROM "application" WHERE "status" = '${ApplicationStatus.DRAFT}')`,
+                ),
+              },
+            },
+          ],
         },
         transaction,
       },
@@ -788,6 +811,20 @@ const instanceIdsOf = (slots: RegistrationSlot[]) => [
   ...new Set(slots.map(({ instanceId }) => instanceId)),
 ]
 
+// A reservation, or a waiting list place of a draft, counts as expired as soon
+// as its time is up, even before expireReservations has cancelled it.
+const currentStatus = (
+  participant: RegistrationParticipant,
+  isDraft: boolean,
+) =>
+  (participant.status === RegistrationParticipantStatus.RESERVED ||
+    (isDraft &&
+      participant.status === RegistrationParticipantStatus.WAITING_LIST)) &&
+  participant.reservedAt.getTime() <
+    Date.now() - RESERVATION_TIMEOUT_MINUTES * 60 * 1000
+    ? RegistrationParticipantStatus.CANCELLED
+    : participant.status
+
 const compareSlots = (a: RegistrationSlot, b: RegistrationSlot) =>
   (a.startDate?.getTime() ?? Number.MAX_SAFE_INTEGER) -
     (b.startDate?.getTime() ?? Number.MAX_SAFE_INTEGER) ||
@@ -809,7 +846,7 @@ const hasRequiredDelegation = (user: User, delegations: string[]) => {
 }
 
 const submitErrors: Record<
-  'missingRegistration' | 'seatsUnavailable' | 'missingNationalId',
+  'missingRegistration' | 'reservationExpired' | 'missingNationalId',
   ValidationErrorDto
 > = {
   missingRegistration: {
@@ -820,12 +857,15 @@ const submitErrors: Record<
       en: 'Choose a time slot and number of participants before submitting.',
     },
   },
-  seatsUnavailable: {
+  reservationExpired: {
     hasError: true,
-    title: { is: 'Sæti ekki lengur laus', en: 'Seats no longer available' },
+    title: {
+      is: 'Tími til að staðfesta bókun er liðinn',
+      en: 'Time to confirm the booking has passed',
+    },
     message: {
-      is: 'Frátekning þín rann út og sætin eru ekki lengur laus. Veldu aðra tímasetningu eða færri þátttakendur.',
-      en: 'Your reservation expired and the seats are no longer available. Choose another time slot or fewer participants.',
+      is: 'Tími til að staðfesta bókun er liðinn. Farðu í skráninguna og taktu sætin frá aftur áður en umsókn er send inn.',
+      en: 'The time to confirm the booking has passed. Go to the registration and reserve the seats again before submitting.',
     },
   },
   missingNationalId: {

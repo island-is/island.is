@@ -35,9 +35,6 @@ export class RegistrationParticipant {
 
   @Field(() => Date)
   reservedAt!: Date
-
-  @Field(() => Boolean, { nullable: true })
-  onWaitingList?: boolean
 }
 
 @ObjectType('FormSystemRegistrationSlotAvailability')

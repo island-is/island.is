@@ -13,6 +13,7 @@ import {
 import {
   AlertMessage,
   Box,
+  Button,
   GridColumn as Column,
   Input,
   LoadingDots,
@@ -26,6 +27,7 @@ import { useLocale } from '@island.is/localization'
 import { Dispatch, ReactNode, useEffect, useRef, useState } from 'react'
 import { useController, useFormContext } from 'react-hook-form'
 import { v4 as uuid } from 'uuid'
+import { RegistrationParticipantStatus } from '@island.is/form-system/shared'
 import { Action, ApplicationState, FieldTypesEnum, m } from '../../../lib'
 import { previewMockData } from '../../../lib/previewMockData'
 
@@ -61,8 +63,10 @@ interface ParticipantRow {
   nationalId?: string | null
   name: string
   status?: string
-  onWaitingList?: boolean | null
 }
+
+const isOnWaitingList = ({ status }: ParticipantRow) =>
+  status === RegistrationParticipantStatus.WAITING_LIST
 
 export const Registration = ({
   item,
@@ -208,10 +212,7 @@ const RegistrationLive = ({
         current && {
           ...current,
           participants: current.participants.map((participant) =>
-            participant.id === updated.id
-              ? // Saving details does not change the seat order
-                { ...updated, onWaitingList: participant.onWaitingList }
-              : participant,
+            participant.id === updated.id ? updated : participant,
           ),
         },
     )
@@ -230,6 +231,10 @@ const RegistrationLive = ({
       busy={saving}
       errorMessage={error}
       onChange={choose}
+      onRenew={() =>
+        status?.selectedSlotId &&
+        choose(status.selectedSlotId, status.participants.length)
+      }
       renderParticipant={(participant, index) => (
         <LiveParticipantInput
           key={participant.id}
@@ -275,10 +280,12 @@ const RegistrationPreview = ({ item }: { item: FormSystemField }) => {
     (_, index) => ({
       id: `preview-${index}`,
       ...mockParticipant(index),
-      onWaitingList:
-        !!selectedSlot?.allowWaitingList &&
+      status:
+        selectedSlot?.allowWaitingList &&
         selectedSlot.availableSeats != null &&
-        index >= selectedSlot.availableSeats,
+        index >= selectedSlot.availableSeats
+          ? RegistrationParticipantStatus.WAITING_LIST
+          : RegistrationParticipantStatus.RESERVED,
     }),
   )
 
@@ -298,7 +305,7 @@ const RegistrationPreview = ({ item }: { item: FormSystemField }) => {
           index={index}
           nationalId={formatNationalId(participant.nationalId ?? '')}
           name={participant.name}
-          onWaitingList={!!participant.onWaitingList}
+          onWaitingList={isOnWaitingList(participant)}
           readOnly
         />
       )}
@@ -315,6 +322,7 @@ interface ViewProps {
   busy?: boolean
   errorMessage?: string
   onChange: (slotId: string, participantCount: number) => void
+  onRenew?: () => void
   renderParticipant: (participant: ParticipantRow, index: number) => ReactNode
 }
 
@@ -327,34 +335,50 @@ const RegistrationView = ({
   busy = false,
   errorMessage,
   onChange,
+  onRenew,
   renderParticipant,
 }: ViewProps) => {
   const { formatMessage, formatDate } = useLocale()
   const label = (slot: SlotOption) => slotLabel(slot, formatDate)
-  const { control } = useFormContext()
+  const { control, trigger } = useFormContext()
   const selectedSlot = slots.find(({ id }) => id === selectedSlotId)
   const count = participants.length
 
   // The validate rule reads the latest participants through a ref because
   // react-hook-form may call it with a rule registered on an earlier render.
-  const latest = useRef(participants)
-  latest.current = participants
+  const latest = useRef({ participants, reservationExpired })
+  latest.current = { participants, reservationExpired }
+  const validationName = `${item.id}.registration`
   const { fieldState } = useController({
     control,
-    name: `${item.id}.registration`,
+    name: validationName,
     defaultValue: '',
     rules: {
       validate: () => {
-        if (item.isRequired && latest.current.length === 0) {
+        const { participants, reservationExpired } = latest.current
+        if (reservationExpired) {
+          return formatMessage(m.registrationReservationExpired)
+        }
+        if (item.isRequired && participants.length === 0) {
           return formatMessage(m.required)
         }
-        if (latest.current.some(({ nationalId }) => !nationalId)) {
+        if (participants.some(({ nationalId }) => !nationalId)) {
           return formatMessage(m.registrationParticipantsIncomplete)
         }
         return true
       },
     },
   })
+
+  // Once an error is shown, check again when the registration changes, for
+  // example after the seats have been reserved again.
+  const hasError = !!fieldState.error
+  const registrationKey = `${reservationExpired}:${participants
+    .map(({ id, nationalId }) => `${id}=${nationalId ?? ''}`)
+    .join(',')}`
+  useEffect(() => {
+    if (hasError) void trigger(validationName)
+  }, [hasError, registrationKey, trigger, validationName])
 
   if (slots.length === 0) {
     return <Text>{formatMessage(m.registrationNoSlots)}</Text>
@@ -385,9 +409,7 @@ const RegistrationView = ({
     value: index + 1,
     label: String(index + 1),
   }))
-  const waitingListCount = participants.filter(
-    ({ onWaitingList }) => onWaitingList,
-  ).length
+  const waitingListCount = participants.filter(isOnWaitingList).length
 
   return (
     <Stack space={2}>
@@ -439,6 +461,18 @@ const RegistrationView = ({
         <AlertMessage
           type="warning"
           message={formatMessage(m.registrationReservationExpired)}
+          action={
+            onRenew && (
+              <Button
+                variant="text"
+                size="small"
+                disabled={busy}
+                onClick={onRenew}
+              >
+                {formatMessage(m.registrationRenewReservation)}
+              </Button>
+            )
+          }
         />
       ) : (
         count > 0 && (
@@ -516,7 +550,7 @@ const LiveParticipantInput = ({
       index={index}
       nationalId={nationalId}
       name={shouldLookup ? '' : participant.name}
-      onWaitingList={!!participant.onWaitingList}
+      onWaitingList={isOnWaitingList(participant)}
       loading={lookingUp || saving}
       errorMessage={error}
       onNationalIdChange={(value) => {

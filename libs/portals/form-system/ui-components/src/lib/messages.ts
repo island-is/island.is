@@ -1705,14 +1705,14 @@ export const m = defineMessages({
   registrationWaitingListNotice: {
     id: 'form.system:registration-waiting-list-notice',
     defaultMessage:
-      '{count, plural, one {Ekki er laust sæti fyrir einn þátttakanda. Þátttakandinn er merktur „Á biðlista“ og verður skráður á biðlista} other {Ekki eru laus sæti fyrir # þátttakendur. Þeir eru merktir „Á biðlista“ og verða skráðir á biðlista}} þegar umsókn er send inn.',
+      '{count, plural, one {Ekki er laust sæti fyrir einn þátttakanda. Þátttakandinn verður skráður á biðlista} other {Ekki eru laus sæti fyrir # þátttakendur. Þeir verða skráðir á biðlista}} þegar umsókn er send inn.',
     description:
       'Shown when the chosen participants exceed the available seats',
   },
   registrationReservationExpired: {
     id: 'form.system:registration-reservation-expired',
     defaultMessage:
-      'Frátekning sætanna er runnin út. Reynt verður að taka sætin frá aftur þegar umsókn er send inn.',
+      'Tími til að staðfesta bókun er liðinn. Taktu sætin frá aftur til að geta haldið áfram.',
     description: 'Shown when the reservation of the application has expired',
   },
   registrationReservationInfo: {
@@ -1754,8 +1754,20 @@ export const m = defineMessages({
   },
   registrationStatusCancelled: {
     id: 'form.system:registration-status-cancelled',
-    defaultMessage: 'Afskráð',
+    defaultMessage: 'Tími til að staðfesta bókun er liðinn',
     description: 'Participant registration is cancelled',
+  },
+  registrationRenewReservation: {
+    id: 'form.system:registration-renew-reservation',
+    defaultMessage: 'Taka sætin frá aftur',
+    description: 'Button that reserves expired seats again',
+  },
+  registrationReservationExpiredSummary: {
+    id: 'form.system:registration-reservation-expired-summary',
+    defaultMessage:
+      'Tími til að staðfesta bókun er liðinn. Farðu í skráninguna og taktu sætin frá aftur til að geta sent inn umsóknina.',
+    description:
+      'Shown on the summary when a registration reservation has expired',
   },
   registrationNoParticipants: {
     id: 'form.system:registration-no-participants',

@@ -42,7 +42,10 @@ const registrationStatusLabels = {
     is: 'Á biðlista',
     en: 'On waiting list',
   },
-  [RegistrationParticipantStatus.CANCELLED]: { is: 'Afskráð', en: 'Cancelled' },
+  [RegistrationParticipantStatus.CANCELLED]: {
+    is: 'Hætt við',
+    en: 'Cancelled',
+  },
 }
 
 export const translations = {

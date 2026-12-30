@@ -43,10 +43,4 @@ export class RegistrationParticipantDto {
 
   @ApiProperty({ type: Date })
   reservedAt!: Date
-
-  @ApiPropertyOptional({
-    description:
-      'True when the participant is, or will be when submitted, on the waiting list',
-  })
-  onWaitingList?: boolean
 }

@@ -26,7 +26,25 @@ jest.mock('@island.is/island-ui/core', () => {
     Input: jest.fn(() => null),
     LoadingDots: () => null,
     Tag: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
-    AlertMessage: ({ message }: { message: string }) => <p>{message}</p>,
+    AlertMessage: ({
+      message,
+      action,
+    }: {
+      message: string
+      action?: ReactNode
+    }) => (
+      <div>
+        <p>{message}</p>
+        {action}
+      </div>
+    ),
+    Button: ({
+      children,
+      onClick,
+    }: {
+      children?: ReactNode
+      onClick?: () => void
+    }) => <button onClick={onClick}>{children}</button>,
     Text: Pass,
     Box: Pass,
     Stack: Pass,
@@ -63,6 +81,7 @@ const renderRegistration = (
     const methods = useForm()
     return (
       <FormProvider {...methods}>
+        <button onClick={() => methods.trigger()}>validate</button>
         <Registration
           item={item}
           isPreview={isPreview}
@@ -119,8 +138,56 @@ describe('Registration', () => {
 
     expect(screen.getAllByText('Á biðlista')).toHaveLength(1)
     expect(
-      screen.getByText(/merktur „Á biðlista“ og verður skráður á biðlista/),
+      screen.getByText(/Þátttakandinn verður skráður á biðlista/),
     ).toBeTruthy()
+  })
+
+  it('reserves expired seats again when the user asks for it', async () => {
+    const expired = participant({ status: 'CANCELLED' })
+    const renew = jest.fn(() => ({
+      data: { setFormSystemRegistrationParticipants: status([participant()]) },
+    }))
+    const [getStatus, setParticipants] = liveMocks(renew)
+
+    renderRegistration(field(), false, [
+      {
+        ...getStatus,
+        result: {
+          data: {
+            formSystemRegistrationStatus: {
+              ...status([expired]),
+              reservationExpired: true,
+            },
+          },
+        },
+      },
+      setParticipants,
+    ])
+
+    const button = await screen.findByText('Taka sætin frá aftur')
+    expect(
+      screen.getByText(/Tími til að staðfesta bókun er liðinn/),
+    ).toBeTruthy()
+
+    // Trying to continue shows the expired reservation as an error as well
+    act(() => screen.getByText('validate').click())
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(/Tími til að staðfesta bókun er liðinn/),
+      ).toHaveLength(2),
+    )
+
+    act(() => button.click())
+
+    await waitFor(() => expect(renew).toHaveBeenCalledTimes(1))
+    await waitFor(() =>
+      expect(screen.queryByText('Taka sætin frá aftur')).toBeNull(),
+    )
+    await waitFor(() =>
+      expect(
+        screen.queryByText(/Tími til að staðfesta bókun er liðinn/),
+      ).toBeNull(),
+    )
   })
 
   it('allows the full count per registration when the slot has a waiting list', () => {

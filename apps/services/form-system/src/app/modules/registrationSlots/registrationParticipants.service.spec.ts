@@ -22,19 +22,28 @@ type Row = {
   save: jest.Mock
 }
 
-const matches = (row: Record<string, unknown>, where: object) =>
-  Object.entries(where).every(([key, condition]) => {
+const matches = (row: Record<string, unknown>, where: object): boolean => {
+  const or = (where as Record<symbol, object[] | undefined>)[Op.or]
+  if (or && !or.some((alternative) => matches(row, alternative))) return false
+  return Object.entries(where).every(([key, condition]) => {
     const value = row[key]
     if (condition === null || typeof condition !== 'object') {
       return value === condition
     }
     if (condition instanceof Date) return value === condition
     const ops = condition as Record<symbol, unknown>
-    if (Op.in in ops && !(ops[Op.in] as unknown[]).includes(value)) return false
+    // A subquery (the draft applications) matches, every fake application is a draft
+    if (
+      Op.in in ops &&
+      Array.isArray(ops[Op.in]) &&
+      !(ops[Op.in] as unknown[]).includes(value)
+    )
+      return false
     if (Op.ne in ops && value === ops[Op.ne]) return false
     if (Op.lt in ops && !((value as Date) < (ops[Op.lt] as Date))) return false
     return true
   })
+}
 
 const createParticipantModel = (rows: Row[]) => {
   let nextId = rows.length
@@ -142,6 +151,7 @@ describe('RegistrationParticipantsService', () => {
         sequelize: {
           transaction: jest.fn((callback) => callback(transaction)),
           query: jest.fn(),
+          literal: (sql: string) => sql,
         },
       },
     ) as RegistrationParticipantsService
@@ -201,7 +211,12 @@ describe('RegistrationParticipantsService', () => {
           name: 'Anna',
           status: RegistrationParticipantStatus.REGISTERED,
         }),
-        participant({ id: 'second', applicationId: 'app-id', name: 'Bjarni' }),
+        participant({
+          id: 'second',
+          applicationId: 'app-id',
+          name: 'Bjarni',
+          reservedAt: minutesAgo(16),
+        }),
         participant({ id: 'other', name: 'Other application' }),
       ],
     )
@@ -250,6 +265,37 @@ describe('RegistrationParticipantsService', () => {
     ])
   })
 
+  it('shows a reservation that has run out as cancelled', async () => {
+    const { service } = setup(
+      [slot()],
+      [
+        participant({
+          id: 'expired',
+          applicationId: 'app-id',
+          reservedAt: minutesAgo(16),
+        }),
+      ],
+    )
+    const values = [{ id: 'v1', json: { participantId: 'expired' } }]
+
+    await service.applyParticipants({
+      id: 'app-id',
+      sections: [
+        {
+          screens: [
+            {
+              fields: [{ fieldType: FieldTypesEnum.REGISTRATION, values }],
+            },
+          ],
+        },
+      ],
+    } as unknown as ApplicationDto)
+
+    expect(values[0].json).toMatchObject({
+      status: RegistrationParticipantStatus.CANCELLED,
+    })
+  })
+
   it.each([
     { envName: 'dev', isTest: true, mocked: true },
     { envName: 'prod', isTest: true, mocked: false },
@@ -284,6 +330,33 @@ describe('RegistrationParticipantsService', () => {
     },
   )
 
+  it('refuses to submit an expired reservation instead of renewing it', async () => {
+    const { service, participantModel } = setup(
+      [slot()],
+      [
+        participant({
+          id: 'own',
+          applicationId: 'app-id',
+          nationalId: 'kt-1',
+          reservedAt: minutesAgo(16),
+        }),
+      ],
+    )
+
+    const plan = await service.prepareSubmit(
+      'app-id',
+      [{ id: 'field-id', isRequired: true, isVisible: true }],
+      transaction,
+    )
+
+    expect(plan.validationError?.title?.en).toBe(
+      'Time to confirm the booking has passed',
+    )
+    expect(participantModel.rows[0].status).toBe(
+      RegistrationParticipantStatus.CANCELLED,
+    )
+  })
+
   it('marks the participants that will be put on the waiting list', async () => {
     const { service } = setup(
       [slot({ maxParticipants: 3, allowWaitingList: true })],
@@ -300,15 +373,37 @@ describe('RegistrationParticipantsService', () => {
       ],
     )
 
+    const status = await service.setParticipants(user, 'app-id', 'field-id', {
+      registrationSlotId: 'slot-id',
+      participantCount: 3,
+    })
+
+    expect(status.participants.map(({ id, status }) => [id, status])).toEqual([
+      ['own-1', RegistrationParticipantStatus.RESERVED],
+      ['own-2', RegistrationParticipantStatus.RESERVED],
+      ['own-3', RegistrationParticipantStatus.WAITING_LIST],
+    ])
+  })
+
+  it('expires waiting list places of a draft like reservations', async () => {
+    const { service } = setup(
+      [slot({ allowWaitingList: true })],
+      [
+        participant({
+          id: 'waiting',
+          applicationId: 'app-id',
+          status: RegistrationParticipantStatus.WAITING_LIST,
+          reservedAt: minutesAgo(16),
+        }),
+      ],
+    )
+
     const status = await service.getStatus(user, 'app-id', 'field-id')
 
-    expect(
-      status.participants.map(({ id, onWaitingList }) => [id, onWaitingList]),
-    ).toEqual([
-      ['own-1', false],
-      ['own-2', false],
-      ['own-3', true],
-    ])
+    expect(status.participants[0].status).toBe(
+      RegistrationParticipantStatus.CANCELLED,
+    )
+    expect(status.reservationExpired).toBe(true)
   })
 
   it('does not offer slots without an instance id', async () => {

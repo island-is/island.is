@@ -196,7 +196,12 @@ const NationalIdValueDisplay = ({
                   <Text
                     as="span"
                     fontWeight="light"
-                    color="dark400"
+                    color={
+                      value?.json?.status ===
+                      RegistrationParticipantStatus.CANCELLED
+                        ? 'red600'
+                        : 'dark400'
+                    }
                     lineHeight="sm"
                   >
                     {formatMessage(registrationStatus)}
