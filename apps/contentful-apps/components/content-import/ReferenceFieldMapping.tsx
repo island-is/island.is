@@ -111,11 +111,9 @@ export const ReferenceFieldMapping = ({
   const sdk = useSDK<PageExtensionSDK>()
 
   useEffect(() => {
-    if (!contentTypeData) return
-
     const updatedReferenceFieldMapping = []
 
-    for (const field of contentTypeData.fields) {
+    for (const field of contentTypeData?.fields ?? []) {
       if (isPrimitiveField(field)) continue
 
       updatedReferenceFieldMapping.push({

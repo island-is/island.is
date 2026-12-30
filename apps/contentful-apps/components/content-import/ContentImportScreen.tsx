@@ -27,9 +27,9 @@ import {
   ValueSelect,
 } from '../..//components/content-import'
 import {
-  convertHtmlToContentfulRichText,
   extractContentType,
   FileData,
+  getPrimitiveFieldValue,
 } from '../../components/content-import/utils'
 import { SLUGIFIED_POSTFIX, TITLE_SEARCH_POSTFIX } from '../../constants'
 import { useContentTypeData } from '../../hooks/useContentTypeData'
@@ -41,6 +41,7 @@ import {
 
 const IMPORT_CONTENT_TYPES = [
   { label: 'Price', value: 'price' },
+  { label: 'Inline Number', value: 'inlineNumber' },
   { label: 'SupportQNA', value: 'supportQNA' },
 ]
 
@@ -99,10 +100,10 @@ export const ContentImportScreen = () => {
 
           fields[field.contentfulField.data.id] = {
             ...fields[field.contentfulField.data.id],
-            [field.contentfulField.locale]:
-              field.contentfulField.data.type === 'RichText'
-                ? await convertHtmlToContentfulRichText(row[i])
-                : row[i],
+            [field.contentfulField.locale]: await getPrimitiveFieldValue(
+              field.contentfulField.data.type,
+              row[i],
+            ),
           }
         }
 
@@ -171,11 +172,11 @@ export const ContentImportScreen = () => {
           let entry: EntryProps
           let shouldCreateEntry = true
 
-          const uniqueFieldImportFieldName = primitiveFieldMappingState.find(
+          const uniqueField = primitiveFieldMappingState.find(
             (f) => uniqueFieldId && f.contentfulField.data.id === uniqueFieldId,
-          )?.importFieldName
+          )
           const uniqueFieldRowIndex = headCells.findIndex(
-            (cellName) => cellName === uniqueFieldImportFieldName,
+            (cellName) => cellName === uniqueField?.importFieldName,
           )
 
           // In case there's a unique field we can match on we'll look to see if an entry already exists
@@ -188,7 +189,11 @@ export const ContentImportScreen = () => {
             const matchedEntries = await cma.entry.getMany({
               query: {
                 content_type: selectedContentType,
-                [`fields.${uniqueFieldId}`]: row[uniqueFieldRowIndex],
+                // Match on the same converted value that gets written to the field
+                [`fields.${uniqueFieldId}`]: await getPrimitiveFieldValue(
+                  uniqueField?.contentfulField.data.type,
+                  row[uniqueFieldRowIndex],
+                ),
               },
             })
 
@@ -280,6 +285,7 @@ export const ContentImportScreen = () => {
 
   const canImport =
     !isImporting &&
+    Boolean(contentTypeData) &&
     Boolean(bodyRows?.length) &&
     primitiveFieldMappingState.every(
       (field) =>
