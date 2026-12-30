@@ -119,6 +119,16 @@ export const hasHealthRemarks = (externalData: ExternalData) =>
       ?.remarks,
   ).length > 0
 
+export const hasHealthRemarksAnswer = (application: Application) => {
+  const fakeRemarksOff =
+    getValueViaPath(application.answers, 'fakeData.useFakeData') === YES &&
+    getValueViaPath(application.answers, 'fakeData.remarks') === NO
+
+  return !fakeRemarksOff && hasHealthRemarks(application.externalData)
+    ? YES
+    : NO
+}
+
 // RLS exposes the photo binary (`pohto`) inconsistently — some legacy records
 // return metadata + signature but a null photo blob. Submission resolves the
 // photo by reference (imageId), so binary presence is irrelevant for whether

@@ -7,6 +7,7 @@ import {
   hasCompletedPrerequisitesStep,
   hasUsableRlsQualityPhoto,
   hasHealthRemarks,
+  hasHealthRemarksAnswer,
   getHealthCertificateRemarks,
   isRedesignedBTempOrBFull,
 } from './formUtils'
@@ -254,6 +255,52 @@ describe('hasHealthRemarks', () => {
 
   it('returns false when currentLicense.data is missing', () => {
     expect(hasHealthRemarks({})).toBe(false)
+  })
+})
+
+describe('hasHealthRemarksAnswer', () => {
+  const applicationWith = (
+    remarks: Remark[],
+    fakeData?: { useFakeData: string; remarks: string },
+  ) =>
+    createApplication({
+      answers: fakeData ? { fakeData } : {},
+      externalData: {
+        currentLicense: {
+          data: { remarks },
+          date: new Date(),
+          status: 'success',
+        },
+      },
+    })
+
+  const glasses: Remark = {
+    code: '01.06',
+    description: 'Gleraugu eða snertilinsur',
+  }
+
+  it('returns yes when the licence has a health remark', () => {
+    expect(hasHealthRemarksAnswer(applicationWith([glasses]))).toBe(YES)
+  })
+
+  it('returns no when the licence has no health remark', () => {
+    expect(hasHealthRemarksAnswer(applicationWith([]))).toBe(NO)
+  })
+
+  it('returns no when fake data turns remarks off', () => {
+    expect(
+      hasHealthRemarksAnswer(
+        applicationWith([glasses], { useFakeData: YES, remarks: NO }),
+      ),
+    ).toBe(NO)
+  })
+
+  it('returns yes when fake data keeps remarks on', () => {
+    expect(
+      hasHealthRemarksAnswer(
+        applicationWith([glasses], { useFakeData: YES, remarks: YES }),
+      ),
+    ).toBe(YES)
   })
 })
 

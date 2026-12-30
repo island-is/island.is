@@ -13,6 +13,7 @@ import { m } from '../../lib/messages'
 import { hasNoDrivingLicenseInOtherCountry } from '../../lib/utils'
 import {
   hasHealthRemarks,
+  hasHealthRemarksAnswer,
   isRedesignedBTempOrBFull,
   needsHealthCertificateCondition,
 } from '../../lib/utils/formUtils'
@@ -243,6 +244,7 @@ export const subSectionHealthDeclaration = buildSubSection({
         }),
         buildHiddenInput({
           id: 'hasHealthRemarks',
+          defaultValue: hasHealthRemarksAnswer,
         }),
         ...healthDeclarationQuestions(),
         ...healthCertificateFields('WithHealthCertificate'),
@@ -268,6 +270,7 @@ export const subSectionHealthDeclaration = buildSubSection({
         }),
         buildHiddenInput({
           id: 'hasHealthRemarks',
+          defaultValue: hasHealthRemarksAnswer,
         }),
         ...healthDeclarationQuestions(),
         ...healthCertificateFields('BE'),

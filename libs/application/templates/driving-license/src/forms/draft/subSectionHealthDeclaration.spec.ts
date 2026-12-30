@@ -1,6 +1,7 @@
 import { ExternalData, FormValue } from '@island.is/application/types'
 import { subSectionHealthDeclaration } from './subSectionHealthDeclaration'
 import { B_FULL, B_FULL_RENEWAL_65, B_TEMP, BE } from '../../lib/constants'
+import { hasHealthRemarksAnswer } from '../../lib/utils/formUtils'
 
 /**
  * The health-declaration sub-section holds four sibling multifields whose
@@ -19,6 +20,7 @@ type Node = {
   id?: string
   children?: Node[]
   condition?: unknown
+  defaultValue?: unknown
 }
 
 const blocks = (subSectionHealthDeclaration as unknown as { children: Node[] })
@@ -177,6 +179,16 @@ describe('subSectionHealthDeclaration', () => {
       expect(collectIds(blockById(REDESIGNED))).toContain('hasHealthRemarks')
       expect(collectIds(blockById(BE_BLOCK))).toContain('hasHealthRemarks')
     })
+
+    it.each([REDESIGNED, BE_BLOCK])(
+      '%s gives the hasHealthRemarks hidden input a default, so it never holds an empty string',
+      (blockId) => {
+        const hiddenInput = blockById(blockId).children?.find(
+          (c) => c.id === 'hasHealthRemarks',
+        )
+        expect(hiddenInput?.defaultValue).toBe(hasHealthRemarksAnswer)
+      },
+    )
 
     it('keeps the hidden input out of the legacy block', () => {
       // Adding it there would flip `remarks` in the submission service from
