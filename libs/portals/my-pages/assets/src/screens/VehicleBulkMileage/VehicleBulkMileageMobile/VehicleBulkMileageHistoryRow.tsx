@@ -57,8 +57,8 @@ export const VehicleBulkMileageHistoryRow = ({
   }, [refreshTrigger, refetch])
 
   const nestedTable = useMemo(() => {
-    if (!data?.vehiclesMileageRegistrationHistory) return [[]]
-    const tableData: Array<Array<string>> = [[]]
+    if (!data?.vehiclesMileageRegistrationHistory) return []
+    const tableData: Array<Array<string>> = []
     for (const reg of data.vehiclesMileageRegistrationHistory
       .mileageRegistrationHistory ?? []) {
       if (reg) {

@@ -4,7 +4,6 @@ import {
   SAMGONGUSTOFA_SLUG,
   m,
   LinkButton,
-  EmptyTable,
   formatDateWithTime,
   IntroWrapper,
   createColumnHelper,
@@ -143,15 +142,10 @@ const VehicleBulkMileageUploadJobOverview = () => {
         <PortalTable
           columns={columns}
           data={sortedJobs}
-          emptyMessage=""
+          emptyMessage={vehicleMessage.noJobsFound}
+          loading={loading}
           getRowId={(job) => job.guid}
           mobileTitleKey="dateRequested"
-        />
-      )}
-      {!error && (loading || !jobs.length) && (
-        <EmptyTable
-          loading={loading}
-          message={formatMessage(vehicleMessage.noJobsFound)}
         />
       )}
     </IntroWrapper>

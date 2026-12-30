@@ -8,14 +8,14 @@ interface Props {
   onClick: () => void
   disabled?: boolean
   submissionStatus: SubmissionStatus
-  ariaLabel?: string
+  ariaLabelSuffix?: string
 }
 
 export const VehicleBulkMileageSaveButton = ({
   submissionStatus,
   onClick,
   disabled,
-  ariaLabel,
+  ariaLabelSuffix,
 }: Props) => {
   const { formatMessage } = useLocale()
 
@@ -51,7 +51,9 @@ export const VehicleBulkMileageSaveButton = ({
       onClick={onClick}
       disabled={disabled || submissionStatus === 'success'}
       nowrap
-      aria-label={ariaLabel}
+      aria-label={
+        ariaLabelSuffix ? `${tag.text} – ${ariaLabelSuffix}` : undefined
+      }
     >
       {tag.text}
     </Button>

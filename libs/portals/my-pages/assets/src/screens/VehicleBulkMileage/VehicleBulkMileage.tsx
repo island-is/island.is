@@ -7,6 +7,7 @@ import {
   GridColumn,
   GridRow,
 } from '@island.is/island-ui/core'
+import { helperStyles } from '@island.is/island-ui/theme'
 import debounce from 'lodash/debounce'
 import { debounceTime } from '@island.is/shared/constants'
 import { useLocale, useNamespaces } from '@island.is/localization'
@@ -147,6 +148,9 @@ const VehicleBulkMileage = () => {
                       className={styles.link}
                     >
                       {str}
+                      <span className={helperStyles.srOnly}>
+                        {` (${formatMessage(m.notificationOpensInNewTab)})`}
+                      </span>
                     </a>
                   </span>
                 ),
@@ -202,6 +206,18 @@ const VehicleBulkMileage = () => {
               </GridRow>
             </Box>
           )}
+          <Box role="status" className={helperStyles.srOnly}>
+            {!loading && data?.vehiclesListV3
+              ? data.vehiclesListV3.totalRecords === 0
+                ? formatMessage(m.noResultsFound)
+                : formatMessage(
+                    data.vehiclesListV3.totalRecords === 1
+                      ? m.resultFound
+                      : m.resultsFound,
+                    { arg: data.vehiclesListV3.totalRecords },
+                  )
+              : ''}
+          </Box>
           <Stack space={4}>
             {error && !loading && <Problem error={error} noBorder={false} />}
             {!error && (
