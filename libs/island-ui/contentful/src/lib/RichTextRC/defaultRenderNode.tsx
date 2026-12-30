@@ -18,6 +18,7 @@ import {
 } from '@island.is/shared/utils'
 import Hyperlink from '../Hyperlink/Hyperlink'
 import AssetLink from '../AssetLink/AssetLink'
+import { formatInlineNumber } from './formatInlineNumber'
 import * as styles from './RichText.css'
 
 const defaultHeaderMargins: {
@@ -216,8 +217,21 @@ export const defaultRenderNodeObject: RenderNode = {
     return null
   },
   [INLINES.EMBEDDED_ENTRY]: (node) => {
-    // In case something other than the price content type is inline embedded we ignore it
-    if (node?.data?.target?.sys?.contentType?.sys?.id !== 'price') return null
+    const contentTypeId = node?.data?.target?.sys?.contentType?.sys?.id
+
+    if (contentTypeId === 'inlineNumber') {
+      const value = node?.data?.target?.fields?.value
+      if (typeof value !== 'number') return null
+
+      return (
+        <span>
+          {formatInlineNumber(value, node?.data?.target?.sys?.locale)}
+        </span>
+      )
+    }
+
+    // In case something other than the price or inline number content types is inline embedded we ignore it
+    if (contentTypeId !== 'price') return null
 
     const amount = node?.data?.target?.fields?.amount
     if (typeof amount !== 'number') return null

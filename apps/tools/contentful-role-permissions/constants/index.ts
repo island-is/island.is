@@ -60,6 +60,7 @@ export const DEFAULT_EDITABLE_ENTRY_TYPE_IDS = [
   'latestEventsSlice',
   'featuredEvents',
   'price',
+  'inlineNumber',
   'sectionWithImage',
   'sliceDropdown',
   'teamList',

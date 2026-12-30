@@ -2608,6 +2608,37 @@ export interface IIconBullet extends Entry<IIconBulletFields> {
   }
 }
 
+export interface IInlineNumberFields {
+  /** Title */
+  title: string
+
+  /** Reference Identifier */
+  referenceIdentifier: string
+
+  /** Value */
+  value: number
+
+  /** Organization */
+  organization: IOrganization
+}
+
+export interface IInlineNumber extends Entry<IInlineNumberFields> {
+  sys: {
+    id: string
+    type: string
+    createdAt: string
+    updatedAt: string
+    locale: string
+    contentType: {
+      sys: {
+        id: 'inlineNumber'
+        linkType: 'ContentType'
+        type: 'Link'
+      }
+    }
+  }
+}
+
 export interface IIntroLinkImageFields {
   /** Title */
   title: string
@@ -6006,6 +6037,7 @@ export type CONTENT_TYPE =
   | 'groupedMenu'
   | 'hnippTemplate'
   | 'iconBullet'
+  | 'inlineNumber'
   | 'introLinkImage'
   | 'lastCallsForGrants'
   | 'latestEventsSlice'

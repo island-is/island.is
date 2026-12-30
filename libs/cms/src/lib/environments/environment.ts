@@ -88,6 +88,7 @@ export default {
     'overviewLinks',
     'introLinkImage',
     'price',
+    'inlineNumber',
     'teamList',
     'teamMember',
     'sliceDropdown',

@@ -41,6 +41,7 @@ import {
 
 const IMPORT_CONTENT_TYPES = [
   { label: 'Price', value: 'price' },
+  { label: 'Inline Number', value: 'inlineNumber' },
   { label: 'SupportQNA', value: 'supportQNA' },
 ]
 
