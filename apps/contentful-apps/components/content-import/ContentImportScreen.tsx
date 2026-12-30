@@ -172,11 +172,11 @@ export const ContentImportScreen = () => {
           let entry: EntryProps
           let shouldCreateEntry = true
 
-          const uniqueFieldImportFieldName = primitiveFieldMappingState.find(
+          const uniqueField = primitiveFieldMappingState.find(
             (f) => uniqueFieldId && f.contentfulField.data.id === uniqueFieldId,
-          )?.importFieldName
+          )
           const uniqueFieldRowIndex = headCells.findIndex(
-            (cellName) => cellName === uniqueFieldImportFieldName,
+            (cellName) => cellName === uniqueField?.importFieldName,
           )
 
           // In case there's a unique field we can match on we'll look to see if an entry already exists
@@ -189,7 +189,11 @@ export const ContentImportScreen = () => {
             const matchedEntries = await cma.entry.getMany({
               query: {
                 content_type: selectedContentType,
-                [`fields.${uniqueFieldId}`]: row[uniqueFieldRowIndex],
+                // Match on the same converted value that gets written to the field
+                [`fields.${uniqueFieldId}`]: await getPrimitiveFieldValue(
+                  uniqueField?.contentfulField.data.type,
+                  row[uniqueFieldRowIndex],
+                ),
               },
             })
 
