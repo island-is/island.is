@@ -126,6 +126,7 @@ import { FinanceClientConfig } from '@island.is/clients/finance'
 import { FinancialStatementsInaoClientConfig } from '@island.is/clients/financial-statements-inao'
 import { FirearmLicenseClientConfig } from '@island.is/clients/firearm-license'
 import { FishingLicenseClientConfig } from '@island.is/clients/fishing-license'
+import { FishingLicenseV2ClientConfig } from '@island.is/clients/fishing-license-v2'
 import { FiskistofaClientConfig } from '@island.is/clients/fiskistofa'
 import { AircraftRegistryClientConfig } from '@island.is/clients/aircraft-registry'
 import { UniversityCareersModule } from '@island.is/api/domains/university-careers'
@@ -501,6 +502,7 @@ const environment = getConfig
         SocialInsuranceAdministrationClientConfigV2,
         CompanyRegistryConfig,
         FishingLicenseClientConfig,
+        FishingLicenseV2ClientConfig,
         FinancialStatementsInaoClientConfig,
         DrivingLicenseBookClientConfig,
         DrivingLicenseApiConfig,

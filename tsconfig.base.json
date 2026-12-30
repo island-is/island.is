@@ -885,6 +885,9 @@
       "@island.is/clients/fishing-license": [
         "libs/clients/fishing-license/src/index.ts"
       ],
+      "@island.is/clients/fishing-license-v2": [
+        "libs/clients/fishing-license-v2/src/index.ts"
+      ],
       "@island.is/clients/fiskistofa": ["libs/clients/fiskistofa/src/index.ts"],
       "@island.is/clients/fjarskiptastofa/self-assessment": [
         "libs/clients/fjarskiptastofa/self-assessment/src/index.ts"

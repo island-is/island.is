@@ -4,7 +4,13 @@ import {
   UtgerdirApi,
   FishingLicenseCodeType,
 } from '@island.is/clients/fishing-license'
+import {
+  SkipApi as SkipApiV2,
+  UtgerdirApi as UtgerdirApiV2,
+} from '@island.is/clients/fishing-license-v2'
 import { AuthMiddleware, User } from '@island.is/auth-nest-tools'
+import { Features } from '@island.is/feature-flags'
+import { FeatureFlagService } from '@island.is/nest/feature-flags'
 import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import { FishingLicenseLicense } from '../graphql/models/fishing-license-license.model'
@@ -14,9 +20,51 @@ export class FishingLicenseService {
   constructor(
     private readonly shipApi: SkipApi,
     private readonly utgerdirApi: UtgerdirApi,
+    private readonly shipApiV2: SkipApiV2,
+    private readonly utgerdirApiV2: UtgerdirApiV2,
+    private readonly featureFlagService: FeatureFlagService,
     @Inject(LOGGER_PROVIDER)
     private logger: Logger,
   ) {}
+
+  private async isV2Enabled(user: User) {
+    return this.featureFlagService.getValue(
+      Features.isFishingLicenseV2Enabled,
+      false,
+      user,
+    )
+  }
+
+  // The v1 and v2 generated clients are separate classes, so each call is made
+  // on the client picked by the feature flag instead of on a union of both.
+  private async fetchShips(nationalId: string, user: User) {
+    const middleware = new AuthMiddleware(user, { forwardUserInfo: false })
+    return (await this.isV2Enabled(user))
+      ? this.utgerdirApiV2
+          .withMiddleware(middleware)
+          .v1UtgerdirKennitalaSkipGet({ kennitala: nationalId })
+      : this.utgerdirApi
+          .withMiddleware(middleware)
+          .v1UtgerdirKennitalaSkipGet({ kennitala: nationalId })
+  }
+
+  private async fetchFishingLicenses(
+    shipRegistationNumber: number,
+    user: User,
+  ) {
+    const middleware = new AuthMiddleware(user, { forwardUserInfo: false })
+    return (await this.isV2Enabled(user))
+      ? this.shipApiV2
+          .withMiddleware(middleware)
+          .v1SkipSkipaskrarnumerVeidileyfiGet({
+            skipaskrarnumer: shipRegistationNumber,
+          })
+      : this.shipApi
+          .withMiddleware(middleware)
+          .v1SkipSkipaskrarnumerVeidileyfiGet({
+            skipaskrarnumer: shipRegistationNumber,
+          })
+  }
 
   // Returns enum value equivalent to the given fishing type
   getLicenseCode = (licenseCode?: string | null) => {
@@ -33,9 +81,7 @@ export class FishingLicenseService {
 
   async getShips(nationalId: string, user: User) {
     try {
-      const ships = await this.utgerdirApi
-        .withMiddleware(new AuthMiddleware(user, { forwardUserInfo: false }))
-        .v1UtgerdirKennitalaSkipGet({ kennitala: nationalId })
+      const ships = await this.fetchShips(nationalId, user)
       return (
         ships.skip?.map((ship) => ({
           name: ship.skipanafn ?? '',
@@ -73,11 +119,10 @@ export class FishingLicenseService {
     user: User,
   ): Promise<FishingLicenseLicense[]> {
     try {
-      const licenses = await this.shipApi
-        .withMiddleware(new AuthMiddleware(user, { forwardUserInfo: false }))
-        .v1SkipSkipaskrarnumerVeidileyfiGet({
-          skipaskrarnumer: shipRegistationNumber,
-        })
+      const licenses = await this.fetchFishingLicenses(
+        shipRegistationNumber,
+        user,
+      )
       return licenses.veidileyfiIBodi?.map((l) => {
         return {
           fishingLicenseInfo: {

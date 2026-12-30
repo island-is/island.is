@@ -142,9 +142,9 @@ export const institutionMapper = {
     contentfulId: InstitutionContentfulIds.THJODSKRA,
   },
   [ApplicationTypes.GENERAL_FISHING_LICENSE]: {
-    nationalId: InstitutionNationalIds.FISKISTOFA,
-    slug: InstitutionTypes.FISKISTOFA,
-    contentfulId: InstitutionContentfulIds.FISKISTOFA,
+    nationalId: InstitutionNationalIds.STOFNUN_ATVINNUVEGANNA,
+    slug: InstitutionTypes.STOFNUN_ATVINNUVEGANNA,
+    contentfulId: InstitutionContentfulIds.STOFNUN_ATVINNUVEGANNA,
   },
   [ApplicationTypes.P_SIGN]: {
     nationalId: InstitutionNationalIds.SYSLUMENN,

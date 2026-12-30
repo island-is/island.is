@@ -1,0 +1,5 @@
+export * from './lib/fishing-license-client.module'
+export * from './lib/types'
+export { FishingLicenseV2ClientConfig } from './lib/FishingLicenseV2ClientConfig'
+export * from './lib/gen/fetch'
+export { FishingLicenseV2Service } from './lib/fishing-license-service'

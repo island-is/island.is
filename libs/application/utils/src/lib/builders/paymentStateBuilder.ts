@@ -35,8 +35,13 @@ type PaymentStateConfigOptions<
   T extends EventObject = AnyEventObject,
   R = unknown,
 > = {
-  /** The ID of the organization handling the payment. */
-  organizationId: InstitutionNationalIds
+  /**
+   * The ID of the organization handling the payment. This can either be a
+   * national id or a function that returns one based on the application data.
+   */
+  organizationId:
+    | InstitutionNationalIds
+    | ((application: Application) => string)
 
   /**
    * The codes for the charge items. This can either be an array of strings

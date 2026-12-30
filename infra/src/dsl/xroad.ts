@@ -722,6 +722,18 @@ export const FishingLicense = new XroadConf({
   },
 })
 
+export const FishingLicenseV2 = new XroadConf({
+  env: {
+    FISHING_LICENSE_V2_XROAD_PROVIDER_ID: {
+      dev: 'IS-DEV/GOV/10115/STAV-Protected/veidileyfi-v1',
+      staging: 'IS-TEST/GOV/6909263180/STAV-Protected/veidileyfi-v1',
+      // No prod X-Road id has been provided yet. Keep the fishingLicenseV2
+      // feature flag off in prod until this is set.
+      prod: '',
+    },
+  },
+})
+
 export const MunicipalitiesFinancialAid = new XroadConf({
   env: {
     XROAD_FINANCIAL_AID_BACKEND_PATH: {

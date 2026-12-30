@@ -2,6 +2,7 @@ export enum ApiActions {
   submitApplication = 'submitApplication',
   createCharge = 'createCharge',
   getShips = 'getShips',
+  getPaymentCatalog = 'getPaymentCatalog',
 }
 
 export const FishingLicenseChargeType = {
