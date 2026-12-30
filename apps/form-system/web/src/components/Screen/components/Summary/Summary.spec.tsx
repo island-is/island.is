@@ -33,7 +33,11 @@ jest.mock('@island.is/form-system/ui', () => ({
   >(
     '../../../../../../../../libs/portals/form-system/ui-components/src/components/Summary/SummaryLayout',
   ),
-  m: { reviewApplication2: 'Review', edit: 'Edit' },
+  m: {
+    reviewApplication2: 'Review',
+    edit: 'Edit',
+    registrationReservationExpiredSummary: 'Reservation expired',
+  },
 }))
 jest.mock(
   '../../../../../../../../libs/portals/form-system/ui-components/src/components/DisplayComponents/ApplicantDisplay/ApplicantDisplay',
@@ -69,6 +73,7 @@ jest.mock('react-intl', () => ({
 }))
 jest.mock('@island.is/island-ui/core', () => ({
   Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  AlertMessage: ({ message }: { message: string }) => <p>{message}</p>,
   LinkV2: ({ href, children }: { href: string; children: ReactNode }) => (
     <a href={href}>{children}</a>
   ),
@@ -309,6 +314,46 @@ it('omits hidden dependent rows from summaries and required-field validation', (
   expect(mockDispatch).toHaveBeenLastCalledWith({
     type: 'SET_VALIDITY',
     payload: { isValid: false },
+  })
+})
+
+it('blocks submitting while a registration reservation has expired', () => {
+  const registration = (status: string): FormSystemField => ({
+    ...field('registration', false),
+    fieldType: FieldTypesEnum.REGISTRATION,
+    values: [{ json: { participantId: 'participant', status } }],
+  })
+  const state = (status: string): ApplicationState => ({
+    application: { id: 'application', hasPayment: false },
+    sections: [
+      {
+        id: 'section',
+        sectionType: SectionTypes.INPUT,
+        screens: [
+          {
+            id: 'screen',
+            sectionId: 'section',
+            fields: [registration(status)],
+          },
+        ],
+      },
+    ],
+    screens: [],
+    currentSection: { index: 0, data: { id: 'section' } },
+  })
+
+  const { rerender } = render(<Summary state={state('CANCELLED')} />)
+  expect(screen.getByText('Reservation expired')).toBeTruthy()
+  expect(mockDispatch).toHaveBeenLastCalledWith({
+    type: 'SET_VALIDITY',
+    payload: { isValid: false },
+  })
+
+  rerender(<Summary state={state('RESERVED')} />)
+  expect(screen.queryByText('Reservation expired')).toBeNull()
+  expect(mockDispatch).toHaveBeenLastCalledWith({
+    type: 'SET_VALIDITY',
+    payload: { isValid: true },
   })
 })
 

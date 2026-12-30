@@ -90,6 +90,10 @@ import { buildApplicationPdf } from '../../../utils/applicationPdf'
 import { getOrganizationLogoUrl } from '../../../utils/organizationLogo'
 import { ApplicationPdfResponseDto } from './models/dto/applicationPdf.response.dto'
 import { FileService } from '../file/file.service'
+import {
+  RegistrationFieldSubmitInfo,
+  RegistrationParticipantsService,
+} from '../registrationSlots/registrationParticipants.service'
 import { getApplicationFiles } from '../../../utils/applicationFiles'
 import { getLocalPopulationMock, parsePopulation } from './population'
 import { DisplayMetadataDto } from './models/dto/displayMetadata.dto'
@@ -117,6 +121,7 @@ export class ApplicationsService {
     private readonly notifyService: NotifyService,
     private readonly sequelize: Sequelize,
     private readonly fileService: FileService,
+    private readonly registrationParticipantsService: RegistrationParticipantsService,
   ) {}
 
   private isFakeUserAllowed(form: Form, user: User | null): boolean {
@@ -539,6 +544,24 @@ export class ApplicationsService {
       )
     }
 
+    const registrationPlan =
+      await this.registrationParticipantsService.prepareSubmit(
+        application.id,
+        this.getRegistrationFields(applicationDto),
+        transaction,
+      )
+    if (registrationPlan.validationError) {
+      const responseDto = new SubmitApplicationResponseDto()
+      responseDto.submissionFailed = true
+      responseDto.validationError = registrationPlan.validationError
+      return responseDto
+    }
+    await this.registrationParticipantsService.applyParticipants(
+      applicationDto,
+      transaction,
+      registrationPlan.statuses,
+    )
+
     applicationDto.submittedAt = new Date()
     applicationDto.status = ApplicationStatus.COMPLETED
     const applicationEvent = await this.applicationEventModel.create(
@@ -581,6 +604,7 @@ export class ApplicationsService {
     )
 
     if (success) {
+      await registrationPlan.finalize()
       application.status = applicationDto.status
       application.submittedAt = applicationDto.submittedAt
       application.pruneAt = calculatePruneAt(form.submissionDaysToLive)
@@ -612,6 +636,22 @@ export class ApplicationsService {
     }
 
     return submitResponseDto
+  }
+
+  private getRegistrationFields(
+    applicationDto: ApplicationDto,
+  ): RegistrationFieldSubmitInfo[] {
+    return (applicationDto.sections ?? []).flatMap((section) =>
+      (section.screens ?? []).flatMap((screen) =>
+        (screen.fields ?? [])
+          .filter((field) => field.fieldType === FieldTypesEnum.REGISTRATION)
+          .map((field) => ({
+            id: field.id,
+            isRequired: field.isRequired,
+            isVisible: !section.isHidden && !screen.isHidden && !field.isHidden,
+          })),
+      ),
+    )
   }
 
   async findAllByOrganization(
@@ -753,6 +793,10 @@ export class ApplicationsService {
         form,
         application,
         loginTypes,
+      )
+      await this.registrationParticipantsService.applyParticipants(
+        applicationDto,
+        transaction,
       )
 
       applicationDto.organizationName = form.organizationDisplayName
@@ -1493,7 +1537,9 @@ export class ApplicationsService {
               if (
                 (field.isPartOfMultiset && !populatedFieldIds.has(field.id)) ||
                 (field.fieldType === FieldTypesEnum.FAMILY &&
-                  field.fieldSettings?.familyType === FamilyTypes.CHILD)
+                  field.fieldSettings?.familyType === FamilyTypes.CHILD) ||
+                // One value per registration participant, replaced on save
+                field.fieldType === FieldTypesEnum.REGISTRATION
               ) {
                 await this.valueModel.destroy({
                   where: {

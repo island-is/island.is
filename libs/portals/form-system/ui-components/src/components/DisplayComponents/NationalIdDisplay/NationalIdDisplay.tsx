@@ -1,5 +1,8 @@
 import { FormSystemField } from '@island.is/api/schema'
-import { FamilyTypes } from '@island.is/form-system/enums'
+import {
+  FamilyTypes,
+  RegistrationParticipantStatus,
+} from '@island.is/form-system/enums'
 import { Box, Stack, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { FieldTypesEnum } from '../../../lib/enums'
@@ -17,9 +20,11 @@ interface Props {
 export const NationalIdDisplay = (props: Props) => {
   const { item } = props
   const { lang, formatMessage } = useLocale()
+  const isRegistration = item.fieldType === FieldTypesEnum.REGISTRATION
   if (
-    item.fieldType !== FieldTypesEnum.FAMILY ||
-    item.fieldSettings?.familyType !== FamilyTypes.CHILD
+    !isRegistration &&
+    (item.fieldType !== FieldTypesEnum.FAMILY ||
+      item.fieldSettings?.familyType !== FamilyTypes.CHILD)
   ) {
     return <NationalIdValueDisplay {...props} />
   }
@@ -45,7 +50,13 @@ export const NationalIdDisplay = (props: Props) => {
       </Text>
       {selectedIndexes.length === 0 ? (
         <Box marginLeft={2}>
-          <Text>{formatMessage(m.noChildrenSelected)}</Text>
+          <Text>
+            {formatMessage(
+              isRegistration
+                ? m.registrationNoParticipants
+                : m.noChildrenSelected,
+            )}
+          </Text>
         </Box>
       ) : (
         <Stack space={2}>
@@ -62,6 +73,13 @@ export const NationalIdDisplay = (props: Props) => {
       )}
     </Stack>
   )
+}
+
+const registrationStatusMessages = {
+  [RegistrationParticipantStatus.RESERVED]: m.registrationStatusReserved,
+  [RegistrationParticipantStatus.REGISTERED]: m.registrationStatusRegistered,
+  [RegistrationParticipantStatus.WAITING_LIST]: m.registrationStatusWaitingList,
+  [RegistrationParticipantStatus.CANCELLED]: m.registrationStatusCancelled,
 }
 
 const NationalIdValueDisplay = ({
@@ -84,6 +102,12 @@ const NationalIdValueDisplay = ({
     item.fieldType === FieldTypesEnum.FAMILY &&
     item.fieldSettings?.familyType === FamilyTypes.CHILD
   const showAddress = !isChild && (item.fieldSettings?.showAddress ?? false)
+  const registrationStatus =
+    item.fieldType === FieldTypesEnum.REGISTRATION
+      ? registrationStatusMessages[
+          value?.json?.status as keyof typeof registrationStatusMessages
+        ]
+      : undefined
   const address = value?.json?.address ?? undefined
   const postalCode = value?.json?.postalCode ?? undefined
   const municipality = value?.json?.municipality ?? undefined
@@ -165,6 +189,25 @@ const NationalIdValueDisplay = ({
                   </Text>
                 )}
               </Text>
+              {registrationStatus && (
+                <Text fontWeight="medium" lineHeight="sm">
+                  {`${formatMessage(m.registrationStatus)}:`}
+                  {'\u00A0\u00A0\u00A0'}
+                  <Text
+                    as="span"
+                    fontWeight="light"
+                    color={
+                      value?.json?.status ===
+                      RegistrationParticipantStatus.CANCELLED
+                        ? 'red600'
+                        : 'dark400'
+                    }
+                    lineHeight="sm"
+                  >
+                    {formatMessage(registrationStatus)}
+                  </Text>
+                </Text>
+              )}
             </Stack>
             {showMaritalStatus && (
               <Text fontWeight="medium" lineHeight="sm">

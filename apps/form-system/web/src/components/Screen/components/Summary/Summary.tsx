@@ -3,6 +3,7 @@ import { UPDATE_APPLICATION_SETTINGS } from '@island.is/form-system/graphql'
 import {
   getHiddenMultisetFieldIds,
   partyScreenName,
+  RegistrationParticipantStatus,
 } from '@island.is/form-system/shared'
 import {
   ApplicationState,
@@ -16,7 +17,7 @@ import {
   SummarySectionHeading,
   summaryRowCount,
 } from '@island.is/form-system/ui'
-import { Box, Text } from '@island.is/island-ui/core'
+import { AlertMessage, Box, Text } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { useIntl } from 'react-intl'
 import { useApplicationContext } from '../../../../context/ApplicationProvider'
@@ -77,13 +78,39 @@ export const Summary = ({ state, externalDataAgreement }: Props) => {
     return false
   }, [state?.sections, state?.application.dependencies])
 
+  // Expired registration reservations have to be renewed before submitting
+  const hasExpiredRegistration = useMemo(
+    () =>
+      (state?.sections ?? []).some(
+        (section) =>
+          section &&
+          !section.isHidden &&
+          section.screens?.some(
+            (screen) =>
+              screen &&
+              !screen.isHidden &&
+              screen.fields?.some(
+                (field) =>
+                  field?.fieldType === FieldTypesEnum.REGISTRATION &&
+                  !field.isHidden &&
+                  field.values?.some(
+                    (value) =>
+                      value?.json?.status ===
+                      RegistrationParticipantStatus.CANCELLED,
+                  ),
+              ),
+          ),
+      ),
+    [state?.sections],
+  )
+
   useEffect(() => {
     // make state.isValid mean “no required missing”
     dispatch({
       type: 'SET_VALIDITY',
-      payload: { isValid: !hasAnyMissingRequired },
+      payload: { isValid: !hasAnyMissingRequired && !hasExpiredRegistration },
     })
-  }, [dispatch, hasAnyMissingRequired])
+  }, [dispatch, hasAnyMissingRequired, hasExpiredRegistration])
 
   const displayPayment =
     state?.application.hasPayment !== false &&
@@ -126,6 +153,14 @@ export const Summary = ({ state, externalDataAgreement }: Props) => {
   return (
     <Box marginTop={2} style={{ overflowWrap: 'anywhere' }}>
       <Text fontWeight="light">{formatMessage(m.reviewApplication2)}</Text>
+      {hasExpiredRegistration && (
+        <Box marginTop={2}>
+          <AlertMessage
+            type="warning"
+            message={formatMessage(m.registrationReservationExpiredSummary)}
+          />
+        </Box>
+      )}
       {application.sectionInfo && !premises?.isHidden && (
         <SummaryExternalData
           name={premises?.name?.[lang]}
@@ -144,6 +179,9 @@ export const Summary = ({ state, externalDataAgreement }: Props) => {
         )
           return null
         const title = section.name?.[lang] || section.name?.is
+        const firstScreenIndex = section.screens.findIndex(
+          (screen) => screen && !screen.isHidden,
+        )
         return (
           <Box key={section.id} marginTop={3}>
             {title && <SummarySectionHeading name={title} />}
@@ -159,6 +197,9 @@ export const Summary = ({ state, externalDataAgreement }: Props) => {
                   <SummaryScreenHeading
                     name={name ?? ''}
                     edit={() => handleButtonClick(sectionIndex, screenIndex)}
+                    marginTop={
+                      title && screenIndex === firstScreenIndex ? 1 : 2
+                    }
                   />
                   <Box marginLeft={[0, 2]}>
                     <SummaryScreenAnswers

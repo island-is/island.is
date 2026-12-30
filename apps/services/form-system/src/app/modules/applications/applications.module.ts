@@ -33,6 +33,8 @@ import { ZendeskListService } from '../services/dataFromUrl/zendeskList.service'
 import { DataFromUrlService } from '../services/dataFromUrl/dataFromUrl.service'
 import { AuthService } from '../services/auth.service'
 import { Payment } from '../payment/payment.model'
+import { RegistrationParticipant } from '../registrationSlots/models/registrationParticipant.model'
+import { RegistrationSlotsModule } from '../registrationSlots/registrationSlots.module'
 
 @Module({
   imports: [
@@ -49,9 +51,11 @@ import { Payment } from '../payment/payment.model'
       OrganizationPermission,
       ListItem,
       Payment,
+      RegistrationParticipant,
     ]),
     IdentityClientModule,
     FileModule,
+    RegistrationSlotsModule,
   ],
   controllers: [
     ApplicationsController,

@@ -93,6 +93,12 @@ export class Value {
   maritalStatus?: string
 
   @Field(() => String, { nullable: true })
+  status?: string
+
+  @Field(() => String, { nullable: true })
+  participantId?: string
+
+  @Field(() => String, { nullable: true })
   registrationNumber?: string
 
   @Field(() => String, { nullable: true })

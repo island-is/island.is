@@ -36,6 +36,8 @@ export const ValueFragment = gql`
     bankAccount
     time
     maritalStatus
+    status
+    participantId
     registrationNumber
     model
     color {

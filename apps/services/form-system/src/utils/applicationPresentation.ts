@@ -7,6 +7,7 @@ import {
   getApplicationValueDisplayMetadata,
   parseInformationText,
   SectionTypes,
+  RegistrationParticipantStatus,
 } from '@island.is/form-system/shared'
 import { logger } from '@island.is/logging'
 import type { Locale } from '@island.is/shared/types'
@@ -32,6 +33,19 @@ export const colors = {
   accentMinimal: '#F2F7FF',
   surface: '#FFFFFF',
   border: '#CCDFFF',
+}
+
+const registrationStatusLabels = {
+  [RegistrationParticipantStatus.RESERVED]: { is: 'Frátekið', en: 'Reserved' },
+  [RegistrationParticipantStatus.REGISTERED]: { is: 'Skráð', en: 'Registered' },
+  [RegistrationParticipantStatus.WAITING_LIST]: {
+    is: 'Á biðlista',
+    en: 'On waiting list',
+  },
+  [RegistrationParticipantStatus.CANCELLED]: {
+    is: 'Hætt við',
+    en: 'Cancelled',
+  },
 }
 
 export const translations = {
@@ -127,6 +141,16 @@ const formatValue = (
     return formatNationalId(value)
   }
 
+  if (
+    fieldType === FieldTypesEnum.REGISTRATION &&
+    key === 'status' &&
+    typeof value === 'string'
+  ) {
+    const label =
+      registrationStatusLabels[value as keyof typeof registrationStatusLabels]
+    return label ? textFor(label, locale) : value
+  }
+
   if (fieldType === FieldTypesEnum.CHECKBOX) {
     return value === true
       ? textFor(translations.selected, locale)
@@ -215,7 +239,14 @@ export const fieldLines = (
       if (field.fieldType === FieldTypesEnum.CHECKBOX) {
         return key === 'checkboxValue'
       }
-      if (['delegationType', 'isLoggedInUser', 'applicantType'].includes(key)) {
+      if (
+        [
+          'delegationType',
+          'isLoggedInUser',
+          'applicantType',
+          'participantId',
+        ].includes(key)
+      ) {
         return false
       }
 

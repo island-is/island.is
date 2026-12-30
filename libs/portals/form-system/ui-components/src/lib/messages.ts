@@ -1667,4 +1667,127 @@ export const m = defineMessages({
     defaultMessage: 'Sláðu inn skráningarnúmer',
     description: 'Enter registration number',
   },
+  registrationChooseSlot: {
+    id: 'form.system:registration-choose-slot',
+    defaultMessage: 'Veldu tímasetningu',
+    description: 'Label for the registration slot dropdown',
+  },
+  registrationParticipantCount: {
+    id: 'form.system:registration-participant-count',
+    defaultMessage: 'Fjöldi þátttakenda',
+    description: 'Label for the number of participants dropdown',
+  },
+  registrationParticipant: {
+    id: 'form.system:registration-participant',
+    defaultMessage: 'Þátttakandi {number}',
+    description: 'Heading for a single participant',
+  },
+  registrationSeatsAvailable: {
+    id: 'form.system:registration-seats-available',
+    defaultMessage: '{count, plural, one {# sæti laust} other {# sæti laus}}',
+    description: 'Number of available seats in a registration slot',
+  },
+  registrationWaitingList: {
+    id: 'form.system:registration-waiting-list',
+    defaultMessage: 'Fullt, skráning á biðlista',
+    description: 'Registration slot is full but has a waiting list',
+  },
+  registrationFull: {
+    id: 'form.system:registration-full',
+    defaultMessage: 'Fullt',
+    description: 'Registration slot is full',
+  },
+  registrationNoSlots: {
+    id: 'form.system:registration-no-slots',
+    defaultMessage: 'Engar tímasetningar eru í boði',
+    description: 'No registration slots are available',
+  },
+  registrationWaitingListNotice: {
+    id: 'form.system:registration-waiting-list-notice',
+    defaultMessage:
+      '{count, plural, one {Ekki er laust sæti fyrir einn þátttakanda. Þátttakandinn verður skráður á biðlista} other {Ekki eru laus sæti fyrir # þátttakendur. Þeir verða skráðir á biðlista}} þegar umsókn er send inn.',
+    description:
+      'Shown when the chosen participants exceed the available seats',
+  },
+  registrationReservationExpired: {
+    id: 'form.system:registration-reservation-expired',
+    defaultMessage:
+      'Tími til að staðfesta bókun er liðinn. Taktu sætin frá aftur til að geta haldið áfram.',
+    description: 'Shown when the reservation of the application has expired',
+  },
+  registrationReservationInfo: {
+    id: 'form.system:registration-reservation-info',
+    defaultMessage:
+      'Sætin eru tekin frá í {minutes} mínútur. Skráning er staðfest þegar umsókn er send inn.',
+    description: 'Explains how long seats are reserved',
+  },
+  registrationUpdateFailed: {
+    id: 'form.system:registration-update-failed',
+    defaultMessage:
+      'Ekki tókst að taka frá sæti. Fjöldi lausra sæta gæti hafa breyst, reyndu aftur.',
+    description: 'Shown when reserving seats fails',
+  },
+  registrationFetchFailed: {
+    id: 'form.system:registration-fetch-failed',
+    defaultMessage:
+      'Ekki tókst að sækja lausar tímasetningar. Endurhladdu síðuna og reyndu aftur.',
+    description: 'Shown when the registration status could not be fetched',
+  },
+  registrationStatus: {
+    id: 'form.system:registration-status',
+    defaultMessage: 'Staða',
+    description: 'Label for the status of a registration participant',
+  },
+  registrationStatusReserved: {
+    id: 'form.system:registration-status-reserved',
+    defaultMessage: 'Frátekið',
+    description: 'Participant has a reserved seat',
+  },
+  registrationStatusRegistered: {
+    id: 'form.system:registration-status-registered',
+    defaultMessage: 'Skráð',
+    description: 'Participant is registered',
+  },
+  registrationStatusWaitingList: {
+    id: 'form.system:registration-status-waiting-list',
+    defaultMessage: 'Á biðlista',
+    description: 'Participant is on the waiting list',
+  },
+  registrationStatusCancelled: {
+    id: 'form.system:registration-status-cancelled',
+    defaultMessage: 'Tími til að staðfesta bókun er liðinn',
+    description: 'Participant registration is cancelled',
+  },
+  registrationRenewReservation: {
+    id: 'form.system:registration-renew-reservation',
+    defaultMessage: 'Taka sætin frá aftur',
+    description: 'Button that reserves expired seats again',
+  },
+  registrationReservationExpiredSummary: {
+    id: 'form.system:registration-reservation-expired-summary',
+    defaultMessage:
+      'Tími til að staðfesta bókun er liðinn. Farðu í skráninguna og taktu sætin frá aftur til að geta sent inn umsóknina.',
+    description:
+      'Shown on the summary when a registration reservation has expired',
+  },
+  registrationNoParticipants: {
+    id: 'form.system:registration-no-participants',
+    defaultMessage: 'Engir þátttakendur skráðir.',
+    description: 'Summary text when no participants are registered',
+  },
+  registrationParticipantSaveFailed: {
+    id: 'form.system:registration-participant-save-failed',
+    defaultMessage: 'Ekki tókst að vista þátttakanda, reyndu aftur.',
+    description: 'Shown when saving a participant fails',
+  },
+  registrationNationalIdTaken: {
+    id: 'form.system:registration-national-id-taken',
+    defaultMessage: 'Þessi kennitala er nú þegar skráð á þessa tímasetningu',
+    description: 'Shown when a participant is already registered in the slot',
+  },
+  registrationParticipantsIncomplete: {
+    id: 'form.system:registration-participants-incomplete',
+    defaultMessage: 'Fylla þarf út kennitölu allra þátttakenda',
+    description: 'Validation message when participants are missing details',
+  },
 })

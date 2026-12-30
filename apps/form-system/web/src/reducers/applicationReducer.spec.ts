@@ -129,6 +129,31 @@ it('recalculates dependencies on reopening and when the last selected multiset r
   expect(result.currentScreen?.data).toBe(result.sections[0].screens?.[1])
 })
 
+it('initializes an application that contains a registration field', () => {
+  const state = createState()
+  const screen = state.sections[0].screens?.[0]
+  if (!screen) throw new Error('Missing screen fixture')
+  screen.fields = [
+    {
+      id: 'registration',
+      screenId: screen.id,
+      name: { is: 'Námskeið' },
+      isRequired: true,
+      isPartOfMultiset: false,
+      fieldType: FieldTypesEnum.REGISTRATION,
+    },
+  ]
+
+  const result = initialReducer({
+    ...state,
+    application: { ...state.application, sections: state.sections },
+  })
+
+  expect(result.sections[0].screens?.[0]?.fields?.[0]?.values).toEqual([
+    { json: { participantId: undefined } },
+  ])
+})
+
 it.each([false, true])(
   'stays on an incomplete section with no current screen when its screens are hidden, later section=%s',
   (hasLaterSection) => {

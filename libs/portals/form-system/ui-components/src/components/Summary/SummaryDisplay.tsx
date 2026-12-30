@@ -53,6 +53,7 @@ const FIELD_COMPONENT_MAP = {
   [FieldTypesEnum.PAYER]: NationalIdDisplay,
   [FieldTypesEnum.CHILD]: NationalIdDisplay,
   [FieldTypesEnum.SPOUSE]: NationalIdDisplay,
+  [FieldTypesEnum.REGISTRATION]: NationalIdDisplay,
 } as const
 
 export const CheckboxAnswer = ({

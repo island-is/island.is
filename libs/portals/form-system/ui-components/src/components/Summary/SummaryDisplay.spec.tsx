@@ -13,6 +13,7 @@ jest.mock('@island.is/localization', () => ({
 }))
 jest.mock('@island.is/island-ui/core', () => ({
   Icon: () => null,
+  Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   LinkV2: ({ children, href }: { children: ReactNode; href: string }) => (
     <a href={href}>{children}</a>
   ),
@@ -61,6 +62,30 @@ it('displays every populated value even when a sibling omits metadata', () => {
   render(<Display field={mixedField} />)
   expect(screen.getByText('Populated answer')).toBeTruthy()
   expect(screen.getByText('Answer without metadata')).toBeTruthy()
+})
+
+it('lists every registration participant with its status', () => {
+  render(
+    <Display
+      field={{
+        id: 'registration',
+        fieldType: FieldTypesEnum.REGISTRATION,
+        name: { is: 'Námskeið' },
+        values: [1, 2].map((index) => ({
+          id: `participant-${index}`,
+          json: {
+            nationalId: `010130000${index}`,
+            name: `Þátttakandi ${index}`,
+            status: index === 1 ? 'REGISTERED' : 'WAITING_LIST',
+          },
+        })),
+      }}
+    />,
+  )
+  expect(screen.getByText('Þátttakandi 1')).toBeTruthy()
+  expect(screen.getByText('Þátttakandi 2')).toBeTruthy()
+  expect(screen.getByText('Skráð')).toBeTruthy()
+  expect(screen.getByText('Á biðlista')).toBeTruthy()
 })
 
 it('marks answered required fields in black and keeps missing stars red', () => {

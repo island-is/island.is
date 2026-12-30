@@ -405,6 +405,11 @@ export class ApplicationMapper {
       const jsonValue = new ApplicationJsonValueDto()
       jsonValue.order = value.order
       jsonValue.json = value.json ?? {}
+      if (field.fieldType === FieldTypesEnum.REGISTRATION) {
+        // The participant id is internal, receivers get the participant details
+        const { participantId: _participantId, ...json } = jsonValue.json
+        jsonValue.json = json
+      }
       if (
         field.fieldType === FieldTypesEnum.CHECKBOX ||
         field.fieldType === FieldTypesEnum.FILE

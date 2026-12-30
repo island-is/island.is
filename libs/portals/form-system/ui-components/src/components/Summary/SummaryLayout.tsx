@@ -39,9 +39,11 @@ export const SummarySectionHeading = ({ name }: { name: string }) => (
 export const SummaryScreenHeading = ({
   name,
   edit,
+  marginTop = 2,
 }: {
   name: string
   edit?: () => void
+  marginTop?: 1 | 2
 }) => {
   const { formatMessage } = useLocale()
   return (
@@ -56,7 +58,7 @@ export const SummaryScreenHeading = ({
       borderRadius="standard"
       paddingY={1}
       paddingX={2}
-      marginTop={2}
+      marginTop={marginTop}
       marginLeft={[0, 1]}
     >
       <Text as="h4" variant="h4">
@@ -170,7 +172,10 @@ export const SummaryExternalData = ({
       <SummarySectionHeading
         name={name || formatMessage(m.externalDataHeader)}
       />
-      <SummaryScreenHeading name={formatMessage(m.externalDataTitle)} />
+      <SummaryScreenHeading
+        name={formatMessage(m.externalDataTitle)}
+        marginTop={1}
+      />
       <Box marginLeft={[0, 2]}>
         {sources.map(({ title, description }, index) => (
           <Box key={index} marginTop={2} paddingLeft={1}>

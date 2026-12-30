@@ -612,6 +612,37 @@ describe('buildApplicationPdf layout', () => {
     )
   })
 
+  it('shows registration statuses as text and hides participant ids', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text')
+    await buildApplicationPdf(
+      applicationWithFields([
+        Object.assign(new FieldDto(), {
+          fieldType: FieldTypesEnum.REGISTRATION,
+          values: [
+            {
+              json: {
+                participantId: 'participant-1',
+                name: 'Anna',
+                status: 'REGISTERED',
+              },
+            },
+            {
+              json: {
+                participantId: 'participant-2',
+                name: 'Bjarni',
+                status: 'WAITING_LIST',
+              },
+            },
+          ],
+        }),
+      ]),
+    )
+
+    const texts = text.mock.calls.map(([value]) => value)
+    expect(texts).toEqual(expect.arrayContaining(['Skráð', 'Á biðlista']))
+    expect(texts).not.toContain('participant-1')
+  })
+
   it('keeps numbering for repeated values in other fields', async () => {
     const text = jest.spyOn(PDFDocument.prototype, 'text')
     await buildApplicationPdf(

@@ -30,6 +30,7 @@ import {
   UpdateFormError,
   UpdateFormResponse,
   UpdateFormStatusDto,
+  RegistrationParticipantStatus,
 } from '@island.is/form-system/shared'
 import { LOGGER_PROVIDER, Logger } from '@island.is/logging'
 import { randomUUID } from 'crypto'
@@ -91,6 +92,23 @@ import { getPopulationMock, parsePopulation } from '../applications/population'
 
 const MAX_COPY_SLUG_RETRIES = 5
 
+const registrationSampleValues = () =>
+  [
+    {
+      name: 'Jón Jónsson',
+      nationalId: '0101300180',
+      status: RegistrationParticipantStatus.RESERVED,
+      email: 'jon@example.com',
+      phoneNumber: '+3545812345',
+    },
+    {
+      name: 'Anna Jónsdóttir',
+      nationalId: '0101300188',
+      status: RegistrationParticipantStatus.WAITING_LIST,
+      email: 'anna@example.com',
+      phoneNumber: '+3545812346',
+    },
+  ].map((json, order) => ({ order, json }))
 @Injectable()
 export class FormsService {
   constructor(
@@ -2086,6 +2104,8 @@ export class FormsService {
               ...(labelMetadata && { displayMetadata: labelMetadata }),
             }
           })
+        } else if (field.fieldType === FieldTypesEnum.REGISTRATION) {
+          jsonField.values = registrationSampleValues()
         } else if (mock) {
           const population = parsePopulation(
             mock,

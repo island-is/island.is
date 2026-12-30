@@ -17,6 +17,7 @@ import { ApplicationEvent } from './models/applicationEvent.model'
 import { ApplicationEvents } from '@island.is/form-system/shared'
 import { ApplicationPdfResponseDto } from './models/dto/applicationPdf.response.dto'
 
+import { RegistrationParticipantsService } from '../registrationSlots/registrationParticipants.service'
 @Injectable()
 export class ApplicationsXRoadService {
   constructor(
@@ -28,6 +29,7 @@ export class ApplicationsXRoadService {
     private readonly applicationMapper: ApplicationMapper,
     private readonly applicationsService: ApplicationsService,
     private readonly fileService: FileService,
+    private readonly registrationParticipantsService: RegistrationParticipantsService,
   ) {}
 
   async getApplication(
@@ -75,6 +77,7 @@ export class ApplicationsXRoadService {
       form,
       application,
     )
+    await this.registrationParticipantsService.applyParticipants(applicationDto)
 
     const applicationJsonDto =
       this.applicationMapper.mapApplicationDtoToApplicationJsonDto(
@@ -144,6 +147,7 @@ export class ApplicationsXRoadService {
       form,
       application,
     )
+    await this.registrationParticipantsService.applyParticipants(applicationDto)
     const pdf = await this.applicationsService.createApplicationPdf(
       applicationDto,
     )

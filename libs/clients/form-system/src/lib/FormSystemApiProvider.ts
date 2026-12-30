@@ -1,6 +1,7 @@
 import {
   ApplicationsApi,
   Configuration,
+  RegistrationParticipantsApi,
   RegistrationSlotsApi,
   FieldsApi,
   FilesApi,
@@ -19,6 +20,7 @@ import { ApiConfiguration } from './apiConfiguration'
 
 const apis = [
   ApplicationsApi,
+  RegistrationParticipantsApi,
   RegistrationSlotsApi,
   FieldsApi,
   FormsApi,

@@ -2119,6 +2119,102 @@ it.each([
   },
 )
 
+it('stores only the participant id for each registration value on save', async () => {
+  const destroy = jest.fn()
+  const create = jest.fn()
+  const transaction = {}
+  const service = Object.assign(Object.create(ApplicationsService.prototype), {
+    applicationModel: {
+      findByPk: jest.fn().mockResolvedValue({
+        id: 'application',
+        formId: 'form',
+        values: [],
+        save: jest.fn(),
+      }),
+    },
+    formModel: { findByPk: jest.fn().mockResolvedValue({}) },
+    getLoginTypes: jest.fn().mockResolvedValue([]),
+    hasDelegation: jest.fn().mockReturnValue(true),
+    doesUserMatchApplication: jest.fn().mockReturnValue(true),
+    valueModel: { destroy, create },
+    sequelize: {
+      transaction: jest.fn(async (callback) => callback(transaction)),
+    },
+  }) as ApplicationsService
+
+  await service.saveScreen(
+    {
+      applicationId: 'application',
+      sectionId: 'section',
+      screenId: 'screen',
+      sections: [
+        {
+          id: 'section',
+          name: { is: '', en: '' },
+          sectionType: SectionTypes.INPUT,
+          displayOrder: 0,
+          isHidden: false,
+          isCompleted: false,
+          screens: [
+            {
+              id: 'screen',
+              identifier: 'screen',
+              sectionId: 'section',
+              name: { is: '', en: '' },
+              displayOrder: 0,
+              isHidden: false,
+              isCompleted: false,
+              multiMax: 1,
+              isMulti: false,
+              shouldValidate: false,
+              fields: [
+                {
+                  id: 'registration',
+                  identifier: 'registration',
+                  screenId: 'screen',
+                  name: { is: '', en: '' },
+                  displayOrder: 0,
+                  fieldType: FieldTypesEnum.REGISTRATION,
+                  informationText: { is: '', en: '' },
+                  tooltip: { is: '', en: '' },
+                  isPartOfMultiset: false,
+                  isHidden: false,
+                  isRequired: false,
+                  values: [1, 2].map((index) => ({
+                    id: `value-${index}`,
+                    order: index - 1,
+                    json: {
+                      participantId: `participant-${index}`,
+                      name: `Þátttakandi ${index}`,
+                      nationalId: `010130000${index}`,
+                      status: 'RESERVED',
+                    },
+                  })),
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    { nationalId: '0101307789' } as User,
+  )
+
+  expect(destroy).toHaveBeenCalledWith({
+    where: { fieldId: 'registration', applicationId: 'application' },
+    transaction,
+  })
+  expect(create.mock.calls.map(([value]) => value)).toEqual(
+    [1, 2].map((index) => ({
+      fieldId: 'registration',
+      fieldType: FieldTypesEnum.REGISTRATION,
+      applicationId: 'application',
+      order: index - 1,
+      json: { participantId: `participant-${index}` },
+    })),
+  )
+})
+
 it.each([
   {
     children: [
@@ -2254,6 +2350,7 @@ it.each([
         sequelize: {
           transaction: jest.fn(async (callback) => callback(transaction)),
         },
+        registrationParticipantsService: { applyParticipants: jest.fn() },
       },
     ) as ApplicationsService
     const user: User = {
@@ -2429,6 +2526,7 @@ describe('ApplicationsService.getApplication transaction', () => {
             }),
           },
           logger: { warn: jest.fn(), error: jest.fn() },
+          registrationParticipantsService: { applyParticipants: jest.fn() },
         },
       ) as ApplicationsService
 
@@ -2477,6 +2575,7 @@ describe('ApplicationsService.submit payment visibility', () => {
       save: jest.fn().mockResolvedValue(undefined),
     }
     const transaction = { id: 'transaction' }
+    const registrationFinalize = jest.fn().mockResolvedValue(undefined)
     const service = {
       applicationModel: {
         findByPk: jest.fn().mockResolvedValue(application),
@@ -2526,6 +2625,13 @@ describe('ApplicationsService.submit payment visibility', () => {
       sequelize: {
         transaction: jest.fn((callback) => callback(transaction)),
       },
+      registrationParticipantsService: {
+        prepareSubmit: jest.fn().mockResolvedValue({
+          statuses: new Map(),
+          finalize: registrationFinalize,
+        }),
+        applyParticipants: jest.fn(),
+      },
     }
     const instance = Object.assign(
       Object.create(ApplicationsService.prototype),
@@ -2536,6 +2642,7 @@ describe('ApplicationsService.submit payment visibility', () => {
       service,
       application,
       transaction,
+      registrationFinalize,
       submit: (submittingUser?: User, locale?: Locale) =>
         ApplicationsService.prototype.submit.call(
           instance,
@@ -2697,9 +2804,10 @@ describe('ApplicationsService.submit payment visibility', () => {
   )
 
   it('keeps the draft eligible for retry when sending fails', async () => {
-    const { service, application, transaction, submit } = setupSubmission({
-      fieldHidden: true,
-    })
+    const { service, application, transaction, registrationFinalize, submit } =
+      setupSubmission({
+        fieldHidden: true,
+      })
     const destroy = jest.fn().mockResolvedValue(undefined)
     service.applicationEventModel.create.mockResolvedValue({ destroy })
     service.serviceManager.send.mockResolvedValue(false)
@@ -2711,5 +2819,64 @@ describe('ApplicationsService.submit payment visibility', () => {
     expect(application.status).toBe(ApplicationStatus.DRAFT)
     expect(application.save).not.toHaveBeenCalled()
     expect(destroy).toHaveBeenCalledWith({ transaction })
+    expect(registrationFinalize).not.toHaveBeenCalled()
+  })
+
+  it('confirms registrations only after the application has been sent', async () => {
+    const { service, registrationFinalize, submit } = setupSubmission({
+      fieldHidden: true,
+    })
+    service.serviceManager.send.mockImplementation(async () => {
+      expect(registrationFinalize).not.toHaveBeenCalled()
+      return true
+    })
+
+    await expect(submit(user)).resolves.toMatchObject({
+      submissionFailed: false,
+    })
+    expect(registrationFinalize).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends the registration statuses the participants get on submit', async () => {
+    const { service, transaction, submit } = setupSubmission({
+      fieldHidden: true,
+    })
+    const statuses = new Map([['participant', 'REGISTERED']])
+    service.registrationParticipantsService.prepareSubmit.mockResolvedValue({
+      statuses,
+      finalize: jest.fn(),
+    })
+    service.serviceManager.send.mockImplementation(async () => {
+      expect(
+        service.registrationParticipantsService.applyParticipants,
+      ).toHaveBeenCalledWith(expect.anything(), transaction, statuses)
+      return true
+    })
+
+    await submit(user)
+
+    expect(service.serviceManager.send).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not send the application when its registrations are invalid', async () => {
+    const { service, application, registrationFinalize, submit } =
+      setupSubmission({
+        fieldHidden: true,
+      })
+    const validationError = {
+      hasError: true,
+      title: { is: 'Sæti ekki lengur laus', en: 'Seats no longer available' },
+    }
+    service.registrationParticipantsService.prepareSubmit.mockResolvedValue({
+      validationError,
+      finalize: registrationFinalize,
+    })
+
+    await expect(submit(user)).resolves.toEqual({
+      submissionFailed: true,
+      validationError,
+    })
+    expect(service.serviceManager.send).not.toHaveBeenCalled()
+    expect(application.save).not.toHaveBeenCalled()
   })
 })

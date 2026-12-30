@@ -16,6 +16,8 @@ import { FilesResolver } from './files/files.resolver'
 import { FilesService } from './files/files.service'
 import { FormApplicantTypesResolver } from './formApplicantTypes/formApplicantTypes.resolver'
 import { FormApplicantTypesService } from './formApplicantTypes/formApplicantTypes.service'
+import { RegistrationParticipantsResolver } from './registrationSlots/registrationParticipants.resolver'
+import { RegistrationParticipantsService } from './registrationSlots/registrationParticipants.service'
 import { RegistrationSlotsResolver } from './registrationSlots/registrationSlots.resolver'
 import { RegistrationSlotsService } from './registrationSlots/registrationSlots.service'
 import { FormsResolver } from './forms/forms.resolver'
@@ -52,6 +54,8 @@ import { FormDelegationsService } from './formDelegations/formDelegations.servic
     ListItemsResolver,
     RegistrationSlotsService,
     RegistrationSlotsResolver,
+    RegistrationParticipantsService,
+    RegistrationParticipantsResolver,
     OrganizationsService,
     OrganizationsResolver,
     ScreensService,

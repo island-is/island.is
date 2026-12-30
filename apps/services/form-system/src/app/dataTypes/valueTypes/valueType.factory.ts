@@ -68,6 +68,9 @@ export class ValueTypeFactory {
         return ['nationalId', 'name', 'address', 'municipality', 'postalCode']
       case FieldTypesEnum.PHONE_NUMBER:
         return ['phoneNumber']
+      case FieldTypesEnum.REGISTRATION:
+        // Participant details are read from the registration participants
+        return ['participantId']
       case FieldTypesEnum.BANK_ACCOUNT:
         return ['bankAccount']
       case FieldTypesEnum.TIME_INPUT:

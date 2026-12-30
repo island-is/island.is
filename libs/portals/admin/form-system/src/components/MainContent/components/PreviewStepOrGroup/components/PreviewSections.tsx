@@ -207,10 +207,13 @@ export const PreviewSummary = ({
           return null
         const title = section.name?.[lang] || section.name?.is
         const isParties = section.sectionType === SectionTypes.PARTIES
+        const firstScreenIndex = section.screens.findIndex(
+          (screen) => screen && !screen.isHidden,
+        )
         return (
           <Box key={section.id} marginTop={3}>
             {title && <SummarySectionHeading name={title} />}
-            {section.screens.map((screen) => {
+            {section.screens.map((screen, screenIndex) => {
               if (!screen || screen.isHidden) return null
               const name =
                 (isParties && partyScreenName(screen.fields, lang)) ||
@@ -221,6 +224,9 @@ export const PreviewSummary = ({
                   <SummaryScreenHeading
                     name={name ?? ''}
                     edit={() => onNavigate(section.id, screen.id)}
+                    marginTop={
+                      title && screenIndex === firstScreenIndex ? 1 : 2
+                    }
                   />
                   <Box marginLeft={[0, 2]}>
                     <SummaryScreenAnswers
