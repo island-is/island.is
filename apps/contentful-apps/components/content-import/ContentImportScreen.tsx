@@ -27,9 +27,9 @@ import {
   ValueSelect,
 } from '../..//components/content-import'
 import {
-  convertHtmlToContentfulRichText,
   extractContentType,
   FileData,
+  getPrimitiveFieldValue,
 } from '../../components/content-import/utils'
 import { SLUGIFIED_POSTFIX, TITLE_SEARCH_POSTFIX } from '../../constants'
 import { useContentTypeData } from '../../hooks/useContentTypeData'
@@ -100,10 +100,10 @@ export const ContentImportScreen = () => {
 
           fields[field.contentfulField.data.id] = {
             ...fields[field.contentfulField.data.id],
-            [field.contentfulField.locale]:
-              field.contentfulField.data.type === 'RichText'
-                ? await convertHtmlToContentfulRichText(row[i])
-                : row[i],
+            [field.contentfulField.locale]: await getPrimitiveFieldValue(
+              field.contentfulField.data.type,
+              row[i],
+            ),
           }
         }
 
