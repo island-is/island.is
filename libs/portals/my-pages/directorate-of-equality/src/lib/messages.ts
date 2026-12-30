@@ -199,8 +199,7 @@ export const messages = defineMessages({
   },
   improvementPlanMissingMessage: {
     id: 'sp.directorate-of-equality:improvement-plan-missing-message',
-    defaultMessage:
-      'Úrbótaáætlun vantar með skýrslunni. Henni þarf að skila á sama stað og skýrslan var send inn.',
+    defaultMessage: 'Úrbótaáætlun vantar með skýrslunni.',
   },
   statusSuperseded: {
     id: 'sp.directorate-of-equality:status-superseded',

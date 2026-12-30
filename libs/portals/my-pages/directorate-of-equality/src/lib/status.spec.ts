@@ -7,9 +7,6 @@ import { FormatMessage } from '@island.is/localization'
 import { messages } from './messages'
 import { canOpenApplication, getStatusTag } from './status'
 
-// The core library pulls in vanilla-extract styles, which Jest cannot load here
-jest.mock('@island.is/portals/my-pages/core', () => ({ m: {} }))
-
 const formatMessage = ((message: { defaultMessage: string }) =>
   message.defaultMessage) as unknown as FormatMessage
 
