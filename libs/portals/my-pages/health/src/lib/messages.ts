@@ -1,6 +1,15 @@
 import { defineMessages } from 'react-intl'
 
 export const messages = defineMessages({
+  passkeyGateTitle: {
+    id: 'sp.health:passkey-gate-title',
+    defaultMessage: 'Skráðu þig inn með rafrænum skilríkjum',
+  },
+  passkeyGateMessage: {
+    id: 'sp.health:passkey-gate-message',
+    defaultMessage:
+      'Þú skráðir þig inn með aðgangslykli. Til að sjá heilsufarsupplýsingar þarftu að skrá þig inn með rafrænum skilríkjum.',
+  },
   addDelegation: {
     defaultMessage: 'Bæta við heimild',
     id: 'sp.health:add-delegation',

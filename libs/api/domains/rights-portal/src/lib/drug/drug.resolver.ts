@@ -21,8 +21,11 @@ import { DrugCalculatorResponse } from './models/drugCalculator.model'
 import { DrugCalculatorInput } from './dto/drugCalculator.input'
 import { DrugCertificate } from './models/drugCertificate.model'
 import { DrugCertificateInput } from './dto/drugCertificate.input'
+import { PasskeyRestricted } from '@island.is/auth/step-up'
+import { Features } from '@island.is/nest/feature-flags'
 
 @Resolver()
+@PasskeyRestricted(Features.isHealthPasskeyRestricted)
 @UseGuards(IdsUserGuard, ScopesGuard)
 @Audit({ namespace: '@island.is/api/rights-portal/drug' })
 export class DrugResolver {

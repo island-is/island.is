@@ -168,6 +168,9 @@ export enum Features {
   // Granting a pharmacy delegation needs an electronic ID step-up
   isHealthMedicineDelegationStepUpEnabled = 'isHealthMedicineDelegationStepUpEnabled',
 
+  // A session logged in with a passkey gets no health data
+  isHealthPasskeyRestricted = 'isHealthPasskeyRestricted',
+
   shouldSendEmailNotificationsToDelegations = 'shouldSendEmailNotificationsToDelegations',
 
   shouldSendEmailNotificationsToCompanyUserProfiles = 'shouldSendEmailNotificationsToCompanyUserProfiles',

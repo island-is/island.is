@@ -25,7 +25,9 @@ import { PregnancyCommunication } from '../models/pregnancyCommunication.model'
 import { PregnancyCommunicationDetail } from '../models/pregnancyCommunicationDetail.model'
 import { ExaminationMeasurement } from '../models/examinationMeasurement.model'
 import { PregnancyDocument } from '../models/pregnancyDocument.model'
+import { PasskeyRestricted } from '@island.is/auth/step-up'
 
+@PasskeyRestricted(Features.isHealthPasskeyRestricted)
 @UseGuards(IdsUserGuard, ScopesGuard, FeatureFlagGuard)
 @Audit({ namespace: '@island.is/api/health-directorate' })
 @CodeOwner(CodeOwners.Hugsmidjan)
