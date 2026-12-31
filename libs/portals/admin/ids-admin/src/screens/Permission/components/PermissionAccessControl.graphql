@@ -12,6 +12,7 @@ query GetAllApiScopeUsersForSelect($input: AuthAdminApiScopeUsersInput!) {
       nationalId
       name
       email
+      availableEnvironments
     }
     totalCount
   }
