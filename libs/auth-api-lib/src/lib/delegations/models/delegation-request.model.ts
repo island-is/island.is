@@ -16,6 +16,7 @@ import {
 } from 'sequelize-typescript'
 
 import { DelegationRequestDTO } from '../dto/delegation-request.dto'
+import { DelegationRequestKind } from '../types/delegationRequestKind'
 import { DelegationRequestStatus } from '../types/delegationRequestStatus'
 import { DelegationRequestDelegation } from './delegation-request-delegation.model'
 import { DelegationRequestScope } from './delegation-request-scope.model'
@@ -61,16 +62,24 @@ export class DelegationRequest extends Model<
   toNationalId!: string
 
   @Column({
-    type: DataType.STRING(1024),
+    type: DataType.ENUM,
+    values: Object.values(DelegationRequestKind),
     allowNull: false,
+    defaultValue: DelegationRequestKind.New,
   })
-  relationship!: string
+  kind!: CreationOptional<DelegationRequestKind>
+
+  @Column({
+    type: DataType.STRING(1024),
+    allowNull: true,
+  })
+  relationship?: string | null
 
   @Column({
     type: DataType.TEXT,
-    allowNull: false,
+    allowNull: true,
   })
-  reason!: string
+  reason?: string | null
 
   @Column({
     type: DataType.ENUM,
@@ -118,8 +127,9 @@ export class DelegationRequest extends Model<
       id: this.id,
       fromNationalId: this.fromNationalId,
       toNationalId: this.toNationalId,
-      relationship: this.relationship,
-      reason: this.reason,
+      kind: this.kind,
+      relationship: this.relationship ?? null,
+      reason: this.reason ?? null,
       status: this.status,
       createdByNationalId: this.createdByNationalId,
       resolvedByNationalId: this.resolvedByNationalId,

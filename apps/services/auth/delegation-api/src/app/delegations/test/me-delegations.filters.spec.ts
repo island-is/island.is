@@ -14,6 +14,7 @@ import {
   findExpectedDelegationModelsOld,
   FixtureFactory,
 } from '@island.is/services/auth/testing'
+import { AuthDelegationType } from '@island.is/shared/types'
 import { createNationalId } from '@island.is/testing/fixtures'
 import { TestApp } from '@island.is/testing/nest'
 
@@ -155,6 +156,92 @@ describe('MeDelegationsController filters', () => {
     // Assert
     expect(res.status).toEqual(200)
     expectMatchingDelegations(res.body, expectedModels)
+  })
+
+  describe('validity=includeRecentlyExpired', () => {
+    const domainName = 'recentlyExpired'
+    const scopeNames = {
+      valid: `${domainName}.VALID`,
+      recentlyExpired: `${domainName}.RECENTLY_EXPIRED`,
+      longExpired: `${domainName}.LONG_EXPIRED`,
+    }
+    const fromNationalId = createNationalId('person')
+    const scopes = [
+      { scopeName: scopeNames.valid, validTo: addDays(new Date(), 30) },
+      {
+        scopeName: scopeNames.recentlyExpired,
+        validTo: addDays(new Date(), -5),
+      },
+      { scopeName: scopeNames.longExpired, validTo: addDays(new Date(), -40) },
+    ]
+    const scopeNamesIn = (delegation?: { scopes?: { scopeName: string }[] }) =>
+      delegation?.scopes?.map((scope) => scope.scopeName).sort()
+
+    beforeAll(async () => {
+      await factory.createDomain({
+        name: domainName,
+        apiScopes: Object.values(scopeNames).map((name) => ({
+          name,
+          allowExplicitDelegationGrant: true,
+          supportedDelegationTypes: [AuthDelegationType.Custom],
+        })),
+      })
+      await factory.createCustomDelegation({
+        fromNationalId: testUser.nationalId,
+        domainName,
+        scopes,
+      })
+      await factory.createCustomDelegation({
+        fromNationalId,
+        toNationalId: testUser.nationalId,
+        domainName,
+        scopes,
+      })
+    })
+
+    it('includes outgoing scopes that expired within the extension window', async () => {
+      const res = await server.get(
+        `/v1/me/delegations?validity=${DelegationValidity.INCLUDE_RECENTLY_EXPIRED}&domain=${domainName}`,
+      )
+
+      expect(res.status).toEqual(200)
+      expect(res.body).toHaveLength(1)
+      expect(scopeNamesIn(res.body[0])).toEqual(
+        [scopeNames.recentlyExpired, scopeNames.valid].sort(),
+      )
+    })
+
+    it('includes incoming scopes that expired within the extension window', async () => {
+      const res = await server.get(
+        `/v1/me/delegations?direction=incoming&validity=${DelegationValidity.INCLUDE_RECENTLY_EXPIRED}`,
+      )
+
+      expect(res.status).toEqual(200)
+      expect(
+        scopeNamesIn(
+          res.body.find(
+            (d: { fromNationalId: string }) =>
+              d.fromNationalId === fromNationalId,
+          ),
+        ),
+      ).toEqual([scopeNames.recentlyExpired, scopeNames.valid].sort())
+    })
+
+    it('keeps listing only valid incoming scopes for other validity values', async () => {
+      const res = await server.get(
+        `/v1/me/delegations?direction=incoming&validity=${DelegationValidity.ALL}`,
+      )
+
+      expect(res.status).toEqual(200)
+      expect(
+        scopeNamesIn(
+          res.body.find(
+            (d: { fromNationalId: string }) =>
+              d.fromNationalId === fromNationalId,
+          ),
+        ),
+      ).toEqual([scopeNames.valid])
+    })
   })
 
   it('GET /v1/me/delegations?domain=domainName returns delegation for a specific domain', async () => {

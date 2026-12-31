@@ -69,9 +69,17 @@ export class DelegationResolver {
   })
   getDelegationsGroupedByIdentityOutgoing(
     @CurrentUser() user: User,
+    @Args('includeRecentlyExpired', {
+      type: () => Boolean,
+      nullable: true,
+      description:
+        'Also list scopes that expired recently enough to be extended.',
+    })
+    includeRecentlyExpired?: boolean,
   ): Promise<DelegationsGroupedByIdentity[]> {
     return this.meDelegationsService.getDelegationsGroupedByIdentity(user, {
       direction: MeDelegationsControllerFindAllDirectionEnum.outgoing,
+      includeRecentlyExpired: includeRecentlyExpired ?? false,
     })
   }
 
@@ -80,9 +88,17 @@ export class DelegationResolver {
   })
   getDelegationsGroupedByIdentityIncoming(
     @CurrentUser() user: User,
+    @Args('includeRecentlyExpired', {
+      type: () => Boolean,
+      nullable: true,
+      description:
+        'Also list scopes that expired recently enough to be extended.',
+    })
+    includeRecentlyExpired?: boolean,
   ): Promise<DelegationsGroupedByIdentity[]> {
     return this.meDelegationsService.getDelegationsGroupedByIdentity(user, {
       direction: MeDelegationsControllerFindAllDirectionEnum.incoming,
+      includeRecentlyExpired: includeRecentlyExpired ?? false,
     })
   }
 

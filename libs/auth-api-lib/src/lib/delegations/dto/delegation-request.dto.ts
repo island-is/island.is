@@ -16,6 +16,7 @@ import {
 } from 'class-validator'
 
 import { DelegationRequestError } from '../constants/delegation-request-errors'
+import { DelegationRequestKind } from '../types/delegationRequestKind'
 import { DelegationRequestStatus } from '../types/delegationRequestStatus'
 import { UpdateDelegationScopeDTO } from './delegation-scope.dto'
 import { PendingConfirmationDTO } from '../../delegation-confirmation/dto/delegation-confirmation.dto'
@@ -66,6 +67,16 @@ export class DelegationRequestScopeDTO {
   @IsDateString()
   @ApiPropertyOptional({ nullable: true, type: Date })
   validTo?: Date | null
+
+  @IsOptional()
+  @IsDateString()
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Date,
+    description:
+      'For an extension: when the scope ran out at the time of the request.',
+  })
+  previousValidTo?: Date | null
 }
 
 export class RequestDelegationScopeDTO {
@@ -103,6 +114,37 @@ export class CreateDelegationRequestDTO {
   reason!: string
 
   @ApiProperty({ type: [RequestDelegationScopeDTO] })
+  @Type(() => RequestDelegationScopeDTO)
+  @ValidateNested({ each: true })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(100)
+  scopes!: RequestDelegationScopeDTO[]
+}
+
+export class CreateDelegationExtensionRequestDTO {
+  @IsString()
+  @Matches(/^\d{10}$/)
+  @ApiProperty({
+    description: 'National id of the grantor of the delegation to extend.',
+  })
+  toGranterNationalId!: string
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1024)
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Why the requester still needs the delegation.',
+  })
+  reason?: string | null
+
+  @ApiProperty({
+    type: [RequestDelegationScopeDTO],
+    description:
+      'Expiring or recently expired scopes to extend. A scope without validTo asks for one year from today.',
+  })
   @Type(() => RequestDelegationScopeDTO)
   @ValidateNested({ each: true })
   @IsArray()
@@ -153,13 +195,26 @@ export class DelegationRequestDTO {
   @ApiProperty()
   toNationalId!: string
 
-  @IsString()
-  @ApiProperty()
-  relationship!: string
+  @IsEnum(DelegationRequestKind)
+  @ApiProperty({
+    enum: DelegationRequestKind,
+    enumName: 'DelegationRequestKind',
+  })
+  kind!: DelegationRequestKind
 
+  @IsOptional()
   @IsString()
-  @ApiProperty()
-  reason!: string
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Empty for an extension.',
+  })
+  relationship?: string | null
+
+  @IsOptional()
+  @IsString()
+  @ApiPropertyOptional({ nullable: true, type: String })
+  reason?: string | null
 
   @IsEnum(DelegationRequestStatus)
   @ApiProperty({

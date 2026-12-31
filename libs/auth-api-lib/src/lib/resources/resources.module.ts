@@ -78,6 +78,7 @@ import { DelegationConfirmationPolicy } from '../delegation-confirmation/delegat
   exports: [
     ResourcesService,
     ResourceAccessService,
+    ResourceTranslationService,
     DelegationResourcesService,
     DelegationConfirmationPolicy,
     TenantsService,

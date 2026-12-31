@@ -12,6 +12,7 @@ import { ApiSecurity, ApiTags } from '@nestjs/swagger'
 
 import {
   ApproveDelegationRequestDTO,
+  CreateDelegationExtensionRequestDTO,
   CreateDelegationRequestDTO,
   DelegationDirection,
   DelegationRequestDTO,
@@ -152,6 +153,27 @@ export class DelegationRequestsController {
     @Body() dto: CreateDelegationRequestDTO,
   ): Promise<DelegationRequestDTO> {
     return this.delegationRequestService.createRequest(user, dto)
+  }
+
+  @Post('extension')
+  // Replaces the class-level flag: extensions ship separately from requests.
+  @FeatureFlag(Features.isDelegationExtensionEnabled)
+  @Documentation({
+    description:
+      'Asks the grantor to extend custom delegation scopes that expire soon or expired recently.',
+    response: { status: 201, type: DelegationRequestDTO },
+  })
+  @Audit<DelegationRequestDTO>({
+    resources: (request) => request?.id ?? undefined,
+    meta: (request) => ({
+      scopes: request.scopes?.map((s) => s.scopeName),
+    }),
+  })
+  createExtension(
+    @CurrentUser() user: User,
+    @Body() dto: CreateDelegationExtensionRequestDTO,
+  ): Promise<DelegationRequestDTO> {
+    return this.delegationRequestService.createExtensionRequest(user, dto)
   }
 
   @Post(':requestId/reject')

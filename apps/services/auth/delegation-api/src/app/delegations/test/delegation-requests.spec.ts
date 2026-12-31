@@ -1,4 +1,9 @@
+import { BadRequestException } from '@nestjs/common'
 import { getModelToken } from '@nestjs/sequelize'
+import addDays from 'date-fns/addDays'
+import addYears from 'date-fns/addYears'
+import startOfDay from 'date-fns/startOfDay'
+import subDays from 'date-fns/subDays'
 import faker from 'faker'
 import request from 'supertest'
 
@@ -6,6 +11,7 @@ import {
   ApiScope,
   DelegationRequest,
   DelegationRequestError,
+  DelegationRequestKind,
   DelegationRequestScope,
   DelegationRequestService,
   DelegationRequestStatus,
@@ -13,6 +19,8 @@ import {
   DelegationScope,
   DelegationsOutgoingService,
   Domain,
+  EXTENSION_DAYS_AFTER_EXPIRY,
+  EXTENSION_DAYS_BEFORE_EXPIRY,
   NamesService,
   NotificationsApi,
 } from '@island.is/auth-api-lib'
@@ -759,6 +767,182 @@ describe('DelegationRequestsController', () => {
       )
 
       expect(incoming.map((r) => r.id)).toEqual([created.body.id])
+    })
+  })
+
+  describe('extension requests', () => {
+    const extensionPath = `${path}/extension`
+    const granter = createCurrentUser({ nationalId: granterNationalId })
+    const today = startOfDay(new Date())
+    let otherScope: ApiScope
+
+    beforeAll(async () => {
+      otherScope = await factory.createApiScope({
+        domainName: domain.name,
+        allowExplicitDelegationGrant: true,
+      })
+    })
+
+    beforeEach(async () => {
+      await app
+        .get(getModelToken(Delegation))
+        .destroy({ where: {}, truncate: true, cascade: true, force: true })
+    })
+
+    const giveDelegation = (
+      validTo: Date,
+      fromNationalId = granterNationalId,
+    ) =>
+      factory.createCustomDelegation({
+        fromNationalId,
+        toNationalId: requester.nationalId,
+        domainName: domain.name,
+        scopes: [
+          { scopeName: scope.name, validTo },
+          { scopeName: otherScope.name, validTo: addYears(today, 2) },
+        ],
+      })
+
+    const extensionBody = (validTo?: Date) => ({
+      toGranterNationalId: granterNationalId,
+      scopes: [{ scopeName: scope.name, validTo }],
+    })
+
+    it('asks to extend an expiring scope by a year and notifies the grantor', async () => {
+      const expiring = addDays(today, 5)
+      await giveDelegation(expiring)
+
+      const res = await server.post(extensionPath).send(extensionBody())
+
+      expect(res.status).toEqual(201)
+      expect(res.body).toMatchObject({
+        kind: DelegationRequestKind.Extension,
+        status: DelegationRequestStatus.Pending,
+        fromNationalId: granterNationalId,
+        relationship: null,
+        reason: null,
+      })
+      expect(res.body.scopes).toHaveLength(1)
+      expect(res.body.scopes[0]).toMatchObject({ scopeName: scope.name })
+      expect(new Date(res.body.scopes[0].previousValidTo)).toEqual(expiring)
+      expect(new Date(res.body.scopes[0].validTo)).toEqual(addYears(today, 1))
+      await waitForCall(notifySpy)
+      expect(notifySpy).toHaveBeenCalledWith({
+        createHnippNotificationDto: expect.objectContaining({
+          recipient: granterNationalId,
+          templateId: 'HNIPP.UMBOD.BEIDNI_FRAMLENGING',
+        }),
+      })
+    })
+
+    it('accepts a scope that expired recently', async () => {
+      await giveDelegation(subDays(today, EXTENSION_DAYS_AFTER_EXPIRY))
+
+      const res = await server.post(extensionPath).send(extensionBody())
+
+      expect(res.status).toEqual(201)
+    })
+
+    it.each([
+      [
+        'does not expire soon',
+        addDays(today, EXTENSION_DAYS_BEFORE_EXPIRY + 1),
+      ],
+      ['expired too long ago', subDays(today, EXTENSION_DAYS_AFTER_EXPIRY + 1)],
+    ])('rejects a scope that %s', async (_, validTo) => {
+      await giveDelegation(validTo)
+
+      const res = await server.post(extensionPath).send(extensionBody())
+
+      expect(res.status).toEqual(400)
+    })
+
+    it('rejects a scope given by someone else', async () => {
+      await giveDelegation(addDays(today, 5), createNationalId('person'))
+
+      const res = await server.post(extensionPath).send(extensionBody())
+
+      expect(res.status).toEqual(400)
+    })
+
+    it('rejects a new end date that does not extend the scope', async () => {
+      const expiring = addDays(today, 5)
+      await giveDelegation(expiring)
+
+      const res = await server.post(extensionPath).send(extensionBody(expiring))
+
+      expect(res.status).toEqual(400)
+    })
+
+    it('blocks a new request to the same grantor while it is pending', async () => {
+      await giveDelegation(addDays(today, 5))
+      await server.post(extensionPath).send(extensionBody())
+
+      const res = await server.post(path).send(validBody())
+
+      expect(res.status).toEqual(400)
+      expect(res.body.detail).toEqual(DelegationRequestError.DuplicatePending)
+    })
+
+    it('approving extends only the approved scope on the existing delegation', async () => {
+      const delegation = await giveDelegation(addDays(today, 5))
+      const created = await server.post(extensionPath).send(extensionBody())
+      const newValidTo = addYears(today, 2)
+
+      const result = await svc.approve(granter, created.body.id, {
+        scopes: [{ name: scope.name, validTo: newValidTo }],
+      })
+
+      expect(result.status).toEqual(DelegationRequestStatus.Approved)
+      expect(result.resolvedDelegationId).toEqual(delegation.id)
+      const scopes = await app
+        .get(getModelToken(DelegationScope))
+        .findAll({ where: { delegationId: delegation.id } })
+      expect(
+        Object.fromEntries(scopes.map((s) => [s.scopeName, s.validTo])),
+      ).toEqual({
+        [scope.name]: newValidTo,
+        [otherScope.name]: addYears(today, 2),
+      })
+    })
+
+    it('approving does not move back an end date the grantor already extended', async () => {
+      const delegation = await giveDelegation(addDays(today, 5))
+      const created = await server.post(extensionPath).send(extensionBody())
+      const extendedDirectly = addYears(today, 3)
+      await app
+        .get(getModelToken(DelegationScope))
+        .update(
+          { validTo: extendedDirectly },
+          { where: { delegationId: delegation.id, scopeName: scope.name } },
+        )
+
+      await svc.approve(granter, created.body.id, {
+        scopes: [{ name: scope.name, validTo: addYears(today, 1) }],
+      })
+
+      const updated = await app.get(getModelToken(DelegationScope)).findOne({
+        where: { delegationId: delegation.id, scopeName: scope.name },
+      })
+      expect(updated?.validTo).toEqual(extendedDirectly)
+    })
+
+    it('rejects approving an extension for a scope the grantor removed', async () => {
+      const delegation = await giveDelegation(addDays(today, 5))
+      const created = await server.post(extensionPath).send(extensionBody())
+      await app.get(getModelToken(DelegationScope)).destroy({
+        where: { delegationId: delegation.id, scopeName: scope.name },
+      })
+
+      await expect(
+        svc.approve(granter, created.body.id, {
+          scopes: [{ name: scope.name, validTo: addYears(today, 1) }],
+        }),
+      ).rejects.toThrow(BadRequestException)
+      const recreated = await app.get(getModelToken(DelegationScope)).findOne({
+        where: { delegationId: delegation.id, scopeName: scope.name },
+      })
+      expect(recreated).toBeNull()
     })
   })
 

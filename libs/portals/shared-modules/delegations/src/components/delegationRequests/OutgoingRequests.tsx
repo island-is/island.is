@@ -15,7 +15,10 @@ import {
 } from '@island.is/island-ui/core'
 import { useLocale } from '@island.is/localization'
 import { formatNationalId } from '@island.is/portals/core'
-import { AuthDelegationRequestStatus } from '@island.is/api/schema'
+import {
+  AuthDelegationRequestKind,
+  AuthDelegationRequestStatus,
+} from '@island.is/api/schema'
 
 import { m } from '../../lib/messages'
 import { DelegationPaths } from '../../lib/paths'
@@ -99,6 +102,11 @@ export const OutgoingRequests = ({ search = '' }: { search?: string }) => {
               </T.HeadData>
               <T.HeadData>
                 <Text variant="medium" fontWeight="semiBold">
+                  {formatMessage(m.requestKindHeader)}
+                </Text>
+              </T.HeadData>
+              <T.HeadData>
+                <Text variant="medium" fontWeight="semiBold">
                   {formatMessage(m.colDateSent)}
                 </Text>
               </T.HeadData>
@@ -120,6 +128,15 @@ export const OutgoingRequests = ({ search = '' }: { search?: string }) => {
                         </Text>
                       </Box>
                     </Box>
+                  </T.Data>
+                  <T.Data>
+                    <Text variant="medium">
+                      {formatMessage(
+                        request.kind === AuthDelegationRequestKind.EXTENSION
+                          ? m.requestKindExtension
+                          : m.requestKindNew,
+                      )}
+                    </Text>
                   </T.Data>
                   <T.Data>
                     <Text variant="medium">

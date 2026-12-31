@@ -9,6 +9,16 @@ registerEnumType(DelegationRequestStatus, {
   name: 'AuthDelegationRequestStatus',
 })
 
+/** Values match the delegation API's request kinds. */
+export enum DelegationRequestKind {
+  NEW = 'new',
+  EXTENSION = 'extension',
+}
+
+registerEnumType(DelegationRequestKind, {
+  name: 'AuthDelegationRequestKind',
+})
+
 @ObjectType('AuthDelegationRequestScope')
 export class DelegationRequestScope {
   @Field(() => String)
@@ -39,6 +49,13 @@ export class DelegationRequestScope {
 
   @Field(() => Date, { nullable: true })
   validTo?: Date | null
+
+  @Field(() => Date, {
+    nullable: true,
+    description:
+      'For an extension: when the scope ran out at the time of the request.',
+  })
+  previousValidTo?: Date | null
 }
 
 @ObjectType('AuthDelegationRequest')
@@ -52,11 +69,14 @@ export class DelegationRequest {
   @Field(() => Identity)
   to!: Identity
 
-  @Field(() => String)
-  relationship!: string
+  @Field(() => DelegationRequestKind)
+  kind!: DelegationRequestKind
 
-  @Field(() => String)
-  reason!: string
+  @Field(() => String, { nullable: true })
+  relationship?: string | null
+
+  @Field(() => String, { nullable: true })
+  reason?: string | null
 
   @Field(() => DelegationRequestStatus)
   status!: DelegationRequestStatus

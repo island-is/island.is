@@ -26,6 +26,10 @@ import { DelegationByOtherUserInput } from '../dto/delegationByOtherUser.input'
 import { DelegationsGroupedByIdentity } from '../dto/delegationsGroupedByIdentity.dto'
 import { DelegationScope } from '../models/delegationScope.model'
 import startOfDay from 'date-fns/startOfDay'
+import subDays from 'date-fns/subDays'
+
+/** Must match `EXTENSION_DAYS_AFTER_EXPIRY` in `@island.is/auth-api-lib`. */
+const EXTENSION_DAYS_AFTER_EXPIRY = 30
 
 @Injectable()
 export class MeDelegationsService {
@@ -47,7 +51,9 @@ export class MeDelegationsService {
         input.direction ?? MeDelegationsControllerFindAllDirectionEnum.outgoing,
       validity: MeDelegationsControllerFindAllValidityEnum.includeFuture,
     })
-    return delegations.map(this.includeDomainNameInScopes)
+    return delegations.map((delegation) =>
+      this.includeDomainNameInScopes(delegation),
+    )
   }
 
   async getDelegationById(
@@ -235,17 +241,31 @@ export class MeDelegationsService {
     return scopeA.name === scopeB.name && scopeA.validTo === scopeB.validTo
   }
 
-  private includeDomainNameInScopes(delegation: DelegationDTO): DelegationDTO {
+  /**
+   * Drops expired scopes, or with keepExpired only those that ended before the
+   * extension window, whatever the delegation API returned.
+   */
+  private includeDomainNameInScopes(
+    delegation: DelegationDTO,
+    keepExpired = false,
+  ): DelegationDTO {
     if (!delegation) {
       return delegation
     }
 
     const today = startOfDay(new Date())
+    const extensionWindowStart = subDays(today, EXTENSION_DAYS_AFTER_EXPIRY)
 
     return {
       ...delegation,
       scopes: delegation.scopes
-        ?.filter((scope) => scope?.validTo && scope.validTo > today)
+        ?.filter(
+          (scope) =>
+            scope?.validTo &&
+            (keepExpired
+              ? scope.validTo >= extensionWindowStart
+              : scope.validTo > today),
+        )
         .map((scope) => ({
           ...scope,
           domainName: delegation.domainName,
@@ -257,14 +277,19 @@ export class MeDelegationsService {
     user: User,
     input: {
       direction: MeDelegationsControllerFindAllDirectionEnum
+      includeRecentlyExpired?: boolean
     },
   ): Promise<DelegationsGroupedByIdentity[]> {
     const allDelegations = (
       await this.delegationsApiWithAuth(user).meDelegationsControllerFindAll({
         direction: input.direction,
-        validity: MeDelegationsControllerFindAllValidityEnum.includeFuture,
+        validity: input.includeRecentlyExpired
+          ? MeDelegationsControllerFindAllValidityEnum.includeRecentlyExpired
+          : MeDelegationsControllerFindAllValidityEnum.includeFuture,
       })
-    ).map((delegation) => this.includeDomainNameInScopes(delegation))
+    ).map((delegation) =>
+      this.includeDomainNameInScopes(delegation, input.includeRecentlyExpired),
+    )
 
     const isOutgoing =
       input.direction === MeDelegationsControllerFindAllDirectionEnum.outgoing

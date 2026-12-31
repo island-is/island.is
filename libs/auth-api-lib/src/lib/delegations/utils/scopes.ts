@@ -1,10 +1,12 @@
 import startOfDay from 'date-fns/startOfDay'
+import subDays from 'date-fns/subDays'
 import { Op, WhereOptions } from 'sequelize'
 
 import {
   DelegationScopeDTO,
   UpdateDelegationScopeDTO,
 } from '../dto/delegation-scope.dto'
+import { EXTENSION_DAYS_AFTER_EXPIRY } from '../constants/delegation-extension'
 import { DelegationValidity } from '../types/delegationValidity'
 
 export const compareScopesByName = (
@@ -36,6 +38,15 @@ export const getScopeValidityWhereClause = (
     }
   } else if (validity === DelegationValidity.INCLUDE_FUTURE) {
     scopesWhere = futureValidToWhere
+  } else if (validity === DelegationValidity.INCLUDE_RECENTLY_EXPIRED) {
+    scopesWhere = {
+      validTo: {
+        [Op.or]: {
+          [Op.gte]: subDays(startOfToday, EXTENSION_DAYS_AFTER_EXPIRY),
+          [Op.is]: null,
+        },
+      },
+    }
   } else if (validity === DelegationValidity.PAST) {
     scopesWhere = {
       validTo: {

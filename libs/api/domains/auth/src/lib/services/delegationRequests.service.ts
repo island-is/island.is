@@ -8,7 +8,10 @@ import {
   DelegationRequestsControllerFindAllDirectionEnum,
 } from '@island.is/clients/auth/delegation-api'
 
-import { CreateDelegationRequestInput } from '../dto/createDelegationRequest.input'
+import {
+  CreateDelegationExtensionRequestInput,
+  CreateDelegationRequestInput,
+} from '../dto/createDelegationRequest.input'
 import { ApproveDelegationRequestInput } from '../dto/delegationRequest.input'
 
 @Injectable()
@@ -55,6 +58,22 @@ export class DelegationRequestsService {
         toGranterNationalId: input.toGranterNationalId,
         relationship: input.relationship,
         reason: input.reason,
+        scopes: input.scopes.map((scope) => ({
+          scopeName: scope.scopeName,
+          validTo: scope.validTo ?? null,
+        })),
+      },
+    })
+  }
+
+  createExtension(
+    user: User,
+    input: CreateDelegationExtensionRequestInput,
+  ): Promise<DelegationRequestDTO> {
+    return this.withAuth(user).delegationRequestsControllerCreateExtension({
+      createDelegationExtensionRequestDTO: {
+        toGranterNationalId: input.toGranterNationalId,
+        reason: input.reason ?? null,
         scopes: input.scopes.map((scope) => ({
           scopeName: scope.scopeName,
           validTo: scope.validTo ?? null,
