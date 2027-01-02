@@ -43,8 +43,9 @@ export class PaymentController {
   })
   async getPaymentStatus(
     @Param('applicationId', new ParseUUIDPipe()) applicationId: string,
+    @CurrentUser() user: User,
   ): Promise<PaymentStatusResponseDto> {
-    return await this.paymentService.getStatus(applicationId)
+    return await this.paymentService.getStatus(applicationId, user)
   }
 
   @Scopes(ApplicationScope.write)

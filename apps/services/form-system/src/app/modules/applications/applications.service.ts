@@ -680,6 +680,26 @@ export class ApplicationsService {
     return applicationResponseDto
   }
 
+  async assertUserCanAccessApplication(
+    applicationId: string,
+    user: User,
+  ): Promise<ApplicationDto> {
+    const response = await this.getApplication(applicationId, '', user)
+
+    if (
+      response.isInaccessible ||
+      response.isLoginTypeAllowed === false ||
+      response.hasRequiredDelegation === false ||
+      !response.application
+    ) {
+      throw new ForbiddenException(
+        `User does not have permission to access application '${applicationId}'`,
+      )
+    }
+
+    return response.application
+  }
+
   async getApplication(
     applicationId: string,
     slug: string,

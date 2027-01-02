@@ -7,10 +7,12 @@ import {
   Inject,
   InternalServerErrorException,
   Post,
+  UseGuards,
 } from '@nestjs/common'
 import { ApiTags } from '@nestjs/swagger'
 import { ApplicationsService } from '../applications/applications.service'
 import { PaymentService } from './payment.service'
+import { WebhookJwtGuard } from './webhook-jwt.guard'
 
 @ApiTags('payment-callback')
 @Controller()
@@ -40,6 +42,7 @@ export class PaymentCallbackController {
    *
    */
   @Post('form-payment/api-client-payment-callback/')
+  @UseGuards(WebhookJwtGuard)
   async apiClientPaymentCallback(
     @Body() callback: ApiClientCallback,
   ): Promise<void> {
@@ -62,11 +65,17 @@ export class PaymentCallbackController {
         )
       }
 
-      await this.paymentService.fulfillPayment(
+      const fulfilled = await this.paymentService.fulfillPayment(
         callback.paymentFlowMetadata.paymentId,
         callback.paymentFlowMetadata.applicationId,
         callback.paymentFlowId,
       )
+
+      if (!fulfilled) {
+        throw new BadRequestException(
+          'Payment does not match the stored payment flow or is already fulfilled',
+        )
+      }
 
       const result = await this.applicationsService.submit(
         callback.paymentFlowMetadata.applicationId,

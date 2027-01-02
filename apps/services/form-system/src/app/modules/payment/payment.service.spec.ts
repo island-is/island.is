@@ -55,9 +55,53 @@ const paymentFlow = (id: string) => ({
   urls: { is: `https://is/${id}`, en: `https://en/${id}` },
 })
 
+const applicationForChargeItems = (items: CatalogItem[]) => ({
+  organizationNationalId: OWNER,
+  sections: [
+    {
+      id: 'payment-section',
+      sectionType: 'PAYMENT',
+      isHidden: false,
+      screens: [
+        {
+          id: 'payment-screen',
+          isHidden: false,
+          fields: [
+            ...items.map((item, index) => ({
+              id: `payment-${index}`,
+              fieldType: 'PAYMENT',
+              isHidden: false,
+              fieldSettings: {
+                chargeItemCode: item.chargeItemCode,
+                paymentQuantityId: 'quantity-field',
+              },
+            })),
+            {
+              id: 'quantity-field',
+              fieldType: 'PAYMENT_QUANTITY',
+              isHidden: false,
+              fieldSettings: { minValue: 1, maxValue: 100 },
+              values: [
+                { id: 'quantity-value', order: 1, json: { number: 2 } },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+})
+
 const setup = (existingPayment?: Row) => {
   const paymentModel = createPaymentModel(existingPayment)
   const createPaymentUrl = jest.fn().mockResolvedValue(paymentFlow('flow'))
+  const applicationsService = {
+    assertUserCanAccessApplication: jest.fn(),
+    getSlugFromId: async () => 'slug',
+  }
+  const paymentCatalogService = {
+    getCatalog: jest.fn(),
+  }
   const service = new PaymentService(
     paymentModel as never,
     {
@@ -65,24 +109,43 @@ const setup = (existingPayment?: Row) => {
       clientLocationOrigin: 'http://localhost',
     } as never,
     { audit: jest.fn() } as never,
-    { getSlugFromId: async () => 'slug' } as never,
+    applicationsService as never,
     { info: jest.fn(), error: jest.fn() } as never,
     { paymentFlowControllerCreatePaymentUrl: createPaymentUrl } as never,
+    paymentCatalogService as never,
   )
 
   return {
+    applicationsService,
+    paymentCatalogService,
     createPaymentUrl,
     getRow: paymentModel.getRow,
     fulfillPayment: (paymentFlowId: string) =>
       service.fulfillPayment('payment', 'application', paymentFlowId),
-    createCharge: (chargeItems: CatalogItem[]) =>
-      service.createCharge(
+    getStatus: (applicationId: string) =>
+      service.getStatus(applicationId, { nationalId: 'user' } as User),
+    createCharge: (
+      chargeItems: CatalogItem[],
+      options?: {
+        application?: unknown
+        catalogItems?: CatalogItem[]
+      },
+    ) => {
+      const catalogItems = options?.catalogItems ?? chargeItems
+      const application =
+        options?.application ?? applicationForChargeItems(catalogItems)
+      paymentCatalogService.getCatalog.mockResolvedValue(catalogItems)
+      applicationsService.assertUserCanAccessApplication.mockResolvedValue(
+        application,
+      )
+      return service.createCharge(
         { nationalId: 'user' } as User,
         OWNER,
         chargeItems,
         'application',
         undefined,
-      ),
+      )
+    },
   }
 }
 
@@ -244,5 +307,188 @@ describe('PaymentService createCharge', () => {
     })
     expect(createPaymentUrl).not.toHaveBeenCalled()
     expect(getRow()).toEqual(payment)
+  })
+})
+
+describe('PaymentService fulfillPayment', () => {
+  it('fulfills only a payment matching the stored application and payment flow', async () => {
+    const { fulfillPayment, getRow } = setup({
+      id: 'payment',
+      applicationId: 'application',
+      amount: 100,
+      fulfilled: false,
+      requestId: 'flow-1',
+    })
+
+    await expect(fulfillPayment('flow-1')).resolves.toBe(true)
+    expect(getRow()).toMatchObject({
+      fulfilled: true,
+      requestId: 'flow-1',
+      referenceId: 'flow-1',
+    })
+  })
+
+  it('does not fulfill a payment with a different stored payment flow id', async () => {
+    const { fulfillPayment, getRow } = setup({
+      id: 'payment',
+      applicationId: 'application',
+      amount: 100,
+      fulfilled: false,
+      requestId: 'flow-1',
+    })
+
+    await expect(fulfillPayment('wrong-flow')).resolves.toBe(false)
+    expect(getRow()).toMatchObject({
+      fulfilled: false,
+      requestId: 'flow-1',
+    })
+  })
+
+  it('does not fulfill an already fulfilled payment again', async () => {
+    const { fulfillPayment, getRow } = setup({
+      id: 'payment',
+      applicationId: 'application',
+      amount: 100,
+      fulfilled: true,
+      requestId: 'flow-1',
+      referenceId: 'flow-1',
+    })
+
+    await expect(fulfillPayment('flow-1')).resolves.toBe(false)
+    expect(getRow()).toMatchObject({
+      fulfilled: true,
+      referenceId: 'flow-1',
+    })
+  })
+})
+
+describe('PaymentService application access checks', () => {
+  it('checks application access before returning payment status', async () => {
+    const { applicationsService, getStatus } = setup({
+      id: 'payment',
+      applicationId: 'application',
+      amount: 100,
+      fulfilled: false,
+      requestId: 'flow-1',
+      definition: {
+        performingOrganizationID: OWNER,
+        paymentUrl: 'https://is/flow-1',
+      },
+    })
+
+    await expect(getStatus('application')).resolves.toMatchObject({
+      fulfilled: false,
+      paymentUrl: 'https://is/flow-1',
+    })
+    expect(applicationsService.assertUserCanAccessApplication).toHaveBeenCalledWith(
+      'application',
+      expect.objectContaining({ nationalId: 'user' }),
+    )
+  })
+
+  it('rejects payment status when the application access check fails', async () => {
+    const { applicationsService, getStatus } = setup({
+      id: 'payment',
+      applicationId: 'application',
+      amount: 100,
+      fulfilled: false,
+      requestId: 'flow-1',
+      definition: {
+        performingOrganizationID: OWNER,
+        paymentUrl: 'https://is/flow-1',
+      },
+    })
+    applicationsService.assertUserCanAccessApplication.mockRejectedValueOnce(
+      new Error('Forbidden'),
+    )
+
+    await expect(getStatus('application')).rejects.toThrow('Forbidden')
+  })
+
+  it('checks application access before creating a payment charge', async () => {
+    const { applicationsService, createCharge, createPaymentUrl } = setup()
+    applicationsService.assertUserCanAccessApplication.mockRejectedValueOnce(
+      new Error('Forbidden'),
+    )
+
+    await expect(createCharge([chargeItem(OWNER)])).rejects.toThrow('Forbidden')
+    expect(createPaymentUrl).not.toHaveBeenCalled()
+  })
+})
+
+describe('PaymentService server-side payment derivation', () => {
+  it('ignores caller-supplied priceAmount and charges the catalog price', async () => {
+    const { createCharge, createPaymentUrl, getRow } = setup()
+    const application = applicationForChargeItems([
+      chargeItem(OWNER, 5000, 'A'),
+    ])
+    await createCharge([chargeItem(OWNER, 1, 'A')], {
+      application,
+      catalogItems: [chargeItem(OWNER, 5000, 'A')],
+    })
+
+    expect(lastCharge(createPaymentUrl)).toMatchObject({
+      organisationId: OWNER,
+      charges: [{ chargeItemCode: 'A', price: 5000, quantity: 2 }],
+    })
+    expect(getRow()).toMatchObject({ amount: 10000 })
+  })
+
+  it('ignores caller-supplied quantities and derives quantity from the application', async () => {
+    const { createCharge, createPaymentUrl, getRow } = setup()
+    const callerItems = [
+      { ...chargeItem(OWNER, 100, 'A'), quantity: 99 },
+    ]
+    const application = applicationForChargeItems([
+      chargeItem(OWNER, 100, 'A'),
+    ])
+    const quantityValue =
+      application.sections[0].screens[0].fields[1].values[0].json
+    quantityValue.number = 3
+
+    await createCharge(callerItems, {
+      application,
+      catalogItems: [chargeItem(OWNER, 100, 'A')],
+    })
+
+    expect(lastCharge(createPaymentUrl)).toMatchObject({
+      charges: [{ chargeItemCode: 'A', price: 100, quantity: 3 }],
+    })
+    expect(getRow()).toMatchObject({ amount: 300 })
+  })
+
+  it('rejects a payment field whose code is missing from the catalog', async () => {
+    const { createCharge, createPaymentUrl, getRow } = setup()
+    const application = applicationForChargeItems([
+      chargeItem(OWNER, 100, 'MISSING'),
+    ])
+
+    await expect(
+      createCharge([chargeItem(OWNER, 1, 'MISSING')], {
+        application,
+        catalogItems: [chargeItem(OWNER, 100, 'A')],
+      }),
+    ).rejects.toThrow('was not found in the payment catalog')
+    expect(createPaymentUrl).not.toHaveBeenCalled()
+    expect(getRow()).toBeUndefined()
+  })
+
+  it('rejects a payment quantity outside the configured range', async () => {
+    const { createCharge, createPaymentUrl, getRow } = setup()
+    const application = applicationForChargeItems([
+      chargeItem(OWNER, 100, 'A'),
+    ])
+    const quantityValue =
+      application.sections[0].screens[0].fields[1].values[0].json
+    quantityValue.number = 101
+
+    await expect(
+      createCharge([chargeItem(OWNER, 1, 'A')], {
+        application,
+        catalogItems: [chargeItem(OWNER, 100, 'A')],
+      }),
+    ).rejects.toThrow('Payment quantity must be an integer between 1 and 100')
+    expect(createPaymentUrl).not.toHaveBeenCalled()
+    expect(getRow()).toBeUndefined()
   })
 })

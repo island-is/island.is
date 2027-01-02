@@ -70,6 +70,16 @@ export const serviceSetup = (services: {
         ]),
       },
       PAYMENTS_API_URL: ref((h) => `http://${h.svc(services.paymentsApi)}`),
+      PAYMENTS_WEB_URL: {
+        dev: ref(
+          (ctx) =>
+            `https://${
+              ctx.featureDeploymentName ? `${ctx.featureDeploymentName}-` : ''
+            }beta.dev01.devland.is/greida`,
+        ),
+        staging: `https://beta.staging01.devland.is/greida`,
+        prod: `https://island.is/greida`,
+      },
       PAYMENT_API_CALLBACK_URL: ref(
         (ctx) =>
           `http://${serviceName}.${
