@@ -18,13 +18,26 @@ export class FileStorageService {
     private readonly s3Service: S3Service,
   ) {}
 
-  generatePresignedPost(filename: string): Promise<PresignedPost> {
+  generatePresignedPost(
+    filename: string,
+    keyPrefix?: string,
+  ): Promise<PresignedPost> {
     if (!this.config.uploadBucket) {
       throw new Error('Upload bucket not configured.')
     }
 
     if (!filename) {
       throw new Error('Missing filename.')
+    }
+
+    if (
+      keyPrefix !== undefined &&
+      (keyPrefix.includes('..') ||
+        keyPrefix.startsWith('/') ||
+        keyPrefix.includes('\\') ||
+        !keyPrefix.endsWith('/'))
+    ) {
+      throw new Error('Invalid upload key prefix.')
     }
 
     // To make sure we dont format the file extension when its present. If its not present return the filename
@@ -35,7 +48,7 @@ export class FileStorageService {
         : filename
     const fExt = splitFileName.length >= 2 ? `.${splitFileName.pop()}` : ''
     const fileId = uuid()
-    const key = `${fileId}_${kebabCase(fName)}${fExt}`
+    const key = `${keyPrefix ?? ''}${fileId}_${kebabCase(fName)}${fExt}`
 
     const params = {
       Bucket: this.config.uploadBucket,

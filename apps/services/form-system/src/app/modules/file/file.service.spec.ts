@@ -1,3 +1,4 @@
+import type { User } from '@island.is/auth-nest-tools'
 import { Transaction } from 'sequelize'
 import { FileService } from './file.service'
 
@@ -10,15 +11,23 @@ describe('FileService deletion', () => {
       save: jest.fn().mockResolvedValue(undefined),
     }
     const valueModel = { findByPk: jest.fn().mockResolvedValue(value) }
+    const applicationModel = {
+      findByPk: jest.fn().mockResolvedValue({
+        nationalId: 'owner',
+        actorNationalId: 'owner',
+        isTest: false,
+      }),
+    }
     const s3Service = { deleteObject: jest.fn().mockResolvedValue(true) }
     const logger = { info: jest.fn(), error: jest.fn() }
     const service = Object.assign(Object.create(FileService.prototype), {
       config: { bucket: 'bucket' },
       valueModel,
+      applicationModel,
       s3Service,
       logger,
     }) as FileService
-    return { service, valueModel, value, s3Service, logger }
+    return { service, valueModel, applicationModel, value, s3Service, logger }
   }
 
   it('deletes archived files without looking up or modifying deleted values', async () => {
@@ -66,7 +75,9 @@ describe('FileService deletion', () => {
     )
 
     expect(logger.error).toHaveBeenCalled()
-    expect(valueModel.findByPk).not.toHaveBeenCalled()
+    expect(valueModel.findByPk).toHaveBeenCalledWith('value-id', {
+      transaction: undefined,
+    })
     expect(value.save).not.toHaveBeenCalled()
     expect(value.json.s3Key).toEqual(['file-key', 'retained-key'])
   })
@@ -156,4 +167,156 @@ describe('FileService deletion', () => {
       expect(s3Service.deleteObject).not.toHaveBeenCalled()
     },
   )
+})
+
+describe('FileService ownership checks', () => {
+  const user = (nationalId: string, actorNationalId?: string) =>
+    ({ nationalId, actor: actorNationalId ? { nationalId: actorNationalId } : undefined }) as User
+
+  const setupOwned = (overrides?: {
+    value?: Record<string, unknown>
+    application?: Record<string, unknown>
+  }) => {
+    const value = {
+      id: 'value-id',
+      applicationId: 'application-id',
+      fieldId: 'field-id',
+      json: { s3Key: ['application-id/source-key'] },
+      save: jest.fn().mockResolvedValue(undefined),
+      ...overrides?.value,
+    }
+    const application = {
+      id: 'application-id',
+      nationalId: 'owner',
+      actorNationalId: 'owner',
+      isTest: false,
+      ...overrides?.application,
+    }
+    const transaction = { LOCK: { UPDATE: 'UPDATE' } }
+    const valueModel = { findByPk: jest.fn().mockResolvedValue(value) }
+    const applicationModel = {
+      findByPk: jest.fn().mockResolvedValue(application),
+    }
+    const s3Service = { deleteObject: jest.fn().mockResolvedValue(true) }
+    const fileStorageService = {
+      fileExists: jest.fn().mockResolvedValue(true),
+      copyObjectFromUploadBucket: jest.fn().mockResolvedValue(true),
+    }
+    const sequelize = {
+      transaction: jest.fn(async (callback: (transaction: unknown) => unknown) =>
+        callback(transaction),
+      ),
+    }
+    const logger = {
+      info: jest.fn(),
+      warn: jest.fn(),
+      error: jest.fn(),
+    }
+    const service = Object.assign(Object.create(FileService.prototype), {
+      config: { bucket: 'bucket' },
+      valueModel,
+      applicationModel,
+      s3Service,
+      fileStorageService,
+      sequelize,
+      logger,
+    }) as FileService
+    return {
+      service,
+      value,
+      applicationModel,
+      s3Service,
+      fileStorageService,
+    }
+  }
+
+  it('rejects upload to another user value', async () => {
+    const { service, fileStorageService } = setupOwned()
+
+    await expect(
+      service.uploadFile('field-id', 'source-key', 'value-id', user('other')),
+    ).rejects.toThrow('does not have permission')
+
+    expect(fileStorageService.copyObjectFromUploadBucket).not.toHaveBeenCalled()
+  })
+
+  it('rejects upload when fieldId does not belong to the value', async () => {
+    const { service, fileStorageService } = setupOwned({
+      value: { fieldId: 'different-field' },
+    })
+
+    await expect(
+      service.uploadFile('field-id', 'source-key', 'value-id', user('owner')),
+    ).rejects.toThrow('does not match value')
+
+    expect(fileStorageService.copyObjectFromUploadBucket).not.toHaveBeenCalled()
+  })
+
+  it('allows the owner to upload to their value', async () => {
+    const { service, value, fileStorageService } = setupOwned()
+
+    await service.uploadFile(
+      'field-id',
+      'source-key',
+      'value-id',
+      user('owner'),
+    )
+
+    expect(fileStorageService.copyObjectFromUploadBucket).toHaveBeenCalledWith(
+      'source-key',
+      'bucket',
+      'application-id/source-key',
+    )
+    expect(value.json.s3Key).toContain('application-id/source-key')
+    expect(value.save).toHaveBeenCalled()
+  })
+
+  it('rejects deletion for another user value', async () => {
+    const { service, s3Service, value } = setupOwned()
+
+    await expect(
+      service.deleteFile(
+        'application-id/source-key',
+        'value-id',
+        undefined,
+        user('other'),
+      ),
+    ).rejects.toThrow('does not have permission')
+
+    expect(s3Service.deleteObject).not.toHaveBeenCalled()
+    expect(value.json.s3Key).toEqual(['application-id/source-key'])
+  })
+
+  it('rejects deletion when the key is not attached to the value', async () => {
+    const { service, s3Service, value } = setupOwned()
+
+    await expect(
+      service.deleteFile(
+        'application-id/other-key',
+        'value-id',
+        undefined,
+        user('owner'),
+      ),
+    ).rejects.toThrow('does not belong to value')
+
+    expect(s3Service.deleteObject).not.toHaveBeenCalled()
+    expect(value.json.s3Key).toEqual(['application-id/source-key'])
+  })
+
+  it('allows the owner to delete an attached file key', async () => {
+    const { service, s3Service, value } = setupOwned()
+
+    await service.deleteFile(
+      'application-id/source-key',
+      'value-id',
+      undefined,
+      user('owner'),
+    )
+
+    expect(s3Service.deleteObject).toHaveBeenCalledWith({
+      bucket: 'bucket',
+      key: 'application-id/source-key',
+    })
+    expect(value.json.s3Key).toEqual([])
+  })
 })

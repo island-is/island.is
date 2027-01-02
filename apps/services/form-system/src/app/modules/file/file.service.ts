@@ -1,7 +1,14 @@
+import type { User } from '@island.is/auth-nest-tools'
 import { FileStorageService } from '@island.is/file-storage'
 import { Logger, LOGGER_PROVIDER } from '@island.is/logging'
 import { S3Service } from '@island.is/nest/aws'
-import { Inject, Injectable, NotFoundException } from '@nestjs/common'
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
 import { ConfigType } from '@nestjs/config'
 import { InjectModel } from '@nestjs/sequelize'
 import { Value } from '../applications/models/value.model'
@@ -25,6 +32,37 @@ export class FileService {
     private readonly sequelize: Sequelize,
   ) {}
 
+  private doesUserOwnApplication(
+    application: Application,
+    user: User,
+  ): boolean {
+    return (
+      application.nationalId === user.nationalId &&
+      application.actorNationalId ===
+        (user.actor?.nationalId ?? user.nationalId)
+    )
+  }
+
+  private getStoredFileKeys(json: unknown): string[] {
+    let parsed = json
+    if (typeof parsed === 'string') {
+      try {
+        parsed = JSON.parse(parsed)
+      } catch {
+        return []
+      }
+    }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      return []
+    }
+    const existingKeys =
+      's3Key' in parsed ? parsed.s3Key : undefined
+    if (Array.isArray(existingKeys)) {
+      return existingKeys.filter((key): key is string => typeof key === 'string')
+    }
+    return typeof existingKeys === 'string' ? [existingKeys] : []
+  }
+
   async fileExists(key: string): Promise<boolean> {
     return await this.fileStorageService.fileExists(key)
   }
@@ -33,6 +71,7 @@ export class FileService {
     fieldId: string,
     sourceKey: string,
     valueId: string,
+    user: User,
   ): Promise<void> {
     const targetBucket = this.config.bucket
     if (!targetBucket) {
@@ -60,6 +99,12 @@ export class FileService {
               throw new Error(`Value with PK: ${valueId} not found`)
             }
 
+            if (value.fieldId !== fieldId) {
+              throw new BadRequestException(
+                `Field ${fieldId} does not match value ${valueId}`,
+              )
+            }
+
             applicationId = value.applicationId
             key = `${applicationId}/${sourceKey}`
 
@@ -70,6 +115,11 @@ export class FileService {
             if (!application) {
               throw new NotFoundException(
                 `Application with id '${applicationId}' not found`,
+              )
+            }
+            if (!this.doesUserOwnApplication(application, user)) {
+              throw new ForbiddenException(
+                `User does not have permission to modify value '${valueId}'`,
               )
             }
             isTest = application.isTest
@@ -190,12 +240,41 @@ export class FileService {
     key: string,
     valueId: string,
     transaction?: Transaction,
+    user?: User,
   ): Promise<void> {
     if (!key || !valueId) {
       throw new Error('Key and valueId must be provided for deletion')
     }
 
     try {
+      const value = await this.valueModel.findByPk(valueId, { transaction })
+      if (!value) {
+        throw new NotFoundException(`Value with id '${valueId}' not found`)
+      }
+
+      if (user) {
+        const application = await this.applicationModel.findByPk(
+          value.applicationId,
+          { transaction },
+        )
+        if (!application) {
+          throw new NotFoundException(
+            `Application with id '${value.applicationId}' not found`,
+          )
+        }
+        if (!this.doesUserOwnApplication(application, user)) {
+          throw new ForbiddenException(
+            `User does not have permission to delete files from value '${valueId}'`,
+          )
+        }
+      }
+
+      if (!this.getStoredFileKeys(value.json).includes(key)) {
+        throw new BadRequestException(
+          `File key '${key}' does not belong to value '${valueId}'`,
+        )
+      }
+
       await this.deleteFileFromStorage(key)
       await this.removeFileReference(key, valueId, transaction)
     } catch (error) {

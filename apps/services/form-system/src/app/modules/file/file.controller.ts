@@ -1,4 +1,8 @@
-import { IdsUserGuard } from '@island.is/auth-nest-tools'
+import {
+  CurrentUser,
+  IdsUserGuard,
+  type User,
+} from '@island.is/auth-nest-tools'
 import {
   Body,
   Controller,
@@ -19,17 +23,29 @@ export class FileController {
 
   @ApiBody({ type: StoreFileDto })
   @Post('upload')
-  async storeFileToS3(@Body() input: StoreFileDto) {
+  async storeFileToS3(
+    @Body() input: StoreFileDto,
+    @CurrentUser() user: User,
+  ) {
     return this.fileService.uploadFile(
       input.fieldId,
       input.sourceKey,
       input.valueId,
+      user,
     )
   }
 
   @ApiBody({ type: DeleteFileDto })
   @Post('delete')
-  async deleteFile(@Body() input: DeleteFileDto) {
-    return this.fileService.deleteFile(input.key, input.valueId)
+  async deleteFile(
+    @Body() input: DeleteFileDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.fileService.deleteFile(
+      input.key,
+      input.valueId,
+      undefined,
+      user,
+    )
   }
 }
