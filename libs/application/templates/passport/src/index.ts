@@ -7,6 +7,7 @@ export const getFields = () => import('./fields/')
 
 export * from './lib/messages'
 export { error as errorMessages } from './lib/error'
+export { getChargeCode } from './lib/utils'
 
 export default PassportTemplate
 export type PassportSchema = z.TypeOf<typeof dataSchema>

@@ -18,6 +18,7 @@ const mockLogger = {
 
 const mockSharedTemplateApiService = {
   getPaymentStatus: jest.fn(),
+  createCharge: jest.fn(),
 }
 
 const mockPassportsService = {
@@ -407,4 +408,103 @@ describe('PassportService - ExpiresWithinRenewalTime Validation', () => {
       ).not.toHaveBeenCalled()
     })
   })
+})
+
+describe('PassportService - createCharge expected charge code', () => {
+  let service: PassportService
+  let module: TestingModule
+
+  const mockAuth = createCurrentUser({
+    nationalId: '1234567890',
+    scope: ['@island.is/applications:write'],
+  })
+
+  const applicationWith = (overrides: {
+    serviceType: 'regular' | 'express'
+    chargeItemCode: string
+    child?: boolean
+  }) =>
+    createApplication({
+      typeId: ApplicationTypes.PASSPORT,
+      answers: {
+        approveExternalData: true,
+        passport: overrides.child
+          ? { childPassport: 'yes', userPassport: '' }
+          : { userPassport: 'yes', childPassport: '' },
+        personalInfo: {
+          name: 'Test User',
+          nationalId: '1234567890',
+          email: 'test@example.com',
+          phoneNumber: '5812345',
+        },
+        childsPersonalInfo: overrides.child
+          ? {
+              name: 'Test Child',
+              nationalId: '0987654321',
+              guardian1: {
+                name: 'Guardian One',
+                nationalId: '1234567890',
+                email: 'guardian@example.com',
+                phoneNumber: '5812345',
+              },
+            }
+          : undefined,
+        service: { type: overrides.serviceType },
+        chargeItemCode: overrides.chargeItemCode,
+      },
+    })
+
+  beforeAll(async () => {
+    module = await Test.createTestingModule({
+      providers: [
+        PassportService,
+        { provide: LOGGER_PROVIDER, useValue: mockLogger },
+        {
+          provide: SharedTemplateApiService,
+          useValue: mockSharedTemplateApiService,
+        },
+        { provide: PassportsService, useValue: mockPassportsService },
+      ],
+    }).compile()
+    service = module.get<PassportService>(PassportService)
+  })
+
+  beforeEach(() => {
+    mockSharedTemplateApiService.createCharge.mockResolvedValue({
+      paymentUrl: 'https://payments.example/passport',
+    })
+  })
+
+  afterEach(() => {
+    jest.clearAllMocks()
+  })
+
+  afterAll(async () => {
+    await module.close()
+  })
+
+  it.each([
+    ['regular', 'AY110', 'AY105', false],
+    ['express', 'AY101', 'AY106', false],
+    ['regular', 'AY102', 'AY107', true],
+    ['express', 'AY111', 'AY108', true],
+  ] as const)(
+    'charges %s passport with expected code %s instead of tampered %s',
+    async (serviceType, tamperedCode, expectedCode, child) => {
+      const application = applicationWith({
+        serviceType,
+        chargeItemCode: tamperedCode,
+        child,
+      })
+
+      await service.createCharge({ application, auth: mockAuth })
+
+      expect(mockSharedTemplateApiService.createCharge).toHaveBeenCalledWith(
+        mockAuth,
+        application.id,
+        '6509142520',
+        [{ code: expectedCode }],
+      )
+    },
+  )
 })

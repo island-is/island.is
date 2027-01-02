@@ -41,7 +41,7 @@ import {
 } from './constants'
 import { dataSchema } from './dataSchema'
 import { buildPaymentState } from '@island.is/application/utils'
-import { needAssignment } from './utils'
+import { getChargeCode, needAssignment } from './utils'
 import { CodeOwners } from '@island.is/shared/constants'
 
 const pruneAfter = (time: number) => {
@@ -52,14 +52,14 @@ const pruneAfter = (time: number) => {
   }
 }
 const getCode = (application: Application): BasicChargeItem[] => {
-  const chargeItemCode = getValueViaPath<string>(
-    application.answers,
-    'chargeItemCode',
-  )
-  if (!chargeItemCode) {
-    throw new Error('chargeItemCode missing in request')
-  }
-  return [{ code: chargeItemCode }]
+  return [
+    {
+      code: getChargeCode(
+        application.answers,
+        application.externalData,
+      ),
+    },
+  ]
 }
 
 export const hasReviewer = (context: ApplicationContext) => {

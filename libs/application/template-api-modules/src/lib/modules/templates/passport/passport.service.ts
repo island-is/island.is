@@ -14,6 +14,7 @@ import { info } from 'kennitala'
 import { generateAssignParentBApplicationEmail } from './emailGenerators/assignParentBEmail'
 import {
   PassportSchema,
+  getChargeCode,
   m as messages,
 } from '@island.is/application/templates/passport'
 import { PassportsService } from '@island.is/clients/passports'
@@ -89,13 +90,10 @@ export class PassportService extends BaseTemplateApiService {
   }
 
   async createCharge({
-    application: { id, answers },
+    application: { id, answers, externalData },
     auth,
   }: TemplateApiModuleActionProps) {
-    const chargeItemCode = getValueViaPath<string>(answers, 'chargeItemCode')
-    if (!chargeItemCode) {
-      throw new Error('chargeItemCode missing in request')
-    }
+    const chargeItemCode = getChargeCode(answers, externalData)
     const response = await this.sharedTemplateAPIService.createCharge(
       auth,
       id,
