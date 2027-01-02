@@ -7,7 +7,6 @@ import {
   coreErrorMessages,
   getValueViaPath,
   YES,
-  YesOrNo,
 } from '@island.is/application/core'
 import { DiscountCheck, DistrictCommissionerAgencies } from './constants'
 import { info } from 'kennitala'
@@ -15,8 +14,10 @@ import { generateAssignParentBApplicationEmail } from './emailGenerators/assignP
 import {
   PassportSchema,
   getChargeCode,
+  getChildPassport,
   m as messages,
 } from '@island.is/application/templates/passport'
+import { DisabilityLicenseService } from '@island.is/clients/disability-license'
 import { PassportsService } from '@island.is/clients/passports'
 import { BaseTemplateApiService } from '../../base-template-api.service'
 import {
@@ -31,6 +32,7 @@ export class PassportService extends BaseTemplateApiService {
     @Inject(LOGGER_PROVIDER) private logger: Logger,
     private readonly sharedTemplateAPIService: SharedTemplateApiService,
     private passportApi: PassportsService,
+    private readonly disabilityLicenseService: DisabilityLicenseService,
   ) {
     super(ApplicationTypes.PASSPORT)
   }
@@ -89,11 +91,65 @@ export class PassportService extends BaseTemplateApiService {
     return deliveryAddresses
   }
 
+  private async getDiscountEligibility({
+    application: { answers, externalData },
+    auth,
+  }: Pick<
+    TemplateApiModuleActionProps,
+    'application' | 'auth'
+  >): Promise<DiscountCheck> {
+    const userPassport = !!getValueViaPath<string>(
+      answers,
+      'passport.userPassport',
+    )
+    const childPassport = getValueViaPath<string>(
+      answers,
+      'passport.childPassport',
+    )
+    const selectedChild = getChildPassport(answers, externalData)
+    const isChildPassport =
+      !userPassport && !!childPassport && !!selectedChild
+
+    const { age } = info(auth.nationalId)
+    const isElder = age >= 67
+
+    const disabilityCheckbox =
+      getValueViaPath<string[]>(
+        answers,
+        'personalInfo.disabilityCheckbox',
+      ) ?? []
+    const disabilitySelected = disabilityCheckbox.includes(YES)
+
+    let hasDisabilityDiscount = false
+    if (userPassport && disabilitySelected) {
+      try {
+        hasDisabilityDiscount =
+          await this.disabilityLicenseService.hasDisabilityLicense(auth)
+      } catch (error) {
+        this.logger.warn(
+          'Failed to verify disability license for passport discount',
+          error,
+        )
+      }
+    }
+
+    return {
+      hasDiscount: isChildPassport || isElder || hasDisabilityDiscount,
+    }
+  }
+
   async createCharge({
-    application: { id, answers, externalData },
+    application,
     auth,
   }: TemplateApiModuleActionProps) {
-    const chargeItemCode = getChargeCode(answers, externalData)
+    const { id, answers, externalData } = application
+    const discount = await this.getDiscountEligibility({ application, auth })
+    const chargeItemCode = getChargeCode(
+      answers,
+      externalData,
+      undefined,
+      discount.hasDiscount,
+    )
     const response = await this.sharedTemplateAPIService.createCharge(
       auth,
       id,
@@ -108,29 +164,8 @@ export class PassportService extends BaseTemplateApiService {
     return response
   }
 
-  async checkForDiscount({ application, auth }: TemplateApiModuleActionProps) {
-    const { answers, externalData } = application
-
-    if (!(externalData.checkForDiscount?.data as DiscountCheck)?.hasDiscount) {
-      const { age } = info(auth.nationalId)
-
-      if (age < 18 || age >= 60) {
-        return {
-          hasDiscount: true,
-        }
-      }
-      const disabilityCheck = getValueViaPath<YesOrNo>(
-        answers,
-        'personalInfo.hasDisabilityDiscount',
-      )
-
-      //TODO: implement check with Tryggingastofnun
-      if (disabilityCheck?.includes(YES)) {
-        return {
-          hasDiscount: true,
-        }
-      }
-    }
+  async checkForDiscount(props: TemplateApiModuleActionProps) {
+    return await this.getDiscountEligibility(props)
   }
 
   async assignParentB({ application }: TemplateApiModuleActionProps) {

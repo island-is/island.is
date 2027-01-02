@@ -28,6 +28,7 @@ import { FinancialStatementsInaoClientConfig } from '@island.is/clients/financia
 import { PaymentModuleConfig } from '@island.is/application/api/payment'
 import { ChargeFjsV2ClientConfig } from '@island.is/clients/charge-fjs-v2'
 import { PassportsClientConfig } from '@island.is/clients/passports'
+import { DisabilityLicenseClientConfig } from '@island.is/clients/disability-license'
 import { PaymentScheduleClientConfig } from '@island.is/clients/payment-schedule'
 import { EhicClientConfig } from '@island.is/clients/ehic-client-v1'
 import { JudicialAdministrationClientConfig } from '@island.is/clients/judicial-administration'
@@ -120,6 +121,7 @@ import { DistrictCommissionersClientConfig } from '@island.is/clients/district-c
         PaymentModuleConfig,
         ChargeFjsV2ClientConfig,
         PassportsClientConfig,
+        DisabilityLicenseClientConfig,
         PaymentScheduleClientConfig,
         EhicClientConfig,
         JudicialAdministrationClientConfig,

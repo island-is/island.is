@@ -11,7 +11,7 @@ import {
   Service,
   Services,
 } from './constants'
-import { getValueViaPath } from '@island.is/application/core'
+import { getValueViaPath, YES } from '@island.is/application/core'
 
 export const getCurrencyString = (n: number) =>
   n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' kr.'
@@ -46,12 +46,25 @@ export const needAssignment = (
   return !userHasPassport && thereIsSecondGuardian
 }
 
-export const hasDiscount = (answers: FormValue, externalData: ExternalData) => {
-  const isChildPassport = (answers.passport as Passport)?.childPassport !== ''
+export const hasDiscount = (
+  answers: FormValue,
+  externalData: ExternalData,
+  verifiedHasDiscount?: boolean,
+) => {
+  if (typeof verifiedHasDiscount === 'boolean') {
+    return verifiedHasDiscount
+  }
+
+  const passport = answers.passport as Passport | undefined
+  const userPassport = !!passport?.userPassport
+  const selectedChild = getChildPassport(answers, externalData)
+  const isChildPassport =
+    !userPassport && !!passport?.childPassport && !!selectedChild
+  const personalInfo = answers.personalInfo as PersonalInfo | undefined
   const hasDisabilityDiscount =
-    (answers.passport as Passport)?.userPassport !== '' &&
-    (answers.personalInfo as PersonalInfo)?.disabilityCheckbox?.length &&
-    (answers.personalInfo as PersonalInfo)?.hasDisabilityLicense
+    userPassport &&
+    !!personalInfo?.disabilityCheckbox?.includes(YES) &&
+    !!personalInfo?.hasDisabilityLicense
   const age = (
     externalData.nationalRegistry?.data as {
       age?: number
@@ -65,8 +78,13 @@ export const getChargeCode = (
   answers: FormValue,
   externalData: ExternalData,
   type?: string,
+  verifiedHasDiscount?: boolean,
 ): string => {
-  const withDiscount = hasDiscount(answers, externalData)
+  const withDiscount = hasDiscount(
+    answers,
+    externalData,
+    verifiedHasDiscount,
+  )
 
   const serviceType = type ? type : (answers.service as Service).type
 

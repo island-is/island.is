@@ -32,6 +32,7 @@ import {
 import { m } from '../lib/messages'
 import {
   ApiActions,
+  DiscountCheck,
   Events,
   Roles,
   sevenDays,
@@ -52,11 +53,21 @@ const pruneAfter = (time: number) => {
   }
 }
 const getCode = (application: Application): BasicChargeItem[] => {
+  const discountData = application.externalData.checkForDiscount?.data as
+    | DiscountCheck
+    | undefined
+  const verifiedDiscount =
+    typeof discountData?.hasDiscount === 'boolean'
+      ? discountData.hasDiscount
+      : undefined
+
   return [
     {
       code: getChargeCode(
         application.answers,
         application.externalData,
+        undefined,
+        verifiedDiscount,
       ),
     },
   ]
