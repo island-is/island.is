@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import { PassportService } from './passport.service'
 import { SharedTemplateApiService } from '../../shared'
+import { DisabilityLicenseService } from '@island.is/clients/disability-license'
 import { PassportsService } from '@island.is/clients/passports'
 import { TemplateApiError } from '@island.is/nest/problem'
 import { ApplicationTypes } from '@island.is/application/types'
@@ -18,12 +19,17 @@ const mockLogger = {
 
 const mockSharedTemplateApiService = {
   getPaymentStatus: jest.fn(),
+  createCharge: jest.fn(),
 }
 
 const mockPassportsService = {
   getCurrentPassport: jest.fn(),
   preregisterIdentityDocument: jest.fn(),
   preregisterChildIdentityDocument: jest.fn(),
+}
+
+const mockDisabilityLicenseService = {
+  hasDisabilityLicense: jest.fn(),
 }
 
 describe('PassportService - ExpiresWithinRenewalTime Validation', () => {
@@ -87,6 +93,10 @@ describe('PassportService - ExpiresWithinRenewalTime Validation', () => {
         {
           provide: PassportsService,
           useValue: mockPassportsService,
+        },
+        {
+          provide: DisabilityLicenseService,
+          useValue: mockDisabilityLicenseService,
         },
       ],
     }).compile()
@@ -406,5 +416,194 @@ describe('PassportService - ExpiresWithinRenewalTime Validation', () => {
         mockPassportsService.preregisterChildIdentityDocument,
       ).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('PassportService - createCharge expected charge code', () => {
+  let service: PassportService
+  let module: TestingModule
+
+  const mockAuth = createCurrentUser({
+    nationalId: '0101902097',
+    scope: ['@island.is/applications:write'],
+  })
+
+  const applicationWith = (overrides: {
+    serviceType: 'regular' | 'express'
+    chargeItemCode: string
+    child?: boolean
+    userPassport?: string
+    childPassport?: string
+    hasDisabilityLicense?: boolean
+    disabilityCheckbox?: string[]
+  }) =>
+    createApplication({
+      typeId: ApplicationTypes.PASSPORT,
+      answers: {
+        approveExternalData: true,
+        passport: {
+          userPassport:
+            overrides.userPassport ??
+            (overrides.child ? '' : 'yes'),
+          childPassport:
+            overrides.childPassport ??
+            (overrides.child ? '0987654321' : ''),
+        },
+        personalInfo: {
+          name: 'Test User',
+          nationalId: '0101902097',
+          email: 'test@example.com',
+          phoneNumber: '5812345',
+          hasDisabilityLicense: overrides.hasDisabilityLicense ?? false,
+          disabilityCheckbox: overrides.disabilityCheckbox ?? [],
+        },
+        childsPersonalInfo: overrides.child
+          ? {
+              name: 'Test Child',
+              nationalId: '0987654321',
+              guardian1: {
+                name: 'Guardian One',
+                nationalId: '0101902097',
+                email: 'guardian@example.com',
+                phoneNumber: '5812345',
+              },
+            }
+          : undefined,
+        service: { type: overrides.serviceType },
+        chargeItemCode: overrides.chargeItemCode,
+      },
+      externalData: {
+        identityDocument: {
+          data: {
+            childPassports: [
+              {
+                childNationalId: '0987654321',
+                secondParent: '0303304444',
+              },
+            ],
+          },
+        },
+      },
+    })
+
+  beforeAll(async () => {
+    module = await Test.createTestingModule({
+      providers: [
+        PassportService,
+        { provide: LOGGER_PROVIDER, useValue: mockLogger },
+        {
+          provide: SharedTemplateApiService,
+          useValue: mockSharedTemplateApiService,
+        },
+        { provide: PassportsService, useValue: mockPassportsService },
+        {
+          provide: DisabilityLicenseService,
+          useValue: mockDisabilityLicenseService,
+        },
+      ],
+    }).compile()
+    service = module.get<PassportService>(PassportService)
+  })
+
+  beforeEach(() => {
+    mockSharedTemplateApiService.createCharge.mockResolvedValue({
+      paymentUrl: 'https://payments.example/passport',
+    })
+    mockDisabilityLicenseService.hasDisabilityLicense.mockResolvedValue(false)
+  })
+
+  afterEach(() => {
+    jest.clearAllMocks()
+  })
+
+  afterAll(async () => {
+    await module.close()
+  })
+
+  it.each([
+    ['regular', 'AY110', 'AY105', false],
+    ['express', 'AY101', 'AY106', false],
+    ['regular', 'AY102', 'AY107', true],
+    ['express', 'AY111', 'AY108', true],
+  ] as const)(
+    'charges %s passport with expected code %s instead of tampered %s',
+    async (serviceType, tamperedCode, expectedCode, child) => {
+      const application = applicationWith({
+        serviceType,
+        chargeItemCode: tamperedCode,
+        child,
+      })
+
+      await service.createCharge({ application, auth: mockAuth })
+
+      expect(mockSharedTemplateApiService.createCharge).toHaveBeenCalledWith(
+        mockAuth,
+        application.id,
+        '6509142520',
+        [{ code: expectedCode }],
+      )
+    },
+  )
+
+  it('requires server-verified disability eligibility for the disability discount', async () => {
+    const application = applicationWith({
+      serviceType: 'regular',
+      chargeItemCode: 'AY105',
+      hasDisabilityLicense: true,
+      disabilityCheckbox: ['YES'],
+    })
+
+    await service.createCharge({ application, auth: mockAuth })
+    expect(mockSharedTemplateApiService.createCharge).toHaveBeenLastCalledWith(
+      mockAuth,
+      application.id,
+      '6509142520',
+      [{ code: 'AY105' }],
+    )
+
+    mockDisabilityLicenseService.hasDisabilityLicense.mockResolvedValue(true)
+    await service.createCharge({ application, auth: mockAuth })
+    expect(mockSharedTemplateApiService.createCharge).toHaveBeenLastCalledWith(
+      mockAuth,
+      application.id,
+      '6509142520',
+      [{ code: 'AY107' }],
+    )
+  })
+
+  it('does not apply a child discount when the adult passport branch is selected', async () => {
+    const application = applicationWith({
+      serviceType: 'regular',
+      chargeItemCode: 'AY105',
+      userPassport: 'yes',
+      childPassport: '0987654321',
+    })
+
+    await service.createCharge({ application, auth: mockAuth })
+
+    expect(mockSharedTemplateApiService.createCharge).toHaveBeenCalledWith(
+      mockAuth,
+      application.id,
+      '6509142520',
+      [{ code: 'AY105' }],
+    )
+  })
+
+  it('requires the selected child passport to exist for a child discount', async () => {
+    const application = applicationWith({
+      serviceType: 'regular',
+      chargeItemCode: 'AY107',
+      child: true,
+      childPassport: '9999999999',
+    })
+
+    await service.createCharge({ application, auth: mockAuth })
+
+    expect(mockSharedTemplateApiService.createCharge).toHaveBeenCalledWith(
+      mockAuth,
+      application.id,
+      '6509142520',
+      [{ code: 'AY105' }],
+    )
   })
 })

@@ -182,7 +182,30 @@ export class PaymentService {
    *
    * @throws {NotFoundException} If no payment record exists for the given application ID
    */
-  async getStatus(applicationId: string): Promise<PaymentStatus> {
+  async getStatus(
+    applicationId: string,
+    user?: User,
+  ): Promise<PaymentStatus> {
+    if (user) {
+      const application = await this.applicationService.findOneById(
+        applicationId,
+        user.nationalId,
+      )
+      if (!application) {
+        const actorNationalId = user.actor?.nationalId ?? user.nationalId
+        const actorApplication =
+          await this.applicationService.findByApplicantActor(
+            applicationId,
+            actorNationalId,
+          )
+        if (!actorApplication) {
+          throw new NotFoundException(
+            `Application with id '${applicationId}' was not found`,
+          )
+        }
+      }
+    }
+
     const foundPayment = await this.findPaymentByApplicationId(applicationId)
     if (!foundPayment) {
       throw new NotFoundException(

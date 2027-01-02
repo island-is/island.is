@@ -195,7 +195,6 @@ export const buildPaymentState = <
               type: 'primary',
             },
           ],
-          write: 'all',
           delete: true,
         },
       ],

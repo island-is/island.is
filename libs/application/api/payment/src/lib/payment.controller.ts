@@ -13,7 +13,13 @@ import {
   ApiOkResponse,
   ApiBearerAuth,
 } from '@nestjs/swagger'
-import { IdsUserGuard, ScopesGuard, Scopes } from '@island.is/auth-nest-tools'
+import {
+  CurrentUser,
+  IdsUserGuard,
+  ScopesGuard,
+  Scopes,
+  type User,
+} from '@island.is/auth-nest-tools'
 import { ApplicationScope } from '@island.is/auth/scopes'
 import { PaymentService } from './payment.service'
 import { PaymentStatusResponseDto } from './dto/paymentStatusResponse.dto'
@@ -43,7 +49,8 @@ export class PaymentController {
   })
   async getPaymentStatus(
     @Param('applicationId', new ParseUUIDPipe()) applicationId: string,
+    @CurrentUser() user: User,
   ): Promise<PaymentStatusResponseDto> {
-    return await this.paymentService.getStatus(applicationId)
+    return await this.paymentService.getStatus(applicationId, user)
   }
 }

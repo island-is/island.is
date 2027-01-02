@@ -32,6 +32,7 @@ import {
 import { m } from '../lib/messages'
 import {
   ApiActions,
+  DiscountCheck,
   Events,
   Roles,
   sevenDays,
@@ -41,7 +42,7 @@ import {
 } from './constants'
 import { dataSchema } from './dataSchema'
 import { buildPaymentState } from '@island.is/application/utils'
-import { needAssignment } from './utils'
+import { getChargeCode, needAssignment } from './utils'
 import { CodeOwners } from '@island.is/shared/constants'
 
 const pruneAfter = (time: number) => {
@@ -52,14 +53,24 @@ const pruneAfter = (time: number) => {
   }
 }
 const getCode = (application: Application): BasicChargeItem[] => {
-  const chargeItemCode = getValueViaPath<string>(
-    application.answers,
-    'chargeItemCode',
-  )
-  if (!chargeItemCode) {
-    throw new Error('chargeItemCode missing in request')
-  }
-  return [{ code: chargeItemCode }]
+  const discountData = application.externalData.checkForDiscount?.data as
+    | DiscountCheck
+    | undefined
+  const verifiedDiscount =
+    typeof discountData?.hasDiscount === 'boolean'
+      ? discountData.hasDiscount
+      : undefined
+
+  return [
+    {
+      code: getChargeCode(
+        application.answers,
+        application.externalData,
+        undefined,
+        verifiedDiscount,
+      ),
+    },
+  ]
 }
 
 export const hasReviewer = (context: ApplicationContext) => {
