@@ -171,16 +171,18 @@ export class DocumentProviderService {
   ): Promise<AudienceAndScope> {
     await this.checkIfLastModifier(nationalId, authorization)
 
+    const provider =
+      await this.assertProviderBelongsToOrganisation(
+        nationalId,
+        providerId,
+        authorization,
+      )
+
     const result = await this.documentProviderClientProd
       .updateEndpoint(providerId, endpoint, xroad)
       .catch(handleError)
 
     const audienceAndScope = new AudienceAndScope(result.audience, result.scope)
-
-    // Find provider by externalProviderId
-    const provider = await this.providersApi.providerControllerFindByExternalId(
-      { id: providerId },
-    )
 
     // Update the provider
     const dto = {
@@ -205,6 +207,30 @@ export class DocumentProviderService {
   }
 
   //-------------------- HELPER FUNCTIONS --------------------------
+
+  async assertProviderBelongsToOrganisation(
+    organisationNationalId: string,
+    providerId: string,
+    authorization: Auth,
+  ): Promise<{ id: string; organisationId: string }> {
+    const organisation = await this.getOrganisation(
+      organisationNationalId,
+      authorization,
+    )
+
+    const provider = await this.providersApiWithAuth(
+      authorization,
+    ).providerControllerFindByExternalId({ id: providerId })
+
+    if (!provider || provider.organisationId !== organisation.id) {
+      throw new GraphQLError(
+        'Forbidden. Provider does not belong to organisation.',
+        { extensions: { code: '403' } },
+      )
+    }
+
+    return provider
+  }
 
   async checkIfLastModifier(
     organisationNationalId: string,

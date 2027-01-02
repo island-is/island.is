@@ -1,4 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common'
+import { ForbiddenException, Inject, Injectable } from '@nestjs/common'
+import type { User } from '@island.is/auth-nest-tools'
+import { NationalRegistryV3ClientService } from '@island.is/clients/national-registry-v3'
 import {
   SyslumennService,
   MortgageCertificate,
@@ -19,6 +21,7 @@ import type { Logger } from '@island.is/logging'
 export class MortgageCertificateService {
   constructor(
     private readonly syslumennService: SyslumennService,
+    private readonly nationalRegistryService: NationalRegistryV3ClientService,
     @Inject(LOGGER_PROVIDER)
     private logger: Logger,
   ) {}
@@ -39,15 +42,55 @@ export class MortgageCertificateService {
     propertyNumber: string,
     identityData: Identity,
     userProfileData: UserProfile,
+    user: Pick<User, 'nationalId' | 'actor'>,
   ): Promise<RequestCorrection> {
+    const allowedNationalIds = [
+      user.nationalId,
+      ...(user.actor?.nationalId ? [user.actor.nationalId] : []),
+    ]
+    if (
+      !identityData?.nationalId ||
+      !allowedNationalIds.includes(identityData.nationalId)
+    ) {
+      throw new ForbiddenException(
+        'Identity data does not belong to the authenticated user',
+      )
+    }
+
+    let name = identityData.name
+    let address = identityData.address
+    try {
+      const individual =
+        await this.nationalRegistryService.getAllDataIndividual(
+          identityData.nationalId,
+          false,
+          true,
+        )
+      if (individual?.nafn) {
+        name = individual.nafn
+      }
+      if (individual?.heimilisfang?.husHeiti) {
+        address = {
+          streetAddress: individual.heimilisfang.husHeiti,
+          postalCode: individual.heimilisfang.postnumer ?? '',
+          city: individual.heimilisfang.poststod ?? '',
+        }
+      }
+    } catch (error) {
+      this.logger.warn(
+        'Could not fetch national registry data for mortgage certificate correction',
+        error,
+      )
+    }
+
     const person: Person = {
-      name: identityData?.name,
-      ssn: identityData?.nationalId,
+      name,
+      ssn: identityData.nationalId,
       phoneNumber: userProfileData?.mobilePhoneNumber,
       email: userProfileData?.email,
-      homeAddress: identityData?.address?.streetAddress || '',
-      postalCode: identityData?.address?.postalCode || '',
-      city: identityData?.address?.city || '',
+      homeAddress: address?.streetAddress || '',
+      postalCode: address?.postalCode || '',
+      city: address?.city || '',
       signed: true,
       type: PersonType.MortgageCertificateApplicant,
     }

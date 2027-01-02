@@ -109,7 +109,7 @@ export class DraftRegulationController {
         namespace,
         resources: id,
       },
-      this.draftRegulationService.delete(id),
+      this.draftRegulationService.delete(id, user),
     )
   }
 
@@ -155,7 +155,7 @@ export class DraftRegulationController {
     description: 'Gets a DraftRegulation',
   })
   async getById(@Param('id') id: string, @CurrentUser() user: User) {
-    const draftRegulation = await this.draftRegulationService.findById(id)
+    const draftRegulation = await this.draftRegulationService.findById(id, user)
 
     if (!draftRegulation) {
       throw new NotFoundException(`DraftRegulation ${id} not found`)
@@ -175,7 +175,7 @@ export class DraftRegulationController {
     @CurrentUser() user: User,
   ): Promise<DraftImpact[]> {
     const draftRegulationImpacts =
-      await this.draftRegulationService.getRegulationImpactsByName(name)
+      await this.draftRegulationService.getRegulationImpactsByName(name, user)
 
     return draftRegulationImpacts
   }

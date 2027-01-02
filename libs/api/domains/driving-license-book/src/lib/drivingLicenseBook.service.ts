@@ -137,12 +137,14 @@ export class DrivingLicenseBookService {
 
   async createDrivingSchoolTestResult(
     input: CreateDrivingSchoolTestResultInput,
+    user: User,
   ): Promise<{ id: string } | null> {
     this.logger.debug(
       `driving-license-book: Create test result for driving school`,
     )
     return await this.drivingLicenseBookClientApiFactory.createDrivingSchoolTestResult(
       input,
+      user,
     )
   }
 

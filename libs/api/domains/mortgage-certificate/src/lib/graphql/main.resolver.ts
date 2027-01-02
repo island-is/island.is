@@ -1,7 +1,13 @@
 import { Args, Query, Resolver } from '@nestjs/graphql'
 import { UseGuards } from '@nestjs/common'
 import { ApiScope } from '@island.is/auth/scopes'
-import { IdsUserGuard, ScopesGuard, Scopes } from '@island.is/auth-nest-tools'
+import type { User } from '@island.is/auth-nest-tools'
+import {
+  CurrentUser,
+  IdsUserGuard,
+  ScopesGuard,
+  Scopes,
+} from '@island.is/auth-nest-tools'
 import { MortgageCertificateService } from '../mortgageCertificate.service'
 import {
   MortgageCertificateValidationModel,
@@ -30,11 +36,13 @@ export class MainResolver {
   @Query(() => RequestCorrectionOnMortgageCertificateModel)
   async requestCorrectionOnMortgageCertificate(
     @Args('input') input: RequestCorrectionOnMortgageCertificateInput,
+    @CurrentUser() user: User,
   ) {
     return await this.mortgageCertificateService.requestCorrectionOnMortgageCertificate(
       input.propertyNumber,
       input.identityData,
       input.userProfileData,
+      user,
     )
   }
 }

@@ -39,7 +39,10 @@ export class DirectorateOfLabourResolver {
     @CurrentUser() user: User,
   ): Promise<ApplicationInformation | null> {
     if (nationalId == user.nationalId) {
-      return this.directorateOfLabourService.getApplicationInfo(applicationId)
+      return this.directorateOfLabourService.getApplicationInfo(
+        applicationId,
+        user,
+      )
     }
 
     return null

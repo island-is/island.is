@@ -56,6 +56,7 @@ export class DraftRegulationChangeController {
   ): Promise<DraftRegulationChange> {
     return this.draftRegulationChangeService.create(
       draftRegulationChangeToCreate,
+      user,
     )
   }
 
@@ -76,6 +77,7 @@ export class DraftRegulationChangeController {
       await this.draftRegulationChangeService.update(
         id,
         draftRegulationChangeToUpdate,
+        user,
       )
 
     if (numberOfAffectedRows === 0) {
@@ -102,7 +104,7 @@ export class DraftRegulationChangeController {
         namespace,
         resources: id,
       },
-      this.draftRegulationChangeService.delete(id),
+      this.draftRegulationChangeService.delete(id, user),
     )
   }
 }

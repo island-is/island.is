@@ -1,3 +1,4 @@
+import type { User } from '@island.is/auth-nest-tools'
 import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import { Inject, Injectable } from '@nestjs/common'
@@ -29,10 +30,29 @@ export class DirectorateOfLabourService {
 
   async getApplicationInfo(
     applicationId: string,
+    user: Pick<User, 'nationalId' | 'actor'>,
   ): Promise<ApplicationInformation | null> {
-    return await this.directorateOfLabourRepository
+    const application = await this.directorateOfLabourRepository
       .getApplicationInfo(applicationId)
       .catch(this.handleError.bind(this))
+
+    if (!application) {
+      return null
+    }
+
+    const allowedNationalIds = [
+      user.nationalId,
+      ...(user.actor?.nationalId ? [user.actor.nationalId] : []),
+    ]
+
+    if (
+      !application.nationalRegisteryId ||
+      !allowedNationalIds.includes(application.nationalRegisteryId)
+    ) {
+      return null
+    }
+
+    return application
   }
 
   async getUnions(): Promise<Union[]> {
