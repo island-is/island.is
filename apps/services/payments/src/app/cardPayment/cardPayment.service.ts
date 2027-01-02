@@ -260,6 +260,14 @@ export class CardPaymentService {
 
     const { paymentFlowId } = savedVerificationPendingData
 
+    if (!['1', 'Y'].includes(mdStatus.toUpperCase())) {
+      this.logger.warn(
+        `[${paymentFlowId}] Card verification callback has non-success mdStatus`,
+        { paymentFlowId, correlationId, mdStatus },
+      )
+      throw new BadRequestException(PaymentServiceCode.InvalidVerificationToken)
+    }
+
     // The callback of an earlier attempt must not mark the flow verified with
     // its result once a later attempt has started. A flow without a status
     // (an attempt started before verify() recorded it, during a deploy) is
@@ -582,7 +590,8 @@ export class CardPaymentService {
       !verificationData.cavv ||
       !verificationData.mdStatus ||
       !verificationData.xid ||
-      !verificationData.dsTransId
+      !verificationData.dsTransId ||
+      !['1', 'Y'].includes(verificationData.mdStatus.toUpperCase())
     ) {
       throw new BadRequestException(PaymentServiceCode.MissingVerification)
     }

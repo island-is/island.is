@@ -640,7 +640,7 @@ describe('CardPaymentController', () => {
 
       const verificationCallbackPayload: VerificationCallbackInput = {
         md,
-        mdStatus: 'mdStatus',
+        mdStatus: '1',
         cavv: 'cavv',
         xid: 'xid',
         dsTransId: 'dsTransId',
@@ -671,7 +671,7 @@ describe('CardPaymentController', () => {
 
       const verificationCallbackPayload: VerificationCallbackInput = {
         md,
-        mdStatus: 'mdStatus',
+        mdStatus: '1',
         cavv: 'cavv',
         xid: 'xid',
         dsTransId: 'dsTransId',
@@ -726,7 +726,7 @@ describe('CardPaymentController', () => {
 
       const verificationCallbackPayload: VerificationCallbackInput = {
         md,
-        mdStatus: 'mdStatus',
+        mdStatus: '1',
         cavv: 'cavv',
         xid: 'xid',
         dsTransId: 'dsTransId',
@@ -1175,7 +1175,7 @@ describe('CardPaymentController', () => {
       correlationId,
     }
     const mockedVerificationData: SavedVerificationCompleteData = {
-      mdStatus: 'mdStatus',
+      mdStatus: '1',
       cavv: 'cavv',
       xid: 'xid',
       dsTransId: 'dsTransId',

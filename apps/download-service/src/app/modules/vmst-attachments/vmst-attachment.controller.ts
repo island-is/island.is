@@ -37,6 +37,17 @@ export class VmstAttachmentController {
       })
     }
 
+    const owned = await this.vmstService.isApplicantAttachment(
+      user,
+      attachmentId,
+    )
+    if (!owned) {
+      return res.status(404).json({
+        statusCode: 404,
+        message: 'Document not found',
+      })
+    }
+
     const attachment = await this.vmstService.getAttachment(attachmentId)
 
     if (attachment?.data) {

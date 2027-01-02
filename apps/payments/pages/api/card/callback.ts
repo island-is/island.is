@@ -19,12 +19,26 @@ import {
 // possibly also a malformed request or a changed provider contract. In every case it is
 // a return-flow outcome, not a server crash: throwing renders a broken 500 page inside
 // the ACS iframe and blocks the payer, so we redirect to the failure screen instead.
+const SUCCESSFUL_MD_STATUSES = new Set(['1', 'Y'])
+
+const verificationValue = (name: string) =>
+  z
+    .string()
+    .min(1, `${name} is required`)
+    .max(256, `${name} is too long`)
+    .refine((value) => !/[\u0000-\u001F\u007F]/.test(value), {
+      message: `${name} contains invalid characters`,
+    })
+
 const VerificationCallbackSchema = z.object({
-  xid: z.string().min(1, 'xid is required'),
-  mdStatus: z.string().min(1, 'mdStatus status is required'),
-  MD: z.string().min(1, 'MD is required'),
-  cavv: z.string().min(1, 'cavv is required'),
-  ['TDS2.dsTransID']: z.string().min(1, 'TDS2.dsTransID is required'),
+  xid: verificationValue('xid'),
+  mdStatus: verificationValue('mdStatus').refine(
+    (value) => SUCCESSFUL_MD_STATUSES.has(value.toUpperCase()),
+    'mdStatus must indicate a successful authentication',
+  ),
+  MD: verificationValue('MD'),
+  cavv: verificationValue('cavv'),
+  ['TDS2.dsTransID']: verificationValue('TDS2.dsTransID'),
 })
 
 // POST/Redirect/GET back to the (GET) result page. 303 (not 307) so the browser issues a
