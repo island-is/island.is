@@ -77,17 +77,30 @@ export class PaymentService {
         },
       )
 
-      if (updatedCount !== 1) {
-        this.logger.warn('Payment could not be fulfilled', {
-          paymentId,
-          applicationId,
-          paymentFlowId,
-          updatedCount,
-        })
-        return false
+      if (updatedCount === 1) {
+        return true
       }
 
-      return true
+      const alreadyFulfilled = await this.paymentModel.findOne({
+        where: {
+          id: paymentId,
+          applicationId: applicationId,
+          fulfilled: true,
+          requestId: paymentFlowId,
+        },
+      })
+
+      if (alreadyFulfilled) {
+        return true
+      }
+
+      this.logger.warn('Payment could not be fulfilled', {
+        paymentId,
+        applicationId,
+        paymentFlowId,
+        updatedCount,
+      })
+      return false
     } catch (error) {
       this.logger.error('Error fulfilling payment', error)
       throw error
@@ -264,7 +277,12 @@ export class PaymentService {
 
   private getPaymentQuantityFields(application: ApplicationDto): FieldDto[] {
     return (application.sections ?? [])
+      .filter(
+        (section) =>
+          !section.isHidden || section.sectionType === SectionTypes.PAYMENT,
+      )
       .flatMap((section) => section.screens ?? [])
+      .filter((screen) => screen && !screen.isHidden)
       .flatMap((screen) => screen.fields ?? [])
       .filter(
         (field): field is FieldDto =>
@@ -393,17 +411,18 @@ export class PaymentService {
         user,
       )
 
-    const expectedChargeItems = await this.getExpectedChargeItems(application)
-    const organisationId = this.getChargeOrganizationID(
-      performingOrganizationID,
-      expectedChargeItems,
-    )
-
     //1. Fetch existing payment if any
     let paymentModel = await this.findPaymentByApplicationId(applicationId)
     let paymentUrl = ''
+    let expectedChargeItems: CatalogItem[]
+    let organisationId: string
 
     if (!paymentModel) {
+      expectedChargeItems = await this.getExpectedChargeItems(application)
+      organisationId = this.getChargeOrganizationID(
+        performingOrganizationID,
+        expectedChargeItems,
+      )
       // payment Model does not exist so we need to create a new one and store it in the payment model variable
       paymentModel = await this.createPaymentModel(
         expectedChargeItems,
@@ -424,6 +443,11 @@ export class PaymentService {
           }
         }
       }
+      expectedChargeItems = await this.getExpectedChargeItems(application)
+      organisationId = this.getChargeOrganizationID(
+        performingOrganizationID,
+        expectedChargeItems,
+      )
     }
     // no model existed orpayment url was not set, meaning no flow was created so we need to create a new one
     const onUpdateUrl = new URL(this.config.paymentApiCallbackUrl)

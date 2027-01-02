@@ -3,6 +3,7 @@ import { LOGGER_PROVIDER, Logger } from '@island.is/logging'
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Inject,
   InternalServerErrorException,
@@ -73,15 +74,27 @@ export class PaymentCallbackController {
 
       if (!fulfilled) {
         throw new BadRequestException(
-          'Payment does not match the stored payment flow or is already fulfilled',
+          'Payment does not match the stored payment flow',
         )
       }
 
-      const result = await this.applicationsService.submit(
-        callback.paymentFlowMetadata.applicationId,
-      )
-      if (result.submissionFailed) {
-        throw new InternalServerErrorException('Application submission failed')
+      try {
+        const result = await this.applicationsService.submit(
+          callback.paymentFlowMetadata.applicationId,
+        )
+        if (result.submissionFailed) {
+          throw new InternalServerErrorException(
+            'Application submission failed',
+          )
+        }
+      } catch (error) {
+        if (error instanceof ConflictException) {
+          this.logger.info(
+            `Application ${callback.paymentFlowMetadata.applicationId} was already submitted`,
+          )
+          return
+        }
+        throw error
       }
     }
   }
