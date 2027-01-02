@@ -224,7 +224,10 @@ export class VMSTApplicationsResolver {
     name: 'vmstAttachment',
   })
   @Audit()
-  async getAttachment(@Args('id') id: string) {
-    return this.vmstApplicationsService.getAttachment(id)
+  async getAttachment(
+    @CurrentUser() auth: User,
+    @Args('id') id: string,
+  ) {
+    return this.vmstApplicationsService.getAttachment(auth, id)
   }
 }

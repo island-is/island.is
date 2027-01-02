@@ -156,6 +156,10 @@ export class PaymentsService {
       throw new Error('Invalid verification token contents')
     }
 
+    if (!['1', 'Y'].includes(mdStatus.toUpperCase())) {
+      throw new Error('Verification token does not indicate a successful 3DS authentication')
+    }
+
     return this.paymentsApi.cardPaymentControllerVerificationCallback({
       verificationCallbackInput: {
         cavv,

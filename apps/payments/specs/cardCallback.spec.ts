@@ -103,6 +103,18 @@ describe('card verification callback handler', () => {
     expect(res.redirect).toHaveBeenCalledWith(303, FAILURE_REDIRECT)
   })
 
+  it('redirects to the failure page for a non-success mdStatus even with all fields present', async () => {
+    const res = createRes()
+
+    await handler(
+      createReq({ body: { ...completedAuthBody, mdStatus: 'N' } }),
+      res,
+    )
+
+    expect(mockMutate).not.toHaveBeenCalled()
+    expect(res.redirect).toHaveBeenCalledWith(303, FAILURE_REDIRECT)
+  })
+
   it('redirects to the failure page when the verification mutation returns errors', async () => {
     mockMutate.mockResolvedValue({ errors: [{ message: 'boom' }] })
     const res = createRes()

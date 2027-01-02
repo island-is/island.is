@@ -1,5 +1,6 @@
 import { Response } from 'express'
 import {
+  BadRequestException,
   Controller,
   Header,
   HttpCode,
@@ -49,6 +50,51 @@ import { withTimeout } from '../../utils/withTimeout'
 import { PrimarySchoolAssignmentResultParamsDto } from './dto/primarySchoolAssignmentResultParams.dto'
 import { EducationDocumentsConfig } from './education-document.config'
 
+export const validateUniversityFileUrl = (url: string): string => {
+  const trimmed = url.trim()
+  if (!trimmed || trimmed.length > 2048) {
+    throw new BadRequestException('Invalid document path')
+  }
+
+  if (/[\u0000-\u001F\u007F\\]/.test(trimmed)) {
+    throw new BadRequestException('Invalid document path')
+  }
+
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) || trimmed.startsWith('//')) {
+    throw new BadRequestException('Document path must be relative')
+  }
+
+  const pathEnd = trimmed.search(/[?#]/)
+  const rawPath = pathEnd === -1 ? trimmed : trimmed.slice(0, pathEnd)
+  if (!rawPath || rawPath.startsWith('//')) {
+    throw new BadRequestException('Invalid document path')
+  }
+
+  let decodedPath: string
+  try {
+    decodedPath = decodeURIComponent(rawPath)
+  } catch {
+    throw new BadRequestException('Invalid document path encoding')
+  }
+
+  if (/[\u0000-\u001F\u007F\\]/.test(decodedPath) || decodedPath.startsWith('//')) {
+    throw new BadRequestException('Invalid document path')
+  }
+
+  if (decodedPath.split('/').some((segment) => segment === '.' || segment === '..')) {
+    throw new BadRequestException('Document path must not contain traversal')
+  }
+
+  return trimmed
+}
+
+const toSafeFilenamePart = (url: string): string => {
+  const rawPath = url.split(/[?#]/)[0]
+  const baseName = rawPath.split('/').filter(Boolean).pop() ?? 'document'
+  const safe = baseName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80)
+  return safe.toLowerCase().endsWith('.pdf') ? safe : `${safe}.pdf`
+}
+
 @UseGuards(IdsUserGuard, ScopesGuard)
 @Scopes(ApiScope.education)
 @Controller('education')
@@ -78,26 +124,28 @@ export class EducationController {
     user: User,
     @Res() res: Response,
   ) {
-    const url = await unmaskString(file, user.nationalId)
+    const unmaskedUrl = await unmaskString(file, user.nationalId)
 
-    if (!url) {
+    if (!unmaskedUrl) {
       return res.status(404).json({
         statusCode: 404,
         message: 'Document not found',
       })
     }
 
+    const url = validateUniversityFileUrl(unmaskedUrl)
+    const university = UniversityShortIdMap[uni]
     const documentResponse = await this.universitiesApi.downloadFile(
       user,
       url,
-      UniversityShortIdMap[uni],
+      university,
     )
 
     if (documentResponse) {
       this.auditService.audit({
         action: 'getStudentTrackEducationGraduationPdf',
         auth: user,
-        resources: `${UniversityShortIdMap[uni]}/${url}`,
+        resources: `${university}/${url}`,
       })
 
       const contentArrayBuffer = await documentResponse.arrayBuffer()
@@ -106,7 +154,7 @@ export class EducationController {
       res.header('Content-length', buffer.length.toString())
       res.header(
         'Content-Disposition',
-        `attachment; filename="${user.nationalId}-skoli-${UniversityShortIdMap[uni]}-${url}.pdf"`,
+        `attachment; filename="${user.nationalId}-skoli-${university}-${toSafeFilenamePart(url)}"`,
       )
       res.header('Content-Type', 'application/pdf')
       res.header('Pragma', 'no-cache')

@@ -8,6 +8,7 @@ import { GatewayTimeout } from '@island.is/nest/problem'
 import { LOGGER_PROVIDER } from '@island.is/logging'
 import { setup } from '../../../../test/setup'
 import { EducationDocumentsConfig } from './education-document.config'
+import { validateUniversityFileUrl } from './education-document.controller'
 
 const EDUCATION_SCOPE = '@island.is/education'
 const ENDPOINT = '/education/primary-school/student1/result/result1/pdf'
@@ -227,5 +228,29 @@ describe('EducationController — getPrimarySchoolAssignmentResultPdfV2', () => 
 
     expect(res.status).toBe(500)
     expect(res.headers['content-type']).toContain('application/problem+json')
+  })
+})
+
+describe('validateUniversityFileUrl', () => {
+  it.each([
+    '/brautskraning/nemandi/ferill/12/file/transcript',
+    'brautskraning/nemandi/ferill/12/file/transcript',
+    '/brautskraning/nemandi/ferill/12/file/transcript?locale=is',
+  ])('accepts a normal relative university document path: %s', (url) => {
+    expect(validateUniversityFileUrl(url)).toBe(url)
+  })
+
+  it.each([
+    '/../../../../../../r1/IS/GOV/5402697509/FJS-Public/financeIsland',
+    '..%2f..%2fr1%2fIS%2fGOV%2f5402697509%2fFJS-Public%2ffinanceIsland',
+    '/%2e%2e/%2e%2e/r1/IS/GOV/5402697509/FJS-Public/financeIsland',
+    '/brautskraning/./nemandi/ferill/12/file/transcript',
+    'https://evil.example/path',
+    '//evil.example/path',
+    '/brautskraning\\..\\..\\r1\\IS\\GOV\\test',
+    '/brautskraning/%2f..%2f..%2fr1/IS/GOV/test',
+    '',
+  ])('rejects traversal, absolute, or ambiguous paths: %s', (url) => {
+    expect(() => validateUniversityFileUrl(url)).toThrow()
   })
 })

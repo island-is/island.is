@@ -1,5 +1,10 @@
 import { User } from '@island.is/auth-nest-tools'
-import { BadGatewayException, Inject, Injectable } from '@nestjs/common'
+import {
+  BadGatewayException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
 import {
   VmstUnemploymentClientService,
   GaldurXRoadAPIModelsApplicantApplicantOverviewResponse,
@@ -584,8 +589,17 @@ export class VMSTApplicationsService {
   }
 
   async getAttachment(
+    auth: User,
     attachmentId: string,
   ): Promise<GaldurExternalDomainModelsAttachmentAttachmentDTO> {
+    const isApplicantAttachment =
+      await this.vmstUnemploymentService.isApplicantAttachment(
+        auth,
+        attachmentId,
+      )
+    if (!isApplicantAttachment) {
+      throw new NotFoundException('Attachment not found')
+    }
     return this.vmstUnemploymentService.getAttachment(attachmentId)
   }
 }

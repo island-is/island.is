@@ -669,6 +669,16 @@ export class VmstUnemploymentClientService {
     })
   }
 
+  async isApplicantAttachment(
+    auth: User,
+    attachmentId: string,
+  ): Promise<boolean> {
+    const { applicantId } = await this.resolveApplicant(auth)
+    const attachments = await this.getApplicantAttachments(applicantId)
+    return [...(attachments.userSubmitted ?? []), ...(attachments.letters ?? [])]
+      .some((attachment) => attachment?.id === attachmentId)
+  }
+
   async checkU2Eligibility(
     auth: User,
   ): Promise<GaldurXRoadAPIModelsApplicantU2EligibilityResponse> {
