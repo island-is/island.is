@@ -1,7 +1,9 @@
+import { PaymentCatalogService } from '@island.is/api/domains/payment'
 import { User } from '@island.is/auth-nest-tools'
 import { CatalogItem, ExtraData } from '@island.is/clients/charge-fjs-v2'
 import { PaymentsApi } from '@island.is/clients/payments'
 import { CreatePaymentFlowInputAvailablePaymentMethodsEnum } from '@island.is/form-system/enums'
+import { FieldTypesEnum, SectionTypes } from '@island.is/form-system/shared'
 import { Logger, LOGGER_PROVIDER } from '@island.is/logging'
 import { AuditService } from '@island.is/nest/audit'
 import type { Locale } from '@island.is/shared/types'
@@ -15,7 +17,9 @@ import {
 import { ConfigType } from '@nestjs/config'
 import { InjectModel } from '@nestjs/sequelize'
 import { ApplicationsService } from '../applications/applications.service'
+import type { ApplicationDto } from '../applications/models/dto/application.dto'
 import { Value } from '../applications/models/value.model'
+import type { FieldDto } from '../fields/models/dto/field.dto'
 import { PaymentModuleConfig } from './payment.config'
 import { Payment } from './payment.model'
 import { CreateChargeResult } from './types/createChargeResult'
@@ -32,6 +36,7 @@ export class PaymentService {
     private readonly applicationsService: ApplicationsService,
     @Inject(LOGGER_PROVIDER) private logger: Logger,
     private readonly paymentsApi: PaymentsApi,
+    private readonly paymentCatalogService: PaymentCatalogService,
   ) {}
 
   async findPaymentByApplicationId(
@@ -55,9 +60,9 @@ export class PaymentService {
     paymentId: string,
     applicationId: string,
     paymentFlowId: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
-      await this.paymentModel.update(
+      const [updatedCount] = await this.paymentModel.update(
         {
           fulfilled: true,
           referenceId: paymentFlowId,
@@ -66,9 +71,36 @@ export class PaymentService {
           where: {
             id: paymentId,
             applicationId: applicationId,
+            fulfilled: false,
+            requestId: paymentFlowId,
           },
         },
       )
+
+      if (updatedCount === 1) {
+        return true
+      }
+
+      const alreadyFulfilled = await this.paymentModel.findOne({
+        where: {
+          id: paymentId,
+          applicationId: applicationId,
+          fulfilled: true,
+          requestId: paymentFlowId,
+        },
+      })
+
+      if (alreadyFulfilled) {
+        return true
+      }
+
+      this.logger.warn('Payment could not be fulfilled', {
+        paymentId,
+        applicationId,
+        paymentFlowId,
+        updatedCount,
+      })
+      return false
     } catch (error) {
       this.logger.error('Error fulfilling payment', error)
       throw error
@@ -113,7 +145,12 @@ export class PaymentService {
     return updatedCount > 0
   }
 
-  async getStatus(applicationId: string): Promise<PaymentStatus> {
+  async getStatus(applicationId: string, user: User): Promise<PaymentStatus> {
+    await this.applicationsService.assertUserCanAccessApplication(
+      applicationId,
+      user,
+    )
+
     const foundPayment = await this.findPaymentByApplicationId(applicationId)
     if (!foundPayment) {
       throw new NotFoundException(
@@ -221,6 +258,121 @@ export class PaymentService {
     return organizationID
   }
 
+  private getVisiblePaymentFields(application: ApplicationDto): FieldDto[] {
+    return (application.sections ?? [])
+      .filter(
+        (section) =>
+          !section.isHidden || section.sectionType === SectionTypes.PAYMENT,
+      )
+      .flatMap((section) => section.screens ?? [])
+      .filter((screen) => screen && !screen.isHidden)
+      .flatMap((screen) => screen.fields ?? [])
+      .filter(
+        (field): field is FieldDto =>
+          field != null &&
+          field.fieldType === FieldTypesEnum.PAYMENT &&
+          !field.isHidden,
+      )
+  }
+
+  private getPaymentQuantityFields(application: ApplicationDto): FieldDto[] {
+    return (application.sections ?? [])
+      .filter(
+        (section) =>
+          !section.isHidden || section.sectionType === SectionTypes.PAYMENT,
+      )
+      .flatMap((section) => section.screens ?? [])
+      .filter((screen) => screen && !screen.isHidden)
+      .flatMap((screen) => screen.fields ?? [])
+      .filter(
+        (field): field is FieldDto =>
+          field != null &&
+          field.fieldType === FieldTypesEnum.PAYMENT_QUANTITY &&
+          !field.isHidden,
+      )
+  }
+
+  private getPaymentQuantity(
+    paymentField: FieldDto,
+    quantityFields: FieldDto[],
+  ): number {
+    const quantityFieldId = paymentField.fieldSettings?.paymentQuantityId
+    if (!quantityFieldId) {
+      return 1
+    }
+
+    const quantityField = quantityFields.find(
+      (field) => field.id === quantityFieldId,
+    )
+    if (!quantityField) {
+      return 1
+    }
+
+    const quantity = quantityField.values?.[0]?.json?.number
+    if (quantity === undefined || quantity === null) {
+      return 1
+    }
+
+    const minValue = quantityField.fieldSettings?.minValue ?? 1
+    const maxValue = quantityField.fieldSettings?.maxValue ?? 100
+    if (
+      !Number.isInteger(quantity) ||
+      quantity < minValue ||
+      quantity > maxValue
+    ) {
+      throw new BadRequestException(
+        `Payment quantity must be an integer between ${minValue} and ${maxValue}`,
+      )
+    }
+
+    return quantity
+  }
+
+  private async getExpectedChargeItems(
+    application: ApplicationDto,
+  ): Promise<CatalogItem[]> {
+    const organizationId = application.organizationNationalId
+    if (!organizationId) {
+      throw new BadRequestException(
+        'Application form does not have a payment organization',
+      )
+    }
+
+    const paymentFields = this.getVisiblePaymentFields(application)
+    if (paymentFields.length === 0) {
+      throw new BadRequestException(
+        'Application has no visible payment fields to charge',
+      )
+    }
+
+    const catalogItems =
+      await this.paymentCatalogService.getCatalog(organizationId)
+    const quantityFields = this.getPaymentQuantityFields(application)
+
+    return paymentFields.map((paymentField) => {
+      const chargeItemCode = paymentField.fieldSettings?.chargeItemCode
+      if (!chargeItemCode) {
+        throw new BadRequestException(
+          'Visible payment field is missing a charge item code',
+        )
+      }
+
+      const catalogItem = catalogItems.find(
+        (item) => item.chargeItemCode === chargeItemCode,
+      )
+      if (!catalogItem) {
+        throw new BadRequestException(
+          `Charge item '${chargeItemCode}' was not found in the payment catalog`,
+        )
+      }
+
+      return {
+        ...catalogItem,
+        quantity: this.getPaymentQuantity(paymentField, quantityFields),
+      }
+    })
+  }
+
   /**
    * Creates a payment charge through the Íslandis payment system. If a payment already exists
    * for the given application, returns the existing payment URL. Otherwise, creates a new
@@ -247,25 +399,33 @@ export class PaymentService {
   async createCharge(
     user: User,
     performingOrganizationID: string,
-    catalogChargeItems: CatalogItem[],
+    _catalogChargeItems: CatalogItem[],
     applicationId: string,
     extraData: ExtraData[] | undefined,
     locale?: string | undefined,
     payerNationalId?: string,
   ): Promise<CreateChargeResult> {
-    const organisationId = this.getChargeOrganizationID(
-      performingOrganizationID,
-      catalogChargeItems,
-    )
+    const application =
+      await this.applicationsService.assertUserCanAccessApplication(
+        applicationId,
+        user,
+      )
 
     //1. Fetch existing payment if any
     let paymentModel = await this.findPaymentByApplicationId(applicationId)
     let paymentUrl = ''
+    let expectedChargeItems: CatalogItem[]
+    let organisationId: string
 
     if (!paymentModel) {
+      expectedChargeItems = await this.getExpectedChargeItems(application)
+      organisationId = this.getChargeOrganizationID(
+        performingOrganizationID,
+        expectedChargeItems,
+      )
       // payment Model does not exist so we need to create a new one and store it in the payment model variable
       paymentModel = await this.createPaymentModel(
-        catalogChargeItems,
+        expectedChargeItems,
         applicationId,
         organisationId,
       )
@@ -283,6 +443,11 @@ export class PaymentService {
           }
         }
       }
+      expectedChargeItems = await this.getExpectedChargeItems(application)
+      organisationId = this.getChargeOrganizationID(
+        performingOrganizationID,
+        expectedChargeItems,
+      )
     }
     // no model existed orpayment url was not set, meaning no flow was created so we need to create a new one
     const onUpdateUrl = new URL(this.config.paymentApiCallbackUrl)
@@ -301,7 +466,7 @@ export class PaymentService {
           availablePaymentMethods: [
             CreatePaymentFlowInputAvailablePaymentMethodsEnum.card,
           ],
-          charges: catalogChargeItems.map((chargeItem) => ({
+          charges: expectedChargeItems.map((chargeItem) => ({
             chargeType: chargeItem.chargeType,
             chargeItemCode: chargeItem.chargeItemCode,
             quantity: chargeItem.quantity ?? 1,
@@ -326,7 +491,7 @@ export class PaymentService {
 
     const isStored = await this.storePaymentFlow(
       paymentModel,
-      this.getPaymentDetails(catalogChargeItems, organisationId),
+      this.getPaymentDetails(expectedChargeItems, organisationId),
       paymentUrl,
       paymentFlowUrls.id,
       paymentLocale,

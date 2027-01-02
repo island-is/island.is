@@ -3,14 +3,17 @@ import { LOGGER_PROVIDER, Logger } from '@island.is/logging'
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Inject,
   InternalServerErrorException,
   Post,
+  UseGuards,
 } from '@nestjs/common'
 import { ApiTags } from '@nestjs/swagger'
 import { ApplicationsService } from '../applications/applications.service'
 import { PaymentService } from './payment.service'
+import { WebhookJwtGuard } from './webhook-jwt.guard'
 
 @ApiTags('payment-callback')
 @Controller()
@@ -40,6 +43,7 @@ export class PaymentCallbackController {
    *
    */
   @Post('form-payment/api-client-payment-callback/')
+  @UseGuards(WebhookJwtGuard)
   async apiClientPaymentCallback(
     @Body() callback: ApiClientCallback,
   ): Promise<void> {
@@ -62,17 +66,35 @@ export class PaymentCallbackController {
         )
       }
 
-      await this.paymentService.fulfillPayment(
+      const fulfilled = await this.paymentService.fulfillPayment(
         callback.paymentFlowMetadata.paymentId,
         callback.paymentFlowMetadata.applicationId,
         callback.paymentFlowId,
       )
 
-      const result = await this.applicationsService.submit(
-        callback.paymentFlowMetadata.applicationId,
-      )
-      if (result.submissionFailed) {
-        throw new InternalServerErrorException('Application submission failed')
+      if (!fulfilled) {
+        throw new BadRequestException(
+          'Payment does not match the stored payment flow',
+        )
+      }
+
+      try {
+        const result = await this.applicationsService.submit(
+          callback.paymentFlowMetadata.applicationId,
+        )
+        if (result.submissionFailed) {
+          throw new InternalServerErrorException(
+            'Application submission failed',
+          )
+        }
+      } catch (error) {
+        if (error instanceof ConflictException) {
+          this.logger.info(
+            `Application ${callback.paymentFlowMetadata.applicationId} was already submitted`,
+          )
+          return
+        }
+        throw error
       }
     }
   }

@@ -1,7 +1,5 @@
 import { AuthMiddleware, User } from '@island.is/auth-nest-tools'
 import {
-  PaymentCallbackApi,
-  PaymentCallbackControllerApiClientPaymentCallbackRequest,
   PaymentControllerCreatePaymentRequest,
   PaymentControllerGetPaymentStatusRequest,
   PaymentsApi,
@@ -10,7 +8,6 @@ import { LOGGER_PROVIDER, type Logger } from '@island.is/logging'
 import { Inject, Injectable } from '@nestjs/common'
 import {
   CreatePaymentRequestInput,
-  PaymentCallbackInput,
   PaymentStatusInput,
 } from '../../dto/payment.input'
 import {
@@ -24,15 +21,10 @@ export class PaymentsService {
     @Inject(LOGGER_PROVIDER)
     private logger: Logger,
     private paymentsApi: PaymentsApi,
-    private paymentCallbackApi: PaymentCallbackApi,
   ) {}
 
   private paymentsApiWithAuth(auth: User) {
     return this.paymentsApi.withMiddleware(new AuthMiddleware(auth))
-  }
-
-  private paymentCallbackApiWithAuth(auth: User) {
-    return this.paymentCallbackApi.withMiddleware(new AuthMiddleware(auth))
   }
 
   async getPaymentStatus(
@@ -43,17 +35,6 @@ export class PaymentsService {
       auth,
     ).paymentControllerGetPaymentStatus(
       input as PaymentControllerGetPaymentStatusRequest,
-    )
-  }
-
-  async paymentCallback(
-    auth: User,
-    input: PaymentCallbackInput,
-  ): Promise<void> {
-    await this.paymentCallbackApiWithAuth(
-      auth,
-    ).paymentCallbackControllerApiClientPaymentCallback(
-      input as PaymentCallbackControllerApiClientPaymentCallbackRequest,
     )
   }
 

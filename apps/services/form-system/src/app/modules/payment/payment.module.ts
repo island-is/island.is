@@ -1,3 +1,4 @@
+import { PaymentCatalogService } from '@island.is/api/domains/payment'
 import {
   ChargeFjsV2ClientConfig,
   ChargeFjsV2ClientModule,
@@ -17,6 +18,10 @@ import { PaymentModuleConfig } from './payment.config'
 import { PaymentController } from './payment.controller'
 import { Payment } from './payment.model'
 import { PaymentService } from './payment.service'
+import {
+  JwksClientProvider,
+  WebhookJwtGuard,
+} from './webhook-jwt.guard'
 
 @Module({
   imports: [
@@ -35,7 +40,12 @@ import { PaymentService } from './payment.service'
       ],
     }),
   ],
-  providers: [PaymentService],
+  providers: [
+    PaymentService,
+    PaymentCatalogService,
+    JwksClientProvider,
+    WebhookJwtGuard,
+  ],
   exports: [PaymentService],
   controllers: [PaymentController, PaymentCallbackController],
 })

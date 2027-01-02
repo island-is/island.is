@@ -5,6 +5,7 @@ const PaymentModule = z.object({
   clientLocationOrigin: z.string(),
   authIssuer: z.string(),
   paymentApiCallbackUrl: z.string(),
+  paymentsWebUrl: z.string(),
 })
 
 export const PaymentModuleConfig = defineConfig({
@@ -22,6 +23,10 @@ export const PaymentModuleConfig = defineConfig({
     paymentApiCallbackUrl: env.required(
       'PAYMENT_API_CALLBACK_URL',
       'http://localhost:3333/form/',
+    ),
+    paymentsWebUrl: env.required(
+      'PAYMENTS_WEB_URL',
+      'http://localhost:4200/greida',
     ),
   }),
 })
