@@ -4,6 +4,7 @@ import {
   SyslumennService,
   SyslumennClientModule,
 } from '@island.is/clients/syslumenn'
+import { NationalRegistryV3ClientService } from '@island.is/clients/national-registry-v3'
 import {
   MOCK_PROPERTY_NUMBER_OK,
   MockIdentityData,
@@ -51,6 +52,12 @@ describe('MortgageCertificateService', () => {
         },
         MortgageCertificateService,
         SyslumennService,
+        {
+          provide: NationalRegistryV3ClientService,
+          useValue: {
+            getAllDataIndividual: jest.fn().mockResolvedValue(null),
+          },
+        },
       ],
     }).compile()
 
@@ -95,8 +102,20 @@ describe('MortgageCertificateService', () => {
         MOCK_PROPERTY_NUMBER_OK,
         MockIdentityData,
         MockUserProfileData,
+        { nationalId: MockIdentityData.nationalId },
       )
       expect(res.hasSentRequest).toStrictEqual(true)
+    })
+
+    it('rejects identity data for another national id', async () => {
+      await expect(
+        service.requestCorrectionOnMortgageCertificate(
+          MOCK_PROPERTY_NUMBER_OK,
+          MockIdentityData,
+          MockUserProfileData,
+          { nationalId: '0202303333' },
+        ),
+      ).rejects.toThrow('Identity data does not belong to the authenticated user')
     })
   })
 })

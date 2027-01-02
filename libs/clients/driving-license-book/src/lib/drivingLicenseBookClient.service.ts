@@ -314,14 +314,16 @@ export class DrivingLicenseBookClientApiFactory {
 
   async createDrivingSchoolTestResult(
     input: CreateDrivingSchoolTestResultInput,
+    user: User,
   ): Promise<{ id: string } | null> {
+    const school = await this.getSchoolForSchoolStaff(user)
     const api = await this.create()
     const { data } = await api.apiSchoolCreateSchoolTestResultPost({
       schoolTestResultCreateRequestBody: {
         bookId: input.bookId,
         schoolTypeId: input.schoolTypeId,
-        schoolSsn: input.schoolNationalId,
-        schoolEmployeeSsn: input.schoolEmployeeNationalId,
+        schoolSsn: school.nationalId,
+        schoolEmployeeSsn: user.nationalId,
         createdOn: input.createdOn,
         comments: input.comments,
       },

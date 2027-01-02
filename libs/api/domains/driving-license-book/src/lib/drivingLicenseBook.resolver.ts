@@ -155,8 +155,12 @@ export class DrivingLicenseBookResolver {
   @Mutation(() => DrivingLicenceTestResultId)
   drivingLicenseBookCreateDrivingSchoolTestResult(
     @Args('input') input: CreateDrivingSchoolTestResultInput,
+    @CurrentUser() user: User,
   ) {
-    return this.drivingLicenseBookService.createDrivingSchoolTestResult(input)
+    return this.drivingLicenseBookService.createDrivingSchoolTestResult(
+      input,
+      user,
+    )
   }
 
   @UseGuards(DrivingInstructorGuard)

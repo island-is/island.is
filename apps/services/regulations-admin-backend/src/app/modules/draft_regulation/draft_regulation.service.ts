@@ -1,4 +1,9 @@
-import { Inject, Injectable } from '@nestjs/common'
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 
 import type { Logger } from '@island.is/logging'
@@ -31,6 +36,7 @@ import {
 import { Kennitala, MinistrySlug, RegQueryName } from '@island.is/regulations'
 import * as kennitala from 'kennitala'
 import { NationalRegistryV3ClientService } from '@island.is/clients/national-registry-v3'
+import { AdminPortalScope } from '@island.is/auth/scopes'
 import type { User } from '@island.is/auth-nest-tools'
 
 const sortImpacts = (
@@ -56,6 +62,32 @@ export class DraftRegulationService {
     private readonly logger: Logger,
     private readonly nationalRegistryApi: NationalRegistryV3ClientService,
   ) {}
+
+  private canManageDrafts(user: User): boolean {
+    return user.scope?.includes(AdminPortalScope.regulationAdminManage) ?? false
+  }
+
+  private isDraftAuthor(
+    draft: Pick<DraftRegulationModel, 'authors'>,
+    user: User,
+  ): boolean {
+    const nationalIds = [
+      user.nationalId,
+      ...(user.actor?.nationalId ? [user.actor.nationalId] : []),
+    ]
+    return nationalIds.some((nationalId) =>
+      draft.authors?.includes(nationalId as Kennitala),
+    )
+  }
+
+  private assertCanAccessDraft(
+    draft: Pick<DraftRegulationModel, 'authors'>,
+    user: User,
+  ): void {
+    if (!this.canManageDrafts(user) && !this.isDraftAuthor(draft, user)) {
+      throw new ForbiddenException('User does not have access to this draft')
+    }
+  }
 
   async getAll(user?: User, page = 1): Promise<TaskListType> {
     this.logger.debug(
@@ -150,7 +182,7 @@ export class DraftRegulationService {
     })
   }
 
-  async findById(id: string): Promise<RegulationDraft | null> {
+  async findById(id: string, user: User): Promise<RegulationDraft | null> {
     this.logger.debug(`Finding DraftRegulation ${id}`)
 
     const draftRegulation = await this.findDraftById(id)
@@ -158,6 +190,8 @@ export class DraftRegulationService {
     if (!draftRegulation) {
       return null
     }
+
+    this.assertCanAccessDraft(draftRegulation, user)
 
     const lawChapters =
       (draftRegulation.law_chapters?.length &&
@@ -277,19 +311,19 @@ export class DraftRegulationService {
   async update(
     id: string,
     update: UpdateDraftRegulationDto,
-    user?: User,
+    user: User,
   ): Promise<{
     numberOfAffectedRows: number
     updatedDraftRegulation: DraftRegulationModel
   }> {
     this.logger.debug(`Updating DraftRegulation ${id}`)
 
-    const nationalId = user?.nationalId as Kennitala
     const draftRegulation = await this.findDraftById(id)
-
-    if (draftRegulation && !draftRegulation.authors.includes(nationalId)) {
-      update.authors = [...draftRegulation.authors, nationalId]
+    if (!draftRegulation) {
+      throw new NotFoundException(`DraftRegulation ${id} not found`)
     }
+
+    this.assertCanAccessDraft(draftRegulation, user)
 
     const updateData: Partial<DraftRegulationModel> = {
       name: update.name,
@@ -307,7 +341,7 @@ export class DraftRegulationService {
       type: update.type,
       drafting_status: update.draftingStatus,
       signed_document_url: update.signedDocumentUrl,
-      authors: update.authors,
+      authors: update.authors ?? draftRegulation.authors,
       fast_track: update.fastTrack,
     }
 
@@ -320,8 +354,15 @@ export class DraftRegulationService {
     return { numberOfAffectedRows, updatedDraftRegulation }
   }
 
-  async delete(id: string): Promise<number> {
+  async delete(id: string, user: User): Promise<number> {
     this.logger.debug(`Deleting DraftRegulation ${id}`)
+
+    const draftRegulation = await this.findDraftById(id)
+    if (!draftRegulation) {
+      throw new NotFoundException(`DraftRegulation ${id} not found`)
+    }
+
+    this.assertCanAccessDraft(draftRegulation, user)
 
     // destroy all draft regulation impacts
     await this.draftRegulationCancelService.deleteRegulationDraftCancels(id)
@@ -376,6 +417,7 @@ export class DraftRegulationService {
 
   async getRegulationImpactsByName(
     regulation: RegQueryName,
+    user: User,
   ): Promise<DraftImpact[]> {
     const draftRegulationCancelImpacts = (
       await this.draftRegulationCancelService.findAllByName(regulation)
@@ -410,6 +452,40 @@ export class DraftRegulationService {
       } as DraftRegulationChange
     })
 
-    return [...draftRegulationChangeImpacts, ...draftRegulationCancelImpacts]
+    const impacts = [
+      ...draftRegulationChangeImpacts,
+      ...draftRegulationCancelImpacts,
+    ]
+
+    if (this.canManageDrafts(user)) {
+      return impacts
+    }
+
+    const changingIds = [
+      ...new Set(
+        impacts
+          .map((impact) => impact.changingId)
+          .filter((id): id is string => typeof id === 'string' && id.length > 0),
+      ),
+    ]
+    if (changingIds.length === 0) {
+      return []
+    }
+
+    const drafts = await this.draftRegulationModel.findAll({
+      where: { id: { [Op.in]: changingIds } },
+      attributes: ['id', 'authors'],
+    })
+    const accessibleDraftIds = new Set(
+      drafts
+        .filter((draft) => this.isDraftAuthor(draft, user))
+        .map((draft) => draft.id),
+    )
+
+    return impacts.filter(
+      (impact) =>
+        typeof impact.changingId === 'string' &&
+        accessibleDraftIds.has(impact.changingId),
+    )
   }
 }

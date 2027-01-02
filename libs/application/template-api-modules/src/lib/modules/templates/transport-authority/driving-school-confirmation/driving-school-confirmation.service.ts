@@ -40,7 +40,7 @@ export class DrivingSchoolConfirmationService extends BaseTemplateApiService {
           schoolEmployeeNationalId: auth.nationalId,
           createdOn: confirmation?.date,
           comments: '',
-        })
+        }, auth)
 
       if (!result) {
         throw new Error(`Application submission failed`)

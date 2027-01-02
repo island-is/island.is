@@ -57,6 +57,7 @@ export class DraftRegulationCancelController {
   ): Promise<DraftRegulationCancel> {
     return await this.draftRegulationCancelService.create(
       draftRegulationCancelToCreate,
+      user,
     )
   }
 
@@ -74,7 +75,7 @@ export class DraftRegulationCancelController {
     @CurrentUser() user: User,
   ): Promise<DraftRegulationCancel> {
     if (!draftRegulationCancelToUpdate.date) {
-      await this.draftRegulationCancelService.delete(id)
+      await this.draftRegulationCancelService.delete(id, user)
       throw new NotFoundException(`DraftRegulationCancel ${id} was deleted`)
     }
 
@@ -82,6 +83,7 @@ export class DraftRegulationCancelController {
       await this.draftRegulationCancelService.update(
         id,
         draftRegulationCancelToUpdate,
+        user,
       )
 
     if (numberOfAffectedRows === 0) {
@@ -108,7 +110,7 @@ export class DraftRegulationCancelController {
         namespace,
         resources: id,
       },
-      this.draftRegulationCancelService.delete(id),
+      this.draftRegulationCancelService.delete(id, user),
     )
   }
 
@@ -129,7 +131,10 @@ export class DraftRegulationCancelController {
         namespace,
         resources: draftId,
       },
-      this.draftRegulationCancelService.deleteRegulationDraftCancels(draftId),
+      this.draftRegulationCancelService.deleteRegulationDraftCancels(
+        draftId,
+        user,
+      ),
     )
   }
 }

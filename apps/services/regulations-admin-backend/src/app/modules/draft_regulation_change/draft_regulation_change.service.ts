@@ -1,5 +1,13 @@
-import { Inject, Injectable } from '@nestjs/common'
-import { InjectModel } from '@nestjs/sequelize'
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
+import { InjectConnection, InjectModel } from '@nestjs/sequelize'
+import { QueryTypes, Sequelize } from 'sequelize'
+import { AdminPortalScope } from '@island.is/auth/scopes'
+import type { User } from '@island.is/auth-nest-tools'
 
 import type { Logger } from '@island.is/logging'
 import { LOGGER_PROVIDER } from '@island.is/logging'
@@ -10,7 +18,7 @@ import {
   UpdateDraftRegulationChangeDto,
 } from './dto'
 import { DraftRegulationChangeModel } from './draft_regulation_change.model'
-import { RegQueryName, slugToName } from '@island.is/regulations'
+import { Kennitala, RegQueryName, slugToName } from '@island.is/regulations'
 import {
   DraftRegulationChange,
   DraftRegulationChangeId,
@@ -21,13 +29,43 @@ export class DraftRegulationChangeService {
   constructor(
     @InjectModel(DraftRegulationChangeModel)
     private readonly draftRegulationChangeModel: typeof DraftRegulationChangeModel,
+    @InjectConnection()
+    private readonly sequelize: Sequelize,
     @Inject(LOGGER_PROVIDER)
     private readonly logger: Logger,
   ) {}
 
+  private async assertDraftAccess(draftId: string, user: User) {
+    const [draft] = await this.sequelize.query<{ authors: string[] }>(
+      'SELECT authors FROM draft_regulation WHERE id = :draftId LIMIT 1',
+      {
+        replacements: { draftId },
+        type: QueryTypes.SELECT,
+      },
+    )
+    if (!draft) {
+      throw new NotFoundException(`DraftRegulation ${draftId} not found`)
+    }
+
+    const canManage =
+      user.scope?.includes(AdminPortalScope.regulationAdminManage) ?? false
+    const nationalIds = [
+      user.nationalId,
+      ...(user.actor?.nationalId ? [user.actor.nationalId] : []),
+    ]
+    const isAuthor = nationalIds.some((nationalId) =>
+      draft.authors?.includes(nationalId as Kennitala),
+    )
+    if (!canManage && !isAuthor) {
+      throw new ForbiddenException('User does not have access to this draft')
+    }
+  }
+
   async create(
     draftRegulationChangeToCreate: CreateDraftRegulationChangeDto,
+    user: User,
   ): Promise<DraftRegulationChange> {
+    await this.assertDraftAccess(draftRegulationChangeToCreate.changingId, user)
     this.logger.debug('Creating a new DraftRegulationChange')
 
     const createData: Partial<DraftRegulationChangeModel> = {
@@ -64,11 +102,18 @@ export class DraftRegulationChangeService {
   async update(
     id: string,
     update: UpdateDraftRegulationChangeDto,
+    user: User,
   ): Promise<{
     numberOfAffectedRows: number
     updatedDraftRegulationChange: DraftRegulationChange
   }> {
     this.logger.debug(`Updating DraftRegulationChange ${id}`)
+
+    const existing = await this.draftRegulationChangeModel.findByPk(id)
+    if (!existing) {
+      throw new NotFoundException(`DraftRegulationChange ${id} not found`)
+    }
+    await this.assertDraftAccess(existing.changing_id, user)
 
     const [numberOfAffectedRows, [updateData]] =
       await this.draftRegulationChangeModel.update(update, {
@@ -94,8 +139,14 @@ export class DraftRegulationChangeService {
     return { numberOfAffectedRows, updatedDraftRegulationChange }
   }
 
-  async delete(id: string): Promise<number> {
+  async delete(id: string, user: User): Promise<number> {
     this.logger.debug(`Deleting DraftRegulationChange ${id}`)
+
+    const existing = await this.draftRegulationChangeModel.findByPk(id)
+    if (!existing) {
+      throw new NotFoundException(`DraftRegulationChange ${id} not found`)
+    }
+    await this.assertDraftAccess(existing.changing_id, user)
 
     return this.draftRegulationChangeModel.destroy({
       where: {
