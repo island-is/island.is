@@ -904,6 +904,8 @@ export class ApplicationController {
   ): Promise<ApplicationResponseDto> {
     const { key, url } = input
 
+    this.fileService.validateAttachment(id, key, url)
+
     const { updatedApplication } =
       await this.applicationService.updateAttachment(
         id,
@@ -1009,7 +1011,11 @@ export class ApplicationController {
     try {
       const str = attachmentKey as keyof typeof existingApplication.attachments
       const fileName = existingApplication.attachments[str]
-      return await this.fileService.getAttachmentPresignedURL(fileName)
+      return await this.fileService.getAttachmentPresignedURL(
+        existingApplication.id,
+        attachmentKey,
+        fileName,
+      )
     } catch (error) {
       throw new NotFoundException('Attachment not found')
     }

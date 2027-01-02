@@ -16,6 +16,7 @@ import { VehiclesBulkMileageReadingResponse } from '../models/v3/bulkMileage/bul
 import { VehiclesBulkMileageRegistrationRequestOverview } from '../models/v3/bulkMileage/bulkMileageRegistrationRequestOverview.model'
 import { VehiclesBulkMileageRegistrationJobHistory } from '../models/v3/bulkMileage/bulkMileageRegistrationJobHistory.model'
 import { VehiclesBulkMileageRegistrationRequestStatus } from '../models/v3/bulkMileage/bulkMileageRegistrationRequestStatus.model'
+import { BulkMileageUploadUrl } from '../models/v3/bulkMileage/bulkMileageUploadUrl.model'
 import { BulkVehicleMileageRequestStatusInput } from '../dto/getBulkVehicleMileageRequestStatus.input'
 import { BulkVehicleMileageRequestOverviewInput } from '../dto/getBulkVehicleMileageRequestOverview.input'
 
@@ -64,6 +65,14 @@ export class VehiclesBulkMileageResolver {
       input.locale,
       input.guid,
     )
+  }
+
+  @Mutation(() => BulkMileageUploadUrl)
+  async vehicleBulkMileageCreateUploadUrl(
+    @Args('filename') filename: string,
+    @CurrentUser() user: User,
+  ) {
+    return await this.bulkService.createUploadUrl(user, filename)
   }
 
   @Mutation(() => VehiclesBulkMileageReadingResponse, {

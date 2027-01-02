@@ -81,7 +81,7 @@ describe('FileService', () => {
       modified: new Date(),
       created: new Date(),
       attachments: {
-        key: 'https://s3.amazonaws.com/bucket-name/key-name',
+        key: `https://s3.amazonaws.com/${bucket}/${applicationId}/key-name`,
       },
       answers: answers ?? {
         useMocks: 'no',
@@ -172,5 +172,86 @@ describe('FileService', () => {
       success: true,
       deleted: 1,
     })
+  })
+
+  it('signs only an attachment under the application prefix', async () => {
+    await expect(
+      service.getAttachmentPresignedURL(
+        applicationId,
+        'key',
+        `https://s3.amazonaws.com/${bucket}/${applicationId}/key-name`,
+      ),
+    ).resolves.toEqual({ url: 'url' })
+    expect(s3Service.getPresignedUrl).toHaveBeenCalledWith({
+      bucket,
+      key: `${applicationId}/key-name`,
+    })
+  })
+
+  it('rejects an attachment URL in the attachment bucket under another application', async () => {
+    await expect(
+      service.getAttachmentPresignedURL(
+        applicationId,
+        'key',
+        `https://s3.amazonaws.com/${bucket}/victim-application/key-name`,
+      ),
+    ).rejects.toThrow('does not belong to this application')
+    expect(s3Service.getPresignedUrl).not.toHaveBeenCalled()
+  })
+
+  it('rejects an attachment URL in a foreign bucket', async () => {
+    await expect(
+      service.getAttachmentPresignedURL(
+        applicationId,
+        'key',
+        `https://s3.amazonaws.com/other-bucket/${applicationId}/key-name`,
+      ),
+    ).rejects.toThrow('unsupported S3 bucket')
+    expect(s3Service.getPresignedUrl).not.toHaveBeenCalled()
+  })
+
+  it('rejects a path traversal key', async () => {
+    await expect(
+      service.getAttachmentPresignedURL(
+        applicationId,
+        'key',
+        `https://s3.amazonaws.com/${bucket}/${applicationId}/../victim/key-name`,
+      ),
+    ).rejects.toThrow()
+  })
+
+  it('does not delete an attachment in the attachment bucket under another application', async () => {
+    const application = createApplication()
+    application.attachments = {
+      forged: `https://s3.amazonaws.com/${bucket}/victim-application/key-name`,
+    }
+
+    const result = await service.deleteAttachmentsForApplication(application)
+
+    expect(s3Service.deleteObject).not.toHaveBeenCalled()
+    expect(result).toEqual({
+      failed: { forged: application.attachments.forged },
+      success: false,
+      deleted: 0,
+    })
+  })
+
+  it('accepts an upload-bucket attachment only when its key matches the attachment id', () => {
+    const uploadBucket = 'island-is-dev-upload-api'
+    const key = '00000000-0000-4000-8000-000000000000_invoice.pdf'
+    expect(() =>
+      service.validateAttachment(
+        applicationId,
+        key,
+        `https://s3.amazonaws.com/${uploadBucket}/${key}`,
+      ),
+    ).not.toThrow()
+    expect(() =>
+      service.validateAttachment(
+        applicationId,
+        'different-key',
+        `https://s3.amazonaws.com/${uploadBucket}/${key}`,
+      ),
+    ).toThrow('Upload attachment key must match the attachment id')
   })
 })

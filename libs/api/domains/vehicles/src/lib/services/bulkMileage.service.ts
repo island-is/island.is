@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common'
+import { BadRequestException, Inject, Injectable } from '@nestjs/common'
 import {
   GetbulkmileagereadingrequeststatusGuidGetRequest,
   MileageReadingApi,
@@ -42,11 +42,49 @@ export class BulkMileageService {
     return this.mileageReadingApi.withMiddleware(new AuthMiddleware(auth))
   }
 
-  private async prepareDownload(file: string): Promise<string> {
-    if (!file) {
-      return ''
+  private validateUploadKey(user: User, file: string): void {
+    if (
+      !user?.nationalId ||
+      !file ||
+      file.length > 512 ||
+      file.startsWith('/') ||
+      file.includes('\\') ||
+      file.includes('//')
+    ) {
+      throw new BadRequestException('Invalid bulk mileage upload key')
     }
 
+    const prefix = `${user.nationalId}/`
+    if (!file.startsWith(prefix) || file.length <= prefix.length) {
+      throw new BadRequestException(
+        'Bulk mileage upload key does not belong to the caller',
+      )
+    }
+
+    const key = file.slice(prefix.length)
+    if (
+      /[A-Za-z][A-Za-z0-9+.-]*:/.test(file) ||
+      /[?#]/.test(file) ||
+      key
+        .split('/')
+        .some(
+          (segment) =>
+            segment === '' || segment === '.' || segment === '..',
+        )
+    ) {
+      throw new BadRequestException('Invalid bulk mileage upload key')
+    }
+  }
+
+  async createUploadUrl(user: User, filename: string) {
+    return await this.fileStorageService.generatePresignedPost(
+      filename,
+      `${user.nationalId}/`,
+    )
+  }
+
+  private async prepareDownload(user: User, file: string): Promise<string> {
+    this.validateUploadKey(user, file)
     const objUrl = this.fileStorageService.getObjectUrl(file)
     const signedUrl = await this.fileStorageService.generateSignedUrl(objUrl)
     return signedUrl
@@ -198,7 +236,7 @@ export class BulkMileageService {
       input.locale ?? 'is',
     )
     const bulkMileageGuid = uuid()
-    const uploadUrl = await this.prepareDownload(input.fileUrl)
+    const uploadUrl = await this.prepareDownload(auth, input.fileUrl)
 
     this.logger.debug('Upload url fetched', {
       category: LOG_CATEGORY,

@@ -15,7 +15,7 @@ query vehiclesTemplateDownloadUrl {
 }
 
 mutation createVehicleBulkUploadUrl($filename: String!) {
-  createUploadUrl(filename: $filename) {
+  vehicleBulkMileageCreateUploadUrl(filename: $filename) {
     url
     fields
   }
